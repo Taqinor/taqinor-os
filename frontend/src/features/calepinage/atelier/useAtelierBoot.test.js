@@ -153,6 +153,47 @@ describe('ACAL1421 — `imagery` passé à initRoofToolPro8', () => {
     const avecPays = reglagesAtelierDesParametres({ imagerie: { pays: 'ma', attribution: '© Société' } })
     expect(imageryDesReglages(avecPays)).toEqual({ pays: 'ma', attribution: '© Société' })
   })
+
+  // ACAL1754 (lot 34) — le hook MONTÉ : `GET parametres/` sert la section imagerie du contrat `site_imagerie`
+  // (fournisseur choisi, fournisseurs admis, attribution) ; les deux boots (lead, calepinage) la passent à la carte,
+  // et une seule lecture des réglages a lieu (ACAL1421). Mutant : ne passer que `{ pays }` ⇒ rouge.
+  it('ACAL1754 — boots lead et calepinage : le fournisseur choisi, les admis et l’attribution partent à initRoofToolPro8', async () => {
+    const section = exempleContrat('calepinage', 'site_imagerie').imagerie
+    const attendu = {
+      pays: section.pays, fournisseur_imagerie: section.fournisseur_imagerie,
+      fournisseurs_autorises: section.fournisseurs_autorises, attribution: section.attribution,
+    }
+    const rien = () => {}
+    const setters = {
+      setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+      setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+      setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+    }
+    const LEAD = exempleContrat('crm', 'lead')
+    api.get.mockImplementation((url) => Promise.resolve(
+      url === '/ventes/roof-config/' ? { data: { available: true, maptilerKey: 'K' } } : { data: LEAD }))
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: { ...CTX, carte: { available: true, maptilerKey: 'K' } } }))
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: null }))
+    const boots = [
+      { cibleId: '7', leadId: '7', estCalepinage: false },
+      { cibleId: '2046', calepinageId: 2046, estCalepinage: true },
+    ]
+    for (const boot of boots) {
+      initRoofToolPro8.mockClear()
+      calepinageApi.parametres.get.mockReset()
+      calepinageApi.parametres.get.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'parametres_calepinage'), imagerie: section } })
+      window.__taqinorRoofBooted = false
+      try {
+        renderHook(() => useAtelierBoot({ ...boot, builderApi: { current: null }, reducedMotion: false, ...setters }))
+        await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+        expect(initRoofToolPro8.mock.calls[0][0].imagery).toEqual(attendu)
+        expect(calepinageApi.parametres.get).toHaveBeenCalledTimes(1)
+      } finally {
+        window.__taqinorRoofBooted = false
+      }
+    }
+  })
 })
 
 describe('R2-03 / R2-20', () => {

@@ -924,6 +924,46 @@ describe('ACAL1280 — pièces de la coque : clavier et rôles', () => {
     expect(screen.getByText('42 m²')).toBeInTheDocument()
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
+
+  /* Tailles de texte (maquette v2, D-ACAL-233) et cibles de 44 px, lues par jsdom sur la feuille RÉELLE de la coque appliquée
+     aux pièces rendues. LIMITE : jsdom ne peint rien (ni `::before` de la bascule, ni focus visible) : ce reste est à l'écran. */
+  it('tailles et cibles : la feuille réelle de la coque donne aux pièces rendues les tailles de la maquette v2', async () => {
+    // `css: false` (vitest.config.js) vide tout import de feuille : elle est lue sur le disque puis APPLIQUÉE (aucun motif sur son texte).
+    const { readFile } = await import('node:fs/promises')
+    const { fileURLToPath } = await import('node:url')
+    const chemin = fileURLToPath(new globalThis.URL('../../../styles/calepinage/50-coque-atelier.css', import.meta.url))
+    const feuille = document.createElement('style')
+    feuille.textContent = await readFile(chemin, 'utf8')
+    document.head.appendChild(feuille)
+    try {
+      render(
+        <div className="cal-coque">
+          <Segmente libelle="Vue" valeur="plan" options={[{ valeur: 'plan', libelle: 'Plan' }]} />
+          <BoutonOr>Poser</BoutonOr><BoutonOr plein>Suivant</BoutonOr><BoutonMarine>Confirmer</BoutonMarine>
+          <Tuile>Toit plat</Tuile>
+          <SectionEtape titre="Pose"><Indicateur libelle="Surface" valeur="42 m²" /></SectionEtape>
+        </div>,
+      )
+      const px = (el, prop) => {
+        const v = getComputedStyle(el)[prop]
+        return v.endsWith('rem') ? parseFloat(v) * 16 : parseFloat(v)
+      }
+      const bouton = (nom) => screen.getByRole('button', { name: nom })
+      expect(px(bouton('Plan'), 'fontSize')).toBe(13)
+      expect(px(bouton('Poser'), 'fontSize')).toBe(14)
+      expect(px(bouton('Suivant'), 'fontSize')).toBe(15)
+      expect(px(bouton('Confirmer'), 'fontSize')).toBe(14)
+      expect(px(bouton('Toit plat'), 'fontSize')).toBe(12)
+      expect(px(screen.getByText('Surface'), 'fontSize')).toBe(12)
+      expect(px(screen.getByText('42 m²'), 'fontSize')).toBe(20)
+      expect(px(screen.getByRole('heading', { name: 'Pose' }), 'fontSize')).toBe(14)
+      expect(px(bouton('Plan'), 'minWidth')).toBeGreaterThanOrEqual(44)
+      for (const nom of ['Poser', 'Suivant', 'Confirmer']) expect(px(bouton(nom), 'height')).toBeGreaterThanOrEqual(44)
+      expect(px(bouton('Toit plat'), 'minHeight')).toBeGreaterThanOrEqual(44)
+    } finally {
+      feuille.remove()
+    }
+  })
 })
 
 /* T4-U1-023 (rejeu R5B, 26/11) — cheminée et voisin posés PUIS enregistrés : l'Expert les voyait, l'étape Panneaux et les

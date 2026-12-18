@@ -175,6 +175,11 @@ def _ligne_etape(contexte, etape, langue, rang=''):
             couverture, dict) else ''
         if reserve:
             poste += '<span class="detail">%s</span>' % escape(reserve)
+        # ACAL1968 — une valeur de départ (« supposé ») le DIT au rapport
+        # comme à l'écran : la mention servie par l'étape, telle quelle.
+        mention = str(entree.get('mention') or '').strip()
+        if entree.get('supposee') is True and mention:
+            poste += '<span class="detail">%s</span>' % escape(mention)
     if omise and etape.get('perte_pct') is None:
         part = escape(_libelle(contexte, 'poste_omis'))
     else:

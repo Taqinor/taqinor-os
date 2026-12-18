@@ -854,7 +854,7 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
   const copie = <T>(d: T): T => JSON.parse(JSON.stringify(d)) as T;
 
   /** Boot neuf (module rechargé : il ne s'initialise qu'une fois) ; sans `hydrate` = session neuve. */
-  async function boot(hydrate?: Record<string, unknown>): Promise<() => Api> {
+  async function boot(hydrate?: Record<string, unknown>, reducedMotion = true): Promise<() => Api> {
     setupDom();
     fakeMaps.length = 0;
     vi.resetModules();
@@ -862,7 +862,7 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     const init = await loadTool();
     let api: Api | null = null;
     init({
-      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      maptilerKey: 'test', reducedMotion, roofType: createRoofTypeSelect(document),
       ...(hydrate ? { hydrate: hydrate as never } : {}),
       onApiReady: (a) => { api = a; },
     });
@@ -1640,6 +1640,67 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     expect(barre2.heure.value).toBe('16');
     expect(barre2.lu.textContent).toBe('16 h');
   }, 120000);
+
+  // ACAL434 — « ▶ Lecture jour » avance le soleil pas à pas puis s'arrête au coucher (minuteurs simulés, aucune attente réelle).
+  it('ACAL434 — « ▶ Lecture jour » fait croître l’heure du soleil, repasse aria-pressed à false au coucher et ne bouge plus', async () => {
+    const enCours = boot(undefined, false); // refus d'animation levé : la lecture boucle
+    const barre = document.createElement('div');
+    barre.id = 'rp9-sun-controls';
+    const heure = document.createElement('input');
+    heure.id = 'rp9-sun-hour'; heure.type = 'range'; heure.min = '6'; heure.max = '18'; heure.step = '1'; heure.value = '12';
+    barre.appendChild(heure);
+    document.body.appendChild(barre);
+    const api = await enCours;
+    traceRoof(fakeMaps[0]);
+    const sunHour = () => (api().serializeLayout() as { scene: { sunHour: number } }).scene.sunHour;
+    const jour = document.getElementById('rp9-sun-play-day') as HTMLButtonElement;
+    expect(jour, 'le script crée le bouton de lecture dans la barre').not.toBeNull();
+    vi.useFakeTimers();
+    jour.click();
+    expect(jour.getAttribute('aria-pressed')).toBe('true');
+    vi.advanceTimersByTime(700);
+    const premier = sunHour();
+    vi.advanceTimersByTime(700);
+    const second = sunHour();
+    expect(second, 'chaque pas de 700 ms avance l’heure').toBeGreaterThan(premier);
+    vi.advanceTimersByTime(700 * 40); // bien au-delà du coucher
+    expect(jour.getAttribute('aria-pressed'), 'la lecture s’arrête d’elle-même').toBe('false');
+    const final = sunHour();
+    expect(final).toBeGreaterThan(second);
+    vi.advanceTimersByTime(700 * 10);
+    expect(sunHour(), 'plus aucun pas après l’arrêt').toBe(final);
+  }, 120000);
+
+  // ACAL1706 — le chemin RÉEL : « 2 pans » cliqué AVANT « Créer le toit » (calepinage neuf), largeur 8,6 saisie ⇒ deux pans écrits au document,
+  // face sud et face nord, et le champ Largeur relit 8,6 (non 4,3, la largeur d'un pan).
+  it('ACAL1706 — « 2 pans » cliqué puis « Créer le toit » 12,4 × 8,6 : deux pans au document, azimuts 0 et 180, Largeur relue 8,6', async () => {
+    Object.assign(FakeMap.prototype, { getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+    setupDom();
+    fakeMaps.length = 0;
+    vi.resetModules();
+    document.getElementById('rp9-add-area')!.parentElement!.classList.add('cal-coque'); // l'atelier plein écran : la rangée des formes est montée
+    document.body.appendChild(el('button', 'rp9-shade-add'));
+    const init = await loadTool();
+    let api: Api | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a) => { api = a; } });
+    fakeMaps[0].fire('load', {});
+    const neuf = () => api!;
+    setBill('1500');
+    const boutons = (sel: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(sel));
+    boutons('#rp9-formes-toit button').find((b) => b.textContent === '2 pans')!.click(); // avant tout contour
+    const champs = () => Array.from(document.querySelectorAll<HTMLInputElement>('#rp9-toit-cotes input'));
+    for (const [i, v] of ['12,4', '8,6', '0'].entries()) {
+      champs()[i].value = v;
+      champs()[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    boutons('#rp9-toit-cotes button').find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const zones = (neuf().serializeLayout() as Doc).zones as Array<{ facingAzimuthDeg?: number }>;
+    expect(zones).toHaveLength(2);
+    expect(zones.map((z) => z.facingAzimuthDeg).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([0, 180]);
+    expect(champs()[1].value).toBe('8,6');
+    expect(boutons('#rp9-formes-toit button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)).toEqual(['2 pans']);
+  }, 120000);
 });
 
 // ACAL421 — « Conception automatique » : le contour posé sur un atelier SANS pan tracé occupe
@@ -1964,6 +2025,10 @@ describe('parcours pro-11 — ACAL470 : taper dans « Production visée » règl
     expect(zone().neededPanels).toBe(3);
     expect(zone().neededAuto, 'la saisie fige le besoin (persistance : neededAuto false)').toBe(false);
     expect(txt('rp9-need-note')).toMatch(/^3 panneaux donnent [\d\s\u00a0\u202f]+ kWh\/an/);
+    // Aucune marge : 97 % de la production de 3 panneaux demande encore 3 panneaux (une marge de 10 % en demanderait 4).
+    const [, produit3] = nombres(txt('rp9-need-note'));
+    await taper(Math.floor(produit3 * 0.97));
+    expect(zone().neededPanels, 'aucune marge ajoutée à l’objectif').toBe(3);
     // Un objectif énorme : le maximum du toit, dit en toutes lettres.
     await taper(900000000);
     expect(txt('rp9-need-note')).toMatch(/^Le toit donne au plus [\d\s\u00a0\u202f]+ kWh\/an avec [\d\s\u00a0\u202f]+ panneaux/);
@@ -2080,5 +2145,32 @@ describe('parcours pro-11 — ACAL1422 : la fermeture du toit passe par la camé
     for (const [nom, dy] of [['mousedown', 0], ['mousemove', d], ['mouseup', d]] as const) fakeMaps[0].fire(nom, ev(dy));
     const z = (apiCourante!.serializeLayout() as { zones: Array<{ vertices: [number, number][] }> }).zones[0];
     expect(z.vertices[2][1], 'le coin suit le pointeur').toBeCloseTo(cs[2][1] + d, 9);
+  }, 300000);
+
+  // ACAL2080 (jumeau) — à l'étape Panneaux, la disposition ouverte garde la main : un coin saisi ne bouge pas ; à l'étape Toit,
+  // le coin déplacé est AUSSI redessiné (la source des poignées porte la nouvelle position).
+  it('ACAL2080 — étape Panneaux disposition ouverte : le coin ne bouge pas ; étape Toit : le coin bouge et ses poignées sont redessinées', async () => {
+    await bootAtelier();
+    const cs = coins9x7();
+    poser(cs);
+    (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+    await flush();
+    const etape = (e: string) => (apiCourante as unknown as { etapeAtelier: (e: string) => void }).etapeAtelier(e);
+    const sommets = () => (apiCourante!.serializeLayout() as { zones: Array<{ vertices: [number, number][] }> }).zones[0].vertices;
+    const d = 1 / 111320; // 1 m au nord
+    const glisser = () => {
+      fakeMaps[0].queryHits['rp9-pts'] = [{ properties: { idx: 2 } }];
+      const ev = (dy: number) => ({ lngLat: { lng: cs[2][0], lat: cs[2][1] + dy }, point: { x: 300, y: 300 }, originalEvent: {} });
+      for (const [nom, dy] of [['mousedown', 0], ['mousemove', d], ['mouseup', d]] as const) fakeMaps[0].fire(nom, ev(dy));
+    };
+    etape('panneaux');
+    (document.getElementById('rp9-layout-toggle') as HTMLButtonElement).click();
+    const avant = JSON.stringify(sommets());
+    glisser();
+    expect(JSON.stringify(sommets()), 'à l’étape Panneaux le coin reste en place').toBe(avant);
+    etape('toit');
+    glisser();
+    expect(sommets()[2][1]).toBeCloseTo(cs[2][1] + d, 9);
+    expect(JSON.stringify(fakeMaps[0].sourceData['rp9-pts']), 'les poignées sont redessinées au coin déplacé').toContain(String(sommets()[2][1]));
   }, 300000);
 });

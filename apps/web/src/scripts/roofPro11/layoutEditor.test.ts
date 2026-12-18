@@ -1060,8 +1060,9 @@ describe('ACAL1529 — le glissé et son relâchement disent la même chose', ()
     sur('mousedown', 0, 0);
     const notes: string[] = [];
     for (const [x, y] of cibles) { sur('mousemove', x, y); notes.push(note()); }
+    const peinturesAvantRelachement = peint.length; // ACAL551 — ce que le glissé seul a peint, avant que le relâchement n'efface
     sur('mouseup', cibles[cibles.length - 1][0], cibles[cibles.length - 1][1]);
-    return { notes, final: note(), peint, couches, panneaux: editor.freePanels() };
+    return { notes, final: note(), peint, peinturesAvantRelachement, couches, panneaux: editor.freePanels() };
   }
   it("marge réglable seule franchie : silhouette ambre, note du retrait, et le relâchement refuse comme la note l'a dit", () => {
     const r = glisser([[-4, 0], [-8.6, 0]], 1);
@@ -1088,6 +1089,12 @@ describe('ACAL1529 — le glissé et son relâchement disent la même chose', ()
   it('ACAL551 — un glissé qui reste valide ne peint aucune silhouette', () => {
     const r = glisser([[-3, 0], [-4, 0]], 1);
     expect(r.peint.every((f) => f.length === 0)).toBe(true);
+  });
+  it('ACAL551 — revenir sur une position valide après un obstacle efface la silhouette AVANT le relâchement', () => {
+    const r = glisser([[-6, 0], [-3, 0]], 1, { obstacle: true });
+    const duGlisse = r.peint.slice(0, r.peinturesAvantRelachement);
+    expect(duGlisse.some((f) => f.some((p) => p.nature === 'dur')), 'la silhouette rouge a été peinte sur l’obstacle').toBe(true);
+    expect(duGlisse[duGlisse.length - 1], 'dernière peinture du glissé : vide').toEqual([]);
   });
   it('ACAL551 — sur un obstacle : la couche peint « dur » en rouge #ff6b6b, le reste en ambre', () => {
     const r = glisser([[-6, 0]], 1, { obstacle: true, sourceTardive: true });

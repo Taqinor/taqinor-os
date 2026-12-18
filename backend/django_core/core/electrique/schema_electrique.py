@@ -31,7 +31,8 @@ import re
 from html import escape
 
 from core.electrique.schema import (
-    MENTION_A_CONFIRMER, MENTION_DECOUPLAGE, PALETTE_CHAINES, blocs_du_schema,
+    _STYLES_DE_CHAINE, MENTION_A_CONFIRMER, MENTION_DECOUPLAGE, PALETTE_CHAINES,
+    blocs_du_schema,
 )
 from core.electrique.types import fr
 
@@ -754,24 +755,35 @@ def _section_txt(liaison, langue):
     return " · ".join(morceaux)
 
 
-def _fils_dc(doc, fils, coffret_bas, langue):
+def _trait_du_fil(chaine, traits_distincts):
+    """ACAL1337 — (épaisseur, tirets) du fil : ceux de ``_STYLES_DE_CHAINE`` selon
+    ``couleur_index`` quand ``traits_distincts`` (PDF imprimé en noir et blanc) ;
+    sinon le trait d'avant, octet pour octet (annexe des devis signés)."""
+    if not traits_distincts or not chaine or chaine.get("couleur_index") is None:
+        return 2.0, ""
+    epaisseur, tirets = _STYLES_DE_CHAINE[chaine["couleur_index"] % len(_STYLES_DE_CHAINE)]
+    return float(epaisseur), tirets
+
+
+def _fils_dc(doc, fils, coffret_bas, langue, traits_distincts=False):
     """Un fil par chaîne, à SA couleur : rangée → coffret → entrée onduleur."""
     morceaux = []
     section = _section_txt((doc.get("liaisons") or {}).get("dc"), langue)
     avec_coffret = coffret_bas is not None
     for rang, (chaine, y) in enumerate(fils):
         couleur = chaine["couleur"] if chaine else _TRAIT
+        trait = (couleur,) + _trait_du_fil(chaine, traits_distincts)
         ye = 70.0 + rang * 18.0
         if avec_coffret:
-            morceaux.append(_ligne(218.0, y, _X_COFFRET_DC, y, couleur))
+            morceaux.append(_ligne(218.0, y, _X_COFFRET_DC, y, *trait))
             depart = _X_COFFRET_DC + _L_COFFRET
-            morceaux.append(_ligne(depart, ye, _X_ONDULEUR - 7.0, ye, couleur))
+            morceaux.append(_ligne(depart, ye, _X_ONDULEUR - 7.0, ye, *trait))
         else:
             xm = 250.0 + rang * 10.0
-            morceaux.append(_ligne(218.0, y, xm, y, couleur))
-            morceaux.append(_ligne(xm, y, xm, ye, couleur))
+            morceaux.append(_ligne(218.0, y, xm, y, *trait))
+            morceaux.append(_ligne(xm, y, xm, ye, *trait))
             depart = xm
-            morceaux.append(_ligne(xm, ye, _X_ONDULEUR - 7.0, ye, couleur))
+            morceaux.append(_ligne(xm, ye, _X_ONDULEUR - 7.0, ye, *trait))
         morceaux.append(_pointe(_X_ONDULEUR, ye, couleur=couleur))
         etiquette = [m for m in (
             "%s %d" % (_libelle("entree", langue), chaine["entree"])
@@ -925,10 +937,11 @@ def _cote_ac_svg(doc, y_ac, langue):
     return "".join(morceaux)
 
 
-def _legende(doc, y, langue):
-    """Une ligne par chaîne, puis le côté réseau, la batterie, la terre et la
-    section — chacune SEULEMENT quand le dessin la porte."""
+def _legende(doc, y, langue, traits_distincts=False):
+    """Une ligne par chaîne (au trait de son fil), puis le côté réseau, la
+    batterie, la terre et la section — chacune SEULEMENT quand le dessin la porte."""
     visibles, reste = _chaines_visibles(doc)
+    traits = [_trait_du_fil(c, traits_distincts) for c in visibles]
     items = [("chaine", c["couleur"], "%s %d%s" % (
         _libelle("chaine", langue), c["numero"],
         (" · %s %d" % (_libelle("entree", langue), c["entree"]))
@@ -951,8 +964,9 @@ def _legende(doc, y, langue):
         if nature == "texte":
             morceaux.append(_t(x, yy + 3.0, "mm²", 8.0, "700", couleur))
         else:
-            morceaux.append(_ligne(x, yy, x + 20.0, yy, couleur, 2.0,
-                                   "4 3" if nature == "terre" else ""))
+            largeur, tirets = (traits[rang] if rang < len(traits)
+                               else (2.0, "4 3" if nature == "terre" else ""))
+            morceaux.append(_ligne(x, yy, x + 20.0, yy, couleur, largeur, tirets))
         morceaux.append(_t(x + 26.0, yy + 3.0, texte, 8.5))
     return "".join(morceaux), y + ((len(items) + 3) // 4) * 16.0
 
@@ -969,7 +983,8 @@ def _geometrie(doc, langue):
     return rangees_svg, fils, coffret_h, h_dc
 
 
-def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None):
+def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
+                                 traits_distincts=False):
     """SCHEL-B4 — le dessin en blocs du document, en SVG (texte), ou ``""``.
 
     Même dessin que l'écran du calepinage : bande « Côté panneaux · courant
@@ -979,7 +994,9 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None):
     réseau, compteur, TGBT, étage MT, réseau ; en creux quand le côté réseau
     est à calculer, rien hors réseau), terre et légende. Ne lit que le
     document : aucune valeur n'est recomposée ici. ``largeur_px`` : largeur
-    affichée (le ``viewBox`` ne change pas).
+    affichée (le ``viewBox`` ne change pas). ``traits_distincts`` (ACAL1337) :
+    chaque fil de chaîne prend aussi son épaisseur et ses tirets, pour le PDF
+    imprimé en noir et blanc ; faux par défaut (annexe du devis inchangée).
     """
     if not isinstance(doc, dict) or not doc.get("onduleurs"):
         return ""
@@ -989,7 +1006,7 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None):
     bas_ac = y_ac + 44.0 + _hauteur_bande_ac(doc)
     y_terre = bas_ac + 30.0
     legende_svg, bas = _legende(doc, y_terre + (30.0 if doc.get("terre") else 0.0),
-                                langue)
+                                langue, traits_distincts)
     hauteur = bas + 16.0
     morceaux = [
         '<rect x="0" y="0" width="%.1f" height="%.1f" fill="%s"/>'
@@ -1004,7 +1021,7 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None):
         morceaux.append(_carte_coffret(_X_COFFRET_DC, 44.0, coffret_h,
                                        _libelle("coffret_dc", langue),
                                        doc["coffret_dc"].get("organes"), langue))
-    morceaux.append(_fils_dc(doc, fils, coffret_h, langue))
+    morceaux.append(_fils_dc(doc, fils, coffret_h, langue, traits_distincts))
     morceaux.append(_carte_onduleur(doc, 44.0, bas_ac - 44.0, langue))
     if doc.get("batterie"):
         morceaux.append(_carte_batterie(doc["batterie"], 44.0, langue))

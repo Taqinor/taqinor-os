@@ -1985,6 +1985,29 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertEqual(_photo_devis(devis.pk), avant)  # le devis envoyé n'est jamais écrit
         self.assertEqual(_json(ConceptionLead.objects.filter(lead=lead).values()[0]), rangee)  # jamais rangé
 
+    def test_acal2029_devis_d_une_autre_taille_retour_tu_et_dit(self):
+        """ACAL2029 — le devis de référence porte une AUTRE taille que l'option (rejeu : 6 panneaux
+        au devis né de la pose, 7 à la conception) : son prix sur l'économie de la conception
+        mêlerait deux installations ; le retour est tu et le motif le dit (mutant : garde retirée
+        ⇒ un retour chiffré)."""
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.quote_engine.lignes_classement import panneaux_et_watt_lu
+        from apps.ventes.selectors import conception_courante
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas('res_facture_dirhams')
+        _reglages_de_la_societe(company)
+        self._relancer(lead, company, _declencheur())
+        with self.captureOnCommitCallbacks(execute=True):
+            devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+        panneaux = [li for li in devis.lignes.select_related('produit') if panneaux_et_watt_lu([li])[0]]
+        self.assertTrue(panneaux)
+        LigneDevis.objects.filter(pk__in=[li.pk for li in panneaux]).update(quantite=1)
+        lue = conception_courante(company, lead.pk)
+        self.assertEqual(lue['payback_devis']['devis_ref'], devis.reference)
+        self.assertIn('le devis %s porte' % devis.reference, lue['payback_devis']['motif'])
+        self.assertTrue(all(v['payback']['valeur'] is None for v in lue['valeurs'].values()))
+
     def test_t4x9016_le_payback_servi_porte_son_montant_et_son_economie(self):
         """T4-X9-016 — « Retour 21,4 ans — d'après le devis DEV-… » sans dire quel montant ni
         quelle économie : le payback servi porte À CÔTÉ de lui l'investissement TTC de SON option

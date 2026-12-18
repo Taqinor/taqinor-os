@@ -369,6 +369,54 @@ describe('ACAL515 — pivoterSiteActif', () => {
   });
 });
 
+// ACAL515 — le CHEMIN DE PRODUCTION : l'angle tapé dans « Rotation du site (°) », le clic « Pivoter le site » (écouteur de
+// `zones.ts`), le refus écrit sous le champ, et le vrai Annuler de `layoutEditor` (photo de l'atelier entier).
+describe('ACAL515 — « Pivoter le site » par le champ, le bouton et le vrai Annuler', () => {
+  const monter = (areasOpts: { pose?: boolean } = {}) => {
+    document.body.innerHTML = '<div id="rp9-areas"></div>';
+    const decale = (d: number) => CARRE.map(([x, y]) => [x + d, y] as LngLat);
+    const areas = [zone('area-1', [...CARRE]), { ...zone('area-2', decale(0.0004)), facingAzimuthDeg: 90 }];
+    if (areasOpts.pose) {
+      areas[1].result = { panels: 2, kwc: 1, annualKwh: 1500, savingsLow: 0, savingsHigh: 0 };
+      areas[1].geometrieEnregistree = { count: 2, panels: [{ cx: 0, cy: 0 }, { cx: 2, cy: 0 }], origin: [LNG0, LAT0], poseManuelle: true } as never;
+    }
+    const ctx = {
+      ...ctxDeBase(areas), activeArea: () => areas[0], closed: true,
+      dom: { areasWindowEl: document.getElementById('rp9-areas') },
+      environment: [{ id: 'e1', kind: 'tree', centerLng: LNG0 + 0.0002, centerLat: LAT0 + 0.0001 }],
+      exclusionZones: [], measurements: [{ id: 'm1', kind: 'distance', points: [[LNG0, LAT0], [LNG0 + 0.0003, LAT0]] }],
+    } as unknown as Ctx;
+    const editor = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(document.body))); // pose ctx.pushWorkshopHistory
+    createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn() });
+    const taper = (v: string) => { (document.getElementById('rp9-site-rotation') as HTMLInputElement).value = v; };
+    const cliquer = () => (document.getElementById('rp9-site-pivoter') as HTMLButtonElement).click();
+    return { ctx, areas, editor, taper, cliquer };
+  };
+
+  it('taper 90 puis cliquer : toutes les faces +90 et UN Annuler rend les pans, l’environnement et les mesures d’avant', () => {
+    const { ctx, areas, editor, taper, cliquer } = monter();
+    const avant = JSON.stringify([ctx.areas.map((a) => [a.vertices, a.facingAzimuthDeg]), ctx.environment, ctx.measurements]);
+    taper('90');
+    cliquer();
+    expect(areas.map((a) => a.facingAzimuthDeg)).toEqual([270, 180]);
+    expect(JSON.stringify([ctx.areas.map((a) => [a.vertices, a.facingAzimuthDeg]), ctx.environment, ctx.measurements])).not.toBe(avant);
+    expect(editor.undo()).toBe(true);
+    expect(JSON.stringify([ctx.areas.map((a) => [a.vertices, a.facingAzimuthDeg]), ctx.environment, ctx.measurements])).toBe(avant);
+    expect(editor.undo(), 'une seule photo d’historique pour tout le geste').toBe(false);
+  });
+
+  it('un pan posé à la main : le refus s’écrit sous le champ `#rp9-site-erreur` et rien ne bouge', () => {
+    const { areas, taper, cliquer } = monter({ pose: true });
+    const faces = areas.map((a) => a.facingAzimuthDeg);
+    taper('90');
+    cliquer();
+    const erreur = document.getElementById('rp9-site-erreur') as HTMLElement;
+    expect(erreur.hidden).toBe(false);
+    expect(erreur.textContent).toBe('Zone area-2 : des panneaux sont posés — retirez la pose avant de pivoter le site.');
+    expect(areas.map((a) => a.facingAzimuthDeg)).toEqual(faces);
+  });
+});
+
 // ACAL520 — le cadenas d'un pan refuse cotes et rotation (le glissé de sommet et la suppression sont
 // gardés par `motifPanVerrouille`, même fonction, dans obstaclesUi.ts et roof-tool-pro11.ts).
 describe('ACAL520 — pan verrouillé : cotes et rotation refusées', () => {

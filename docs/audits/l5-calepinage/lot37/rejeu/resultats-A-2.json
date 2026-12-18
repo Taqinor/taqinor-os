@@ -1,0 +1,153 @@
+{
+ "genere_le": "2026-12-18T04:36:54.550Z",
+ "etat": {
+  "cal_complet": 2027,
+  "cal_devis": 2028,
+  "cal_reglages_vides": 2029,
+  "devis": 2881,
+  "lead_devis": 3732,
+  "generer_devis": {
+   "premier": null,
+   "code": 200,
+   "statut": "brouillon",
+   "deduplique": true,
+   "reference": "DEV-202611-0150",
+   "corps": ""
+  }
+ },
+ "total": {
+  "PASS": 13,
+  "ECHEC": 2,
+  "NON_JOUE": 1
+ },
+ "lignes": [
+  {
+   "tache": "ACAL701",
+   "scenario": "S1-3",
+   "attendu": "tuile « De la consommation » = autoconsommation.taux_couverture en %",
+   "vu": "calepinage 2027 ; affiché « 46 », servi 0.4622",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1617",
+   "scenario": "S2-5",
+   "attendu": "Pertes et Économie : aucun chevauchement entre tuiles/cartes (défaut retenu s’il est vu deux fois à 600 ms)",
+   "vu": "aucun défaut (Pertes : 22025 car., Économie : 11023 car.) ; VAN false TRI false LCOE false",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "DETECTEUR",
+   "scenario": "S2-5-T",
+   "attendu": "témoin : deux cartes de l’onglet Pertes empilées par un style injecté ⇒ le détecteur est ROUGE ; style retiré ⇒ retour à l’état mesuré",
+   "vu": "conteneur « cal-panneau-etape-corps » ; forcé : chevauchement 52×9 px dans « cal-panneau-etape-corps » : « Obstacle · 1,3 × 1,3 m · haute » [1015,209,1067,227] / « Vos choix sont tenus, le reste » [133,218,1086,234] | chevauchement 69×6 px dans « cal-panneau-etape-corps » : « Obstacle · 1,3 × 1,3 m · haute » [1015,228,1083,246] / « Vos choix sont tenus, le reste » [133,218,1086,234] ; retiré = avant true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL792",
+   "scenario": "S2-7",
+   "attendu": "Batterie, « Décalage horaire », 3 fenêtres de charge : champs et boutons ≥ 44 px, aide et refus ≥ 12 px ; « Effacement de pointe » : deux champs (1440×900)",
+   "vu": "fenêtres de charge 3 ; cibles 14, < 44 px : aucune ; textes 16, < 12 px : aucun ; défilement horizontal false ; pointe : {\"n\":2,\"petits\":0}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL792",
+   "scenario": "S6-3",
+   "attendu": "Batterie, « Décalage horaire », 3 fenêtres de charge : champs et boutons ≥ 44 px, aide et refus ≥ 12 px ; « Effacement de pointe » : deux champs (390×844)",
+   "vu": "fenêtres de charge 3 ; cibles 14, < 44 px : aucune ; textes 16, < 12 px : aucun ; défilement horizontal false ; pointe : {\"n\":2,\"petits\":0}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1709",
+   "scenario": "S5-6",
+   "attendu": "Documents › « Prêt à envoyer ? » : « Un seul chiffre » à l’état servi ; a_regler ⇒ icône svg.cdoc-ico[data-etat=a_regler] orange, bouton « Régler » sur la ligne, « Resynchroniser le devis » dans la bulle du « ? » ; ok ⇒ ligne ok",
+   "vu": "ligne absente du DOM à toutes les étapes du rail ; servi etat ok, cible {\"etape\":\"resultats\",\"onglet\":\"production\",\"champ\":\"\"}",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2029",
+   "scenario": "S5-7",
+   "attendu": "devis BROUILLON lié, conception faite après le recalcul : production_annuelle_kwh de la conception du devis = production.total.p50_kwh servi = production affichée à la fiche du lead ; Résultats : une seule ligne de production (p50), aucune « Le devis annonce » (D-ACAL-275) ; écran du devis non exigé",
+   "vu": "devis 2881 (statut brouillon, origine etude_horaire) production_annuelle_kwh 6925.5 ; servi p50 6925.5 (« 6 926 ») ; resultats oui [7 813 kWh / 6 926 kWh / 1 626 kWh / 6 527 kWh] ; client oui [] ; fiche NON [19,8 kWh / 7 813 kWh] ; Résultats : « Le devis annonce » false, « annoncerait » false, valeurs kWh/an distinctes []",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1905",
+   "scenario": "S7-1a",
+   "attendu": "lectures du résultat retardées de 15 s : « Calcul en cours… » pendant, jamais « La connexion a expiré » ; les tuiles arrivent sans recharger",
+   "vu": "lectures retardées 1 ; « Calcul en cours » vu true ; « expiré » vu false ; tuiles arrivées true ; page rechargée false",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1905",
+   "scenario": "S7-2",
+   "attendu": "« Enregistrer » dont la réponse est retardée de 22 s : finit sur « Enregistré à HH:MM », jamais de message d’expiration (/délai|n’a pas répondu/), sous-titre « N panneaux · … kWc » = pose servie",
+   "vu": "champ cal-pan-longueur (étape toit) 12→+1 puis remis ; écritures retardées 3 ; « Enregistré » true après 45 s ; message d’expiration false ; barre « Enregistré à 04:25 » ; sous-titre « 6 panneaux · 4,26 kWc · 1 onduleur 5 kW » ; servi 6 panneaux, 4.26 kWc",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1905",
+   "scenario": "S7-1b",
+   "attendu": "simulation relancée ; une lecture coupée (réseau) pendant « Simulation en cours », puis rétablie : le résultat arrive sans recharger",
+   "vu": "job 180 done ; lectures coupées 1 ; tuiles arrivées sans recharger true ; page rechargée false",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1619",
+   "scenario": "S3-2",
+   "attendu": "compte annoncé (« N pertes ne sont pas encore comptées ») = lignes de « Pour un résultat complet » (+ « et K autres »)",
+   "vu": "annoncé 18 ; lignes 7 + « et 11 autres » (Voir les étapes true) ; servi max(21−3, 7) = 18",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1619",
+   "scenario": "S3-3",
+   "attendu": "clic « Renseigner » de la chaleur ⇒ Réglages simulation, ligne des coefficients par type de pose",
+   "vu": "adresse /calepinage/reglages#calx69-thermique_par_pose ; ligne des coefficients par type de pose true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL701",
+   "scenario": "S3-4",
+   "attendu": "autoconsommation null ⇒ « non calculée » + motif servi ou « Aucune consommation connue »",
+   "vu": "autoconsommation servie (taux 0.4697) sur 2027",
+   "verdict": "NON_JOUE",
+   "raison": "aucun calepinage simulable de la copie n’est sans consommation connue (1962 sans lead : épingle du site manquante, 409)"
+  },
+  {
+   "tache": "ACAL1651",
+   "scenario": "S6-1",
+   "attendu": "réglages vides : modifier puis « Enregistrer » : aucune requête 4xx/5xx, aucune erreur console ; Résultats : « Il manque une chose… » (mode météo)",
+   "vu": "calepinage 2029, champ cal-pan-longueur (toit) +1 puis remis ; requêtes 4xx/5xx : aucune ; console : aucune ; Résultats : « Il manque ceci pour que la simulation parte seule :  » ; « météo » dit true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "REGLAGES",
+   "scenario": "remise",
+   "attendu": "Réglages simulation relus = valeur d’avant (base)",
+   "vu": "égal true ; 15 clés",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ETAT",
+   "scenario": "remise",
+   "attendu": "calepinage 2027 recalculé complet",
+   "vu": "done ; complete true ; p50 6925.5",
+   "verdict": "PASS",
+   "raison": ""
+  }
+ ]
+}

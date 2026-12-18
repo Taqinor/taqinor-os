@@ -812,6 +812,35 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
   });
 
+  // ACAL1340 — la carte de chaleur elle-même est peinte à la palette ACTIVE : bleu → or à l'atelier, rouge → vert sur le site public.
+  it('ACAL1340 — la couleur d’un module peinte sur la carte suit la palette posée au démarrage (atelier ≠ site)', async () => {
+    const teinteDuModule = async (palette: 'atelier' | 'site') => {
+      choisirPaletteAcces(palette);
+      document.body.innerHTML = '';
+      const ctx = {
+        areas: [], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+        obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 1, widthM: 1, heightM: 0.1 }], // loin et bas : plein soleil
+        batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+        centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+        layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } },
+      } as unknown as Ctx;
+      const teintes: unknown[] = [];
+      const ui = createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+      await ui.avecCarteDAcces(async () => 'png');
+      return (teintes[0] as (i: number) => { r: number; g: number; b: number })(0);
+    };
+    try {
+      const atelier = await teinteDuModule('atelier');
+      const site = await teinteDuModule('site');
+      // L'accès réel du module est le même sous les deux palettes : on le retrouve sur la rampe atelier, puis on exige la rampe du site au même accès.
+      const proche = (c: { r: number; g: number; b: number }, d: { r: number; g: number; b: number }) => Math.abs(c.r - d.r) + Math.abs(c.g - d.g) + Math.abs(c.b - d.b) < 1e-6;
+      const acces = Array.from({ length: 1001 }, (_, i) => i / 1000).find((a) => proche(couleurAccesActive(a, 'atelier'), atelier));
+      expect(acces, 'la couleur peinte à l’atelier est un point de la rampe atelier').toBeDefined();
+      expect(proche(site, solarAccessColorRGB(acces!)), 'sur le site public : la rampe rouge → vert au même accès').toBe(true);
+      expect(proche(atelier, site)).toBe(false);
+    } finally { choisirPaletteAcces('site'); }
+  });
+
   // ACAL726 — la vraie carte (ici `applyHeatmap`) est ÉTEINTE après la capture : le dernier appel est `null`. Mutant : `setHeatmap(on)` → `setHeatmap(true)`.
   it('ACAL726 — après la capture, la carte de chaleur est remise éteinte (applyHeatmap(null)), à chaque capture', async () => {
     document.body.innerHTML = '';
@@ -1128,6 +1157,36 @@ describe('ACAL1921 — garde : le boot d’un document relit le seuil d’accès
       expect(champ.value).toBe('98');
     } finally { semerOptimisationDepuisDocument({}); }
   });
+
+  // ACAL1921 — le chemin ENTIER : saisir 98, enregistrer (document : 0,98), rouvrir ⇒ le champ relit 98.
+  it('98 saisi puis enregistré : le document porte 0,98 ; rouvert, le champ lit 98', async () => {
+    const { semerOptimisationDepuisDocument, ecrireOptimisationDansDocument } = await import('./optimisationDocument');
+    const html = '<input id="rp9-seuil-acces"><p id="rp9-seuil-acces-erreur"></p><p id="rp9-seuil-acces-note"></p>';
+    const monter = () => {
+      document.body.innerHTML = html;
+      const ctx = {
+        areas: [], activeAreaId: '', vertices: [], closed: false, obstacles: [], batiments: [], shadeObstructions: [],
+        environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+      } as unknown as Ctx;
+      const map = new Proxy({}, { get: () => () => undefined }) as never;
+      const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+      return { ui, champ: document.getElementById('rp9-seuil-acces') as HTMLInputElement };
+    };
+    try {
+      semerOptimisationDepuisDocument({});
+      const { champ } = monter();
+      champ.value = '98';
+      champ.dispatchEvent(new Event('change'));
+      const document1: Record<string, unknown> = {};
+      ecrireOptimisationDansDocument(document1);
+      expect((document1.optimisation as { seuilAccesSolaire: number }).seuilAccesSolaire).toBe(0.98);
+      semerOptimisationDepuisDocument({}); // l'atelier est fermé
+      semerOptimisationDepuisDocument(document1); // … puis rouvert sur le document enregistré
+      const rouvert = monter();
+      rouvert.ui.rafraichirOmbres();
+      expect(rouvert.champ.value).toBe('98');
+    } finally { semerOptimisationDepuisDocument({}); }
+  });
 });
 
 // ACAL504 — la hauteur du bâtiment saisie SANS provenance est refusée sous le champ ET dans la barre d'état.
@@ -1315,6 +1374,40 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(ctx.shadeObstructions).toHaveLength(0);
     expect(ctx.shadeFactors).toEqual(matriceOmbrageDesSources(ctx, 6).factors);
     expect(ctx.shadeAnnualFactor).toBeLessThan(1);
+  });
+
+  // ACAL717 — la courbe « direct perdu » de la vraie `createShadingUi` : expert seulement, rien tracé sans source d'ombre,
+  // recalculée au mois de la date choisie.
+  it('ACAL717 — courbe « direct perdu » : masquée hors expert, « aucune ombre saisie » sans source, tracée puis recalculée au changement de saison', () => {
+    document.body.innerHTML = '<div id="rp9-sun-controls"></div>';
+    const ctx = ctxPan(cheminee(0, 0.5));
+    Object.assign(ctx, { layoutPlan: { grid: { panels: rangee(4).map((p) => ({ cx: p.x, cy: p.y })), kwc: 2.5 } }, layoutOptimalCount: 5, sunDay: 355 });
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    const hote = () => document.getElementById('rp9-direct-perdu') as HTMLElement;
+    document.body.dataset.modeExpert = '0';
+    ui.refreshHeatmap();
+    expect(hote().hidden, 'niveau guidé : la courbe est cachée').toBe(true);
+    expect(hote().innerHTML).toBe('');
+
+    document.body.dataset.modeExpert = '1';
+    ui.refreshHeatmap();
+    expect(hote().hidden).toBe(false);
+    expect(hote().querySelector('svg polyline'), 'une source d’ombre : la courbe est tracée').not.toBeNull();
+    const hiver = hote().textContent;
+    expect(hiver).toContain('décembre');
+    ctx.sunDay = 172; // saison d'été : la courbe est recalculée pour juin
+    ui.refreshHeatmap();
+    expect(hote().textContent).toContain('juin');
+    expect(hote().textContent).not.toBe(hiver);
+
+    ctx.obstacles.length = 0;
+    ctx.shadeObstructions.length = 0;
+    ui.refreshHeatmap();
+    expect(hote().textContent).toBe('Direct perdu : aucune ombre saisie.');
+    expect(hote().querySelector('polyline')).toBeNull();
+    delete document.body.dataset.modeExpert;
   });
 
   // ACAL1620 — T2-F2-RESU-b-006 : le calepinage rouvert (obstacle 3 × 3 × 8 m, accès enregistré, AUCUNE ombre tracée) disait

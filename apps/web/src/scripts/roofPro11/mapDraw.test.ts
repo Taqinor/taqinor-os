@@ -710,6 +710,22 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
       expect(f).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
   });
+
+  // ACAL506 (lot 34) — un seul nombre, ou une adresse, garde le comportement d'avant : la recherche d'adresse part au
+  // géocodeur (`limit=5`) et aucune ligne « Coordonnées collées » n'est proposée.
+  it('ACAL506 — un seul nombre ou une adresse part au géocodeur, sans ligne « Coordonnées collées »', async () => {
+    for (const texte of ['33.5731', 'rue de la Paix 12']) {
+      const { draw } = monter();
+      const f = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca', center: [-7.6, 33.6] }] }) });
+      vi.stubGlobal('fetch', f);
+      try {
+        await draw.geocode(texte);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(f.mock.calls.some((c) => String(c[0]).includes('limit=5'))).toBe(true);
+        expect(lignes().some((l) => String(l).startsWith('Coordonnées collées'))).toBe(false);
+      } finally { vi.unstubAllGlobals(); }
+    }
+  });
 });
 
 // R2-09 / R3-03 — la barre d'aides au tracé (« Angles droits »…) ne recouvre jamais la carte : quand « Terminer le tracé » flotte
@@ -929,5 +945,38 @@ describe('ACAL1828 — observateur de thème', () => {
       vi.unstubAllGlobals();
       document.documentElement.classList.remove('dark');
     }
+  });
+
+  // ACAL1828 — le fond IMPORTÉ posé alors que l'atelier est déjà sombre naît assombri (−15 % de saturation, −6 % de luminosité).
+  it('thème sombre : le plan importé pose sa couche avec la saturation et la luminosité de la maquette v2 ; en clair, sans', () => {
+    const couchesPosees: { paint: Record<string, number> }[] = [];
+    const map = {
+      ...methodesCarteInertes(),
+      getSource: () => undefined,
+      addSource: vi.fn(),
+      addLayer: (spec: { paint: Record<string, number> }) => { couchesPosees.push(spec); },
+      once: vi.fn(),
+      getZoom: () => 19,
+      getCenter: () => ({ lng: -7.62, lat: 33.58 }),
+      getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
+    };
+    const ctx = {
+      opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: true },
+      vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58],
+    } as unknown as Ctx;
+    const coins: [number, number][] = [[-7.63, 33.59], [-7.61, 33.59], [-7.61, 33.57], [-7.63, 33.57]];
+    const fond = { kind: 'plan' as const, attachmentId: 512, opacite: 0.6 };
+    try {
+      const draw = createMapDraw(ctx, { map: map as never, setStatus: vi.fn(), updateAreaReadout: vi.fn() });
+      document.documentElement.classList.add('dark');
+      expect(draw.setFond(fond, { url: 'https://exemple/plan.png', coinsPlan: coins }).ok).toBe(true);
+      document.documentElement.classList.remove('dark');
+      expect(draw.setFond(fond, { url: 'https://exemple/plan.png', coinsPlan: coins }).ok).toBe(true);
+    } finally {
+      document.documentElement.classList.remove('dark');
+    }
+    expect(couchesPosees).toHaveLength(2);
+    expect(couchesPosees[0].paint).toMatchObject({ 'raster-saturation': -0.15, 'raster-brightness-max': 0.94 });
+    expect(couchesPosees[1].paint).not.toHaveProperty('raster-saturation');
   });
 });
