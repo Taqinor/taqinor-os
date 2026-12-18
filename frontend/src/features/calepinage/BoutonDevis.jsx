@@ -936,22 +936,7 @@ function BoutonDevisCalepinageRendu({
         phraseServie === MESSAGE_DEVIS_SIGNE
           ? <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{phraseServie}</p> : null
       ) : devisAJour ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1" data-testid="cal-devis-a-jour">
-          <p className="text-sm font-semibold text-foreground" role="status">
-            {devisLie.reference ? `Devis à jour · ${devisLie.reference}` : 'Devis à jour'}
-          </p>
-          {/* La carte « Devis … créé » porte déjà « Ouvrir le devis » : un seul lien à l'écran. */}
-          {!retour?.devisId && (
-            <Link to={`/ventes/devis/${devisLie.id}`} data-testid="cal-ouvrir-devis"
-              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-primary-text underline">
-              Ouvrir le devis
-            </Link>
-          )}
-          <button type="button" onClick={() => apercevoir()} disabled={desactive} data-testid="cal-resynchroniser-devis"
-            className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground underline disabled:cursor-not-allowed disabled:opacity-60">
-            Resynchroniser le devis
-          </button>
-        </div>
+        <EtatDevisAJour devis={devisLie} onResynchroniser={() => apercevoir()} desactive={desactive} />
       ) : devisLie ? (
         <button
           type="button"
@@ -1255,6 +1240,27 @@ function BoutonDevisCalepinageRendu({
           {refusDeRevision}
         </div>
       )}
+    </div>
+  )
+}
+
+/** R41-23 — « Devis à jour » : UN rendu pour le haut (BarreProjet, suffixe `-haut`) et le bas (ici) — coche + libellé,
+    « Ouvrir le devis » toujours là, « Resynchroniser le devis » en lien discret. Les deux bandes ne peuvent plus diverger. */
+export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suffixe = '' }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
+      <span className="cal-etat-ok" role="status">
+        <Icone nom="coche" taille={16} epaisseur={2.2} />
+        {devis.reference ? `Devis à jour · ${devis.reference}` : 'Devis à jour'}
+      </span>
+      <Link to={`/ventes/devis/${devis.id}`} data-testid={`cal-ouvrir-devis${suffixe}`}
+        className="inline-flex min-h-11 items-center font-semibold underline">
+        Ouvrir le devis
+      </Link>
+      <button type="button" onClick={onResynchroniser} disabled={desactive} data-testid={`cal-resynchroniser-devis${suffixe}`}
+        className="inline-flex min-h-11 items-center text-muted-foreground underline disabled:cursor-not-allowed disabled:opacity-60">
+        Resynchroniser le devis
+      </button>
     </div>
   )
 }
