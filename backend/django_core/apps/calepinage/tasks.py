@@ -525,11 +525,13 @@ def _simulee_avant_la_conception(calepinage, relance, etat):
     la relance range une conception complète qui change ce que la simulation en lit (consommation,
     matériel — une conception jusque-là refusée, par exemple), la simulation rangée est périmée dès
     son écriture. Vrai alors : la tâche relance UNE seconde fois, la pose est simulée avec la
-    conception qu'elle vient de ranger (un seul appui sur « Simuler » suffit)."""
+    conception qu'elle vient de ranger (un seul appui sur « Simuler » suffit). ACAL2109 — que CETTE
+    relance ait écrit ou non : la version rangée pendant elle par la relance qu'une désignation a
+    mise en file change la lecture tout autant ; seule la simulation périmée en décide."""
     from .services.comparaison import simulation_perimee_du_calepinage
     from .services.devis_retenu import lecture_de_liste
 
-    if (getattr(relance, 'refus', None) or not getattr(relance, 'ecrite', False)
+    if (getattr(relance, 'refus', None)
             or etat.get('refus_pose') is not None or etat.get('manquants_pose')
             or _refus_du_moteur(relance) is not None):
         return False
