@@ -1671,6 +1671,25 @@ class EndpointRapportEnBaseTest(BaseApiCalepinage):
         self.assertIn('data-section="pompage"', page)
         self.assertIn('HMT saisie (m)</th><td class="valeur">61,5', page)
 
+    def test_acal1928_la_route_resultat_sert_les_pertes_manquantes_en_mots(self):
+        """ACAL1928 : ``GET resultat/`` (la lecture des onglets Pertes et
+        Production) nomme en mots les postes manquants et le réglage à saisir ;
+        aucun code de poste ni chemin pointé ne sort de la route."""
+        incomplet = resultat()
+        incomplet['production']['total'].update({
+            'complete': False, 'socle_manquant': ['salissure', 'lid', 'ohmique_dc'],
+            'performance_ratio_motif': ('Réglages à saisir : electrique_societe.'
+                                        'seuil_bas_dc_ac')})
+        with mock.patch('apps.calepinage.views.electrique.resultat_calepinage',
+                        return_value=incomplet):
+            reponse = self.api.get(f'{url_detail(self.calepinage.pk)}resultat/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        total = reponse.data['production']['total']
+        self.assertEqual(total['socle_manquant'], [
+            'Salissure', 'LID (première exposition)', 'Pertes ohmiques DC'])
+        self.assertNotIn('electrique_societe.', total['performance_ratio_motif'])
+        self.assertNotIn('seuil_bas_dc_ac', total['performance_ratio_motif'])
+
     def test_la_langue_demandee_est_servie(self):
         _reponse, rendu = self._get(self.calepinage, suite='?langue=en')
         self.assertIn('<html lang="en"', rendu.call_args.kwargs['html'])

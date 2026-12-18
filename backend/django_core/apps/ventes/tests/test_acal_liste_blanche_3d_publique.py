@@ -231,6 +231,19 @@ class ListeBlanche3DPublique(TestCase):
         calepinage.save(update_fields=['etat_conception'])
         self.assertTrue(self._charge_publique()['roof_layout']['zones'])
 
+    def test_acal1008_vue_publique_brouillon_rapide_sans_parametres_site(self):
+        """ACAL1008 — la page publique d'un brouillon « rapide » ne reçoit pas l'annexe
+        ``parametres_site`` (motif journalisé) ; le même calepinage vérifié la reçoit."""
+        calepinage = self._calepinage('rapide')
+        with self.assertLogs('apps.ventes.calepinage_options', level='INFO') as journal:
+            charge = self._charge_publique()
+        self.assertNotIn('parametres_site', charge)
+        self.assertTrue(any('parametres_site omis' in m and 'conception rapide non vérifiée' in m
+                            for m in journal.output), journal.output)
+        calepinage.etat_conception = 'complet'
+        calepinage.save(update_fields=['etat_conception'])
+        self.assertIn('parametres_site', self._charge_publique())
+
     def test_ancien_devis_inchange(self):
         self.devis.roof_layout = {'version': 2, 'zones': []}
         self.devis.save(update_fields=['roof_layout'])
