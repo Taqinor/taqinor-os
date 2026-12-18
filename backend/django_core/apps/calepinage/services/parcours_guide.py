@@ -175,7 +175,33 @@ def _valeurs_du_controle(c):
     return []
 
 
-def _lignes_des_controles(controles):
+def _pire(gravite, etat):
+    return 'bloquant' if 'bloquant' in (gravite, etat) else gravite
+
+
+def _absorber(c, message, valeurs, sans_fiche):
+    """R42-11 (rejeu 7) — le rôle SANS fiche dont la ligne absorbe le contrôle ``c`` (``None`` : il garde la sienne),
+    et ce qui lui reste à dire : ``(role, message, valeurs)``. « Non désigné » qui ne dit QUE l'absence de fiche, ou
+    les valeurs d'un matériel sans fiche (le ratio : toujours celui de la conception), rejoignent sa ligne."""
+    if c['code'] == 'materiel_designe' and not valeurs:
+        phrases = {d['avertissement']: role for role, d in sans_fiche.items()}
+        parties = str(message).split(' ; ')
+        restes = [p for p in parties if p not in phrases]
+        if restes:
+            return None, ' ; '.join(restes), valeurs
+        return phrases[parties[0]], message, valeurs
+    role, gardees = None, []
+    for fiche, nom in valeurs:
+        d = sans_fiche.get(_ROLE_DE_LA_FICHE[fiche])
+        if d and (c['code'] == 'ratio_dc_ac' or d['pose_meme']):
+            d['valeurs'][nom] = None
+            role = role or _ROLE_DE_LA_FICHE[fiche]
+        else:
+            gardees.append((fiche, nom))
+    return (role, message, gardees) if role else (None, message, valeurs)
+
+
+def _lignes_des_controles(controles, sans_fiche=None):
     """ACAL1539 — une ligne ``manque`` par PHRASE des contrôles électriques à régler, ``nombre`` = contrôles qui la
     servent : le MÊME compte que la pastille de « Prêt à envoyer ? ». Avec les ``[(code_fiche, nom)]`` qu'ils demandent.
 
@@ -185,13 +211,21 @@ def _lignes_des_controles(controles):
     R42-11 (reste a) — deux contrôles qui disent la même phrase font UNE ligne : la cible du premier, la pire gravité.
     La phrase sans norme (``norme.MOTIF_SANS_NORME``, servie par le dossier, les câbles et la terre) se règle là
     qu'elle nomme, le choix de la norme des réglages de la société (``MOTIFS``) : aucun onglet de l'atelier ne la
-    porte (``VerdictElectrique.jsx``)."""
+    porte (``VerdictElectrique.jsx``).
+
+    R42-11 (rejeu 7) — un contrôle absorbé par la ligne d'un matériel SANS fiche (``_absorber``) y compte."""
     lignes, demandees = {}, []
     for c in controles:
         if c['etat'] not in ('bloquant', 'a_regler'):
             continue
         code, message = c['code'], _message_du_controle(c)
         valeurs = _valeurs_du_controle(c)
+        role, message, valeurs = _absorber(c, message, valeurs, sans_fiche or {})
+        if role:
+            demandees += valeurs
+            sans_fiche[role]['nombre'] += 1
+            sans_fiche[role]['gravite'] = _pire(sans_fiche[role]['gravite'], c['etat'])
+            continue
         if valeurs:
             par_fiche = {}
             for fiche, nom in valeurs:
@@ -232,14 +266,22 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
     from .ombrage_chaines import motif_ombres_non_mesurees
 
     ombres = motif_ombres_non_mesurees(layout) if layout is not None else None
+    materiel = materiel or {}
+    sans_fiche = _materiel_sans_fiche(materiel)
+    phrases = {d['avertissement'] for d in sans_fiche.values()}
     groupes, nommees = {}, set()
     for brut in avertissements or ():
         message = str(brut or '').strip()
-        if not message:
+        if not message or message in phrases:  # R42-11 (rejeu 7) — dite par la ligne du matériel sans fiche
             continue
         de_fiche = _lignes_de_fiche(message)
         if de_fiche:  # R41-24 — une ligne par valeur de fiche, nommée
             for code, nom, texte in de_fiche:
+                d = sans_fiche.get(_ROLE_DE_LA_FICHE[code])
+                nomme = _MODELE_NOMME.search(texte)
+                if d and d['pose_meme'] and (not nomme or nomme.group(1) == d['designation']):
+                    d['valeurs'][nom] = None
+                    continue
                 nommees.add((code, nom.lower()))
                 cle = (code, _CIBLE_FICHE[1], _CIBLE_FICHE[2], texte)
                 if cle in groupes:
@@ -268,21 +310,48 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
     if any(cle[0] == 'simulation_perimee' for cle in groupes):
         for cle in [cle for cle in groupes if cle[0] == 'production_non_simulee']:
             del groupes[cle]
-    lignes, demandees = _lignes_des_controles(controles_electriques or ())
+    lignes, demandees = _lignes_des_controles(controles_electriques or (), sans_fiche)
     # R42-11 — chaque valeur qu'un contrôle demande et qu'aucun avertissement ne nomme : SA ligne de fiche, une fois
     # (la ligne « Fiche … à compléter » de l'écran les liste toutes, sous le nom du catalogue).
     for code, nom in demandees:
         if (code, nom.lower()) not in nommees:
             nommees.add((code, nom.lower()))
             groupes[(code, nom)] = _ligne_de_fiche(code, '%s %s' % (_capitale(nom), _DE[code]))
-    lignes += list(groupes.values())
-    _vers_la_fiche(lignes, materiel or {})
+    lignes += [_ligne_sans_fiche(role, d) for role, d in sans_fiche.items()] + list(groupes.values())
+    _vers_la_fiche(lignes, materiel)
     return lignes
 
 
 #: R42-11 (reste c) — le rôle du matériel dont une ligne de fiche nomme une valeur.
 _ROLE_DE_LA_FICHE = {'fiche_panneau': 'module', 'fiche_onduleur': 'onduleur'}
 _MODELE_NOMME = re.compile(r' « ([^»]+) »')
+_SUJET_SANS_FICHE = {'module': 'Le panneau', 'onduleur': 'L’onduleur'}
+
+
+def _materiel_sans_fiche(materiel):
+    """R42-11 (rejeu 7) — le produit de la conception refusé faute de fiche technique, par rôle
+    (``equipements.materiel_de_la_conception`` : ``sans_fiche``, un produit de la société du calepinage). Ses valeurs
+    viennent du calcul quand le produit posé est le même, ou aucun (``pose_meme``)."""
+    produits = materiel.get('produits') or {}
+    return {role: {'produit_id': d['produit_id'], 'designation': d.get('designation') or '',
+                   'avertissement': d.get('avertissement'), 'pose_meme': produits.get(role) in (None, d['produit_id']),
+                   'valeurs': {}, 'nombre': 0, 'gravite': 'a_regler'}
+            for role, d in (materiel.get('sans_fiche') or {}).items() if role in _FICHE and d.get('produit_id')}
+
+
+def _ligne_sans_fiche(role, d):
+    """R42-11 (rejeu 7) — UNE ligne pour un matériel sans fiche : il la dit, nomme chaque valeur une fois et mène à LA
+    fiche du produit au catalogue (là où la fiche se crée, typée d'après son rôle de devis). Elle compte les
+    contrôles qu'elle absorbe (le compte de la pastille) ; aucun : une ligne à titre d'information."""
+    modele = ' « %s »' % d['designation'] if d['designation'] else ''
+    valeurs = ' : %s' % ', '.join(d['valeurs']) if d['valeurs'] else ''
+    cible = {'onglet': 'materiel-electrique', 'champ': '', 'produit_id': d['produit_id']}
+    if d['designation']:
+        cible['produit_nom'] = d['designation']
+    etape, gravite, nombre = ('electrique', d['gravite'], d['nombre']) if d['nombre'] else ('resultats', 'info', 1)
+    return {'code': _FICHE[role][0], 'message': "%s%s n'a pas encore de fiche technique — à compléter dans le "
+                                                "catalogue%s" % (_SUJET_SANS_FICHE[role], modele, valeurs),
+            'etape': etape, 'cible': cible, 'gravite': gravite, 'nombre': nombre}
 
 
 def _vers_la_fiche(lignes, materiel):
@@ -295,6 +364,8 @@ def _vers_la_fiche(lignes, materiel):
     produits, noms = materiel.get('produits') or {}, materiel.get('designations') or {}
     for ligne in lignes:
         role = _ROLE_DE_LA_FICHE.get(ligne['code'])
+        if 'produit_id' in ligne['cible']:  # R42-11 (rejeu 7) — le produit sans fiche, déjà le sien
+            continue
         produit = produits.get(role) if role else None
         nomme = _MODELE_NOMME.search(str(ligne['message']))
         if not produit or (nomme and nomme.group(1) != noms.get(role)):
@@ -369,6 +440,15 @@ def etat_du_parcours(calepinage):
         # aucun calcul de plus ; un pompage n'en lit aucun.
         if not pompage:
             materiel.update(_rapport(lu)[2] or {})
+        absents = materiel.get('absents') or ()
+        if absents:
+            # R42-11 (rejeu 7) — le produit que la conception retient SANS fiche n'est pas servi par le rapport (le
+            # module posé sert en attendant) : sa ligne mène à SA fiche. Lu seulement quand son absence est dite.
+            from .equipements import materiel_de_la_conception
+
+            materiel['sans_fiche'] = {
+                role: d for role, d in (materiel_de_la_conception(lu).get('sans_fiche') or {}).items()
+                if d.get('avertissement') in absents}
         return []
 
     controles = agreger(calepinage, (controles_electriques, controle_compatibilite,
