@@ -448,8 +448,12 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
               + 'pour relancer le calcul, puis cliquez sur « Actualiser ».'
             : 'Calcul en cours — cette page se met à jour toute seule.'}
           {' '}
-          <button type="button" className="cal-pan-lien" onClick={servi.facture.actualiser}
-            data-testid="cal-panneaux-actualiser-conception">Actualiser</button>
+          {/* Lot 42 (maquette v2 : aucun « Actualiser ») — tant que la page relit seule, le bouton ferait doublon : il
+              n'apparaît qu'une fois la relecture automatique arrêtée, là où la phrase dit de cliquer dessus. */}
+          {servi.facture.calculAbandonne && (
+            <button type="button" className="cal-pan-lien" onClick={servi.facture.actualiser}
+              data-testid="cal-panneaux-actualiser-conception">Actualiser</button>
+          )}
           {servi.facture.calculAbandonne && servi.leadId && (
             <>{' '}<Link to={`/crm/leads/${servi.leadId}`} className="cal-pan-lien">Ouvrir la fiche du lead</Link></>
           )}
@@ -506,7 +510,7 @@ function raisonSansRetrait(etat, lectureSeule) {
 function RetirerUnPanneau({ etat, lectureSeule, g }) {
   const raison = raisonSansRetrait(etat, lectureSeule)
   return (
-    <div className="cal-pan-section">
+    <div>
       <BoutonMarine disabled={!!raison} title={raison ?? undefined} data-testid="cal-panneaux-retirer-un"
         onClick={() => g.retirerUnPanneau(etat.figures.panneaux)}>
         Retirer un panneau
@@ -518,9 +522,20 @@ function RetirerUnPanneau({ etat, lectureSeule, g }) {
 
 /** ACAL1728 (reprise d'ACAL869) — « Personnaliser la disposition » en Guidé : l'alignement des rangées, Annuler et
     Rétablir, chacun RENVOYÉ au vrai contrôle du script (`#rp9-alignement-select`, `#rp9-layout-undo` / `-redo` par les
-    gestes de la barre de carte, `EtapeToit.helpers.js::GESTES`) ; leur état est LU sur ces contrôles, jamais supposé. */
-function PersonnaliserDisposition({ lectureSeule, rafraichir }) {
+    gestes de la barre de carte, `EtapeToit.helpers.js::GESTES`) ; leur état est LU sur ces contrôles, jamais supposé.
+    Lot 42 (maquette v2 : ni ces six contrôles ni « Retirer un panneau ») — UN seul contrôle, le titre repliable : le
+    contenu, « Retirer un panneau » compris (T4-X7-012), n'est monté qu'ouvert (deux gestes, clavier compris). */
+function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g }) {
   const [, relire] = useState(0)
+  const [ouvert, setOuvert] = useState(false)
+  const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
+  if (!ouvert) {
+    return (
+      <details className="cal-pan-section" data-testid="cal-panneaux-disposition" open={false}>
+        <summary className="cal-pan-titre" onClick={basculer}>Personnaliser la disposition</summary>
+      </details>
+    )
+  }
   const liste = document.getElementById('rp9-alignement-select')
   const modes = liste ? Array.from(liste.options).map((o) => ({ valeur: o.value, libelle: sansParenthese(o.textContent) })) : []
   const outils = lireOutils(document)
@@ -532,8 +547,8 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir }) {
     champ.dispatchEvent(new Event('change', { bubbles: true }))
   }
   return (
-    <details className="cal-pan-section" data-testid="cal-panneaux-disposition">
-      <summary className="cal-pan-titre">Personnaliser la disposition</summary>
+    <details className="cal-pan-section" data-testid="cal-panneaux-disposition" open>
+      <summary className="cal-pan-titre" onClick={basculer}>Personnaliser la disposition</summary>
       {modes.length > 0 && (
         <Segmente libelle="Alignement des rangées" options={modes} valeur={liste.value}
           onChange={(v) => { if (!lectureSeule) geste(() => aligner(v))() }} />
@@ -542,6 +557,7 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir }) {
         <BoutonMarine disabled={lectureSeule || !outils.annuler} onClick={geste(() => GESTES.annuler(document))}>Annuler</BoutonMarine>
         <BoutonMarine disabled={lectureSeule || !outils.retablir} onClick={geste(() => GESTES.retablir(document))}>Rétablir</BoutonMarine>
       </div>
+      <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
     </details>
   )
 }
@@ -818,12 +834,10 @@ export default function EtapePanneaux({
           </p>
         )}
       </section>
-      <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} />
+      {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
+      <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g} />
       <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`}ombre={etat.ombre} g={g} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
-      {/* Maquette v2 : pas de bouton « Retirer un panneau » sous « Combien de panneaux ? » — il garde sa fonction (T4-X7-012)
-          mais passe en zone secondaire, SOUS « Sens de pose » que le pli de l'écran ne cache plus. */}
-      <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <SurCarte>
         <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}

@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { consigneFermeture, consigneTrace, creerEtatVide, ETAPE_COINS, ETAPE_COINS_TACTILE, ETAPE_LOCALISER, statutCalculPret } from './etatVide';
 import { createMapDraw } from './mapDraw'; // ACAL1808 — le geste « toucher le premier coin » joué sur le vrai tracé
-import { methodesCarteInertes } from './harnaisAtelier';
+import { methodesCarteInertes, rectRing } from './harnaisAtelier';
 import { type Ctx } from './context';
-import { monterFormesToit } from './formesToit';
+import { monterFormesToit, MOTIF_PLAT_REFUSE } from './formesToit';
 
 const MOT_SOURIS = /clic|clique/i;
 
@@ -44,6 +44,46 @@ describe('creerEtatVide — la carte d\'aide lit le pointeur (ACAL1808)', () => 
     expect(doc.getElementById('rp9-etat-vide')!.textContent).toBe(ETAPE_LOCALISER);
     ev.maj(2, false);
     expect(doc.getElementById('rp9-etat-vide')!.textContent).toBe(ETAPE_COINS);
+  });
+});
+
+describe('ACAL2081 — « Plat » répond sur un pan fermé', () => {
+  // Les VRAIES tuiles de la coque : `mettreAPlat` est `setRoofType('flat')` de roof-tool-pro11.ts (le geste « type de toit »).
+  function monterPanFerme(obstacles: number, accepte: boolean) {
+    const doc = monter(false);
+    let type = 'pitched';
+    const decoupes: unknown[] = [];
+    const f = monterFormesToit({
+      ancre: doc.getElementById('ancre'), contour: () => rectRing(12, 8), pente: () => 22, obstacles: () => obstacles,
+      existants: () => [{ id: 'area-1', vertices: rectRing(12, 8), roofType: type }],
+      appliquer: (pans) => void decoupes.push(pans), setStatus: () => {},
+      mettreAPlat: () => { if (accepte) type = 'flat'; return accepte; },
+    });
+    f.rafraichir(); // contour fermé : la tuile du pan en pente rouvert est « 1 pan »
+    const tuile = (forme: string) => doc.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement;
+    return { f, tuile, decoupes, type: () => type };
+  }
+
+  it('un clic passe le pan à plat et allume la puce, même avec un obstacle posé, sans rien découper', () => {
+    for (const obstacles of [0, 1]) {
+      const m = monterPanFerme(obstacles, true);
+      expect(m.tuile('shed').getAttribute('aria-pressed')).toBe('true');
+      m.tuile('flat').click();
+      expect(m.type()).toBe('flat');
+      expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('true');
+      expect(m.tuile('shed').getAttribute('aria-pressed')).toBe('false');
+      expect(m.decoupes).toHaveLength(0); // le pan n'est pas remplacé : contour, obstacles et pose gardés
+      m.f.rafraichir(); // le rendu suivant lit la forme du pan : toujours « Plat »
+      expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('true');
+    }
+  });
+
+  it('pan verrouillé ou existant (le geste refuse) : la puce ne s’allume pas, le pan garde son type', () => {
+    const m = monterPanFerme(0, false);
+    expect(m.f.cliquer('flat')).toEqual({ ok: false, motif: MOTIF_PLAT_REFUSE });
+    expect(m.type()).toBe('pitched');
+    expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('false');
+    expect(m.tuile('shed').getAttribute('aria-pressed')).toBe('true');
   });
 });
 

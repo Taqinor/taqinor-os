@@ -69,7 +69,11 @@ import { fireEvent } from '@testing-library/react'
 import AtelierPanneaux from './AtelierPanneaux'
 import { conceptionAuto, contourLngLat } from './atelier/conceptionAuto'
 import CoqueAtelier from './atelier/coque/CoqueAtelier'
+import BuilderToit from './atelier/BuilderToit'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
+import BoutonDevis, { MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE } from './BoutonDevis'
+import { oublierIssuesDevis } from './atelier/contexteAtelier'
+import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -434,11 +438,14 @@ describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () =>
 describe('ACAL1293 — étape Toit guidée de la coque', () => {
   let style
   beforeEach(() => {
-    style = chargerFeuilles('49-jetons-v2.css', '50-coque-atelier.css')
+    style = chargerFeuilles('49-jetons-v2.css', '50-coque-atelier.css', '51-etape-toit.css', '56-coque-responsive.css')
   })
   afterEach(() => { style.remove(); cleanup(); window.localStorage.clear() })
 
-  // Ce que le constructeur pose dans la scène : la recherche d'adresse, la carte et (toit fermé) « + Ajouter une zone ».
+  // Ce que le constructeur pose : dans la scène, la recherche d'adresse, la carte et, APRÈS la carte, les aides au tracé
+  // (« Angles droits » et son pas, mapDraw.ts) ; dans le groupe Toit du panneau, la rangée « Effacer · + Ajouter une zone
+  // (toit fermé) · tuiles de forme (formesToit.ts, 7 dont « 1 pan ») · Parcelle · Surface » et le bloc #rp9-config.
+  const FORMES = [['flat', 'Plat'], ['shed', '1 pan'], ['gable', '2 pans'], ['hip', '4 pans'], ['l_gable', 'En L'], ['t_gable', 'En T'], ['libre', 'Tracé libre']]
   const rendreCoque = ({ toitFerme = true } = {}) => render(
     <MemoryRouter initialEntries={['/calepinage/1']}>
       <Routes><Route path="/calepinage/:id" element={(
@@ -446,14 +453,58 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
           <>
             <form id="rp9-search"><input id="rp9-address" placeholder="Adresse du client" /><button type="submit">Localiser</button></form>
             <div className="rp9-map-wrap">
-              <button id="rp9-finish" disabled>Terminer le tracé</button>
-              {toitFerme && <button id="rp9-add-area">+ Ajouter une zone</button>}
+              <div className="absolute"><button id="rp9-finish" disabled>Terminer le tracé</button></div>
+            </div>
+            <div id="rp9-trace-chips">
+              <span className="rp9-snap-angle-row"><button type="button" id="rp9-snap-angle" aria-pressed="true">Angles droits</button>
+                <select id="rp9-snap-angle-pas" aria-label="Pas d’angle"><option>90°</option></select></span>
             </div>
           </>
-        )} />
+        )} groupes={{ toit: (
+          <>
+            <div>
+              <button type="button" id="rp9-clear">Effacer</button>
+              <button type="button" id="rp9-add-area" disabled={!toitFerme}>+ Ajouter une zone</button>
+              <div id="rp9-formes-toit" role="group" aria-label="Forme du toit">
+                {FORMES.map(([forme, nom]) => (
+                  <button key={forme} type="button" className="rp9-chip rp9-tuile-forme" data-forme={forme} aria-pressed="false">{nom}</button>))}
+              </div>
+              <button type="button" id="rp9-parcelle">Parcelle</button>
+              <p>Surface : <span id="rp9-area-value">—</span></p>
+            </div>
+            <BuilderToit chipClass="rp9-chip" />
+          </>
+        ) }} />
       )} /></Routes>
     </MemoryRouter>,
   )
+  // Visible au sens de `mesurerPremierEcran` (e2e) sans géométrie (jsdom n'en a pas) : ni `hidden`, ni `display: none`,
+  // ni `visibility: hidden` sur l'élément ou un ancêtre.
+  const estVisible = (el) => {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = getComputedStyle(n)
+      if (n.hidden || cs.display === 'none' || cs.visibility === 'hidden') return false
+    }
+    return true
+  }
+  const SEL = 'button, a[href], input, select, textarea, [role=tab]'
+  const nomDe = (el) => (el.getAttribute('aria-label') || el.textContent || el.labels?.[0]?.textContent || el.title
+    || el.getAttribute('placeholder') || el.value || '')
+    .replace(/\s+/g, ' ').trim()
+  /** Les boîtes du corps du panneau dans l'ordre où l'écran les pose : les `display: contents` sont aplatis, puis tri
+      stable par `order` (ce que fait la colonne flex). */
+  const ordreVisuel = (corps) => {
+    const boites = []
+    const parcourir = (n) => {
+      for (const enfant of n.children) {
+        if (!estVisible(enfant)) continue
+        if (getComputedStyle(enfant).display === 'contents') parcourir(enfant)
+        else boites.push(enfant)
+      }
+    }
+    parcourir(corps)
+    return boites.map((b, i) => [Number(getComputedStyle(b).order) || 0, i, b]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , b]) => b)
+  }
 
   it('étape Toit guidée : 4 blocs dans l’ordre, adresse absente, bouton de pied', async () => {
     rendreCoque()
@@ -469,6 +520,56 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     // Expert rouvre l'adresse (et le formulaire de pente du constructeur).
     fireEvent.click(within(screen.getByTestId('cal-barre-projet')).getByRole('button', { name: 'Expert' }))
     await waitFor(() => expect(document.getElementById('rp9-address')).toBeVisible())
+  }, 30_000)
+
+  // Les contrôles du panneau de Main.dc.html (maquette v2), dans l'ordre : six tuiles, Longueur (12,4) et Largeur (8,6),
+  // Confirmer, Je ne la connais pas, + Ajouter, Poser les panneaux → (12). Le réel les nomme ainsi, un pour un.
+  const PANNEAU_MAQUETTE = ['Plat', '2 pans', '4 pans', 'En L', 'En T', 'Tracé libre', 'Longueur', 'Largeur', 'Confirmer',
+    'Je ne la connais pas', '+ Ajouter', 'Poser les panneaux']
+
+  it('ACAL1293 — panneau : Forme, ses six tuiles, Dimensions, Pente, Obstacles, pied ; contrôles visibles = ceux de la maquette ; angles droits masqués', async () => {
+    rendreCoque()
+    const pied = await screen.findByTestId('cal-action-etape-suivante', {}, { timeout: 15_000 })
+    // Ce que le script écrit une fois un toit fermé : #rp9-config ouvert, la pente lue et sa mention « à confirmer ».
+    document.getElementById('rp9-config').hidden = false
+    document.getElementById('rp9-pitch-value').textContent = '30°'
+    const note = document.createElement('p') // posée par le script (hypotheses.ts), pas par BuilderToit
+    note.id = 'rp9-pitch-note'
+    note.textContent = 'Pente supposée : à confirmer'
+    document.getElementById('rp9-config').append(note)
+    const panneau = screen.getByTestId('cal-panneau-etape')
+    await waitFor(() => expect(within(panneau).getByRole('button', { name: 'Confirmer' })).toBeInTheDocument(), { timeout: 15_000 })
+    // Tête (« Étape 1 sur 5 », « Le toit »), corps, pied : dans cet ordre.
+    expect([...panneau.querySelectorAll('.cal-panneau-etape-rang, .cal-panneau-etape-titre, .cal-panneau-etape-corps, .cal-panneau-etape-pied')]
+      .map((n) => n.className)).toEqual(['cal-panneau-etape-rang', 'cal-panneau-etape-titre', 'cal-panneau-etape-corps', 'cal-panneau-etape-pied'])
+    expect(panneau.querySelector('.cal-panneau-etape-rang')).toHaveTextContent('Étape 1 sur 5')
+    expect(panneau.querySelector('.cal-panneau-etape-titre')).toHaveTextContent('Le toit')
+    expect(pied.closest('.cal-panneau-etape-pied')).not.toBeNull()
+    expect(pied).toHaveTextContent('Poser les panneaux')
+    // Corps : les tuiles du script se posent sous « Forme », avant « Dimensions » (colonne flex, `order`).
+    const etiquette = (b) => (b.id === 'rp9-formes-toit' ? 'tuiles' : b.querySelector('h2')?.textContent ?? b.outerHTML.slice(0, 60))
+    const boites = ordreVisuel(panneau.querySelector('.cal-panneau-etape-corps')).filter((b) => b.textContent.trim())
+    expect(boites.map(etiquette)).toEqual(['Forme', 'tuiles', 'Dimensions', 'Pente et orientation', 'Obstacles'])
+    // Contrôles visibles du panneau, dans l'ordre de l'écran (tête, corps, pied) : exactement ceux de la maquette, aucun
+    // de plus (≤ 12). « 1 pan », Effacer, + Ajouter une zone, Parcelle et le formulaire du constructeur n'y sont pas.
+    const dans = (b) => (b.matches(SEL) ? [b] : [...b.querySelectorAll(SEL)])
+    const visibles = [
+      ...dans(panneau.querySelector('.cal-panneau-etape-tete')),
+      ...ordreVisuel(panneau.querySelector('.cal-panneau-etape-corps')).flatMap(dans),
+      ...dans(panneau.querySelector('.cal-panneau-etape-pied')),
+    ].filter(estVisible).map(nomDe)
+    expect(visibles).toEqual(PANNEAU_MAQUETTE)
+    expect([...panneau.querySelectorAll(SEL)].filter(estVisible)).toHaveLength(PANNEAU_MAQUETTE.length)
+    // Ni champ d'adresse ni rangée d'angles droits en Guidé : montés (ids inchangés), jamais à l'écran.
+    for (const id of ['rp9-address', 'rp9-snap-angle', 'rp9-snap-angle-pas']) {
+      expect(document.getElementById(id), id).toBeInTheDocument()
+      expect(estVisible(document.getElementById(id)), id).toBe(false)
+    }
+    // Expert les rend, avec le formulaire de pente du constructeur.
+    fireEvent.click(within(screen.getByTestId('cal-barre-projet')).getByRole('button', { name: 'Expert' }))
+    await waitFor(() => expect(estVisible(document.getElementById('rp9-address'))).toBe(true))
+    for (const id of ['rp9-snap-angle', 'rp9-snap-angle-pas']) expect(estVisible(document.getElementById(id)), id).toBe(true)
+    expect(estVisible(document.querySelector('[data-rooftype="pitched"]'))).toBe(true)
   }, 30_000)
 
   it('ACAL1410 — sans toit, l’adresse reste à l’écran en Guidé (pour localiser le toit)', async () => {
@@ -512,4 +613,50 @@ describe('ACAL1807 — le tiroir réduit du téléphone garde la poignée, la po
     expect(panneau.querySelector('.cal-panneau-etape-corps').matches(cache.selectorText)).toBe(true)
     for (const el of [poignee, rang, titre, bouton]) expect(el.closest(cache.selectorText), el.outerHTML.slice(0, 60)).toBeNull()
   }, 60_000)
+})
+
+/* R42-10 / R42-13 (rejeu 6) — « Générer le devis » refusé par le serveur (500) : jamais le HTML ni le corps brut, jamais
+   « non enregistrée » quand l'enregistrement a RÉUSSI ; une phrase et « Réessayer » (la même demande). Le 409 et la coupure
+   réseau gardent leur phrase. (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
+describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () => {
+  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const generer = async (refus) => {
+    calepinageApi.calepinages.genererDevis.mockRejectedValue(refus)
+    const enregistrerAvant = vi.fn(async () => true)
+    render(<MemoryRouter><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE} enregistrerAvant={enregistrerAvant} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(enregistrerAvant).toHaveBeenCalled())
+    return screen.findByTestId('cal-devis-refus', {}, { timeout: 5000 })
+  }
+  beforeEach(() => { oublierIssuesDevis(); mocks.hasPermission.mockReturnValue(true) })
+
+  it.each([
+    ['page HTML', '<!doctype html><html><body><h1>Server Error (500)</h1></body></html>'],
+    ['corps JSON', { detail: 'Internal Server Error', trace: 'KeyError' }],
+  ])('500 (%s) : la phrase du devis, « Réessayer » renvoie la même demande', async (_cas, data) => {
+    const boite = await generer({ response: { status: 500, data } })
+    expect(within(boite).getByRole('alert')).toHaveTextContent(MESSAGE_DEVIS_ERREUR_SERVEUR)
+    expect(boite.textContent).not.toMatch(/<|Server Error|Internal|KeyError/)
+    expect(screen.queryByText(MESSAGE_ENREGISTREMENT_ECHOUE)).toBeNull()
+    fireEvent.click(within(boite).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+    const [premier, second] = calepinageApi.calepinages.genererDevis.mock.calls
+    expect(second[1]).toEqual(premier[1])
+  })
+
+  it('coupure réseau : la phrase « non confirmée » reste, sans la phrase d’erreur serveur', async () => {
+    const boite = await generer({ message: 'Network Error' })
+    expect(within(boite).getByRole('alert')).toHaveTextContent(MESSAGE_GENERATION_NON_CONFIRMEE)
+    expect(boite.textContent).not.toContain(MESSAGE_DEVIS_ERREUR_SERVEUR)
+    expect(within(boite).queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('409 : la phrase du serveur, inchangée', async () => {
+    const PHRASE = 'Ce devis est envoyé : il ne change plus.'
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data: { detail: PHRASE } } })
+    render(<MemoryRouter><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE} enregistrerAvant={async () => true} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    expect(await screen.findByText(PHRASE, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText(MESSAGE_DEVIS_ERREUR_SERVEUR)).toBeNull()
+  })
 })

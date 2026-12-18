@@ -10,7 +10,10 @@ import { decisionGesteTiroir } from './gesteTiroir'
    TIROIR (maquette Tablette, et téléphone) — `tiroir` : le même panneau devient le tiroir du bas
    (56-coque-responsive.css) : une poignée qui l'agrandit ou le réduit, puis UNE rangée « titre ·
    contrôle principal (`refControle`, portail `<EnTeteEtape>`) · bouton d'action », les cartes de
-   l'étape dessous. Les mêmes enfants, aux mêmes places de l'arbre : rien n'est remonté au passage. */
+   l'étape dessous. Les mêmes enfants, aux mêmes places de l'arbre : rien n'est remonté au passage.
+   TABLETTE (ACAL2093, maquette v2 Tablette) — hors tiroir, la même poignée (`cal-tiroir-poignee`) se pose sur le BORD
+   GAUCHE du panneau flottant (28 × 64 px, visible à la seule taille tablette : 56-coque-responsive.css) : un toucher
+   replie le panneau (`replie`, tenu par la coque, qui recadre la carte), un second le rouvre. */
 /** ACAL1803 — les cinq traits de progression de la tête d'étape (maquettes v2) : un par étape du parcours, `fait`
     (lu sur `etats` servis par parcours/), `actif` (l'étape affichée), sinon `a-venir`. Décoratif : « Étape N sur 5 »
     dit la même chose en texte. */
@@ -80,13 +83,22 @@ function useGesteTiroir({ tiroir, deplie, onDeplier }) {
 
 export default function PanneauEtape({
   numero = null, total = 5, titre, cache = false, refCorps, refPied, children, pied = null,
-  tiroir = false, deplie = false, onDeplier = null, refControle = null, etats = {},
+  tiroir = false, deplie = false, onDeplier = null, refControle = null, etats = {}, replie = false, onReplier = null,
 }) {
   const geste = useGesteTiroir({ tiroir, deplie, onDeplier })
   return (
     <aside id="rp9-studio-inspecteur" aria-label={titre || 'Étape'} hidden={cache}
       className="cal-panneau-etape" data-testid="cal-panneau-etape"
-      data-tiroir={tiroir ? '1' : undefined} data-deplie={tiroir ? (deplie ? '1' : '0') : undefined}>
+      data-tiroir={tiroir ? '1' : undefined} data-deplie={tiroir ? (deplie ? '1' : '0') : undefined}
+      data-replie={!tiroir && onReplier && replie ? '1' : undefined}>
+      {!tiroir && onReplier && (
+        <button type="button" className="cal-tiroir-poignee" data-bord="gauche" aria-expanded={!replie}
+          aria-label={replie ? "Rouvrir le panneau de l'étape" : "Replier le panneau de l'étape"}
+          onClick={() => onReplier(!replie)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      )}
       {tiroir && (
         <button type="button" className="cal-tiroir-poignee" aria-expanded={deplie}
           aria-label="Agrandir ou réduire le panneau du bas" {...geste.poignee}>

@@ -228,13 +228,15 @@ def _refus_structures(n, mod, inv, temperatures):
             for v in resultat.verdicts if v.statut == STATUT_BLOQUANT]
 
 
-def _annonce_de_l_hypothese(n, verdicts, temperatures):
+def _annonce_de_l_hypothese(n, verdicts, temperatures, de_la_pose=False):
     """Rejeu R59 — ce que le verdict SUPPOSE, dit avant sa première raison.
 
     Le balayage juge un nombre de panneaux plausible pour l'onduleur, à des
     températures de dimensionnement : ce n'est pas une pose relue. La phrase
     le dit, avec les chiffres réellement jugés (compte, chaînes, longueur,
-    froid, chaleur), pour qu'aucun refus ne passe pour celui d'un toit."""
+    froid, chaleur), pour qu'aucun refus ne passe pour celui d'un toit.
+    ``de_la_pose`` (ACAL2095) : le compte EST celui de la pose du calepinage, seules
+    les chaînes sont recalculées pour cet onduleur — la phrase le dit."""
     from core.electrique.types import fr
 
     def compte(nombre, singulier, pluriel):
@@ -247,14 +249,16 @@ def _annonce_de_l_hypothese(n, verdicts, temperatures):
                                         compte(longueur, 'panneau', 'panneaux'))
     parties.append('%s °C par grand froid' % fr(temperatures['cold_temp_c'], 1))
     parties.append('%s °C par forte chaleur' % fr(temperatures['hot_temp_c'], 1))
+    if de_la_pose:
+        return 'nombre de panneaux de la pose, chaînes recalculées pour cet onduleur (%s)' % ', '.join(parties)
     return 'configuration supposée, aucune pose relue (%s)' % ', '.join(parties)
 
 
-def _raisons_annoncees(raisons, n, verdicts, temperatures):
+def _raisons_annoncees(raisons, n, verdicts, temperatures, de_la_pose=False):
     """Les raisons d'un verdict de balayage, la première précédée de son hypothèse."""
     raisons = list(raisons or [])
     if raisons:
-        raisons[0] = '%s — %s' % (_annonce_de_l_hypothese(n, verdicts, temperatures), raisons[0])
+        raisons[0] = '%s — %s' % (_annonce_de_l_hypothese(n, verdicts, temperatures, de_la_pose), raisons[0])
     return raisons
 
 
@@ -344,7 +348,7 @@ def froid_du_lead(lead, devis=None):
         'lon': getattr(lead, 'gps_lng', None)}))
 
 
-def verdict_panneau_onduleur(panneau, onduleur, froid=None):
+def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None):
     """PVCOMPAT — ce panneau et cet onduleur vont-ils ensemble ?
 
     On balaie les champs PV dont le ratio DC/AC reste plausible pour l'onduleur
@@ -361,7 +365,11 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
     servent au bilan d'installabilité (composition proposée). Ne lève jamais.
     ``froid`` (ADEV156) : le froid du SITE borne les chaînes et ``detail`` le
     dit ; ``None`` (catalogue sans site) ⇒ −5 °C, verdict inchangé.
+    ``nb_panneaux`` (ACAL2095) : le compte RÉEL d'une pose complète — seul ce
+    compte est jugé (aucun balayage), et le refus dit que ce sont les panneaux
+    de la pose câblés pour cet onduleur.
     """
+    de_la_pose = bool(nb_panneaux)
     manquantes_module = module_specs_manquantes(panneau)
     if manquantes_module:
         return _inconnu(manquantes_module,
@@ -395,7 +403,7 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
 
     meilleur_reserve = None
     meilleur_bloque = None
-    for n in _comptes_plausibles(pmax_wc, ac_kw):
+    for n in ([int(nb_panneaux)] if de_la_pose else _comptes_plausibles(pmax_wc, ac_kw)):
         verdicts = verdicts_chaines(n, module=mod, inverter=inv,
                                     **temperatures)
         ecart = _distance_au_ratio_cible(n, pmax_wc, ac_kw)
@@ -419,7 +427,7 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
     if meilleur_reserve is not None:
         _, n, verdicts = meilleur_reserve
         return _verdict(
-            STATUT_RESERVE, _raisons_annoncees(verdicts['alertes'], n, verdicts, temperatures),
+            STATUT_RESERVE, _raisons_annoncees(verdicts['alertes'], n, verdicts, temperatures, de_la_pose),
             nb_panneaux=n,
             nb_chaines=verdicts['nb_chaines'],
             longueur_chaine=verdicts['longueur_chaine'],
@@ -428,7 +436,7 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
     if meilleur_bloque is not None:
         _, n, verdicts = meilleur_bloque
         return _verdict(
-            STATUT_INCOMPATIBLE, _raisons_annoncees(verdicts['bloquants'], n, verdicts, temperatures),
+            STATUT_INCOMPATIBLE, _raisons_annoncees(verdicts['bloquants'], n, verdicts, temperatures, de_la_pose),
             nb_panneaux=None, nb_chaines=None, longueur_chaine=None, detail='',
             refus=_refus_structures(n, mod, inv, temperatures))
 
@@ -512,7 +520,7 @@ def _v_txt(volts):
         f = float(volts)
     except (TypeError, ValueError):
         return str(volts)
-    return str(int(f)) if f == int(f) else ('%g' % f)
+    return str(int(f)) if f == int(f) else ('%g' % f).replace('.', ',')
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -798,7 +806,7 @@ def avertissement_panneau_onduleur(panneau, onduleur, verdict):
     entete = ('Couple %s / %s %s'
               % (getattr(panneau, 'nom', '') or 'panneau',
                  getattr(onduleur, 'nom', '') or 'onduleur',
-                 'INCOMPATIBLE' if verdict['statut'] == STATUT_INCOMPATIBLE
+                 'incompatible' if verdict['statut'] == STATUT_INCOMPATIBLE
                  else 'à vérifier'))
     raisons = ' ; '.join(verdict.get('raisons') or [])
     return ('%s : %s.' % (entete, raisons)) if raisons else ('%s.' % entete)

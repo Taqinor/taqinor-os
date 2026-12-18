@@ -7916,6 +7916,72 @@ decisions:
     date: "2026-12-18"
     source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 40)"
     taches: []
+  - id: D-ACAL-286
+    question: "Le job « Simuler » dont la conception est refusée : échec, ou job terminé qui porte le refus ?"
+    options:
+      - cle: terminer_et_dire
+        texte: "Le job reste « terminé » et porte le refus de conception (`resultat.conception_refusee`), dit à l'écran"
+      - cle: echec
+        texte: "Le job finit en échec avec le motif du refus"
+    reponse: terminer_et_dire
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    taches: [ACAL2108, ACAL2109]
+  - id: D-ACAL-287
+    question: "Fiche du lead sans type de raccordement : quelle phase compose l'onduleur ?"
+    options:
+      - cle: phase_du_calepinage
+        texte: "La phase saisie dans le calepinage compose l'onduleur ; avec plusieurs calepinages ouverts, le plus récent l'emporte"
+      - cle: aucune_phase
+        texte: "Rien n'est composé tant que la fiche du lead ne dit pas le raccordement"
+    reponse: phase_du_calepinage
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    taches: []
+  - id: D-ACAL-288
+    question: "Brouillon lié à jour : que disent les boutons, alors que la maquette ne montre pas cet état ?"
+    options:
+      - cle: devis_a_jour
+        texte: "Les boutons disent « Devis à jour » et la resynchronisation devient un lien discret"
+      - cle: garder_resynchroniser
+        texte: "Le bouton « Resynchroniser le devis » reste le geste principal"
+    reponse: devis_a_jour
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    taches: [ACAL2102]
+  - id: D-ACAL-289
+    question: "Onduleur nommé par la pose : quelle option de batterie sert-il ?"
+    options:
+      - cle: option_de_sa_famille
+        texte: "L'onduleur nommé sert l'option de sa famille : hybride ⇒ avec batterie, réseau ⇒ sans batterie"
+      - cle: deux_options
+        texte: "Les deux options restent servies quel que soit l'onduleur"
+    reponse: option_de_sa_famille
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    taches: [ACAL2110]
+  - id: D-ACAL-290
+    question: "Carte Soleil au téléphone pendant le tracé : cachée ou montrée ?"
+    options:
+      - cle: cachee
+        texte: "Cachée au téléphone pendant le tracé"
+      - cle: montree
+        texte: "Montrée comme sur ordinateur"
+    reponse: cachee
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    taches: [ACAL2111]
+  - id: D-ACAL-291
+    question: "Les hausses de la base de mesure des specs (Panneaux +8, Électrique +2, contrôles ajoutés fin novembre et absents de la maquette) sont-elles ratifiées ?"
+    options:
+      - cle: non_ratifiees
+        texte: "Non ratifiées : la base ne se relève pas sans décision du fondateur"
+      - cle: ratifiees
+        texte: "Ratifiées : la base relevée devient la référence"
+    reponse: non_ratifiees
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    taches: [ACAL1286]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

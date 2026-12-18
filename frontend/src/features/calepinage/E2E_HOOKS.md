@@ -108,6 +108,8 @@ retiré plus un hook ajouté.
 |---|---|
 | `cal-bouton-devis` | bouton devis. |
 | `cal-devis-conflit` | devis conflit. |
+| `cal-devis-attente-simulation` | « Générer le devis » : phrase d’attente sous le bouton du bas pendant le 409 « simulation en cours » (jusqu’au 201). |
+| `cal-devis-attente-simulation-haut` | coque : la même phrase, sous le bouton du haut. |
 | `cal-devis-refus` | devis refus serveur. |
 | `cal-devis-reviser` | devis réviser. |
 | `cal-devis-variante-manquante` | devis variante manquant. |
@@ -1070,7 +1072,7 @@ retiré plus un hook ajouté.
 | `cal-resultats-pied` | étape Résultats : pied « Année basse… » + bouton de l’étape suivante. |
 | `cal-res-squelette` | étape Résultats : squelette de chargement (deux blocs aux boîtes de la mise en page, `role="status"`). |
 | `cal-calcul-lent` | écran de lecture (Résultats…) dont la réponse dépasse son délai : « Calcul en cours… » en information, jamais « connexion expirée » (ACAL1905). |
-| `cal-reessayer-lecture` | bouton « Réessayer » de cet écran (relance la lecture ; ACAL1905). |
+| `cal-reessayer-lecture` | bouton « Réessayer » de cet écran (relance la lecture ; ACAL1905) ; aussi sous la lecture en échec de Raccordement et des Tronçons, avec la phrase partagée « La simulation n’a pas pu être lue… » (ACAL2075). |
 | `cal-reviser-devis-ecart` | étape Résultats : « Réviser le devis » (devis reçu par le client dont le chiffre diffère de la simulation de la pose ; crée la V2 ; ACAL1755). |
 | `cal-res-minibarres` | étape Résultats : les douze mini-barres mensuelles de la carte héros (production servie ; absentes sans série). |
 | `cal-res-regle-pertes` | étape Résultats : réglette de « Pertes au total » (bande habituelle servie et repère ; absente sans bande servie). |
@@ -1086,7 +1088,7 @@ retiré plus un hook ajouté.
 | `cal-avant-phrase` | étape Résultats avant simulation : phrase d’explication. |
 | `cal-avant-liste` | étape Résultats avant simulation : carte de la liste de ce qui manque. |
 | `cal-avant-ligne` | étape Résultats avant simulation : une ligne manquante (`data-code`). |
-| `cal-avant-aide` | étape Résultats avant simulation : bouton « ? » qui déplie la raison servie. |
+| `cal-avant-aide` | étape Résultats avant simulation : bouton « Voir les valeurs » (`aria-expanded`) qui déplie la liste complète et la raison servie de chaque ligne (lot 41 : plus de « ? » par ligne). |
 | `cal-avant-servi` | étape Résultats avant simulation : raison technique servie, dépliée. |
 | `cal-avant-renseigner` | étape Résultats avant simulation : lien « Renseigner » vers l’étape qui manque. |
 | `cal-docs-controles` | étape Documents : colonne « Prêt à envoyer ? ». |
@@ -1170,6 +1172,12 @@ retiré plus un hook ajouté.
 | `cal-periode-meteo` | bandeau de provenance de la production : phrase servie quand le fichier météo couvre moins de douze mois (mois manquants, geste à faire). |
 | `cal-periode-meteo-resultat` | résultat de production : carte portant cette même phrase servie à la place du résultat incomplet (le serveur ne publie alors aucune production annuelle). |
 | `cal-sur-non-raccordes` | carte « Ce qui est déjà sûr » (`CeQuiEstSur`), montée par le résultat incomplet ET par le résultat avant simulation (`ResultatAvantSimulation.jsx`) : phrase « N panneaux posés ne sont raccordés à aucune chaîne ». N est compté par l’écran dans la table servie `electrique.affectation` (lignes sans chaîne, `ResultatIncomplet.jsx::panneauxHorsChaine`, même garde que son jumeau serveur `chaines.py::bloc_electrique`) ; rien sans table servie, rien quand tout ou rien n’est raccordé. |
+| `cal-devis-a-jour-haut` | R41-8, devis lié à jour — bandeau : état « Devis à jour · réf. » à la place du bouton de devis. |
+| `cal-ouvrir-devis-haut` | R41-8, devis lié à jour — bandeau : lien « Ouvrir le devis ». |
+| `cal-resynchroniser-devis-haut` | R41-8, devis lié à jour — bandeau : « Resynchroniser le devis » en lien discret. |
+| `cal-devis-a-jour` | R41-8, devis lié à jour — bloc du bas : état « Devis à jour · réf. ». |
+| `cal-ouvrir-devis` | R41-8, devis lié à jour — bloc du bas : lien « Ouvrir le devis ». |
+| `cal-conception-refusee` | Lot 41 — simulation terminée, conception refusée par le moteur (`resultat.conception_refusee`) : alerte avec le motif servi et, quand l'écran sait où, le lien vers le champ. |
 
 ## Règle du dépôt : une tâche d'écran cochée d'après une maquette cite sa paire (ACAL1315)
 

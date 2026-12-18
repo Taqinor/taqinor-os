@@ -9,7 +9,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { balayer: vi.fn() }, moteur: { resultat: vi.fn() } },
+  default: { calepinages: { balayer: vi.fn(), get: vi.fn() }, moteur: { resultat: vi.fn() } },
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
@@ -26,7 +26,17 @@ const servir = (res) => {
   })
 }
 
-beforeEach(() => { vi.clearAllMocks() })
+/* Lot 42 (R42-12) — le détail servi (`calepinage_detail.json`) : sans `pans_optimisables` par défaut (ancien
+   serveur, comportement d'avant), avec la clé dans les tests R42-12. */
+const DETAIL = () => exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+const servirDetail = (pans) => {
+  const detail = DETAIL()
+  if (pans === undefined) delete detail.pans_optimisables
+  else detail.pans_optimisables = pans
+  calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
+}
+
+beforeEach(() => { vi.clearAllMocks(); servirDetail(undefined) })
 afterEach(() => { cleanup() })
 
 describe('PanneauOptimiser (ACAL469)', () => {
@@ -196,6 +206,63 @@ describe('PanneauOptimiser (ACAL469)', () => {
     calepinageApi.calepinages.balayer.mockRejectedValue({ response: { data: { pan: ['Pan introuvable dans le document : 9.'] } } })
     render(<PanneauOptimiser calepinageId={7} />)
     fireEvent.click(screen.getByTestId('acal469-lancer'))
-    await waitFor(() => expect(screen.getByTestId('acal469-refus')).toHaveTextContent('pan : Pan introuvable'))
+    // Lot 42 (R42-12) — la phrase du serveur nomme déjà le pan : plus de préfixe brut « pan : ».
+    await waitFor(() => expect(screen.getByTestId('acal469-refus').textContent).toBe('Pan introuvable dans le document : 9.'))
+  })
+})
+
+describe('PanneauOptimiser — les pans servis (R42-12, `pans_optimisables`)', () => {
+  it('le pan est choisi parmi les pans servis : libellé + numéro, le premier optimisable par défaut, posté tel quel', async () => {
+    servirDetail(DETAIL().pans_optimisables)
+    servir(resultat())
+    render(<PanneauOptimiser calepinageId={7} />)
+    const choix = await screen.findByTestId('acal469-pan-choix')
+    expect(calepinageApi.calepinages.get).toHaveBeenCalledTimes(1)
+    const options = within(choix).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['Zone 1 (pan n° 1)', 'Champ au sol 1 (pan n° 2)'])
+    expect(options[0]).toBeDisabled()
+    expect(options[1]).not.toBeDisabled()
+    expect(choix).toHaveValue('2')
+    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    await screen.findByTestId('acal469-optimum')
+    expect(calepinageApi.calepinages.balayer.mock.calls[0][1].pan).toBe(2)
+  })
+
+  it('un pan non optimisable reste listé, désactivé, et son motif se lit sans ouvrir la liste', async () => {
+    servirDetail(DETAIL().pans_optimisables)
+    render(<PanneauOptimiser calepinageId={7} />)
+    const motif = await screen.findByTestId('acal469-pan-motif')
+    expect(motif.textContent).toBe('Zone 1 (pan n° 1) : La pente de ce pan est imposée par le toit : rien à balayer.')
+    expect(screen.getByTestId('acal469-lancer')).not.toBeDisabled()
+    expect(screen.queryByTestId('acal469-aucun-pan')).toBeNull()
+  })
+
+  it('aucun pan optimisable : « Lancer » est désactivé et une phrase le dit AVANT tout clic', async () => {
+    const pans = DETAIL().pans_optimisables.map((p) => ({ ...p, optimisable: false, motif: p.motif ?? 'Ce pan est en façade : son orientation est imposée.' }))
+    servirDetail(pans)
+    render(<PanneauOptimiser calepinageId={7} />)
+    const phrase = await screen.findByTestId('acal469-aucun-pan')
+    expect(phrase).toHaveTextContent('Aucun pan de ce calepinage ne se prête à l’optimisation')
+    const lancer = screen.getByTestId('acal469-lancer')
+    expect(lancer).toBeDisabled()
+    expect(phrase.compareDocumentPosition(lancer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getAllByTestId('acal469-pan-motif')).toHaveLength(2)
+    fireEvent.click(lancer)
+    expect(calepinageApi.calepinages.balayer).not.toHaveBeenCalled()
+  })
+
+  it('document sans pan (liste servie vide) : « Lancer » désactivé, la phrase le dit', async () => {
+    servirDetail([])
+    render(<PanneauOptimiser calepinageId={7} />)
+    expect(await screen.findByTestId('acal469-aucun-pan')).toHaveTextContent('aucun pan')
+    expect(screen.getByTestId('acal469-lancer')).toBeDisabled()
+  })
+
+  it('ancien serveur (clé absente) : le champ « Pan n° » libre d’aujourd’hui, pan 1 par défaut', async () => {
+    render(<PanneauOptimiser calepinageId={7} />)
+    await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalledWith(7))
+    expect(screen.queryByTestId('acal469-pan-choix')).toBeNull()
+    expect(screen.getByLabelText('Pan n°')).toHaveValue(1)
+    expect(screen.getByTestId('acal469-lancer')).not.toBeDisabled()
   })
 })

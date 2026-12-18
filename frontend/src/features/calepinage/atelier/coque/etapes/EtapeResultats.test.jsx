@@ -854,12 +854,12 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
   })
 
-  it('lignes numérotées en clair, comptes fusionnés, cibles conservées, phrase servie derrière le « ? »', async () => {
+  it('lignes numérotées en clair, comptes fusionnés, cibles conservées, phrase servie derrière « Voir les valeurs » (lot 41)', async () => {
     rendreAvec(JAMAIS())
     const lignes = await screen.findAllByTestId('cal-avant-ligne')
     const texte = (n) => n.textContent.replace(/\s+/g, ' ').trim()
     expect(lignes.map((l) => texte(l.querySelector('.cal-resinc-nom')))).toEqual([
-      'Choisir la norme électrique de votre société?', 'Ombrage panneau par panneau?', 'Températures de référence?'])
+      'Choisir la norme électrique de votre société', 'Ombrage panneau par panneau', 'Températures de référence'])
     expect(lignes.map((l) => l.querySelector('.cal-resinc-rang').textContent)).toEqual(['1', '2', '3'])
     // R5B-N5 (rejeu 26/11) — la ligne des ombres menait à `?onglet=production`, l'écran même : « Renseigner » ne faisait
     // rien de visible. Elle ouvre l'étape Panneaux (premier onglet `fiches`), où l'ombre de chaque panneau se calcule.
@@ -869,11 +869,11 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
       'Renseigner', 'Voir les ombres', 'Renseigner'])
     // « Production à calculer — Voir » doublait le bouton « Lancer la simulation » de la carte sombre : retirée de la liste.
     expect(screen.queryByText('Production à calculer')).toBeNull()
-    // La phrase servie est gardée, derrière le « ? » (infobulle + révélée au clic), jamais dans la ligne.
-    const aide = within(lignes[0]).getByTestId('cal-avant-aide')
-    expect(aide).toHaveAttribute('title', expect.stringContaining('NF C 15-100'))
+    // La phrase servie est gardée (infobulle du titre + « Voir les valeurs »), jamais dans la ligne ; lot 41 : plus de « ? ».
+    expect(lignes[0].querySelector('.cal-resinc-nom')).toHaveAttribute('title', expect.stringContaining('NF C 15-100'))
+    expect(within(lignes[0]).queryByRole('button')).toBeNull()
     expect(within(lignes[0]).queryByTestId('cal-avant-servi')).toBeNull()
-    fireEvent.click(aide)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les valeurs' }))
     expect(within(lignes[0]).getByTestId('cal-avant-servi')).toHaveTextContent('OMIS')
   })
 
@@ -896,16 +896,16 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
       { code: 'divers', message: 'longueur de dossier (16 modules par chaîne) : les fiches ne permettent pas de calculer la fenêtre de tension — repli assumé, jamais présenté comme un calcul', etape: 'resultats', gravite: 'info', nombre: 14, cible: { onglet: 'production', champ: '' } },
     ]
     render(<MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque: SERVI_1930 }} /></MemoryRouter>)
-    const lignes = await screen.findAllByTestId('cal-avant-ligne')
-    const titres = lignes.map((l) => l.querySelector('.cal-resinc-nom').textContent.replace('?', '').trim())
-    expect(titres).toEqual([
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir les valeurs' })) // lot 41 : 3 lignes visibles, le reste replié
+    const lignes = screen.getAllByTestId('cal-avant-ligne')
+    expect(lignes.map((l) => l.querySelector('.cal-resinc-nom').textContent.trim())).toEqual([
       'À compléter : le verdict électrique', 'À compléter : le panneau et l’onduleur', 'À compléter : le tracé des câbles',
       'Choisir la norme électrique de votre société', 'À vérifier : 14 valeurs supposées par le calcul'])
-    const visible = lignes.map((l) => [...l.querySelectorAll('.cal-resinc-nom, .cal-resinc-raison')].map((n) => n.textContent).join(' ')).join(' ')
+    const visible = lignes.map((l) => [...l.querySelectorAll('.cal-resinc-nom, .cal-resinc-raison:not([data-testid="cal-avant-servi"])')].map((n) => n.textContent).join(' ')).join(' ')
     expect(visible).not.toMatch(/PAS de chute|repli assumé|jamais présenté|désignez-le dans l'onglet/)
     expect(within(lignes[1]).getByText('Choisissez-les dans « Matériel électrique » (étape Électrique).')).toBeInTheDocument()
     // ACAL1940 — jamais simulé, aucun onduleur désigné : SA ligne porte « Désigner » vers l'étape Électrique ; les autres gardent leur bouton et leur cible servie.
-    expect(lignes.map((l) => within(l).getByTestId('cal-avant-renseigner')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual(['Renseigner → /calepinage/5?onglet=verdict-electrique', 'Désigner → /calepinage/5?onglet=verdict-electrique', 'Renseigner → /calepinage/5?onglet=cheminement-cables', 'Renseigner → /calepinage/5?onglet=decisions-electriques', 'Renseigner → /calepinage/5?onglet=production'])
+    expect(lignes.map((l) => within(l).getByTestId('cal-avant-renseigner')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual(['Ouvrir Verdict électrique → /calepinage/5?onglet=verdict-electrique', 'Désigner → /calepinage/5?onglet=verdict-electrique', 'Ouvrir Cheminement & câbles → /calepinage/5?onglet=cheminement-cables', 'Ouvrir Décisions électriques → /calepinage/5?onglet=decisions-electriques', 'Ouvrir Production → /calepinage/5?onglet=production'])
   })
 
   it('aucun poste à renseigner : la liste le dit au lieu de rester vide', async () => {
@@ -1270,7 +1270,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
 
   // T4-X7-010 — au doigt (tablette), le lien du devis mesurait 114 × 18 : une cible d'au moins 44 px de haut.
   it('T4-X7-010 — au doigt, le lien du devis est une cible de 44 px de haut', async () => {
-    const style = feuilleAuDoigt('src/styles/calepinage/54-etape-resultats.css')
+    const style = feuilleAuDoigt('src/styles/calepinage/56-coque-responsive.css') // ACAL1312 : les `@media` de l'étape y sont
     try {
       rendreAvec({ ...JAMAIS(), production_devis: PROD() })
       const lien = await screen.findByRole('link', { name: PROD().reference })

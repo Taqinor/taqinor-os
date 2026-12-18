@@ -21,6 +21,7 @@ from decimal import Decimal
 import json
 import re
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase, TransactionTestCase
 
@@ -706,6 +707,12 @@ class GenererDevisPortesTest(BaseApiCalepinage):
 
     def setUp(self):
         super().setUp()
+        # ACAL2090 — la simulation avant le devis n'est pas le sujet ici : pose tenue pour simulée
+        # (sans mode météo choisi, la garde refuserait « pose incomplète » avant ces portes).
+        garde = mock.patch('apps.calepinage.services.simulation_auto.lancer_simulation_automatique',
+                           return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []})
+        garde.start()
+        self.addCleanup(garde.stop)
         from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
 
         seed_catalogue(self.company)

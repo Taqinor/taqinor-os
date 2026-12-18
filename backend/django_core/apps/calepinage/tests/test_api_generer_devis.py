@@ -153,6 +153,67 @@ class GenererDevisTest(BaseApiCalepinage):
         self.assertEqual(cree.status_code, 201, cree.data)
         self.assertEqual(cree.data['devis'], devis.pk)
 
+    def test_acal2090_pose_incomplete_refus_nomme_le_manque_et_l_etape(self):
+        """ACAL2090 (D-ACAL-276, reste 1) — pose posée sans onduleur ni mode météo : la génération
+        est refusée (409 ``pose_incomplete``), le refus nomme l'onduleur et l'étape Électrique, le
+        mode météo et les Réglages ; aucun chiffre, aucun devis. Mutant : retirer l'étape ⇒ échec."""
+        from apps.calepinage.services.manquants_simulation import MOTIF_MODE_METEO_ABSENT
+        from apps.calepinage.services.simulation_auto import _ligne_materiel
+
+        manquants = [{'champ': 'parametres.simulation.mode_meteo', 'motif': MOTIF_MODE_METEO_ABSENT,
+                      'cible': {'onglet': 'reglages', 'champ': 'calx69-mode_meteo'}},
+                     _ligne_materiel('materiel.onduleur', "Aucun onduleur n'est désigné pour cette pose : "
+                                     "choisissez l'onduleur.")]
+        lancer = 'apps.calepinage.services.simulation_auto.lancer_simulation_automatique'
+        with mock.patch(lancer, return_value={'etat': 'incomplete', 'job_id': None, 'manquants': manquants}), \
+                mock.patch('apps.ventes.services.validate_composition_for_layout', return_value=[]), \
+                mock.patch('apps.ventes.services.build_devis_from_layout') as construire:
+            refus = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertEqual(refus.data['code'], 'pose_incomplete')
+        self.assertIn("Aucun onduleur n'est désigné pour cette pose : choisissez l'onduleur "
+                      "(à l’étape Électrique).", refus.data['detail'])
+        self.assertIn('mode météo', refus.data['detail'])
+        self.assertIn('(dans les Réglages, section Simulation)', refus.data['detail'])
+        self.assertNotRegex(refus.data['detail'], r'\d')  # jamais un chiffre inventé
+        self.assertEqual(refus.data['manquants'], manquants)
+        construire.assert_not_called()
+
+        # Rien de posé (le manque mène au Toit) : le pré-vol de composition parle, pas cette garde.
+        rien = [{'champ': 'plans', 'motif': 'Aucun pan.', 'cible': {'etape': 'toit', 'onglet': '', 'champ': ''}}]
+        with mock.patch(lancer, return_value={'etat': 'incomplete', 'job_id': None, 'manquants': rien}), \
+                mock.patch('apps.ventes.services.validate_composition_for_layout', return_value=[]), \
+                mock.patch('apps.ventes.services.build_devis_from_layout', return_value=self._devis_neuf()):
+            passe = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertEqual(passe.status_code, 201, passe.data)
+
+    def test_acal2090_appel_d_offres_n_attend_aucune_simulation(self):
+        """ACAL2090 (reste 3) — dossier d'appel d'offres (``par_le_moteur`` faux) : aucune
+        simulation n'est lancée ni attendue, la génération passe. Mutant : garder la garde pour
+        un appel d'offres ⇒ refus ``simulation_en_cours`` sans issue, échec."""
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(appel_offre_id=7)
+        lancer = 'apps.calepinage.services.simulation_auto.lancer_simulation_automatique'
+        with mock.patch(lancer, return_value={'etat': 'lancee', 'job_id': None, 'manquants': []}) as lancee, \
+                mock.patch('apps.ventes.services.validate_composition_for_layout', return_value=[]), \
+                mock.patch('apps.ventes.services.build_devis_from_layout', return_value=self._devis_neuf()):
+            reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertNotEqual(reponse.data.get('code'), 'simulation_en_cours', reponse.data)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        lancee.assert_not_called()
+
+    def test_acal2090_les_refus_de_la_garde_sont_au_contrat(self):
+        """ACAL2090 (reste 2) — ``simulation_en_cours`` et ``pose_incomplete`` figurent au contrat
+        partagé, avec les clés que la garde sert."""
+        import json
+        from pathlib import Path
+
+        contrat = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_publication.json').read_text(encoding='utf-8'))
+        self.assertEqual(contrat['exemple_409_simulation_en_cours']['code'], 'simulation_en_cours')
+        self.assertEqual(set(contrat['exemple_409_simulation_en_cours']), {'detail', 'code', 'champ'})
+        self.assertEqual(contrat['exemple_409_pose_incomplete']['code'], 'pose_incomplete')
+        self.assertEqual(set(contrat['exemple_409_pose_incomplete']), {'detail', 'code', 'champ', 'manquants'})
+
     def test_catalogue_invalide_remonte_le_refus_mot_pour_mot(self):
         motifs = ['Aucun panneau tarifé au catalogue.']
         with mock.patch('apps.ventes.services.validate_composition_for_layout',

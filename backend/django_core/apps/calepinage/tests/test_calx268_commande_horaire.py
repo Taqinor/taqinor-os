@@ -16,11 +16,14 @@ fenêtre reste celle du SURPLUS solaire).
 """
 from __future__ import annotations
 
+import re
 import unittest
 
 from apps.calepinage.services.batterie import (
-    FENETRES_MAX, StrategieInvalide, simuler_batterie, simuler_groupes,
+    FENETRES_MAX, StrategieInvalide, reserve_depuis_appareils,
+    simuler_batterie, simuler_groupes,
 )
+from apps.calepinage.services.batterie_declaration import _refus_du_secours
 
 #: Consommation à plat ; 2 kWh de surplus par heure de 01 h à 06 h.
 CONSO = [1.0] * 24
@@ -254,6 +257,104 @@ class ParGroupeTest(unittest.TestCase):
             ])
         self.assertEqual(refus.exception.champ,
                          'groupes[1].fenetres.charge[1]')
+
+
+#: ACAL2094 — un appareil secouru d'essai (valeurs d'essai).
+FRIGO = {'nom': 'Frigo', 'puissance_continue_kw': 0.2,
+         'puissance_pointe_kw': 0.8, 'quantite': 1}
+CHAMP_CONTINU = 'batterie.appareils[0].puissance_continue_kw'
+
+
+class RefusDuSecoursTest(unittest.TestCase):
+    """ACAL2094 — rejeu du lot 41 : une puissance −1, 0 ou vide ET une durée
+    de coupure vide ; le serveur ne rendait que la durée. Chaque champ fautif
+    a désormais SON refus, rendu avec les autres."""
+
+    def test_puissance_negative_ou_nulle_dit_nombre_positif(self):
+        for valeur in (-1, 0, '-0.5'):
+            with self.subTest(valeur=valeur):
+                refus = _refus_du_secours({'appareils': [dict(
+                    FRIGO, puissance_continue_kw=valeur)],
+                    'duree_secours_h': None})
+                self.assertEqual(list(refus), ['batterie.duree_secours_h',
+                                               CHAMP_CONTINU])
+                motif = refus[CHAMP_CONTINU][0]
+                self.assertIn('« Frigo »', motif)
+                self.assertIn('saisissez un nombre positif', motif)
+                self.assertNotIn('est à saisir', motif)
+
+    def test_puissance_vide_reste_a_saisir(self):
+        for valeur in (None, '', '  '):
+            with self.subTest(valeur=valeur):
+                refus = _refus_du_secours({'appareils': [dict(
+                    FRIGO, puissance_continue_kw=valeur)],
+                    'duree_secours_h': 4})
+                self.assertEqual(list(refus), [CHAMP_CONTINU])
+                self.assertIn('est à saisir', refus[CHAMP_CONTINU][0])
+                self.assertNotIn('positi', refus[CHAMP_CONTINU][0])
+
+    def test_chaque_champ_fautif_a_son_refus(self):
+        refus = _refus_du_secours({
+            'appareils': [dict(FRIGO, puissance_continue_kw=-1,
+                               quantite=None),
+                          dict(FRIGO, puissance_pointe_kw=None),
+                          dict(FRIGO, puissance_pointe_kw=0.1)],
+            'duree_secours_h': 4, 'plafond_effacable_kw': -1,
+            'coupures': {'nombre_par_an': 12, 'duree_h': 0,
+                         'heure_debut': 25}})
+        self.assertEqual(list(refus), [
+            'batterie.coupures.duree_h', 'batterie.coupures.heure_debut',
+            CHAMP_CONTINU, 'batterie.appareils[0].quantite',
+            'batterie.appareils[1].puissance_pointe_kw',
+            'batterie.appareils[2].puissance_pointe_kw',
+            'batterie.plafond_effacable_kw'])
+        self.assertIs(refus['batterie.appareils[2].puissance_pointe_kw'][1],
+                      True)  # pointe sous la continue : règle d'état (409)
+        self.assertIs(refus[CHAMP_CONTINU][1], False)
+        self.assertEqual(_refus_du_secours({'appareils': [dict(FRIGO)],
+                                           'duree_secours_h': 4}), {})
+
+    def test_le_calcul_leve_toujours_le_premier_refus(self):
+        with self.assertRaises(StrategieInvalide) as refus:
+            reserve_depuis_appareils(
+                [dict(FRIGO, puissance_continue_kw=-1)], duree_h=None)
+        self.assertEqual(refus.exception.champ, 'duree_h')
+        self.assertEqual(reserve_depuis_appareils(
+            [dict(FRIGO, quantite=2)], duree_h=4)['energie_kwh'], 1.6)
+
+    def test_le_nom_saisi_dit_partout_l_appareil_sinon_son_numero(self):
+        """R41-27 — le nom saisi dans TOUS les refus de l'appareil ; sans nom, « L’appareil n° 1 »."""
+        for nom, dit in (('Frigo', '« Frigo » : '), ('', 'L’appareil n° 1 : '), ('  ', 'L’appareil n° 1 : ')):
+            with self.subTest(nom=nom):
+                refus = _refus_du_secours({'appareils': [dict(
+                    FRIGO, nom=nom, puissance_continue_kw=-1, puissance_pointe_kw=None, quantite=0)],
+                    'duree_secours_h': 4})
+                self.assertEqual(len(refus), 3)
+                for motif, _etat in refus.values():
+                    self.assertTrue(motif.startswith(dit), motif)
+                self.assertNotIn('Appareil 1', ' '.join(m for m, _ in refus.values()))
+
+    def test_aucune_phrase_de_refus_n_a_de_mot_tout_en_capitales(self):
+        """R41-27 — l'emphase passe par la formulation : ni SAISIE, ni CONTINUE, ni POINTE, ni « ET » en capitales."""
+        phrases = [m for m, _ in _refus_du_secours({
+            'appareils': [dict(FRIGO, puissance_continue_kw=None, puissance_pointe_kw=None, quantite=None)],
+            'duree_secours_h': None, 'reserve_backup_kwh': 3,
+            'fenetres': {'charge': [{'heures': [1, 2]}], 'decharge': [{'heures': [2, 3]}]}}).values()]
+        phrases += [m for m, _ in _refus_du_secours({
+            'appareils': [dict(FRIGO, puissance_pointe_kw=0.1)], 'duree_secours_h': 4}).values()]
+        for fenetres, charge, decharge in (
+                (None, [1], [1]), ({'charge': [{'heures': [1]}], 'decharge': [{'heures': [2]}]}, [1], None)):
+            phrases += [m for m, _ in _refus_du_secours({
+                'fenetres': fenetres, 'heures_charge': charge, 'heures_decharge': decharge}).values()]
+        self.assertGreaterEqual(len(phrases), 6)
+        for phrase in phrases:
+            self.assertIsNone(re.search(r'\b[A-ZÀ-Ý]{2,}\b', phrase), phrase)
+
+    def test_la_puissance_se_dit_comme_le_champ_de_l_ecran(self):
+        refus = _refus_du_secours({'appareils': [dict(FRIGO, puissance_continue_kw=None, puissance_pointe_kw=None)],
+                                   'duree_secours_h': 4})
+        self.assertIn('la puissance en marche (kW)', refus[CHAMP_CONTINU][0])
+        self.assertIn('la puissance au démarrage', refus['batterie.appareils[0].puissance_pointe_kw'][0])
 
 
 if __name__ == '__main__':  # pragma: no cover

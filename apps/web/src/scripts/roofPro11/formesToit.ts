@@ -33,6 +33,9 @@ export const MOTIF_TRACE_LIBRE = {
   ferme: 'Tracé libre : le contour reste tel que tracé — glissez un coin pour le déplacer.',
 } as const;
 
+/** ACAL2081 — le verdict rendu quand le pan refuse de passer à plat (la phrase lue à l'écran est celle du pan, dite par l'outil). */
+export const MOTIF_PLAT_REFUSE = 'Forme du toit : ce pan garde son type de toit.';
+
 export type VerdictForme = { ok: true; pans: AreaRecord[] } | { ok: false; motif: string };
 
 /** Ce que la déduction de forme lit d'un pan (un `AreaRecord` convient). */
@@ -167,6 +170,8 @@ export interface FormesToitDeps {
   obstacles: () => number;
   /** Remplace le pan actif par les pans découpés (charge le premier, rafraîchit la liste). */
   appliquer: (pans: AreaRecord[]) => void;
+  /** ACAL2081 — « Plat » sur un pan fermé : le geste « type de toit » de l'outil (`setRoofType('flat')`), `false` s'il est refusé. */
+  mettreAPlat?: () => boolean;
   setStatus: (msg: string) => void;
 }
 
@@ -194,6 +199,14 @@ export function monterFormesToit(deps: FormesToitDeps): {
       const motif = `Forme « ${libelle} » choisie : saisissez la longueur et la largeur puis « Créer le toit » — il sera découpé dans cette forme.`;
       deps.setStatus(motif);
       return { ok: false, motif };
+    }
+    // ACAL2081 — « Plat » ne découpe rien : sur un pan fermé c'est son type de toit qui change (contour, obstacles et pose
+    // gardés ; un pan verrouillé ou existant refuse en se nommant). La découpe refusait dès qu'un obstacle était posé.
+    if (forme === 'flat' && deps.mettreAPlat) {
+      if (!deps.mettreAPlat()) return { ok: false, motif: MOTIF_PLAT_REFUSE };
+      choisie = forme;
+      marquer();
+      return { ok: true, pans: [] };
     }
     const verdict: VerdictForme =
       deps.obstacles() > 0

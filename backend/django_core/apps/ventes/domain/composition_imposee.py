@@ -293,39 +293,40 @@ def _refuser_modes(imposes, *, target_kwc, scenario, lead):
             'le générateur.' % marche, field='type_installation')
     if not imposes.get('nb_panneaux'):
         raise AutoDevisError(
-            'Composition imposée : indiquez le nombre de panneaux '
-            '(nb_panneaux).', field='nb_panneaux')
+            'Composition imposée : indiquez le nombre de panneaux.',
+            field='nb_panneaux')
     if not 1 <= int(imposes['nb_panneaux']) <= NB_PANNEAUX_MAX:
         # Borne de ``DevisAutoRequest`` ; le dry-run (``devis/composition/``)
         # publie une borne plus large et passe aussi par ici.
         raise AutoDevisError(
-            'Composition imposée : %d panneaux au plus (nb_panneaux).'
+            'Composition imposée : %d panneaux au plus.'
             % NB_PANNEAUX_MAX, field='nb_panneaux')
     if target_kwc not in (None, ''):
         raise AutoDevisError(
-            'Composition imposée : la puissance cible (target_kwc) ne se '
+            'Composition imposée : la puissance cible ne se '
             'combine pas avec un nombre de panneaux imposé.', field='target_kwc')
     if scenario == 'les_deux':
         raise AutoDevisError(
             'Composition imposée : une seule option (avec ou sans batterie), '
-            'jamais « les_deux ».', field='scenario')
+            'pas les deux à la fois.', field='scenario')
     if scenario not in ('', 'avec', 'sans'):
-        raise AutoDevisError('Scénario inconnu « %s » — attendu : sans, avec.'
-                             % scenario, field='scenario')
+        raise AutoDevisError(
+            'Scénario inconnu « %s » — attendu : sans batterie ou avec '
+            'batterie.' % scenario, field='scenario')
     if imposes.get('onduleur_produit_id') and (
             imposes.get('onduleur_kw') or imposes.get('onduleur_phase')):
         raise AutoDevisError(
-            "Onduleur : donnez soit son produit (onduleur_produit_id), soit sa "
-            'puissance et sa phase (onduleur_kw, onduleur_phase), pas les deux.',
+            "Onduleur : donnez soit son produit du catalogue, soit sa "
+            'puissance et sa phase, pas les deux.',
             field='onduleur_produit_id')
     if imposes.get('onduleur_phase') and not imposes.get('onduleur_kw'):
         raise AutoDevisError(
-            "Onduleur : la phase (onduleur_phase) s'accompagne de sa puissance "
-            '(onduleur_kw).', field='onduleur_kw')
+            "Onduleur : la phase s'accompagne de la puissance de l'onduleur.",
+            field='onduleur_kw')
     if imposes.get('batterie_produit_id') and imposes.get('batterie_kwh'):
         raise AutoDevisError(
-            'Batterie : donnez soit son produit (batterie_produit_id), soit sa '
-            'capacité (batterie_kwh), pas les deux.', field='batterie_produit_id')
+            'Batterie : donnez soit une batterie du catalogue, soit sa '
+            'capacité, pas les deux.', field='batterie_produit_id')
     batterie = bool(imposes.get('batterie_produit_id') or imposes.get('batterie_kwh'))
     if batterie and scenario == 'sans':
         raise AutoDevisError(
@@ -356,8 +357,9 @@ def _onduleur(imposes, entrees, *, company, famille, hors_reseau,
                 % entree.produit.nom, field='onduleur_produit_id')
         if not hors_reseau and entree.famille != famille:
             raise AutoDevisError(
-                ('« %s » est un onduleur hybride : indiquez la batterie '
-                 '(batterie_kwh ou batterie_produit_id) ou le scénario « avec ».'
+                ('« %s » est un onduleur hybride : indiquez la '
+                 'capacité de la batterie ou une batterie du catalogue, ou '
+                 'choisissez le scénario avec batterie.'
                  if entree.famille == rc.FAMILLE_HYBRIDE else
                  "« %s » est un onduleur réseau : il ne porte pas de batterie. "
                  'Choisissez un onduleur hybride.') % entree.produit.nom,
@@ -388,7 +390,7 @@ def _onduleur(imposes, entrees, *, company, famille, hors_reseau,
         _alerter(alertes, 'raccordement_suppose', (
             'Raccordement non renseigné sur le lead : onduleur triphasé '
             "« %s » retenu — vérifiez que le client a bien le triphasé "
-            '(champ raccordement).' % entree.produit.nom), 'raccordement')
+            '(raccordement du lead).' % entree.produit.nom), 'raccordement')
     if entree.phase == rc.PHASE_MONO and phase_lead == rc.PHASE_TRI:
         _alerter(alertes, 'raccordement', (
             'Raccordement triphasé déclaré : onduleur monophasé « %s » imposé '
@@ -471,11 +473,15 @@ def _refuser_marques_manquantes(lignes, imposition):
 
 
 def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
-                      alertes):
+                      alertes, juge_de_la_pose=None):
     """La composition À BLANC (sans écriture) de l'imposition : le couple
     panneau/onduleur et la fenêtre de la batterie sont jugés sur les produits
     RÉELLEMENT composés — jamais un remplacement silencieux. ADEV156 : le
-    couple est jugé au froid du site du lead (D-ACAL-80), comme le devis."""
+    couple est jugé au froid du site du lead (D-ACAL-80), comme le devis.
+    ACAL2095 — ``juge_de_la_pose(panneau_id, onduleur_id)`` (pose complète du
+    calepinage) rend les refus bloquants des chaînes RÉELLES de la pose : il
+    remplace alors le câblage supposé ; ``None`` (autre onduleur que celui de la
+    pose) ⇒ le couple composé est jugé sur le compte RÉEL de la pose."""
     from apps.ventes.compatibilites import (
         STATUT_INCOMPATIBLE, avertissement_panneau_onduleur, froid_du_lead,
         verdict_panneau_onduleur)
@@ -506,7 +512,14 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
         if r in par_role), None)
     batterie = par_role.get('batterie')
     if panneau is not None and onduleur is not None:
-        verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid)
+        refus = juge_de_la_pose(panneau.pk, onduleur.pk) if juge_de_la_pose else None
+        if refus is not None:
+            verdict = {'statut': STATUT_INCOMPATIBLE if refus else '', 'raisons': refus}
+        else:
+            # Pose complète sous un AUTRE onduleur que celui composé : ses chaînes ne valent pas
+            # pour lui, mais son compte de panneaux est réel — jamais un compte supposé.
+            verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid,
+                                               **({'nb_panneaux': nb} if juge_de_la_pose else {}))
         if verdict['statut'] == STATUT_INCOMPATIBLE:
             raise AutoDevisError(
                 avertissement_panneau_onduleur(panneau, onduleur, verdict)
@@ -536,7 +549,8 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
 
 
 def preparer_imposition(*, company, lead, imposes, scenario=None,
-                        target_kwc=None, user=None, hors_reseau=False):
+                        target_kwc=None, user=None, hors_reseau=False,
+                        juge_de_la_pose=None):
     """Résout et contrôle une composition imposée SANS rien écrire : rend
     ``(Imposition, alertes, phase du lead, hors réseau)``. Partagée par la
     création (:func:`build_devis_auto_impose`) et le dry-run
@@ -546,7 +560,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
     from django.utils import timezone
 
     from apps.ventes.domain import resolution_catalogue as rc
-    from apps.ventes.domain.taille import phase_et_isolement_du_lead
+    from apps.ventes.domain.taille import phase_et_isolement_pour_composer
 
     alertes = []
     demande = (scenario or '').strip().lower()
@@ -555,13 +569,13 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
     if lead is not None and not marche:
         _alerter(alertes, 'type_installation_suppose', (
             "Type d'installation non renseigné sur le lead : résidentiel "
-            'supposé (champ type_installation).'), 'type_installation')
+            "supposé (type d'installation du lead)."), 'type_installation')
     if lead is not None:
-        phase_lead, hors_reseau = phase_et_isolement_du_lead(lead)
+        phase_lead, hors_reseau = phase_et_isolement_pour_composer(lead)
     else:
         phase_lead, hors_reseau = None, bool(hors_reseau)
     raccordement = (getattr(lead, 'raccordement', '') or '').strip().lower()
-    raccordement_vide = lead is not None and raccordement in ('', 'inconnu')
+    raccordement_vide = lead is not None and raccordement in ('', 'inconnu') and not phase_lead
     batterie_demandee = bool(imposes.get('batterie_produit_id')
                              or imposes.get('batterie_kwh'))
     avec = batterie_demandee or demande == 'avec' or hors_reseau
@@ -628,7 +642,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
         })
     _controle_a_blanc(company, lead=lead, imposition=imposition,
                       hors_reseau=hors_reseau, phase_lead=phase_lead,
-                      alertes=alertes)
+                      alertes=alertes, juge_de_la_pose=juge_de_la_pose)
     return imposition, alertes, phase_lead, hors_reseau
 
 

@@ -275,4 +275,14 @@ describe('CheminementCables (CALX229)', () => {
     fireEvent.click(screen.getByTestId('acal641-enregistrer'))
     expect(await screen.findByTestId('acal641-erreur-z1')).toHaveTextContent('motif de parcours inconnu')
   })
+
+  // ACAL2075 — une lecture en panne (hors 404) : la phrase PARTAGÉE nomme la simulation et le geste, jamais une erreur
+  // générique, et « Réessayer » relance la lecture.
+  it('ACAL2075 — lecture en panne : « La simulation n’a pas pu être lue… » et « Réessayer » relit les tronçons', async () => {
+    calepinageApi.calepinages.troncons.mockRejectedValue(new Error('boum'))
+    rendre()
+    expect((await screen.findByTestId('calx229-erreur')).textContent).toBe('La simulation n’a pas pu être lue : vérifiez la connexion puis réessayez.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.troncons).toHaveBeenCalledTimes(2))
+  })
 })

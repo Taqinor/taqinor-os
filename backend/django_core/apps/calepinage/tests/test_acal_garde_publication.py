@@ -41,6 +41,12 @@ class Garde(BaseApiCalepinage):
 
     def setUp(self):
         super().setUp()
+        # ACAL2090 — la simulation avant le devis n'est pas le sujet ici : pose tenue pour simulée
+        # (sans mode météo choisi, la garde refuserait « pose incomplète » avant ces portes).
+        garde = mock.patch('apps.calepinage.services.simulation_auto.lancer_simulation_automatique',
+                           return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []})
+        garde.start()
+        self.addCleanup(garde.stop)
         from .test_acal_cible_lead import ranger_conception
 
         # ACAL922 — leads DIMENSIONNÉS : « Générer » ne pose pas la question.
@@ -117,6 +123,20 @@ class Garde(BaseApiCalepinage):
         construire.assert_not_called()
         self.calepinage.refresh_from_db()
         self.assertIsNone(self.calepinage.devis_id)
+
+    def test_lot42_le_refus_dit_le_bloquant_en_mots_de_metier(self):
+        """Lot 42 — le refus de « Générer le devis » redit le dépassement de courant sans sigle (ni
+        « Isc », ni « MPPT », ni capitales) : l'entrée, le courant des panneaux, ce qu'accepte l'entrée,
+        et quoi faire. Le code du bloquant ne change pas."""
+        reponse, _construire = self._generer(self.api, self.calepinage)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        libelle = next(b['libelle'] for b in reponse.data['electrique']['bloquants'] if b['code'] == CODE_ISC)
+        self.assertEqual(libelle, (
+            "Entrée n° 1 de l'onduleur : le courant de court-circuit des panneaux (18,2 A) dépasse ce "
+            "qu'accepte cette entrée (10,0 A). Réduisez le nombre de chaînes sur cette entrée ou choisissez "
+            "un onduleur aux entrées plus larges."))
+        for sigle in ('Isc', 'MPPT', 'hors spécification'):
+            self.assertNotIn(sigle, libelle)
 
     def test_sync_refuse(self):
         devis = self._devis()

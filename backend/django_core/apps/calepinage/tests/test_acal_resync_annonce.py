@@ -9,6 +9,7 @@ Run :
 """
 import copy
 from decimal import Decimal
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -705,8 +706,11 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(inconnue.status_code, 200, inconnue.data)
         self.assertTrue(str(inconnue.data['refus']).startswith('Cochez au moins une surface'), inconnue.data)
         champ = self.api.get(f'{base}apercu-devis/', {'surfaces': 's1'})
-        genere = self.api.post(f'{base}generer-devis/', {'surfaces_chiffrees': ['s1'], 'creer_autre_devis': True},
-                               format='json')
+        # ACAL2090 — la simulation avant le devis n'est pas le sujet ici : pose tenue pour simulée.
+        with mock.patch('apps.calepinage.services.simulation_auto.lancer_simulation_automatique',
+                        return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []}):
+            genere = self.api.post(f'{base}generer-devis/',
+                                   {'surfaces_chiffrees': ['s1'], 'creer_autre_devis': True}, format='json')
         self.assertEqual(genere.status_code, 201, genere.data)
         lignes = [li.designation for li in Devis.objects.get(pk=genere.data['devis']).lignes.all()]
         self.assertIn(champ.data['options'][0]['onduleur'], lignes)

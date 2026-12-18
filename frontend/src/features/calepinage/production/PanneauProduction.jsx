@@ -7,7 +7,6 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
-import { publierRefus } from './refusPublie'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
   libelleBouton, cibleDuManque, etatCalcul, lienReglage, refusDepuisErreur, refusRenvoieAuxReglages,
@@ -29,10 +28,14 @@ import {
   kwh, kwhParKwc, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
+import {
+  champOuRegler, conceptionRefuseeDeLEchec, conceptionRefuseeDuJob, conceptionRefuseeServie, publierConceptionRefusee, publierRefus,
+  useConceptionRefusee,
+} from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
-import { estDelaiDepasse, MESSAGE_CALCUL_LENT } from '../delaiReseau'
+import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
 import useExpertParUrl from './useExpertParUrl'
 import CarteFluxEnergie from './CarteFluxEnergie'
@@ -135,6 +138,29 @@ function LienHorsReglages({ calepinageId, champ, cible = null }) {
   )
 }
 
+/* Lot 41 — la simulation a RÉUSSI mais le moteur refuse la conception (`resultat.conception_refusee` du job, publié par
+   le bouton de calcul) : une ALERTE près du résultat (pas une panne), la phrase servie telle quelle et, quand l'écran sait
+   où se règle le champ, le lien qui y mène. Jamais la clé du champ ni un numéro. Rien sans refus. */
+// R42-1 (préparation) — `donnees` : le résultat déjà lu par l'écran ; sa clé servie `conception_refusee` (présente, même
+// `null`) gagne sur l'état publié en mémoire après un job ; absente, la mémoire seule (comportement d'avant).
+export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', donnees = null }) {
+  const enMemoire = useConceptionRefusee(calepinageId)
+  const servie = conceptionRefuseeServie(donnees)
+  const refus = servie === undefined ? enMemoire : servie
+  if (!refus) return null
+  const champLien = champOuRegler(refus.champ)
+  return (
+    <div role="status" data-testid="cal-conception-refusee"
+      className={`flex items-start gap-2 rounded-md border border-warning/40 p-3 text-sm ${variante === 'carte' ? 'bg-card' : 'bg-warning/10'}`}>
+      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+      <span>
+        {refus.motif}
+        {champLien && <LienHorsReglages calepinageId={calepinageId} champ={champLien} />}
+      </span>
+    </div>
+  )
+}
+
 export const MOTIF_POSE_NON_ENREGISTREE = (
   'Les modifications du calepinage ne sont pas enregistrées : la simulation lit la version enregistrée. '
   + 'Cliquez sur « Enregistrer le calepinage », puis relancez la simulation.')
@@ -150,12 +176,17 @@ export function BoutonCalculer({
   // remplissage automatique (`useSuiviJob`).
   const suiviJob = useSuiviJob({
     intervalleMs,
-    surIssue: (issue) => {
+    surIssue: (issue, suivi) => {
       if (issue.etat === 'succes') {
+        // Lot 41 — terminé ne veut pas dire « conception acceptée » : le refus servi est publié avant la relecture.
+        publierConceptionRefusee(calepinageId, conceptionRefuseeDuJob(suivi))
         // Le résultat est RELU du serveur (aucun calcul ni recopie ici).
         onTermine?.()
       } else {
-        setRefus(issue.refus)
+        // R42 D2 — un échec qui refuse la conception (simulation périmée) : la même alerte que le refus d'un job réussi.
+        const conception = conceptionRefuseeDeLEchec(issue.refus)
+        if (conception) publierConceptionRefusee(calepinageId, conception)
+        else setRefus(issue.refus)
       }
     },
     surInterruption: () => setRefus({ champ: '', motif: 'Le suivi du calcul de fond a été interrompu.' }),
@@ -192,6 +223,7 @@ export function BoutonCalculer({
   const lancer = (forcerDemande = false) => {
     if (!calepinageId) return
     setRefus(null)
+    publierConceptionRefusee(calepinageId, null) // la simulation suivante dira le sien, ou aucun
     // Rien à ranger : la simulation part au clic même (aucune attente ajoutée).
     if (!aRanger()) { simuler(forcerDemande); return }
     rangerLaPose().then((range) => {
@@ -286,6 +318,8 @@ export function BoutonCalculer({
             )}
         </div>
       )}
+
+      <AlerteConceptionRefusee calepinageId={calepinageId} variante={variante} donnees={data} />
 
       {refus && refus.manquants?.length > 1 ? (
         <div className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}
@@ -515,8 +549,9 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
 
   const { data: donneesEcran, loading, error, refetch } = useResource(
     () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
-    // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer »), pas « Production indisponible ».
-    { select: (r) => r.data, errorMessage: (e) => (estDelaiDepasse(e) ? MESSAGE_CALCUL_LENT : 'Production indisponible.') },
+    // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer ») ; ACAL2075 — sinon la phrase partagée
+    // qui nomme la simulation et le geste (`messageLectureSimulation`).
+    { select: (r) => r.data, errorMessage: messageLectureSimulation },
   )
   // ACAL698 — « Voir les sources » ouvre le <details> « Réglages utilisés ».
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)

@@ -15,6 +15,7 @@ import { reglagesPublies } from '../../../production/LigneValeursPubliees.helper
 import PiedResultats from '../../../production/PiedResultats'
 import { PiedEtape } from '../emplacements'
 import ResultatAvantSimulation from '../../../production/ResultatAvantSimulation'
+import { AlerteConceptionRefusee } from '../../../production/PanneauProduction'
 import ResultatIncomplet from '../../../production/ResultatIncomplet'
 import TuilesResultat from '../../../production/TuilesResultat'
 import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille de l'atelier
@@ -653,6 +654,9 @@ export default function EtapeResultats({
       {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
       {simule && <PanneauxNonRaccordes data={data} />}
+      {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
+          carte du bouton de calcul qui le dit). */}
+      {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
       {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} />}

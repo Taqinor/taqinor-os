@@ -437,7 +437,7 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
     })
 
     it('un refus du serveur se lit sous la durée', async () => {
-      const motif = 'La durée de coupure à tenir est SAISIE (heures).'
+      const motif = 'La durée de coupure à tenir est à saisir, en heures.'
       calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
         response: { status: 400, data: { 'batterie.duree_secours_h': motif } },
       })
@@ -1100,7 +1100,7 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: {
         status: 400,
-        data: { 'batterie.appareils[0].puissance_continue_kw': 'Batterie.appareils[0].puissance continue kw : « Appareil 1 » : est à saisir' },
+        data: { 'batterie.appareils[0].puissance_continue_kw': 'Batterie.appareils[0].puissance continue kw : L’appareil n° 1 : est à saisir' },
       },
     })
     rendreExpert()
@@ -1111,7 +1111,7 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
 
     expect(await screen.findByTestId('acal788-0-puissance_continue_kw-erreur'))
-      .toHaveTextContent('Puissance en marche de l’appareil 1 : saisissez un nombre positif')
+      .toHaveTextContent('Puissance en marche de l’appareil n° 1 : saisissez un nombre positif')
     expect(document.body.textContent).not.toMatch(/Batterie\.appareils|puissance continue kw/)
   })
 
@@ -1254,11 +1254,11 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     ['coupures : pas un objet', 'batterie.coupures', '« coupures » doit être un objet {nombre_par_an, duree_h, heure_debut} ou null.',
       'Les coupures de réseau : Ce champ est refusé par le serveur : corrigez la saisie.'],
     ['réserve nue ET appareils', 'batterie.reserve_backup_kwh',
-      'Une réserve de secours nue (« reserve_backup_kwh ») ET des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.',
-      'Réserve de secours : Une réserve de secours nue ET des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.'],
+      'Une réserve de secours nue (« reserve_backup_kwh ») et des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.',
+      'Réserve de secours : Une réserve de secours nue et des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.'],
     ['durée de coupure absente', 'batterie.duree_secours_h',
-      'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.',
-      'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.'],
+      'La durée de coupure à tenir est à saisir, en heures : sans elle, aucune réserve ne se déduit des appareils.',
+      'La durée de coupure à tenir est à saisir, en heures : sans elle, aucune réserve ne se déduit des appareils.'],
     ['appareil nommé avec un décimal (pas une clé technique)', 'batterie.appareils[0].puissance_pointe_kw',
       '« Pompe 1.5 » : la puissance de pointe (1.5 kW) ne peut pas être inférieure à la puissance continue (2.5 kW).',
       '« Pompe 1.5 » : la puissance de pointe (1.5 kW) ne peut pas être inférieure à la puissance continue (2.5 kW).'],
@@ -1323,18 +1323,19 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     fireEvent.click(screen.getByTestId('acal788-ajouter'))
     regler('acal788-0-puissance_continue_kw', -1)
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
-    expect(await screen.findByTestId('acal167-bandeau')).toHaveTextContent('Puissance en marche de l’appareil 1')
+    expect(await screen.findByTestId('acal167-bandeau')).toHaveTextContent('Puissance en marche de l’appareil n° 1')
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
     expect(document.body.textContent).not.toMatch(/Batterie\.appareils|puissance continue kw/)
   })
 
   it('ACAL1644 — phrase RÉELLE du serveur pour −1 (`valider_secours`) : le refus en mots est dans le bloc du champ, sous lui, pas seulement dans le bandeau', async () => {
-    // Clé et phrase relues sur la pile de revue (`batterie_declaration.py::valider_secours`, 18/12) ; l'id du
+    // Clé relue sur la pile de revue (`batterie_declaration.py::valider_secours`, 18/12) ; phrase du serveur depuis ACAL2094
+    // (une puissance saisie négative « doit être positive », elle n'est plus dite « à saisir ») ; l'id du
     // refus sous le champ est `acal788-<rang>-<clé>-erreur` (le parcours ne doit pas chercher `acal788-erreur…`).
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: {
         status: 400,
-        data: { 'batterie.appareils[0].puissance_continue_kw': '« Appareil 1 » : la puissance CONTINUE (kW) est à saisir — elle se lit sur la plaque de l’appareil.' },
+        data: { 'batterie.appareils[0].puissance_continue_kw': 'L’appareil n° 1 : la puissance en marche (kW) doit être positive — saisissez un nombre positif.' },
       },
     })
     rendreExpert()
@@ -1345,12 +1346,53 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     regler('acal788-0-puissance_continue_kw', -1)
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
     const refus = await screen.findByTestId('acal788-0-puissance_continue_kw-erreur')
-    expect(refus).toHaveTextContent('Puissance en marche de l’appareil 1 : saisissez un nombre positif')
+    expect(refus).toHaveTextContent('Puissance en marche de l’appareil n° 1 : saisissez un nombre positif')
     const champ = document.getElementById('acal788-0-puissance_continue_kw')
     expect(champ.parentElement).toBe(refus.parentElement) // même bloc que le champ
     expect(champ.compareDocumentPosition(refus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // sous le champ
     expect(screen.getByTestId('acal167-bandeau')).not.toHaveTextContent('saisissez un nombre positif')
     expect(screen.queryByTestId('acal788-1-puissance_continue_kw-erreur')).toBeNull()
+    expect(refus).not.toHaveTextContent('est à saisir') // ACAL2094 : ni l'écran ni le serveur ne disent « à saisir » pour −1
+    expect(document.body.textContent).not.toMatch(/la puissance en marche \(kW\)|doit être positive/) // la phrase du serveur n'est pas recopiée brute
+  })
+
+  // ACAL2094 — rejeu du lot 41 : −1, 0 ou vide sur la puissance ET durée de coupure vide ; seul le refus de la durée
+  // sortait. Le serveur les rend désormais tous (`valider_secours` → `refus`), phrases recopiées de `refus_secours`.
+  it.each([
+    ['-1', 'L’appareil n° 1 : la puissance en marche (kW) doit être positive — saisissez un nombre positif.',
+      'Puissance en marche de l’appareil n° 1 : saisissez un nombre positif'],
+    ['0', 'L’appareil n° 1 : la puissance en marche (kW) doit être positive — saisissez un nombre positif.',
+      'Puissance en marche de l’appareil n° 1 : saisissez un nombre positif'],
+    ['', 'L’appareil n° 1 : la puissance en marche (kW) est à saisir — elle se lit sur la plaque de l’appareil.',
+      // vide : la phrase du serveur est lue telle quelle (française, sans clé technique) — « à saisir », jamais « positif »
+      'L’appareil n° 1 : la puissance en marche (kW) est à saisir — elle se lit sur la plaque de l’appareil.'],
+  ])('ACAL2094 — puissance « %s » et durée vide : chaque refus rendu est sous SON champ, la saisie reste telle quelle', async (tape, phrase, attendu) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          'batterie.duree_secours_h': 'La durée de coupure à tenir est à saisir, en heures : sans elle, aucune réserve ne se déduit des appareils.',
+          'batterie.appareils[0].puissance_continue_kw': phrase,
+          'batterie.coupures.duree_h': MESSAGES_SERVEUR.duree,
+        },
+      },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'backup' } })
+    fireEvent.click(screen.getByTestId('acal788-ajouter'))
+    regler('acal788-0-puissance_continue_kw', tape)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    const puissance = await screen.findByTestId('acal788-0-puissance_continue_kw-erreur')
+    expect(puissance.textContent).toBe(attendu)
+    expect(puissance.parentElement).toBe(document.getElementById('acal788-0-puissance_continue_kw').parentElement)
+    expect(screen.getByTestId('acal788-duree-erreur').textContent)
+      .toBe('La durée de coupure à tenir est à saisir, en heures : sans elle, aucune réserve ne se déduit des appareils.')
+    expect(screen.getByTestId('acal788-duree-erreur').parentElement).toBe(document.getElementById('acal788-duree').parentElement)
+    expect(screen.getByTestId('acal799-duree_h-erreur').textContent).toBe('De combien d’heures ? Saisissez un entier supérieur ou égal à 1.')
+    expect(document.getElementById('acal788-0-puissance_continue_kw').value).toBe(tape) // ni corrigée ni effacée
+    expect(screen.getByTestId('acal167-bandeau').textContent)
+      .toBe('Déclaration non enregistrée : à corriger — Durée de coupure à tenir, Puissance en marche de l’appareil n° 1, De combien d’heures.')
   })
 
   it('critique D3 — un seul mot par champ hors réseau : le bandeau et la phrase du refus disent ce que la <label> affiche', async () => {
@@ -1535,5 +1577,67 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     ids.forEach((id) => expect(document.getElementById(id).className).toContain('min-h-11'))
     expect(screen.getByTestId('acal788-appareil').className).toContain('grid-cols-1')
     expect(screen.getByTestId('acal788-appareil').className).not.toMatch(/sm:grid-cols/)
+  })
+  // R41-27 — rejeu 4 : un même appareil porte TOUJOURS son nom saisi (« l’appareil n° 1 » seulement sans nom) ; aucune phrase en
+  // capitales ; après un refus, le bandeau est amené en vue et reçoit le focus.
+  describe('refus du secours : nom de l’appareil, casse, focus (R41-27)', () => {
+    const PHRASES = (nom) => ({
+      'batterie.appareils[0].puissance_continue_kw': `${nom} : la puissance en marche (kW) doit être positive — saisissez un nombre positif.`,
+      'batterie.appareils[0].puissance_pointe_kw': `${nom} : la puissance au démarrage (pointe, kW) est à saisir — aucun facteur de pointe n’est supposé.`,
+      'batterie.appareils[0].quantite': `${nom} : la quantité secourue est à saisir.`,
+      'batterie.duree_secours_h': 'La durée de coupure à tenir est à saisir, en heures : sans elle, aucune réserve ne se déduit des appareils.',
+    })
+    const refuser = async (nom, serveur) => {
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({ response: { status: 400, data: PHRASES(serveur) } })
+      rendreExpert()
+      await screen.findByTestId('acal167-declaration')
+      fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'backup' } })
+      fireEvent.click(screen.getByTestId('acal788-ajouter'))
+      regler('acal788-0-nom', nom)
+      regler('acal788-0-puissance_continue_kw', -1)
+      regler('acal788-0-quantite', 0)
+      fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+      await screen.findByTestId('acal167-bandeau')
+      return [...document.querySelectorAll('[data-testid$="-erreur"], [data-testid="acal167-bandeau"]')].map((el) => el.textContent)
+    }
+
+    it('appareil nommé « Frigo » : tous ses refus (écran et bandeau) disent « Frigo », aucun « l’appareil n° 1 »', async () => {
+      const textes = await refuser('Frigo', '« Frigo »')
+      const joint = textes.join('\n')
+      expect(joint).toContain('Puissance en marche de « Frigo » : saisissez un nombre positif')
+      expect(joint).toContain('Quantité de « Frigo » : saisissez un nombre positif')
+      expect(joint).toContain('« Frigo » : la puissance au démarrage')
+      expect(screen.getByTestId('acal167-bandeau')).toHaveTextContent('Puissance en marche de « Frigo »')
+      expect(joint).not.toMatch(/l’appareil (n° )?\d/)
+    })
+
+    it('appareil sans nom : « l’appareil n° 1 » partout', async () => {
+      const textes = await refuser('', 'L’appareil n° 1')
+      const joint = textes.join('\n')
+      expect(joint).toContain('Puissance en marche de l’appareil n° 1 : saisissez un nombre positif')
+      expect(joint).toContain('Quantité de l’appareil n° 1 : saisissez un nombre positif')
+      expect(screen.getByTestId('acal167-bandeau')).toHaveTextContent('Puissance en marche de l’appareil n° 1')
+      expect(joint).not.toMatch(/l’appareil 1/)
+    })
+
+    it('aucune phrase affichée ne contient un mot de 4 lettres ou plus tout en capitales', async () => {
+      const textes = await refuser('Frigo', '« Frigo »')
+      textes.forEach((t) => expect(t).not.toMatch(/\b[A-ZÀ-Ý]{4,}\b/))
+    })
+
+    it('après un enregistrement refusé, le bandeau (role="alert") est amené en vue et prend le focus', async () => {
+      const defiler = vi.fn()
+      const avant = Element.prototype.scrollIntoView
+      Element.prototype.scrollIntoView = defiler
+      try {
+        await refuser('Frigo', '« Frigo »')
+        const bandeau = screen.getByTestId('acal167-bandeau')
+        expect(bandeau).toHaveAttribute('role', 'alert')
+        await waitFor(() => expect(bandeau).toHaveFocus())
+        expect(defiler.mock.instances).toContain(bandeau)
+      } finally {
+        Element.prototype.scrollIntoView = avant
+      }
+    })
   })
 })

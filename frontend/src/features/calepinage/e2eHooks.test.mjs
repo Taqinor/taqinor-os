@@ -98,6 +98,8 @@ export const ALL_HOOKS = [
   'cal-bibliotheque',
   // ── BoutonDevis.jsx ──
   'cal-bouton-devis',
+  'cal-devis-attente-simulation',
+  'cal-devis-attente-simulation-haut',
   'cal-devis-conflit',
   'cal-devis-refus',
   'cal-devis-reviser',
@@ -876,6 +878,11 @@ export const ALL_HOOKS = [
   'cal-projet-titre',
   'cal-projet-sous-titre',
   'cal-generer-devis-haut',
+  'cal-devis-a-jour-haut',
+  'cal-ouvrir-devis-haut',
+  'cal-resynchroniser-devis-haut',
+  'cal-devis-a-jour',
+  'cal-ouvrir-devis',
   'cal-barre-releve',
   'cal-barre-montrer-client',
   'cal-rail-avance',
@@ -1010,6 +1017,7 @@ export const ALL_HOOKS = [
   'cal-periode-meteo',
   'cal-periode-meteo-resultat',
   'cal-sur-non-raccordes',
+  'cal-conception-refusee',
 ]
 
 function readDoc() {

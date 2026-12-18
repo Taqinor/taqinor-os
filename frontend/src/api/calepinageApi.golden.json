@@ -855,7 +855,10 @@
   ],
   "calepinages.meteoFichier": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/meteo-fichier/",
       "verbe": "get"
@@ -986,7 +989,10 @@
   ],
   "calepinages.productionMesuree": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/production-mesuree/",
       "verbe": "get"
@@ -1002,7 +1008,10 @@
   ],
   "calepinages.raccordement": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/raccordement/",
       "verbe": "get"
@@ -1254,7 +1263,10 @@
   ],
   "calepinages.troncons": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/troncons/",
       "verbe": "get"

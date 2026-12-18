@@ -5,6 +5,7 @@ import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card, EmptyState, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
+import { messageLectureSimulation } from '../delaiReseau'
 import { celluleLongueur, libelleChamp, libelleCote } from './CheminementCables.helpers'
 import ParcoursDuPan from './ParcoursDuPan'
 import Pourquoi from '../commun/Pourquoi'
@@ -97,9 +98,10 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
     () => calepinageApi.calepinages.troncons(id), id,
     {
       select: (r) => r.data,
+      // ACAL2075 — hors 404, la phrase partagée qui nomme la simulation et le geste (« Réessayer » relance la lecture).
       errorMessage: (err) => (err?.response?.status === 404
         ? CODE_INTROUVABLE
-        : 'Métré des tronçons indisponible.'),
+        : messageLectureSimulation(err)),
     },
   )
 
@@ -130,6 +132,7 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
       <>
         <RetourAtelier calepinageId={id} cle="cheminement-cables" />
         <p className="text-sm text-destructive" data-testid="calx229-erreur">{error}</p>
+        <Button variant="outline" onClick={refetch} data-testid="cal-reessayer-lecture">Réessayer</Button>
       </>
     )
   }

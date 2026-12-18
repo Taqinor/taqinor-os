@@ -92,6 +92,9 @@ def _forme(version, suivi_des_devis=True, peremption=True):
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
     forme['valeurs'], forme['payback_devis'] = _payback_servi(version, forme['valeurs'])
+    if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
+        from .conception.societe import objet_du_refus
+        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(forme['refus'].get('champ')))
     return forme
 
 
@@ -292,8 +295,10 @@ def _empreinte_des_entrees(version):
         # Reste d'ACAL2020 — le relevé collé, relu par LA MÊME porte que l'écrivain (niveau 15) ;
         # bascule 15 (budget de requêtes) : sur le calepinage déjà lu ci-dessus, jamais relu.
         lead, _conso = consommation_imposee(lead, company, calepinage_id, lu=lu)
-    with reglages_lus_sans_creer(company):
-        return empreinte_conception(entrees_pour(lead, company, toit=toit), imposes)
+    from .conception.porte_calepinage import phase_saisie_lue
+    with reglages_lus_sans_creer(company):  # lot 41 : la phase saisie du calepinage déjà lu, jamais relu
+        return empreinte_conception(entrees_pour(lead, company, toit=toit, phase_saisie=phase_saisie_lue(lu)),
+                                    imposes)
 
 
 def _perimee(version):

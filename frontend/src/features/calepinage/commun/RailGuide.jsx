@@ -37,6 +37,9 @@ function aLaFleche(e) {
   boutons[cible].focus()
 }
 
+/* Les mots du rail (tuile de 60 px) : un mot court par état de lecture ; les phrases entières sont `LIBELLE_LECTURE_PRET`. */
+const LIBELLE_LECTURE_RAIL = { en_cours: 'lecture…', a_relire: 'à relire', non_relu: 'non relu' }
+
 function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, avance, onAvance, cache }) {
   // T4-B4-010 — quand « Prêt à envoyer ? » a été lu, le rail compte SUR CETTE liste (même compte que la colonne) :
   // une étape qui y a un point à régler n'est jamais dite « fait ». Sans lecture : le parcours servi, comme avant.
@@ -71,7 +74,13 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
             )}
             {/* Compte périmé : le mot sur chaque étape qui avait un compte ET sur l'étape ouverte (où la pose a changé). */}
             {lecture && (aRegler > 0 || actif) ? (
-              <span className="cal-rail-a-regler" data-lecture={lecture}>{LIBELLE_LECTURE_PRET[lecture]}</span>
+              <>
+                {/* La tuile du rail fait 60 px : le mot visible est COURT (il tient entier), la phrase complète reste lue et en infobulle. */}
+                <span className="cal-rail-a-regler" data-lecture={lecture} title={LIBELLE_LECTURE_PRET[lecture]} aria-hidden="true">
+                  {LIBELLE_LECTURE_RAIL[lecture]}
+                </span>
+                <span className="sr-only">{LIBELLE_LECTURE_PRET[lecture]}</span>
+              </>
             ) : aRegler > 0 && <span className="cal-rail-a-regler">{`${aRegler} à régler`}</span>}
           </button>
         )

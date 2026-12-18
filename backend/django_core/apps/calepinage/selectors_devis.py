@@ -286,3 +286,22 @@ def etats_des_devis_du_calepinage(calepinage):
         if devis is not None and devis.company_id == calepinage.company_id:
             etats.append((devis.statut, devis_est_signe(devis)))
     return etats
+
+
+def phase_saisie_du_calepinage(calepinage):
+    """La phase des « Saisies électriques » d'un calepinage DÉJÀ lu : ``'monophase'``, ``'triphase'``
+    ou ``None`` sans saisie lisible (jamais une phase supposée). Aucune requête."""
+    from .services.electrique import CLE_ENTREE
+
+    entree = (getattr(calepinage, 'resultat', None) or {}).get(CLE_ENTREE)
+    saisie = entree.get('phases') if isinstance(entree, dict) else None
+    return {'1': 'monophase', '3': 'triphase'}.get(str(saisie).split('.')[0])
+
+
+def phase_saisie_du_lead(company, lead_id):
+    """:func:`phase_saisie_du_calepinage` du calepinage OUVERT du lead (D-ACAL-12 : un seul, le plus
+    récent sinon — le même que le moteur lit) ; ``None`` sans calepinage. Lue par la composition de
+    ventes quand le raccordement du lead est vide."""
+    from .selectors import calepinage_ouvert_du_lead
+
+    return phase_saisie_du_calepinage(calepinage_ouvert_du_lead(company, lead_id))

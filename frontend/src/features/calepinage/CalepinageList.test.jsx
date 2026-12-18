@@ -80,6 +80,9 @@ describe('CalepinageList (CAL35)', () => {
     const images = screen.getAllByTestId('cal-vignette-image')
     expect(images).toHaveLength(1)
     expect(images[0]).toHaveAttribute('src', AVEC_IMAGE.image.url)
+    // Maquette Liste : le toit TIENT dans le cadre (cadré en entier, marge sur fond neutre), jamais rogné par `cover`.
+    expect(images[0]).toHaveClass('object-contain')
+    expect(images[0]).not.toHaveClass('object-cover')
     for (const img of document.querySelectorAll('img')) {
       expect(img.getAttribute('src')).toBeTruthy()
     }

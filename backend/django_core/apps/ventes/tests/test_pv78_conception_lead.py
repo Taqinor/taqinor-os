@@ -110,6 +110,26 @@ class ConceptionPourLeadTest(TestCase):
                          refus={'code': 'localisation_inconnue', 'champ': 'ville', 'message': 'x'})
         self.assertIsNone(conception_pour_lead(self.lead, self.company)['kwc'])
 
+    def test_lot42_le_refus_servi_dit_son_objet_en_mots(self):
+        """Lot 42 (R42-3) — la conception refusée servie à la fiche du lead porte ``refus.objet`` : l'objet
+        du refus en mots de métier (« le panneau du catalogue »), que le bandeau affiche à la place du nom
+        technique du champ ; ``None`` quand rien ne le dit en français (l'écran se tait)."""
+        from apps.ventes.selectors_conception import conception_courante
+
+        for champ, objet in (('panneau_produit_id', 'le panneau du catalogue'),
+                             ('onduleur_produit_id', "l'onduleur du catalogue"),
+                             ('facture_hiver', None), ('champ_inconnu_du_moteur', None), (None, None)):
+            with self.subTest(champ=champ):
+                self._conception(etat='refus', option_retenue='', valeurs={},
+                                 refus={'code': 'refus_moteur', 'champ': champ, 'message': 'Couple incompatible.'})
+                refus = conception_courante(self.company, self.lead.pk)['refus']
+                self.assertEqual((refus['champ'], refus['message']), (champ, 'Couple incompatible.'))
+                if champ == 'facture_hiver':
+                    self.assertRegex(refus['objet'], '^le champ « .+ » de la fiche du lead$')
+                else:
+                    self.assertEqual(refus['objet'], objet)
+                self.assertNotIn(str(champ), refus['objet'] or '')
+
     def test_scope_societe(self):
         self._devis(company=self.other)
         # Même lead, autre société sur le devis → rien ne remonte.

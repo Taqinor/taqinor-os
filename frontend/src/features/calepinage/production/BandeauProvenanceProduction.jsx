@@ -180,6 +180,8 @@ function phraseDuDevis(conception, devisLie) {
   if (!servi) return devisLie ? { annonce: 'Le devis annonce' } : { annonce: null }
   const lie = conception.devis_lie
   if (!lie) return { annonce: null }
+  // D-ACAL-275 — un devis lié encore en BROUILLON qui porte la pose n'annonce rien : un seul chiffre (la simulation).
+  if (lie.statut === 'brouillon' && lie.a_jour === true) return { annonce: null, silence: true }
   const nom = lie.reference ? `Le devis ${lie.reference}` : 'Le devis lié'
   if (lie.a_jour === true) return { annonce: `${nom} annonce` }
   return { annonce: null, suite: lie.a_jour === false ? `${nom} ne porte pas la pose enregistrée (à resynchroniser).` : `Devis lié : ${lie.reference || 'sans référence'}.` }
@@ -256,7 +258,8 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
     )
   }
   const ecart = typeof p50 === 'number' ? ((p50 - prod.valeur) / prod.valeur) * 100 : null
-  const { annonce, suite = null } = phraseDuDevis(conception, devisLie)
+  const { annonce, suite = null, silence = false } = phraseDuDevis(conception, devisLie)
+  if (silence) return null
   const chiffre = `${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`
   // Rejeu R5B (T4-X9-004) — « cette pose » est la pose ENREGISTRÉE : sa taille est dite, pour qu'une pose vivante d'une
   // autre taille (barre de l'atelier, pas encore enregistrée) ne lise jamais ce chiffre comme le sien.

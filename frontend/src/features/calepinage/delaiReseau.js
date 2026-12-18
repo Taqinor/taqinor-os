@@ -19,6 +19,15 @@ export function estDelaiDepasse(err) {
   return !err?.response && (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT')
 }
 
+/* ACAL2075 — une lecture de la simulation (Production, Raccordement, Tronçons) qui échoue sans délai dépassé : UNE
+   phrase partagée qui nomme la simulation et le geste, rendue avec « Réessayer » (qui relance la lecture). */
+export const MESSAGE_LECTURE_SIMULATION = 'La simulation n’a pas pu être lue : vérifiez la connexion puis réessayez.'
+
+/** Message d'une lecture de la simulation en échec : un délai dépassé se dit « Calcul en cours… », le reste nomme la simulation. */
+export function messageLectureSimulation(err) {
+  return estDelaiDepasse(err) ? MESSAGE_CALCUL_LENT : MESSAGE_LECTURE_SIMULATION
+}
+
 /** Message d'erreur de la lecture du résultat : un délai dépassé n'accuse pas la connexion. */
 export function messageResultatIndisponible(err) {
   return estDelaiDepasse(err) ? MESSAGE_CALCUL_LENT : MESSAGE_RESULTAT_INDISPONIBLE

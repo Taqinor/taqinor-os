@@ -188,7 +188,14 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
           </div>
         )
         : <div className="csch-motifs">{children}</div>}
-      {note && <p className="csch-note">{note}</p>}
+      {note && (
+        <p className="csch-note">
+          {/* ACAL1831 (lot 41) — la coche verte du pied de planche (`Schema.dc.html` l. 198). */}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"
+            strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
+          {note}
+        </p>
+      )}
     </section>
   )
 }
@@ -390,19 +397,25 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
   const xMax = terre ? Math.max(...terre.descentes.map(([x]) => x)) : 0
   // Plusieurs dessins peuvent être montés ensemble (fiches devis ouvertes) : un identifiant de flèche par instance.
   const idFleche = `csch-fleche-${useId().replace(/:/g, '')}`
+  const idQuadrillage = `${idFleche}-quadrillage`
   return (
     <svg width={largeur} height={hauteur} viewBox={`0 0 ${largeur} ${hauteur}`} className="csch-blocs-svg"
       xmlns="http://www.w3.org/2000/svg">
-      {plan.batterie && (
-        <defs>
+      <defs>
+        {/* ACAL1831 (lot 41) — le quadrillage des bandes (`Schema.dc.html` l. 87 : motif de 16 px, traits à 4,5 %). */}
+        <pattern id={idQuadrillage} width="16" height="16" patternUnits="userSpaceOnUse" className="csch-quadrillage">
+          <path d="M16 0H0V16" />
+        </pattern>
+        {plan.batterie && (
           <marker id={idFleche} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M0 1L10 5L0 9z" className="csch-fleche" />
           </marker>
-        </defs>
-      )}
+        )}
+      </defs>
       {bandes.map((b) => (
         <g key={b.cle}>
-          <rect x="0.5" y={b.y + 0.5} width={largeur - 1} height={b.h - 1} rx="10" className="csch-bande" />
+          <rect x="0.5" y={b.y + 0.5} width={largeur - 1} height={b.h - 1} rx="16" className="csch-bande" />
+          <rect x="0.5" y={b.y + 0.5} width={largeur - 1} height={b.h - 1} rx="16" className="csch-bande-quadrillage" fill={`url(#${idQuadrillage})`} />
           {/* Lot 40 (fidélité Schéma, point 8) — le libellé de la bande sur sa pastille blanche (`Schema.dc.html` : h 24, rayon 12) ;
               largeur estimée à 7 px par signe en 12 px gras, plus 12 px de marge de chaque côté. */}
           <rect x="4" y={b.y + 6} width={b.libelle.length * 7 + 24} height="24" rx="12" className="csch-bande-pastille" data-testid={`csch-bande-pastille-${b.cle}`} />
