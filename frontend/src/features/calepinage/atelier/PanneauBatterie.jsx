@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -12,6 +12,7 @@ import { MotifAbsence } from '../MotifAbsence'
 import SemaineBatterie from './SemaineBatterie'
 import Pourquoi from '../commun/Pourquoi'
 import SecoursBatterie from './SecoursBatterie'
+import { amenerDansLaVue } from './ouvrirChamp'
 import ModeExpertBatterie from './ModeExpertBatterie'
 import FaitsBatterie from './FaitsBatterie'
 import SeuilsHorsReseau from './SeuilsHorsReseau'
@@ -146,6 +147,14 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
 
   useEffect(() => { lire() }, [lire]) // lecture au montage / changement de calepinage
 
+  // R41-27 — un enregistrement refusé : le bandeau de synthèse est amené en vue (même défilement que `?champ=`) et reçoit le focus.
+  const bandeau = useRef(null)
+  useEffect(() => {
+    if (!erreurs.declaration || !bandeau.current) return
+    amenerDansLaVue(bandeau.current, 'center')
+    bandeau.current.focus?.({ preventScroll: true })
+  }, [erreurs])
+
   if (!etat) return null
   const poser = (cle, valeur) => setEtat((s) => ({ ...s, [cle]: valeur }))
 
@@ -171,7 +180,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
       })
       .catch((err) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setErreurs(Object.keys(parChamp).length ? { ...refusEnMots(parChamp, etat), declaration: bandeauRefus(parChamp) } : { declaration: 'Déclaration non enregistrée : le serveur n’a pas accepté la saisie.' })
+        setErreurs(Object.keys(parChamp).length ? { ...refusEnMots(parChamp, etat), declaration: bandeauRefus(parChamp, etat) } : { declaration: 'Déclaration non enregistrée : le serveur n’a pas accepté la saisie.' })
       })
       .finally(() => setEnCours(false))
   }
@@ -239,7 +248,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
           ? ' Le produit et le nombre de packs reprennent la ligne batterie du devis lié.' : null}
       </p>
       {erreurs.declaration
-        ? <p role="alert" className="text-sm text-destructive" data-testid="acal167-bandeau">{erreurs.declaration}</p>
+        ? <p ref={bandeau} tabIndex={-1} role="alert" className="text-sm text-destructive outline-none" data-testid="acal167-bandeau">{erreurs.declaration}</p>
         : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {produits.length > 0 && liste('produit', 'Batterie du stock', etat.produit, produits, erreur('produit'), sansChoix)}

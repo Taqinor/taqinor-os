@@ -16,6 +16,7 @@ fenêtre reste celle du SURPLUS solaire).
 """
 from __future__ import annotations
 
+import re
 import unittest
 
 from apps.calepinage.services.batterie import (
@@ -320,6 +321,40 @@ class RefusDuSecoursTest(unittest.TestCase):
         self.assertEqual(refus.exception.champ, 'duree_h')
         self.assertEqual(reserve_depuis_appareils(
             [dict(FRIGO, quantite=2)], duree_h=4)['energie_kwh'], 1.6)
+
+    def test_le_nom_saisi_dit_partout_l_appareil_sinon_son_numero(self):
+        """R41-27 — le nom saisi dans TOUS les refus de l'appareil ; sans nom, « L’appareil n° 1 »."""
+        for nom, dit in (('Frigo', '« Frigo » : '), ('', 'L’appareil n° 1 : '), ('  ', 'L’appareil n° 1 : ')):
+            with self.subTest(nom=nom):
+                refus = _refus_du_secours({'appareils': [dict(
+                    FRIGO, nom=nom, puissance_continue_kw=-1, puissance_pointe_kw=None, quantite=0)],
+                    'duree_secours_h': 4})
+                self.assertEqual(len(refus), 3)
+                for motif, _etat in refus.values():
+                    self.assertTrue(motif.startswith(dit), motif)
+                self.assertNotIn('Appareil 1', ' '.join(m for m, _ in refus.values()))
+
+    def test_aucune_phrase_de_refus_n_a_de_mot_tout_en_capitales(self):
+        """R41-27 — l'emphase passe par la formulation : ni SAISIE, ni CONTINUE, ni POINTE, ni « ET » en capitales."""
+        phrases = [m for m, _ in _refus_du_secours({
+            'appareils': [dict(FRIGO, puissance_continue_kw=None, puissance_pointe_kw=None, quantite=None)],
+            'duree_secours_h': None, 'reserve_backup_kwh': 3,
+            'fenetres': {'charge': [{'heures': [1, 2]}], 'decharge': [{'heures': [2, 3]}]}}).values()]
+        phrases += [m for m, _ in _refus_du_secours({
+            'appareils': [dict(FRIGO, puissance_pointe_kw=0.1)], 'duree_secours_h': 4}).values()]
+        for fenetres, charge, decharge in (
+                (None, [1], [1]), ({'charge': [{'heures': [1]}], 'decharge': [{'heures': [2]}]}, [1], None)):
+            phrases += [m for m, _ in _refus_du_secours({
+                'fenetres': fenetres, 'heures_charge': charge, 'heures_decharge': decharge}).values()]
+        self.assertGreaterEqual(len(phrases), 6)
+        for phrase in phrases:
+            self.assertIsNone(re.search(r'\b[A-ZÀ-Ý]{2,}\b', phrase), phrase)
+
+    def test_la_puissance_se_dit_comme_le_champ_de_l_ecran(self):
+        refus = _refus_du_secours({'appareils': [dict(FRIGO, puissance_continue_kw=None, puissance_pointe_kw=None)],
+                                   'duree_secours_h': 4})
+        self.assertIn('la puissance en marche (kW)', refus[CHAMP_CONTINU][0])
+        self.assertIn('la puissance au démarrage', refus['batterie.appareils[0].puissance_pointe_kw'][0])
 
 
 if __name__ == '__main__':  # pragma: no cover

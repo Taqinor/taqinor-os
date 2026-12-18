@@ -345,3 +345,67 @@ class AvertissementsServisNonFusionnesTest(unittest.TestCase):
                                    'premier texte inconnu'])
         self.assertEqual([(m['message'], m['nombre']) for m in lignes],
                          [('premier texte inconnu', 2), ('second texte inconnu', 1)])
+
+
+class FicheIncompleteNommeeTest(unittest.TestCase):
+    """R41-24 (rejeu 4) — « Pour un résultat complet » déplié répétait une même phrase, donnait deux chemins pour
+    une même correction et dix liens vers l'onglet Production : chaque valeur absente d'une fiche technique est UNE
+    ligne qui la NOMME (code de la fiche, jamais ``divers``), la cible est celle des contrôles électriques (onglet
+    Matériel électrique) et la phrase ne répète ni un chemin ni le même geste par valeur."""
+
+    def test_une_ligne_par_valeur_nommee_par_sa_valeur(self):
+        lignes = regrouper_manque(['module : tension à vide (Voc)', 'module : courant de court-circuit (Isc)',
+                                   'onduleur : haut de plage MPPT', 'module : tension à vide (Voc)',
+                                   'module « Panneau A » : puissance crête (Pmax)'], controles_electriques=[])
+        self.assertEqual([(m['code'], m['message'], m['nombre']) for m in lignes], [
+            ('fiche_panneau', 'Tension à vide (Voc) du panneau', 2),
+            ('fiche_panneau', 'Courant de court-circuit (Isc) du panneau', 1),
+            ('fiche_onduleur', 'Haut de plage MPPT de l’onduleur', 1),
+            ('fiche_panneau', 'Puissance crête (Pmax) du panneau « Panneau A »', 1)])
+        self.assertEqual({(m['etape'], m['gravite']) for m in lignes}, {('resultats', 'info')})
+        self.assertEqual({tuple(sorted(m['cible'].items())) for m in lignes},
+                         {(('champ', ''), ('onglet', 'materiel-electrique'))})
+        self.assertEqual(sorted(lignes[0]), sorted(CONTRAT['exemple']['manque'][0]))
+
+    def test_aucun_onduleur_designe_n_est_pas_une_valeur_de_fiche(self):
+        ligne, = regrouper_manque(["onduleur : aucun onduleur désigné — désignez-le dans l'onglet Matériel électrique"])
+        self.assertEqual(ligne['code'], 'divers')
+
+    def test_coefficients_non_sources_une_ligne_par_coefficient_sans_cle_technique(self):
+        texte = ("Coefficients de température NON SOURCÉS sur la fiche de Panneau A (« temp_coeff_voc_pct_c » — "
+                 "coefficient de la tension à vide (β Voc) : -0,290 %/°C, « temp_coeff_pmax_pct_c » — coefficient "
+                 "de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des "
+                 "données constructeur.")
+        lignes = regrouper_manque([texte])
+        self.assertEqual([(m['code'], m['message']) for m in lignes], [
+            ('fiche_panneau', 'Coefficient de la tension à vide (β Voc) du panneau « Panneau A » : '
+                              'valeur supposée -0,290 %/°C'),
+            ('fiche_panneau', 'Coefficient de la puissance crête (γ Pmax) du panneau « Panneau A » : '
+                              'valeur supposée -0,350 %/°C')])
+        self.assertNotIn('temp_coeff', ' '.join(m['message'] for m in lignes))
+
+    def _controle(self, code, valeur_texte, cause=''):
+        return {'code': code, 'libelle': 'Rapport de puissance', 'etat': 'a_regler', 'valeur_texte': valeur_texte,
+                'cause': cause, 'geste': '', 'seuil_source': None,
+                'cible': {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}}
+
+    def test_ratio_non_calcule_nomme_chaque_valeur_une_fois_sans_repeter_le_chemin(self):
+        fragment = ("« %s » non renseigné(e) sur la fiche technique %s — complétez la fiche technique du produit "
+                    "(Stock → Catalogue).")
+        texte = 'Non calculé : ' + ' ; '.join(fragment % v for v in (
+            ('Tension à vide', 'du panneau'), ('Courant de court-circuit', 'du panneau'),
+            ('Tension max MPPT', "de l'onduleur")))
+        ligne, = regrouper_manque([], controles_electriques=[self._controle('ratio_dc_ac', texte)])
+        self.assertEqual(ligne['message'], 'Non calculé : fiche du panneau incomplète (tension à vide, courant de '
+                                           'court-circuit) ; fiche de l’onduleur incomplète (tension max MPPT)')
+        self.assertEqual((ligne['code'], ligne['gravite'], ligne['etape']), ('ratio_dc_ac', 'a_regler', 'electrique'))
+
+    def test_fiche_incomplete_du_controle_rejoint_la_fiche_et_nomme_ses_valeurs(self):
+        controle = self._controle('materiel_designe', 'Fiche incomplète : tension à vide (Voc) du module',
+                                  cause='module : tension à vide (Voc) ; module : courant de court-circuit (Isc)')
+        ligne, = regrouper_manque([], controles_electriques=[controle])
+        self.assertEqual((ligne['code'], ligne['message'], ligne['gravite'], ligne['etape']), (
+            'fiche_panneau', 'Fiche du panneau incomplète : tension à vide (Voc), courant de court-circuit (Isc)',
+            'a_regler', 'electrique'))
+        non_designe = self._controle('materiel_designe', 'Non désigné', cause='Module non désigné — choisissez-le')
+        self.assertEqual(regrouper_manque([], controles_electriques=[non_designe])[0]['code'], 'materiel_designe')
