@@ -23,6 +23,7 @@ import pathlib
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -483,6 +484,27 @@ class RecalculerLaPoseTelleQuelleTest(TestCase):
 
         self.assertEqual(job.statut, BackgroundJob.STATUT_DONE, job.message_erreur)
         emission.assert_not_called()
+
+    def test_lot41_conception_absente_remise_en_file_de_masse(self):
+        """Lot 41 — simulation inchangée : le lead SANS conception rangée reçoit son premier calcul
+        dans la file ``bulk`` ; une conception déjà rangée (même refusée) n'est pas recalculée."""
+        from apps.ventes.models import ConceptionLead
+
+        lead = Lead.objects.create(company=self.societe, nom='Lot 41', prenom='Absente', ville='Casablanca')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(lead_id=lead.pk, client=None)
+        with mock.patch('apps.ventes.tasks.task_relancer_conception.apply_async') as file:
+            self._lancer(self._simuler(change=False))
+        self.assertEqual(file.call_count, 1)
+        self.assertEqual(file.call_args.kwargs['queue'], 'bulk')
+        self.assertEqual(file.call_args.kwargs['kwargs']['lead_id'], lead.pk)
+
+        cache.clear()  # le marqueur « en file » du premier passage
+        ConceptionLead.ranger(lead=lead, etat='refus', marche='residentiel', option_retenue='', valeurs={},
+                              refus={'code': 'refus_moteur', 'champ': '', 'message': 'x'}, empreinte='a' * 64,
+                              niveau_regles=15, version_moteur='t')
+        with mock.patch('apps.ventes.tasks.task_relancer_conception.apply_async') as file:
+            self._lancer(self._simuler(change=False))
+        file.assert_not_called()
 
     def test_pose_incomplete_echoue_nommee_sans_rien_relancer(self):
         def incomplete(calepinage, **options):

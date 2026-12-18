@@ -462,6 +462,21 @@ def _conception_ou_calcul(company, lead_id, calepinage_id, en_liste=False):
     return None, issue in ('lancee', 'deja_en_file')
 
 
+def premier_calcul_en_masse(company, lead_id):
+    """Lot 41 — un travail de masse (« Tout recalculer ») a simulé la pose d'un lead SANS conception
+    rangée : son premier calcul part dans la file ``bulk`` (jamais devant le geste d'un commercial),
+    dédupliqué comme toute relance. Rend l'issue de ``mettre_en_file``, ``None`` quand une version
+    courante existe déjà (rien à faire) ou sans lead."""
+    from apps.ventes.conception.receivers import mettre_en_file
+    from apps.ventes.selectors_conception import conception_courante
+
+    if company is None or not getattr(company, 'pk', None) or not lead_id:
+        return None
+    if conception_courante(company, lead_id, suivi_des_devis=False, peremption=False) is not None:
+        return None
+    return mettre_en_file(company.pk, lead_id=lead_id, origine='remplissage', champs=[], file='bulk')
+
+
 # ── La phrase « pourquoi » (lue telle quelle au chatter du lead) ─────────────
 
 def phrase_du_declencheur(lead, champs, origine, quand, company=None):

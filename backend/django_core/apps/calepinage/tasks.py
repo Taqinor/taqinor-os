@@ -676,7 +676,7 @@ def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
     from .models import Calepinage
     from .services.chaine_pertes import MeteoIndecise
-    from .services.layout import _emettre_pose_enregistree
+    from .services.layout import _emettre_pose_enregistree, premier_calcul_de_la_conception_en_masse
     from .services.pose_pour_moteur import simuler_pose
     from .services.simulation import CLE_SIMULATION, SimulationRefusee
 
@@ -709,6 +709,10 @@ def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
     if _publier_succes(job, calepinage, nature, entete_avant,
                        _entete_de_simulation(calepinage, CLE_SIMULATION)):
         _emettre_pose_enregistree(calepinage, calepinage.layout_hash or '')
+    else:
+        # Lot 41 — simulation inchangée : aucune relance ne part ; un lead SANS conception rangée
+        # reçoit son premier calcul, dans la file de masse.
+        premier_calcul_de_la_conception_en_masse(calepinage)
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 

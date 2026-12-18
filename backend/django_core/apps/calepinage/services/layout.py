@@ -938,6 +938,15 @@ def relancer_le_moteur(calepinage, *, user):
                     auteur=user, forcer=True, toit=toit, calepinage_id=calepinage.pk)
 
 
+def premier_calcul_de_la_conception_en_masse(calepinage):
+    """Lot 41 (cliquet ACAL1009 : la vente lue par CE module) — « Tout recalculer » : le lead de ce
+    calepinage n'a AUCUNE conception rangée ⇒ son premier calcul part dans la file ``bulk``
+    (``ventes.services.premier_calcul_en_masse``). Sans lead : rien (le moteur le refuserait)."""
+    from apps.ventes.services import premier_calcul_en_masse
+
+    return premier_calcul_en_masse(calepinage.company, calepinage.lead_id)
+
+
 def porte_de_la_tache_qui_simule():
     """Lot 22 (simulation 534 ; cliquet ACAL1009) — ce que la tâche « Simuler » (``tasks.py``) lit
     de la vente, par CE module (déjà lecteur de la porte ``ventes.services``) : ``contexte``
