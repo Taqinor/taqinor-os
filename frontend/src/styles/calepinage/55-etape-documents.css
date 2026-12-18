@@ -190,10 +190,14 @@
 .cdoc-apercu-actions { display: flex; gap: 8px; }
 .cdoc-apercu-actions > .cdoc-bouton { flex: 1; justify-content: center; }
 
-.cdoc-cartes { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding: 2px; }
-.cdoc-carte {
-  /* R52 — 109 px = la vignette (89) + ses marges : à 124 la cinquième carte (DXF) passait sous la ligne de flottaison. */
-  display: flex; align-items: center; gap: 14px; flex: 1 0 auto; min-height: 109px; padding: 10px 6px 10px 13px;
+/* Rejeu lot 40 — une grille aux rangées ÉGALES (1fr, jamais sous leur contenu : aucun texte coupé) : en colonne flex
+   chaque carte gardait sa hauteur de texte plus une part égale du reste (132/148/143 px au lieu d'une seule hauteur). */
+.cdoc-cartes {
+  flex: 1 1 0; min-width: 0; min-height: 0; display: grid; grid-auto-rows: minmax(min-content, 1fr); gap: 8px;
+  overflow-y: auto; padding: 2px;
+}
+.cdoc-carte { /* R52 — 109 px = la vignette (89) + ses marges : à 124 la 5ᵉ carte (DXF) passait sous la ligne de flottaison. */
+  display: flex; align-items: center; gap: 14px; min-height: 109px; padding: 10px 6px 10px 13px;
   background: var(--cal-surface); border-radius: var(--cal-rayon-piece); box-shadow: var(--cal-ombre-posee);
 }
 .cdoc-carte[data-choisie='oui'] { box-shadow: 0 0 0 2px var(--cal-choisi-filet), var(--cal-ombre-posee); }

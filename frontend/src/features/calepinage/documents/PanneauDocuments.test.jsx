@@ -1543,6 +1543,9 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     expect(bloc('.cdoc-feuille-image > img')).toMatch(/height: auto/)
     // la carte ne dépasse pas sa vignette (89 px) + ses marges : 109 px, et non 124, pour que la cinquième tienne
     expect(bloc('.cdoc-carte')).toMatch(/min-height: 109px/)
+    // rejeu lot 40 — cartes d'UNE hauteur (132/148/143 vus) : rangées égales, jamais sous leur contenu, sans part flex propre
+    expect(css).toMatch(/\.cdoc-cartes \{[^}]*display: grid; grid-auto-rows: minmax\(min-content, 1fr\)/)
+    expect(bloc('.cdoc-carte')).not.toMatch(/flex: 1 0 auto/)
   })
 
   it('« Aperçu » de la colonne ouvre l’onglet AVANT la réponse, y pose le PDF puis révoque l’URL ; un refus ferme l’onglet et est dit sous la carte', async () => {
