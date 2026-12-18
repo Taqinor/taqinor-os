@@ -32,7 +32,7 @@ Décision : D-ACAL-181 (fondateur, « partout_des_maintenant ») — plus de dat
 
 ## ACAL1260 : pas d'amendement, une décision ouverte
 
-La clause « Plaque : puissance (kW) vaut 5,5 » n'est fondée ni tenue : question posée au fondateur dans `docs/audits/decisions.yml` (D-ACAL-292, ouverte).
+La clause « Plaque : puissance (kW) vaut 5,5 » n'est fondée ni tenue : question posée au fondateur dans `docs/audits/decisions.yml` (D-ACAL-293, ouverte).
 
 ## ACAL2062 — clauses à poser sur la ligne au moment de la cocher
 
