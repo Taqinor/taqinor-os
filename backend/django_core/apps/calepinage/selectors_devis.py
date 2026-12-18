@@ -286,3 +286,18 @@ def etats_des_devis_du_calepinage(calepinage):
         if devis is not None and devis.company_id == calepinage.company_id:
             etats.append((devis.statut, devis_est_signe(devis)))
     return etats
+
+
+def phase_saisie_du_lead(company, lead_id):
+    """La phase des « Saisies électriques » des calepinages OUVERTS du lead : ``'monophase'``,
+    ``'triphase'``, ou ``None`` sans saisie ou quand deux calepinages se contredisent (jamais une
+    phase supposée). Lue par la composition de ventes quand le raccordement du lead est vide."""
+    from .selectors import _ouverts
+    from .services.electrique import CLE_ENTREE
+
+    if company is None or not lead_id:
+        return None
+    saisies = _ouverts(company, lead_id).values_list('resultat__%s__phases' % CLE_ENTREE, flat=True)
+    phases = {{'1': 'monophase', '3': 'triphase'}.get(str(saisie).split('.')[0]) for saisie in saisies}
+    phases.discard(None)
+    return phases.pop() if len(phases) == 1 else None

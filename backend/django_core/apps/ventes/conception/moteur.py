@@ -574,6 +574,13 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
             imposes, demande = _compte_designe(lead, company, toit, imposes, dimensionner, scenario=demande_option,
                                                arrondis=resultat.arrondis)
             resultat.option_designee = demande
+        elif completer and imposes.get('onduleur_produit_id'):
+            # ACAL2095 — la pose complète donne déjà le compte : l'onduleur désigné garde SON option
+            # (hybride ⇒ avec batterie, réseau ⇒ sans — règle de ``_compte_designe``, D-ACAL-109).
+            from apps.ventes.domain import resolution_catalogue as rc
+            famille = getattr(rc.entree_du_produit(company, imposes['onduleur_produit_id']), 'famille', None)
+            demande = demande_option or {rc.FAMILLE_HYBRIDE: 'avec', rc.FAMILLE_RESEAU: 'sans'}.get(famille)
+            resultat.option_designee = demande
         elif module_du_moteur and not imposes.get('panneau_produit_id'):
             module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
             imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))

@@ -478,7 +478,8 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
     couple est jugé au froid du site du lead (D-ACAL-80), comme le devis.
     ACAL2095 — ``juge_de_la_pose(panneau_id, onduleur_id)`` (pose complète du
     calepinage) rend les refus bloquants des chaînes RÉELLES de la pose : il
-    remplace alors le câblage supposé ; ``None`` ⇒ contrôle d'avant."""
+    remplace alors le câblage supposé ; ``None`` (autre onduleur que celui de la
+    pose) ⇒ le couple composé est jugé sur le compte RÉEL de la pose."""
     from apps.ventes.compatibilites import (
         STATUT_INCOMPATIBLE, avertissement_panneau_onduleur, froid_du_lead,
         verdict_panneau_onduleur)
@@ -509,10 +510,14 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
         if r in par_role), None)
     batterie = par_role.get('batterie')
     if panneau is not None and onduleur is not None:
-        verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid)
         refus = juge_de_la_pose(panneau.pk, onduleur.pk) if juge_de_la_pose else None
         if refus is not None:
             verdict = {'statut': STATUT_INCOMPATIBLE if refus else '', 'raisons': refus}
+        else:
+            # Pose complète sous un AUTRE onduleur que celui composé : ses chaînes ne valent pas
+            # pour lui, mais son compte de panneaux est réel — jamais un compte supposé.
+            verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid,
+                                               **({'nb_panneaux': nb} if juge_de_la_pose else {}))
         if verdict['statut'] == STATUT_INCOMPATIBLE:
             raise AutoDevisError(
                 avertissement_panneau_onduleur(panneau, onduleur, verdict)
@@ -553,7 +558,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
     from django.utils import timezone
 
     from apps.ventes.domain import resolution_catalogue as rc
-    from apps.ventes.domain.taille import phase_et_isolement_du_lead
+    from apps.ventes.domain.taille import phase_et_isolement_pour_composer
 
     alertes = []
     demande = (scenario or '').strip().lower()
@@ -564,11 +569,11 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
             "Type d'installation non renseigné sur le lead : résidentiel "
             'supposé (champ type_installation).'), 'type_installation')
     if lead is not None:
-        phase_lead, hors_reseau = phase_et_isolement_du_lead(lead)
+        phase_lead, hors_reseau = phase_et_isolement_pour_composer(lead)
     else:
         phase_lead, hors_reseau = None, bool(hors_reseau)
     raccordement = (getattr(lead, 'raccordement', '') or '').strip().lower()
-    raccordement_vide = lead is not None and raccordement in ('', 'inconnu')
+    raccordement_vide = lead is not None and raccordement in ('', 'inconnu') and not phase_lead
     batterie_demandee = bool(imposes.get('batterie_produit_id')
                              or imposes.get('batterie_kwh'))
     avec = batterie_demandee or demande == 'avec' or hors_reseau

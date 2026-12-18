@@ -768,7 +768,7 @@ def _decision_de_resynchro(verrou, layout, designe):
     from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
 
     lead = getattr(verrou, 'lead', None)
-    phase, isole = phase_et_isolement_du_lead(lead)
+    phase, isole = phase_et_isolement_pour_composer(lead)
     deux = (getattr(verrou, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
     scenario = (COMPOSITION_AVEC if isole else COMPOSITION_LES_DEUX if deux
                 else scenario_du_layout(layout))
@@ -1248,7 +1248,7 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     # ce point) quand l'appelant ne les fournit pas : un lead triphasé ne
     # reçoit plus un onduleur monophasé, un site isolé jamais un onduleur
     # réseau.
-    phase_lead, isole_lead = phase_et_isolement_du_lead(lead)
+    phase_lead, isole_lead = phase_et_isolement_pour_composer(lead)
     if phase is None:
         phase = phase_lead
     hors_reseau = isole_lead if hors_reseau is None else bool(hors_reseau)
@@ -1478,7 +1478,7 @@ from apps.ventes.domain.etape_composer import (  # noqa: E402 — fin de module 
 )
 from apps.ventes.domain.taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     AutoDevisError,
-    phase_et_isolement_du_lead,
+    phase_et_isolement_pour_composer,
 )
 # ``_structure_demandee`` reste dans ``creation`` (aussi lu par le devis
 # automatique) ; ``creation`` ne lit ce module que pour le devis automatique.

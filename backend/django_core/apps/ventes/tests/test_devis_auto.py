@@ -686,6 +686,127 @@ class CompositionImposeeTest(TestCase):
         self.assertNotIn('composition_imposee', devis.etude_params or {})
 
 
+class PhaseSansRaccordementTest(TestCase):
+    """Lot 41 — fiche SANS raccordement : la composition prend la phase des « Saisies
+    électriques » du calepinage et cite sa source ; sans cette saisie non plus, le triphasé
+    supposé (RSIZ6) arrive dans les suppositions servies. La fiche renseignée reste prioritaire."""
+
+    MONO, TRI = 'Onduleur réseau Huawei 10kW Monophasé', 'Onduleur réseau Huawei 10kW Triphasé'
+
+    def setUp(self):
+        self.company = make_company('lot41-phase')
+        for rang, (nom, prix) in enumerate((('Panneau Canadien Solar 710W', '1400'), (self.MONO, '19000'),
+                                            (self.TRI, '20000'), ('Onduleur hybride Deye 10kW Triphasé', '28000'),
+                                            ('Onduleur hybride Deye 10kW Monophasé', '27000'),
+                                            ('Batterie Dyness 5 kWh', '14000'))):
+            Produit.objects.create(company=self.company, nom=nom, sku='L41-%s' % rang, prix_vente=Decimal(prix),
+                                   prix_achat=Decimal('1'), quantite_stock=100)
+
+    def _concevoir(self, saisie=None, **fiche):
+        """``(onduleurs réseau retenus, {code: supposition} du champ « raccordement »)``."""
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.conception.moteur import calculer_conception
+
+        lead = Lead.objects.create(company=self.company, nom='Phase', prenom='Lead', ville=VILLE_ANCRE, **fiche)
+        if saisie:
+            Calepinage.objects.create(company=self.company, lead_id=lead.pk, titre='Pose lot 41',
+                                      resultat={'entree_electrique': {'phases': saisie}})
+        resultat = calculer_conception(lead, self.company, imposes={'nb_panneaux': 12, 'scenario': 'sans'})
+        self.assertIsNone(resultat.refus, resultat.refus)
+        onduleurs = {ligne.designation for ligne in resultat.lignes if 'Onduleur' in ligne.designation}
+        return onduleurs, {sup['code']: sup for sup in resultat.suppositions if sup['champ'] == 'raccordement'}
+
+    def test_la_phase_saisie_au_calepinage_compose_l_onduleur_et_cite_sa_source(self):
+        onduleurs, dites = self._concevoir(saisie=1)
+        self.assertEqual(onduleurs, {self.MONO})
+        self.assertEqual(list(dites), ['phase_du_calepinage'])
+        self.assertEqual(dites['phase_du_calepinage']['valeur'], 'monophase')
+        self.assertEqual(dites['phase_du_calepinage']['message'], (
+            'Raccordement non renseigné sur la fiche : phase monophasée lue dans les Saisies électriques du '
+            'calepinage. Renseignez « Raccordement » sur la fiche pour la confirmer.'))
+
+    def test_la_fiche_renseignee_reste_prioritaire(self):
+        onduleurs, dites = self._concevoir(saisie=1, raccordement='triphase')
+        self.assertEqual(onduleurs, {self.TRI})
+        self.assertEqual(dites, {})
+
+    def test_ni_fiche_ni_calepinage_le_triphase_suppose_est_dit(self):
+        from apps.ventes.domain.composition import avertissement_phase_supposee_triphasee
+
+        onduleurs, dites = self._concevoir()
+        self.assertEqual(onduleurs, {self.TRI})
+        self.assertEqual(list(dites), ['suppose_triphase'])
+        self.assertEqual(dites['suppose_triphase']['valeur'], 'triphase')
+        self.assertEqual(dites['suppose_triphase']['message'], avertissement_phase_supposee_triphasee())
+
+
+class OnduleurDeLaPoseCompleteTest(TestCase):
+    """ACAL2095 (reprise) — pose COMPLÈTE de 6 panneaux sous un hybride 5 kW désigné : la pose
+    donne le compte, l'hybride désigné sert l'option « avec batterie » (il n'est plus écarté
+    faute de scénario), et un autre onduleur composé est jugé sur les 6 panneaux réels."""
+
+    def setUp(self):
+        from apps.stock.models import FicheTechnique
+
+        self.company = make_company('lot41-pose-hybride')
+
+        def mk(nom, prix, **fiche):
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='PH-%s' % Produit.objects.count(),
+                                             prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=100)
+            if fiche:
+                FicheTechnique.objects.create(company=self.company, produit=produit, **fiche)
+            return produit
+        onduleur = dict(type_fiche='onduleur', ond_ac_kw=Decimal('5.00'), ond_phases=1, ond_n_mppt=2,
+                        ond_mppt_v_min=Decimal('125.0'), ond_mppt_v_max=Decimal('500.0'),
+                        ond_v_max_abs=Decimal('800.0'), ond_i_max_mppt_a=Decimal('26.0'))
+        self.panneau = mk('Panneau Canadien Solar 710W', '1400', type_fiche='module', pmax_wc=Decimal('710.00'),
+                          voc_v=Decimal('48.30'), vmp_v=Decimal('40.40'), isc_a=Decimal('18.59'),
+                          imp_a=Decimal('17.59'), temp_coeff_voc_pct_c=Decimal('-0.250'),
+                          temp_coeff_pmax_pct_c=Decimal('-0.290'))
+        # Le réseau 5 kW n'accepte pas l'Isc du 710 Wc (18,0 A publiés) : refusé quel que soit le compte.
+        self.reseau = mk('Onduleur réseau Huawei 5kW Monophasé', '14000', ond_isc_max_mppt_a=Decimal('18.0'),
+                         **onduleur)
+        self.hybride = mk('Onduleur hybride Deye 5kW Monophasé', '17000', ond_isc_max_mppt_a=Decimal('39.0'),
+                          ond_bat_v_min=Decimal('40.0'), ond_bat_v_max=Decimal('60.0'), **onduleur)
+        mk('Batterie Dyness 5 kWh', '14000', type_fiche='batterie', bat_kwh_nominal=Decimal('5.12'),
+           bat_kwh_usable=Decimal('4.6'), bat_dod_pct=Decimal('90.0'), bat_v_nominal=Decimal('51.2'),
+           bat_max_charge_kw=Decimal('3.84'))
+        self.lead = Lead.objects.create(company=self.company, nom='Pose', prenom='Lead', ville=VILLE_ANCRE,
+                                        raccordement='monophase', facture_hiver=Decimal('900'))
+
+    def _concevoir(self, designes):
+        """La conception du lead sur une pose complète de 6 panneaux câblée sous l'hybride."""
+        from unittest import mock
+
+        from apps.ventes.conception import moteur
+
+        pose = {'a_la_main': False, 'complete': True, 'nb_panneaux': 6, 'module_produit': self.panneau.pk}
+
+        def juge(_company, _calepinage_id, panneau_id, onduleur_id):  # la pose ne juge que SON onduleur
+            return [] if onduleur_id == self.hybride.pk else None
+        with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
+                mock.patch.object(moteur, '_base_de_la_pose'), \
+                mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
+                mock.patch('apps.ventes.conception.porte_calepinage.refus_du_couple_sur_la_pose', side_effect=juge):
+            return moteur.calculer_conception(self.lead, self.company, calepinage_id=1, imposes=designes,
+                                              souple=designes is not None)
+
+    def test_l_hybride_designe_de_la_pose_sert_l_option_avec_batterie(self):
+        resultat = self._concevoir({'onduleur_produit_id': self.hybride.pk})
+        self.assertIsNone(resultat.refus, resultat.refus)
+        self.assertEqual([s['message'] for s in resultat.suppositions if s['code'] == 'designation_ecartee'], [])
+        avec = resultat.valeurs['avec']
+        self.assertEqual(avec['nb_panneaux']['valeur'], 6)
+        self.assertEqual(avec['onduleur_produit']['valeur'], self.hybride.pk)
+
+    def test_un_autre_onduleur_est_juge_sur_les_panneaux_reels_de_la_pose(self):
+        resultat = self._concevoir(None)  # rien de désigné : le moteur compose le réseau 5 kW
+        self.assertEqual(resultat.etat, 'refus')
+        self.assertIn('nombre de panneaux de la pose, chaînes recalculées pour cet onduleur (6 panneaux',
+                      resultat.refus['message'])
+        self.assertNotIn('configuration supposée', resultat.refus['message'])
+
+
 class MarqueurCompositionImposeeTest(SimpleTestCase):
     """Revue B / C — le marqueur ``composition_imposee`` (sans base)."""
 

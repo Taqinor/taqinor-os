@@ -1059,9 +1059,9 @@ def reconcilier(devis, intention):
             l'onduleur en place (le client a déjà ce raccordement)."""
             from apps.ventes.compatibilites import (
                 PHASE_MONO, PHASE_TRI, est_triphase_produit)
-            from apps.ventes.domain.taille import phase_et_isolement_du_lead
+            from apps.ventes.domain.taille import phase_et_isolement_pour_composer
             lead = getattr(verrou, 'lead', None)
-            phase = phase_et_isolement_du_lead(lead)[0] if lead else None
+            phase = phase_et_isolement_pour_composer(lead)[0] if lead else None
             if phase:
                 return phase
             produit = getattr(ligne, 'produit', None)
