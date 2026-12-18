@@ -356,6 +356,8 @@ export default function CoqueAtelier({
   // D4 (ACAL935) — une création de devis est en cours : le bouton du haut le DIT (même état que le bouton du bloc) et ne se reclique pas.
   const devisEnCours = useSyncExternalStore(abonnerIssuesDevis,
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'creation-en-cours')) === true, () => false)
+  const attenteSimulation = useSyncExternalStore(abonnerIssuesDevis, // ACAL2096 — 409 « simulation en cours » : la phrase, aussi en haut
+    () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
   const lancementDevis = useRef({ minuterie: null })
   const onDevis = () => {
     if (devisEnCours) return
@@ -407,7 +409,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
-          libelleDevis={libelleDevis} devisEnCours={devisEnCours} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} onDevis={devisPossible ? onDevis : null}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>{alertes}</BandeauAlertes>

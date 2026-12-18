@@ -121,6 +121,22 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   border-radius: 10px;
   box-shadow: var(--shadow-md);
 }
+/* ACAL2096 — la phrase d'attente du bouton « Générer le devis » du haut (409 « simulation en cours ») : une bulle SOUS le
+   bandeau, à droite, hors flux — elle ne pousse ni le segmenté ni le bouton (maquette v2 : le bandeau garde ses 56 px). */
+.cal-coque .cal-barre-attente {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 20px;
+  max-width: min(26rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--foreground);
+}
 
 /* Contrôle segmenté (Guidé | Expert, Plan | 3D…) — maquette v2 : piste --cal-piste, option choisie en pastille claire
    (une bascule, pas un « choisi » : l'actif bleu nuit est réservé à l'étape, à l'outil et au bouton enfoncé). */

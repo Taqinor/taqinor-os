@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import userEvent from '@testing-library/user-event'
@@ -363,6 +363,30 @@ describe('BoutonDevis (CAL38)', () => {
       await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
       await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0091'))
       expect(vue.container).not.toHaveTextContent(PHRASE)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ACAL2096 — 409 simulation en cours ⇒ phrase d’attente visible jusqu’au 201 (même pendant la relance), puis disparue', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const reponse = {}
+      calepinageApi.calepinages.genererDevis
+        .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Serveur.', code: 'simulation_en_cours', champ: 'calepinage' } } })
+        .mockImplementationOnce(() => new Promise((ok) => Object.assign(reponse, { ok })))
+      const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      expect(screen.queryByTestId('cal-devis-attente-simulation')).toBeNull()
+      fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+      const phrase = await screen.findByTestId('cal-devis-attente-simulation')
+      expect(phrase).toHaveTextContent('La simulation de la pose est en cours… le devis sera créé à sa fin')
+      expect(phrase).not.toHaveTextContent(/\d/) // aucune durée estimée
+      await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+      expect(screen.getByTestId('cal-devis-attente-simulation')).toBeInTheDocument() // mutant : remise à zéro au réessai
+      await act(async () => { reponse.ok({ data: { devis: 93, reference: 'DEV-2612-0093' } }) })
+      await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0093'))
+      expect(screen.queryByTestId('cal-devis-attente-simulation')).toBeNull()
     } finally {
       vi.useRealTimers()
     }
