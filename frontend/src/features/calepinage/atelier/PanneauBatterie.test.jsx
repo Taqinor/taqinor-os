@@ -1329,12 +1329,13 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
   })
 
   it('ACAL1644 — phrase RÉELLE du serveur pour −1 (`valider_secours`) : le refus en mots est dans le bloc du champ, sous lui, pas seulement dans le bandeau', async () => {
-    // Clé et phrase relues sur la pile de revue (`batterie_declaration.py::valider_secours`, 18/12) ; l'id du
+    // Clé relue sur la pile de revue (`batterie_declaration.py::valider_secours`, 18/12) ; phrase du serveur depuis ACAL2094
+    // (une puissance saisie négative « doit être positive », elle n'est plus dite « à saisir ») ; l'id du
     // refus sous le champ est `acal788-<rang>-<clé>-erreur` (le parcours ne doit pas chercher `acal788-erreur…`).
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: {
         status: 400,
-        data: { 'batterie.appareils[0].puissance_continue_kw': '« Appareil 1 » : la puissance CONTINUE (kW) est à saisir — elle se lit sur la plaque de l’appareil.' },
+        data: { 'batterie.appareils[0].puissance_continue_kw': '« Appareil 1 » : la puissance CONTINUE (kW) doit être positive — saisissez un nombre positif.' },
       },
     })
     rendreExpert()
@@ -1351,6 +1352,8 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(champ.compareDocumentPosition(refus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // sous le champ
     expect(screen.getByTestId('acal167-bandeau')).not.toHaveTextContent('saisissez un nombre positif')
     expect(screen.queryByTestId('acal788-1-puissance_continue_kw-erreur')).toBeNull()
+    expect(refus).not.toHaveTextContent('est à saisir') // ACAL2094 : ni l'écran ni le serveur ne disent « à saisir » pour −1
+    expect(document.body.textContent).not.toMatch(/CONTINUE \(kW\)|doit être positive/) // la phrase du serveur n'est pas recopiée brute
   })
 
   it('critique D3 — un seul mot par champ hors réseau : le bandeau et la phrase du refus disent ce que la <label> affiche', async () => {

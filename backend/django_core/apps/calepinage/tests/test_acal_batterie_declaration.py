@@ -369,6 +369,30 @@ class SecoursEtCommandeAdmisTest(SimpleTestCase):
         self.assertEqual(refus.exception.champ,
                          'batterie.plafond_effacable_kw')
 
+    def test_acal2094_puissance_negative_dit_positive_et_vide_dit_a_saisir(self):
+        champ = 'batterie.appareils[0].puissance_continue_kw'
+        for valeur in (-1, 0, '-0.5'):
+            with self.subTest(valeur=valeur):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_secours({'appareils': [dict(
+                        APPAREIL, nom='a', puissance_continue_kw=valeur)],
+                        'duree_secours_h': 4})
+                self.assertEqual(refus.exception.champ, champ)
+                motif = str(refus.exception)
+                self.assertIn('« a »', motif)
+                self.assertIn('doit être positive', motif)
+                self.assertIn('saisissez un nombre positif', motif)
+                self.assertNotIn('est à saisir', motif)
+        for valeur in (None, ''):
+            with self.subTest(vide=valeur):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_secours({'appareils': [dict(
+                        APPAREIL, nom='a', puissance_continue_kw=valeur)],
+                        'duree_secours_h': 4})
+                self.assertEqual(refus.exception.champ, champ)
+                self.assertIn('est à saisir', str(refus.exception))
+                self.assertNotIn('positi', str(refus.exception))
+
     def test_les_regles_entre_deux_valeurs_sont_des_refus_d_etat(self):
         """api-fuzz #1573 — fenêtres qui se recouvrent, pointe sous la
         puissance continue : chaque valeur est conforme au schéma publié, la
