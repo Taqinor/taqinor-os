@@ -836,6 +836,47 @@ class OnduleurDeLaPoseCompleteTest(TestCase):
         avec = resultat.valeurs['avec']
         self.assertEqual(avec['nb_panneaux']['valeur'], 6)
         self.assertEqual(avec['onduleur_produit']['valeur'], self.hybride.pk)
+        # Lot 41 — l'option « sans batterie » ne peut pas être composée (le réseau 5 kW refuse le
+        # courant du module) : la conception le DIT, elle ne la retire jamais en silence.
+        self.assertNotIn('sans', resultat.valeurs)
+        dites = [s for s in resultat.suppositions if s['code'] == 'option_non_proposee']
+        self.assertEqual([(s['valeur'], s['champ']) for s in dites], [('sans', 'onduleur_produit')])
+        self.assertTrue(dites[0]['message'].startswith('Option sans batterie non proposée : '), dites[0]['message'])
+        self.assertIn('Onduleur réseau Huawei 5kW Monophasé', dites[0]['message'])
+
+    def test_lot41_l_autre_option_reste_composee_par_le_moteur_dans_la_phase_du_site(self):
+        """12 panneaux en monophasé sous un hybride 10 kW désigné : l'option « sans batterie » reste,
+        composée par le moteur avec un onduleur réseau monophasé que le module accepte."""
+        from unittest import mock
+
+        from apps.stock.models import FicheTechnique
+        from apps.ventes.conception import moteur
+
+        def onduleur(nom, prix, **plus):
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='PH10-%s' % Produit.objects.count(),
+                                             prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=100)
+            FicheTechnique.objects.create(
+                company=self.company, produit=produit, type_fiche='onduleur', ond_ac_kw=Decimal('10.00'),
+                ond_phases=1, ond_n_mppt=2, ond_mppt_v_min=Decimal('125.0'), ond_mppt_v_max=Decimal('500.0'),
+                ond_v_max_abs=Decimal('800.0'), ond_i_max_mppt_a=Decimal('26.0'),
+                ond_isc_max_mppt_a=Decimal('39.0'), **plus)
+            return produit
+        reseau = onduleur('Onduleur réseau Huawei 10kW Monophasé', '19000')
+        hybride = onduleur('Onduleur hybride Deye 10kW Monophasé', '27000', ond_bat_v_min=Decimal('40.0'),
+                           ond_bat_v_max=Decimal('60.0'))
+        pose = {'a_la_main': False, 'complete': True, 'nb_panneaux': 12, 'module_produit': self.panneau.pk}
+        with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
+                mock.patch.object(moteur, '_base_de_la_pose'), \
+                mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
+                mock.patch('apps.ventes.conception.porte_calepinage.refus_du_couple_sur_la_pose',
+                           side_effect=lambda _c, _id, _p, o: [] if o == hybride.pk else None):
+            resultat = moteur.calculer_conception(self.lead, self.company, calepinage_id=1, souple=True,
+                                                  imposes={'onduleur_produit_id': hybride.pk})
+        self.assertIsNone(resultat.refus, resultat.refus)
+        self.assertEqual([s['message'] for s in resultat.suppositions if s['code'] == 'option_non_proposee'], [])
+        self.assertEqual(resultat.valeurs['avec']['onduleur_produit']['valeur'], hybride.pk)
+        self.assertEqual((resultat.valeurs['sans']['onduleur_produit']['valeur'],
+                          resultat.valeurs['sans']['nb_panneaux']['valeur']), (reseau.pk, 12))
 
     def test_un_autre_onduleur_est_juge_sur_les_panneaux_reels_de_la_pose(self):
         resultat = self._concevoir(None)  # rien de désigné : le moteur compose le réseau 5 kW
