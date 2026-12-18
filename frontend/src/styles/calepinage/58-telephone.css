@@ -402,6 +402,16 @@
   font: 700 1rem var(--font-brand);
 }
 .cal-tel-pied-or:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+/* Lot 40 (ACAL1837) — au téléphone, la raison d'un envoi impossible (« Aucun devis n'est lié… ») fait partie du pied :
+   même fond, même marge de 16 px que les boutons, au lieu d'une ligne grise collée au bord gauche (~4 px). Le bureau
+   (≥ 1024 px) la garde en carte flottante (règle plus précise plus bas). */
+.cal-tel .cal-client-raison {
+  flex: none;
+  margin: 0;
+  padding: 0 16px 12px;
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+  background-color: var(--cal-surface);
+}
 
 /* ── ACAL1817 — Relevé sur tablette (au-delà de 900 px) : deux colonnes, la barre du bas sur toute la largeur ──
    Gauche : la carte du toit, les photos posées en bas de la carte. Droite : les mesures. La feuille n'est plus une
