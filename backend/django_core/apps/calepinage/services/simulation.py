@@ -926,19 +926,23 @@ def recalculer_simulations_societe(company, user, *,
         ``plafond`` travaux par appel ; ``reste`` compte ceux à relancer par
         un nouvel appel.
     """
+    from django.db.models.fields.json import KT
+
     from ..selectors import calepinages_visibles, liste_calepinages
     from .simulation_auto import relancer_pour_tout_recalculer
     from .verrou import est_verrouille
 
+    # Lot 40 (rejeu) — l'empreinte est lue PAR LA BASE : charger ``resultat`` entier de chaque
+    # calepinage et joindre la société à chaque ligne dépassait ``statement_timeout`` (500).
     candidats = []
-    for calepinage in (liste_calepinages(company).select_related('devis', 'company')
-                       .only('pk', 'resultat', 'devis', 'company', 'lead_id', 'layout_hash',
-                             'appel_offre_id')):
-        entete = ((calepinage.resultat or {}).get(CLE_SIMULATION)
-                  if isinstance(calepinage.resultat, dict) else None)
-        if (isinstance(entete, dict) and entete.get('hash_entree')
-                and not est_verrouille(calepinage)):  # ACON85 — figé exclu
-            candidats.append((calepinage, entete['hash_entree']))
+    for calepinage in (liste_calepinages(company)
+                       .annotate(empreinte_simulee=KT(f'resultat__{CLE_SIMULATION}__hash_entree'))
+                       .exclude(empreinte_simulee__isnull=True).exclude(empreinte_simulee='')
+                       .select_related('devis')
+                       .only('pk', 'devis', 'company', 'lead_id', 'layout_hash', 'appel_offre_id')):
+        calepinage.company = company  # la société de l'appel, jamais relue ligne à ligne
+        if not est_verrouille(calepinage):  # ACON85 — figé exclu
+            candidats.append((calepinage, calepinage.empreinte_simulee))
     jobs = []
     for calepinage, hash_entree in candidats[:plafond]:
         # ACAL2019 (décision du fondateur du 18/12/2026) : « Tout recalculer » passe par le

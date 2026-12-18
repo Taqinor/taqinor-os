@@ -99,6 +99,29 @@ class RecalculerToutTest(TestCase):
         self.assertEqual(
             BackgroundJob.objects.filter(company=self.societe).count(), 3)
 
+    def test_la_requete_ne_charge_aucun_resultat_ni_ne_calcule(self):
+        """Lot 40 (rejeu) — « Tout recalculer » tombait sur ``statement_timeout`` : la requête
+        chargeait ``resultat`` ENTIER de chaque calepinage. L'empreinte est lue par la base,
+        aucune requête ne sélectionne la colonne, et le moteur ne tourne jamais dans la
+        requête (seule la tâche mise en file le relance)."""
+        import re
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        table = Calepinage._meta.db_table
+        colonne_entiere = re.compile(rf'"{table}"\."resultat"\s*(,|$)')
+        with mock.patch('apps.calepinage.services.layout.relancer_le_moteur') as moteur, \
+                CaptureQueriesContext(connection) as requetes:
+            reponse, envoi = self._poster()
+
+        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
+        self.assertEqual(envoi.call_count, 3)
+        moteur.assert_not_called()
+        for requete in requetes.captured_queries:
+            selection = requete['sql'].split(' FROM ')[0].strip()
+            self.assertIsNone(colonne_entiere.search(selection), requete['sql'][:300])
+
     def test_calepinage_fige_exclu(self):
         """ACON85 — le calepinage d'un devis ACCEPTÉ n'est jamais soumis :
         aucun job, ``soumis`` ne le compte pas."""
