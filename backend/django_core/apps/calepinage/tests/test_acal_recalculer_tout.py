@@ -62,10 +62,16 @@ class RecalculerToutTest(TestCase):
             company=self.autre, lead_id=lead_autre.pk, titre='Voisin',
             resultat=SIMULE)
 
-    def _poster(self):
-        with mock.patch('apps.calepinage.tasks.simuler_calepinage.delay') \
-                as envoi:
-            reponse = self.api.post(URL, {}, format='json')
+    def _poster(self, corps=None):
+        """Lot 40 (D-ACAL-279, un seul moteur) — le travail mis en file est la simulation de la
+        POSE TELLE QUELLE par la porte du moteur (``recalculer_pose_calepinage``, file ``bulk``) ;
+        ni la relance forcée de la conception ni la tâche de simulation directe ne partent."""
+        with mock.patch('apps.calepinage.tasks.recalculer_pose_calepinage.delay') as envoi, \
+                mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay') as conception, \
+                mock.patch('apps.calepinage.tasks.simuler_calepinage.delay') as directe:
+            reponse = self.api.post(URL, corps or {}, format='json')
+        self.assertEqual(directe.call_count, 0, 'tout recalculer : jamais la simulation directe')
+        self.assertEqual(conception.call_count, 0, 'tout recalculer : jamais la relance de la conception')
         return reponse, envoi
 
     def test_soumet_un_job_par_calepinage_simule(self):
@@ -74,15 +80,48 @@ class RecalculerToutTest(TestCase):
         self.assertEqual(reponse.status_code, 202, reponse.content[:300])
         self.assertEqual(reponse.data['soumis'], 3)
         self.assertEqual(reponse.data['reste'], 0)
+        self.assertIsNone(reponse.data['suivant'])
         self.assertEqual(sorted(job['calepinage'] for job in
                                 reponse.data['jobs']),
                          sorted(c.pk for c in self.simules))
+        # Lot 40 — UN job suivi par calepinage simulé (la pose telle quelle, jamais la relance
+        # de la conception ni ``simuler_calepinage``), chacun sur SON calepinage, et le job
+        # rendu est celui mis en file ; tout tient dans une page : aucun curseur.
         self.assertEqual(envoi.call_count, 3)
+        rendus = {job['calepinage']: job['job_id'] for job in reponse.data['jobs']}
         for appel in envoi.call_args_list:
-            self.assertIs(appel.kwargs['forcer'], False)
             self.assertEqual(appel.kwargs['nature'], 'simulation')
+            self.assertNotIn('variante_id', appel.kwargs)
+            self.assertEqual(rendus[appel.kwargs['calepinage_id']],
+                             appel.kwargs['job_id'])
+        self.assertEqual(sorted(appel.kwargs['calepinage_id']
+                                for appel in envoi.call_args_list),
+                         sorted(c.pk for c in self.simules))
         self.assertEqual(
             BackgroundJob.objects.filter(company=self.societe).count(), 3)
+
+    def test_la_requete_ne_charge_aucun_resultat_ni_ne_calcule(self):
+        """Lot 40 (rejeu) — « Tout recalculer » tombait sur ``statement_timeout`` : la requête
+        chargeait ``resultat`` ENTIER de chaque calepinage. L'empreinte est lue par la base,
+        aucune requête ne sélectionne la colonne, et le moteur ne tourne jamais dans la
+        requête (seule la tâche mise en file le relance)."""
+        import re
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        table = Calepinage._meta.db_table
+        colonne_entiere = re.compile(rf'"{table}"\."resultat"\s*(,|$)')
+        with mock.patch('apps.calepinage.services.layout.relancer_le_moteur') as moteur, \
+                CaptureQueriesContext(connection) as requetes:
+            reponse, envoi = self._poster()
+
+        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
+        self.assertEqual(envoi.call_count, 3)
+        moteur.assert_not_called()
+        for requete in requetes.captured_queries:
+            selection = requete['sql'].split(' FROM ')[0].strip()
+            self.assertIsNone(colonne_entiere.search(selection), requete['sql'][:300])
 
     def test_calepinage_fige_exclu(self):
         """ACON85 — le calepinage d'un devis ACCEPTÉ n'est jamais soumis :
@@ -248,13 +287,205 @@ class RecalculerToutTest(TestCase):
             self.assertEqual(suivi.status_code, 404, suivi.data)
             self.assertEqual(suivi.data, self._suivi(10 ** 9).data)
 
-    def test_plafond_par_appel_dit_ce_qui_reste(self):
+    def test_plafond_par_appel_dit_ce_qui_reste_et_ou_reprendre(self):
+        """Lot 40 — au-delà du plafond, ``suivant`` dit où reprendre : l'appel suivant
+        (``apres=suivant``) soumet la SUITE, jamais les mêmes calepinages une seconde fois."""
         from apps.calepinage.services.simulation import (
             recalculer_simulations_societe,
         )
 
-        with mock.patch('apps.calepinage.tasks.simuler_calepinage.delay'):
-            rendu = recalculer_simulations_societe(self.societe, self.user,
-                                                   plafond=2)
-        self.assertEqual(rendu['soumis'], 2)
-        self.assertEqual(rendu['reste'], 1)
+        ordre = sorted(c.pk for c in self.simules)
+        with mock.patch('apps.calepinage.tasks.recalculer_pose_calepinage.delay'):
+            premier = recalculer_simulations_societe(self.societe, self.user, plafond=2)
+            second = recalculer_simulations_societe(self.societe, self.user, plafond=2,
+                                                    apres=premier['suivant'])
+        self.assertEqual((premier['soumis'], premier['reste'], premier['suivant']), (2, 1, ordre[1]))
+        self.assertEqual([job['calepinage'] for job in premier['jobs']], ordre[:2])
+        self.assertEqual((second['soumis'], second['reste'], second['suivant']), (1, 0, None))
+        self.assertEqual([job['calepinage'] for job in second['jobs']], ordre[2:])
+
+    def test_la_vue_reprend_au_curseur_et_refuse_un_curseur_illisible(self):
+        ordre = sorted(c.pk for c in self.simules)
+        reponse, envoi = self._poster({'apres': ordre[0]})
+        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
+        self.assertEqual(sorted(appel.kwargs['calepinage_id'] for appel in envoi.call_args_list), ordre[1:])
+        reponse, envoi = self._poster({'apres': 'pas un nombre'})
+        self.assertEqual(reponse.status_code, 400, reponse.content[:300])
+        self.assertEqual(envoi.call_count, 0)
+
+    def test_les_jobs_de_masse_partent_dans_la_file_bulk(self):
+        """Lot 40 — jamais dans ``default``, la file du « Simuler » d'un utilisateur : la file est
+        déclarée sur la tâche, et ``apply_async`` (donc ``delay`` de ``core.jobs.submit``) la porte."""
+        from apps.calepinage.tasks import recalculer_pose_calepinage
+
+        self.assertEqual(recalculer_pose_calepinage.queue, 'bulk')
+        self.assertEqual(recalculer_pose_calepinage._get_exec_options()['queue'], 'bulk')
+
+    def test_second_clic_ne_remet_rien_en_file_et_le_dit(self):
+        """Lot 40 (rejeu 8) — un second clic remettait 165 jobs derrière les 165 premiers. Un
+        calepinage dont un job est en file OU en cours n'est jamais re-soumis ; la réponse dit
+        combien l'étaient déjà, lu en UNE requête pour la page (jamais une par calepinage)."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        premier, _envoi = self._poster()
+        self.assertEqual((premier.data['soumis'], premier.data['deja_en_file']), (3, 0))
+        BackgroundJob.objects.filter(pk=premier.data['jobs'][0]['job_id']).update(
+            statut=BackgroundJob.STATUT_RUNNING)
+        with CaptureQueriesContext(connection) as requetes:
+            second, envoi = self._poster()
+        self.assertEqual(second.status_code, 202, second.content[:300])
+        self.assertEqual((second.data['soumis'], second.data['deja_en_file']), (0, 3))
+        self.assertEqual(envoi.call_count, 0)
+        self.assertEqual(BackgroundJob.objects.filter(company=self.societe).count(), 3)
+        table = BackgroundJob._meta.db_table
+        self.assertEqual(sum(f'FROM "{table}"' in r['sql'] for r in requetes.captured_queries), 1)
+        # Les jobs finis ne retiennent plus rien : le clic suivant remet tout en file.
+        BackgroundJob.objects.filter(company=self.societe).update(statut=BackgroundJob.STATUT_DONE)
+        troisieme, envoi = self._poster()
+        self.assertEqual((troisieme.data['soumis'], troisieme.data['deja_en_file']), (3, 0))
+        self.assertEqual(envoi.call_count, 3)
+
+    def test_le_job_de_masse_ne_pose_aucun_marqueur_en_cours(self):
+        """Lot 40 (rejeu 8) — le marqueur « simulation en cours » posé dès la SOUMISSION disait
+        « en cours » 30 min à l'atelier et laissait passer une génération non simulée : un job
+        de masse qui attend sa place n'en pose aucun."""
+        from core import cache as cache_tenant
+
+        from apps.calepinage.services.simulation_auto import (
+            _cle_marqueur, simulation_automatique_en_cours,
+        )
+
+        reponse, envoi = self._poster()
+        self.assertEqual(envoi.call_count, 3, reponse.content[:300])
+        for calepinage in self.simules:
+            self.assertIsNone(cache_tenant.get(self.societe.pk, _cle_marqueur(calepinage)))
+            self.assertIsNone(simulation_automatique_en_cours(calepinage))
+
+    def test_simuler_sans_attendre_la_file_part_une_fois_jamais_derriere_la_masse(self):
+        """Lot 40 (rejeu 8) — un job de masse EN ATTENTE ne retient pas la simulation demandée
+        par « Générer le devis » : elle part par le chemin du « Simuler » (file ``default``),
+        une seule fois ; rien ne part si une simulation de ce calepinage TOURNE déjà."""
+        from apps.calepinage.services.simulation_auto import simuler_sans_attendre_la_file
+
+        premier, _envoi = self._poster()
+        attendu, tourne = self.simules[0], self.simules[1]
+        with mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay') as bouton:
+            job_id = simuler_sans_attendre_la_file(attendu, user=self.user)
+            self.assertIsNotNone(job_id)
+            self.assertIsNone(simuler_sans_attendre_la_file(attendu, user=self.user), 'jamais deux fois')
+            BackgroundJob.objects.filter(pk__in=[j['job_id'] for j in premier.data['jobs']
+                                                 if j['calepinage'] == tourne.pk]).update(
+                statut=BackgroundJob.STATUT_RUNNING)
+            self.assertIsNone(simuler_sans_attendre_la_file(tourne, user=self.user))
+        self.assertEqual([appel.kwargs['calepinage_id'] for appel in bouton.call_args_list], [attendu.pk])
+        self.assertEqual(bouton.call_args_list[0].kwargs['job_id'], job_id)
+
+    def test_generer_le_devis_derriere_un_job_de_masse(self):
+        """Lot 40 (rejeu 8) — douze 409 « simulation en cours » en 281 s : la relance de la pose
+        attendait sa place dans ``bulk`` derrière la masse. Pose à jour ⇒ la génération passe ;
+        pose pas encore simulée ⇒ 409, et la simulation part TOUT DE SUITE par le « Simuler »."""
+        from apps.calepinage.services import devis, simulation_auto
+
+        self._poster()
+        calepinage = self.simules[2]
+        with mock.patch.object(simulation_auto, 'par_le_moteur', return_value=True), \
+                mock.patch('apps.calepinage.services.layout.jeton_de_la_relance_du_moteur',
+                           return_value='jeton'), \
+                mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay') as bouton:
+            with mock.patch.object(simulation_auto, 'lancer_simulation_automatique',
+                                   return_value={'etat': simulation_auto.ETAT_A_JOUR}):
+                self.assertIsNone(devis._attendre_la_pose_simulee(calepinage, self.user))
+            self.assertEqual(bouton.call_count, 0)
+            with mock.patch.object(simulation_auto, 'lancer_simulation_automatique',
+                                   return_value={'etat': simulation_auto.ETAT_LANCEE}), \
+                    self.assertRaises(devis.DevisRefuse) as refus:
+                devis._attendre_la_pose_simulee(calepinage, self.user)
+        self.assertEqual((refus.exception.statut, refus.exception.donnees['code']), (409, 'simulation_en_cours'))
+        self.assertEqual([appel.kwargs['calepinage_id'] for appel in bouton.call_args_list], [calepinage.pk])
+
+
+class RecalculerLaPoseTelleQuelleTest(TestCase):
+    """Lot 40 — la tâche d'UN calepinage : la pose simulée avec SON matériel par la porte du
+    moteur (``pose_pour_moteur.simuler_pose``, sans matériel imposé), sans relancer la conception ;
+    une simulation CHANGÉE part comme une pose enregistrée (``pose_enregistree``). La porte est
+    doublée (la simulation réelle exige PVGIS) ; l'abonné de ventes aussi (``send_robust``)."""
+
+    NEUVE = {'simulation': {'hash_entree': 'b' * 64, 'calcule_le': '2026-12-18T10:00:00Z', 'duree_s': 3}}
+
+    def setUp(self):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+
+        self.societe = Company.objects.create(nom='Lot 40', slug='lot40-recalcul')
+        self.user = get_user_model().objects.create_user(
+            username='lot40-recalcul', password='x', company=self.societe)
+        client = Client.objects.create(company=self.societe, nom='Client lot 40')
+        self.envoye = Devis.objects.create(company=self.societe, client=client, reference='DEV-LOT40-1')
+        Devis.objects.filter(pk=self.envoye.pk).update(statut=Devis.Statut.ENVOYE)
+        self.calepinage = Calepinage.objects.create(
+            company=self.societe, titre='Couple refusé par la conception', resultat=SIMULE,
+            client=client, devis=self.envoye)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='c' * 64)
+        self.appels = []
+
+    def _simuler(self, change=True):
+        def simuler_pose(calepinage, **options):
+            self.appels.append(options)
+            if change:
+                Calepinage.objects.filter(pk=calepinage.pk).update(resultat=self.NEUVE)
+            calepinage.refresh_from_db(fields=['resultat'])
+            return {'complete': True, 'hash_entree': calepinage.resultat['simulation']['hash_entree']}
+        return simuler_pose
+
+    def _lancer(self, simuler_pose):
+        from types import SimpleNamespace
+
+        from apps.calepinage.tasks import KIND_CALEPINAGE, recalculer_pose_calepinage
+        from apps.ventes.models import Devis
+        from core.events import pose_enregistree
+
+        job = BackgroundJob.objects.create(company=self.societe, user=self.user, kind=KIND_CALEPINAGE)
+        avant = Devis.objects.filter(pk=self.envoye.pk).values().get()
+        refus = SimpleNamespace(refus={'code': 'couple', 'message': 'Couple module / onduleur refusé.'})
+        with mock.patch('apps.calepinage.services.pose_pour_moteur.simuler_pose', simuler_pose), \
+                mock.patch('apps.calepinage.services.layout.relancer_le_moteur',
+                           return_value=refus) as conception, \
+                mock.patch.object(pose_enregistree, 'send_robust', return_value=[]) as emission, \
+                self.captureOnCommitCallbacks(execute=True):
+            recalculer_pose_calepinage(job_id=job.pk, company_id=self.societe.pk,
+                                       calepinage_id=self.calepinage.pk)
+        conception.assert_not_called()
+        self.assertEqual(Devis.objects.filter(pk=self.envoye.pk).values().get(), avant,
+                         'la tâche ne touche jamais un devis envoyé')
+        job.refresh_from_db()
+        return job, emission
+
+    def test_la_pose_est_resimulee_avec_son_materiel_meme_si_la_conception_refuse(self):
+        job, emission = self._lancer(self._simuler())
+
+        self.assertEqual(self.appels, [{}], 'aucun matériel imposé : celui du calepinage')
+        self.assertEqual(job.statut, BackgroundJob.STATUT_DONE, job.message_erreur)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat['simulation']['hash_entree'], 'b' * 64)
+        # Résultat changé ⇒ le chiffrage des brouillons repart comme après une pose enregistrée.
+        self.assertEqual(emission.call_count, 1)
+        self.assertEqual(emission.call_args.kwargs['calepinage_id'], self.calepinage.pk)
+        self.assertEqual(emission.call_args.kwargs['empreinte_pose'], 'c' * 64)
+
+    def test_simulation_inchangee_ne_relance_aucun_chiffrage(self):
+        job, emission = self._lancer(self._simuler(change=False))
+
+        self.assertEqual(job.statut, BackgroundJob.STATUT_DONE, job.message_erreur)
+        emission.assert_not_called()
+
+    def test_pose_incomplete_echoue_nommee_sans_rien_relancer(self):
+        def incomplete(calepinage, **options):
+            return {'complete': False, 'manquants': [{'champ': 'onduleur_produit',
+                                                      'motif': 'Aucun onduleur désigné.'}]}
+
+        job, emission = self._lancer(incomplete)
+
+        self.assertEqual(job.statut, BackgroundJob.STATUT_FAILED)
+        self.assertEqual(job.message_erreur, 'Aucun onduleur désigné.')
+        emission.assert_not_called()

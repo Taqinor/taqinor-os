@@ -43,8 +43,9 @@ import logging
 logger = logging.getLogger(__name__)
 
 __all__ = ['ETAT_A_JOUR', 'ETAT_EN_FILE', 'ETAT_IGNOREE', 'ETAT_INCOMPLETE',
-           'ETAT_LANCEE', 'etat_simulation_automatique',
-           'lancer_simulation_automatique', 'par_le_moteur', 'relancer_sur_designation',
+           'ETAT_LANCEE', 'calepinages_en_file', 'etat_simulation_automatique', 'simuler_sans_attendre_la_file',
+           'lancer_simulation_automatique', 'par_le_moteur', 'relancer_pour_tout_recalculer',
+           'relancer_sur_designation',
            'simulation_automatique_en_cours', 'soumettre_relance_du_moteur']
 
 ETAT_LANCEE = 'lancee'
@@ -293,16 +294,101 @@ def soumettre_relance_du_moteur(calepinage, *, user, hash_entree):
     202, même suivi ``moteur/resultat/<job_id>/``) dont la tâche relance le moteur unique
     en forçant (``tasks.relancer_moteur_calepinage``). Le marqueur « simulation en cours »
     porte ce job : l'écran dit « Simulation en cours… » par le même chemin."""
+    from ..tasks import relancer_moteur_calepinage
+
+    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree)
+
+
+def _soumettre_suivi(tache, calepinage, user, hash_entree):
+    """UN job ``tache`` du kind ``calepinage`` sur ce calepinage, porté par le marqueur
+    « simulation en cours » (l'écran dit « Simulation en cours… » par le même chemin)."""
     from core import cache as cache_tenant
 
-    from ..tasks import NATURE_SIMULATION, relancer_moteur_calepinage, soumettre_sur_calepinage
+    from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
 
     job = soumettre_sur_calepinage(
-        relancer_moteur_calepinage, company=calepinage.company, user=user,
+        tache, company=calepinage.company, user=user,
         calepinage_id=calepinage.pk, nature=NATURE_SIMULATION)
     cache_tenant.set(calepinage.company_id, _cle_marqueur(calepinage),
                      {'hash_entree': hash_entree, 'job_id': job.pk}, timeout=DUREE_MARQUEUR_S)
     return job
+
+
+def relancer_pour_tout_recalculer(calepinage, *, user):
+    """Lot 40 (D-ACAL-279, un seul moteur) — le passage d'UN calepinage du geste « tout
+    recalculer » : UN job suivi (``moteur/resultat/<job_id>/``) de
+    ``tasks.recalculer_pose_calepinage``, file ``bulk``, qui simule la POSE TELLE QUELLE avec
+    SON matériel par la porte du moteur unique (``pose_pour_moteur.simuler_pose``) et, si la
+    simulation a changé, relance le chiffrage des brouillons comme une pose enregistrée. Rend
+    l'id du job. Lot 40 (rejeu 8) — SANS le marqueur « simulation en cours » : un job de masse
+    qui attend sa place (30 min pour 165) ne dit jamais « en cours » à l'atelier et ne retient
+    jamais la simulation qu'un utilisateur demande (``_lancer`` : ``deja_en_file``)."""
+    from ..tasks import NATURE_SIMULATION, recalculer_pose_calepinage, soumettre_sur_calepinage
+
+    return soumettre_sur_calepinage(recalculer_pose_calepinage, company=calepinage.company, user=user,
+                                    calepinage_id=calepinage.pk, nature=NATURE_SIMULATION).pk
+
+
+def calepinages_en_file(company, calepinage_id=None):
+    """Lot 40 (rejeu 8) — les calepinages de ``company`` (ou le seul ``calepinage_id``) dont un job
+    du kind ``calepinage`` est en file ou en cours, en UNE requête (sa cible est dans sa clé,
+    ``tasks.cible_du_job``). Un job plus vieux que ``DUREE_MARQUEUR_S`` ne compte plus : perdu
+    par le worker, il ne retient pas le calepinage au-delà."""
+    from core.models import BackgroundJob
+
+    from ..tasks import cible_du_job
+
+    jobs = _jobs_vivants(getattr(company, 'pk', company), calepinage_id,
+                         BackgroundJob.STATUT_QUEUED, BackgroundJob.STATUT_RUNNING)
+    return {cible for cible in map(cible_du_job, jobs.only('result_file_key')) if cible}
+
+
+def _jobs_vivants(company_id, calepinage_id, *statuts):
+    """Les jobs du kind ``calepinage`` de la société dans l'un des ``statuts``, créés depuis moins
+    de ``DUREE_MARQUEUR_S`` (de ``calepinage_id`` seul s'il est donné) : un queryset."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import BackgroundJob
+
+    from ..tasks import KIND_CALEPINAGE
+
+    jobs = BackgroundJob.objects.filter(
+        company_id=company_id, kind=KIND_CALEPINAGE, statut__in=statuts,
+        created_at__gte=timezone.now() - timedelta(seconds=DUREE_MARQUEUR_S))
+    if calepinage_id is not None:
+        jobs = jobs.filter(result_file_key__endswith=':calepinage:%s' % calepinage_id)
+    return jobs
+
+
+def simuler_sans_attendre_la_file(calepinage, *, user):
+    """Lot 40 (rejeu 8) — « Générer le devis » attend la relance du moteur de la pose, mise en
+    file ``bulk`` (``ventes.relancer_conception``) DERRIÈRE les jobs de « Tout recalculer » :
+    409 « simulation en cours » tant que la file se vide. La pose part donc aussi par le chemin
+    du bouton « Simuler » (``soumettre_relance_du_moteur``, file ``default``), une seule fois :
+    rien ne part si une simulation de CE calepinage tourne, ou si celle demandée ainsi attend
+    encore (clé à part : le marqueur, lui, est réécrit à la fin de chaque requête). Un job de
+    masse EN ATTENTE ne retient rien. Rend l'id du job, ou ``None`` ; ne lève jamais."""
+    from core import cache as cache_tenant
+    from core.models import BackgroundJob
+
+    cle = 'calepinage:simulation_du_devis:%s' % calepinage.pk
+    try:
+        vivants = _jobs_vivants(calepinage.company_id, calepinage.pk,
+                                BackgroundJob.STATUT_QUEUED, BackgroundJob.STATUT_RUNNING)
+        demande = cache_tenant.get(calepinage.company_id, cle)
+        # En cours (celui de la masse compris : il simule déjà la pose), ou la demande d'avant
+        # qui attend encore ; un job de masse qui attend sa place ne compte pas.
+        if vivants.filter(statut=BackgroundJob.STATUT_RUNNING).exists() or (
+                demande and vivants.filter(pk=demande).exists()):
+            return None
+        job = soumettre_relance_du_moteur(calepinage, user=user, hash_entree=None)
+        cache_tenant.set(calepinage.company_id, cle, job.pk, timeout=DUREE_MARQUEUR_S)
+        return job.pk
+    except Exception:  # noqa: BLE001 — le refus en clair suit ; la simulation de la file viendra (D-ENF22-BLE001)
+        logger.exception('Lot 40 : simulation du devis non soumise (calepinage %s)', calepinage.pk)
+        return None
 
 
 #: ACAL2013 — les désignations de l'étape Électrique qui sont des ENTRÉES imposées du moteur.

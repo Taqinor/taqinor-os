@@ -506,6 +506,13 @@ export default function ReleveVisite() {
               <ChampDecimal id="releve-largeur" testId="releve-largeur" libelle="Largeur" unite="m"
                 valeur={largeur} onChange={(v) => majMesure(LARGEUR, v)} />
             </div>
+            {/* Lot 40 (ACAL1836, fidélité v2) — les explications des cotes reprises se replient derrière un « ? » : la maquette
+                Telephone.dc.html enchaîne Longueur / Largeur et la carte Pente / Orientation, qui restaient sous le pied. */}
+            {(reprises || pansNommes.length > 0 || toitSansPanRectangle) && (
+            <details className="cal-tel-explication" data-testid="releve-cotes-explication">
+              <summary className="cal-tel-explication-q" title="D’où viennent ces cotes ?">
+                <span aria-hidden="true">?</span><span className="sr-only">D’où viennent ces cotes ?</span>
+              </summary>
             {reprises && (
               <p className="cal-tel-aide" data-testid="releve-cotes-reprises">
                 Reprises du toit dessiné (cotes vues de dessus), jamais mesurées : tapez votre mesure sur place pour l’envoyer avec le relevé.
@@ -531,6 +538,8 @@ export default function ReleveVisite() {
               <p className="cal-tel-aide" data-testid="releve-cotes-aucun-rectangle">
                 Aucune cote reprise du toit dessiné : les cotes ne sont données que pour les pans rectangulaires (vues de dessus), et aucun pan dessiné n’est un rectangle. Mesurez sur place.
               </p>
+            )}
+            </details>
             )}
 
             <div className="cal-tel-cartes">

@@ -333,15 +333,40 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
   )
 }
 
-/** « N simulations relancées » — l'accord du pluriel est celui du serveur
- *  (`soumis`), jamais un chiffre recalculé ici. */
+/** « N calepinages mis en file » — la somme des `soumis` servis, jamais un chiffre inventé ici.
+ *  Lot 40 : la réponse 202 ne connaît pas l'issue des calculs (aucun suivi groupé servi) ; la
+ *  phrase dit ce qui se passe — chaque pose re-simulée avec son matériel, son résultat mis à jour
+ *  quand SON calcul finit — et ne promet rien pour un calcul qui échoue. */
 function phraseRecalcul(rendu) {
   const n = Number.isFinite(rendu?.soumis) ? rendu.soumis : 0
-  const base = n === 1 ? '1 simulation relancée' : `${n} simulations relancées`
+  const base = (n === 1 ? '1 calepinage mis en file' : `${n} calepinages mis en file`)
+    + ' : chaque pose est re-simulée avec son propre matériel, et le résultat de chaque calepinage'
+    + ' se met à jour quand son calcul finit (entrées inchangées : même simulation, même date).'
+    + ' Un calcul en échec laisse le résultat d’avant : relancez-le depuis le calepinage'
+  // Lot 40 (rejeu 8) : un calepinage dont le calcul attend déjà n'est jamais remis en file — dit ici.
+  const deja = Number.isFinite(rendu?.deja_en_file) ? rendu.deja_en_file : 0
+  const dejaTexte = deja > 0
+    ? ` — ${deja === 1 ? '1 l’était déjà' : `${deja} l’étaient déjà`} (calcul en attente ou en cours, non remis en file)`
+    : ''
   const reste = Number.isFinite(rendu?.reste) ? rendu.reste : 0
   return reste > 0
-    ? `${base} — il en reste ${reste} : relancez « Tout recalculer » pour la suite.`
-    : `${base}.`
+    ? `${base}${dejaTexte} — ${reste} n’ont pas pu être mis en file : relancez « Tout recalculer » pour la suite.`
+    : `${base}${dejaTexte}.`
+}
+
+/** Lot 40 — le serveur met au plus 200 calepinages en file par appel : la suite est demandée ICI,
+ *  au curseur `suivant` (jamais un second clic, qui reprenait au début). Rend la somme. */
+async function recalculerParPages(appeler, total = { soumis: 0, reste: 0 }) {
+  let apres = null
+  for (let page = 0; page < 100; page += 1) { // chaque page dépend du curseur de la précédente
+    const rendu = (await appeler(apres === null ? undefined : { apres }))?.data || {}
+    total.soumis += Number.isFinite(rendu.soumis) ? rendu.soumis : 0
+    total.deja_en_file = (total.deja_en_file || 0) + (Number.isFinite(rendu.deja_en_file) ? rendu.deja_en_file : 0)
+    total.reste = Number.isFinite(rendu.reste) ? rendu.reste : 0
+    if (!(total.reste > 0) || !Number.isFinite(rendu.suivant) || rendu.suivant === apres) break
+    apres = rendu.suivant
+  }
+  return total
 }
 
 /* ============================================================================
@@ -653,14 +678,17 @@ export default function ReglagesSimulation() {
   const toutRecalculer = async () => {
     setMessage(null)
     setRecalcul(true)
+    const total = { soumis: 0, reste: 0 }
     try {
-      const res = await calepinageApi.parametres.recalculerSimulations()
-      setMessage(phraseRecalcul(res?.data))
+      setMessage(phraseRecalcul(await recalculerParPages(calepinageApi.parametres.recalculerSimulations, total)))
     } catch (e) {
       const detail = e?.response?.data?.detail
+      // Une page en échec après d'autres : celles déjà mises en file le sont, la phrase le dit.
+      if (total.soumis > 0) setMessage(phraseRecalcul(total))
       setErreurs({
         _general: typeof detail === 'string' && detail
-          ? detail : 'Le recalcul n’a pas pu être lancé : aucune simulation relancée.',
+          ? detail : (total.soumis > 0 ? 'La suite du recalcul n’a pas pu être lancée.'
+            : 'Le recalcul n’a pas pu être lancé : aucune simulation relancée.'),
       })
     } finally {
       setRecalcul(false)

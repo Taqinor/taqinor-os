@@ -173,6 +173,13 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
       expect(getComputedStyle(dxf).height).toBe('52px')
       // ACAL1831 — marge de côté de la maquette v2 (20 px) : « Télécharger (PDF) » garde ses 262 px sur 340.
       expect(getComputedStyle(dxf).paddingLeft).toBe('20px')
+      expect(getComputedStyle(dxf).fontWeight).toBe('600') // lot 40 — `Schema.dc.html` l. 254 : 600 15px
+      // lot 40 (point 7) — les sections du panneau (légende, câbles, cartouche, note) à 18 px l'une de l'autre
+      const sections = document.querySelector('[data-testid="csch-panneau"]')
+      expect(sections).toBeTruthy()
+      expect(getComputedStyle(sections).gap).toBe('18px')
+      expect(getComputedStyle(sections).flexDirection).toBe('column')
+
       expect(getComputedStyle(dxf).borderRadius).toBe('var(--cal-rayon-pile)')
       const planche = document.querySelector('.csch-planche')
       expect(getComputedStyle(planche).borderRadius).toBe('var(--cal-rayon-carte)')

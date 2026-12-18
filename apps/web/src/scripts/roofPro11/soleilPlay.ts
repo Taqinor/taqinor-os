@@ -53,6 +53,42 @@ export function sunriseSunsetHours(latDeg: number, dayOfYear: number, stepH = 0.
   return { riseHour, setHour };
 }
 
+/** Les bornes du curseur d'heure du soleil et l'heure qu'il montre, ramenée dedans. */
+export interface CurseurSoleil {
+  /** Première heure de la grille du curseur où le soleil est levé (élévation > 0). */
+  min: number;
+  /** Dernière heure de la grille du curseur où le soleil est levé (élévation > 0). */
+  max: number;
+  /** L'heure demandée, ramenée dans `[min, max]` et sur la grille du curseur. */
+  heure: number;
+}
+
+/**
+ * ACAL1838 (D-ACAL-135 : le curseur d'heure va du lever au coucher) — LA règle du curseur
+ * d'heure du soleil, pour l'atelier ET la page client (qui lit les bornes posées sur
+ * `#rp9-sun-hour`) : `min` / `max` sont la première et la dernière heure de la grille du
+ * curseur (multiples de `pasHeure` entre 0 et 24 h) où l'élévation du soleil est > 0 pour
+ * `dayOfYear` à `latDeg`, par `sunDirection` (jamais une seconde formule) ; `heure` est
+ * l'heure demandée ramenée sur cette grille et dans ces bornes. Aucune heure de nuit n'est
+ * jamais proposée : `null` si aucune heure de la grille n'a le soleil levé (jamais une
+ * plage inventée). `sunDirection` prend l'heure SOLAIRE : la longitude n'y entre pas.
+ */
+export function curseurSoleil(latDeg: number, dayOfYear: number, heure: number, pasHeure = 1): CurseurSoleil | null {
+  const pas = Number.isFinite(pasHeure) && pasHeure > 0 ? pasHeure : 1;
+  let min: number | null = null;
+  let max: number | null = null;
+  for (let rang = 0; rang * pas <= 24; rang += 1) {
+    const h = rang * pas;
+    if (sunDirection(latDeg, dayOfYear, h).elevationDeg > 0) {
+      if (min === null) min = h;
+      max = h;
+    }
+  }
+  if (min === null || max === null) return null;
+  const demandee = Number.isFinite(heure) ? Math.round(heure / pas) * pas : min;
+  return { min, max, heure: Math.min(max, Math.max(min, demandee)) };
+}
+
 export interface SoleilPlayOptions {
   /** Planifie l'exécution de `cb`, renvoie un identifiant pour `cancel`. Jamais
    *  `requestAnimationFrame`/`setTimeout` en dur ici : l'appelant réel injecte

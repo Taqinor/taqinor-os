@@ -243,7 +243,7 @@ import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oubl
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
 import { refleterPrioriteRemplissage } from './roofPro11/prioriteRemplissage'; import { anneauxCoupuresDuPanActif, monterChampsCoupures } from './roofPro11/coupuresPavage'; import { monterChampPortee } from './roofPro11/piedsChassis'; import { monterChampsChassis } from './roofPro11/chassisPavage'; import { grouperStructurePose } from './roofPro11/structurePose'; // ACAL576, ACAL579, ACAL585, ACAL1522
-import { createSoleilPlayer, sunriseSunsetHours, type SoleilPlayer } from './roofPro11/soleilPlay';
+import { createSoleilPlayer, curseurSoleil, type SoleilPlayer } from './roofPro11/soleilPlay';
 import { apiCamera, appliquerVue } from './roofPro11/cadrageToit'; // ACAL435 + F6 (cadrage du toit)
 import { cibleDepuisCarte, phraseCible } from './roofPro11/cibleProduction'; // ACAL470, ACAL1618
 import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
@@ -1955,6 +1955,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       // CALX119 — contrôles du soleil de scène alignés sur l'instant relu.
       if (sunHourEl) sunHourEl.value = String(Math.round(ctx.sunHour)); if (sunHourValueEl) sunHourValueEl.textContent = `${Math.round(ctx.sunHour)} h`;
       if (sunDateEl) sunDateEl.value = dayOfYearToDateValue(ctx.sunDay);
+      bornerCurseurSoleil(); // ACAL1838 — l'instant relu reste entre lever et coucher
       document.querySelectorAll<HTMLButtonElement>('[data-sun-season]').forEach((o) =>
         o.setAttribute('aria-pressed', String(
           (o.dataset.sunSeason === 'summer' && ctx.sunDay === 172) ||
@@ -2456,6 +2457,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     centroid = [lng / vertices.length, lat / vertices.length];
     centroidLat = centroid[1];
     shadingUi.recomputeHorizon(); // ACAL378 — matrice d'horizon à la latitude du toit
+    bornerCurseurSoleil(); // ACAL1838 — lever / coucher à la latitude du toit
     pvgisCache.clear(); // W1 : nouvelle localisation → clés PVGIS obsolètes
     v4YieldCache.clear(); // V4 : nouvelle localisation → rendements PVGIS obsolètes
     matrixResult = null;
@@ -2638,6 +2640,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       centroid = [lng / vertices.length, lat / vertices.length];
       centroidLat = centroid[1];
       shadingUi.recomputeHorizon(); // ACAL378 — matrice d'horizon à la latitude du toit
+      bornerCurseurSoleil(); // ACAL1838 — lever / coucher à la latitude du toit
     }
     pvgisCache.clear();
     v4YieldCache.clear();
@@ -3790,7 +3793,21 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     });
     tiltRangeEl.addEventListener('input', onTilt);
   }
-  // W87 — heure du soleil : déplace ctx.sunHour (6–18 h, midi = 12) et re-rend la scène
+  // ACAL1838 (D-ACAL-135) — le curseur d'heure du soleil va du LEVER au COUCHER réels du jour de la scène à la
+  // latitude du toit (`curseurSoleil`, LA règle ; la page client lit ces bornes et le libellé accessible sur
+  // `#rp9-sun-hour`) : jamais 6 h–18 h fixes, ni nuit ; l'heure est ramenée dans les bornes (date, saison, année).
+  function bornerCurseurSoleil(): void {
+    if (!sunHourEl) return;
+    const curseur = curseurSoleil(ctx.centroidLat, ctx.sunDay, ctx.sunHour, Number(sunHourEl.step) || 1);
+    sunHourEl.disabled = curseur === null; // soleil jamais levé (latitude polaire) : aucune heure proposée
+    if (!curseur) return;
+    [sunHourEl.min, sunHourEl.max] = [String(curseur.min), String(curseur.max)];
+    sunHourEl.setAttribute('aria-label', `Heure solaire (${curseur.min} h à ${curseur.max} h, midi solaire = 12 h)`);
+    if (ctx.sunHour !== curseur.heure) ctx.sunHour = curseur.heure;
+    sunHourEl.value = String(curseur.heure);
+    if (sunHourValueEl) sunHourValueEl.textContent = `${curseur.heure} h`;
+  }
+  // W87 — heure du soleil : déplace ctx.sunHour (entre lever et coucher, ACAL1838) et re-rend la scène
   // ACTIVE (renderActive → renderScene repositionne le VRAI soleil + son ombre portée).
   // Ne touche AUCUN axe de config (la disposition est inchangée), seul le soleil bouge.
   if (sunHourEl) {
@@ -3803,15 +3820,15 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       shadingUi.refreshHeatmap(); // WJ21 — le re-rendu a recréé les panneaux : garde la heatmap
     });
   }
-  // CALX119 — DATE LIBRE pour le jour de la scène : convention de dessin — année
-  // bissextile FIXE (jour 366 représentable), seuls le mois et le jour comptent pour la
+  // CALX119 — DATE LIBRE pour le jour de la scène : l'année ÉCRITE reste 2028 (HeureLegale la lit), le jour 1–365 se
+  // compte sans 29 février (rejeu lot 40 : 172 = 21 juin, 355 = 21 décembre), seuls le mois et le jour comptent pour la
   // déclinaison solaire (`sunDirection`/`sunPosition` ne prennent qu'un jour 1–366, pas
   // une année réelle). Créée ICI si la page ne la fournit pas déjà (`ensureTypePicker`,
   // `obstaclesUi.ts`, même patron) : ancrée dans le bandeau `#rp9-sun-controls` existant.
-  const SCENE_DATE_REF_YEAR = 2028;
+  const SCENE_DATE_REF_YEAR = 2028, ANNEE_DES_JOURS = 2027; // les jours des saisons (172, 355) : année de 365 jours
   const dayOfYearToDateValue = (dayOfYear: number): string => {
-    const clamped = Math.max(1, Math.min(366, Math.round(dayOfYear)));
-    const d = new Date(Date.UTC(SCENE_DATE_REF_YEAR, 0, clamped));
+    const clamped = Math.max(1, Math.min(365, Math.round(dayOfYear)));
+    const d = new Date(Date.UTC(ANNEE_DES_JOURS, 0, clamped));
     const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
     const dd = String(d.getUTCDate()).padStart(2, '0');
     return `${SCENE_DATE_REF_YEAR}-${mm}-${dd}`;
@@ -3819,9 +3836,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const dateValueToDayOfYear = (value: string): number | null => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
     if (!m) return null;
-    const d = new Date(Date.UTC(SCENE_DATE_REF_YEAR, Number(m[2]) - 1, Number(m[3])));
+    const d = new Date(Date.UTC(ANNEE_DES_JOURS, Number(m[2]) - 1, Number(m[3]))); // 29 février ⇒ jour 60 (1er mars)
     if (Number.isNaN(d.getTime())) return null;
-    const start = Date.UTC(SCENE_DATE_REF_YEAR, 0, 1);
+    const start = Date.UTC(ANNEE_DES_JOURS, 0, 1);
     return Math.round((d.getTime() - start) / 86400000) + 1;
   };
   const ensureSceneDateInput = (): HTMLInputElement | null => {
@@ -3849,12 +3866,14 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     return input;
   };
   const sunDateEl = ensureSceneDateInput();
+  bornerCurseurSoleil(); // ACAL1838 — dès l'ouverture : lever → coucher du jour de la scène
   if (sunDateEl) {
     sunDateEl.value = dayOfYearToDateValue(ctx.sunDay);
     sunDateEl.addEventListener('change', () => {
       const day = dateValueToDayOfYear(sunDateEl.value);
       if (day == null) return; // saisie incomplète/invalide : rien ne bouge (jamais un jour deviné)
       ctx.sunDay = day;
+      bornerCurseurSoleil(); // ACAL1838 — bornes du jour choisi, heure ramenée dedans
       // Une date libre n'est PLUS l'un des deux raccourcis saisonniers — sauf coïncidence.
       document.querySelectorAll<HTMLButtonElement>('[data-sun-season]').forEach((o) =>
         o.setAttribute('aria-pressed', String(
@@ -3876,6 +3895,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         o.setAttribute('aria-pressed', String(o === b)),
       );
       if (sunDateEl) sunDateEl.value = dayOfYearToDateValue(ctx.sunDay); // CALX119 — la date reflète le raccourci
+      bornerCurseurSoleil(); // ACAL1838 — bornes du jour choisi, heure ramenée dedans
       shadingUi.redessiner(); // ACAL1900 — le soleil bouge, la pose tenue reste
       shadingUi.refreshHeatmap(); // WJ21 — garde la heatmap après le re-rendu saisonnier
     });
@@ -3926,11 +3946,13 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     return soleilPlayer;
   };
   const applySoleilStep = (s: { sunDay: number; sunHour: number }): void => {
+    const jourChange = s.sunDay !== ctx.sunDay;
     ctx.sunDay = s.sunDay;
     ctx.sunHour = s.sunHour;
     if (sunHourEl) sunHourEl.value = String(Math.round(s.sunHour));
     if (sunHourValueEl) sunHourValueEl.textContent = `${Math.round(s.sunHour)} h`;
     if (sunDateEl) sunDateEl.value = dayOfYearToDateValue(s.sunDay);
+    if (jourChange) bornerCurseurSoleil(); // ACAL1838 — lecture de l'année : bornes du nouveau jour
     document.querySelectorAll<HTMLButtonElement>('[data-sun-season]').forEach((o) => o.setAttribute('aria-pressed', 'false'));
     shadingUi.redessiner(); // ACAL1900 — le soleil bouge, la pose tenue reste
     shadingUi.refreshHeatmap(); // WJ21 — le re-rendu a recréé les panneaux : garde la heatmap
@@ -3943,7 +3965,10 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         soleilBtns.jourBtn.setAttribute('aria-pressed', 'false');
         return;
       }
-      const bounds = sunriseSunsetHours(ctx.centroidLat, ctx.sunDay);
+      // ACAL1838 — la lecture du jour parcourt les MÊMES heures que le curseur (lever → coucher).
+      const stepHour = Number(sunHourEl?.step) || 1; // le pas SAISI du curseur d'heure existant
+      const curseur = curseurSoleil(ctx.centroidLat, ctx.sunDay, ctx.sunHour, stepHour);
+      const bounds = curseur ? { riseHour: curseur.min, setHour: curseur.max } : null;
       if (!bounds) {
         if (soleilBtns.noteEl) soleilBtns.noteEl.textContent = 'Le soleil ne se lève pas à cette latitude et cette date — aucune lecture possible.';
         return;
@@ -3951,7 +3976,6 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       if (soleilBtns.noteEl) soleilBtns.noteEl.textContent = '';
       soleilBtns.jourBtn.setAttribute('aria-pressed', 'true');
       soleilBtns.anneeBtn.setAttribute('aria-pressed', 'false');
-      const stepHour = Number(sunHourEl?.step) || 1; // le pas SAISI du curseur d'heure existant
       player.playDay({ sunDay: ctx.sunDay, sunHour: ctx.sunHour }, bounds, stepHour, (s) => {
         applySoleilStep(s);
         if (!player.playing) soleilBtns.jourBtn.setAttribute('aria-pressed', 'false');

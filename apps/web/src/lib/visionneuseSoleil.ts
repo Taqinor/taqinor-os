@@ -33,7 +33,9 @@ export interface VisionneuseSoleil {
   ouverture: InstantSoleil;
 }
 
-/** Raccourcis de saison de l'atelier (année de dessin 2028 : 355 = 20 décembre, 172 = 20 juin). */
+/** Raccourcis de saison de l'atelier (jours comptés sans 29 février : 355 = 21 décembre, 172 = 21 juin). */
+/** Année de 365 jours où se comptent les jours de saison : l'ancienne année 2028 (bissextile) affichait le 20. */
+const ANNEE_DES_JOURS = 2027;
 export const JOUR_HIVER = 355;
 export const JOUR_ETE = 172;
 const OUVERTURE_DEFAUT: InstantSoleil = { jour: JOUR_ETE, heure: 12 };
@@ -116,9 +118,9 @@ const SOLAIRE: Record<LangueSoleil, string> = { fr: '(heure solaire)', en: '(sol
 const heure = (h: number, langue: LangueSoleil) =>
   langue === 'en' ? `${Math.round(h)}:00` : langue === 'ar' ? `الساعة ${Math.round(h)}` : `${Math.round(h)} h`;
 
-/** « 20 décembre · 12 h (heure solaire) » — jour dans l'année de dessin 2028 de l'atelier (`formats.js::jourMois`). */
+/** « 21 décembre · 12 h (heure solaire) » — jour 1–365 compté sans 29 février, comme l'atelier (rejeu lot 40). */
 export function libelleInstant(jour: number, h: number, langue: LangueSoleil): string {
-  const d = new Date(Date.UTC(2028, 0, Math.max(1, Math.min(366, Math.round(jour)))));
+  const d = new Date(Date.UTC(ANNEE_DES_JOURS, 0, Math.max(1, Math.min(365, Math.round(jour)))));
   const mois = (MOIS[langue] ?? MOIS.fr)[d.getUTCMonth()];
   return `${d.getUTCDate()} ${mois} · ${heure(h, langue)} ${SOLAIRE[langue] ?? SOLAIRE.fr}`;
 }
@@ -128,15 +130,15 @@ export function libelleMois(mois: number, langue: LangueSoleil): string {
   return (MOIS[langue] ?? MOIS.fr)[Math.max(0, Math.min(11, Math.round(mois)))];
 }
 
-/** Jour dans l'année de dessin 2028 du 20 du mois (0 = janvier) : hiver = 20 décembre (355), été = 20 juin (172). */
+/** Jour (sans 29 février) du 21 du mois (0 = janvier) : hiver = 21 décembre (355), été = 21 juin (172), les solstices. */
 export function jourDuMois(mois: number): number {
   const m = Math.max(0, Math.min(11, Math.round(mois)));
-  return Math.round((Date.UTC(2028, m, 20) - Date.UTC(2028, 0, 1)) / 86_400_000) + 1;
+  return Math.round((Date.UTC(ANNEE_DES_JOURS, m, 21) - Date.UTC(ANNEE_DES_JOURS, 0, 1)) / 86_400_000) + 1;
 }
 
-/** Le mois (0 = janvier) d'un jour de l'année de dessin 2028 — l'inverse de `jourDuMois`. */
+/** Le mois (0 = janvier) d'un jour (sans 29 février) — l'inverse de `jourDuMois`. */
 export function moisDuJour(jour: number): number {
-  return new Date(Date.UTC(2028, 0, Math.max(1, Math.min(366, Math.round(jour))))).getUTCMonth();
+  return new Date(Date.UTC(ANNEE_DES_JOURS, 0, Math.max(1, Math.min(365, Math.round(jour))))).getUTCMonth();
 }
 
 /** « Lever 7 h · coucher 17 h (heure solaire) » — les bornes du curseur, dites une fois sous lui. */

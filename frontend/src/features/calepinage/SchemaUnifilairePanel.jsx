@@ -403,6 +403,9 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
       {bandes.map((b) => (
         <g key={b.cle}>
           <rect x="0.5" y={b.y + 0.5} width={largeur - 1} height={b.h - 1} rx="10" className="csch-bande" />
+          {/* Lot 40 (fidélité Schéma, point 8) — le libellé de la bande sur sa pastille blanche (`Schema.dc.html` : h 24, rayon 12) ;
+              largeur estimée à 7 px par signe en 12 px gras, plus 12 px de marge de chaque côté. */}
+          <rect x="4" y={b.y + 6} width={b.libelle.length * 7 + 24} height="24" rx="12" className="csch-bande-pastille" data-testid={`csch-bande-pastille-${b.cle}`} />
           <text x="16" y={b.y + 22} className="csch-t12 csch-gras csch-attenue">{b.libelle}</text>
           {/* Côté réseau pas encore calculé : UNE ligne, sur la ligne du titre de la bande, et le geste qui le dimensionne. */}
           {b.cle === 'ac' && plan.coteReseauACalculer && coteReseau && (
@@ -437,7 +440,7 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
       {chaines.map((c) => (
         <Element key={c.chaine} cible={CIBLE_DU_BLOC.chaine} onOuvrir={onOuvrir} testId={`csch-chaine-${c.chaine}`}
           libelle={`${c.libelle}${c.mppt == null ? '' : `, entrée ${c.mppt} de l'onduleur`}`}>
-          <rect x={c.x} y={c.y} width="214" height={c.h} rx="10" className="csch-zone" />
+          <rect x={c.x} y={c.y} width="214" height={c.h} rx="14" className="csch-zone" />
           <rect x={c.x + 8} y={c.y + 11} width="12" height="12" rx="3" className="csch-couleur" style={c.couleur ? { fill: c.couleur } : undefined} />
           <text x={c.x + 26} y={c.y + 22} className="csch-t14">{c.libelle}</text>
           {Array.from({ length: c.glyphes.n }, (_, i) => (

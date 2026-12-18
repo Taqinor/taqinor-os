@@ -16,6 +16,7 @@ transaction) et toute étude qui lève (le devis l'aurait avalée).
 """
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import partial
 import logging
 
 logger = logging.getLogger(__name__)
@@ -194,7 +195,12 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         niveau_regles=REGLES_COURANTES, empreinte=empreinte_conception(entrees, imposes))
     designes, imposes = (imposes, None) if souple and entrees.marche == 'residentiel' else (None, imposes)
     pose = pose_reelle(company, calepinage_id, entrees.marche)
-    if pose is not None and pose['a_la_main'] and entrees.marche == 'residentiel':
+    # Décision du fondateur du 18/12/2026 (un seul chiffre partout) : une pose COMPLÈTE donne aussi
+    # la taille (son compte, son module), comme la pose ajustée à la main ; incomplète et non
+    # ajustée, la facture garde la main.
+    taille_de_la_pose = (pose is not None and entrees.marche == 'residentiel'
+                         and bool(pose['a_la_main'] or (pose['complete'] and pose.get('nb_panneaux'))))
+    if taille_de_la_pose:
         # ADEV150 : la pose souveraine — son compte et le module qu'elle porte (si catalogue) ;
         # relecture E6 (optionnel) : un module DÉSIGNÉ à la main passe devant celui de la pose.
         imposes = dict(imposes or {}, nb_panneaux=pose['nb_panneaux'],
@@ -209,6 +215,10 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
     refus = refus_localisation(lead)
     if refus is None:
         calcul = {'residentiel': _residentiel, 'agricole': _agricole}.get(entrees.marche, _ci)
+        if taille_de_la_pose and not pose['a_la_main'] and not pose.get('module_produit'):
+            # D-ACAL-278 — le compte d'une pose complète SANS module au catalogue : le module est
+            # celui du moteur (jamais le défaut 710 Wc du résolveur, refusé hors catalogue).
+            calcul = partial(_residentiel, module_du_moteur=True)
         refus = _calcul_et_repli(resultat, calcul, (lead, company, entrees), toit, imposes, designes)
     if refus is not None:
         resultat.etat, resultat.refus = 'refus', refus
@@ -226,8 +236,9 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
                         for option in options}
     from apps.ventes.conception.autre_option import ajouter_l_autre_option
     ajouter_l_autre_option(resultat, investissement, froid=froid, company=company)
-    V.dire_l_impose(resultat, 'calepinage' if souple or (pose or {}).get('a_la_main') else 'saisie',
-                    pose_a_la_main=bool((pose or {}).get('a_la_main')) and entrees.marche == 'residentiel')
+    a_la_main = taille_de_la_pose and bool(pose['a_la_main'])
+    V.dire_l_impose(resultat, 'calepinage' if souple or taille_de_la_pose else 'saisie',
+                    pose_a_la_main=a_la_main, pose_complete=taille_de_la_pose and not a_la_main)
     from apps.ventes.conception.consommation_imposee import dire
     dire(resultat, getattr(lead, '_consommation_imposee', None))
     return _sans_cles_interdites_partout(resultat)
@@ -529,11 +540,14 @@ def _provenance(devis, contexte, intention):
         _fusion(devis, PIPELINE, provenance=stamp)
 
 
-def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=False, scenario=None):
+def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=False, scenario=None,
+                 module_du_moteur=False):
     """``_build_devis_auto_residentiel`` sans écriture : décision, contrôle à
     blanc, intention, étapes 1-4, lignes de l'écrivain, étapes 6-8. ``completer``
     (relecture E6 B2) : un matériel désigné sans compte reçoit celui du moteur ;
-    ``scenario`` (D-ACAL-109) : l'option demandée de ce compte."""
+    ``scenario`` (D-ACAL-109) : l'option demandée de ce compte. ``module_du_moteur``
+    (D-ACAL-278, pose complète sans module au catalogue) : un compte imposé sans panneau
+    reçoit le module que le moteur choisirait (:func:`_compte_designe`), le compte reste."""
     demande_option = scenario
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
     from apps.ventes.domain import creation_auto_residentiel as R
@@ -555,6 +569,9 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
             imposes, demande = _compte_designe(lead, company, toit, imposes, dimensionner, scenario=demande_option,
                                                arrondis=resultat.arrondis)
             resultat.option_designee = demande
+        elif module_du_moteur and not imposes.get('panneau_produit_id'):
+            module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
+            imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))
         imposition, alertes, _phase, _isole = preparer_imposition(company=company, lead=lead, imposes=imposes,
                                                                   scenario=demande)
         scenario = imposition.scenario

@@ -7894,6 +7894,28 @@ decisions:
     date: "2026-12-18"
     source: "fondateur, 18/12/2026, « go with all your recommendations » : option recommandée retenue ; compte fait le 18/12 sur le source de la maquette v2 (cadre fixe 1180 × 820, aucun contrôle produit par script, aucun élément caché) : « Calepinages », Guidé, Expert, « Générer le devis », 6 tuiles du rail (Toit, Panneaux, Électrique, Résultats, Documents, Avancé), Zoomer, Dézoomer, « Lire la journée », Hiver, Été, « Replier le panneau », menu du module, « Couvrir la facture », « Le plus de panneaux », « Retirer ces 2 panneaux », Garder, « Raccorder les panneaux »"
     taches: [ACAL1835, ACAL1312]
+  - id: D-ACAL-284
+    question: "Étape Schéma : les liens « Schéma détaillé » et « < Raccordement », absents de `maquettes-v2/Schema.dc.html`, sont-ils gardés ?"
+    options:
+      - cle: garder_les_liens
+        texte: "Gardés : ils mènent au schéma détaillé et ramènent à l'étape Raccordement, bien qu'absents de la maquette v2"
+      - cle: retirer_les_liens
+        texte: "Retirés pour suivre la maquette v2"
+    reponse: garder_les_liens
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 40)"
+    taches: []
+  - id: D-ACAL-285
+    question: "Plafond de contrôles visibles du premier écran tablette : chiffre de la maquette ou compte mesuré à l'écran ?"
+    options:
+      - cle: compte_mesure_etat_propre
+        texte: "Le plafond suit le compte mesuré à l'écran sur un état propre, à mesurer au lot 41 ; les contrôles ajoutés depuis la maquette sont gardés"
+      - cle: chiffre_de_la_maquette
+        texte: "Le plafond reste le chiffre compté sur la maquette v2 (D-ACAL-283)"
+    reponse: compte_mesure_etat_propre
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 40)"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

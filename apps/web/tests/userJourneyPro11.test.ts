@@ -1629,7 +1629,7 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     expect(scene().sunDay).toBe(172);
     expect(scene().sunDay).not.toBe(hiver);
     expect(date()).not.toBe(dateHiver);
-    expect(date()).toBe('2028-06-20'); // jour 172 de l'année de référence (bissextile) de la scène
+    expect(date()).toBe('2028-06-21'); // jour 172 = 21 juin (jours comptés sans 29 février, rejeu lot 40)
 
     const doc = copie(api().serializeLayout() as Doc);
     const reouvert = rouvrir(doc, 21);

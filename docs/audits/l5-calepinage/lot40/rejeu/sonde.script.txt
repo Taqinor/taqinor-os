@@ -1,0 +1,19 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { chromium, request } from 'file:///C:/dev/taqinor-os/.claude/worktrees/agent-a03a775020c538f4d/frontend/node_modules/playwright/index.mjs'
+const cred = (c) => { const l = readFileSync('C:/dev/taqinor-pile-revue/comptes.txt', 'utf8').split('\n').find((x) => x.startsWith(`${c} `)); return { username: c, password: l.split('|')[2].trim() } }
+const out = {}
+const api = await request.newContext({ baseURL: 'http://127.0.0.1:8041' })
+out.tok = (await api.post('/api/django/token/', { data: cred('anon_resp') })).status()
+const r = await api.get('/api/django/calepinage/parametres/'); const j = await r.json().catch(() => null)
+out.param = r.status(); const s = JSON.stringify(j); const i = s.search(/alb/i); out.alb = i >= 0 ? s.slice(Math.max(0, i - 300), i + 500) : s.slice(0, 800)
+const b = await chromium.launch({ headless: true })
+const c = await b.newContext({ viewport: { width: 1440, height: 900 } })
+await c.request.post('http://127.0.0.1:5251/api/django/token/', { data: cred('anon_resp') })
+const p = await c.newPage(); await p.goto('http://127.0.0.1:5251/calepinage/reglages'); await p.waitForTimeout(8000)
+out.page = await p.evaluate(() => {
+  const els = [...document.querySelectorAll('*')].filter((e) => e.children.length === 0 && /alb/i.test(e.textContent))
+  return els.slice(0, 5).map((e) => { let sec = e; for (let k = 0; k < 6 && sec; k++) { if (sec.querySelector('input')) break; sec = sec.parentElement } return { t: e.textContent.trim().slice(0, 100), tag: e.tagName, sec: sec ? sec.outerHTML.replace(/\s+/g, ' ').slice(0, 1500) : null } })
+})
+out.boutons = await p.evaluate(() => [...document.querySelectorAll('button')].map((x) => `${x.innerText.trim()}|${x.getAttribute('data-testid') || ''}`).filter((x) => /enregistr|recalc/i.test(x)))
+await b.close(); await api.dispose()
+writeFileSync('sonde.json', JSON.stringify(out, null, 1))

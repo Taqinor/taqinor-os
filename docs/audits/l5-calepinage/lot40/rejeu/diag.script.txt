@@ -1,0 +1,58 @@
+// Diagnostic après les deux passes : J (requête réelle de « Tout recalculer »), origine des 403, ROI après devis (I).
+// Pile locale seulement. Jamais d'envoi au client ni « Accepter ».
+import { readFileSync, writeFileSync } from 'node:fs'
+import { chromium, request } from 'file:///C:/dev/taqinor-os/.claude/worktrees/agent-a03a775020c538f4d/frontend/node_modules/playwright/index.mjs'
+const FRONT = 'http://127.0.0.1:5251'; const API = 'http://127.0.0.1:8041'
+const D = 'C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu40'
+const [C1, LEAD] = [process.argv[2], process.argv[3]]
+const cred = (c) => { const l = readFileSync('C:/dev/taqinor-pile-revue/comptes.txt', 'utf8').split('\n').find((x) => x.startsWith(`${c} `)); return { username: c, password: l.split('|')[2].trim() } }
+const out = {}; const save = () => writeFileSync(`${D}/diag.json`, JSON.stringify(out, null, 1))
+const browser = await chromium.launch({ headless: true })
+const ouvrir = async (url, compte, log) => {
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
+  await c.addInitScript(() => { try { localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* */ } window.open = () => null })
+  await c.request.post(`${FRONT}/api/django/token/`, { data: cred(compte) })
+  const p = await c.newPage(); p.on('dialog', (d) => d.dismiss().catch(() => {}))
+  p.on('request', (q) => { if (q.method() !== 'GET') log.push(`REQ ${q.method()} ${q.url().replace(FRONT, '')}`) })
+  p.on('response', (r) => { if (r.status() >= 400 || r.request().method() !== 'GET') log.push(`RESP ${r.status()} ${r.request().method()} ${r.url().replace(FRONT, '')}`) })
+  p.on('requestfailed', (q) => log.push(`FAILED ${q.method()} ${q.url().replace(FRONT, '')} ${q.failure()?.errorText}`))
+  await p.goto(`${FRONT}${url}`); return p
+}
+try {
+  // J
+  out.J = []
+  let p = await ouvrir('/calepinage/reglages', 'anon_resp', out.J)
+  await p.waitForSelector('[data-testid="acal133-tout-recalculer"]', { timeout: 60000 }); await p.waitForTimeout(2000)
+  const t0 = Date.now()
+  await p.locator('[data-testid="acal133-tout-recalculer"]').click()
+  for (let i = 0; i < 40; i += 1) { await p.waitForTimeout(1000); const m = await p.evaluate(() => document.body.innerText.match(/recalcul[^\n]{0,160}/gi)); if (m && m.some((x) => /n.a pas pu|lancé|relanc/i.test(x))) { out.J_msg = m; break } }
+  out.J_ms = Date.now() - t0
+  await p.locator('[data-testid="acal133-tout-recalculer"]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${D}/captures/diag-J.png` })
+  out.J_ecran = await p.evaluate(() => { const b = document.querySelector('[data-testid="acal133-tout-recalculer"]'); return b?.parentElement?.parentElement?.innerText.slice(0, 400) })
+  await p.context().close(); save()
+  // atelier : origine des 403
+  out.atelier = []
+  p = await ouvrir(`/calepinage/${C1}?onglet=documents`, 'anon_admin', out.atelier)
+  await p.waitForTimeout(15000); await p.context().close(); save()
+  // I : ROI après un devis généré (bouton « Générer le devis », jamais d'envoi)
+  out.I = []
+  p = await ouvrir(`/calepinage/${C1}?onglet=documents`, 'anon_admin', out.I)
+  await p.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 90000 }); await p.waitForTimeout(4000)
+  await p.locator('[data-testid="cal-etape-documents-devis"] button').first().click()
+  await p.waitForTimeout(4000); await p.screenshot({ path: `${D}/captures/diag-I-apres-clic.png` })
+  const dlg = p.locator('[role="dialog"], [role="alertdialog"]').filter({ visible: true })
+  if (await dlg.count()) {
+    out.I_dialogue = (await dlg.first().innerText()).slice(0, 500)
+    const ok = dlg.first().getByRole('button', { name: /^(Générer|Créer|Confirmer)/ })
+    if (await ok.count() && !/envoy|accept/i.test(await ok.first().innerText())) { await ok.first().click(); await p.waitForTimeout(8000) }
+  }
+  out.I_url = p.url().replace(FRONT, '')
+  await p.screenshot({ path: `${D}/captures/diag-I-devis.png` }); await p.context().close(); save()
+  const api = await request.newContext({ baseURL: API }); await api.post('/api/django/token/', { data: cred('anon_admin') })
+  for (let k = 0; k < 10; k += 1) { const c = await (await api.get(`/api/django/ventes/conception/${LEAD}/`)).json().catch(() => null); out.I_conception = { payback: c?.payback_devis ?? null, pose: c?.entrees_utilisees?.pose ?? null }; if (c?.payback_devis) break; await new Promise((r) => setTimeout(r, 5000)) }
+  await api.dispose()
+  p = await ouvrir(`/crm/leads/${LEAD}`, 'anon_admin', [])
+  await p.waitForSelector('[data-testid="carte-conception"]', { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(4000)
+  out.I_carte = await p.evaluate(() => document.querySelector('[data-testid="carte-conception"]')?.innerText.replace(/\s+/g, ' ').slice(0, 400))
+  await p.screenshot({ path: `${D}/captures/diag-I-lead-apres-devis.png` }); await p.context().close()
+} catch (e) { out.erreur = String(e.stack || e).slice(0, 600) } finally { save(); await browser.close() }

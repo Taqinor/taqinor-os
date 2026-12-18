@@ -1953,10 +1953,8 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
                          (fiche, versions))  # l'aperçu n'écrit rien
 
     def test_e6_payback_servi_a_la_lecture_celui_du_pdf(self):
-        """Relecture E6 — le payback de la conception est SERVI À LA LECTURE (jamais rangé) :
-        par option, celui que ``build_quote_data`` imprime pour le devis de référence ; source
-        ``devis`` et sa référence ; sans devis, ``None`` et le motif ; un devis envoyé n'est
-        pas écrit ; aucun prix d'achat dans la réponse."""
+        """Relecture E6 — payback SERVI À LA LECTURE : celui du PDF du devis de référence (R40-I4 :
+        un brouillon sans ``conception_source``, né du calepinage, compte) ; sans devis, le motif."""
         from apps.ventes.models import ConceptionLead, Devis
         from apps.ventes.quote_engine.builder import build_quote_data
         from apps.ventes.selectors import conception_courante
@@ -1971,6 +1969,8 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertTrue(all(v['payback']['valeur'] is None for v in sans_devis['valeurs'].values()))
         with self.captureOnCommitCallbacks(execute=True):
             devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+        Devis.objects.filter(pk=devis.pk).update(conception_source=None)  # mutant : brouillon exclu ⇒ motif
+        self.assertEqual(conception_courante(company, lead.pk)['payback_devis']['devis_ref'], devis.reference)
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         devis.refresh_from_db()
         avant, rangee = _photo_devis(devis.pk), _json(ConceptionLead.objects.filter(lead=lead).values()[0])
@@ -4527,6 +4527,91 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
             self._relancer(lead, company, _declencheur(), forcer=True)
         self.assertEqual(lue.call_args.args[1:], (None, 'residentiel'))
         self.assertEqual(_json(Devis.objects.filter(pk=devis.pk).values()[0]), avant)
+
+    def test_provenance_de_la_taille_sans_pose_ou_pose_incomplete_facture_et_rien_de_dit(self):
+        """Décision du fondateur du 18/12/2026 (un seul chiffre partout) — la carte « Conception »
+        dit « Taille reprise de la pose du calepinage » sur ``entrees_utilisees.pose`` SEUL. (b) Sans
+        calepinage : ni la clé, ni un autre compte que la facture. (c) Pose incomplète non ajustée :
+        la taille reste celle de la facture et la clé est absente (mutant « dire la pose dès qu'il
+        y en a une » : rouge)."""
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+
+        company, lead = self._cas('res_facture_dirhams')
+        temoin, lue, _s = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111, calepinage_id=None)
+        lue.assert_not_called()
+        self.assertEqual(temoin.etat, 'complet', temoin.refus)
+        self.assertNotIn('pose', temoin.entrees_utilisees)
+        facture = temoin.valeurs[temoin.option_retenue]['nb_panneaux']['valeur']
+        incomplete, lue, _s = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111,
+                                             pose=self._pose(facture + 2, complete=False))
+        lue.assert_called_once_with(company, 77)
+        self.assertEqual(incomplete.valeurs[incomplete.option_retenue]['nb_panneaux']['valeur'], facture)
+        self.assertNotIn('pose', incomplete.entrees_utilisees)
+
+    def test_decision_18122026_pose_complete_donne_la_taille_production_de_la_pose_dite(self):
+        """(a) Décision du fondateur du 18/12/2026 (un seul chiffre partout) — pose COMPLÈTE non
+        ajustée d'un panneau de MOINS que la facture : la conception est à la taille de la pose,
+        source ``pose`` (jamais ``impose``), production = celle de LA simulation de la pose, et
+        ``entrees_utilisees.pose`` le dit (mutant « a_la_main seul » : taille de la facture, rouge)."""
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+
+        company, lead = self._cas('res_facture_dirhams')
+        temoin, _l, _s = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111, calepinage_id=None)
+        posee = temoin.valeurs[temoin.option_retenue]['nb_panneaux']['valeur'] - 1
+        self.assertGreater(posee, 0)
+        resultat, _l, simulee = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111, pose=self._pose(posee))
+        self.assertEqual(resultat.etat, 'complet', resultat.refus)
+        retenue = resultat.valeurs[resultat.option_retenue]
+        self.assertEqual((retenue['nb_panneaux']['valeur'], retenue['nb_panneaux']['source']), (posee, 'pose'))
+        self.assertEqual(retenue['puissance_kwc']['source'], 'pose')
+        self.assertEqual(resultat.entrees_utilisees['pose'], {'valeur': posee, 'source': 'calepinage'})
+        self.assertEqual(simulee.call_args.args[:2], (company, 77))
+        self.assertEqual(retenue['production_annuelle']['source'], 'pose')
+        self.assertEqual(retenue['production_annuelle']['valeur'],
+                         resultat.blocs['etude_horaire']['annuel']['production_kwh'])
+
+    def test_decision_18122026_brouillon_intact_suit_la_pose_figes_intacts_payback_servi(self):
+        """(d)(e)(f) Décision du fondateur du 18/12/2026 — la pose complète liée range une version
+        à sa taille : le brouillon INTACT la suit (garde ``brouillons._brouillons_nes_avant`` :
+        brouillon actif seul ; ``suivre_la_conception`` : jamais un retouché, ``est_retouche``) ;
+        le brouillon retouché et le devis envoyé ne bougent pas d'un octet ; le retour sur
+        investissement est de nouveau servi (aucun ``MOTIF_PAYBACK_AUTRE_TAILLE``)."""
+        from django.utils import timezone
+
+        from apps.calepinage.models import Calepinage
+        from apps.ventes import tasks
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.conception.brouillons import _comptes, suivre_la_conception
+        from apps.ventes.models import ConceptionLead, Devis
+        from apps.ventes.selectors import conception_courante
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas('res_facture_dirhams')
+        _reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        with mock.patch.object(tasks.task_suivre_la_conception, 'apply_async'):  # jamais le courtier réel
+            intact, retouche, envoye = (build_devis_auto(lead=lead, user=user, company=company) for _ in range(3))
+            v1 = ConceptionLead.objects.get(lead=lead, courante=True)
+            posee = v1.valeurs[v1.option_retenue]['nb_panneaux']['valeur'] - 1
+            panneau = retouche.lignes.filter(designation__icontains='panneau').order_by('ordre', 'pk').first()
+            type(panneau).objects.filter(pk=panneau.pk).update(quantite=panneau.quantite + 2, quantite_manuelle=True)
+            Devis.objects.filter(pk=envoye.pk).update(statut='envoye', date_envoi=timezone.now())
+            figes = {d.pk: _photo_devis(d.pk) for d in (retouche, envoye)}
+            calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit')
+            with mock.patch.object(P, 'pose_du_calepinage', return_value=self._pose(posee)), \
+                    mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi()):
+                v2 = self._relancer(lead, company, _declencheur('pose_enregistree'), calepinage_id=calepinage.pk,
+                                    forcer=True).conception
+                self.assertEqual(v2.valeurs[v2.option_retenue]['nb_panneaux']['valeur'], posee)
+                self.assertEqual(suivre_la_conception(v2), [intact.pk])  # mutant « suivre le retouché » : rouge
+                lue = conception_courante(company, lead.pk)
+        attendus = {option: valeurs['nb_panneaux']['valeur'] for option, valeurs in v2.valeurs.items()}
+        comptes = _comptes(Devis.objects.get(pk=intact.pk))
+        self.assertEqual({option: comptes.get(option, comptes.get('')) for option in attendus}, attendus)
+        for pk, photo in figes.items():
+            self.assertEqual(_photo_devis(pk), photo)
+        self.assertEqual(lue['payback_devis'], {'devis_ref': intact.reference, 'motif': None})
+        self.assertTrue(all(v['payback']['valeur'] is not None for v in lue['valeurs'].values()))
 
 
 class ChainesDeLOnduleurDeMarqueTests(SimpleTestCase):

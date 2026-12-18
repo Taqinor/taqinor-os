@@ -1,0 +1,33 @@
+{
+ "constats": [
+  {
+   "id": "R40-RAIL",
+   "gravite": "basse",
+   "titre": "Rail des étapes pendant la lecture : libellé « Lecture en cours » rogné en « cture en cours » sous Toit, Électrique, Résultats et Documents",
+   "preuve": "captures/p5-I4b-attente.png (Documents, 1440x900, juste après rechargement)",
+   "attendu": "libellé entier ou abrégé lisible dans la tuile"
+  },
+  {
+   "id": "R40-I4-clic",
+   "gravite": "observation",
+   "titre": "« Générer le devis » sur un calepinage dont la simulation est finie enregistre d'abord la pose (POST /layout/ 200), ce qui relance la simulation : 409 puis réessai automatique, devis créé 56 s après le clic sans second clic (P5 : clic 11:27:31, layout 11:27:34, 409 11:27:41, layout 11:27:58, 201 11:28:27 ; calcule_le 11:26:22 → 11:27:49)",
+   "preuve": "resultats-5.json I4.reseau"
+  },
+  {
+   "id": "R40-J1-file",
+   "gravite": "observation",
+   "titre": "Après deux « Tout recalculer » (160 + 160 tâches, la seconde après albédo +0,01), la simulation d'un nouveau calepinage (job 1160) est restée « queued » plus de 7 min",
+   "preuve": "resultats-6.json etat.seme1 (simuler 11:31, toujours queued à 11:38:31)"
+  },
+  {
+   "id": "R40-J1-P6",
+   "gravite": "moyenne",
+   "titre": "P6 : après albédo 0,2→0,21 enregistré (200) et « Tout recalculer » (202 en 3,2 s), calcule_le du calepinage 2168 passe à null et le reste 227 s (job 1325 encore queued à 11:50:08) ; le job 1163 du premier Tout recalculer a échoué : « La simulation de la pose n’a pas pu être mise à jour : le matériel retenu par le moteur n’est pas celui que lit le calepinage… » alors que l’écran dit « les autres restent à jour avec leur date »",
+   "preuve": "resultats-6.json J1 ; node j3.mjs j1163 j1325 2168 à 11:50:08 ; captures/p6-J-recalc-1.png, p6-J-recalc-2.png"
+  }
+ ],
+ "passes": {
+  "5": "A1 A4 F1 H3 PASS ; I4 PASS sur le fond (ECHEC script : regex) ; I4b PASS sur le fond sauf phrase d’attente non captée ; J1 PASS sur le fond (calcule_le 11:27:49→11:30:31)",
+  "6": "A1 A4 F1 H3 I4 PASS ; I4b sans 409 (201 en 39 s) ; J1 ECHEC"
+ }
+}

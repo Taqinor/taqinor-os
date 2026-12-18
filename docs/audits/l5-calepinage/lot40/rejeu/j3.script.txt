@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { request } from 'file:///C:/dev/taqinor-os/.claude/worktrees/agent-a03a775020c538f4d/frontend/node_modules/playwright/index.mjs'
+const l = readFileSync('C:/dev/taqinor-pile-revue/comptes.txt','utf8').split('\n').find((x)=>x.startsWith('anon_admin '))
+const api = await request.newContext({ baseURL: 'http://127.0.0.1:8041' })
+await api.post('/api/django/token/', { data: { username: 'anon_admin', password: l.split('|')[2].trim() } })
+const ids = process.argv.slice(2)
+for (const j of ids.filter((x) => x.startsWith('j'))) { const r = await api.get(`/api/django/calepinage/moteur/resultat/${j.slice(1)}/`); const b = await r.json().catch(()=>null); console.log('job', j, r.status(), b?.statut, String(b?.message_erreur||'').slice(0,150), b?.cree_le||'', b?.termine_le||'') }
+for (const id of ids.filter((x) => !x.startsWith('j'))) { const r = await api.get(`/api/django/calepinage/calepinages/${id}/resultat/`); const b = await r.json().catch(()=>null); console.log('cal', id, r.status(), b?.calcule_le, b?.simulation_perimee) }
+console.log(new Date().toISOString())
+await api.dispose()

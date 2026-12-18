@@ -909,51 +909,52 @@ PLAFOND_RECALCUL_PAR_APPEL = 200
 
 
 def recalculer_simulations_societe(company, user, *,
-                                   plafond=PLAFOND_RECALCUL_PAR_APPEL):
+                                   plafond=PLAFOND_RECALCUL_PAR_APPEL, apres=None):
     """ACAL134 — relance EN TÂCHE DE FOND chaque simulation de la société.
 
-    Après un changement de réglage société, toutes les simulations sont
-    périmées (l'empreinte de simulation porte les réglages, D-ACAL-8). Ce
-    geste soumet, pour chaque calepinage NON archivé de ``company`` dont le
-    résultat porte une simulation, le MÊME travail que ``POST simuler/``
-    (kind ``calepinage``, nature ``simulation``), SANS forcer : une
-    simulation encore fraîche se court-circuite d'elle-même.
+    Un réglage société changé périme toutes les simulations (l'empreinte porte
+    les réglages, D-ACAL-8). Pour chaque calepinage NON archivé ni figé de
+    ``company`` dont le résultat porte une simulation, par ordre de ``pk`` et
+    au-delà du curseur ``apres`` : la pose telle quelle re-simulée avec son
+    matériel par la porte du moteur unique (lot 40,
+    ``simulation_auto.relancer_pour_tout_recalculer``, file ``bulk``).
 
     Returns:
-        ``{soumis, jobs: [{calepinage, job_id}], hors_portee, reste}`` — au plus
-        ``plafond`` travaux par appel ; ``reste`` compte ceux à relancer par
-        un nouvel appel.
+        ``{soumis, deja_en_file, jobs: [{calepinage, job_id}], hors_portee, reste, suivant}`` — au
+        plus ``plafond`` par appel ; un calepinage dont un job est en file ou en cours n'est pas
+        re-soumis (``deja_en_file``) ; ``reste`` : ceux d'après (``apres=suivant``, ``None`` : fini).
     """
-    from ..selectors import calepinages_visibles, liste_calepinages
-    from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
-    from ..tasks import simuler_calepinage as tache_de_simulation
+    from django.db.models.fields.json import KT
 
+    from ..selectors import calepinages_visibles, liste_calepinages
+    from .simulation_auto import calepinages_en_file, relancer_pour_tout_recalculer
     from .verrou import est_verrouille
 
+    # Lot 40 (rejeu) — l'empreinte est lue PAR LA BASE : charger ``resultat`` entier de chaque
+    # calepinage et joindre la société à chaque ligne dépassait ``statement_timeout`` (500).
     candidats = []
-    for calepinage in (liste_calepinages(company).select_related('devis')
-                       .only('pk', 'resultat', 'devis')):
-        entete = ((calepinage.resultat or {}).get(CLE_SIMULATION)
-                  if isinstance(calepinage.resultat, dict) else None)
-        if (isinstance(entete, dict) and entete.get('hash_entree')
-                and not est_verrouille(calepinage)):  # ACON85 — figé exclu
-            candidats.append(calepinage.pk)
-    jobs = []
-    for calepinage_id in candidats[:plafond]:
-        job = soumettre_sur_calepinage(
-            tache_de_simulation, company=company,
-            user=user, calepinage_id=calepinage_id,
-            nature=NATURE_SIMULATION, forcer=False)
-        jobs.append({'calepinage': calepinage_id, 'job_id': job.pk})
+    for calepinage in (liste_calepinages(company)
+                       .annotate(empreinte_simulee=KT(f'resultat__{CLE_SIMULATION}__hash_entree'))
+                       .exclude(empreinte_simulee__isnull=True).exclude(empreinte_simulee='')
+                       .filter(pk__gt=apres or 0).order_by('pk').select_related('devis')
+                       .only('pk', 'devis', 'company', 'lead_id', 'layout_hash', 'appel_offre_id')):
+        calepinage.company = company  # la société de l'appel, jamais relue ligne à ligne
+        if not est_verrouille(calepinage):  # ACON85 — figé exclu
+            candidats.append(calepinage)
+    en_file = calepinages_en_file(company)  # lot 40 (rejeu 8) : UNE requête, jamais un second job
+    jobs = [{'calepinage': calepinage.pk, 'job_id': relancer_pour_tout_recalculer(calepinage, user=user)}
+            for calepinage in candidats[:plafond] if calepinage.pk not in en_file]
+    candidats = [calepinage.pk for calepinage in candidats]
     # ACAL1247 (D-ALEC-4) — le travail vaut pour toute la société ; la réponse
     # ne nomme que ce que le rôle de l'appelant lit, un compte pour le reste.
     lus = (set(calepinages_visibles(user).filter(pk__in=candidats)
                .values_list('pk', flat=True)) if user is not None
            else set(candidats))
     servis = [job for job in jobs if job['calepinage'] in lus]
-    return {'soumis': len(jobs), 'jobs': servis,
+    return {'soumis': len(jobs), 'deja_en_file': len(set(candidats[:plafond]) & en_file), 'jobs': servis,
             'hors_portee': len(jobs) - len(servis),
-            'reste': max(0, len(candidats) - len(jobs))}
+            'reste': max(0, len(candidats) - plafond),
+            'suivant': candidats[plafond - 1] if len(candidats) > plafond else None}
 
 
 def _serie_meteo_deposee(calepinage):

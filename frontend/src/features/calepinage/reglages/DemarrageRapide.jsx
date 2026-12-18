@@ -144,7 +144,9 @@ function LigneProfil({ v, reglages, coche, peut, onBascule }) {
             d'écran — plus de ligne dépliable qui allongerait chaque rangée. Le libellé passe à la ligne
             (`min-w-0`), « ouvrir » garde sa taille et son écart : il ne colle plus à la colonne État. */}
         <span className="flex flex-wrap items-center gap-x-3 gap-y-0" title={citation}>
-          <span className="min-w-0 font-semibold">{sourceCourte(v.reference)}</span>
+          {/* Lot 40 (ACAL1311) — une valeur SUPPOSÉE se dit « Valeur supposée » (une ligne, comme « PVsyst ouvrir » de la
+              maquette v2) ; la référence servie entière reste dans l'infobulle et la citation lue par les lecteurs d'écran. */}
+          <span className="min-w-0 font-semibold">{/suppos/i.test(sourceCourte(v.reference)) ? 'Valeur supposée' : sourceCourte(v.reference)}</span>
           <a href={v.url} target="_blank" rel="noreferrer"
             className="inline-flex min-h-[44px] flex-none items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-foreground"
             aria-label={`Ouvrir la source : ${sourceCourte(v.reference)}`}>

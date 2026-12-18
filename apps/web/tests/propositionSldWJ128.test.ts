@@ -551,7 +551,7 @@ describe('BarreSoleil.astro — rendu (LOT 6)', () => {
     expect(html).toContain('Ensoleillement de chaque panneau sur l’année');
     expect(html).toContain('Ombragé');
     expect(html).toContain('Plein soleil');
-    expect(html).toContain('20 décembre · 16 h (heure solaire)');
+    expect(html).toContain('21 décembre · 16 h (heure solaire)');
     expect(html).toMatch(/data-soleil-saison="hiver"[^>]*aria-pressed="true"/);
     expect(html).toContain('data-soleil-lecture');
     expect(html).toContain('type="range"');
@@ -563,7 +563,7 @@ describe('BarreSoleil.astro — rendu (LOT 6)', () => {
       expect(html).toMatch(new RegExp(`${hook}[^>]*disabled`));
     }
     expect(html).toMatch(/id="roof3d-soleil"[^>]*\bhidden\b/); // C3 — cachée jusqu'au branchement
-    expect(html).toMatch(/data-soleil-quand[^>]*data-en="20 December · 16:00 \(solar time\)"[^>]*data-ar="20 دجنبر · الساعة 16 \(بالتوقيت الشمسي\)"/);
+    expect(html).toMatch(/data-soleil-quand[^>]*data-en="21 December · 16:00 \(solar time\)"[^>]*data-ar="21 دجنبر · الساعة 16 \(بالتوقيت الشمسي\)"/);
     expect(html).toContain('data-aria-label-ar="تشغيل مسار الشمس خلال اليوم"');
     expect(html).toContain('data-aria-label-en="Solar time of day"');
     expect(html).toContain('data-ar="الصيف"');
@@ -576,14 +576,14 @@ describe('BarreSoleil.astro — rendu (LOT 6)', () => {
     expect(html).toContain('data-fr="janvier"');
     expect(html).toContain('data-en="December"');
     expect(html).toContain('data-ar="يوليوز"');
-    expect(html).toMatch(/<option[^>]*value="11"[^>]*selected/); // ouverture le 20 décembre
+    expect(html).toMatch(/<option[^>]*value="11"[^>]*selected/); // ouverture le 21 décembre
   });
 
   it('aucune valeur enregistrée : aucune légende (D-ACAL-136), le soleil reste pilotable', async () => {
     const html = await rendreBarre(lu('exemple_sans_mesure'));
     expect(html).not.toContain('data-soleil-legende');
     expect(html).not.toContain('Ombragé');
-    expect(html).toContain('20 juin · 12 h (heure solaire)');
+    expect(html).toContain('21 juin · 12 h (heure solaire)');
   });
 
   it('rien d’inventé ni d’incertain : aucun pourcentage, aucun prix, aucun « à confirmer » / « estimation »', async () => {

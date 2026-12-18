@@ -368,6 +368,33 @@ describe('BoutonDevis (CAL38)', () => {
     }
   })
 
+  it('R40-I4b — la relance enregistre par l’`enregistrerAvant` du DERNIER rendu (jeton If-Match à jour), jamais celui du clic', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      calepinageApi.calepinages.genererDevis
+        .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Simulation en cours.', code: 'simulation_en_cours' } } })
+        .mockResolvedValueOnce({ data: { devis: 92, reference: 'DEV-2612-0092' } })
+      const duClic = vi.fn(async () => true)
+      const apresEnregistrement = vi.fn(async () => true)
+      const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant: duClic })
+      fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+      await waitFor(() => expect(vue.container).toHaveTextContent('Simulation en cours.'))
+      // L'enregistrement du clic a écrit : l'atelier repasse un `enregistrerAvant` porteur du nouveau jeton.
+      vue.rerender(
+        <MemoryRouter>
+          <BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE} enregistrerAvant={apresEnregistrement} />
+        </MemoryRouter>,
+      )
+      await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+      expect(duClic).toHaveBeenCalledTimes(1) // mutant : la relance du clic ⇒ 2 (jeton périmé, 409 sur /layout/)
+      expect(apresEnregistrement).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0092'))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('D-ACAL-276 — simulation toujours pas finie après les relances : l’écran rend la main, en clair', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
