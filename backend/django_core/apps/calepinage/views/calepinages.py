@@ -1374,7 +1374,8 @@ def contexte_conception(calepinage, request=None):
             'site_de_repli_point': point_de_repli(geo),
             # ACAL36 — le devis lié tel que le contexte ventes le décrit
             # ({id, reference, statut, client_nom}), ou ``None``.
-            'devis_lie': _devis_lie_resume(contexte_devis, devis, getattr(request, 'user', None)),
+            'devis_lie': _devis_lie_resume(contexte_devis, devis, getattr(request, 'user', None),
+                                           calepinage=calepinage),
         },
         'geometrie': geometrie,
         'cible': cible,
@@ -1444,15 +1445,18 @@ def _revision_possible(devis):
     return bool(devis_modifiabilite(devis).get('revision_possible'))
 
 
-def _devis_lie_resume(contexte_devis, devis=None, user=None):
+def _devis_lie_resume(contexte_devis, devis=None, user=None, calepinage=None):
     """ACAL36 — ``{id, reference, statut, client_nom}`` du devis lié, ou ``None`` — repris du contexte ventes, jamais
-    recomposé ici. Passe-outre (vague 2) : ``conception_franchissable``, LU sur ventes pour ce compte."""
-    from apps.ventes.selectors_calepinage import conception_franchissable
+    recomposé ici. Passe-outre (vague 2) : ``conception_franchissable``, LU sur ventes pour ce compte.
+    R41-8 — ``a_jour`` : LE prédicat des deux empreintes (``ventes._conception_a_jour``, ACAL46, le même que
+    ``resultat.conception.devis_lie.a_jour``) ; ``None`` (inconnu) dès qu'une empreinte manque."""
+    from apps.ventes.selectors_calepinage import _conception_a_jour, conception_franchissable
     bloc = (contexte_devis or {}).get('devis') if contexte_devis else None
     if not isinstance(bloc, dict):
         return None
     return {**{cle: bloc.get(cle) for cle in ('id', 'reference', 'statut', 'client_nom')},
-            'conception_franchissable': conception_franchissable(devis, user)}
+            'conception_franchissable': conception_franchissable(devis, user),
+            'a_jour': _conception_a_jour(devis, calepinage)}
 
 
 #: ACAL250 — ``geometrie.source_repere`` (contrat) depuis la source de
