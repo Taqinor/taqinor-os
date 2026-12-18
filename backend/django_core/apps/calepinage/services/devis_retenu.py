@@ -89,6 +89,20 @@ def conception_du_calepinage(calepinage):
     return _lire_conception(calepinage)[0]
 
 
+def refus_de_la_conception(calepinage):
+    """Lot 42 (R42-1) — ``conception_refusee`` de ``GET resultat/`` : ``{champ, motif}`` quand la
+    conception COURANTE du porteur est refusée par le moteur, ``None`` sinon. État PERSISTANT, lu
+    sur la version rangée (celle que :func:`conception_du_calepinage` a déjà lue : aucune requête de
+    plus) — même forme et même phrase que le job « Simuler » (``tasks._publier_succes``)."""
+    from ..tasks import MOTIF_RELANCE_REFUSEE
+
+    conception = conception_du_calepinage(calepinage) or {}
+    refus = conception.get('refus') if conception.get('etat') == 'refus' else None
+    if not isinstance(refus, dict) or not refus.get('message'):
+        return None
+    return {'champ': refus.get('champ') or 'conception', 'motif': MOTIF_RELANCE_REFUSEE % refus['message']}
+
+
 def _calcul_en_cours(calepinage):
     """Relecture E5 B1 — vrai quand le lead n'a encore aucune conception rangée et que
     son premier calcul vient d'être mis en file (ou l'était déjà) : l'atelier attend."""

@@ -70,6 +70,15 @@ _FORME_RESULTAT = forme_du_contrat(
     'CalepinageResultatServi', 'calepinage_resultat.json')
 
 
+def _avec_refus_de_conception(servi, calepinage):
+    """Lot 42 (R42-1) — ``conception_refusee`` posée sur le résultat servi : l'état PERSISTANT de la
+    conception courante (``null`` ou ``{champ, motif}``), relu à chaque ouverture de la page."""
+    from ..services.devis_retenu import refus_de_la_conception
+
+    servi['conception_refusee'] = refus_de_la_conception(calepinage)
+    return servi
+
+
 class ElectriqueActionsMixin:
     """Les ``@action`` électriques du viewset pivot."""
 
@@ -128,14 +137,15 @@ class ElectriqueActionsMixin:
                     status=status.HTTP_409_CONFLICT)  # ENF11 : état stocké
         try:
             if variante is None:
-                return Response(avec_motifs_lisibles(resultat_calepinage(calepinage)))
+                return Response(_avec_refus_de_conception(
+                    avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage))
             # Lot 2 critique #17 — la simulation servie est celle de LA
             # variante (ACAL112 l'écrit sur ``variante.resultat``).
             servi = resultat_calepinage(
                 calepinage, layout=variante.roof_layout,
                 porteur_simulation=variante)
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
-            return Response(avec_motifs_lisibles(servi))
+            return Response(_avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage))
         except _REFUS_DE_LECTURE as refus:
             return Response({refus.champ or 'temperatures': str(refus)},
                             status=status.HTTP_400_BAD_REQUEST)

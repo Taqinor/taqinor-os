@@ -33,6 +33,7 @@ second n'a plus, et simulerait une croissance.
 Run :
     python manage.py test apps.calepinage.tests.test_calx390_budgets_requetes -v2
 """
+import json
 import pathlib
 import re
 from decimal import Decimal
@@ -319,6 +320,44 @@ class BudgetsRequetesCalepinageEnBaseTest(
         self.assertEqual(lue.call_count, 1)  # mutant « sans mémo de requête » : plusieurs lectures
         self.assertLessEqual(avec - sans, 9, 'GET %s : %d requêtes avec une conception rangée, %d sans.'
                              % (RESULTAT, avec, sans))
+
+    def test_lot42_le_refus_de_la_conception_est_servi_sans_requete_de_plus(self):
+        """Lot 42 (R42-1) — ``resultat/`` porte l'état PERSISTANT du refus de la conception courante
+        (``conception_refusee`` = ``{champ, motif}``, ``null`` quand elle est complète), relu à chaque
+        ouverture de page — plus seulement dans le résultat du job « Simuler ». Il se lit sur la version
+        que la requête a déjà lue : autant de lectures de la conception, autant de requêtes."""
+        from django.core.cache import cache
+
+        from apps.calepinage.tasks import MOTIF_RELANCE_REFUSEE
+        from apps.ventes import tasks
+        from apps.ventes.selectors_conception import conception_courante as vraie
+
+        from .test_acal_cible_lead import ranger_conception
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        pivot = self._pivot()
+        url = _url(RESULTAT, pivot.pk)
+        with mock.patch.object(tasks.task_relancer_conception, 'apply_async'):  # jamais le courtier
+            ranger_conception(lead=self.lead, nb=19, watt=710)
+            self._compte(url)  # à blanc
+            complete, reponse = self._compte(url)
+            self.assertIn('conception_refusee', reponse.data)
+            self.assertIsNone(reponse.data['conception_refusee'])
+            ranger_conception(lead=self.lead, etat='refus', refus={
+                'code': 'refus_moteur', 'champ': 'panneau_produit_id', 'message': 'Couple incompatible.'})
+            self._compte(url)
+            with mock.patch('apps.ventes.selectors_conception.conception_courante', wraps=vraie) as lue:
+                refusee, reponse = self._compte(url)
+        self.assertEqual(reponse.data['conception_refusee'], {
+            'champ': 'panneau_produit_id', 'motif': MOTIF_RELANCE_REFUSEE % 'Couple incompatible.'})
+        self.assertIsNone(reponse.data['conception'])
+        self.assertEqual(lue.call_count, 1)
+        self.assertLessEqual(refusee, complete, 'GET %s : %d requêtes avec une conception refusée, %d complète.'
+                             % (RESULTAT, refusee, complete))
+        contrat = pathlib.Path(__file__).resolve().parents[1] / 'contract_samples' / 'calepinage_resultat.json'
+        exemple = json.loads(contrat.read_text(encoding='utf-8'))['lot42_conception_refusee']
+        self.assertEqual(set(exemple['conception_refusee']), set(reponse.data['conception_refusee']))
 
     def test_detail_et_resultat_tiennent_leur_plafond(self):
         pivot = self._pivot()
