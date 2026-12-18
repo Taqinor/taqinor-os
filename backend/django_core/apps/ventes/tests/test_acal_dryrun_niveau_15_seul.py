@@ -110,6 +110,14 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertTrue(faux.called)
         self.assertEqual(self._instantane(), avant)  # l'écriture tentée par le rendu n'a pas survécu
 
+    def test_option_dry_run_seule_meme_liste_rien_d_ecrit(self):
+        """ACAL2071 — ``--dry-run`` tapé seul : la même liste qu'à blanc par défaut, rien d'écrit."""
+        avant = self._instantane()
+        out, _ = self._jouer('--dry-run')
+        self.assertEqual(out, self._jouer()[0])
+        self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
+        self.assertEqual(self._instantane(), avant)
+
     def test_signe_jamais_candidat_ni_rendu(self):
         out, faux = self._jouer()
         self.assertNotIn(f'devis {self.s.pk} ', out)
