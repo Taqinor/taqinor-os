@@ -657,13 +657,21 @@ def _garde_taille(devis, calepinage, confirmer_taille):
     """ACAL922 — un devis que rien ne dimensionne demande une CONFIRMATION :
     409 ``confirmation_taille`` avec le kWc et le TTC du devis composé, sous
     la transaction de la création (devis annulé) ; jamais un blocage.
-    R2-17 — même question quand la pose dépasse 2 × la cible des factures."""
+    R2-17 — même question quand la pose dépasse 2 × la cible des factures.
+    ACAL2091 (D-ACAL-277) — même question pendant le calcul de la conception du lead
+    (motif ``conception_en_cours``) : aucune taille conseillée n'existe encore, le devis
+    reprendrait la pose qui remplit le toit ; confirmé, il passe."""
     from core.electrique.types import fr
+
+    from .devis_retenu import CODE_CONCEPTION_EN_COURS
 
     if confirmer_taille:
         return
     cible = _cible_du_calepinage(calepinage)
     question = taille_non_dimensionnee(calepinage, cible=cible)
+    en_cours = question is None and (cible or {}).get('motif_code') == CODE_CONCEPTION_EN_COURS
+    if en_cours:
+        question = {'refus': cible.get('refus') or ''}
     au_dela = None if question is not None else _question_pose_sur_cible(devis, cible)
     if question is None and au_dela is None:
         return
@@ -672,9 +680,17 @@ def _garde_taille(devis, calepinage, confirmer_taille):
     chiffres = ([f'{fr(float(kwc), 2)} kWc'] if kwc is not None else []) + [ttc_texte]
     # Revue ACAL1738 — le motif STRUCTURÉ de la question (contrat ``calepinage_publication.json``) : ``facture_absente``
     # quand ``refus`` est celui de la cible de la conception (le bandeau de l'atelier le dit déjà : l'écran ne le
-    # répète pas), ``sans_lead`` (aucun lead), ``pose_sur_cible`` (R2-17).
+    # répète pas), ``sans_lead`` (aucun lead), ``pose_sur_cible`` (R2-17), ``conception_en_cours`` (ACAL2091).
     motif = 'facture_absente' if getattr(calepinage, 'lead_id', None) else 'sans_lead'
-    if au_dela is not None:
+    if en_cours:
+        motif = CODE_CONCEPTION_EN_COURS
+        poses = _panneaux_du_devis(devis)
+        compte = f'{poses} panneaux, ' if poses > 0 else ''
+        detail = ('La taille conseillée pour ce lead n’est pas encore calculée (calcul de la conception en '
+                  f'cours) : le devis reprendrait la pose qui remplit le toit ({compte}{", ".join(chiffres)}). '
+                  'Attendez la fin du calcul puis relancez « Générer le devis », ou confirmez '
+                  f'{"ce nombre de panneaux" if poses > 0 else "ce devis"}.')
+    elif au_dela is not None:
         question = au_dela
         motif = 'pose_sur_cible'
         detail = (f"La pose compte {au_dela['poses']} panneaux ({', '.join(chiffres)}), "
