@@ -980,6 +980,7 @@ test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à c
     '--cal-tag-fond': ['color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond))', 'rgba(226,181,74,0.24)'],
     '--cal-panneau-filet': ['transparent', 'var(--cal-filet)'],
     '--cal-panneau-filet-largeur': ['0px', '1px'],
+    '--cal-pente-filet': ['var(--cal-surveiller-filet)', 'rgba(226,181,74,0.32)'], // cadre de la pente (ToitSombre : or 32 %)
   }
   for (const [nom, [c, s]] of Object.entries(attendu)) {
     assert.equal(normaliser(clair[nom]), normaliser(c), `${nom} (clair)`)
@@ -993,6 +994,7 @@ test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à c
   assert.equal(contour.background, 'var(--cal-contour-fond)')
   assert.equal(contour['border-color'], 'var(--cal-contour-filet)')
   assert.equal(valeursFeuille(toit, '.cal-coque .cal-toit-pente-tag').background, 'var(--cal-tag-fond)')
+  assert.equal(valeursFeuille(toit, '.cal-coque .cal-toit-pente-cadre')['border-color'], 'var(--cal-pente-filet)')
   const coque = feuille('calepinage/50-coque-atelier.css')
   assert.equal(valeursFeuille(coque, '.cal-coque .cal-projet-sous-titre').color, 'var(--cal-texte-2)')
   assert.equal(valeursFeuille(coque, '.cal-coque .cal-retour').color, 'var(--cal-texte-2)')

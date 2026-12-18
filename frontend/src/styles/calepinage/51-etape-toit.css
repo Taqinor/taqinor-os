@@ -154,7 +154,7 @@
   border-radius: var(--cal-rayon-pile);
   background: var(--cal-surveiller-fond);
 }
-.cal-coque .cal-toit-pente-cadre { display: flex; align-items: center; gap: 12px; padding: 12px; }
+.cal-coque .cal-toit-pente-cadre { border-color: var(--cal-pente-filet); display: flex; align-items: center; gap: 12px; padding: 12px; }
 .cal-coque .cal-toit-pente-vide { padding: 14px; }
 .cal-coque .cal-toit-pente-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cal-coque .cal-toit-pente-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
