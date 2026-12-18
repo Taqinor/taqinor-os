@@ -393,6 +393,8 @@ function BoutonDevisCalepinage({
   const gesteEnCours = useRef(false) // ACON46 — garde ré-entrante (voir unSeulGeste)
   // D-ACAL-276 — la relance automatique de « Générer » pendant la simulation de la pose (arrêtée au démontage).
   const attenteSimulation = useRef({ minuterie: null, essais: 0 })
+  const enregistrerAvantCourant = useRef(enregistrerAvant) // R40-I4b — celui du dernier rendu (jeton If-Match à jour)
+  useEffect(() => { enregistrerAvantCourant.current = enregistrerAvant })
   useEffect(() => () => clearTimeout(attenteSimulation.current.minuterie), [])
   // ACAL968 — clés des surfaces décochées ; ACAL1414 : à l'ouverture, celles que le devis lié ne chiffre PAS.
   const [decochees, setDecochees] = useState(() => surfacesNonChiffrees(detail))
@@ -519,14 +521,15 @@ function BoutonDevisCalepinage({
   // resynchronisait en même temps) ; le devis attend l'aperçu et la confirmation.
   const enregistrerDabord = async ({ sansDevis = false } = {}) => {
     passeOutreGeste.current = false
-    if (typeof enregistrerAvant !== 'function') return true
+    const enregistrer = enregistrerAvantCourant.current
+    if (typeof enregistrer !== 'function') return true
     setRefus(null)
     setConflit(null)
     setRetour(null)
     let resultat = false
     try {
       // ACAL1275 — pas de toast « Aucun changement » avant le devis.
-      resultat = await enregistrerAvant(sansDevis ? { silencieux: true, sansDevis: true } : { silencieux: true })
+      resultat = await enregistrer(sansDevis ? { silencieux: true, sansDevis: true } : { silencieux: true })
     } catch {
       resultat = false
     }
@@ -559,6 +562,9 @@ function BoutonDevisCalepinage({
         return
       }
       attente.essais += 1
+      // R40-I4b — la relance enregistre par l'`enregistrerAvant` du DERNIER rendu (`enregistrerAvantCourant`) :
+      // celui du clic portait le jeton If-Match d'AVANT l'enregistrement du clic ; la relance répondait 409
+      // `document_modifie` sur /layout/ et s'arrêtait en silence (rejeu 40 : 131 s sans devis).
       attente.minuterie = setTimeout(() => generer(corps, { relance: true }), DELAI_RELANCE_SIMULATION_MS)
       return
     }
