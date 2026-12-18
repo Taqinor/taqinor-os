@@ -1717,10 +1717,21 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     expect(m.haut + m.bas).toBeLessThanOrEqual(309 - 64)
   })
 
-  it('bureau (rail vertical) : les pièces posées sur la carte ne changent pas les marges', async () => {
+  // ACAL1824 (garde K-COUCHE-FIXE) — au bureau aussi la puce, la pastille et les pièces du soleil couvrent la carte : le toit
+  // cadré passait dessous (1 440 × 900 : sommets en y 188 sous la puce, y 784 sous la pastille). Elles comptent comme au téléphone.
+  it('ACAL1824 — bureau (rail vertical) : les pièces posées sur la carte comptent dans les marges, comme au téléphone', async () => {
     const { margesCouvertes } = await import('../cadrageZoneLibre')
     poser(DOM, { ...PIECES, '[data-testid="cal-rail-etapes"]': [0, 120, 72, 600] })
-    expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 96, gauche: 72, droite: 0 })
+    expect(margesCouvertes(document)).toEqual({ haut: 251 - 120 + 8, bas: 600 - 372 + 8, gauche: 72, droite: 0 })
+  })
+
+  it('ACAL1824 — la pastille de l’étape Électrique (`.cel-pastille`) compte dans la marge du haut, comme la puce de Panneaux', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(`<div class="cal-coque"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div><div class="cal-coque-sur-carte">
+      <div class="cel-pastille"></div></div></div>`, {
+      '#rp9-map': [0, 0, 1440, 900], '[data-testid="cal-rail-etapes"]': [16, 156, 92, 884], '.cel-pastille': [108, 156, 801, 218],
+    })
+    expect(margesCouvertes(document).haut).toBe(218 + 8)
   })
 
   // R41-16 — 1 180 × 820, étape Toit (capture du rejeu) : la bulle « Contour tracé » (y 92-184) et la bande « Surface du toit »
