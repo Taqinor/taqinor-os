@@ -193,6 +193,8 @@ export default function AtelierPanneaux({
       actionEtape={devisAuRail}
       // ACAL93 — le verdict SERVEUR (design-context, ACAL36).
       revisionPossible={!!contexte?.revision_possible}
+      // R41-8 — le devis lié que le serveur dit à jour (design-context, `devis_lie.a_jour`) : l'état se dit, sans inviter.
+      devisAJourId={contexte?.calepinage?.devis_lie?.a_jour === true ? contexte.calepinage.devis_lie.id ?? null : null}
     />
   )
   const lancerConceptionAuto = async () => {

@@ -1917,3 +1917,33 @@ describe('ACAL1905 (S7-2) — « Enregistrer » dont la réponse arrive à 22 s'
     expect(MESSAGE_ENREGISTREMENT_EXPIRE).not.toMatch(/connexion/)
   })
 })
+
+/* R41-8 — juste après « Générer le devis », le devis lié (brouillon) porte la pose enregistrée : le serveur le dit à jour
+   (design-context `devis_lie.a_jour`, descendu en `devisAJourId`). Le bouton dit l'état au lieu d'inviter à resynchroniser ;
+   la resynchronisation reste un lien discret. Faux/absent, ou devis envoyé : le bouton d'avant. */
+describe('R41-8 — devis lié à jour : l’état se dit, la resynchronisation reste discrète', () => {
+  const BROUILLON = { ...DETAIL, devis: { ...DETAIL.devis, statut: 'brouillon', signe: false } }
+
+  it('à jour : « Devis à jour · DEV-… », « Ouvrir le devis » vers le vrai devis, « Resynchroniser » en lien', async () => {
+    rendre({ detail: BROUILLON, devisAJourId: BROUILLON.devis.id })
+    const bloc = screen.getByTestId('cal-devis-a-jour')
+    expect(within(bloc).getByRole('status')).toHaveTextContent(`Devis à jour · ${BROUILLON.devis.reference}`)
+    expect(within(bloc).getByRole('link', { name: 'Ouvrir le devis' })).toHaveAttribute('href', `/ventes/devis/${BROUILLON.devis.id}`)
+    const resync = within(bloc).getByTestId('cal-resynchroniser-devis')
+    expect(resync).toHaveTextContent('Resynchroniser le devis')
+    expect(resync.className).toMatch(/underline/)
+    expect(resync.className).not.toMatch(/cal-btn-or|bg-/)
+    await userEvent.click(resync)
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1)
+  })
+
+  it('pas à jour (absent), ou devis envoyé : le bouton « Resynchroniser le devis » d’avant, sans état « à jour »', () => {
+    rendre({ detail: BROUILLON })
+    expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
+    expect(screen.getByTestId('cal-resynchroniser-devis')).toHaveTextContent('Resynchroniser le devis')
+    cleanup()
+    rendre({ detail: { ...BROUILLON, devis: { ...BROUILLON.devis, statut: 'envoye' } }, devisAJourId: BROUILLON.devis.id })
+    expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
+    expect(screen.getByTestId('cal-resynchroniser-devis')).toBeTruthy()
+  })
+})

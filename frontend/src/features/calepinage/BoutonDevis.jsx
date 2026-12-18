@@ -23,6 +23,7 @@ import {
   bloquageElectrique, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
+import { usePoseModifiee } from './atelier/simulationFraiche'
 import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
@@ -351,6 +352,8 @@ function BoutonDevisCalepinageRendu({
   // Par défaut : ceux de l'action de l'étape ; le panneau Expert garde la forme dépliée, sans flèche.
   compact = actionEtape,
   fleche = actionEtape,
+  // R41-8 — l'id du devis lié que le SERVEUR dit à jour (design-context, `devis_lie.a_jour === true`), sinon `null`.
+  devisAJourId = null,
 }) {
   const navigate = useNavigate()
   const classeDuBouton = actionEtape ? 'cal-bouton-or cal-bouton-or-grand'
@@ -463,6 +466,11 @@ function BoutonDevisCalepinageRendu({
   const devisLie = detail.devis ?? null
   // Directeur : le bouton reste (le refus `passe_outre` du serveur ouvre « Passer outre ») ; la phrase « il ne sera pas modifié » lui serait fausse.
   const devisFigeSigne = devisLie?.signe === true && !estDirecteur
+  // R41-8 — le BROUILLON lié porte déjà la pose enregistrée (serveur) et la scène n'a pas bougé : l'état se dit, la
+  // resynchronisation reste en lien discret. Faux, inconnu, envoyé ou figé : le bouton d'avant, inchangé.
+  const sceneRetoucheeVue = usePoseModifiee(calepinageId)
+  const devisAJour = devisLie?.id != null && devisLie.id === devisAJourId && devisLie.statut === 'brouillon'
+    && !sceneRetoucheeVue && !enCours && !apercuResync
   // ACAL915 (D-ACAL-5) — dès deux surfaces posées, ce que le devis additionne, DIT avant le prix ;
   // ACAL968 (D-ACAL-37) — toit ET champ au sol : une case par surface, toutes cochées à l'ouverture.
   const surfaces = Array.isArray(detail.surfaces_chiffrables) ? detail.surfaces_chiffrables : []
@@ -879,6 +887,23 @@ function BoutonDevisCalepinageRendu({
         // chiffre de production » de « Prêt à envoyer ? ») ; un devis signé à jour, ou sans lecture en mémoire : aucune phrase.
         phraseServie === MESSAGE_DEVIS_SIGNE
           ? <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{phraseServie}</p> : null
+      ) : devisAJour ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1" data-testid="cal-devis-a-jour">
+          <p className="text-sm font-semibold text-foreground" role="status">
+            {devisLie.reference ? `Devis à jour · ${devisLie.reference}` : 'Devis à jour'}
+          </p>
+          {/* La carte « Devis … créé » porte déjà « Ouvrir le devis » : un seul lien à l'écran. */}
+          {!retour?.devisId && (
+            <Link to={`/ventes/devis/${devisLie.id}`} data-testid="cal-ouvrir-devis"
+              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-primary-text underline">
+              Ouvrir le devis
+            </Link>
+          )}
+          <button type="button" onClick={() => apercevoir()} disabled={desactive} data-testid="cal-resynchroniser-devis"
+            className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground underline disabled:cursor-not-allowed disabled:opacity-60">
+            Resynchroniser le devis
+          </button>
+        </div>
       ) : devisLie ? (
         <button
           type="button"

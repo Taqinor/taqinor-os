@@ -75,6 +75,22 @@ class ContexteDevisLieTest(BaseApiCalepinage):
         self.assertEqual(contexte['calepinage']['devis_lie']['statut'],
                          'brouillon')
 
+    def test_r41_8_devis_lie_dit_s_il_est_a_jour(self):
+        """R41-8 — ``devis_lie.a_jour`` = LE prédicat des deux empreintes (celui de
+        ``resultat.conception.devis_lie.a_jour``) : vrai quand le devis porte la pose enregistrée,
+        faux quand elle a divergé, ``None`` sans empreinte. Rien n'est écrit sur le devis."""
+        calepinage, devis = self._calepinage_lie(Devis.Statut.BROUILLON)
+        Devis.objects.filter(pk=devis.pk).update(layout_hash='')
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash='')
+        self.assertIsNone(self._contexte(calepinage)['calepinage']['devis_lie']['a_jour'])
+        Devis.objects.filter(pk=devis.pk).update(layout_hash='a' * 64)
+        avant = Devis.objects.filter(pk=devis.pk).values().get()
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash='a' * 64)
+        self.assertIs(self._contexte(calepinage)['calepinage']['devis_lie']['a_jour'], True)
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash='b' * 64)
+        self.assertIs(self._contexte(calepinage)['calepinage']['devis_lie']['a_jour'], False)
+        self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
+
     def test_sans_devis_cles_presentes_a_null(self):
         attendu = CONTRAT['exemple_sans_devis']
         nu = Calepinage.objects.create(company=self.company,

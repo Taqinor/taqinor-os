@@ -269,3 +269,51 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     expect(vues.map(([, texte]) => texte)).toEqual(Array(6).fill(ligne))
   }, 60_000)
 })
+
+/* R41-8 — le devis lié (brouillon) que le serveur dit à jour : le bouton du haut dit l'état (« Devis à jour » + référence,
+   « Ouvrir le devis ») et « Resynchroniser le devis » reste un lien discret ; sinon, le bouton « Générer / Resynchroniser ». */
+describe('R41-8 — bandeau : devis lié à jour', () => {
+  const rendreAvecDevis = async (props) => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    return render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} {...props} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+  }
+
+  it('à jour : l’état, le lien vers le devis, la resynchronisation en lien (qui lance le même geste)', async () => {
+    const onDevis = vi.fn()
+    await rendreAvecDevis({ onDevis, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+    const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+    expect(bloc).toHaveTextContent('Devis à jour · DEV-2612-0003')
+    expect(screen.getByTestId('cal-ouvrir-devis-haut')).toHaveAttribute('href', '/ventes/devis/3')
+    expect(screen.queryByTestId('cal-generer-devis-haut')).toBeNull()
+    const resync = screen.getByTestId('cal-resynchroniser-devis-haut')
+    expect(resync.className).toMatch(/underline/)
+    fireEvent.click(resync)
+    expect(onDevis).toHaveBeenCalledTimes(1)
+  })
+
+  it('pas à jour : le bouton d’avant', async () => {
+    await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis' })
+    expect(screen.queryByTestId('cal-devis-a-jour-haut')).toBeNull()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent('Resynchroniser le devis')
+  })
+
+  it('devisAJourDuContexte : seul un brouillon que le serveur dit à jour (true) compte', async () => {
+    const { devisAJourDuContexte } = await import('./projet')
+    const ctx = (lie) => ({ calepinage: { devis_lie: lie } })
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: true }))).toEqual({ id: 3, reference: 'DEV-1' })
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: false }))).toBeNull()
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: null }))).toBeNull()
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'envoye', a_jour: true }))).toBeNull()
+    expect(devisAJourDuContexte(ctx(null))).toBeNull()
+  })
+})
