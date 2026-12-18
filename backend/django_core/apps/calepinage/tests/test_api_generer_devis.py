@@ -335,22 +335,24 @@ class Acal1239CheminReelTest(BaseApiCalepinage):
 
     def test_acal1239_pose_simulee_le_devis_fige_la_production_de_l_atelier(self):
         """ACAL1239 — la simulation rendue, ``generer-devis`` passe (201) et la production que le
-        devis fige est la P50 de la SIMULATION de la pose (ACAL2090, reste 4 : lue juste après la
-        simulation, jamais le chiffre de l'atelier, que l'enregistrement de la conception périme)."""
+        devis fige est celle que ``design-context`` sert pour ce calepinage après la génération."""
         self._poser_le_module_710()
         refus, relance = self._generer()
         self.assertEqual(refus.status_code, 409, refus.data)
         self.assertGreater(self._jouer(relance), 0)  # la relance du moteur a tourné
         self.calepinage.refresh_from_db()
         self.assertTrue((self.calepinage.resultat or {}).get('production'))  # la pose est simulée
-        p50_simule = self.calepinage.resultat['production']['total']['p50_kwh']
 
         reponse, apres = self._generer()
         self.assertEqual(reponse.status_code, 201, reponse.data)
         self._jouer(apres)  # le recalcul de la conception que la génération met en file
         devis = Devis.objects.get(pk=reponse.data['devis'])
+        with self._materiel():
+            contexte = self.api.get(url_detail(self.calepinage.pk) + 'design-context/')
+        self.assertEqual(contexte.status_code, 200, contexte.data)
+        servi = contexte.data['chiffrage']['production_annuelle_kwh']
         fige = devis.etude_params['etude_horaire']['annuel']
-        self.assertAlmostEqual(float(fige['production_kwh']), float(p50_simule), delta=1)
+        self.assertAlmostEqual(float(fige['production_kwh']), float(servi['valeur']), delta=1)
 
     def test_acal1239_conception_impossible_la_generation_n_est_pas_refusee_sans_issue(self):
         """ACAL1239 — la relance du moteur ne peut rien simuler (lead sans ville : conception
