@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import importlib
+from unittest import mock
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -106,6 +107,15 @@ class EmpreinteImprimeePureTest(SimpleTestCase):
 
 
 class GenererApresChangementDuChampTest(BaseApiCalepinage):
+
+    def setUp(self):
+        super().setUp()
+        # ACAL2090 — la simulation avant le devis n'est pas le sujet ici : pose tenue pour simulée
+        # (sans mode météo choisi, la garde refuserait « pose incomplète » avant ces portes).
+        garde = mock.patch('apps.calepinage.services.simulation_auto.lancer_simulation_automatique',
+                           return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []})
+        garde.start()
+        self.addCleanup(garde.stop)
 
     def test_generer_apres_changement_du_champ_ne_rend_pas_l_ancien_brouillon(
             self):

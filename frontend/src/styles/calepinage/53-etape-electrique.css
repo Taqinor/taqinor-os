@@ -446,7 +446,7 @@
 .csch-blocs-svg .csch-gras { font-weight: 600; }
 .csch-blocs-svg .csch-attenue { fill: var(--cal-texte-2); }
 /* Les zones : un fond doux arrondi, sans pointillé (la maquette n'a que l'étiquette). */
-/* ACAL1831 (lot 41, l. 89-92) — rayon 16, fond #f7f6f2 (papier à 80 % sur la surface), quadrillage de 16 px à 4,5 %. */
+/* ACAL1831 (lot 41, l. 89-92) — rayon 16, fond de la maquette (papier à 80 % sur la surface), quadrillage de 16 px à 4,5 %. */
 .csch-bande { fill: color-mix(in srgb, var(--cal-papier) 80%, var(--cal-surface)); stroke: none; rx: 16px; }
 .csch-bande-quadrillage { stroke: none; rx: 16px; }
 .csch-quadrillage path { fill: none; stroke: var(--cal-texte-1); stroke-opacity: 0.045; stroke-width: 1; }
