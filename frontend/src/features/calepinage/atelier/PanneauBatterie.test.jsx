@@ -1328,6 +1328,31 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(document.body.textContent).not.toMatch(/Batterie\.appareils|puissance continue kw/)
   })
 
+  it('ACAL1644 — phrase RÉELLE du serveur pour −1 (`valider_secours`) : le refus en mots est dans le bloc du champ, sous lui, pas seulement dans le bandeau', async () => {
+    // Clé et phrase relues sur la pile de revue (`batterie_declaration.py::valider_secours`, 18/12) ; l'id du
+    // refus sous le champ est `acal788-<rang>-<clé>-erreur` (le parcours ne doit pas chercher `acal788-erreur…`).
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: {
+        status: 400,
+        data: { 'batterie.appareils[0].puissance_continue_kw': '« Appareil 1 » : la puissance CONTINUE (kW) est à saisir — elle se lit sur la plaque de l’appareil.' },
+      },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'backup' } })
+    fireEvent.click(screen.getByTestId('acal788-ajouter'))
+    fireEvent.click(screen.getByTestId('acal788-ajouter'))
+    regler('acal788-0-puissance_continue_kw', -1)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    const refus = await screen.findByTestId('acal788-0-puissance_continue_kw-erreur')
+    expect(refus).toHaveTextContent('Puissance en marche de l’appareil 1 : saisissez un nombre positif')
+    const champ = document.getElementById('acal788-0-puissance_continue_kw')
+    expect(champ.parentElement).toBe(refus.parentElement) // même bloc que le champ
+    expect(champ.compareDocumentPosition(refus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // sous le champ
+    expect(screen.getByTestId('acal167-bandeau')).not.toHaveTextContent('saisissez un nombre positif')
+    expect(screen.queryByTestId('acal788-1-puissance_continue_kw-erreur')).toBeNull()
+  })
+
   it('critique D3 — un seul mot par champ hors réseau : le bandeau et la phrase du refus disent ce que la <label> affiche', async () => {
     rendreExpert()
     await screen.findByTestId('acal167-declaration')
