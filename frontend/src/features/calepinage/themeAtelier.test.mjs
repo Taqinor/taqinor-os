@@ -1040,3 +1040,20 @@ test('R41-1 : 1 024–1 279 px, étape Électrique, la pastille d’état passe 
   const basPastille = enPx(declarations(statut.corps).bottom) + DECALAGE_PASTILLE
   assert.ok(basPastille > hautBarre, `pastille à ${basPastille} px, barre jusqu’à ${hautBarre} px`)
 })
+
+/** Règles de TOUS les blocs `@media` portant cet en-tête (une feuille en compte plusieurs du même palier). */
+const reglesDesBlocs = (src, entete) => src.split(entete).slice(1).flatMap((s) => regles(s.slice(0, s.indexOf('\n}\n'))))
+const auTelephone = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
+  '@media (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
+
+// R41-14 — 390 × 664, étape Résultats simulée : le pied est posé au pied du cadre plein, HORS du conteneur `.cal-res`, ses
+// requêtes @container ne l'atteignent pas ; la carte d'action gardait 330 px, la phrase serrée sur ~12 px étirait la rangée et
+// le bouton (330 × 390). Mutant : retirer le bloc du téléphone ⇒ échec.
+test('R41-14 : téléphone, le pied de Résultats s’empile et « Préparer les documents » garde sa hauteur de bouton (52 px)', () => {
+  assert.equal(auTelephone('.cal-res-pied')['flex-direction'], 'column')
+  const cta = auTelephone('.cal-res-pied > .cal-res-cta')
+  assert.equal(cta.width, 'auto')
+  assert.equal(px(cta['min-height']), 52)
+  assert.equal(cta.flex, 'none')
+  assert.equal(auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height'], '0')
+})

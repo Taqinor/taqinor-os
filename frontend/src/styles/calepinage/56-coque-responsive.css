@@ -852,3 +852,16 @@
     padding-bottom: 20px; margin-bottom: -20px; border-radius: 0 0 var(--cal-rayon-carte) var(--cal-rayon-carte);
   }
 }
+
+/* R41-14 (rejeu du lot 41) — téléphone, étape Résultats simulée : le pied (`PiedResultats`) est posé par `<PiedEtape>` au pied
+   du cadre plein, HORS du conteneur `.cal-res` : ses requêtes @container (≤ 860 px, feuille 54) ne l'atteignent jamais. La
+   carte d'action gardait ses 330 px fixes, la phrase de durée était serrée sur ~12 px (un mot par ligne) et la rangée,
+   alignée en `stretch`, étirait le bouton à 330 × 390. Au téléphone le pied s'empile : la phrase sur toute la largeur, puis
+   le bouton à sa hauteur de bouton (52 px, rayon 14, le gabarit des autres étapes). */
+@media (max-width: 639px) {
+  .cal-res-pied { flex-direction: column; align-items: stretch; gap: 12px; }
+  .cal-res-pied > .cal-res-pied-ligne { min-height: 0; padding: 14px 18px; }
+  .cal-res-pied > .cal-res-cta {
+    flex: none; width: auto; min-height: 52px; border-radius: var(--cal-rayon-pile); font-size: 15px; box-shadow: var(--cal-action-ombre);
+  }
+}
