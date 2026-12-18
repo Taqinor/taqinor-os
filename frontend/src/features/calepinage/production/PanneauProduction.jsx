@@ -29,7 +29,8 @@ import {
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import {
-  champOuRegler, conceptionRefuseeDeLEchec, conceptionRefuseeDuJob, publierConceptionRefusee, publierRefus, useConceptionRefusee,
+  champOuRegler, conceptionRefuseeDeLEchec, conceptionRefuseeDuJob, conceptionRefuseeServie, publierConceptionRefusee, publierRefus,
+  useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
@@ -140,8 +141,12 @@ function LienHorsReglages({ calepinageId, champ, cible = null }) {
 /* Lot 41 — la simulation a RÉUSSI mais le moteur refuse la conception (`resultat.conception_refusee` du job, publié par
    le bouton de calcul) : une ALERTE près du résultat (pas une panne), la phrase servie telle quelle et, quand l'écran sait
    où se règle le champ, le lien qui y mène. Jamais la clé du champ ni un numéro. Rien sans refus. */
-export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut' }) {
-  const refus = useConceptionRefusee(calepinageId)
+// R42-1 (préparation) — `donnees` : le résultat déjà lu par l'écran ; sa clé servie `conception_refusee` (présente, même
+// `null`) gagne sur l'état publié en mémoire après un job ; absente, la mémoire seule (comportement d'avant).
+export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', donnees = null }) {
+  const enMemoire = useConceptionRefusee(calepinageId)
+  const servie = conceptionRefuseeServie(donnees)
+  const refus = servie === undefined ? enMemoire : servie
   if (!refus) return null
   const champLien = champOuRegler(refus.champ)
   return (
@@ -314,7 +319,7 @@ export function BoutonCalculer({
         </div>
       )}
 
-      <AlerteConceptionRefusee calepinageId={calepinageId} variante={variante} />
+      <AlerteConceptionRefusee calepinageId={calepinageId} variante={variante} donnees={data} />
 
       {refus && refus.manquants?.length > 1 ? (
         <div className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}

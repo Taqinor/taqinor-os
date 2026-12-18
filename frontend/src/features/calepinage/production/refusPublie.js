@@ -86,6 +86,14 @@ export function conceptionRefuseeDeLEchec(refus) {
   return conceptionRefuseeDuJob({ resultat: { conception_refusee: refus } })
 }
 
+/** R42-1 (préparation) — la clé SERVIE `conception_refusee` des données du résultat (`GET resultat/` › `conception_refusee`) :
+    `undefined` quand elle est absente (l'écran garde l'état publié en mémoire), sinon `{champ, motif}` ou `null` (plus de
+    refus) — présente, elle gagne sur la mémoire. */
+export function conceptionRefuseeServie(donnees) {
+  if (!donnees || typeof donnees !== 'object' || !Object.hasOwn(donnees, 'conception_refusee')) return undefined
+  return conceptionRefuseeDuJob({ resultat: { conception_refusee: donnees.conception_refusee } })
+}
+
 const parCalepinage = new Map()
 
 /** Publie l'issue d'une simulation : `{champ, motif}` ou `null` (lancement, simulation sans refus). */

@@ -17,7 +17,8 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 import calepinageApi from '../../../api/calepinageApi'
-import PanneauProduction, { BoutonCalculer } from './PanneauProduction'
+import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './PanneauProduction'
+import { publierConceptionRefusee } from './refusPublie'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
@@ -105,5 +106,34 @@ describe('Simulation périmée relancée, job en échec sur un refus de la conce
     expect(within(alerte).getByTestId('acal774-lien')).toHaveTextContent('Ouvrir le matériel électrique')
     expect(within(alerte).getByTestId('acal774-lien').getAttribute('href')).toContain('onglet=materiel-electrique')
     expect(screen.queryByTestId('calx48-refus')).toBeNull()
+  })
+})
+
+/* R42-1 (préparation) — le serveur servira l'état persistant du refus : `conception_refusee` (`null` ou `{champ, motif}`)
+   sur les données du résultat. Présente, la clé servie gagne sur l'état publié en mémoire (y compris `null`) ; absente,
+   l'écran garde l'état en mémoire (comportement d'avant). */
+describe('AlerteConceptionRefusee lit la clé servie conception_refusee (R42-1, préparation)', () => {
+  const enMemoire = { champ: '', motif: 'Refus publié par la dernière simulation suivie.' }
+  const rendre = (donnees) => render(
+    <MemoryRouter><AlerteConceptionRefusee calepinageId={77} donnees={donnees} /></MemoryRouter>)
+  afterEach(() => { publierConceptionRefusee(77, null) })
+
+  it('clé servie avec un refus : il est dit (avec le lien du matériel), même sans état en mémoire', () => {
+    rendre({ conception_refusee: { champ: 'onduleur_produit_id', motif: 'Refus servi par le serveur.' } })
+    const alerte = screen.getByTestId('cal-conception-refusee')
+    expect(alerte).toHaveTextContent('Refus servi par le serveur.')
+    expect(within(alerte).getByTestId('acal774-lien')).toHaveTextContent('Ouvrir le matériel électrique')
+  })
+
+  it('clé servie à null : plus de refus, même si la mémoire en garde un', () => {
+    publierConceptionRefusee(77, enMemoire)
+    rendre({ conception_refusee: null })
+    expect(screen.queryByTestId('cal-conception-refusee')).toBeNull()
+  })
+
+  it('clé absente : l’état publié en mémoire est dit, comme avant', () => {
+    publierConceptionRefusee(77, enMemoire)
+    rendre({ production: null })
+    expect(screen.getByTestId('cal-conception-refusee')).toHaveTextContent(enMemoire.motif)
   })
 })
