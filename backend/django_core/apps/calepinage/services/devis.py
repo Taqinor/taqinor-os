@@ -156,6 +156,36 @@ def _refuser_lead_agricole(lead):
 MESSAGE_DEVIS_ATTEND_LA_SIMULATION = ('La simulation de la pose est en cours : le devis sera généré '
                                       'avec son chiffre dès qu’elle est finie.')
 
+#: ACAL2090 (D-ACAL-276) — une pose posée qui ne peut pas être simulée : ce qui manque et où.
+MESSAGE_POSE_INCOMPLETE = 'La pose ne peut pas être simulée : le devis attend son chiffre. Il manque : {manques}'
+
+
+def _ou_le_renseigner(ligne):
+    """ACAL2090 — l'étape où se renseigne un manque (``{champ, cible}`` de ``manquants_de_simulation``)."""
+    champ, cible = ligne.get('champ') or '', ligne.get('cible') or {}
+    etape = {'toit': 'Toit', 'panneaux': 'Panneaux'}.get(cible.get('etape'))
+    if champ.startswith('parametres.'):
+        return 'dans les Réglages, section Simulation'
+    if etape:
+        return f'à l’étape {etape}'
+    if champ == 'site.pin':
+        return 'sur la carte de l’atelier'
+    return 'à l’étape Électrique'
+
+
+def _refuser_la_pose_incomplete(manquants):
+    """ACAL2090 — une pose PORTANT des modules mais impossible à simuler (mode météo, onduleur…) :
+    le refus dit chaque manque et son étape, jamais un chiffre supposé. Rien de posé (ligne
+    ``plans`` qui mène au Toit ou aux Panneaux) : le pré-vol de composition parle, pas cette garde."""
+    if not manquants or any(ligne.get('champ') == 'plans' and (ligne.get('cible') or {}).get('etape')
+                            for ligne in manquants):
+        return
+    detail = MESSAGE_POSE_INCOMPLETE.format(manques=' '.join(
+        f"{(ligne.get('motif') or '').rstrip('. ')} ({_ou_le_renseigner(ligne)})." for ligne in manquants))
+    raise DevisRefuse(detail, champ='calepinage', statut=409, donnees={
+        'detail': detail, 'code': 'pose_incomplete', 'champ': manquants[0].get('champ') or 'calepinage',
+        'manquants': manquants})
+
 
 def _attendre_la_pose_simulee(calepinage, user):
     """ACAL1239 — une pose complète pas encore simulée : le devis figerait la
@@ -168,19 +198,25 @@ def _attendre_la_pose_simulee(calepinage, user):
     file ni en cours ⇒ le moteur a déjà rendu ce qu'il rendra pour cette pose,
     attendre n'apporte rien et la génération passe (relance ratée comprise).
     D-ACAL-276 — la phrase dit ce que fait l'écran : il relance la génération
-    seul (``BoutonDevis.jsx``) tant que la réponse est ``simulation_en_cours``."""
+    seul (``BoutonDevis.jsx``) tant que la réponse est ``simulation_en_cours``.
+    ACAL2090 — une pose incomplète est refusée en disant ce qui manque et l'étape
+    (:func:`_refuser_la_pose_incomplete`) ; un dossier d'appel d'offres (hors moteur,
+    ``par_le_moteur`` faux) n'attend aucune simulation : il n'est jamais bloqué ici."""
     from core import cache as cache_tenant
 
     from .layout import jeton_de_la_relance_du_moteur
     from .simulation_auto import (
-        ETAT_EN_FILE, ETAT_LANCEE, _cle_marqueur, lancer_simulation_automatique, par_le_moteur)
+        ETAT_EN_FILE, ETAT_INCOMPLETE, ETAT_LANCEE, _cle_marqueur, lancer_simulation_automatique,
+        par_le_moteur)
 
     if not par_le_moteur(calepinage):
         return
     deja_servi = (cache_tenant.get(calepinage.company_id, _cle_marqueur(calepinage)) is not None
                   and jeton_de_la_relance_du_moteur(calepinage) is None)
-    if lancer_simulation_automatique(calepinage, user=user)['etat'] in (
-            ETAT_LANCEE, ETAT_EN_FILE) and not deja_servi:
+    lancee = lancer_simulation_automatique(calepinage, user=user)
+    if lancee['etat'] == ETAT_INCOMPLETE:
+        _refuser_la_pose_incomplete(lancee.get('manquants'))
+    if lancee['etat'] in (ETAT_LANCEE, ETAT_EN_FILE) and not deja_servi:
         raise DevisRefuse(MESSAGE_DEVIS_ATTEND_LA_SIMULATION, champ='calepinage',
                           statut=409, donnees={
                               'detail': MESSAGE_DEVIS_ATTEND_LA_SIMULATION,
