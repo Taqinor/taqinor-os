@@ -882,3 +882,13 @@ test('R41-7 : les boutons « − » et « + » de la carte batterie font au moin
     assert.match(jsx, new RegExp(`className="cel-lien cel-pas" aria-label="${etiquette}"`), etiquette)
   }
 })
+
+/* R41-5 — Documents à 1440 × 900 après un échec de génération : la colonne des cartes passait le bord droit. Le motif d'une
+   pièce indisponible (.cdoc-carte-motif, une ligne en nowrap) donnait sa phrase entière comme largeur min-content à la carte ;
+   la colonne implicite de la grille (auto) s'élargissait d'autant. La piste est bornée : minmax(0, 1fr).
+   Mutant : retirer grid-template-columns de .cdoc-cartes. */
+test('R41-5 : la grille des cartes de documents a une piste bornée, un motif long ne l’élargit pas', () => {
+  const src = feuille('calepinage/55-etape-documents.css')
+  assert.equal(valeursFeuille(src, '.cdoc-cartes')['grid-template-columns'], 'minmax(0, 1fr)')
+  assert.equal(valeursFeuille(src, '.cdoc-carte-motif')['white-space'], 'nowrap', 'le motif reste sur une ligne (la piste doit donc être bornée)')
+})
