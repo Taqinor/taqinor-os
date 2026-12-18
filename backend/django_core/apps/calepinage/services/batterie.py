@@ -421,8 +421,8 @@ def _rendement(rendement_ar_pct):
     if rendement is None:
         raise StrategieInvalide(
             'Le rendement aller-retour de la batterie est inconnu : complétez '
-            'la fiche produit de la batterie (« rendement aller-retour », '
-            'bat_rendement_ar_pct) ou saisissez-le. Aucun rendement de 100 % '
+            'la fiche produit de la batterie (« rendement aller-retour ») '
+            'ou saisissez-le. Aucun rendement de 100 % '
             'n’est supposé — une batterie sans pertes n’existe pas.',
             champ='rendement_ar_pct')
     if not 0 < rendement <= 100:

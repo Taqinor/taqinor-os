@@ -254,7 +254,7 @@ def valider_postes(postes):
                 raise PertesInvalides(
                     f'Le poste « {nom} » est FORCÉ sans motif : un forçage '
                     'remplace une étape calculée, il se signe — écrivez '
-                    'pourquoi (« motif_force »), ou retirez le forçage.',
+                    'pourquoi dans le motif du forçage, ou retirez-le.',
                     champ=f'{nom}.motif_force', etat=True)
             normalise['force'] = True
             normalise['motif_force'] = motif_force

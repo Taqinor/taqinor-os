@@ -688,3 +688,27 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
             SimpleNamespace(base_production=None, **vars(sans))))
         self.assertNotEqual(empreinte_entrees(sans), empreinte_entrees(
             SimpleNamespace(base_production=base, **vars(sans))))
+
+    def test_acal1237_base_rangee_hors_de_toute_empreinte(self):
+        """ACAL1237 — ``base_production_envoi`` n'entre dans aucune empreinte : ni celle de l'étude
+        C&I (``cles_hors_empreinte``), ni celle des entrées d'un brouillon (qui relit le servi)."""
+        from apps.ventes.domain.entrees import empreinte_entrees
+        from apps.ventes.domain.etude_ci import _empreinte, cles_hors_empreinte
+        from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI
+        rangee = {'kwh_kwc_annuel': 1300.0, 'kwh_kwc_mensuel': [108.3] * 12,
+                  'pertes_incluses': True, 'source': 'calepinage_enregistre'}
+        hors = cles_hors_empreinte()
+        self.assertIn(CLE_BASE_ENVOI, hors)
+        params = {'conso_kwh_mensuelles': [300.0] * 12, 'ville': 'X'}
+
+        def empreinte_ci(p):
+            return _empreinte({k: v for k, v in p.items() if k not in hors}, 71.0, [])
+        self.assertEqual(empreinte_ci(params), empreinte_ci(dict(params, **{CLE_BASE_ENVOI: rangee})))
+        # Brouillon : la clé (héritée) n'est jamais relue ⇒ même base, même empreinte des entrées.
+        (sans, _m), _lu = self._diag(self._devis())
+        (avec, _m), _lu = self._diag(self._devis(etude_params={CLE_BASE_ENVOI: rangee}))
+        self.assertIsNotNone(sans)
+        self.assertEqual(avec, sans)
+        entrees = SimpleNamespace(conso_kwh_mensuelles=[300.0] * 12, ville='X')
+        self.assertEqual(empreinte_entrees(SimpleNamespace(base_production=sans, **vars(entrees))),
+                         empreinte_entrees(SimpleNamespace(base_production=avec, **vars(entrees))))

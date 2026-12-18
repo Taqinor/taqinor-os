@@ -130,6 +130,26 @@ class RattachementTest(BaseSociete):
         self.assertIn('client', capture.exception.message_dict)
         self.assertIn('lead', str(capture.exception).lower())
 
+    def test_acal2062_refus_du_modele_et_du_serialiseur_en_mots_d_ecran(self):
+        """ACAL2062 — le refus « sans rattachement » du modèle ET du sérialiseur nomme son champ
+        par le libellé de l'écran (« Client », « Lead »), sans nom technique ni numéro d'erreur."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.serializers import CalepinageSerializer
+        technique = r'\b[a-z]+_[a-z_]+\b|\b40[09]\b|\b[A-Z]{2,}_[A-Z_]+\b'
+        with self.assertRaises(ValidationError) as capture:
+            Calepinage(company=self.company, titre='Orphelin').clean()
+        serialiseur = CalepinageSerializer(data={'titre': 'Orphelin'}, context={
+            'request': SimpleNamespace(user=SimpleNamespace(company=self.company), method='POST')})
+        self.assertFalse(serialiseur.is_valid())
+        refus = {'modèle': capture.exception.message_dict['client'][0],
+                 'sérialiseur': str(serialiseur.errors['client'][0])}
+        for classe, message in refus.items():
+            with self.subTest(classe=classe):
+                self.assertIn('« Client »', message)
+                self.assertIn('« Lead', message)
+                self.assertNotRegex(message, technique)
+
     def test_lead_seul_suffit(self):
         pivot = Calepinage.objects.create(company=self.company, lead_id=77)
         self.assertIsNone(pivot.client_id)

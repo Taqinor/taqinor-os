@@ -488,6 +488,76 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         self.calepinage.refresh_from_db()
         self.assertNotEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], avant)  # re-simulée
 
+    _pose_simulee_puis_perimee = calx5.SimulationParLeMoteurTest._pose_simulee_puis_perimee
+
+    def test_acal2109_materiel_designe_le_premier_simuler_finit_termine(self):
+        """ACAL2109 — module ET onduleur désignés à l'étape Électrique, le moteur compose d'autres
+        lignes, et la relance que la désignation a mise en file range sa version PENDANT celle du
+        bouton (qui n'écrit donc rien, ``ecrite`` faux) : la lecture du calepinage a changé après la
+        simulation faite par le moteur. Le PREMIER « Simuler » finit « terminé » (rouge avant : « le
+        matériel retenu par le moteur n'est pas celui que lit le calepinage »), relu identique."""
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+        from apps.calepinage.services import layout
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        from .acal_livrables_helpers import MATERIEL, _reglages_du_cas
+
+        base_de_la_pose = moteur._base_de_la_pose
+        module_designe, onduleur_designe = 987101, 987102
+        fiches = {onduleur_designe: ({**calx5.ONDULEUR, 'ac_kw': 6.0}, 'Onduleur désigné')}
+
+        def ligne(produit_id, nom, variante=''):
+            return SimpleNamespace(type_ligne='produit', optionnelle=False, produit_id=produit_id,
+                                   produit=SimpleNamespace(nom=nom), designation=nom, variante=variante)
+
+        def marche_compose(resultat, lead, company, entrees, **_options):
+            resultat.lignes = [ligne(987201, 'Panneau du moteur 550 Wc'), ligne(987202, 'Onduleur du moteur 5 kW')]
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        def resoudre_materiel(company, entree, **_kw):
+            fiche, nom = fiches.get(entree.get('onduleur_produit'), (calx5.ONDULEUR, 'Onduleur d essai'))
+            return {**MATERIEL, 'onduleur': fiche, 'designations': {**MATERIEL['designations'], 'onduleur': nom}}
+
+        vraie, appels = layout.relancer_le_moteur, []
+
+        def relance_doublee_par_la_file(calepinage, *, user):
+            vraie(calepinage, user=user)  # le moteur simule la pose avec la lecture d'avant
+            if not appels:  # la version rangée par la relance en file change ce que lit le calepinage
+                fiches[onduleur_designe] = ({**calx5.ONDULEUR, 'ac_kw': 7.0}, 'Onduleur désigné')
+            appels.append(1)
+            return SimpleNamespace(conception=SimpleNamespace(etat='complet'), ecrite=len(appels) > 1,
+                                   resultat=None, refus=None)
+
+        lecture = mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=resoudre_materiel)
+        avant = self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        resultat = dict(self.calepinage.resultat)  # la désignation de l'étape Électrique (stock sans base ici)
+        resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'module_produit': module_designe,
+                                'onduleur_produit': onduleur_designe}
+        self.calepinage.resultat = resultat
+        self.calepinage.save(update_fields=['resultat'])
+        job, charge = self._cliquer_simuler(
+            mock.patch.object(moteur, '_residentiel', marche_compose),
+            mock.patch('apps.ventes.domain.classe_ligne.role_stocke', return_value=None), lecture,
+            mock.patch.object(layout, 'relancer_le_moteur', relance_doublee_par_la_file))
+        self.assertEqual(job.statut, job.STATUT_DONE, (job.message_erreur, charge['elements'][0]))
+        self.assertEqual(len(appels), 2)  # une seconde relance dans le même job, jamais une troisième
+        self.assertFalse(charge['resultat']['deja_calcule'])
+        self.calepinage.refresh_from_db()
+        rangee = self.calepinage.resultat[CLE_SIMULATION]['hash_entree']
+        self.assertNotEqual(rangee, avant['hash_entree'])
+        with lecture, mock.patch('apps.calepinage.services.electrique.parametres_societe',
+                                 side_effect=_reglages_du_cas):
+            servi = calx5.construire_contexte(self.calepinage)[1]['hash_entree']
+        self.assertEqual(rangee, servi)  # la simulation rangée EST celle servie
+        job.refresh_from_db()  # relire : même issue, même résultat
+        self.assertEqual((job.statut, tasks.resultat_du_job(job)), (job.STATUT_DONE, charge))
+
 
 class RafaleJobJoueTest(TestCase):
     """ACAL2033 — le job resté en file, une fois JOUÉ, simule le DERNIER état enregistré."""

@@ -1303,7 +1303,7 @@ def _date_verifiee(valeur):
         return datetime.date.fromisoformat(valeur)
     except (TypeError, ValueError):
         raise GabaritRefuse({'verifie_le': (
-            "« verifie_le » se donne en date ISO AAAA-MM-JJ "
+            "La date de vérification se donne au format AAAA-MM-JJ "
             f"(reçu : {valeur!r}).")})
 
 
