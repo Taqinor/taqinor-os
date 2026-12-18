@@ -333,11 +333,15 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
   )
 }
 
-/** « N simulations relancées » — l'accord du pluriel est celui du serveur
- *  (`soumis`), jamais un chiffre recalculé ici. */
+/** « N simulations soumises » — l'accord du pluriel est celui du serveur
+ *  (`soumis`), jamais un chiffre recalculé ici. R40-J1 : la réponse 202 ne sait pas encore
+ *  l'issue ; une simulation aux entrées inchangées (réglages compris, `hash_entree`) est
+ *  réutilisée, sa date ne bouge pas — la phrase le dit au lieu de promettre un recalcul. */
 function phraseRecalcul(rendu) {
   const n = Number.isFinite(rendu?.soumis) ? rendu.soumis : 0
-  const base = n === 1 ? '1 simulation relancée' : `${n} simulations relancées`
+  const base = (n === 1 ? '1 simulation soumise au moteur' : `${n} simulations soumises au moteur`)
+    + ' : seules celles dont les entrées ont changé (réglages compris) sont recalculées,'
+    + ' les autres restent à jour avec leur date'
   const reste = Number.isFinite(rendu?.reste) ? rendu.reste : 0
   return reste > 0
     ? `${base} — il en reste ${reste} : relancez « Tout recalculer » pour la suite.`

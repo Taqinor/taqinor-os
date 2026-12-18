@@ -242,7 +242,7 @@ describe('ACAL133 — un seul PUT pour les deux sections', () => {
 })
 
 describe('ACAL133 — Tout recalculer', () => {
-  it('Tout recalculer appelle l’endpoint et affiche « N simulations relancées »', async () => {
+  it('Tout recalculer appelle l’endpoint et dit « N simulations soumises », sans promettre de recalcul', async () => {
     mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
     mocks.recalculer.mockResolvedValue({ data: { soumis: 3, jobs: [], reste: 0 } })
     rendre()
@@ -250,7 +250,10 @@ describe('ACAL133 — Tout recalculer', () => {
 
     fireEvent.click(screen.getByTestId('acal133-tout-recalculer'))
 
-    expect(await screen.findByTestId('calx69-message')).toHaveTextContent('3 simulations relancées')
+    // R40-J1 : entrées inchangées ⇒ simulation réutilisée, date inchangée — jamais « relancées ».
+    const message = await screen.findByTestId('calx69-message')
+    expect(message).toHaveTextContent('3 simulations soumises au moteur : seules celles dont les entrées ont changé')
+    expect(message).not.toHaveTextContent('relancées')
     expect(mocks.recalculer).toHaveBeenCalledTimes(1)
   })
 
