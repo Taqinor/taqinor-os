@@ -76,6 +76,7 @@ def refus_secours(appareils, duree_h):
     """ACAL2094 — TOUS les refus d'une déclaration de secours (la durée, puis chaque grandeur de chaque appareil, dans
     l'ordre de l'écran), ``[]`` si tout est saisi. Puissance vide : « à saisir » ; ≤ 0 : « doit être positive »."""
     from .batterie import StrategieInvalide, _nombre, _texte
+    from .rapport import nombre_entier_si_rond as _fr
     from .valeurs import MOTIF_POSITIVE
     duree = _nombre(duree_h)
     refus = [] if duree is not None and duree > 0 else [StrategieInvalide(
@@ -102,8 +103,8 @@ def refus_secours(appareils, duree_h):
                                            'aucun facteur de pointe n’est supposé.',
                                            champ=f'{ici}.puissance_pointe_kw'))
         elif (continu or 0) > 0 and pointe < continu:
-            refus.append(StrategieInvalide(f'{qui} : la puissance au démarrage ({pointe} kW) ne peut pas être '
-                                           f'inférieure à la puissance en marche ({continu} kW).',
+            refus.append(StrategieInvalide(f'{qui} : la puissance au démarrage ({_fr(pointe)} kW) ne peut pas être '
+                                           f'inférieure à la puissance en marche ({_fr(continu)} kW).',
                                            champ=f'{ici}.puissance_pointe_kw', etat=True))
         if quantite is None or quantite <= 0:
             refus.append(StrategieInvalide(f'{qui} : la quantité secourue est à saisir.', champ=f'{ici}.quantite'))

@@ -185,6 +185,24 @@ class PlafondInjectionTest(unittest.TestCase):
             brut, plafond_kw=3.0,
             justification='Contrat de raccordement TEST')
 
+    def test_r42_4_l_objectif_dit_le_plafond_a_la_virgule(self):
+        resultat = simuler_batterie(
+            CONSO, PROD_PLAFOND, strategie='plafond_injection',
+            plafond_injection_kw=2.5,
+            plafond_injection_justification='Contrat de raccordement TEST',
+            **PARC)
+        self.assertIn('plafond d’injection SAISI de 2,5 kW',
+                      resultat['objectif_dimensionnant'])
+        self.assertNotIn('2.5', resultat['objectif_dimensionnant'])
+
+    def test_r42_4_l_objectif_de_secours_dit_la_reserve_a_la_virgule(self):
+        resultat = simuler_batterie(
+            CONSO, PROD_PLAFOND, strategie='backup',
+            reserve_backup_kwh=2.5, **PARC)
+        self.assertIn('réserve SAISIE de 2,5 kWh',
+                      resultat['objectif_dimensionnant'])
+        self.assertNotIn('2.5', resultat['objectif_dimensionnant'])
+
     def test_l_injection_ne_depasse_jamais_le_plafond(self):
         for rang, injection in enumerate(self.trace['injection']):
             with self.subTest(pas=rang):
@@ -664,6 +682,11 @@ class ChaineDeSimulationTest(SimpleTestCase):
         # La provenance de l'énergie servie n'est pas répartie : c'est DIT.
         self.assertTrue(any('chargés sur le réseau' in avis
                             for avis in resultat['avertissements']))
+        # R42-4 : le nombre de kWh chargés n'a jamais le point anglais.
+        avis = next(a for a in resultat['avertissements']
+                    if 'chargés sur le réseau' in a)
+        self.assertRegex(avis, r'\d+(,\d+)? kWh ont été chargés')
+        self.assertNotRegex(avis, r'\d\.\d+ kWh')
 
     def test_le_vieillissement_se_publie_sur_une_annee_entiere(self):
         from apps.calepinage.tests.test_calx188_batterie import specs_de_test
