@@ -960,3 +960,16 @@
     -webkit-line-clamp: 2;
   }
 }
+
+/* R42-14 (rejeu 6, 390 × 664) — libellés et valeurs des chiffres superposés : la phrase de la puce restait dans la rangée unique
+   (`nowrap` ci-dessus, 0,4,0, plus fort que le `wrap` de 52-etape-panneaux) et écrasait les indicateurs à 0 px. Avec une phrase,
+   la puce passe à la ligne (0,5,1) : les indicateurs sur une rangée, la phrase (une ligne tronquée, ACAL1807) sur la suivante. */
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> p.cal-pan-puce-phrase) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase {
+    flex: 1 0 100%;
+  }
+}

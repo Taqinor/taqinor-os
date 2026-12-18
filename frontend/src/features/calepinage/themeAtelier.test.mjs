@@ -1153,3 +1153,14 @@ test('R42-9 : téléphone, étape Toit, la note d’état passe sur deux lignes 
   const texte = auTelephone(".cal-coque.cal-coque[data-etape='toit'] .cal-coque-statut #rp9-status")
   assert.deepEqual([texte['white-space'], texte['text-overflow'], texte['-webkit-line-clamp'], texte.display], ['normal', 'clip', '2', '-webkit-box'])
 })
+
+// R42-14 — 390 × 664 : libellés et valeurs des chiffres superposés. La phrase de la puce (`flex: 1 0 100 %` en 52) restait dans
+// la rangée unique de 56 (`nowrap`, 0,4,0, plus forte que le `wrap` de 52) et écrasait les indicateurs à 0 px. Avec une phrase,
+// la puce passe à la ligne : la phrase prend sa rangée, les indicateurs gardent la leur.
+test('R42-14 : téléphone, la phrase de la puce prend sa rangée, les chiffres gardent la leur', () => {
+  const puce = auTelephone(".cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> p.cal-pan-puce-phrase)")
+  assert.equal(puce['flex-wrap'], 'wrap')
+  const phrase = auTelephone(".rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase")
+  assert.equal(phrase.flex, '1 0 100%')
+  assert.equal(phrase['white-space'], 'nowrap') // ACAL1807 : une ligne tronquée, inchangée
+})
