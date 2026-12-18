@@ -2,7 +2,8 @@
 // aucun `setTimeout` réel n'est utilisé, un planificateur FAUX est déclenché à la main
 // pour dérouler les pas dans l'ordre.
 import { describe, expect, it } from 'vitest';
-import { createSoleilPlayer, sunriseSunsetHours, type SoleilPlayState } from './soleilPlay';
+import { sunDirection } from '../../lib/roofPro2';
+import { createSoleilPlayer, curseurSoleil, sunriseSunsetHours, type SoleilPlayState } from './soleilPlay';
 
 /** Un planificateur FAUX : `schedule` empile le rappel, le test le déclenche lui-même
  *  en le retirant de la file — ce qui simule un minuteur réel SANS horloge réelle. */
@@ -144,5 +145,51 @@ describe('CALX120 — pas vide (lever/coucher inversés ou année déjà à 366)
     player.playYear({ sunDay: 366, sunHour: 12 }, (s) => seen.push(s), 30);
     sched.drainAll();
     expect(seen.map((s) => s.sunDay)).toEqual([366]);
+  });
+});
+
+// ACAL1838 (D-ACAL-135) — le curseur d'heure du soleil va du LEVER au COUCHER réels du jour
+// choisi : LA règle `curseurSoleil`, lue par l'atelier et par la page client (`#rp9-sun-hour`).
+describe('ACAL1838 — curseurSoleil (bornes lever → coucher)', () => {
+  const CASABLANCA = 33.57;
+  const ETE = 172;
+  const HIVER = 355;
+
+  it('solstices à Casablanca : bornes différentes, l’été plus large, aucune heure de nuit', () => {
+    const ete = curseurSoleil(CASABLANCA, ETE, 12)!;
+    const hiver = curseurSoleil(CASABLANCA, HIVER, 12)!;
+    expect(ete).not.toBeNull();
+    expect(hiver).not.toBeNull();
+    expect(ete.min).toBeLessThan(hiver.min);
+    expect(ete.max).toBeGreaterThan(hiver.max);
+    expect(ete.max - ete.min).toBeGreaterThan(hiver.max - hiver.min);
+    for (const [jour, bornes] of [[ETE, ete], [HIVER, hiver]] as const) {
+      // Chaque heure proposée a le soleil levé ; l'heure juste avant / après est de nuit.
+      for (let h = bornes.min; h <= bornes.max; h += 1) {
+        expect(sunDirection(CASABLANCA, jour, h).elevationDeg).toBeGreaterThan(0);
+      }
+      expect(sunDirection(CASABLANCA, jour, bornes.min - 1).elevationDeg).toBeLessThanOrEqual(0);
+      expect(sunDirection(CASABLANCA, jour, bornes.max + 1).elevationDeg).toBeLessThanOrEqual(0);
+    }
+    // Ni 6 h–18 h fixes ni 21 h : les bornes réelles du jour (heure solaire, pas d'une heure).
+    expect([ete.min, ete.max]).toEqual([5, 19]);
+    expect([hiver.min, hiver.max]).toEqual([8, 16]);
+  });
+
+  it('changer de date ramène l’heure courante dans les bornes du nouveau jour', () => {
+    const soirEte = curseurSoleil(CASABLANCA, ETE, 18)!;
+    expect(soirEte.heure).toBe(18);
+    const memeHeureEnHiver = curseurSoleil(CASABLANCA, HIVER, soirEte.heure)!;
+    expect(memeHeureEnHiver.heure).toBe(memeHeureEnHiver.max);
+    const matinEte = curseurSoleil(CASABLANCA, ETE, 5)!;
+    expect(curseurSoleil(CASABLANCA, HIVER, matinEte.heure)!.heure).toBe(8);
+    expect(curseurSoleil(CASABLANCA, HIVER, 12)!.heure).toBe(12); // dans les bornes : inchangée
+  });
+
+  it('suit le pas du curseur et ne propose rien quand le soleil ne se lève pas', () => {
+    const demi = curseurSoleil(CASABLANCA, ETE, 12.3, 0.5)!;
+    expect(demi.heure).toBe(12.5);
+    expect(demi.min % 0.5).toBe(0);
+    expect(curseurSoleil(80, HIVER, 12)).toBeNull(); // nuit polaire : aucune plage inventée
   });
 });
