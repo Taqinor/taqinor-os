@@ -1006,4 +1006,48 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
     expect(within(ligne).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(['Fiche de l’onduleur incomplète : tension max MPPT'])
   })
+
+  /* R42-11 (rejeu 6) — déplié, six « Renseigner » et la fiche du panneau demandée trois fois par deux chemins (le ratio
+     non calculé et « Longueur des chaînes à confirmer … complétez-les » la redemandaient). Le `manque` ci-dessous est
+     celui que sert la chaîne serveur pure (resultat_calepinage → controles_electriques → regrouper_manque), exécutée
+     hors base : panneau sans Voc, sans coefficients de température ni tolérance, onduleur sans rendement. */
+  const NORME_42 = "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+  const ELEC_42 = (code, message, onglet) => ({ ...ligne41(code, 'a_regler', message, onglet), etape: 'electrique' })
+  const SERVI_42 = [
+    ELEC_42('verdict_electrique', NORME_42, 'verdict-electrique'),
+    ELEC_42('fiche_panneau', 'Fiche du panneau incomplète : tension circuit ouvert — Voc (V)', 'materiel-electrique'),
+    ELEC_42('fiche_panneau', 'Fiche du panneau incomplète : tension circuit ouvert — Voc (V), coefficient de température Voc (%/°C), coefficient de température Pmax (%/°C)', 'materiel-electrique'),
+    ELEC_42('terre_protections', NORME_42, 'decisions-electriques'),
+    ligne41('acces_solaire_absent', 'info', "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).", 'production'),
+    ligne41('fiche_panneau', 'info', 'Tension circuit ouvert — Voc (V) du panneau', 'materiel-electrique'),
+    ligne41('coefficients_non_sources', 'info', 'températures habituelles supposées : celles du site ne sont pas connues', 'reglages'),
+    ligne41('production_non_simulee', 'a_regler', "La production n'est pas encore calculée : lancez la simulation à l'étape Résultats pour connaître ce que l'installation produira.", 'production'),
+    ligne41('fiche_panneau', 'info', 'Coefficient de température Voc (%/°C) du panneau', 'materiel-electrique'),
+    ligne41('fiche_panneau', 'info', 'Coefficient de température Pmax (%/°C) du panneau', 'materiel-electrique'),
+  ]
+  const nomAccessible = (n) => (n.getAttribute('aria-label') || n.textContent).replace(/\s+/g, ' ').trim()
+
+  it('R42-11 : aucun « Renseigner » seul, noms distincts, la fiche du panneau demandée par UNE ligne et UN chemin', () => {
+    rendreAvant41(SERVI_42)
+    const bloc = screen.getByTestId('cal-avant-liste')
+    const replies = [...bloc.querySelectorAll('a[href], button')].map(nomAccessible)
+    expect(replies).not.toContain('Renseigner')
+    expect(new Set(replies).size).toBe(replies.length)
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    const controles = [...bloc.querySelectorAll('a[href], button')]
+    const noms = controles.map(nomAccessible)
+    expect(noms).not.toContain('Renseigner')
+    expect(controles.map((n) => n.textContent.trim())).not.toContain('Renseigner') // déplié : le texte VISIBLE dit où
+    expect(new Set(noms).size).toBe(noms.length)
+    const lignes = within(bloc).getAllByTestId('cal-avant-ligne')
+    const panneau = lignes.filter((l) => /fiche (du panneau|du module)/i.test(l.textContent))
+    expect(panneau).toHaveLength(1)
+    expect(lignes.filter((l) => /(fiche|celle) de l[’']onduleur/i.test(l.textContent)).length).toBeLessThanOrEqual(1)
+    expect(within(panneau[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual([
+      'Tension circuit ouvert — Voc (V) du panneau', 'Coefficient de température Voc (%/°C) du panneau',
+      'Coefficient de température Pmax (%/°C) du panneau'])
+    expect(within(panneau[0]).getAllByRole('link').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
+      .toEqual(['Compléter la fiche du panneau dans le catalogue → /stock'])
+    expect(/Paramètres/.test(bloc.textContent) && /Catalogue/i.test(bloc.textContent)).toBe(false)
+  })
 })

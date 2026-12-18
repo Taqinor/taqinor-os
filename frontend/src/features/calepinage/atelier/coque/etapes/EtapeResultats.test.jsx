@@ -905,7 +905,7 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     expect(visible).not.toMatch(/PAS de chute|repli assumé|jamais présenté|désignez-le dans l'onglet/)
     expect(within(lignes[1]).getByText('Choisissez-les dans « Matériel électrique » (étape Électrique).')).toBeInTheDocument()
     // ACAL1940 — jamais simulé, aucun onduleur désigné : SA ligne porte « Désigner » vers l'étape Électrique ; les autres gardent leur bouton et leur cible servie.
-    expect(lignes.map((l) => within(l).getByTestId('cal-avant-renseigner')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual(['Renseigner → /calepinage/5?onglet=verdict-electrique', 'Désigner → /calepinage/5?onglet=verdict-electrique', 'Renseigner → /calepinage/5?onglet=cheminement-cables', 'Renseigner → /calepinage/5?onglet=decisions-electriques', 'Renseigner → /calepinage/5?onglet=production'])
+    expect(lignes.map((l) => within(l).getByTestId('cal-avant-renseigner')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual(['Ouvrir Verdict électrique → /calepinage/5?onglet=verdict-electrique', 'Désigner → /calepinage/5?onglet=verdict-electrique', 'Ouvrir Cheminement & câbles → /calepinage/5?onglet=cheminement-cables', 'Ouvrir Décisions électriques → /calepinage/5?onglet=decisions-electriques', 'Ouvrir Production → /calepinage/5?onglet=production'])
   })
 
   it('aucun poste à renseigner : la liste le dit au lieu de rester vide', async () => {
