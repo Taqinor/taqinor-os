@@ -22,6 +22,7 @@ import copy
 import json
 import pathlib
 from decimal import Decimal
+from html import escape
 from types import SimpleNamespace
 from unittest import mock
 
@@ -32,7 +33,7 @@ from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, resultat_calepinage,
 )
 from apps.calepinage.services.ecart_devis import (
-    MENTION_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif, cles_ecart_devis,
+    MENTION_ECART_DEVIS, MOTIFS_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif, cles_ecart_devis,
 )
 from apps.calepinage.services.rapport.production import html_de_section
 from apps.ventes.models import Devis
@@ -297,6 +298,16 @@ class EcartDevisSansRenduTest(SimpleTestCase):
         """Pompage : aucune production au devis ⇒ aucun écart, jamais un 0."""
         self.assertIsNone(self._ecart(None))
         self.assertEqual(html_de_section({'resultat': {'ecart_devis': None}}).count('production-ecart-devis'), 0)
+
+    def test_acal2035_devis_lie_sans_ecart_le_rapport_dit_le_motif(self):
+        """ACAL2035 (D-ACAL-96) — devis envoyé lié, écart non calculé (garde ACAL1915) : la section Production
+        imprime la phrase servie à l'écran, jamais la production du devis ni une ligne d'écart ; sans motif : rien."""
+        for cle, motif in MOTIFS_ECART_DEVIS.items():
+            with self.subTest(garde=cle):
+                html = html_de_section({'resultat': {'ecart_devis': None, 'ecart_devis_motif': motif}})
+                self.assertIn('<p class="note note-ecart-devis-motif">%s</p>' % escape(motif), html)
+                self.assertNotIn('production-ecart-devis', html)
+        self.assertNotIn('note-ecart-devis-motif', html_de_section({'resultat': {'ecart_devis_motif': ''}}))
 
     def test_acal2058_la_ligne_de_la_pose_porte_le_titre_de_l_ecran_fr_et_en(self):
         """ACAL2058 (D-ACAL-219, D-ACAL-269) — devis et simulation différents : la ligne du P50 de l'étude

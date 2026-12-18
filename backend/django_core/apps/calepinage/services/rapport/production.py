@@ -362,6 +362,15 @@ def _bloc_ecart_devis(ecart, total, langue='fr'):
             % (''.join(lignes), escape(ecart.get('mention') or '')))
 
 
+def _note_sans_ecart_devis(resultat):
+    """ACAL2035 (D-ACAL-96) — devis LIÉ sans écart servi (``ecart_devis``
+    nul) : le rapport dit pourquoi, la phrase servie à l'écran
+    (``ecart_devis_motif``, ACAL1915), jamais en silence et jamais avec une
+    production que le devis n'imprime pas (règle 5). Sans devis lié : rien."""
+    motif = resultat.get('ecart_devis_motif') or ''
+    return '<p class="note note-ecart-devis-motif">%s</p>' % escape(motif) if motif else ''
+
+
 def html_de_section(contexte):
     """Le corps de la section ``production`` (le titre est posé par
     l'assembleur)."""
@@ -388,7 +397,7 @@ def html_de_section(contexte):
     blocs.append(_bloc_quantiles(total, incertitude, langue))
     # ACAL104 — l'écart devis / étude, seulement quand il est servi.
     blocs.append(_bloc_ecart_devis(resultat.get('ecart_devis'), total,
-                                   langue))
+                                   langue) or _note_sans_ecart_devis(resultat))
     # ACAL694 — le tableau pluriannuel, en fin de section.
     blocs.append(_table_pluriannuelle(production.get('projection'),
                                       production.get('duree_de_vie'), langue))
