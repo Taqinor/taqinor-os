@@ -1722,6 +1722,18 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     poser(DOM, { ...PIECES, '[data-testid="cal-rail-etapes"]': [0, 120, 72, 600] })
     expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 96, gauche: 72, droite: 0 })
   })
+
+  // R41-16 — 1 180 × 820, étape Toit (capture du rejeu) : la bulle « Contour tracé » (y 92-184) et la bande « Surface du toit »
+  // (x 100-449, y 197-264) empilées en haut à gauche couvraient la cote « 12,4 m » (y ≈ 241) du toit cadré sous le seul bandeau.
+  it('R41-16 — bureau (rail vertical) : la bulle et la bande « Surface du toit » posées en haut comptent dans la marge du haut', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(`<div class="cal-coque"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div><div class="cal-coque-sur-carte">
+      <div class="cal-toit-bulle"></div><div class="cal-sur-carte-resume"></div></div></div>`, {
+      '#rp9-map': [0, 0, 1180, 820], '[data-testid="cal-rail-etapes"]': [0, 0, 92, 820],
+      '.cal-toit-bulle': [92, 92, 388, 184], '.cal-sur-carte-resume': [100, 197, 449, 264],
+    })
+    expect(margesCouvertes(document)).toMatchObject({ haut: 264 + 8, gauche: 92 })
+  })
 })
 
 /* Lot 26 — défauts d'écran lus dans la VRAIE feuille 51-etape-toit.css (corps de règle par sélecteur exact). */

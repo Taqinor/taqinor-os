@@ -54,6 +54,7 @@
   --cal-contour-fond: var(--cal-surface);
   --cal-contour-filet: var(--cal-filet-fort);
   --cal-tag-fond: color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond));
+  --cal-pente-filet: var(--cal-surveiller-filet);
   --cal-panneau-filet: transparent;
   --cal-panneau-filet-largeur: 0px;
   --cal-surveiller-fond: rgb(251 246 230);
@@ -128,6 +129,7 @@
   --cal-contour-fond: transparent;
   --cal-contour-filet: rgba(255, 255, 255, 0.22);
   --cal-tag-fond: rgba(226, 181, 74, 0.24);
+  --cal-pente-filet: rgba(226, 181, 74, 0.32); /* ToitSombre.dc.html : cadre de la pente, or 32 % (le filet « à surveiller » reste à 30 %) */
   --cal-panneau-filet: var(--cal-filet);
   --cal-panneau-filet-largeur: 1px;
   --cal-surveiller-fond: rgba(226, 181, 74, 0.14);

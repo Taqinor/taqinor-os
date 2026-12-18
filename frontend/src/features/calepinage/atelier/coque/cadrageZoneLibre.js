@@ -29,6 +29,7 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
       hauteurCouverteParTiroir(racine)),
   }
   if (rail && rail.width > rail.height) piecesDuTelephone(racine, carte, marges)
+  else if (rail) piecesDuTelephone(racine, carte, marges, PIECES_DU_HAUT_AU_BUREAU)
   garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
@@ -52,10 +53,15 @@ function garderUneZoneLibre(marges, a, b, taille) {
    vide) ne compte pas. Le bureau et la tablette (rail vertical) ne passent pas ici. */
 const PIECES_SUR_CARTE = '.cal-coque-sur-carte .cal-sur-carte-resume, .cal-coque-sur-carte .cal-pan-puce, .cal-coque-statut, '
   + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur'
+/* R41-16 (rejeu du lot 41, 1 180 × 820, étape Toit) — au bureau et à la tablette (rail vertical) la bulle de consigne et la
+   bande « Surface du toit » sont posées en haut à gauche de la carte (empilées de 1 024 à 1 279 px, jusqu'à y 264) : le toit,
+   cadré sous le seul bandeau, passait dessous (la cote « 12,4 m » du haut était couverte). Elles comptent dans la marge
+   du haut ; la puce de Panneaux, la pastille d'état et les pièces du soleil gardent leurs places du bureau. */
+const PIECES_DU_HAUT_AU_BUREAU = '.cal-coque-sur-carte .cal-sur-carte-resume, .cal-coque-sur-carte .cal-toit-bulle'
 const ECART_PIECE_PX = 8
-function piecesDuTelephone(racine, carte, marges) {
+function piecesDuTelephone(racine, carte, marges, selecteur = PIECES_SUR_CARTE) {
   const milieu = (carte.top + carte.bottom) / 2
-  for (const el of racine.querySelectorAll(PIECES_SUR_CARTE)) {
+  for (const el of racine.querySelectorAll(selecteur)) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
     if (!r || !(r.width > 0 && r.height > 0)) continue
     if ((r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))

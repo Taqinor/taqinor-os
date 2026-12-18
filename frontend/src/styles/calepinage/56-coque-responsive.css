@@ -852,3 +852,42 @@
     padding-bottom: 20px; margin-bottom: -20px; border-radius: 0 0 var(--cal-rayon-carte) var(--cal-rayon-carte);
   }
 }
+
+/* R41-14 (rejeu du lot 41) — téléphone, étape Résultats simulée : le pied (`PiedResultats`) est posé par `<PiedEtape>` au pied
+   du cadre plein, HORS du conteneur `.cal-res` : ses requêtes @container (≤ 860 px, feuille 54) ne l'atteignent jamais. La
+   carte d'action gardait ses 330 px fixes, la phrase de durée était serrée sur ~12 px (un mot par ligne) et la rangée,
+   alignée en `stretch`, étirait le bouton à 330 × 390. Au téléphone le pied s'empile : la phrase sur toute la largeur, puis
+   le bouton à sa hauteur de bouton (52 px, rayon 14, le gabarit des autres étapes). */
+@media (max-width: 639px) {
+  .cal-res-pied { flex-direction: column; align-items: stretch; gap: 12px; }
+  .cal-res-pied > .cal-res-pied-ligne { min-height: 0; padding: 14px 18px; }
+  .cal-res-pied > .cal-res-cta {
+    flex: none; width: auto; min-height: 52px; border-radius: var(--cal-rayon-pile); font-size: 15px; box-shadow: var(--cal-action-ombre);
+  }
+}
+
+/* R41-19 (rejeu du lot 41) — la carte Soleil passe à 230 px (51-etape-toit.css : « 12 h » sortait de la carte de 192 px) :
+   de 1 112 à 1 149 px la rangée « barre d'outils (431) + Soleil (230) » ne tient plus entre le rail et le panneau
+   (calque < 16 + 431 + 8 + 230 + 16). Mêmes places que de 1 024 à 1 111 px (R41-3) : la carte monte au-dessus de la barre. */
+@media (min-width: 1112px) and (max-width: 1149px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { left: 50%; }
+  .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
+}
+
+/* R41-21 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours :
+   - la barre d'outils du plan prenait la place de la rangée du bureau (51-etape-toit.css : min(50 %, 100 % − 244 px − carte
+     Soleil) = −84 px, puis translateX(−50 %)) et commençait à x −229 : bornée à 12 px de chaque bord, centrée, elle défile ;
+   - la carte Soleil (posée à 100 % − 16 px − sa largeur, à droite de la barre) sortait de l'écran : la maquette Téléphone
+     n'en a pas, elle se tait au téléphone ;
+   - la consigne du constructeur (#rp9-etat-vide, style inline `left: 50 %`) n'avait que la moitié de l'écran pour largeur :
+     quatre lignes, sur la pastille d'état (164 px) et sur les coins posés. Elle prend la largeur (12 px de chaque bord). */
+@media (max-width: 639px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte {
+    left: 12px; right: 12px; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; transform: none; overflow-x: auto;
+  }
+  .cal-coque .cal-coque-sur-carte .cal-toit-soleil { display: none; }
+  .rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide {
+    left: 12px !important; right: 12px !important; transform: none !important; max-width: none !important; text-align: center;
+  }
+}

@@ -510,7 +510,7 @@ test('R41-3 : étape Toit, de 1 112 px au bureau, la carte Soleil tient entre la
   assert.ok(px(vars['--cal-toit-soleil-l']) >= SOLEIL)
   assert.equal(soleil['max-width'], 'var(--cal-toit-soleil-l)') // la borne vaut pour la carte réelle
   // calque = largeur − zone gauche − zone droite + 32 (tablette : 100 / 376 ; bureau : 108 / 416)
-  for (const [ecran, calque] of [[1112, 1112 - 444], [1180, 1180 - 444], [1280, 1280 - 492], [1440, 1440 - 492]]) {
+  for (const [ecran, calque] of [[1150, 1150 - 444], [1180, 1180 - 444], [1280, 1280 - 492], [1440, 1440 - 492]]) {
     const centre = enPxA(declarations(barre.corps).left, calque, vars)
     const gaucheSoleil = enPxA(soleil.left, calque, vars)
     assert.ok(centre - BARRE / 2 >= 16, `${ecran} : barre sous le rail (${centre - BARRE / 2})`)
@@ -980,6 +980,7 @@ test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à c
     '--cal-tag-fond': ['color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond))', 'rgba(226,181,74,0.24)'],
     '--cal-panneau-filet': ['transparent', 'var(--cal-filet)'],
     '--cal-panneau-filet-largeur': ['0px', '1px'],
+    '--cal-pente-filet': ['var(--cal-surveiller-filet)', 'rgba(226,181,74,0.32)'], // cadre de la pente (ToitSombre : or 32 %)
   }
   for (const [nom, [c, s]] of Object.entries(attendu)) {
     assert.equal(normaliser(clair[nom]), normaliser(c), `${nom} (clair)`)
@@ -993,6 +994,7 @@ test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à c
   assert.equal(contour.background, 'var(--cal-contour-fond)')
   assert.equal(contour['border-color'], 'var(--cal-contour-filet)')
   assert.equal(valeursFeuille(toit, '.cal-coque .cal-toit-pente-tag').background, 'var(--cal-tag-fond)')
+  assert.equal(valeursFeuille(toit, '.cal-coque .cal-toit-pente-cadre')['border-color'], 'var(--cal-pente-filet)')
   const coque = feuille('calepinage/50-coque-atelier.css')
   assert.equal(valeursFeuille(coque, '.cal-coque .cal-projet-sous-titre').color, 'var(--cal-texte-2)')
   assert.equal(valeursFeuille(coque, '.cal-coque .cal-retour').color, 'var(--cal-texte-2)')
@@ -1044,4 +1046,52 @@ test('R41-1 : 1 024–1 279 px, étape Électrique, la pastille d’état passe 
   const hautBarre = enPx(declarations(barre.corps).bottom) + HAUT_BARRE_MAX
   const basPastille = enPx(declarations(statut.corps).bottom) + DECALAGE_PASTILLE
   assert.ok(basPastille > hautBarre, `pastille à ${basPastille} px, barre jusqu’à ${hautBarre} px`)
+})
+
+/** Règles de TOUS les blocs `@media` portant cet en-tête (une feuille en compte plusieurs du même palier). */
+const reglesDesBlocs = (src, entete) => src.replace(/\r\n/g, '\n').split(entete).slice(1).flatMap((s) => regles(s.slice(0, s.indexOf('\n}\n'))))
+const auTelephone = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
+  '@media (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
+
+// R41-14 — 390 × 664, étape Résultats simulée : le pied est posé au pied du cadre plein, HORS du conteneur `.cal-res`, ses
+// requêtes @container ne l'atteignent pas ; la carte d'action gardait 330 px, la phrase serrée sur ~12 px étirait la rangée et
+// le bouton (330 × 390). Mutant : retirer le bloc du téléphone ⇒ échec.
+test('R41-14 : téléphone, le pied de Résultats s’empile et « Préparer les documents » garde sa hauteur de bouton (52 px)', () => {
+  assert.equal(auTelephone('.cal-res-pied')['flex-direction'], 'column')
+  const cta = auTelephone('.cal-res-pied > .cal-res-cta')
+  assert.equal(cta.width, 'auto')
+  assert.equal(px(cta['min-height']), 52)
+  assert.equal(cta.flex, 'none')
+  assert.equal(auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height'], '0')
+})
+
+// R41-19 — 1 180 × 820, étape Toit : « 21 décembre · 12 h » (122 px mesurés au rejeu, 14 px gras) dans une carte bornée à
+// 192 px (12 + 64 + 12 + 122 + 16 = 226) : « 12 h » sortait. La borne tient le mois le plus long (« septembre », ≈ 130 px) ;
+// de 1 112 à 1 149 px la rangée ne tient plus : la carte monte au-dessus de la barre, comme de 1 024 à 1 111 px.
+test('R41-19 : la carte Soleil tient « 21 septembre · 12 h » et, de 1 112 à 1 149 px, monte au-dessus de la barre', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const soleil = declarations(toit.find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel)).corps)
+  const vars = declarations(toit.find((r) => r.sel === '.cal-coque .cal-coque-sur-carte' && /--cal-toit-soleil-l/.test(r.corps)).corps)
+  const [, droite = '0', , gauche = droite] = soleil.padding.split(/\s+/)
+  const [SVG, TEXTE_LE_PLUS_LONG] = [64, 130]
+  const contenu = px(gauche) + SVG + px(soleil.gap) + TEXTE_LE_PLUS_LONG + px(droite)
+  assert.ok(px(vars['--cal-toit-soleil-l']) >= contenu, `carte ${vars['--cal-toit-soleil-l']} < contenu ${contenu} px`)
+  const palier = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1112px) and (max-width: 1149px)')
+  const dans = (re) => declarations(palier.find((r) => re.test(r.sel))?.corps ?? '')
+  assert.deepEqual([dans(/\.cal-toit-soleil$/).left, dans(/\.cal-toit-soleil$/).bottom], ['16px', 'calc(28px + 56px + 12px)'])
+  assert.equal(dans(/\.cal-barre-outils-carte$/).left, '50%')
+  assert.equal(dans(/has\(> #rp9-finish\)$/).bottom, 'calc(28px + 56px + 12px + 56px + 12px)')
+})
+
+// R41-21 — 390 × 664, tracé en cours : la barre d'outils commençait à x −229 (la rangée du bureau « barre + Soleil »
+// appliquée à un calque de 390 px), la carte Soleil sortait à droite, la consigne (#rp9-etat-vide, `left: 50 %` inline,
+// donc large de la moitié de l'écran) tenait sur quatre lignes et couvrait la pastille d'état posée à 164 px.
+test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Soleil se tait, la consigne prend la largeur', () => {
+  const barre = auTelephone('.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte')
+  assert.deepEqual([barre.left, barre.right, barre.transform, barre['max-width']], ['12px', '12px', 'none', 'calc(100% - 24px)'])
+  assert.equal(auTelephone('.cal-coque .cal-coque-sur-carte .cal-toit-soleil').display, 'none')
+  const consigne = auTelephone(".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  assert.deepEqual([consigne.left, consigne.right, consigne.transform, consigne['max-width']],
+    ['12px !important', '12px !important', 'none !important', 'none !important'])
+  assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })
