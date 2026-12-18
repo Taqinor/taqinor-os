@@ -918,7 +918,8 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     const voir = within(bloc).getByRole('button', { name: 'Voir les valeurs' })
     expect(voir).toHaveAttribute('aria-expanded', 'false')
     const controles = container.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="tab"]')
-    console.log(`lot 41 — contrôles rendus, quinze lignes dont neuf « divers » : ${controles.length}`)
+    // Compte de ce rendu : 3 « Renseigner » + « Voir les valeurs » + le reste de l'étape (4) = 8 ; plafond du lot : 12.
+    expect(controles.length).toBe(8)
     expect(controles.length).toBeLessThanOrEqual(12)
     // Rien n'est perdu : la liste complète et chaque phrase servie se déplient.
     fireEvent.click(voir)
@@ -926,6 +927,25 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     expect(within(bloc).getAllByTestId('cal-avant-ligne').length).toBeGreaterThan(3)
     // `production_non_simulee` doublait le bouton « Lancer la simulation » : retirée de la liste avant le lot 41.
     for (const m of QUINZE().filter((x) => x.code !== 'production_non_simulee')) expect(bloc.textContent).toContain(m.message)
+  })
+
+  // Lot 41 — ACAL1623 (le serveur ne fusionne plus deux phrases différentes) + T4-B4-007 (un titre générique) donnaient
+  // neuf lignes « À vérifier : une valeur supposée par le calcul ». UNE ligne dit combien ; son détail garde chaque phrase.
+  it('lot 41 — neuf lignes « divers » de même titre : UNE ligne « 9 valeurs supposées », le détail liste les neuf phrases et leur « Renseigner »', async () => {
+    servir(JAMAIS())
+    render(<MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque: QUINZE() }} /></MemoryRouter>)
+    const bloc = await screen.findByTestId('cal-avant-liste')
+    expect(within(bloc).getByText('et 4 autres')).toBeInTheDocument() // 6 lignes + 1 groupe, 3 visibles
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    const lignes = within(bloc).getAllByTestId('cal-avant-ligne')
+    expect(lignes).toHaveLength(7)
+    expect(bloc).not.toHaveTextContent('une valeur supposée')
+    const groupe = lignes.filter((l) => l.getAttribute('data-code') === 'divers')
+    expect(groupe).toHaveLength(1)
+    expect(groupe[0].querySelector('.cal-resinc-nom')).toHaveTextContent('À vérifier : 9 valeurs supposées par le calcul')
+    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(DIVERS.map(([message]) => message))
+    expect(within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
+      .toEqual(DIVERS.map(([, onglet]) => `Renseigner → ${onglet === 'reglages' ? '/calepinage/reglages' : `/calepinage/5?onglet=${onglet}`}`))
   })
 
   it('« Lancer la simulation » appelle la même requête que le bouton existant', async () => {
