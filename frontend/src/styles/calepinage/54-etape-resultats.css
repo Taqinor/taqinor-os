@@ -84,7 +84,8 @@
 .cal-res-explication { margin: 0; font-size: 12px; line-height: 1.45; color: var(--cal-texte-2); }
 
 /* ── Mois par mois + Du soleil au réseau ─────────────────────────────────── */
-.cal-res-milieu { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 1fr); gap: 16px; min-height: 448px; }
+/* R41-2 — la colonne de droite garde une rangée de poste (282) + marges (48) + barre de défilement (15) : à 1180 × 820 elle était coupée. */
+.cal-res-milieu { display: grid; grid-template-columns: minmax(0, 760px) minmax(348px, 1fr); gap: 16px; min-height: 448px; }
 .cal-res-milieu > .cal-res-carte { padding: 22px 24px 16px; }
 .cal-res-carte-mois { gap: 10px; }
 .cal-res-legende { display: inline-flex; align-items: center; gap: 12px; height: 30px; padding: 0 12px; border-radius: 15px;

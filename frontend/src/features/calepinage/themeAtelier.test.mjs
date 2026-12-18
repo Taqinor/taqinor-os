@@ -892,3 +892,19 @@ test('R41-5 : la grille des cartes de documents a une piste bornée, un motif lo
   assert.equal(valeursFeuille(src, '.cdoc-cartes')['grid-template-columns'], 'minmax(0, 1fr)')
   assert.equal(valeursFeuille(src, '.cdoc-carte-motif')['white-space'], 'nowrap', 'le motif reste sur une ligne (la piste doit donc être bornée)')
 })
+
+/* R41-2 — tablette 1180 × 820, Résultats : la carte « Du soleil au réseau » était coupée (7 éléments finissaient à x 1182,
+   dont cal-res-poste-pct). Une rangée de poste demande 200 + 12 + 0 + 12 + 58 = 282 px ; la colonne de droite de
+   .cal-res-milieu (minmax(0, 1fr)) n'en recevait que 288 moins 48 de marges. La colonne garde le minimum d'une rangée,
+   marges de la carte et barre de défilement (15 px) comprises ; le graphe cède. Mutant : remettre minmax(0, 1fr). */
+test('R41-2 : la colonne « Du soleil au réseau » ne descend jamais sous la largeur d’une rangée de poste', () => {
+  const src = feuille('calepinage/54-etape-resultats.css')
+  const poste = declarations(regles(src).find((r) => r.sel === '.cal-res-poste').corps) // la règle de base (pas celle du @container étroit)
+  const pistes = poste['grid-template-columns'].split(/\s+(?![^(]*\))/)
+  const gap = px(poste.gap)
+  const rangee = pistes.reduce((s, p) => s + (px(p) || 0), 0) + gap * (pistes.length - 1)
+  assert.equal(rangee, 282)
+  const [, droite] = valeursFeuille(src, '.cal-res-milieu')['grid-template-columns'].split(/\s+(?![^(]*\))/)
+  const min = px(/^minmax\((\d+px),/.exec(droite)?.[1])
+  assert.ok(min >= rangee + 2 * 24 + 15, `colonne de droite : ${droite}`)
+})
