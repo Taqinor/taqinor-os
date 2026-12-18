@@ -12,10 +12,24 @@ const FUSEAU_MAROC = 'Africa/Casablanca'
  * Date du jour `AAAA-MM-JJ` a Casablanca.
  * @param {Date} [maintenant] instant de reference (defaut : maintenant) - injectable en test.
  */
-export function todayLocalIso(maintenant = new Date()) {
+export function todayLocalIso(maintenant = new Date(), timeZone = FUSEAU_MAROC) {
   const parties = new Intl.DateTimeFormat('en-CA', {
-    timeZone: FUSEAU_MAROC, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(maintenant)
   const get = (type) => parties.find((p) => p.type === type).value
   return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+/**
+ * R42-7 / ACAL1233 - « JJ/MM/AAAA à HH:MM » d'un instant, dans le fuseau de la SOCIETE (jamais celui du poste) :
+ * le meme instant UTC donne le meme texte a Casablanca, a Tokyo ou a New York. '' pour un instant illisible.
+ * @param {string|Date} instant
+ * @param {string} [timeZone] fuseau IANA de la societe (`useCompanyTimeZone`), defaut Africa/Casablanca.
+ */
+export function dateHeureSociete(instant, timeZone = FUSEAU_MAROC) {
+  const d = new Date(instant)
+  if (Number.isNaN(d.getTime())) return ''
+  const jour = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone })
+  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
+  return `${jour} à ${heure}`
 }
