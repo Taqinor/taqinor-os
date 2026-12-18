@@ -218,6 +218,10 @@ export default function CarteConception({ leadId, creeLe = null, delaiRelectureM
   const deux = colonnes.length > 1
   const nonCalcules = phrasesNonCalcule(valeurs)
   const raison = conception.declencheur?.raison
+  // Décision du fondateur du 18/12/2026 (un seul chiffre partout) — la provenance SERVIE de la taille :
+  // `entrees_utilisees.pose` présent ⇒ la taille vient de la pose du calepinage (son compte, tel quel) ;
+  // absent ⇒ la taille vient de la fiche du lead et la carte n'ajoute rien.
+  const panneauxPose = conception.entrees_utilisees?.pose?.valeur ?? null
 
   return (
     <section className={boite} data-testid="carte-conception">
@@ -241,6 +245,11 @@ export default function CarteConception({ leadId, creeLe = null, delaiRelectureM
             payback={conception.payback_devis} retenue={deux && conception.option_retenue === cle} />
         ))}
       </div>
+      {panneauxPose != null && (
+        <p className="m-0 mt-2 text-xs text-muted-foreground" data-testid="carte-conception-taille-pose">
+          Taille reprise de la pose du calepinage : {panneauxPose} panneaux.
+        </p>
+      )}
       {(conception.suppositions?.length > 0 || nonCalcules.length > 0) && (
         <div className="mt-2 border-t border-border pt-2">
           <div className="text-xs font-semibold text-foreground">Suppositions à vérifier</div>
