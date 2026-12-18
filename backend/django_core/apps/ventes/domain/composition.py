@@ -1098,6 +1098,24 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux,
     return ajoutees
 
 
+def _refus_sur_la_pose_du_devis(devis, panneau, onduleur, compte):
+    """Lot 41 (ACAL2095) — les refus bloquants du couple sur les chaînes RÉELLES de la pose du
+    calepinage lié au devis (``[]`` : la pose passe) ; ``None`` quand la pose ne peut pas le
+    juger — aucun calepinage lié, pose incomplète ou d'un autre compte que celui resynchronisé,
+    autre module ou autre onduleur : le contrôle d'avant (câblage supposé) juge alors."""
+    from apps.ventes.conception import porte_calepinage as porte
+
+    company, devis_id = getattr(devis, 'company', None), getattr(devis, 'pk', None)
+    calepinage = porte.calepinage_lie_au_devis(devis_id, company) if devis_id and company is not None else None
+    if calepinage is None:
+        return None
+    pose = porte.pose_du_calepinage(company, calepinage.pk)
+    if not pose or not pose.get('complete') or pose.get('nb_panneaux') != compte:
+        return None
+    return porte.refus_du_couple_sur_la_pose(company, calepinage.pk, getattr(panneau, 'pk', None),
+                                             getattr(onduleur, 'pk', None))
+
+
 def _refuser_couple_panneau_onduleur_impossible(devis, lignes, lignes_panneau,
                                                 cible_panneaux, watt, gamme,
                                                 modeles=None):
@@ -1162,6 +1180,18 @@ def _refuser_couple_panneau_onduleur_impossible(devis, lignes, lignes_panneau,
     froid = froid_du_lead(getattr(devis, 'lead', None), devis) if onduleurs else None
     for panneau, compte_juge in juges:
         for onduleur in onduleurs:
+            sur_la_pose = _refus_sur_la_pose_du_devis(devis, panneau, onduleur, compte_juge)
+            if sur_la_pose is not None:
+                # Lot 41 (ACAL2095) — la pose complète du calepinage lié juge SES chaînes réelles.
+                if sur_la_pose:
+                    raise SyncLayoutError(
+                        '%d panneaux « %s » sont incompatibles avec « %s » : %s. Corrigez les '
+                        "chaînes à l'étape Électrique du calepinage, ou remplacez cet onduleur dans "
+                        "le devis, puis resynchronisez — le devis n'a pas été modifié."
+                        % (compte_juge, getattr(panneau, 'nom', '') or 'panneau',
+                           getattr(onduleur, 'nom', '') or 'onduleur', sur_la_pose[0]),
+                        revision_possible=False, code=COUPLE_INCOMPATIBLE)
+                continue
             verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid)
             if verdict.get('statut') != STATUT_INCOMPATIBLE:
                 continue
