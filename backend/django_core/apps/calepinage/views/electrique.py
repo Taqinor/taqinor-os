@@ -195,7 +195,7 @@ class ElectriqueActionsMixin:
             return Response(avec_motifs_lisibles(resultat_calepinage(calepinage)))
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
             introuvable = getattr(refus, 'introuvable', False)
-            return Response({refus.champ or 'entree_electrique': str(refus)},
+            return Response(getattr(refus, 'refus', None) or {refus.champ or 'entree_electrique': str(refus)},
                             status=(status.HTTP_404_NOT_FOUND if introuvable
                                     else status.HTTP_409_CONFLICT  # ENF11 : règle de paire
                                     if getattr(refus, 'etat', False)
@@ -347,7 +347,7 @@ class ElectriqueActionsMixin:
             return Response(evaluation)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
             introuvable = getattr(refus, 'introuvable', False)
-            return Response({refus.champ or 'entree_electrique': str(refus)},
+            return Response(getattr(refus, 'refus', None) or {refus.champ or 'entree_electrique': str(refus)},
                             status=(status.HTTP_404_NOT_FOUND if introuvable
                                     else status.HTTP_409_CONFLICT  # ENF11 : règle de paire
                                     if getattr(refus, 'etat', False)

@@ -85,7 +85,7 @@ __all__ = ['CHAMP_CYCLES_FICHE', 'CHAMP_EOL_FICHE', 'CHAMP_TOU_HEURES',
            'SOURCES_RENDEMENT', 'STRATEGIES',
            'StrategieInvalide', 'candidates_omises', 'capacites_candidates',
            'capacite_batterie_par_annee', 'heures_tarif_societe',
-           'reserve_depuis_appareils',
+           'refus_secours', 'reserve_depuis_appareils',
            'simuler_batterie', 'simuler_groupes', 'specs_batterie',
            'vieillissement_batterie']
 
@@ -437,6 +437,44 @@ def _rendement(rendement_ar_pct):
     return rendement, source
 
 
+_GRANDEURS_APPAREIL = ('puissance_continue_kw', 'puissance_pointe_kw', 'quantite')
+
+
+def refus_secours(appareils, duree_h):
+    """ACAL2094 — TOUS les refus d'une déclaration de secours (la durée, puis chaque grandeur de chaque appareil, dans
+    l'ordre de l'écran), ``[]`` si tout est saisi. Puissance vide : « à saisir » ; ≤ 0 : « doit être positive »."""
+    duree = _nombre(duree_h)
+    refus = [] if duree is not None and duree > 0 else [StrategieInvalide(
+        'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.',
+        champ='duree_h')]
+    if not isinstance(appareils, (list, tuple)) or not appareils:
+        return refus + [StrategieInvalide('Aucun appareil secouru n’est déclaré : la réserve se déduit des appareils '
+                                          'que la batterie doit réellement tenir.', champ='appareils')]
+    for rang, appareil in enumerate(appareils):
+        ici = f'appareils[{rang}]'
+        if not isinstance(appareil, dict):
+            refus.append(StrategieInvalide(f'L’appareil n°{rang + 1} n’est pas lisible (reçu : {appareil!r}).',
+                                           champ=ici))
+            continue
+        nom = _texte(appareil.get('nom')) or f'Appareil {rang + 1}'
+        continu, pointe, quantite = (_nombre(appareil.get(cle)) for cle in _GRANDEURS_APPAREIL)
+        if continu is None or continu <= 0:
+            refus.append(StrategieInvalide(f'« {nom} » : la puissance CONTINUE (kW) ' + (
+                'est à saisir — elle se lit sur la plaque de l’appareil.' if continu is None else MOTIF_POSITIVE),
+                champ=f'{ici}.puissance_continue_kw'))
+        if pointe is None:
+            refus.append(StrategieInvalide(f'« {nom} » : la puissance de POINTE (kW, au démarrage) est à saisir — '
+                                           'aucun facteur de pointe n’est supposé.',
+                                           champ=f'{ici}.puissance_pointe_kw'))
+        elif (continu or 0) > 0 and pointe < continu:
+            refus.append(StrategieInvalide(f'« {nom} » : la puissance de pointe ({pointe} kW) ne peut pas être '
+                                           f'inférieure à la puissance continue ({continu} kW).',
+                                           champ=f'{ici}.puissance_pointe_kw', etat=True))
+        if quantite is None or quantite <= 0:
+            refus.append(StrategieInvalide(f'« {nom} » : la quantité secourue est à saisir.', champ=f'{ici}.quantite'))
+    return refus
+
+
 def reserve_depuis_appareils(appareils, *, duree_h):
     """CALX270 — la réserve de secours DÉDUITE des appareils réellement secourus.
 
@@ -446,9 +484,7 @@ def reserve_depuis_appareils(appareils, *, duree_h):
     totales
     (https://support.opensolar.com/hc/en-us/articles/10632948081551-Battery-Design-Assistant-on-OpenSolar-UK-AU-US).
 
-    AUCUN facteur de pointe par défaut : celui du dimensionnement des ventes
-    (``_BATTERY_BACKUP_PEAK_FACTOR``) n'est PAS relu ici — une puissance de
-    pointe absente est refusée en NOMMANT l'appareil.
+    AUCUN facteur de pointe par défaut (``_BATTERY_BACKUP_PEAK_FACTOR`` des ventes n'est PAS relu ici).
 
     Args:
         appareils: ``[{nom, puissance_continue_kw, puissance_pointe_kw,
@@ -463,63 +499,26 @@ def reserve_depuis_appareils(appareils, *, duree_h):
         ``detail`` (une ligne par appareil).
 
     Raises:
-        StrategieInvalide: liste vide (``appareils``), durée absente
-            (``duree_h``), ou grandeur d'un appareil absente/incohérente
-            (``appareils[i].<grandeur>``).
+        StrategieInvalide: le PREMIER de :func:`refus_secours`.
     """
+    refus = refus_secours(appareils, duree_h)
+    if refus:
+        raise refus[0]
     duree = _nombre(duree_h)
-    if duree is None or duree <= 0:
-        raise StrategieInvalide(
-            'La durée de coupure à tenir est SAISIE (heures) : sans elle, '
-            'aucune réserve ne se déduit des appareils.', champ='duree_h')
-    if not isinstance(appareils, (list, tuple)) or not appareils:
-        raise StrategieInvalide(
-            'Aucun appareil secouru n’est déclaré : la réserve se déduit des '
-            'appareils que la batterie doit réellement tenir.',
-            champ='appareils')
-
     detail = []
     continue_totale = 0.0
     pointe_totale = 0.0
     for rang, appareil in enumerate(appareils):
-        champ = f'appareils[{rang}]'
-        if not isinstance(appareil, dict):
-            raise StrategieInvalide(
-                f'L’appareil n°{rang + 1} n’est pas lisible (reçu : '
-                f'{appareil!r}).', champ=champ)
-        nom = _texte(appareil.get('nom')) or f'Appareil {rang + 1}'
-        continu = _nombre(appareil.get('puissance_continue_kw'))
-        pointe = _nombre(appareil.get('puissance_pointe_kw'))
-        quantite = _nombre(appareil.get('quantite'))
-        if continu is None or continu <= 0:  # ACAL2094 : saisie mais ≤ 0 n'est pas « à saisir »
-            raise StrategieInvalide(
-                f'« {nom} » : la puissance CONTINUE (kW) ' + (
-                    'est à saisir — elle se lit sur la plaque de l’appareil.' if continu is None else MOTIF_POSITIVE),
-                champ=f'{champ}.puissance_continue_kw')
-        if pointe is None:
-            raise StrategieInvalide(
-                f'« {nom} » : la puissance de POINTE (kW, au démarrage) est à '
-                'saisir — aucun facteur de pointe n’est supposé.',
-                champ=f'{champ}.puissance_pointe_kw')
-        if pointe < continu:
-            raise StrategieInvalide(
-                f'« {nom} » : la puissance de pointe ({pointe} kW) ne peut '
-                f'pas être inférieure à la puissance continue ({continu} kW).',
-                champ=f'{champ}.puissance_pointe_kw', etat=True)
-        if quantite is None or quantite <= 0:
-            raise StrategieInvalide(
-                f'« {nom} » : la quantité secourue est à saisir.',
-                champ=f'{champ}.quantite')
+        continu, pointe, quantite = (_nombre(appareil.get(cle)) for cle in _GRANDEURS_APPAREIL)
         continue_totale += continu * quantite
         pointe_totale += pointe * quantite
         detail.append({
-            'nom': nom,
+            'nom': _texte(appareil.get('nom')) or f'Appareil {rang + 1}',
             'quantite': quantite,
             'puissance_continue_kw': continu,
             'puissance_pointe_kw': pointe,
             'energie_kwh': round(continu * quantite * duree, 3),
         })
-
     return {
         'energie_kwh': round(continue_totale * duree, 3),
         'puissance_continue_kw': round(continue_totale, 3),
