@@ -87,3 +87,13 @@
   font-size: 0.72rem;
   opacity: 0.7;
 }
+
+/* ACAL2105 — téléphone, tracé en cours : la bande « Terminer le tracé » / « Annuler le dernier point » (56-coque-responsive,
+   R41-26 / R42-8) est posée en `fixed` (repère de l'écran) alors que le tiroir réduit s'arrête au-dessus du rail du bas : à
+   `bottom: var(--cal-tiroir)` elle se logeait SOUS le tiroir (z-index 30), donc intouchable, et la carte gardait la place des
+   boutons. Une seule définition de la place : juste au-dessus du tiroir, rail compris (spécificité 1,6,1 : au-dessus de 56). */
+@media (max-width: 639px) {
+  .cal-coque.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    bottom: calc(var(--cal-tiroir) + var(--cal-rail-bas));
+  }
+}
