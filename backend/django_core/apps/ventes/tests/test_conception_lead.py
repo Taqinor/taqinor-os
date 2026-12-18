@@ -1953,10 +1953,8 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
                          (fiche, versions))  # l'aperçu n'écrit rien
 
     def test_e6_payback_servi_a_la_lecture_celui_du_pdf(self):
-        """Relecture E6 — le payback de la conception est SERVI À LA LECTURE (jamais rangé) :
-        par option, celui que ``build_quote_data`` imprime pour le devis de référence ; source
-        ``devis`` et sa référence ; sans devis, ``None`` et le motif ; un devis envoyé n'est
-        pas écrit ; aucun prix d'achat dans la réponse."""
+        """Relecture E6 — payback SERVI À LA LECTURE : celui du PDF du devis de référence (R40-I4 :
+        un brouillon sans ``conception_source``, né du calepinage, compte) ; sans devis, le motif."""
         from apps.ventes.models import ConceptionLead, Devis
         from apps.ventes.quote_engine.builder import build_quote_data
         from apps.ventes.selectors import conception_courante
@@ -1971,6 +1969,8 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertTrue(all(v['payback']['valeur'] is None for v in sans_devis['valeurs'].values()))
         with self.captureOnCommitCallbacks(execute=True):
             devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+        Devis.objects.filter(pk=devis.pk).update(conception_source=None)  # mutant : brouillon exclu ⇒ motif
+        self.assertEqual(conception_courante(company, lead.pk)['payback_devis']['devis_ref'], devis.reference)
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         devis.refresh_from_db()
         avant, rangee = _photo_devis(devis.pk), _json(ConceptionLead.objects.filter(lead=lead).values()[0])

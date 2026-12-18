@@ -105,13 +105,19 @@ MOTIF_PAYBACK_AUTRE_TAILLE = ('retour sur investissement non chiffré : le devis
 def _devis_de_reference(version):
     """Le devis de RÉFÉRENCE du lead pour le payback : le brouillon ou devis actif qui pointe
     sur CETTE version (``Devis.conception_source``), sinon le devis envoyé ou accepté le plus
-    récent ; ``None`` sinon. Lu, jamais écrit."""
+    récent, sinon (R40-I4 : le brouillon né du calepinage ne porte pas ``conception_source``)
+    le brouillon actif le plus récent ; ``None`` sinon. Lu, jamais écrit (deux requêtes, comme avant)."""
+    from django.db.models import Case, IntegerField, Value, When
+
     from .models import Devis
     if not version.lead_id:
         return None
     actifs = Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id, is_active=True)
+    brouillon_apres = Case(When(statut=Devis.Statut.BROUILLON, then=Value(1)), default=Value(0),
+                           output_field=IntegerField())
     return (actifs.filter(conception_source__version=version.version).order_by('-pk').first()
-            or _devis_envoye_du_lead(version))
+            or actifs.filter(statut__in=(Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE, Devis.Statut.BROUILLON))
+            .order_by(brouillon_apres, '-pk').first())
 
 
 def _payback_servi(version, valeurs):
