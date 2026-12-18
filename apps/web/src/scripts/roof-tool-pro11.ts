@@ -1197,7 +1197,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   let idsDecoupe = new Set<string>(); // ACAL1735 — les pans de la dernière découpe : une confirmation de pente vaut pour eux
   const formesToit = monterFormesToit({
     ancre: addAreaBtn, contour: () => (closed ? vertices : []), pente: () => pitchDeg, existants: () => areas,
-    obstacles: () => obstacles.length, setStatus: (m) => setStatus(m),
+    obstacles: () => obstacles.length, setStatus: (m) => setStatus(m), mettreAPlat: () => setRoofType('flat'), // ACAL2081
     appliquer: (pans) => { heriterDuPanDecoupe(activeArea(), { neededPanels, neededAuto }, pans, opts.chiffrage !== undefined); // ACAL1448 — taille et module du pan découpé
       idsDecoupe = idsDeLaDecoupe(pans);
       areas.splice(Math.max(0, areas.findIndex((a) => a.id === activeAreaId)), 1, ...pans);
@@ -2311,11 +2311,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (flatOnlyEl) flatOnlyEl.hidden = roofType !== 'flat'; // T4-X2-008 — au boot aussi : un toit en pente rouvert
     if (pitchedControlsEl) pitchedControlsEl.hidden = roofType !== 'pitched'; // montrait les réglages du plat
   }
-  function setRoofType(t: RoofType) {
-    if (roofType === t) return;
+  function setRoofType(t: RoofType): boolean {
+    if (roofType === t) return true;
     // D1 (ACAL574) — même garde que pente, azimut, pivot, cotes et module : un pan existant (ou verrouillé) garde son type de toit.
     // Les puces (propriété du sélecteur de page, déjà basculées) sont remises au type du pan, sans notifier de changement.
-    gesteTypeDeToit(t, () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; }, (m) => setStatus(m),
+    return gesteTypeDeToit(t, () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; }, (m) => setStatus(m),
       () => { if (opts.roofType) opts.roofType.set(roofType); else syncRoofTypeChips(); }, appliquerTypeDeToit);
   }
   function appliquerTypeDeToit(t: RoofType) {
