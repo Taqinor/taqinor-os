@@ -126,8 +126,9 @@
   flex: none;
   align-self: center;
   width: 96px;
-  height: 20px;
-  min-height: 0; /* la règle tactile globale (44 px) ne vaut pas ici : la cible de 44 px est celle du ::after */
+  height: 44px;
+  margin: -12px 0; /* ACAL1836 — la cible est de 44 px (mesurée sur le bouton), la feuille garde sa hauteur d'avant */
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -136,7 +137,6 @@
   justify-content: center;
 }
 /* La cible tactile de la poignée : 44 px de haut, le trait reste de 5 px. */
-.cal-tel-poignee::after { content: ''; position: absolute; inset: -12px 0; }
 .cal-tel-poignee span { width: 40px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--cal-texte-1) 20%, transparent); }
 
 /* ── Corps ───────────────────────────────────────────────────────────────── */
@@ -253,6 +253,8 @@
 .cal-tel-saisie input {
   width: 100%;
   min-width: 0;
+  align-self: stretch; /* ACAL1836 — la zone de saisie remplit la boîte : cible tactile de 44 px au moins */
+  min-height: 44px;
   border: 0;
   outline: 0;
   background: transparent;
