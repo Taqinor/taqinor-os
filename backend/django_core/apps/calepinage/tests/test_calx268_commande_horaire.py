@@ -22,7 +22,7 @@ from apps.calepinage.services.batterie import (
     FENETRES_MAX, StrategieInvalide, reserve_depuis_appareils,
     simuler_batterie, simuler_groupes,
 )
-from apps.calepinage.services.batterie_declaration import refus_du_secours
+from apps.calepinage.services.batterie_declaration import _refus_du_secours
 
 #: Consommation à plat ; 2 kWh de surplus par heure de 01 h à 06 h.
 CONSO = [1.0] * 24
@@ -272,7 +272,7 @@ class RefusDuSecoursTest(unittest.TestCase):
     def test_puissance_negative_ou_nulle_dit_nombre_positif(self):
         for valeur in (-1, 0, '-0.5'):
             with self.subTest(valeur=valeur):
-                refus = refus_du_secours({'appareils': [dict(
+                refus = _refus_du_secours({'appareils': [dict(
                     FRIGO, puissance_continue_kw=valeur)],
                     'duree_secours_h': None})
                 self.assertEqual(list(refus), ['batterie.duree_secours_h',
@@ -285,7 +285,7 @@ class RefusDuSecoursTest(unittest.TestCase):
     def test_puissance_vide_reste_a_saisir(self):
         for valeur in (None, '', '  '):
             with self.subTest(valeur=valeur):
-                refus = refus_du_secours({'appareils': [dict(
+                refus = _refus_du_secours({'appareils': [dict(
                     FRIGO, puissance_continue_kw=valeur)],
                     'duree_secours_h': 4})
                 self.assertEqual(list(refus), [CHAMP_CONTINU])
@@ -293,7 +293,7 @@ class RefusDuSecoursTest(unittest.TestCase):
                 self.assertNotIn('positi', refus[CHAMP_CONTINU][0])
 
     def test_chaque_champ_fautif_a_son_refus(self):
-        refus = refus_du_secours({
+        refus = _refus_du_secours({
             'appareils': [dict(FRIGO, puissance_continue_kw=-1,
                                quantite=None),
                           dict(FRIGO, puissance_pointe_kw=None),
@@ -310,7 +310,7 @@ class RefusDuSecoursTest(unittest.TestCase):
         self.assertIs(refus['batterie.appareils[2].puissance_pointe_kw'][1],
                       True)  # pointe sous la continue : règle d'état (409)
         self.assertIs(refus[CHAMP_CONTINU][1], False)
-        self.assertEqual(refus_du_secours({'appareils': [dict(FRIGO)],
+        self.assertEqual(_refus_du_secours({'appareils': [dict(FRIGO)],
                                            'duree_secours_h': 4}), {})
 
     def test_le_calcul_leve_toujours_le_premier_refus(self):

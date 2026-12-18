@@ -12,7 +12,7 @@ nommé ``batterie.<champ>``.
 """
 from __future__ import annotations
 
-__all__ = ['CLES_BATTERIE', 'CLES_SECOURS_ET_COMMANDE', 'refus_du_secours',
+__all__ = ['CLES_BATTERIE', 'CLES_SECOURS_ET_COMMANDE',
            'refus_secours', 'valider_secours']
 
 #: ACAL786 — les cinq clés de secours (CALX270) et de commande (CALX268).
@@ -109,7 +109,7 @@ def refus_secours(appareils, duree_h):
     return refus
 
 
-def refus_du_secours(saisie):
+def _refus_du_secours(saisie):
     """ACAL2094 — TOUS les refus des cinq clés, ``{champ: (motif, etat)}``
     dans l'ordre de l'écran ; ``{}`` quand la saisie est admise.
 
@@ -156,13 +156,13 @@ def refus_du_secours(saisie):
 def valider_secours(saisie):
     """ACAL786 — la forme des cinq clés, refusée en NOMMANT le champ.
 
-    Lève ``EntreeInvalide`` sur le PREMIER champ de :func:`refus_du_secours`
+    Lève ``EntreeInvalide`` sur le PREMIER champ de :func:`_refus_du_secours`
     (``champ``, phrase : la forme lue jusqu'ici) et porte TOUS les refus dans
     ``refus`` ``{champ: phrase}`` (ACAL2094). Règle d'état (409) seulement si
     chaque refus en est une : une faute de forme reste un 400. La forme
     d'objet et les clés inconnues sont jugées avant, par ``valider_batterie``.
     """
-    refus = refus_du_secours(saisie)
+    refus = _refus_du_secours(saisie)
     if not refus:
         return
     from .electrique import EntreeInvalide
