@@ -11,6 +11,7 @@ import {
 import SunDiagram from './SunDiagram'
 import { LegendeCourbes } from './LegendeCourbes'
 import RetourAtelier from './atelier/RetourAtelier'
+import Pourquoi from './commun/Pourquoi'
 import { demarrerCapteurs, lireVisee } from './capteursTelephone'
 import {
   lireFichierHorizon, nombreDeColonnes, CONVENTION_NORD, CONVENTION_SUD,
@@ -299,7 +300,9 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
 
       <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hauteur maximale</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Hauteur maximale <Pourquoi cle="toit.horizon_hauteur_max" />
+          </span>
           <div className="fig text-foreground" data-testid="cal-horizon-hauteur-max">
             {hauteurMaxDeg === null ? '—' : `${hauteurMaxDeg.toFixed(1)}°`}
           </div>

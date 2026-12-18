@@ -1,9 +1,13 @@
 // ACAL585 — pavage en châssis N × M de l'atelier. Fichier neuf : module neuf.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { JSDOM } from 'jsdom'; // ACAL1523
 import { packConfig } from '../../lib/estimatorBrainV2';
 import { solveLive } from '../../lib/estimatorBrainV7';
 import type { LngLat } from '../../lib/roof';
 import { emettreChassis, lireChassis, noteChassis, optionChassis, validerChassis } from './chassisPavage';
+import { createOptimizer } from './optimizer'; // ACAL1523
+import { rectRing } from './harnaisAtelier'; // ACAL1523
+import type { Ctx } from './context'; // ACAL1523
 
 const DEG2RAD = Math.PI / 180;
 const DEG2M = DEG2RAD * 6378137;
@@ -84,5 +88,41 @@ describe('ACAL1523 — la note châssis ne dit que ce qui est POSÉ, jamais la c
     expect(noteChassis(pack, pack.portrait, 41)).toBe('2 châssis de 2 × 10 posés et un châssis entamé (1 module sur 20)');
     expect(noteChassis(pack, pack.portrait, 2)).toBe('1 châssis de 2 × 10, 2 places prises sur 20');
     expect(noteChassis(pack, pack.portrait, 22)).toBe('1 châssis de 2 × 10 posé et un châssis entamé (2 modules sur 20)');
+  });
+});
+
+// ACAL1523 — le jeu de 0,03 m entre les deux rangs d'un châssis se mesure sur la grille que `renderLiveWinner` DESSINE
+// (pas seulement sur `packConfig`) : mutant « châssis retiré du re-pavage du gagnant » ⇒ l'écart redevient l'entraxe.
+describe('ACAL1523 — jeu du châssis sur la pose dessinée du gagnant', () => {
+  it('pan 28 × 12 m, châssis 2 × 10 à 0,03 m, module 1,70 × 1,00 m : deux rangs d’un châssis écartés de profondeur + 0,03 m', () => {
+    const fiche = { id: 'm-1523', produitId: 1523, libelle: 'Module 1523', longueurMm: 1700, largeurMm: 1000, epaisseurMm: 33, poidsKg: 20, pmaxWc: 400, source: 'fiche' };
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p><p id="rp9-need-note"></p></body>').window.document;
+    try {
+      const vertices = rectRing(28, 12);
+      const centre: [number, number] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
+      const pan = { id: 'p1', label: 'Pan', vertices, obstacles: [], roofType: 'flat', moduleId: 'm-1523', chassis: PAN };
+      const ctx = { closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'p1', activeArea: () => pan, dom: {},
+        opts: { chiffrage: null, modulesDisponibles: { calepinage: 1, champs_requis: [], motif_liste_vide: null,
+          modules: [{ module: fiche, selectionnable: true, champs_manquants: [], motif: null }] } },
+        centroid: centre, centroidLat: centre[1], pinned: new Set<string>(['family']),
+        sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' }, v4YieldCache: new Map(), overhangM: 0,
+        documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [], neededAuto: false, neededPanels: 0,
+        layoutPlan: null, useRecommended: true } as unknown as Ctx;
+      let dessin: { panels: { cy: number }[]; tilt: number; portrait: boolean } | null = null;
+      const pose = vi.fn((pack: { portrait: unknown }, grid: { panels: { cy: number }[] }, tilt: number) => {
+        dessin = { panels: grid.panels, tilt, portrait: grid === pack.portrait };
+      });
+      const deps = { renderScene: pose, paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
+        syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0, obstructionRings: () => [], setStatus: vi.fn() };
+      createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const vu = dessin as unknown as { panels: { cy: number }[]; tilt: number; portrait: boolean };
+      expect(vu.panels.length).toBeGreaterThan(0);
+      const profondeur = (vu.portrait ? 1.7 : 1.0) * Math.cos(vu.tilt * DEG2RAD);
+      const cys = [...new Set(vu.panels.map((p) => Math.round(p.cy * 1e6) / 1e6))].sort((a, b) => a - b);
+      const ecarts = cys.slice(1).map((v, i) => v - cys[i]);
+      expect(Math.min(...ecarts) - profondeur).toBeCloseTo(0.03, 4);
+    } finally { g.document = avant; }
   });
 });
