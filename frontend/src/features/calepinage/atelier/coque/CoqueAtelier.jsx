@@ -220,6 +220,7 @@ export default function CoqueAtelier({
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
+  const [replie, setReplie] = useState(false) // ACAL2093 — panneau flottant replié par sa poignée (tablette)
   const [parametres, setParametres] = useSearchParams()
   const [expert, basculerExpert] = useModeExpert(parametres.get(PARAM_MODE) === 'expert')
   const parcours = useParcours(calepinageId, enregistreLe) // T4-U1-023 — relu à chaque enregistrement
@@ -315,7 +316,7 @@ export default function CoqueAtelier({
   // du tiroir au téléphone), sauf si l'utilisateur a choisi une vue dans la séance ou touche la carte entre-temps.
   // ACAL1422 — déplier / replier le tiroir (tablette, téléphone) change la zone libre : le cadrage et la bulle de cause du
   // glisse (ACAL551) la remesurent, sinon ils gardent l'ancienne.
-  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cleEtape, tiroir, deplie, builderApiCoque })
+  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cleEtape, tiroir, deplie, replie, builderApiCoque })
   // Suites v2 — la carte dessine ce que dessine la maquette de l'étape : cotes, contour or et coins au Toit ; chaînes et
   // onduleur à l'Électrique. En Expert et au client, aucune étape n'est déclarée : tout reste comme avant.
   useEffect(() => { builderApiCoque?.etapeAtelier?.(expert || presentation ? null : cleEtape) }, [builderApiCoque, cleEtape, expert, presentation])
@@ -441,7 +442,7 @@ export default function CoqueAtelier({
           <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={ecran?.titre ?? null}
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
             pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle}
-            etats={parcours.etats}>
+            etats={parcours.etats} replie={replie} onReplier={presentation ? null : setReplie}>
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}
             {carteVisible && !presentation && ecranMonte}

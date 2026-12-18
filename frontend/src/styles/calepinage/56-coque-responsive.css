@@ -16,6 +16,9 @@
 
 /* ACAL1312 — les `@media` d'entrée (survol, doigt) de la coque, déplacées de 50-coque-atelier.css : mêmes règles, mêmes sélecteurs
    (aucun autre bloc ne règle ces propriétés sur ces éléments : la cascade ne change pas). */
+/* ACAL2093 — la poignée du BORD GAUCHE du panneau flottant n'existe qu'à la taille tablette (bloc 640 à 1 279 px). */
+.cal-coque .cal-tiroir-poignee[data-bord='gauche'] { display: none; }
+
 @media (hover: hover) {
   .cal-coque .cal-retour:hover { color: var(--foreground); }
 }
@@ -489,6 +492,36 @@
   .cal-coque .cal-pan-legende { width: 238px; }
   .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; }
   .cal-coque .cal-pan-curseur { width: 190px; }
+
+  /* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px collée au bord gauche du panneau (à 280 px de son haut), rayon
+     14 côté carte ; sa zone de toucher déborde de 16 px vers la carte (cible de 44 px). Le panneau la laisse dépasser
+     (ses enfants n'ont pas de fond : le rayon de 22 px reste celui du panneau). Replié : il ne reste que la poignée, au
+     bord droit de l'écran ; la zone libre de la carte et les messages retrouvent la largeur rendue. */
+  .cal-coque .cal-panneau-etape:not([data-tiroir='1']) { overflow: visible; }
+  .cal-coque .cal-tiroir-poignee[data-bord='gauche'] {
+    position: absolute;
+    left: -28px;
+    top: 280px;
+    width: 28px;
+    height: 64px;
+    padding: 0;
+    border: 0;
+    border-radius: 14px 0 0 14px;
+    background: var(--cal-surface);
+    color: var(--cal-texte-2);
+    box-shadow: var(--cal-ombre-posee);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cal-coque .cal-tiroir-poignee[data-bord='gauche']::after { content: ''; position: absolute; inset: 0 0 0 -16px; }
+  .cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) {
+    width: 0; min-width: 0; flex: none; margin: 0 -16px; background: transparent; box-shadow: none;
+  }
+  .cal-coque .cal-panneau-etape[data-replie='1'] > :not(.cal-tiroir-poignee) { display: none; }
+  .cal-coque .cal-panneau-etape[data-replie='1'] .cal-tiroir-poignee svg { transform: rotate(180deg); }
+  .rp9-host.cal-coque:not([data-presentation='1']):has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-libre-droite: 44px; }
+  body[data-cal-atelier]:has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-toast-droite: 44px; }
 }
 
 /* ACAL1904 (suite au rejeu) — 1 024 à 1 279 px, guidé : à côté de la bulle « Contour tracé » (296 px) il ne reste à la bande
