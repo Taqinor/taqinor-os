@@ -1307,7 +1307,9 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   // hauteur automatique) — le rapport d'étude ne s'atteignait pas. Sous 1 300 px, les cartes prennent leur hauteur.
   it('T4-X7-009 — sous 1 300 px, la liste des cartes prend la hauteur de ses cartes (jamais une boîte de 4 px)', async () => {
     const brut = document.createElement('style')
-    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    // ACAL1312 — les `@media` de l'étape vivent dans la feuille 56, importée APRÈS la 55 (index.css) : même ordre ici.
+    brut.textContent = ['55-etape-documents.css', '56-coque-responsive.css']
+      .map((f) => readFileSync(`src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(brut)
     const regles = [...brut.sheet.cssRules]
     const style = document.createElement('style')
@@ -1376,7 +1378,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   // elle est alignée en haut avec la hauteur de la fenêtre (maquette v2), donc téléchargements et note bleue sans défilement.
   it('ACAL1834 — au-dessus de 1 300 px, la colonne des documents a sa hauteur de fenêtre, sans s’étirer sur les contrôles', () => {
     const brut = document.createElement('style')
-    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    brut.textContent = readFileSync('src/styles/calepinage/56-coque-responsive.css', 'utf8') // ACAL1312 : les `@media` y sont
     document.head.appendChild(brut)
     const large = [...brut.sheet.cssRules].find((r) => r.type === 4 && /min-width: 1301px/.test(r.conditionText))
     brut.remove()

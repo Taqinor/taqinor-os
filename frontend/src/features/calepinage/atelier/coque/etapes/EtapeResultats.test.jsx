@@ -1270,7 +1270,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
 
   // T4-X7-010 — au doigt (tablette), le lien du devis mesurait 114 × 18 : une cible d'au moins 44 px de haut.
   it('T4-X7-010 — au doigt, le lien du devis est une cible de 44 px de haut', async () => {
-    const style = feuilleAuDoigt('src/styles/calepinage/54-etape-resultats.css')
+    const style = feuilleAuDoigt('src/styles/calepinage/56-coque-responsive.css') // ACAL1312 : les `@media` de l'étape y sont
     try {
       rendreAvec({ ...JAMAIS(), production_devis: PROD() })
       const lien = await screen.findByRole('link', { name: PROD().reference })

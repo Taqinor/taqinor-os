@@ -738,3 +738,35 @@ test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est
   assert.deepEqual(hors, [], `fond translucide hors du cadre carte : ${hors.join(' | ')}`)
   assert.equal(valeursFeuille(feuille('calepinage/50-coque-atelier.css'), '.rp9-host.cal-coque').background, 'var(--cal-papier)')
 })
+
+/* ACAL1312 — toutes les règles `@media` de la coque et de ses cinq étapes (feuilles 50 à 55) vivent dans
+   56-coque-responsive.css. Les deux survols qu'une règle de même poids battait dans leur feuille d'origine gardent ce
+   résultat par une exclusion `:where()` (poids inchangé). Mutant : remettre un `@media` dans une feuille d'étape. */
+test('ACAL1312 : aucune règle @media dans les feuilles 50 à 55, toutes dans 56-coque-responsive.css', async () => {
+  const { readdirSync } = await import('node:fs')
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const etapes = readdirSync(dossier).filter((f) => f.endsWith('.css') && f >= '50' && f < '56').sort()
+  assert.equal(etapes.length, 6, etapes.join(', '))
+  assert.deepEqual(etapes.filter((f) => feuille(`calepinage/${f}`).includes('@media')), [])
+  const sels = regles(feuille('calepinage/56-coque-responsive.css')).map((r) => r.sel.split('{').pop().trim())
+  for (const attendu of [
+    ".cal-coque .cal-outil-carte:hover:where(:not([aria-pressed='true'], :disabled))",
+    '.csch-element:hover:where(:not(:focus-visible)) > rect:first-child',
+    '.cdoc-groupe-replie > summary', '.cal-res-squelette', '.cal-coque .cal-pan-legende-titre',
+  ]) assert.ok(sels.includes(attendu), `règle déplacée absente de la feuille 56 : ${attendu}`)
+})
+
+/* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px sur le bord gauche du panneau flottant, dans le bloc 640 à 1 279 px
+   seulement (masquée ailleurs) ; replié, le panneau ne garde que sa poignée. Mutant : retirer la poignée du bloc. */
+test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n’existe pas ailleurs', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const sel = ".cal-coque .cal-tiroir-poignee[data-bord='gauche']"
+  const tab = blocMedia(src, '@media (min-width: 640px) and (max-width: 1279px)')
+  const toutes = regles(src).filter((r) => r.sel === sel).map((r) => declarations(r.corps))
+  assert.equal(toutes.length, 2, 'deux règles : masquée hors tablette, posée dans le bloc tablette')
+  assert.equal(toutes[0].display, 'none')
+  const poignee = declarations(tab.find((r) => r.sel === sel).corps)
+  assert.deepEqual([poignee.width, poignee.height, poignee.left, poignee.display], ['28px', '64px', '-28px', 'flex'])
+  const replie = declarations(tab.find((r) => r.sel === ".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden])").corps)
+  assert.equal(replie.width, '0')
+})

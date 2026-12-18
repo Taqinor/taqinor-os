@@ -124,9 +124,6 @@
 }
 .cel-pret[aria-busy='true'] .cel-pret-lignes { opacity: 0.7; }
 .cel-pret-squelette > span { flex: 1; height: 14px; border-radius: 6px; background: var(--cal-piste); }
-@media (prefers-reduced-motion: no-preference) {
-  .cel-pret-squelette > span { animation: cel-pret-pouls 1.4s ease-in-out infinite; }
-}
 @keyframes cel-pret-pouls { 50% { opacity: 0.5; } }
 .cel-pret-ligne {
   display: flex;
@@ -249,11 +246,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-@media (hover: hover) {
-  .cel-avances .cel-avances-lien:hover { color: var(--cal-texte-1); }
-  .cel-bouton-contour:hover { background: var(--cal-papier); }
-  .cel-pret-regler:hover { filter: brightness(0.96); }
-}
 .cel-retour,
 .csch-retour {
   display: inline-flex;
@@ -269,11 +261,6 @@
   font-weight: 500;
 }
 .cel-retour { align-self: flex-start; padding: 0; }
-@media (hover: hover) {
-  .cel-retour:hover,
-  .csch-retour:hover { color: var(--cal-texte-1); }
-}
-
 /* ── Calques posés sur la carte (portail `SurCarte`) : pièces flottantes (50-coque-atelier.css : blanc flouté,
    rayon 16) aux places de la maquette — pastille en haut à gauche, légende en bas à gauche, barre d'actions en bas. ── */
 .cel-pastille {
@@ -387,9 +374,6 @@
   --cel-eclat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8'/%3E%3C/svg%3E");
 }
 .cel-barre-texte { padding: 0 14px; background: transparent; color: var(--cal-texte-1); font-weight: 500; }
-@media (hover: hover) {
-  .cel-barre-texte:hover { background: var(--cal-piste); }
-}
 .cel-barre-principal:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* ── Sous-écran « Schéma » (cadre `plein-panneau`, maquette v2 Schema.dc.html) : la carte du schéma (rayon 22, ombre
@@ -473,9 +457,6 @@
 .csch-terre .csch-terre-symbole path { stroke-dasharray: none; stroke-linecap: round; }
 .csch-blocs-svg .csch-terre-texte { fill: var(--cal-texte-2); }
 .csch-element { cursor: pointer; outline: none; }
-@media (hover: hover) {
-  .csch-element:hover > rect:first-child { stroke: var(--cal-texte-2); }
-}
 .csch-element:focus-visible > rect:first-child { stroke: var(--ring); stroke-width: 3; }
 .csch-element:focus-visible > text { text-decoration: underline; }
 .csch-motifs { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px; }
@@ -574,26 +555,3 @@
   font-size: 0.9375rem;
 }
 .csch-dxf:disabled { opacity: 0.6; cursor: not-allowed; }
-@media (hover: hover) {
-  .csch-dxf:not(:disabled):hover { background: var(--cal-papier); }
-}
-
-/* S2 (tablette, 640-1023 px) — le Schéma ne tient pas à côté du panneau de 344 px (cadre de 296 px, dessin de 872 px,
-   boutons de zoom sous le panneau) : le panneau d'étape passe SOUS la carte, qui prend toute la largeur du centre ; le
-   corps défile. L'échelle de départ du dessin (`echelleAjustee`) le fait tenir en entier dans la largeur mesurée. */
-@media (min-width: 640px) and (max-width: 1023px) {
-  .cal-coque[data-cadre='plein-panneau'] .cal-coque-corps { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
-  .cal-coque[data-cadre='plein-panneau'] .cal-coque-centre { flex: 1 1 0; min-width: 0; min-height: 520px; }
-  .cal-coque[data-cadre='plein-panneau'] .cal-panneau-etape { flex: 1 1 100%; width: auto; min-height: auto; }
-  .csch-tete { padding: 16px 16px 0 20px; }
-  /* S3 — panneau empilé : la vue prend la hauteur du dessin à son échelle de départ (variable posée par PlancheSchema),
-     jamais une hauteur qui coupe le bas (ligne de terre, pied du coffret côté réseau). */
-  .csch-vue { margin: 12px 16px 0; min-height: var(--csch-h-dessin, 0px); }
-}
-
-/* Cibles tactiles ≥ 44 px (pointeur grossier) */
-@media (pointer: coarse) {
-  .cel-lien,
-  .cel-pret-regler,
-  .cel-bouton-contour { min-height: 44px; }
-}
