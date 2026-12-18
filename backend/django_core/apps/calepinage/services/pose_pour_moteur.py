@@ -126,3 +126,31 @@ def simuler_pose(calepinage, *, materiel=None, client=None):
             or ((calepinage.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree'),
             'production_annuelle': (production.get('total') or {}).get('p50_kwh'),
             'production_mensuelle': [m.get('p50_kwh') for m in production.get('mensuel') or []] or None}
+
+
+def refus_du_couple_sur_la_pose(company, calepinage_id, module_produit, onduleur_produit):
+    """ACAL2095 — ce couple panneau / onduleur jugé sur les chaînes RÉELLES de la pose : la liste
+    des refus BLOQUANTS (vide : la pose passe), lue des verdicts électriques servis (ceux de
+    « Prêt à envoyer ? », jamais un second contrôle). ``None`` quand la pose ne peut pas le
+    juger : calepinage introuvable, autre module ou autre onduleur que ceux de la pose, pose sans
+    chaîne ou sous micro-onduleurs — l'appelant garde alors son contrôle d'avant."""
+    from .. import selectors
+    from .chaines import MOTIF_MICRO_SEUL
+    from .devis_retenu import lecture_de_liste
+    from .electrique import entree_stockee, resoudre_materiel
+    from .pret_a_envoyer import _CHAMP_DU_VERDICT_DE_CHAINE, _phrase_du_verdict
+
+    calepinage = _calepinage(company, calepinage_id)
+    if calepinage is None:
+        return None
+    with lecture_de_liste():
+        produits = resoudre_materiel(company, entree_stockee(calepinage) or {}, calepinage=calepinage)['produits']
+        if [str(produits.get(role)) for role in ('module', 'onduleur')] != [str(module_produit), str(onduleur_produit)]:
+            return None
+        verdicts = [v for v in ((selectors.resultat_servi(calepinage) or {}).get('electrique') or {}).get('verdicts')
+                    or () if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
+    if not verdicts or any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts):
+        return None
+    phrases = [_phrase_du_verdict(v, v.get('detail') or '')
+               for v in verdicts if v.get('conforme') is False and v.get('bloquant')]
+    return ['pose relue — ' + phrase[:1].lower() + phrase[1:] for phrase in phrases]

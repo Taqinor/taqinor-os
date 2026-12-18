@@ -124,6 +124,14 @@ def pose_du_calepinage(company, calepinage_id):
     return pose_servie(company, calepinage_id) if calepinage_id else None
 
 
+def refus_du_couple_sur_la_pose(company, calepinage_id, panneau_id, onduleur_id):
+    """ACAL2095 — les refus bloquants du couple sur les chaînes RÉELLES de la pose (façade du
+    calepinage), ``None`` quand la pose ne peut pas le juger."""
+    from apps.calepinage.services.pose_pour_moteur import refus_du_couple_sur_la_pose as lire
+
+    return lire(company, calepinage_id, panneau_id, onduleur_id)
+
+
 class SimulationEnCours(AutoDevisError):
     """Relecture E6 (règle « jamais de simulation dans une requête ») — la pose doit être
     simulée et ne l'est pas encore : la simulation est mise en file, rien n'est rangé, le
