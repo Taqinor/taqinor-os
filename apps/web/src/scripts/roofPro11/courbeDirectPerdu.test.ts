@@ -43,4 +43,9 @@ describe('ACAL717 — directPerduParHeure', () => {
     expect(phraseDirectPerdu(s, 'Décembre')).toContain('aucun module');
     expect(svgCourbeDirectPerdu(s, 't')).toContain('<polyline');
   });
+  it('ACAL717 — une heure sans soleil coupe le tracé : deux traits, aucun point au niveau zéro (y = 55,0) pour la nuit', () => {
+    const svg = svgCourbeDirectPerdu([null, 0.5, 0.5, null, 0.2, null], 't');
+    expect(svg.match(/<polyline/g)).toHaveLength(2);
+    expect(svg).not.toContain(',55.0');
+  });
 });

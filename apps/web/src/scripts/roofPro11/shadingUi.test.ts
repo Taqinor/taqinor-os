@@ -1317,6 +1317,40 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(ctx.shadeAnnualFactor).toBeLessThan(1);
   });
 
+  // ACAL717 — la courbe « direct perdu » de la vraie `createShadingUi` : expert seulement, rien tracé sans source d'ombre,
+  // recalculée au mois de la date choisie.
+  it('ACAL717 — courbe « direct perdu » : masquée hors expert, « aucune ombre saisie » sans source, tracée puis recalculée au changement de saison', () => {
+    document.body.innerHTML = '<div id="rp9-sun-controls"></div>';
+    const ctx = ctxPan(cheminee(0, 0.5));
+    Object.assign(ctx, { layoutPlan: { grid: { panels: rangee(4).map((p) => ({ cx: p.x, cy: p.y })), kwc: 2.5 } }, layoutOptimalCount: 5, sunDay: 355 });
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    const hote = () => document.getElementById('rp9-direct-perdu') as HTMLElement;
+    document.body.dataset.modeExpert = '0';
+    ui.refreshHeatmap();
+    expect(hote().hidden, 'niveau guidé : la courbe est cachée').toBe(true);
+    expect(hote().innerHTML).toBe('');
+
+    document.body.dataset.modeExpert = '1';
+    ui.refreshHeatmap();
+    expect(hote().hidden).toBe(false);
+    expect(hote().querySelector('svg polyline'), 'une source d’ombre : la courbe est tracée').not.toBeNull();
+    const hiver = hote().textContent;
+    expect(hiver).toContain('décembre');
+    ctx.sunDay = 172; // saison d'été : la courbe est recalculée pour juin
+    ui.refreshHeatmap();
+    expect(hote().textContent).toContain('juin');
+    expect(hote().textContent).not.toBe(hiver);
+
+    ctx.obstacles.length = 0;
+    ctx.shadeObstructions.length = 0;
+    ui.refreshHeatmap();
+    expect(hote().textContent).toBe('Direct perdu : aucune ombre saisie.');
+    expect(hote().querySelector('polyline')).toBeNull();
+    delete document.body.dataset.modeExpert;
+  });
+
   // ACAL1620 — T2-F2-RESU-b-006 : le calepinage rouvert (obstacle 3 × 3 × 8 m, accès enregistré, AUCUNE ombre tracée) disait
   // « non renseigné — aucune obstruction n'a été saisie » jusqu'à ce qu'on retouche la hauteur. Ordre réel d'un boot :
   // l'UI d'ombrage naît d'abord (rien à ombrer), puis le document est relu, le pan et sa pose arrivent, l'écran se redessine.
