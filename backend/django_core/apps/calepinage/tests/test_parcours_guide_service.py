@@ -348,6 +348,9 @@ class AvertissementsServisNonFusionnesTest(unittest.TestCase):
                          [('premier texte inconnu', 2), ('second texte inconnu', 1)])
 
 
+_CIBLE_MATERIEL = {'onglet': 'materiel-electrique', 'champ': ''}
+
+
 class FicheIncompleteNommeeTest(unittest.TestCase):
     """R41-24 (rejeu 4) — « Pour un résultat complet » déplié répétait une même phrase, donnait deux chemins pour
     une même correction et dix liens vers l'onglet Production : chaque valeur absente d'une fiche technique est UNE
@@ -482,6 +485,39 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
         source = dict(VARIABLES_MODULE_REQUISES + VARIABLES_ONDULEUR_REQUISES)
         self.assertEqual(_NOM_AU_CATALOGUE, {cle: source.get(cle) for cle in _NOM_AU_CATALOGUE})
         self.assertEqual(set(_NOM_AU_CATALOGUE), set(source) - {'phases'})
+
+    def test_R42_11_la_fiche_mene_a_la_fiche_du_produit_designe_jamais_a_celle_d_un_autre_modele(self):
+        """R42-11 (reste c) — le produit DÉSIGNÉ (``resoudre_materiel`` : de la société du calepinage) est servi dans
+        la cible des lignes de SA fiche ; inconnu, ou la ligne nomme un autre modèle : la cible reste sans produit."""
+        materiel = {'produits': {'module': 7, 'onduleur': None}, 'designations': {'module': 'Marque P550'}}
+        avertissements = ['module : tension à vide (Voc)', 'onduleur : haut de plage MPPT',
+                          'module « Marque P550 » : puissance crête (Pmax)',
+                          'module « Autre » : puissance crête (Pmax)']
+        lignes = regrouper_manque(avertissements, controles_electriques=[], materiel=materiel)
+        vers_la_fiche = {'onglet': 'materiel-electrique', 'champ': '', 'produit_id': 7, 'produit_nom': 'Marque P550'}
+        self.assertEqual([m['cible'] for m in lignes], [vers_la_fiche, _CIBLE_MATERIEL, vers_la_fiche, _CIBLE_MATERIEL])
+        self.assertEqual([m['cible'] for m in regrouper_manque(avertissements[:1])], [_CIBLE_MATERIEL])
+
+    def test_R42_11_le_parcours_sert_le_materiel_du_rapport_des_controles(self):
+        from unittest import mock
+
+        from apps.calepinage.services import parcours_guide
+
+        servi = {'pose': {'total_modules': 12}, 'avertissements': ['onduleur : haut de plage MPPT']}
+        materiel = {'produits': {'module': 7, 'onduleur': 9}, 'designations': {'onduleur': 'Marque O5'}}
+        a = 'apps.calepinage.services.'
+        patches = [mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi),
+                   mock.patch(a + 'electrique.evaluation_electrique', return_value={'verdict': 'conforme'}),
+                   mock.patch(a + 'layout.layout_decrit_une_geometrie', return_value=True),
+                   mock.patch(a + 'pret_a_envoyer._pompage', return_value=False),
+                   mock.patch(a + 'pret_a_envoyer.controles_electriques', return_value=[]),
+                   mock.patch(a + 'pret_a_envoyer.controle_compatibilite', return_value=[]),
+                   mock.patch(a + 'pret_a_envoyer._rapport', return_value=({}, None, materiel))]
+        with contextlib.ExitStack() as pile:
+            for patch in patches:
+                pile.enter_context(patch)
+            ligne, = parcours_guide.etat_du_parcours(mock.Mock(roof_layout={}, devis_id=None, pk=1))['manque']
+        self.assertEqual(ligne['cible'], {**_CIBLE_MATERIEL, 'produit_id': 9, 'produit_nom': 'Marque O5'})
 
     def test_fiche_incomplete_du_controle_rejoint_la_fiche_et_nomme_ses_valeurs(self):
         controle = self._controle('materiel_designe', 'Fiche incomplète : tension à vide (Voc) du module',

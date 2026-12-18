@@ -39,6 +39,7 @@ vi.mock('../../features/stock/store/stockSlice', () => ({
   fetchProduits: vi.fn(() => ({ type: 'stock/fetchProduits/noop' })),
   fetchProduitsArchived: () => ({ type: 'stock/fetchProduitsArchived/noop' }),
   fetchCategories: () => ({ type: 'stock/fetchCategories/noop' }),
+  fetchFournisseurs: () => ({ type: 'stock/fetchFournisseurs/noop' }),
   updateProduit: () => ({ type: 'stock/updateProduit/noop' }),
   deleteProduit: vi.fn(() => ({ type: 'stock/deleteProduit/noop' })),
   // ASTK83 — thunk simulé : `dispatch(unarchiveProduit(id)).unwrap()`.
@@ -116,16 +117,16 @@ function makeStore({
     reducer: {
       auth: (s = { role, role_nom: role, permissions }) => s,
       stock: (s = {
-        produits, produitsArchived, categories, loading: false, error,
+        produits, produitsArchived, categories, fournisseurs: [], loading: false, error,
       }) => s,
     },
   })
 }
 
-function renderPage(opts) {
+function renderPage(opts, url = null) {
   return render(
     <Provider store={makeStore(opts)}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={url ? [url] : undefined}>
         <ThemeProvider><StockList /></ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -439,6 +440,17 @@ describe('StockList — relecture ratée du catalogue (AERR33)', () => {
     const avant = fetchProduits.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(fetchProduits.mock.calls.length).toBe(avant + 1)
+  })
+})
+
+describe('R42-11 — `/stock?produit=<id>` (lien « Compléter la fiche … » du calepinage) ouvre LA fiche', () => {
+  it('le produit demandé : sa fiche s’ouvre en édition ; un id inconnu laisse la liste', async () => {
+    const vue = renderPage({}, '/stock?produit=2')
+    expect(await screen.findByRole('dialog', { name: 'Éditer — Onduleur Deye 5 kW' })).toBeInTheDocument()
+    vue.unmount()
+    renderPage({}, '/stock?produit=99')
+    await screen.findByRole('grid')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

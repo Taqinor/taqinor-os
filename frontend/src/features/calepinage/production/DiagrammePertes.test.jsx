@@ -997,6 +997,18 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     expect(bloc.textContent).not.toMatch(/Paramètres > Données|Stock → Catalogue|fiche_|Renseigner/)
   })
 
+  it('R42-11 : le produit désigné servi, le lien ouvre SA fiche et dit son nom ; inconnu, le catalogue', () => {
+    // Le serveur sert le produit dans la cible des lignes de sa fiche (`produit_id`, `produit_nom` si connu).
+    const avec = (m, cible) => ({ ...m, cible: { ...m.cible, ...cible } })
+    const [ctrl, voc, mppt, ...reste] = MANQUE_FICHES()
+    rendreAvant41([ctrl, avec(voc, { produit_id: 7, produit_nom: 'Marque P550' }), avec(mppt, { produit_id: 9 }), ...reste])
+    fireEvent.click(within(screen.getByTestId('cal-avant-liste')).getByRole('button', { name: 'Voir les valeurs' }))
+    const liens = screen.getAllByTestId('cal-avant-ligne').filter((l) => l.getAttribute('data-code')?.startsWith('fiche'))
+      .map((l) => within(l).getByRole('link')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)
+    expect(liens).toEqual(['Compléter la fiche du panneau Marque P550 dans le catalogue → /stock?produit=7',
+      'Compléter la fiche de l’onduleur dans le catalogue → /stock?produit=9'])
+  })
+
   it('R41-24 : la fiche incomplète du seul contrôle électrique garde sa phrase et mène au catalogue', () => {
     rendreAvant41([{ ...ligne41('fiche_onduleur', 'a_regler', 'Fiche de l’onduleur incomplète : tension max MPPT', 'materiel-electrique'), etape: 'electrique' }])
     const bloc = screen.getByTestId('cal-avant-liste')
