@@ -294,12 +294,20 @@ def soumettre_relance_du_moteur(calepinage, *, user, hash_entree):
     202, même suivi ``moteur/resultat/<job_id>/``) dont la tâche relance le moteur unique
     en forçant (``tasks.relancer_moteur_calepinage``). Le marqueur « simulation en cours »
     porte ce job : l'écran dit « Simulation en cours… » par le même chemin."""
+    from ..tasks import relancer_moteur_calepinage
+
+    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree)
+
+
+def _soumettre_suivi(tache, calepinage, user, hash_entree):
+    """UN job ``tache`` du kind ``calepinage`` sur ce calepinage, porté par le marqueur
+    « simulation en cours » (l'écran dit « Simulation en cours… » par le même chemin)."""
     from core import cache as cache_tenant
 
-    from ..tasks import NATURE_SIMULATION, relancer_moteur_calepinage, soumettre_sur_calepinage
+    from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
 
     job = soumettre_sur_calepinage(
-        relancer_moteur_calepinage, company=calepinage.company, user=user,
+        tache, company=calepinage.company, user=user,
         calepinage_id=calepinage.pk, nature=NATURE_SIMULATION)
     cache_tenant.set(calepinage.company_id, _cle_marqueur(calepinage),
                      {'hash_entree': hash_entree, 'job_id': job.pk}, timeout=DUREE_MARQUEUR_S)
@@ -307,17 +315,16 @@ def soumettre_relance_du_moteur(calepinage, *, user, hash_entree):
 
 
 def relancer_pour_tout_recalculer(calepinage, *, user, hash_entree=None):
-    """ACAL2019 (décision du fondateur du 18/12/2026 : « Tout recalculer » et les variantes
-    passent par le MÊME moteur que la simulation normale, un seul moteur, même au prix de
-    relancer aussi le chiffrage du devis) — le passage d'UN calepinage du geste « tout
-    recalculer ». Moteur unique (:func:`par_le_moteur`) : la relance du bouton
-    (:func:`soumettre_relance_du_moteur`, un job suivi). Hors moteur (dossier d'appel
-    d'offres, que ``relancer`` refuse) : le point d'entrée de la simulation normale
-    (:func:`lancer_simulation_automatique`), jamais la tâche directe ici. Rend l'identifiant
-    du job, ou ``None`` quand rien n'est parti (à jour, incomplet, figé)."""
-    if par_le_moteur(calepinage):
-        return soumettre_relance_du_moteur(calepinage, user=user, hash_entree=hash_entree).pk
-    return lancer_simulation_automatique(calepinage, user=user, emettre_pose=False)['job_id']
+    """Lot 40 (D-ACAL-279, un seul moteur) — le passage d'UN calepinage du geste « tout
+    recalculer » : UN job suivi (``moteur/resultat/<job_id>/``) de
+    ``tasks.recalculer_pose_calepinage``, file ``bulk``, qui simule la POSE TELLE QUELLE avec
+    SON matériel par la porte du moteur unique (``pose_pour_moteur.simuler_pose``) et, si la
+    simulation a changé, relance le chiffrage des brouillons comme une pose enregistrée. Plus
+    la relance FORCÉE de la conception : son contrôle du couple module / onduleur refusait la
+    plupart des poses, qui gardaient sans le dire une simulation périmée. Rend l'id du job."""
+    from ..tasks import recalculer_pose_calepinage
+
+    return _soumettre_suivi(recalculer_pose_calepinage, calepinage, user, hash_entree).pk
 
 
 #: ACAL2013 — les désignations de l'étape Électrique qui sont des ENTRÉES imposées du moteur.

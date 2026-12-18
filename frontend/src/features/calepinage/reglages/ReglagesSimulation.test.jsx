@@ -20,7 +20,7 @@ import process from 'node:process'
        champ fautif pointé et le bandeau le nomme (règle fondateur 08/09) ;
      * le refus 400 du serveur (nommé DANS sa section) atterrit SOUS la clé ;
      * une clé jamais entamée est OMISE de l'envoi — aucune valeur par défaut ;
-     * « Tout recalculer » appelle l'endpoint et dit « N simulations relancées ».
+     * « Tout recalculer » appelle l'endpoint (page après page) et dit « N calepinages mis en file ».
    ========================================================================== */
 
 const REGLAGES = exempleContrat('calepinage', 'parametres_calepinage')
@@ -242,19 +242,41 @@ describe('ACAL133 — un seul PUT pour les deux sections', () => {
 })
 
 describe('ACAL133 — Tout recalculer', () => {
-  it('Tout recalculer appelle l’endpoint et dit « N simulations soumises », sans promettre de recalcul', async () => {
+  it('Tout recalculer appelle l’endpoint et dit « N calepinages mis en file », sans promettre l’issue', async () => {
     mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
-    mocks.recalculer.mockResolvedValue({ data: { soumis: 3, jobs: [], reste: 0 } })
+    mocks.recalculer.mockResolvedValue({ data: { soumis: 3, jobs: [], reste: 0, suivant: null } })
     rendre()
     await screen.findByTestId('calx69-ligne-mode_meteo')
 
     fireEvent.click(screen.getByTestId('acal133-tout-recalculer'))
 
-    // R40-J1 : entrées inchangées ⇒ simulation réutilisée, date inchangée — jamais « relancées ».
+    // Lot 40 : chaque pose re-simulée avec SON matériel ; le résultat se met à jour quand son calcul
+    // finit — jamais « relancées » ni « restent à jour » (un calcul en échec garde l'ancien résultat).
     const message = await screen.findByTestId('calx69-message')
-    expect(message).toHaveTextContent('3 simulations soumises au moteur : seules celles dont les entrées ont changé')
+    expect(message).toHaveTextContent('3 calepinages mis en file : chaque pose est re-simulée avec son propre matériel')
+    expect(message).toHaveTextContent('se met à jour quand son calcul finit')
+    expect(message).toHaveTextContent('Un calcul en échec laisse le résultat d’avant')
     expect(message).not.toHaveTextContent('relancées')
+    expect(message).not.toHaveTextContent('restent à jour')
     expect(mocks.recalculer).toHaveBeenCalledTimes(1)
+    expect(mocks.recalculer.mock.calls[0][0]).toBeUndefined()
+  })
+
+  it('au-delà de 200 : la suite est demandée seule au curseur `suivant`, et la phrase dit la somme', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    mocks.recalculer
+      .mockResolvedValueOnce({ data: { soumis: 200, jobs: [], hors_portee: 0, reste: 5, suivant: 4242 } })
+      .mockResolvedValueOnce({ data: { soumis: 5, jobs: [], hors_portee: 0, reste: 0, suivant: null } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-mode_meteo')
+
+    fireEvent.click(screen.getByTestId('acal133-tout-recalculer'))
+
+    const message = await screen.findByTestId('calx69-message')
+    expect(message).toHaveTextContent('205 calepinages mis en file')
+    expect(message).not.toHaveTextContent('relancez « Tout recalculer »')
+    expect(mocks.recalculer).toHaveBeenCalledTimes(2)
+    expect(mocks.recalculer.mock.calls[1][0]).toEqual({ apres: 4242 })
   })
 
   it('sans le droit de gérer : le bouton n’est pas proposé', async () => {

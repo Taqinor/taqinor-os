@@ -29,7 +29,8 @@ logger = logging.getLogger(__name__)
 
 __all__ = ['KIND_CALEPINAGE', 'NATURE_BALAYAGE', 'NATURE_SIMULATION',
            'balayer_calepinage', 'calculer_calepinage', 'cle_resultat',
-           'cle_job', 'relancer_moteur_calepinage', 'resultat_du_job', 'simuler_calepinage']
+           'cle_job', 'recalculer_pose_calepinage', 'relancer_moteur_calepinage', 'resultat_du_job',
+           'simuler_calepinage']
 
 #: Type logique du job de fond (``BackgroundJob.kind``) — UN SEUL pour tout le
 #: module, y compris les soumissions multiples.
@@ -563,7 +564,6 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     UNE relance FORCÉE du moteur unique (``services.layout.relancer_le_moteur``), qui
     exécute la simulation de la pose (ADEV149) et écrit ``Calepinage.resultat`` ; le job
     publie la même charge que ``simuler_calepinage`` (``elements[0]`` + ``resultat``)."""
-    from core import cache as cache_tenant
     from core.models import BackgroundJob
 
     from .models import Calepinage
@@ -620,9 +620,17 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         champ, motif = echec_de_la_pose
         _publier_echec(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
-    # Lot 22 (simulation 534) — l'heure ne ment pas : rien de recalculé ⇒ ``deja_calcule`` et
-    # l'heure du calcul EXISTANT (sans durée, aucun calcul n'a eu lieu) ; recalculé ⇒ son heure
-    # et sa durée. Même contrat que ``simuler_calepinage`` sur une entrée inchangée.
+    _publier_succes(job, calepinage, nature, entete_avant, entete)
+    return {'statut': 'done', 'calepinage': calepinage.pk}
+
+
+def _publier_succes(job, calepinage, nature, entete_avant, entete):
+    """La charge d'un job fini (``elements[0]`` + ``resultat``, celle de ``simuler_calepinage``) ;
+    rend vrai quand la simulation rangée a CHANGÉ. Lot 22 (simulation 534) — l'heure ne ment pas :
+    rien de recalculé ⇒ ``deja_calcule`` et l'heure du calcul EXISTANT (sans durée) ; recalculé ⇒
+    son heure et sa durée."""
+    from core import cache as cache_tenant
+
     recalcule = bool(entete.get('hash_entree')) and (
         (entete.get('hash_entree'), entete.get('calcule_le'))
         != (entete_avant.get('hash_entree'), entete_avant.get('calcule_le')))
@@ -634,6 +642,58 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
               'resultat': resume}
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge, timeout=DUREE_CACHE_S)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
+    return recalcule
+
+
+@shared_task(name='calepinage.recalculer_pose', queue='bulk',
+             soft_time_limit=LIMITE_DOUCE_SIMULATION_S, time_limit=LIMITE_DURE_SIMULATION_S)
+def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
+                               nature=NATURE_SIMULATION):
+    """Lot 40 — « Tout recalculer » pour UN calepinage, dans la file ``bulk`` (déclarée sur la
+    tâche, la table ``CELERY_TASK_ROUTES`` vivant dans un fichier ≥ 2 000 lignes) : jamais devant
+    le « Simuler » d'un utilisateur (file ``default``). La POSE TELLE QUELLE est simulée avec SON
+    matériel par la porte du moteur unique (``pose_pour_moteur.simuler_pose``, sans matériel
+    imposé), sans relancer la conception : son contrôle du couple module / onduleur laissait
+    périmées, sans le dire, les simulations qu'il refusait. Une simulation rangée qui a CHANGÉ
+    part comme une pose enregistrée (``pose_enregistree`` : le chiffrage des brouillons, par
+    son chemin habituel). Même charge que ``simuler_calepinage`` ; un échec est publié nommé."""
+    from core.models import BackgroundJob
+
+    from .models import Calepinage
+    from .services.chaine_pertes import MeteoIndecise
+    from .services.layout import _emettre_pose_enregistree
+    from .services.pose_pour_moteur import simuler_pose
+    from .services.simulation import CLE_SIMULATION, SimulationRefusee
+
+    job = BackgroundJob.objects.filter(pk=job_id).first()
+    if job is None:
+        logger.info('calepinage.recalculer_pose : job #%s introuvable', job_id)
+        return {'statut': 'inconnu'}
+    calepinage = Calepinage.objects.filter(pk=calepinage_id, company=job.company).first()
+    if calepinage is None:
+        job.marquer_echec('Calepinage introuvable : la simulation est abandonnée.')
+        return {'statut': 'failed', 'motif': 'calepinage introuvable'}
+    motif = _livraison_de_trop(job)
+    if motif:
+        _publier_echec(job, calepinage, '', motif)
+        return {'statut': 'failed', 'motif': motif}
+    job.marquer_progression(5)
+    entete_avant = _entete_de_simulation(calepinage, CLE_SIMULATION)
+    try:
+        rendu = simuler_pose(calepinage)
+    except (SimulationRefusee, MeteoIndecise) as refus:  # jumeau de simuler_calepinage
+        champ, motif = refus.champ or 'simulation', refus.motif
+    except Exception as erreur:  # l'issue est publiée, pas avalée
+        logger.exception('calepinage.recalculer_pose : calepinage #%s en échec', calepinage_id)
+        champ, motif = _echec_inattendu(erreur)
+    else:
+        champ, motif = _premier_manquant(rendu['manquants']) if not rendu.get('complete') else ('', '')
+    if motif:
+        _publier_echec(job, calepinage, champ, motif)
+        return {'statut': 'failed', 'champ': champ, 'motif': motif}
+    if _publier_succes(job, calepinage, nature, entete_avant,
+                       _entete_de_simulation(calepinage, CLE_SIMULATION)):
+        _emettre_pose_enregistree(calepinage, calepinage.layout_hash or '')
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 

@@ -49,7 +49,7 @@
 - frontend/src/api/calepinageApi.js :: profilsTypes -> /api/django/calepinage/parametres/profils-types
     profils:inconnu
 - frontend/src/api/calepinageApi.js :: recalculerSimulations -> /api/django/calepinage/parametres/recalculer-simulations
-    hors_portee:nombre, jobs:inconnu, reste:inconnu, soumis:nombre
+    hors_portee:nombre, jobs:inconnu, reste:inconnu, soumis:nombre, suivant:inconnu
 - frontend/src/api/calepinageApi.js :: resultat -> /api/django/calepinage/moteur/resultat/<>
     detail:texte, elements:liste, job_id:inconnu, kind:inconnu, message_erreur:texte, progress_pct:inconnu, resultat:inconnu, statut:inconnu, variante:inconnu
 - frontend/src/api/calepinageApi.js :: suggestionPenteDisponible -> /api/django/calepinage/parametres/suggestion-pente
