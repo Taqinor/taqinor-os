@@ -1168,6 +1168,51 @@ class LivraisonsBorneesTest(TestCase):
         self.job.refresh_from_db()
         self.assertEqual(self.job.statut, 'done')
 
+    def test_acal1622_le_calcul_json_et_la_relance_ont_la_meme_borne(self):
+        """ACAL1622 — les jumeaux ``calculer_calepinage`` et
+        ``relancer_moteur_calepinage`` : 3e livraison d'un job « en cours »
+        ⇒ échec dit, rien relancé."""
+        from unittest import mock
+
+        from apps.calepinage import tasks
+
+        cas = (
+            ('apps.calepinage.moteur_service.calepinage_json',
+             tasks.calculer_calepinage, {'entree': {'repere': 'a'}}),
+            ('apps.calepinage.services.layout.relancer_le_moteur',
+             tasks.relancer_moteur_calepinage, {}),
+        )
+        for cible, tache, corps in cas:
+            with self.subTest(tache=tache.name):
+                from core.models import BackgroundJob
+
+                from apps.calepinage.tasks import KIND_CALEPINAGE
+
+                self.job = BackgroundJob.objects.create(
+                    company=self.societe, user=self.job.user,
+                    kind=KIND_CALEPINAGE,
+                    statut=BackgroundJob.STATUT_QUEUED)
+                with mock.patch(cible, side_effect=_ProcessusTue) as calcul:
+                    for _ in range(2):
+                        with self.assertRaises(_ProcessusTue):
+                            tache(job_id=self.job.pk,
+                                  company_id=self.societe.pk,
+                                  **({'calepinage_id': self.calepinage.pk}
+                                     if 'relancer' in tache.name else {}),
+                                  **corps)
+                    self.job.refresh_from_db()
+                    self.assertEqual(self.job.statut, 'running')
+                    issue = tache(
+                        job_id=self.job.pk, company_id=self.societe.pk,
+                        **({'calepinage_id': self.calepinage.pk}
+                           if 'relancer' in tache.name else {}), **corps)
+                self.assertEqual(calcul.call_count, 2)
+                self.assertEqual(issue['statut'], 'failed')
+                self.job.refresh_from_db()
+                self.assertEqual(self.job.statut, 'failed')
+                self.assertIn('interrompu par le serveur',
+                              self.job.message_erreur)
+
     def test_le_balayage_a_la_meme_borne(self):
         from unittest import mock
 
