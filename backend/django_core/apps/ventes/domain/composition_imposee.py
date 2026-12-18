@@ -471,11 +471,14 @@ def _refuser_marques_manquantes(lignes, imposition):
 
 
 def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
-                      alertes):
+                      alertes, juge_de_la_pose=None):
     """La composition À BLANC (sans écriture) de l'imposition : le couple
     panneau/onduleur et la fenêtre de la batterie sont jugés sur les produits
     RÉELLEMENT composés — jamais un remplacement silencieux. ADEV156 : le
-    couple est jugé au froid du site du lead (D-ACAL-80), comme le devis."""
+    couple est jugé au froid du site du lead (D-ACAL-80), comme le devis.
+    ACAL2095 — ``juge_de_la_pose(panneau_id, onduleur_id)`` (pose complète du
+    calepinage) rend les refus bloquants des chaînes RÉELLES de la pose : il
+    remplace alors le câblage supposé ; ``None`` ⇒ contrôle d'avant."""
     from apps.ventes.compatibilites import (
         STATUT_INCOMPATIBLE, avertissement_panneau_onduleur, froid_du_lead,
         verdict_panneau_onduleur)
@@ -507,6 +510,9 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
     batterie = par_role.get('batterie')
     if panneau is not None and onduleur is not None:
         verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid)
+        refus = juge_de_la_pose(panneau.pk, onduleur.pk) if juge_de_la_pose else None
+        if refus is not None:
+            verdict = {'statut': STATUT_INCOMPATIBLE if refus else '', 'raisons': refus}
         if verdict['statut'] == STATUT_INCOMPATIBLE:
             raise AutoDevisError(
                 avertissement_panneau_onduleur(panneau, onduleur, verdict)
@@ -536,7 +542,8 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
 
 
 def preparer_imposition(*, company, lead, imposes, scenario=None,
-                        target_kwc=None, user=None, hors_reseau=False):
+                        target_kwc=None, user=None, hors_reseau=False,
+                        juge_de_la_pose=None):
     """Résout et contrôle une composition imposée SANS rien écrire : rend
     ``(Imposition, alertes, phase du lead, hors réseau)``. Partagée par la
     création (:func:`build_devis_auto_impose`) et le dry-run
@@ -628,7 +635,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
         })
     _controle_a_blanc(company, lead=lead, imposition=imposition,
                       hors_reseau=hors_reseau, phase_lead=phase_lead,
-                      alertes=alertes)
+                      alertes=alertes, juge_de_la_pose=juge_de_la_pose)
     return imposition, alertes, phase_lead, hors_reseau
 
 

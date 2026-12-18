@@ -304,6 +304,33 @@ class PoseServieKwcTest(BaseApiCalepinage):
         self.assertEqual(pose['nb_panneaux'], 12)
         self.assertAlmostEqual(pose['kwc'], 12 * 710 / 1000)
 
+    def test_acal2095_le_couple_est_juge_sur_les_chaines_de_la_pose(self):
+        """ACAL2095 — ``refus_du_couple_sur_la_pose`` : aucun refus pour une pose dont les chaînes
+        tiennent dans l'onduleur ; le refus bloquant d'une chaîne hors plage ; ``None`` pour un
+        autre onduleur que celui de la pose (l'appelant garde son contrôle d'avant)."""
+        import copy
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import refus_du_couple_sur_la_pose
+
+        from .acal_livrables_helpers import MATERIEL, patch_materiel
+
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose 2095',
+                                               roof_layout=copy.deepcopy(calx5.LAYOUT), layout_hash='e' * 64)
+
+        def juger(onduleur_produit=2, **fiche):
+            materiel = dict(MATERIEL, produits={'module': 1, 'onduleur': 2},
+                            onduleur=dict(MATERIEL['onduleur'], **fiche))
+            with patch_materiel(), mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                              return_value=materiel):
+                return refus_du_couple_sur_la_pose(self.company, calepinage.pk, 1, onduleur_produit)
+
+        self.assertEqual(juger(), [])
+        self.assertIsNone(juger(onduleur_produit=7))
+        self.assertEqual(juger(v_max_abs=45.0), [  # un seul module dépasse déjà : aucune chaîne possible
+            'pose relue — par grand froid, la tension des panneaux (53,6 V) dépasse ce que cet onduleur '
+            'supporte (45,0 V)'])
+
 
 class MemeResultatParLesDeuxCheminsTest(TestCase):
     """ACAL2019 — l'enregistrement (file du moteur) et le bouton rendent le même résultat."""
