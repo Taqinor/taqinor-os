@@ -329,6 +329,7 @@ const calepinageApi = {
     // n'est écrasé. Sans empreinte connue : l'ETag vide (ACAL316 — l'en-tête est obligatoire).
     // T4-U4-027 — `config` (ex. `{ suppressErrorToast: true }`) : l'écran qui dit lui-même le refus coupe le toast global.
     enregistrerLayoutCalepinageConditionnel: (id, corps, empreinte, config = {}) => api.post( // ACAL
+      // parametres-requete: (aucun — `config` est la config axios : délai, toast coupé ; jamais des paramètres de requête)
       `${pivot(id)}layout/`, corps, { ...jetonIfMatch(empreinte), ...config }),
     // ACAL23 — l'écriture d'UNE section (`{cle, valeur | zone_id + champs, base_empreinte}`).
     enregistrerSectionLayout: (id, corps) => api.post(`${pivot(id)}layout/section/`, corps), // ACAL
