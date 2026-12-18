@@ -891,8 +891,14 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     const groupe = lignes.filter((l) => l.getAttribute('data-code') === 'divers')
     expect(groupe).toHaveLength(1)
     expect(groupe[0].querySelector('.cal-resinc-nom')).toHaveTextContent('À vérifier : 9 valeurs supposées par le calcul')
-    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(DIVERS_41.map(([message]) => message))
+    // R41-17 — deux phrases servies identiques (autre cible) : UNE ligne « × 2 », jamais deux fois le même texte.
+    const uniques = [...new Set(DIVERS_41.map(([message]) => message))]
+    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(uniques)
+    expect(uniques).toHaveLength(7)
+    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').filter((n) => n.parentElement.textContent.endsWith(' × 2'))).toHaveLength(2)
+    const noms = within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => a.getAttribute('aria-label'))
+    expect(new Set(noms).size).toBe(9)
     expect(within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
-      .toEqual(DIVERS_41.map(([, onglet]) => `Renseigner → ${onglet === 'reglages' ? '/calepinage/reglages' : `/calepinage/5?onglet=${onglet}`}`))
+      .toEqual(uniques.flatMap((u) => DIVERS_41.filter(([message]) => message === u)).map(([, onglet]) => `Renseigner → ${onglet === 'reglages' ? '/calepinage/reglages' : `/calepinage/5?onglet=${onglet}`}`))
   })
 })

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { destinationManque, estOnduleurNonDesigne, lienEtape } from './lienManque'
 import { manqueClair } from './nomsPertes'
+import { ongletParCle } from '../atelier/onglets'
 import { CeQuiEstSur } from './ResultatIncomplet'
 import { BoutonCalculer } from './PanneauProduction'
 
@@ -51,6 +52,27 @@ function regrouperLesSupposees(manque) {
   })
 }
 
+/* R41-17 — le nom accessible d'un lien dit où il mène : l'écran cible (table des onglets, ou « Réglages de la société »)
+   puis la phrase servie de CETTE valeur ; jamais le nom d'un champ technique. Le texte visible reste le mot du bouton. */
+function nomDuLien(libelle, m) {
+  const onglet = m?.cible?.onglet
+  const ou = onglet === 'reglages' ? 'Réglages de la société' : ongletParCle(onglet)?.libelle
+  return [libelle, ou, m?.message].filter(Boolean).join(' : ')
+}
+
+/* Phrases servies identiques : UNE ligne, la somme des `nombre` ; chaque cible garde son lien. */
+function regrouperLesPhrases(membres) {
+  const parPhrase = new Map()
+  for (const x of membres) {
+    const cle = x.message || ''
+    const g = parPhrase.get(cle) ?? { message: cle, nombre: 0, cibles: [] }
+    g.nombre += nombreDe(x)
+    g.cibles.push(x)
+    parPhrase.set(cle, g)
+  }
+  return [...parPhrase.values()]
+}
+
 function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
   const { titre, ligne, technique } = manqueClair(membres
     ? { code: m.code, nombre: membres.reduce((s, x) => s + nombreDe(x), 0) } : m)
@@ -67,22 +89,27 @@ function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
         <span className="cal-resinc-nom" title={technique || undefined}>{titre}</span>
         {ligne && <span className="cal-resinc-raison">{ligne}</span>}
         {technique && deplie && <span className="cal-resinc-raison" data-testid="cal-avant-servi">{technique}</span>}
-        {membres && deplie && membres.map((x, j) => {
-          const cible = destination(calepinageId, x)
-          return (
-            // Deux phrases servies peuvent être identiques (autre cible) : la clé garde le rang.
-            <span key={`${x.cible?.onglet}-${j}`} className="flex items-center gap-3">
-
-              <span className="cal-resinc-texte">
-                <span className="cal-resinc-raison">
-                  <span data-testid="cal-avant-servi">{x.message}</span>
-                  {nombreDe(x) > 1 && ` (${nombreDe(x)} fois)`}
-                </span>
+        {membres && deplie && regrouperLesPhrases(membres).map((g) => (
+          // Une phrase servie, UNE ligne (« × n » quand le serveur en envoie plusieurs identiques) ; un lien par cible.
+          <span key={g.message} className="flex items-center gap-3">
+            <span className="cal-resinc-texte">
+              <span className="cal-resinc-raison">
+                <span data-testid="cal-avant-servi">{g.message}</span>
+                {g.nombre > 1 && ` × ${g.nombre}`}
               </span>
-              {cible.to && lien(cible)}
             </span>
-          )
-        })}
+            {g.cibles.map((x, j) => {
+              const cible = destination(calepinageId, x)
+              if (!cible.to) return null
+              return (
+                <Link key={`${x.cible?.onglet}-${x.cible?.champ}-${j}`} to={cible.to} state={cible.state}
+                  className="cal-resinc-bouton" data-testid="cal-avant-renseigner" aria-label={nomDuLien(cible.libelle, x)}>
+                  {cible.libelle}
+                </Link>
+              )
+            })}
+          </span>
+        ))}
       </span>
       {!(membres && deplie) && lien(vers)}
     </li>
