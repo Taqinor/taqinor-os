@@ -614,6 +614,8 @@ export default function EtapeResultats({
     ? tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception) : null
   const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye
     && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
+  // D-ACAL-275 — un devis lié encore en BROUILLON n'annonce rien, quelle que soit la taille ou la complétude du résultat.
+  const brouillonLie = data?.conception?.devis_lie?.statut === 'brouillon' && !data.conception.devis_envoye
 
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
   const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
@@ -648,7 +650,7 @@ export default function EtapeResultats({
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
-      {!uniqueChiffre && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
+      {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}

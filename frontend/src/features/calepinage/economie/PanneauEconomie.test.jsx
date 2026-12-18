@@ -188,6 +188,12 @@ describe('PanneauEconomie (CALX289)', () => {
 
     const tableau = screen.getAllByTestId('calx289-flux-ligne')[0].closest('table')
     expect(tableau.querySelector('thead [data-grandeur="economie.flux"]')).not.toBeNull()
+    // ACAL875 C5 — le « ? » explique, il ne chiffre pas : la bulle de l'horizon puis celle du flux ne portent aucun montant
+    // (l'argent reste celui que `apps/ventes` sert dans le tableau).
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/MAD|DH\b|dirham|€|\$/i)
+    fireEvent.click(tableau.querySelector('thead [data-grandeur="economie.flux"]'))
+    const bulleFlux = (await screen.findByText(/Les montants viennent du devis/)).closest('[role="dialog"]')
+    expect(bulleFlux.textContent).not.toMatch(/MAD|DH\b|dirham|€|\$|\d/i)
   })
 
   it("ACAL448 : le graphique du flux se trace ; une valeur null est un trou ; flux vide = aucun graphique", async () => {

@@ -189,3 +189,25 @@ describe('calepinageApi — lectures de l’ouverture d’Expert qui expirent (A
     expect(signalerErreurRequete.mock.calls[0][0].config.url).toMatch(new RegExp(`${route}$`))
   })
 })
+
+/* ACAL767 — le DERNIER maillon, sur le VRAI client : la lecture automatique de la série horaire (`exportCsv` avec
+   `{ suppressErrorToast: true }`, comme `TapisHoraire` la passe) refusée en 409 ou 400 ne lève AUCUN toast global ; la même
+   lecture sans l'option (l'export demandé par un clic) garde le sien (témoin). */
+describe('calepinageApi — série horaire refusée à la lecture automatique (ACAL767)', () => {
+  const refuserSerie = async (status, options) => {
+    axios.defaults.adapter = (config) => Promise.reject(new axios.AxiosError(
+      'Request failed', 'ERR_BAD_REQUEST', config, null,
+      { status, data: { detail: 'Simulation périmée.' }, headers: {}, config }))
+    vi.resetModules()
+    const { default: calepinageApi } = await import('./calepinageApi')
+    const { toastError } = await import('../lib/toast')
+    await expect(calepinageApi.calepinages.exportCsv(1, 'horaire', undefined, options))
+      .rejects.toMatchObject({ response: { status } })
+    return toastError
+  }
+
+  it.each([409, 400])('ACAL767 — refus %i de la lecture automatique : aucun toast ; sans l’option, le toast paraît', async (status) => {
+    expect(await refuserSerie(status, { suppressErrorToast: true })).not.toHaveBeenCalled()
+    expect(await refuserSerie(status, undefined)).toHaveBeenCalledTimes(1)
+  })
+})
