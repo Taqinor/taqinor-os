@@ -18,10 +18,12 @@ Run :
 """
 from __future__ import annotations
 
+import json
+import pathlib
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -35,6 +37,9 @@ from core.models import BackgroundJob
 URL = '/api/django/calepinage/parametres/recalculer-simulations/'
 SIMULE = {'simulation': {'hash_entree': 'a' * 64,
                          'calcule_le': '2026-10-01T10:00:00Z'}}
+
+CONTRAT_SIMULATION = (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                      / 'calepinage_simulation.json')
 
 
 class RecalculerToutTest(TestCase):
@@ -489,3 +494,42 @@ class RecalculerLaPoseTelleQuelleTest(TestCase):
         self.assertEqual(job.statut, BackgroundJob.STATUT_FAILED)
         self.assertEqual(job.message_erreur, 'Aucun onduleur désigné.')
         emission.assert_not_called()
+
+
+class ConceptionRefuseeDiteTest(SimpleTestCase):
+    """Lot 41 — « Simuler » : la simulation de la pose a réussi et la conception est refusée ; le job
+    reste « terminé » et porte ``conception_refusee`` (``{champ, motif}``), ``null`` sinon."""
+
+    def _publie(self, relance):
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+
+        entete = {'hash_entree': 'h', 'calcule_le': '2026-12-18T10:00:00Z', 'duree_s': 2.5}
+        job = mock.Mock(pk=3, company_id=1)
+        with mock.patch('core.cache.set') as rangee:
+            tasks._publier_succes(job, SimpleNamespace(pk=9), tasks.NATURE_SIMULATION, {}, entete,
+                                  conception_refusee=tasks._refus_du_moteur(relance))
+        job.marquer_termine.assert_called_once()  # jamais un échec : la simulation est faite
+        charge = rangee.call_args.args[2]
+        self.assertEqual(charge['elements'][0]['statut'], 'done')
+        return charge['resultat']['conception_refusee']
+
+    def test_le_refus_de_la_conception_est_porte_par_le_job_termine(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+
+        refus = {'code': 'refus_moteur', 'champ': 'panneau_produit_id', 'message': 'Couple INCOMPATIBLE.'}
+        attendu = {'champ': 'panneau_produit_id', 'motif': tasks.MOTIF_RELANCE_REFUSEE % 'Couple INCOMPATIBLE.'}
+        calcule = SimpleNamespace(conception=None, resultat=SimpleNamespace(refus=refus))
+        self.assertEqual(self._publie(calcule), attendu)
+        rangee = SimpleNamespace(resultat=None, conception=SimpleNamespace(etat='refus', refus=refus))
+        self.assertEqual(self._publie(rangee), attendu)
+        complete = SimpleNamespace(resultat=SimpleNamespace(refus=None),
+                                   conception=SimpleNamespace(etat='complet', refus=None))
+        self.assertIsNone(self._publie(complete))
+        with open(CONTRAT_SIMULATION, encoding='utf-8') as fichier:
+            exemple = json.load(fichier)['exemple_termine_conception_refusee']
+        self.assertEqual(set(exemple['resultat']['conception_refusee']), set(attendu))
+        self.assertEqual(exemple['statut'], 'done')

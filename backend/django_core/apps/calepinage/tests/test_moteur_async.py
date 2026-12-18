@@ -412,8 +412,13 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
 
         self.calepinage.resultat = {}
         self.calepinage.save(update_fields=['resultat'])
-        job, _charge = self._cliquer_simuler()
+        job, charge = self._cliquer_simuler()
         self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        # Lot 41 — la pose est simulée, le moteur de cet essai refuse la conception : le job reste
+        # « terminé » et le DIT (clé du contrat ``exemple_termine_conception_refusee``).
+        self.assertEqual(charge['resultat']['conception_refusee'], {
+            'champ': 'conception',
+            'motif': "Le moteur n'a pas pu recalculer cette conception : Calcul du marché hors de cet essai."})
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], par_l_enregistrement)
         self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
