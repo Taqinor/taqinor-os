@@ -51,6 +51,8 @@ function EntreeVisite({ id }) {
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
   libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false,
+  // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
+  devisAJour = null,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -98,7 +100,24 @@ export default function BarreProjet({
       </label>
       <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'}
         onChange={(v) => onExpert(v === 'expert')} />
-      {onDevis && peutDevis && (
+      {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
+          le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
+      {onDevis && peutDevis && devisAJour && !occupe ? (
+        <div className="flex items-center gap-3 text-sm" data-testid="cal-devis-a-jour-haut">
+          <span className="cal-etat-ok" role="status">
+            <Icone nom="coche" taille={16} epaisseur={2.2} />
+            {devisAJour.reference ? `Devis à jour · ${devisAJour.reference}` : 'Devis à jour'}
+          </span>
+          <Link to={`/ventes/devis/${devisAJour.id}`} className="inline-flex min-h-11 items-center font-semibold underline"
+            data-testid="cal-ouvrir-devis-haut">
+            Ouvrir le devis
+          </Link>
+          <button type="button" className="inline-flex min-h-11 items-center text-muted-foreground underline"
+            onClick={() => { marquerClicDevisHaut(); onDevis() }} data-testid="cal-resynchroniser-devis-haut">
+            Resynchroniser le devis
+          </button>
+        </div>
+      ) : onDevis && peutDevis && (
         <BoutonMarine onClick={() => { marquerClicDevisHaut(); onDevis() }} className="cal-bouton-devis"
           data-testid="cal-generer-devis-haut" disabled={occupe} aria-busy={occupe || undefined}>
           {occupe ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation du devis…' : 'Génération du devis…') : libelleDevis}
