@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -372,6 +372,38 @@ describe('CalepinageList (CAL35)', () => {
     fireEvent.click(within(alerte).getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('2 projets')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  describe('ACAL1310 — les filtres vivent dans l’URL', () => {
+    const Sonde = () => <span data-testid="sonde-url">{useLocation().search}</span>
+    const rendreA = (url) => render(
+      <MemoryRouter initialEntries={[url]}><ThemeProvider><CalepinageList /><Sonde /></ThemeProvider></MemoryRouter>,
+    )
+
+    it('un lien `?statut=brouillon&q=toit` rend le même filtre : la requête le porte, la pastille est enfoncée', async () => {
+      rendreA('/calepinage?statut=brouillon&q=toit')
+      await waitFor(() => expect(derniersParams()).toEqual({ statut: 'brouillon', q: 'toit' }))
+      expect(screen.getByRole('button', { name: /^Brouillon/ })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Rechercher un calepinage')).toHaveValue('toit')
+    })
+
+    it('choisir une pastille écrit `?statut=` dans l’adresse ; « Tous » l’efface', async () => {
+      rendreA('/calepinage')
+      await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+      fireEvent.click(screen.getByRole('button', { name: /^Brouillon/ }))
+      await waitFor(() => expect(screen.getByTestId('sonde-url')).toHaveTextContent('?statut=brouillon'))
+      expect(derniersParams()).toEqual({ statut: 'brouillon' })
+      fireEvent.click(screen.getByRole('button', { name: /^Tous/ }))
+      await waitFor(() => expect(screen.getByTestId('sonde-url')).toHaveTextContent(/^$/))
+      expect(derniersParams()).toEqual({})
+    })
+
+    it('un filtre posé garde le tri de l’adresse', async () => {
+      rendreA('/calepinage?ordering=statut')
+      await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+      fireEvent.click(screen.getByRole('button', { name: /^Brouillon/ }))
+      await waitFor(() => expect(derniersParams()).toEqual({ ordering: 'statut', statut: 'brouillon' }))
+    })
   })
 
   // CALX32 — le sélecteur de tri, limité aux 4 champs de `ordering_fields`

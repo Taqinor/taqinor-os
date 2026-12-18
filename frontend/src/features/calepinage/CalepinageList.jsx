@@ -276,9 +276,23 @@ export function VignetteCalepinage({ calepinage, selection = null }) {
 
 export default function CalepinageList() {
   const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  const [statut, setStatut] = useState('')
-  const [depuis, setDepuis] = useState('')
+  // ACAL1310 — recherche, statut, date et responsable vivent dans l'URL (`?q=`, `?statut=`, `?depuis=`, `?responsable=`) :
+  // le retour arrière et un lien partagé rendent le même filtre. Lead, client et étiquettes (objets) restent locaux.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const q = searchParams.get('q') || ''
+  const statut = searchParams.get('statut') || ''
+  const depuis = searchParams.get('depuis') || ''
+  const responsable = searchParams.get('responsable') || ''
+  const poserParam = (cle, valeur, remplacer = false) => {
+    const suivants = new URLSearchParams(searchParams)
+    if (valeur) suivants.set(cle, valeur)
+    else suivants.delete(cle)
+    setSearchParams(suivants, { replace: remplacer })
+  }
+  const setQ = (v) => poserParam('q', v, true)
+  const setStatut = (v) => poserParam('statut', v)
+  const setDepuis = (v) => poserParam('depuis', v, true)
+  const setResponsable = (v) => poserParam('responsable', v)
   const [lead, setLead] = useState(null)
   const [client, setClient] = useState(null)
   const [page, setPage] = useState(1)
@@ -287,14 +301,12 @@ export default function CalepinageList() {
   // repliait déjà sous 768 px) ; un filtre avancé actif la garde ouverte (`filtresVisibles`).
   const [filtresOuverts, setFiltresOuverts] = useState(false)
   // CALX406 — l'identifiant du responsable filtré ('' = tous).
-  const [responsable, setResponsable] = useState('')
   // « Mes calepinages » : l'identifiant de la personne connectée (lu du magasin, jamais deviné).
   const contexteRedux = useContext(ReactReduxContext)
   const idMoi = contexteRedux?.store?.getState?.()?.auth?.user?.id
 
   // CALX32 — le tri vit dans l'URL (`?ordering=`), partageable et rechargeable
   // à l'identique — contrairement aux autres filtres ci-dessus (état local).
-  const [searchParams, setSearchParams] = useSearchParams()
   const ordering = searchParams.get('ordering') || ''
   const champTri = ordering.replace(/^-/, '')
   const decroissant = ordering.startsWith('-')
@@ -352,8 +364,10 @@ export default function CalepinageList() {
   }, [lignes])
 
   const reinitialiser = () => {
-    setQ(''); setStatut(''); setDepuis(''); setLead(null); setClient(null); setPage(1)
-    setEtiquettes([]); setResponsable('')
+    const suivants = new URLSearchParams(searchParams)
+    for (const cle of ['q', 'statut', 'depuis', 'responsable']) suivants.delete(cle)
+    setSearchParams(suivants)
+    setLead(null); setClient(null); setPage(1); setEtiquettes([])
   }
   const filtreActif = Boolean(q || statut || depuis || lead || client || etiquettes.length
     || responsable)
