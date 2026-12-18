@@ -118,7 +118,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
 
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel)
       .toHaveBeenCalledWith(String(CTX.calepinage.id), LAYOUT,
-        CTX.geometrie.empreinte_document, { suppressErrorToast: true })) // T4-U4-027 — l'écran dit lui-même les refus
+        CTX.geometrie.empreinte_document, { suppressErrorToast: true, silencieuxExpiration: true, timeout: 60000 })) // T4-U4-027, ACAL1905
     await waitFor(() => expect(calepinageApi.calepinages.envoyerImage)
       .toHaveBeenCalledTimes(1))
     expect(calepinageApi.calepinages.envoyerImage.mock.calls[0][0])
@@ -465,7 +465,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     expect(document.body.textContent.split(conflit.detail).length - 1).toBe(1)
     expect(banniere).not.toHaveTextContent('(onglet, autre navigateur)')
     // … aucun toast global en plus (l'écran gère le refus), et la barre dit le refus, jamais « Enregistré ».
-    expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mock.calls[0][3]).toEqual({ suppressErrorToast: true })
+    expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mock.calls[0][3]).toEqual({ suppressErrorToast: true, silencieuxExpiration: true, timeout: 60000 })
     expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent('Non enregistré : modifié ailleurs')
     expect(screen.queryByText(/Enregistré à/)).toBeNull()
     expect(screen.getByTestId('cal-document-modifie-recharger')).toHaveTextContent('Recharger')
