@@ -75,7 +75,7 @@
 .cal-res-heros .cal-gros, .cal-resinc-plafond .cal-gros { gap: 10px; }
 .cal-res-heros .cal-gros-u, .cal-resinc-plafond .cal-gros-u { font-size: 20px; color: var(--color-lune); }
 /* ACAL1302 (maquette v2) — les deux pastilles « Année basse … » et « Dans N ans … » au pied de la carte héros (28 px, 12 px). */
-.cal-res-heros-pastilles { margin-top: auto; padding-top: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cal-res-heros-pastilles { margin-top: auto; padding-top: 7px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .cal-res-pastille { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px;
   background: color-mix(in oklch, var(--color-azur-100) 12%, transparent); font-size: 12px; font-weight: 500; color: var(--color-azur-100); }
 .cal-res-pastille-point { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
