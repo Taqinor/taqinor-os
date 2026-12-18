@@ -17,7 +17,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 import calepinageApi from '../../../api/calepinageApi'
-import PanneauProduction from './PanneauProduction'
+import PanneauProduction, { BoutonCalculer } from './PanneauProduction'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
@@ -84,5 +84,26 @@ describe('Simulation terminée, conception refusée par le moteur (lot 41)', () 
     await waitFor(() => expect(calepinageApi.moteur.resultat).toHaveBeenCalledTimes(2))
     await screen.findByTestId('calx48-lancer-bouton')
     expect(screen.queryByTestId('cal-conception-refusee')).toBeNull()
+  })
+})
+
+/* R42 D2 (seconde passe) — étape Résultats, « Relancer la simulation » sur un résultat périmé : le moteur refuse la
+   conception et le job finit en ÉCHEC (champ du moteur). L'écran dit la MÊME alerte que l'onglet Production (ambre, lien
+   vers le matériel électrique), jamais le texte rouge d'une panne. */
+describe('Simulation périmée relancée, job en échec sur un refus de la conception (R42 D2)', () => {
+  it('la carte de l’étape Résultats rend l’alerte cal-conception-refusee avec son lien, aucun calx48-refus', async () => {
+    const motif = 'Le moteur n’a pas pu recalculer cette conception : Couple Panneau 710 Wc / Onduleur 5 kW incompatible.'
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 3, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce({
+      data: { job_id: 3, statut: 'failed', progress_pct: 100, resultat: null, message_erreur: motif,
+        elements: [{ statut: 'failed', champ: 'panneau_produit_id', motif }] },
+    })
+    render(<MemoryRouter><BoutonCalculer calepinageId={42} variante="carte" intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    const alerte = await screen.findByTestId('cal-conception-refusee')
+    expect(alerte).toHaveTextContent(motif)
+    expect(within(alerte).getByTestId('acal774-lien')).toHaveTextContent('Ouvrir le matériel électrique')
+    expect(within(alerte).getByTestId('acal774-lien').getAttribute('href')).toContain('onglet=materiel-electrique')
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
   })
 })

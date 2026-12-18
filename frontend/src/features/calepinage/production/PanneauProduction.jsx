@@ -29,7 +29,7 @@ import {
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import {
-  champOuRegler, conceptionRefuseeDuJob, publierConceptionRefusee, publierRefus, useConceptionRefusee,
+  champOuRegler, conceptionRefuseeDeLEchec, conceptionRefuseeDuJob, publierConceptionRefusee, publierRefus, useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
@@ -178,7 +178,10 @@ export function BoutonCalculer({
         // Le résultat est RELU du serveur (aucun calcul ni recopie ici).
         onTermine?.()
       } else {
-        setRefus(issue.refus)
+        // R42 D2 — un échec qui refuse la conception (simulation périmée) : la même alerte que le refus d'un job réussi.
+        const conception = conceptionRefuseeDeLEchec(issue.refus)
+        if (conception) publierConceptionRefusee(calepinageId, conception)
+        else setRefus(issue.refus)
       }
     },
     surInterruption: () => setRefus({ champ: '', motif: 'Le suivi du calcul de fond a été interrompu.' }),
