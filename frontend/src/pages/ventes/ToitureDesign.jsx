@@ -65,7 +65,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // CALX68 — brouillon LOCAL de l'atelier (mode calepinage) : minuterie/repli +
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { construireCle, creerGestionnaireBrouillon, effacerBrouillon, estPanneReseau, memoriserReprise } from '../../features/calepinage/brouillon'
-import { ecrireOuRelire } from '../../features/calepinage/delaiReseau'
+import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
 import { toastInfo } from '../../lib/toast'
@@ -114,7 +114,6 @@ function gesteDeVueCarte(e) {
   if (cible.closest('#rp9-compass, .maplibregl-ctrl')) return true
   return e.type === 'pointerdown' && e.button === 2
 }
-const SANS_TOAST = { suppressErrorToast: true }
 // T4-U4-027 — la phrase de l'écran quand le serveur n'en sert aucune (une seule phrase, en entier).
 const MESSAGE_DOCUMENT_MODIFIE = 'La conception a été modifiée ailleurs (onglet, autre navigateur) : rien n’est écrasé — rechargez avant d’enregistrer.'
 const MESSAGE_CATALOGUE_INDISPONIBLE = 'Catalogue des modules indisponible : rien n’est enregistré. « Réessayer » le relit sans perdre votre tracé.'
@@ -857,7 +856,7 @@ function AtelierToiture({
           ? await calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
           // ACAL1905 — réponse trop lente : l'écran RELIT l'empreinte du serveur (l'écriture a pu aboutir) avant de parler.
           : await ecrireOuRelire(() => calepinageApi.calepinages
-            .enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinteDocument, SANS_TOAST), calepinageId, empreinteDocument,
+            .enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinteDocument, ECRITURE_LENTE), calepinageId, empreinteDocument,
           (relu) => relu != null && empreinteSansVue(relu) === empreinteSansVue(layout)) // la NÔTRE, pas celle d'un autre onglet
         resultat = varianteId ? {} : (res?.data ?? {})
         heureReponse = res?.headers?.date || new Date().toISOString() // ACAL399
@@ -904,7 +903,7 @@ function AtelierToiture({
         // message du serveur tel quel plutôt qu'un « non enregistré » générique.
         const champ = data && typeof data === 'object' ? data.roof_layout : null
         setGenError(typeof champ === 'string' && champ.trim()
-          ? champ : httpMessage(code ?? 0, data))
+          ? champ : (estDelaiDepasse(err) ? MESSAGE_ENREGISTREMENT_EXPIRE : httpMessage(code ?? 0, data)))
         return false
       }
 
@@ -979,7 +978,7 @@ function AtelierToiture({
   const renvoyerApresPanne = useEffectEvent(async ({ layout, empreinte }) => {
     setRenvoiReseau(null)
     try {
-      const res = await calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, SANS_TOAST)
+      const res = await calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
       const nouvelle = res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
       gestionnaireBrouillonRef.current?.effacer()
