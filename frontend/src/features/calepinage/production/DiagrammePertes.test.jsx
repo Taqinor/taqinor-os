@@ -1013,11 +1013,12 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
      hors base : panneau sans Voc, sans coefficients de température ni tolérance, onduleur sans rendement. */
   const NORME_42 = "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
   const ELEC_42 = (code, message, onglet) => ({ ...ligne41(code, 'a_regler', message, onglet), etape: 'electrique' })
+  // R42-11 (reste a) — le Dossier électrique et la Terre servaient la phrase de norme vers deux onglets sans norme : UNE
+  // ligne `norme_absente` (`nombre` 2 = les deux contrôles), vers le choix de la norme des réglages de la société.
   const SERVI_42 = [
-    ELEC_42('verdict_electrique', NORME_42, 'verdict-electrique'),
+    { ...ELEC_42('norme_absente', NORME_42, 'reglages'), cible: { onglet: 'reglages', champ: 'norme' }, nombre: 2 },
     ELEC_42('fiche_panneau', 'Fiche du panneau incomplète : tension circuit ouvert — Voc (V)', 'materiel-electrique'),
     ELEC_42('fiche_panneau', 'Fiche du panneau incomplète : tension circuit ouvert — Voc (V), coefficient de température Voc (%/°C), coefficient de température Pmax (%/°C)', 'materiel-electrique'),
-    ELEC_42('terre_protections', NORME_42, 'decisions-electriques'),
     ligne41('acces_solaire_absent', 'info', "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).", 'production'),
     ligne41('fiche_panneau', 'info', 'Tension circuit ouvert — Voc (V) du panneau', 'materiel-electrique'),
     ligne41('coefficients_non_sources', 'info', 'températures habituelles supposées : celles du site ne sont pas connues', 'reglages'),
@@ -1049,5 +1050,8 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     expect(within(panneau[0]).getAllByRole('link').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
       .toEqual(['Compléter la fiche du panneau dans le catalogue → /stock'])
     expect(/Paramètres/.test(bloc.textContent) && /Catalogue/i.test(bloc.textContent)).toBe(false)
+    const norme = lignes.filter((l) => l.textContent.includes('Choisir la norme électrique'))
+    expect(norme).toHaveLength(1)
+    expect(within(norme[0]).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/calepinage/reglages#norme'])
   })
 })

@@ -176,12 +176,17 @@ def _valeurs_du_controle(c):
 
 
 def _lignes_des_controles(controles):
-    """ACAL1539 — une ligne ``manque`` par contrôle électrique à régler : le
-    MÊME compte que la pastille de « Prêt à envoyer ? ». Avec les ``[(code_fiche, nom)]`` qu'ils demandent.
+    """ACAL1539 — une ligne ``manque`` par PHRASE des contrôles électriques à régler, ``nombre`` = contrôles qui la
+    servent : le MÊME compte que la pastille de « Prêt à envoyer ? ». Avec les ``[(code_fiche, nom)]`` qu'ils demandent.
 
     Un contrôle qui ne demande que des valeurs de fiche prend le code de la (première) fiche et les nomme, fiche
-    par fiche, chacune une fois (même étape, même gravité, même compte)."""
-    lignes, demandees = [], []
+    par fiche, chacune une fois (même étape, même gravité, même compte).
+
+    R42-11 (reste a) — deux contrôles qui disent la même phrase font UNE ligne : la cible du premier, la pire gravité.
+    La phrase sans norme (``norme.MOTIF_SANS_NORME``, servie par le dossier, les câbles et la terre) se règle là
+    qu'elle nomme, le choix de la norme des réglages de la société (``MOTIFS``) : aucun onglet de l'atelier ne la
+    porte (``VerdictElectrique.jsx``)."""
+    lignes, demandees = {}, []
     for c in controles:
         if c['etat'] not in ('bloquant', 'a_regler'):
             continue
@@ -195,10 +200,18 @@ def _lignes_des_controles(controles):
             message = _capitale(' ; '.join('fiche %s incomplète : %s' % (_DE[fiche], ', '.join(noms))
                                            for fiche, noms in par_fiche.items()))
             demandees += valeurs
-        lignes.append({'code': code, 'message': message, 'etape': 'electrique',
-                       'cible': {'onglet': c['cible']['onglet'], 'champ': c['cible']['champ']},
-                       'gravite': c['etat'], 'nombre': 1})
-    return lignes, demandees
+        deja = lignes.get(message)
+        if deja:
+            deja['nombre'] += 1
+            deja['gravite'] = 'bloquant' if 'bloquant' in (deja['gravite'], c['etat']) else deja['gravite']
+            continue
+        cible = {'onglet': c['cible']['onglet'], 'champ': c['cible']['champ']}
+        motif, _etape, onglet, champ, _gravite = _classer(str(message))
+        if motif == 'norme_absente':
+            code, cible = motif, {'onglet': onglet, 'champ': champ}
+        lignes[message] = {'code': code, 'message': message, 'etape': 'electrique', 'cible': cible,
+                           'gravite': c['etat'], 'nombre': 1}
+    return list(lignes.values()), demandees
 
 
 def regrouper_manque(avertissements, controles_electriques=None, layout=None):

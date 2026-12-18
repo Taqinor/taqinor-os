@@ -101,7 +101,8 @@ class ManqueRegroupeTest(unittest.TestCase):
         régler de « Prêt à envoyer ? » (mutant : compter les motifs ⇒ échec)."""
         def controle(code, etat, onglet='schema'):
             return {'code': code, 'libelle': code, 'etat': etat,
-                    'valeur_texte': 'v', 'cause': 'c', 'geste': '',
+                    # R42-11 (reste a) — une phrase PAR contrôle : deux phrases identiques font une ligne.
+                    'valeur_texte': 'v', 'cause': 'cause de %s' % code, 'geste': '',
                     'cible': {'etape': 'electrique', 'onglet': onglet,
                               'champ': ''}, 'seuil_source': None}
         controles = [controle('verdict_electrique', 'a_regler',
@@ -447,6 +448,30 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
             'Tension circuit ouvert — Voc (V) du panneau', 'Coefficient de température Voc (%/°C) du panneau',
             'Coefficient de température Pmax (%/°C) du panneau'])
         self.assertNotIn('Stock →', ' '.join(m['message'] for m in manque))
+
+    def test_R42_11_la_phrase_de_norme_de_deux_controles_une_ligne_vers_le_choix_de_la_norme(self):
+        """R42-11 (reste a) — le Dossier électrique et la Terre servaient LA MÊME phrase (``norme.MOTIF_SANS_NORME``)
+        vers deux onglets dont aucun ne porte la norme (réglage société, ``ReglagesNorme.jsx`` ``id="norme"``) : UNE
+        ligne, la destination que nomme la phrase (``MOTIFS`` : réglages, champ ``norme``), ``nombre`` = contrôles
+        fondus (le compte de la pastille), la pire gravité, l'étape Électrique."""
+        from apps.calepinage.services.norme import MOTIF_SANS_NORME
+
+        norme = MOTIF_SANS_NORME % ''
+        cible = lambda onglet: {'etape': 'electrique', 'onglet': onglet, 'champ': ''}  # noqa: E731
+        controles = [
+            dict(self._controle('verdict_electrique', 'À compléter', cause=norme), cible=cible('verdict-electrique')),
+            dict(self._controle('chutes_tension', '1 point', cause='Tracez'), cible=cible('cheminement-cables')),
+            dict(self._controle('terre_protections', '1 point', cause=norme), cible=cible('decisions-electriques'),
+                 etat='bloquant')]
+        manque = regrouper_manque([norme], controles_electriques=controles)
+        ligne, = [m for m in manque if m['message'] == norme]
+        self.assertEqual(ligne, {'code': 'norme_absente', 'message': norme, 'etape': 'electrique',
+                                 'cible': {'onglet': 'reglages', 'champ': 'norme'}, 'gravite': 'bloquant',
+                                 'nombre': 2})
+        self.assertEqual(sum(m['nombre'] for m in manque if m['etape'] == 'electrique'), 3)
+        seul, = regrouper_manque([], controles_electriques=controles[2:])
+        self.assertEqual((seul['code'], seul['cible'], seul['nombre']),
+                         ('norme_absente', {'onglet': 'reglages', 'champ': 'norme'}, 1))
 
     def test_fiche_incomplete_du_controle_rejoint_la_fiche_et_nomme_ses_valeurs(self):
         controle = self._controle('materiel_designe', 'Fiche incomplète : tension à vide (Voc) du module',
