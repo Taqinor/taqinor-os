@@ -74,7 +74,7 @@ from ..serializers import (
     CalepinageLectureSerializer, CalepinageSerializer,
     CalepinageVarianteSerializer, FORME_DETAIL_CALEPINAGE, corps_obligatoire,
     MOTIF_ETAT_RAPIDE, REPONSE_REFUS_GENERER_DEVIS, etat_conception_du_calepinage,
-    forme_du_contrat, forme_reponse, surfaces_chiffrables,
+    forme_du_contrat, forme_reponse, pans_optimisables, surfaces_chiffrables,
 )
 # CAL52 — la sous-ressource « photos de site » vit dans SON fichier
 # (``views/photos.py``) : une base de plus, zéro logique ajoutée ici.
@@ -1701,7 +1701,7 @@ def detail_calepinage(calepinage, request=None):
         'etat_conception': etat_conception_du_calepinage(calepinage),
         'etat_conception_motif': (MOTIF_ETAT_RAPIDE if etat_conception_du_calepinage(calepinage) == 'rapide' else None),
         # ACAL915 — ce que « Générer le devis » additionne (toit + sol, D-ACAL-5).
-        'surfaces_chiffrables': surfaces_chiffrables(layout, devis_lie),
+        'surfaces_chiffrables': surfaces_chiffrables(layout, devis_lie), 'pans_optimisables': pans_optimisables(layout),
         'permissions': _permissions(calepinage, request,
                                     a_des_variantes=bool(variantes['total'])),
     }
