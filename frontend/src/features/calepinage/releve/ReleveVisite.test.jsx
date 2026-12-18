@@ -179,6 +179,26 @@ describe('ACAL2002 — « Terminer le relevé » est le bouton doré v2', () => 
   })
 })
 
+describe('ACAL1836 — les cibles tactiles du relevé font 44 px au moins', () => {
+  it('la poignée de la feuille et la zone de saisie des mesures sont déclarées à 44 px de haut', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/58-telephone.css'), 'utf8')
+    document.head.appendChild(style)
+    try {
+      rendre()
+      const poignee = await screen.findByTestId('releve-poignee')
+      expect(poignee).toHaveClass('cal-tel-poignee')
+      expect(getComputedStyle(poignee).height).toBe('44px')
+      const saisie = screen.getByTestId('releve-longueur')
+      expect(saisie.parentElement).toHaveClass('cal-tel-saisie')
+      expect(getComputedStyle(saisie).minHeight).toBe('44px')
+      expect(getComputedStyle(screen.getByTestId('releve-largeur')).minHeight).toBe('44px')
+    } finally { style.remove() }
+  })
+})
+
 describe('Relevé de visite — « mesurée » seulement depuis le capteur', () => {
   it('une pente tapée à la main (capteur absent) se dit « saisie à la main », jamais « mesurée »', async () => {
     rendre()
