@@ -228,12 +228,14 @@ export const SIMULATION_TOUJOURS_EN_COURS = 'La simulation de la pose n’est to
 const FENETRE_CLIC_HAUT_MS = 5000
 let clicDevisHaut = 0
 let origineAttente = 'bas'
+// eslint-disable-next-line react-refresh/only-export-components -- état de module partagé avec BarreProjet (R41-10), comme PHRASE_ATTENTE_SIMULATION
 export function marquerClicDevisHaut() {
   clicDevisHaut = Date.now()
   origineAttente = 'haut'
 }
 const lireAttenteDiteEnHaut = () => origineAttente === 'haut'
 /** Vrai quand l'attente en cours vient du bouton du HAUT : c'est lui qui la dit, le bas se tait. */
+// eslint-disable-next-line react-refresh/only-export-components -- état de module partagé avec BarreProjet (R41-10), comme PHRASE_ATTENTE_SIMULATION
 export function useAttenteDiteEnHaut() {
   return useSyncExternalStore(abonnerIssuesDevis, lireAttenteDiteEnHaut, () => false)
 }
