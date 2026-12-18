@@ -1,8 +1,11 @@
 """ACAL2062 — scripts/check_calepinage_refus_clairs.py (dépôt factice en tmp)."""
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -70,6 +73,38 @@ class RefusClairsTests(unittest.TestCase):
         cle = "services/plages.py::service::Plage_refusée_(E_PLAGE)."
         self.assertEqual(guard.verifier({cle}, {cle}), [])
         self.assertEqual(len(guard.verifier(set(), {cle})), 1)
+
+    def _main(self, root, base, argv):
+        sortie = io.StringIO()
+        lire = guard.analyser
+        with mock.patch.object(guard, "analyser", lambda: lire(root)), \
+                mock.patch.object(guard, "BASELINE", base), contextlib.redirect_stdout(sortie):
+            rc = guard.main(argv)
+        return rc, sortie.getvalue()
+
+    def test_main_dit_combien_de_sources_ont_ete_lues(self):
+        root = _repo({
+            "services/toit.py": "def f(v):\n    raise ValueError('Le toit est trop grand.')\n",
+            "views/toit.py": "def get(r):\n    return Response({'detail': 'ok'})\n",
+            "utils.py": "X = 1\n",
+        })
+        base = root / "allow.txt"
+        base.write_text("# passif\n", encoding="utf-8")
+        rc, sortie = self._main(root, base, [])
+        self.assertEqual(rc, 0, sortie)
+        self.assertIn("OK — 3 source(s) lue(s)", sortie)
+        self.assertIn("service 1", sortie)
+
+    def test_write_baseline_refuse_d_ajouter_une_dette(self):
+        cle = "services/plages.py::service::Plage_refusée_(E_PLAGE)."
+        root = _repo({"services/plages.py": "def f(v):\n    raise PlageInvalide('Plage refusée (E_PLAGE).')\n"})
+        base = root / "allow.txt"
+        base.write_text("# passif\n", encoding="utf-8")
+        rc, sortie = self._main(root, base, ["--write-baseline"])
+        self.assertEqual(rc, 1, sortie)
+        self.assertIn("REFUS", sortie)
+        self.assertIn(cle, sortie)
+        self.assertEqual(base.read_text(encoding="utf-8"), "# passif\n")  # le passif n'a pas grandi
 
 
 if __name__ == "__main__":
