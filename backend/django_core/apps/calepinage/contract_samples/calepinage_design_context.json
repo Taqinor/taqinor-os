@@ -20,7 +20,7 @@
         "statut": "brouillon",
         "client_nom": "M. Alaoui",
         "conception_franchissable": false,
-        "a_jour": true
+        "a_jour": false
       },
       "lead_supprime": false
     },
@@ -163,7 +163,7 @@
         "statut": "brouillon",
         "client_nom": "M. Alaoui",
         "conception_franchissable": false,
-        "a_jour": true
+        "a_jour": false
       },
       "lead_supprime": false
     },
@@ -496,7 +496,7 @@
         "statut": "brouillon",
         "client_nom": "M. Alaoui",
         "conception_franchissable": false,
-        "a_jour": true
+        "a_jour": false
       },
       "lead_supprime": false
     },
@@ -843,7 +843,7 @@
         "statut": "brouillon",
         "client_nom": "M. Alaoui",
         "conception_franchissable": false,
-        "a_jour": true
+        "a_jour": false
       },
       "lead_supprime": false
     },
@@ -971,7 +971,7 @@
         "statut": "envoye",
         "client_nom": "M. Alaoui",
         "conception_franchissable": false,
-        "a_jour": true
+        "a_jour": false
       },
       "lead_supprime": false
     },
@@ -1099,7 +1099,7 @@
         "statut": "accepte",
         "client_nom": "M. Alaoui",
         "conception_franchissable": false,
-        "a_jour": true
+        "a_jour": false
       },
       "lead_supprime": false
     },
@@ -1227,7 +1227,7 @@
         "statut": "envoye",
         "client_nom": "M. Alaoui",
         "conception_franchissable": false,
-        "a_jour": true
+        "a_jour": false
       },
       "lead_supprime": false
     },
