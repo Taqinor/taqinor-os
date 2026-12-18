@@ -194,7 +194,12 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         niveau_regles=REGLES_COURANTES, empreinte=empreinte_conception(entrees, imposes))
     designes, imposes = (imposes, None) if souple and entrees.marche == 'residentiel' else (None, imposes)
     pose = pose_reelle(company, calepinage_id, entrees.marche)
-    if pose is not None and pose['a_la_main'] and entrees.marche == 'residentiel':
+    # Décision du fondateur du 18/12/2026 (un seul chiffre partout) : une pose COMPLÈTE donne aussi
+    # la taille (son compte, son module), comme la pose ajustée à la main ; incomplète et non
+    # ajustée, la facture garde la main.
+    taille_de_la_pose = (pose is not None and entrees.marche == 'residentiel'
+                         and bool(pose['a_la_main'] or (pose['complete'] and pose.get('nb_panneaux'))))
+    if taille_de_la_pose:
         # ADEV150 : la pose souveraine — son compte et le module qu'elle porte (si catalogue) ;
         # relecture E6 (optionnel) : un module DÉSIGNÉ à la main passe devant celui de la pose.
         imposes = dict(imposes or {}, nb_panneaux=pose['nb_panneaux'],
@@ -226,8 +231,9 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
                         for option in options}
     from apps.ventes.conception.autre_option import ajouter_l_autre_option
     ajouter_l_autre_option(resultat, investissement, froid=froid, company=company)
-    V.dire_l_impose(resultat, 'calepinage' if souple or (pose or {}).get('a_la_main') else 'saisie',
-                    pose_a_la_main=bool((pose or {}).get('a_la_main')) and entrees.marche == 'residentiel')
+    a_la_main = taille_de_la_pose and bool(pose['a_la_main'])
+    V.dire_l_impose(resultat, 'calepinage' if souple or taille_de_la_pose else 'saisie',
+                    pose_a_la_main=a_la_main, pose_complete=taille_de_la_pose and not a_la_main)
     from apps.ventes.conception.consommation_imposee import dire
     dire(resultat, getattr(lead, '_consommation_imposee', None))
     return _sans_cles_interdites_partout(resultat)
