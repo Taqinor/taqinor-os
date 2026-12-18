@@ -2335,3 +2335,36 @@ class PosePourMoteurTest(TestCase):
             self.assertIs(pose_servie(self.societe, self.calepinage.pk)['a_la_main'], False)
         autre = Company.objects.create(nom='Autre 2018', slug='autre-2018')
         self.assertIsNone(pose_servie(autre, self.calepinage.pk))
+
+    def test_acal2018_la_facade_n_ecrit_rien_de_plus(self):
+        """ACAL2018 — « n'écrit rien d'autre » : ``pose_servie`` (complète ou non) et ``simuler_pose`` d'une pose
+        incomplète n'émettent aucune écriture SQL et laissent la ligne du calepinage identique."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import pose_servie, simuler_pose
+
+        from .acal_livrables_helpers import patch_materiel
+
+        def ecritures(requetes):
+            return [q['sql'] for q in requetes
+                    if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+
+        def ligne():
+            return Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+
+        avant = ligne()
+        with patch_materiel(), CaptureQueriesContext(connection) as complete:
+            self.assertTrue(pose_servie(self.societe, self.calepinage.pk)['complete'])
+        self.assertEqual(ecritures(complete.captured_queries), [])
+        self._poser(geometry=dict(LAYOUT['zones'][0]['geometry'], count=0))
+        incomplete_avant = ligne()
+        with patch_materiel(), mock.patch.object(service, 'simuler_calepinage') as simulation, \
+                CaptureQueriesContext(connection) as vide:
+            self.assertFalse(pose_servie(self.societe, self.calepinage.pk)['complete'])
+            self.assertFalse(simuler_pose(self.calepinage, materiel={'module': 1})['complete'])
+        simulation.assert_not_called()
+        self.assertEqual(ecritures(vide.captured_queries), [])
+        self.assertEqual(ligne(), incomplete_avant)
+        self.assertEqual(avant['resultat'], incomplete_avant['resultat'])
