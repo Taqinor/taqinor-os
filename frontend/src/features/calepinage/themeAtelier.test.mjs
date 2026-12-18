@@ -878,10 +878,6 @@ test('R41-7 : les boutons « − » et « + » de la carte batterie font au moin
   assert.ok(px(v['min-width']) >= 44, `largeur minimale : ${v['min-width']}`)
   assert.ok(px(v['min-height']) >= 44, `hauteur minimale : ${v['min-height']}`)
   assert.equal(v['justify-content'], 'center')
-  const jsx = readFileSync(new URL('./electrique/CarteBatterie.jsx', import.meta.url), 'utf8')
-  for (const etiquette of ['Une batterie de moins', 'Une batterie de plus']) {
-    assert.match(jsx, new RegExp(`className="cel-lien cel-pas" aria-label="${etiquette}"`), etiquette)
-  }
 })
 
 /* R41-5 — Documents à 1440 × 900 après un échec de génération : la colonne des cartes passait le bord droit. Le motif d'une

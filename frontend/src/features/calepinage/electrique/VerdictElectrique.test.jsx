@@ -1680,6 +1680,10 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       rendreEtape()
       const carte = await screen.findByTestId('cal-elec-batterie')
       expect(within(carte).getByTestId('cal-elec-batterie-packs')).toHaveTextContent('2 batteries')
+      // R41-7 — les deux pas portent la classe à cible de 44 px (largeur gardée par themeAtelier.test.mjs).
+      for (const nom of ['Une batterie de moins', 'Une batterie de plus']) {
+        expect(within(carte).getByRole('button', { name: nom })).toHaveClass('cel-pas')
+      }
       fireEvent.click(within(carte).getByRole('button', { name: 'Une batterie de plus' }))
       await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
         .toHaveBeenCalledWith(7, { batterie: { produit: 905, packs: 3, couplage: 'dc' } }))
