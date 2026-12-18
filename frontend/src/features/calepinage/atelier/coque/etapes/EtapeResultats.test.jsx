@@ -908,50 +908,6 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     expect(lignes.map((l) => within(l).getByTestId('cal-avant-renseigner')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual(['Renseigner → /calepinage/5?onglet=verdict-electrique', 'Désigner → /calepinage/5?onglet=verdict-electrique', 'Renseigner → /calepinage/5?onglet=cheminement-cables', 'Renseigner → /calepinage/5?onglet=decisions-electriques', 'Renseigner → /calepinage/5?onglet=production'])
   })
 
-  // R41-17 — au rejeu, le bloc déplié répétait un même texte et onze liens portaient le même libellé : chaque
-  // supposition dit SA phrase, chaque lien dit où il mène, et des phrases identiques font UNE ligne « × n ».
-  const DIVERS = (message, onglet, champ = '', nombre = 1) => ({ code: 'divers', message, etape: 'resultats', gravite: 'info', nombre, cible: { onglet, champ } })
-  const rendreSupposees = async (manque) => {
-    servir(JAMAIS())
-    render(<MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque }} /></MemoryRouter>)
-    fireEvent.click(await screen.findByRole('button', { name: 'Voir les valeurs' }))
-    return screen.getAllByTestId('cal-avant-ligne').find((l) => l.getAttribute('data-code') === 'divers')
-  }
-
-  it('R41-17 : chaque supposition dépliée a sa phrase et son lien nommé, tous distincts', async () => {
-    const ligne = await rendreSupposees([
-      DIVERS('tension du module : la fiche ne la donne pas, valeur de repli', 'materiel-electrique', 'tension_module'),
-      DIVERS('longueur de dossier (16 modules par chaîne) : repli assumé', 'verdict-electrique', 'longueur_chaine'),
-      DIVERS('La météo est au pas de 60 min', 'production'),
-      DIVERS('températures de référence supposées', 'reglages'),
-      DIVERS('albédo du site : valeur standard', 'production', 'albedo'),
-      DIVERS('rendement de l’onduleur : valeur du catalogue', 'materiel-electrique', 'rendement'),
-      DIVERS('pertes de câbles : repli', 'cheminement-cables'),
-    ])
-    const phrases = within(ligne).getAllByTestId('cal-avant-servi').map((n) => n.textContent.trim())
-    expect(phrases).toHaveLength(7)
-    expect(new Set(phrases).size).toBe(7)
-    const liens = within(ligne).getAllByRole('link')
-    expect(liens).toHaveLength(7)
-    const noms = liens.map((a) => a.getAttribute('aria-label') || a.textContent.trim())
-    expect(new Set(noms).size).toBe(7)
-    expect(noms.join(' ')).not.toMatch(/tension_module|longueur_chaine|materiel-electrique|_/)
-  })
-
-  it('R41-17 : des phrases servies identiques font UNE ligne « × n », leurs liens distincts restent accessibles', async () => {
-    const meme = 'La météo est au pas de 60 min'
-    const ligne = await rendreSupposees([
-      DIVERS(meme, 'production', '', 1), DIVERS(meme, 'reglages', '', 1), DIVERS(meme, 'materiel-electrique', '', 1),
-      DIVERS('albédo du site : valeur standard', 'production', 'albedo'),
-    ])
-    const phrases = within(ligne).getAllByTestId('cal-avant-servi')
-    expect(phrases).toHaveLength(2)
-    expect(phrases[0].parentElement.textContent.replace(/\s+/g, ' ').trim()).toBe('La météo est au pas de 60 min × 3')
-    const noms = within(ligne).getAllByRole('link').map((a) => a.getAttribute('aria-label') || a.textContent.trim())
-    expect(noms).toHaveLength(4)
-    expect(new Set(noms).size).toBe(4)
-  })
-
   it('aucun poste à renseigner : la liste le dit au lieu de rester vide', async () => {
     servir(JAMAIS())
     render(<MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque: [] }} /></MemoryRouter>)
