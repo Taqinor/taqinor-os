@@ -1,0 +1,278 @@
+// Rejeu ciblé du lot 38 corrigé : ACAL2091 (cadre « Remplir tout le toit ? », relecture en vol comprise),
+// ACAL1543 D4 (sélecteurs corrigés), ACAL2035 P1-1 (écart au devis ou son motif dans le rapport d'étude).
+// Pile LOCALE de revue (écran 5251, API 8041), jamais la production ; aucun envoi. Le statut « envoyé » d'un devis
+// est posé PAR LA BASE puis remis. Comptes lus dans comptes.txt à l'exécution (jamais écrits ici).
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { test, request } from '@playwright/test'
+
+const FRONT = 'http://127.0.0.1:5251'
+const API = 'http://127.0.0.1:8041'
+const COMPTES = 'C:/dev/taqinor-pile-revue/comptes.txt'
+const DOSSIER = 'C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu38b'
+const POSER = 'C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu38/poser.py'
+const PASSAGE = process.env.PASSAGE || '1'
+const SORTIE = `${DOSSIER}/resultats-${PASSAGE}.json`
+const E = {}
+const lignes = []
+const noter = (tache, scenario, attendu, vu, verdict, raison = '') => lignes.push({ tache, scenario, attendu, vu: String(vu), verdict, raison: String(raison) })
+function ecrire() {
+  const n = (v) => lignes.filter((l) => l.verdict === v).length
+  writeFileSync(SORTIE, JSON.stringify({ genere_le: new Date().toISOString(), passage: PASSAGE, etat: E, total: { PASS: n('PASS'), ECHEC: n('ECHEC'), NON_JOUE: n('NON_JOUE') }, lignes }, null, 1))
+}
+async function controle(tache, scenario, attendu, fn) {
+  try {
+    const r = await fn()
+    if (r.nonJoue) noter(tache, scenario, attendu, r.vu, 'NON_JOUE', r.raison || 'état non atteint')
+    else noter(tache, scenario, attendu, r.vu, r.ok ? 'PASS' : 'ECHEC', r.raison || '')
+  } catch (e) { noter(tache, scenario, attendu, 'exception', 'ECHEC', `exception (script ou sélecteur ?) : ${String(e.message).split('\n')[0]}`) }
+  ecrire()
+}
+const norm = (s) => String(s).replace(/[\s\u00a0\u202f]/g, '').replace(/[’‘]/g, "'")
+const nf = (v, d = 0) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
+function identifiants(compte) {
+  const l = readFileSync(COMPTES, 'utf8').split('\n').find((x) => x.startsWith(`${compte} `) || x.startsWith(`${compte}|`))
+  return { username: compte, password: l.split('|')[2].trim() }
+}
+const shell = (code) => execFileSync('docker', ['exec', '-i', 'l5t-django', 'python', 'manage.py', 'shell'], { input: code, encoding: 'utf8', maxBuffer: 1 << 26 }).trim()
+const lireJSON = (s) => JSON.parse(s.slice(s.lastIndexOf('JSON=') + 5))
+const json64 = (v) => Buffer.from(JSON.stringify(v), 'utf8').toString('base64')
+const poserClones = (ids = {}, neufs = ['A', 'B', 'V', 'R', 'P']) => lireJSON(shell(`import json,base64\nD=json.loads(base64.b64decode('${json64({ ids, neufs })}').decode('utf8'))\n${readFileSync(POSER, 'utf8')}`))
+const statutDevis = (id, statut = null) => lireJSON(shell(`import json\nfrom apps.ventes.models import Devis\n${statut ? `Devis._base_manager.filter(pk=${Number(id)}).update(statut='${statut}')\n` : ''}print('JSON='+json.dumps(Devis._base_manager.get(pk=${Number(id)}).statut))`))
+
+test('Lot 38 corrigé — ACAL2091, ACAL1543 D4, ACAL2035 P1-1', async ({ browser }) => {
+  test.setTimeout(3_000_000)
+  mkdirSync(DOSSIER, { recursive: true })
+  const cpt = identifiants('anon_admin')
+  const ouvrir = async (url, avant = null) => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', acceptDownloads: true })
+    await c.addInitScript(() => {
+      try { localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* privé */ }
+      window.open = () => null
+    })
+    const r = await c.request.post(`${FRONT}/api/django/token/`, { data: cpt })
+    if (r.status() !== 200) throw new Error(`connexion ${r.status()}`)
+    const page = await c.newPage()
+    page.on('dialog', (d) => d.dismiss().catch(() => {}))
+    if (avant) await avant(page)
+    await page.goto(`${FRONT}${url}`)
+    await page.waitForSelector('[data-testid="cal-rail-etapes"], [data-testid="cal-coque"]', { timeout: 90_000 }).catch(() => {})
+    return page
+  }
+  const fermer = (page) => page.context().close().catch(() => {})
+  const api = await request.newContext({ baseURL: API })
+  await api.post('/api/django/token/', { data: cpt })
+  const lire = async (chemin) => { const r = await api.get(`/api/django${chemin}`, { timeout: 120_000 }); return { code: r.status(), corps: await r.json().catch(() => null) } }
+  const simuler = async (id) => {
+    const r = await api.post(`/api/django/calepinage/calepinages/${id}/simuler/`, { data: { forcer: false } })
+    const j = await r.json().catch(() => ({}))
+    if (!j.job_id) return `sans job (${r.status()})`
+    for (const fin = Date.now() + 540_000; Date.now() < fin; await dormir(5000)) {
+      const s = (await lire(`/calepinage/moteur/resultat/${j.job_id}/`)).corps || {}
+      if (!['queued', 'running', 'en_cours', 'pending'].includes(s.statut)) return s.statut
+    }
+    return 'délai dépassé'
+  }
+  const genererApi = async (id) => {
+    const poster = async (data) => { const r = await api.post(`/api/django/calepinage/calepinages/${id}/generer-devis/`, { data, timeout: 180_000 }); return [r.status(), await r.json().catch(() => ({}))] }
+    let [c, g] = await poster({})
+    for (let k = 0; k < 12 && c === 409 && (JSON.stringify(g).includes('conception_en_cours') || g.code === 'simulation_en_cours'); k++) { await dormir(15_000); [c, g] = await poster({}) }
+    if (c === 409) [c, g] = await poster(g.code === 'devis_existant' && g.devis ? { rattacher_devis: g.devis, confirmer_taille: true } : { confirmer_taille: true })
+    return `${c} ${JSON.stringify(g).slice(0, 200)}`
+  }
+  const etape = async (page, cle) => {
+    const b = page.locator(`[data-testid="cal-etape-${cle}"]`).first()
+    await b.click().catch(async () => { await page.waitForTimeout(3000); await b.click({ timeout: 15_000 }) })
+    await page.waitForTimeout(2500)
+  }
+
+  try {
+    const clones = poserClones()
+    E.A = clones.A.id; E.V = clones.V.id; E.P = clones.P.id; E.clones = clones
+
+    // ════════ ACAL2091 — clone P neuf ════════
+    {
+      // nombre de panneaux = roof_layout.result.panels servi par l'API (la liste `modules` est le catalogue des modèles)
+      const lireRL = async (id = E.P) => {
+        // le nombre de panneaux posés se lit en base (roof_layout.result.panels), la réponse API ne le sert pas
+        const c = (await lire(`/calepinage/calepinages/${id}/`)).corps || {}
+        let b = { panneaux: null, demandes: '' }
+        try { b = lireJSON(shell(`import json\nfrom django.apps import apps\nM=[m for m in apps.get_app_config('calepinage').get_models() if any(f.name=='roof_layout' for f in m._meta.fields)][0]\nrl=M._base_manager.get(pk=${Number(id)}).roof_layout or {}\npn=(rl.get('result') or {}).get('panels')\nprint('JSON='+json.dumps({'panneaux': len(pn) if isinstance(pn,list) else pn, 'demandes': '/'.join(str(z.get('neededPanels')) for z in rl.get('zones') or [])}))`)) } catch (e) { b.demandes = `lecture base en échec ${String(e).slice(0, 80)}` }
+        return { hash: c.layout_hash ?? null, ...b }
+      }
+      const R = { mode: 'calcul', servies: 0, n: 0, actives: 0, retenir: false, retenue: null, journal: [] }
+      const installer = (p) => p.route(/\/cible-factures\/?(\?.*)?$/, async (route) => {
+        const k = ++R.n; const t = Date.now(); R.actives++
+        try {
+          const r = await route.fetch(); const corps = await r.json().catch(() => ({}))
+          if (R.mode === 'reel') { R.journal.push(`#${k} réelle (calcul_en_cours ${corps?.calcul_en_cours}, cible_factures ${corps?.cible_factures == null ? 'nulle' : 'servie'})`); R.servies++; return await route.fulfill({ response: r }).catch(() => {}) }
+          if (R.mode === 'servie') { R.journal.push(`#${k} servie (réelle calcul_en_cours ${corps?.calcul_en_cours} posée à false)`); R.servies++; return await route.fulfill({ response: r, json: { ...corps, calcul_en_cours: false } }).catch(() => {}) }
+          if (R.retenir && !R.retenue) {
+            R.journal.push(`#${k} retenue (en vol)`)
+            await new Promise((res) => { R.retenue = res })
+            R.journal.push(`#${k} relâchée après ${Date.now() - t} ms`)
+          } else R.journal.push(`#${k} « calcul en cours » (servi calcul_en_cours ${corps?.calcul_en_cours})`)
+          return await route.fulfill({ response: r, json: { ...corps, calcul_en_cours: true, cible_factures: null } }).catch(() => {})
+        } finally { R.actives-- }
+      })
+      const p = await ouvrir(`/calepinage/${E.P}`, installer)
+      await p.waitForTimeout(1500)
+      await etape(p, 'panneaux').catch(() => {})
+      const enCalcul = await p.waitForSelector('[data-zone="conception-en-calcul"], [data-zone="cible-en-calcul"]', { timeout: 15_000 }).then(() => true).catch(() => false)
+      const bouton = p.locator('[data-testid="cal-panneaux-option-max"]').first()
+      const cadre = p.getByRole('alertdialog').or(p.getByRole('dialog')).filter({ hasText: 'Remplir tout le toit ?' }).first()
+      const lireCadre = async () => {
+        const vu = await cadre.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)
+        const b1 = vu && await cadre.getByRole('button', { name: 'Remplir tout le toit maintenant' }).isVisible().catch(() => false)
+        const b2 = vu && await cadre.getByRole('button', { name: 'Attendre la taille conseillée' }).isVisible().catch(() => false)
+        return { vu, b1, b2 }
+      }
+      const avant = await lireRL()
+      E.P_avant = avant
+      await controle('ACAL2091', 'P-cadre-relecture', 'calcul en cours simulé, puis clic « Le plus de panneaux » PENDANT une relecture de cible-factures en vol (2e requête retenue sans réponse) ⇒ cadre « Remplir tout le toit ? » avec « Remplir tout le toit maintenant » et « Attendre la taille conseillée »', async () => {
+        R.retenir = true
+        const tEnVol = Date.now()
+        while (!R.retenue && Date.now() - tEnVol < 20_000) await p.waitForTimeout(200)
+        if (!R.retenue) return { ok: false, vu: `aucune relecture en vol en 20 s ; journal ${R.journal.join(' | ')}`, raison: 'relecture non déclenchée : défaut du script possible' }
+        const actif = await bouton.isEnabled().catch(() => false)
+        if (actif) await bouton.click()
+        const enVolAuClic = !!R.retenue && R.actives > 0
+        const c = await lireCadre()
+        const enVolApres = R.actives > 0
+        await p.screenshot({ path: `${DOSSIER}/ACAL2091-cadre-relecture-${PASSAGE}.png` })
+        return { ok: enCalcul && actif && enVolAuClic && enVolApres && c.vu && c.b1 && c.b2, vu: `« calcul en cours » à l’écran ${enCalcul} ; bouton actif ${actif} ; relecture en vol au clic ${enVolAuClic} et à la lecture du cadre ${enVolApres} ; cadre ${c.vu} ; boutons maintenant ${c.b1} / attendre ${c.b2} ; journal ${R.journal.join(' | ')}` }
+      })
+      await controle('ACAL2091', 'P-attendre', '« Attendre la taille conseillée » ne change pas la pose : layout_hash et nombre de panneaux relus à l’API identiques avant / après', async () => {
+        const b = cadre.getByRole('button', { name: 'Attendre la taille conseillée' })
+        if (!(await b.isVisible().catch(() => false))) return { nonJoue: true, vu: 'cadre absent', raison: 'dépend de P-cadre-relecture' }
+        await b.click(); await p.waitForTimeout(5000)
+        const apres = await lireRL()
+        const ferme = !(await cadre.isVisible().catch(() => false))
+        return { ok: apres.hash === avant.hash && apres.panneaux === avant.panneaux && ferme, vu: `avant hash ${avant.hash} panneaux ${avant.panneaux} ; après hash ${apres.hash} panneaux ${apres.panneaux} ; cadre fermé ${ferme}` }
+      })
+      if (R.retenue) { R.retenue(); await p.waitForTimeout(1500) }
+      await controle('ACAL2091', 'P-cadre', 'calcul en cours, AUCUNE relecture en vol : clic « Le plus de panneaux » ⇒ cadre avec ses deux boutons', async () => {
+        const t = Date.now()
+        while (Date.now() - t < 15_000) { if (R.actives === 0) { await p.waitForTimeout(300); if (R.actives === 0) break } await p.waitForTimeout(100) }
+        const libre = R.actives === 0
+        await bouton.click()
+        const c = await lireCadre()
+        await p.screenshot({ path: `${DOSSIER}/ACAL2091-cadre-${PASSAGE}.png` })
+        return { ok: libre && c.vu && c.b1 && c.b2, vu: `aucune requête en vol au clic ${libre} ; cadre ${c.vu} ; boutons maintenant ${c.b1} / attendre ${c.b2} ; requêtes cible-factures ${R.n}` }
+      })
+      await controle('ACAL2091', 'P-maintenant', '« Remplir tout le toit maintenant » remplit le toit : nombre de panneaux relu à l’API augmenté', async () => {
+        const b = cadre.getByRole('button', { name: 'Remplir tout le toit maintenant' })
+        if (!(await b.isVisible().catch(() => false))) return { nonJoue: true, vu: 'cadre absent', raison: 'dépend de P-cadre' }
+        const ecritures = []; p.on('request', (q) => { if (q.method() !== 'GET' && /calepinage/.test(q.url())) ecritures.push(`${q.method()} ${q.url().replace(/^https?:\/\/[^/]+/, '')}`) })
+        await b.click()
+        let apres = await lireRL(); let enregistre = 'non'
+        for (const fin = Date.now() + 30_000; apres.panneaux <= avant.panneaux && Date.now() < fin; apres = await lireRL()) await p.waitForTimeout(2000)
+        if (apres.panneaux <= avant.panneaux) {
+          const s = p.getByRole('button', { name: /^Enregistrer/ }).first()
+          if (await s.isVisible().catch(() => false)) { await s.click(); enregistre = 'oui'; await p.waitForTimeout(5000); apres = await lireRL() }
+        }
+        const ecran = await p.locator('[data-zone="pose-actuelle"]').innerText().catch(() => 'absente')
+        return { ok: avant.panneaux != null && apres.panneaux > avant.panneaux, vu: `avant ${avant.panneaux} panneaux (zones ${avant.demandes}, hash ${avant.hash}) ; après ${apres.panneaux} (zones ${apres.demandes}, hash ${apres.hash}) ; « Enregistrer » cliqué ${enregistre} ; écritures ${ecritures.join(', ') || 'aucune'} ; pose actuelle à l’écran « ${ecran.replace(/\s+/g, ' ')} »` }
+      })
+      await fermer(p)
+      // P-servie — clone P NEUF (« Le plus » jamais choisi), taille servie
+      E.P2 = poserClones(Object.fromEntries(Object.entries(E.clones).map(([k, v]) => [k, v.id])), ['P']).P.id
+      let reel = null
+      for (const fin = Date.now() + 180_000; Date.now() < fin; await dormir(10_000)) { reel = (await lire(`/calepinage/calepinages/${E.P2}/cible-factures/`)).corps; if (reel && reel.calcul_en_cours === false) break }
+      R.mode = reel?.calcul_en_cours === false ? 'reel' : 'servie'; R.n = 0; R.servies = 0
+      const avant2 = await lireRL(E.P2)
+      const p2 = await ouvrir(`/calepinage/${E.P2}`, installer)
+      await p2.waitForTimeout(1500)
+      await etape(p2, 'panneaux').catch(() => {})
+      // attendre que la première lecture de cible-factures soit SERVIE à l'écran (pas de clic pendant le premier chargement)
+      for (const fin = Date.now() + 30_000; (R.servies < 1 || R.actives > 0) && Date.now() < fin;) await p2.waitForTimeout(500)
+      await p2.waitForTimeout(1500)
+      await controle('ACAL2091', 'P-servie', 'taille servie (cible-factures calcul_en_cours false) : clic « Le plus de panneaux » sans cadre', async () => {
+        const fini = await p2.waitForFunction(() => !document.querySelector('[data-zone="conception-en-calcul"], [data-zone="cible-en-calcul"]'), null, { timeout: 30_000 }).then(() => true).catch(() => false)
+        const b = p2.locator('[data-testid="cal-panneaux-option-max"]').first()
+        const presseAvant = await b.getAttribute('aria-pressed').catch(() => null)
+        await b.click().catch(() => {})
+        const c2 = p2.getByRole('alertdialog').or(p2.getByRole('dialog')).filter({ hasText: 'Remplir tout le toit ?' }).first()
+        const vu = await c2.waitFor({ state: 'visible', timeout: 4000 }).then(() => true).catch(() => false)
+        const presse = await b.getAttribute('aria-pressed').catch(() => null)
+        await p2.screenshot({ path: `${DOSSIER}/ACAL2091-servie-${PASSAGE}.png` })
+        return { ok: fini && !vu && presseAvant !== 'true', vu: `clone ${E.P2} (${avant2.panneaux} panneaux, zones ${avant2.demandes}) ; mode ${R.mode} (réponse réelle après attente : calcul_en_cours ${reel?.calcul_en_cours}) ; « calcul en cours » absent ${fini} ; « Le plus » pressé avant ${presseAvant} après ${presse} ; cadre après clic ${vu} ; journal ${R.journal.slice(-3).join(' | ')}` }
+      })
+      await fermer(p2)
+    }
+
+    // ════════ ACAL1543 D4 — clone V neuf : « Générer le devis » à l'écran, puis étape Électrique ════════
+    {
+      E.V_simulation = await simuler(E.V)
+      const page = await ouvrir(`/calepinage/${E.V}?onglet=documents`)
+      await page.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 30_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      const attendre = () => page.waitForResponse((r) => /\/generer-devis\/?$/.test(r.url()) && r.request().method() === 'POST', { timeout: 120_000 }).catch((e) => e)
+      let a = attendre(); await page.locator('[data-testid="cal-generer-devis"]').first().click({ timeout: 15_000 }).catch(() => {})
+      let r = await a; E.V_reponses = [r instanceof Error ? 'aucune réponse' : r.status()]
+      if (!(r instanceof Error) && r.status() === 409) {
+        const conf = page.locator('[data-testid="cal-devis-confirmation-taille"]')
+        await page.waitForTimeout(1500)
+        if (await conf.isVisible().catch(() => false)) { a = attendre(); await conf.getByRole('button', { name: 'Confirmer et générer' }).click(); r = await a; E.V_reponses.push(r instanceof Error ? 'aucune réponse' : r.status()) }
+      }
+      E.V_devis = (await lire(`/calepinage/calepinages/${E.V}/`)).corps?.devis ?? null
+      await etape(page, 'electrique')
+      await page.waitForSelector('[data-testid="cal-pret-a-envoyer"] .cel-pret-carte', { timeout: 30_000 }).catch(() => {})
+      await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 60_000 }).catch(() => {})
+      await page.waitForTimeout(2000)
+      await page.screenshot({ path: `${DOSSIER}/D4-electrique-apres-devis-${PASSAGE}.png` })
+      await controle('ACAL1543', 'D4', 'Électrique après « Générer le devis » (même page) : [data-testid="cal-pret-a-envoyer"] .cel-pret-carte hauteur > 100 ; chaque .cel-pret-ligne hauteur > 0 ; exactement un [data-recommande="oui"]', async () => {
+        if (!E.V_devis) return { nonJoue: true, vu: `aucun devis lié après le clic (réponses ${JSON.stringify(E.V_reponses)})`, raison: 'dépend de « Générer le devis »' }
+        const o = await page.evaluate(() => {
+          // l'enveloppe cal-pret-a-envoyer a une boîte nulle (display: contents) : on mesure sa carte .cel-pret-carte
+          const s = [...document.querySelectorAll('[data-testid="cal-pret-a-envoyer"]')].find((e) => [...e.querySelectorAll('.cel-pret-carte')].some((c) => c.getBoundingClientRect().width > 0))
+          if (!s) return null
+          const carte = [...s.querySelectorAll('.cel-pret-carte')].find((c) => c.getBoundingClientRect().width > 0)
+          const lg = [...s.querySelectorAll('.cel-pret-ligne')].map((l) => Math.round(l.getBoundingClientRect().height))
+          const rec = [...s.querySelectorAll('[data-recommande="oui"]')]
+          const t = document.createElement('span'); t.style.background = 'var(--cal-marine)'; s.appendChild(t); const marine = getComputedStyle(t).backgroundColor; t.remove()
+          return { h: carte ? Math.round(carte.getBoundingClientRect().height) : null, lg, rec: rec.length, recTexte: rec.map((e) => e.innerText.trim()).join(' ; '), fond: rec[0] ? getComputedStyle(rec[0]).backgroundColor : null, marine, etape: document.querySelector('[data-testid="cal-coque"]')?.getAttribute('data-etape') }
+        })
+        if (!o) return { ok: false, vu: 'aucune .cel-pret-carte visible sous cal-pret-a-envoyer' }
+        return { ok: o.h > 100 && o.lg.length > 0 && o.lg.every((h) => h > 0) && o.rec === 1, vu: `devis ${JSON.stringify(E.V_devis)} (réponses ${JSON.stringify(E.V_reponses)}) ; étape ${o.etape} ; carte hauteur ${o.h} ; lignes ${o.lg.join(', ')} ; recommandés ${o.rec} « ${o.recTexte} » fond ${o.fond} (--cal-marine ${o.marine})` }
+      })
+      await fermer(page)
+    }
+
+    // ════════ ACAL2035 P1-1 — clone A neuf : simulé, devis généré, posé « envoyé » par la base, remis ensuite ════════
+    {
+      E.A_simulation = await simuler(E.A)
+      E.A_generer = await genererApi(E.A)
+      const cal = (await lire(`/calepinage/calepinages/${E.A}/`)).corps
+      const devis = cal?.devis?.id ?? cal?.devis ?? null
+      if (!devis) noter('ACAL2035', 'P1-1', 'rapport d’étude, devis lié envoyé', E.A_generer, 'NON_JOUE', 'aucun devis lié à A')
+      else {
+        const statutAvant = statutDevis(devis)
+        try {
+          E.A_statut_pose = statutDevis(devis, 'envoye')
+          await controle('ACAL2035', 'P1-1', 'devis lié « envoyé » : ecart_devis nul ⇒ le texte de ecart_devis_motif servi se lit dans le PDF du rapport d’étude ; non nul ⇒ « Production retenue par le devis » et les deux chiffres (devis et p50)', async () => {
+            const res = (await lire(`/calepinage/calepinages/${E.A}/resultat/`)).corps || {}
+            const docs = (await lire(`/calepinage/calepinages/${E.A}/documents/`)).corps
+            const rap = (docs?.documents || []).find((d) => d.code === 'rapport_etude')
+            if (!rap?.disponible) return { nonJoue: true, vu: `rapport_etude indisponible : « ${rap?.motif_indisponible} »` }
+            const r = await api.get(rap.endpoint, { timeout: 180_000 })
+            const chemin = `${DOSSIER}/P1-rapport-etude-${PASSAGE}.pdf`; writeFileSync(chemin, await r.body())
+            const t = execFileSync('pdftotext', ['-enc', 'UTF-8', chemin, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+            const ecart = res.ecart_devis ?? null; const motif = res.ecart_devis_motif ?? null
+            const p50 = res.production?.total?.p50_kwh ?? null; const pd = res.production_devis?.production_annuelle_kwh ?? null
+            const chiffre = (v) => v != null && (norm(t).includes(norm(nf(Math.round(v)))) || norm(t).includes(norm(nf(v, 1))) || norm(t).includes(norm(nf(v, 2))))
+            const ok = ecart == null ? !!motif && norm(t).includes(norm(motif)) : t.includes('Production retenue par le devis') && chiffre(pd) && chiffre(p50)
+            return { ok, vu: `HTTP ${r.status()} ; servi ecart_devis ${JSON.stringify(ecart)} ; ecart_devis_motif « ${motif} » ; p50 ${p50} ; production_devis ${JSON.stringify(res.production_devis ?? null)} ; PDF : motif lu ${!!motif && norm(t).includes(norm(motif))}, « Production retenue par le devis » ${t.includes('Production retenue par le devis')}, chiffre devis ${chiffre(pd)}, chiffre p50 ${chiffre(p50)} ; passages « devis » « ${(t.match(/.{0,80}[Dd]evis.{0,120}/g) || []).slice(0, 5).join(' ¦ ')} »` }
+          })
+        } finally {
+          E.A_statut_remis = statutDevis(devis, statutAvant)
+          noter('ETAT', 'P1-remise', `statut du devis ${devis} remis à « ${statutAvant} » (base, relu)`, E.A_statut_remis, E.A_statut_remis === statutAvant ? 'PASS' : 'ECHEC'); ecrire()
+        }
+      }
+    }
+  } finally {
+    ecrire()
+    await api.dispose()
+  }
+})
