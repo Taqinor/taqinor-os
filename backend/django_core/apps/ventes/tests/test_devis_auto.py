@@ -740,6 +740,73 @@ class PhaseSansRaccordementTest(TestCase):
         self.assertEqual(dites['suppose_triphase']['message'], avertissement_phase_supposee_triphasee())
 
 
+class OnduleurDeLaPoseCompleteTest(TestCase):
+    """ACAL2095 (reprise) — pose COMPLÈTE de 6 panneaux sous un hybride 5 kW désigné : la pose
+    donne le compte, l'hybride désigné sert l'option « avec batterie » (il n'est plus écarté
+    faute de scénario), et un autre onduleur composé est jugé sur les 6 panneaux réels."""
+
+    def setUp(self):
+        from apps.stock.models import FicheTechnique
+
+        self.company = make_company('lot41-pose-hybride')
+
+        def mk(nom, prix, **fiche):
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='PH-%s' % Produit.objects.count(),
+                                             prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=100)
+            if fiche:
+                FicheTechnique.objects.create(company=self.company, produit=produit, **fiche)
+            return produit
+        onduleur = dict(type_fiche='onduleur', ond_ac_kw=Decimal('5.00'), ond_phases=1, ond_n_mppt=2,
+                        ond_mppt_v_min=Decimal('125.0'), ond_mppt_v_max=Decimal('500.0'),
+                        ond_v_max_abs=Decimal('800.0'), ond_i_max_mppt_a=Decimal('26.0'))
+        self.panneau = mk('Panneau Canadien Solar 710W', '1400', type_fiche='module', pmax_wc=Decimal('710.00'),
+                          voc_v=Decimal('48.30'), vmp_v=Decimal('40.40'), isc_a=Decimal('18.59'),
+                          imp_a=Decimal('17.59'), temp_coeff_voc_pct_c=Decimal('-0.250'),
+                          temp_coeff_pmax_pct_c=Decimal('-0.290'))
+        # Le réseau 5 kW n'accepte pas l'Isc du 710 Wc (18,0 A publiés) : refusé quel que soit le compte.
+        self.reseau = mk('Onduleur réseau Huawei 5kW Monophasé', '14000', ond_isc_max_mppt_a=Decimal('18.0'),
+                         **onduleur)
+        self.hybride = mk('Onduleur hybride Deye 5kW Monophasé', '17000', ond_isc_max_mppt_a=Decimal('39.0'),
+                          ond_bat_v_min=Decimal('40.0'), ond_bat_v_max=Decimal('60.0'), **onduleur)
+        mk('Batterie Dyness 5 kWh', '14000', type_fiche='batterie', bat_kwh_nominal=Decimal('5.12'),
+           bat_kwh_usable=Decimal('4.6'), bat_dod_pct=Decimal('90.0'), bat_v_nominal=Decimal('51.2'),
+           bat_max_charge_kw=Decimal('3.84'))
+        self.lead = Lead.objects.create(company=self.company, nom='Pose', prenom='Lead', ville=VILLE_ANCRE,
+                                        raccordement='monophase', facture_hiver=Decimal('900'))
+
+    def _concevoir(self, designes):
+        """La conception du lead sur une pose complète de 6 panneaux câblée sous l'hybride."""
+        from unittest import mock
+
+        from apps.ventes.conception import moteur
+
+        pose = {'a_la_main': False, 'complete': True, 'nb_panneaux': 6, 'module_produit': self.panneau.pk}
+
+        def juge(_company, _calepinage_id, panneau_id, onduleur_id):  # la pose ne juge que SON onduleur
+            return [] if onduleur_id == self.hybride.pk else None
+        with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
+                mock.patch.object(moteur, '_base_de_la_pose'), \
+                mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
+                mock.patch('apps.ventes.conception.porte_calepinage.refus_du_couple_sur_la_pose', side_effect=juge):
+            return moteur.calculer_conception(self.lead, self.company, calepinage_id=1, imposes=designes,
+                                              souple=designes is not None)
+
+    def test_l_hybride_designe_de_la_pose_sert_l_option_avec_batterie(self):
+        resultat = self._concevoir({'onduleur_produit_id': self.hybride.pk})
+        self.assertIsNone(resultat.refus, resultat.refus)
+        self.assertEqual([s['message'] for s in resultat.suppositions if s['code'] == 'designation_ecartee'], [])
+        avec = resultat.valeurs['avec']
+        self.assertEqual(avec['nb_panneaux']['valeur'], 6)
+        self.assertEqual(avec['onduleur_produit']['valeur'], self.hybride.pk)
+
+    def test_un_autre_onduleur_est_juge_sur_les_panneaux_reels_de_la_pose(self):
+        resultat = self._concevoir(None)  # rien de désigné : le moteur compose le réseau 5 kW
+        self.assertEqual(resultat.etat, 'refus')
+        self.assertIn('nombre de panneaux de la pose, chaînes recalculées pour cet onduleur (6 panneaux',
+                      resultat.refus['message'])
+        self.assertNotIn('configuration supposée', resultat.refus['message'])
+
+
 class MarqueurCompositionImposeeTest(SimpleTestCase):
     """Revue B / C — le marqueur ``composition_imposee`` (sans base)."""
 
