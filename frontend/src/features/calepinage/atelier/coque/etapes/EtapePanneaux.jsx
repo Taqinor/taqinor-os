@@ -19,6 +19,7 @@ import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
+import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 
 /* ============================================================================
@@ -331,6 +332,16 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const cibleServie = cible?.panneaux
   const departEditable = Boolean(besoin?.editable)
   const permise = builderApi?.tailleAutoPermise
+  const { confirm } = useConfirmDialog()
+  // ACAL2091 (D-ACAL-277) — pendant le calcul de la taille conseillée, « Le plus de panneaux » DEMANDE avant de remplir
+  // le toit : remplir maintenant, ou attendre la taille (refuser ne touche pas à la pose, la taille auto reste possible).
+  const choisirLePlus = async () => {
+    if (max) { aLaMain.current = true; return }
+    // relecture en vol comprise (`tailleInconnue`, jamais `calculEnCours` qui retombe à faux pendant une relecture).
+    if (servi.facture.tailleInconnue && !(await confirm(CONFIRMATION_REMPLIR_LE_TOIT))) return
+    aLaMain.current = true
+    g.besoin(BESOIN_MAX)
+  }
   useEffect(() => {
     if (calculEnCours) calculVu.current = true
     if (!calculVu.current || aLaMain.current || lectureSeule || typeof permise !== 'function') return
@@ -453,7 +464,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         </p>
       )}
       <button type="button" className="cal-pan-option-pose" aria-pressed={max}
-        disabled={lectureSeule || !besoin} onClick={() => { aLaMain.current = true; if (!max) g.besoin(BESOIN_MAX) }} data-testid="cal-panneaux-option-max">
+        disabled={lectureSeule || !besoin} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {ligneMax && partMax?.motif && <span className="cal-pan-option-phrase" data-zone="part-omise">{partMax.motif}</span>}
@@ -466,6 +477,18 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       )}
     </section>
   )
+}
+
+/** ACAL2091 (D-ACAL-277) — le cadre « remplir tout le toit ? » pendant le calcul de la taille conseillée : les deux choix
+    dits en clair, jamais un chiffre inventé. */
+const CONFIRMATION_REMPLIR_LE_TOIT = {
+  title: 'Remplir tout le toit ?',
+  description: 'La taille conseillée pour ce lead est encore en calcul. « Remplir tout le toit maintenant » pose tous les '
+    + 'panneaux qui tiennent, sans attendre cette taille. « Attendre la taille conseillée » ne change rien à la pose : '
+    + 'la taille s’affichera sur la carte « Couvrir la facture » dès la fin du calcul.',
+  confirmLabel: 'Remplir tout le toit maintenant',
+  cancelLabel: 'Attendre la taille conseillée',
+  destructive: false,
 }
 
 /** T4-X7-012 (décision du 25/11 : « Add a button ») — retirer un panneau en Guidé, sans passer en Expert : le geste du

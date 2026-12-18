@@ -94,12 +94,17 @@ class PhaseDuLeadSurLeLayout(TestCase):
         self.n = 0
 
     def _lead(self, raccordement):
+        from apps.calepinage.tests.test_acal_cible_lead import ranger_conception
+
         self.n += 1
-        return Lead.objects.create(
+        lead = Lead.objects.create(
             company=self.company, nom='ACAL32', prenom='Lead%d' % self.n,
             email='acal32-%d@example.test' % self.n,
             raccordement=raccordement,
             taille_souhaitee_kwc=Decimal('5'))  # ACAL922 : lead dimensionné
+        # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
+        ranger_conception(lead=lead, nb=9)
+        return lead
 
     def _generer_module(self, lead):
         calepinage = Calepinage.objects.create(

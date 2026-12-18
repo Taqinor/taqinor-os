@@ -1,0 +1,877 @@
+// Pilote lot 37 — écrans Documents, Électrique / Schéma, page client, relevé, devis lié, réglages, liste, PDF.
+// Fiche : scratchpad/ecran-docs-elec-client/fiche.md (scénarios D1-D4, E1-E6, C1-C4, T1-T2, V1, R1, L1, P1).
+// Pile LOCALE de revue (écran 5251, API 8041), jamais la production ; aucun envoi : aucun clic sur « Envoyer le lien »
+// (WhatsApp), courriel ou « Accepter » ; le statut « envoyé » d'un devis est posé PAR LA BASE puis remis.
+// Comptes lus dans comptes.txt à l'exécution (jamais écrits ici). Un chiffre affiché est comparé à la valeur servie par
+// l'API lue au même moment. Chaque état est posé (API / base), relu, puis la page est ouverte dans un contexte NEUF.
+// Un lead neuf par calepinage d'essai (aucun autre calepinage sur ce lead : relu dans etat.json).
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { test, request } from '@playwright/test'
+
+const FRONT = 'http://127.0.0.1:5251'
+const API = 'http://127.0.0.1:8041'
+const COMPTES = 'C:/dev/taqinor-pile-revue/comptes.txt'
+const DOSSIER = 'C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu38'
+const SORTIE = process.env.DOCS_SORTIE || `${DOSSIER}/resultats.json`
+const ETAT = `${DOSSIER}/etat.json`
+const etatLu = (() => { try { return JSON.parse(readFileSync(ETAT, 'utf8')) } catch { return {} } })()
+const E = {}
+
+const lignes = []
+function noter(tache, scenario, attendu, vu, verdict, raison = '') {
+  lignes.push({ tache, scenario, attendu, vu: String(vu), verdict, raison: String(raison) })
+}
+function ecrire() {
+  const n = (v) => lignes.filter((l) => l.verdict === v).length
+  writeFileSync(SORTIE, JSON.stringify({ genere_le: new Date().toISOString(), etat: E, total: { PASS: n('PASS'), ECHEC: n('ECHEC'), NON_JOUE: n('NON_JOUE') }, lignes }, null, 1))
+}
+async function controle(tache, scenario, attendu, fn) {
+  try {
+    const r = await fn()
+    if (r.nonJoue) noter(tache, scenario, attendu, r.vu, 'NON_JOUE', r.raison || 'état non reproductible sur la pile')
+    else noter(tache, scenario, attendu, r.vu, r.ok ? 'PASS' : 'ECHEC', r.raison || '')
+  } catch (e) {
+    noter(tache, scenario, attendu, 'exception', 'ECHEC', `exception (script ou sélecteur ?) : ${String(e.message).split('\n')[0]}`)
+  }
+  ecrire()
+}
+const nonJoue = (tache, scenario, attendu, vu, raison) => { noter(tache, scenario, attendu, vu, 'NON_JOUE', raison); ecrire() }
+const planche = (tache, scenario, quoi, fichier) => nonJoue(tache, scenario, `${quoi} : fidélité à la maquette`, `capture ${fichier}`, 'capture faite, jugement d’un relecteur')
+
+const norm = (s) => String(s).replace(/[\s\u00a0\u202f]/g, '')
+const nf = (v, d = 0) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
+const pres = (a, b, tol) => Math.abs(a - b) <= tol
+
+function identifiants(compte) {
+  const l = readFileSync(COMPTES, 'utf8').split('\n').find((x) => x.startsWith(`${compte} `) || x.startsWith(`${compte}|`))
+  return { username: compte, password: l.split('|')[2].trim() }
+}
+/** Code Python exécuté dans le conteneur de la pile (lecture ou pose d'état ; jamais un envoi). */
+function shell(code) {
+  return execFileSync('docker', ['exec', '-i', 'l5t-django', 'python', 'manage.py', 'shell'], { input: code, encoding: 'utf8', maxBuffer: 1 << 26 }).trim()
+}
+const json64 = (v) => Buffer.from(JSON.stringify(v), 'utf8').toString('base64')
+const lireJSON = (s) => JSON.parse(s.slice(s.lastIndexOf('JSON=') + 5))
+function poserClones(ids, neufs) {
+  const code = `import json,base64\nD=json.loads(base64.b64decode('${json64({ ids, neufs })}').decode('utf8'))\n${readFileSync(`${DOSSIER}/poser.py`, 'utf8')}`
+  return lireJSON(shell(code))
+}
+function devisEnBase(devisId) {
+  return lireJSON(shell(`import json\nfrom apps.ventes.models import Devis\nd=Devis._base_manager.get(pk=${Number(devisId)})\n`
+    + `from django.apps import apps\nS=apps.get_model('ventes','ShareLink') if any(m.__name__=='ShareLink' for m in apps.get_app_config('ventes').get_models()) else None\n`
+    + `print('JSON='+json.dumps({'id':d.pk,'statut':d.statut,'reference':getattr(d,'reference',None)}))`))
+}
+function poserStatutDevis(devisId, statut) {
+  return lireJSON(shell(`import json\nfrom apps.ventes.models import Devis\nDevis._base_manager.filter(pk=${Number(devisId)}).update(statut='${statut}')\n`
+    + `print('JSON='+json.dumps(Devis._base_manager.get(pk=${Number(devisId)}).statut))`))
+}
+
+/** Une recherche de clé dans un objet servi (premier chemin trouvé). */
+function chercher(o, cle, chemin = '') {
+  if (!o || typeof o !== 'object') return null
+  for (const [k, v] of Object.entries(o)) {
+    if (k === cle) return { chemin: `${chemin}.${k}`, valeur: v }
+    const r = chercher(v, cle, `${chemin}.${k}`); if (r) return r
+  }
+  return null
+}
+
+test('Lot 37 — Documents, Électrique, client, devis lié, réglages, liste', async ({ browser }) => {
+  test.setTimeout(3_000_000)
+  mkdirSync(DOSSIER, { recursive: true })
+  const cpt = identifiants('anon_admin')
+  /** Contexte NEUF par page (état posé et relu avant). */
+  const ouvrir = async (url, { largeur = 1440, hauteur = 900, sombre = false, avant = null } = {}) => {
+    const c = await browser.newContext({ viewport: { width: largeur, height: hauteur }, serviceWorkers: 'block', colorScheme: sombre ? 'dark' : 'light', acceptDownloads: true })
+    await c.addInitScript((s) => {
+      try {
+        localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1')
+        if (s) localStorage.setItem('theme', 'dark')
+      } catch { /* privé */ }
+      // aucun envoi : un window.open est noté, jamais suivi
+      window.__ouverts = []; window.open = (u) => { window.__ouverts.push(String(u)); return null }
+    }, sombre)
+    const r = await c.request.post(`${FRONT}/api/django/token/`, { data: cpt })
+    if (r.status() !== 200) throw new Error(`connexion ${r.status()}`)
+    const page = await c.newPage()
+    page.on('dialog', (d) => d.dismiss().catch(() => {}))
+    if (avant) await avant(page)
+    await page.goto(`${FRONT}${url}`)
+    return page
+  }
+  const fermer = async (page) => { await page.context().close().catch(() => {}) }
+  const api = await request.newContext({ baseURL: API })
+  await api.post('/api/django/token/', { data: cpt })
+  const lire = async (chemin) => { const r = await api.get(`/api/django${chemin}`, { timeout: 120_000 }); return { code: r.status(), corps: await r.json().catch(() => null) } }
+  const attendreJob = async (jobId, maxMs = 540_000) => {
+    const fin = Date.now() + maxMs
+    while (Date.now() < fin) {
+      const j = (await lire(`/calepinage/moteur/resultat/${jobId}/`)).corps || {}
+      if (!['queued', 'running', 'en_cours', 'pending'].includes(j.statut)) return j
+      await dormir(5_000)
+    }
+    return null
+  }
+  const simulerEtAttendre = async (id, forcer = false) => {
+    const r = await api.post(`/api/django/calepinage/calepinages/${id}/simuler/`, { data: { forcer } })
+    const j = await r.json().catch(() => ({}))
+    if (j.deja_calcule || (r.status() === 200 && !j.job_id)) return 'deja'
+    if (!j.job_id) return `refus ${r.status()} ${JSON.stringify(j).slice(0, 200)}`
+    const f = await attendreJob(j.job_id); return f ? `${f.statut}${f.statut === 'failed' || f.erreur ? ` : ${JSON.stringify(f.erreur ?? f.detail ?? f.message ?? f).slice(0, 300)}` : ''}` : 'délai dépassé'
+  }
+  const rect = (page, sel) => page.evaluate((s) => {
+    const e = [...document.querySelectorAll(s)].find((x) => x.getBoundingClientRect().width > 0)
+    if (!e) return null
+    const r = e.getBoundingClientRect(); const cs = getComputedStyle(e)
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bas: Math.round(r.bottom), rayon: cs.borderTopLeftRadius, fond: cs.backgroundColor, police: cs.fontSize, texte: (e.innerText || '').replace(/\s+/g, ' ').trim() }
+  }, sel)
+  const attendreAtelier = (page) => page.waitForSelector('[data-testid="cal-rail-etapes"], [data-testid="cal-coque"]', { timeout: 90_000 }).catch(() => {})
+  const etape = async (page, cle) => {
+    const b = page.locator(`[data-testid="cal-etape-${cle}"]`).first()
+    await b.click().catch(async () => { await page.waitForTimeout(3000); await b.click({ timeout: 15_000 }) })
+    await page.waitForTimeout(2500)
+  }
+  /** Les plis fermés de « Prêt à envoyer ? » ouverts par leur summary (les lignes ok ne sont montées qu'à l'ouverture). */
+  const ouvrirPlis = async (page) => {
+    const plis = page.locator('details[data-testid^="cal-pret-groupe-"]:not([open]) > summary, [data-testid^="cal-pret-groupe-"] details.cdoc-groupe-replie:not([open]) > summary, details.cel-pret-bons:not([open]) > summary')
+    for (let k = 0; k < 20 && (await plis.count()); k++) { await plis.first().click(); await page.waitForTimeout(250) }
+  }
+
+  try {
+    // ── ÉTAT : clones à lead neuf (A : simulé + devis lié ; B : lead sans facture ni taille ; V : neuf à chaque exécution) ──
+    const clones = poserClones(Object.fromEntries(Object.entries(etatLu.clones || {}).map(([k, v]) => [k, v.id])), ['V', 'R', 'P'])
+    E.A = clones.A.id; E.B = clones.B.id; E.V = clones.V.id; E.R = clones.R.id; E.P = clones.P.id
+    E.clones = clones
+    E.simulations = { A: await simulerEtAttendre(E.A), V: 'non lancée (le devis se génère sur l’état cloné)' }
+    /** « Générer le devis » par l'API comme l'écran (lot 38) : 409 `confirmation_taille` motif `conception_en_cours` →
+        on attend la fin du calcul (relances de 15 s, 3 min au plus), puis on envoie `confirmer_taille: true`. */
+    const genererDevisApi = async (id) => {
+      const essais = []
+      const poster = async (data) => {
+        const r = await api.post(`/api/django/calepinage/calepinages/${id}/generer-devis/`, { data, timeout: 180_000 })
+        const g = await r.json().catch(() => ({}))
+        essais.push({ code: r.status(), donnees: data, corps: JSON.stringify(g) })
+        return [r, g]
+      }
+      let [r, g] = await poster({})
+      const motif = (x) => JSON.stringify(x).includes('conception_en_cours')
+      for (let k = 0; k < 12 && r.status() === 409 && (motif(g) || g.code === 'simulation_en_cours'); k++) { await dormir(15_000); [r, g] = await poster({}) }
+      if (r.status() === 409) {
+        const data = g.code === 'devis_existant' && g.devis ? { rattacher_devis: g.devis, confirmer_taille: true } : { confirmer_taille: true }
+        ;[r, g] = await poster(data)
+      }
+      return essais
+    }
+    let calA = (await lire(`/calepinage/calepinages/${E.A}/`)).corps
+    if (!calA.devis) {
+      E.generer_devis_A = await genererDevisApi(E.A)
+      calA = (await lire(`/calepinage/calepinages/${E.A}/`)).corps
+    }
+    E.devisA = calA.devis?.id ?? calA.devis ?? null
+    E.devisA_base = E.devisA ? devisEnBase(E.devisA) : null
+    clones.A.devis = E.devisA
+    writeFileSync(ETAT, JSON.stringify({ clones, E, pose_le: new Date().toISOString(), note: 'lead neuf par clone ; A : simulation puis devis généré (brouillon, jamais envoyé) ; V recréé à chaque exécution' }, null, 1))
+
+    // ════════ DOCUMENTS ════════
+    // D1 / D2 — étape Documents guidée, calepinage A (devis lié), 1440 × 900
+    {
+      const docs = (await lire(`/calepinage/calepinages/${E.A}/documents/`)).corps
+      const sorties = (await lire(`/calepinage/calepinages/${E.A}/sorties/`)).corps
+      const page = await ouvrir(`/calepinage/${E.A}?onglet=documents`)
+      await page.waitForSelector('[data-testid="cal-etape-documents-ecran"]', { timeout: 90_000 }).catch(() => {})
+      await page.waitForSelector('[data-testid="cal-docs-carte"]', { timeout: 30_000 }).catch(() => {})
+      await page.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 20_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      await page.screenshot({ path: `${DOSSIER}/D1-documents-1440x900.png` })
+      await controle('ACAL867', 'D1-1', 'un seul bouton de devis visible au pied parmi cal-resynchroniser-devis / cal-generer-devis (cal-generer-devis-haut de la barre du haut, voulu par la maquette v2, exclu du compte)', async () => {
+        const o = await page.evaluate(() => ['cal-generer-devis', 'cal-resynchroniser-devis', 'cal-generer-devis-haut'].map((t) => [t, [...document.querySelectorAll(`[data-testid="${t}"]`)].filter((e) => e.getBoundingClientRect().width > 0).length]))
+        const total = o.filter(([t]) => t !== 'cal-generer-devis-haut').reduce((s, [, n]) => s + n, 0)
+        return { ok: total === 1, vu: `visibles : ${o.map(([t, n]) => `${t} ${n}`).join(', ')} ; compte du pied ${total}` }
+      })
+      await controle('ACAL867', 'D1-2', 'ordre : « Prêt à envoyer ? » puis le bouton de devis (pied de la même colonne, plus bas), « Documents du projet » dans la colonne de droite', async () => {
+        const p = await rect(page, '[data-testid="cal-pret-a-envoyer"]'); const b = await rect(page, '[data-testid="cal-etape-documents-devis"]'); const d = await rect(page, '[data-testid="cal-docs-liste"]')
+        if (!p || !b || !d) return { ok: false, vu: `boîtes : pret ${JSON.stringify(p)} bouton ${JSON.stringify(b)} docs ${JSON.stringify(d)}` }
+        return { ok: p.y < b.y && b.x < d.x && p.x < d.x, vu: `pret top ${p.y} x ${p.x} ; bouton top ${b.y} x ${b.x} ; docs top ${d.y} x ${d.x}` }
+      })
+      await controle('ACAL1307', 'D1-3', '5 cartes ; chacune a son icône de téléchargement et une pastille « Prêt · FMT » (disponible servi) ou « Il manque : <manque[0].libelle servi> »', async () => {
+        const cartes = await page.evaluate(() => [...document.querySelectorAll('[data-testid="cal-docs-carte"]')].map((c) => {
+          const k = c.getAttribute('data-document')
+          return { cle: k, dispo: c.getAttribute('data-disponible'), dl: !!c.querySelector(`[data-testid="cal-docs-telecharger-${k}"]`), pastille: c.querySelector(`[data-testid="cal-docs-pastille-${k}"]`)?.innerText.trim() ?? null }
+        }))
+        const servis = docs?.documents || []
+        const listeS = Array.isArray(sorties) ? sorties : (sorties?.sorties || sorties?.pieces || sorties?.results || [])
+        const CODE = { plan_pose: ['sortie', 'plan_pose_pdf'], schema: ['document', 'plan_cablage'], note_calcul: ['sortie', 'note_calcul_pdf'], rapport_etude: ['document', 'rapport_etude'], dxf: ['sortie', 'dxf'] }
+        const verdicts = cartes.map((c) => {
+          const [src, code] = CODE[c.cle] || []
+          const s = (src === 'document' ? servis : listeS).find((d) => d.code === code)
+          const fmt = String(s?.format || (code === 'dxf' ? 'DXF' : 'PDF')).toUpperCase()
+          const att = s ? (s.disponible ? `Prêt · ${fmt}` : s.manque?.[0]?.libelle ? `Il manque : ${s.manque[0].libelle}` : null) : null
+          const okP = att ? c.pastille === att : /^(Pas encore prête|Simulation à relancer|Sans objet pour ce projet)$/.test(c.pastille || '')
+          const dispoOk = s ? (s.disponible ? 'oui' : 'non') === c.dispo : true
+          return { ...c, servi: s ? `${src}:${code} disponible ${s.disponible} motif « ${s.motif_indisponible ?? s.motif ?? ''} »` : `${src}:${code} non servi`, attendu: att, ok: okP && c.dl && dispoOk }
+        })
+        return { ok: cartes.length === 5 && verdicts.every((v) => v.ok), vu: `${cartes.length} cartes : ${verdicts.map((v) => `${v.cle} [dispo ${v.dispo}, télécharger ${v.dl}, pastille « ${v.pastille} », attendu ${v.attendu ? `« ${v.attendu} »` : `(${v.servi})`}]`).join(' ; ')} ; documents servis : ${servis.map((d) => `${d.code}:${d.disponible}`).join(', ')} ; sorties servies : ${listeS.map((d) => `${d.code}:${d.disponible}`).join(', ')}` }
+      })
+      await controle('ACAL1834', 'D1-4', 'trois colonnes : contrôles 580 · aperçu 320 · cartes 386 (± 8 px)', async () => {
+        const a = await rect(page, '[data-testid="cal-docs-controles"]'); const b = await rect(page, '[data-testid="cal-docs-colonne-apercu"]'); const c = await rect(page, '.cdoc-cartes')
+        const ok = !!a && !!b && !!c && pres(a.w, 580, 8) && pres(b.w, 320, 8) && pres(c.w, 386, 8)
+        return { ok, vu: `contrôles ${a?.w} ; aperçu ${b?.w} ; cartes ${c?.w}` }
+      })
+      await controle('ACAL1834', 'D1-5', 'sans défilement : chaque icône « Télécharger » et la note bleue ont bottom ≤ 900', async () => {
+        const o = await page.evaluate(() => {
+          window.scrollTo(0, 0)
+          const r = (e) => Math.round(e.getBoundingClientRect().bottom)
+          return { dl: [...document.querySelectorAll('[data-testid^="cal-docs-telecharger-"], [data-testid^="cal-docs-colonne-telecharger-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => `${e.getAttribute('data-testid')}:${r(e)}`), note: [...document.querySelectorAll('[data-testid="cal-docs-info-devis"]')].map(r) }
+        })
+        const bas = [...o.dl.map((x) => Number(x.split(':')[1])), ...o.note]
+        const dxf = o.dl.some((x) => /dxf/i.test(x))
+        return { ok: bas.length > 0 && o.note.length > 0 && dxf && bas.every((b) => b <= 900), vu: `téléchargements ${o.dl.join(', ')} (DXF présent ${dxf}) ; note bleue bottom ${o.note.join(', ') || 'absente'}` }
+      })
+      await controle('ACAL1834', 'D1-5b', 'aucune des cinq cartes de la colonne (ni la colonne .cdoc-cartes) ne défile en interne (scrollHeight ≤ clientHeight + 1 sur chaque carte et ses descendants à overflow auto/scroll)', async () => {
+        const o = await page.evaluate(() => {
+          const defile = (e) => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY + s.overflowX) && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) }
+          const cartes = [...document.querySelectorAll('[data-testid="cal-docs-carte"]')]
+          const col = document.querySelector('.cdoc-cartes')
+          const parCarte = cartes.map((c) => { const d = [c, ...c.querySelectorAll('*')].filter(defile).map((e) => `${e.getAttribute('data-testid') || e.className || e.tagName} ${e.scrollHeight}/${e.clientHeight}`); return `${c.getAttribute('data-document')} h ${Math.round(c.getBoundingClientRect().height)} défilants [${d.join(' | ')}]` })
+          return { n: cartes.length, parCarte, colonne: col ? `${col.scrollHeight}/${col.clientHeight} overflowY ${getComputedStyle(col).overflowY} défile ${defile(col)}` : 'absente', colDefile: col ? defile(col) : null, nDef: cartes.filter((c) => [c, ...c.querySelectorAll('*')].some(defile)).length }
+        })
+        return { ok: o.n === 5 && o.nDef === 0 && o.colDefile === false, vu: `${o.n} cartes : ${o.parCarte.join(' ; ')} ; colonne ${o.colonne}` }
+      })
+      await controle('ACAL1943', 'D1-6', 'bouton or du pied (A, devis lié) : hauteur 52 px ; s’il dit « Générer », une icône svg et aucun « → »', async () => {
+        const b = await rect(page, '[data-testid="cal-etape-documents-devis"] button')
+        const svg = await page.locator('[data-testid="cal-etape-documents-devis"] button').first().locator('svg').count().catch(() => 0)
+        return { ok: !!b && b.h === 52 && (!/^Générer/.test(b.texte) || (svg > 0 && !/→/.test(b.texte))), vu: `A (devis lié) : bouton ${JSON.stringify(b)} ; svg dans le bouton ${svg}` }
+      })
+      await controle('ACAL1726', 'D1-7', 'bandeau bleu (note « Le devis remis au client… ») entier au-dessus de la ligne de flottaison : bord bas ≤ 900 à 1440 × 900', async () => {
+        const n = await rect(page, '[data-testid="cal-docs-info-devis"]')
+        return { ok: !!n && n.bas <= 900, vu: `note ${JSON.stringify(n)}` }
+      })
+      await controle('ACAL1193', 'D2-1', 'guidé : un seul onglet visible (cal-onglet-documents) ; contrôles visibles du panneau (mesure de calepinage-mesures-ecran.spec.js : cal-panneau-etape ∪ cal-onglet-panneau) ≤ 22', async () => {
+        const o = await page.evaluate(() => {
+          const ong = [...document.querySelectorAll('[data-testid^="cal-onglet-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('data-testid'))
+          const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' }
+          const set = new Set()
+          for (const z of ['cal-panneau-etape', 'cal-onglet-panneau'].map((t) => document.querySelector(`[data-testid="${t}"]`)).filter(Boolean)) for (const e of z.querySelectorAll('button, a[href], input, select, textarea, [role=tab]')) if (vis(e)) set.add(e)
+          const sel = [...set]
+          return { ong, n: sel.length, noms: sel.map((e) => (e.innerText || e.getAttribute('aria-label') || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 40)) }
+        })
+        return { ok: o.ong.length <= 1 && (o.ong.length === 0 || o.ong[0] === 'cal-onglet-documents') && o.n <= 22 && o.n > 0, vu: `onglets visibles [${o.ong.join(', ')}] ; ${o.n} contrôles : ${o.noms.join(' | ')}` }
+      })
+      await fermer(page)
+      const pAp = await ouvrir(`/calepinage/${E.A}?onglet=approbation`)
+      await attendreAtelier(pAp); await pAp.waitForTimeout(4000)
+      await controle('ACAL1193', 'D2-2', '?onglet=approbation ouvre l’onglet Approbation', async () => {
+        const o = await pAp.evaluate(() => ({ url: location.search, actifs: [...document.querySelectorAll('[data-testid^="cal-onglet-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => `${e.getAttribute('data-testid')}${e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') ? '*' : ''}`), titre: [...document.querySelectorAll('h1,h2,h3')].map((h) => h.innerText.trim()).filter(Boolean).slice(0, 8) }))
+        return { ok: o.actifs.some((a) => a === 'cal-onglet-approbation*') || o.titre.some((t) => /^Approbation$/i.test(t)), vu: `adresse ${o.url} ; onglets ${o.actifs.join(', ')} ; titres ${o.titre.join(' | ')}` }
+      })
+      await fermer(pAp)
+      const pEx = await ouvrir(`/calepinage/${E.A}?mode=expert&onglet=documents`)
+      await attendreAtelier(pEx); await pEx.waitForTimeout(4000)
+      await controle('ACAL1193', 'D2-3', 'en expert, étape Documents : onglets Dossiers et Approbation présents', async () => {
+        const o = await pEx.evaluate(() => [...document.querySelectorAll('[data-testid^="cal-onglet-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => `${e.getAttribute('data-testid')}=${e.innerText.trim()}`))
+        return { ok: o.some((x) => /Dossier/i.test(x)) && o.some((x) => /Approbation/i.test(x)), vu: o.join(' ; ') || 'aucun onglet visible' }
+      })
+      await fermer(pEx)
+      nonJoue('ACAL1193', 'D2-4', 'baseline calepinage-mesures-ecran : documents.controles_panneau ≤ 22 après CAL_MESURES_ECRIRE=1', '', 'geste orchestrateur hors script (réécriture de la baseline), non joué ici')
+      planche('ACAL867', 'D1-P', 'étape Documents guidée', 'D1-documents-1440x900.png')
+      planche('ACAL1307', 'D1-P', 'Documents sur deux colonnes, cinq cartes à vignette', 'D1-documents-1440x900.png')
+      planche('ACAL1726', 'D1-P', 'Documents plus près de la maquette', 'D1-documents-1440x900.png')
+      planche('ACAL1834', 'D1-P', 'Documents à sa maquette v2', 'D1-documents-1440x900.png')
+    }
+
+    // D3 — téléphone 390 × 844 : « Enregistrer » au-dessus du bouton de devis
+    {
+      const page = await ouvrir(`/calepinage/${E.A}`, { largeur: 390, hauteur: 844 })
+      await attendreAtelier(page); await page.waitForTimeout(4000)
+      const av = page.getByRole('button', { name: /Avancé/ }).first()
+      let gesteAvance = 'bouton « Avancé » absent'
+      if (await av.isVisible().catch(() => false)) { await av.click(); await page.waitForTimeout(800); await page.keyboard.press('Escape'); await page.waitForTimeout(800); gesteAvance = 'ouvert puis fermé (Échap)' }
+      await page.screenshot({ path: `${DOSSIER}/D3-telephone-390x844.png` })
+      await controle('ACAL1348', 'D3', '390 × 844 : top(« Enregistrer » de .cal-barre-enregistrement) < top(.cal-bouton-devis), tous deux ≤ 844', async () => {
+        const e = await rect(page, '.cal-barre-enregistrement button'); const d = await rect(page, '.cal-bouton-devis')
+        if (!e) return { nonJoue: true, vu: `« Enregistrer » absent (rien à enregistrer sur un calepinage propre) ; bouton de devis ${JSON.stringify(d)} ; Avancé : ${gesteAvance}`, raison: 'la barre d’enregistrement ne paraît qu’après une modification ; non provoquée ici' }
+        return { ok: !!d && e.y < d.y && e.bas <= 844 && d.bas <= 844, vu: `Enregistrer ${JSON.stringify(e)} ; devis ${JSON.stringify(d)} ; Avancé : ${gesteAvance}` }
+      })
+      await fermer(page)
+    }
+
+    // V1 + D4 — calepinage V (lead neuf, sans devis) : « Générer le devis » à l'étape Documents, puis Électrique
+    {
+      const avant = (await lire(`/calepinage/calepinages/${E.V}/`)).corps
+      // état posé : la simulation de V lancée et attendue par l'API avant la page (sinon « simulation en cours » tient le bouton grisé)
+      E.V_simulation = await simulerEtAttendre(E.V)
+      const page = await ouvrir(`/calepinage/${E.V}?onglet=documents`)
+      await page.waitForSelector('[data-testid="cal-etape-documents-ecran"]', { timeout: 90_000 }).catch(() => {})
+      await page.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 20_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      let rep = null
+      await controle('ACAL1943', 'D1-6', 'bouton or du pied (V sans devis) : « Générer le devis » avec une icône svg (pas le caractère « → »), hauteur 52 px', async () => {
+        const b = await rect(page, '[data-testid="cal-etape-documents-devis"] button')
+        const svg = await page.locator('[data-testid="cal-etape-documents-devis"] button').first().locator('svg').count().catch(() => 0)
+        return { ok: !!b && b.h === 52 && /^Générer le devis/.test(b.texte) && svg > 0 && !/→/.test(b.texte), vu: `V : bouton ${JSON.stringify(b)} ; icônes svg dans le bouton ${svg}` }
+      })
+      await controle('ACAL1705', 'V1-1', '« Générer le devis » (aucun envoi) : carte « Devis … créé » visible (boîte > 0), référence = celle de la réponse 201, lien /ventes/devis/<id>, « Voir le devis » ≥ 44 px', async () => {
+        if (avant.devis) return { nonJoue: true, vu: `V ${E.V} a déjà un devis ${JSON.stringify(avant.devis)}` }
+        const attente = page.waitForResponse((r) => /\/generer-devis\/?$/.test(r.url()) && r.request().method() === 'POST', { timeout: 120_000 }).catch((e) => e)
+        await page.locator('[data-testid="cal-generer-devis"]').first().click()
+        let r = await attente
+        if (r instanceof Error) throw r
+        E.V1_essais = 1
+        while (r.status() === 409 && (await r.json().catch(() => ({}))).code === 'simulation_en_cours' && E.V1_essais < 7) {
+          await page.waitForTimeout(20_000); E.V1_essais++
+          const a = page.waitForResponse((x) => /\/generer-devis\/?$/.test(x.url()) && x.request().method() === 'POST', { timeout: 120_000 }).catch((e) => e)
+          const g = page.locator('[data-testid="cal-generer-devis"]').first()
+          if (!(await g.isEnabled().catch(() => false))) {
+            return { nonJoue: true, vu: `1er clic : 409 ${JSON.stringify(await r.json().catch(() => null))} ; 20 s après, « Générer le devis » grisé ; pied : ${(await page.locator('[data-testid="cal-etape-documents-devis"]').innerText().catch(() => '')).replace(/\s+/g, ' ')}`, raison: 'clone neuf : le serveur tient la simulation « en cours » (elle échoue ensuite : matériel retenu par le moteur ≠ celui du calepinage, job relevé aux essais) ; aucun devis générable sur cet état' }
+          }
+          await g.click()
+          r = await a; if (r instanceof Error) throw r
+        }
+        if (r.status() === 409) {
+          E.V1_409 = JSON.stringify(await r.json().catch(() => null)).slice(0, 600)
+          // garde de taille (lead sans facture) : la case de confirmation puis « Générer » (jamais un envoi)
+          await page.waitForTimeout(1500)
+          const conf = page.locator('[data-testid="cal-devis-confirmation-taille"]')
+          E.V1_question = (await conf.innerText({ timeout: 8000 }).catch(() => 'cadre absent')).replace(/\s+/g, ' ')
+          if (E.V1_question === 'cadre absent') return { ok: false, vu: `409 servi ${E.V1_409} ; cadre de confirmation absent ; à l’écran : ${(await page.locator('[data-testid="cal-etape-documents-devis"]').innerText().catch(() => '')).replace(/\s+/g, ' ')}` }
+          const att2 = page.waitForResponse((x) => /\/generer-devis\/?$/.test(x.url()) && x.request().method() === 'POST', { timeout: 120_000 }).catch((e) => e)
+          await conf.getByRole('button', { name: 'Confirmer et générer' }).click()
+          r = await att2
+        }
+        if (r instanceof Error) throw r
+        rep = { code: r.status(), corps: await r.json().catch(() => ({})) }
+        await page.waitForTimeout(3000)
+        const ref = rep.corps.reference; const id = rep.corps.devis?.id ?? rep.corps.devis ?? rep.corps.id
+        const o = await page.evaluate((reference) => {
+          const z = [...document.querySelectorAll('[data-testid="cal-devis-cree"]')].find((e) => e.getBoundingClientRect().width > 0 && e.innerText.includes(reference) && /créé/.test(e.innerText))
+          const voir = [...document.querySelectorAll('a,button')].find((e) => /Voir le devis/.test(e.innerText) && e.getBoundingClientRect().width > 0)
+          const r = z?.getBoundingClientRect(); const v = voir?.getBoundingClientRect()
+          return { carte: z ? `${Math.round(r.width)}×${Math.round(r.height)} « ${z.innerText.replace(/\s+/g, ' ').trim()} »` : null, voir: voir ? `${voir.tagName} ${Math.round(v.width)}×${Math.round(v.height)} href ${voir.getAttribute('href')}` : null, voirH: v ? v.height : 0, href: voir?.getAttribute('href') ?? null }
+        }, ref)
+        await page.screenshot({ path: `${DOSSIER}/V1-devis-cree.png` })
+        E.devisV = id; E.devisV_ref = ref
+        return { ok: rep.code === 201 && !!o.carte && o.voirH >= 44 && o.href === `/ventes/devis/${id}`, vu: `question « ${E.V1_question ?? 'aucune'} » ; réponse ${rep.code} référence ${ref} id ${id} ; carte ${o.carte} ; voir ${o.voir}` }
+      })
+      await fermer(page)
+      if (E.devisV) {
+        const relu = (await lire(`/calepinage/calepinages/${E.V}/`)).corps
+        const p2 = await ouvrir(`/calepinage/${E.V}?onglet=documents`)
+        await p2.waitForSelector('[data-testid="cal-etape-documents-ecran"]', { timeout: 90_000 }).catch(() => {})
+        E.V1_2_pied = await p2.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 30_000 }).then(() => 'pied vu').catch(() => 'pied absent après 30 s')
+        await p2.waitForTimeout(3000)
+        await controle('ACAL1705', 'V1-2', 'après rechargement : cal-devis-lie-lien est un <a> vers /ventes/devis/<id servi>', async () => {
+          const l = await p2.evaluate(() => { const a = [...document.querySelectorAll('[data-testid="cal-devis-lie-lien"]')].find((e) => e.getBoundingClientRect().width > 0) || document.querySelector('[data-testid="cal-devis-lie-lien"]'); return a ? { tag: a.tagName, href: a.getAttribute('href'), texte: a.innerText.trim() } : null })
+          const idServi = relu.devis?.id ?? relu.devis
+          return { ok: !!l && l.tag === 'A' && l.href === `/ventes/devis/${idServi}`, vu: `${E.V1_2_pied} ; lien ${JSON.stringify(l)} ; servi devis ${JSON.stringify(relu.devis)}` }
+        })
+        await fermer(p2)
+        // D4 — retour à Électrique après génération
+        const pret = (await lire(`/calepinage/calepinages/${E.V}/pret-a-envoyer/?etape=electrique`)).corps
+        const p3 = await ouvrir(`/calepinage/${E.V}?onglet=documents`)
+        await attendreAtelier(p3); await p3.waitForTimeout(3000)
+        const chrono = { requetes: [] }
+        p3.on('request', (q) => { if (/pret-a-envoyer\/\?etape=electrique/.test(q.url())) chrono.requetes.push({ url: q.url(), t0: Date.now() }) })
+        p3.on('requestfinished', (q) => { const e = chrono.requetes.find((x) => x.url === q.url() && !x.ms); if (e) e.ms = Date.now() - e.t0 })
+        p3.on('requestfailed', (q) => { const e = chrono.requetes.find((x) => x.url === q.url() && !x.ms); if (e) e.echec = q.failure()?.errorText })
+        await etape(p3, 'electrique')
+        await p3.waitForSelector('[data-testid="cal-pret-a-envoyer"]', { timeout: 30_000 }).catch(() => {})
+        const tB = Date.now()
+        E.D4_occupe = await p3.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 60_000 }).then(() => `aria-busy levé après ${Date.now() - tB} ms`).catch(() => `aria-busy encore présent après 60 s (${Date.now() - tB} ms)`)
+        await p3.waitForTimeout(2000)
+        await ouvrirPlis(p3)
+        await p3.screenshot({ path: `${DOSSIER}/D4-electrique-apres-devis.png` })
+        await controle('ACAL1543', 'D4', 'Électrique après « Générer le devis » : cal-pret-a-envoyer hauteur > 100 ; chaque ligne hauteur > 0 ; exactement 1 [data-recommande="oui"] dont le fond = --cal-marine (bleu nuit)', async () => {
+          const o = await p3.evaluate(() => {
+            const s = [...document.querySelectorAll('[data-testid="cal-pret-a-envoyer"]')].find((e) => e.getBoundingClientRect().width > 0)
+            if (!s) return null
+            const lg = [...s.querySelectorAll('[data-testid^="cal-pret-ligne-"]')].map((l) => `${l.getAttribute('data-testid').replace('cal-pret-ligne-', '')}:${Math.round(l.getBoundingClientRect().height)}`)
+            const rec = [...s.querySelectorAll('[data-recommande="oui"]')]
+            const t = document.createElement('span'); t.style.background = 'var(--cal-marine)'; (rec[0]?.parentElement || s).appendChild(t)
+            const marine = getComputedStyle(t).backgroundColor; t.remove()
+            return { h: Math.round(s.getBoundingClientRect().height), lg, rec: rec.length, fond: rec[0] ? getComputedStyle(rec[0]).backgroundColor : null, marine }
+          })
+          await p3.locator('[data-testid="cal-pret-a-envoyer"]:visible').first().waitFor({ timeout: 15_000 }).catch(() => {})
+          const diag = await p3.evaluate(() => ({ url: location.pathname + location.search, n: document.querySelectorAll('[data-testid="cal-pret-a-envoyer"]').length, boites: [...document.querySelectorAll('[data-testid="cal-pret-a-envoyer"]')].map((e) => `${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)}`), titre: !!document.getElementById('cel-pret-titre'), etape: document.querySelector('[data-testid="cal-coque"]')?.getAttribute('data-etape') }))
+          const req = chrono.requetes.map((x) => `${x.ms ?? (x.echec ? `échec ${x.echec}` : 'sans réponse')} ms`).join(', ') || 'aucune requête vue'
+          if (!o) return { ok: false, vu: `cal-pret-a-envoyer absent à l’étape Électrique (diagnostic ${JSON.stringify(diag)}) ; ${E.D4_occupe} ; requête pret-a-envoyer?etape=electrique : ${req}` }
+          const servis = (pret?.controles || []).map((c) => `${c.code}:${c.etat}`)
+          return { ok: o.h > 100 && o.lg.length > 0 && o.lg.every((x) => Number(x.split(':')[1]) > 0) && o.rec === 1 && o.fond === o.marine, vu: `${E.D4_occupe} ; requête pret-a-envoyer?etape=electrique : ${req} ; hauteur ${o.h} ; lignes ${o.lg.join(', ')} ; recommandés ${o.rec} fond ${o.fond} (--cal-marine ${o.marine}) ; servis ${servis.join(', ')}` }
+        })
+        await fermer(p3)
+      } else nonJoue('ACAL1543', 'D4', 'Électrique après « Générer le devis »', `V1 : devis non créé (${JSON.stringify(rep)})`, 'dépend de V1')
+    }
+
+    // ════════ ÉLECTRIQUE ET SCHÉMA ════════
+    {
+      const res = (await lire(`/calepinage/calepinages/${E.A}/resultat/`)).corps
+      const page = await ouvrir(`/calepinage/${E.A}`)
+      await attendreAtelier(page); await page.waitForTimeout(3000)
+      await etape(page, 'electrique')
+      await page.waitForSelector('[data-testid="cal-pret-a-envoyer"]', { timeout: 30_000 }).catch(() => {})
+      await page.waitForTimeout(2000)
+      await page.waitForSelector('.cel-pret-carte [data-testid^="cal-pret-ligne-"], .cel-pret-carte [data-testid^="cal-pret-regler-"], .cel-pret-carte .cel-pret-regler', { timeout: 20_000 }).catch(() => {})
+      await page.waitForTimeout(1500)
+      await page.screenshot({ path: `${DOSSIER}/E6-electrique-1440x900.png` })
+      await controle('ACAL1188', 'E1', 'verdict « Limitation de l’injection » (micro-onduleurs + plafond 0) : statut « À surveiller » puis « Conforme » après saisie du dispositif', async () => {
+        const v = page.locator('[data-testid="calx244-verdict-limitation_injection"]')
+        const servi = chercher(res?.electrique?.verdicts, 'limitation_injection') || (res?.electrique?.verdicts || []).find?.((x) => x.code === 'limitation_injection')
+        if (!(await v.count()) && !servi) return { nonJoue: true, vu: `verdict limitation_injection ni servi ni affiché sur ${E.A} (codes servis : ${JSON.stringify((res?.electrique?.verdicts || []).map?.((x) => x.code) ?? Object.keys(res?.electrique?.verdicts || {}))})`, raison: 'état micro-onduleurs + plafond d’injection 0 kW non posé (aucun calepinage de la copie dans cet état) ; saisir le dispositif écrirait le calepinage' }
+        return { nonJoue: true, vu: `verdict présent : « ${(await v.first().innerText().catch(() => '')).replace(/\s+/g, ' ')} » ; servi ${JSON.stringify(servi)}`, raison: 'la saisie du dispositif (écriture) n’est pas jouée' }
+      })
+      const pretA = (await lire(`/calepinage/calepinages/${E.A}/pret-a-envoyer/?etape=electrique`)).corps
+      await controle('ACAL1830', 'E6-1', 'carte en tête « Prêt à envoyer ? » (.cel-pret-carte) 340 × 104 fond #fbf6e6 (hauteur 104 jugée seulement à UN point à régler servi, comme la maquette) ; « Régler » recommandé 72 × 44 rayon 11 ; « Raccorder automatiquement » 222 × 44', async () => {
+        const c = await rect(page, '.cel-pret-carte'); const r = await rect(page, '[data-recommande="oui"]')
+        const ra = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((e) => /Raccorder automatiquement/.test(e.innerText) && e.getBoundingClientRect().width > 0); if (!b) return null; const q = b.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height) } })
+        const ctl = pretA?.controles || []
+        const aRegler = ctl.filter((x) => !['ok', 'conforme', 'sans_objet', 'valide'].includes(String(x.etat)))
+        const regAffiches = await page.locator('.cel-pret-carte [data-testid^="cal-pret-regler-"]:visible').count().catch(() => -1)
+        const vu = `points à régler servis ${aRegler.length} (${aRegler.map((x) => `${x.code}:${x.etat}`).join(', ')}) sur ${ctl.length} contrôles (${ctl.map((x) => `${x.code}:${x.etat}`).join(', ')}) ; « Régler » affichés dans la carte ${regAffiches} ; carte ${JSON.stringify(c)} ; Régler ${JSON.stringify(r)} ; Raccorder automatiquement ${JSON.stringify(ra)}`
+        if (aRegler.length !== 1) return { nonJoue: true, vu, raison: `la maquette (104 px) porte 1 point à régler ; ce calepinage en sert ${aRegler.length} : hauteur non jugée` }
+        const ok = !!c && pres(c.w, 340, 2) && pres(c.h, 104, 2) && c.fond === 'rgb(251, 246, 230)' && !!r && pres(r.w, 72, 2) && r.h === 44 && r.rayon === '11px' && !!ra && pres(ra.w, 222, 2) && ra.h === 44
+        return { ok, vu }
+      })
+      planche('ACAL1830', 'E6-P', 'Électrique v1 | v2 | réel', 'E6-electrique-1440x900.png')
+      await controle('ACAL737', 'E2-1', 'guidé : la carte d’écrêtage (acal737-carte) est absente', async () => {
+        const n = await page.locator('[data-testid="acal737-carte"]:visible').count()
+        return { ok: n === 0, vu: `acal737-carte visibles en guidé : ${n}` }
+      })
+      await fermer(page)
+      const ec = chercher(res, 'ecretage'); const pEx = await ouvrir(`/calepinage/${E.A}?mode=expert&onglet=verdict-electrique`)
+      await attendreAtelier(pEx); await pEx.waitForTimeout(5000)
+      await controle('ACAL737', 'E2-2', 'expert, Verdict : acal737-carte visible ; « x % … y kW » égaux aux clés servies de exemple_entrees_onduleur.ecretage ; motif ≥ 14 px, axes ≥ 12 px', async () => {
+        const carte = pEx.locator('[data-testid="acal737-carte"]').first()
+        if (!(await carte.count()) && !(Number(res?.ratio_dc_ac?.ecretage_pct) > 0)) return { nonJoue: true, vu: `acal737-carte absente ; ratio_dc_ac servi ${JSON.stringify(res?.ratio_dc_ac)}`, raison: 'écrêtage servi nul ou absent : la carte n’a rien à montrer ; aucun calepinage de la copie avec écrêtage > 0 repéré' }
+        if (!(await carte.count())) return { ok: false, vu: `acal737-carte absente ; servi ${ec ? `${ec.chemin} = ${JSON.stringify(ec.valeur)}` : 'aucune clé ecretage'} ; ratio_dc_ac ${JSON.stringify(res?.ratio_dc_ac)}`, raison: ec && ec.valeur && typeof ec.valeur === 'object' ? '' : 'à trier : la carte peut être omise faute de série servie' }
+        await carte.scrollIntoViewIfNeeded()
+        const o = await carte.evaluate((c) => ({ texte: c.innerText.replace(/\s+/g, ' '), polices: [...c.querySelectorAll('p,span,text')].filter((e) => e.textContent.trim()).map((e) => `${e.textContent.trim().slice(0, 25)}:${getComputedStyle(e).fontSize}`) }))
+        return { ok: false, vu: `carte « ${o.texte} » ; polices ${o.polices.join(', ')} ; servi ${ec ? `${ec.chemin} = ${JSON.stringify(ec.valeur)}` : 'aucune'}`, raison: 'comparaison chiffre à chiffre à faire à la main sur ce vu (clés servies relevées)' }
+      })
+      await fermer(pEx)
+      planche('ACAL737', 'E2-P', 'place de l’histogramme sous « rapport 1,16 »', 'aucune (carte en expert)')
+    }
+
+    // E3 — délai de « Prêt à envoyer ? » sur B (lead sans facture ni taille)
+    {
+      const t0 = Date.now(); const r = await lire(`/calepinage/calepinages/${E.B}/pret-a-envoyer/?etape=electrique`); const duree = Date.now() - t0
+      const page = await ouvrir(`/calepinage/${E.B}`)
+      await attendreAtelier(page); await page.waitForTimeout(2000)
+      const t1 = Date.now(); await etape(page, 'electrique')
+      const pret = await page.waitForFunction(() => { const s = document.querySelector('[data-testid="cal-pret-a-envoyer"]'); return s && !s.getAttribute('aria-busy') && s.querySelector('[data-testid^="cal-pret-ligne-"], .cel-pret-vide') }, null, { timeout: 15_000 }).then(() => Date.now() - t1).catch(() => null)
+      const t = await page.evaluate(() => document.body.innerText)
+      await controle('ACAL1342', 'E3', 'lead sans facture ni taille : GET pret-a-envoyer?etape=electrique < 10 000 ms ; étape Électrique sans « Le contrôle prend plus de temps que prévu »', async () => ({
+        ok: r.code === 200 && duree < 10_000 && pret !== null && pret < 10_000 && !/prend plus de temps que prévu/.test(t),
+        vu: `API ${r.code} en ${duree} ms ; lignes à l’écran après ${pret} ms (dont 2,5 s d’attente du rail) ; avis « plus de temps » ${/prend plus de temps que prévu/.test(t)}`,
+        raison: 'serveur non redémarré avant la mesure (pile partagée)',
+      }))
+      await fermer(page)
+    }
+
+    // E4 — Schéma, clair puis sombre
+    for (const sombre of [false, true]) {
+      const page = await ouvrir(`/calepinage/${E.A}?onglet=schema`, { sombre })
+      await page.waitForSelector('[data-testid="csch-ecran"]', { timeout: 90_000 }).catch(() => {})
+      E[`E4_cartouche_${sombre ? 'sombre' : 'clair'}`] = await page.waitForSelector('[data-testid="cal-schema-cartouche"]', { timeout: 20_000 }).then(() => 'cartouche vu').catch(() => 'cartouche absent après 20 s')
+      await page.waitForTimeout(2000)
+      const nom = `E4-schema-${sombre ? 'sombre' : 'clair'}-1440x900.png`
+      await page.screenshot({ path: `${DOSSIER}/${nom}` })
+      const sc = sombre ? 'E4-sombre' : 'E4-clair'
+      await controle('ACAL1301', `${sc}-1`, 'csch-ecran : aucun cadre défilant ni coupé (scrollWidth ≤ clientWidth, scrollHeight ≤ clientHeight sur l’écran et ses descendants), dans 1440 × 900', async () => {
+        const o = await page.evaluate(() => {
+          const z = document.querySelector('[data-testid="csch-ecran"]'); if (!z) return null
+          const coupes = [z, ...z.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return /(auto|scroll|hidden)/.test(s.overflowX + s.overflowY) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) }).map((e) => `${e.getAttribute('data-testid') || e.className?.baseVal || e.className || e.tagName} ${e.scrollWidth}/${e.clientWidth}×${e.scrollHeight}/${e.clientHeight}`)
+          const r = z.getBoundingClientRect()
+          return { coupes, boite: `${Math.round(r.width)}×${Math.round(r.height)} bas ${Math.round(r.bottom)}` }
+        })
+        if (!o) return { ok: false, vu: 'csch-ecran absent' }
+        return { ok: o.coupes.length === 0, vu: `écran ${o.boite} ; coupés : ${o.coupes.join(' | ') || 'aucun'}` }
+      })
+      if (!sombre) {
+        await controle('ACAL1831', 'E4-2', '« Télécharger (PDF) » 262 × 52 rayon 14 ; « DXF » 70 × 52 (± 2 en largeur) ; légende et cartouche présentes (cartouche attendu 20 s)', async () => {
+          const o = await page.evaluate(() => {
+            const b = (re) => { const e = [...document.querySelectorAll('button, a')].find((x) => re.test(x.innerText.trim()) && x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { t: e.innerText.trim(), w: Math.round(r.width), h: Math.round(r.height), rayon: getComputedStyle(e).borderTopLeftRadius } }
+            return { pdf: b(/^Télécharger \(PDF\)$/), dxf: b(/^DXF$/), legende: !!document.querySelector('[data-testid="cal-schema-legende"]'), cartouche: !!document.querySelector('[data-testid="cal-schema-cartouche"]') }
+          })
+          const ok = !!o.pdf && pres(o.pdf.w, 262, 2) && o.pdf.h === 52 && o.pdf.rayon === '14px' && !!o.dxf && pres(o.dxf.w, 70, 2) && o.dxf.h === 52 && o.legende && o.cartouche
+          return { ok, vu: `${E.E4_cartouche_clair} ; ${JSON.stringify(o)}` }
+        })
+        for (const [fmt, phrases] of [['pdf', ['Coffret côté panneaux', 'Coffret côté réseau', 'Terre']], ['dxf', ['Coffret côté panneaux', 'Coffret côté réseau', 'Terre']]]) {
+          await controle('ACAL1508', `E4-${fmt}`, `clic « ${fmt.toUpperCase()} » : fichier schema-unifilaire.${fmt} dont le texte contient ${phrases.map((p) => `« ${p} »`).join(' et ')}${fmt === 'pdf' ? ' (texte extrait par pdftotext, rendu en entier dans vu)' : ''}`, async () => {
+            const btn = fmt === 'pdf' ? page.getByRole('button', { name: 'Télécharger (PDF)' }).first() : page.locator('button.csch-dxf').first()
+            const [d] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), btn.click()])
+            const chemin = `${DOSSIER}/E4-${d.suggestedFilename()}`
+            await d.saveAs(chemin)
+            const texte = fmt === 'pdf' ? execFileSync('pdftotext', ['-enc', 'UTF-8', '-layout', chemin, '-'], { encoding: 'utf8' }) : readFileSync(chemin, 'utf8')
+            const plat = texte.replace(/\s+/g, ' ')
+            const trouves = phrases.map((p) => `${p}: ${plat.includes(p)}`)
+            const lignesTexte = fmt === 'dxf' ? (() => { const l = texte.split(/\r?\n/).map((x) => x.trim()); const t = []; for (let i = 0; i < l.length - 1; i++) if (['1', '3'].includes(l[i]) && /[A-Za-zÀ-ÿ]{3}/.test(l[i + 1])) t.push(l[i + 1]); return [...new Set(t)] })() : null
+            return { ok: /schema-unifilaire\.(pdf|dxf)$/.test(d.suggestedFilename()) && d.suggestedFilename().endsWith(fmt) && phrases.every((p) => plat.includes(p)), vu: `fichier ${d.suggestedFilename()} (${plat.length} car.) ; ${trouves.join(' ; ')} ; ${fmt === 'pdf' ? `texte complet du PDF : « ${plat.trim()} »` : `textes du DXF : ${lignesTexte.join(' | ')}`}` }
+          })
+        }
+        planche('ACAL1831', 'E4-P', 'Schéma v2 (fiches complètes Vmp, Voc, Isc, Imp, Pmax)', nom)
+      }
+      await fermer(page)
+    }
+
+    // E5 — couleurs de chaîne (GPU)
+    {
+      const res = (await lire(`/calepinage/calepinages/${E.A}/resultat/`)).corps
+      const coul = [...new Set((res?.electrique?.affectation || []).map((a) => `${a.chaine ?? a.numero_chaine ?? '?'}=${a.couleur_chaine}`))]
+      const page = await ouvrir(`/calepinage/${E.A}`)
+      await attendreAtelier(page); await page.waitForTimeout(3000); await etape(page, 'electrique'); await page.waitForTimeout(4000)
+      await page.screenshot({ path: `${DOSSIER}/E5-chaines-3d.png` })
+      nonJoue('ACAL1516', 'E5', 'pixels d’un panneau de chaîne 1 et 2 proches de couleur_chaine servie ; textes « Chaîne 1 », « Chaîne 2 »', `couleurs servies ${coul.join(', ')} ; capture E5-chaines-3d.png`, 'rendu WebGL headless (sans GPU) : lecture de pixels non fiable ; capture faite, jugement d’un relecteur')
+      nonJoue('ACAL1944', 'E5', 'étiquettes « Chaîne n » + pastille « Onduleur » dans la scène', 'capture E5-chaines-3d.png', 'texte dessiné dans le canvas WebGL : capture faite, jugement d’un relecteur')
+      await fermer(page)
+    }
+
+    // ════════ PAGE CLIENT ════════
+    {
+      const lireClient = async (id) => ({ res: (await lire(`/calepinage/calepinages/${id}/resultat/`)).corps, dc: (await lire(`/calepinage/calepinages/${id}/design-context/`)).corps })
+      const s = await lireClient(E.A)
+      const page = await ouvrir(`/calepinage/${E.A}/client`, { largeur: 390, hauteur: 844 })
+      await page.waitForSelector('[data-testid="client-tuiles"]', { timeout: 90_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      const s2 = await lireClient(E.A)
+      await page.screenshot({ path: `${DOSSIER}/C1-client-390x844.png` })
+      await controle('ACAL1314', 'C1-1', 'tuiles (390 × 844, Chromium) = valeurs servies au même moment : panneaux = pose.total_modules ; kWh = round(production.total.p50_kwh) si simulation à jour ; couverture = taux servi × 100 ; une donnée non servie est omise', async () => {
+        const t = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-testid^="client-tuile-"]')].map((e) => [e.getAttribute('data-testid').replace('client-tuile-', ''), e.innerText.replace(/\s+/g, ' ').trim()])))
+        const r = s2.res; const p = r?.pose || {}; const tot = r?.production?.total
+        const taux = r?.autoconsommation?.energie?.taux_couverture ?? r?.autoconsommation?.taux_couverture ?? null
+        const v = []
+        if ('panneaux' in t) v.push(['panneaux', norm(t.panneaux).startsWith(norm(nf(p.total_modules))), `${t.panneaux} / servi ${p.total_modules}`])
+        if ('kwh' in t) v.push(['kwh', r?.simule && !r?.simulation_perimee && tot?.p50_kwh != null ? norm(t.kwh).includes(norm(nf(Math.round(tot.p50_kwh)))) : null, `${t.kwh} / servi p50 ${tot?.p50_kwh} (simulé ${r?.simule}, périmée ${r?.simulation_perimee})`])
+        if ('kwc' in t) v.push(['kwc', norm(t.kwc).includes(norm(nf(p.kwc, 2))), `${t.kwc} / servi ${p.kwc}`])
+        if ('couverture' in t) v.push(['couverture', taux != null ? norm(t.couverture).startsWith(norm(nf(taux * 100, 0))) : null, `${t.couverture} / servi ${taux}`])
+        const stable = JSON.stringify(s.res?.production?.total) === JSON.stringify(s2.res?.production?.total)
+        return { ok: v.length > 0 && v.every(([, o]) => o !== false) && !v.some(([, o]) => o === null), vu: `${v.map(([k, o, d]) => `${k} ${o === null ? 'non comparable' : o ? 'égal' : 'DIFFÉRENT'} (${d})`).join(' ; ')} ; servi stable entre avant/après ouverture ${stable}` }
+      })
+      await controle('ACAL1314', 'C1-2', 'devis lié : « Envoyer le lien » activé (le clic n’est PAS joué : envoi WhatsApp interdit)', async () => {
+        const b = page.locator('[data-testid="client-envoyer-lien"]')
+        const raison = await page.locator('[data-testid="client-lien-raison"]').innerText().catch(() => '')
+        return { ok: (await b.count()) === 1 && (await b.isEnabled()), vu: `bouton présent ${await b.count()} activé ${await b.isEnabled().catch(() => null)} ; raison « ${raison} » ; devis lié servi ${JSON.stringify(s2.dc?.calepinage?.devis_lie)}` }
+      })
+      nonJoue('ACAL1314', 'C1-3', 'clic « Envoyer le lien » : URL de la proposition, ShareLink 0 → 1 puis 1, statut du devis inchangé', '', 'bouton d’envoi au client (WhatsApp) : jamais cliqué par consigne')
+      await controle('ACAL1837', 'C2-1', 'carte bleu nuit (client-tuiles) 358 × 178 rayon 22 ; « Envoyer le lien » 184 × 54 (390 × 844)', async () => {
+        const c = await rect(page, '[data-testid="client-tuiles"]'); const b = await rect(page, '[data-testid="client-envoyer-lien"]')
+        return { ok: !!c && pres(c.w, 358, 2) && pres(c.h, 178, 2) && c.rayon === '22px' && !!b && pres(b.w, 184, 2) && pres(b.h, 54, 1), vu: `carte ${JSON.stringify(c)} ; bouton ${JSON.stringify(b)}` }
+      })
+      await controle('ACAL1906', 'C4-1', 'client 390 × 844 (Chromium, sans hasTouch) : curseur « Heure du soleil » hauteur ≥ 44 ; elementFromPoint(x, top+2) et (x, bottom−2) = le curseur', async () => {
+        const o = await page.evaluate(() => {
+          const i = [...document.querySelectorAll('input[aria-label="Heure du soleil"]')].find((e) => e.getBoundingClientRect().width > 0); if (!i) return null
+          i.scrollIntoView({ block: 'center' }); const r = i.getBoundingClientRect(); const x = r.left + r.width / 2
+          return { h: Math.round(r.height), haut: document.elementFromPoint(x, r.top + 2) === i, bas: document.elementFromPoint(x, r.bottom - 2) === i, dans: i.closest('.cal-client-soleil') ? 'cal-client-soleil' : i.parentElement?.className, min: i.min, max: i.max }
+        })
+        if (!o) return { ok: false, vu: 'curseur « Heure du soleil » absent de la page client' }
+        return { ok: o.h >= 44 && o.haut && o.bas, vu: JSON.stringify(o) }
+      })
+      await fermer(page)
+      planche('ACAL1837', 'C2-P', 'Montrer au client v2 (iPhone 13)', 'C1-client-390x844.png')
+      // C2 — attente : les modules JS de l'atelier retardés de 8 s
+      const pAt = await (async () => {
+        const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+        await c.request.post(`${FRONT}/api/django/token/`, { data: cpt })
+        const p = await c.newPage()
+        let retardes = 0
+        await p.route(/\/(src|assets)\/[^?]*(roof-tool|atelier|Builder|roofPro|scene3d|three)[^/?]*\.(js|jsx|ts|mjs)/i, async (route) => { retardes++; await dormir(8000); await route.continue().catch(() => {}) })
+        p.retardes = () => retardes
+        await p.goto(`${FRONT}/calepinage/${E.A}/client`)
+        return p
+      })()
+      await controle('ACAL1837', 'C2-2', 'chunk de l’atelier retardé : client-attente dans client-scene et client-plan absent pendant l’attente', async () => {
+        const vu = await pAt.waitForSelector('[data-testid="client-scene"] [data-testid="client-attente"]', { timeout: 20_000 }).then(() => true).catch(() => false)
+        const plan = await pAt.locator('[data-testid="client-plan"]').count()
+        return { ok: pAt.retardes() > 0 && vu && plan === 0, vu: `requêtes retardées ${pAt.retardes()} ; attente vue ${vu} ; client-plan ${plan}`, raison: pAt.retardes() === 0 ? 'aucun module de l’atelier intercepté : motif d’URL à revoir (défaut du script possible)' : '' }
+      })
+      await pAt.context().close()
+      // C1 variante sans devis : B
+      const pB = await ouvrir(`/calepinage/${E.B}/client`, { largeur: 390, hauteur: 844 })
+      await pB.waitForSelector('[data-testid="client-envoyer-lien"]', { timeout: 90_000 }).catch(() => {})
+      await pB.waitForTimeout(3000)
+      const dcB = (await lire(`/calepinage/calepinages/${E.B}/design-context/`)).corps
+      await controle('ACAL1314', 'C1-4', 'sans devis lié : « Envoyer le lien » désactivé, client-lien-raison non vide', async () => {
+        const b = pB.locator('[data-testid="client-envoyer-lien"]')
+        const raison = await pB.locator('[data-testid="client-lien-raison"]').innerText().catch(() => '')
+        return { ok: (await b.count()) === 1 && !(await b.isEnabled()) && raison.trim().length > 0, vu: `activé ${await b.isEnabled().catch(() => null)} ; raison « ${raison} » ; devis lié servi ${JSON.stringify(dcB?.calepinage?.devis_lie)}` }
+      })
+      await fermer(pB)
+      // C3 / C4 bureau
+      const pG = await ouvrir(`/calepinage/${E.A}/client`)
+      await pG.waitForSelector('[data-testid="client-tuiles"]', { timeout: 90_000 }).catch(() => {})
+      await pG.waitForTimeout(6000)
+      await pG.screenshot({ path: `${DOSSIER}/C3-client-1440x900.png` })
+      planche('ACAL1839', 'C3', 'scène 3D présentable (murs clairs, panneaux bleu nuit à cellules, ciel dégradé)', 'C3-client-1440x900.png')
+      await controle('ACAL1838', 'C4-2', '1440 × 900 : curseur d’heure de 6 h à 21 h (min 6, max 21)', async () => {
+        const o = await pG.evaluate(() => { const i = [...document.querySelectorAll('input[aria-label="Heure du soleil"]')].find((e) => e.getBoundingClientRect().width > 0) || document.querySelector('input[aria-label="Heure du soleil"]'); return i ? { min: i.min, max: i.max } : null })
+        return { ok: !!o && Number(o.min) === 6 && Number(o.max) === 21, vu: JSON.stringify(o), raison: o && Number(o.max) !== 21 ? 'défaut D2 de la fiche : client/HabillageClient.jsx lit le max de #rp9-sun-hour (atelier/BuilderToit.jsx:220, max=18)' : '' }
+      })
+      await fermer(pG)
+      // C4 — étape Panneaux 390 × 844
+      const pP = await ouvrir(`/calepinage/${E.A}`, { largeur: 390, hauteur: 844 })
+      await attendreAtelier(pP); await pP.waitForTimeout(3000)
+      await etape(pP, 'panneaux').catch(() => {})
+      await controle('ACAL1906', 'C4-3', 'étape Panneaux 390 × 844 : curseur d’heure dans .cal-pan-heure, hauteur ≥ 44, hit-test haut et bas', async () => {
+        const o = await pP.evaluate(() => {
+          const i = [...document.querySelectorAll('.cal-pan-heure input[aria-label="Heure du soleil"], input[aria-label="Heure du soleil"]')].find((e) => e.getBoundingClientRect().width > 0); if (!i) return null
+          i.scrollIntoView({ block: 'center' }); const r = i.getBoundingClientRect(); const x = r.left + r.width / 2
+          return { dans: !!i.closest('.cal-pan-heure'), h: Math.round(r.height), haut: document.elementFromPoint(x, r.top + 2) === i, bas: document.elementFromPoint(x, r.bottom - 2) === i }
+        })
+        if (!o) return { nonJoue: true, vu: 'curseur absent à l’étape Panneaux en 390 × 844 (feuille repliée ?)', raison: 'curseur non atteint au téléphone' }
+        return { ok: o.dans && o.h >= 44 && o.haut && o.bas, vu: JSON.stringify(o) }
+      })
+      await fermer(pP)
+    }
+
+    // ════════ RELEVÉ (T) ════════
+    {
+      const page = await ouvrir(`/calepinage/${E.A}/releve`, { largeur: 390, hauteur: 844 })
+      await page.waitForSelector('[data-testid="releve-terminer"]', { timeout: 90_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      await page.screenshot({ path: `${DOSSIER}/T1-releve-390x844.png` })
+      await controle('ACAL1836', 'T1-1-souris', 'relevé 390 × 844 (Chromium, réserve : WebKit non lancé) : « Terminer le relevé » 242 × 54 rayon 15 ; chaque cible tactile ≥ 44 px', async () => {
+        const t = await rect(page, '[data-testid="releve-terminer"]')
+        const petits = await page.evaluate(() => [...document.querySelectorAll('button, a[href], input, select, textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.top < innerHeight && (r.height < 44 || r.width < 44) && e.type !== 'hidden' }).map((e) => `${e.getAttribute('data-testid') || e.getAttribute('aria-label') || e.innerText.trim().slice(0, 20) || e.tagName} ${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)}`))
+        return { ok: !!t && pres(t.w, 242, 2) && pres(t.h, 54, 1) && t.rayon === '15px' && petits.length === 0, vu: `terminer ${JSON.stringify(t)} ; cibles < 44 px : ${petits.join(', ') || 'aucune'}` }
+      })
+      // T1-1 au toucher : contexte neuf hasTouch + isMobile (pointer: coarse), 390 × 844 ; la feuille comparée à la souris
+      const mesurerReleve = async (p) => p.evaluate(() => {
+        const f = document.querySelector('.cal-tel-feuille'); const po = document.querySelector('[data-testid="releve-poignee"]')
+        const z = document.querySelector('[data-testid="releve-mesures"]')
+        const champs = z ? [...z.querySelectorAll('input, select, textarea, button')].filter((e) => e.type !== 'hidden' && e.getBoundingClientRect().width > 0).map((e) => ({ nom: e.getAttribute('data-testid') || e.getAttribute('aria-label') || e.id || e.name || e.tagName, h: Math.round(e.getBoundingClientRect().height) })) : []
+        return { feuille: f ? Math.round(f.getBoundingClientRect().height) : null, poignee: po ? Math.round(po.getBoundingClientRect().height) : null, champs, coarse: matchMedia('(pointer: coarse)').matches }
+      })
+      const souris = await mesurerReleve(page)
+      await controle('ACAL1836', 'T1-1', 'relevé 390 × 844 au toucher (Chromium hasTouch, pointer: coarse) : poignée et chaque champ de « Mesures » ≥ 44 px de haut ; la feuille garde sa hauteur (égale à ± 2 px celle du même relevé à la souris)', async () => {
+        const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })
+        await c.addInitScript(() => { try { localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* privé */ } })
+        await c.request.post(`${FRONT}/api/django/token/`, { data: cpt })
+        const pt = await c.newPage()
+        await pt.goto(`${FRONT}/calepinage/${E.A}/releve`)
+        await pt.waitForSelector('[data-testid="releve-terminer"]', { timeout: 90_000 }).catch(() => {})
+        await pt.waitForTimeout(3000)
+        const t = await mesurerReleve(pt)
+        await pt.screenshot({ path: `${DOSSIER}/T1-releve-toucher-390x844.png` })
+        await c.close()
+        const petits = t.champs.filter((x) => x.h < 44)
+        const ok = t.coarse && t.poignee >= 44 && t.champs.length > 0 && petits.length === 0 && t.feuille != null && souris.feuille != null && pres(t.feuille, souris.feuille, 2)
+        return { ok, vu: `toucher (coarse ${t.coarse}) : poignée ${t.poignee} px ; champs ${t.champs.map((x) => `${x.nom} ${x.h}`).join(', ')} ; feuille ${t.feuille} px ; à la souris : poignée ${souris.poignee}, feuille ${souris.feuille}, champs ${souris.champs.map((x) => `${x.nom} ${x.h}`).join(', ')}` }
+      })
+      nonJoue('ACAL1313', 'T1-2', 'cotes 12,4 × 8,6 reprises du toit ; « Photos N sur M » (M = catégories servies)', `compte photos à l’écran « ${await page.locator('[data-testid="releve-photos-compte"]').innerText().catch(() => 'absent')} »`, 'calepinage (d) toit rectangle 12,4 × 8,6 non posé dans la copie ; API des catégories de photos non relevée')
+      planche('ACAL1836', 'T1-P', 'Téléphone — relevé v2', 'T1-releve-390x844.png')
+      nonJoue('ACAL1810', 'T2', 'relevé hors ligne, WebKit iPhone 13 : mis en file puis envoyé une fois', '', 'un seul navigateur (Chromium) par consigne de poste ; écriture d’un relevé non jouée')
+      await fermer(page)
+    }
+
+    // ════════ RÉGLAGES (R1) ════════
+    {
+      const params = (await lire('/calepinage/parametres/')).corps
+      const page = await ouvrir('/calepinage/reglages/demarrage-rapide')
+      await page.waitForSelector('[data-testid="acal405-demarrage"]', { timeout: 60_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      await page.screenshot({ path: `${DOSSIER}/R1-demarrage-rapide.png` })
+      await controle('ACAL1311', 'R1', 'fil « Réglages / Calepinage / Démarrage rapide » ; « Tout saisir à la main » et « Remplir les N réglages vides » dans acal405-pied ; aucun JSON brut ; acal405-retirer absent sans valeur du profil', async () => {
+        const o = await page.evaluate(() => {
+          const pied = document.querySelector('[data-testid="acal405-pied"]'); const d = document.querySelector('[data-testid="acal405-demarrage"]')
+          const fil = [...document.querySelectorAll('nav[aria-label*="Ariane" i], nav[aria-label*="breadcrumb" i], [data-testid*="ariane" i]')].map((n) => n.innerText.replace(/\s+/g, ' ').trim())
+          return { fil, main: pied?.querySelector('[data-testid="acal405-saisir-main"]')?.innerText.trim() ?? null, appliquer: pied?.querySelector('[data-testid="acal405-appliquer"]')?.innerText.trim() ?? null, json: (d?.innerText || '').includes('{"'), retirer: !!document.querySelector('[data-testid="acal405-retirer"]'), lignes: d ? d.querySelectorAll('tr, [role="row"]').length : 0 }
+        })
+        const sim = params?.simulation || {}
+        const vides = Object.values(sim).filter((v) => v && typeof v === 'object' && (v.valeur === null || v.valeur === '' || v.valeur === undefined)).length
+        const n = Number(o.appliquer?.match(/(\d+)/)?.[1] ?? NaN)
+        const filOk = o.fil.some((f) => /Réglages.*Calepinage.*Démarrage rapide/.test(f))
+        return { ok: filOk && o.main === 'Tout saisir à la main' && (/^Remplir les \d+ réglages? vides?$/.test(o.appliquer || '') || (vides === 0 && /^Aucun réglage à remplir$/.test(o.appliquer || ''))) && !o.json, vu: `fil ${JSON.stringify(o.fil)} ; pied « ${o.main} » / « ${o.appliquer} » (N ${n}) ; réglages simulation servis à valeur vide ${vides} sur ${Object.keys(sim).length} (N non comparé : la page compte ses propres lignes) ; JSON brut ${o.json} ; « Retirer le profil » ${o.retirer} ; ${o.lignes} lignes` }
+      })
+      await fermer(page)
+    }
+
+    // ════════ LISTE (L1) ════════
+    {
+      const servi = (await lire('/calepinage/calepinages/')).corps
+      const page = await ouvrir('/calepinage')
+      await page.waitForSelector('[data-testid="liste-compteur"]', { timeout: 60_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      await page.screenshot({ path: `${DOSSIER}/L1-liste-1440x900.png` })
+      await controle('ACAL1310', 'L1-1', 'trois colonnes de cartes ; liste-compteur = count servi par GET /calepinage/calepinages/ ; filtres repliés jusqu’au clic', async () => {
+        const o = await page.evaluate(() => {
+          const cartes = [...document.querySelectorAll('[data-testid^="cal-vignette-"], [data-testid^="cliste-carte"], article')].filter((e) => e.getBoundingClientRect().width > 150)
+          const f = document.querySelector('[data-testid="acal957-filtres"]')
+          return { gauches: [...new Set(cartes.map((c) => Math.round(c.getBoundingClientRect().left)))], n: cartes.length, compteur: document.querySelector('[data-testid="liste-compteur"]')?.innerText.trim(), filtresCaches: !!f && (f.hidden || getComputedStyle(f).display === 'none'), titre: (() => { const h = document.querySelector('.cliste-titre, h1'); return h ? `${h.innerText.trim()} ${getComputedStyle(h).fontSize}` : null })() }
+        })
+        await page.locator('[data-testid="acal957-filtres-basculer"]').click().catch(() => {})
+        await page.waitForTimeout(500)
+        const ouverts = await page.evaluate(() => { const f = document.querySelector('[data-testid="acal957-filtres"]'); return !!f && !f.hidden && getComputedStyle(f).display !== 'none' })
+        const count = servi?.count ?? (Array.isArray(servi) ? servi.length : null)
+        const cpt = Number(norm(o.compteur || '').match(/\d+/)?.[0] ?? NaN)
+        return { ok: o.gauches.length === 3 && cpt === count && o.filtresCaches && ouverts, vu: `${o.n} cartes, colonnes (left) ${o.gauches.join(', ')} ; compteur « ${o.compteur} » / servi count ${count} ; filtres repliés ${o.filtresCaches} puis ouverts ${ouverts} ; titre ${o.titre} ; compteurs_statut servis ${JSON.stringify(servi?.compteurs_statut ?? null)}` }
+      })
+      await controle('ACAL1310', 'L1-2', 'clic sur la pastille « Brouillon » : ?statut= dans l’adresse ; rechargement : même filtre (adresse et pastille pressée) ; retour arrière : statut retiré de l’adresse', async () => {
+        const etatListe = () => page.evaluate(() => ({ url: location.pathname + location.search, presse: [...document.querySelectorAll('[data-testid="cal-liste-filtres-etat"] button[aria-pressed="true"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()), compteur: document.querySelector('[data-testid="liste-compteur"]')?.innerText.trim() }))
+        await page.locator('[data-testid="acal957-filtres-basculer"]').click().catch(() => {})
+        const p = page.locator('[data-testid="cal-liste-filtres-etat"] button.cliste-puce').filter({ hasText: /^Brouillon/ }).first()
+        if (!(await p.count())) return { ok: false, vu: `pastille « Brouillon » introuvable ; pastilles : ${(await page.locator('[data-testid="cal-liste-filtres-etat"] button').allInnerTexts()).join(' | ')}` }
+        const depart = await etatListe()
+        await p.click(); await page.waitForTimeout(1500)
+        const clic = await etatListe()
+        await page.reload(); await page.waitForSelector('[data-testid="liste-compteur"]', { timeout: 60_000 }).catch(() => {}); await page.waitForTimeout(2500)
+        const recharge = await etatListe()
+        await page.goBack().catch(() => {}); await page.waitForTimeout(2500)
+        const retour = await etatListe()
+        const ok = /statut=/.test(clic.url) && recharge.url === clic.url && JSON.stringify(recharge.presse) === JSON.stringify(clic.presse) && !/statut=/.test(retour.url) && /\/calepinage/.test(retour.url)
+        return { ok, vu: `départ ${JSON.stringify(depart)} ; après clic ${JSON.stringify(clic)} ; après rechargement ${JSON.stringify(recharge)} ; après retour arrière ${JSON.stringify(retour)}` }
+      })
+      await fermer(page)
+    }
+
+    // ════════ PDF (P1) — devis de A posé « envoyé » PAR LA BASE, remis ensuite ════════
+    if (E.devisA) {
+      const avant = devisEnBase(E.devisA)
+      try {
+        E.P1_statut_pose = poserStatutDevis(E.devisA, 'envoye')
+        const res = (await lire(`/calepinage/calepinages/${E.A}/resultat/`)).corps
+        const docs = (await lire(`/calepinage/calepinages/${E.A}/documents/`)).corps
+        const rap = (docs?.documents || []).find((d) => d.code === 'rapport_etude')
+        await controle('ACAL2035', 'P1-1', 'rapport d’étude (devis envoyé) : productions égales ⇒ un seul chiffre (p50 servi), aucune ligne d’écart ; différentes ⇒ « Production retenue par le devis » = production_devis.production_annuelle_kwh et « Production simulée de la pose » = p50', async () => {
+          if (!rap?.disponible) return { nonJoue: true, vu: `rapport_etude indisponible : « ${rap?.motif_indisponible} »`, raison: 'le rapport ne se rend pas dans cet état servi' }
+          const r = await api.get(rap.endpoint.replace(/^\/api\/django/, '/api/django'), { timeout: 180_000 })
+          const chemin = `${DOSSIER}/P1-rapport-etude.pdf`; writeFileSync(chemin, await r.body())
+          const t = execFileSync('pdftotext', ['-enc', 'UTF-8', '-layout', chemin, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ')
+          const p50 = res?.production?.total?.p50_kwh; const pd = res?.production_devis?.production_annuelle_kwh ?? null
+          const egales = pd !== null && p50 != null && Math.round(pd) === Math.round(p50)
+          const a = t.includes('Production retenue par le devis'); const b = t.includes('Production la première année') || t.includes('Production simulée de la pose')
+          const chiffreP50 = p50 != null && (norm(t).includes(norm(nf(Math.round(p50)))) || norm(t).includes(norm(nf(p50, 1))))
+          const ok = egales ? chiffreP50 && !(a && b) : a && b && chiffreP50 && pd !== null && (norm(t).includes(norm(nf(Math.round(pd)))) || norm(t).includes(norm(nf(pd, 1))))
+          return { ok, vu: `HTTP ${r.status()} ; servi p50 ${p50}, production_devis ${JSON.stringify(res?.production_devis)} (égales ${egales}) ; PDF : « retenue par le devis » ${a}, « Production la première année » ${b} ; « Écart simulation / devis » ${t.includes('Écart simulation / devis')} ; passages « devis » « ${(t.match(/.{0,80}[Dd]evis.{0,80}/g) || []).join(' ¦ ')} », p50 « ${p50 != null ? `${nf(Math.round(p50))} ou ${nf(p50, 1)}` : '-'} » présent ${chiffreP50} ; extraits « ${(t.match(/.{0,60}[Pp]roduction.{0,80}/g) || []).slice(0, 4).join(' ¦ ')} »` }
+        })
+      } finally {
+        E.P1_statut_remis = poserStatutDevis(E.devisA, avant.statut)
+        noter('ETAT', 'P1-remise', `statut du devis ${E.devisA} remis à « ${avant.statut} » (base, relu)`, E.P1_statut_remis, E.P1_statut_remis === avant.statut ? 'PASS' : 'ECHEC'); ecrire()
+      }
+    } else nonJoue('ACAL2035', 'P1', 'rapport d’étude à deux productions', JSON.stringify(E.generer_devis_A), 'aucun devis lié à A')
+
+    // ════════ P1-2 (ACAL2035) — « Réviser le devis » à l'étape Résultats, clone R neuf : devis généré, posé « envoyé » PAR LA BASE ════════
+    {
+      const ouvrirResultats = async () => {
+        const p = await ouvrir(`/calepinage/${E.R}`)
+        await attendreAtelier(p); await p.waitForTimeout(3000)
+        await etape(p, 'resultats').catch(async () => { await p.getByRole('button', { name: /Résultats/ }).first().click(); await p.waitForTimeout(2500) })
+        await p.waitForSelector('[data-zone="production-devis"]', { timeout: 30_000 }).catch(() => {})
+        await p.waitForTimeout(2500)
+        return p
+      }
+      const lireProd = async () => { const r = (await lire(`/calepinage/calepinages/${E.R}/resultat/`)).corps; return { p50: r?.production?.total?.p50_kwh ?? null, production_devis: r?.production_devis ?? null, simulation_perimee: r?.simulation_perimee ?? null, conception_kwh: r?.conception ? (r.conception.production_annuelle_kwh ?? null) : 'pas de conception servie', conception_devis_envoye: r?.conception?.devis_envoye ?? null } }
+      const compterBouton = (p) => p.evaluate(() => ({ n: [...document.querySelectorAll('[data-testid="cal-reviser-devis-ecart"]')].filter((e) => e.getBoundingClientRect().width > 0).length, etape: location.search, zone: [...document.querySelectorAll('[data-zone="production-devis"], [data-zone="production-conception"]')].map((z) => `${z.getAttribute('data-zone')} ${z.getAttribute('data-chiffre')} « ${z.innerText.replace(/\s+/g, ' ').trim()} »`).join(' ¦ ') || 'aucune zone production-devis / production-conception' }))
+      const egales = (s) => s.production_devis?.production_annuelle_kwh != null && s.p50 != null && Math.round(s.production_devis.production_annuelle_kwh) === Math.round(s.p50) && (typeof s.conception_kwh !== 'number' || Math.round(s.conception_kwh) === Math.round(s.p50))
+      E.R_simulation = await simulerEtAttendre(E.R)
+      E.R_generer = await genererDevisApi(E.R)
+      const calR = (await lire(`/calepinage/calepinages/${E.R}/`)).corps
+      E.devisR = calR.devis?.id ?? calR.devis ?? null
+      if (!E.devisR) nonJoue('ACAL2035', 'P1-2', '« Réviser le devis » à l’étape Résultats', JSON.stringify(E.R_generer), 'aucun devis généré sur le clone R')
+      else {
+        const avantR = devisEnBase(E.devisR)
+        try {
+          E.R_statut_pose = poserStatutDevis(E.devisR, 'envoye')
+          const s1 = await lireProd()
+          const p1 = await ouvrirResultats()
+          const v1 = await compterBouton(p1)
+          await p1.screenshot({ path: `${DOSSIER}/P1-2-avant-modification.png` })
+          await fermer(p1)
+          const s1b = await lireProd()
+          if (egales(s1) && egales(s1b)) {
+            await controle('ACAL2035', 'P1-2-egales', 'devis envoyé, productions égales (devis = p50 servi) : « Réviser le devis » (cal-reviser-devis-ecart) ne s’affiche PAS à l’étape Résultats', async () => ({ ok: v1.n === 0, vu: `servi avant ${JSON.stringify(s1)} après ${JSON.stringify(s1b)} ; boutons visibles ${v1.n} ; zone ${v1.zone}` }))
+          } else nonJoue('ACAL2035', 'P1-2-egales', 'productions égales : pas de « Réviser le devis »', `servi ${JSON.stringify(s1)} ; boutons visibles ${v1.n} ; zone ${v1.zone}`, 'devis, p50 et production de la conception du lead pas tous égaux (ou non servis) juste après la génération : cas « égales » non atteint sur cet état')
+          // la pose modifiée APRÈS l'envoi (pente du pan 1), puis resimulée
+          // roof_layout ne s'écrit pas par l'API (PATCH 400 « Champ inconnu », exécution 1) : la pente du pan 1 relue et réécrite EN BASE
+          E.R_modification = shell(`import json\nfrom apps.calepinage.models import Calepinage as C\no=C._base_manager.get(pk=${Number(E.R)})\nrl=o.roof_layout or {}\nm=rl.get('modules') or []\na=len(m)\nm.pop() if a>1 else None\nrl['modules']=m\nC._base_manager.filter(pk=o.pk).update(roof_layout=rl, layout_hash='')\nb=len(C._base_manager.get(pk=o.pk).roof_layout.get('modules') or [])\nprint('JSON='+json.dumps(f'roof_layout.modules {a} -> {b} (dernier panneau retiré, base, relue)'))`).split('JSON=').pop()
+          E.R_resimulation = await simulerEtAttendre(E.R, true)
+          const s2 = await lireProd()
+          const p2 = await ouvrirResultats()
+          const v2 = await compterBouton(p2)
+          await p2.screenshot({ path: `${DOSSIER}/P1-2-ecart.png` })
+          if (s2.production_devis?.production_annuelle_kwh == null || s2.p50 == null || Math.round(s2.production_devis.production_annuelle_kwh) === Math.round(s2.p50)) {
+            nonJoue('ACAL2035', 'P1-2-ecart', 'productions différentes : « Réviser le devis » visible', `modification ${E.R_modification} ; resimulation ${E.R_resimulation} ; servi ${JSON.stringify(s2)} ; boutons ${v2.n} ; zone ${v2.zone}`, 'production du devis = p50 servi après la modification de la pose : écart non atteint')
+          } else {
+            await controle('ACAL2035', 'P1-2-ecart', 'devis envoyé, pose modifiée après l’envoi et resimulée (productions différentes) : à l’étape Résultats « Réviser le devis » (cal-reviser-devis-ecart) visible ; le clic ouvre la révision, le devis envoyé reste « envoyé »', async () => {
+              const ecritures = []; p2.on('request', (q) => { if (q.method() !== 'GET' && /calepinage|ventes/.test(q.url())) ecritures.push(`${q.method()} ${q.url().replace(/^https?:\/\/[^/]+/, '')}`) })
+              let apres = 'non cliqué'
+              if (v2.n > 0) {
+                await p2.locator('[data-testid="cal-reviser-devis-ecart"]:visible').first().click()
+                await p2.waitForURL(/\/ventes\/devis/, { timeout: 20_000 }).catch(() => {})
+                apres = await p2.evaluate(() => `${location.pathname}${location.search}`)
+              }
+              const devisApres = devisEnBase(E.devisR)
+              return { ok: v2.n >= 1 && /\/ventes\/devis/.test(apres) && devisApres.statut === 'envoye', vu: `modification ${E.R_modification} ; resimulation ${E.R_resimulation} ; servi ${JSON.stringify(s2)} ; boutons visibles ${v2.n} ; zone ${v2.zone} ; après clic adresse ${apres} ; écritures ${ecritures.join(', ') || 'aucune'} ; devis ${E.devisR} en base ${JSON.stringify(devisApres)}` }
+            })
+          }
+          await fermer(p2)
+        } finally {
+          E.R_statut_remis = poserStatutDevis(E.devisR, avantR.statut)
+          noter('ETAT', 'P1-2-remise', `statut du devis ${E.devisR} (clone R) remis à « ${avantR.statut} » (base, relu)`, E.R_statut_remis, E.R_statut_remis === avantR.statut ? 'PASS' : 'ECHEC'); ecrire()
+        }
+      }
+    }
+
+    // ════════ ACAL2091 — « Le plus de panneaux » pendant le calcul de la taille conseillée (clone P neuf) ════════
+    {
+      const lireRL = async () => {
+        const c = (await lire(`/calepinage/calepinages/${E.P}/`)).corps; const rl = c?.roof_layout || {}
+        return { hash: c?.layout_hash ?? null, zones: (rl.zones || []).map((z) => `${z.id}: neededPanels ${z.neededPanels} neededAuto ${z.neededAuto} result ${JSON.stringify(z.result)}`).join(' ; '), empreinte: JSON.stringify((rl.zones || []).map((z) => [z.neededPanels, z.neededAuto, z.result])) }
+      }
+      const reelCible = (await lire(`/calepinage/calepinages/${E.P}/cible-factures/`)).corps
+      const FENETRE_MS = 15_000
+      let t0 = 0; const journal = []
+      // La requête `cible-factures/` (taille conseillée tirée de la conception du lead) : pendant 15 s elle répond
+      // « calcul en cours » (corps servi, `calcul_en_cours: true`, cible retirée) après 15 s de retard au plus ; ensuite la réponse réelle.
+      const installer = async (p) => {
+        await p.route(/\/cible-factures\/?(\?.*)?$/, async (route) => {
+          if (!t0) t0 = Date.now()
+          if (Date.now() - t0 >= FENETRE_MS) { journal.push(`${Date.now() - t0} ms : réponse réelle`); return route.continue() }
+          const r = await route.fetch(); const corps = await r.json().catch(() => ({}))
+          journal.push(`${Date.now() - t0} ms : « calcul en cours » (servi calcul_en_cours ${corps?.calcul_en_cours})`)
+          return route.fulfill({ response: r, json: { ...corps, calcul_en_cours: true, cible_factures: null } })
+        })
+      }
+      const avantRL = await lireRL()
+      const p = await ouvrir(`/calepinage/${E.P}`, { avant: installer })
+      await attendreAtelier(p); await p.waitForTimeout(1500)
+      await etape(p, 'panneaux').catch(() => {})
+      const enCalcul = await p.waitForSelector('[data-zone="conception-en-calcul"], [data-zone="cible-en-calcul"]', { timeout: 10_000 }).then(() => true).catch(() => false)
+      const bouton = p.locator('[data-testid="cal-panneaux-option-max"]').first()
+      const cadre = p.getByRole('alertdialog').or(p.getByRole('dialog')).filter({ hasText: 'Remplir tout le toit ?' })
+      await controle('ACAL2091', 'P-cadre', 'pendant le calcul de la taille conseillée : clic « Le plus de panneaux » ouvre le cadre « Remplir tout le toit ? » avec « Remplir tout le toit maintenant » et « Attendre la taille conseillée »', async () => {
+        const actif = await bouton.isEnabled().catch(() => false)
+        const tClic = t0 ? Date.now() - t0 : null
+        if (actif) await bouton.click()
+        const vu = await cadre.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)
+        const b1 = vu && await cadre.first().getByRole('button', { name: 'Remplir tout le toit maintenant' }).isVisible().catch(() => false)
+        const b2 = vu && await cadre.first().getByRole('button', { name: 'Attendre la taille conseillée' }).isVisible().catch(() => false)
+        await p.screenshot({ path: `${DOSSIER}/ACAL2091-cadre.png` })
+        return { ok: enCalcul && actif && vu && b1 && b2, vu: `« calcul en cours » à l’écran ${enCalcul} ; bouton actif ${actif} ; clic à ${tClic} ms de la 1re lecture ; cadre ${vu} ; boutons maintenant ${b1} / attendre ${b2} ; réponse réelle de cible-factures : calcul_en_cours ${reelCible?.calcul_en_cours}, cible ${JSON.stringify(reelCible?.cible_factures ?? null)} ; journal ${journal.join(' | ')}`, raison: enCalcul ? '' : 'l’écran n’a pas affiché « calcul en cours » : défaut du script possible (interception)' }
+      })
+      await controle('ACAL2091', 'P-attendre', '« Attendre la taille conseillée » ne change pas la pose : roof_layout (zones : neededPanels, neededAuto, result) et layout_hash relus à l’API identiques avant / après ; la carte « Le plus de panneaux » n’est pas choisie', async () => {
+        const b = cadre.first().getByRole('button', { name: 'Attendre la taille conseillée' })
+        if (!(await b.isVisible().catch(() => false))) return { nonJoue: true, vu: 'cadre absent', raison: 'dépend de P-cadre' }
+        await b.click(); await p.waitForTimeout(5000)
+        const apres = await lireRL()
+        const presse = await bouton.getAttribute('aria-pressed').catch(() => null)
+        const ecran = await p.locator('[data-zone="pose-actuelle"]').innerText().catch(() => 'absente')
+        return { ok: apres.empreinte === avantRL.empreinte && apres.hash === avantRL.hash && presse !== 'true', vu: `avant : hash ${avantRL.hash}, ${avantRL.zones} ; après : hash ${apres.hash}, ${apres.zones} ; « Le plus » pressé ${presse} ; pose actuelle à l’écran « ${ecran} »` }
+      })
+      await controle('ACAL2091', 'P-servie', 'une fois la taille servie (réponse réelle de cible-factures après 15 s) : clic « Le plus de panneaux » sans cadre', async () => {
+        while (t0 && Date.now() - t0 < FENETRE_MS + 1000) await p.waitForTimeout(1000)
+        const actualiser = p.locator('[data-testid="cal-panneaux-actualiser-conception"]')
+        if (await actualiser.isVisible().catch(() => false)) { await actualiser.click(); journal.push('Actualiser cliqué') }
+        const fini = await p.waitForFunction(() => !document.querySelector('[data-zone="conception-en-calcul"], [data-zone="cible-en-calcul"]'), null, { timeout: 30_000 }).then(() => true).catch(() => false)
+        await bouton.click().catch(() => {})
+        const vu = await cadre.first().waitFor({ state: 'visible', timeout: 4000 }).then(() => true).catch(() => false)
+        const presse = await bouton.getAttribute('aria-pressed').catch(() => null)
+        await p.screenshot({ path: `${DOSSIER}/ACAL2091-servie.png` })
+        return { ok: fini && !vu, vu: `« calcul en cours » disparu ${fini} ; cadre après clic ${vu} ; « Le plus » pressé ${presse} ; journal ${journal.join(' | ')}` }
+      })
+      await fermer(p)
+    }
+  } finally {
+    ecrire()
+    await api.dispose()
+  }
+})

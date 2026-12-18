@@ -75,6 +75,10 @@ class AfficheDepuisCalepinage(TestCase):
             company=self.company, nom='Lead', prenom='ACAL98',
             telephone='+212600000098', ville='Casablanca',
             taille_souhaitee_kwc=Decimal('5'))  # ACAL922 : lead dimensionné
+        from apps.calepinage.tests.test_acal_cible_lead import ranger_conception
+
+        # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
+        ranger_conception(lead=self.lead, nb=9)
         self.panneau = Produit.objects.create(
             company=self.company, nom='Panneau Canadien Solar 710W',
             sku='A98-PAN', prix_vente=Decimal('1166.67'),

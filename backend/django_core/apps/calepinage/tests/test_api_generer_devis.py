@@ -44,6 +44,10 @@ class GenererDevisTest(BaseApiCalepinage):
         self.lead_lie = Lead.objects.create(company=self.company,
                                             nom='Toiture Anfa 24',
                                             taille_souhaitee_kwc=Decimal('5'))
+        from .test_acal_cible_lead import ranger_conception
+
+        # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
+        ranger_conception(lead=self.lead_lie, nb=9)
         self.calepinage = Calepinage.objects.create(
             company=self.company, lead_id=self.lead_lie.pk,
             titre='Villa Anfa', roof_layout=LAYOUT, layout_hash='c' * 64)
@@ -301,3 +305,68 @@ class Acal1239CheminReelTest(BaseApiCalepinage):
         self.assertFalse((self.calepinage.resultat or {}).get('production'))  # rien n'a été simulé
         reponse, _suite = self._generer()
         self.assertNotEqual(reponse.data.get('code'), 'simulation_en_cours', reponse.data)
+
+
+class TailleEnCoursDeCalculTest(BaseApiCalepinage):
+    """ACAL2091 (D-ACAL-277) — lead À FACTURE dont la conception se calcule encore (aucune version rangée,
+    premier calcul en file) : « Générer le devis » ne remplit plus le toit sans rien demander. 409
+    ``confirmation_taille`` de motif ``conception_en_cours`` qui dit ce qui manque et le geste ; aucun devis
+    créé ; confirmé, il passe ; la taille décidée (conception rangée), il passe sans question, même devis."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from apps.calepinage.services.layout import enregistrer_layout
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        from .test_acal_generer_devis_portes import TOIT
+
+        cache.clear()  # marqueurs de relance du moteur : partent vides
+        self.addCleanup(cache.clear)
+        seed_catalogue(self.company)
+        Lead.objects.filter(pk=self.lead.pk).update(facture_hiver=Decimal('1800'))
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='QA-ACAL2091')
+        enregistrer_layout(self.calepinage, copy.deepcopy(TOIT), user=self.user)
+
+    def _generer(self, corps):
+        from apps.ventes import tasks as taches_ventes
+
+        with mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'):
+            return self.api.post(url_generer(self.calepinage.pk), corps, format='json')
+
+    @staticmethod
+    def _panneaux(reponse):
+        from apps.calepinage.services.devis import _panneaux_du_devis
+
+        return _panneaux_du_devis(Devis.objects.get(pk=reponse.data['devis']))
+
+    def test_acal2091_calcul_en_cours_refus_sans_confirmation(self):
+        from apps.calepinage.services.devis_retenu import REFUS_CONCEPTION_EN_COURS
+
+        avant = Devis.objects.filter(company=self.company).count()
+        question = self._generer({})
+        self.assertEqual(question.status_code, 409, question.data)
+        self.assertEqual(question.data['code'], 'confirmation_taille', question.data)
+        self.assertEqual(question.data['motif'], 'conception_en_cours')
+        self.assertEqual(question.data['champ'], 'confirmer_taille')
+        self.assertEqual(question.data['refus'], REFUS_CONCEPTION_EN_COURS)
+        self.assertIn('n’est pas encore calculée', question.data['detail'])
+        self.assertIn('12 panneaux', question.data['detail'])
+        self.assertIn('Attendez la fin du calcul', question.data['detail'])
+        self.assertIn('confirmez ce nombre de panneaux', question.data['detail'])
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
+
+    def test_acal2091_calcul_en_cours_accepte_avec_confirmation(self):
+        confirme = self._generer({'confirmer_taille': True})
+        self.assertEqual(confirme.status_code, 201, confirme.data)
+        self.assertEqual(self._panneaux(confirme), 12)  # la pose, telle que dessinée
+
+    def test_acal2091_taille_deja_decidee_devis_inchange_sans_question(self):
+        from .test_acal_cible_lead import ranger_conception
+
+        ranger_conception(lead=self.lead, nb=12)
+        reponse = self._generer({})
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(self._panneaux(reponse), 12)

@@ -1,0 +1,142 @@
+{
+ "genere_le": "2026-12-18T07:34:29.597Z",
+ "passage": "1",
+ "etat": {
+  "A": 2123,
+  "V": 2125,
+  "P": 2127,
+  "clones": {
+   "A": {
+    "id": 2123,
+    "source": 1974,
+    "lead": 3792,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "B": {
+    "id": 2124,
+    "source": 1977,
+    "lead": 3793,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "V": {
+    "id": 2125,
+    "source": 1974,
+    "lead": 3794,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "R": {
+    "id": 2126,
+    "source": 1974,
+    "lead": 3795,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "P": {
+    "id": 2127,
+    "source": 1974,
+    "lead": 3796,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   }
+  },
+  "P_avant": {
+   "hash": "9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597",
+   "panneaux": 6,
+   "demandes": "6/0"
+  },
+  "P2": 2128,
+  "V_simulation": "done",
+  "V_reponses": [
+   201
+  ],
+  "V_devis": {
+   "id": 2916,
+   "reference": "DEV-202612-0019",
+   "statut": "brouillon",
+   "signe": false
+  },
+  "A_simulation": "done",
+  "A_generer": "201 {\"devis\":2917,\"reference\":\"DEV-202612-0020\",\"statut\":\"brouillon\",\"layout_hash\":\"9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597\",\"deduplique\":false,\"avertissements\":[\"Pose affleurante",
+  "A_statut_pose": "envoye",
+  "A_statut_remis": "brouillon"
+ },
+ "total": {
+  "PASS": 8,
+  "ECHEC": 0,
+  "NON_JOUE": 0
+ },
+ "lignes": [
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-cadre-relecture",
+   "attendu": "calcul en cours simulé, puis clic « Le plus de panneaux » PENDANT une relecture de cible-factures en vol (2e requête retenue sans réponse) ⇒ cadre « Remplir tout le toit ? » avec « Remplir tout le toit maintenant » et « Attendre la taille conseillée »",
+   "vu": "« calcul en cours » à l’écran true ; bouton actif true ; relecture en vol au clic true et à la lecture du cadre true ; cadre true ; boutons maintenant true / attendre true ; journal #1 « calcul en cours » (servi calcul_en_cours true) | #2 retenue (en vol)",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-attendre",
+   "attendu": "« Attendre la taille conseillée » ne change pas la pose : layout_hash et nombre de panneaux relus à l’API identiques avant / après",
+   "vu": "avant hash 9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597 panneaux 6 ; après hash 9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597 panneaux 6 ; cadre fermé true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-cadre",
+   "attendu": "calcul en cours, AUCUNE relecture en vol : clic « Le plus de panneaux » ⇒ cadre avec ses deux boutons",
+   "vu": "aucune requête en vol au clic true ; cadre true ; boutons maintenant true / attendre true ; requêtes cible-factures 2",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-maintenant",
+   "attendu": "« Remplir tout le toit maintenant » remplit le toit : nombre de panneaux relu à l’API augmenté",
+   "vu": "avant 6 panneaux (zones 6/0, hash 9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597) ; après 9 (zones 400/0, hash be672173498e737746fe65c5a239fd9a3c08979b92ae3bd952bb90d34f2dc76f) ; « Enregistrer » cliqué oui ; écritures PUT /api/django/calepinage/calepinages/2127/brouillon/, POST /api/django/calepinage/calepinages/2127/layout/, POST /api/django/calepinage/calepinages/2127/roof-image/, DELETE /api/django/calepinage/calepinages/2127/brouillon/ ; pose actuelle à l’écran « absente »",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-servie",
+   "attendu": "taille servie (cible-factures calcul_en_cours false) : clic « Le plus de panneaux » sans cadre",
+   "vu": "clone 2128 (6 panneaux, zones 6/0) ; mode reel (réponse réelle après attente : calcul_en_cours false) ; « calcul en cours » absent true ; « Le plus » pressé avant false après true ; cadre après clic false ; journal #5 « calcul en cours » (servi calcul_en_cours true) | #6 « calcul en cours » (servi calcul_en_cours true) | #1 réelle (calcul_en_cours false, cible_factures servie)",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1543",
+   "scenario": "D4",
+   "attendu": "Électrique après « Générer le devis » (même page) : [data-testid=\"cal-pret-a-envoyer\"] .cel-pret-carte hauteur > 100 ; chaque .cel-pret-ligne hauteur > 0 ; exactement un [data-recommande=\"oui\"]",
+   "vu": "devis {\"id\":2916,\"reference\":\"DEV-202612-0019\",\"statut\":\"brouillon\",\"signe\":false} (réponses [201]) ; étape electrique ; carte hauteur 342 ; lignes 52, 212, 68, 57, 73, 73, 73, 57, 57, 56 ; recommandés 1 « Régler » fond rgb(12, 19, 53) (--cal-marine rgb(12, 19, 53))",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2035",
+   "scenario": "P1-1",
+   "attendu": "devis lié « envoyé » : ecart_devis nul ⇒ le texte de ecart_devis_motif servi se lit dans le PDF du rapport d’étude ; non nul ⇒ « Production retenue par le devis » et les deux chiffres (devis et p50)",
+   "vu": "HTTP 200 ; servi ecart_devis null ; ecart_devis_motif « Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l'atelier ne la lit pas sans rendre le devis. » ; p50 6925.5 ; production_devis {\"devis\":2917,\"reference\":\"DEV-202612-0020\",\"statut\":\"envoye\",\"production_annuelle_kwh\":6925.5,\"production_origine\":\"etude_horaire\"} ; PDF : motif lu true, « Production retenue par le devis » false, chiffre devis true, chiffre p50 true ; passages « devis » « 5,5 kWh 6 527,1 kWh 1 625,7 kWh/kWc 0,732 26,8 % Ratio DC/AC face à la borne du devis ou de la société -1,5 % 46,22 % 43,73 % entrée 4fe615b8a147 · moteur 3.1.0 · simulation sim-3 · calculé le 2026-12-18T0 ¦ son (°) 22,0 Entrées Conformité MPPT 2 à vérifierRatio DC/AC face à la borne du devis ou de la société entrée 4fe615b8a147 · moteur 3.1.0 · simulation sim-3 · calculé le 2026-12-18T07:33:10Z page 6 / 25 TA ¦ 'exploitation, pas une garantie sur la durée de vie de l'installation. Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; ¦  l'atelier ne la lit pas sans rendre le devis. Production année par année Production sur la durée : la fiche du module ne porte pas sa dégradation. Non renseigné(s)  ¦ Wc) 4,26 Ratio DC/ Conformité AC 0,852 à vérifierRatio DC/AC face à la borne du devis ou de la société Verdicts Contrôle Voc à froid sous la tension maximale admissible de l'onduleur Vmp à froid dans le ha »",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ETAT",
+   "scenario": "P1-remise",
+   "attendu": "statut du devis 2917 remis à « brouillon » (base, relu)",
+   "vu": "brouillon",
+   "verdict": "PASS",
+   "raison": ""
+  }
+ ]
+}

@@ -2,7 +2,7 @@
 // ACAL780 (REP-780) — l'écran des charges à venir : saisie → document → relecture. Fichier à part
 // du test d'aller-retour : il exige jsdom (le reste de ce dossier tourne sans DOM).
 import { describe, expect, it } from 'vitest';
-import { monterChargesAvenir, releireCharges, type ChargeAvenir } from './chargesAvenir';
+import { monterChargesAvenir, poserVisibiliteCharges, releireCharges, type ChargeAvenir } from './chargesAvenir';
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument';
 import { type Ctx } from './context';
 import { type SerializedLayout } from './prefill';
@@ -115,5 +115,19 @@ describe('ACAL780 — panneau des charges à venir', () => {
     saisir(hote, { km_par_jour: '30', kwh_par_100km: '16', fenetre_recharge: '22-24' });
     hote.querySelector<HTMLInputElement>('[data-cons-charge-deja="0"]')!.click();
     expect(c.consCharges?.[0].deja_dans_les_factures).toBe(true);
+  });
+
+  it('ACAL780 — hors mode Expert le panneau est caché, en mode Expert il est visible', () => {
+    const hote = document.createElement('div');
+    delete document.body.dataset.modeExpert;
+    poserVisibiliteCharges(hote);
+    expect(hote.hidden).toBe(true);
+    document.body.dataset.modeExpert = '1';
+    try {
+      poserVisibiliteCharges(hote);
+      expect(hote.hidden).toBe(false);
+    } finally {
+      delete document.body.dataset.modeExpert;
+    }
   });
 });

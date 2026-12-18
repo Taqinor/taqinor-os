@@ -42,6 +42,10 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         # ACAL922 — lead DIMENSIONNÉ : « Générer » ne pose pas la question.
         self.lead.taille_souhaitee_kwc = Decimal('5')
         self.lead.save(update_fields=['taille_souhaitee_kwc'])
+        from .test_acal_cible_lead import ranger_conception
+
+        # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
+        ranger_conception(lead=self.lead, nb=9)
         self.calepinage = Calepinage.objects.create(
             company=self.company, lead_id=self.lead.pk, titre='ACAL38')
         enregistrer_layout(self.calepinage, copy.deepcopy(TOIT),
