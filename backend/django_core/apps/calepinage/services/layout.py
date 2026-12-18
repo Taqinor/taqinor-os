@@ -769,8 +769,11 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
 
     rejouer_apres_layout(calepinage, user=user)
     if not inchange:
-        simuler_apres_enregistrement(calepinage, user)
+        # ACAL2011 : UNE émission, la nôtre, enregistrée AVANT la simulation (jouée avant, comme
+        # ``_ranger_le_travail_du_moteur``) ; la branche ``par_le_moteur`` de la simulation
+        # automatique n'émet donc pas une seconde fois (``emettre_pose=False``).
         _emettre_pose_enregistree(calepinage, nouvelle)
+        simuler_apres_enregistrement(calepinage, user, emettre_pose=False)
     return {
         'calepinage': calepinage,
         'version': version,
@@ -807,7 +810,7 @@ def _emettre_pose_enregistree(calepinage, empreinte_pose):
     transaction.on_commit(_emettre)
 
 
-def simuler_apres_enregistrement(calepinage, user):
+def simuler_apres_enregistrement(calepinage, user, *, emettre_pose=True):
     """ACAL1987 (D-ACAL-90 renversée) — une pose ENREGISTRÉE (conception qui a
     CHANGÉ, ici ; matériel électrique désigné, ``electrique.enregistrer_entree``)
     part en simulation d'elle-même, une fois la transaction validée : le
@@ -825,7 +828,7 @@ def simuler_apres_enregistrement(calepinage, user):
         from .simulation_auto import lancer_simulation_automatique
 
         relu = Calepinage.objects.filter(pk=pk).first()
-        lancer_simulation_automatique(relu or calepinage, user=user)
+        lancer_simulation_automatique(relu or calepinage, user=user, emettre_pose=emettre_pose)
 
     transaction.on_commit(_lancer)
 

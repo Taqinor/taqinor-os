@@ -275,6 +275,26 @@ class CompletudeTest(SimpleTestCase):
         self.assertEqual(premier['production']['total'],
                          second['production']['total'])
 
+    def test_acal2037_phrase_relue_au_resultat_servi_apres_nouvelle_simulation(self):
+        # ACAL2037 (persistance) — la phrase du résultat SIMULÉ puis relu (aller-retour JSON, comme
+        # le résultat rangé et servi) : socle complet ⇒ vide ; une perte du socle manque ⇒ « 1 perte »
+        # = la longueur de ``socle_manquant`` SERVI avec elle ; une nouvelle simulation complète ⇒ vide.
+        import json
+
+        def servi(pertes):
+            return json.loads(json.dumps(_simuler(pertes=pertes)['production']['total']))
+
+        incomplet = servi([p for p in SOCLE_SAISI if p['poste'] != 'lid'])
+        self.assertFalse(incomplet['complete'])
+        self.assertEqual(incomplet['socle_manquant'], ['lid'])
+        self.assertEqual(incomplet['mention'], 'borne haute — 1 perte non renseignée')
+        self.assertEqual(_compte(incomplet['mention']), len(incomplet['socle_manquant']))
+        complet = servi(SOCLE_SAISI)
+        self.assertTrue(complet['complete'])
+        self.assertEqual(complet['mention'], '')
+        self.assertNotIn('borne haute', json.dumps(complet))
+        self.assertEqual(servi(SOCLE_SAISI), complet)  # relire ⇒ identique
+
 
 class ARenseignerTest(SimpleTestCase):
     """ACAL699 — chaque perte non renseignée : le champ, et où LIRE la valeur."""

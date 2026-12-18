@@ -682,6 +682,48 @@ class NasaPowerDansLaSimulationTest(unittest.TestCase):
         self.assertIsNotNone(servi['ecart_pct'])
         self.assertEqual(len(transport.urls), 10)
 
+    def test_acal2043_dix_annees_a_3_s_chacune_tiennent_sous_le_delai_total(self):
+        """ACAL2043 — mesuré : ≈ 3,8 s par demande annuelle, dix à la suite ≈ 38 s > ``DELAI_TOTAL_S``.
+        Le transport simulé compte 3 s par année SANS attendre : il ne rend la main qu'aux
+        ``TRAVAILLEURS`` premières demandes réunies (barrière), preuve qu'elles partent de front ;
+        la durée simulée est alors ``ceil(10 / pic) × 3 s``, sous le délai (à la suite : 30 s)."""
+        import math
+        import threading
+
+        from apps.calepinage.services import nasa_power
+
+        SECONDES_PAR_ANNEE = 3.0
+        barriere = threading.Barrier(nasa_power.TRAVAILLEURS)
+        verrou = threading.Lock()
+        etat = {'appels': 0, 'en_vol': 0, 'pic': 0}
+
+        class _TransportLent(_TransportNasaParAnnee):
+            def __call__(self, url, timeout_s):
+                with verrou:
+                    etat['appels'] += 1
+                    premiers = etat['appels'] <= nasa_power.TRAVAILLEURS
+                    etat['en_vol'] += 1
+                    etat['pic'] = max(etat['pic'], etat['en_vol'])
+                try:
+                    if premiers:
+                        barriere.wait(timeout=10)  # BrokenBarrierError si les demandes se suivent
+                    return super().__call__(url, timeout_s)
+                finally:
+                    with verrou:
+                        etat['en_vol'] -= 1
+
+        transport = _TransportLent(self._deux_annees(210.0, 2014, 2023))
+        servi = self._comparer(self._client_pvgis(client_nasa_power=_client_nasa(transport)),
+                               decision={'fenetre_annees': (2014, 2023)})
+        duree_simulee = math.ceil(10 / etat['pic']) * SECONDES_PAR_ANNEE
+        self.assertGreaterEqual(etat['pic'], 2)
+        self.assertGreater(10 * SECONDES_PAR_ANNEE, nasa_power.DELAI_TOTAL_S)  # à la suite : trop long
+        self.assertLess(duree_simulee, nasa_power.DELAI_TOTAL_S)
+        self.assertEqual(servi['motif'], '')
+        self.assertEqual(servi['annees'], list(range(2014, 2024)))
+        self.assertIsNotNone(servi['ecart_pct'])
+        self.assertEqual(len(transport.urls), 10)
+
     def test_acal2043_delai_total_depasse_motif_et_valeurs_nulles(self):
         from unittest import mock
 
