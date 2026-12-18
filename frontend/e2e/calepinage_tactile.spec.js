@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique } from './helpers'
+import { gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte } from './helpers'
 
 test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true })
 
@@ -162,10 +162,14 @@ async function carteRefusee(context) {
 // Calepinage jetable, SANS toit (la carte est vide : on y trace), créé par l'API (plus fiable que le formulaire).
 // `layout` = le toit posé PAR L'API (document d'exemple du contrat roof_layout_v2, comme calepinage-mesures-ecran.spec.js) :
 // l'étape Panneaux a alors un toit à montrer.
-async function calepinageVide(request, { layout = false } = {}) {
+async function calepinageVide(request, { layout = false, site = false } = {}) {
   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
     ...T120,
-    data: { nom: uniq('ACAL988'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' },
+    // ACAL1346 — `site` : un point de site (comme calepinage-maquettes.banc.js). Sans lui la carte s'ouvre au niveau du pays,
+    // trois coins à 120 px y tracent des milliers de km² et l'atelier refuse la surface (« le tracé dépasse 10 hectares ») :
+    // aucun coin ne s'y glisse. La matrice à la souris le demande ; les autres scénarios gardent la carte sans épingle.
+    data: { nom: uniq('ACAL988'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800',
+      ...(site ? { gps_lat: '33.573100', gps_lng: '-7.589800' } : {}) },
   }), 'lead')
   const cal = await lireJson(await request.post(`${CAL}/calepinages/`, { ...T120, data: { lead: lead.id, titre: uniq('ACAL988') } }), 'calepinage')
   await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/design-context/`, T120), 'design-context (amorce)')
@@ -391,7 +395,7 @@ async function centreCarte(page) {
 // pixels fixes et on lit le document enregistré. La vue de départ de la carte est la même à chaque ouverture : les
 // degrés par pixel (zoom, plus petit = plus proche) et la position du coin A se comparent d'une carte à l'autre.
 async function mesurerApres(page, poser, appliquer = null, options = {}, nom = '') {
-  const id = await calepinageVide(page.request)
+  const id = await calepinageVide(page.request, { site: Boolean(options.site) })
   const erreurs = await ouvrirAtelierGestes(page, id)
   if (appliquer) await appliquer(erreurs)
   const coins = await coinsLibres(page)
@@ -454,19 +458,27 @@ test.describe('ACAL988 — gestes de carte à la souris (bureau)', () => {
   test('la matrice des gestes à la souris', async ({ page }) => {
     test.setTimeout(900_000)
     await carteRefusee(page.context())
+    await page.context().addInitScript(sondeCarte) // la carte de l'atelier, pour retrouver un coin après le recadrage du toit
     const clic = (x, y) => page.mouse.click(x, y)
     const sansErreur = (erreurs, geste) => expect(erreurs, `geste « ${geste} » (${SOURIS}) : aucun pageerror`).toEqual([])
 
     // Carte de référence : clic coin ×3 puis double-clic de fermeture (le contour se ferme, « Terminer » se grise).
     let base = null
     await etape('geste « clic coin » + « double-clic de fermeture »', async () => {
-      base = await mesurerApres(page, clic, null, { doubleClic: true })
+      base = await mesurerApres(page, clic, null, { doubleClic: true, site: true })
       expect(base.echelle, `geste « clic coin » (${SOURIS}) : trois coins posés où l'on clique`).toBeGreaterThan(0)
       sansErreur(base.erreurs, 'clic coin / double-clic de fermeture')
     })
 
     await etape('geste « glisser un coin »', async () => {
-      const [a] = base.coins
+      // ACAL1346 — le contour fermé, l'atelier RECADRE le toit dans la zone libre (ACAL1801) : le coin A n'est plus au
+      // pixel où il a été cliqué. On lit sa place à l'écran par la carte (sonde `sondeCarte`), depuis le contour enregistré.
+      await expect.poll(() => page.evaluate(() => { const m = window.__carte440?.(); return Boolean(m) && !m.isMoving() }), T120).toBe(true)
+      const a = await page.evaluate(([lat, lng]) => {
+        const m = window.__carte440()
+        const [p, r] = [m.project([lng, lat]), m.getContainer().getBoundingClientRect()]
+        return { x: r.left + p.x, y: r.top + p.y }
+      }, base.coinA)
       await page.mouse.move(a.x, a.y)
       await page.mouse.down()
       await page.mouse.move(a.x + 20, a.y + 15, { steps: 6 })
@@ -494,7 +506,7 @@ test.describe('ACAL988 — gestes de carte à la souris (bureau)', () => {
         await page.mouse.wheel(0, -500)
         await attendreCarteImmobile(page, avantGeste.toString('base64')) // fin de l'animation de zoom
         expect(await defilement(page), `geste « molette » (${SOURIS}) : la page ne défile pas`).toBe(depart)
-      })
+      }, { site: true })
       expect(v.echelle, `geste « molette » (${SOURIS}) : la molette zoome (degrés par pixel ${base.echelle} -> ${v.echelle})`)
         .toBeLessThan(base.echelle * 0.9)
       sansErreur(v.erreurs, 'molette')
@@ -521,7 +533,7 @@ test.describe('ACAL988 — gestes de carte à la souris (bureau)', () => {
           const avantGeste = (await page.locator('#rp9-map canvas').first().screenshot({ animations: 'disabled' })).toString('base64')
           await page.locator(`.${classe}`).click()
           await attendreCarteImmobile(page, avantGeste)
-        })
+        }, { site: true })
         const ok = plusPetit ? v.echelle < base.echelle * 0.9 : v.echelle > base.echelle * 1.1
         expect(ok, `geste « ${sens} » (${SOURIS}) : le zoom change dans le bon sens (${base.echelle} -> ${v.echelle})`).toBe(true)
         sansErreur(v.erreurs, sens)
