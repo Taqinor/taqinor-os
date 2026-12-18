@@ -1069,6 +1069,48 @@ class SyntheseTest(unittest.TestCase):
             with self.subTest(ligne=ligne):
                 self.assertIn(ligne, page)
 
+    def test_acal756_ordre_des_lignes_motif_d_une_cle_absente_et_borne_haute(self):
+        """ACAL756 — l'exemple du contrat : au plus 12 lignes, dans l'ordre de
+        lecture écrit ICI ; une clé absente dit « non calculée » et son motif
+        servi, jamais 0 ; la mention « borne haute » n'accompagne le P50 que si
+        ``production.total.complete`` est faux. Mutants : permuter deux lignes,
+        imprimer 0 pour un taux absent, ou imprimer la mention d'un résultat
+        complet ⇒ rouge."""
+        from apps.calepinage.services.rapport import nombre_tel_que_servi
+        ordre = ['Puissance crête', 'Modules posés', 'Onduleurs',
+                 'Production annuelle P50', 'Production annuelle P90',
+                 'Productible spécifique', 'Ratio de performance (PR)',
+                 'Pertes totales', 'Contrôles électriques non conformes',
+                 'Écart avec PVGIS', 'Couverture des besoins',
+                 'Autoconsommation']
+        res = resultat()
+        page = self.synthese(res)
+        self.assertEqual(re.findall(r'<tr><th>([^<]*)</th>', page), ordre)
+        self.assertEqual(page.count('<tr>'), 12)
+        # Une clé absente : « non calculée » + le motif SERVI, jamais un zéro.
+        motif = 'aucune consommation saisie'
+        res['autoconsommation'] = {'taux_couverture': None,
+                                   'taux_autoconsommation': None,
+                                   'motif_absence': motif}
+        absente = self.synthese(res)
+        for titre in ('Couverture des besoins', 'Autoconsommation'):
+            self.assertIn('<tr><th>%s</th><td>non calculée — %s</td></tr>'
+                          % (titre, motif), absente)
+        self.assertEqual(re.findall(r'<tr><th>([^<]*)</th>', absente), ordre)
+        self.assertNotRegex(absente, r'<td>0(,0)? ?%?</td>')
+        # La mention servie n'est imprimée que sur un résultat INCOMPLET.
+        mention = 'borne haute — 2 pertes non renseignées'
+        total = res['production']['total']
+        total['mention'] = mention
+        self.assertIs(total['complete'], True)
+        self.assertNotIn('borne haute', self.synthese(res))
+        total['complete'] = False
+        self.assertIn(
+            '<tr><th>Production annuelle P50</th><td>%s kWh'
+            '<span class="detail">%s</span></td></tr>'
+            % (nombre_tel_que_servi(total['p50_kwh']), mention),
+            self.synthese(res))
+
     def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
         """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :
         la synthèse dit, une fois, la phrase SERVIE sous « Modules posés » (pas

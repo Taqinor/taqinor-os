@@ -199,6 +199,12 @@ const CONSIGNE_FACTURE = /renseignez la facture/i
 export const MESSAGE_APERCU_FERME ='La conception a été retouchée : l’aperçu est fermé, rien n’a été écrit. '
   + '« Resynchroniser le devis » montre ce qui changera maintenant.'
 const DELAI_SURVEILLANCE_RETOUCHES_MS = 500
+// D-ACAL-276 (ACAL1239) — le 409 `simulation_en_cours` : la pose se simule d'abord, l'écran relance la génération seul
+// (toutes les 15 s, 3 minutes au plus) ; au-delà, il rend la main, en clair.
+export const DELAI_RELANCE_SIMULATION_MS = 15000
+export const RELANCES_SIMULATION_MAX = 12
+export const SIMULATION_TOUJOURS_EN_COURS = 'La simulation de la pose n’est toujours pas finie : cliquez de nouveau '
+  + 'sur « Générer le devis » dans un instant.'
 
 function phraseStatutApercu(apercu) {
   if (apercu?.statut === 'envoye') return apercu.corrige_apres_envoi ? MESSAGE_ENVOYE_CORRIGE : MESSAGE_ENVOYE_INVISIBLE
@@ -385,6 +391,9 @@ function BoutonDevisCalepinage({
   const [retouches, setRetouches] = useState(false)
   const [refusRevision, setRefusRevision] = useState(null) // T4-X7-016 — `{texte, successeur}`
   const gesteEnCours = useRef(false) // ACON46 — garde ré-entrante (voir unSeulGeste)
+  // D-ACAL-276 — la relance automatique de « Générer » pendant la simulation de la pose (arrêtée au démontage).
+  const attenteSimulation = useRef({ minuterie: null, essais: 0 })
+  useEffect(() => () => clearTimeout(attenteSimulation.current.minuterie), [])
   // ACAL968 — clés des surfaces décochées ; ACAL1414 : à l'ouverture, celles que le devis lié ne chiffre PAS.
   const [decochees, setDecochees] = useState(() => surfacesNonChiffrees(detail))
   // À la réouverture (et quand le serveur change la sélection du devis, ex. après « Générer »), l'écran relit ce choix.
@@ -464,6 +473,11 @@ function BoutonDevisCalepinage({
         setConfirmation({ detail: data.detail, refus: data.refus, motif: data.motif ?? null })
         return null
       }
+      // D-ACAL-276 (ACAL1239) — la pose se simule d'abord : la phrase du serveur, et `generer` relance seul.
+      if (statut === 409 && data?.code === 'simulation_en_cours') {
+        setConflit({ detail: phraseLisible(refusServeur(erreur).message), revision_possible: false })
+        return { simulationEnCours: true }
+      }
       // Revue du 26/11 — l'aperçu confirmé ne décrit plus ce qui serait écrit : il est relu (`syncConfirmee`).
       if (statut === 409 && data?.code === 'apercu_perime') {
         apercuPerime.current = true
@@ -530,12 +544,24 @@ function BoutonDevisCalepinage({
     return ok
   }
 
-  const generer = unSeulGeste(async (corps = {}) => {
+  const generer = unSeulGeste(async (corps = {}, { relance = false } = {}) => {
+    const attente = attenteSimulation.current
+    clearTimeout(attente.minuterie)
+    if (!relance) attente.essais = 0
     if (!(await enregistrerDabord())) return
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
     dernierCorps.current = corps
     // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
     const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }))
+    if (res?.simulationEnCours) {
+      if (attente.essais >= RELANCES_SIMULATION_MAX) {
+        setConflit({ detail: SIMULATION_TOUJOURS_EN_COURS, revision_possible: false })
+        return
+      }
+      attente.essais += 1
+      attente.minuterie = setTimeout(() => generer(corps, { relance: true }), DELAI_RELANCE_SIMULATION_MS)
+      return
+    }
     const nouveau = res?.data?.devis
     if (!nouveau) return
     annoncerDevisGenere(calepinageId) // ACAL1957 — l'atelier relit son contexte : la cible lit ce devis

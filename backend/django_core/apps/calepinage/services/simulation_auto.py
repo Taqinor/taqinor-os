@@ -140,7 +140,7 @@ def etat_simulation_automatique(calepinage, empreinte):
                 manquants=manquants)
 
 
-def lancer_simulation_automatique(calepinage, *, user):
+def lancer_simulation_automatique(calepinage, *, user, emettre_pose=True):
     """Met la simulation en file si la pose est complète et pas déjà simulée.
 
     Returns:
@@ -153,14 +153,14 @@ def lancer_simulation_automatique(calepinage, *, user):
             or user is None:
         return rendu
     try:
-        return _lancer(calepinage, user, rendu)
+        return _lancer(calepinage, user, rendu, emettre_pose)
     except Exception:  # noqa: BLE001 — un enregistrement ne se perd pas pour une simulation (D-ENF22-BLE001)
         logger.exception('ACAL1987 : simulation automatique en échec '
                          '(calepinage %s)', calepinage.pk)
         return rendu
 
 
-def _lancer(calepinage, user, rendu):
+def _lancer(calepinage, user, rendu, emettre_pose=True):
     from core import cache as cache_tenant
 
     from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
@@ -210,7 +210,8 @@ def _lancer(calepinage, user, rendu):
 
         from .layout import _emettre_pose_enregistree
 
-        _emettre_pose_enregistree(calepinage, getattr(calepinage, 'layout_hash', '') or '')
+        if emettre_pose:  # ACAL2011 : ``enregistrer_layout`` a déjà émis (une seule émission)
+            _emettre_pose_enregistree(calepinage, getattr(calepinage, 'layout_hash', '') or '')
         # ACAL1501 (O-7) — le travail du moteur est rangé comme celui du chemin direct :
         # APRÈS l'émission (enregistrée avant, donc jouée avant), son jeton et l'empreinte.
         transaction.on_commit(lambda: _ranger_le_travail_du_moteur(calepinage, empreinte))

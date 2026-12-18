@@ -230,6 +230,33 @@ class PoseEnregistreeEmissionTest(BaseLayout):
         self.assertTrue(rendu['inchange'])
         self.assertEqual(self.capture.appels, [])
 
+    def test_niveau_15_avec_auteur_une_seule_emission(self):
+        """ACAL2011 — au niveau 15 avec un auteur, la simulation automatique passe par la
+        branche ``par_le_moteur`` (qui émettait aussi) : un geste = exactement UNE émission."""
+        from unittest import mock
+
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username='acal2011', password='x', company=self.company)
+        pivot = Calepinage.objects.create(company=self.company, lead_id=4243)
+        sa = 'apps.calepinage.services.simulation_auto'
+        with mock.patch(sa + '.par_le_moteur', return_value=True), \
+                mock.patch(sa + '._manquants_du_materiel', return_value=[]), \
+                mock.patch(sa + '._ranger_le_travail_du_moteur'), \
+                mock.patch('apps.calepinage.services.simulation.construire_contexte',
+                           return_value=({}, {'hash_entree': 'h-acal2011'})), \
+                mock.patch('apps.calepinage.services.simulation.empreinte_deja_calculee',
+                           return_value=False), \
+                mock.patch('apps.calepinage.services.simulation.fichier_meteo_depose',
+                           return_value=None), \
+                mock.patch('apps.calepinage.services.manquants_simulation.manquants_de_simulation',
+                           return_value=[]):
+            with self.captureOnCommitCallbacks(execute=True):
+                enregistrer_layout(pivot, LAYOUT, user=user)
+        self.assertEqual(len(self.capture.appels), 1)
+        self.assertEqual(self.capture.appels[0]['empreinte_pose'], layout_hash(LAYOUT))
+
     def test_sans_lead_porte_lead_id_none(self):
         self._enregistrer(self.pivot, LAYOUT)
         self.assertEqual(len(self.capture.appels), 1)

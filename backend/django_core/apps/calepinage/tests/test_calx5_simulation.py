@@ -343,6 +343,43 @@ class RefusTest(SimpleTestCase):
         from apps.calepinage.services.performance import PERIODE_ANNEE_TYPE
         self.assertEqual(blocs['performance']['periode'], PERIODE_ANNEE_TYPE)
 
+    def test_acal1715_l_annee_type_est_transposee_sur_le_plan_du_pan(self):
+        # ACAL1715 — pan 20° / est : la transposition reçoit l'inclinaison et
+        # l'azimut DU PAN, jamais un plan horizontal (0°).
+        from unittest import mock
+
+        from apps.calepinage.services import transposition
+        from apps.calepinage.services.pvgis_serie import (
+            ClientPvgis, _Cache, azimut_pvgis)
+        from apps.calepinage.tests.test_calx153_tmy_vs_pluriannuel import (
+            TransportEnregistre, charger)
+
+        pvgis = ClientPvgis(TransportEnregistre(charger('tmy_casablanca.json')),
+                            cache=_Cache(), dormir=lambda _s: None)
+        client = _ClientRejoue()
+        client.tmy = pvgis.tmy
+        reglages = dict(REGLAGES, simulation={
+            'mode_meteo': {'valeur': 'tmy', 'source': 'note interne'},
+            'modele_transposition': {'valeur': 'perez', 'source': 'note'},
+            'albedo_mensuel': {'valeur': 0.2, 'source': 'note'},
+        })
+        pan = {'id': 'a', 'label': 'PAN-A',
+               'geometry': {'count': 12, 'azimuthDeg': 90.0, 'tiltDeg': 20.0,
+                            'family': 'surimposition'}}
+        calepinage = _Calepinage(dict(LAYOUT, zones=[pan]))
+
+        with mock.patch.object(
+                transposition, 'transposer_annee_type',
+                wraps=transposition.transposer_annee_type) as espion:
+            _simuler(calepinage, client=client, reglages=reglages)
+
+        self.assertTrue(espion.called)
+        for appel in espion.call_args_list:
+            plan = appel.args[1]
+            self.assertEqual(plan['inclinaison_deg'], 20.0)
+            self.assertEqual(plan['azimut_pvgis_deg'], azimut_pvgis(90.0))
+            self.assertNotEqual(plan['azimut_pvgis_deg'], 0.0)
+
     def test_sans_pan_equipe_le_refus_nomme_les_plans(self):
         vide = dict(LAYOUT, zones=[])
 
@@ -1168,6 +1205,51 @@ class LivraisonsBorneesTest(TestCase):
         self.job.refresh_from_db()
         self.assertEqual(self.job.statut, 'done')
 
+    def test_acal1622_le_calcul_json_et_la_relance_ont_la_meme_borne(self):
+        """ACAL1622 — les jumeaux ``calculer_calepinage`` et
+        ``relancer_moteur_calepinage`` : 3e livraison d'un job « en cours »
+        ⇒ échec dit, rien relancé."""
+        from unittest import mock
+
+        from apps.calepinage import tasks
+
+        cas = (
+            ('apps.calepinage.moteur_service.calepinage_json',
+             tasks.calculer_calepinage, {'entree': {'repere': 'a'}}),
+            ('apps.calepinage.services.layout.relancer_le_moteur',
+             tasks.relancer_moteur_calepinage, {}),
+        )
+        for cible, tache, corps in cas:
+            with self.subTest(tache=tache.name):
+                from core.models import BackgroundJob
+
+                from apps.calepinage.tasks import KIND_CALEPINAGE
+
+                self.job = BackgroundJob.objects.create(
+                    company=self.societe, user=self.job.user,
+                    kind=KIND_CALEPINAGE,
+                    statut=BackgroundJob.STATUT_QUEUED)
+                with mock.patch(cible, side_effect=_ProcessusTue) as calcul:
+                    for _ in range(2):
+                        with self.assertRaises(_ProcessusTue):
+                            tache(job_id=self.job.pk,
+                                  company_id=self.societe.pk,
+                                  **({'calepinage_id': self.calepinage.pk}
+                                     if 'relancer' in tache.name else {}),
+                                  **corps)
+                    self.job.refresh_from_db()
+                    self.assertEqual(self.job.statut, 'running')
+                    issue = tache(
+                        job_id=self.job.pk, company_id=self.societe.pk,
+                        **({'calepinage_id': self.calepinage.pk}
+                           if 'relancer' in tache.name else {}), **corps)
+                self.assertEqual(calcul.call_count, 2)
+                self.assertEqual(issue['statut'], 'failed')
+                self.job.refresh_from_db()
+                self.assertEqual(self.job.statut, 'failed')
+                self.assertIn('interrompu par le serveur',
+                              self.job.message_erreur)
+
     def test_le_balayage_a_la_meme_borne(self):
         from unittest import mock
 
@@ -1316,6 +1398,24 @@ class SimulationAutomatiqueTest(TestCase):
             _contexte, meta = construire_contexte(self.calepinage)
         self.assertEqual(marqueur['hash_entree'], meta['hash_entree'])
         self.assertEqual(marqueur['job_id'], job.pk)
+
+    def test_acal2033_un_job_termine_ou_echoue_ne_compte_pas_comme_en_attente(self):
+        """ACAL2033 — seul un job EN FILE regroupe les poses : le job du marqueur terminé ou échoué laisse
+        partir un nouveau job pour une pose différente."""
+        import copy
+
+        from core.models import BackgroundJob
+
+        self._enregistrer(LAYOUT)
+        for rang, statut in enumerate((BackgroundJob.STATUT_DONE, BackgroundJob.STATUT_FAILED), start=1):
+            with self.subTest(statut=statut):
+                self._jobs().filter(statut=BackgroundJob.STATUT_QUEUED).update(statut=statut)
+                pose = copy.deepcopy(LAYOUT)
+                pose['zones'][0]['geometry']['count'] += rang
+                depart = self._enregistrer(pose)
+                depart.assert_called_once()
+                self.assertEqual(self._jobs().count(), rang + 1)
+                self.assertEqual(self._jobs().filter(statut=BackgroundJob.STATUT_QUEUED).count(), 1)
 
     def test_le_meme_etat_demande_deux_fois_ne_se_double_pas(self):
         from unittest import mock
@@ -2189,6 +2289,50 @@ class SimulationParLeMoteurTest(TestCase):
                 with patch_materiel():
                     self.assertFalse(simulation_perimee_du_calepinage(self.calepinage))
 
+    def test_acal1987_niveau_15_reenregistrer_sans_geste_n_emet_rien(self):
+        """ACAL1987 (niveau 15) — la pose neuve émet UNE relance du moteur ; la ré-enregistrer sans geste n'en
+        émet aucune et ne crée aucun job de simulation."""
+        from unittest import mock
+
+        from apps.ventes import tasks as taches_ventes
+
+        self._poser_au_niveau_15()
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
+                                                 'apply_async') as seconde:
+            depart = self._enregistrer(LAYOUT)
+        seconde.assert_not_called()
+        depart.assert_not_called()
+        self.assertEqual(self._jobs().count(), 0)
+
+    def test_acal1987_niveau_15_une_pose_incomplete_ne_part_pas_et_dit_ce_qui_manque(self):
+        """ACAL1987 (niveau 15) — une pose sans panneau n'émet aucune relance, ne crée aucun job et dit ce
+        qui manque."""
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services.simulation_auto import ETAT_INCOMPLETE, lancer_simulation_automatique
+        from apps.ventes import tasks as taches_ventes
+
+        from .acal_livrables_helpers import patch_materiel
+
+        vide = copy.deepcopy(LAYOUT)
+        vide['zones'][0]['geometry']['count'] = 0
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
+                                                 'apply_async') as relance:
+            depart = self._enregistrer(vide)
+            # ACAL2011 : changer la pose le dit toujours au moteur unique (UNE émission, celle de
+            # ``enregistrer_layout``) ; ce que la pose incomplète ne fait pas, c'est lancer la simulation.
+            relance.reset_mock()
+            self.calepinage.refresh_from_db()
+            with patch_materiel():
+                rendu = lancer_simulation_automatique(self.calepinage, user=self.user)
+        relance.assert_not_called()
+        depart.assert_not_called()
+        self.assertEqual(self._jobs().count(), 0)
+        self.assertEqual(rendu['etat'], ETAT_INCOMPLETE)
+        self.assertIn('plans', [m['champ'] for m in rendu['manquants']])
+        self.assertTrue(all(m['motif'] for m in rendu['manquants']))
+
 
 class PosePourMoteurTest(TestCase):
     """ACAL2018 — la façade de la pose pour le moteur unique : pose complète ⇒ production de
@@ -2294,3 +2438,36 @@ class PosePourMoteurTest(TestCase):
             self.assertIs(pose_servie(self.societe, self.calepinage.pk)['a_la_main'], False)
         autre = Company.objects.create(nom='Autre 2018', slug='autre-2018')
         self.assertIsNone(pose_servie(autre, self.calepinage.pk))
+
+    def test_acal2018_la_facade_n_ecrit_rien_de_plus(self):
+        """ACAL2018 — « n'écrit rien d'autre » : ``pose_servie`` (complète ou non) et ``simuler_pose`` d'une pose
+        incomplète n'émettent aucune écriture SQL et laissent la ligne du calepinage identique."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import pose_servie, simuler_pose
+
+        from .acal_livrables_helpers import patch_materiel
+
+        def ecritures(requetes):
+            return [q['sql'] for q in requetes
+                    if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+
+        def ligne():
+            return Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+
+        avant = ligne()
+        with patch_materiel(), CaptureQueriesContext(connection) as complete:
+            self.assertTrue(pose_servie(self.societe, self.calepinage.pk)['complete'])
+        self.assertEqual(ecritures(complete.captured_queries), [])
+        self._poser(geometry=dict(LAYOUT['zones'][0]['geometry'], count=0))
+        incomplete_avant = ligne()
+        with patch_materiel(), mock.patch.object(service, 'simuler_calepinage') as simulation, \
+                CaptureQueriesContext(connection) as vide:
+            self.assertFalse(pose_servie(self.societe, self.calepinage.pk)['complete'])
+            self.assertFalse(simuler_pose(self.calepinage, materiel={'module': 1})['complete'])
+        simulation.assert_not_called()
+        self.assertEqual(ecritures(vide.captured_queries), [])
+        self.assertEqual(ligne(), incomplete_avant)
+        self.assertEqual(avant['resultat'], incomplete_avant['resultat'])

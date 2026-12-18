@@ -199,3 +199,22 @@ class LongueurDeLaConceptionTest(BaseApiCalepinage):
         muette = _conception(24, module_specs={c: v for c, v in MODULE.items() if c != 'voc_v'})
         self.assertEqual(_longueur_chaine_retenue(muette, reference_de_longueur(dossier))['longueur'],
                          MODULES_PAR_CHAINE)
+
+    def test_acal2014_le_plafond_60_kwc_d_appel_d_offres_n_est_jamais_lu_pour_un_lead(self):
+        """ACAL2014 — le plafond de 60 kWc (``core.calepinage.electrique.PLAFOND_DC_PAR_ONDULEUR_KWC``) n'est
+        pas lu par le verdict d'un lead : sans saisie du plafond, ``plafond_modules`` reste ``None`` et le noyau
+        n'est pas appelé (jamais ``plafond_modules_pour_kwc(60.0, …)``)."""
+        from apps.calepinage.services.electrique import resultat_calepinage
+
+        from .test_acal_cible_lead import ranger_conception
+
+        pivot = calepinage_simule_reel()
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='ACAL2014c',
+            roof_layout=copy.deepcopy(pivot.roof_layout), resultat=copy.deepcopy(pivot.resultat),
+            layout_hash=pivot.layout_hash or '')
+        ranger_conception(lead=self.lead, nb=14, longueur=14)
+        with patch_materiel(), mock.patch('core.calepinage.electrique.plafond_modules_pour_kwc') as plafond:
+            servi = resultat_calepinage(calepinage)
+        plafond.assert_not_called()
+        self.assertIsNone(servi['longueur_chaine']['plafond_modules'])

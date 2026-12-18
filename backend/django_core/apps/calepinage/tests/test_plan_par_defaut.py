@@ -159,6 +159,42 @@ class PlanParDefautTest(TestCase):
             self.assertNotIn('Type de toiture', dites[nom][0]['message'], nom)  # mutant « phrase d'avant » : rouge
             self.assertTrue(dites[nom][0]['message'].endswith(': tracer le toit au calepinage.'), nom)
 
+    def test_acal2045_l_appelant_du_moteur_transmet_le_type_de_toiture_a_la_pose_supposee(self):
+        """ACAL2045 (C2b) — le chemin RÉEL de l'appelant du moteur,
+        ``porte_calepinage.production_du_plan_par_defaut`` : le ``type_toiture`` du lead arrive à
+        la pose supposée. Lead toit plat sans toit tracé ⇒ sur châssis ; tuiles ⇒ affleurante.
+        Mutant « type_toiture=None » dans l'appelant ⇒ le toit plat est posé affleurant : rouge.
+        Seuls le point, le matériel, les réglages et la météo sont injectés (aucun réseau)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import plan_par_defaut
+        from apps.ventes.conception.porte_calepinage import production_du_plan_par_defaut
+
+        reel = plan_par_defaut.simuler_plan_par_defaut
+        recus = []
+
+        def avec_le_cas(company, lat, lon, kwc, **kwargs):
+            recus.append(kwargs)
+            return reel(company, *CASABLANCA, kwc, **dict(
+                kwargs, materiel=MATERIEL, reglages=REGLAGES_THERMIQUE, client=_ClientRejoue()))
+
+        def plan(type_toiture):
+            lead = SimpleNamespace(pk=None, inclinaison_deg=None, type_installation='residentiel',
+                                   type_toiture=type_toiture)
+            with mock.patch.object(plan_par_defaut, 'simuler_plan_par_defaut', side_effect=avec_le_cas):
+                return production_du_plan_par_defaut(self.company, lead, 21.6, {})
+
+        plat, tuiles = plan('terrasse_beton'), plan('tuiles')
+        self.assertEqual([r['type_toiture'] for r in recus], ['terrasse_beton', 'tuiles'])
+        self.assertFalse(plat['document']['zones'][0]['geometry']['flush'])
+        self.assertTrue(tuiles['document']['zones'][0]['geometry']['flush'])
+        pose = {nom: [(s['champ'], s['valeur']) for s in rendu['suppositions'] if s['code'] == 'pose_supposee']
+                for nom, rendu in (('plat', plat), ('tuiles', tuiles))}
+        self.assertEqual(pose, {'plat': [('type_toiture', 'sur châssis')],
+                                'tuiles': [('type_toiture', 'affleurante')]})
+        self.assertLess(tuiles['production_annuelle'], plat['production_annuelle'])  # dos isolé chauffe plus
+
     def test_fiche_a_puissance_sans_coefficient_de_temperature_echauffement_omis_dit(self):
         """B1 (relecture lot 5) — la fiche porte ``pmax_wc`` mais pas ``temp_coeff_pmax_pct_c`` :
         l'échauffement est omis ; le plan le DIT (``fiche_module_incomplete``, champ nommé) même

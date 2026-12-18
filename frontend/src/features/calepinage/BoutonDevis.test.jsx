@@ -30,6 +30,7 @@ import ventesApi from '../../api/ventesApi'
 import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
+  DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS,
 } from './BoutonDevis'
 import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire } from './delaiReseau'
 import {
@@ -313,6 +314,64 @@ describe('BoutonDevis (CAL38)', () => {
     // Le champ est NOMMÉ en français ; le message n'est pas réécrit.
     expect(bloc).toHaveTextContent('Devis')
     expect(navigateMock).not.toHaveBeenCalled()
+  })
+
+  it('ACAL1239 — pose pas encore simulée (409 « simulation_en_cours ») : la phrase servie en clair, le bouton reste là pour réessayer', async () => {
+    const PHRASE = 'La simulation de la pose est en cours : le devis sera généré avec son chiffre dès qu’elle est finie.'
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({
+      response: { status: 409, data: { detail: PHRASE, code: 'simulation_en_cours', champ: 'calepinage' } },
+    })
+
+    const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+
+    await waitFor(() => expect(vue.container).toHaveTextContent(PHRASE))
+    expect(vue.container).not.toHaveTextContent(/409|simulation_en_cours/)
+    const bouton = screen.getByTestId('cal-generer-devis')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await userEvent.click(bouton)
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
+
+  it('D-ACAL-276 — « simulation_en_cours » : l’écran relance seul la génération et le devis part avec la pose simulée', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const PHRASE = 'La simulation de la pose est en cours : le devis sera généré avec son chiffre dès qu’elle est finie.'
+      calepinageApi.calepinages.genererDevis
+        .mockRejectedValueOnce({ response: { status: 409, data: { detail: PHRASE, code: 'simulation_en_cours' } } })
+        .mockResolvedValueOnce({ data: { devis: 91, reference: 'DEV-2612-0091' } })
+      const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+      await waitFor(() => expect(vue.container).toHaveTextContent(PHRASE))
+      expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0091'))
+      expect(vue.container).not.toHaveTextContent(PHRASE)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('D-ACAL-276 — simulation toujours pas finie après les relances : l’écran rend la main, en clair', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      calepinageApi.calepinages.genererDevis.mockRejectedValue({
+        response: { status: 409, data: { detail: 'La simulation de la pose est en cours.', code: 'simulation_en_cours' } },
+      })
+      const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+      for (let i = 0; i <= RELANCES_SIMULATION_MAX; i += 1) {
+        await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(i + 1))
+        await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      }
+      await waitFor(() => expect(vue.container).toHaveTextContent(SIMULATION_TOUJOURS_EN_COURS))
+      expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(RELANCES_SIMULATION_MAX + 1)
+      expect(screen.getByTestId('cal-generer-devis')).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('devis lié : resynchronise, et le 409 offre la révision sans rien inventer', async () => {

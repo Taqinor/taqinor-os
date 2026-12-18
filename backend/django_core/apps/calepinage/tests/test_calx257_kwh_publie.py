@@ -15,7 +15,9 @@ Ce qui est prouvé ici :
   (``interpoler_factures``, CAL147, reste la seule forme en MAD du module :
   elle relie deux montants SAISIS — aucun barème, aucune énergie.)
 
-Aucune base : ``TariffSettings`` NON enregistré (``SimpleTestCase``).
+Aucune base : ``TariffSettings`` NON enregistré (``SimpleTestCase``) — sauf
+``SupposeServiParLaRouteTest`` (ACAL1648), qui lit ``GET resultat/`` sur un
+calepinage et une fiche de module RÉELS.
 """
 from __future__ import annotations
 
@@ -32,6 +34,8 @@ from apps.calepinage.services.consommation import (
     AVIS_KWH_NON_CONVERTIS, ProfilInvalide, _profil_mensuel, _publier_kwh,
 )
 from apps.parametres.models_tariff import TariffSettings
+
+from .test_api_liste import BaseApiCalepinage, url_detail
 
 
 def lecteur(reglages, appels=None):
@@ -348,3 +352,96 @@ class SupposeTest(SimpleTestCase):
                                            self._manquantes_sans_onduleur()))
         self.assertEqual(exemple['exemple']['suppose'],
                          self._liste(self.FICHE, {}))
+
+
+class SupposeServiParLaRouteTest(BaseApiCalepinage):
+    """ACAL1648 — ``GET resultat/`` d'un calepinage SANS onduleur : ``suppose[]``
+    porte la phrase de métier, composée avec les ``manquantes`` RÉELLES de la
+    conception (module et fiche en base, ``resoudre_materiel`` jamais patché).
+
+    Le chiffre dit est la longueur de RÉFÉRENCE, jamais inventé : celle du
+    cahier des charges pour un dossier d'appel d'offres (lue ici sur la
+    constante du moteur) ; aucune pour un contact sans conception — la phrase
+    ne porte alors aucun chiffre (D-ACAL-225)."""
+
+    #: Températures SAISIES : la conception n'appelle pas le service météo.
+    TEMPERATURES = {'temperature_min_c': -5.0, 'temperature_max_c': 70.0}
+    LAYOUT = {'pin': {'lat': 33.5731, 'lng': -7.5898}, 'zones': [{
+        'id': 'z1', 'label': 'Sud', 'neededPanels': 12, 'result': {'count': 12},
+        'facingAzimuthDeg': 180.0, 'pitchDeg': 15.0}]}
+
+    def setUp(self):
+        super().setUp()
+        from apps.stock.models import FicheTechnique, Produit
+
+        self.module = Produit.objects.create(
+            company=self.company, nom='Module ACAL1648 710', sku='ACAL1648-M',
+            prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
+        FicheTechnique.objects.create(
+            company=self.company, produit=self.module, type_fiche='module',
+            vmp_v=41.4, voc_v=49.3, isc_a=18.59, imp_a=17.59, pmax_wc=710.0)
+
+    def _servi(self, **champs):
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.electrique import CLE_ENTREE
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, titre='Sans onduleur', roof_layout=self.LAYOUT,
+            resultat={CLE_ENTREE: dict(self.TEMPERATURES, module_produit=self.module.pk)},
+            **champs)
+        reponse = self.api.get(f'{url_detail(calepinage.pk)}resultat/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return calepinage, reponse.data
+
+    def _manquantes_reelles(self, calepinage):
+        from apps.calepinage.services.electrique import conception_du_calepinage
+
+        conception, materiel, _donnees, _document = conception_du_calepinage(calepinage)
+        self.assertIsNone(materiel['produits']['onduleur'])
+        self.assertEqual(materiel['produits']['module'], self.module.pk)
+        self.assertTrue(conception.manquantes)
+        for manquante in conception.manquantes:  # la fiche du module est complète
+            self.assertTrue(manquante.startswith('onduleur : '), manquante)
+        return conception.manquantes
+
+    def _longueur(self, servi):
+        lignes = [s for s in servi['suppose'] if s['code'] == 'longueur_chaine_dossier']
+        self.assertEqual(len(lignes), 1, servi['suppose'])
+        return lignes[0]
+
+    def test_dossier_d_appel_d_offres_sans_onduleur_la_phrase_et_sa_longueur_de_reference(self):
+        from apps.calepinage.services.suppositions import liste_des_suppositions
+        from core.calepinage.electrique import MODULES_PAR_CHAINE
+
+        self.assertEqual(MODULES_PAR_CHAINE, 16)
+        from apps.crm.models import Client
+
+        # Un calepinage porte toujours un lead ou un client (contrainte en base).
+        client = Client.objects.create(company=self.company, nom='Dossier ACAL1648')
+        calepinage, servi = self._servi(appel_offre_id=4242, client=client)
+        ligne = self._longueur(servi)
+        self.assertEqual(
+            ligne['libelle'],
+            "Choisissez l'onduleur pour vérifier la longueur des chaînes "
+            "(16 modules par défaut, à confirmer)")
+        self.assertEqual(ligne['valeur'], MODULES_PAR_CHAINE)
+        self.assertEqual(servi['electrique']['onduleurs'], [])
+        self.assertEqual(servi['longueur_chaine']['origine'], 'dossier')
+        # La MÊME ligne que le service nourri des manquantes RÉELLES ; une fiche
+        # de module incomplète aurait dit « Complétez la fiche du module ».
+        attendue = liste_des_suppositions(
+            {'origine': 'dossier', 'longueur': MODULES_PAR_CHAINE}, {}, 'dossier',
+            self._manquantes_reelles(calepinage))[0]
+        self.assertEqual(ligne, attendue)
+        for interne in ('repli', 'longueur de dossier', 'jamais présenté'):
+            self.assertNotIn(interne, ligne['libelle'])
+
+    def test_contact_sans_onduleur_ni_conception_aucun_chiffre_invente(self):
+        calepinage, servi = self._servi(lead_id=self.lead.pk)
+        self._manquantes_reelles(calepinage)
+        ligne = self._longueur(servi)
+        self.assertEqual(ligne['libelle'],
+                         "Choisissez l'onduleur pour vérifier la longueur des chaînes")
+        self.assertIsNone(ligne['valeur'])
+        self.assertNotRegex(ligne['libelle'], r'\d|par défaut')
+        self.assertIsNone(servi['longueur_chaine']['longueur'])

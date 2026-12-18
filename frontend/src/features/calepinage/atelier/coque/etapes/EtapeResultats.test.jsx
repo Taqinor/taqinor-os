@@ -667,7 +667,6 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const lien = within(ligne).getByRole('link', { name: 'Désigner' })
     expect(lien.getAttribute('href')).toMatch(/^\/calepinage\/1\?.*onglet=/)
     expect(lien.getAttribute('href')).not.toContain('fiches')
-    cleanup()
     // Onduleur DÉSIGNÉ mais fiche incomplète : même code, cause « <rôle> : <champ> » (pret_a_envoyer) — jamais « Aucun onduleur désigné ».
     cleanup()
     servir(data)
@@ -905,6 +904,8 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     const visible = lignes.map((l) => [...l.querySelectorAll('.cal-resinc-nom, .cal-resinc-raison')].map((n) => n.textContent).join(' ')).join(' ')
     expect(visible).not.toMatch(/PAS de chute|repli assumé|jamais présenté|désignez-le dans l'onglet/)
     expect(within(lignes[1]).getByText('Choisissez-les dans « Matériel électrique » (étape Électrique).')).toBeInTheDocument()
+    // ACAL1940 — jamais simulé, aucun onduleur désigné : SA ligne porte « Désigner » vers l'étape Électrique ; les autres gardent leur bouton et leur cible servie.
+    expect(lignes.map((l) => within(l).getByTestId('cal-avant-renseigner')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual(['Renseigner → /calepinage/5?onglet=verdict-electrique', 'Désigner → /calepinage/5?onglet=verdict-electrique', 'Renseigner → /calepinage/5?onglet=cheminement-cables', 'Renseigner → /calepinage/5?onglet=decisions-electriques', 'Renseigner → /calepinage/5?onglet=production'])
   })
 
   it('aucun poste à renseigner : la liste le dit au lieu de rester vide', async () => {
@@ -1887,6 +1888,36 @@ describe('Étape Résultats — « Le devis annonce » (ACAL1638)', () => {
     servir(d)
     rendre()
     expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+  })
+})
+
+/* ACAL2015 / D-ACAL-275 — brouillon lié : un seul chiffre (la production simulée) ; « Le devis annonce » seulement une fois
+   le devis ENVOYÉ (`conception.devis_envoye` servi). */
+describe('Étape Résultats — un seul chiffre tant que le devis est un brouillon (D-ACAL-275)', () => {
+  const ECART_275 = { devis: 1743, reference: 'DEV-202611-0002', production_devis_kwh: 12600, p50_calepinage_kwh: 13000, ecart_pct: 3.2, mention: '' }
+  const conceptionSans = (extra) => ({
+    ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))), ...extra,
+  })
+
+  it('devis brouillon lié ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async () => {
+    const d = COMPLET()
+    d.ecart_devis = ECART_275
+    d.conception = conceptionSans({ devis_envoye: null })
+    servir(d)
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
+    expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Le devis annonce/)
+  })
+
+  it('devis envoyé ⇒ la ligne « Le devis annonce » est là', async () => {
+    const d = COMPLET()
+    d.ecart_devis = ECART_275
+    d.conception = conceptionSans({})
+    servir(d)
+    rendre()
+    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an/)
   })
 })
 

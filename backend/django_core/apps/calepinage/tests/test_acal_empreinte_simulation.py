@@ -511,6 +511,31 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
         self.assertEqual(cache.lignes_gardees(), 5 * lignes_par_reponse)
         self.assertEqual(CACHE_LIGNES_MAX, 5 * 10 * 8784)
 
+    def test_acal2044_le_cache_reel_du_processus_porte_la_borne_apres_vingt_simulations(self):
+        """ACAL2044 — le cache RÉEL (``pvgis_serie._CACHE_PARTAGE``, celui qu'un ``ClientPvgis``
+        sans cache injecté utilise) porte la borne en lignes ; les tests au ``_Cache()`` fabriqué
+        ne voyaient pas un plafond relevé sur l'instance du processus. Ce que le test PROUVE : la
+        borne et son câblage. La MESURE de mémoire résidente d'un processus qui simule 60 leads
+        (``remplir_conceptions --ecarts-sans-toit`` sous 1 500 Mo) reste à prendre en direct."""
+        from unittest import mock
+
+        from apps.calepinage.services import pvgis_serie
+
+        partage = pvgis_serie._CACHE_PARTAGE
+        self.assertEqual(partage.lignes_max, CACHE_LIGNES_MAX)  # mutant « lignes_max=10**12 » : rouge
+        self.assertEqual(CACHE_LIGNES_MAX, 5 * 10 * 8784)
+        self.assertIs(ClientPvgis(self.transport).cache, partage)  # sans injection : le cache du processus
+        partage.vider()
+        self.addCleanup(partage.vider)
+        lignes_par_reponse = 2 * HEURES_COURTES
+        # Borne mise à l'échelle des séries courtes (5 réponses) SUR l'instance réelle.
+        with mock.patch.object(partage, 'lignes_max', 5 * lignes_par_reponse):
+            for rang in range(20):
+                self._simuler(rang, None)  # ``cache=None`` : le client prend le cache partagé
+                self.assertLessEqual(partage.lignes_gardees(), partage.lignes_max)
+                self.assertLessEqual(len(partage._entrees), 5)
+        self.assertEqual(partage.lignes_gardees(), 5 * lignes_par_reponse)
+
     @tag('slow')
     def test_vingt_simulations_la_memoire_ne_grossit_pas_au_dela_du_plafond(
             self):

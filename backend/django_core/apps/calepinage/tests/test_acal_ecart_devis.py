@@ -190,11 +190,12 @@ class EcartDevisTest(BaseApiCalepinage):
         # NOMMÉ, et le devis envoyé n'est pas modifié (révision proposée).
         self.assertIn('Production retenue par le devis', html)
         # Lot 22 (réponse n° 1) — le rapport dit comme l'écran Résultats, en français ET en anglais.
-        self.assertIn('Production la première année', html)
+        self.assertIn('Production la première année (kWh/an)', html)
         self.assertNotIn('Production simulée de la pose', html)
         self.assertNotIn('le chiffre le plus réaliste', html)
         html_en = html_de_section({'resultat': exemple, 'langue': 'en'})
-        self.assertIn('First-year production', html_en)
+        self.assertIn('First-year production (kWh/year)', html_en)
+        self.assertNotIn('most realistic', html_en)
         self.assertNotIn('Simulated yield of the layout', html_en)
         self.assertIn("devis envoyé n'est pas modifié : une révision est proposée",
                       html.replace('&#x27;', "'"))
