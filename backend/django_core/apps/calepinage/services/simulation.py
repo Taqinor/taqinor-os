@@ -909,22 +909,20 @@ PLAFOND_RECALCUL_PAR_APPEL = 200
 
 
 def recalculer_simulations_societe(company, user, *,
-                                   plafond=PLAFOND_RECALCUL_PAR_APPEL):
+                                   plafond=PLAFOND_RECALCUL_PAR_APPEL, apres=None):
     """ACAL134 — relance EN TÂCHE DE FOND chaque simulation de la société.
 
-    Après un changement de réglage société, toutes les simulations sont
-    périmées (l'empreinte de simulation porte les réglages, D-ACAL-8). Ce
-    geste soumet, pour chaque calepinage NON archivé de ``company`` dont le
-    résultat porte une simulation, le MÊME passage que la simulation normale
-    (ACAL2019, décision du fondateur du 18/12/2026 : un seul moteur) — la
-    relance du moteur unique (``simulation_auto.relancer_pour_tout_recalculer``,
-    kind ``calepinage``, nature ``simulation``), qui relance aussi le chiffrage
-    des brouillons ; la simulation de la pose encore fraîche s'y réutilise.
+    Un réglage société changé périme toutes les simulations (l'empreinte porte
+    les réglages, D-ACAL-8). Pour chaque calepinage NON archivé ni figé de
+    ``company`` dont le résultat porte une simulation, par ordre de ``pk`` et
+    au-delà du curseur ``apres`` : la pose telle quelle re-simulée avec son
+    matériel par la porte du moteur unique (lot 40,
+    ``simulation_auto.relancer_pour_tout_recalculer``, file ``bulk``).
 
     Returns:
-        ``{soumis, jobs: [{calepinage, job_id}], hors_portee, reste}`` — au plus
-        ``plafond`` travaux par appel ; ``reste`` compte ceux à relancer par
-        un nouvel appel.
+        ``{soumis, jobs: [{calepinage, job_id}], hors_portee, reste, suivant}``
+        — au plus ``plafond`` par appel ; ``reste`` compte ceux d'après, que
+        l'appel suivant reprend avec ``apres=suivant`` (``None`` : fini).
     """
     from django.db.models.fields.json import KT
 
@@ -938,19 +936,15 @@ def recalculer_simulations_societe(company, user, *,
     for calepinage in (liste_calepinages(company)
                        .annotate(empreinte_simulee=KT(f'resultat__{CLE_SIMULATION}__hash_entree'))
                        .exclude(empreinte_simulee__isnull=True).exclude(empreinte_simulee='')
-                       .select_related('devis')
+                       .filter(pk__gt=apres or 0).order_by('pk').select_related('devis')
                        .only('pk', 'devis', 'company', 'lead_id', 'layout_hash', 'appel_offre_id')):
         calepinage.company = company  # la société de l'appel, jamais relue ligne à ligne
         if not est_verrouille(calepinage):  # ACON85 — figé exclu
             candidats.append((calepinage, calepinage.empreinte_simulee))
     jobs = []
     for calepinage, hash_entree in candidats[:plafond]:
-        # ACAL2019 (décision du fondateur du 18/12/2026) : « Tout recalculer » passe par le
-        # MÊME moteur que la simulation normale (un seul moteur), même au prix de relancer
-        # aussi le chiffrage du devis — jamais la tâche de simulation directe.
-        job_id = relancer_pour_tout_recalculer(calepinage, user=user, hash_entree=hash_entree)
-        if job_id is not None:
-            jobs.append({'calepinage': calepinage.pk, 'job_id': job_id})
+        jobs.append({'calepinage': calepinage.pk, 'job_id': relancer_pour_tout_recalculer(
+            calepinage, user=user, hash_entree=hash_entree)})
     candidats = [calepinage.pk for calepinage, _hash in candidats]
     # ACAL1247 (D-ALEC-4) — le travail vaut pour toute la société ; la réponse
     # ne nomme que ce que le rôle de l'appelant lit, un compte pour le reste.
@@ -960,7 +954,8 @@ def recalculer_simulations_societe(company, user, *,
     servis = [job for job in jobs if job['calepinage'] in lus]
     return {'soumis': len(jobs), 'jobs': servis,
             'hors_portee': len(jobs) - len(servis),
-            'reste': max(0, len(candidats) - plafond)}
+            'reste': max(0, len(candidats) - plafond),
+            'suivant': candidats[plafond - 1] if len(candidats) > plafond else None}
 
 
 def _serie_meteo_deposee(calepinage):

@@ -479,7 +479,18 @@ FORME_RECALCUL = inline_serializer('CalepinageRecalculSimulations', dict(
     jobs=serializers.ListField(child=serializers.DictField()),
     hors_portee=serializers.IntegerField(),  # ACAL1247 — soumis, non lisibles
     reste=serializers.IntegerField(),
+    # Lot 40 — le curseur de l'appel suivant (``apres``) tant que ``reste`` > 0, sinon ``null``.
+    suivant=serializers.IntegerField(allow_null=True),
 ))
+
+
+class CalepinageRecalculSimulationsDemandeSerializer(serializers.Serializer):
+    """Lot 40 — le corps (facultatif) de l'appel : ``apres``, le ``suivant`` de l'appel d'avant."""
+
+    apres = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+
+
+FORME_RECALCUL_DEMANDE = CalepinageRecalculSimulationsDemandeSerializer
 
 
 class RecalculerSimulationsView(APIView):
@@ -495,12 +506,15 @@ class RecalculerSimulationsView(APIView):
     read_permission = CAL_VOIR
     write_permission = CAL_GERER
 
-    @extend_schema(request=None, responses={202: FORME_RECALCUL})
+    @extend_schema(request=FORME_RECALCUL_DEMANDE, responses={202: FORME_RECALCUL})
     def post(self, request, *args, **kwargs):
         from ..services.simulation import recalculer_simulations_societe
 
+        demande = FORME_RECALCUL_DEMANDE(data=request.data or {})
+        demande.is_valid(raise_exception=True)
         rendu = recalculer_simulations_societe(
-            getattr(request.user, 'company', None), request.user)
+            getattr(request.user, 'company', None), request.user,
+            apres=demande.validated_data.get('apres'))
         return Response(rendu, status=status.HTTP_202_ACCEPTED)
 
 

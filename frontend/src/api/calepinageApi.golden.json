@@ -1358,7 +1358,9 @@
   ],
   "moteur.resultat": [
     {
-      "config": { "silencieuxExpiration": true },
+      "config": {
+        "silencieuxExpiration": true
+      },
       "data": null,
       "url": "/calepinage/moteur/resultat/7/",
       "verbe": "get"
@@ -1417,7 +1419,7 @@
   "parametres.recalculerSimulations": [
     {
       "config": null,
-      "data": null,
+      "data": 7,
       "url": "/calepinage/parametres/recalculer-simulations/",
       "verbe": "post"
     }
