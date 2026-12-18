@@ -394,7 +394,11 @@
    sur la maquette Tablette). La carte s'arrête à 16 px du panneau (`--cal-toit-soleil-l` borne sa largeur) et la barre
    d'outils glisse vers la gauche du même écart (centre = gauche de la carte − 228 px) : de 1 112 px au bureau la rangée
    tient ; à 1 440 (maquette Main) rien ne bouge, 50 % l'emportant. Sous 1 112 px : 56-coque-responsive.css. */
-.cal-coque .cal-coque-sur-carte { --cal-toit-soleil-l: 192px; }
+/* R41-19 (rejeu du lot 41) — 192 px ne tenaient pas « 21 décembre · 12 h » (12 + 64 + 12 + 122 mesurés + 16 = 226 px :
+   « 12 h » sortait de la carte). 230 px tiennent le mois le plus long (« septembre », ≈ 130 px de texte) avec une marge
+   droite de 12 px (comme la gauche) ; 1 440 reste la maquette Main (948 − 244 − 230 = 474 = 50 %). La rangée tient dès
+   1 150 px ; de 1 112 à 1 149 px : 56-coque-responsive.css (la carte monte au-dessus de la barre). */
+.cal-coque .cal-coque-sur-carte { --cal-toit-soleil-l: 230px; }
 /* Spécificité 0,2,0 (après la règle de base) : les paliers de 56-coque-responsive.css (0,3,0) l'emportent dans tout ordre de chargement. */
 .cal-coque :where(.cal-coque-sur-carte:has(> .cal-toit-soleil)) .cal-barre-outils-carte {
   left: min(50%, calc(100% - 244px - var(--cal-toit-soleil-l)));
@@ -409,7 +413,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 16px 0 12px;
+  padding: 0 12px;
   border-radius: var(--cal-rayon-outils);
   box-shadow: var(--cal-ombre-outils);
   -webkit-backdrop-filter: var(--cal-flou);

@@ -510,7 +510,7 @@ test('R41-3 : étape Toit, de 1 112 px au bureau, la carte Soleil tient entre la
   assert.ok(px(vars['--cal-toit-soleil-l']) >= SOLEIL)
   assert.equal(soleil['max-width'], 'var(--cal-toit-soleil-l)') // la borne vaut pour la carte réelle
   // calque = largeur − zone gauche − zone droite + 32 (tablette : 100 / 376 ; bureau : 108 / 416)
-  for (const [ecran, calque] of [[1112, 1112 - 444], [1180, 1180 - 444], [1280, 1280 - 492], [1440, 1440 - 492]]) {
+  for (const [ecran, calque] of [[1150, 1150 - 444], [1180, 1180 - 444], [1280, 1280 - 492], [1440, 1440 - 492]]) {
     const centre = enPxA(declarations(barre.corps).left, calque, vars)
     const gaucheSoleil = enPxA(soleil.left, calque, vars)
     assert.ok(centre - BARRE / 2 >= 16, `${ecran} : barre sous le rail (${centre - BARRE / 2})`)
@@ -1056,4 +1056,22 @@ test('R41-14 : téléphone, le pied de Résultats s’empile et « Préparer les
   assert.equal(px(cta['min-height']), 52)
   assert.equal(cta.flex, 'none')
   assert.equal(auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height'], '0')
+})
+
+// R41-19 — 1 180 × 820, étape Toit : « 21 décembre · 12 h » (122 px mesurés au rejeu, 14 px gras) dans une carte bornée à
+// 192 px (12 + 64 + 12 + 122 + 16 = 226) : « 12 h » sortait. La borne tient le mois le plus long (« septembre », ≈ 130 px) ;
+// de 1 112 à 1 149 px la rangée ne tient plus : la carte monte au-dessus de la barre, comme de 1 024 à 1 111 px.
+test('R41-19 : la carte Soleil tient « 21 septembre · 12 h » et, de 1 112 à 1 149 px, monte au-dessus de la barre', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const soleil = declarations(toit.find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel)).corps)
+  const vars = declarations(toit.find((r) => r.sel === '.cal-coque .cal-coque-sur-carte' && /--cal-toit-soleil-l/.test(r.corps)).corps)
+  const [, droite = '0', , gauche = droite] = soleil.padding.split(/\s+/)
+  const [SVG, TEXTE_LE_PLUS_LONG] = [64, 130]
+  const contenu = px(gauche) + SVG + px(soleil.gap) + TEXTE_LE_PLUS_LONG + px(droite)
+  assert.ok(px(vars['--cal-toit-soleil-l']) >= contenu, `carte ${vars['--cal-toit-soleil-l']} < contenu ${contenu} px`)
+  const palier = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1112px) and (max-width: 1149px)')
+  const dans = (re) => declarations(palier.find((r) => re.test(r.sel))?.corps ?? '')
+  assert.deepEqual([dans(/\.cal-toit-soleil$/).left, dans(/\.cal-toit-soleil$/).bottom], ['16px', 'calc(28px + 56px + 12px)'])
+  assert.equal(dans(/\.cal-barre-outils-carte$/).left, '50%')
+  assert.equal(dans(/has\(> #rp9-finish\)$/).bottom, 'calc(28px + 56px + 12px + 56px + 12px)')
 })
