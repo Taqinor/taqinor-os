@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
 import {
-  PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
+  EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
 import { BoutonMarine, Icone, Segmente } from './primitives'
 
@@ -125,20 +125,8 @@ export default function BarreProjet({
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
       {onDevis && peutDevis && devisAJour && !occupe ? (
-        <div className="flex items-center gap-3 text-sm" data-testid="cal-devis-a-jour-haut">
-          <span className="cal-etat-ok" role="status">
-            <Icone nom="coche" taille={16} epaisseur={2.2} />
-            {devisAJour.reference ? `Devis à jour · ${devisAJour.reference}` : 'Devis à jour'}
-          </span>
-          <Link to={`/ventes/devis/${devisAJour.id}`} className="inline-flex min-h-11 items-center font-semibold underline"
-            data-testid="cal-ouvrir-devis-haut">
-            Ouvrir le devis
-          </Link>
-          <button type="button" className="inline-flex min-h-11 items-center text-muted-foreground underline"
-            onClick={cliquer} data-testid="cal-resynchroniser-devis-haut">
-            Resynchroniser le devis
-          </button>
-        </div>
+        // R41-23 — le même rendu que le bas (BoutonDevis::EtatDevisAJour) : les deux bandes disent la même chose.
+        <EtatDevisAJour devis={devisAJour} onResynchroniser={cliquer} suffixe="-haut" />
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
           data-testid="cal-generer-devis-haut" disabled={occupe} aria-busy={occupe || undefined}>

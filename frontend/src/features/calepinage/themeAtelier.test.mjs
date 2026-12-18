@@ -1095,3 +1095,30 @@ test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Solei
     ['12px !important', '12px !important', 'none !important', 'none !important'])
   assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })
+
+// R41-25 — 390 × 664 : le titre du projet (`.cal-projet-titre`, nowrap + ellipsis dans 50-coque-atelier.css) n'avait que
+// 127 px à côté du retour et de Guidé | Expert : 250 px de nom coupés en « … ». Au téléphone il passe à la ligne, entier.
+// Mutant : retirer le bloc R41-25 de 56-coque-responsive.css ⇒ échec.
+test('R41-25 : téléphone, le titre du projet passe à la ligne au lieu d’être coupé', () => {
+  const titre = auTelephone('.cal-coque .cal-projet-titre')
+  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
+  assert.equal(titre['overflow-wrap'], 'anywhere')
+})
+
+// R41-26 — 390 × 664, tracé en cours : (a) la consigne (#rp9-status, 489 px de texte dans 308) était coupée en « … » par la
+// règle d'une ligne de 58-telephone.css (ACAL1982, 1,3,0) ; (b) « Terminer le tracé » / « Annuler le dernier point »
+// flottaient SUR la carte : le 3e coin touché tombait sur un bouton. La consigne passe à la ligne ; les boutons prennent une
+// bande opaque pleine largeur au-dessus du tiroir, la barre d'outils remonte au-dessus. Mutant : retirer le bloc ⇒ échec.
+test('R41-26 : téléphone, pendant le tracé la consigne est entière et les boutons ont leur bande, hors de la carte', () => {
+  const pastille = auTelephone(".cal-coque.cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut")
+  assert.deepEqual([pastille['white-space'], pastille.overflow], ['normal', 'visible'])
+  const statut = auTelephone(".cal-coque.cal-coque[data-sans-toit='1'] .cal-coque-statut #rp9-status")
+  assert.deepEqual([statut['white-space'], statut.overflow, statut['text-overflow']], ['normal', 'visible', 'clip'])
+  const BOUTONS = ':is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))'
+  const bande = auTelephone(`.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> ${BOUTONS})`)
+  assert.deepEqual([bande.left, bande.right, bande.bottom, bande.transform, bande.translate], ['0', '0', 'var(--cal-tiroir)', 'none', 'none'])
+  assert.equal(bande.background, 'var(--cal-surface)') // un jeton, jamais une couleur en dur
+  const barre = auTelephone(`.cal-coque[data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > ${BOUTONS}) .cal-coque-sur-carte .cal-barre-outils-carte`)
+  const HAUT_BANDE = 8 + 44 + 8 + 1 // marges, bouton de 44 px, filet du haut
+  assert.ok(enPx(barre.bottom) > HAUT_BANDE, `barre à ${barre.bottom} du tiroir, bande haute de ${HAUT_BANDE} px`)
+})
