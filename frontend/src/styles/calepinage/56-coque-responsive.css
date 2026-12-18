@@ -484,6 +484,8 @@
   .cal-coque .cal-panneau-etape-tete { padding: 18px 20px 12px; }
   .cal-coque .cal-panneau-etape-corps { padding: 0 20px 12px; }
   .cal-coque .cal-panneau-etape-pied { padding: 12px 20px 18px; }
+  /* Tablette.dc.html : le bouton du pied fait 56 px, rayon 15, 16 px graisse 700 (le 52 / 14 / 15 est celui de Main à 1440). */
+  .cal-coque .cal-panneau-etape-pied .cal-bouton-or-plein { height: 56px; border-radius: 15px; font-size: 1rem; }
   .cal-coque .cal-pan-legende { width: 238px; }
   .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; }
   .cal-coque .cal-pan-curseur { width: 190px; }
