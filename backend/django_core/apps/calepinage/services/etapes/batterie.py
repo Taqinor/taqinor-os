@@ -91,6 +91,7 @@ from apps.calepinage.services.batterie_verdict import (
     CLE_SEUIL_JOURS, CLE_SEUIL_NUITS, faits_de_la_serie, plancher_du_dispatch,
     verdict_de_la_batterie)
 from .champs_nommes import avec_champ
+from ..rapport import nombre_entier_si_rond
 from ..valeurs import nombre as _nombre
 
 LIBELLE = 'Batterie'
@@ -683,10 +684,11 @@ def _bloc_batterie_dispatch(serie, contexte=None, *, charge=None):
                 strategie=LIBELLES_STRATEGIES.get(strategie, strategie)))
     if isinstance(reserve, dict):
         bloc['avertissements'].append(MENTION_RESERVE_APPAREILS.format(
-            nombre=len(reserve['detail']), energie=reserve['energie_kwh'],
-            duree=reserve['duree_h'],
-            continue_kw=reserve['puissance_continue_kw'],
-            pointe_kw=reserve['puissance_pointe_kw']))
+            nombre=len(reserve['detail']),
+            energie=nombre_entier_si_rond(reserve['energie_kwh']),
+            duree=nombre_entier_si_rond(reserve['duree_h']),
+            continue_kw=nombre_entier_si_rond(reserve['puissance_continue_kw']),
+            pointe_kw=nombre_entier_si_rond(reserve['puissance_pointe_kw'])))
     return suite, bloc
 
 
@@ -791,7 +793,7 @@ def _publier(serie, flux, dispatch, groupes, banque, strategie, *,
         avertissements.append(MENTION_PLAFOND_AU_COMPTEUR)
     if total_reseau > _EPSILON:
         avertissements.append(MENTION_CHARGE_RESEAU.format(
-            reseau=round(total_reseau, 3)))
+            reseau=nombre_entier_si_rond(round(total_reseau, 3))))
 
     faits = faits_de_la_serie(
         flux, capacite=capacite, pas_heures=pas_heures, annees=annees,
