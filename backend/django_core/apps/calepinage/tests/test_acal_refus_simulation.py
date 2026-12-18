@@ -505,6 +505,28 @@ class EchecDeJobStructureTest(_BaseApi):
         for texte in (element['motif'], job.message_erreur, issue['motif']):
             self.assertNotIn('SoftTimeLimitExceeded', texte)
 
+    def test_r4219_temps_depasse_sans_reprise_a_grille_reduite(self):
+        """R42-19 — CONSTAT (pourquoi rien ne s'est relancé au rejeu) : la tâche
+        n'a pas de limite propre (la limite douce GLOBALE de 120 s s'applique,
+        sous les 170 s d'UNE simulation) et, le temps dépassé, elle publie
+        l'échec SANS relancer de grille réduite : ACAL1629 n'a changé que le
+        motif. Une reprise automatique est à poser dans ``tasks.py``."""
+        from celery.exceptions import SoftTimeLimitExceeded
+        from django.conf import settings
+
+        from apps.calepinage import tasks
+
+        self.assertIsNone(tasks.balayer_calepinage.soft_time_limit)
+        self.assertLess(settings.CELERY_TASK_SOFT_TIME_LIMIT, tasks.LIMITE_DOUCE_SIMULATION_S)
+        job = self._job()
+        with mock.patch('apps.calepinage.services.balayage.balayer',
+                        side_effect=SoftTimeLimitExceeded()) as balayer:
+            issue = tasks.balayer_calepinage(
+                job_id=job.pk, company_id=self.societe.pk, calepinage_id=self.calepinage.pk,
+                corps={'pan': 'p1', 'axes': {}})
+        self.assertEqual(balayer.call_count, 1)
+        self.assertEqual(issue['motif'], tasks.MOTIF_BALAYAGE_TEMPS_DEPASSE)
+
     def test_acal1629_balayage_meteo_indecise_dit_la_fenetre(self):
         # La chaîne lève ``MeteoIndecise`` (une ValueError, PAS une SimulationRefusee) pour une
         # série horizontale : le balayage dit la fenêtre à un an, jamais « erreur inattendue ».
