@@ -1890,6 +1890,36 @@ describe('Étape Résultats — « Le devis annonce » (ACAL1638)', () => {
   })
 })
 
+/* ACAL2015 / D-ACAL-275 — brouillon lié : un seul chiffre (la production simulée) ; « Le devis annonce » seulement une fois
+   le devis ENVOYÉ (`conception.devis_envoye` servi). */
+describe('Étape Résultats — un seul chiffre tant que le devis est un brouillon (D-ACAL-275)', () => {
+  const ECART_275 = { devis: 1743, reference: 'DEV-202611-0002', production_devis_kwh: 12600, p50_calepinage_kwh: 13000, ecart_pct: 3.2, mention: '' }
+  const conceptionSans = (extra) => ({
+    ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))), ...extra,
+  })
+
+  it('devis brouillon lié ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async () => {
+    const d = COMPLET()
+    d.ecart_devis = ECART_275
+    d.conception = conceptionSans({ devis_envoye: null })
+    servir(d)
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
+    expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Le devis annonce/)
+  })
+
+  it('devis envoyé ⇒ la ligne « Le devis annonce » est là', async () => {
+    const d = COMPLET()
+    d.ecart_devis = ECART_275
+    d.conception = conceptionSans({})
+    servir(d)
+    rendre()
+    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an/)
+  })
+})
+
 /* D-ACAL-202 — « Ce que ce résultat suppose » : les trois pertes de la simulation (salissure, LID, dispersion), chacune lue
    sur son étape SERVIE de `cascade.etapes` ; une perte non servie est omise ; aucune servie ⇒ pas de bloc. */
 describe('Étape Résultats — « Ce que ce résultat suppose » (D-ACAL-202)', () => {

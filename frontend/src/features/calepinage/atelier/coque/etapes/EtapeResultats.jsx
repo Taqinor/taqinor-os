@@ -648,7 +648,7 @@ export default function EtapeResultats({
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
-      {(!uniqueChiffre || !!data?.conception?.devis_lie) && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
+      {!uniqueChiffre && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}
@@ -672,7 +672,7 @@ export default function EtapeResultats({
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
               les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
-          {!((!uniqueChiffre || !!data?.conception?.devis_lie) && typeof data?.ecart_devis?.production_devis_kwh === 'number') && (
+          {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (
             <AnnonceDuDevis calepinageId={id} data={data} contexte={contexteAtelier ?? (contexte.etat === 'ok' ? contexte.donnees : null)} />
           )}
           <section className="cal-res-milieu">
