@@ -652,6 +652,9 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # discipline que ``replis_phase`` — on ne prononce le message que pour les
     # catégories réellement VENDUES.
     refus_tri = {}
+    # Lot 43 — catégories dont AUCUN modèle du vivier n'atteint 80 % du kWc : le plus gros est un
+    # repli, et un refus de son couple doit dire cette vraie cause (``composition_imposee``).
+    sous_seuil = {}
 
     def choisir_onduleur(categorie):
         if imposes['categorie'] == categorie:
@@ -691,6 +694,9 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
         # raccordement du client, ce PLANCHER ne peut plus faire changer de
         # phase — un petit kWc prend simplement le plus petit triphasé.
         valides = [c for c in candidats if c[0] >= seuil] or [candidats[-1]]
+        if valides[0][0] < seuil:
+            sous_seuil[categorie] = {'kw': candidats[-1][0], 'seuil': seuil, 'kwc': kwp,
+                                     'phase': None if replie else phase_client}
         meilleure = valides[0][0]
         memes = [c for c in valides if c[0] == meilleure]
         # PVCOMPAT — un raccordement DÉCLARÉ passe devant l'heuristique
@@ -1250,6 +1256,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     lignes.blocs = blocs
     lignes.marques_manquantes = marques_manquantes
     lignes.avertissements_composition = list(recueil)
+    lignes.onduleurs_sous_seuil = sous_seuil
     # DIM2 — LES CAPACITÉS RÉELLEMENT DISPONIBLES, en kWh nominaux, telles que
     # le vivier batterie les a retenues (compatibilité de tension avec
     # l'onduleur hybride comprise). Le balayage du stockage lit CETTE liste
