@@ -127,6 +127,10 @@ ON_DEMAND_ALLOWLIST = {
     # niveau de règles 15 (``services/simulation_auto.soumettre_relance_du_moteur``),
     # soumise à la demande, jamais par beat.
     'calepinage.relancer_moteur',
+    # Lot 40 (D-ACAL-279) — « Tout recalculer » des réglages société : une tâche par
+    # calepinage, soumise à la demande (``services/simulation_auto.relancer_pour_tout_recalculer``),
+    # jamais par beat.
+    'calepinage.recalculer_pose',
     # ACAL468 — balayage inclinaison × azimut d'un pan : soumis à la demande
     # par ``POST calepinages/<pk>/balayage/`` (``core.jobs.submit`` depuis
     # ``apps/calepinage/views/balayage.py``), jamais par beat.
