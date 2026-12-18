@@ -95,6 +95,7 @@ function rendre(props = {}, { confirmation = false } = {}) {
   // ACAL2091 — le cadre de confirmation de l'application (monté à la racine) quand le test le lit.
   return render(confirmation ? <ConfirmProvider>{arbre}</ConfirmProvider> : arbre)
 }
+const ouvrirDisposition = () => { fireEvent.click(screen.getByText('Personnaliser la disposition')); return screen.getByTestId('cal-panneaux-disposition') } // lot 42
 
 /** Les réponses servies : design-context (lead), taille des factures (H3 : `cible-factures/`, lue à part), catalogue,
     entrée électrique, résultat. */
@@ -710,15 +711,15 @@ describe('étape Panneaux — panneau de droite', () => {
      départ « le plus de panneaux » suit alors la facture ; un choix fait À LA MAIN n'est jamais remplacé. */
   it('ACAL1331 — document vierge, cible tardive ⇒ taille automatique appliquée', async () => {
     monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
-    servir()
+    servir(); vi.useFakeTimers({ shouldAdvanceTime: true }) // lot 42 : relecture seule, « Actualiser » après abandon
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
     rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => true } })
     await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
-    expect(document.getElementById('rp9-need-input').value).toBe('400')
+    expect(document.getElementById('rp9-need-input').value).toBe('400'); expect(screen.queryByTestId('cal-panneaux-actualiser-conception')).toBeNull()
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
       cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
-    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) }); vi.useRealTimers()
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
     await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('6'))
   })
@@ -729,14 +730,14 @@ describe('étape Panneaux — panneau de droite', () => {
   it('lot 18 — pose enregistrée = maximum, cible tardive ⇒ nombre de panneaux inchangé et aucun brouillon demandé', async () => {
     const { espion } = monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
     const surInput = espion('#rp9-need-input', 'input')
-    servir()
+    servir(); vi.useFakeTimers({ shouldAdvanceTime: true }) // lot 42 : relecture seule, « Actualiser » après abandon
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
     rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => false } })
     await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
       cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
-    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) }); vi.useRealTimers()
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
     expect(document.getElementById('rp9-need-input').value).toBe('400')
     expect(surInput).not.toHaveBeenCalled()
@@ -744,7 +745,7 @@ describe('étape Panneaux — panneau de droite', () => {
 
   it('ACAL1331 — un choix fait à la main avant l’arrivée de la cible n’est jamais remplacé', async () => {
     monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
-    servir()
+    servir(); vi.useFakeTimers({ shouldAdvanceTime: true }) // lot 42 : relecture seule, « Actualiser » après abandon
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
     rendre()
@@ -752,7 +753,7 @@ describe('étape Panneaux — panneau de droite', () => {
     fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
       cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
-    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) }); vi.useRealTimers()
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
     expect(document.getElementById('rp9-need-input').value).toBe('400')
   })
@@ -1078,9 +1079,7 @@ describe('étape Panneaux — panneau de droite', () => {
         <option value="justifie">Justifié (jeux égaux)</option></select>`)
     const annuler = espion('#rp9-layout-undo')
     const aligne = espion('#rp9-alignement-select', 'change')
-    rendre()
-    const bloc = screen.getByTestId('cal-panneaux-disposition')
-    expect(within(bloc).getByText('Personnaliser la disposition')).toBeInTheDocument()
+    rendre(); const bloc = ouvrirDisposition()
     const rangees = within(bloc).getByRole('group', { name: 'Alignement des rangées' })
     expect(within(rangees).getAllByRole('button').map((b) => b.textContent)).toEqual(['Gauche', 'Centre', 'Droite', 'Justifié'])
     fireEvent.click(within(rangees).getByRole('button', { name: 'Centre' }))
@@ -2068,7 +2067,7 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     const { espion } = monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
     const surInput = espion('#rp9-need-input', 'input')
     rendre()
-    const bouton = screen.getByTestId('cal-panneaux-retirer-un')
+    const bouton = within(ouvrirDisposition()).getByTestId('cal-panneaux-retirer-un')
     expect(bouton).toHaveTextContent('Retirer un panneau')
     expect(bouton).toBeEnabled()
     fireEvent.click(bouton)
@@ -2076,23 +2075,24 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     expect(document.getElementById('rp9-need-input').value).toBe('11')
   })
 
-  it('maquette Panneaux v2 : le bouton (absent de la maquette) est en zone secondaire, APRÈS « Sens de pose » qui reste sous « Combien de panneaux ? »', () => {
+  it('lot 42 (ACAL1293) — disposition fermée : 6 contrôles comme la maquette ; Tab + Entrée sur son titre montre « Retirer un panneau »', async () => {
     monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
-    rendre()
-    const apres = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    const bouton = screen.getByTestId('cal-panneaux-retirer-un')
-    const sens = screen.getByTestId('cal-panneaux-sens-pose')
-    expect(apres(screen.getByText('Combien de panneaux ?'), sens)).toBe(true)
-    expect(apres(sens, bouton)).toBe(true)
-    // La fonction reste entière : le bouton existe et part au vrai contrôle (test précédent).
-    expect(bouton).toBeEnabled()
+    const { container } = rendre()
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('12 panneaux'))
+    const controles = () => [...container.querySelectorAll('button, a[href], input, select, textarea, [role=tab]')]
+    // le module, puis ses cinq choix ; ni Actualiser (calcul fini), ni les contrôles de la disposition, ni « Retirer un panneau »
+    expect(controles().map((b) => b.dataset.testid ?? b.textContent).slice(1)).toEqual(['cal-panneaux-option-facture', 'cal-panneaux-option-max', 'Portrait', 'Paysage', 'Au mieux'])
+    const titre = screen.getByText('Personnaliser la disposition'); titre.focus() // atteint au Tab ; Entrée sur un <summary> = ce clic
+    expect(document.activeElement).toBe(titre); fireEvent.click(titre)
+    expect(within(screen.getByTestId('cal-panneaux-disposition')).getByRole('button', { name: 'Retirer un panneau' })).toBeEnabled()
+    expect(controles()).toHaveLength(9) // + Annuler, Rétablir, Retirer un panneau (pas de select d'alignement monté ici)
   })
 
   it('« le plus de panneaux » : part de la pose (9), jamais du besoin de la facture affiché (12)', () => {
     monterConstructeur({ besoin: '12', lePlus: true, panneaux: '9 × 710 W', kwc: '6,39 kWc',
       note: 'Le plus de panneaux possible : 9 posés.' })
     rendre()
-    fireEvent.click(screen.getByTestId('cal-panneaux-retirer-un'))
+    fireEvent.click(within(ouvrirDisposition()).getByTestId('cal-panneaux-retirer-un'))
     expect(document.getElementById('rp9-need-input').value).toBe('8')
   })
 
@@ -2107,7 +2107,7 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
       const { espion } = monterConstructeur(constructeur)
       const surInput = espion('#rp9-need-input', 'input')
       rendre(props)
-      const bouton = screen.getByTestId('cal-panneaux-retirer-un')
+      const bouton = within(ouvrirDisposition()).getByTestId('cal-panneaux-retirer-un')
       expect(bouton).toBeDisabled()
       expect(bouton).toHaveAttribute('title', raison)
       expect(document.querySelector('[data-zone="retrait-impossible"]')).toHaveTextContent(raison)
