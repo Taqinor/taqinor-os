@@ -606,6 +606,55 @@ class ModulePoseTest(unittest.TestCase):
         sans, _ = construire_contexte(_Calepinage(), materiel=materiel, reglages=REGLAGES)
         self.assertEqual(sans['designation_module_pose'], nom_defaut)
 
+    def test_acal1910_les_etapes_nommees_se_relisent_a_l_identique(self):
+        """ACAL1910 — Persistance : simulation puis ``GET resultat/`` (le
+        service qui le sert) ; les motifs des étapes « niveau d'irradiance » et
+        « qualité module » nomment le module POSÉ, identiques à chaque lecture."""
+        import copy
+
+        from apps.calepinage.services.electrique import (
+            CLE_SIMULATION, resultat_calepinage)
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import (
+            LAYOUT, MATERIEL, MODULE, REGLAGES, _Calepinage, _ClientRejoue)
+        from .test_calx70_resultat_sert_la_simulation import (
+            _Calepinage as _Pivot)
+
+        layout = copy.deepcopy(LAYOUT)
+        layout['modules'] = [{'id': 'm1', 'produitId': 22984, 'pmaxWc': 710.0}]
+        layout['zones'][0]['geometry']['moduleId'] = 'm1'
+        nom_defaut, nom_pose = 'Panneau par defaut Jinko', 'Canadian Solar 710W'
+        materiel = dict(
+            MATERIEL, produits={'module': 1},
+            designations=dict(MATERIEL['designations'], module=nom_defaut),
+            fiches_modules={22984: {'specs': dict(MODULE),
+                                    'designation': nom_pose}})
+
+        blocs = simuler_calepinage(
+            _Calepinage(copy.deepcopy(layout)), client=_ClientRejoue(),
+            materiel=materiel, reglages=REGLAGES, enregistrer=False)['blocs']
+        pivot = _Pivot(copy.deepcopy(layout))
+        blocs[CLE_SIMULATION]['hash_entree'] = resultat_calepinage(
+            pivot, materiel=materiel, reglages=REGLAGES)['hash_entree']
+        pivot.resultat = blocs
+
+        def motifs():
+            servi = resultat_calepinage(pivot, materiel=materiel,
+                                        reglages=REGLAGES)
+            self.assertTrue(servi['simule'])
+            return {etape['etape']: etape['motif_omission']
+                    for etape in servi['cascade']['etapes']
+                    if etape['etape'] in ('niveau_irradiance',
+                                          'qualite_module')}
+
+        premiere = motifs()
+        self.assertEqual(set(premiere), {'niveau_irradiance', 'qualite_module'})
+        for nom, motif in premiere.items():
+            self.assertIn(nom_pose, motif, nom)
+            self.assertNotIn(nom_defaut, motif, nom)
+        self.assertEqual(premiere, motifs())
+
     def test_champ_mono_module_garde_la_fiche_par_defaut(self):
         from apps.calepinage.services.simulation import construire_contexte
 

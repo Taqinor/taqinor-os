@@ -343,6 +343,43 @@ class RefusTest(SimpleTestCase):
         from apps.calepinage.services.performance import PERIODE_ANNEE_TYPE
         self.assertEqual(blocs['performance']['periode'], PERIODE_ANNEE_TYPE)
 
+    def test_acal1715_l_annee_type_est_transposee_sur_le_plan_du_pan(self):
+        # ACAL1715 — pan 20° / est : la transposition reçoit l'inclinaison et
+        # l'azimut DU PAN, jamais un plan horizontal (0°).
+        from unittest import mock
+
+        from apps.calepinage.services import transposition
+        from apps.calepinage.services.pvgis_serie import (
+            ClientPvgis, _Cache, azimut_pvgis)
+        from apps.calepinage.tests.test_calx153_tmy_vs_pluriannuel import (
+            TransportEnregistre, charger)
+
+        pvgis = ClientPvgis(TransportEnregistre(charger('tmy_casablanca.json')),
+                            cache=_Cache(), dormir=lambda _s: None)
+        client = _ClientRejoue()
+        client.tmy = pvgis.tmy
+        reglages = dict(REGLAGES, simulation={
+            'mode_meteo': {'valeur': 'tmy', 'source': 'note interne'},
+            'modele_transposition': {'valeur': 'perez', 'source': 'note'},
+            'albedo_mensuel': {'valeur': 0.2, 'source': 'note'},
+        })
+        pan = {'id': 'a', 'label': 'PAN-A',
+               'geometry': {'count': 12, 'azimuthDeg': 90.0, 'tiltDeg': 20.0,
+                            'family': 'surimposition'}}
+        calepinage = _Calepinage(dict(LAYOUT, zones=[pan]))
+
+        with mock.patch.object(
+                transposition, 'transposer_annee_type',
+                wraps=transposition.transposer_annee_type) as espion:
+            _simuler(calepinage, client=client, reglages=reglages)
+
+        self.assertTrue(espion.called)
+        for appel in espion.call_args_list:
+            plan = appel.args[1]
+            self.assertEqual(plan['inclinaison_deg'], 20.0)
+            self.assertEqual(plan['azimut_pvgis_deg'], azimut_pvgis(90.0))
+            self.assertNotEqual(plan['azimut_pvgis_deg'], 0.0)
+
     def test_sans_pan_equipe_le_refus_nomme_les_plans(self):
         vide = dict(LAYOUT, zones=[])
 
@@ -1167,6 +1204,51 @@ class LivraisonsBorneesTest(TestCase):
         self.assertEqual(issue['statut'], 'done')
         self.job.refresh_from_db()
         self.assertEqual(self.job.statut, 'done')
+
+    def test_acal1622_le_calcul_json_et_la_relance_ont_la_meme_borne(self):
+        """ACAL1622 — les jumeaux ``calculer_calepinage`` et
+        ``relancer_moteur_calepinage`` : 3e livraison d'un job « en cours »
+        ⇒ échec dit, rien relancé."""
+        from unittest import mock
+
+        from apps.calepinage import tasks
+
+        cas = (
+            ('apps.calepinage.moteur_service.calepinage_json',
+             tasks.calculer_calepinage, {'entree': {'repere': 'a'}}),
+            ('apps.calepinage.services.layout.relancer_le_moteur',
+             tasks.relancer_moteur_calepinage, {}),
+        )
+        for cible, tache, corps in cas:
+            with self.subTest(tache=tache.name):
+                from core.models import BackgroundJob
+
+                from apps.calepinage.tasks import KIND_CALEPINAGE
+
+                self.job = BackgroundJob.objects.create(
+                    company=self.societe, user=self.job.user,
+                    kind=KIND_CALEPINAGE,
+                    statut=BackgroundJob.STATUT_QUEUED)
+                with mock.patch(cible, side_effect=_ProcessusTue) as calcul:
+                    for _ in range(2):
+                        with self.assertRaises(_ProcessusTue):
+                            tache(job_id=self.job.pk,
+                                  company_id=self.societe.pk,
+                                  **({'calepinage_id': self.calepinage.pk}
+                                     if 'relancer' in tache.name else {}),
+                                  **corps)
+                    self.job.refresh_from_db()
+                    self.assertEqual(self.job.statut, 'running')
+                    issue = tache(
+                        job_id=self.job.pk, company_id=self.societe.pk,
+                        **({'calepinage_id': self.calepinage.pk}
+                           if 'relancer' in tache.name else {}), **corps)
+                self.assertEqual(calcul.call_count, 2)
+                self.assertEqual(issue['statut'], 'failed')
+                self.job.refresh_from_db()
+                self.assertEqual(self.job.statut, 'failed')
+                self.assertIn('interrompu par le serveur',
+                              self.job.message_erreur)
 
     def test_le_balayage_a_la_meme_borne(self):
         from unittest import mock
