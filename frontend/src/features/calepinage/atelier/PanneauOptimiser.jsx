@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
+import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import { refusDepuisErreur, refusDepuisJob } from '../production/suiviSimulation'
@@ -72,9 +73,24 @@ function fondDeCase(valeur, bas, haut) {
   return `hsl(${Math.round(40 + 80 * t)} 60% 85%)`
 }
 
+/* Lot 42 (R42-12) — `pans_optimisables` du détail servi (`calepinage_detail.json`) : un rang par pan
+   `{numero, cle, libelle, optimisable, motif}`. Clé absente (ancien serveur) : `null`, le champ libre d'avant. */
+const pansServis = (detail) => (Array.isArray(detail?.pans_optimisables) ? detail.pans_optimisables : null)
+const nomDuPan = (p) => `${p.libelle} (pan n° ${p.numero})`
+
 export default function PanneauOptimiser({ calepinageId, builderApi = null, lectureSeule = false }) {
   const peutGerer = useHasPermission('calepinage_gerer')
-  const [pan, setPan] = useState('1')
+  // Même lecture du détail que les autres panneaux de l'atelier (`useResource`, cf. EtapeSchema, PanneauEconomie).
+  const { data: detail } = useResource((id) => calepinageApi.calepinages.get(id), calepinageId ?? null, {
+    select: (r) => r?.data ?? null, enabled: calepinageId != null,
+  })
+  const pans = pansServis(detail)
+  const premierOptimisable = pans?.find((p) => p.optimisable) ?? null
+  const aucunOptimisable = pans !== null && !premierOptimisable
+  const nonOptimisables = (pans ?? []).filter((p) => !p.optimisable)
+  const [panSaisi, setPan] = useState(null)
+  // Le pan choisi par défaut est le premier optimisable servi ; sans la clé, le pan 1 d'avant.
+  const pan = panSaisi ?? (pans ? String(premierOptimisable?.numero ?? '') : '1')
   const [bornes, setBornes] = useState(() => Object.fromEntries(AXES.map((a) => [a.nom, a.defaut])))
   const [resultat, setResultat] = useState(null)
   const [refus, setRefus] = useState(null)
@@ -93,6 +109,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const modifier = (axe, cle, valeur) => setBornes((b) => ({ ...b, [axe]: { ...b[axe], [cle]: valeur } }))
 
   const lancer = () => {
+    if (aucunOptimisable) return
     setRefus(null)
     setMessage(null)
     setResultat(null)
@@ -137,10 +154,38 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         société est réglée sur plusieurs années, passez la fenêtre météo à un an
         (Réglages simulation) avant de lancer.
       </p>
+      {aucunOptimisable && (
+        <p className="text-sm text-warning" role="status" data-testid="acal469-aucun-pan">
+          {pans.length
+            ? 'Aucun pan de ce calepinage ne se prête à l’optimisation : leur orientation est imposée (motif ci-dessous).'
+            : 'Ce calepinage n’a encore aucun pan : rien à optimiser.'}
+        </p>
+      )}
+      {nonOptimisables.length > 0 && (
+        <ul className="space-y-1 text-sm text-muted-foreground">
+          {nonOptimisables.map((p) => (
+            <li key={p.numero} data-testid="acal469-pan-motif">
+              {nomDuPan(p)}{p.motif ? ` : ${p.motif}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <Label htmlFor="acal469-pan">Pan n°</Label>
-          <Input id="acal469-pan" type="number" step="any" value={pan} onChange={(e) => setPan(e.target.value)} />
+          {pans ? (
+            <select id="acal469-pan" value={pan} onChange={(e) => setPan(e.target.value)} data-testid="acal469-pan-choix"
+              className="min-h-11 w-full rounded-md border border-input bg-card px-2 text-sm text-foreground">
+              {!premierOptimisable && <option value="">Aucun pan à optimiser</option>}
+              {pans.map((p) => (
+                <option key={p.numero} value={String(p.numero)} disabled={!p.optimisable} title={p.motif || undefined}>
+                  {nomDuPan(p)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <Input id="acal469-pan" type="number" step="any" value={pan} onChange={(e) => setPan(e.target.value)} />
+          )}
         </div>
         <div>
           <Label htmlFor="acal813-critere">Optimiser pour le mois de</Label>
@@ -165,7 +210,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
           </fieldset>
         ))}
         {peutGerer && !lectureSeule && (
-          <Button onClick={lancer} disabled={suivi.enCours} data-testid="acal469-lancer">
+          <Button onClick={lancer} disabled={suivi.enCours || aucunOptimisable} data-testid="acal469-lancer">
             {suivi.enCours ? 'Balayage en cours…' : 'Lancer'}
           </Button>
         )}
@@ -174,7 +219,8 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
 
       {refus && (
         <p className="text-sm text-danger" role="alert" data-testid="acal469-refus">
-          {refus.champ && !CLE_TECHNIQUE.test(refus.champ) ? `${refus.champ} : ` : ''}{refus.motif}
+          {/* R42-12 — `pan` : la phrase du serveur nomme déjà le pan, pas de préfixe brut « pan : ». */}
+          {refus.champ && refus.champ !== 'pan' && !CLE_TECHNIQUE.test(refus.champ) ? `${refus.champ} : ` : ''}{refus.motif}
         </p>
       )}
 

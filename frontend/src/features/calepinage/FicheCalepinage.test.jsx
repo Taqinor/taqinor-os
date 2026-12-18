@@ -92,7 +92,9 @@ const ARCHIVABLE = {
 // ACAL1005 — `etat_conception` (+ motif) : lus par l'atelier (bandeau ACAL1007), pas par la fiche.
 // T4-X3-016 (lot 8) — `responsable_sans_acces` n'a pas de champ à lui : il ne parle que VRAI, sous le champ
 // Responsable (`cal-fiche-responsable-sans-acces`, test dédié plus bas).
-const NON_RENDUES = ['id', 'statut', 'etat_conception', 'etat_conception_motif', 'responsable_sans_acces']
+// Lot 42 (R42-12) — `pans_optimisables` : lu par l'onglet « Optimiser » (`atelier/PanneauOptimiser.jsx`, choix du pan
+// et motif d'un pan non optimisable), pas par la fiche.
+const NON_RENDUES = ['id', 'statut', 'etat_conception', 'etat_conception_motif', 'responsable_sans_acces', 'pans_optimisables']
 const CLES = Object.keys(DOC.exemple).filter((cle) => !NON_RENDUES.includes(cle))
 
 const rendre = (detail) => render(
@@ -140,11 +142,14 @@ describe('FicheCalepinage — T4-X3-016 un responsable qui ne peut pas ouvrir le
 })
 
 describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
-  it('rend une clé du contrat, et le contrat en publie bien vingt-six (vingt-quatre rendues)', () => {
+  it('rend une clé du contrat, et le contrat en publie bien trente (vingt-quatre rendues)', () => {
     // Garde de dérive : si le contrat grossit, la liste ci-dessous grossit avec
     // lui et le test suivant exigera le rendu de la nouvelle clé.
     // CIQ136 — `contraintes_site` ; ACAL6 — `custom_data` : 25 clés ; ACAL915 — `surfaces_chiffrables` : 26 ;
-    // ACAL966 : 2 ne sont plus rendues (`id`, `statut`).
+    // ACAL966 : 2 ne sont plus rendues (`id`, `statut`) ; lot 42 (R42-12) — `pans_optimisables` : 30 publiées,
+    // 6 lues ailleurs (NON_RENDUES).
+    expect(Object.keys(DOC.exemple)).toHaveLength(30)
+    expect(NON_RENDUES).toHaveLength(6)
     expect(CLES.length).toBe(24)
   })
 
