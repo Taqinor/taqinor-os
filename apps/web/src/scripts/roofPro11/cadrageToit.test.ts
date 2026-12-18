@@ -193,13 +193,40 @@ describe('cadrerToit — le toit remplit la carte (F6)', () => {
     cadrerToit(libre.map, sources(), { zoomMax: 22, basPx: 0, margesPx: { haut: 88, gauche: 108, droite: 416, bas: 0 } });
     const a = plein.map.jumpTo.mock.calls[0][0];
     const b = libre.map.jumpTo.mock.calls[0][0];
-    // Zoom sur la zone libre : 446 × 702 px (plus petite dimension 446 au lieu de 790) ⇒ log2(790 / 446) cran de moins.
-    expect(a.zoom - b.zoom).toBeCloseTo(Math.log2(790 / 446), 6);
+    // Zoom sur la zone libre : 446 × 702 px (plus petite dimension 446 au lieu de 790) ⇒ log2(790 / 446) cran de moins ;
+    // ACAL2068 — avec des marges (atelier) la part est celle de l'atelier (0,72) au lieu de 0,42 ⇒ log2(0,72 / 0,42) de plus.
+    expect(a.zoom - b.zoom).toBeCloseTo(Math.log2(790 / 446) - Math.log2(0.72 / 0.42), 6);
     const mpp = (2 * Math.PI * R * Math.cos((toit[0][1] * Math.PI) / 180)) / (512 * 2 ** b.zoom);
     // Le centre de la zone libre est 154 px à GAUCHE et 44 px plus BAS que celui de la carte : la caméra se pose 154 px à
     // l'est et 44 px au nord du toit, pour que le toit tombe au milieu de la zone libre.
     expect((b.center[0] - a.center[0]) * DEG2M * Math.cos((toit[0][1] * Math.PI) / 180)).toBeCloseTo(154 * mpp, 1);
     expect((b.center[1] - a.center[1]) * DEG2M).toBeCloseTo(44 * mpp, 1);
+  });
+  // ACAL2068 (rejeu du lot 41, capture C3 « ouverture », 1 440 × 900, vue PLAN) — à l'ouverture l'atelier cadre par
+  // `cadrageZoneLibre.js::cadrerDansZoneLibre` : marges mesurées (bandeau 72, rail 92, panneau 400, barre 84), zoomMax 24,
+  // AUCUNE `part`. La vue est de dessus (pente 0) : `cadrerVolume` n'est pas appelé, c'est `cadrageAnneaux` qui pose le
+  // zoom, avec sa part par défaut (0,42, celle du site public) × la plus petite dimension de la zone libre (900 − 72 − 84
+  // = 744 px) : 0,42 × 744 = 312,5 px pour les 9 m, soit les 313 px mesurés à l'écran, 30 % des 1 040 px à gauche du panneau.
+  it('ACAL2068 — ouverture en vue Plan, panneau d’étape ouvert : un toit de 9 × 7 m remplit au moins 40 % de la largeur à gauche du panneau, entier dans la zone libre', () => {
+    const [W, H] = [1440, 900];
+    const marges = { haut: 72, gauche: 92, droite: 400, bas: 84 };
+    for (const lat of [33.59, 31.63, 45]) {
+      const toit97 = rect(-7.62, lat, 9, 7);
+      const { map } = carte({ W, H });
+      cadrerToit(map, sources([toit97]), { zoomMax: ZOOM_MAX_CARTE_ATELIER, basPx: marges.bas, margesPx: marges });
+      const { center, zoom } = map.jumpTo.mock.calls[0][0];
+      const cos = Math.cos((center[1] * Math.PI) / 180);
+      const mpp = (2 * Math.PI * R * cos) / (512 * 2 ** zoom);
+      const [largeur, hauteur] = [9 / mpp, 7 / mpp];
+      const x = W / 2 + (((toit97[0][0] + toit97[1][0]) / 2 - center[0]) * DEG2M * cos) / mpp;
+      const y = H / 2 - (((toit97[0][1] + toit97[2][1]) / 2 - center[1]) * DEG2M) / mpp;
+      const gaucheDuPanneau = W - marges.droite; // 1 040 px
+      expect(largeur / gaucheDuPanneau, `fraction de largeur à ${lat}° N : ${(largeur / gaucheDuPanneau).toFixed(3)}`).toBeGreaterThanOrEqual(0.4);
+      expect(x - largeur / 2).toBeGreaterThanOrEqual(marges.gauche);
+      expect(x + largeur / 2).toBeLessThanOrEqual(gaucheDuPanneau); // jamais sous le panneau
+      expect(y - hauteur / 2).toBeGreaterThanOrEqual(marges.haut);
+      expect(y + hauteur / 2).toBeLessThanOrEqual(H - marges.bas);
+    }
   });
   it('apiCamera expose appliquerVue (inchangée) et cadrerToit', () => {
     const { map } = carte();
