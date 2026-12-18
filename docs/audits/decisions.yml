@@ -7828,6 +7828,72 @@ decisions:
     date: "2026-12-18"
     source: "fondateur, 18/12/2026, question interactive, réponse : demander confirmation"
     taches: []
+  - id: D-ACAL-278
+    question: "Carte « Conception » du lead avec un calepinage de pose complète lié : quel nombre de panneaux montre-t-elle ?"
+    options:
+      - cle: nombre_de_la_pose
+        texte: "Le nombre de panneaux de la POSE du calepinage lié : un seul chiffre partout (suite d'ACAL2029)"
+      - cle: taille_depuis_facture
+        texte: "La taille calculée depuis la facture, comme aujourd'hui"
+    reponse: nombre_de_la_pose
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, « go with all your recommendations » : option recommandée retenue (construction en cours dans une autre lane, code attendu au lot 40)"
+    taches: [ACAL2029]
+  - id: D-ACAL-279
+    question: "ACAL2019 : « Tout recalculer » et les variantes passent-ils par le même moteur que la simulation normale, au prix de relancer le chiffrage du devis ?"
+    options:
+      - cle: meme_moteur
+        texte: "Oui : « Tout recalculer » et les variantes passent par le même moteur que la simulation normale, même si le chiffrage du devis est relancé"
+      - cle: chemin_a_part
+        texte: "Non : ils gardent leur chemin à part pour ne pas relancer le chiffrage du devis"
+    reponse: meme_moteur
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, « go with all your recommendations » : option recommandée retenue (construction en cours ailleurs, code attendu au lot 40)"
+    taches: [ACAL2019]
+  - id: D-ACAL-280
+    question: "ACAL1838 : jusqu'où va le curseur d'heure du soleil de la page client (Présentation) ?"
+    options:
+      - cle: lever_coucher_reels
+        texte: "Du lever au coucher réels du jour choisi (conforme à D-ACAL-135)"
+      - cle: six_vingt_et_une
+        texte: "De 6 h à 21 h, comme la maquette `Presentation.dc.html`"
+    reponse: lever_coucher_reels
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, « go with all your recommendations » : option recommandée retenue (construction en cours ailleurs, code attendu au lot 40)"
+    taches: [ACAL1838]
+  - id: D-ACAL-281
+    question: "Une ligne du plan contredit la maquette v2 (en-tête, panneau, bouton de pied, menu du module, tuile active en sombre, police des boutons, plafond de l'étape Documents) : que fait-on ?"
+    options:
+      - cle: maquette_v2_et_reecriture
+        texte: "La maquette v2 fait foi (application de D-ACAL-233) et la ligne du plan est RÉÉCRITE : ACAL1282 en-tête à (16, 16) haut de 56 px, panneau 384 px (`Main.dc.html`) ; ACAL1835 / ACAL1312 panneau tablette 344 px, bouton de pied 56 px, rayon 15, texte 16 px (`Tablette.dc.html`) ; ACAL1807 menu du module 64 px ; ACAL1284 tuile active or à texte bleu nuit en sombre, bleu nuit en clair ; ACAL1941 police des boutons = celle de la maquette (Hanken Grotesk) ; ACAL1193 au plus 24 contrôles, + 1 « Régler » par point à régler au-delà du premier (`Documents.dc.html`)"
+      - cle: plan_fait_foi
+        texte: "La ligne du plan fait foi et la maquette est corrigée"
+    reponse: maquette_v2_et_reecriture
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, « go with all your recommendations » : option recommandée retenue ; compte des 24 contrôles de `maquettes-v2/Documents.dc.html` vérifié le 18/12 (10 « Pourquoi », « Régler dans Toit », « Générer le devis », « Aperçu », « Télécharger », « Plan de pose pour l'équipe », 4 liens de document, 5 liens de téléchargement)"
+    taches: [ACAL1282, ACAL1835, ACAL1312, ACAL1807, ACAL1284, ACAL1941, ACAL1193]
+  - id: D-ACAL-282
+    question: "ACAL815 : en Expert, où se posent les deux cartes du réservoir du pompage (« Pompage direct », « Avec le réservoir ») ?"
+    options:
+      - cle: empilees
+        texte: "Empilées dans la colonne de 300 px"
+      - cle: cote_a_cote
+        texte: "Côte à côte, comme l'écrit le plan"
+    reponse: empilees
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, « go with all your recommendations » : option recommandée retenue"
+    taches: [ACAL815]
+  - id: D-ACAL-283
+    question: "ACAL1835 / D-ACAL-271 : quel plafond de contrôles visibles à la taille tablette (19 au plan, 31 à 36 vus) ?"
+    options:
+      - cle: remesure_maquette_v2
+        texte: "Remesuré sur `maquettes-v2/Tablette.dc.html` et fixé à ce qu'elle montre : 22 contrôles (15 boutons, 7 liens ; sélecteur de la spec de mesures `button, a[href], input, select, textarea, [role=tab]`)"
+      - cle: garder_19
+        texte: "Garder 19, le chiffre du plan venu de la maquette v1"
+    reponse: remesure_maquette_v2
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, « go with all your recommendations » : option recommandée retenue ; compte fait le 18/12 sur le source de la maquette v2 (cadre fixe 1180 × 820, aucun contrôle produit par script, aucun élément caché) : « Calepinages », Guidé, Expert, « Générer le devis », 6 tuiles du rail (Toit, Panneaux, Électrique, Résultats, Documents, Avancé), Zoomer, Dézoomer, « Lire la journée », Hiver, Été, « Replier le panneau », menu du module, « Couvrir la facture », « Le plus de panneaux », « Retirer ces 2 panneaux », Garder, « Raccorder les panneaux »"
+    taches: [ACAL1835, ACAL1312]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
