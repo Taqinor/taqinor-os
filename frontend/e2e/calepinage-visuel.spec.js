@@ -92,6 +92,9 @@ for (const theme of THEMES) {
         })
       }
       if (ecran.carte) await carteRefusee(page.context())
+      // ACAL1426 — le panneau d'onglet défile sous le bandeau : capturé dans une fenêtre ordinaire, son image dépendait de
+      // la position de défilement (4 % de pixels d'écart d'un passage à l'autre). Une fenêtre haute le montre en entier.
+      if (ecran.panneau) await page.setViewportSize({ width: 1280, height: 2400 })
       await page.goto(ecran.chemin(calepinageId))
       await ecran.pret(page)
       if (ecran.carte) {
@@ -114,7 +117,11 @@ for (const theme of THEMES) {
         await panneau.scrollIntoViewIfNeeded()
         await expect(panneau).toHaveScreenshot(nom, { animations: 'disabled', maxDiffPixelRatio: 0.02, mask: [nomUniq] })
       } else {
-        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [page.locator('#rp9-map'), nomUniq] })
+        // ACAL1426 — coque v2 : la carte est le DÉCOR plein écran ; la masquer peignait toute la page (image d'un seul aplat,
+        // identique en clair et en sombre). On ne cache que son rendu (canvas) ; bandeau, rail et panneau restent comparés.
+        // L'heure de « Enregistré à … » vient de l'horloge : masquée.
+        await expect(page).toHaveScreenshot(nom, { ...SHOT, style: '#rp9-map canvas { visibility: hidden !important }',
+          mask: [nomUniq, page.getByTestId('cal-etat-enregistrement')] })
       }
     })
   }
