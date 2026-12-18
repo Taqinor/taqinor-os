@@ -1482,6 +1482,16 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
     expect(teinte(mesh)).toEqual([1, 1, 1]);
     expect(ctx.affectationColoration).toBeNull();
   });
+
+  // ACAL1944 — le texte posé est EXACTEMENT « Chaîne 1 » (4 modules PAN-A#1..4 en chaîne 1), pas un mot qui commence par « Chaîne ».
+  it('ACAL1944 — quatre modules en une chaîne : le texte posé sur la carte vaut exactement « Chaîne 1 »', () => {
+    const { scene, couche } = monter(true);
+    scene.rafraichirAffectation();
+    const textes = (couche.groupe.parent?.children ?? [])
+      .flatMap((o) => o.children.map((e) => e.userData.texte))
+      .filter((t): t is string => typeof t === 'string' && t.startsWith('Chaîne'));
+    expect(textes).toEqual(['Chaîne 1']);
+  });
 });
 
 describe('ACAL1945 (revue) — étape Toit du Guidé : la première pose de l’optimiseur n’est pas dessinée', () => {
