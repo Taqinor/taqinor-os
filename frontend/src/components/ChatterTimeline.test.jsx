@@ -215,3 +215,32 @@ describe('ChatterTimeline — date sans heure (ACAL1233)', () => {
     }
   })
 })
+
+describe('ChatterTimeline — jalon « Devis signé » dans le fuseau de la société (R42-7 / R42-5)', () => {
+  const rendreJalon = (tz) => {
+    const avant = process.env.TZ
+    process.env.TZ = tz
+    try {
+      const { container } = render(
+        <ChatterTimeline entries={[{
+          id: 9, kind: 'devis_signed', body: 'DEV-202611-0161', user_nom: 'Sami', created_at: '2026-11-25T16:48:10Z',
+        }]} />,
+      )
+      const texte = container.querySelector('.chatter-item-body').textContent
+      const jour = container.querySelector('.chatter-day-label').textContent
+      cleanup()
+      return { texte, jour }
+    } finally {
+      if (avant === undefined) delete process.env.TZ
+      else process.env.TZ = avant
+    }
+  }
+
+  it('date ET heure de Casablanca, même texte vu de Tokyo ou de New York, espace avant le tiret', () => {
+    const casa = rendreJalon('Africa/Casablanca')
+    expect(casa.texte).toContain('DEV-202611-0161 — par Sami · 25/11/2026 à 17:48')
+    expect(casa.jour).toBe('25 novembre 2026')
+    expect(rendreJalon('Asia/Tokyo')).toEqual(casa)
+    expect(rendreJalon('America/New_York')).toEqual(casa)
+  })
+})
