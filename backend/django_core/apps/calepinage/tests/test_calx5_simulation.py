@@ -2189,6 +2189,47 @@ class SimulationParLeMoteurTest(TestCase):
                 with patch_materiel():
                     self.assertFalse(simulation_perimee_du_calepinage(self.calepinage))
 
+    def test_acal1987_niveau_15_reenregistrer_sans_geste_n_emet_rien(self):
+        """ACAL1987 (niveau 15) — la pose neuve émet UNE relance du moteur ; la ré-enregistrer sans geste n'en
+        émet aucune et ne crée aucun job de simulation."""
+        from unittest import mock
+
+        from apps.ventes import tasks as taches_ventes
+
+        self._poser_au_niveau_15()
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
+                                                 'apply_async') as seconde:
+            depart = self._enregistrer(LAYOUT)
+        seconde.assert_not_called()
+        depart.assert_not_called()
+        self.assertEqual(self._jobs().count(), 0)
+
+    def test_acal1987_niveau_15_une_pose_incomplete_ne_part_pas_et_dit_ce_qui_manque(self):
+        """ACAL1987 (niveau 15) — une pose sans panneau n'émet aucune relance, ne crée aucun job et dit ce
+        qui manque."""
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services.simulation_auto import ETAT_INCOMPLETE, lancer_simulation_automatique
+        from apps.ventes import tasks as taches_ventes
+
+        from .acal_livrables_helpers import patch_materiel
+
+        vide = copy.deepcopy(LAYOUT)
+        vide['zones'][0]['geometry']['count'] = 0
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
+                                                 'apply_async') as relance:
+            depart = self._enregistrer(vide)
+            self.calepinage.refresh_from_db()
+            with patch_materiel():
+                rendu = lancer_simulation_automatique(self.calepinage, user=self.user)
+        relance.assert_not_called()
+        depart.assert_not_called()
+        self.assertEqual(self._jobs().count(), 0)
+        self.assertEqual(rendu['etat'], ETAT_INCOMPLETE)
+        self.assertIn('plans', [m['champ'] for m in rendu['manquants']])
+        self.assertTrue(all(m['motif'] for m in rendu['manquants']))
+
 
 class PosePourMoteurTest(TestCase):
     """ACAL2018 — la façade de la pose pour le moteur unique : pose complète ⇒ production de
