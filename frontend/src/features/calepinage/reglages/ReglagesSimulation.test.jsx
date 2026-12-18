@@ -903,6 +903,9 @@ describe('ACAL405 — Démarrage rapide', () => {
       expect(groupe.className).toMatch(/(^| )flex-wrap( |$)/)
       expect(groupe.className).toMatch(/(^| )gap-x-3( |$)/)
       expect(groupe.firstElementChild.className).toMatch(/(^| )min-w-0( |$)/)
+      // Lot 40 (ACAL1311) — libellé court sur une ligne (maquette v2 « PVsyst ouvrir ») ; la référence entière reste citée.
+      expect(groupe.firstElementChild).toHaveTextContent(/^Valeur supposée$/)
+      expect(within(ligne).getByTestId('acal405-citation-salissure_mensuelle_pct')).toHaveTextContent('valeur de départ SUPPOSÉE')
       expect(lien.className).toMatch(/(^| )flex-none( |$)/)
       // La cellule Source n'est pas la dernière : la colonne État la suit, dans sa propre cellule.
       expect(cellule.nextElementSibling).toBe(within(ligne).getByTestId('acal405-etat-salissure_mensuelle_pct'))

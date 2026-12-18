@@ -174,6 +174,16 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
   }
 })
 
+/* Lot 40 — « 2 à régler » tient sur une ligne dans la tuile de 60 px (maquette v2 Documents.dc.html, sans pastille).
+   Mutant : pastille ::before remise, ou retour à la ligne permis. */
+test('lot 40 : « N à régler » du rail sur une ligne, sans pastille devant (maquette v2 Documents)', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const decl = feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler').map((r) => declarations(r.corps))
+  assert.ok(decl.some((d) => d['white-space'] === 'nowrap'), 'white-space: nowrap attendu')
+  assert.equal(feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler::before').length, 0)
+})
+
 /* ACAL1280 / D-ACAL-233 — la maquette v2 (Main.dc.html, ToitSombre.dc.html) met la tuile du rail en Hanken Grotesk 12 px, pas en
    Archivo : aucune règle de `.cal-rail-etape` ne pose de famille (elle hérite de la coque). Mutant : Archivo remis sur la tuile. */
 test('ACAL1280 : la tuile du rail ne pose aucune famille (Hanken hérité, maquette v2) et reste à 12 px', () => {

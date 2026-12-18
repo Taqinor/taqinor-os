@@ -939,6 +939,27 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       style.remove()
     }
   })
+
+  it('lot 40 (ACAL1837) — sans devis lié, la raison sous le pied garde sa marge de 16 px et le fond du pied', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    try {
+      const ctx = contexteAvec(CHIFFRAGE)
+      ctx.data.calepinage.devis_lie = null
+      api.designContext.mockResolvedValue(ctx)
+      rendre()
+      const raison = await screen.findByTestId('client-lien-raison')
+      expect(raison.closest('.cal-tel')).not.toBeNull()
+      expect(getComputedStyle(raison).paddingLeft).toBe('16px')
+      expect(getComputedStyle(raison).paddingRight).toBe('16px')
+      expect(getComputedStyle(raison).backgroundColor).toBe('var(--cal-surface)')
+    } finally {
+      style.remove()
+    }
+  })
 })
 
 /* T4-X8-007 — « Retour » ramène là d'où l'on vient, et le dit : du relevé → « Retour au relevé » ; de l'atelier ou d'une
