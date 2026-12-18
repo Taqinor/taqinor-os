@@ -4528,6 +4528,26 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         self.assertEqual(lue.call_args.args[1:], (None, 'residentiel'))
         self.assertEqual(_json(Devis.objects.filter(pk=devis.pk).values()[0]), avant)
 
+    def test_provenance_de_la_taille_sans_pose_ou_pose_incomplete_facture_et_rien_de_dit(self):
+        """Décision du fondateur du 18/12/2026 (un seul chiffre partout) — la carte « Conception »
+        dit « Taille reprise de la pose du calepinage » sur ``entrees_utilisees.pose`` SEUL. (b) Sans
+        calepinage : ni la clé, ni un autre compte que la facture. (c) Pose incomplète non ajustée :
+        la taille reste celle de la facture et la clé est absente (mutant « dire la pose dès qu'il
+        y en a une » : rouge)."""
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+
+        company, lead = self._cas('res_facture_dirhams')
+        temoin, lue, _s = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111, calepinage_id=None)
+        lue.assert_not_called()
+        self.assertEqual(temoin.etat, 'complet', temoin.refus)
+        self.assertNotIn('pose', temoin.entrees_utilisees)
+        facture = temoin.valeurs[temoin.option_retenue]['nb_panneaux']['valeur']
+        incomplete, lue, _s = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111,
+                                             pose=self._pose(facture + 2, complete=False))
+        lue.assert_called_once_with(company, 77)
+        self.assertEqual(incomplete.valeurs[incomplete.option_retenue]['nb_panneaux']['valeur'], facture)
+        self.assertNotIn('pose', incomplete.entrees_utilisees)
+
 
 class ChainesDeLOnduleurDeMarqueTests(SimpleTestCase):
     """R40 D2 — un onduleur de marque est nommé « marque + puissance » par la conception électrique ;
