@@ -1095,3 +1095,12 @@ test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Solei
     ['12px !important', '12px !important', 'none !important', 'none !important'])
   assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })
+
+// R41-25 — 390 × 664 : le titre du projet (`.cal-projet-titre`, nowrap + ellipsis dans 50-coque-atelier.css) n'avait que
+// 127 px à côté du retour et de Guidé | Expert : 250 px de nom coupés en « … ». Au téléphone il passe à la ligne, entier.
+// Mutant : retirer le bloc R41-25 de 56-coque-responsive.css ⇒ échec.
+test('R41-25 : téléphone, le titre du projet passe à la ligne au lieu d’être coupé', () => {
+  const titre = auTelephone('.cal-coque .cal-projet-titre')
+  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
+  assert.equal(titre['overflow-wrap'], 'anywhere')
+})

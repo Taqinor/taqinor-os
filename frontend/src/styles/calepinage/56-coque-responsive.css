@@ -891,3 +891,10 @@
     left: 12px !important; right: 12px !important; transform: none !important; max-width: none !important; text-align: center;
   }
 }
+
+/* R41-25 (rejeu du lot 41) — téléphone 390 × 664 : le titre du projet n'a que ~127 px entre le retour et Guidé | Expert ;
+   la règle du bureau (50-coque-atelier.css : une ligne, « … ») coupait le nom. Il passe à la ligne, entier (la maquette
+   Téléphone ne dessine pas ce bandeau ; le bandeau est déjà en hauteur automatique, H7). */
+@media (max-width: 639px) {
+  .cal-coque .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+}
