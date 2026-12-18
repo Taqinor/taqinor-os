@@ -100,6 +100,9 @@ describe('BarreProjet — D4 : le bouton du haut pendant la création du devis',
     expect(screen.getByTestId('cal-generer-devis-haut')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByTestId('cal-devis-attente-simulation-haut'))
       .toHaveTextContent('La simulation de la pose est en cours… le devis sera créé à sa fin')
+    // R41-12 — la phrase touche le bouton qu'elle explique (plus d'espace extensible entre eux).
+    expect(screen.getByTestId('cal-generer-devis-haut').previousElementSibling)
+      .toBe(screen.getByTestId('cal-devis-attente-simulation-haut'))
   })
 
   it('dit « Génération du devis… » et ne se reclique pas tant qu’une création est en cours', async () => {
@@ -129,6 +132,16 @@ describe('BarreProjet — D4 : le bouton du haut pendant la création du devis',
     expect(haut).toBeDisabled()
     haut.click()
     expect(surDevis).not.toHaveBeenCalled()
+    cleanup()
+    // R41-11 / R41-20 — DÈS le clic du haut (le bas n'a encore rien publié) : occupé, « Enregistrement… », un seul geste.
+    monter(false)
+    const vif = screen.getByTestId('cal-generer-devis-haut')
+    fireEvent.click(vif)
+    fireEvent.click(vif)
+    expect(vif).toBeDisabled()
+    expect(vif).toHaveAttribute('aria-busy', 'true')
+    expect(vif).toHaveTextContent('Enregistrement…')
+    expect(surDevis).toHaveBeenCalledTimes(1)
   })
 })
 

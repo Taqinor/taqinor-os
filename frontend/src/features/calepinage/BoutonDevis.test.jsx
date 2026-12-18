@@ -31,7 +31,7 @@ import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
   DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS, PHRASE_ATTENTE_SIMULATION,
-  MESSAGE_ENREGISTREMENT_ECHOUE, marquerClicDevisHaut,
+  MESSAGE_ENREGISTREMENT_ECHOUE, marquerClicDevisHaut, libelleDevisOccupe, usePhaseDevis,
 } from './BoutonDevis'
 import {
   MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire,
@@ -1169,9 +1169,46 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(lireIssueDevis(cle)).not.toBe(true)
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
     await waitFor(() => expect(lireIssueDevis(cle)).toBe(true))
-    expect(screen.getByTestId('cal-generer-devis')).toHaveTextContent('Génération…')
+    expect(screen.getByTestId('cal-generer-devis')).toHaveTextContent('Génération du devis…')
     finir({ data: { devis: 714, reference: 'DEV-2612-0714', electrique: { etat: 'pret', points: 0, manquantes: [] } } })
     await waitFor(() => expect(lireIssueDevis(cle)).toBe(false))
+  })
+
+  it('R41-11 / R41-20 / R41-13 : occupé DÈS le clic, un seul geste même remonté, le haut dit le même libellé, relu après le 201', async () => {
+    let enregistre
+    const enregistrerAvant = vi.fn(() => new Promise((r) => { enregistre = r }))
+    let finir
+    calepinageApi.calepinages.genererDevis.mockImplementationOnce(() => new Promise((r) => { finir = r }))
+    const onRelire = vi.fn()
+    const Haut = () => <span data-testid="haut">{libelleDevisOccupe(usePhaseDevis())}</span>
+    const monter = () => render(<MemoryRouter><Haut /><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE}
+      enregistrerAvant={enregistrerAvant} onRelire={onRelire} /></MemoryRouter>)
+    const premier = monter()
+    const bas = await screen.findByTestId('cal-generer-devis')
+    fireEvent.click(bas)
+    fireEvent.click(bas)
+    expect(bas).toBeDisabled()
+    expect(bas).toHaveAttribute('aria-busy', 'true')
+    expect(bas).toHaveTextContent('Enregistrement…')
+    expect(screen.getByTestId('haut')).toHaveTextContent('Enregistrement…')
+    expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(true)
+    // Le portail « Documents » se remonte : la nouvelle instance est occupée aussi et ne relance rien.
+    premier.unmount()
+    monter()
+    const remonte = await screen.findByTestId('cal-generer-devis')
+    expect(remonte).toBeDisabled()
+    fireEvent.click(remonte)
+    await act(async () => { enregistre({ enregistre: true }) })
+    await waitFor(() => expect(remonte).toHaveTextContent('Génération du devis…'))
+    expect(screen.getByTestId('haut')).toHaveTextContent('Génération du devis…')
+    await act(async () => {
+      finir({ data: { devis: 715, reference: 'DEV-2612-0715', electrique: { etat: 'pret', points: 0, manquantes: [] } } })
+    })
+    await waitFor(() => expect(onRelire).toHaveBeenCalledTimes(1))
+    expect(enregistrerAvant).toHaveBeenCalledTimes(1)
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(MESSAGE_ENREGISTREMENT_ECHOUE)).toBeNull()
+    expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(false)
   })
 
   it('ACAL935 (D3) : la carte dit le MÊME total que le rail (Électrique 4 + Résultats 1 = 5), pas les seuls points électriques', async () => {
