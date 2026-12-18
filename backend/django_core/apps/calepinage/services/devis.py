@@ -152,6 +152,42 @@ def _refuser_lead_agricole(lead):
                           statut=422)
 
 
+#: D-ACAL-276 (ACAL1239) — le refus de « Générer le devis » tant que la pose se simule.
+MESSAGE_DEVIS_ATTEND_LA_SIMULATION = ('La simulation de la pose est en cours : le devis sera généré '
+                                      'avec son chiffre dès qu’elle est finie.')
+
+
+def _attendre_la_pose_simulee(calepinage, user):
+    """ACAL1239 — une pose complète pas encore simulée : le devis figerait la
+    production de la ville, que l'atelier contredit dès la pose simulée. La
+    simulation part (LA décision du bouton) et la génération est refusée en
+    clair, comme le devis automatique (``SimulationEnCours``, 409).
+
+    Jamais refusée sans issue : un travail du moteur déjà rangé pour ce
+    calepinage (``_ranger_le_travail_du_moteur``) et plus aucune relance en
+    file ni en cours ⇒ le moteur a déjà rendu ce qu'il rendra pour cette pose,
+    attendre n'apporte rien et la génération passe (relance ratée comprise).
+    D-ACAL-276 — la phrase dit ce que fait l'écran : il relance la génération
+    seul (``BoutonDevis.jsx``) tant que la réponse est ``simulation_en_cours``."""
+    from core import cache as cache_tenant
+
+    from .layout import jeton_de_la_relance_du_moteur
+    from .simulation_auto import (
+        ETAT_EN_FILE, ETAT_LANCEE, _cle_marqueur, lancer_simulation_automatique, par_le_moteur)
+
+    if not par_le_moteur(calepinage):
+        return
+    deja_servi = (cache_tenant.get(calepinage.company_id, _cle_marqueur(calepinage)) is not None
+                  and jeton_de_la_relance_du_moteur(calepinage) is None)
+    if lancer_simulation_automatique(calepinage, user=user)['etat'] in (
+            ETAT_LANCEE, ETAT_EN_FILE) and not deja_servi:
+        raise DevisRefuse(MESSAGE_DEVIS_ATTEND_LA_SIMULATION, champ='calepinage',
+                          statut=409, donnees={
+                              'detail': MESSAGE_DEVIS_ATTEND_LA_SIMULATION,
+                              'code': 'simulation_en_cours',
+                              'champ': 'calepinage'})
+
+
 def _refuser_autre_marche(devis, lead):
     """ACON90 (D-ACON-1) — 409 ``{devis}`` : la dédup ne rend jamais un
     brouillon d'un autre marché que celui du lead."""
@@ -455,6 +491,7 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
                               geste='généré')
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
                                  creer_autre_devis)
+    _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
     devis, cree = _generer(calepinage, layout, company, lead, client,
                            montants, user=user, journal=journal, choix=choix)
     if cree or choix.get('rattache'):
