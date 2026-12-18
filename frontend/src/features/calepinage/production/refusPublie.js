@@ -74,6 +74,26 @@ export function champOuRegler(champ) {
   return cibleDuManque(alias, null) ? alias : null
 }
 
+/* R42 D2 (seconde passe) — quand la relance laisse la simulation PÉRIMÉE, le MÊME refus du moteur finit le job en
+   ÉCHEC (`tasks.py::_refus_de_la_pose` → `_refus_du_moteur` → `_publier_echec`, champ du moteur ou `conception`) au lieu
+   de `resultat.conception_refusee`. C'est toujours un refus de la conception : il est dit par la MÊME alerte et son lien
+   (`AlerteConceptionRefusee`), jamais en texte rouge de panne. Tout autre champ (manque de la pose, réglage) : `null`. */
+const CHAMPS_DU_MOTEUR = ['conception', ...ALIAS_MATERIEL]
+
+/** `{champ, motif}` d'un job en échec qui refuse la CONCEPTION, sinon `null`. */
+export function conceptionRefuseeDeLEchec(refus) {
+  if (!refus || !CHAMPS_DU_MOTEUR.includes(refus.champ) || refus.manquants?.length > 1) return null
+  return conceptionRefuseeDuJob({ resultat: { conception_refusee: refus } })
+}
+
+/** R42-1 (préparation) — la clé SERVIE `conception_refusee` des données du résultat (`GET resultat/` › `conception_refusee`) :
+    `undefined` quand elle est absente (l'écran garde l'état publié en mémoire), sinon `{champ, motif}` ou `null` (plus de
+    refus) — présente, elle gagne sur la mémoire. */
+export function conceptionRefuseeServie(donnees) {
+  if (!donnees || typeof donnees !== 'object' || !Object.hasOwn(donnees, 'conception_refusee')) return undefined
+  return conceptionRefuseeDuJob({ resultat: { conception_refusee: donnees.conception_refusee } })
+}
+
 const parCalepinage = new Map()
 
 /** Publie l'issue d'une simulation : `{champ, motif}` ou `null` (lancement, simulation sans refus). */

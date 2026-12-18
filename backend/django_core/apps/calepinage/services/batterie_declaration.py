@@ -28,7 +28,7 @@ CLES_BATTERIE = ('produit', 'packs', 'strategie', 'couplage', 'onduleur_ref',
                  'etat_initial_kwh') + CLES_SECOURS_ET_COMMANDE
 
 MOTIF_RESERVE_EN_DOUBLE = (
-    'Une réserve de secours nue (« reserve_backup_kwh ») ET des appareils '
+    'Une réserve de secours nue (« reserve_backup_kwh ») et des appareils '
     'secourus sont déclarés : la réserve se saisit d’une seule façon, '
     'jamais les deux.')
 
@@ -79,7 +79,7 @@ def refus_secours(appareils, duree_h):
     from .valeurs import MOTIF_POSITIVE
     duree = _nombre(duree_h)
     refus = [] if duree is not None and duree > 0 else [StrategieInvalide(
-        'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.',
+        'La durée de coupure à tenir est à saisir, en heures : sans elle, aucune réserve ne se déduit des appareils.',
         champ='duree_h')]
     if not isinstance(appareils, (list, tuple)) or not appareils:
         return refus + [StrategieInvalide('Aucun appareil secouru n’est déclaré : la réserve se déduit des appareils '
@@ -87,25 +87,26 @@ def refus_secours(appareils, duree_h):
     for rang, appareil in enumerate(appareils):
         ici = f'appareils[{rang}]'
         if not isinstance(appareil, dict):
-            refus.append(StrategieInvalide(f'L’appareil n°{rang + 1} n’est pas lisible (reçu : {appareil!r}).',
+            refus.append(StrategieInvalide(f'L’appareil n° {rang + 1} n’est pas lisible (reçu : {appareil!r}).',
                                            champ=ici))
             continue
-        nom = _texte(appareil.get('nom')) or f'Appareil {rang + 1}'
+        nom = _texte(appareil.get('nom'))
+        qui = f'« {nom} »' if nom else f'L’appareil n° {rang + 1}'
         continu, pointe, quantite = (_nombre(appareil.get(cle)) for cle in _GRANDEURS_APPAREIL)
         if continu is None or continu <= 0:
-            refus.append(StrategieInvalide(f'« {nom} » : la puissance CONTINUE (kW) ' + (
+            refus.append(StrategieInvalide(f'{qui} : la puissance en marche (kW) ' + (
                 'est à saisir — elle se lit sur la plaque de l’appareil.' if continu is None else MOTIF_POSITIVE),
                 champ=f'{ici}.puissance_continue_kw'))
         if pointe is None:
-            refus.append(StrategieInvalide(f'« {nom} » : la puissance de POINTE (kW, au démarrage) est à saisir — '
+            refus.append(StrategieInvalide(f'{qui} : la puissance au démarrage (pointe, kW) est à saisir — '
                                            'aucun facteur de pointe n’est supposé.',
                                            champ=f'{ici}.puissance_pointe_kw'))
         elif (continu or 0) > 0 and pointe < continu:
-            refus.append(StrategieInvalide(f'« {nom} » : la puissance de pointe ({pointe} kW) ne peut pas être '
-                                           f'inférieure à la puissance continue ({continu} kW).',
+            refus.append(StrategieInvalide(f'{qui} : la puissance au démarrage ({pointe} kW) ne peut pas être '
+                                           f'inférieure à la puissance en marche ({continu} kW).',
                                            champ=f'{ici}.puissance_pointe_kw', etat=True))
         if quantite is None or quantite <= 0:
-            refus.append(StrategieInvalide(f'« {nom} » : la quantité secourue est à saisir.', champ=f'{ici}.quantite'))
+            refus.append(StrategieInvalide(f'{qui} : la quantité secourue est à saisir.', champ=f'{ici}.quantite'))
     return refus
 
 

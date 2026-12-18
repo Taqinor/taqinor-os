@@ -241,6 +241,12 @@ def peremption_du_calepinage(devis, calepinage):
     }
 
 
+def pans_optimisables(document):
+    """Lot 42 (R42-12) — voir ``services.balayage.pans_optimisables`` (servi au détail)."""
+    from .services.balayage import pans_optimisables as lire
+    return lire(document)
+
+
 def surfaces_chiffrables(document, devis=None):
     """ACAL915 (D-ACAL-5) — ``[{cle, kind, libelle, modules, chiffree}]`` : les
     pans et surfaces de pose POSÉS que le devis additionne, lus de LA primitive

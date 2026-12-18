@@ -645,7 +645,7 @@ class LaListeDesPanneauxDitPourquoiLeDepartNEstPasLeDefaut(SimpleTestCase):
 
 
 #: Les fragments du diagnostic brut du moteur qui ne doivent jamais atteindre le vendeur.
-FRAGMENTS_MOTEUR = ('HORS SPÉCIFICATION', '→', 'chaîne(s)', 'MPPT', 'Isc', 'maxi admissible')
+FRAGMENTS_MOTEUR = ('hors spécification', '→', 'chaîne(s)', 'MPPT', 'Isc', 'maxi admissible')
 
 
 class LaRaisonDuRefusEstUnePhraseSimple(SimpleTestCase):

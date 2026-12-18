@@ -295,7 +295,10 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     rendre()
     const carte = await screen.findByTestId('carte-conception')
     expect(carte.textContent).toContain(refus.refus.message)
-    expect(screen.getByTestId('carte-conception-refus').textContent).toContain(refus.refus.champ)
+    // Lot 42 (R42-3) — l'objet du refus en mots (`refus.objet`), jamais le nom technique du champ.
+    const bandeau = screen.getByTestId('carte-conception-refus').textContent
+    expect(bandeau).toContain(`(à corriger : ${refus.refus.objet})`)
+    expect(bandeau).not.toContain('champ :')
     expect(screen.queryByTestId('carte-conception-option-sans')).toBeNull()
     expect(carte.textContent).not.toMatch(/\b0 (panneaux|kWc|ans)/)
   })

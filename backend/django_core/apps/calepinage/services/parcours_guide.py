@@ -12,6 +12,7 @@ inconnu est gardé tel quel (code ``divers``, étape ``resultats``, gravité
 """
 from __future__ import annotations
 
+import functools
 import re
 
 __all__ = ['ETAPES', 'MOTIFS', 'etat_du_parcours', 'regrouper_manque']
@@ -38,7 +39,9 @@ MOTIFS = (
     # ACAL1623 — la phrase du rendement hors plage a SON code : l'étape Résultats la lit, jamais noyée dans « divers ».
     ('rendement_invraisemblable', r'hors de la plage vraisemblable',
      'resultats', 'reglages', '', 'info'),
-    ('longueur_chaine', r'longueur de chaîne',
+    # R42-11 — « Longueur des chaînes à confirmer : … complétez-les » (repli_longueur_dossier) redemandait
+    # les deux fiches sans nommer une valeur : la même étape que sa forme au singulier (les contrôles la remplacent).
+    ('longueur_chaine', r'longueur de chaîne|longueur des chaînes à confirmer',
      'electrique', 'verdict-electrique', 'longueur_chaine', 'a_regler'),
 )
 _COMPILES = tuple((code, re.compile(motif, re.IGNORECASE), etape, onglet,
@@ -46,11 +49,94 @@ _COMPILES = tuple((code, re.compile(motif, re.IGNORECASE), etape, onglet,
                   for code, motif, etape, onglet, champ, gravite in MOTIFS)
 
 
+#: R41-24 (rejeu 4) — une valeur absente ou supposée d'une FICHE TECHNIQUE : une ligne par valeur, NOMMÉE par sa
+#: valeur et son matériel (jamais « divers » vers l'onglet Production, jamais « module : » ni une clé de fiche). La
+#: cible est celle des contrôles électriques pour la même correction (``pret_a_envoyer.CIBLE_MATERIEL``).
+_FICHE = {'module': ('fiche_panneau', 'du panneau'), 'onduleur': ('fiche_onduleur', 'de l’onduleur')}
+_DE = dict(_FICHE.values())
+_CIBLE_FICHE = ('resultats', 'materiel-electrique', '', 'info')
+#: « module : tension à vide (Voc) », « module « X » : … », « onduleur : … » (``chaines.concevoir_par_pan``).
+_VALEUR_ABSENTE = re.compile(r'^(module|onduleur)(?: « ([^»]*) »)? : (?!aucun )(.+)$', re.IGNORECASE)
+#: ``chaines._avertissement_coefficients_non_sources`` : « … sur la fiche de <nom> (« clé » — libellé : valeur, …). »
+_COEFFICIENTS = re.compile(r'^Coefficients de température NON SOURCÉS sur la fiche de (.+?) \((« .+?)\)\. ')
+_COEFFICIENT = re.compile(r'« ([^»]+) » — (.+?) : (.+?)(?=, « |$)')
+#: ``ventes.electrical_service.motifs_fiche_incomplete`` (lu par le contrôle du ratio) : un geste et un chemin
+#: RÉPÉTÉS par valeur ; la ligne les dit une fois, valeurs nommées, matériel par matériel.
+_FICHE_VENTES = re.compile(r"« ([^»]+) » non renseigné\(e\) sur la fiche technique (du panneau|de l'onduleur)")
+_CODE_VENTES = {'du panneau': 'fiche_panneau', "de l'onduleur": 'fiche_onduleur'}
+
+#: R42-11 — UN nom par valeur de fiche : celui du formulaire du catalogue (fiche du produit, ``/stock``), là où elle se
+#: saisit et le nom que sert déjà le contrôle du ratio. ``chaines`` la nommait autrement (« tension à vide (Voc) ») :
+#: la même valeur se lisait deux fois. Clé de fiche → nom ; un nom inconnu est gardé tel quel, jamais deviné.
+_NOM_AU_CATALOGUE = {
+    'pmax_wc': 'puissance crête (Wc)', 'voc_v': 'tension circuit ouvert — Voc (V)',
+    'vmp_v': 'tension au point de puissance max — Vmp (V)', 'isc_a': 'courant court-circuit — Isc (A)',
+    'imp_a': 'courant au point de puissance max — Imp (A)',
+    'temp_coeff_voc_pct_c': 'coefficient de température Voc (%/°C)',
+    'temp_coeff_pmax_pct_c': 'coefficient de température Pmax (%/°C)',
+    'ac_kw': 'puissance AC (kW)', 'n_mppt': "nombre d'entrées MPPT", 'mppt_v_min': 'plage MPPT — tension mini (V)',
+    'mppt_v_max': 'plage MPPT — tension maxi (V)', 'v_max_abs': 'tension DC maximale (V)',
+    'i_max_mppt_a': 'courant maxi par MPPT (A)'}
+
+
+def _capitale(texte):
+    return texte[:1].upper() + texte[1:]
+
+
+@functools.lru_cache(maxsize=None)
+def _noms_de_chaines():
+    """Libellé de ``chaines`` (en minuscules) → nom du catalogue."""
+    from .chaines import CHAMPS_MODULE, CHAMPS_ONDULEUR, LIBELLES_COEFFICIENTS
+
+    return {libelle.lower(): _NOM_AU_CATALOGUE[cle]
+            for cle, libelle in (*CHAMPS_MODULE, *CHAMPS_ONDULEUR, *LIBELLES_COEFFICIENTS.items())
+            if cle in _NOM_AU_CATALOGUE}
+
+
+def _au_catalogue(nom, cle=None):
+    """R42-11 — le nom d'une valeur de fiche au catalogue, sans majuscule initiale."""
+    nom = nom.strip()
+    nom = _NOM_AU_CATALOGUE.get(cle) or _noms_de_chaines().get(nom.lower()) or nom
+    return nom[:1].lower() + nom[1:]
+
+
+def _lignes_de_fiche(message):
+    """``[(code, nom, message)]`` des valeurs de fiche que nomme ``message`` ; ``[]`` s'il n'en nomme aucune."""
+    trouve = _VALEUR_ABSENTE.match(message)
+    if trouve:
+        code, de = _FICHE[trouve.group(1).lower()]
+        nom = _au_catalogue(trouve.group(3))
+        modele = ' « %s »' % trouve.group(2) if trouve.group(2) else ''
+        return [(code, nom, '%s %s%s' % (_capitale(nom), de, modele))]
+    trouve = _COEFFICIENTS.match(message)
+    if not trouve:
+        return []
+    modele = '' if trouve.group(1) == 'ce module' else ' « %s »' % trouve.group(1)
+    return [('fiche_panneau', nom, '%s du panneau%s : valeur supposée %s' % (_capitale(nom), modele, valeur))
+            for nom, valeur in ((_au_catalogue(libelle, cle), valeur)
+                                for cle, libelle, valeur in _COEFFICIENT.findall(trouve.group(2)))]
+
+
+def _ligne_de_fiche(code, message):
+    etape, onglet, champ, gravite = _CIBLE_FICHE
+    return {'code': code, 'message': message, 'etape': etape, 'cible': {'onglet': onglet, 'champ': champ},
+            'gravite': gravite, 'nombre': 1}
+
+
 def _classer(message):
     for code, motif, etape, onglet, champ, gravite in _COMPILES:
         if motif.search(message):
             return code, etape, onglet, champ, gravite
     return 'divers', 'resultats', 'production', '', 'info'
+
+
+def _ratio_sans_fiche(texte):
+    """« Non calculé : fiche du panneau incomplète (a, b) » — chaque valeur une fois, sans le chemin répété."""
+    parties = {}
+    for valeur, de in _FICHE_VENTES.findall(texte):
+        parties.setdefault(de.replace("'", '’'), []).append(valeur[:1].lower() + valeur[1:])
+    return 'Non calculé : %s' % ' ; '.join(
+        'fiche %s incomplète (%s)' % (de, ', '.join(valeurs)) for de, valeurs in parties.items())
 
 
 def _message_du_controle(c):
@@ -62,6 +148,8 @@ def _message_du_controle(c):
 
     texte = c.get('cause') or c['valeur_texte']
     libelle = c.get('libelle')
+    if c['code'] == 'ratio_dc_ac' and isinstance(texte, str) and _FICHE_VENTES.search(texte):
+        return _ratio_sans_fiche(texte)  # R41-24 — le chemin et le geste ne se répètent plus par valeur
     if c['code'] == 'ratio_dc_ac' and not c.get('cause'):
         return phrase_du_ratio(texte)
     if libelle and isinstance(texte, str) and texte[:1].isdigit():
@@ -69,15 +157,48 @@ def _message_du_controle(c):
     return texte
 
 
+def _valeurs_du_controle(c):
+    """``[(code_fiche, nom)]`` quand le contrôle ne demande QUE des valeurs de fiche ; ``[]`` sinon.
+
+    R41-24 — « Fiche incomplète » (``materiel_designe``) se règle sur la fiche, pas en choisissant le matériel.
+    R42-11 — le ratio « Non calculé » faute de fiche (``ventes.electrical_service.motifs_fiche_incomplete``) aussi :
+    il demandait la même fiche sous un autre code, par un autre chemin."""
+    texte = str(c.get('cause') or c.get('valeur_texte') or '')
+    if c['code'] == 'materiel_designe' and str(c.get('valeur_texte') or '').startswith('Fiche incomplète'):
+        trouves = [_VALEUR_ABSENTE.match(p.strip()) for p in str(c.get('cause') or '').split(' ; ')]
+        if all(trouves):
+            return [(_FICHE[t.group(1).lower()][0], _au_catalogue(t.group(3))) for t in trouves]
+    if c['code'] == 'ratio_dc_ac':
+        trouves = [_FICHE_VENTES.search(p) for p in re.sub(r'^Non calculé : ', '', texte).split(' ; ')]
+        if all(trouves):
+            return [(_CODE_VENTES[t.group(2)], _au_catalogue(t.group(1))) for t in trouves]
+    return []
+
+
 def _lignes_des_controles(controles):
     """ACAL1539 — une ligne ``manque`` par contrôle électrique à régler : le
-    MÊME compte que la pastille de « Prêt à envoyer ? »."""
-    return [{'code': c['code'], 'message': _message_du_controle(c),
-             'etape': 'electrique',
-             'cible': {'onglet': c['cible']['onglet'],
-                       'champ': c['cible']['champ']},
-             'gravite': c['etat'], 'nombre': 1}
-            for c in controles if c['etat'] in ('bloquant', 'a_regler')]
+    MÊME compte que la pastille de « Prêt à envoyer ? ». Avec les ``[(code_fiche, nom)]`` qu'ils demandent.
+
+    Un contrôle qui ne demande que des valeurs de fiche prend le code de la (première) fiche et les nomme, fiche
+    par fiche, chacune une fois (même étape, même gravité, même compte)."""
+    lignes, demandees = [], []
+    for c in controles:
+        if c['etat'] not in ('bloquant', 'a_regler'):
+            continue
+        code, message = c['code'], _message_du_controle(c)
+        valeurs = _valeurs_du_controle(c)
+        if valeurs:
+            par_fiche = {}
+            for fiche, nom in valeurs:
+                par_fiche.setdefault(fiche, {})[nom] = None
+            code = valeurs[0][0]
+            message = _capitale(' ; '.join('fiche %s incomplète : %s' % (_DE[fiche], ', '.join(noms))
+                                           for fiche, noms in par_fiche.items()))
+            demandees += valeurs
+        lignes.append({'code': code, 'message': message, 'etape': 'electrique',
+                       'cible': {'onglet': c['cible']['onglet'], 'champ': c['cible']['champ']},
+                       'gravite': c['etat'], 'nombre': 1})
+    return lignes, demandees
 
 
 def regrouper_manque(avertissements, controles_electriques=None, layout=None):
@@ -95,10 +216,20 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
     from .ombrage_chaines import motif_ombres_non_mesurees
 
     ombres = motif_ombres_non_mesurees(layout) if layout is not None else None
-    groupes = {}
+    groupes, nommees = {}, set()
     for brut in avertissements or ():
         message = str(brut or '').strip()
         if not message:
+            continue
+        de_fiche = _lignes_de_fiche(message)
+        if de_fiche:  # R41-24 — une ligne par valeur de fiche, nommée
+            for code, nom, texte in de_fiche:
+                nommees.add((code, nom.lower()))
+                cle = (code, _CIBLE_FICHE[1], _CIBLE_FICHE[2], texte)
+                if cle in groupes:
+                    groupes[cle]['nombre'] += 1
+                    continue
+                groupes[cle] = _ligne_de_fiche(code, texte)
             continue
         code, etape, onglet, champ, gravite = _classer(message)
         if code == 'acces_solaire_absent' and ombres:
@@ -121,8 +252,14 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
     if any(cle[0] == 'simulation_perimee' for cle in groupes):
         for cle in [cle for cle in groupes if cle[0] == 'production_non_simulee']:
             del groupes[cle]
-    return (_lignes_des_controles(controles_electriques or ())
-            + list(groupes.values()))
+    lignes, demandees = _lignes_des_controles(controles_electriques or ())
+    # R42-11 — chaque valeur qu'un contrôle demande et qu'aucun avertissement ne nomme : SA ligne de fiche, une fois
+    # (la ligne « Fiche … à compléter » de l'écran les liste toutes, sous le nom du catalogue).
+    for code, nom in demandees:
+        if (code, nom.lower()) not in nommees:
+            nommees.add((code, nom.lower()))
+            groupes[(code, nom)] = _ligne_de_fiche(code, '%s %s' % (_capitale(nom), _DE[code]))
+    return lignes + list(groupes.values())
 
 
 def _etapes_du_parcours(*, toit_fait, modules, verdict, simule, perime,

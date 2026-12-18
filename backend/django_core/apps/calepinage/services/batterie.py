@@ -358,14 +358,14 @@ def _fenetres(fenetres, heures_charge, heures_decharge):
         communes = charge & decharge
         if communes:
             raise StrategieInvalide(
-                'Les mêmes heures sont déclarées en charge ET en décharge '
+                'Les mêmes heures sont déclarées en charge et en décharge '
                 f'({sorted(communes)}) : la batterie ne peut pas faire les '
                 'deux à la fois.', champ='heures_decharge', etat=True)
         return ([{'heures': charge, 'soc_cible_pct': None}],
                 [{'heures': decharge, 'soc_cible_pct': None}])
     if heures_charge or heures_decharge:
         raise StrategieInvalide(
-            'Des fenêtres ET des listes d’heures sont déclarées : la commande '
+            'Des fenêtres et des listes d’heures sont déclarées : la commande '
             'horaire se saisit d’une seule façon, jamais les deux.',
             champ='fenetres')
     if not isinstance(fenetres, dict):
@@ -1837,8 +1837,8 @@ def capacites_candidates(charge_horaire, production_horaire, *, motivation,
                 heure_de_depart=heure_de_depart)
         except StrategieInvalide as refus:
             ligne['motif_absence'] = (
-                f'{refus.motif} (champ : capacites_kwh[{rang}].'
-                f'{refus.champ}).')
+                # Lot 42 (R42-3) — la capacité dite par son rang dans la liste, jamais un nom de champ.
+                f'{refus.motif} (capacité n° {rang + 1} de la liste).')
             avertissements.append(
                 f'« {candidate["libelle"]} » est ÉCARTÉE du classement : '
                 f'{refus.motif}')

@@ -62,7 +62,7 @@ class LaBorneDcMaxKwcBloque(SimpleTestCase):
             _entree(30, onduleur=_onduleur(dc_max_kwc=13.0)))
         self.assertTrue(evaluation.bloquants)
         message = evaluation.bloquants[0]
-        self.assertIn('HORS SPÉCIFICATION', message)
+        self.assertIn('hors spécification', message)
         self.assertIn('16,50 kWc', message)          # la valeur calculée
         self.assertIn('13,00 kWc', message)          # la valeur de fiche
         self.assertIn('Deye SUN-10K-SG05LP3', message)
@@ -147,7 +147,7 @@ class UneFicheMuetteSurLesDeuxNeProduitAucunVerdict(SimpleTestCase):
         self.assertEqual(evaluation.bloquants, ())
         for alerte in evaluation.alertes:
             self.assertNotIn('BRIDÉ', alerte)
-            self.assertNotIn('HORS SPÉCIFICATION', alerte)
+            self.assertNotIn('hors spécification', alerte)
 
 
 class LesTroisPaliersDuRatioSontDesReglages(SimpleTestCase):

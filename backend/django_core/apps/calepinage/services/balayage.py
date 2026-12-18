@@ -176,6 +176,27 @@ def _cible(layout, pan, *, par_cle=False):
                            champ='pan')
 
 
+def pans_optimisables(layout):
+    """Lot 42 (R42-12) — ``[{numero, cle, libelle, optimisable, motif}]`` : chaque pan du
+    document, dans l'ordre du numéro que « Optimiser » envoie, avec ce que le
+    balayage lui répondrait (:func:`_cible`, la MÊME règle). L'écran ne propose
+    pas une grille que le serveur refuserait ; ``motif`` est la phrase du refus,
+    nul quand le pan est libre. Lecture pure, aucune requête."""
+    from apps.ventes.services import pans_du_document
+
+    document = layout if isinstance(layout, dict) else {}
+    servis = []
+    for numero, pan in enumerate(pans_du_document(document), start=1):
+        try:
+            _cible(document, numero)
+            motif = None
+        except BalayageInvalide as refus:
+            motif = str(refus)
+        servis.append({'numero': numero, 'cle': pan['cle'], 'libelle': pan['libelle'],
+                       'optimisable': motif is None, 'motif': motif})
+    return servis
+
+
 def valider_demande(layout, corps):
     """``(cle du pan, [(axe, valeurs)])`` ou ``BalayageInvalide`` nommé."""
     if not isinstance(corps, dict):

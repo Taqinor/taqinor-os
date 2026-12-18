@@ -13,7 +13,7 @@
      5. un refus 400 pose le message SOUS le champ que le serveur NOMME, et le
         bandeau le nomme aussi (règle fondateur du 08/09/2026). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -193,8 +193,11 @@ describe('Raccordement (CALX244)', () => {
 
     rendre()
 
-    expect(await screen.findByTestId('calx244-erreur')).toBeInTheDocument()
+    // ACAL2075 — la phrase PARTAGÉE (delaiReseau.js) nomme la simulation et le geste, et « Réessayer » relance la lecture.
+    expect((await screen.findByTestId('calx244-erreur')).textContent).toBe('La simulation n’a pas pu être lue : vérifiez la connexion puis réessayez.')
     expect(screen.queryByTestId('calx244-panneau')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.raccordement).toHaveBeenCalledTimes(2))
   })
 })
 

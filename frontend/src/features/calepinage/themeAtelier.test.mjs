@@ -1095,3 +1095,72 @@ test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Solei
     ['12px !important', '12px !important', 'none !important', 'none !important'])
   assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })
+
+// R41-25 — 390 × 664 : le titre du projet (`.cal-projet-titre`, nowrap + ellipsis dans 50-coque-atelier.css) n'avait que
+// 127 px à côté du retour et de Guidé | Expert : 250 px de nom coupés en « … ». Au téléphone il passe à la ligne, entier.
+// Mutant : retirer le bloc R41-25 de 56-coque-responsive.css ⇒ échec.
+test('R41-25 : téléphone, le titre du projet passe à la ligne au lieu d’être coupé', () => {
+  const titre = auTelephone('.cal-coque .cal-projet-titre')
+  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
+  assert.equal(titre['overflow-wrap'], 'anywhere')
+})
+
+// R41-26 — 390 × 664, tracé en cours : (a) la consigne (#rp9-status, 489 px de texte dans 308) était coupée en « … » par la
+// règle d'une ligne de 58-telephone.css (ACAL1982, 1,3,0) ; (b) « Terminer le tracé » / « Annuler le dernier point »
+// flottaient SUR la carte : le 3e coin touché tombait sur un bouton. La consigne passe à la ligne ; les boutons prennent une
+// bande opaque pleine largeur au-dessus du tiroir, la barre d'outils remonte au-dessus. Mutant : retirer le bloc ⇒ échec.
+test('R41-26 : téléphone, pendant le tracé la consigne est entière et les boutons ont leur bande, hors de la carte', () => {
+  const pastille = auTelephone(".cal-coque.cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut")
+  assert.deepEqual([pastille['white-space'], pastille.overflow], ['normal', 'visible'])
+  const statut = auTelephone(".cal-coque.cal-coque[data-sans-toit='1'] .cal-coque-statut #rp9-status")
+  assert.deepEqual([statut['white-space'], statut.overflow, statut['text-overflow']], ['normal', 'visible', 'clip'])
+  const BOUTONS = ':is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))'
+  const bande = auTelephone(`.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> ${BOUTONS})`)
+  assert.deepEqual([bande.left, bande.right, bande.bottom, bande.transform, bande.translate], ['0', '0', 'var(--cal-tiroir)', 'none', 'none'])
+  assert.equal(bande.background, 'var(--cal-surface)') // un jeton, jamais une couleur en dur
+  const barre = auTelephone(`.cal-coque[data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > ${BOUTONS}) .cal-coque-sur-carte .cal-barre-outils-carte`)
+  const HAUT_BANDE = 8 + 44 + 8 + 1 // marges, bouton de 44 px, filet du haut
+  assert.ok(enPx(barre.bottom) > HAUT_BANDE, `barre à ${barre.bottom} du tiroir, bande haute de ${HAUT_BANDE} px`)
+})
+
+// R42-8 — 390 × 664, tracé en cours (rejeu 6, deux passes) : la bande R41-26 était à x −195..195, « Terminer le tracé » à
+// x −164..−25 (hors écran). Cause mesurée : la minification du build (Lightning CSS) fond `transform: none; translate: none`
+// en `transform: translate(0, 0)` ; `translate` disparaît et la classe Tailwind `-translate-x-1/2` du bandeau
+// (BuilderCarte.jsx : `translate: var(--tw-translate-x) var(--tw-translate-y)`) décale la bande d'une demi-largeur.
+// Le test minifie la règle comme le build puis rejoue la classe Tailwind. Mutant : retirer le bloc R42-8 ⇒ −50 %.
+const BANDE_TRACE = ":is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))"
+test('R42-8 : téléphone, la bande du tracé tient l’écran après minification, les deux boutons entiers (44 px)', async () => {
+  const bande = auTelephone(`.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> ${BANDE_TRACE})`)
+  assert.deepEqual([bande.position, bande.left, bande.right, bande.width, bande['box-sizing']], ['fixed', '0', '0', '100vw', 'border-box'])
+  const { transform } = await import('lightningcss')
+  const corps = Object.entries(bande).map(([k, v]) => `${k}:${v}`).join(';')
+  const minifiee = String(transform({ filename: 'bande.css', code: Buffer.from(`.b{${corps}}`), minify: true }).code)
+  const recue = declarations(minifiee.replace(/^\.b\{/, '').replace(/\}\s*$/, ''))
+  const TAILWIND_X = '-50%' // `-translate-x-1/2`, posé par la classe tant que la bande ne remet pas sa variable à zéro
+  const decalageX = recue.translate ? recue.translate.split(/\s+/)[0] : (recue['--tw-translate-x'] ?? TAILWIND_X)
+  assert.equal(decalageX, '0', `feuille minifiée : ${minifiee}`)
+  assert.equal(bande['flex-wrap'], 'wrap') // côte à côte à 390 px (≈ 330 px de boutons), empilés plus étroit : jamais coupés
+  const boutons = auTelephone(`.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish, #rp9-undo-point)`)
+  assert.equal(px(boutons['min-height']), 44)
+  assert.equal(boutons['min-width'], undefined) // la largeur du texte entier (nowrap) reste le minimum du bouton
+})
+
+// R42-9 — 390 × 664, tracé fermé : « Calcul prêt… » coupé (363 px de texte dans 308). À l'étape Toit, la note passe sur deux
+// lignes au plus (jamais coupée en plein mot ni tronquée) ; ACAL1982 (étape Panneaux, une ligne tronquée) reste intacte.
+test('R42-9 : téléphone, étape Toit, la note d’état passe sur deux lignes au plus', () => {
+  const pastille = auTelephone(".cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape='toit'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut")
+  assert.equal(pastille['white-space'], 'normal')
+  const texte = auTelephone(".cal-coque.cal-coque[data-etape='toit'] .cal-coque-statut #rp9-status")
+  assert.deepEqual([texte['white-space'], texte['text-overflow'], texte['-webkit-line-clamp'], texte.display], ['normal', 'clip', '2', '-webkit-box'])
+})
+
+// R42-14 — 390 × 664 : libellés et valeurs des chiffres superposés. La phrase de la puce (`flex: 1 0 100 %` en 52) restait dans
+// la rangée unique de 56 (`nowrap`, 0,4,0, plus forte que le `wrap` de 52) et écrasait les indicateurs à 0 px. Avec une phrase,
+// la puce passe à la ligne : la phrase prend sa rangée, les indicateurs gardent la leur.
+test('R42-14 : téléphone, la phrase de la puce prend sa rangée, les chiffres gardent la leur', () => {
+  const puce = auTelephone(".cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> p.cal-pan-puce-phrase)")
+  assert.equal(puce['flex-wrap'], 'wrap')
+  const phrase = auTelephone(".rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase")
+  assert.equal(phrase.flex, '1 0 100%')
+  assert.equal(phrase['white-space'], 'nowrap') // ACAL1807 : une ligne tronquée, inchangée
+})

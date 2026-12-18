@@ -1983,4 +1983,16 @@ describe('R41-8 — devis lié à jour : l’état se dit, la resynchronisation 
     expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
     expect(screen.getByTestId('cal-resynchroniser-devis')).toBeTruthy()
   })
+
+  it('R41-23 — après « Générer le devis », le bas dit comme le haut : coche, « Ouvrir le devis », resynchroniser', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 42, reference: 'DEV-2609-0042' } })
+    const { rerender } = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(screen.getByTestId('cal-generer-devis'))
+    await screen.findByTestId('cal-devis-ouvrir')
+    const lie = { ...DETAIL_VIDE, devis: { ...BROUILLON.devis, id: 42, reference: 'DEV-2609-0042' } }
+    rerender(<MemoryRouter><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={lie} devisAJourId={42} /></MemoryRouter>)
+    const bloc = await screen.findByTestId('cal-devis-a-jour')
+    expect(within(bloc).getByRole('status').querySelector('svg')).not.toBeNull()
+    expect(within(bloc).getByRole('link', { name: 'Ouvrir le devis' })).toHaveAttribute('href', '/ventes/devis/42')
+  })
 })

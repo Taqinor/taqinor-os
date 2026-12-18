@@ -132,6 +132,10 @@ function libelleLignesAjoutees(n) {
    refuser (D-QJR5-2). */
 export const MESSAGE_ENREGISTREMENT_ECHOUE = 'La conception à l’écran n’a pas pu être '
   + 'enregistrée : rien n’a été envoyé au devis. Corrigez puis réessayez.'
+/* R42-10 / R42-13 — « Générer le devis » refusé par une erreur SERVEUR (5xx, réponse non JSON) : l'enregistrement a réussi
+   (sinon aucun envoi, ACAL94) ; jamais le corps brut, une phrase et « Réessayer ». */
+export const MESSAGE_DEVIS_ERREUR_SERVEUR = 'Le devis n’a pas pu être généré : le serveur a rencontré une erreur. '
+  + 'Votre calepinage est enregistré ; réessayez dans un instant.'
 export const MESSAGE_RETOUCHES_NON_ENREGISTREES = 'Retouches non enregistrées : elles ne '
   + 'seront pas reprises dans la V2.'
 /** T4-X7-016 — le libellé du geste nomme la version SUIVANTE, jamais « (v2) » sur un devis déjà V2. */
@@ -526,7 +530,7 @@ function BoutonDevisCalepinageRendu({
   const occupe = enCours || attendSimulation || phaseDevis != null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee
 
-  const executer = async (appel) => {
+  const executer = async (appel, { messageServeur } = {}) => {
     if (enCours) return
     setRefus(null)
     setConflit(null)
@@ -590,7 +594,9 @@ function BoutonDevisCalepinageRendu({
         return null
       }
       const refusLu = refusServeur(erreur)
-      setRefus({ ...refusLu, message: phraseLisible(refusLu.message) })
+      setRefus(refusLu.serveur
+        ? { ...refusLu, message: messageServeur ?? refusLu.message, reessayer: !!messageServeur }
+        : { ...refusLu, message: phraseLisible(refusLu.message) })
       return null
     } finally {
       if (!tenuParLeGeste) poserIssueDevis(cleCreation, false, { calepinageId, epoque: epoqueCreation })
@@ -652,7 +658,8 @@ function BoutonDevisCalepinageRendu({
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
     dernierCorps.current = corps
     // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
-    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }))
+    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }),
+      { messageServeur: MESSAGE_DEVIS_ERREUR_SERVEUR })
     poserAttente(res?.simulationEnCours === true && attente.essais < RELANCES_SIMULATION_MAX)
     if (res?.simulationEnCours) {
       if (attente.essais >= RELANCES_SIMULATION_MAX) {
@@ -936,22 +943,7 @@ function BoutonDevisCalepinageRendu({
         phraseServie === MESSAGE_DEVIS_SIGNE
           ? <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{phraseServie}</p> : null
       ) : devisAJour ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1" data-testid="cal-devis-a-jour">
-          <p className="text-sm font-semibold text-foreground" role="status">
-            {devisLie.reference ? `Devis à jour · ${devisLie.reference}` : 'Devis à jour'}
-          </p>
-          {/* La carte « Devis … créé » porte déjà « Ouvrir le devis » : un seul lien à l'écran. */}
-          {!retour?.devisId && (
-            <Link to={`/ventes/devis/${devisLie.id}`} data-testid="cal-ouvrir-devis"
-              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-primary-text underline">
-              Ouvrir le devis
-            </Link>
-          )}
-          <button type="button" onClick={() => apercevoir()} disabled={desactive} data-testid="cal-resynchroniser-devis"
-            className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground underline disabled:cursor-not-allowed disabled:opacity-60">
-            Resynchroniser le devis
-          </button>
-        </div>
+        <EtatDevisAJour devis={devisLie} onResynchroniser={() => apercevoir()} desactive={desactive} />
       ) : devisLie ? (
         <button
           type="button"
@@ -1028,6 +1020,12 @@ function BoutonDevisCalepinageRendu({
             {libelleChamp(refus.champ)}
           </p>
           <p className="mt-1 text-sm text-destructive" role="alert">{refus.message}</p>
+          {refus.reessayer && (
+            <button type="button" onClick={() => generer(dernierCorps.current ?? {})} disabled={enCours}
+              className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
+              Réessayer
+            </button>
+          )}
         </div>
       )}
 
@@ -1255,6 +1253,27 @@ function BoutonDevisCalepinageRendu({
           {refusDeRevision}
         </div>
       )}
+    </div>
+  )
+}
+
+/** R41-23 — « Devis à jour » : UN rendu pour le haut (BarreProjet, suffixe `-haut`) et le bas (ici) — coche + libellé,
+    « Ouvrir le devis » toujours là, « Resynchroniser le devis » en lien discret. Les deux bandes ne peuvent plus diverger. */
+export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suffixe = '' }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
+      <span className="cal-etat-ok" role="status">
+        <Icone nom="coche" taille={16} epaisseur={2.2} />
+        {devis.reference ? `Devis à jour · ${devis.reference}` : 'Devis à jour'}
+      </span>
+      <Link to={`/ventes/devis/${devis.id}`} data-testid={`cal-ouvrir-devis${suffixe}`}
+        className="inline-flex min-h-11 items-center font-semibold underline">
+        Ouvrir le devis
+      </Link>
+      <button type="button" onClick={onResynchroniser} disabled={desactive} data-testid={`cal-resynchroniser-devis${suffixe}`}
+        className="inline-flex min-h-11 items-center text-muted-foreground underline disabled:cursor-not-allowed disabled:opacity-60">
+        Resynchroniser le devis
+      </button>
     </div>
   )
 }

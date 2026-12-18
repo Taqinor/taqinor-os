@@ -798,10 +798,9 @@ def ranger_totaux_affiches(qs):
     des seuls devis à recalculer ; un total de REPLI (moteur en échec :
     ``donnees`` resté vide) n'est jamais rangé."""
     from apps.ventes.models import Devis
-    from apps.ventes.quote_engine.builder import display_totals
     from apps.ventes.selectors_listes import (
         devis_pour_les_totaux, empreinte_total_affiche, profil_pour_les_totaux,
-        total_du_moteur)
+        totaux_du_moteur)
     profils, a_ranger, ranges = {}, {}, 0
     for devis in devis_pour_les_totaux(qs, leger=True).iterator(chunk_size=100):
         if devis.company_id not in profils:
@@ -813,13 +812,11 @@ def ranger_totaux_affiches(qs):
         return 0
     # Relecture DANS le jeu reçu (sa société, ses filtres) : jamais un
     # ``Devis.objects`` global qui sortirait du périmètre de l'appelant.
-    for devis in devis_pour_les_totaux(qs.filter(pk__in=list(a_ranger))).iterator(chunk_size=50):
-        donnees = {}
-        total = total_du_moteur(devis, display_totals, donnees)
-        if not donnees:
+    for pk, (total, calcule) in totaux_du_moteur(qs, a_ranger).items():  # ACAL2085 : par paquets
+        if not calcule:
             continue
-        Devis.objects.filter(pk=devis.pk).update(
-            total_affiche_range=total, total_affiche_empreinte=a_ranger[devis.pk])
+        Devis.objects.filter(pk=pk).update(
+            total_affiche_range=total, total_affiche_empreinte=a_ranger[pk])
         ranges += 1
     return ranges
 

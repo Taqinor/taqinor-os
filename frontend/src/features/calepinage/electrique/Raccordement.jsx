@@ -6,6 +6,7 @@ import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Badge, Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
+import { messageLectureSimulation } from '../delaiReseau'
 import RegimeEtInjection from './RegimeEtInjection'
 import Pourquoi from '../commun/Pourquoi'
 import {
@@ -261,9 +262,10 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
-  const { data, loading, error } = useResource(
+  // ACAL2075 — une lecture en panne nomme la simulation et le geste (phrase partagée), « Réessayer » la relance.
+  const { data, loading, error, refetch } = useResource(
     () => calepinageApi.calepinages.raccordement(id), id,
-    { select: (r) => r.data, errorMessage: 'Raccordement indisponible.' },
+    { select: (r) => r.data, errorMessage: messageLectureSimulation },
   )
 
   /* `brouillon` reste `null` tant que rien n'est tapé : la saisie affichée
@@ -334,6 +336,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
       <>
         <RetourAtelier calepinageId={id} cle="raccordement" />
         <p className="text-sm text-destructive" data-testid="calx244-erreur">{error}</p>
+        <Button variant="outline" onClick={refetch} data-testid="cal-reessayer-lecture">Réessayer</Button>
       </>
     )
   }
