@@ -112,6 +112,9 @@
   /* ACAL1543 — dans la colonne flex, la boîte défilante ne se réduit jamais à rien. */
   flex: none;
 }
+/* Lot 40 (fidélité Électrique, point 5) — les points à régler DANS la carte ne défilent pas : à 274 px la troisième
+   ligne était coupée au bord de la carte (340 × 342) ; la carte grandit avec ses lignes, entières. */
+.cel-pret-lignes.cel-pret-lignes-regler { max-height: none; overflow-y: visible; }
 .cel-pret-bons .cel-pret-lignes {
   margin-top: 8px;
   border: 1px solid var(--cal-filet-fort);
