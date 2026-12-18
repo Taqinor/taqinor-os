@@ -688,8 +688,8 @@ class CompositionImposeeTest(TestCase):
 
 class PhaseSansRaccordementTest(TestCase):
     """Lot 41 — fiche SANS raccordement : la composition prend la phase des « Saisies
-    électriques » du calepinage et cite sa source. La fiche renseignée reste
-    prioritaire."""
+    électriques » du calepinage et cite sa source ; sans cette saisie non plus, le triphasé
+    supposé (RSIZ6) arrive dans les suppositions servies. La fiche renseignée reste prioritaire."""
 
     MONO, TRI = 'Onduleur réseau Huawei 10kW Monophasé', 'Onduleur réseau Huawei 10kW Triphasé'
 
@@ -729,6 +729,15 @@ class PhaseSansRaccordementTest(TestCase):
         onduleurs, dites = self._concevoir(saisie=1, raccordement='triphase')
         self.assertEqual(onduleurs, {self.TRI})
         self.assertEqual(dites, {})
+
+    def test_ni_fiche_ni_calepinage_le_triphase_suppose_est_dit(self):
+        from apps.ventes.domain.composition import avertissement_phase_supposee_triphasee
+
+        onduleurs, dites = self._concevoir()
+        self.assertEqual(onduleurs, {self.TRI})
+        self.assertEqual(list(dites), ['suppose_triphase'])
+        self.assertEqual(dites['suppose_triphase']['valeur'], 'triphase')
+        self.assertEqual(dites['suppose_triphase']['message'], avertissement_phase_supposee_triphasee())
 
 
 class MarqueurCompositionImposeeTest(SimpleTestCase):
