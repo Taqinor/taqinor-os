@@ -71,13 +71,13 @@ describe('BarreProjet — D4 : le bouton du haut pendant la création du devis',
     const { Provider } = await import('react-redux')
     const { configureStore } = await import('@reduxjs/toolkit')
     const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
-    const monter = (attenteSimulation) => render(
+    const monter = (attenteSimulation, devisEnCours = true) => render(
       <Provider store={store}>
         <MemoryRouter initialEntries={['/calepinage/7']}>
           <Routes>
             <Route path="/calepinage/:id" element={(
               <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}}
-                onDevis={() => {}} devisEnCours attenteSimulation={attenteSimulation} />
+                onDevis={() => {}} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} />
             )} />
           </Routes>
         </MemoryRouter>
@@ -86,7 +86,18 @@ describe('BarreProjet — D4 : le bouton du haut pendant la création du devis',
     const { unmount } = monter(false)
     expect(screen.queryByTestId('cal-devis-attente-simulation-haut')).toBeNull()
     unmount()
-    monter(true)
+    // R41-10 — attente lancée par le bouton du BAS : la phrase se lit en bas seulement, pas une 2e fois ici.
+    const bas = monter(true)
+    expect(screen.queryByTestId('cal-devis-attente-simulation-haut')).toBeNull()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    bas.unmount()
+    // Clic sur le bouton du HAUT : la phrase se lit près de lui, et il reste désactivé pendant l'attente.
+    const clic = monter(false, false)
+    fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+    clic.unmount()
+    monter(true, false)
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByTestId('cal-devis-attente-simulation-haut'))
       .toHaveTextContent('La simulation de la pose est en cours… le devis sera créé à sa fin')
   })

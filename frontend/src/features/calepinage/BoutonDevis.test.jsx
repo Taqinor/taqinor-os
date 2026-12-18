@@ -31,7 +31,7 @@ import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
   DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS, PHRASE_ATTENTE_SIMULATION,
-  MESSAGE_ENREGISTREMENT_ECHOUE,
+  MESSAGE_ENREGISTREMENT_ECHOUE, marquerClicDevisHaut,
 } from './BoutonDevis'
 import {
   MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire,
@@ -331,22 +331,54 @@ describe('BoutonDevis (CAL38)', () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
-  it('ACAL1239 — pose pas encore simulée (409 « simulation_en_cours ») : la phrase servie en clair, le bouton reste là pour réessayer', async () => {
-    const PHRASE = 'La simulation de la pose est en cours : le devis sera généré avec son chiffre dès qu’elle est finie.'
-    calepinageApi.calepinages.genererDevis.mockRejectedValue({
-      response: { status: 409, data: { detail: PHRASE, code: 'simulation_en_cours', champ: 'calepinage' } },
-    })
+  it('ACAL1239 / R41-10 — 409 « simulation_en_cours » : UNE phrase d’attente, le bouton reste occupé et désactivé jusqu’au 201', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const SERVEUR = 'La simulation de la pose est en cours : le devis sera généré avec son chiffre dès qu’elle est finie.'
+      calepinageApi.calepinages.genererDevis
+        .mockRejectedValueOnce({ response: { status: 409, data: { detail: SERVEUR, code: 'simulation_en_cours', champ: 'calepinage' } } })
+        .mockResolvedValueOnce({ data: { devis: 95, reference: 'DEV-2612-0095' } })
+      const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+      await screen.findByTestId('cal-devis-attente-simulation')
+      // R41-10 (b) : une seule phrase — le texte du 409 ne s'ajoute plus en carte de conflit sous la phrase d'attente.
+      expect(vue.container).not.toHaveTextContent(SERVEUR)
+      expect(vue.container).not.toHaveTextContent(/409|simulation_en_cours/)
+      expect(vue.container.textContent.split(PHRASE_ATTENTE_SIMULATION)).toHaveLength(2)
+      // R41-10 (a) : du clic au 201, le bouton reste occupé — plus de retour « Générer le devis » cliquable pendant l'attente.
+      expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+      expect(screen.getByTestId('cal-generer-devis')).toHaveAttribute('aria-busy', 'true')
+      await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0095'))
+      expect(screen.queryByTestId('cal-devis-attente-simulation')).toBeNull()
+      expect(navigateMock).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
-    const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
-    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
-
-    await waitFor(() => expect(vue.container).toHaveTextContent(PHRASE))
-    expect(vue.container).not.toHaveTextContent(/409|simulation_en_cours/)
-    const bouton = screen.getByTestId('cal-generer-devis')
-    await waitFor(() => expect(bouton).toBeEnabled())
-    await userEvent.click(bouton)
-    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
-    expect(navigateMock).not.toHaveBeenCalled()
+  it('R41-10 — clic venu du bouton du HAUT : la phrase d’attente se lit en haut, elle n’est pas répétée en bas', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const reponse = {}
+      calepinageApi.calepinages.genererDevis
+        .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Serveur.', code: 'simulation_en_cours' } } })
+        .mockImplementationOnce(() => new Promise((ok) => Object.assign(reponse, { ok })))
+      const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      const bouton = await screen.findByTestId('cal-generer-devis')
+      marquerClicDevisHaut() // ce que fait le bouton du haut avant de cliquer le vrai bouton
+      fireEvent.click(bouton)
+      await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+      expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+      expect(screen.queryByTestId('cal-devis-attente-simulation')).toBeNull()
+      expect(vue.container).not.toHaveTextContent('Serveur.')
+      await act(async () => { reponse.ok({ data: { devis: 96, reference: 'DEV-2612-0096' } }) })
+      await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0096'))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('D-ACAL-276 — « simulation_en_cours » : l’écran relance seul la génération et le devis part avec la pose simulée', async () => {
@@ -358,12 +390,13 @@ describe('BoutonDevis (CAL38)', () => {
         .mockResolvedValueOnce({ data: { devis: 91, reference: 'DEV-2612-0091' } })
       const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
       fireEvent.click(await screen.findByTestId('cal-generer-devis'))
-      await waitFor(() => expect(vue.container).toHaveTextContent(PHRASE))
+      await screen.findByTestId('cal-devis-attente-simulation')
       expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
       await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
       await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
       await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0091'))
       expect(vue.container).not.toHaveTextContent(PHRASE)
+      expect(screen.queryByTestId('cal-devis-attente-simulation')).toBeNull()
     } finally {
       vi.useRealTimers()
     }
@@ -403,7 +436,7 @@ describe('BoutonDevis (CAL38)', () => {
       const apresEnregistrement = vi.fn(async () => true)
       const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant: duClic })
       fireEvent.click(await screen.findByTestId('cal-generer-devis'))
-      await waitFor(() => expect(vue.container).toHaveTextContent('Simulation en cours.'))
+      await screen.findByTestId('cal-devis-attente-simulation')
       // L'enregistrement du clic a écrit : l'atelier repasse un `enregistrerAvant` porteur du nouveau jeton.
       vue.rerender(
         <MemoryRouter>
@@ -430,7 +463,7 @@ describe('BoutonDevis (CAL38)', () => {
       const apresRemontage = vi.fn(async () => true)
       const premier = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant: duClic })
       fireEvent.click(await screen.findByTestId('cal-generer-devis'))
-      await waitFor(() => expect(premier.container).toHaveTextContent('Simulation en cours.'))
+      await screen.findByTestId('cal-devis-attente-simulation')
       premier.unmount() // l'enregistrement préalable relit le contexte : le portail de l'étape Documents se remonte
       const second = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant: apresRemontage })
       expect(screen.getByTestId('cal-devis-attente-simulation')).toHaveTextContent(PHRASE_ATTENTE_SIMULATION)
