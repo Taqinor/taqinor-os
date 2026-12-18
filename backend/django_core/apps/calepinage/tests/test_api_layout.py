@@ -154,6 +154,17 @@ class ActionLayoutTest(BaseApiCalepinage):
         self.calepinage.refresh_from_db()
         self.assertIsNone(self.calepinage.roof_layout)
 
+    def test_acal1006_enregistrer_par_la_route_passe_rapide_a_complet(self):
+        """ACAL1006 — un calepinage `rapide` enregistré par une personne, par
+        la route `layout/` de l'écran, est relu `complet` (la route transmet
+        la personne connectée) ; le détail servi le dit."""
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(etat_conception='rapide')
+        reponse = self._poster(self.calepinage.pk, LAYOUT)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).etat_conception, 'complet')
+        detail = self.api.get(url_detail(self.calepinage.pk))
+        self.assertEqual(detail.data['etat_conception'], 'complet')
+
 
 def url_brouillon(pk):
     return f'{url_detail(pk)}brouillon/'
