@@ -53,7 +53,7 @@
 /* « Combien de panneaux ? » : deux cartes de 78 px, titre Archivo, chiffres en gras ; la choisie a le filet bleu nuit de
    2 px sur papier (LE style « choisi » de l'atelier), l'autre est blanche à filet. */
 .cal-coque .cal-pan-option-pose {
-  display: flex; flex-direction: column; gap: 8px; min-height: 44px; padding: 14px 16px; border: 1px solid var(--cal-filet-fort);
+  display: flex; flex-direction: column; gap: 8px; min-height: 78px; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--cal-filet-fort);
   border-radius: 14px; background: var(--cal-surface); color: var(--cal-texte-1); text-align: left;
 }
 .cal-coque .cal-pan-option-pose[aria-pressed='true'] {
