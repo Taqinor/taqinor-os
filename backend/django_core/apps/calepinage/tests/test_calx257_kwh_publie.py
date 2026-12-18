@@ -414,7 +414,11 @@ class SupposeServiParLaRouteTest(BaseApiCalepinage):
         from core.calepinage.electrique import MODULES_PAR_CHAINE
 
         self.assertEqual(MODULES_PAR_CHAINE, 16)
-        calepinage, servi = self._servi(appel_offre_id=4242)
+        from apps.crm.models import Client
+
+        # Un calepinage porte toujours un lead ou un client (contrainte en base).
+        client = Client.objects.create(company=self.company, nom='Dossier ACAL1648')
+        calepinage, servi = self._servi(appel_offre_id=4242, client=client)
         ligne = self._longueur(servi)
         self.assertEqual(
             ligne['libelle'],
