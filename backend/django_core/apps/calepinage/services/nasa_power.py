@@ -62,6 +62,11 @@ PARAMETRES = {
 #: délai est ramené à 20 s et CHAQUE demande part au plus avec le temps qui reste.
 DELAI_TOTAL_S = 20
 
+#: ACAL2043 — demandes annuelles jouées de front (pool borné) ; jusqu'à ``ANNEES_SANS_POOL``
+#: années, elles restent à la suite.
+TRAVAILLEURS = 5
+ANNEES_SANS_POOL = 3
+
 #: Heures d'une année complète (non bissextile, bissextile).
 HEURES_PAR_AN = (8760, 8784)
 
@@ -175,20 +180,29 @@ class ClientNasaPower:
         ou ``delai_total_s`` plus court que passe la simulation) ; Lot 11 — chaque demande part au
         plus avec le temps qui RESTE, la dernière ne déborde donc plus de son délai propre."""
         import time
+        from concurrent.futures import ThreadPoolExecutor
 
         delai = DELAI_TOTAL_S if delai_total_s is None else min(DELAI_TOTAL_S, delai_total_s)
-        depart, points, meteo = time.monotonic(), [], None
-        for annee in range(annee_debut, annee_fin + 1):
+        depart = time.monotonic()
+        annees = list(range(annee_debut, annee_fin + 1))
+
+        def _une_annee(annee):
             restant = delai - (time.monotonic() - depart)
             if restant <= 0:
                 raise NasaPowerIndisponible(
                     f'NASA POWER n’a pas répondu à temps (plus de {round(delai)} s pour '
-                    f'{annee_fin - annee_debut + 1} années) : la comparaison météo est omise.')
-            serie = self.serie_horizontale(lat, lon, annee, annee,
-                                           timeout_s=min(self.timeout_s, restant))
-            points.extend(serie['points'])
-            meteo = meteo or serie['meteo']
-        return {'points': points, 'meteo': meteo}
+                    f'{len(annees)} années) : la comparaison météo est omise.')
+            return self.serie_horizontale(lat, lon, annee, annee, timeout_s=min(self.timeout_s, restant))
+
+        if len(annees) <= ANNEES_SANS_POOL:
+            series = [_une_annee(annee) for annee in annees]
+        else:
+            # ACAL2043 — dix demandes de 3,8 s à la suite (≈ 38 s) ne tiennent pas dans le délai
+            # total : un petit pool les joue de front (≈ 2 vagues), le délai total est inchangé.
+            with ThreadPoolExecutor(max_workers=TRAVAILLEURS) as pool:
+                series = list(pool.map(_une_annee, annees))
+        return {'points': [point for serie in series for point in serie['points']],
+                'meteo': series[0]['meteo'] if series else None}
 
     # ── l'appel ─────────────────────────────────────────────────────────
     def _charge(self, url, params, timeout_s=None):
