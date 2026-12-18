@@ -188,7 +188,9 @@ class RefusTest(unittest.TestCase):
         dernier = resultat['candidates'][-1]
         self.assertEqual(dernier['libelle'], 'FICHE-MUETTE')
         self.assertIsNone(dernier['valeur'])
-        self.assertIn('rendement_ar_pct', dernier['motif_absence'])
+        # Lot 42 (R42-3) — la capacité est dite par son rang, jamais par un nom de champ.
+        self.assertIn('(capacité n° 1 de la liste)', dernier['motif_absence'])
+        self.assertNotIn('capacites_kwh', dernier['motif_absence'])
         self.assertEqual(resultat['candidates'][0]['libelle'],
                          'FICHE-COMPLETE')
         self.assertTrue(resultat['avertissements'])
