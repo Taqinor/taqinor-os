@@ -90,6 +90,11 @@ def nombre_fini(valeur, champ, *, libelle='', mini=None, maxi=None,
     return nombre
 
 
+# ACAL2094 — LE motif d'une puissance saisie mais négative ou nulle (une seule définition) : la valeur n'est pas
+# « à saisir », elle est fausse. Suit le nom du champ : « … la puissance CONTINUE (kW) doit être positive — … ».
+MOTIF_POSITIVE = 'doit être positive — saisissez un nombre positif.'
+
+
 def nombre(valeur):
     """ACAL323 — LA lecture tolérante d'un nombre du module : ``float`` FINI
     ou ``None``, jamais un refus.

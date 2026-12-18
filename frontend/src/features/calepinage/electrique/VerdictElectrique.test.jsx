@@ -1384,7 +1384,19 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
   it('« Comparer avec N autres onduleurs » ouvre la comparaison existante, sans seconde lecture', async () => {
     servirEtape()
     rendreEtape()
-    fireEvent.click(await screen.findByRole('button', { name: 'Comparer avec 2 autres onduleurs' }))
+    const lien = await screen.findByRole('button', { name: 'Comparer avec 2 autres onduleurs' })
+    // ACAL1280 — cible tactile de 44 px pour TOUT pointeur (la règle de base de la feuille réelle, hors `@media`).
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const cs = getComputedStyle(lien)
+      expect([cs.minHeight, cs.display, cs.alignItems]).toEqual(['44px', 'inline-flex', 'center'])
+    } finally {
+      style.remove()
+    }
+    fireEvent.click(lien)
     expect(screen.getByTestId('acal617-carte-43')).toBeTruthy()
     expect(screen.queryByTestId('acal617-lien')).toBeNull()
     expect(calepinageApi.calepinages.configurationsOnduleur).toHaveBeenCalledTimes(1)

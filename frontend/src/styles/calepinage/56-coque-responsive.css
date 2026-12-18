@@ -10,12 +10,164 @@
    Le seuil 639 px est aussi celui de `useTiroir` (CoqueAtelier.jsx).
    ========================================================================== */
 
+/* ACAL1312 — LES `@media` DES CINQ ÉTAPES (feuilles 51 à 55), déplacées ici telles quelles et dans leur ordre d'origine
+   (51 → 55, puis l'ordre de chaque feuille). Elles sont posées AVANT les règles de la coque ci-dessous, comme l'étaient leurs
+   feuilles : l'ordre de la cascade entre elles et avec la suite de cette feuille ne change pas. Deux règles de survol
+   étaient suivies, dans leur feuille, d'une règle de même poids qui l'emportait (bouton d'outil enfoncé ou désactivé ;
+   élément du schéma au focus clavier) : leur sélecteur porte maintenant cette exclusion en `:where()` (poids inchangé). */
+/* — 51-etape-toit.css (étape Toit) — */
+@media (hover: hover) {
+  .cal-coque .cal-outil-carte:hover:where(:not([aria-pressed='true'], :disabled)) { background: var(--muted); }
+}
+
+@media (pointer: coarse) {
+  .cal-coque .cal-lien-action,
+  .cal-coque .cal-toit-obstacles > li { min-height: 44px; }
+  .cal-coque .cal-toit-pente-modifier > summary { height: 44px; top: -14px; }
+}
+
+/* — 52-etape-panneaux.css (étape Panneaux) — */
+@media (hover: hover) {
+  .cal-coque .cal-pan-option:hover:not(:disabled) { background: var(--muted); }
+}
+
+@media (pointer: coarse) { .cal-coque .cal-pan-legende-titre { min-height: 44px; } }
+
+/* — 53-etape-electrique.css (étape Électrique et Schéma) — */
+@media (prefers-reduced-motion: no-preference) {
+  .cel-pret-squelette > span { animation: cel-pret-pouls 1.4s ease-in-out infinite; }
+}
+
+@media (hover: hover) {
+  .cel-avances .cel-avances-lien:hover { color: var(--cal-texte-1); }
+  .cel-bouton-contour:hover { background: var(--cal-papier); }
+  .cel-pret-regler:hover { filter: brightness(0.96); }
+}
+
+@media (hover: hover) {
+  .cel-retour:hover,
+  .csch-retour:hover { color: var(--cal-texte-1); }
+}
+
+@media (hover: hover) {
+  .cel-barre-texte:hover { background: var(--cal-piste); }
+}
+
+@media (hover: hover) {
+  .csch-element:hover:where(:not(:focus-visible)) > rect:first-child { stroke: var(--cal-texte-2); }
+}
+
+@media (hover: hover) {
+  .csch-dxf:not(:disabled):hover { background: var(--cal-papier); }
+}
+
+/* S2 (tablette, 640-1023 px) — le Schéma ne tient pas à côté du panneau de 344 px (cadre de 296 px, dessin de 872 px,
+   boutons de zoom sous le panneau) : le panneau d'étape passe SOUS la carte, qui prend toute la largeur du centre ; le
+   corps défile. L'échelle de départ du dessin (`echelleAjustee`) le fait tenir en entier dans la largeur mesurée. */
+/* La requête est écrite bornes inversées (même plage 640 à 1 023 px) : plusieurs gardes retrouvent le bloc tablette de la
+   COQUE, plus bas, par le texte exact de sa requête — celui-ci, venu de la feuille 53, reste avant lui sans le masquer. */
+@media (max-width: 1023px) and (min-width: 640px) {
+  .cal-coque[data-cadre='plein-panneau'] .cal-coque-corps { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
+  .cal-coque[data-cadre='plein-panneau'] .cal-coque-centre { flex: 1 1 0; min-width: 0; min-height: 520px; }
+  .cal-coque[data-cadre='plein-panneau'] .cal-panneau-etape { flex: 1 1 100%; width: auto; min-height: auto; }
+  .csch-tete { padding: 16px 16px 0 20px; }
+  /* S3 — panneau empilé : la vue prend la hauteur du dessin à son échelle de départ (variable posée par PlancheSchema),
+     jamais une hauteur qui coupe le bas (ligne de terre, pied du coffret côté réseau). */
+  .csch-vue { margin: 12px 16px 0; min-height: var(--csch-h-dessin, 0px); }
+}
+
+/* Cibles tactiles ≥ 44 px (pointeur grossier) */
+@media (pointer: coarse) {
+  .cel-lien,
+  .cel-pret-regler,
+  .cel-bouton-contour { min-height: 44px; }
+}
+
+/* — 54-etape-resultats.css (étape Résultats) — */
+@media (hover: hover) {
+  .cal-res-lien:hover { color: var(--cal-texte-1); }
+}
+
+@media (hover: hover) {
+  .cal-res-cta:hover { filter: brightness(0.97); }
+  .cal-res-mois-paire:hover .cal-res-barre { filter: brightness(0.96); }
+}
+
+@media (hover: hover) {
+  .cal-resinc-bouton:hover,
+  .cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais']:hover { background: var(--cal-papier); }
+}
+
+@media (pointer: coarse) {
+  .cal-resinc-remplir { display: inline-flex; align-items: center; min-height: 44px; }
+  /* T4-X7-010 — le lien du devis (« DEV-… », 114 × 18 au doigt) : une cible de 44 px de haut. */
+  .cal-res-lien-devis { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cal-res-barre, .cal-res-piste > span { transition: height var(--motion-base, 200ms) ease, width var(--motion-base, 200ms) ease; }
+}
+
+@media (max-width: 860px) { .cal-res-squelette { grid-template-columns: 1fr; } }
+
+/* — 55-etape-documents.css (étape Documents) — */
+@media (max-width: 520px) {
+  /* Téléphone : « Régler dans … » passe sous le texte de la ligne, qui garde toute sa largeur. */
+  .cdoc-ligne[data-etat='a_regler'], .cdoc-ligne[data-etat='bloquant'] { flex-wrap: wrap; }
+  .cdoc-ligne .cdoc-ligne-texte { flex: 1 1 140px; }
+  .cdoc-ligne .cdoc-regler { flex: 1 0 100%; margin: 0 8px 4px 0; }
+  .cdoc-ecran .cdoc-pret { padding: 18px 16px 16px; }
+}
+
+@media (max-width: 900px) {
+  .cdoc-ecran { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; min-height: auto; }
+  .cdoc-colonne:last-child { overflow-y: visible; }
+  .cdoc-groupes { overflow-y: visible; }
+}
+
+@media (pointer: coarse) { .cdoc-groupe-replie > summary { min-height: 44px; } }
+
+@media (pointer: coarse) { .cdoc-carte-titre { min-height: 44px; } }
+
+@media (hover: hover) {
+  .cdoc-bouton:hover:not(:disabled) { background: var(--cal-piste); }
+  .cdoc-bouton-marine:hover:not(:disabled) { background: var(--cal-marine); opacity: 0.9; }
+  .cdoc-icone:hover:not(:disabled) { background: var(--cal-piste); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdoc-bouton, .cdoc-regler, .cdoc-chevron { transition: none; }
+}
+
+/* T4-X7-009 (rejeu R5D) — ce bloc est APRÈS les règles de base : placé avant, `.cdoc-cartes { flex: 1 1 0 }` (même spécificité, plus bas)
+   le battait et la liste mesurait encore 4 px à 1180 × 820. */
+@media (max-width: 1300px) {
+  /* Pas la place des trois colonnes : l'aperçu passe AU-DESSUS des cartes, la colonne de droite défile. */
+  .cdoc-docs-corps { flex-direction: column; flex: none; }
+  .cdoc-apercu-col { width: auto; }
+  .cdoc-apercu { flex: none; }
+  /* T4-X7-009 — la colonne n'a plus de hauteur fixée : la liste prend la hauteur de ses cartes (avec flex-basis 0 elle
+     mesurait 4 px à 1180 × 820 et 820 × 1180, le rapport d'étude ne s'atteignait pas). */
+  .cdoc-cartes { flex: none; overflow-y: visible; }
+}
+
+/* ACAL1834 / ACAL1726 (lot 38, D1-5 et D1-7) — à 1440 × 900 la colonne « Documents du projet » a la hauteur de la maquette v2
+   (fenêtre moins 104 px : 88 px d'en-tête et de progression, 16 px de marge basse ; lot 40), jamais celle de la colonne de
+   gauche : six points à régler allongeaient la rangée et poussaient « Télécharger » (DXF, y 988) et la note bleue (y 951-1057)
+   sous la ligne de flottaison. Les cartes se partagent cette hauteur ; la page défile pour les contrôles seulement. */
+@media (min-width: 1301px) {
+  .cdoc-ecran > .cdoc-colonne:last-child { align-self: start; height: max(620px, calc(100dvh - 104px)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
 
 /* ACAL1312 — les `@media` d'entrée (survol, doigt) de la coque, déplacées de 50-coque-atelier.css : mêmes règles, mêmes sélecteurs
    (aucun autre bloc ne règle ces propriétés sur ces éléments : la cascade ne change pas). */
+/* ACAL2093 — la poignée du BORD GAUCHE du panneau flottant n'existe qu'à la taille tablette (bloc 640 à 1 279 px). */
+.cal-coque .cal-tiroir-poignee[data-bord='gauche'] { display: none; }
+
 @media (hover: hover) {
   .cal-coque .cal-retour:hover { color: var(--foreground); }
 }
@@ -489,6 +641,36 @@
   .cal-coque .cal-pan-legende { width: 238px; }
   .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; }
   .cal-coque .cal-pan-curseur { width: 190px; }
+
+  /* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px collée au bord gauche du panneau (à 280 px de son haut), rayon
+     14 côté carte ; sa zone de toucher déborde de 16 px vers la carte (cible de 44 px). Le panneau la laisse dépasser
+     (ses enfants n'ont pas de fond : le rayon de 22 px reste celui du panneau). Replié : il ne reste que la poignée, au
+     bord droit de l'écran ; la zone libre de la carte et les messages retrouvent la largeur rendue. */
+  .cal-coque .cal-panneau-etape:not([data-tiroir='1']) { overflow: visible; }
+  .cal-coque .cal-tiroir-poignee[data-bord='gauche'] {
+    position: absolute;
+    left: -28px;
+    top: 280px;
+    width: 28px;
+    height: 64px;
+    padding: 0;
+    border: 0;
+    border-radius: 14px 0 0 14px;
+    background: var(--cal-surface);
+    color: var(--cal-texte-2);
+    box-shadow: var(--cal-ombre-posee);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cal-coque .cal-tiroir-poignee[data-bord='gauche']::after { content: ''; position: absolute; inset: 0 0 0 -16px; }
+  .cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) {
+    width: 0; min-width: 0; flex: none; margin: 0 -16px; background: transparent; box-shadow: none;
+  }
+  .cal-coque .cal-panneau-etape[data-replie='1'] > :not(.cal-tiroir-poignee) { display: none; }
+  .cal-coque .cal-panneau-etape[data-replie='1'] .cal-tiroir-poignee svg { transform: rotate(180deg); }
+  .rp9-host.cal-coque:not([data-presentation='1']):has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-libre-droite: 44px; }
+  body[data-cal-atelier]:has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-toast-droite: 44px; }
 }
 
 /* ACAL1904 (suite au rejeu) — 1 024 à 1 279 px, guidé : à côté de la bulle « Contour tracé » (296 px) il ne reste à la bande
@@ -637,4 +819,12 @@
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende-titre::after { content: ''; position: absolute; inset: -12px 0; }
   /* ACAL1982 — largeur : titre sur UNE ligne (il en prenait deux à 196 px) ; la boussole, à droite, reste libre. */
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { min-height: 0; gap: 2px; padding: 4px 12px 6px; width: calc(100% - 80px); }
+}
+
+/* Lot 40 (venu de la feuille 55, ACAL1312) — pied de « Prêt à envoyer » collé au bas de la carte. */
+@media (min-width: 901px) {
+  .cdoc-pret > .cdoc-pied {
+    position: sticky; bottom: 0; z-index: 1; background: var(--cal-surface);
+    padding-bottom: 20px; margin-bottom: -20px; border-radius: 0 0 var(--cal-rayon-carte) var(--cal-rayon-carte);
+  }
 }

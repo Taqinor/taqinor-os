@@ -384,9 +384,6 @@
   background: transparent;
   color: var(--foreground);
 }
-@media (hover: hover) {
-  .cal-coque .cal-outil-carte:hover { background: var(--muted); }
-}
 .cal-coque .cal-outil-carte[aria-pressed='true'] { background: var(--foreground); color: var(--background); }
 .cal-coque .cal-outil-carte:disabled { color: var(--muted-foreground); background: transparent; cursor: not-allowed; }
 .cal-coque .cal-barre-outils-separateur { width: 1px; height: 28px; margin: 0 4px; background: var(--border); }
@@ -421,14 +418,8 @@
 .cal-coque .rp9-map-wrap > div:has(> #rp9-finish) { bottom: 136px; }
 /* Désactivé, il se tait en Guidé comme en Expert (aucun bouton fantôme). */
 .cal-coque #rp9-finish:disabled { display: none; }
-
 /* La pile de zoom (+, −, plein écran) et la boussole : dans 50-coque-atelier.css (toutes les étapes à carte). */
 
-@media (pointer: coarse) {
-  .cal-coque .cal-lien-action,
-  .cal-coque .cal-toit-obstacles > li { min-height: 44px; }
-  .cal-coque .cal-toit-pente-modifier > summary { height: 44px; top: -14px; }
-}
 /* H2 — la lecture de la facture a échoué : la puce le dit, en lien d'action (jamais une absence affirmée). */
 .cal-coque .cal-toit-reessayer {
   background: none; border: 0; padding: 0; font: inherit; font-size: 0.8125rem; font-weight: 600;

@@ -19,9 +19,6 @@
 .cal-res-alerte-texte { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--cal-surveiller-texte); }
 .cal-res-lien { background: transparent; border: 0; padding: 0; min-height: 44px; color: var(--cal-lien);
   font: 600 13px var(--font-brand); text-decoration: underline; cursor: pointer; }
-@media (hover: hover) {
-  .cal-res-lien:hover { color: var(--cal-texte-1); }
-}
 .cal-res-sourdine { color: var(--cal-texte-2); }
 
 /* ── Grands chiffres : Archivo 700 serré, unité plus petite et grise sur la même ligne de base ─────────── */
@@ -182,11 +179,6 @@
   padding: 0 22px; border: 0; border-radius: var(--cal-rayon-pile); background: var(--cal-action);
   color: var(--cal-action-texte); font: 700 15px var(--font-brand); text-decoration: none; cursor: pointer;
   box-shadow: var(--cal-action-ombre); }
-@media (hover: hover) {
-  .cal-res-cta:hover { filter: brightness(0.97); }
-  .cal-res-mois-paire:hover .cal-res-barre { filter: brightness(0.96); }
-}
-
 /* ── Résultat incomplet (ResultatsIncomplet.dc.html) : deux colonnes, 540 px à gauche ────────────────────── */
 .cal-resinc-haut { display: grid; grid-template-columns: 540px minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .cal-resinc-colonne { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -275,10 +267,6 @@
 .cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais'] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; flex: none;
   padding: 0 18px; box-sizing: border-box; border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-bouton);
   background: var(--cal-surface); color: var(--cal-texte-1); font: 600 14px var(--font-brand); text-decoration: none; }
-@media (hover: hover) {
-  .cal-resinc-bouton:hover,
-  .cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais']:hover { background: var(--cal-papier); }
-}
 .cal-resinc-demarrage { display: flex; align-items: center; gap: 18px; padding: 18px 18px 18px 20px;
   border-radius: var(--cal-rayon-piece); background: var(--cal-surveiller-fond);
   border: 1px solid var(--cal-surveiller-filet); color: var(--cal-surveiller-texte); }
@@ -289,12 +277,6 @@
 .cal-resinc-demarrage-texte strong { font: 600 15px var(--font-display); color: var(--cal-texte-1); }
 /* Sans carte de droite (état « pas encore simulé ») : « Ce qui est déjà sûr » pleine largeur, 4 tuiles. */
 .cal-resinc > .cal-res-carte .cal-resinc-sur { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-@media (pointer: coarse) {
-  .cal-resinc-remplir { display: inline-flex; align-items: center; min-height: 44px; }
-  /* T4-X7-010 — le lien du devis (« DEV-… », 114 × 18 au doigt) : une cible de 44 px de haut. */
-  .cal-res-lien-devis { display: inline-flex; align-items: center; min-height: 44px; }
-}
-
 @container (max-width: 860px) {
   .cal-res-milieu, .cal-resinc-haut { grid-template-columns: 1fr; }
   .cal-res-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -313,10 +295,6 @@
   .cal-res-graphe { grid-template-columns: 36px minmax(0, 1fr); }
   .cal-res-mois-noms { grid-template-columns: 36px repeat(12, minmax(0, 1fr)); }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .cal-res-barre, .cal-res-piste > span { transition: height var(--motion-base, 200ms) ease, width var(--motion-base, 200ms) ease; }
-}
-
 /* ── Pas encore simulé (même cartes que le résultat incomplet) ────────────── */
 .cal-resavant-titre { color: var(--color-azur-100); font-size: 24px; }
 .cal-resinc-plafond [data-testid="calx48-lancer"] { margin-top: 12px; }
@@ -336,7 +314,5 @@
 .cal-res-squelette > .cal-res-squelette-texte { position: absolute; top: 12px; left: 16px; z-index: 1; margin: 0; font-size: 14px; color: var(--cal-texte-2); }
 .cal-res-squelette > .cal-res-squelette-bloc { min-height: 340px; border-radius: var(--cal-rayon-carte); }
 .cal-res-squelette > .cal-res-squelette-heros { min-height: 342px; }
-@media (max-width: 860px) { .cal-res-squelette { grid-template-columns: 1fr; } }
-
 /* Demande croisée — la ligne « et N autres » : comble l écart entre le compte annoncé et les lignes listées. */
 .cal-resinc-autres { background: var(--cal-papier); }

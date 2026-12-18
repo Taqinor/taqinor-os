@@ -78,7 +78,7 @@ from __future__ import annotations
 
 import copy
 import math
-from .valeurs import nombre as _nombre
+from .valeurs import MOTIF_POSITIVE, nombre as _nombre
 
 __all__ = ['CHAMP_CYCLES_FICHE', 'CHAMP_EOL_FICHE', 'CHAMP_TOU_HEURES',
            'COUPLAGES', 'FENETRES_MAX', 'GRANDEURS_BATTERIE', 'MOTIVATIONS',
@@ -491,10 +491,10 @@ def reserve_depuis_appareils(appareils, *, duree_h):
         continu = _nombre(appareil.get('puissance_continue_kw'))
         pointe = _nombre(appareil.get('puissance_pointe_kw'))
         quantite = _nombre(appareil.get('quantite'))
-        if continu is None or continu <= 0:
+        if continu is None or continu <= 0:  # ACAL2094 : saisie mais ≤ 0 n'est pas « à saisir »
             raise StrategieInvalide(
-                f'« {nom} » : la puissance CONTINUE (kW) est à saisir — elle '
-                'se lit sur la plaque de l’appareil.',
+                f'« {nom} » : la puissance CONTINUE (kW) ' + (
+                    'est à saisir — elle se lit sur la plaque de l’appareil.' if continu is None else MOTIF_POSITIVE),
                 champ=f'{champ}.puissance_continue_kw')
         if pointe is None:
             raise StrategieInvalide(

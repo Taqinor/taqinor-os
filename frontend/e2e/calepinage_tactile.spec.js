@@ -757,6 +757,63 @@ test.describe('ACAL1982 — pièces posées sur la carte au téléphone (390×84
   })
 })
 
+// ACAL2093 — tablette 1180 × 820 (maquette v2 Tablette) : le panneau d'étape flottant porte sur son bord GAUCHE une poignée de
+// 28 × 64 px. Un toucher le replie (il ne reste que la poignée, au bord droit de l'écran), un second le rouvre à 344 px ;
+// à chaque bascule la carte se recadre sur le toit (l'image de la carte change). Mesures par `boundingBox`.
+test.describe('ACAL2093 — poignée du panneau flottant (tablette 1180×820)', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true })
+
+  test('1180 × 820 : poignée 28 × 64 sur le bord gauche, repli puis réouverture, carte recadrée', async ({ page }) => {
+    test.setTimeout(600_000)
+    await carteRefusee(page.context())
+    const id = await calepinageVide(page.request, { layout: true })
+    await allerSansInterruption(page, '/apps')
+    await expect(page.getByRole('heading', { name: 'Mes applications' })).toBeVisible({ timeout: 30_000 })
+    await allerSansInterruption(page, `/calepinage/${id}`)
+    await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+    await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+    await page.getByTestId('cal-etape-panneaux').click()
+    await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
+
+    const panneau = page.locator('#rp9-studio-inspecteur')
+    const poignee = panneau.locator('.cal-tiroir-poignee[data-bord="gauche"]')
+    const corps = panneau.locator('.cal-panneau-etape-corps')
+    const canvas = page.locator('#rp9-map canvas').first()
+    const image = async () => (await canvas.screenshot({ animations: 'disabled' })).toString('base64')
+    await expect(poignee, 'la poignée du bord gauche est visible à la tablette').toBeVisible()
+    await expect(poignee).toHaveAttribute('aria-expanded', 'true')
+    const p0 = await panneau.boundingBox()
+    const h0 = await poignee.boundingBox()
+    expect(Math.round(p0.width), 'panneau flottant de 344 px').toBe(344)
+    expect([Math.round(h0.width), Math.round(h0.height)], 'poignée de 28 × 64 px').toEqual([28, 64])
+    expect(Math.abs(h0.x + h0.width - p0.x), 'la poignée est collée au bord gauche du panneau').toBeLessThanOrEqual(1)
+    const cible = await poignee.evaluate((el) => {
+      const zone = getComputedStyle(el, '::after')
+      return el.getBoundingClientRect().width - parseFloat(zone.left)
+    })
+    expect(cible, 'zone de toucher d’au moins 44 px de large').toBeGreaterThanOrEqual(44)
+
+    await attendreCarteImmobile(page)
+    let avant = await image()
+    await page.touchscreen.tap(h0.x + h0.width / 2, h0.y + h0.height / 2)
+    await expect(poignee, 'un toucher replie le panneau').toHaveAttribute('aria-expanded', 'false')
+    await expect(corps, 'replié : le corps du panneau n’est plus affiché').toBeHidden()
+    const h1 = await poignee.boundingBox()
+    expect([Math.round(h1.width), Math.round(h1.height)], 'repliée, la poignée garde 28 × 64 px').toEqual([28, 64])
+    expect(Math.round(h1.x + h1.width), 'repliée, la poignée est au bord droit de l’écran').toBe(1180)
+    await expect.poll(image, { timeout: 15_000, message: 'la carte se recadre sur le toit au repli' }).not.toBe(avant)
+
+    await attendreCarteImmobile(page)
+    avant = await image()
+    await poignee.focus()
+    await page.keyboard.press('Enter') // le clavier rouvre comme le doigt
+    await expect(poignee, 'un second geste rouvre le panneau').toHaveAttribute('aria-expanded', 'true')
+    await expect(corps).toBeVisible()
+    expect(Math.round((await panneau.boundingBox()).width), 'rouvert : 344 px').toBe(344)
+    await expect.poll(image, { timeout: 15_000, message: 'la carte se recadre sur le toit à la réouverture' }).not.toBe(avant)
+  })
+})
+
 // WebKit réel (iPhone 13) : les gestes à un point (tap, « + » / « − », plein écran). Ignoré, en le disant, quand
 // le navigateur WebKit n'est pas installé (aucune installation n'est tentée) ; les gestes à deux doigts restent
 // jouables seulement sous Chromium (protocole DevTools).
