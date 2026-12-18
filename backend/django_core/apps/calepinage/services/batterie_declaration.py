@@ -13,7 +13,7 @@ nommé ``batterie.<champ>``.
 from __future__ import annotations
 
 __all__ = ['CLES_BATTERIE', 'CLES_SECOURS_ET_COMMANDE', 'refus_du_secours',
-           'valider_secours']
+           'refus_secours', 'valider_secours']
 
 #: ACAL786 — les cinq clés de secours (CALX270) et de commande (CALX268).
 CLES_SECOURS_ET_COMMANDE = ('appareils', 'duree_secours_h', 'fenetres',
@@ -69,6 +69,46 @@ def _valider_coupures(coupures):
     return refus
 
 
+_GRANDEURS_APPAREIL = ('puissance_continue_kw', 'puissance_pointe_kw', 'quantite')
+
+
+def refus_secours(appareils, duree_h):
+    """ACAL2094 — TOUS les refus d'une déclaration de secours (la durée, puis chaque grandeur de chaque appareil, dans
+    l'ordre de l'écran), ``[]`` si tout est saisi. Puissance vide : « à saisir » ; ≤ 0 : « doit être positive »."""
+    from .batterie import StrategieInvalide, _nombre, _texte
+    from .valeurs import MOTIF_POSITIVE
+    duree = _nombre(duree_h)
+    refus = [] if duree is not None and duree > 0 else [StrategieInvalide(
+        'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.',
+        champ='duree_h')]
+    if not isinstance(appareils, (list, tuple)) or not appareils:
+        return refus + [StrategieInvalide('Aucun appareil secouru n’est déclaré : la réserve se déduit des appareils '
+                                          'que la batterie doit réellement tenir.', champ='appareils')]
+    for rang, appareil in enumerate(appareils):
+        ici = f'appareils[{rang}]'
+        if not isinstance(appareil, dict):
+            refus.append(StrategieInvalide(f'L’appareil n°{rang + 1} n’est pas lisible (reçu : {appareil!r}).',
+                                           champ=ici))
+            continue
+        nom = _texte(appareil.get('nom')) or f'Appareil {rang + 1}'
+        continu, pointe, quantite = (_nombre(appareil.get(cle)) for cle in _GRANDEURS_APPAREIL)
+        if continu is None or continu <= 0:
+            refus.append(StrategieInvalide(f'« {nom} » : la puissance CONTINUE (kW) ' + (
+                'est à saisir — elle se lit sur la plaque de l’appareil.' if continu is None else MOTIF_POSITIVE),
+                champ=f'{ici}.puissance_continue_kw'))
+        if pointe is None:
+            refus.append(StrategieInvalide(f'« {nom} » : la puissance de POINTE (kW, au démarrage) est à saisir — '
+                                           'aucun facteur de pointe n’est supposé.',
+                                           champ=f'{ici}.puissance_pointe_kw'))
+        elif (continu or 0) > 0 and pointe < continu:
+            refus.append(StrategieInvalide(f'« {nom} » : la puissance de pointe ({pointe} kW) ne peut pas être '
+                                           f'inférieure à la puissance continue ({continu} kW).',
+                                           champ=f'{ici}.puissance_pointe_kw', etat=True))
+        if quantite is None or quantite <= 0:
+            refus.append(StrategieInvalide(f'« {nom} » : la quantité secourue est à saisir.', champ=f'{ici}.quantite'))
+    return refus
+
+
 def refus_du_secours(saisie):
     """ACAL2094 — TOUS les refus des cinq clés, ``{champ: (motif, etat)}``
     dans l'ordre de l'écran ; ``{}`` quand la saisie est admise.
@@ -82,7 +122,7 @@ def refus_du_secours(saisie):
     if not isinstance(saisie, dict):
         return {}
     from .batterie import (
-        StrategieInvalide, _fenetres, _part_effacable, refus_secours,
+        StrategieInvalide, _fenetres, _part_effacable,
     )
 
     refus = {champ: (motif, False)

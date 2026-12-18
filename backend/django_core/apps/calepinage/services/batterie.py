@@ -78,14 +78,14 @@ from __future__ import annotations
 
 import copy
 import math
-from .valeurs import MOTIF_POSITIVE, nombre as _nombre
+from .valeurs import nombre as _nombre
 
 __all__ = ['CHAMP_CYCLES_FICHE', 'CHAMP_EOL_FICHE', 'CHAMP_TOU_HEURES',
            'COUPLAGES', 'FENETRES_MAX', 'GRANDEURS_BATTERIE', 'MOTIVATIONS',
            'SOURCES_RENDEMENT', 'STRATEGIES',
            'StrategieInvalide', 'candidates_omises', 'capacites_candidates',
            'capacite_batterie_par_annee', 'heures_tarif_societe',
-           'refus_secours', 'reserve_depuis_appareils',
+           'reserve_depuis_appareils',
            'simuler_batterie', 'simuler_groupes', 'specs_batterie',
            'vieillissement_batterie']
 
@@ -437,44 +437,6 @@ def _rendement(rendement_ar_pct):
     return rendement, source
 
 
-_GRANDEURS_APPAREIL = ('puissance_continue_kw', 'puissance_pointe_kw', 'quantite')
-
-
-def refus_secours(appareils, duree_h):
-    """ACAL2094 — TOUS les refus d'une déclaration de secours (la durée, puis chaque grandeur de chaque appareil, dans
-    l'ordre de l'écran), ``[]`` si tout est saisi. Puissance vide : « à saisir » ; ≤ 0 : « doit être positive »."""
-    duree = _nombre(duree_h)
-    refus = [] if duree is not None and duree > 0 else [StrategieInvalide(
-        'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.',
-        champ='duree_h')]
-    if not isinstance(appareils, (list, tuple)) or not appareils:
-        return refus + [StrategieInvalide('Aucun appareil secouru n’est déclaré : la réserve se déduit des appareils '
-                                          'que la batterie doit réellement tenir.', champ='appareils')]
-    for rang, appareil in enumerate(appareils):
-        ici = f'appareils[{rang}]'
-        if not isinstance(appareil, dict):
-            refus.append(StrategieInvalide(f'L’appareil n°{rang + 1} n’est pas lisible (reçu : {appareil!r}).',
-                                           champ=ici))
-            continue
-        nom = _texte(appareil.get('nom')) or f'Appareil {rang + 1}'
-        continu, pointe, quantite = (_nombre(appareil.get(cle)) for cle in _GRANDEURS_APPAREIL)
-        if continu is None or continu <= 0:
-            refus.append(StrategieInvalide(f'« {nom} » : la puissance CONTINUE (kW) ' + (
-                'est à saisir — elle se lit sur la plaque de l’appareil.' if continu is None else MOTIF_POSITIVE),
-                champ=f'{ici}.puissance_continue_kw'))
-        if pointe is None:
-            refus.append(StrategieInvalide(f'« {nom} » : la puissance de POINTE (kW, au démarrage) est à saisir — '
-                                           'aucun facteur de pointe n’est supposé.',
-                                           champ=f'{ici}.puissance_pointe_kw'))
-        elif (continu or 0) > 0 and pointe < continu:
-            refus.append(StrategieInvalide(f'« {nom} » : la puissance de pointe ({pointe} kW) ne peut pas être '
-                                           f'inférieure à la puissance continue ({continu} kW).',
-                                           champ=f'{ici}.puissance_pointe_kw', etat=True))
-        if quantite is None or quantite <= 0:
-            refus.append(StrategieInvalide(f'« {nom} » : la quantité secourue est à saisir.', champ=f'{ici}.quantite'))
-    return refus
-
-
 def reserve_depuis_appareils(appareils, *, duree_h):
     """CALX270 — la réserve de secours DÉDUITE des appareils réellement secourus.
 
@@ -501,6 +463,7 @@ def reserve_depuis_appareils(appareils, *, duree_h):
     Raises:
         StrategieInvalide: le PREMIER de :func:`refus_secours`.
     """
+    from .batterie_declaration import _GRANDEURS_APPAREIL, refus_secours
     refus = refus_secours(appareils, duree_h)
     if refus:
         raise refus[0]
