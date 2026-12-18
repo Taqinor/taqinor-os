@@ -342,7 +342,7 @@ class RecalculerLaPoseTelleQuelleTest(TestCase):
         Devis.objects.filter(pk=self.envoye.pk).update(statut=Devis.Statut.ENVOYE)
         self.calepinage = Calepinage.objects.create(
             company=self.societe, titre='Couple refusé par la conception', resultat=SIMULE,
-            devis=self.envoye)
+            client=client, devis=self.envoye)
         Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='c' * 64)
         self.appels = []
 
