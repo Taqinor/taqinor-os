@@ -41,6 +41,12 @@ class Garde(BaseApiCalepinage):
 
     def setUp(self):
         super().setUp()
+        # ACAL2090 — la simulation avant le devis n'est pas le sujet ici : pose tenue pour simulée
+        # (sans mode météo choisi, la garde refuserait « pose incomplète » avant ces portes).
+        garde = mock.patch('apps.calepinage.services.simulation_auto.lancer_simulation_automatique',
+                           return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []})
+        garde.start()
+        self.addCleanup(garde.stop)
         from .test_acal_cible_lead import ranger_conception
 
         # ACAL922 — leads DIMENSIONNÉS : « Générer » ne pose pas la question.

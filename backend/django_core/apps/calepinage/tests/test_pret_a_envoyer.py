@@ -959,8 +959,8 @@ class PansVidesTest(SimpleTestCase):
         controle = self._controle([_pan('B', 0, 'non pavé'),
                                    _pan('C', 0, 'non pavé')])
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertIn('pan B', controle['valeur_texte'])
-        self.assertIn('pan C', controle['valeur_texte'])
+        nomme = self._controle([_pan('A', 8), _pan('Pan nord', 0, 'non pavé')])
+        self.assertIn('le pan nord est laissé', nomme['valeur_texte'])  # jamais « pan Pan nord »
         # ACAL1734 — toit entièrement vide : « Poser les panneaux », jamais le
         # jargon interne « non pavé ».
         self.assertEqual(controle['valeur_texte'],
