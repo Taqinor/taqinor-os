@@ -135,7 +135,7 @@ class Garde(BaseApiCalepinage):
             "Entrée n° 1 de l'onduleur : le courant de court-circuit des panneaux (18,2 A) dépasse ce "
             "qu'accepte cette entrée (10,0 A). Réduisez le nombre de chaînes sur cette entrée ou choisissez "
             "un onduleur aux entrées plus larges."))
-        for sigle in ('Isc', 'MPPT', 'HORS SPÉCIFICATION'):
+        for sigle in ('Isc', 'MPPT', 'hors spécification'):
             self.assertNotIn(sigle, libelle)
 
     def test_sync_refuse(self):

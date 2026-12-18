@@ -261,7 +261,7 @@ def _v_txt(volts):
         f = float(volts)
     except (TypeError, ValueError):
         return str(volts)
-    return str(int(f)) if f == int(f) else ('%g' % f)
+    return str(int(f)) if f == int(f) else ('%g' % f).replace('.', ',')
 
 
 def avertissement_aucun_onduleur_triphase():

@@ -1,7 +1,7 @@
 """Lot 42 — un bloquant électrique dit en mots de métier, pour le refus de « Générer le devis ».
 
 Le noyau (``core.electrique.chaines``) prononce ses bloquants pour un électricien
-(« Isc cumulé », « entrée MPPT », « HORS SPÉCIFICATION ») : ce texte reste celui de la note
+(« Isc cumulé », « entrée MPPT », « hors spécification ») : ce texte reste celui de la note
 de calcul et du verdict électrique. Le refus servi à la personne qui génère un devis
 (D-ACAL-228 : l'écran dit en clair ce qui ne va pas) le redit sans sigle. Le ``code`` et le
 ``detail`` ne changent pas ; un libellé que ce module ne sait pas lire est rendu TEL QUEL.

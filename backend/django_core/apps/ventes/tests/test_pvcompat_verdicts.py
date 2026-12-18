@@ -766,7 +766,7 @@ class CompositionCoupleElectriqueTest(SimpleTestCase):
         self.assertIn('Panneau Canadien Solar 710W', designations)
         self.assertTrue(avertissements)
         joint = ' '.join(avertissements)
-        self.assertIn('INCOMPATIBLE', joint)
+        self.assertIn('incompatible', joint)
         self.assertIn('18,6 A', joint)
         self.assertIn('17,0 A', joint)
 
@@ -826,7 +826,7 @@ class CompositionCoupleElectriqueTest(SimpleTestCase):
             avertissements=avertissements)
         designations = [ligne.designation for ligne in lignes]
         self.assertIn('Panneau Canadien Solar 710W', designations)
-        self.assertTrue(any('INCOMPATIBLE' in a for a in avertissements),
+        self.assertTrue(any('incompatible' in a for a in avertissements),
                         avertissements)
 
 
@@ -1074,7 +1074,7 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
         etroit, juge = _onduleur_isc_etroit_fictif(), mock.Mock(return_value=[])
         with self.assertRaises(AutoDevisError) as suppose:  # sans pose : le contrôle d'avant
             self._controler(etroit)
-        self.assertIn('INCOMPATIBLE', suppose.exception.message)
+        self.assertIn('incompatible', suppose.exception.message)
         self._controler(etroit, juge_de_la_pose=juge)  # la pose relue passe : aucun refus
         juge.assert_called_once_with(3, etroit.pk)
         with self.assertRaises(AutoDevisError):  # la pose ne sait pas juger ce couple : inchangé
@@ -1089,7 +1089,7 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
             self._controler(large, juge_de_la_pose=lambda *_: ['pose relue — 1 012,0 V au-dessus de 1 000,0 V'])
         self.assertEqual(refus.exception.field, 'panneau_produit_id')
         self.assertEqual(refus.exception.message, (
-            'Couple %s / %s INCOMPATIBLE : pose relue — 1 012,0 V au-dessus de 1 000,0 V. Aucun panneau '
+            'Couple %s / %s incompatible : pose relue — 1 012,0 V au-dessus de 1 000,0 V. Aucun panneau '
             "n'est remplacé en composition imposée : choisissez un autre panneau ou un autre onduleur."
             % (_panneau_710().nom, large.nom)))
 
