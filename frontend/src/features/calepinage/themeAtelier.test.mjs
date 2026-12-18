@@ -1024,6 +1024,11 @@ test('R41-10 : la phrase d’attente « Générer le devis » du haut est dans l
   assert.ok(!['absolute', 'fixed'].includes(attente.position), `position ${attente.position}`)
   assert.equal(attente.top, undefined)
   assert.equal(attente['-webkit-line-clamp'], '2')
+  // R41-12 — elle rétrécit AVANT le titre du projet (facteur > 1, le titre garde 1) ; au téléphone, sa ligne est SOUS le bouton.
+  assert.ok(Number(String(attente.flex).split(/\s+/)[1]) > 1, `flex ${attente.flex}`)
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const ordre = (sel) => Number(tel.filter((r) => r.sel.endsWith(sel)).map((r) => declarations(r.corps).order).find(Boolean))
+  assert.ok(ordre('.cal-barre-attente') > ordre('.cal-bouton-devis'), 'phrase sous le bouton au téléphone')
 })
 // R41-1 — tablette 1 180 × 820, panneau replié : la pastille d'état (« Imagerie… ») couvrait « Annuler » de la barre de connexion.
 test('R41-1 : 1 024–1 279 px, étape Électrique, la pastille d’état passe au-dessus de la barre de connexion', () => {
