@@ -44,7 +44,8 @@ logger = logging.getLogger(__name__)
 
 __all__ = ['ETAT_A_JOUR', 'ETAT_EN_FILE', 'ETAT_IGNOREE', 'ETAT_INCOMPLETE',
            'ETAT_LANCEE', 'etat_simulation_automatique',
-           'lancer_simulation_automatique', 'par_le_moteur', 'relancer_sur_designation',
+           'lancer_simulation_automatique', 'par_le_moteur', 'relancer_pour_tout_recalculer',
+           'relancer_sur_designation',
            'simulation_automatique_en_cours', 'soumettre_relance_du_moteur']
 
 ETAT_LANCEE = 'lancee'
@@ -303,6 +304,20 @@ def soumettre_relance_du_moteur(calepinage, *, user, hash_entree):
     cache_tenant.set(calepinage.company_id, _cle_marqueur(calepinage),
                      {'hash_entree': hash_entree, 'job_id': job.pk}, timeout=DUREE_MARQUEUR_S)
     return job
+
+
+def relancer_pour_tout_recalculer(calepinage, *, user, hash_entree=None):
+    """ACAL2019 (décision du fondateur du 18/12/2026 : « Tout recalculer » et les variantes
+    passent par le MÊME moteur que la simulation normale, un seul moteur, même au prix de
+    relancer aussi le chiffrage du devis) — le passage d'UN calepinage du geste « tout
+    recalculer ». Moteur unique (:func:`par_le_moteur`) : la relance du bouton
+    (:func:`soumettre_relance_du_moteur`, un job suivi). Hors moteur (dossier d'appel
+    d'offres, que ``relancer`` refuse) : le point d'entrée de la simulation normale
+    (:func:`lancer_simulation_automatique`), jamais la tâche directe ici. Rend l'identifiant
+    du job, ou ``None`` quand rien n'est parti (à jour, incomplet, figé)."""
+    if par_le_moteur(calepinage):
+        return soumettre_relance_du_moteur(calepinage, user=user, hash_entree=hash_entree).pk
+    return lancer_simulation_automatique(calepinage, user=user, emettre_pose=False)['job_id']
 
 
 #: ACAL2013 — les désignations de l'étape Électrique qui sont des ENTRÉES imposées du moteur.

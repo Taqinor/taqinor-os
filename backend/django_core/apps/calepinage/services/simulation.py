@@ -915,9 +915,11 @@ def recalculer_simulations_societe(company, user, *,
     Après un changement de réglage société, toutes les simulations sont
     périmées (l'empreinte de simulation porte les réglages, D-ACAL-8). Ce
     geste soumet, pour chaque calepinage NON archivé de ``company`` dont le
-    résultat porte une simulation, le MÊME travail que ``POST simuler/``
-    (kind ``calepinage``, nature ``simulation``), SANS forcer : une
-    simulation encore fraîche se court-circuite d'elle-même.
+    résultat porte une simulation, le MÊME passage que la simulation normale
+    (ACAL2019, décision du fondateur du 18/12/2026 : un seul moteur) — la
+    relance du moteur unique (``simulation_auto.relancer_pour_tout_recalculer``,
+    kind ``calepinage``, nature ``simulation``), qui relance aussi le chiffrage
+    des brouillons ; la simulation de la pose encore fraîche s'y réutilise.
 
     Returns:
         ``{soumis, jobs: [{calepinage, job_id}], hors_portee, reste}`` — au plus
@@ -925,26 +927,27 @@ def recalculer_simulations_societe(company, user, *,
         un nouvel appel.
     """
     from ..selectors import calepinages_visibles, liste_calepinages
-    from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
-    from ..tasks import simuler_calepinage as tache_de_simulation
-
+    from .simulation_auto import relancer_pour_tout_recalculer
     from .verrou import est_verrouille
 
     candidats = []
-    for calepinage in (liste_calepinages(company).select_related('devis')
-                       .only('pk', 'resultat', 'devis')):
+    for calepinage in (liste_calepinages(company).select_related('devis', 'company')
+                       .only('pk', 'resultat', 'devis', 'company', 'lead_id', 'layout_hash',
+                             'appel_offre_id')):
         entete = ((calepinage.resultat or {}).get(CLE_SIMULATION)
                   if isinstance(calepinage.resultat, dict) else None)
         if (isinstance(entete, dict) and entete.get('hash_entree')
                 and not est_verrouille(calepinage)):  # ACON85 — figé exclu
-            candidats.append(calepinage.pk)
+            candidats.append((calepinage, entete['hash_entree']))
     jobs = []
-    for calepinage_id in candidats[:plafond]:
-        job = soumettre_sur_calepinage(
-            tache_de_simulation, company=company,
-            user=user, calepinage_id=calepinage_id,
-            nature=NATURE_SIMULATION, forcer=False)
-        jobs.append({'calepinage': calepinage_id, 'job_id': job.pk})
+    for calepinage, hash_entree in candidats[:plafond]:
+        # ACAL2019 (décision du fondateur du 18/12/2026) : « Tout recalculer » passe par le
+        # MÊME moteur que la simulation normale (un seul moteur), même au prix de relancer
+        # aussi le chiffrage du devis — jamais la tâche de simulation directe.
+        job_id = relancer_pour_tout_recalculer(calepinage, user=user, hash_entree=hash_entree)
+        if job_id is not None:
+            jobs.append({'calepinage': calepinage.pk, 'job_id': job_id})
+    candidats = [calepinage.pk for calepinage, _hash in candidats]
     # ACAL1247 (D-ALEC-4) — le travail vaut pour toute la société ; la réponse
     # ne nomme que ce que le rôle de l'appelant lit, un compte pour le reste.
     lus = (set(calepinages_visibles(user).filter(pk__in=candidats)
@@ -953,7 +956,7 @@ def recalculer_simulations_societe(company, user, *,
     servis = [job for job in jobs if job['calepinage'] in lus]
     return {'soumis': len(jobs), 'jobs': servis,
             'hors_portee': len(jobs) - len(servis),
-            'reste': max(0, len(candidats) - len(jobs))}
+            'reste': max(0, len(candidats) - plafond)}
 
 
 def _serie_meteo_deposee(calepinage):

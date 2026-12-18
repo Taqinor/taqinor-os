@@ -40,8 +40,6 @@ APPELANTS_PERMIS = {
         'la tâche de fond qui exécute la simulation (point d’entrée unique hors requête)',
     ('apps/calepinage/views/simulation.py', 'simuler_calepinage'):
         'POST simuler/ met la tâche en file (la simulation de la pose, jamais un chiffre du devis)',
-    ('apps/calepinage/services/simulation.py', 'simuler_calepinage'):
-        'recalculer_simulations_societe : relance en file des simulations de la société',
     ('apps/calepinage/services/simulation_auto.py', 'simuler_calepinage'):
         'la simulation qui part seule après un enregistrement de la pose (mise en file)',
     ('apps/calepinage/services/pose_pour_moteur.py', 'simuler_calepinage'):
