@@ -1226,6 +1226,19 @@ describe('ACAL968 — une case par surface (toit ET champ au sol), toutes coché
     expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
     expect(screen.getByTestId('cal-bouton-devis')).toHaveTextContent('Cochez au moins une surface')
   })
+
+  // ACAL968 — la zone de toucher de chaque case : l'étiquette qui l'enveloppe est haute d'au moins 44 px et lit 12 px.
+  // jsdom n'applique pas Tailwind : on prouve les classes posées sur CHAQUE étiquette, pas la taille mesurée (à voir à l'écran).
+  it('chaque case est dans une étiquette min-h-[44px] au texte text-xs', () => {
+    rendre({ calepinageId: SANS_DEVIS.id, detail: SANS_DEVIS })
+    const cases = screen.getAllByRole('checkbox')
+    expect(cases).toHaveLength(DETAIL.surfaces_chiffrables.length)
+    cases.forEach((c) => {
+      const etiquette = c.closest('label')
+      expect(etiquette).not.toBeNull()
+      expect(etiquette).toHaveClass('min-h-[44px]', 'text-xs')
+    })
+  })
 })
 
 /* Recette R2-17 / R2-22 / R2-23 (nuit du 22/11/2026) — les questions de « Générer » et le

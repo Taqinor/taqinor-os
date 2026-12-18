@@ -1774,3 +1774,28 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
     expect(corps('.cal-coque #rp9-obs-edit #rp9-obs-dims .rp9-obs-dims-note')).toMatch(/display:\s*block/)
   })
 })
+
+/* ACAL1441 — les cibles de la carte « Obstacle sélectionné » : les feuilles RÉELLES (49 à 51) appliquées à la structure que le moteur
+   monte (obstaclesUi.ts), mesurées par getComputedStyle (44 px de cible, 14 px pour la mesure : 0,875 rem). */
+describe('ACAL1441 — cibles de 44 px de la carte « Obstacle sélectionné »', () => {
+  let style
+  beforeEach(() => {
+    style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '51-etape-toit.css']
+      .map((f) => readFileSync(resolve(process.cwd(), `src/styles/calepinage/${f}`), 'utf8')).join('\n')
+    document.head.appendChild(style)
+    document.body.innerHTML = '<div class="rp9-host cal-coque"><div id="rp9-obs-edit"><div>'
+      + '<button id="rp9-obs-minus">−</button><span id="rp9-obs-dims">0,6 × 0,6 m</span><button id="rp9-obs-plus">+</button></div>'
+      + '<button id="rp9-obs-delete">Supprimer</button></div></div>'
+  })
+  afterEach(() => { style.remove(); document.body.innerHTML = '' })
+
+  it('« − » et « + » mesurent 44 × 44 px, « Supprimer » au moins 44 px de haut, la mesure se lit en 0,875 rem (14 px)', () => {
+    const cs = (id) => getComputedStyle(document.getElementById(id))
+    for (const id of ['rp9-obs-minus', 'rp9-obs-plus']) {
+      expect([cs(id).width, cs(id).height]).toEqual(['44px', '44px'])
+    }
+    expect(cs('rp9-obs-delete').minHeight).toBe('44px')
+    expect(cs('rp9-obs-dims').fontSize).toBe('0.875rem')
+  })
+})

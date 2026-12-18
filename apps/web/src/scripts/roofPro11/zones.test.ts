@@ -2099,6 +2099,22 @@ describe('ACAL1328 — calque rp9-cotes', () => {
     monterCotesAretes(t.carte, () => [{ sommets: rectRing(12.4, 8.1), ferme: true }], false);
     expect(t.visibilite.has(CALQUE_COTES)).toBe(false);
   });
+
+  // ACAL2042 — « sans qu'un sommet bouge » : le contour est dessiné depuis les sommets du document, jamais en les modifiant
+  // (tableau et points gelés : toute écriture lèverait en mode strict).
+  it('ACAL2042 — sommets du toit 12,4 × 8,1 gelés : le contour est émis sans qu’aucun sommet ne bouge', () => {
+    const t = carteDeTestCotes();
+    const toit = rectRing(12.4, 8.1);
+    const avant = JSON.stringify(toit);
+    toit.forEach((p) => Object.freeze(p));
+    Object.freeze(toit);
+    monterCotesAretes(t.carte, () => [{ sommets: toit, ferme: true, actif: true }], true);
+    t.emettre('idle');
+    const contour = t.donnees.get(CALQUE_CONTOUR) as unknown as { features: Array<{ geometry: { coordinates: LngLat[] } }> };
+    expect(contour.features).toHaveLength(1);
+    expect(contour.features[0].geometry.coordinates).toHaveLength(toit.length + 1);
+    expect(JSON.stringify(toit)).toBe(avant);
+  });
 });
 
 // T4-X2-010 — toit plat de 24 panneaux + un second pan ACTIF à l'enregistrement : rouvert, le toit disait « 0 modules ·
