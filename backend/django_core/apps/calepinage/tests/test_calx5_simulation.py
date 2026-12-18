@@ -1399,6 +1399,24 @@ class SimulationAutomatiqueTest(TestCase):
         self.assertEqual(marqueur['hash_entree'], meta['hash_entree'])
         self.assertEqual(marqueur['job_id'], job.pk)
 
+    def test_acal2033_un_job_termine_ou_echoue_ne_compte_pas_comme_en_attente(self):
+        """ACAL2033 — seul un job EN FILE regroupe les poses : le job du marqueur terminé ou échoué laisse
+        partir un nouveau job pour une pose différente."""
+        import copy
+
+        from core.models import BackgroundJob
+
+        self._enregistrer(LAYOUT)
+        for rang, statut in enumerate((BackgroundJob.STATUT_DONE, BackgroundJob.STATUT_FAILED), start=1):
+            with self.subTest(statut=statut):
+                self._jobs().filter(statut=BackgroundJob.STATUT_QUEUED).update(statut=statut)
+                pose = copy.deepcopy(LAYOUT)
+                pose['zones'][0]['geometry']['count'] += rang
+                depart = self._enregistrer(pose)
+                depart.assert_called_once()
+                self.assertEqual(self._jobs().count(), rang + 1)
+                self.assertEqual(self._jobs().filter(statut=BackgroundJob.STATUT_QUEUED).count(), 1)
+
     def test_le_meme_etat_demande_deux_fois_ne_se_double_pas(self):
         from unittest import mock
 
@@ -2271,6 +2289,47 @@ class SimulationParLeMoteurTest(TestCase):
                 with patch_materiel():
                     self.assertFalse(simulation_perimee_du_calepinage(self.calepinage))
 
+    def test_acal1987_niveau_15_reenregistrer_sans_geste_n_emet_rien(self):
+        """ACAL1987 (niveau 15) — la pose neuve émet UNE relance du moteur ; la ré-enregistrer sans geste n'en
+        émet aucune et ne crée aucun job de simulation."""
+        from unittest import mock
+
+        from apps.ventes import tasks as taches_ventes
+
+        self._poser_au_niveau_15()
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
+                                                 'apply_async') as seconde:
+            depart = self._enregistrer(LAYOUT)
+        seconde.assert_not_called()
+        depart.assert_not_called()
+        self.assertEqual(self._jobs().count(), 0)
+
+    def test_acal1987_niveau_15_une_pose_incomplete_ne_part_pas_et_dit_ce_qui_manque(self):
+        """ACAL1987 (niveau 15) — une pose sans panneau n'émet aucune relance, ne crée aucun job et dit ce
+        qui manque."""
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services.simulation_auto import ETAT_INCOMPLETE, lancer_simulation_automatique
+        from apps.ventes import tasks as taches_ventes
+
+        from .acal_livrables_helpers import patch_materiel
+
+        vide = copy.deepcopy(LAYOUT)
+        vide['zones'][0]['geometry']['count'] = 0
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
+                                                 'apply_async') as relance:
+            depart = self._enregistrer(vide)
+            self.calepinage.refresh_from_db()
+            with patch_materiel():
+                rendu = lancer_simulation_automatique(self.calepinage, user=self.user)
+        relance.assert_not_called()
+        depart.assert_not_called()
+        self.assertEqual(self._jobs().count(), 0)
+        self.assertEqual(rendu['etat'], ETAT_INCOMPLETE)
+        self.assertIn('plans', [m['champ'] for m in rendu['manquants']])
+        self.assertTrue(all(m['motif'] for m in rendu['manquants']))
+
 
 class PosePourMoteurTest(TestCase):
     """ACAL2018 — la façade de la pose pour le moteur unique : pose complète ⇒ production de
@@ -2376,3 +2435,36 @@ class PosePourMoteurTest(TestCase):
             self.assertIs(pose_servie(self.societe, self.calepinage.pk)['a_la_main'], False)
         autre = Company.objects.create(nom='Autre 2018', slug='autre-2018')
         self.assertIsNone(pose_servie(autre, self.calepinage.pk))
+
+    def test_acal2018_la_facade_n_ecrit_rien_de_plus(self):
+        """ACAL2018 — « n'écrit rien d'autre » : ``pose_servie`` (complète ou non) et ``simuler_pose`` d'une pose
+        incomplète n'émettent aucune écriture SQL et laissent la ligne du calepinage identique."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import pose_servie, simuler_pose
+
+        from .acal_livrables_helpers import patch_materiel
+
+        def ecritures(requetes):
+            return [q['sql'] for q in requetes
+                    if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+
+        def ligne():
+            return Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+
+        avant = ligne()
+        with patch_materiel(), CaptureQueriesContext(connection) as complete:
+            self.assertTrue(pose_servie(self.societe, self.calepinage.pk)['complete'])
+        self.assertEqual(ecritures(complete.captured_queries), [])
+        self._poser(geometry=dict(LAYOUT['zones'][0]['geometry'], count=0))
+        incomplete_avant = ligne()
+        with patch_materiel(), mock.patch.object(service, 'simuler_calepinage') as simulation, \
+                CaptureQueriesContext(connection) as vide:
+            self.assertFalse(pose_servie(self.societe, self.calepinage.pk)['complete'])
+            self.assertFalse(simuler_pose(self.calepinage, materiel={'module': 1})['complete'])
+        simulation.assert_not_called()
+        self.assertEqual(ecritures(vide.captured_queries), [])
+        self.assertEqual(ligne(), incomplete_avant)
+        self.assertEqual(avant['resultat'], incomplete_avant['resultat'])
