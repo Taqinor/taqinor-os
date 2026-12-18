@@ -74,6 +74,9 @@ export default function BarreProjet({
         {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre">{sousTitre}</span>}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
+      {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
+          elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
+      {calepinageId && <EntreeVisite id={calepinageId} />}
       {enregistrement}
       {/* Miroir du segmenté (contrat `cal-mode-expert` des tests) : hors du parcours clavier et sans boîte (le
           segmenté est LE contrôle ; un seul arrêt de tabulation, un seul contrôle compté à l'écran). */}
@@ -84,11 +87,10 @@ export default function BarreProjet({
       </label>
       <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'}
         onChange={(v) => onExpert(v === 'expert')} />
-      {calepinageId && <EntreeVisite id={calepinageId} />}
       {onDevis && peutDevis && (
         <BoutonMarine onClick={onDevis} className="cal-bouton-devis" data-testid="cal-generer-devis-haut"
           disabled={devisEnCours} aria-busy={devisEnCours || undefined}>
-          {devisEnCours ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation…' : 'Génération…') : libelleDevis}
+          {devisEnCours ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation du devis…' : 'Génération du devis…') : libelleDevis}
         </BoutonMarine>
       )}
     </header>

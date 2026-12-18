@@ -41,8 +41,33 @@ describe('BarreProjet — l’entrée « Montrer au client »', () => {
   })
 })
 
+describe('BarreProjet — l’ordre du bandeau suit la maquette v2 (Main.dc.html)', () => {
+  it('nom, enregistrement, segmenté Guidé / Expert, « Générer le devis » en dernier ; l’entrée « Montrer au client » ne le pousse pas', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={() => {}}
+              enregistrement={<span data-testid="enr">Enregistré</span>} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const ordre = [...screen.getByTestId('cal-barre-projet').children].map((n) => n.getAttribute('data-testid') ?? n.getAttribute('role'))
+    const apres = (a, b) => ordre.indexOf(a) < ordre.indexOf(b)
+    expect(ordre).toContain('group')
+    expect(apres('cal-barre-montrer-client', 'enr')).toBe(true)
+    expect(apres('enr', 'group')).toBe(true)
+    expect(ordre.at(-1)).toBe('cal-generer-devis-haut')
+    expect(ordre.indexOf('group')).toBe(ordre.length - 2) // le segmenté touche « Générer le devis » : rien entre eux
+  })
+})
+
 describe('BarreProjet — D4 : le bouton du haut pendant la création du devis', () => {
-  it('dit « Génération… » et ne se reclique pas tant qu’une création est en cours', async () => {
+  it('dit « Génération du devis… » et ne se reclique pas tant qu’une création est en cours', async () => {
     const { Provider } = await import('react-redux')
     const { configureStore } = await import('@reduxjs/toolkit')
     const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
@@ -65,10 +90,41 @@ describe('BarreProjet — D4 : le bouton du haut pendant la création du devis',
     unmount()
     monter(true)
     const haut = screen.getByTestId('cal-generer-devis-haut')
-    expect(haut).toHaveTextContent('Génération…')
+    expect(haut).toHaveTextContent('Génération du devis…')
     expect(haut).toBeDisabled()
     haut.click()
     expect(surDevis).not.toHaveBeenCalled()
+  })
+})
+
+describe('ACAL2078 — le bouton « Générer le devis » du haut lance la génération du bloc, sans défiler', () => {
+  it('un clic clique UNE fois le vrai bouton du bloc (même route) et ne change pas d’étape', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    api.resultat.mockResolvedValue({ data: {} })
+    api.get.mockResolvedValue({ data: {} })
+    const vrai = document.createElement('button')
+    vrai.setAttribute('data-testid', 'cal-generer-devis')
+    const lance = vi.fn()
+    vrai.addEventListener('click', lance)
+    document.body.appendChild(vrai)
+    try {
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={['/calepinage/1']}>
+            <Routes><Route path="/calepinage/:id" element={(
+              <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+                ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) } }} />
+            )} /></Routes>
+          </MemoryRouter>
+        </Provider>,
+      )
+      const etape = screen.getByTestId('cal-coque').getAttribute('data-etape')
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      expect(lance).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', etape)
+    } finally { vrai.remove() }
   })
 })
 

@@ -83,6 +83,10 @@ describe('HorizonPanel — onglet monté', () => {
       screen.getByTestId('cal-horizon-champ-azimut').querySelector('input'),
       screen.getByTestId('cal-horizon-champ-hauteur').querySelector('input'),
       screen.getByTestId('cal-horizon-fichier'),
+      // ACAL1815 (reste) — « Retirer » de chaque point et les deux conventions du fichier se touchent aussi au doigt.
+      screen.getAllByRole('button', { name: /^Retirer le point/ })[0],
+      screen.getByLabelText('0° = Nord, sens horaire').closest('label'),
+      screen.getByLabelText('0° = Sud, + vers l’Ouest').closest('label'),
       ...['Ajouter le point', 'Importer', 'Récupérer depuis PVGIS'].map((name) => screen.getByRole('button', { name })),
     ]
     for (const el of cibles) expect(el).toHaveClass('min-h-11')

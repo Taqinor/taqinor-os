@@ -602,6 +602,21 @@ test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre
   assert.equal(d.bottom, undefined)
 })
 
+// ACAL1982 (reste) — téléphone court (390 × 664) : la note d'état (« Imagerie satellite indisponible… ») ne passe plus sur 2 lignes
+// à travers le toit : une seule ligne tronquée (le texte entier reste en infobulle). La mesure se prend au navigateur : ce test garde la RÈGLE.
+test('ACAL1982 : téléphone court, la note d’état tient sur une ligne tronquée', () => {
+  const court = blocMedia(feuille('calepinage/58-telephone.css'), '@media (max-width: 639px) and (max-height: 700px)')
+  const pastille = court.find((r) => /cal-coque-statut$/.test(r.sel))
+  assert.ok(pastille, 'règle de la pastille au téléphone court')
+  assert.ok(pastille.sel.includes("data-expert='0'"), 'Guidé seulement')
+  const p = declarations(pastille.corps)
+  assert.equal(p['white-space'], 'nowrap')
+  assert.equal(p.overflow, 'hidden')
+  const texte = court.find((r) => /cal-coque-statut #rp9-status$/.test(r.sel))
+  assert.ok(texte, 'règle du texte de la note')
+  assert.equal(declarations(texte.corps)['text-overflow'], 'ellipsis')
+})
+
 // ACAL1348 — téléphone (390 × 844) : « Enregistrer » est AU-DESSUS de « Générer le devis » (top strictement plus petit),
 // pas seulement à sa gauche sur la même rangée. L'état d'enregistrement prend toute sa rangée du bandeau ; le devis,
 // placé après lui, passe donc à la rangée suivante. La hauteur rendue se mesure au navigateur

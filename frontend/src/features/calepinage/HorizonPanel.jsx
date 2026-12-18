@@ -265,11 +265,11 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
           <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fichier d’horizon (.txt, .csv)</span>
           <input type="file" accept=".txt,.csv,text/plain" onChange={choisirFichier} className="mt-1 block min-h-11 text-sm text-foreground" data-testid="cal-horizon-fichier" />
         </label>
-        <label className="flex items-center gap-1 text-sm text-foreground">
+        <label className="flex min-h-11 items-center gap-1 text-sm text-foreground">
           <input type="radio" name="cal-horizon-convention" checked={convention === CONVENTION_NORD} onChange={() => setConvention(CONVENTION_NORD)} />
           0° = Nord, sens horaire
         </label>
-        <label className="flex items-center gap-1 text-sm text-foreground">
+        <label className="flex min-h-11 items-center gap-1 text-sm text-foreground">
           <input type="radio" name="cal-horizon-convention" checked={convention === CONVENTION_SUD} onChange={() => setConvention(CONVENTION_SUD)} />
           0° = Sud, + vers l’Ouest
         </label>
@@ -325,7 +325,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
               <button
                 type="button"
                 onClick={() => retirerPoint(i)}
-                className="text-xs text-red-300 underline"
+                className="min-h-11 px-2 text-xs text-red-300 underline"
                 aria-label={`Retirer le point à ${p.azimuthDeg.toFixed(0)}°`}
               >
                 Retirer

@@ -778,6 +778,9 @@
   /* Téléphone : pictogramme seul (44 × 44), le libellé reste lu par les lecteurs d'écran. */
   .cal-coque .cal-barre-entree { width: 44px; padding: 0; }
   .cal-coque .cal-barre-projet .cal-barre-entree { order: 2; }
+  /* L'entrée précède désormais le segmenté dans le DOM (maquette v2, ordre du bandeau large) : le segmenté passe en ordre 1
+     pour garder, sur la première rangée du téléphone, « nom · Guidé | Expert · entrée ». */
+  .cal-coque .cal-barre-projet .cal-segmente { order: 1; }
   .cal-coque .cal-barre-entree-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
@@ -802,4 +805,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cal-tel *, .cal-tel *::before, .cal-tel *::after { transition: none !important; animation: none !important; }
+}
+
+/* ACAL1982 — téléphone COURT (390 × 664), étape Panneaux, Guidé : la note d'état (« Imagerie satellite indisponible… ») passait sur
+   2 lignes (~37 px) à travers le haut du toit. Elle tient sur UNE ligne tronquée, au bord haut de la carte (sous les chiffres) ; le
+   texte entier reste dans le DOM et en infobulle de la pastille. La pile de zoom (à droite) reste libre. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .cal-coque.cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    white-space: nowrap; overflow: hidden; border-radius: 13px;
+  }
+  .cal-coque.cal-coque .cal-coque-statut #rp9-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
