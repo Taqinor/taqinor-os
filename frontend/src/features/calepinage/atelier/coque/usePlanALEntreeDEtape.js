@@ -7,6 +7,8 @@ const CHOIX_VUE = '.cal-barre-outils-carte [role="group"] button, [data-testid^=
   + '[data-testid="cal-onglet-3d"], [data-testid="cal-onglet-2d"], .maplibregl-ctrl-compass'
 // La carte et le constructeur se posent tard sur un poste chargé : la vue est reposée à ces instants après l'entrée.
 const ESSAIS_PLAN_MS = [0, 1500, 4000, 8000]
+// Les conteneurs des pièces posées sur la carte, que le cadrage retranche de la zone libre (`cadrageZoneLibre.js`).
+const PIECES_OBSERVEES = '.cal-coque-sur-carte, .cal-coque-statut'
 
 /** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est sérialisé, aucun brouillon). */
 export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, replie = false, builderApiCoque }) {
@@ -33,7 +35,19 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       cadrerDansZoneLibre(b)
     }
     const minuteurs = ESSAIS_PLAN_MS.map((ms) => window.setTimeout(() => window.requestAnimationFrame(poser), ms))
+    // ACAL1824 (garde K-COUCHE-FIXE) — les pièces de l'étape se posent sur la carte APRÈS le cadrage de 0 ms (1 440 × 900 :
+    // la puce de Panneaux paraît vers 600 ms) : le toit, cadré sans elle, passait dessous jusqu'au rejeu de 1,5 s. Pendant
+    // la fenêtre d'entrée, une pièce posée ou retirée sur la carte (ou la mention ajoutée à la pastille) rejoue le cadrage.
+    let image = 0
+    const observateur = typeof MutationObserver === 'function' ? new MutationObserver(() => {
+      if (image) return
+      image = window.requestAnimationFrame(() => { image = 0; poser() })
+    }) : null
+    for (const noeud of document.querySelectorAll(PIECES_OBSERVEES)) observateur?.observe(noeud, { childList: true, subtree: true })
+    minuteurs.push(window.setTimeout(() => observateur?.disconnect(), ESSAIS_PLAN_MS.at(-1)))
     return () => {
+      observateur?.disconnect()
+      window.cancelAnimationFrame(image)
       minuteurs.forEach((m) => window.clearTimeout(m))
       carte?.removeEventListener('pointerdown', toucher, true)
       carte?.removeEventListener('wheel', toucher, { capture: true })
