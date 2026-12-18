@@ -52,6 +52,8 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* R41-7 / ACAL1280 : « − » et « + » de la carte batterie, cible de 44 × 44 px (le glyphe seul faisait 7 px de large). */
+.cel-lien.cel-pas { min-width: 44px; min-height: 44px; justify-content: center; text-decoration: none; font-size: 1.125rem; }
 .cel-refus { margin: 0; font-size: 0.75rem; color: var(--cal-refus); }
 /* ACAL1952 — « Repris du devis DEV-… (option …) » sous la carte de l'onduleur ; l'écart d'une saisie contraire en or de texte. */
 .cel-devis-retenu { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; line-height: 1.4; color: var(--cal-texte-3); }

@@ -868,4 +868,17 @@ test('ACAL1831 : note bleue — rayon 14, texte 13 px interligne 1,5, picto à 1
 
 test('ACAL1831 : « DXF » — filet à 18 % (l. 254)', () => {
   assert.equal(csch('.csch-dxf').border, `1px solid ${texte1A(18)}`)
+
+/* R41-7 / ACAL1280 — carte batterie de l'étape Électrique : « − » et « + » mesuraient 7 × 44 px (.cel-lien n'a pas de
+   largeur minimale). Il faut une cible d'au moins 44 × 44 px, sans media query (vraie sur tous les formats).
+   Mutant : retirer la classe cel-pas des boutons, ou la largeur minimale de la règle. */
+test('R41-7 : les boutons « − » et « + » de la carte batterie font au moins 44 × 44 px', () => {
+  const v = valeursFeuille(feuille('calepinage/53-etape-electrique.css'), '.cel-lien.cel-pas')
+  assert.ok(px(v['min-width']) >= 44, `largeur minimale : ${v['min-width']}`)
+  assert.ok(px(v['min-height']) >= 44, `hauteur minimale : ${v['min-height']}`)
+  assert.equal(v['justify-content'], 'center')
+  const jsx = readFileSync(new URL('./electrique/CarteBatterie.jsx', import.meta.url), 'utf8')
+  for (const etiquette of ['Une batterie de moins', 'Une batterie de plus']) {
+    assert.match(jsx, new RegExp(`className="cel-lien cel-pas" aria-label="${etiquette}"`), etiquette)
+  }
 })
