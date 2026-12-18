@@ -36,9 +36,13 @@
 .cel-choix-ligne { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cel-choix[data-vide='1'] .cel-choix-nom { color: var(--cal-texte-2); }
 .cel-choix-chevron { flex: none; color: var(--cal-texte-3); }
+/* ACAL1280 — cible tactile d'au moins 44 px de haut pour tout pointeur (« Comparer avec N autres onduleurs ») : le texte
+   reste centré dans sa hauteur. */
 .cel-lien {
   align-self: flex-start;
-  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
