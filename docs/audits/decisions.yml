@@ -7795,6 +7795,39 @@ decisions:
     date: "2026-12-15"
     source: "orchestrateur, 15/12/2026, arbitrage pris par l'orchestrateur, à confirmer par le fondateur (branche cloud/serveur-niveau15 : commande acal_dryrun_niveau_15_seul, --appliquer et --retour-arriere)"
     taches: [ACAL2065]
+  - id: D-ACAL-275
+    question: "Écran Résultats, devis encore en brouillon et lié au calepinage : garde-t-on la ligne « Le devis annonce : X kWh/an » à côté de la production simulée ?"
+    options:
+      - cle: un_seul_chiffre
+        texte: "Non : un seul chiffre (la production simulée) tant que le devis n'est pas envoyé ; la ligne « Le devis annonce » n'apparaît qu'une fois le devis envoyé"
+      - cle: deux_chiffres
+        texte: "Oui : la ligne reste à côté de la production simulée (ACAL1638 / D-ACAL-203)"
+    reponse: un_seul_chiffre
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, question interactive, réponse : un seul chiffre (tranche ACAL2015 contre ACAL1638 / D-ACAL-203)"
+    taches: [ACAL2015, ACAL1638]
+  - id: D-ACAL-276
+    question: "Un devis est généré depuis un calepinage dont la pose n'a pas encore été simulée : aujourd'hui il fige la production standard de la ville. Que doit-il se passer ?"
+    options:
+      - cle: simuler_d_abord
+        texte: "La simulation part d'abord et le devis prend son chiffre ; plus de production standard de la ville figée"
+      - cle: production_standard
+        texte: "Le devis fige la production standard de la ville, comme aujourd'hui"
+    reponse: simuler_d_abord
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, question interactive, réponse : simuler d'abord"
+    taches: [ACAL1239]
+  - id: D-ACAL-277
+    question: "« Créer le toit » pendant un calcul de taille en cours remplit aujourd'hui tout le toit de panneaux sans rien demander : que veut-on ?"
+    options:
+      - cle: demander_confirmation
+        texte: "Demander confirmation : remplir tout le toit maintenant, ou attendre la taille conseillée"
+      - cle: remplir_sans_demander
+        texte: "Continuer à remplir tout le toit sans rien demander"
+    reponse: demander_confirmation
+    date: "2026-12-18"
+    source: "fondateur, 18/12/2026, question interactive, réponse : demander confirmation"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

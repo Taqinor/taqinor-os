@@ -158,3 +158,7 @@ Source : `docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-c.md`, après 
 - Niveau 15 : la bascule recommandée est la montée du NIVEAU SEUL (comme la migration 0165), sans recalcul d'étude, À PART et APRÈS ACAL2063 et ACAL2064, liste à blanc montrée au fondateur d'abord (ACAL2065). Les deux écarts vus au PDF (garantie, validité) ne viennent pas du niveau 15.
 
 Faits lus en production le 06/12/2026 (lecture seule) : les lots 12 à 20 et le niveau 15 (migration ventes 0165) SONT en production depuis le 05/12 à 23:24 UTC (le serveur sert `540c7c4e75`, fusion de la PR #1628) ; « rien n'est déployé depuis le lot 11 » était faux. Dernière signature électronique d'un devis : 24/11/2026, aucune depuis le 05/12 20:00 UTC, donc aucun devis signé entre `RETRAIT_COUPURES_LE` (23:00 UTC) et le déploiement (23:24 UTC) ; la constante n'est pas modifiée. Minuterie de déploiement automatique désactivée ; 12 conteneurs debout.
+
+## 18/12/2026 (D-ACAL-275 à 277)
+- Résultats, devis brouillon lié : un seul chiffre, la production simulée ; « Le devis annonce » seulement une fois le devis envoyé (ACAL2015 tranche ACAL1638).
+- Devis généré d'une pose non simulée : la simulation part d'abord, le devis prend son chiffre (ACAL1239). « Créer le toit » pendant un calcul de taille : demander confirmation.
