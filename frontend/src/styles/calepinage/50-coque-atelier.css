@@ -254,18 +254,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   box-shadow: 0 0 0 2px var(--cal-surface);
 }
 .cal-coque .cal-rail-avance[aria-expanded='true'] { color: var(--cal-texte-1); background: var(--cal-piste); }
-/* « N à régler » : pastille or de 7 px devant le texte. */
-.cal-coque .cal-rail-a-regler { font-size: 0.75rem; line-height: 16px; font-weight: 600; color: var(--cal-or-texte); }
-.cal-coque .cal-rail-a-regler::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 4px;
-  border-radius: 4px;
-  background: var(--cal-action);
-  vertical-align: 1px;
-}
+/* « N à régler » : 12 px 600 or, SUR UNE LIGNE dans la tuile de 60 px (maquette v2 Documents.dc.html : « 1 à régler » sans
+   pastille). Lot 40 : la pastille de 7 px (+ 4 px) portait la ligne à ~69 px et la cassait en deux, tuile de 98 px. */
+.cal-coque .cal-rail-a-regler { font-size: 0.75rem; line-height: 16px; font-weight: 600; color: var(--cal-or-texte); white-space: nowrap; }
 .cal-coque .cal-rail-etape[aria-current='step'] .cal-rail-a-regler { color: inherit; }
 /* Maquettes (mesurées en rendu) : tuile de 70 px (12 + 24 + 6 + 16 + 12) ; avec « 1 à régler » (Documents.dc.html,
    sous Toit) 92 px (+ 6 + 16). L'interligne hérité (18 px) donnait 72 et 96 et descendait les étapes suivantes. */
