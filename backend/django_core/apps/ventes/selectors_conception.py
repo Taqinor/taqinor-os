@@ -97,6 +97,9 @@ def _forme(version, suivi_des_devis=True, peremption=True):
 
 #: Relecture E6 — sans devis de référence, le retour sur investissement n'est pas chiffrable.
 MOTIF_PAYBACK_SANS_DEVIS = 'retour sur investissement : après un premier devis'
+#: ACAL2029 — le devis de référence porte une autre taille que l'option de la conception.
+MOTIF_PAYBACK_AUTRE_TAILLE = ('retour sur investissement non chiffré : le devis %s porte %d panneaux, '
+                              'la conception %d')
 
 
 def _devis_de_reference(version):
@@ -128,6 +131,7 @@ def _payback_servi(version, valeurs):
     from .domain.catalogue import classer_produit
     from .conception.valeurs import entrees_du_payback
     from .domain.classe_ligne import role_de_ligne
+    from .quote_engine.lignes_classement import panneaux_et_watt_lu
     from .quote_engine.pricing import payback_publiable
     from .utils.options import (AVEC_BATTERIE, SANS_BATTERIE, deux_options_declarees, filter_lines_for_option,
                                 lignes_avec_produit, option_totaux)
@@ -143,6 +147,7 @@ def _payback_servi(version, valeurs):
     # option lue sur un devis à deux options sommait les lignes des deux (97 400 MAD pour 7 987 MAD/an).
     # Budget de requêtes : les lignes DÉJÀ lues ci-dessus, jamais relues pour ce prédicat.
     deux_au_devis = len(servies) > 1 or deux_options_declarees(devis, lignes=lignes)
+    motif = None
     for option, table in servies.items():
         if 'payback' not in table:
             continue
@@ -150,6 +155,12 @@ def _payback_servi(version, valeurs):
         panier = AVEC_BATTERIE if option == 'avec' else SANS_BATTERIE
         de_l_option = filter_lines_for_option(lignes, panier, devis=devis) if deux_au_devis else lignes
         portees = [li for li in de_l_option if li.type_ligne == 'produit']
+        # ACAL2029 — un devis d'une AUTRE taille que l'option (pose non souveraine, brouillon retouché) :
+        # son prix sur l'économie de la conception mêlerait deux installations ; le retour est tu et dit.
+        nb_devis, nb_option = panneaux_et_watt_lu(portees)[0], (table.get('nb_panneaux') or {}).get('valeur')
+        if nb_devis and nb_option and nb_devis != int(nb_option):
+            motif = MOTIF_PAYBACK_AUTRE_TAILLE % (devis.reference, nb_devis, nb_option)
+            continue
         # Lane E6d — LA provision d'onduleur des cartes (``offres_tailles._cout_onduleur_ttc``),
         # rôles du classifieur catalogue, remise du devis : un seul calcul. Lecteurs en aval
         # (constat 5) : le rôle RANGÉ d'abord, comme le PDF (``etude_chiffrage._cout_onduleur``) ;
@@ -168,7 +179,7 @@ def _payback_servi(version, valeurs):
                                  'unite': 'ans', 'source': 'devis'},
                                 **entrees_du_payback(investissement, economie, cout,
                                                      stockage=option == 'avec' and version.marche != 'residentiel'))
-    return servies, {'devis_ref': devis.reference, 'motif': None}
+    return servies, {'devis_ref': devis.reference, 'motif': motif}
 
 
 def _payback_ci(devis, option, deux_options):
