@@ -956,6 +956,18 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       expect(getComputedStyle(raison).paddingLeft).toBe('16px')
       expect(getComputedStyle(raison).paddingRight).toBe('16px')
       expect(getComputedStyle(raison).backgroundColor).toBe('var(--cal-surface)')
+      // Rejeu lot 40 — la vue 3D (HabillageClient) pose le pied dans la coque de présentation, hors `.cal-tel` :
+      // la note y garde aussi ses 16 px (le rejeu lisait `0 4px`, la règle de `.cal-client-mention`).
+      const coque = document.createElement('div')
+      coque.className = 'cal-coque'
+      coque.setAttribute('data-presentation', '1')
+      const note = document.createElement('p')
+      note.className = 'cal-client-mention cal-client-raison'
+      coque.appendChild(note)
+      document.body.appendChild(coque)
+      expect(getComputedStyle(note).paddingLeft).toBe('16px')
+      expect(getComputedStyle(note).paddingRight).toBe('16px')
+      coque.remove()
     } finally {
       style.remove()
     }

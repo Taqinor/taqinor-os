@@ -404,8 +404,9 @@
 .cal-tel-pied-or:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
 /* Lot 40 (ACAL1837) — au téléphone, la raison d'un envoi impossible (« Aucun devis n'est lié… ») fait partie du pied :
    même fond, même marge de 16 px que les boutons, au lieu d'une ligne grise collée au bord gauche (~4 px). Le bureau
-   (≥ 1024 px) la garde en carte flottante (règle plus précise plus bas). */
-.cal-tel .cal-client-raison {
+   (≥ 1024 px) la garde en carte flottante (règle plus précise plus bas). Rejeu lot 40 : la vue 3D pose le pied dans la
+   coque de présentation, pas dans `.cal-tel` — les deux hôtes, comme le pied (H6). */
+:is(.cal-coque[data-presentation='1'], .cal-tel) .cal-client-raison {
   flex: none;
   margin: 0;
   padding: 0 16px 12px;
