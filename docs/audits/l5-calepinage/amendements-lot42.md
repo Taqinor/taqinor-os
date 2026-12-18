@@ -33,3 +33,14 @@ Décision : D-ACAL-181 (fondateur, « partout_des_maintenant ») — plus de dat
 ## ACAL1260 : pas d'amendement, une décision ouverte
 
 La clause « Plaque : puissance (kW) vaut 5,5 » n'est fondée ni tenue : question posée au fondateur dans `docs/audits/decisions.yml` (D-ACAL-292, ouverte).
+
+## ACAL2062 — clauses à poser sur la ligne au moment de la cocher
+
+Mesuré le 18/12/2026 sur cette branche (`check_forme_code.py --base origin/main`, `check_test_placement.py`) : les deux gardes ne lisent une exception que sur une tâche COCHÉE par la PR.
+
+- Clauses posées sur la ligne NON cochée : `check_forme_code : ÉCHEC — 2 constat(s) C20` (« [GARDE_NEUVE] … aucune tâche cochée par la PR ne la cite », « [BASELINE_GROSSIT] … +17 entrée(s) gelée(s) ») et `check_test_placement : ÉCHEC — 1 fichier(s) de test mal placé(s)` (« … ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : » »).
+- Mêmes clauses, ligne cochée : `check_forme_code : OK — forme du code conforme (C20).` (« exception C20 de ACAL2062 : 1 constat(s) exempté(s) — BASELINE_GROSSIT », « exception C20 sans effet : ACAL2062 : GARDE_NEUVE » : citer le chemin de la garde sur la tâche cochée suffit) et `check_test_placement : OK — placement des tests conforme (AMET84).`
+
+Texte à ajouter en fin de ligne d'ACAL2062 (la clause GARDE_NEUVE est sans effet, la laisser ou non) :
+
+> Exception C20 : BASELINE_GROSSIT `scripts/refus_calepinage_allow.txt` car : amorçage UNIQUE de la liste des 17 messages lus par un développeur ou un intégrateur (jamais servis à un écran), chacun avec sa raison ; ensuite elle ne fait que rétrécir. Garde de la classe : `scripts/check_calepinage_refus_clairs.py`. Nouveau fichier car : `scripts/tests/test_check_calepinage_refus_clairs.py` est le module de test de la garde neuve `scripts/check_calepinage_refus_clairs.py`, qui n'a aucun module de test existant.
