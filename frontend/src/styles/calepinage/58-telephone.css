@@ -320,6 +320,15 @@
 .cal-tel-boussole-nord { fill: var(--cal-refus); }
 .cal-tel-boussole-sud { fill: var(--cal-texte-3); }
 .cal-tel-aide { margin: 0; font-size: 0.875rem; color: var(--cal-texte-2); }
+/* Lot 40 (ACAL1836) — les explications des cotes reprises, repliées derrière un « ? » de 44 px (Telephone.dc.html). */
+.cal-tel-explication > summary { list-style: none; }
+.cal-tel-explication > summary::-webkit-details-marker { display: none; }
+.cal-tel-explication-q {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px 0 -6px auto;
+  border-radius: 22px; cursor: pointer; font-weight: 700; color: var(--cal-texte-2);
+}
+.cal-tel-explication { display: flex; flex-direction: column; gap: 8px; }
+.cal-tel-explication[open] .cal-tel-explication-q { color: var(--cal-texte-1); }
 .cal-tel-erreur { margin: 0; font-size: 0.875rem; color: var(--destructive); }
 /* ACAL1812 — la réponse de « Terminer le relevé » : une bannière ENTRE le corps défilant et le pied fixe (jamais sous la
    barre du bas) ; fond teinté de son ton, 14 px, texte lisible en clair comme en sombre. */
