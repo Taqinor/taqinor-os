@@ -463,7 +463,11 @@
 .csch-pilule { fill: var(--cal-surface-2); }
 .csch-blocs-svg .csch-pilule-texte { fill: var(--cal-texte-2); }
 .csch-liaison { fill: none; stroke: var(--cal-texte-1); stroke-width: 2.5; }
-.csch-zone { fill: transparent; stroke: transparent; }
+/* Lot 40 (point 8) — la chaîne est une carte (`Schema.dc.html` : blanche, rayon 14, filet 10 %, ombre 0 6px 16px 6 %). */
+.csch-zone { fill: var(--cal-surface); stroke: var(--cal-filet); stroke-width: 1;
+  filter: drop-shadow(0 6px 16px color-mix(in oklch, var(--cal-texte-1) 6%, transparent)); }
+.csch-bande-pastille { fill: var(--cal-surface);
+  filter: drop-shadow(0 1px 2px color-mix(in oklch, var(--cal-texte-1) 8%, transparent)); }
 .csch-couleur,
 .csch-glyphe { fill: var(--cal-texte-1); }
 .csch-glyphe { stroke: var(--cal-texte-1); stroke-width: 2; }
