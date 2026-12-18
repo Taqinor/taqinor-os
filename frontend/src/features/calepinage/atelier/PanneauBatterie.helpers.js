@@ -194,11 +194,17 @@ const CHAMPS_POSITIFS = /^(batterie\.appareils\[\d+\]\.(puissance_continue_kw|qu
 const PREFIXE_TECHNIQUE = /^\s*(?:batterie|hors_reseau)[\w.[\]\s]*:\s*/i
 const ordinal = (n) => (n === 1 ? '1re' : `${n}e`)
 
-export function libelleDuChemin(cle) {
+/** R41-27 — l'appareil par son nom saisi (« Frigo »), « l'appareil n° 2 » seulement sans nom : la même règle que le serveur (`refus_secours`). */
+const appareilDit = (etat, index) => {
+  const nom = String(etat?.appareils?.[index]?.nom ?? '').trim()
+  return nom ? `« ${nom} »` : `l’appareil n° ${index + 1}`
+}
+
+export function libelleDuChemin(cle, etat) {
   const app = /^batterie\.appareils\[(\d+)\](?:\.(\w+))?$/.exec(cle)
   if (app) {
-    const rang = Number(app[1]) + 1
-    return app[2] && LIBELLES_APPAREIL[app[2]] ? `${LIBELLES_APPAREIL[app[2]]} de l’appareil ${rang}` : `L’appareil ${rang}`
+    const dit = appareilDit(etat, Number(app[1]))
+    return app[2] && LIBELLES_APPAREIL[app[2]] ? `${LIBELLES_APPAREIL[app[2]]} de ${dit}` : `${dit.charAt(0).toUpperCase()}${dit.slice(1)}`
   }
   const fen = /^batterie\.fenetres\.(charge|decharge)\[(\d+)\]/.exec(cle)
   if (fen) return `La ${ordinal(Number(fen[2]) + 1)} fenêtre de ${fen[1] === 'charge' ? 'charge' : 'décharge'}`
@@ -214,6 +220,8 @@ const CITATION_NUE = /(\s+de)?\s*«\s*(fenetres\.(?:charge|decharge)\[\d+\])\s*�
 const NOM_EN_TETE = /^\s*«\s*([a-z]+(?:_[a-z]+)+)\s*»\s*:\s*/i
 const RECU_VIDE = /\s*\(reçu\s*:\s*«\s*None\s*»\)/g
 const CLE_ENTRE_PARENTHESES = /\s*\(«\s*[a-z]+(?:_[a-z]+)+\s*»\)/gi
+// « « Frigo » : … » / « L’appareil n° 1 : … » en tête d'une phrase d'appareil : le libellé dit déjà l'appareil, on ne le redit pas.
+const NOM_APPAREIL_CITE = /^\s*(?:«[^»]*»|L’appareil n° \d+)\s*:\s*/
 const PHRASE_GENERALE = 'Ce champ est refusé par le serveur : corrigez la saisie.'
 
 /** « Libellé : phrase » ; un libellé-question de l'écran (« De combien d’heures ? ») garde sa question, la phrase suit. */
@@ -226,7 +234,7 @@ const joindre = (libelle, phrase) => (libelle.endsWith('?')
 export function refusEnMots(parChamp, etat) {
   return Object.fromEntries(Object.entries(parChamp).map(([cle, message]) => {
     const texte = String(message)
-    const libelle = libelleDuChemin(cle)
+    const libelle = libelleDuChemin(cle, etat)
     let reste = texte.replace(PREFIXE_TECHNIQUE, '').replace(NOM_EN_TETE, (tout, nom) => (cle.endsWith(`.${nom}`) ? '' : tout)).replace(RECU_VIDE, '').replace(CLE_ENTRE_PARENTHESES, '')
     reste = reste.replace(FENETRE_CITEE, (_, __, chemin) => (libelleDuChemin(`batterie.${chemin}`) ?? 'la fenêtre'))
     reste = reste.replace(CITATION_NUE, (_, de, chemin) => {
@@ -244,7 +252,7 @@ export function refusEnMots(parChamp, etat) {
     const saisi = nombreOuNull(brut)
     if (CHAMPS_POSITIFS.test(cle) && saisi !== null && saisi <= 0) return [cle, `${libelle} : saisissez un nombre positif`]
     if (technique) return [cle, joindre(libelle, PHRASE_GENERALE)]
-    return [cle, reste !== texte ? joindre(libelle, reste) : texte]
+    return [cle, reste !== texte ? joindre(libelle, reste.replace(NOM_APPAREIL_CITE, '')) : texte]
   }))
 }
 
@@ -290,8 +298,8 @@ export function refusLocalDeFenetres(etat) {
 }
 
 /** ACAL1644 — le bandeau nomme le ou les champs refusés, en mots. */
-export function bandeauRefus(parChamp) {
-  const noms = [...new Set(Object.keys(parChamp).map(libelleDuChemin).filter(Boolean).map((n) => n.replace(/\s*\?$/, '')))]
+export function bandeauRefus(parChamp, etat) {
+  const noms = [...new Set(Object.keys(parChamp).map((cle) => libelleDuChemin(cle, etat)).filter(Boolean).map((n) => n.replace(/\s*\?$/, '')))]
   return noms.length
     ? `Déclaration non enregistrée : à corriger — ${noms.join(', ')}.`
     : 'Déclaration non enregistrée : un champ est refusé, il est signalé en rouge.'

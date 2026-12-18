@@ -881,7 +881,7 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     for (const m of QUINZE_41().filter((x) => x.code !== 'production_non_simulee')) expect(bloc.textContent).toContain(m.message)
   })
 
-  it('neuf lignes « divers » de même titre : UNE ligne « 9 valeurs supposées », le détail liste les neuf phrases et leur « Renseigner »', () => {
+  it('neuf lignes « divers » de même titre : UNE ligne « 9 valeurs supposées », chaque phrase une fois, UN lien par écran à ouvrir', () => {
     rendreAvant41()
     const bloc = screen.getByTestId('cal-avant-liste')
     fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
@@ -892,14 +892,18 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     expect(groupe).toHaveLength(1)
     expect(groupe[0].querySelector('.cal-resinc-nom')).toHaveTextContent('À vérifier : 9 valeurs supposées par le calcul')
     // R41-17 — deux phrases servies identiques (autre cible) : UNE ligne « × 2 », jamais deux fois le même texte.
-    const uniques = [...new Set(DIVERS_41.map(([message]) => message))]
-    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(uniques)
-    expect(uniques).toHaveLength(7)
+    // R41-24 — les phrases se rangent sous LE premier écran exact qui les corrige (un seul chemin par correction) ;
+    // l'onglet Production nu est l'écran même : ces phrases-là n'ont pas de lien, et viennent en dernier.
+    const [t, c, o, l, a, te, al] = [...new Set(DIVERS_41.map(([message]) => message))]
+    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual([t, c, o, a, te, l, al])
     expect(within(groupe[0]).getAllByTestId('cal-avant-servi').filter((n) => n.parentElement.textContent.endsWith(' × 2'))).toHaveLength(2)
-    const noms = within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => a.getAttribute('aria-label'))
-    expect(new Set(noms).size).toBe(9)
-    expect(within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
-      .toEqual(uniques.flatMap((u) => DIVERS_41.filter(([message]) => message === u)).map(([, onglet]) => `Renseigner → ${onglet === 'reglages' ? '/calepinage/reglages' : `/calepinage/5?onglet=${onglet}`}`))
+    const liens = within(groupe[0]).getAllByTestId('cal-avant-renseigner')
+    expect(liens.map((x) => `${x.textContent} → ${x.getAttribute('href')}`)).toEqual([
+      'Ouvrir Fiches équipements → /calepinage/5?onglet=fiches',
+      'Ouvrir Matériel électrique → /calepinage/5?onglet=materiel-electrique',
+      'Ouvrir Réglages de la société → /calepinage/reglages'])
+    expect(new Set(liens.map((x) => x.getAttribute('aria-label'))).size).toBe(3)
+    expect(liens[0]).toHaveAttribute('aria-label', `Ouvrir Fiches équipements : ${t} ; ${c}`)
   })
 
   // R41-17 — au rejeu, le bloc déplié répétait un même texte et onze liens portaient le même libellé : chaque
@@ -925,10 +929,13 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     const phrases = within(ligne).getAllByTestId('cal-avant-servi').map((n) => n.textContent.trim())
     expect(phrases).toHaveLength(7)
     expect(new Set(phrases).size).toBe(7)
+    // R41-24 — l'onglet Production nu (l'écran même) n'est pas un lien : 6 écrans exacts, 6 liens, noms visibles distincts.
     const liens = within(ligne).getAllByRole('link')
-    expect(liens).toHaveLength(7)
+    expect(liens).toHaveLength(6)
     const noms = liens.map((a) => a.getAttribute('aria-label') || a.textContent.trim())
-    expect(new Set(noms).size).toBe(7)
+    expect(new Set(noms).size).toBe(6)
+    expect(new Set(liens.map((a) => a.textContent.trim())).size).toBe(6)
+    expect(liens.map((a) => a.getAttribute('href'))).not.toContain('/calepinage/5?onglet=production')
     expect(noms.join(' ')).not.toMatch(/tension_module|longueur_chaine|materiel-electrique|_/)
   })
 
@@ -941,8 +948,62 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     const phrases = within(ligne).getAllByTestId('cal-avant-servi')
     expect(phrases).toHaveLength(2)
     expect(phrases[0].parentElement.textContent.replace(/\s+/g, ' ').trim()).toBe('La météo est au pas de 60 min × 3')
-    const noms = within(ligne).getAllByRole('link').map((a) => a.getAttribute('aria-label') || a.textContent.trim())
-    expect(noms).toHaveLength(4)
-    expect(new Set(noms).size).toBe(4)
+    // R41-24 — une phrase, UN chemin : le premier écran exact (Réglages) ; l'albédo garde son champ exact.
+    const liens = within(ligne).getAllByRole('link')
+    expect(liens.map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual([
+      'Ouvrir Réglages de la société → /calepinage/reglages', 'Ouvrir Production → /calepinage/5?onglet=production&champ=albedo'])
+    expect(new Set(liens.map((a) => a.getAttribute('aria-label'))).size).toBe(2)
+  })
+
+  /* R41-24 (rejeu 4) — les valeurs absentes d'une fiche arrivaient en lignes `divers` vers l'onglet Production : la même
+     phrase sept fois, deux chemins (« Paramètres > Données », « Stock → Catalogue »), six « Renseigner ». Le serveur les
+     sert nommées (`fiche_panneau`, `fiche_onduleur`) ; l'écran en fait UNE ligne par fiche, chaque valeur une fois, et UN
+     lien qui dit où il mène : la fiche du produit au catalogue (`/stock`, seule route du catalogue). */
+  const FICHE = (code, message) => ligne41(code, 'info', message, 'materiel-electrique')
+  const VALEURS_PANNEAU = ['Tension à vide (Voc) du panneau', 'Courant de court-circuit (Isc) du panneau',
+    'Coefficient de la tension à vide (β Voc) du panneau : valeur supposée -0,290 %/°C']
+  const MANQUE_FICHES = () => [
+    { ...ligne41('fiche_panneau', 'a_regler', 'Fiche du panneau incomplète : tension à vide (Voc), courant de court-circuit (Isc)', 'materiel-electrique'), etape: 'electrique' },
+    FICHE('fiche_panneau', VALEURS_PANNEAU[0]), FICHE('fiche_onduleur', 'Tension max MPPT de l’onduleur'),
+    FICHE('fiche_panneau', VALEURS_PANNEAU[1]), FICHE('fiche_panneau', VALEURS_PANNEAU[2]),
+    DIVERS('longueur de dossier (16 modules par chaîne) : repli assumé', 'production'),
+    DIVERS('albédo du site : valeur standard', 'production', 'albedo'),
+  ]
+
+  it('R41-24 : une ligne par fiche, chaque valeur nommée une fois, UN lien « Compléter la fiche … dans le catalogue »', () => {
+    rendreAvant41(MANQUE_FICHES())
+    const bloc = screen.getByTestId('cal-avant-liste')
+    const replie = within(bloc).getAllByTestId('cal-avant-ligne').find((l) => l.getAttribute('data-code') === 'fiche_panneau')
+    expect(within(replie).getByRole('link', { name: 'Compléter la fiche du panneau dans le catalogue' })).toHaveAttribute('href', '/stock')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    const lignes = within(bloc).getAllByTestId('cal-avant-ligne')
+    const de = (code) => lignes.filter((l) => l.getAttribute('data-code') === code)
+    expect(de('fiche_panneau')).toHaveLength(1)
+    expect(de('fiche_onduleur')).toHaveLength(1)
+    const [panneau] = de('fiche_panneau')
+    expect(panneau.querySelector('.cal-resinc-nom')).toHaveTextContent('Fiche du panneau à compléter')
+    expect(within(panneau).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(VALEURS_PANNEAU)
+    expect(within(panneau).getAllByRole('link').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
+      .toEqual(['Compléter la fiche du panneau dans le catalogue → /stock'])
+    expect(within(de('fiche_onduleur')[0]).getAllByRole('link').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
+      .toEqual(['Compléter la fiche de l’onduleur dans le catalogue → /stock'])
+    // Rendu : noms visibles et accessibles tous distincts, aucune phrase deux fois, aucun lien vers l'onglet Production nu.
+    const liens = within(bloc).getAllByRole('link')
+    expect(new Set(liens.map((a) => a.textContent.trim())).size).toBe(liens.length)
+    expect(new Set(liens.map((a) => a.getAttribute('aria-label') || a.textContent.trim())).size).toBe(liens.length)
+    expect(liens.map((a) => a.getAttribute('href'))).not.toContain('/calepinage/5?onglet=production')
+    const servies = within(bloc).getAllByTestId('cal-avant-servi').map((n) => n.textContent)
+    expect(new Set(servies).size).toBe(servies.length)
+    expect(bloc.textContent).not.toMatch(/Paramètres > Données|Stock → Catalogue|fiche_|Renseigner/)
+  })
+
+  it('R41-24 : la fiche incomplète du seul contrôle électrique garde sa phrase et mène au catalogue', () => {
+    rendreAvant41([{ ...ligne41('fiche_onduleur', 'a_regler', 'Fiche de l’onduleur incomplète : tension max MPPT', 'materiel-electrique'), etape: 'electrique' }])
+    const bloc = screen.getByTestId('cal-avant-liste')
+    const [ligne] = within(bloc).getAllByTestId('cal-avant-ligne')
+    expect(ligne.querySelector('.cal-resinc-nom')).toHaveTextContent('Fiche de l’onduleur à compléter')
+    expect(within(ligne).getByRole('link', { name: 'Compléter la fiche de l’onduleur dans le catalogue' })).toHaveAttribute('href', '/stock')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    expect(within(ligne).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(['Fiche de l’onduleur incomplète : tension max MPPT'])
   })
 })

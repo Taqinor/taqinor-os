@@ -42,25 +42,24 @@ const nombreDe = (m) => (Number(m?.nombre) > 1 ? Number(m.nombre) : 1)
 
 /* Lot 41 — ACAL1623 sert une ligne `divers` par phrase différente, et T4-B4-007 leur donne un titre générique : neuf
    lignes « À vérifier : une valeur supposée par le calcul ». Elles deviennent UNE ligne qui dit combien (somme des
-   `nombre` servis) ; dépliée, elle liste chaque phrase servie avec sa destination. Aucune phrase n'est retirée. */
-function regrouperLesSupposees(manque) {
-  const divers = manque.filter(({ m }) => m.code === 'divers')
-  if (divers.length < 2) return manque
+   `nombre` servis) ; dépliée, elle liste chaque phrase servie avec sa destination. Aucune phrase n'est retirée.
+   R41-24 — même réunion pour les valeurs d'une fiche (`fiche_panneau`, `fiche_onduleur`), dès la première ligne. */
+function regrouper(manque, code, minimum = 2) {
+  const tous = manque.filter(({ m }) => m.code === code)
+  if (tous.length < minimum) return manque
   return manque.flatMap((e) => {
-    if (e.m.code !== 'divers') return [e]
-    return e === divers[0] ? [{ ...e, membres: divers.map((d) => d.m) }] : []
+    if (e.m.code !== code) return [e]
+    return e === tous[0] ? [{ ...e, membres: tous.map((d) => d.m) }] : []
   })
 }
 
-/* R41-17 — le nom accessible d'un lien dit où il mène : l'écran cible (table des onglets, ou « Réglages de la société »)
-   puis la phrase servie de CETTE valeur ; jamais le nom d'un champ technique. Le texte visible reste le mot du bouton. */
-function nomDuLien(libelle, m) {
-  const onglet = m?.cible?.onglet
-  const ou = onglet === 'reglages' ? 'Réglages de la société' : ongletParCle(onglet)?.libelle
-  return [libelle, ou, m?.message].filter(Boolean).join(' : ')
-}
+/* R41-24 (rejeu 4) — les valeurs absentes d'une fiche se corrigent sur la fiche du produit, au catalogue : `/stock`
+   (stock/module.config.jsx, seule route du catalogue — aucune `/stock/produits/:id`, cf. FichesIncompletes.jsx), où
+   ProduitForm porte chaque valeur. UN lien par fiche, qui dit où il mène ; jamais « Paramètres > Données ». */
+const FICHES = { fiche_panneau: 'du panneau', fiche_onduleur: 'de l’onduleur' }
+const CATALOGUE = '/stock'
 
-/* Phrases servies identiques : UNE ligne, la somme des `nombre` ; chaque cible garde son lien. */
+/* Phrases servies identiques : UNE ligne, la somme des `nombre`. */
 function regrouperLesPhrases(membres) {
   const parPhrase = new Map()
   for (const x of membres) {
@@ -73,15 +72,83 @@ function regrouperLesPhrases(membres) {
   return [...parPhrase.values()]
 }
 
+/* R41-24 — la destination EXACTE d'une supposition : jamais l'onglet Production nu (l'écran même, où le lien ne
+   mène nulle part de visible) ; `null` sinon. */
+function exacte(calepinageId, x) {
+  const vers = destination(calepinageId, x)
+  if (!vers.to || (x?.cible?.onglet === 'production' && !x?.cible?.champ)) return null
+  return vers
+}
+
+const lieuDe = (x) => (x?.cible?.onglet === 'reglages' ? 'Réglages de la société' : ongletParCle(x?.cible?.onglet)?.libelle)
+  || 'l’écran à compléter'
+
+/* R41-17 / R41-24 — chaque phrase (une fois) sous LE premier écran exact qui la corrige ; UN lien par écran, au texte
+   visible qui dit où il mène (« Ouvrir <écran> », numéroté s'il revient) et au nom accessible qui ajoute ses phrases.
+   Les phrases sans écran exact viennent en dernier, sans lien. */
+function rangerParEcran(calepinageId, membres) {
+  const ecrans = new Map()
+  const sans = { to: null, phrases: [] }
+  for (const g of regrouperLesPhrases(membres)) {
+    const x = g.cibles.find((c) => exacte(calepinageId, c))
+    if (!x) {
+      sans.phrases.push(g)
+      continue
+    }
+    const vers = exacte(calepinageId, x)
+    const e = ecrans.get(vers.to) ?? { ...vers, lieu: lieuDe(x), phrases: [] }
+    e.phrases.push(g)
+    ecrans.set(vers.to, e)
+  }
+  const vus = new Map()
+  const liste = [...ecrans.values()].map((e) => {
+    const base = `Ouvrir ${e.lieu}`
+    const k = (vus.get(base) ?? 0) + 1
+    vus.set(base, k)
+    const libelle = k > 1 ? `${base} (${k})` : base
+    return { ...e, libelle, nom: `${libelle} : ${e.phrases.map((g) => g.message).join(' ; ')}` }
+  })
+  return sans.phrases.length ? [...liste, sans] : liste
+}
+
+const lienEcran = (e) => (
+  <Link key={e.to} to={e.to} state={e.state} className="cal-resinc-bouton" data-testid="cal-avant-renseigner"
+    aria-label={e.nom}>
+    {e.libelle}
+  </Link>
+)
+
+/* R41-24 — une fiche : UNE ligne, chaque valeur absente nommée une fois (les lignes du calcul ; à défaut, la phrase du
+   contrôle électrique), UN lien vers le catalogue. */
+function LigneFiche({ rang, m, membres, deplie }) {
+  const de = FICHES[m.code]
+  const calcul = membres.filter((x) => x.etape !== 'electrique')
+  const valeurs = [...new Set((calcul.length ? calcul : membres).map((x) => x.message).filter(Boolean))]
+  const n = calcul.length ? valeurs.length : 0
+  return (
+    <li className="cal-resinc-ligne" data-testid="cal-avant-ligne" data-code={m.code}>
+      <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
+      <span className="cal-resinc-texte">
+        <span className="cal-resinc-nom" title={valeurs.join(' ; ') || undefined}>{`Fiche ${de} à compléter`}</span>
+        <span className="cal-resinc-raison">
+          {n > 0 ? `${n} ${n > 1 ? 'valeurs manquent' : 'valeur manque'} sur sa fiche technique : le calcul ${n > 1 ? 'les' : 'la'} suppose ou s’arrête.`
+            : 'Des valeurs manquent sur sa fiche technique : le calcul les suppose ou s’arrête.'}
+        </span>
+        {deplie && valeurs.map((v) => <span key={v} className="cal-resinc-raison" data-testid="cal-avant-servi">{v}</span>)}
+      </span>
+      <Link to={CATALOGUE} className="cal-resinc-bouton" data-testid="cal-avant-renseigner">
+        {`Compléter la fiche ${de} dans le catalogue`}
+      </Link>
+    </li>
+  )
+}
+
 function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
+  if (membres && FICHES[m.code]) return <LigneFiche rang={rang} m={m} membres={membres} deplie={deplie} />
   const { titre, ligne, technique } = manqueClair(membres
     ? { code: m.code, nombre: membres.reduce((s, x) => s + nombreDe(x), 0) } : m)
   const vers = destination(calepinageId, m)
-  const lien = (cible) => (
-    <Link to={cible.to} state={cible.state} className="cal-resinc-bouton" data-testid="cal-avant-renseigner">
-      {cible.libelle}
-    </Link>
-  )
+  const ecrans = membres ? rangerParEcran(calepinageId, membres) : []
   return (
     <li className="cal-resinc-ligne" data-testid="cal-avant-ligne" data-code={m.code}>
       <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
@@ -89,29 +156,27 @@ function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
         <span className="cal-resinc-nom" title={technique || undefined}>{titre}</span>
         {ligne && <span className="cal-resinc-raison">{ligne}</span>}
         {technique && deplie && <span className="cal-resinc-raison" data-testid="cal-avant-servi">{technique}</span>}
-        {membres && deplie && regrouperLesPhrases(membres).map((g) => (
-          // Une phrase servie, UNE ligne (« × n » quand le serveur en envoie plusieurs identiques) ; un lien par cible.
-          <span key={g.message} className="flex items-center gap-3">
+        {membres && deplie && ecrans.map((e) => (
+          // Les phrases d'un même écran (« × n » quand le serveur en envoie plusieurs identiques), puis SON lien.
+          <span key={e.to ?? 'sans-ecran'} className="flex items-center gap-3">
             <span className="cal-resinc-texte">
-              <span className="cal-resinc-raison">
-                <span data-testid="cal-avant-servi">{g.message}</span>
-                {g.nombre > 1 && ` × ${g.nombre}`}
-              </span>
+              {e.phrases.map((g) => (
+                <span key={g.message} className="cal-resinc-raison">
+                  <span data-testid="cal-avant-servi">{g.message}</span>
+                  {g.nombre > 1 && ` × ${g.nombre}`}
+                </span>
+              ))}
             </span>
-            {g.cibles.map((x, j) => {
-              const cible = destination(calepinageId, x)
-              if (!cible.to) return null
-              return (
-                <Link key={`${x.cible?.onglet}-${x.cible?.champ}-${j}`} to={cible.to} state={cible.state}
-                  className="cal-resinc-bouton" data-testid="cal-avant-renseigner" aria-label={nomDuLien(cible.libelle, x)}>
-                  {cible.libelle}
-                </Link>
-              )
-            })}
+            {e.to && lienEcran(e)}
           </span>
         ))}
       </span>
-      {!(membres && deplie) && lien(vers)}
+      {!membres && (
+        <Link to={vers.to} state={vers.state} className="cal-resinc-bouton" data-testid="cal-avant-renseigner">
+          {vers.libelle}
+        </Link>
+      )}
+      {membres && !deplie && ecrans[0]?.to && lienEcran(ecrans[0])}
     </li>
   )
 }
@@ -121,10 +186,11 @@ export default function ResultatAvantSimulation({
 }) {
   const [deplie, setDeplie] = useState(false)
   const perime = data?.simulation_perimee === true
-  const manque = regrouperLesSupposees((parcours?.manque ?? [])
+  const trie = (parcours?.manque ?? [])
     .filter((m) => !DOUBLON_DU_BOUTON.includes(m?.code))
     .map((m, i) => ({ m, i }))
-    .sort((a, b) => (RANG[a.m.gravite] ?? 2) - (RANG[b.m.gravite] ?? 2) || a.i - b.i))
+    .sort((a, b) => (RANG[a.m.gravite] ?? 2) - (RANG[b.m.gravite] ?? 2) || a.i - b.i)
+  const manque = Object.keys(FICHES).reduce((liste, code) => regrouper(liste, code, 1), regrouper(trie, 'divers'))
   const vues = deplie ? manque : manque.slice(0, VISIBLES)
   const autres = manque.length - VISIBLES
   // « Voir les valeurs » n'existe que s'il cache quelque chose : des lignes, un groupe, ou la phrase servie d'une ligne.

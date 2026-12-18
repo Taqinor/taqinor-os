@@ -891,3 +891,32 @@
     left: 12px !important; right: 12px !important; transform: none !important; max-width: none !important; text-align: center;
   }
 }
+
+/* R41-25 (rejeu du lot 41) — téléphone 390 × 664 : le titre du projet n'a que ~127 px entre le retour et Guidé | Expert ;
+   la règle du bureau (50-coque-atelier.css : une ligne, « … ») coupait le nom. Il passe à la ligne, entier (la maquette
+   Téléphone ne dessine pas ce bandeau ; le bandeau est déjà en hauteur automatique, H7). */
+@media (max-width: 639px) {
+  .cal-coque .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+}
+
+/* R41-26 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours (la maquette Téléphone ne dessine pas ces boutons) :
+   - la consigne (#rp9-status) était coupée en « … » par la ligne unique de 58-telephone.css (ACAL1982, petits écrans) :
+     pendant le tracé elle passe à la ligne, entière (deux lignes mesurées à 390 px ; « Jeu de réglages » cède, ACAL1808) ;
+   - « Terminer le tracé » / « Annuler le dernier point » flottaient SUR la carte : un coin touché tombait sur un bouton.
+     Dès qu'un des deux est montré, ils prennent une bande opaque pleine largeur posée sur le tiroir (la carte touchable
+     s'arrête au-dessus) et la barre d'outils remonte au-dessus de la bande. Le plan de pose (ACAL1808, z-index) ne change pas. */
+@media (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    white-space: normal; overflow: visible;
+  }
+  .cal-coque.cal-coque[data-sans-toit='1'] .cal-coque-statut #rp9-status {
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  }
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    left: 0; right: 0; bottom: var(--cal-tiroir); width: auto; max-width: none; transform: none; translate: none;
+    padding: 8px 12px; background: var(--cal-surface); border-top: 1px solid var(--cal-filet-fort);
+  }
+  .cal-coque[data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-sur-carte .cal-barre-outils-carte {
+    bottom: calc(8px + 44px + 8px + 1px + 12px);
+  }
+}
