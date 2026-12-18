@@ -1144,3 +1144,12 @@ test('R42-8 : téléphone, la bande du tracé tient l’écran après minificati
   assert.equal(px(boutons['min-height']), 44)
   assert.equal(boutons['min-width'], undefined) // la largeur du texte entier (nowrap) reste le minimum du bouton
 })
+
+// R42-9 — 390 × 664, tracé fermé : « Calcul prêt… » coupé (363 px de texte dans 308). À l'étape Toit, la note passe sur deux
+// lignes au plus (jamais coupée en plein mot ni tronquée) ; ACAL1982 (étape Panneaux, une ligne tronquée) reste intacte.
+test('R42-9 : téléphone, étape Toit, la note d’état passe sur deux lignes au plus', () => {
+  const pastille = auTelephone(".cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape='toit'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut")
+  assert.equal(pastille['white-space'], 'normal')
+  const texte = auTelephone(".cal-coque.cal-coque[data-etape='toit'] .cal-coque-statut #rp9-status")
+  assert.deepEqual([texte['white-space'], texte['text-overflow'], texte['-webkit-line-clamp'], texte.display], ['normal', 'clip', '2', '-webkit-box'])
+})
