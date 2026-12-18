@@ -465,3 +465,21 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         self.assertFalse(mod.doit_marquer({}))
         self.assertFalse(mod.doit_marquer(None))
         self.assertFalse(mod.doit_marquer({'kwc': 5, mod.DRAPEAU: True}))
+
+    def test_migration_0164_ne_marque_que_les_non_brouillons(self):
+        """ACAL1217 — « drapeau de rendu posé par migration sur les non-brouillons » : la migration
+        écarte les brouillons jamais envoyés, et n'écrit que le drapeau sur une étude non vide."""
+        import importlib
+        from unittest import mock
+        mod = importlib.import_module('apps.ventes.migrations.0164_acal1217_pdf_historique_lot10')
+        Devis, apps = mock.MagicMock(), mock.MagicMock()
+        apps.get_model.return_value = Devis
+        non_brouillons = Devis.objects.exclude.return_value
+        chaine = non_brouillons.exclude.return_value.only.return_value.order_by.return_value
+        chaine.iterator.return_value = [mock.Mock(pk=7, etude_params={'kwc': 5}),
+                                        mock.Mock(pk=8, etude_params={})]
+        mod.marquer(apps, mock.MagicMock())
+        Devis.objects.exclude.assert_called_once_with(statut='brouillon', date_envoi__isnull=True)
+        Devis.objects.filter.assert_called_once_with(pk=7)
+        Devis.objects.filter.return_value.update.assert_called_once_with(
+            etude_params={'kwc': 5, mod.DRAPEAU: True})
