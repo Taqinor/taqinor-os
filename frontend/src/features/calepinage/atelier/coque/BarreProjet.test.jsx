@@ -100,8 +100,8 @@ describe('BarreProjet — D4 : le bouton du haut pendant la création du devis',
     expect(screen.getByTestId('cal-generer-devis-haut')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByTestId('cal-devis-attente-simulation-haut'))
       .toHaveTextContent('La simulation de la pose est en cours… le devis sera créé à sa fin')
-    // R41-12 — la phrase touche le bouton qu'elle explique (plus d'espace extensible entre eux).
-    expect(screen.getByTestId('cal-generer-devis-haut').previousElementSibling)
+    // R41-12 / ACAL2099 — la phrase se lit juste avant le segmenté (qui touche l'emplacement du bouton) : elle ne pousse pas le segmenté.
+    expect(screen.getByRole('group', { name: 'Mode' }).previousElementSibling)
       .toBe(screen.getByTestId('cal-devis-attente-simulation-haut'))
   })
 
@@ -312,6 +312,27 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(resync.className).toMatch(/underline/)
     fireEvent.click(resync)
     expect(onDevis).toHaveBeenCalledTimes(1)
+  })
+
+  /* ACAL2099 — Main.dc.html (l. 106-115) : le segmenté Guidé / Expert est suivi du SEUL bouton « Générer le devis » ; son bord gauche
+     (≈ 1125 à 1440 px) ne dépend donc que de la largeur de ce bouton. Tout ce qui varie (devis à jour, phrase d'attente) se pose AVANT
+     le segmenté, et le dernier emplacement réserve la largeur du bouton par défaut, quel que soit l'état du devis. */
+  it('ACAL2099 : le segmenté n’est suivi que d’UN élément de la largeur du bouton, devis à jour ou non', async () => {
+    const apres = (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1)
+    const { unmount } = await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Générer le devis' })
+    let segmente = screen.getByRole('group', { name: 'Mode' })
+    expect(apres(segmente)).toHaveLength(1)
+    expect(apres(segmente)[0]).toBe(screen.getByTestId('cal-generer-devis-haut'))
+    unmount()
+    await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+    segmente = screen.getByRole('group', { name: 'Mode' })
+    const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+    expect(bloc.compareDocumentPosition(segmente) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(apres(segmente)).toHaveLength(1)
+    const reserve = apres(segmente)[0]
+    expect(reserve.className).toMatch(/cal-bouton-devis-reserve/)
+    expect(reserve).toHaveTextContent('Générer le devis')
+    expect(reserve).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('pas à jour : le bouton d’avant', async () => {

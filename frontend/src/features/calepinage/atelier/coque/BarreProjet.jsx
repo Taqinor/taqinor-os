@@ -112,11 +112,10 @@ export default function BarreProjet({
           onChange={(e) => onExpert(e.target.checked)} />
         Mode expert
       </label>
-      <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'}
-        onChange={(v) => onExpert(v === 'expert')} />
-      {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient
-          de CE bouton (le bas se tait alors). R41-12 — posée JUSTE AVANT le bouton cliqué (elle était à ~486 px, contre
-          l'espace libre) ; c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre du projet. */}
+      {/* ACAL2099 — ce qui VARIE (phrase d'attente, état « devis à jour ») se pose AVANT le segmenté ; il n'est suivi que d'UN élément : le bouton, ou (devis à jour)
+          son double invisible de la largeur du bouton par défaut : son bord gauche reste à la place de la maquette (Main.dc.html), quel que soit le devis.
+          R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient de CE
+          bouton (le bas se tait alors). R41-12 — c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre. */}
       {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut">
           {PHRASE_ATTENTE_SIMULATION}
@@ -124,15 +123,20 @@ export default function BarreProjet({
       )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
-      {onDevis && peutDevis && devisAJour && !occupe ? (
+      {onDevis && peutDevis && devisAJour && !occupe && (
         // R41-23 — le même rendu que le bas (BoutonDevis::EtatDevisAJour) : les deux bandes disent la même chose.
         <EtatDevisAJour devis={devisAJour} onResynchroniser={cliquer} suffixe="-haut" />
-      ) : onDevis && peutDevis && (
+      )}
+      <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'}
+        onChange={(v) => onExpert(v === 'expert')} />
+      {onDevis && peutDevis && (devisAJour && !occupe ? (
+        <span className="cal-bouton-marine cal-bouton-devis cal-bouton-devis-reserve" aria-hidden="true">Générer le devis</span>
+      ) : (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
           data-testid="cal-generer-devis-haut" disabled={occupe} aria-busy={occupe || undefined}>
           {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>
-      )}
+      ))}
     </header>
   )
 }

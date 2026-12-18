@@ -214,6 +214,10 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 /* « Générer le devis » du bandeau : bleu nuit, 40 px dessinés (maquette), cible de 44 px par débord transparent. */
 .cal-coque .cal-bouton-devis { height: 40px; padding: 0 18px; box-shadow: var(--cal-marine-ombre); white-space: nowrap; }
 .cal-coque .cal-bouton-devis::before { content: ''; position: absolute; inset: -2px 0; }
+/* ACAL2099 — devis à jour : le bouton cède la place à un double invisible « Générer le devis » (même classes, donc même largeur) ;
+   le segmenté Guidé / Expert reste à sa place de la maquette (Main.dc.html : x ≈ 1125 à 1440) quel que soit l'état du devis. */
+.cal-coque .cal-bouton-devis-reserve { display: flex; align-items: center; visibility: hidden; pointer-events: none; box-shadow: none; }
+.cal-coque .cal-bouton-devis-reserve::before { content: none; }
 
 /* ── Corps : rail · centre · panneau ───────────────────────────────────── */
 .cal-coque .cal-coque-corps { flex: 1; display: flex; min-height: 0; }

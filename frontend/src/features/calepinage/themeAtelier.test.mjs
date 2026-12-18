@@ -224,6 +224,15 @@ test('ACAL1828 : la tuile du rail mesure 60 x 64 (maquette ToitSombre) ; 76 avec
   assert.equal(de('.cal-coque .cal-rail-avance').height, '56px')
 })
 
+/* ACAL2099 — après le segmenté : le bouton, ou (devis à jour) un double INVISIBLE du bouton par défaut (visibility hidden, hors clics) ; la largeur ne descend donc jamais sous celle de « Générer le devis ». Mutant : double visible. */
+test('ACAL2099 : le double du bouton du bandeau réserve la largeur du bouton par défaut', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const de = (sel) => Object.assign({}, ...feuille.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
+  assert.equal(de('.cal-coque .cal-bouton-devis-reserve').visibility, 'hidden')
+  assert.equal(de('.cal-coque .cal-bouton-devis-reserve')['pointer-events'], 'none')
+})
+
 /* ACAL1312 / ACAL1835 — Tablette.dc.html : le bouton du pied du panneau flottant fait 56 px, rayon 15, 16 px (bloc 640-1279 px). */
 test('ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html (56 px, rayon 15, 16 px)', () => {
   const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
