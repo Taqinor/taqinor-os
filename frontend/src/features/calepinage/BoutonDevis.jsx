@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import CarteDevisCree from './CarteDevisCree'
@@ -205,6 +205,21 @@ export const DELAI_RELANCE_SIMULATION_MS = 15000
 export const RELANCES_SIMULATION_MAX = 12
 // ACAL2096 — la phrase d'attente (aucune durée) : visible du 409 au 201, près du bouton cliqué (bas ET haut).
 export const PHRASE_ATTENTE_SIMULATION = 'La simulation de la pose est en cours… le devis sera créé à sa fin'
+/* R41-6 — la relance vit HORS de l'instance, par calepinage : l'enregistrement préalable relit le contexte et le portail de
+   l'étape Documents se remonte pendant la requête (ACAL1946), surtout quand « Générer le devis » du HAUT y amène depuis une
+   autre étape. La minuterie armée par l'instance démontée relançait avec SON `enregistrerAvant` (jeton If-Match périmé :
+   « La conception à l'écran n'a pas pu être enregistrée… ») et l'instance remontée ne relançait jamais. La minuterie appelle
+   donc la relance de l'instance MONTÉE (la dernière montée), et rien quand l'atelier est quitté. */
+const relancesSimulation = new Map() // calepinageId → { minuterie, essais }
+const relanceursSimulation = new Map() // calepinageId → [relance de chaque instance montée]
+function etatRelanceSimulation(calepinageId) {
+  if (!relancesSimulation.has(calepinageId)) relancesSimulation.set(calepinageId, { minuterie: null, essais: 0 })
+  return relancesSimulation.get(calepinageId)
+}
+function relanceurMonte(calepinageId) {
+  const pile = relanceursSimulation.get(calepinageId)
+  return pile?.length ? pile[pile.length - 1] : null
+}
 export const SIMULATION_TOUJOURS_EN_COURS = 'La simulation de la pose n’est toujours pas finie : cliquez de nouveau '
   + 'sur « Générer le devis » dans un instant.'
 
@@ -296,9 +311,18 @@ function useIssueRetenue(calepinageId, nom, utilisateurId) {
   return [valeur, poser]
 }
 
-function BoutonDevisCalepinage({
+/* ACAL93 — en LECTURE SEULE, le seul geste offert est « Réviser (nouvelle version) », quand le serveur le dit possible
+   (jamais masqué par rôle ni refusé). Sans agrégat, rien. R41-6 : ce retour anticipé vit ICI, pour que le corps du bouton
+   puisse déclarer après `generer` la relance de son instance (aucun crochet sous un retour anticipé). */
+function BoutonDevisCalepinage(props) {
+  const { detail = null, lectureSeule = false, revisionPossible = false } = props
+  if (!detail || (lectureSeule && !(revisionPossible && detail?.devis?.id))) return null
+  return <BoutonDevisCalepinageRendu {...props} />
+}
+
+function BoutonDevisCalepinageRendu({
   calepinageId, detail = null, parcours = null, lectureSeule = false, onRecharger, onRelire,
-  enregistrerAvant = null, aDesRetouches = null, revisionPossible = false,
+  enregistrerAvant = null, aDesRetouches = null,
   // ACAL311 (rejeu P5.5) — faux tant que la scène de l'atelier n'est pas hydratée :
   // `enregistrerAvant` refuserait (rien n'est écrit avant l'hydratation).
   atelierPret = true,
@@ -393,11 +417,10 @@ function BoutonDevisCalepinage({
   const [retouches, setRetouches] = useState(false)
   const [refusRevision, setRefusRevision] = useState(null) // T4-X7-016 — `{texte, successeur}`
   const gesteEnCours = useRef(false) // ACON46 — garde ré-entrante (voir unSeulGeste)
-  // D-ACAL-276 — la relance automatique de « Générer » pendant la simulation de la pose (arrêtée au démontage).
-  const attenteSimulation = useRef({ minuterie: null, essais: 0 })
+  // D-ACAL-276 — la relance automatique de « Générer » pendant la simulation de la pose. R41-6 : son état est celui du
+  // calepinage (`etatRelanceSimulation`), et elle passe par l'instance montée au moment où elle part (`relanceurMonte`).
   const enregistrerAvantCourant = useRef(enregistrerAvant) // R40-I4b — celui du dernier rendu (jeton If-Match à jour)
   useEffect(() => { enregistrerAvantCourant.current = enregistrerAvant })
-  useEffect(() => () => clearTimeout(attenteSimulation.current.minuterie), [])
   // ACAL2096 — l'attente vit dans le store des issues (lue aussi par le bouton du HAUT) : le réessai ne la remet pas à zéro.
   const attendSimulation = useSyncExternalStore(abonnerIssuesDevis,
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
@@ -417,9 +440,7 @@ function BoutonDevisCalepinage({
   // (CAL17) est chargé par `AtelierPanneaux` et descendu ici en prop. Le
   // charger une seconde fois ferait deux appels pour la même vérité — et deux
   // vérités le jour où l'une des deux serait périmée.
-  // ACAL93 — en LECTURE SEULE, le seul geste offert est « Réviser (nouvelle version) », quand
-  // le serveur le dit possible (jamais masqué par rôle ni refusé).
-  if (!detail || (lectureSeule && !(revisionPossible && detail?.devis?.id))) return null
+  // ACAL93 — le retour anticipé (lecture seule, agrégat absent) est porté par `BoutonDevisCalepinage` (R41-6).
 
   const devisLie = detail.devis ?? null
   // Directeur : le bouton reste (le refus `passe_outre` du serveur ouvre « Passer outre ») ; la phrase « il ne sera pas modifié » lui serait fausse.
@@ -555,8 +576,9 @@ function BoutonDevisCalepinage({
   }
 
   const generer = unSeulGeste(async (corps = {}, { relance = false } = {}) => {
-    const attente = attenteSimulation.current
+    const attente = etatRelanceSimulation(calepinageId)
     clearTimeout(attente.minuterie)
+    attente.minuterie = null
     if (!relance) attente.essais = 0
     if (!(await enregistrerDabord())) { poserAttente(false); return }
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
@@ -573,7 +595,12 @@ function BoutonDevisCalepinage({
       // R40-I4b — la relance enregistre par l'`enregistrerAvant` du DERNIER rendu (`enregistrerAvantCourant`) :
       // celui du clic portait le jeton If-Match d'AVANT l'enregistrement du clic ; la relance répondait 409
       // `document_modifie` sur /layout/ et s'arrêtait en silence (rejeu 40 : 131 s sans devis).
-      attente.minuterie = setTimeout(() => generer(corps, { relance: true }), DELAI_RELANCE_SIMULATION_MS)
+      attente.minuterie = setTimeout(() => {
+        attente.minuterie = null
+        const relancer = relanceurMonte(calepinageId)
+        if (relancer) relancer(corps)
+        else poserAttente(false) // l'atelier est quitté : plus rien n'attend
+      }, DELAI_RELANCE_SIMULATION_MS)
       return
     }
     const nouveau = res?.data?.devis
@@ -615,6 +642,13 @@ function BoutonDevisCalepinage({
     })
     setCreations((n) => n + 1)
   })
+  // R41-6 — la relance de CETTE instance montée (dernier rendu : jeton If-Match à jour), appelée par la minuterie du calepinage.
+  const relancerIci = useEffectEvent((corps) => generer(corps, { relance: true }))
+  useEffect(() => {
+    const relance = (corps) => relancerIci(corps)
+    relanceursSimulation.set(calepinageId, [...(relanceursSimulation.get(calepinageId) ?? []), relance])
+    return () => relanceursSimulation.set(calepinageId, (relanceursSimulation.get(calepinageId) ?? []).filter((r) => r !== relance))
+  }, [calepinageId])
 
   const relireEtRecharger = async () => {
     // On RELIT l'agrégat plutôt que de deviner le nouvel état du devis.

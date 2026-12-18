@@ -30,7 +30,8 @@ import ventesApi from '../../api/ventesApi'
 import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
-  DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS,
+  DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS, PHRASE_ATTENTE_SIMULATION,
+  MESSAGE_ENREGISTREMENT_ECHOUE,
 } from './BoutonDevis'
 import {
   MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire,
@@ -414,6 +415,31 @@ describe('BoutonDevis (CAL38)', () => {
       expect(duClic).toHaveBeenCalledTimes(1) // mutant : la relance du clic ⇒ 2 (jeton périmé, 409 sur /layout/)
       expect(apresEnregistrement).toHaveBeenCalledTimes(1)
       await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0092'))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('R41-6 — portail remonté pendant le 409 (bouton du HAUT) : la relance part de l’instance montée, avec SON enregistrement, et aboutit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      calepinageApi.calepinages.genererDevis
+        .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Simulation en cours.', code: 'simulation_en_cours' } } })
+        .mockResolvedValueOnce({ data: { devis: 94, reference: 'DEV-2612-0094' } })
+      const duClic = vi.fn(async () => true)
+      const apresRemontage = vi.fn(async () => true)
+      const premier = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant: duClic })
+      fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+      await waitFor(() => expect(premier.container).toHaveTextContent('Simulation en cours.'))
+      premier.unmount() // l'enregistrement préalable relit le contexte : le portail de l'étape Documents se remonte
+      const second = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant: apresRemontage })
+      expect(screen.getByTestId('cal-devis-attente-simulation')).toHaveTextContent(PHRASE_ATTENTE_SIMULATION)
+      await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+      expect(duClic).toHaveBeenCalledTimes(1) // mutant (avant R41-6) : l'instance démontée relance avec son jeton périmé
+      expect(apresRemontage).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(second.container).toHaveTextContent('DEV-2612-0094'))
+      expect(second.container).not.toHaveTextContent(MESSAGE_ENREGISTREMENT_ECHOUE)
     } finally {
       vi.useRealTimers()
     }
