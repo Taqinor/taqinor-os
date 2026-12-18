@@ -25,8 +25,8 @@ session : une seule PR à la fois, la sienne) ; la CI n'a donc PAS jugé cette b
   `core/tests/test_electrique_schema.py` entier, 83 verts (ACAL1337). Mutants rejoués par l'orchestrateur de la session : ACAL1968
   (correction retirée ⇒ 5 rouges), ACAL1538 (borne du marché ignorée à `electrique.py` l.1738 puis l.3948 ⇒ rouge chacun ; le mutant de la
   l.1008, chemin des traces de dérogation, reste vert : ce chemin n'est pas celui de la tâche), ACAL1540 (dédoublonnage retiré ⇒ rouge).
-- Tests serveur AVEC base : **non exécutés** (voir « État de la base locale » en fin de fichier). Concerne le test ajouté d'ACAL895 et
-  tous les tests Python existants cités comme « test nommé » (lus, réputés verts sur `main`).
+- Tests serveur AVEC base : **exécutés après coup** sur une base locale, 18 fichiers de test cités dans ce rapport, 584 tests, tous verts
+  (voir « État de la base locale » en fin de fichier). Le test ajouté d'ACAL895 en fait partie.
 - Gardes, toutes à 0 sur la branche réunie : flake8 (120), eslint, `check_forme_code`, `check_test_placement`, `check_tests_source_regex`,
   `check_duplicats_litteraux`, `check_test_determinism`, `codemap_fingerprint --check`. Aucun FICHIER_MUR.
 
@@ -258,8 +258,8 @@ Les sections de lane citent les SHA de leur arbre de travail. Sur la branche, le
 
 ## État de la base locale (tests serveur avec base)
 
-Une base Postgres 16 + pgvector a été montée dans le conteneur de la session et la base de test lancée (`manage.py test --keepdb`).
-Au moment d'écrire ce rapport la construction n'était pas finie (526 migrations appliquées sur 2 421 après 40 minutes).
-Les tests serveur AVEC base sont donc **non exécutés** : le test ajouté d'ACAL895
+La construction de la base de test a pris environ deux heures (2 421 migrations). Une fois prête, les 18 fichiers de tests serveur
+cités dans ce rapport ont été lancés ensemble (`manage.py test --keepdb`) : **584 tests, tous verts**. Cela couvre le test ajouté d'ACAL895
 (`test_acal_archivage_actif.py::ExemplesDeBibliothequeTest::test_acal895_ni_les_kpi_ni_l_api_publique_ne_comptent_un_exemple`)
-et les tests Python existants cités comme « test nommé » (ACAL1734, 2070, 858, 864, 1253, 1343, 1923, 820, 821). La CI de la PR de l'orchestrateur les juge.
+et les tests Python existants cités comme « test nommé ». Aucun mutant n'a été rejoué sur ces tests avec base ; aucune CI n'a tourné
+(pas de PR) : la CI de la PR de l'orchestrateur reste le juge.
