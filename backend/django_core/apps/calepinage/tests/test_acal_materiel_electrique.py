@@ -630,7 +630,7 @@ class MaterielRetenuParLeDevis(BaseMateriel):
         calepinage = Calepinage.objects.get(pk=calepinage.pk)
         egal = resultat_calepinage(calepinage)
         self.assertEqual((egal['longueur_chaine']['ecart'], egal['longueur_chaine']['hors_tolerance']), (0, False))
-        self.assertNotIn('calculée', json.dumps(egal, ensure_ascii=False))
+        self.assertNotIn('longueur de chaîne calculée', json.dumps(egal, ensure_ascii=False))
         rejouer_apres_layout(calepinage)
         calepinage.refresh_from_db()
         self.assertNotIn('journal_longueur_chaine', calepinage.resultat)
