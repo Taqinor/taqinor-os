@@ -33,7 +33,8 @@ from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, resultat_calepinage,
 )
 from apps.calepinage.services.ecart_devis import (
-    MENTION_ECART_DEVIS, MOTIFS_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif, cles_ecart_devis,
+    MENTION_ECART_DEVIS, MENTION_ECART_DEVIS_BROUILLON, MOTIFS_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif,
+    cles_ecart_devis,
 )
 from apps.calepinage.services.rapport.production import html_de_section
 from apps.ventes.models import Devis
@@ -90,6 +91,28 @@ class EcartDevisTest(BaseApiCalepinage):
         calepinage.save()
         return calepinage
 
+    def test_acal2092_recu_suit_le_statut_du_devis(self):
+        """ACAL2092 — `recu` : faux pour un brouillon (aucune mention « remis au client », aucune
+        révision proposée), vrai pour un devis envoyé ou accepté (mention d'origine)."""
+        calepinage = self._calepinage()
+        for statut, recu in (('brouillon', False), ('envoye', True), ('accepte', True), ('refuse', False)):
+            with self.subTest(statut=statut):
+                Devis.objects.filter(pk=self.devis.pk).update(statut=statut)
+                ecart = _ecart_devis(calepinage, P50)
+                self.assertIs(ecart['recu'], recu)
+                self.assertEqual(ecart['mention'], MENTION_ECART_DEVIS if recu else MENTION_ECART_DEVIS_BROUILLON)
+
+    def test_acal2092_rapport_brouillon_ne_dit_pas_remis_au_client(self):
+        exemple = copy.deepcopy(CONTRAT['exemple_ecart_devis'])
+        exemple['ecart_devis'].update(recu=False, mention=MENTION_ECART_DEVIS_BROUILLON)
+        for langue, remis in (('fr', 'déjà remise au client'), ('en', 'already given to the client')):
+            with self.subTest(langue=langue):
+                html = html_de_section({'resultat': exemple, 'langue': langue})
+                self.assertIn('production-ecart-devis', html)
+                self.assertNotIn(remis, html)
+                self.assertNotIn('révision', html)
+                self.assertIn('brouillon' if langue == 'fr' else 'still a draft', html)
+
     def test_resultat_publie_ecart_devis(self):
         resultat = resultat_calepinage(self._calepinage(), materiel=MATERIEL)
         self.assertTrue(resultat['simule'])
@@ -99,7 +122,8 @@ class EcartDevisTest(BaseApiCalepinage):
             'production_devis_kwh': float(PRODUCTION_DEVIS),
             'p50_calepinage_kwh': P50,
             'ecart_pct': 50.9,
-            'mention': MENTION_ECART_DEVIS,
+            'recu': False,  # ACAL2092 : le devis de l'essai est brouillon
+            'mention': MENTION_ECART_DEVIS_BROUILLON,
         })
         # Même forme (mêmes clés) que l'échantillon du contrat partagé.
         self.assertEqual(set(resultat['ecart_devis']),

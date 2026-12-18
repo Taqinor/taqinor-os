@@ -496,7 +496,7 @@ class GrandeurUnique(BaseApiCalepinage):
         (``GET resultat/`` : ``ecart_devis``, via ``cles_ecart_devis``) : sur un devis réel, il porte les deux
         chiffres des deux surfaces (celui de la simulation, celui du devis imprimé), leur écart et la mention qui le
         nomme au client ; et aucun autre écart n'est admis."""
-        from apps.calepinage.services.ecart_devis import MENTION_ECART_DEVIS, cles_ecart_devis
+        from apps.calepinage.services.ecart_devis import MENTION_ECART_DEVIS_BROUILLON, cles_ecart_devis
         from apps.ventes.models import Devis
 
         self.assertEqual(len(ECARTS_DECIDES_982), 1)
@@ -519,7 +519,8 @@ class GrandeurUnique(BaseApiCalepinage):
         self.assertEqual(ecart['p50_calepinage_kwh'], float(p50_servi))  # surface « atelier »
         self.assertEqual(ecart['production_devis_kwh'], float(imprimee))  # surface « PDF » du devis
         self.assertNotEqual(ecart['p50_calepinage_kwh'], ecart['production_devis_kwh'])
-        self.assertEqual(ecart['mention'], MENTION_ECART_DEVIS)
+        self.assertEqual(ecart['mention'], MENTION_ECART_DEVIS_BROUILLON)  # ACAL2092 : devis brouillon
+        self.assertIs(ecart['recu'], False)
         self.assertEqual(ecart['devis'], devis.pk)
 
 
