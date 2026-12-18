@@ -953,3 +953,37 @@ class DepartagePanneauDeuxGraphiesTest(SimpleTestCase):
                 _tries, exacts, panneau = _choisir_panneau([jinko, canadian], 710)
                 self.assertEqual(len(exacts), 2)
                 self.assertIs(panneau, canadian)
+
+
+class LeRefusHybrideSansBatterieParleEnMotsDeMetier(SimpleTestCase):
+    """R41-15 — onduleur hybride sans batterie : le message RENDU dit ce qui
+    manque en mots de métier, sans nom de champ ni identifiant à tiret bas."""
+
+    def _message_rendu(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain import composition_imposee as ci
+        from apps.ventes.domain import resolution_catalogue as rc
+        from apps.ventes.domain.taille import AutoDevisError
+        entree = SimpleNamespace(
+            famille=rc.FAMILLE_HYBRIDE, phase=rc.PHASE_MONO,
+            produit=SimpleNamespace(nom='Hybride 5 kW'))
+        resolution = SimpleNamespace(
+            statut=rc.STATUT_UNIQUE, candidats=[entree], alertes=[])
+        with mock.patch.object(rc, 'resoudre_par_id',
+                               return_value=resolution):
+            with self.assertRaises(AutoDevisError) as ctx:
+                ci._onduleur(
+                    {'onduleur_produit_id': 1}, [], company=None,
+                    famille=rc.FAMILLE_RESEAU, hors_reseau=False,
+                    phase_lead=None, raccordement_vide=False, alertes=[])
+        return str(ctx.exception)
+
+    def test_le_message_dit_la_capacite_de_la_batterie(self):
+        message = self._message_rendu()
+        self.assertIn('Hybride 5 kW', message)
+        self.assertIn('capacité de la batterie', message)
+        self.assertNotIn('batterie_kwh', message)
+        self.assertNotIn('batterie_produit_id', message)
+        self.assertNotRegex(message, r'\b[a-z]+_[a-z_]+\b')
