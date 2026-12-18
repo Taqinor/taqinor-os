@@ -1572,7 +1572,7 @@ def _cible(calepinage, contexte_devis, devis=None):
             'scenario': None, 'batterie': _batterie_de_la_cible(calepinage, cible), 'avertissements': [],
             'source': cible['source'], 'refus': cible['refus'], 'option': cible['option'],
             # Lane E9 — la conception que l'atelier OUVRE (sa version, sa raison) : l'étape Panneaux la compare.
-            'version': cible.get('version'), 'raison': cible.get('raison'),
+            'version': cible.get('version'), 'raison': cible.get('raison'), 'motif_code': cible.get('motif_code'),
             # Relecture E5 B1 — le premier calcul de la conception est en file : l'atelier attend et relit.
             'calcul_en_cours': cible.get('motif_code') == CODE_CONCEPTION_EN_COURS,
             # ACAL1268 — le devis agricole dont la pose reprend les panneaux (``null`` sinon).
