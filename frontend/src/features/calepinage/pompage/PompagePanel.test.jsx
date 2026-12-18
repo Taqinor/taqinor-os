@@ -662,6 +662,16 @@ describe('ACAL820 — appoint réseau ou groupe sur le bus DC du variateur', () 
   })
 })
 
+describe('ACAL821 — les boutons de la liste de pompes se touchent au doigt', () => {
+  it('ACAL821 — « Ajouter une pompe », « Retirer », « Ensemble », « À tour de rôle » : hauteur minimale 44 px', () => {
+    rendre()
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une pompe' }))
+    for (const nom of ['Ajouter une pompe', 'Retirer', 'Ensemble', 'À tour de rôle']) {
+      expect(screen.getByRole('button', { name: nom })).toHaveClass('min-h-[44px]')
+    }
+  })
+})
+
 describe('AGR125 — la HMT calculée comme au devis (pertes singulières, pression)', () => {
   it('les champs sont vides par défaut et en step="any"', () => {
     rendre()
