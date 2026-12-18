@@ -106,6 +106,22 @@ describe('T4-X1-003 — un PDF « Devis Final » qui n’arrive pas est suivi pu
     erreur.mockRestore()
   })
 
+  // ACAL1236 — « et s'arrête » : après le toast de vérification, plus aucun
+  // sondage ni aucun second toast (ni « toujours pas prêt après 5 minutes »).
+  it('ACAL1236 — un serveur qui ne répond jamais : après le 5e manqué, le sondage s’arrête (5 appels, un seul toast)', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    let appel = 0
+    await lancer(() => { appel += 1; return new Promise(() => {}) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(6 * 60 * 1000) })
+    expect(appel).toBe(5)
+    expect(erreur).toHaveBeenCalledTimes(1)
+    expect(erreur.mock.calls[0][0]).toBe('DEV-7 : la vérification du PDF a échoué — le PDF est peut-être prêt.')
+    await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60 * 1000) })
+    expect(appel).toBe(5)
+    expect(erreur).toHaveBeenCalledTimes(1)
+    erreur.mockRestore()
+  })
+
   // ACAL1236 — un 502 puis « prêt » : le PDF est téléchargé, aucun toast d'échec.
   it('ACAL1236 — un 502 puis l’état « prêt » : le PDF est téléchargé, le suivi se referme', async () => {
     const erreur = vi.spyOn(toast, 'error')

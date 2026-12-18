@@ -326,6 +326,59 @@ describe('T4-V2-002 — l’édition complète d’un devis agricole rouvre l’
     await waitFor(() => expect(document.getElementById('gen-distance')?.value).toBe('25'), { timeout: 5000 })
     expect(document.getElementById('gen-hmt').value).toBe('75')
   })
+
+  // ACAL1260 — persistance : les phases de plaque et les heures de pompage
+  // ACTUELLES enregistrées sur le devis se rouvrent telles quelles, même quand
+  // le lead en porte d'autres (380 V ⇒ « tri », 8 h).
+  it('ACAL1260 — phases de plaque et heures actuelles ENREGISTRÉES se rouvrent et priment sur le lead', async () => {
+    const entreesLead = [
+      ...LEAD_POMPAGE.entrees_pompage.entrees,
+      { colonne: 'mode_pompe', valeur: 'existante', provenance: 'client', date: '2026-11-20' },
+      { colonne: 'pompe_actuelle_tension_v', valeur: 380, provenance: 'client', date: '2026-11-20' },
+      { colonne: 'pompe_actuelle_debit_m3h', valeur: 12, provenance: 'client', date: '2026-11-20' },
+      { colonne: 'pompage_heures_jour', valeur: 8, provenance: 'client', date: '2026-11-20' },
+    ]
+    crmApi.getLead.mockResolvedValue({ data: { ...LEAD_POMPAGE,
+      entrees_pompage: { ...LEAD_POMPAGE.entrees_pompage, entrees: entreesLead } } })
+    ventesApi.getDevisById.mockResolvedValue(devisAutoAgricole({
+      mode_pompe: 'existante',
+      plaque: { phases: 'mono', tension_v: 230 },
+      besoin: { mode: 'pompe_actuelle', debit_actuel_m3h: 10, heures_actuelles_jour: 6 },
+    }))
+    renderEdition()
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(LEAD_POMPAGE.id))
+    // Le lead est appliqué (HMT vide sur le devis ⇒ celle du lead)…
+    await waitFor(() => expect(document.getElementById('gen-hmt')?.value).toBe('60'), { timeout: 5000 })
+    // … mais les valeurs enregistrées priment.
+    await waitFor(() => expect(document.getElementById('gen-plaque-phases')?.value).toBe('mono'))
+    expect(document.getElementById('gen-besoin-heures-actuelles').value).toBe('6')
+    expect(document.getElementById('gen-besoin-debit-actuel').value).toBe('10')
+  })
+
+  // ACAL1263 — persistance : un devis agricole ENREGISTRÉ avec ses lignes de
+  // pompage se rouvre sans qu'aucun modèle résidentiel ne s'y ajoute.
+  it('ACAL1263 — rouvrir un devis agricole enregistré : ses lignes de pompage, aucune ligne onduleur, batterie ni Smart Meter', async () => {
+    crmApi.getLead.mockResolvedValue({ data: LEAD_POMPAGE })
+    const auto = devisAutoAgricole()
+    ventesApi.getDevisById.mockResolvedValue({ data: { ...auto.data, lignes: [
+      { id: 1, produit: null, designation: 'Pompe immergée 5,5 kW', quantite: '1',
+        prix_unitaire: '14000.00', taux_tva: '20.00', ordre: 0, type_ligne: 'produit', optionnelle: false },
+      { id: 2, produit: null, designation: 'Variateur de pompage', quantite: '1',
+        prix_unitaire: '6000.00', taux_tva: '20.00', ordre: 1, type_ligne: 'produit', optionnelle: false },
+      { id: 3, produit: PANNEAU.id, designation: PANNEAU.nom, quantite: '12',
+        prix_unitaire: '1200.00', taux_tva: '10.00', ordre: 2, type_ligne: 'produit', optionnelle: false },
+    ] } })
+    renderEdition()
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(LEAD_POMPAGE.id))
+    await waitFor(() => expect(screen.queryAllByDisplayValue('Pompe immergée 5,5 kW')).toHaveLength(1), { timeout: 5000 })
+    await waitFor(() => expect(document.getElementById('gen-hmt')?.value).toBe('60'), { timeout: 5000 })
+    // (le sélecteur de scénario affiche « Sans batterie » : ce n’est pas une ligne)
+    expect(screen.queryAllByDisplayValue(/Onduleur|Batterie|Smart Meter/i)
+      .filter(e => e.tagName !== 'SELECT').map(e => e.value)).toEqual([])
+    expect(screen.queryAllByText(/Onduleur réseau|Onduleur hybride|Smart Meter/i)
+      .filter(e => e.tagName !== 'OPTION')).toHaveLength(0)
+    expect(screen.queryAllByDisplayValue('Variateur de pompage')).toHaveLength(1)
+  })
 })
 
 // ── AGR421 (D-AGR-9) — bandeau « devis agricole sur un lead non agricole » ──

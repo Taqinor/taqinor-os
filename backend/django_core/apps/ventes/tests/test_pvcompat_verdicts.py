@@ -1050,6 +1050,44 @@ class MesureVerdictsDemarrageTest(SimpleTestCase):
             self.assertNotIn(str(produit.prix_vente), texte)
 
 
+class CommandeMesureVerdictsDemarrageTest(TestCase):
+    """ACAL2084 — la COMMANDE : le catalogue de LA société demandée, la liste des couples qui
+    changent avec l'ancien et le nouveau verdict, aucune écriture."""
+
+    def _lancer(self, valeur):
+        from io import StringIO
+
+        from django.core.management import call_command
+        sortie = StringIO()
+        call_command('mesurer_verdicts_demarrage', company=valeur, stdout=sortie)
+        return sortie.getvalue()
+
+    def test_la_commande_liste_les_couples_de_la_societe_demandee_sans_ecrire(self):
+        from authentication.models import Company
+        from django.core.management.base import CommandError
+
+        from apps.stock.models import Produit
+        nous = Company.objects.create(nom='Mesure Co', slug='mesure-co')
+        autre = Company.objects.create(nom='Autre Co', slug='autre-co')
+        panneaux, onduleurs = MesureVerdictsDemarrageTest()._jeu()
+        etranger = _onduleur(34, 'Onduleur etranger', ond_v_demarrage_v=Decimal('90.0'),
+                             **MesureVerdictsDemarrageTest.FICHE)
+        catalogues = {nous.pk: panneaux + onduleurs, autre.pk: panneaux + [etranger]}
+        with mock.patch('apps.ventes.services.catalogue_de_la_societe',
+                        side_effect=lambda societe: catalogues[societe.pk]) as lu:
+            texte = self._lancer('mesure-co')
+            self.assertEqual(self._lancer(str(nous.pk)), texte)  # slug ou identifiant
+        self.assertEqual([appel.args[0] for appel in lu.call_args_list], [nous, nous])
+        self.assertIn('1 panneau(x) × 2 onduleur(s) = 2 couple(s)', texte)
+        self.assertIn('Onduleur declare : %s -> ' % cp.STATUT_INCOMPATIBLE, texte)
+        self.assertIn('Onduleur muet : ', texte)
+        self.assertIn(' -> %s' % cp.STATUT_INCOMPATIBLE, texte)
+        self.assertNotIn('Onduleur etranger', texte)
+        self.assertEqual(Produit.objects.count(), 0)
+        with self.assertRaises(CommandError):
+            self._lancer('societe-inconnue')
+
+
 class ControleABlancSurLaPoseTest(SimpleTestCase):
     """ACAL2095 — le contrôle à blanc d'une composition imposée juge le couple sur les chaînes
     RÉELLES de la pose quand le calepinage les sert, jamais sur un câblage supposé."""

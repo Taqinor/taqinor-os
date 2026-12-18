@@ -253,6 +253,95 @@ class ResyncParite(TestCase):
         self.assertFalse(DevisActivity.objects.filter(
             devis=repasse, field='regles_calcul').exists())
 
+    def test_acal2054_accepte_et_signe_gardent_leur_niveau(self):
+        """ACAL2054 — « sur un devis SORTI du brouillon (envoyé, accepté, signé)
+        le niveau ne bouge pas » : un ACCEPTÉ et un devis SIGNÉ électroniquement
+        (``DevisSignature``) gardent leur niveau, sans trace au chatter, que ce
+        soit par le relèvement direct ou par la resynchro (refusée). Ni l'un ni
+        l'autre n'a de ``date_envoi`` : seul le statut les protège. Mutant :
+        ``statut == 'envoye'`` dans ``brouillon_a_relever`` ⇒ rouge."""
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+        from apps.ventes.domain.resynchronisation import (
+            SyncLayoutError, _relever_regles_du_brouillon, brouillon_a_relever,
+            resynchroniser_conception)
+        from apps.ventes.models import DevisActivity, DevisSignature
+
+        ancien = REGLES_POSE_REELLE_2111 - 1
+        for cas in ('accepte', 'signe'):
+            with self.subTest(cas=cas):
+                devis = self._devis()
+                Devis.objects.filter(pk=devis.pk).update(
+                    regles_calcul=ancien, statut='accepte')
+                if cas == 'signe':
+                    DevisSignature.objects.create(
+                        company=self.company, devis=devis,
+                        signataire_nom='Signataire test',
+                        consentement_explicite=True, ip_address='10.0.0.1',
+                        signed_at=timezone.now())
+                devis.refresh_from_db()
+                self.assertFalse(brouillon_a_relever(devis))
+                self.assertFalse(_relever_regles_du_brouillon(devis))
+                # La resynchro d'un accepté est refusée (calepinage figé) :
+                # le refus ne relève rien au passage.
+                with self.assertRaises(SyncLayoutError):
+                    resynchroniser_conception(devis, _layout(16), self.user,
+                                              emettre=False)
+                devis.refresh_from_db()
+                self.assertEqual(devis.regles_calcul, ancien)
+                self.assertFalse(DevisActivity.objects.filter(
+                    devis=devis, field='regles_calcul').exists())
+
+    def test_acal2054_voie_sync_layout_releve_aussi_le_brouillon(self):
+        """ACAL2054 — jumeau : ``POST /ventes/devis/{id}/sync-layout/`` (même
+        enveloppe ``resynchroniser_conception``) relève un brouillon resté sous
+        le niveau courant, écrit en base et tracé. Mutant : retirer l'appel au
+        relèvement ⇒ rouge."""
+        from apps.ventes.domain.regles_calcul import (
+            REGLES_COURANTES, REGLES_POSE_REELLE_2111)
+        from apps.ventes.models import DevisActivity
+
+        ancien = REGLES_POSE_REELLE_2111 - 1
+        brouillon = self._devis()
+        Devis.objects.filter(pk=brouillon.pk).update(regles_calcul=ancien)
+        r = self._sync_ventes(brouillon, 16)
+        self.assertEqual(r.status_code, 200, r.data)
+        brouillon.refresh_from_db()
+        self.assertEqual(brouillon.regles_calcul, REGLES_COURANTES)
+        self.assertTrue(DevisActivity.objects.filter(
+            devis=brouillon, field='regles_calcul',
+            old_value=str(ancien), new_value=str(REGLES_COURANTES)).exists())
+
+    def test_acal2054_un_seul_chiffre_passe_au_vert_apres_le_releve(self):
+        """ACAL2054 — « la ligne "Un seul chiffre de production" de "Prêt à
+        envoyer ?" passe au vert » : avant « Resynchroniser le devis », le
+        brouillon de niveau 14 n'est pas vert ; après, le contrôle RÉEL
+        ``controle_un_seul_chiffre`` rend ``ok``. Seul le productible servi du
+        calepinage est doublé (la simulation de la pose, hors sujet ici).
+        Mutant : retirer l'écriture du niveau ⇒ rouge."""
+        from unittest import mock
+
+        from apps.calepinage.services.pret_a_envoyer import (
+            controle_un_seul_chiffre)
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+
+        servi = {'pertes_et_ombrage_inclus': True, 'kwh_kwc_annuel': 1650,
+                 'kwh_kwc_mensuel': [137.5] * 12}
+        brouillon = self._devis()
+        Devis.objects.filter(pk=brouillon.pk).update(
+            regles_calcul=REGLES_POSE_REELLE_2111 - 1)
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi',
+                        return_value=servi):
+            avant = controle_un_seul_chiffre(Calepinage.objects.create(
+                company=self.company, lead_id=brouillon.lead_id,
+                devis=brouillon, titre='ACAL2054', roof_layout=_layout(16),
+                layout_hash=layout_hash(_layout(16))))
+            self.assertNotEqual(avant['etat'], 'ok')
+            self.assertEqual(self._sync_module(brouillon, 16).status_code, 200)
+            apres = controle_un_seul_chiffre(
+                Calepinage.objects.get(devis=brouillon))
+        self.assertEqual((apres['code'], apres['etat']), ('un_seul_chiffre', 'ok'),
+                         apres)
+
     def test_acal1709_brouillon_inchange_passe_au_niveau_courant(self):
         """ACAL1709 (décision du 15/12/2026, « Passer au vert ») — « Resynchroniser le
         devis » sur un BROUILLON resté sous le niveau 15 dont aucune ligne ne change

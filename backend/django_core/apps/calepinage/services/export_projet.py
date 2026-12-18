@@ -838,7 +838,7 @@ def _analyser_projet(document):
     version = document.get('format_version')
     if isinstance(version, bool) or version not in FORMATS_IMPORTABLES:
         raise ImportProjetRefuse(
-            'Fichier de projet refusé : « format_version » vaut %s, une '
+            'Fichier de projet refusé : sa version de format vaut %s, une '
             'version que ce serveur ne sait pas relire (versions lues : %s). '
             'Réexportez le projet depuis une version à jour.'
             % (_json_court(version),

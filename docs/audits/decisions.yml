@@ -7982,6 +7982,17 @@ decisions:
     date: "2026-12-18"
     source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
     taches: [ACAL1286]
+  - id: D-ACAL-292
+    question: "ACAL1260 : quand le lead ne donne que les CV de la pompe actuelle, le générateur agricole écrit-il le kW dans « Plaque : puissance (kW) » ?"
+    options:
+      - cle: champ_vide_kw_derive_affiche
+        texte: "Non : le champ reste vide, le kW tiré des CV s'affiche dessous comme indication (« ≈ 5,5, dérivé des CV »), l'alerte « kW de plaque à relever » reste levée et aucun variateur n'est choisi sur ce chiffre (état du code) ; la ligne d'ACAL1260 est réécrite"
+      - cle: ecrire_le_kw_des_cv
+        texte: "Oui : le champ est rempli à 5,5 avec la provenance « tiré des CV du lead », comme l'écrit la ligne d'ACAL1260 ; le code est repris"
+    reponse: ouverte
+    date: "2026-12-18"
+    source: "couverture du lot 42 (18/12/2026, `docs/audits/l5-calepinage/couverture-lot42.md`) : la clause « Plaque : puissance (kW) vaut 5,5 » d'ACAL1260 n'est pas tenue par le code, et aucune décision ne le fonde (la plus proche, D-AGM-1, fixe le calcul du kW, pas le champ) ; le message du commit d0bfd5193c (ACAL1260, reprise B1) dit : avec les seuls CV du lead, le champ reste vide, le serveur dérive le kW des CV, garde l'alerte « kW de plaque à relever » et ne choisit aucun variateur dessus, l'écran montre le kW dérivé servi ; recommandation : champ_vide_kw_derive_affiche (un kW calculé n'est pas un kW lu sur la plaque)"
+    taches: [ACAL1260]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
