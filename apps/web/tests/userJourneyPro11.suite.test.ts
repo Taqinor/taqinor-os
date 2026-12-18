@@ -7,6 +7,24 @@ import { createRoofTypeSelect } from '../src/lib/roofTypeSelect';
 import { zoomToFitRing } from '../src/lib/roof';
 import { PITCH_VIEW } from '../src/scripts/roofPro11/constants';
 
+// ACAL1620 — sans WebGL la scène ne mémorise jamais le plan de pose (`renderScene` sort avant) : `ctx.layoutPlan` reste nul et
+// aucun module n'existe à ombrer. Pour les cas qui le demandent (`banc.plan`), le banc mémorise le plan que l'optimiseur
+// REND à la scène — les quatre écritures que `scene3d.ts::renderScene` fait en tête d'un rendu de l'optimiseur, rien d'autre.
+const banc = { plan: false };
+vi.mock('../src/scripts/roofPro11/scene3d', async (orig) => {
+  const reel = await orig<typeof import('../src/scripts/roofPro11/scene3d')>();
+  type Scene = ReturnType<typeof reel.createScene3d>;
+  return { ...reel, createScene3d: (ctx: Record<string, unknown>, ...r: unknown[]) => {
+    const scene = (reel.createScene3d as (...x: unknown[]) => Scene)(ctx, ...r);
+    const rendre = scene.renderScene;
+    scene.renderScene = (pack, grid, tiltDeg, family, maxCount, flush, occupe) => {
+      if (banc.plan && !occupe) Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush: !!flush }, layoutOptimalCount: Math.max(0, Math.min(grid.panels.length, Math.round(maxCount))), layoutState: null, layoutSel: null });
+      rendre(pack, grid, tiltDeg, family, maxCount, flush, occupe);
+    };
+    return scene;
+  } };
+});
+
 // ── MapLibre mock : un faux Map qui capture les handlers et n'instancie AUCUN WebGL.
 //    addLayer N'APPELLE PAS onAdd → le calque Three.js ne démarre jamais → sceneRoot reste
 //    null → renderScene s'auto-annule. L'optimiseur + le DOM tournent quand même.
@@ -941,5 +959,57 @@ describe('suite pro-11 — ACAL533 : un clic dans « Objets du site » active le
     expect(document.getElementById('rp9-obs-edit')!.hidden, 'le panneau d’édition s’ouvre').toBe(false);
     expect((document.getElementById('rp9-obs-length') as HTMLInputElement).value, 'c’est bien l’obstacle cliqué (2,0 m)').toBe('2,0');
     expect((document.getElementById('rp9-obs-width') as HTMLInputElement).value).toBe('1,2');
+  }, 300000);
+});
+
+// ACAL1620 — la RÉOUVERTURE jouée par la vraie entrée (`roof-tool-pro11.ts::applyDevisHydration`) : l'UI d'ombrage naît avant
+// le document (« non renseigné »), puis le pan, son obstacle et sa pose arrivent. Sans geste, le panneau doit chiffrer l'accès.
+// Mutant : retirer `shadingUi.refreshHeatmap(); // ACAL1620` après la pose rejouée ⇒ le panneau reste « non renseigné ».
+describe('suite pro-11 — ACAL1620 : rouvert avec un obstacle de 3 × 3 × 8 m, le panneau Accès solaire est chiffré sans geste', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    banc.plan = true;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    banc.plan = false;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1620 — toit plat 10 × 7 m, 6 panneaux, obstacle 3 × 3 × 8 m, aucune ombre tracée : « Accès solaire … % » dès l’ouverture, document inchangé', async () => {
+    const base = await documentToitPlat();
+    const pan = base.zones[0] as Record<string, unknown> & { vertices: [number, number][]; geometry?: { panels: unknown[] } };
+    expect(pan.geometry?.panels.length, 'le banc enregistre bien une pose').toBeGreaterThan(0);
+    const lng = pan.vertices.reduce((s, v) => s + v[0], 0) / pan.vertices.length;
+    const lat = pan.vertices.reduce((s, v) => s + v[1], 0) / pan.vertices.length;
+    pan.obstacles = [{ id: 'obs-1', centerLng: lng, centerLat: lat - 6 / 111320, lengthM: 3, widthM: 3, heightM: 8, type: 'cheminee' }]; // 6 m au sud du centre
+    delete (base as Record<string, unknown>).shadeObstructions; // aucune ombre tracée : seul l'obstacle enregistré ombre
+    // Même boot que `rouvrirSuite`, avec le bloc d'accès solaire de la page (l'UI d'ombrage le cherche à sa naissance).
+    setupDom();
+    fakeMaps.length = 0;
+    vi.resetModules();
+    document.body.append(el('button', 'rp9-shade-add'), el('div', 'rp9-solar-access'));
+    let ouvert: Api | null = null;
+    (await loadTool())({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      hydrate: { devis: { id: 51, geometrie: { roof_layout: copie(base) }, cibleVendue: false } } as never, onApiReady: (a) => { ouvert = a; },
+    });
+    expect(txt('rp9-solar-access'), 'à sa naissance, avant le document, l’UI ne connaît aucune obstruction').toContain('non renseigné');
+    fakeMaps[0].fire('load', {});
+    const api = () => ouvert!;
+    const acces = txt('rp9-solar-access'); // lu AVANT tout délai et tout geste : l'ouverture seule
+    expect(acces).not.toContain('non renseigné');
+    expect(acces).not.toContain('non calculé');
+    const moyenne = Number((acces.match(/moyenne du pan\s*([\d,]+)\s*%/)?.[1] ?? '').replace(',', '.'));
+    expect(moyenne, acces).toBeGreaterThan(0);
+    expect(moyenne, 'un obstacle de 8 m au sud ombre la pose').toBeLessThan(100);
+    await flush();
+    expect(txt('rp9-solar-access'), 'le chiffre tient après les calculs différés').toContain('moyenne du pan');
+    const relu = api().serializeLayout() as Doc & { zones: Array<{ obstacles: unknown[] }> };
+    expect(relu.zones[0].obstacles, 'rien n’est réécrit à l’ouverture').toEqual(pan.obstacles);
   }, 300000);
 });
