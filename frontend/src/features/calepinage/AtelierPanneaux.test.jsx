@@ -642,6 +642,17 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     expect(MAQUETTE_TOIT).toHaveLength(PLAFOND_MAQUETTE.toit)
     expect(sansPendant(MAQUETTE_TOIT, SANS_PENDANT.toit)).toEqual([])
     expect(affiches(SEL).length).toBeLessThanOrEqual(PLAFOND_MAQUETTE.toit)
+    // ACAL1293 (lot 45, rejeu : 37 et 38) — le toit mesuré a DEUX pans sans cotes du toit entier connues : le toit entier se
+    // LIT (pas deux champs vides de plus), chaque contrôle a un nom lu comme la mesure de l'écran (attribut, texte, valeur :
+    // jamais le <label>), et le plafond tient. Le constructeur pose la géométrie du pan (masquée en Guidé) et deux zones.
+    document.body.insertAdjacentHTML('beforeend', '<div style="display:none"><div id="rp9-pan-geometry">'
+      + '<input id="rp9-pan-largeur" value="4"><input id="rp9-pan-longueur" value="12"></div>'
+      + '<ul id="rp9-areas-list"><li data-area-row="area-1"></li><li data-area-row="area-2"></li></ul></div>')
+    await waitFor(() => expect(screen.getByTestId('cal-pan-dimensions')).toBeInTheDocument(), { timeout: 15_000 })
+    const nomEcran = (el) => (el.getAttribute('aria-label') || el.textContent || el.title || el.getAttribute('placeholder')
+      || el.value || '').replace(/\s+/g, ' ').trim()
+    expect(affiches(SEL).filter((el) => !nomEcran(el)).map((el) => el.outerHTML.slice(0, 80))).toEqual([])
+    expect(affiches(SEL).length).toBeLessThanOrEqual(PLAFOND_MAQUETTE.toit)
     // Repliée, pas supprimée : montée (Guidé la cache), et la MÊME saisie (SaisiePente) s'ouvre par « Avancé » en Expert,
     // onglet Pente. En Guidé, la feuille « Avancé » ne monte aucun panneau d'onglet (Rail.jsx, `dansCoque && !expert`).
     const modifier = document.querySelector('.cal-toit-pente-modifier')

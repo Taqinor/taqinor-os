@@ -386,7 +386,9 @@ const ventesApi = {
   // `params` optionnel `{ a, b }` → le diff entre deux instantanés.
   // QJR589 (contrat QJR505) — résoudre la dérive lead → devis : « reprendre
   // les valeurs du lead » ou « garder celles du devis ». Corps vide.
-  reappliquerLeadDevis: (id) => api.post(`/ventes/devis/${id}/reappliquer-lead/`, {}),
+  // R45-5 / ACAL1228 — la reprise recalcule le devis (lignes, totaux) : lente par nature, comme replace-lines ;
+  // le timeout global de 20 s l'avortait (toast « la réponse n'est pas arrivée », bandeau maintenu).
+  reappliquerLeadDevis: (id) => api.post(`/ventes/devis/${id}/reappliquer-lead/`, {}, { timeout: 120000 }),
   acquitterDeriveDevis: (id) => api.post(`/ventes/devis/${id}/acquitter-derive/`, {}),
   getHistoriqueConfigurationDevis: (id, params) =>
     api.get(`/ventes/devis/${id}/historique-configuration/`, params ? { params } : undefined),

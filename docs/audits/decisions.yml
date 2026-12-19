@@ -8026,6 +8026,17 @@ decisions:
     date: "2026-12-19"
     source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (19/12/2026, lot 44)"
     taches: [ACAL1620, ACAL1276, ACAL2098, ACAL1957, ACAL2073, ACAL1271, ACAL1982]
+  - id: D-ACAL-296
+    question: "Quels plafonds de contrôles visibles en mode Guidé ACAL1293 retient-elle, maintenant que des décisions postérieures au 15/12/2026 ont ajouté des contrôles aux étapes Toit et Panneaux ?"
+    options:
+      - cle: plafonds_amendes
+        texte: "Amender ACAL1293 : 36 pour l'étape Toit (35 + « Resynchroniser le devis », qui s'affiche avec « Ouvrir le devis » quand le devis est à jour) et 31 pour l'étape Panneaux (26 + les contrôles nés de décisions postérieures : trois boutons d'aide « ? », ACAL1728, ACAL1809, ACAL1818, ACAL1981). Un amendement seul ne coche pas : le compte amendé reste à mesurer sur les deux passages d'un rejeu."
+      - cle: plafonds_figes
+        texte: "Garder 35 et 26 et retirer les contrôles ajoutés depuis."
+    reponse: plafonds_amendes
+    date: "2026-12-19"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (19/12/2026, lot 45)"
+    taches: [ACAL1293]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

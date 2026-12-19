@@ -343,6 +343,31 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(within(bloc).getByRole('button', { name: 'Resynchroniser le devis' })).toHaveAttribute('title', 'Resynchroniser le devis')
   })
 
+  // ACAL2099 / R45-9 (rejeu 10) — à 1440, Guidé / Expert glissait à x 1050 (au lieu de 1124) quand le devis était à jour : les
+  // liens insécables élargissaient la colonne au-delà du gabarit. Sous la VRAIE feuille, le corps ne pèse rien dans la colonne
+  // (largeur 0) et s'étire à toute la case (min-width 100 %) : seul le gabarit fixe la largeur.
+  it('ACAL2099 / R45-9 — à jour : sous la vraie feuille, seul le gabarit dimensionne la case (le corps et ses liens ne la poussent pas)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    document.head.appendChild(style)
+    document.body.classList.add('cal-coque')
+    try {
+      await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+      const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+      const corps = bloc.querySelector('.cal-devis-a-jour-corps')
+      expect(corps).not.toBeNull()
+      expect(within(corps).getByRole('link', { name: /Ouvrir le devis/ })).toBeInTheDocument()
+      expect(getComputedStyle(bloc).display).toBe('grid')
+      expect(getComputedStyle(corps).width).toBe('0px')
+      expect(getComputedStyle(corps).minWidth).toBe('100%')
+      expect(getComputedStyle(bloc.querySelector('.cal-devis-gabarit')).visibility).toBe('hidden')
+    } finally {
+      style.remove()
+      document.body.classList.remove('cal-coque')
+    }
+  })
+
   it('pas à jour : le bouton d’avant', async () => {
     await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis' })
     expect(screen.queryByTestId('cal-devis-a-jour-haut')).toBeNull()

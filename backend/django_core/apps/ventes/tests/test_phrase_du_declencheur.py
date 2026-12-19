@@ -43,6 +43,25 @@ class PhraseDuDeclencheurFuseauTests(SimpleTestCase):
         self.assertNotIn('ouvre', phrase)
         self.assertNotIn('[', phrase)
 
+    def test_r45_7_acal2127_debut_et_fin_de_journee_en_une_plage_sans_valeur_inchangee(self):
+        """R45-7 / ACAL2127 — début et fin de journée se disent en une plage (l'heure inchangée lue sur le
+        lead), et une valeur inchangée (« 22 → 22 ») n'est jamais listée."""
+        from datetime import datetime, timezone as tz
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception.service import phrase_du_declencheur
+
+        lead = SimpleNamespace(company=object(), heure_debut=6, heure_fin=22)
+        champs = [{'champ': 'heure_debut', 'avant': 8, 'apres': 6},
+                  {'champ': 'heure_fin', 'avant': 22, 'apres': 22}]
+        with mock.patch('core.tz_display._company_timezone_name', return_value='Africa/Casablanca'):
+            phrase = phrase_du_declencheur(lead, champs, 'pose_enregistree',
+                                           datetime(2026, 12, 19, 0, 47, tzinfo=tz.utc))
+        self.assertTrue(phrase.endswith(": Heures d'ouverture : 8 h–22 h → 6 h–22 h"), phrase)
+        self.assertNotIn('Heure de début', phrase)
+        self.assertNotIn('Heure de fin', phrase)
+
 
 class ContratConceptionAucuneTests(SimpleTestCase):
     """Un lead neuf sans conception : `exemple_aucune` a exactement les clés que la vue

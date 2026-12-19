@@ -99,6 +99,34 @@ test('au téléphone, étape Raccordement : pastille, note d’état, légende e
   assert.ok(libre >= 60, `il ne reste que ${libre} px de carte visible`)
 })
 
+// R45-2 (rejeu 10, 390 × 664, bandeau « Site non localisé » de cinq lignes) — la note d'état coupée (461 px dans 308) et posée
+// sur « Raccorder automatiquement ». Zone = 664 − bandeau du projet 184 − bandeau d'alertes − rail 64 − tiroir réduit 96.
+test('R45-2 — à 390 × 664, étape Électrique, la note passe à la ligne et chaque pièce garde sa bande malgré le bandeau d’alertes', () => {
+  const regles = reglesTelephoneElectrique()
+  const statut = regle(regles, '.cal-coque-statut')
+  const texte = regle(regles, '#rp9-status p')
+  assert.equal(texte['white-space'], 'normal')
+  assert.equal(texte['-webkit-line-clamp'], '2')
+  assert.ok(2 * px(texte['line-height']) <= px(statut.height), 'deux lignes ne tiennent pas dans la bande de la note')
+  const alerte = regle(regles, '.cal-coque-alertes-contenu > * > p:first-child')
+  const lignes = Number(alerte['-webkit-line-clamp'])
+  assert.ok(lignes > 0 && lignes <= 2, 'le bandeau d’alertes n’est pas borné à l’étape Électrique')
+  const zone = 664 - 184 - (lignes * px(alerte['line-height']) + 16) - 64 - 96
+  const legende = regle(regles, '.cel-legende')
+  const barre = regle(regles, '.cel-barre')
+  const outils = regle(regles, '.cel-barre-outils')
+  const bandes = [
+    ['pastille', px(regle(regles, '.cel-pastille').top), px(regle(regles, '.cel-pastille').height)],
+    ['note d’état', px(statut.top), px(statut.height)],
+    ['légende', px(legende.top), px(legende['max-height'])],
+    ['barre', zone - px(barre.bottom) - px(outils.height), px(outils.height)],
+  ].sort((a, b) => a[1] - b[1])
+  for (let i = 1; i < bandes.length; i += 1) {
+    const [avant, haut, h] = bandes[i - 1]
+    assert.ok(haut + h <= bandes[i][1], `${avant} (fin ${haut + h}) recouvre ${bandes[i][0]} (début ${bandes[i][1]})`)
+  }
+})
+
 test('au téléphone, la barre d’actions tient sur une rangée qui défile et le montre', () => {
   const outils = regle(reglesTelephoneElectrique(), '.cel-barre-outils')
   assert.equal(outils['flex-wrap'], 'nowrap')
@@ -126,15 +154,24 @@ test('R44-1 / ACAL2118 — à 820, la valeur du câble passe à la ligne et barr
   assert.ok(regles.length > 0, 'aucune règle tablette pour l’étape Raccordement')
   assert.equal(regle(regles, '.cal-indicateur-valeur')['white-space'], 'normal')
   const outils = regle(regles, '.cel-barre-outils')
-  assert.equal(outils['flex-wrap'], 'nowrap')
-  assert.equal(outils['overflow-x'], 'auto')
   const barre = px(regle(regles, '.cel-barre').bottom)
   const legende = regle(regles, '.cel-legende')
   const statut = px(regle(regles, '.cal-coque-statut').bottom)
-  const finBarre = barre + px(outils.height)
+  const finBarre = barre + px(outils['max-height'])
   assert.ok(px(legende.bottom) >= finBarre, `la légende (bas ${legende.bottom}) recouvre la barre (haut ${finBarre})`)
   const finLegende = px(legende.bottom) + px(legende['max-height'])
   assert.ok(statut >= finLegende, `la note d’état (bas ${statut}) recouvre la légende (haut ${finLegende})`)
+})
+
+// R45-3 (rejeu 10, 820 × 1 180) — la rangée unique qui défile gardait ses derniers boutons SOUS le panneau droit.
+test('R45-3 — à 820, la barre d’actions s’arrête au bord du panneau : ses boutons passent à la ligne, aucun ne défile dessous', () => {
+  const outils = regle(reglesTabletteElectrique(), '.cel-barre-outils')
+  assert.equal(outils['flex-wrap'], 'wrap')
+  assert.notEqual(outils['overflow-x'], 'auto')
+  assert.notEqual(outils.overflow, 'auto')
+  assert.equal(outils['mask-image'], undefined)
+  // Quatre rangées de 44 px tiennent dans la hauteur réservée (padding 6 + 6, écarts 2, bordure 2).
+  assert.ok(px(outils['max-height']) >= 6 + 4 * 44 + 3 * 2 + 6 + 2, `max-height ${outils['max-height']} : quatre rangées ne tiennent pas`)
 })
 
 // R44-2 (rejeu 9, 390 × 664, tracé du toit) — la pastille d'état restait à 84 px au-dessus du tiroir pendant que la barre
@@ -144,6 +181,11 @@ const sommePx = (v) => (v ?? '').replace(/^calc\(|\)$/g, '').split('+').map((t) 
   .filter((t) => t !== 'var(--cal-tiroir)').reduce((s, t) => s + (px(t) ?? Number.NaN), 0)
 const reglesTelephone = () => lireBlocs(css).filter((b) => b.selecteur === '@media (max-width: 639px)').flatMap((b) => b.enfants)
 
+const FENETRE = 664
+const BANDEAU_PROJET_390 = 184
+const RAIL_390 = 64
+const CARTE_TRACE_390 = FENETRE - BANDEAU_PROJET_390 - RAIL_390 - 28
+
 test('R44-2 — au téléphone, pendant le tracé du toit, la pastille d’état se pose au-dessus de la barre d’outils remontée', () => {
   const regles = reglesTelephone()
   const barre = regles.find((r) => r.selecteur.includes('#rp9-undo-point') && r.selecteur.endsWith('.cal-barre-outils-carte'))
@@ -151,9 +193,31 @@ test('R44-2 — au téléphone, pendant le tracé du toit, la pastille d’état
     && r.selecteur.endsWith('.cal-coque-statut:has(#rp9-status)'))
   assert.ok(barre, 'aucune règle ne remonte la barre pendant le tracé')
   assert.ok(statut, 'aucune règle ne place la pastille pendant le tracé')
-  const hautBarre = sommePx(barre.declarations.bottom) + 56
-  const basPastille = sommePx(statut.declarations.bottom)
-  assert.ok(basPastille >= hautBarre, `la pastille (bas ${basPastille}) recouvre la barre (haut ${hautBarre})`)
+  // R45-1 : la pastille prend la bande du HAUT (deux lignes au plus, ~48 px) ; la barre reste en bas.
+  assert.equal(statut.declarations.bottom, 'auto')
+  const basPastille = px(statut.declarations.top) + 48
+  const hautBarre = CARTE_TRACE_390 - sommePx(barre.declarations.bottom) - 56
+  assert.ok(basPastille <= hautBarre, `la pastille (bas ${basPastille}) recouvre la barre (haut ${hautBarre})`)
+})
+
+// R45-1 (rejeu 10, 390 × 664, tracé du toit) — la carte ne gardait que ~15 px : bandeau du projet mesuré 184 px (titre sur deux
+// lignes, « Enregistrer », « Générer le devis »), bandeau d'alertes 95 px, rail 64 px, tiroir réduit 96 px. Pendant le tracé la
+// carte visible (entre le bandeau du projet et la poignée du tiroir) garde au moins 55 % de la fenêtre.
+test('R45-1 — à 390 × 664, pendant le tracé du toit, la carte garde au moins 55 % de la fenêtre', () => {
+  const regles = reglesTelephone()
+  const enTrace = (r) => r.selecteur.startsWith(".cal-coque[data-etape='toit'][data-expert='0']:has(") && r.selecteur.includes('#rp9-undo-point')
+  const coque = regles.find((r) => enTrace(r) && r.selecteur.endsWith(')))') && r.declarations['--cal-tiroir'])
+  assert.ok(coque, 'aucune règle ne replie le tiroir pendant le tracé')
+  const tiroir = px(coque.declarations['--cal-tiroir'])
+  const alertes = regles.find((r) => enTrace(r) && r.selecteur.endsWith('.cal-coque-alertes'))
+  const adresse = regles.find((r) => enTrace(r) && r.selecteur.endsWith('#rp9-search'))
+  assert.equal(alertes?.declarations.display, 'none')
+  assert.equal(adresse?.declarations.display, 'none')
+  const tete = regles.find((r) => enTrace(r) && r.selecteur.endsWith(':is(.cal-panneau-etape-tete, .cal-panneau-etape-pied)'))
+  assert.equal(tete?.declarations.display, 'none')
+  const carte = FENETRE - BANDEAU_PROJET_390 - RAIL_390 - tiroir
+  assert.ok(carte >= 0.55 * FENETRE, `carte visible ${carte} px < 55 % de ${FENETRE}`)
+  assert.ok(tiroir <= 28, `tiroir ${tiroir} px : plus que sa poignée`)
 })
 
 // R44-3 (rejeu 9, 390 × 664, carte raccourcie à ~172 px) — la pastille d'état couvrait la phrase de la bulle « Contour tracé ».
