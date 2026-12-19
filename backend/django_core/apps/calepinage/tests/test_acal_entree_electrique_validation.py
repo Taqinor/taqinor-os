@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 from decimal import Decimal
 
 from django.test import SimpleTestCase
@@ -49,6 +50,26 @@ SAISIES_REFUSEES = (
     ({'protections': {'ecartes': [{'repere': 'ZZ9', 'motif': 'm'}]}},
      'protections.ecartes.repere'),
 )
+
+
+def _textes_servis(objet, textes=None):
+    """Toutes les chaînes de caractères d'une réponse servie, à plat."""
+    textes = [] if textes is None else textes
+    if isinstance(objet, dict):
+        for valeur in objet.values():
+            _textes_servis(valeur, textes)
+    elif isinstance(objet, (list, tuple)):
+        for valeur in objet:
+            _textes_servis(valeur, textes)
+    elif isinstance(objet, str):
+        textes.append(objet)
+    return textes
+
+
+def _numeros_cites(textes, motifs=(r'entrées? MPPT (\d+)', r'[Oo]nduleur (\d+)', r'[Cc]haînes? (\d+)', r'\bCH(\d+)')):
+    """``[(numéro, texte)]`` : chaque numéro d'entrée, d'onduleur ou de chaîne qu'une phrase cite."""
+    return [(int(numero), texte) for texte in textes for motif in motifs
+            for numero in re.findall(motif + r'(?![\d,]| ?kW| ?V\b)', texte)]
 
 
 def url_entree(pk):
@@ -384,8 +405,6 @@ class Lecture(BaseValidation):
         """Lot 50 (rejeu 19) — 8 modules RANGÉS en chaîne 99 / MPPT 99 / onduleur 9 sur UN onduleur à 2 entrées
         dont la fiche borne le courant d'entrée : aucune phrase servie ne cite « entrée MPPT 115 »
         (= 99 + (9 − 1) × 2, numérotation globale) ni un numéro qui n'est ni saisi ni existant."""
-        import re
-
         FicheTechnique.objects.filter(company=self.company, type_fiche='onduleur').update(
             ond_i_max_mppt_a=Decimal('15'), ond_isc_max_mppt_a=Decimal('15'))
         Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: dict(
@@ -394,24 +413,11 @@ class Lecture(BaseValidation):
         lecture = self.api.get(url_resultat(self.calepinage.pk))
         evaluation = self.api.post(f'{url_detail(self.calepinage.pk)}evaluer-electrique/', {}, format='json')
         self.assertEqual((lecture.status_code, evaluation.status_code), (200, 200))
-        textes = []
-
-        def phrases(objet):
-            if isinstance(objet, dict):
-                for valeur in objet.values():
-                    phrases(valeur)
-            elif isinstance(objet, (list, tuple)):
-                for valeur in objet:
-                    phrases(valeur)
-            elif isinstance(objet, str):
-                textes.append(objet)
-        phrases([lecture.data, evaluation.data])
+        textes = _textes_servis([lecture.data, evaluation.data])
         # Saisis (99, 9) ou existants : l'onduleur 1, ses entrées 1 et 2, les chaînes de la table servie.
         permis = {99, 9, 1, 2} | {ligne['chaine'] for ligne in lecture.data['electrique']['affectation']
                                   if ligne['chaine'] is not None}
-        cites = [(int(numero), texte) for texte in textes for motif in (
-            r'entrées? MPPT (\d+)', r'[Oo]nduleur (\d+)', r'[Cc]haînes? (\d+)', r'\bCH(\d+)')
-            for numero in re.findall(motif + r'(?![\d,]| ?kW| ?V\b)', texte)]
+        cites = _numeros_cites(textes)
         self.assertTrue(any('MPPT' in texte and 'Imp' in texte or 'Isc' in texte for texte in textes))
         self.assertEqual([texte for texte in textes if '115' in texte], [])
         self.assertEqual([(n, texte) for n, texte in cites if n not in permis], [])
@@ -421,6 +427,39 @@ class Lecture(BaseValidation):
         self.assertIn("Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
                       bloquants)
         self.assertIn("Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2.", bloquants)
+
+    def _deux_onduleurs_isc_borne(self, **entree):
+        """2 onduleurs × 2 entrées MPPT acceptés, fiche bornant l'Isc d'entrée à 15 A (un module : 18,59 A)."""
+        FicheTechnique.objects.filter(company=self.company, type_fiche='onduleur').update(
+            ond_i_max_mppt_a=Decimal('15'), ond_isc_max_mppt_a=Decimal('15'))
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: dict(
+            self.entree_initiale, nombre_onduleurs=2, **entree)})
+        lecture = self.api.get(url_resultat(self.calepinage.pk))
+        evaluation = self.api.post(f'{url_detail(self.calepinage.pk)}evaluer-electrique/', {}, format='json')
+        self.assertEqual((lecture.status_code, evaluation.status_code), (200, 200))
+        return _textes_servis([lecture.data, evaluation.data])
+
+    def test_deux_onduleurs_onduleur_2_entree_1_aucune_phrase_ne_cite_l_entree_globale_3(self):
+        """Lot 50 — chaîne saisie sur l'onduleur 2 / entrée 1 (2 entrées par onduleur) : la phrase dit
+        « entrée MPPT 1 de l'onduleur 2 », jamais « entrée MPPT 3 » (numéro global que personne n'a saisi)."""
+        textes = self._deux_onduleurs_isc_borne(affectation_manuelle=[
+            {'module': 'z1#%d' % rang, 'chaine': 1, 'mppt': 1, 'onduleur': 2} for rang in range(1, 9)])
+        for debut in ("Isc : entrée MPPT 1 de l'onduleur 2 — 18,6 A cumulés par les chaînes CH1",
+                      "entrée MPPT 1 de l'onduleur 2 : 1 chaîne(s) en parallèle → Isc cumulé 18,6 A > 15,0 A maxi "
+                      "admissible en court-circuit sur l'entrée MPPT 1 de l'onduleur 2",
+                      "Publication impossible : entrée MPPT 1 de l'onduleur 2 : 1 chaîne(s) en parallèle"):
+            self.assertTrue(any(texte.startswith(debut) for texte in textes), debut)
+        self.assertEqual([texte for texte in textes if 'MPPT 3' in texte], [])
+        self.assertEqual([(n, t) for n, t in _numeros_cites(textes, (r'entrées? MPPT (\d+)',)) if n > 2], [])
+
+    def test_deux_onduleurs_numerotation_automatique_aucune_entree_au_dela_de_2(self):
+        """Lot 50 — même matériel, câblage AUTOMATIQUE : aucune phrase ne cite une entrée MPPT au-delà
+        des 2 entrées d'un onduleur ; une phrase de courant nomme son onduleur."""
+        textes = self._deux_onduleurs_isc_borne()
+        for debut in (r"Isc : entrée MPPT [12] de l'onduleur [12] — ",
+                      r"Publication impossible : entrée MPPT [12] de l'onduleur [12] : "):
+            self.assertTrue(any(re.match(debut, texte) for texte in textes), debut)
+        self.assertEqual([(n, t) for n, t in _numeros_cites(textes, (r'entrées? MPPT (\d+)',)) if n > 2], [])
 
     def test_resultat_reste_200_apres_saisie_ancienne(self):
         entree = dict(self.entree_initiale, protections='oops',
