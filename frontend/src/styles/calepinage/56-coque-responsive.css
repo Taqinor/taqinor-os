@@ -159,6 +159,17 @@
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: start; height: max(620px, calc(100dvh - 104px)); }
 }
 
+/* ACAL1725 (lot 50, rejeu 17) — « Prêt à envoyer ? » à 1440 × 900 : quinze contrôles dont six à régler faisaient 928 px dans le
+   cadre de 796 px (`.cal-coque-plein`, seul à défiler) et le cadre coupait un bouton en deux. Sous 960 px de haut la carte se
+   compacte (marges, interlignes, lignes à régler sans hauteur mini) ; aucun texte n'est retiré, aucune hauteur n'est fixée. */
+@media (min-width: 1301px) and (max-height: 960px) {
+  .cdoc-ecran .cdoc-pret { gap: 8px; padding: 16px 20px 14px; }
+  .cdoc-ecran .cdoc-groupes { gap: 4px; }
+  .cdoc-ecran .cdoc-groupe { gap: 3px; }
+  .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
+  .cdoc-ecran .cdoc-pied { margin-top: 0; padding-top: 8px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
