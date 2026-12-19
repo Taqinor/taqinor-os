@@ -16,7 +16,8 @@ function texteValeur(valeur) {
   if (valeur === null || valeur === undefined || valeur === '') return null
   if (typeof valeur === 'string' && MONTANT.test(valeur)) {
     const entier = Number.isInteger(toNumber(valeur))
-    return `${formatNumber(valeur, { decimals: entier ? 0 : 2 })} DH`
+    // Espace insécable pleine chasse (l'espace fine d'Intl colle les milliers).
+    return `${formatNumber(valeur, { decimals: entier ? 0 : 2 }).replace(/\u202f/g, '\u00a0')} DH`
   }
   return String(valeur)
 }

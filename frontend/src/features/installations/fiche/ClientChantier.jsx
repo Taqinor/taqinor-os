@@ -12,7 +12,8 @@ const styles = {
   nom: { margin: 0, font: '600 18px/1.2 var(--ch-police-titre)', letterSpacing: '-0.01em' },
   suivi: { fontSize: 13, color: 'var(--ch-texte-3)' },
   infos: { margin: '6px 0 0', fontSize: 13, lineHeight: 1.45, color: 'var(--ch-texte-2)' },
-  boutons: { marginTop: 14, display: 'flex', gap: 8 },
+  // Poussés en bas de la carte (maquette), sous l'adresse et l'accès.
+  boutons: { marginTop: 'auto', paddingTop: 14, display: 'flex', gap: 8 },
   bouton: {
     flex: 1, minHeight: 'var(--ch-cible)', display: 'flex', alignItems: 'center', justifyContent: 'center',
     borderRadius: 12, background: 'var(--ch-fond)', color: 'var(--ch-texte-1)', fontSize: 14, fontWeight: 600, textDecoration: 'none',
@@ -28,13 +29,23 @@ function itineraire(i, adresse) {
   return adresse ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adresse)}` : null
 }
 
+// La ville n'est ajoutée que si l'adresse ne la porte pas déjà.
+function adresseSite(rue, ville) {
+  if (rue && ville && rue.toLowerCase().split(',').map((p) => p.trim()).includes(ville.toLowerCase())) return rue
+  return [rue, ville].filter(Boolean).join(', ') || null
+}
+
 export default function ClientChantier({ installation }) {
   const i = installation || {}
-  const nom = texte(i.client_nom) || texte(i.contact_site_nom)
-  const suiviPar = texte(i.commercial_nom)
-  const adresse = [texte(i.site_adresse), texte(i.site_ville)].filter(Boolean).join(', ') || null
-  const consignes = [texte(i.acces_instructions), texte(i.horaires_acces)].filter(Boolean).join(' · ') || null
-  const tel = texte(i.contact_site_telephone)
+  // `client_site` (contrat chantier_pret_a_poser) d'abord : le nom de la
+  // personne, son adresse et l'accès servis ; sinon les champs du chantier.
+  const site = i.client_site || {}
+  const nom = texte(site.nom) || texte(i.client_nom) || texte(i.contact_site_nom)
+  const suiviPar = texte(site.suivi_par) || texte(i.commercial_nom)
+  const adresse = texte(site.adresse) || adresseSite(texte(i.site_adresse), texte(i.site_ville))
+  const consignes = texte(site.acces)
+    || [texte(i.acces_instructions), texte(i.horaires_acces)].filter(Boolean).join(' · ') || null
+  const tel = texte(site.telephone) || texte(i.contact_site_telephone)
   const liens = [
     { libelle: 'Appeler', href: telHref(tel) },
     { libelle: 'WhatsApp', href: waHref(tel), externe: true },

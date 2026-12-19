@@ -12,22 +12,19 @@
   gap: 16px;
   background: var(--ch-fond);
   color: var(--ch-texte-1);
+  /* Corps de la maquette : 14 px, chiffres tabulaires (les onglets Tailwind
+     sont en rem et ne bougent pas). */
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
-/* La croix « Fermer » du dialogue prend la place du « … » de la maquette. */
-.chantiers-v2.ch-fiche-dialogue > button[aria-label='Fermer'] {
-  top: 22px;
-  right: 26px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--ch-cible);
-  height: var(--ch-cible);
-  border-radius: var(--ch-rayon-bouton);
-  background: var(--ch-fond);
-  color: var(--ch-texte-1);
-}
+/* Pas de croix dans la fiche v2 (showClose) : le retour du bandeau, Échap et
+   « Fermer » (barre de « Tout le détail ») ferment, garde comprise. */
 .chantiers-v2 .ch-fiche { display: flex; flex-direction: column; gap: 16px; }
-.chantiers-v2 .ch-fiche > .ch-bandeau { padding-right: 64px; }
+/* Corps : le rail de la coque (76 px) puis la colonne principale (maquette :
+   rail à 16 px du bord, contenu à 108 px). */
+.chantiers-v2 .ch-fiche__corps { display: flex; gap: 16px; min-height: 0; }
+.chantiers-v2 .ch-fiche__corps > .ch-rail { position: static; align-self: stretch; }
+.chantiers-v2 .ch-fiche__principal { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-fiche__haut {
   display: flex;
   min-height: 188px;
@@ -36,35 +33,80 @@
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
-.chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; border-radius: 0; box-shadow: none; }
+.chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; justify-content: space-between; border-radius: 0; box-shadow: none; }
 .chantiers-v2 .ch-fiche__haut > .ch-prochaine { flex: 0 0 430px; border-radius: 0; }
 .chantiers-v2 .ch-fiche__bas { display: flex; align-items: flex-start; gap: 16px; }
-.chantiers-v2 .ch-fiche__fil { flex: 1 1 auto; min-width: 0; }
+.chantiers-v2 .ch-fiche__bas > .ch-fil { flex: 1 1 auto; min-width: 0; padding: 22px 24px 0; }
 .chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.chantiers-v2 .ch-fiche .ch-carte__tete { justify-content: flex-start; gap: 8px; }
 .chantiers-v2 .ch-fiche__detail-titre { margin: 8px 0 0; font: 600 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
-/* ACHT1205 — pastilles vers « Tout le détail » (jamais dorées : l'or reste à la prochaine action). */
-.chantiers-v2 .ch-fiche__pastilles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
-.chantiers-v2 .ch-fiche__pastille {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 17px;
-  background: var(--ch-surface);
-  color: var(--ch-texte-1);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.chantiers-v2 .ch-fiche__pastille-compte { margin-left: 2px; color: var(--ch-texte-3); }
-.chantiers-v2 .ch-fiche__pastille:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+/* Pastilles du fil (34 px, comme la maquette) et bouton « Noter » : la cible
+   tactile de 44 px déborde de 5 px en haut et en bas, sans changer le dessin. */
+.chantiers-v2 .ch-fil__puce::after,
+.chantiers-v2 .ch-fil__noter::after { content: ''; position: absolute; inset: -5px 0; }
+.chantiers-v2 .ch-fil__puce:focus-visible,
+.chantiers-v2 .ch-fil__noter:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 @media (hover: hover) {
-  .chantiers-v2 .ch-fiche__pastille:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .ch-fil__puce[aria-pressed='false']:hover,
+  .chantiers-v2 .ch-fil__puce:not([aria-pressed]):hover { background: var(--ch-surface-2); }
+}
+/* Grand écran : la fiche tient dans la fenêtre comme la maquette (1440 × 900) ;
+   le fil et la colonne défilent chacun chez eux, « Tout le détail » suit. */
+@media (min-width: 1024px) {
+  .chantiers-v2 .ch-fiche { height: calc(100dvh - 32px); min-height: 760px; }
+  .chantiers-v2 .ch-fiche__corps { flex: 1 1 auto; }
+  .chantiers-v2 .ch-fiche__principal { flex: 1 1 auto; min-height: 0; }
+  .chantiers-v2 .ch-fiche__haut { flex: 0 0 188px; }
+  .chantiers-v2 .ch-fiche__bas { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  .chantiers-v2 .ch-fiche__bas > .ch-fil { overflow-y: auto; }
+  .chantiers-v2 .ch-fiche__colonne { min-height: 0; overflow-y: auto; }
+  .chantiers-v2 .ch-fiche__colonne > .ch-client { flex: 1 0 auto; display: flex; flex-direction: column; }
 }
 @media (max-width: 1023px) {
   .chantiers-v2 .ch-fiche__haut,
   .chantiers-v2 .ch-fiche__bas { flex-direction: column; align-items: stretch; }
   .chantiers-v2 .ch-fiche__haut > .ch-prochaine,
   .chantiers-v2 .ch-fiche__colonne { flex-basis: auto; }
+}
+
+/* « Planifié  étape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza » sur
+   une seule ligne (maquette : baseline, écart 10 px). */
+.chantiers-v2 .ch-fiche .ch-frise__tete { gap: 6px 10px; }
+.chantiers-v2 .ch-fiche .ch-frise__sous { flex-basis: auto; }
+.chantiers-v2 .ch-frise__sous strong { font-weight: 600; color: var(--ch-texte-1); }
+
+/* « Ce que voit le client » — aperçu en lecture seule (dialogue au-dessus de
+   la fiche ; jetons --ch- posés par la classe chantiers-v2 du contenu). */
+.chantiers-v2.ch-apercu {
+  max-width: 480px;
+  border-color: var(--ch-filet);
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-apercu__entete { font: 600 18px/1.25 var(--ch-police-titre); }
+.chantiers-v2 .ch-apercu__aide { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-apercu__corps { display: flex; flex-direction: column; gap: 10px; }
+.chantiers-v2 .ch-apercu__corps > section { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.chantiers-v2 .ch-apercu__bonjour { font: 600 20px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-apercu__texte { font-size: 14px; line-height: 1.45; }
+.chantiers-v2 .ch-apercu__titre { font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-apercu__etapes { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-apercu__etapes > li {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 6px 0; border-bottom: 1px solid var(--ch-filet); font-size: 14px;
+}
+.chantiers-v2 .ch-apercu__etapes > li[data-etat='en_cours'] { font-weight: 600; }
+.chantiers-v2 .ch-apercu__etapes > li[data-etat='a_venir'] { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-apercu__etat { font-size: 13px; color: var(--ch-texte-2); text-align: right; }
+.chantiers-v2 .ch-apercu__documents a { text-decoration: underline; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-apercu__pied { display: flex; justify-content: flex-end; }
+.chantiers-v2 .ch-apercu__fermer {
+  min-height: var(--ch-cible); padding: 0 16px; border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond); color: var(--ch-texte-1); font-size: 14px; font-weight: 600;
+}
+.chantiers-v2 .ch-apercu__fermer:focus-visible,
+.chantiers-v2 .ch-apercu__documents a:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-apercu__fermer:hover { background: var(--ch-surface-2); }
 }

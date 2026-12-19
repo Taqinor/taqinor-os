@@ -35,6 +35,7 @@ vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNa
 
 import InstallationDetail from '../../../pages/installations/InstallationDetail'
 import FicheChantier from './FicheChantier'
+import { ContexteCoque } from '../coque/contexteCoque'
 
 beforeAll(polyfillResizeObserver)
 afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) => delete vus[k]) })
@@ -78,6 +79,33 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(vus.fil.fil).toEqual(reponseContrat('installations', 'chantier_fil').data)
     expect(vus.client.installation.reference).toBe(LIGNE.reference)
     expect(dialogue.querySelectorAll('.ch-prochaine__bouton')).toHaveLength(1)
+    // Une seule ligne sous l'étape : rang, date de pose en toutes lettres (en gras) et équipe servies.
+    const sous = dialogue.querySelector('.ch-frise__sous')
+    expect(sous.textContent).toBe(`étape 3 sur 7 · pose le mercredi 23 décembre, ${detail.equipe_pose.equipe_nom}`)
+    expect(sous.querySelector('strong').textContent).toBe('mercredi 23 décembre')
+    // Fiche v2 : pas de croix ; un seul « Annuler le chantier » ; la barre de
+    // commandes vit dans « Tout le détail », après les onglets.
+    const zone = dialogue.querySelector('section.ch-fiche__detail')
+    expect(within(zone).getByRole('button', { name: 'Mettre à jour' })).toBeInTheDocument()
+    expect(within(dialogue).getAllByRole('button', { name: 'Annuler le chantier' })).toHaveLength(1)
+    expect(within(dialogue).getAllByRole('button', { name: 'Fermer', exact: true })).toHaveLength(1)
+    expect(zone.contains(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))).toBe(true)
+  })
+
+  it('« … » du bandeau : « Annuler ce chantier… » ouvre la même confirmation ; « Ce que voit le client » ouvre l’aperçu', async () => {
+    api.getSuiviClient = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_suivi_client')))
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    const autres = within(dialogue).getByRole('button', { name: /^Autres actions/ })
+    expect(autres.getAttribute('aria-label')).not.toMatch(/annuler le chantier|mettre à jour/i)
+    await userEvent.click(autres)
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Annuler ce chantier…' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Annuler ce chantier ?' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ce que voit le client' }))
+    expect(await screen.findByRole('dialog', { name: 'Ce que voit le client' })).toBeInTheDocument()
+    expect(api.getSuiviClient).toHaveBeenCalledWith(LIGNE.id)
   })
 
   it('403 sur argent (technicien) : le bloc n’est pas rendu, aucune erreur à l’écran', async () => {
@@ -101,23 +129,46 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
 })
 
 describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
+  // Les pastilles vivent dans l'en-tête du fil (une seule rangée, maquette) :
+  // FilChantier remonte le code de la pastille (FilChantier.test), la fiche
+  // ouvre l'onglet qui porte ce détail.
   it('chaque pastille ouvre son onglet ; les 7 onglets restent rendus', async () => {
-    const { compteurs } = reponseContrat('installations', 'chantier_fil').data
     ouvrir()
     const dialogue = screen.getByRole('dialog')
-    const nav = within(dialogue).getByRole('navigation', { name: 'Aller au détail du chantier' })
-    await within(nav).findByRole('button', { name: `Photos ${compteurs.photos}` })
+    await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+    expect(dialogue.querySelector('.ch-fiche__pastilles')).toBeNull()
     const attendus = [
-      [`Matériel ${compteurs.materiel.recu}/${compteurs.materiel.total}`, /Matériel/],
-      [`Photos ${compteurs.photos}`, /^Photos$/],
-      [`Documents ${compteurs.documents}`, /Documents/],
-      ['Plan de pose', /Aperçu/],
-      ['Tout le détail', /Aperçu/],
+      ['materiel', /Matériel/],
+      ['photos', /^Photos$/],
+      ['documents', /Documents/],
+      ['plan', /Aperçu/],
+      ['detail', /Aperçu/],
     ]
     for (const [pastille, onglet] of attendus) {
-      await userEvent.click(within(nav).getByRole('button', { name: pastille }))
+      await userEvent.click(within(dialogue).getByRole('tab', { name: /Contrats/ }))
+      act(() => vus.fil.onPastille(pastille))
       expect(within(dialogue).getByRole('tab', { name: onglet })).toHaveAttribute('aria-selected', 'true')
       expect(within(dialogue).getAllByRole('tab')).toHaveLength(7)
     }
+  })
+})
+
+describe('Fiche plein écran — rail de la coque', () => {
+  it('dans la coque, la fiche reprend le rail des vues ; hors coque, aucun rail', async () => {
+    const config = { nav: { items: [{ to: '/chantiers', label: 'Chantiers', roles: ['admin'] }] }, routes: [] }
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+    api.getChantierArgent = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_argent')))
+    api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
+    const fiche = <FicheChantier installation={{ ...LIGNE, ...detail }} />
+    const { rerender } = render(
+      <Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>
+        <ContexteCoque.Provider value={{ config, badgeMateriel: null }}>{fiche}</ContexteCoque.Provider>
+      </MemoryRouter></Provider>,
+    )
+    const rail = screen.getByRole('navigation', { name: 'Vues du module' })
+    expect(within(rail).getByRole('link', { name: /Chantiers/ })).toHaveAttribute('aria-current', 'page')
+    rerender(<Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>{fiche}</MemoryRouter></Provider>)
+    expect(screen.queryByRole('navigation', { name: 'Vues du module' })).toBeNull()
+    await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
   })
 })

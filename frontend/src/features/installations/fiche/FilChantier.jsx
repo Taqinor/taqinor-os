@@ -30,17 +30,20 @@ const instant = (e) => {
 const styles = {
   tete: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   titre: { margin: 0, font: '600 18px/1.2 var(--ch-police-titre)', letterSpacing: '-0.01em', marginRight: 'auto' },
+  // Pastille de 34 px comme la maquette ; la cible tactile de 44 px est
+  // portée par .ch-fil__puce::after (62-fiche.css).
+  puces: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, margin: 0 },
   puce: (actif) => ({
-    minHeight: 'var(--ch-cible)', display: 'flex', alignItems: 'center', padding: '0 12px', borderRadius: 17,
+    position: 'relative', height: 34, boxSizing: 'border-box', display: 'flex', alignItems: 'center', padding: '0 12px', borderRadius: 17,
     border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
     background: actif ? 'var(--ch-navy)' : 'var(--ch-fond)', color: actif ? 'var(--ch-navy-texte)' : 'var(--ch-texte-1)',
   }),
   note: {
-    marginTop: 14, minHeight: 52, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10,
-    padding: '0 4px 0 14px', borderRadius: 13, background: 'var(--ch-fond)', color: 'var(--ch-texte-3)',
+    marginTop: 14, minHeight: 48, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10,
+    padding: '0 8px 0 14px', borderRadius: 13, background: 'var(--ch-fond)', color: 'var(--ch-texte-3)',
   },
   champ: { flex: 1, minWidth: 0, minHeight: 'var(--ch-cible)', border: 0, outline: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 14, color: 'var(--ch-texte-1)' },
-  noter: { minHeight: 'var(--ch-cible)', padding: '0 14px', border: 0, borderRadius: 9, background: 'var(--ch-navy)', color: 'var(--ch-navy-texte)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
+  noter: { position: 'relative', height: 34, padding: '0 14px', border: 0, borderRadius: 9, background: 'var(--ch-navy)', color: 'var(--ch-navy-texte)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   liste: { listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column' },
   entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
   date: { flex: 'none', width: 64, fontSize: 12, color: 'var(--ch-texte-3)', paddingTop: 2 },
@@ -49,26 +52,31 @@ const styles = {
   suite: { margin: '12px 0 16px', minHeight: 'var(--ch-cible)', padding: '0 14px', border: 0, borderRadius: 11, background: 'var(--ch-surface-2)', color: 'var(--ch-texte-2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
 }
 
-function Puce({ code, libelle, nombre, couleur, filtre, onFiltre }) {
+// Deux usages : filtre du fil (`onFiltre`, bouton à bascule) ou, dans la fiche,
+// lien vers l'onglet de « Tout le détail » qui porte le sujet (`onPastille`).
+function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) {
+  const actif = !onPastille && filtre === code
+  const clic = onPastille ? () => onPastille(code) : () => onFiltre?.(filtre === code ? null : code)
   return (
-    <button type="button" className="ch-fil__puce" aria-pressed={filtre === code}
-            style={styles.puce(filtre === code)} onClick={() => onFiltre?.(filtre === code ? null : code)}>
+    <button type="button" className="ch-fil__puce" aria-pressed={onPastille ? undefined : actif}
+            style={styles.puce(actif)} onClick={clic}>
       {libelle}
-      {nombre != null ? <span style={{ marginLeft: 6, color: filtre === code ? 'inherit' : couleur }}>{nombre}</span> : null}
+      {nombre != null ? <>{' '}<span style={{ marginLeft: 6, color: actif ? 'inherit' : couleur }}>{nombre}</span></> : null}
     </button>
   )
 }
 
-export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onVoirPlus }) {
+export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onPastille, onVoirPlus }) {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const compteurs = fil?.compteurs || {}
   const mat = compteurs.materiel
-  const genres = GENRES_DU_FILTRE[filtre]
+  const genres = onPastille ? undefined : GENRES_DU_FILTRE[filtre]
   const entrees = [...(fil?.entrees || [])]
     .filter((e) => !genres || genres.includes(e.genre))
     .sort((a, b) => instant(b) - instant(a))
-  const puce = { filtre, onFiltre }
+  const puce = { filtre, onFiltre, onPastille }
+  const Puces = onPastille ? 'nav' : 'div'
 
   const noter = async (ev) => {
     ev.preventDefault()
@@ -87,12 +95,14 @@ export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onV
     <section className="ch-carte ch-fil" aria-label="Le fil du chantier">
       <div style={styles.tete}>
         <h2 style={styles.titre}>Le fil du chantier</h2>
-        <Puce code="materiel" libelle="Matériel" couleur="var(--ch-ok)" {...puce}
-              nombre={mat && Number.isInteger(mat.recu) && Number.isInteger(mat.total) ? `${mat.recu} / ${mat.total}` : null} />
-        <Puce code="photos" libelle="Photos" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.photos) ? compteurs.photos : null} {...puce} />
-        <Puce code="documents" libelle="Documents" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.documents) ? compteurs.documents : null} {...puce} />
-        <Puce code="plan" libelle="Plan de pose" {...puce} />
-        <Puce code="detail" libelle="Tout le détail" {...puce} />
+        <Puces style={styles.puces} aria-label={onPastille ? 'Aller au détail du chantier' : undefined}>
+          <Puce code="materiel" libelle="Matériel" couleur="var(--ch-ok)" {...puce}
+                nombre={mat && Number.isInteger(mat.recu) && Number.isInteger(mat.total) ? `${mat.recu} / ${mat.total}` : null} />
+          <Puce code="photos" libelle="Photos" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.photos) ? compteurs.photos : null} {...puce} />
+          <Puce code="documents" libelle="Documents" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.documents) ? compteurs.documents : null} {...puce} />
+          <Puce code="plan" libelle="Plan de pose" {...puce} />
+          <Puce code="detail" libelle="Tout le détail" {...puce} />
+        </Puces>
       </div>
       {onNoter ? (
         <form noValidate onSubmit={noter} style={styles.note}>
