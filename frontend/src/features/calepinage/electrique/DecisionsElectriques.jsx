@@ -18,6 +18,9 @@ import { TERRE_CHAMPS, corpsDeDecisions, depuisEntree } from './DecisionsElectri
    mot ; aucun organe n'est décidé côté écran — l'écran ne calcule rien.
    ========================================================================== */
 
+// Anneau visible au focus : `focus:` (et non `focus-visible:` seul) car un `.focus()` posé par « Régler » n'active
+// `:focus-visible` que dans certains navigateurs ; `focus:` couvre le clavier ET le focus programmé.
+const ANNEAU_FOCUS = 'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background'
 const idChamp = (cle) => `acal154-champ-${cle}`
 
 /** Le message du serveur le plus précis pour une ligne : `<prefixe>.<champ>` puis le préfixe. */
@@ -249,6 +252,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                         <input
                           id={idChamp(cle)}
                           type="checkbox"
+                          className={ANNEAU_FOCUS}
                           checked={etat.terre[cle]}
                           onChange={(e) => poserTerre(cle, e.target.checked)}
                         />

@@ -125,6 +125,18 @@ describe('DecisionsElectriques (ACAL154)', () => {
     expect(poste().terre).toEqual({ justification_continuite: true, point_mesure_prise: 'Piquet nord' })
   })
 
+  it('la case de justification de la terre porte l’anneau de focus (clavier et focus posé par programme)', async () => {
+    servir(VIDE.entree)
+    rendre()
+    await screen.findByTestId('acal154-formulaire')
+    const case_ = champ('justification_continuite')
+    expect(case_.type).toBe('checkbox')
+    expect(case_.className).toContain('focus:ring-2')
+    expect(case_.className).toContain('focus:ring-ring')
+    case_.focus()
+    expect(document.activeElement).toBe(case_)
+  })
+
   it('polystring poste groupes {mppt, pans}', async () => {
     servir(VIDE.entree)
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
