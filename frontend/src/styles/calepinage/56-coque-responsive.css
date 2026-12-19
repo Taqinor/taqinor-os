@@ -175,8 +175,28 @@
   .cdoc-ecran .cdoc-groupe-replie > summary { min-height: 30px; }
   /* Rejeu 20 (2156, 818 px pour 796) — le pied collé descendait de 20 px dans une marge de 14 : 6 px de trop sur toute carte ; avec
      un devis lié il s'empile sur trois rangées, dont les intervalles se resserrent. */
-  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; flex-wrap: nowrap; align-items: flex-end; }
   .cdoc-ecran .cdoc-devis { gap: 0; }
+  /* Rejeu 20 (maquette v2, Documents.dc.html) — le détail d'une ligne tient sur UNE ligne, « Tout voir » à sa droite (il la déplie en
+     entier) : titre, puis détail et lien sur la même rangée. Un détail court (sans lien) garde ses deux lignes : rien n'est coupé sans
+     que le lien le rende. */
+  .cdoc-ecran .cdoc-ligne-texte { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; }
+  .cdoc-ecran .cdoc-ligne-texte > * { grid-column: 1 / -1; }
+  .cdoc-ecran .cdoc-ligne-detail:has(+ .cdoc-ligne-plus) { grid-column: 1; -webkit-line-clamp: 1; line-clamp: 1; }
+  .cdoc-ecran .cdoc-ligne-detail:has(+ .cdoc-ligne-plus)[data-ouvert='oui'] { grid-column: 1 / -1; -webkit-line-clamp: unset; line-clamp: unset; }
+  .cdoc-ecran .cdoc-ligne-detail + .cdoc-ligne-plus { grid-column: 2; align-self: start; }
+  .cdoc-ecran .cdoc-ligne-detail[data-ouvert='oui'] + .cdoc-ligne-plus { grid-column: 1 / -1; }
+  /* Pied : le devis (bouton + « Devis lié ») se range À DROITE du texte et de la légende au lieu de s'empiler dessous (trois rangées
+     devenaient une) ; le lien « Devis lié » garde 24 px de haut utile, le bouton ses 52 px. */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { min-width: 0; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 60%; }
+  .cdoc-ecran .cdoc-devis > [data-testid='cal-bouton-devis'] { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
+  .cdoc-ecran .cdoc-devis a { min-height: 28px; }
+  /* Bandeau de carte au-dessus du cadre (728 px au lieu de 796) : la colonne de droite suivait la FENÊTRE (100dvh − 104 px) et gardait
+     796 px dans un cadre de 728, soit 68 px de défilement. Elle prend maintenant la hauteur de la rangée, que l'écran remplit jusqu'en
+     bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
+  .cdoc-ecran { flex: 1 0 auto; }
+  .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
 }
 
 @media (prefers-reduced-motion: reduce) {
