@@ -83,6 +83,44 @@ if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.ke
 // ------------------------------------------------------------------ contrats
 const contrat = (nom, cle = 'exemple') => JSON.parse(fs.readFileSync(path.join(SAMPLES, `${nom}.json`), 'utf8'))[cle];
 
+// Lane fix-reception — Réception : les réserves sont TENUES comme le serveur les tient (départ : les
+// réserves de l'exemple recette_ci, forme reserves_contrat) ; « Ajouter » allonge la liste, « Lever »
+// la lève : l'écran relit et MONTRE la réserve ajoutée. pack-remise n'a pas d'exemple de contrat :
+// pièces aux libellés de services.assemble_handover_pieces (forme type/libelle/reference/present/
+// obligatoire/detail), état « non persisté » ; les présences sont celles de l'instrument, rien de plus.
+const RESERVES_RECEPTION = { liste: null, prochain: 1000 };
+const reservesReception = () => (RESERVES_RECEPTION.liste ??= contrat('recette_ci').reserves.map((r) => ({ ...r })));
+if (ECRANS.Reception) {
+  ECRANS.Reception.routes = (p) => {
+    if (/^\/installations\/chantiers\/101\/reserves\/?$/.test(p)) return [200, reservesReception()];
+    if (/^\/installations\/chantiers\/101\/pack-remise\/?$/.test(p)) {
+      return [200, { installation: 101, reference: null, complet: false, persiste: false, pieces: [
+        { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true, detail: '' },
+        { type: 'datasheets', libelle: 'Fiches techniques des équipements', reference: null, present: true, obligatoire: false, detail: '' },
+        { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: true, obligatoire: true, detail: '' },
+        { type: 'commissioning', libelle: 'Certificat de recette IEC 62446-1', reference: null, present: true, obligatoire: true, detail: '' },
+        { type: 'dossier_8221', libelle: 'Dossier réglementaire loi 82-21', reference: null, present: false, obligatoire: true, detail: '' },
+        { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
+      ] }];
+    }
+    return null;
+  };
+  ECRANS.Reception.ecrit = (p, method, corps) => {
+    if (method === 'POST' && /^\/installations\/chantiers\/101\/reserves\/?$/.test(p)) {
+      const r = { id: RESERVES_RECEPTION.prochain++, description: String(corps?.description ?? ''), origine: corps?.origine ?? 'recette',
+        bloquante: !!corps?.bloquante, date_echeance: corps?.date_echeance ?? null, responsable: corps?.responsable ?? '', statut: 'ouverte', levee_le: null };
+      reservesReception().push(r);
+      return [201, r];
+    }
+    const lever = p.match(/^\/installations\/chantiers\/101\/reserves\/(\d+)\/lever\/?$/);
+    if (method === 'POST' && lever) {
+      const r = reservesReception().find((x) => x.id === Number(lever[1]));
+      if (r) { r.statut = 'levee'; r.levee_le = '2026-12-23'; return [200, r]; }
+    }
+    return null;
+  };
+}
+
 // ------------------------------------------------------------------ profils
 const PERMS_BASE = ['chantiers_voir', 'installation_voir', 'installations_voir'];
 const PROFIL = {
@@ -160,8 +198,9 @@ const page = (results) => ({ count: results.length, next: null, previous: null, 
 
 function routeur(profil, vides) {
   const P = PROFIL[profil];
-  return (url, method) => {
+  return (url, method, corps = null) => {
     const p = new URL(url).pathname.replace(/^\/api\/django/, '').replace(/^\/api/, '');
+    if (method !== 'GET' && ecran.ecrit) { const r = ecran.ecrit(p, method, corps); if (r) return r; }
     if (method !== 'GET') return [200, { ok: true, id: 1 }];
     if (ecran.routes) { const r = ecran.routes(p, P); if (r) return r; }
     if (ecran.anonyme && /\/auth\/me\/?$/.test(p)) return [401, { detail: 'Non authentifié.' }];
@@ -247,7 +286,9 @@ for (const profil of PROFILS) {
   pg.on('pageerror', (e) => erreurs.push(`pageerror: ${String(e).slice(0, 200)}`));
   const rep = routeur(profil, vides);
   await pg.route((u) => /^\/api\//.test(u.pathname), (route) => {
-    const [status, body] = rep(route.request().url(), route.request().method());
+    let corps = null;
+    try { corps = JSON.parse(route.request().postData() || 'null'); } catch { corps = null; }
+    const [status, body] = rep(route.request().url(), route.request().method(), corps);
     return json(route, body, status);
   });
   await pg.goto(BASE + ecran.url, { waitUntil: 'domcontentloaded' });

@@ -38,6 +38,7 @@ export default function ReceptionChantier() {
   const [aEmettre, setAEmettre] = useState(false)
   const [aSigner, setASigner] = useState(false)
   const [suite, setSuite] = useState(null)
+  const [notee, setNotee] = useState(null)
 
   const charger = useCallback(() => Promise.allSettled([
     installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
@@ -115,6 +116,14 @@ export default function ReceptionChantier() {
     ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length} prêts${remises < pieces.length ? ` · ${pieces.length - remises} manque${pieces.length - remises > 1 ? 'nt' : ''}` : ''}` : 'Pack à préparer', pieces.length > 0 && remises === pieces.length],
     ['signature', 'Signature', annule ? 'Chantier annulé' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
+  // Le temps EN COURS : le premier qui n'est pas fait. Lui seul porte l'anneau.
+  const courant = etapes.find(([, , , fait]) => !fait)?.[0] ?? null
+  const marque = (cle) => (courant === cle ? 'oui' : 'non')
+  const versDocuments = () => {
+    const cible = document.getElementById('reception-documents')
+    cible?.scrollIntoView?.({ block: 'start' })
+    cible?.focus()
+  }
 
   return (
     <main className="chantiers-v2 ch-reception">
@@ -127,14 +136,14 @@ export default function ReceptionChantier() {
         <nav className="ch-reception__etapes" aria-label="Étapes de la réception">
           <ol>
             {etapes.map(([cle, titre, etat, fait], i) => (
-              <li key={cle} data-fait={fait ? 'oui' : 'non'}>
-                <a href={`#reception-${cle}`}><span className="ch-reception__num">{fait ? '✓' : i + 1}</span>
-                  <span><strong>{titre}</strong><small>{fait ? `Fait · ${etat}` : etat}</small></span></a>
+              <li key={cle} data-fait={fait ? 'oui' : 'non'} data-courant={marque(cle)} aria-current={courant === cle ? 'step' : undefined}>
+                <a href={`#reception-${cle}`}><span className="ch-reception__barre" aria-hidden="true" />
+                  <span><strong>{`${i + 1} ${titre}`}</strong><small>{fait ? `Fait · ${etat}` : (courant === cle ? `En cours · ${etat}` : etat)}</small></span></a>
               </li>
             ))}
           </ol>
         </nav>
-        <div id="reception-verifier"><Carte titre="Ce que nous avons vérifié ensemble" className="ch-reception__verifs"
+        <div id="reception-verifier" data-courant={marque('verifier')}><Carte titre="Ce que nous avons vérifié ensemble" className="ch-reception__verifs"
           compteur={juges.length ? { fait: conformes, total: juges.length } : null}>
           {fiche && (resultat || dateEssai) ? (
             <p className="ch-reception__note">{[resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}</p>
@@ -145,8 +154,7 @@ export default function ReceptionChantier() {
                 <li key={p.cle} data-etat={p.etat}>
                   <span className="ch-reception__puce" aria-hidden="true">{PUCE[p.etat]}</span>
                   <span><strong>{p.titre}</strong>
-                    {p.mesure || p.attendu ? <small className="ch-reception__mesure">{[p.mesure, p.attendu].filter(Boolean).join(' · ')}</small> : null}
-                    <small className="ch-reception__mot">{p.mot}</small></span>
+                    <small className="ch-reception__mesure">{[p.mesure, p.attendu].filter(Boolean).map((t) => `${t} · `).join('')}<span className="ch-reception__mot">{p.mot}</span></small></span>
                 </li>
               ))}
             </ul>
@@ -159,7 +167,7 @@ export default function ReceptionChantier() {
             </div>
           )}
         </Carte></div>
-        <div id="reception-reserves"><Carte titre="Réserves" className="ch-reception__reserves">
+        <div id="reception-reserves" data-courant={marque('reserves')}><Carte titre="Réserves" className="ch-reception__reserves">
           <p className="ch-reception__note">{reserves.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} sur ${reserves.length} notée${reserves.length > 1 ? 's' : ''}.` : 'Aucune réserve notée.'}</p>
           <ul className="ch-reception__liste">
             {reserves.map((r) => (
@@ -174,22 +182,38 @@ export default function ReceptionChantier() {
               </li>
             ))}
           </ul>
+          {notee ? <p className="ch-reception__note ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessus.`}</p> : null}
+          {/* Photo et Dicter (maquette) : omis. La route des réserves du CHANTIER
+              n'accepte ni ne sert de photo ni de mémo vocal (seules les réserves
+              d'intervention les portent) : un bouton ici ne garderait rien. */}
           <form className="ch-reception__ajout" noValidate onSubmit={(e) => {
             e.preventDefault()
-            if (texte.trim()) geste('reserves', () => installationsApi.ajouterReserveChantier(id, { description: texte.trim(), origine: 'recette', bloquante: false, date_echeance: null, responsable: '' }).then(() => setTexte('')))
+            const description = texte.trim()
+            if (description) {
+              setNotee(null)
+              geste('reserves', async () => {
+                await installationsApi.ajouterReserveChantier(id, { description, origine: 'recette', bloquante: false, date_echeance: null, responsable: '' })
+                setTexte('')
+                setNotee(description)
+              })
+            }
           }}>
             <label htmlFor="reception-reserve" className="ch-reception__cache">Ajouter une réserve</label>
             <input id="reception-reserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve : ce qui reste à faire" />
             <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
           </form>
           {refusDe('reserves')}
+          <div className="ch-reception__pied">
+            <span>Rien d'autre à noter ? Passez aux documents remis, à droite.</span>
+            <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
+          </div>
         </Carte></div>
       </div>
-      <aside className="ch-reception__droite" aria-label="Remise et signature">
+      <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
         {/* Une seule carte, comme la maquette : les pièces du pack, puis la signature.
             Les pièces sont celles du serveur (présentes ou non) : aucune route ne
             garde une coche « remis », donc la liste se LIT, elle ne se coche pas. */}
-        <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre">
+        <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre" tabIndex={-1}>
           <div className="ch-reception__tete">
             <h2 id="reception-documents-titre" className="ch-reception__titre">Remis au client aujourd'hui</h2>
             {pieces.length ? <span className="ch-reception__compte">{`${remises} sur ${pieces.length} prêt${remises > 1 ? 's' : ''}`}</span> : null}

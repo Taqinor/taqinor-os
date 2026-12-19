@@ -45,22 +45,25 @@
   border-radius: var(--ch-rayon-panneau); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
 }
 .chantiers-v2 .ch-reception__etapes a {
-  min-height: 76px; box-sizing: border-box; padding: 10px 12px;
-  display: flex; align-items: center; gap: 10px;
-  border-radius: var(--ch-rayon-tuile); border-top: 3px solid var(--ch-filet);
-  color: var(--ch-texte-1); text-decoration: none;
+  min-height: 68px; box-sizing: border-box; padding: 6px 6px 0;
+  display: flex; flex-direction: column; gap: 8px;
+  border-radius: var(--ch-rayon-tuile); color: var(--ch-texte-1); text-decoration: none;
 }
-.chantiers-v2 .ch-reception__etapes li[data-fait='oui'] a { border-top-color: var(--ch-ok); }
-.chantiers-v2 .ch-reception__etapes strong { display: block; font: 600 14px/1.2 var(--ch-police-titre); }
-.chantiers-v2 .ch-reception__etapes small,
+/* Barre de chaque temps : faite (vert), en cours (marine, anneau), à faire (filet). */
+.chantiers-v2 .ch-reception__barre { display: block; height: 6px; border-radius: 3px; background: var(--ch-filet-fort); }
+.chantiers-v2 .ch-reception__etapes li[data-fait='oui'] .ch-reception__barre { background: var(--ch-ok); }
+.chantiers-v2 .ch-reception__etapes li[data-courant='oui'] .ch-reception__barre { background: var(--ch-navy); box-shadow: 0 0 0 3px var(--ch-filet); }
+.chantiers-v2 .ch-reception__etapes strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
+.chantiers-v2 .ch-reception__etapes li[data-courant='oui'] strong { font-weight: 700; }
+.chantiers-v2 .ch-reception__etapes small { display: block; font-size: 14px; line-height: 20px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__etapes li[data-fait='oui'] small { color: var(--ch-ok); font-weight: 600; }
+.chantiers-v2 .ch-reception__etapes li[data-courant='oui'] small { color: var(--ch-texte-1); font-weight: 600; }
 .chantiers-v2 .ch-reception__liste small,
 .chantiers-v2 .ch-reception__grille small { display: block; margin-top: 2px; font-size: 12px; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-reception__num,
 .chantiers-v2 .ch-reception__puce {
   flex: none; width: 28px; height: 28px; display: grid; place-items: center;
   border-radius: 50%; border: 2px solid var(--ch-filet-fort); font-weight: 700; font-size: 13px;
 }
-.chantiers-v2 .ch-reception__etapes li[data-fait='oui'] .ch-reception__num,
 .chantiers-v2 .ch-reception__grille li[data-etat='oui'] .ch-reception__puce,
 .chantiers-v2 .ch-reception__piece[data-present='oui'] .ch-reception__puce {
   border-color: var(--ch-ok); background: var(--ch-ok); color: var(--ch-surface);
@@ -77,7 +80,8 @@
 }
 .chantiers-v2 .ch-reception__grille li > span:not(.ch-reception__puce) { flex: 1 1 auto; min-width: 0; }
 .chantiers-v2 .ch-reception__grille strong { font-weight: 600; }
-.chantiers-v2 .ch-reception__grille .ch-reception__mesure { color: var(--ch-texte-1); }
+.chantiers-v2 .ch-reception__grille .ch-reception__mesure { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__grille .ch-reception__mot { font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-reception__grille li[data-etat='non'] .ch-reception__mot { color: var(--ch-refus); font-weight: 600; }
 .chantiers-v2 .ch-reception__grille li[data-etat='vide'] .ch-reception__puce { border-style: dashed; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-reception__grille li[data-etat='info'] .ch-reception__puce { border-color: var(--ch-navy); color: var(--ch-navy); font-style: italic; }
@@ -90,7 +94,16 @@
 }
 .chantiers-v2 .ch-reception__liste { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .chantiers-v2 .ch-reception__liste li > span:not(.ch-reception__puce) { flex: 1 1 auto; min-width: 0; }
-.chantiers-v2 .ch-reception__reserves { box-shadow: 0 0 0 2px var(--ch-navy), var(--ch-ombre-posee); }
+/* L'anneau marine marque le SEUL temps en cours (maquette : les réserves). */
+.chantiers-v2 [data-courant='oui'] > .ch-carte,
+.chantiers-v2 .ch-reception__droite[data-courant='oui'] { box-shadow: 0 0 0 2px var(--ch-navy), var(--ch-ombre-posee); }
+.chantiers-v2 .ch-reception__pied {
+  margin-top: 12px; padding-top: 12px; display: flex; align-items: center; gap: 12px;
+  border-top: 1px solid var(--ch-filet); font-size: 14px; color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-reception__pied span { flex: 1 1 auto; }
+.chantiers-v2 .ch-reception__notee { margin-top: 8px; color: var(--ch-ok); font-weight: 600; }
+.chantiers-v2 .ch-reception__docs:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 4px; }
 .chantiers-v2 .ch-reception__reserve[data-statut='ouverte'] .ch-reception__statut { color: var(--ch-texte-1); font-weight: 600; }
 .chantiers-v2 .ch-reception__ajout { margin-top: 12px; display: flex; gap: 8px; }
 .chantiers-v2 .ch-reception__ajout input {
@@ -115,12 +128,16 @@
 .chantiers-v2 .ch-reception__signature { display: flex; flex-direction: column; gap: 12px; }
 .chantiers-v2 .ch-reception__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
 .chantiers-v2 .ch-reception__zone {
-  min-height: 96px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; align-items: center;
+  min-height: 96px; padding: 10px 14px 14px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; align-items: start; gap: 8px;
   border: 2px dashed var(--ch-filet-fort); border-radius: var(--ch-rayon-tuile);
   background: var(--ch-surface-2); color: var(--ch-texte-1); text-align: left; cursor: pointer;
 }
-.chantiers-v2 .ch-reception__zone small { grid-column: 1; font-size: 12px; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-reception__zone span { grid-column: 2; grid-row: 1 / span 2; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__zone strong { grid-column: 1; grid-row: 1; font-size: 14px; font-weight: 600; }
+.chantiers-v2 .ch-reception__zone small { grid-column: 2; grid-row: 1; font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__zone span {
+  grid-column: 1 / -1; grid-row: 2; align-self: end; padding-bottom: 6px; text-align: center;
+  border-bottom: 1px solid var(--ch-filet-fort); font-size: 16px; font-weight: 500; color: var(--ch-texte-2);
+}
 .chantiers-v2 .ch-reception__or {
   min-height: 56px; border: 0; border-radius: var(--ch-rayon-tuile);
   background: var(--ch-or); color: var(--ch-action-texte); box-shadow: var(--ch-action-ombre);

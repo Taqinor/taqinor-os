@@ -115,6 +115,27 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.getByRole('button', { name: 'Générer le pack de remise' })).toBeEnabled()
   })
 
+  it("réserves : celle qu'on ajoute s'affiche (relue du serveur), et « Aucune autre réserve » n'écrit rien", async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante] })
+    monter()
+    expect(await screen.findByText(existante.description)).toBeInTheDocument()
+    const ajoutee = { ...existante, id: existante.id + 1, description: 'Goulotte du garage à refixer', date_echeance: null, responsable: '' }
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: ajoutee })
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante, ajoutee] })
+    fireEvent.change(screen.getByLabelText('Ajouter une réserve'), { target: { value: ajoutee.description } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    expect(await screen.findByText(ajoutee.description, { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText(/Réserve notée : « Goulotte du garage à refixer »/)).toBeInTheDocument()
+    expect(document.body.textContent).toMatch(/2 réserves ouvertes sur 2 notées/)
+    expect(screen.queryByRole('button', { name: /Photo|Dicter/ })).toBeNull()
+    const appels = installationsApi.ajouterReserveChantier.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Aucune autre réserve' }))
+    expect(installationsApi.ajouterReserveChantier.mock.calls.length).toBe(appels)
+    expect(document.activeElement?.id).toBe('reception-documents')
+  })
+
   it("n'invente aucun solde quand argent ne sert rien (sans devis) ni pour un rôle refusé", async () => {
     preparer({ argent: reponseContrat('installations', 'chantier_argent', 'exemple_sans_devis') })
     const { unmount } = monter()
