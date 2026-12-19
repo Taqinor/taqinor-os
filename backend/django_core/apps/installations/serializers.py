@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -570,6 +571,14 @@ class InterventionActivitySerializer(serializers.ModelSerializer):
 #: Clés du DÉTAIL servies par ``entete_chantier.complements_detail``.
 _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
                             'equipe_pose', 'client_site')
+#: Clés de la LISTE seulement (carte ACHT1300) — ``get_fields`` les retire de
+#: toute autre réponse que ``list``.
+_CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
+                         'livraison_prevue', 'etat_carte', 'action')
+#: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
+_CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
+                          *_CLES_COMPLEMENTS_DETAIL)
+
 
 
 class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
@@ -735,14 +744,10 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         # ni la liste ni les actions agrégées ne la calculent.
         if view is not None and getattr(view, 'action', None) not in (
                 'retrieve', 'create', 'update', 'partial_update'):
-            for cle in ('divergence_devis', 'pret_a_poser', 'prochaine_action'):
-                fields.pop(cle, None)
-            for cle in _CLES_COMPLEMENTS_DETAIL:  # détail seulement
+            for cle in _CLES_DETAIL_SEULEMENT:  # détail seulement
                 fields.pop(cle, None)
         if view is not None and getattr(view, 'action', None) != 'list':
-            for cle in ('equipe_nom', 'equipe_initiale', 'materiel_resume'):
-                fields.pop(cle, None)  # ACHT1300 — clés de la liste seulement
-            for cle in ('livraison_prevue', 'etat_carte', 'action'):  # liste seulement
+            for cle in _CLES_LISTE_SEULEMENT:  # ACHT1300 — liste seulement
                 fields.pop(cle, None)
         return fields
 
@@ -930,6 +935,26 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     @extend_schema_field(serializers.IntegerField())
     def get_nb_interventions(self, obj):
         return obj.interventions.count()
+
+
+class _InstallationClesSelonAction(OpenApiSerializerExtension):
+    """api-fuzz-pr (L5 Chantiers) — UN composant ``Installation`` sert la liste,
+    le détail, les réponses d'écriture et les actions ; ``get_fields`` y retire
+    les clés de la liste hors ``list`` et celles du détail hors détail/écriture.
+    Ces clés ne sont donc PAS servies par toutes les réponses : le contrat ne
+    les exige plus (``"action" is a required property`` sur ``GET/PUT/PATCH
+    chantiers/{id}/`` et ``POST chantiers/``). Les autres clés restent exigées.
+    Pas de second composant pour la liste : il dédoublerait l'énum
+    ``regime_8221`` (nom haché ``Regime8221…Enum``)."""
+    target_class = InstallationSerializer
+
+    def map_serializer(self, auto_schema, direction):
+        schema = auto_schema._map_serializer(self.target, direction, bypass_extensions=True)
+        if direction == 'request' or 'required' not in schema:
+            return schema
+        conditionnelles = set(_CLES_LISTE_SEULEMENT) | set(_CLES_DETAIL_SEULEMENT)
+        return {**schema, 'required': [
+            cle for cle in schema['required'] if cle not in conditionnelles]}
 
 
 # ── F9 — n° de série de composant ────────────────────────────────────────────
