@@ -69,3 +69,15 @@ describe('ACAL1229 — le délai de la révision est celui du texte', () => {
     expect(config.timeout).toBeGreaterThanOrEqual(120000)
   })
 })
+
+// R44-7 / ACAL1236 — un 502 passager pendant le sondage du PDF levait « Erreur serveur » (intercepteur global) en plus
+// du sondage, qui réessaie seul et ne parle qu'au 5e échec : la lecture d'état est silencieuse.
+describe('R44-7 — etatPdfDevis', () => {
+  it('ne lève aucun toast global et garde sa limite de 15 s', async () => {
+    await ventesApi.etatPdfDevis(47, 'abc')
+    expect(api.get).toHaveBeenLastCalledWith(
+      '/ventes/devis/47/etat-pdf/',
+      expect.objectContaining({ suppressErrorToast: true, timeout: 15000, params: { demande: 'abc' } }),
+    )
+  })
+})
