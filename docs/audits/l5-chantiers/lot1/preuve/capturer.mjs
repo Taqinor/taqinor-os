@@ -77,6 +77,13 @@ ECRANS.TelPhotos = {
 };
   // ACHT1350 — téléphone « Sur le toit » : 390×844, écran tactile.
 ECRANS.TelIntervention = { url: '/ma-journee/sur-le-toit/31', w: 390, h: 844, tactile: true, attend: (pg) => pg.getByText('Prendre la photo suivante').first().waitFor({ timeout: 15000 }) };
+// Fiche — geste : la fin du fil charge la page suivante (« Devis signé » doit apparaître).
+ECRANS.Fiche.geste = async (pg) => {
+  await pg.getByRole('button', { name: /entrées? plus anciennes?/ }).click();
+  const devis = pg.getByText('Devis signé : chantier créé tout seul');
+  await devis.waitFor({ timeout: 10000 });
+  await devis.scrollIntoViewIfNeeded();
+};
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
 
@@ -155,6 +162,11 @@ const PHOTOS_31 = {
 };
 const CHECKLIST_12 = { completion: 100, items: Array.from({ length: 11 }, (_, i) => ({ cle: `c${i}`, libelle: `Point ${i + 1}`, fait: true })) };
 
+// Fiche : entrée la plus ancienne du fil de la maquette (Fiche.dc.html, « Mar. 1er 18:02 »), servie en page 2.
+const FIL_PAGE_2 = {
+  id: 'creation-1', genre: 'creation', date_heure: '2026-12-01T18:02:00+01:00', titre: 'Devis signé : chantier créé tout seul',
+  detail: 'DEV-202611-0148 · le matériel et le plan de pose viennent du devis · vendu par Salma', auteur: null, lien: null,
+};
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const page = (results) => ({ count: results.length, next: null, previous: null, results });
 
@@ -194,7 +206,11 @@ function routeur(profil, vides) {
       return P.argent ? [200, contrat('chantier_argent', P.argent)] : [403, { detail: 'Vous n’avez pas accès aux montants de ce chantier.' }];
     }
     if (/^\/installations\/chantiers\/101\/suivi-client\/?$/.test(p)) return [200, contrat('chantier_suivi_client')];
-    if (/^\/installations\/chantiers\/101\/fil\/?$/.test(p)) return [200, contrat('chantier_fil', P.fil)];
+    if (/^\/installations\/chantiers\/101\/fil\/?$/.test(p)) {
+      // Page 2 du fil : le contrat ne sert que la page 1 ; la suite reprend l'entrée la plus ancienne de la maquette.
+      if (new URL(url).searchParams.get('page') === '2') return [200, { ...contrat('chantier_fil', P.fil), entrees: [FIL_PAGE_2], suite: 0, page: 2 }];
+      return [200, contrat('chantier_fil', P.fil)];
+    }
     // ACHT1380 — Réception : recette (contrat recette_ci) et dossier contractuel (contrat documents/dossier_contractuel).
     if (/^\/installations\/chantiers\/101\/recette\/?$/.test(p)) return [200, contrat('recette_ci')];
     if (/^\/documents\/chantiers\/101\/contrats\/?$/.test(p)) {
@@ -264,6 +280,10 @@ for (const profil of PROFILS) {
     + `<div>Réel (${profil})<br><img src="${b64(reel)}"></div></div></body>`);
   await mp.screenshot({ path: path.join(HERE, `${ECRAN}-paire${suffixe}.png`) });
 
+  // Geste propre à l'écran (facultatif) : capturé APRÈS la vue d'ouverture, dans <Ecran>-geste[-profil].png.
+  if (ecran.geste) {
+    try { await ecran.geste(pg); await pg.screenshot({ path: path.join(HERE, `${ECRAN}-geste${suffixe}.png`) }); } catch (e) { erreurs.push(`geste : ${String(e).slice(0, 160)}`); }
+  }
   console.log(`${profil} → ${path.basename(reel)} ${ecran.w}x${ecran.h}`);
   console.log(erreurs.length ? `  ERREURS :\n   ${erreurs.slice(0, 6).join('\n   ')}` : '  aucune erreur console');
   console.log(`  routes servies vides : ${[...vides].join(' | ') || 'aucune'}`);

@@ -128,6 +128,28 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
   })
 })
 
+describe('Fin du fil : la page suivante est chargée et ajoutée', () => {
+  it('« Voir les N plus anciennes » ⇒ GET fil?page=2, « Devis signé » rejoint le fil, sans doublon', async () => {
+    ouvrir()
+    await vi.waitFor(() => expect(vus.fil?.fil).toBeTruthy())
+    const page1 = reponseContrat('installations', 'chantier_fil').data
+    const devisSigne = {
+      id: 'creation-1', genre: 'creation', date_heure: '2026-12-01T18:02:00+01:00',
+      titre: 'Devis signé : chantier créé tout seul', detail: 'DEV-202611-0148', auteur: 'Salma', lien: null,
+    }
+    // La page 2 recouvre une entrée déjà reçue (une note ajoutée entre-temps décale l'offset).
+    api.getChantierFil = vi.fn(() => Promise.resolve({ data: {
+      ...page1, entrees: [page1.entrees.at(-1), devisSigne], suite: 0, page: 2,
+    } }))
+    await act(async () => { await vus.fil.onVoirPlus(2) })
+    expect(api.getChantierFil).toHaveBeenCalledWith(LIGNE.id, 2)
+    const titres = vus.fil.fil.entrees.map((e) => e.titre)
+    expect(titres).toEqual([...page1.entrees.map((e) => e.titre), devisSigne.titre])
+    expect(vus.fil.fil.suite).toBe(0)
+    expect(vus.fil.fil.page).toBe(2)
+  })
+})
+
 describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
   // Les pastilles vivent dans l'en-tête du fil (une seule rangée, maquette) :
   // FilChantier remonte le code de la pastille (FilChantier.test), la fiche
