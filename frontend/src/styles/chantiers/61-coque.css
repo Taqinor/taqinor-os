@@ -123,6 +123,9 @@
    56 + écart 16 + marges 32 = 104 px), le tableau prend la hauteur restante et
    chaque colonne fait défiler SES cartes : légende toujours visible, aucune
    carte rognée. Largeur : (1440 − 32 − 76 − 16 − 96 repliée − 6 × 10) / 6 ≈ 193 px. */
+.chantiers-v2.ch-coque[data-cadre='plein'] { width: 100%; }
+.ch-coque[data-cadre='plein'] .ch-coque__ecran > .page { max-width: none; }
+.ch-coque[data-cadre='plein'] .lp-view-area:has(> .cte-ecran) { margin: 0; padding: 0; }
 .ch-coque[data-cadre='plein'] .cte-ecran {
   height: calc(100vh - 104px);
   min-height: 0;
