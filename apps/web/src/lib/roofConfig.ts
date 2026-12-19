@@ -261,7 +261,10 @@ export function themeSombreActif(): boolean {
 
 /** ACAL377 — MapLibre ne lève jamais `load` quand le STYLE est refusé : une erreur
  *  SANS `sourceId` avant tout style chargé bascule UNE fois sur `styleSansImagerie`
- *  (le `load` suivant hydrate la scène) ; une erreur de tuile reste non bloquante. */
+ *  (le `load` suivant hydrate la scène) ; une erreur de tuile reste non bloquante.
+ *  ACAL2107 — une SOURCE dont la clé est refusée (401 / 403 sur une tuile) est retirée au premier refus : sans cela
+ *  chaque vue redemandait toutes ses tuiles (70 à 80 lignes « 403 » en console par passage). Le fond neutre la
+ *  remplace SANS `setStyle` (qui effacerait le tracé), l'état est dit une fois, le jeton de l'URL n'est jamais écrit. */
 export function brancherRepliImagerie<S>(
   map: {
     on(ev: 'error', h: (e: unknown) => void): unknown;
@@ -273,19 +276,21 @@ export function brancherRepliImagerie<S>(
     // T4-B4-008 — de quoi repeindre le fond neutre quand le thème change (facultatif : doublures de test).
     getLayer?(id: string): unknown;
     setPaintProperty?(id: string, prop: string, valeur: unknown): unknown;
+    // ACAL2107 — de quoi retirer une source refusée (facultatif : doublures de test).
+    getStyle?(): { layers?: { id: string; source?: unknown }[] } | undefined;
+    removeLayer?(id: string): unknown;
+    removeSource?(id: string): unknown;
+    addLayer?(calque: object, avant?: string): unknown;
   },
   setStatus: (msg: string) => void,
   maptilerKey = '',
 ): void {
   let bascule = false;
-  map.on('error', (e: unknown) => {
-    const err = e as { error?: { message?: string }; sourceId?: string } | undefined;
-    console.warn('[roof-tool-pro6] erreur carte (non bloquante) :', err?.error?.message ?? e);
-    if (bascule || err?.sourceId || map.isStyleLoaded()) return;
-    bascule = true;
-    setStatus(STATUT_IMAGERIE_INDISPONIBLE);
-    map.setStyle(styleSansImagerie(maptilerKey, themeSombreActif()) as S);
-    map.once('load', () => setStatus(STATUT_IMAGERIE_INDISPONIBLE));
+  const refusees = new Set<string>();
+  let suivi = false;
+  const suivreTheme = (): void => {
+    if (suivi) return;
+    suivi = true;
     // T4-B4-008 — le fond neutre SUIT le thème de l'ERP (`.dark` sur <html>) après le repli : il était lu une seule
     // fois, au refus du style, et restait clair sous la coque nuit quand le thème passait en sombre ensuite.
     if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.documentElement) {
@@ -295,6 +300,32 @@ export function brancherRepliImagerie<S>(
           themeSombreActif() ? FOND_SANS_IMAGERIE_SOMBRE : FOND_SANS_IMAGERIE_CLAIR);
       }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     }
+  };
+  map.on('error', (e: unknown) => {
+    const err = e as { error?: { message?: string; status?: number }; sourceId?: string } | undefined;
+    const refus = err?.error?.status === 401 || err?.error?.status === 403;
+    if (err?.sourceId && refus) {
+      if (refusees.has(err.sourceId)) return;
+      refusees.add(err.sourceId);
+      console.warn(`[roof-tool-pro6] imagerie refusée (${err.error?.status}) : source « ${err.sourceId} » retirée.`);
+      const calques = map.getStyle?.()?.layers ?? [];
+      for (const c of calques) if (c.source === err.sourceId) map.removeLayer?.(c.id);
+      map.removeSource?.(err.sourceId);
+      if (!map.getLayer?.('fond-sans-imagerie')) {
+        const dessous = calques.find((c) => c.source !== err.sourceId)?.id;
+        map.addLayer?.({ id: 'fond-sans-imagerie', type: 'background', paint: { 'background-color': themeSombreActif() ? FOND_SANS_IMAGERIE_SOMBRE : FOND_SANS_IMAGERIE_CLAIR } }, dessous);
+      }
+      setStatus(STATUT_IMAGERIE_INDISPONIBLE);
+      suivreTheme();
+      return;
+    }
+    console.warn('[roof-tool-pro6] erreur carte (non bloquante) :', err?.error?.message ?? e);
+    if (bascule || err?.sourceId || map.isStyleLoaded()) return;
+    bascule = true;
+    setStatus(STATUT_IMAGERIE_INDISPONIBLE);
+    map.setStyle(styleSansImagerie(maptilerKey, themeSombreActif()) as S);
+    map.once('load', () => setStatus(STATUT_IMAGERIE_INDISPONIBLE));
+    suivreTheme();
   });
 }
 
