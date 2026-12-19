@@ -146,7 +146,7 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
     if (!zone) { setMessage('Enregistrez d’abord le calepinage : ce pan n’est pas encore dans la conception.'); return }
     const plat = zone.roofType === 'flat'
     const deg = plat ? 0 : Number(zone.pitchDeg)
-    if (!Number.isFinite(deg)) { setMessage('Ce pan n’a pas de pente : saisissez-la avec « Modifier la pente ».'); return }
+    if (!Number.isFinite(deg)) { setMessage('Ce pan n’a pas de pente : saisissez-la en mode Expert, onglet « Pente ».'); return }
     setEnvoi(true)
     const rendu = await enregistrerPentePan({
       calepinageId, doc, documentVivant, zone, zones, confirmerPlat: plat,
