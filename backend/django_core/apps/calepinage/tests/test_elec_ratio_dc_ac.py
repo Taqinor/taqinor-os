@@ -194,6 +194,13 @@ class UnSeulVerdictTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertIn("au-delà de la capacité publiée de l'onduleur (fiche constructeur : %d kWc au plus)"
                       % petite, verdict['detail'])
+        # ACAL1954 — 66 modules ≈ 41,2 kWc au-dessus des 40 kWc publiés : alerte (à régler).
+        bloc, messages, verdict, controle = self._trois(_conception(66, 20.0, **hybride))
+        self.assertGreater(bloc['puissance_dc_kwc'], 41.0)
+        self.assertIs(verdict['conforme'], False)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertIn("au-delà de la capacité publiée de l'onduleur (fiche constructeur : 40 kWc au plus)",
+                      verdict['detail'])
 
     def test_onduleur_reseau_et_fiche_sans_capacite_inchanges(self):
         from apps.calepinage.services.ratio_devis import MOTIF_HYBRIDE_SANS_CAPACITE
