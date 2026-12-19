@@ -416,15 +416,19 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     )
   })
 
-  it('simulation périmée (CALX70) : le bandeau de péremption remplace un chiffre trompeur', async () => {
-    servir('exemple_perime')
-    rendre()
+  // Lot 50 (rejeu 19) — une phrase par état : sans poste saisi comme avec, ni « Pertes non calculées » ni « pas encore ».
+  it.each([['sans poste saisi', []], ['avec postes saisis', exempleContrat('calepinage', 'calepinage_resultat', 'exemple').pertes]])(
+    'simulation périmée (CALX70), %s : le bandeau daté seul, jamais « non calculées »', async (_cas, pertes) => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({
+        data: { ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime'), pertes } })
+      rendre()
 
-    await screen.findByTestId('cal143-panneau')
-    expect(screen.getByTestId('calx48-perime')).toHaveTextContent(
-      'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
-    )
-  })
+      await screen.findByTestId('cal143-panneau')
+      expect(screen.getByTestId('calx48-perime')).toHaveTextContent(
+        'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
+      )
+      expect(screen.getByTestId('cal143-panneau')).not.toHaveTextContent(/non calculées|pas encore/)
+    })
 
   it('ACAL873 — chaque étape de la cascade (hors Total) porte son « ? » qui dit la phrase du registre', async () => {
     const registre = JSON.parse(readFileSync(
