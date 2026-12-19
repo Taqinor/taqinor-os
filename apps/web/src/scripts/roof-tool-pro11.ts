@@ -1793,7 +1793,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       type: 'symbol',
       source: 'rp9-obs',
       layout: { ...REGLAGE_ECART_TEXTE, 'text-field': ['get', 'dims'], 'text-size': 13, 'text-font': ['Open Sans Bold', 'Noto Sans Bold'], 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-anchor': ['get', 'coteAncre'] as never, 'text-radial-offset': DECALAGE_COTE_OBSTACLE as never },
-      paint: { 'text-color': '#ffffff', 'text-halo-color': '#070b1d', 'text-halo-width': 1.6 },
+      paint: { 'text-color': '#0c1335', 'text-halo-color': '#ffffff', 'text-halo-width': 1 }, // ACAL2121 — repli ; l'atelier repeint aux jetons (monterCotesAretes)
     });
     // CAL69 — calque des ZONES (interdite/réservée/préférée), code couleur DISTINCT des
     // obstacles : la couleur vient de la nature, portée par la feature.

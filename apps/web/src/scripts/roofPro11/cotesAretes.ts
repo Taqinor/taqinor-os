@@ -4,6 +4,7 @@
 // n'est posé que si l'hôte le demande (atelier ERP), jamais sur le site public ; il se tait en 3D et en présentation.
 import { type LngLat } from '../../lib/roof';
 import { segmentDistanceM } from './mesureUi';
+import { etiquettesPoseesDe, placerCotesAretes } from './etiquettesEcran';
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte';
 
 export const CALQUE_COTES = 'rp9-cotes';
@@ -12,7 +13,7 @@ const PENTE_PLAN_MAX = 1;
 /** Arête plus courte (m) : deux sommets confondus, aucune cote « 0,0 m ». */
 const ARETE_MIN_M = 0.05;
 
-export interface CoteArete { milieu: LngLat; longueurM: number; texte: string }
+export interface CoteArete { milieu: LngLat; longueurM: number; texte: string; a?: LngLat; b?: LngLat }
 
 /** « 12,4 m » : une décimale, virgule. */
 export const texteCote = (m: number): string =>
@@ -28,7 +29,7 @@ export function cotesDesAretes(sommets: readonly LngLat[], ferme: boolean): Cote
     const b = sommets[(i + 1) % n];
     const longueurM = segmentDistanceM(a, b);
     if (longueurM < ARETE_MIN_M) continue;
-    cotes.push({ milieu: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], longueurM, texte: texteCote(longueurM) });
+    cotes.push({ milieu: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], longueurM, texte: texteCote(longueurM), a, b });
   }
   return cotes;
 }
@@ -41,6 +42,8 @@ interface CarteCotes {
   getLayoutProperty(id: string, nom: string): unknown;
   setLayoutProperty(id: string, nom: string, v: 'visible' | 'none'): unknown;
   getPitch(): number;
+  /** Lot 50 (b) — lng/lat → px du conteneur : pour poser la cote hors des pastilles. Absent (carte de test) : cotes au milieu. */
+  project?(p: LngLat): { x: number; y: number };
   on(type: string, fn: (e: { sourceId?: string }) => void): unknown;
   /** ACAL1924 — passer au-dessus de la couche 3D ; la pilule blanche de la cote. Absents (carte de test) : sans effet. */
   getLayer?(id: string): unknown;
@@ -117,16 +120,54 @@ function pilule(fond: Rgba = [255, 255, 255, 255], filet: Rgba | null = null): {
   return { width: w, height: h, data };
 }
 
+/** ACAL2121 — la cote « L × l m » d'un obstacle (calque `rp9-obs-label`) était blanche cernée de bleu nuit à 1,6 px quel que
+ *  soit le thème : empâtée sur fond clair. Texte et halo viennent des jetons du thème (`--cal-texte-1` sur `--cal-surface`),
+ *  halo fin de 1 px ; reposés seulement s'ils changent (pas de boucle de rendu). Même lecture que les cotes d'arêtes. */
+export const CALQUE_COTE_OBSTACLE = 'rp9-obs-label';
+export const HALO_COTE_OBSTACLE_PX = 1;
+export function styleCoteObstacle(el: Element | undefined): Array<[string, unknown]> {
+  const jeton = (nom: string, repli: string) => (el && typeof getComputedStyle === 'function' ? rgb(getComputedStyle(el).getPropertyValue(nom)) : null) ?? repli;
+  return [
+    ['text-color', jeton('--cal-texte-1', 'rgb(12, 19, 53)')],
+    ['text-halo-color', jeton('--cal-surface', 'rgb(255, 255, 255)')],
+    ['text-halo-width', HALO_COTE_OBSTACLE_PX],
+  ];
+}
+export function monterStyleCoteObstacle(map: Pick<CarteCotes, 'on' | 'getLayer' | 'setPaintProperty' | 'getContainer'>): void {
+  const pose = new Map<string, unknown>();
+  map.on('idle', () => {
+    if (!map.getLayer?.(CALQUE_COTE_OBSTACLE)) return;
+    for (const [nom, v] of styleCoteObstacle(map.getContainer?.())) {
+      if (pose.get(nom) === v) continue;
+      map.setPaintProperty?.(CALQUE_COTE_OBSTACLE, nom, v);
+      pose.set(nom, v);
+    }
+  });
+}
+
 /** Monte le calque (si `demande`) : re-pose des sommets (`rp9-pts`) ⇒ cotes recalculées ; pente ⇒ visibilité. */
 export function monterCotesAretes(map: CarteCotes, contours: () => Array<{ sommets: readonly LngLat[]; ferme: boolean; actif?: boolean }>, demande: boolean): void {
   if (!demande) return;
+  monterStyleCoteObstacle(map); // ACAL2121 — la cote d'un obstacle aux jetons du thème de l'atelier
   // ACAL1924 — une arête PARTAGÉE par deux pans (faîtage) n'est cotée qu'une fois.
   const unique = (c: CoteArete, i: number, toutes: CoteArete[]) => toutes.findIndex((d) => Math.abs(d.milieu[0] - c.milieu[0]) < 1e-7 && Math.abs(d.milieu[1] - c.milieu[1]) < 1e-7) === i;
+  // Lot 50 (b) — une cote qui tomberait sur une pastille (« Chaîne n », « Onduleur ») glisse le long de son arête, sinon se tait.
+  const placees = (cotes: CoteArete[]): Array<CoteArete | null> => {
+    const occupees = etiquettesPoseesDe(map);
+    if (!map.project || !occupees.length) return cotes;
+    const px = (p: LngLat) => map.project!(p);
+    const ts = placerCotesAretes(cotes.map((c) => ({ texte: c.texte, a: px(c.a ?? c.milieu), b: px(c.b ?? c.milieu) })), occupees);
+    return cotes.map((c, i) => {
+      const t = ts[i];
+      if (t === null) return null;
+      return t === 0.5 || !c.a || !c.b ? c : { ...c, milieu: [c.a[0] + (c.b[0] - c.a[0]) * t, c.a[1] + (c.b[1] - c.a[1]) * t] };
+    });
+  };
   const donnees = () => ({
     type: 'FeatureCollection',
-    features: contours().flatMap((c) => cotesDesAretes(c.sommets, c.ferme)).filter(unique).map((c) => ({
+    features: placees(contours().flatMap((c) => cotesDesAretes(c.sommets, c.ferme)).filter(unique)).flatMap((c) => (c ? [{
       type: 'Feature', geometry: { type: 'Point', coordinates: c.milieu }, properties: { texte: c.texte },
-    })),
+    }] : [])),
   });
   map.addSource(CALQUE_COTES, { type: 'geojson', data: donnees() as never });
   const contour = () => ({ type: 'FeatureCollection', features: contours().filter((c) => c.actif && c.ferme && c.sommets.length >= 3).map((c) => ({
@@ -148,7 +189,14 @@ export function monterCotesAretes(map: CarteCotes, contours: () => Array<{ somme
   // ACAL1924 / ACAL2042 — contour, coins puis cotes au-dessus de la couche 3D (ajoutée après), à chaque repos de la carte où
   // elle est passée dessus ; le style du contour suit le thème (posé seulement s'il change : pas de boucle de rendu).
   const pose = new Map<string, unknown>();
+  let dernieres = '';
   map.on('idle', () => {
+    // Lot 50 (b) — les pastilles bougent avec la caméra : la pose des cotes est relue au repos (reposée seulement si elle change).
+    if (map.project) {
+      const d = donnees();
+      const cle = JSON.stringify(d);
+      if (cle !== dernieres) { dernieres = cle; map.getSource(CALQUE_COTES)?.setData(d as never); }
+    }
     // `getLayersOrder` compte la couche 3D (personnalisée, absente de `getStyle().layers`) : nos trois calques en FIN de pile.
     const voulus = [CONTOUR, COINS, CALQUE_COTES].filter((id) => map.getLayer?.(id));
     const ordre = map.getLayersOrder?.() ?? [];

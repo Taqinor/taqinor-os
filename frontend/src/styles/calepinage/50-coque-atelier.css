@@ -657,6 +657,10 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   border-radius: var(--cal-rayon-pile) var(--cal-rayon-pile) 0 0;
 }
 .cal-coque[data-avance='0'] #rp9-compass { top: 168px; left: auto; right: 14px; }
+/* Rejeu 17 (Expert, thème clair) — la boussole gardait un fond bleu nuit littéral (roofbuilder.css) sous des lettres qui suivent le
+   thème (`--foreground`, bleu nuit en clair) : 1,1:1. Fond ET lettres viennent des jetons de l'atelier, donc lisibles dans les deux thèmes. */
+.rp9-host.cal-coque .rp9-compass { background: var(--cal-flottante-dense); }
+.rp9-host.cal-coque .rp9-compass-arrow { color: var(--cal-texte-1); }
 /* H1 (tour 3) — aucune maquette d'étape à carte (Main, Panneaux, Électrique, Tablette) ne montre de boussole : en guidé
    elle n'apparaît plus sur aucune étape (l'étape Toit la masquait déjà) ; Expert et « Avancé » la gardent. */
 .cal-coque[data-avance='0']:not([data-feuille='1']) #rp9-compass { display: none; }
@@ -832,6 +836,5 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 /* Lot 50 — boussole N / S en Expert : le texte suit le thème (bleu nuit en clair) mais le disque restait sombre fixe
    (rgb(7 11 29 / .72)) : le disque prend le fond flottant du thème, comme la boussole du guidé. */
 .cal-coque:not([data-avance='0']) #rp9-compass {
-  background: var(--cal-flottante-dense);
   border: 1px solid var(--cal-flottante-filet);
 }
