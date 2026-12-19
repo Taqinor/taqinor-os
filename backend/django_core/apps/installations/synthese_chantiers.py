@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from .carte_chantier import resumes_materiel
+from .carte_chantier import initiale_equipe, resumes_materiel
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
@@ -42,17 +42,10 @@ def a_le_droit(user, code):
     return code in (user.role.permissions or [])
 
 
-def initiale_equipe(nom):
-    """CRITIQUE I2 — LA règle d'initiale d'équipe du lot : première lettre du
-    DERNIER mot (« Équipe Hamza » → « H »), ``None`` pour un nom vide ou
-    blanc. Planning, Matériel, Synthèse et Aujourd'hui l'appellent."""
-    mots = (nom or '').split()
-    return mots[-1][:1].upper() if mots else None
-
-
 def _client(chantier):
     c = getattr(chantier, 'client', None)
-    return f"{c.nom} {c.prenom or ''}".strip() if c else None
+    # Même ordre « prénom nom » que la fiche, le planning et le matériel.
+    return f"{c.prenom or ''} {c.nom or ''}".strip() or None if c else None
 
 
 def _montant(valeur):
@@ -132,7 +125,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
     avant = [c for c in actifs if Installation.canonical_statut(c.statut) in _AVANT_INSTALLE]
     materiel = resumes_materiel(avant)
     manquants = [c for c in avant if (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
-    prets = _prets_a_poser(avant, materiel, user)
+    prets = _prets_a_poser(avant, user)
 
     droit_ventes = a_le_droit(user, 'ventes_voir')
     voit_montants = voit_montants_vente(user)
@@ -171,25 +164,18 @@ def synthese(queryset, user, company, aujourd_hui=None):
     return out
 
 
-def _prets_a_poser(avant, materiel, user):
-    """Matériel complet (nomenclature non vide, aucun manque) ET acompte reçu
-    (paiement lu sur l'état de la vente) ; chantier encore à poser."""
-    from apps.ventes.selectors import etat_vente_map
-    candidats = [c for c in avant
-                 if materiel.get(c.pk) and materiel[c.pk]['etat'] != 'a_commander'
-                 and c.devis_id]
-    if not candidats:
-        return []
-    etats = etat_vente_map([c.devis for c in candidats], user)
+def _prets_a_poser(avant, user):
+    """Chantiers encore à poser dont la préparation de la fiche
+    (``prochaine_action.preparations_chantiers``, LA définition) est complète."""
+    from .prochaine_action import preparations_chantiers
+    preparations = preparations_chantiers(avant, user)
     out = []
-    for c in candidats:
-        paye = (etats.get(c.devis_id) or {}).get('paye_ttc')
-        if paye is None or Decimal(str(paye)) <= 0:
+    for c in avant:
+        if not preparations[c.pk]['pret_a_poser']['ok']:
             continue
-        date = 'date fixée' if c.date_pose_prevue else 'date à fixer'
         out.append({'installation_id': c.pk, 'reference': c.reference,
                     'client': _client(c), 'ville': c.site_ville or None,
-                    'resume': f'Matériel complet, acompte reçu, {date}'})
+                    'resume': 'Matériel complet, acompte reçu, date fixée'})
     return out
 
 

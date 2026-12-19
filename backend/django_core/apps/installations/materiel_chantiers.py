@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from .models import Installation, Intervention, PreparationMaterielLigne
 from .prochaine_action import _jour
-from .synthese_chantiers import initiale_equipe
+from .carte_chantier import initiale_equipe
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )

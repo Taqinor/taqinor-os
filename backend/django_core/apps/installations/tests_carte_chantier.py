@@ -121,7 +121,9 @@ class CarteChantierTests(TestCase):
         self.assertEqual(initiale_equipe('Équipe Hamza'), 'H')
         self.assertEqual(initiale_equipe('equipe  karim'), 'K')
         self.assertEqual(initiale_equipe('Youssef'), 'Y')
-        self.assertEqual(initiale_equipe('Équipe'), 'É')
+        self.assertEqual(initiale_equipe('Équipe Ben Ali'), 'B')
+        self.assertEqual(initiale_equipe('Karim Équipe'), 'K')
+        self.assertIsNone(initiale_equipe('Équipe'))
         for vide in ('', '   ', None):
             self.assertIsNone(initiale_equipe(vide))
 

@@ -28,16 +28,16 @@ _MOT_EQUIPE = ('équipe', 'equipe')
 
 
 def initiale_equipe(nom):
-    """Initiale d'une équipe : la première lettre de son NOM, sans le mot
-    « Équipe » de tête (« Équipe Hamza » → « H »), en majuscule. ``None`` pour
-    un nom vide ou absent ; un nom réduit au seul mot « Équipe » garde sa
-    propre initiale. Fonction commune (carte, planning, matériel)."""
+    """LA règle d'initiale d'équipe du lot (carte, synthèse, aujourd'hui,
+    planning, matériel) : première lettre du NOM de l'équipe, sans le mot
+    « Équipe » de tête, en majuscule. « Équipe Hamza » → « H » ; « Équipe Ben
+    Ali » → « B » (le premier mot du nom, pas le dernier) ; « Youssef » → « Y ».
+    Nom vide, blanc, absent ou réduit au seul mot « Équipe » (aucun nom) →
+    ``None``, sans erreur."""
     mots = (nom or '').split()
-    if not mots:
-        return None
-    if len(mots) > 1 and mots[0].casefold() in _MOT_EQUIPE:
+    if mots and mots[0].casefold() in _MOT_EQUIPE:
         mots = mots[1:]
-    return mots[0][:1].upper()
+    return mots[0][:1].upper() if mots else None
 
 
 def _equipe_du_chantier(chantier):

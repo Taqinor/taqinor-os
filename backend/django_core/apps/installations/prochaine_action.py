@@ -36,16 +36,46 @@ def _action(cle, libelle, detail, geste, montants):
 
 
 def preparation_chantier(installation, user):
-    """``{'pret_a_poser': {...}, 'prochaine_action': {...}|None}``."""
-    from apps.stock.services import compute_besoin_materiel
-    from apps.ventes.selectors import acompte_paye_pour_devis, etat_vente
+    """``{'pret_a_poser': {...}, 'prochaine_action': {...}|None}`` d'UN
+    chantier : la variante en lot appliquée à une liste d'un élément, donc la
+    MÊME définition que la synthèse, le planning et la fiche."""
+    return preparations_chantiers([installation], user)[installation.pk]
 
+
+def preparations_chantiers(installations, user):
+    """LA définition de « prêt à poser » (critique I4) : ``{pk: préparation}``
+    pour une liste de chantiers. Quatre points : acompte reçu
+    (``acompte_paye_pour_devis``), matériel sans manque (une seule source :
+    ``carte_chantier.resumes_materiel``, en lot), dossier 82-21
+    (``compute_chantier_readiness``), date de pose.
+
+    Requêtes : matériel et état de vente en nombre CONSTANT ; l'acompte et le
+    dossier réglementaire n'existent aujourd'hui que par devis (une requête
+    chacun pour un chantier ayant un devis, aucune sinon) : voir le rapport de
+    lane pour le sélecteur ``ventes`` en lot qui les rendrait constants."""
+    from apps.ventes.selectors import acompte_paye_pour_devis, etat_vente_map
+    from .carte_chantier import resumes_materiel
+
+    installations = list(installations)
     montants = voit_montants_vente(user)
-    besoins = compute_besoin_materiel(installation)
-    lecture = compute_chantier_readiness(installation, besoins=besoins)
-    etat = etat_vente(installation.devis) if installation.devis_id else None
-    acompte = acompte_paye_pour_devis(installation.devis_id, installation.company)
-    nb_manques = lecture['materiel']['nb_manques']
+    resumes = resumes_materiel(installations)
+    avec_devis = [i.devis for i in installations if i.devis_id]
+    etats = etat_vente_map(avec_devis, user) if avec_devis else {}
+    out = {}
+    for installation in installations:
+        etat = etats.get(installation.devis_id) if installation.devis_id else None
+        acompte = acompte_paye_pour_devis(installation.devis_id, installation.company)
+        # besoins=[] : le matériel est déjà lu en lot ; la lecture ne sert ici
+        # qu'au dossier 82-21 (verdict et détail).
+        lecture = compute_chantier_readiness(installation, besoins=[])
+        out[installation.pk] = _assembler(
+            installation, resumes.get(installation.pk), etat, acompte, lecture,
+            montants)
+    return out
+
+
+def _assembler(installation, resume, etat, acompte, lecture, montants):
+    nb_manques = (resume or {}).get('manques') or 0
     dossier = next(c for c in lecture['checks'] if c['cle'] == 'dossier')
     date = installation.date_pose_prevue
     responsable = installation.technicien_responsable
@@ -53,7 +83,7 @@ def preparation_chantier(installation, user):
         ('acompte', acompte, 'Acompte reçu',
          etat['paye_ttc'] if acompte and montants and etat else None),
         ('materiel', nb_manques == 0, 'Matériel complet',
-         f'{len(besoins) - nb_manques} / {len(besoins)}' if besoins else None),
+         f"{resume['lignes_ok']} / {resume['lignes_total']}" if resume else None),
         ('dossier_82_21', lecture['dossier']['ok'], 'Dossier réseau (loi 82-21)',
          dossier['detail']),
         ('date_equipe', date is not None, 'Date et équipe',

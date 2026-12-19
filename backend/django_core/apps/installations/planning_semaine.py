@@ -11,8 +11,8 @@ from django.db.models import Q
 
 from . import selectors
 from .models import Equipe, Installation, Intervention
-from .prochaine_action import preparation_chantier
-from .synthese_chantiers import initiale_equipe
+from .prochaine_action import preparations_chantiers
+from .carte_chantier import initiale_equipe
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
@@ -45,11 +45,14 @@ def _a_placer(installations, user):
     lignes = (installations.prefetch_related(None)
               .filter(annule=False, date_pose_prevue__isnull=True,
                       statut__in=_statuts_avant_pose())
-              .select_related('client').order_by('date_creation', 'pk')[:MAX_A_PLACER])
+              .select_related('client', 'devis')
+              .order_by('date_creation', 'pk')[:MAX_A_PLACER])
+    lignes = list(lignes)
+    preparations = preparations_chantiers(lignes, user)
     res = []
     for inst in lignes:
         points = {p['cle']: p['ok'] for p in
-                  preparation_chantier(inst, user)['pret_a_poser']['points']}
+                  preparations[inst.pk]['pret_a_poser']['points']}
         manques = [c for c in _MANQUES if not points[c]]
         res.append({'installation_id': inst.id, 'reference': inst.reference,
                     'client': _client(inst), 'ville': inst.site_ville,
