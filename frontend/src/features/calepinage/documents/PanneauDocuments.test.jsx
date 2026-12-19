@@ -438,7 +438,7 @@ describe('PanneauDocuments — export/import du document de conception (CALX28)'
     expect(calepinageApi.calepinages.importerConception).toHaveBeenCalledWith(1, document)
   })
 
-  // ACAL2062 (rejeu 15, défaut 3) — le serveur nomme l'endroit en mots (`io_layout.phrase_erreur_schema`), plus le chemin pointé.
+  // ACAL2062 (rejeu 15, défaut 3) — le serveur nomme l'endroit en mots (`io_layout._phrase_erreur_schema`), plus le chemin pointé.
   it('un document invalide nomme l’endroit du premier défaut en mots, sans chemin pointé, et n’écrase rien', async () => {
     servirInventaire('exemple')
     calepinageApi.calepinages.importerConception.mockRejectedValue({

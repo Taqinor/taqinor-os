@@ -1,0 +1,4 @@
+# Base de reference de check_calepinage_refus_clairs.py (ACAL2062).
+# `fichier::classe::message` = message de refus du calepinage qui porte un
+# numero d'erreur, un code en majuscules ou un identifiant technique.
+# DETTE : ne peut que RETRECIR (--write-baseline refuse d'ajouter).
