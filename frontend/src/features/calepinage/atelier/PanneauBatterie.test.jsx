@@ -1527,6 +1527,33 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1]).toEqual({ batterie: { produit: 906 } })
   })
 
+  it('ACAL1668 — le choix posté puis « Enregistrer et relancer » : la simulation est relancée et le produit est relu à l’identique', async () => {
+    servir('exemple_vide')
+    let stocke = null
+    calepinageApi.calepinages.entreeElectrique.mockImplementation(() => Promise.resolve({
+      data: { ...VIDE, entree: { ...VIDE.entree, batterie: stocke }, candidats: { ...VIDE.candidats, batteries: catalogue() } },
+    }))
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementation((_id, corps) => {
+      stocke = corps.batterie
+      return Promise.resolve({ data: {} })
+    })
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: {} })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    fireEvent.change(liste, { target: { value: '906' } })
+    fireEvent.click(screen.getByTestId('acal167-enregistrer-relancer'))
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1, { forcer: true }))
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1]).toEqual({ batterie: { produit: 906 } })
+    await screen.findByTestId('acal167-message')
+    expect(stocke).toEqual({ produit: 906 })
+    expect(document.getElementById('acal167-produit')).toHaveValue('906')
+  })
+
   it('ACAL1668 — une batterie enregistrée hors du catalogue servi reste affichée par sa désignation', async () => {
     servir('exemple_perime')
     servirEntree({ produit: 777 }, {
