@@ -1,5 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, render, screen } from '@testing-library/react'
+import { createElement as h } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import OutilsVue from './OutilsVue' // ACAL1438
 import { cleModeExpert, lireModeExpert, ecrireModeExpert, useModeExpert } from './modeExpert'
 
 /* ACAL394 — le « mode expert » est mémorisé PAR UTILISATEUR, dans CE navigateur. */
@@ -87,5 +90,30 @@ describe('ACAL1438 — le mode est partagé entre composants', () => {
     expect(document.body.dataset.modeExpert).toBe('1')
     a.unmount()
     expect(document.body.dataset.modeExpert).toBeUndefined()
+  })
+})
+
+describe('ACAL1438 — « Image HD » suit le mode sans recharger', () => {
+  it('« Expert » fait apparaître « Exporter la 3D (glTF) » et « Vidéo 10 s » ; « Guidé » les retire', () => {
+    function Bascule() {
+      const [expert, basculer] = useModeExpert(false)
+      return h('div', null,
+        h('button', { onClick: () => basculer(true), 'aria-pressed': expert }, 'Expert'),
+        h('button', { onClick: () => basculer(false) }, 'Guidé'))
+    }
+    render(h(MemoryRouter, null, h(OutilsVue, {
+      builderReady: true, utilisateurCourantId: 7, builderApiActuel: null, builderApi: { current: null }, chipClass: 'chip',
+      vue2d: false, setVue2d: () => {}, plan2d: null, panId2d: null, ouvrirVue2d: () => {},
+      hdBusy: false, hdMessage: null, exporterHd: () => {}, gltfBusy: false, gltfMessage: null, exporterGltf: () => {},
+    }), h(Bascule)))
+    expect(screen.getByText('Image HD')).toBeInTheDocument()
+    expect(screen.queryByText('Exporter la 3D (glTF)')).toBeNull()
+    expect(screen.queryByText('Vidéo 10 s')).toBeNull()
+    act(() => { screen.getByText('Expert').click() })
+    expect(screen.getByText('Exporter la 3D (glTF)')).toBeInTheDocument()
+    expect(screen.getByText('Vidéo 10 s')).toBeInTheDocument()
+    act(() => { screen.getByText('Guidé').click() })
+    expect(screen.queryByText('Exporter la 3D (glTF)')).toBeNull()
+    expect(screen.queryByText('Vidéo 10 s')).toBeNull()
   })
 })
