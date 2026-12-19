@@ -1202,6 +1202,24 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
   await expect(puce).toHaveAttribute('aria-expanded', 'true')
 })
 
+// ACAL2111 / D-ACAL-290 (confirmée le 19/12/2026) — pendant le tracé du toit, la carte Soleil est CACHÉE au téléphone
+// (390 × 664) ; sur ordinateur elle reste montrée (témoin : sans lui « cachée » serait vraie d'une carte jamais rendue).
+test('ACAL2111: D-ACAL-290 — la carte Soleil est cachée au téléphone pendant le tracé, montrée sur ordinateur', async ({ page }) => {
+  test.setTimeout(420_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'ACAL2111 Soleil') // aucun toit : le tracé est à faire
+  const soleil = page.getByTestId('cal-toit-soleil')
+  await ouvrirAtelier(page, id, { cle: '1440x900', largeur: 1440, hauteur: 900 })
+  await expect(page.locator('#rp9-etat-vide'), 'tracé en cours : la consigne est posée').toBeVisible()
+  await expect(soleil, 'ordinateur : la carte Soleil est montrée').toBeVisible()
+  await ouvrirAtelier(page, id, { cle: '390x664', largeur: 390, hauteur: 664 })
+  await expect(page.locator('#rp9-etat-vide'), 'tracé en cours : la consigne est posée').toBeVisible()
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  await expect(soleil, 'téléphone : la carte Soleil n’est pas peinte pendant le tracé').toBeHidden()
+  expect(await page.getByTestId('cal-toit-soleil').count(), 'la carte est rendue dans le DOM, cachée par la feuille').toBe(1)
+})
+
 // ════════════════════════════════════════════════════════════════════════════
 // Lot 49 « téléphone » — UN placement (cadrageZoneLibre.js::placementTelephone, publié par BandeauxCoque.jsx) : à 390 × 664 et
 // 390 × 844, étapes Toit / Panneaux / Électrique, simulation fraîche, périmée, en cours et absente, avec le bandeau
