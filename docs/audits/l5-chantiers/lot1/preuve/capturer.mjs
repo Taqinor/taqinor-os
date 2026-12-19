@@ -28,6 +28,8 @@ const ECRANS = {
   // ACHT1311 — vue « Aujourd'hui » (maquette Main).
   Main: { url: '/chantiers/aujourdhui', w: 1440, h: 900, attend: (pg) => pg.getByRole('heading', { name: 'À régler maintenant' }).first().waitFor({ timeout: 15000 }) },
   Materiel: { url: '/chantiers/materiel', w: 1440, h: 900, attend: (pg) => pg.getByText('À commander maintenant').first().waitFor({ timeout: 15000 }) },
+  // ACHT1331 — vue « Planning » de la semaine (contrat chantiers_planning_semaine).
+  Planning: { url: '/planification', w: 1440, h: 900, attend: (pg) => pg.getByText('Semaine du 21 décembre').first().waitFor({ timeout: 15000 }) },
 };
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
@@ -106,6 +108,7 @@ function routeur(profil, vides) {
       }];
     }
     if (/maintenance-windows|\/onboarding\/tours|impersonation|messages-accueil|mes-entites/.test(p)) return [200, []];
+    if (/^\/installations\/chantiers\/planning-semaine\/?$/.test(p)) return [200, contrat('chantiers_planning_semaine')];
     if (/^\/installations\/chantiers\/synthese\/?$/.test(p)) return [200, contrat('chantiers_synthese', P.synthese)];
     if (/^\/installations\/chantiers\/aujourdhui\/?$/.test(p)) {
       // ACHT1311 — même exemple ; sans droit ventes, la clé a_encaisser n'est pas servie (ACHT1310).

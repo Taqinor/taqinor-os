@@ -837,6 +837,16 @@ const installationsApi = {
   getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
   // ACHT1301 — compteurs serveur (par étape, filtres, à encaisser) sur TOUS les chantiers.
   getChantiersSynthese: () => api.get('/installations/chantiers/synthese/'),
+
+  // ACHT1331 — vue « Planning » de la semaine (contrat
+  // chantiers_planning_semaine.json, lecture seule ; `debut` absent = lundi courant).
+  getPlanningSemaine: (debut) =>
+    api.get('/installations/chantiers/planning-semaine/', { params: debut ? { debut } : {} }),
+  // Planifier passe par la route EXISTANTE (chantier_planifier_pose.json, garde
+  // d'acompte serveur) ; l'écran dit lui-même le refus, le passe-outre reste
+  // celui de l'intercepteur commun.
+  planifierPose: (id, corps) =>
+    api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
 }
 
 export default installationsApi

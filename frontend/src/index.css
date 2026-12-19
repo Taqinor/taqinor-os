@@ -87,3 +87,5 @@
 @import "./styles/chantiers/64-aujourdhui.css";
 /* ACHT1321 — vue « Matériel » de tous les chantiers. */
 @import "./styles/chantiers/65-materiel.css";
+/* ACHT1331 — vue « Planning » de la semaine sur /planification. */
+@import "./styles/chantiers/66-planning.css";
