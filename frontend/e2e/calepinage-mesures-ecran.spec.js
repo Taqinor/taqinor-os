@@ -1372,6 +1372,98 @@ for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '39
   })
 }
 
+// Rejeu 18 (code 619773feb, mêmes valeurs en Chromium et WebKit) — garde de classe : la pile de zoom (« + », « − », puce plein
+// écran) et la boussole étaient hors du placement. 390 × 664, simulation périmée, bandeaux : la pile couvrait la barre
+// d'outils (44 × 25, 44 × 31) et le tiroir la coupait (44 × 5) ; 820 × 1180 : le résumé couvrait « + » et « − » (44 × 44) et la
+// boussole (44 × 29), la consigne mordait la pile (13 × 12). Chaque commande de la pile se mesure contre chaque pièce de la
+// scène, la consigne du tracé et le tiroir : 0 px² (cadrageZoneLibre.js::placementPile).
+const PILE_REJEU18 = {
+  '« + » du zoom': '.maplibregl-ctrl-top-right .maplibregl-ctrl-zoom-in',
+  '« − » du zoom': '.maplibregl-ctrl-top-right .maplibregl-ctrl-zoom-out',
+  'puce plein écran': '.cal-carte-plein-ecran',
+  boussole: '#rp9-compass',
+}
+const PIECES_REJEU18 = { ...PIECES_LOT49, 'consigne du tracé': '#rp9-studio-scene #rp9-etat-vide' }
+
+async function mesurerPileRejeu18(page, nom) {
+  return page.evaluate(({ pile, pieces, nom }) => {
+    const coque = document.querySelector('.cal-coque')
+    if (!coque?.hasAttribute('data-pile')) return [`${nom} : la place de la pile n’est pas publiée (data-pile)`]
+    const vues = (table) => Object.entries(table).flatMap(([n, css]) => [...document.querySelectorAll(css)].flatMap((el) => {
+      const r = el.getBoundingClientRect()
+      const vu = getComputedStyle(el)
+      if (el.closest('[hidden]') || !(r.width > 0 && r.height > 0) || vu.visibility === 'hidden' || vu.display === 'none') return []
+      return [{ n, el, x: r.left, y: r.top, r: r.right, b: r.bottom }]
+    }))
+    const commandes = vues(pile)
+    const fautes = []
+    if (coque.getAttribute('data-pile') !== 'masquee' && !commandes.some((c) => c.n === '« + » du zoom')) fautes.push(`${nom} : pile ${coque.getAttribute('data-pile')} mais « + » invisible, la garde n’a rien vérifié`)
+    const aire = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.y, c.y))
+    const autres = vues(pieces)
+    for (const c of commandes) {
+      for (const p of [...autres, ...commandes.filter((d) => d.el !== c.el && d.n > c.n)]) {
+        if (p.el.contains(c.el) || c.el.contains(p.el)) continue
+        const s = aire(c, p)
+        if (s > 0) fautes.push(`${nom} : « ${c.n} » et « ${p.n} » se recouvrent sur ${Math.round(s)} px² (${Math.round(Math.min(c.r, p.r) - Math.max(c.x, p.x))} × ${Math.round(Math.min(c.b, p.b) - Math.max(c.y, p.y))}, pile ${coque.getAttribute('data-pile')})`)
+      }
+      if (c.y < 0 || c.b > window.innerHeight) fautes.push(`${nom} : « ${c.n} » sort de l’écran (y ${Math.round(c.y)} → ${Math.round(c.b)})`)
+    }
+    return fautes
+  }, { pile: PILE_REJEU18, pieces: PIECES_REJEU18, nom })
+}
+
+async function jouerRejeu18(page, taille, ids) {
+  const context = page.context()
+  await carteRefusee(context)
+  await simulationParRoute(context, { simulation: 'perimee' })
+  const fautes = []
+  for (const [cas, id] of [['simulation périmée', ids.toit], ['simulation périmée et bandeau du brouillon', ids.brouillon]]) {
+    await ouvrirAtelier(page, id, taille)
+    await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/, { timeout: 120_000 })
+    for (const etape of ['toit', 'panneaux', 'electrique']) {
+      await page.getByTestId(`cal-etape-${etape}`).click()
+      await expect(page.getByTestId(`cal-etape-${etape}`)).toHaveAttribute('aria-current', 'step')
+      let derniere = []
+      try {
+        await expect.poll(async () => { derniere = await mesurerPileRejeu18(page, `${taille.cle}, ${cas}, ${etape}`); return derniere },
+          { timeout: 30_000, intervals: [250, 500, 1000] }).toEqual([])
+      } catch { /* la dernière lecture porte les fautes */ }
+      fautes.push(...derniere)
+    }
+  }
+  return fautes
+}
+
+for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '820x1180', largeur: 820, hauteur: 1180 }]) {
+  test(`Rejeu 18: pile de zoom, boussole et « + » / « − » à ${taille.largeur} × ${taille.hauteur}, simulation périmée — 0 px² avec les pièces, la consigne et le tiroir (Chromium puis WebKit)`, async ({ page, playwright, browserName }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'le cas lance WebKit lui-même après Chromium')
+    test.setTimeout(1_800_000)
+    await amorcerSession(page)
+    const ids = {
+      toit: await calepinageParApi(page.request, 'Rejeu18 Toit', { layout: true, cadre: true }),
+      brouillon: await calepinageParApi(page.request, 'Rejeu18 Brouillon', { layout: true, cadre: true }),
+    }
+    await brouillonDunAutrePoste(page.request, ids.brouillon)
+    const fautes = (await jouerRejeu18(page, taille, ids)).map((f) => `Chromium ${f}`)
+    let webkit = null
+    try { webkit = await playwright.webkit.launch() } catch { webkit = null }
+    if (!webkit) testInfo.annotations.push({ type: 'webkit', description: 'navigateur WebKit non installé : seul Chromium a été mesuré' })
+    else {
+      const telephone = taille.largeur < 640
+      const contexte = await webkit.newContext({
+        viewport: { width: taille.largeur, height: taille.hauteur }, deviceScaleFactor: 2, isMobile: telephone, hasTouch: true,
+        baseURL: testInfo.project.use.baseURL, storageState: testInfo.project.use.storageState,
+      })
+      try {
+        const pageWebkit = await contexte.newPage()
+        await amorcerSession(pageWebkit)
+        fautes.push(...(await jouerRejeu18(pageWebkit, taille, ids)).map((f) => `WebKit ${f}`))
+      } finally { await contexte.close(); await webkit.close() }
+    }
+    expect(fautes, 'commandes de la pile de zoom ou boussole qui recouvrent une pièce, la consigne ou le tiroir').toEqual([])
+  })
+}
+
 // ACAL2139 — à 820 × 1180 le bandeau du projet doit se lire. Le nom (`cal-projet-titre`) tient ENTIER (aucun texte coupé : pas de
 // débordement, boîte dans l'en-tête et dans la fenêtre) et porte son texte entier en `title` ; le sous-titre peut s'abréger (« … »)
 // mais alors son texte entier reste lu en `title`. Mesure DOM des boîtes, jamais un pixel. Le bandeau fixe du tri quotidien des
