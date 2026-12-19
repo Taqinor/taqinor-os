@@ -657,6 +657,15 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # ici et rendu sur le résultat (``.avertissements_composition``), que
     # l'appelant ait fourni un canal ou non.
     recueil = []
+    # R47-3 (rejeu 12) — les avertissements de COUPLE jugés sur un câblage SUPPOSÉ (balayage de
+    # comptes plausibles), rendus à part (``.avertissements_couple_suppose``) : l'appelant dont la
+    # pose complète juge le couple les écarte, jamais un second nombre de panneaux sur le devis.
+    couple_suppose = []
+
+    def _avertir_couple(message):
+        if message not in couple_suppose:
+            couple_suppose.append(message)
+        _avertir(message)
 
     def _avertir(message):
         """Consigne un avertissement UNE fois (deux onduleurs, un message)."""
@@ -819,7 +828,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                 panneau, statut, coince, exacts, tries, watt,
                 onduleurs_vendus, froid, _avertir, panneau_prefere_id)
         if statut in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince:
-            _avertir(avertissement_panneau_onduleur(
+            _avertir_couple(avertissement_panneau_onduleur(
                 panneau, coince[0], coince[1]))
 
     # ── ACAL63 — UNE LIGNE PANNEAU PAR MODÈLE DÉSIGNÉ ─────────────────────
@@ -870,7 +879,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                     choisi, onduleurs_vendus, froid)
                 if statut_m in (STATUT_INCOMPATIBLE, STATUT_RESERVE) \
                         and coince_m:
-                    _avertir(avertissement_panneau_onduleur(
+                    _avertir_couple(avertissement_panneau_onduleur(
                         choisi, coince_m[0], coince_m[1]))
         if panneaux_designes:
             nb = sum(n for _, n in panneaux_designes)
@@ -1265,6 +1274,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     lignes.blocs = blocs
     lignes.marques_manquantes = marques_manquantes
     lignes.avertissements_composition = list(recueil)
+    lignes.avertissements_couple_suppose = list(couple_suppose)  # R47-3
     lignes.onduleurs_sous_seuil = sous_seuil
     # DIM2 — LES CAPACITÉS RÉELLEMENT DISPONIBLES, en kWh nominaux, telles que
     # le vivier batterie les a retenues (compatibilité de tension avec

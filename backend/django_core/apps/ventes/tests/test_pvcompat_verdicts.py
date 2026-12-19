@@ -1214,3 +1214,68 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
         juge = calcul_retenu(True).keywords['juge_de_la_pose']
         self.assertEqual((juge.func, juge.args), (P.refus_du_couple_sur_la_pose, ('societe', 41)))
         self.assertIs(calcul_retenu(False), M._residentiel)
+
+
+def _onduleur_reseau_13a5(pk=21):
+    """Onduleur réseau 10 kW triphasé dont l'entrée admet 13,5 A (Isc 19,5 A) : la 710 Wc
+    (Imp 17,6 A) y écrête — « à vérifier », jamais refusée pour une seule chaîne."""
+    return _onduleur(pk, 'Onduleur réseau Huawei 10kW Triphasé', ond_bat_aucune=True,
+                     ond_bat_v_min=None, ond_bat_v_max=None,
+                     ond_i_max_mppt_a=Decimal('13.5'), ond_isc_max_mppt_a=Decimal('19.5'))
+
+
+class UnSeulCompteDePanneauxTest(SimpleTestCase):
+    """R47-3 (rejeu 12, D-ACAL-278) — 15 panneaux posés, et l'encart du devis disait « 16
+    panneaux en 1 chaîne de 16 » : le couple y était jugé sur un câblage SUPPOSÉ (balayage). Une
+    pose complète juge le couple : le devis ne dit plus que le compte de la pose."""
+
+    def test_la_composition_rend_a_part_ses_avertissements_de_couple_supposes(self):
+        avertissements = []
+        lignes = sv.composition_residentielle(
+            [_panneau_710(), _onduleur_reseau_13a5()], kwc=10.65, panel_watt=710,
+            nb_panneaux=15, phase='triphase', avertissements=avertissements,
+            modeles=[{'produit_id': 3, 'watt': 710, 'count': 15}])
+        supposes = lignes.avertissements_couple_suppose
+        self.assertEqual(len(supposes), 1, avertissements)
+        self.assertIn('configuration supposée', supposes[0])
+        self.assertIn(supposes[0], avertissements)
+        self.assertIn(supposes[0], lignes.avertissements_composition)
+
+    def _controler(self, juge, alertes):
+        from apps.ventes.domain import composition_imposee as ci
+
+        class Lignes(list):
+            roles = ('panneau', 'onduleur_reseau')
+
+        suppose = ('Couple panneau / onduleur à vérifier : configuration supposée, aucune pose '
+                   'relue (16 panneaux en 1 chaîne de 16 panneaux)')
+        lignes = Lignes([SimpleNamespace(produit=_panneau_710()), SimpleNamespace(produit=_onduleur_reseau_13a5())])
+        lignes.avertissements_composition = [suppose, 'Autre avertissement de composition.']
+        lignes.avertissements_couple_suppose = [suppose]
+        imposition = ci.Imposition(nb_panneaux=12, panel_watt=710.0, panneau_id=3, scenario='sans')
+        with mock.patch('apps.ventes.domain.etape_composer.composer', return_value=lignes), \
+                mock.patch.object(cp, 'froid_du_lead', return_value=None), \
+                mock.patch.object(ci, '_refuser_marques_manquantes'):
+            ci._controle_a_blanc(None, lead=None, imposition=imposition, hors_reseau=False,
+                                 phase_lead=None, alertes=alertes, juge_de_la_pose=juge)
+        return [a['message'] for a in alertes if a['code'] == 'composition']
+
+    def test_la_pose_qui_juge_le_couple_ecarte_le_cablage_suppose(self):
+        messages = self._controler(mock.Mock(return_value=[]), [])
+        self.assertEqual(messages, ['Autre avertissement de composition.'])
+
+    def test_un_autre_onduleur_est_juge_au_compte_reel_de_la_pose(self):
+        messages = self._controler(mock.Mock(return_value=None), [])
+        self.assertFalse([m for m in messages if 'configuration supposée' in m], messages)
+        couple = [m for m in messages if m.startswith('Couple ')]
+        self.assertEqual(len(couple), 1, messages)
+        self.assertIn('nombre de panneaux de la pose', couple[0])
+        self.assertIn('(12 panneaux en ', couple[0])
+
+    def test_sans_pose_le_cablage_suppose_reste_dit(self):
+        from apps.ventes.domain import composition_imposee as ci
+        lignes = SimpleNamespace(avertissements_couple_suppose=['a'])
+        self.assertEqual(ci.ecarter_couple_suppose(['a', 'b'], lignes), ['b'])
+        self.assertEqual(ci.ecarter_couple_suppose(['a', 'b'], SimpleNamespace()), ['a', 'b'])
+        messages = self._controler(None, [])
+        self.assertIn('configuration supposée', messages[0])
