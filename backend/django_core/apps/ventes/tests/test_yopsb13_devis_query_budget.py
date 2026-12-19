@@ -395,7 +395,8 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
     def _comparer_au_document(self, ligne):
         """La ligne de liste = le chemin DOCUMENT (``build_quote_data`` sans
         ``_totaux_seuls``, que le correctif ne touche pas) : total, nombre
-        d'options, carte A/B et son ROI, au centime."""
+        d'options, carte A/B au centime. ACAL2085 (option a) : la liste ne
+        calcule pas le retour, son ``roi`` vaut ``None`` (le détail le sert)."""
         from apps.ventes.quote_engine.builder import build_quote_data
         data = build_quote_data(Devis.objects.get(pk=ligne['id']),
                                 {'pdf_mode': 'onepage'})
@@ -410,10 +411,12 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         for cote, cle in (('sans', 'totaux_sans'), ('avec', 'totaux_avec')):
             for champ in ('ttc', 'ht_net', 'remise'):
                 self.assertEqual(carte[cote][champ], data[cle].get(champ))
-        for champ in ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec',
-                      'eco_s_ann', 'eco_a_ann', 'roi_s', 'roi_a'):
-            self.assertEqual(carte['roi'][champ], data.get(champ), champ)
+        self.assertIsNone(carte['roi'])
         return data
+
+    #: Le retour que le DÉTAIL sert (et la liste ne sert plus : option a).
+    CHAMPS_RETOUR = ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec',
+                     'eco_s_ann', 'eco_a_ann', 'roi_s', 'roi_a')
 
     def test_figures_de_liste_inchangees_tous_marches(self):
         """ERR-PERF-DEVIS-LISTE-CI-N1 (règle #4) — résidentiel, commercial,
@@ -478,7 +481,10 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         )['saisies_economie_pompage']['exemple']
 
     def test_carte_ab_en_liste(self):
-        """La carte A/B reste servie EN LISTE, mêmes valeurs qu'au détail."""
+        """La carte A/B reste servie EN LISTE, mêmes valeurs qu'au détail, sauf
+        ``roi`` (ACAL2085, option a) : ``None`` en liste, au détail les nombres
+        du document (``build_quote_data``)."""
+        from apps.ventes.quote_engine.builder import build_quote_data
         self._seed_devis(6)
         resp, _ctx = self._get_liste()
         lignes = self._lignes(resp)
@@ -490,8 +496,15 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
             self.assertEqual(ligne['total_affiche'],
                              detail.data['total_affiche'])
             self.assertEqual(ligne['nb_options'], detail.data['nb_options'])
-            self.assertEqual(ligne['comparaison_options'],
-                             detail.data['comparaison_options'])
+            carte = detail.data['comparaison_options']
+            if carte is None:
+                self.assertIsNone(ligne['comparaison_options'])
+                continue
+            self.assertEqual(ligne['comparaison_options'], dict(carte, roi=None))
+            data = build_quote_data(Devis.objects.get(pk=ligne['id']),
+                                    {'pdf_mode': 'onepage'})
+            for champ in self.CHAMPS_RETOUR:
+                self.assertEqual(carte['roi'][champ], data.get(champ), champ)
         for ligne in deux:
             carte = ligne['comparaison_options']
             self.assertIsNotNone(carte['sans']['ttc'])
@@ -501,14 +514,13 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         """Lot 24 (liste des devis) — à UNE option, le chemin de liste
         (``display_totals`` → ``_totaux_seuls``) ne relit plus la pose du
         calepinage (``productible_pose_servi`` → ``resultat_servi`` →
-        ``resultat_calepinage``) : aucun total n'en dépend. À DEUX options il
-        la relit (la carte A/B sert le ROI de ce même passage). Les figures
-        de liste restent celles du document au centime : devis avec pose, à
-        deux options, sans calepinage.
+        ``resultat_calepinage``) : aucun total n'en dépend. ACAL2085 (option
+        a) : à DEUX options non plus (la liste sert ``roi = None``). Les
+        figures de liste restent celles du document au centime : devis avec
+        pose, à deux options, sans calepinage.
 
-        Test-du-test : rendre ``avec_pose=True`` à l'appel de
-        ``_productible_canonique`` (``etude_chiffrage.chiffrer_etude``) ⇒ le
-        devis mono avec pose est lu pendant la liste."""
+        Test-du-test : ``etude_chiffrage.liste_sans_roi`` rendu inerte ⇒ le
+        devis à deux options est lu pendant la liste."""
         from apps.ventes.quote_engine.builder import display_totals
         pose = self._devis_chiffre(41, 'residentiel', LIGNES_MONO)
         deux = self._devis_chiffre(42, 'residentiel', LIGNES_DEUX, deux=True)
@@ -536,8 +548,8 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         # (b) la liste ne relit pas la pose d'un devis à une option…
         self.assertNotIn(pose.pk, lus_en_liste)
         self.assertNotIn(nu.pk, lus_en_liste)
-        # … mais la relit à deux options (la carte A/B en sert le ROI).
-        self.assertIn(deux.pk, lus_en_liste)
+        # … ni à deux options (ACAL2085, option a : ``roi`` vaut ``None``).
+        self.assertNotIn(deux.pk, lus_en_liste)
         # (c) le document complet la relit.
         self.assertIn(pose.pk, lus)
         # (a) parité : ``_comparer_au_document`` ci-dessus, plus les totaux
@@ -623,9 +635,10 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         self.assertEqual(len(lignes_avec), len(deux) + len(monos))
         self.assertEqual(lignes_avec, self._lignes(sans))
         charges_avec = self._lignes_calepinage(ctx_avec)
-        self.assertGreater(charges_avec, 0)
+        # ACAL2085 (option a) — la liste ne relit plus la pose : aucun
+        # ``resultat`` de calepinage chargé, avec ou sans le bloc de page.
+        self.assertEqual(charges_avec, 0)
         self.assertLessEqual(charges_avec, self._lignes_calepinage(ctx_sans))
-        self.assertLessEqual(charges_avec, 3 * len(lignes_avec))
 
         # Rien ne survit d'une requête à l'autre : la page suivante relit.
         encore, ctx_encore = self._get_liste()

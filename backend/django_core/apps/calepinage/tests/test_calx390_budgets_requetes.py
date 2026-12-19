@@ -885,8 +885,10 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         with mock.patch.object(selectors_devis, 'productible_seul', contextlib.nullcontext):
             complet_5, capture_complet_5 = self._page_des_devis()
         self.assertEqual(lignes_5, complet_5)  # tous les champs de toutes les lignes
-        self.assertTrue(any((ligne.get('comparaison_options') or {}).get('roi') for ligne in lignes_5))
-        self.assertLess(len(capture_5.captured_queries), len(capture_complet_5.captured_queries))
+        # ACAL2085 (option a) — la liste ne calcule plus le retour : ``roi`` vaut ``None`` et
+        # la pose n'est lue sur AUCUN des deux chemins, qui coûtent donc autant.
+        self.assertTrue(all(ligne['comparaison_options']['roi'] is None for ligne in lignes_5))
+        self.assertLessEqual(len(capture_5.captured_queries), len(capture_complet_5.captured_queries))
 
         self._semer_page_concue(20, simule)
         lignes_25, capture_25 = self._page_des_devis()
@@ -897,7 +899,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         par_ligne = (len(capture_25.captured_queries) - len(capture_5.captured_queries)) / 20
         par_ligne_complet = (len(capture_complet_25.captured_queries)
                              - len(capture_complet_5.captured_queries)) / 20
-        self.assertLess(par_ligne, par_ligne_complet)
+        self.assertLessEqual(par_ligne, par_ligne_complet)
         # Mesuré (base de test) : 56 puis 216 requêtes en léger, 82 puis 346 au chemin complet.
         # Le reste par ligne conçue est fixe (société, réglages calepinage ×2, profil, barème,
         # pièce jointe, calepinage, devis) : il ne dépend que du nombre de lignes conçues.
@@ -975,6 +977,9 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         ``float()`` de ``_plafond_modules``), un document qui n'est pas un objet, et une panne
         de trois étapes que le contrat ne lit pas (ratio DC/AC, terre, en-tête de simulation).
         Aucune exception n'est avalée : la liste exécute ces étapes, elle ne les imite pas.
+        ACAL2085 (option a) — la liste ne lit plus la pose : un calepinage cassé ne change
+        aucune de ses lignes ; le détail, lui, cesse de servir la pose (son ``roi`` change) et
+        garde, hors ``roi``, la carte A/B de la liste.
 
         Test-du-test (mutant « le chemin léger saute les étapes », ``production_servie_seule``
         rendue à sa forme réduite) ⇒ rouge."""
@@ -991,17 +996,19 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
 
         # Donnée hors empreinte (la pose reste FRAÎCHE) que la publication relit en float().
         plafond = frais[0]
+        detail_avant = self.api.get('/api/django/ventes/devis/%s/' % plafond.devis_id).data['comparaison_options']
         resultat = dict(plafond.resultat)
         resultat['entree_electrique'] = dict(resultat['entree_electrique'], plafond_kwc_par_onduleur='12,5')
         Calepinage.objects.filter(pk=plafond.pk).update(resultat=resultat)
         with self.assertRaises(ValueError):  # le chemin complet lève bien : le cas n'est pas vide
             resultat_servi(Calepinage.objects.get(pk=plafond.pk))
         leger, complet = self._deux_chemins()
-        self.assertNotEqual(complet, temoin)  # le détail ne sert plus la pose de ce devis
+        self.assertEqual(leger, temoin)  # la liste ne lit pas la pose : rien ne change
         self.assertEqual(leger, complet)
-        detail = self.api.get('/api/django/ventes/devis/%s/' % plafond.devis_id)
-        ligne = next(ligne for ligne in leger if ligne['id'] == plafond.devis_id)
-        self.assertEqual(ligne['comparaison_options'], detail.data['comparaison_options'])
+        detail = self.api.get('/api/django/ventes/devis/%s/' % plafond.devis_id).data['comparaison_options']
+        self.assertNotEqual(detail['roi'], detail_avant['roi'])  # le détail ne sert plus la pose de ce devis
+        carte = next(ligne for ligne in leger if ligne['id'] == plafond.devis_id)['comparaison_options']
+        self.assertEqual(carte, dict(detail, roi=None))
 
         # Un document qui n'est pas un objet.
         Calepinage.objects.filter(pk=frais[1].pk).update(roof_layout=['pas', 'un', 'document'])
@@ -1024,8 +1031,13 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         et ses lignes préchargés jamais relus. Mêmes valeurs que le chemin complet (le détail).
 
         Test-du-test (mutant « une lecture par ligne réintroduite » : la page ouvre seulement
-        ``lignes_lues_une_fois``, comme avant) ⇒ au moins une requête de plus par ligne."""
+        ``lignes_lues_une_fois``, comme avant, et relit la pose : ``liste_sans_roi`` inerte, la
+        liste ne lisant plus la pose depuis l'option a d'ACAL2085) ⇒ au moins une requête de plus
+        par ligne."""
+        import contextlib
+
         from apps.calepinage import selectors
+        from apps.ventes.quote_engine import etude_chiffrage
 
         self._simulation_rejouee()
         simule = self._poses_servies()
@@ -1036,13 +1048,14 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         lignes_25, capture_25 = self._page_des_devis()
         self.assertEqual((len(lignes_5), len(lignes_25)), (5, 25))
         self.assertGreaterEqual(len(self._calepinages_frais()), 10)  # des poses réellement servies
-        self.assertTrue(any((ligne.get('comparaison_options') or {}).get('roi') for ligne in lignes_25))
+        self.assertTrue(all(ligne['comparaison_options']['roi'] is None for ligne in lignes_25))  # option a
         leger, complet = self._deux_chemins()
         self.assertEqual(leger, lignes_25)
         self.assertEqual(leger, complet)  # tous les champs de toutes les lignes, contre le détail
         self.assertEqual(len(capture_25.captured_queries), len(capture_5.captured_queries))
 
-        with mock.patch.object(selectors, 'page_de_liste', selectors.lignes_lues_une_fois):
+        with mock.patch.object(selectors, 'page_de_liste', selectors.lignes_lues_une_fois), \
+                mock.patch.object(etude_chiffrage, 'liste_sans_roi', contextlib.nullcontext):
             mutant, capture_mutant = self._page_des_devis()
         self.assertEqual(mutant, lignes_25)
         self.assertGreaterEqual(len(capture_mutant.captured_queries) - len(capture_25.captured_queries), 25)
@@ -1116,10 +1129,14 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         (``conception_ou_calcul``) ou une relance de péremption (``_perimee``). Une lecture ne
         met JAMAIS de calcul en file : zéro ``mettre_en_file`` sur la page, mêmes lignes.
 
-        Test-du-test (mutant « la liste exécute les ``LECTURES_CROISEES`` ») : au moins une
-        mise en file par ligne conçue fraîche ⇒ rouge."""
+        Test-du-test (mutant « la liste relit la pose et exécute les ``LECTURES_CROISEES`` » :
+        ``liste_sans_roi`` inerte, ACAL2085 option a) : au moins une mise en file par ligne
+        conçue fraîche ⇒ rouge."""
+        import contextlib
+
         from apps.calepinage.services import electrique
         from apps.ventes.conception import receivers
+        from apps.ventes.quote_engine import etude_chiffrage
 
         self._simulation_rejouee()
         simule = self._poses_servies()
@@ -1135,32 +1152,41 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         lignes, mises_en_file = page()
         self.assertEqual(len(lignes), 5)
         self.assertEqual(mises_en_file, 0)
-        with mock.patch.object(electrique, 'production_servie_seule', electrique.resultat_calepinage):
+        with mock.patch.object(electrique, 'production_servie_seule', electrique.resultat_calepinage), \
+                mock.patch.object(etude_chiffrage, 'liste_sans_roi', contextlib.nullcontext):
             _mutant, mises_en_file_mutant = page()
         self.assertGreaterEqual(mises_en_file_mutant, len(frais))
 
     #: ACAL2085 — le budget de TEMPS d'une page de liste de 25 lignes conçues à deux options
-    #: (cible du plan : « sous 2 s par page »). Mesuré ici (conteneur de test, pas la production) :
-    #: 0,53 à 0,59 s, dont ``display_totals`` 0,26 s (10,5 ms par ligne, productible 6,6 ms,
-    #: péremption 3,6 ms). Ce temps ne prouve pas les 2 s en production.
+    #: (cible du plan : « sous 2 s par page »). Mesuré ici (conteneur de test, pas la production),
+    #: meilleur de 3 : 0,47 à 0,49 s quand la liste relisait la pose pour le ROI, 0,30 à 0,32 s
+    #: depuis l'option a (``roi`` à ``None`` en liste). Ce temps ne prouve pas les 2 s en production.
     BUDGET_SECONDES_PAGE = 2.0
 
-    def test_t_une_page_de_25_lignes_concues_tient_ses_plafonds_et_un_seul_calcul_par_ligne(self):
-        """ACAL2085 (budget de la page) — ``GET /ventes/devis/``, 25 lignes conçues à DEUX
-        options (poses fraîches servies, une périmée, une jamais simulée) : requêtes sous le
-        plafond du manifeste ``docs/query-budgets.yml`` (lu, jamais recopié), temps sous
-        ``BUDGET_SECONDES_PAGE`` ; par ligne, UN passage ``display_totals``, UN
-        ``chiffrer_etude``, UN ``_productible_canonique``, UNE production servie seule
-        (péremption comprise), AUCUNE publication complète ; la réponse JSON est, à l'octet
-        (``sort_keys``), celle du chemin complet du détail.
+    #: Les champs de la carte A/B que la LISTE sert à l'identique du détail (option a : pas ``roi``).
+    CHAMPS_RETOUR = ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec', 'eco_s_ann', 'eco_a_ann', 'roi_s', 'roi_a')
 
-        Test-du-test (mutants joués à la main : le productible recalculé par ligne sur la
-        publication complète ; une lecture de calepinage par ligne) ⇒ rouge."""
-        import contextlib
+    #: Les champs que la LISTE sert ``None`` par conception (« non calculé ici »), servis au détail.
+    NON_CALCULES_EN_LISTE = {'calepinage', 'layout_stale', 'layout_nb_panneaux', 'lead_valeurs_modifiees'}
+
+    def test_t_une_page_de_25_lignes_concues_tient_ses_plafonds_et_un_seul_calcul_par_ligne(self):
+        """ACAL2085 (budget de la page, décision du fondateur du 19/12/2026, option a) —
+        ``GET /ventes/devis/``, 25 lignes conçues à DEUX options (poses fraîches, une périmée,
+        une jamais simulée) : (a) AUCUNE relecture de la pose ni ``_productible_canonique``
+        (rendus explosifs ici, la page répond 200), UN ``display_totals`` et UN
+        ``chiffrer_etude`` par ligne ; (b) requêtes sous le plafond du manifeste
+        ``docs/query-budgets.yml`` (lu, jamais recopié), temps sous ``BUDGET_SECONDES_PAGE`` ;
+        (c) chaque ligne = le détail, champ par champ, sauf ``comparaison_options.roi``
+        (``None`` en liste, nombres au détail) et ``NON_CALCULES_EN_LISTE`` ; (d) le ROI du détail = celui du PDF
+        (``build_quote_data``) et celui que la liste servait avant (``display_totals`` sous
+        ``productible_de_liste``), au dixième.
+
+        Test-du-test : ``liste_sans_roi`` rendu inerte (la liste relit la pose) ⇒ rouge."""
         import time
 
         from apps.calepinage import selectors_devis
         from apps.calepinage.services import electrique
+        from apps.ventes.horaire.productible_pose import productible_de_liste
         from apps.ventes.quote_engine import builder, etude_chiffrage
 
         def page():
@@ -1169,34 +1195,56 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                 reponse = self.api.get('/api/django/ventes/devis/', {'page_size': 100})
             duree = time.perf_counter() - debut
             self.assertEqual(reponse.status_code, 200)
-            return json.dumps(json.loads(reponse.content), sort_keys=True), len(capture.captured_queries), duree
+            return json.loads(reponse.content)['results'], len(capture.captured_queries), duree
 
         self._simulation_rejouee()
         simule = self._poses_servies()
         self._semer_page_concue(25, simule)
         self.assertGreaterEqual(len(self._calepinages_frais()), 10)  # des poses réellement servies
         page()  # à blanc : caches de processus
-        espions = {nom: mock.patch.object(module, nom, wraps=getattr(module, nom)) for module, nom in (
-            (builder, 'display_totals'), (builder, 'chiffrer_etude'), (etude_chiffrage, '_productible_canonique'),
-            (electrique, 'production_servie_seule'), (electrique, 'resultat_calepinage'))}
+        espions = {nom: mock.patch.object(module, nom, wraps=getattr(module, nom))
+                   for module, nom in ((builder, 'display_totals'), (builder, 'chiffrer_etude'))}
+        espions.update({nom: mock.patch.object(module, nom, side_effect=AssertionError('%s lu en liste' % nom))
+                        for module, nom in ((etude_chiffrage, '_productible_canonique'),
+                                            (selectors_devis, 'productible_pose_servi'),
+                                            (electrique, 'production_servie_seule'),
+                                            (electrique, 'resultat_calepinage'))})
         appels = {nom: patch.start() for nom, patch in espions.items()}
         for patch in espions.values():
             self.addCleanup(patch.stop)
-        octets, requetes, _duree = page()
+        lignes, requetes, _duree = page()
         for patch in espions.values():
             patch.stop()
-        lignes = json.loads(octets)['results']
         self.assertEqual(len(lignes), 25)
-        self.assertTrue(all((ligne.get('comparaison_options') or {}).get('roi') for ligne in lignes))
-        budget, _gardee = budget_du_manifeste('/api/django/ventes/devis/')
-        self.assertLessEqual(requetes, budget, 'requêtes de la page (22 mesurées)')
-        for nom in ('display_totals', 'chiffrer_etude', '_productible_canonique', 'production_servie_seule'):
+        for nom in ('_productible_canonique', 'productible_pose_servi', 'production_servie_seule',
+                    'resultat_calepinage'):  # (a) — une erreur avalée ne suffit pas : zéro appel
+            self.assertEqual(appels[nom].call_count, 0, nom)
+        for nom in ('display_totals', 'chiffrer_etude'):
             self.assertEqual(appels[nom].call_count, 25, nom)
-        self.assertEqual(appels['resultat_calepinage'].call_count, 25)  # sous la production servie seule
-        self.assertFalse(any(appel.kwargs.get('publication_croisee', True)
-                             for appel in appels['resultat_calepinage'].call_args_list))
-        with mock.patch.object(selectors_devis, 'productible_seul', contextlib.nullcontext):
-            complet, _requetes, _duree = page()
-        self.assertEqual(octets, complet)  # à l'octet : aucun chiffre servi ne change
+        budget, _gardee = budget_du_manifeste('/api/django/ventes/devis/')
+        self.assertLessEqual(requetes, budget, 'requêtes de la page')  # (b)
+
+        for ligne in lignes:
+            with self.subTest(devis=ligne['id']):
+                detail = json.loads(self.api.get('/api/django/ventes/devis/%s/' % ligne['id']).content)
+                carte, retour = ligne['comparaison_options'], detail['comparaison_options']['roi']
+                self.assertIsNone(carte['roi'])  # (c) « non calculé ici »
+                self.assertIsNotNone(carte['sans']['ttc'])
+                self.assertIsNotNone(carte['avec']['ttc'])
+                self.assertEqual(carte, dict(detail['comparaison_options'], roi=None))
+                communs = [cle for cle in ligne if cle in detail and cle != 'comparaison_options']
+                self.assertGreater(len(communs), 10)
+                ecarts = {cle: ligne[cle] for cle in communs if ligne[cle] != detail[cle]}
+                self.assertLessEqual(set(ecarts), self.NON_CALCULES_EN_LISTE)
+                self.assertEqual(set(ecarts.values()), set() if not ecarts else {None})
+                devis = Devis.objects.get(pk=ligne['id'])
+                document = builder.build_quote_data(devis, {'pdf_mode': 'onepage'})
+                avant = {}
+                with productible_de_liste([devis], devis.company):
+                    builder.display_totals(devis, donnees=avant)
+                for champ in self.CHAMPS_RETOUR:  # (d) — détail = PDF = liste d'avant, au dixième
+                    self.assertIsInstance(retour[champ], (int, float), champ)
+                    self.assertAlmostEqual(retour[champ], document[champ], places=1, msg=champ)
+                    self.assertAlmostEqual(retour[champ], avant[champ], places=1, msg=champ)
         durees = [page()[2] for _ in range(3)]
         self.assertLess(min(durees), self.BUDGET_SECONDES_PAGE, durees)
