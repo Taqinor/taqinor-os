@@ -314,8 +314,13 @@ def _type_recu(valeur):
     return 'une valeur inattendue'
 
 
-def _nombre(valeur):
-    return ('%g' % valeur).replace('.', ',') if isinstance(valeur, (int, float)) else str(valeur)
+def _nombre_en_texte(valeur):
+    """Un nombre écrit à la française (« 0,5 ») ; LU par la lecture unique du module (``valeurs.nombre``) —
+    une valeur illisible est redite telle quelle, jamais corrigée."""
+    from .valeurs import nombre
+
+    lu = nombre(valeur)
+    return ('%g' % lu).replace('.', ',') if lu is not None else str(valeur)
 
 
 #: Au-delà, un texte reçu est coupé dans la phrase (« … ») : le refus reste lisible.
@@ -332,7 +337,7 @@ def _valeur_recue(valeur):
             valeur = valeur[:_LONGUEUR_MAX_RECU - 1] + '…'
         return '« %s »' % valeur
     if isinstance(valeur, (int, float)):
-        return _nombre(valeur)
+        return _nombre_en_texte(valeur)
     return None
 
 
@@ -364,15 +369,15 @@ def phrase_erreur_schema(erreur):
         manquants = [m for m in attendu if not isinstance(instance, dict) or m not in instance]
         explication = 'il manque %s' % ', '.join(_mot_de_cle(m) for m in manquants)
     elif genre == 'minimum':
-        explication = _avec_recu('valeur trop basse :', instance, '(minimum : %s)' % _nombre(attendu))
+        explication = _avec_recu('valeur trop basse :', instance, '(minimum : %s)' % _nombre_en_texte(attendu))
     elif genre == 'maximum':
-        explication = _avec_recu('valeur trop haute :', instance, '(maximum : %s)' % _nombre(attendu))
+        explication = _avec_recu('valeur trop haute :', instance, '(maximum : %s)' % _nombre_en_texte(attendu))
     elif genre == 'exclusiveMinimum':
         explication = _avec_recu('valeur trop basse :', instance,
-                                 '(elle doit être strictement supérieure à %s)' % _nombre(attendu))
+                                 '(elle doit être strictement supérieure à %s)' % _nombre_en_texte(attendu))
     elif genre == 'exclusiveMaximum':
         explication = _avec_recu('valeur trop haute :', instance,
-                                 '(elle doit être strictement inférieure à %s)' % _nombre(attendu))
+                                 '(elle doit être strictement inférieure à %s)' % _nombre_en_texte(attendu))
     elif genre == 'minItems':
         explication = 'au moins %s éléments attendus (reçu : %d)' % (attendu, len(instance))
     elif genre == 'maxItems':
