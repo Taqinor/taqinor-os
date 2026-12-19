@@ -5131,9 +5131,9 @@ decisions:
         texte: "État actuel (ACAL302, ACAL134) : oui, chaque changement est journalisé ; les clés de gouvernance exigent déjà le droit d'approbation"
       - cle: b
         texte: "Réserver l'écriture de ces réglages et le recalcul en masse au droit d'approbation (ou au droit de modifier les paramètres) ; modifie ACAL302 et son test"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; constats R7-01 et R7-02 du relecteur « droits », triés VOULUS et antérieurs par le correcteur C7 ; pas de recommandation imposée : le relecteur l'a relevé comme surprenant"
+    reponse: b
+    date: "2026-12-19"
+    source: "recette en direct du 22/11/2026 ; constats R7-01 et R7-02 du relecteur « droits », triés VOULUS et antérieurs par le correcteur C7 ; pas de recommandation imposée : le relecteur l'a relevé comme surprenant ; fondateur, 19/12/2026 (question interactive, option recommandée)"
     taches: []
 
   - id: D-ACAL-62
@@ -7760,7 +7760,7 @@ decisions:
         texte: "Garder 33 (maquette v1)"
     reponse: v2_fait_foi_35
     date: "2026-12-15"
-    source: "orchestrateur, 15/12/2026, application de D-ACAL-233, à confirmer (verdicts-R94.md point 4)"
+    source: "orchestrateur, 15/12/2026, application de D-ACAL-233 (verdicts-R94.md point 4) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL1293]
   - id: D-ACAL-272
     question: "Un client dont la page est ouverte pendant le passage au niveau 15 doit-il relire le devis avant d'accepter ?"
@@ -7793,7 +7793,7 @@ decisions:
         texte: "Une migration à part avec une table des identifiants montés notée avant la montée (patron de 0165)"
     reponse: historique_du_devis
     date: "2026-12-15"
-    source: "orchestrateur, 15/12/2026, arbitrage pris par l'orchestrateur, à confirmer par le fondateur (branche cloud/serveur-niveau15 : commande acal_dryrun_niveau_15_seul, --appliquer et --retour-arriere)"
+    source: "orchestrateur, 15/12/2026, arbitrage pris par l'orchestrateur par le fondateur (branche cloud/serveur-niveau15 : commande acal_dryrun_niveau_15_seul, --appliquer et --retour-arriere) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL2065]
   - id: D-ACAL-275
     question: "Écran Résultats, devis encore en brouillon et lié au calepinage : garde-t-on la ligne « Le devis annonce : X kWh/an » à côté de la production simulée ?"
@@ -7903,7 +7903,7 @@ decisions:
         texte: "Retirés pour suivre la maquette v2"
     reponse: garder_les_liens
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 40)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 40) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: []
   - id: D-ACAL-285
     question: "Plafond de contrôles visibles du premier écran tablette : chiffre de la maquette ou compte mesuré à l'écran ?"
@@ -7914,7 +7914,7 @@ decisions:
         texte: "Le plafond reste le chiffre compté sur la maquette v2 (D-ACAL-283)"
     reponse: compte_mesure_etat_propre
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 40)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 40) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: []
   - id: D-ACAL-286
     question: "Le job « Simuler » dont la conception est refusée : échec, ou job terminé qui porte le refus ?"
@@ -7925,7 +7925,7 @@ decisions:
         texte: "Le job finit en échec avec le motif du refus"
     reponse: terminer_et_dire
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 41) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL2108, ACAL2109]
   - id: D-ACAL-287
     question: "Fiche du lead sans type de raccordement : quelle phase compose l'onduleur ?"
@@ -7936,7 +7936,7 @@ decisions:
         texte: "Rien n'est composé tant que la fiche du lead ne dit pas le raccordement"
     reponse: phase_du_calepinage
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 41) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: []
   - id: D-ACAL-288
     question: "Brouillon lié à jour : que disent les boutons, alors que la maquette ne montre pas cet état ?"
@@ -7947,7 +7947,7 @@ decisions:
         texte: "Le bouton « Resynchroniser le devis » reste le geste principal"
     reponse: devis_a_jour
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 41) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL2102]
   - id: D-ACAL-289
     question: "Onduleur nommé par la pose : quelle option de batterie sert-il ?"
@@ -7958,7 +7958,7 @@ decisions:
         texte: "Les deux options restent servies quel que soit l'onduleur"
     reponse: option_de_sa_famille
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 41) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL2110]
   - id: D-ACAL-290
     question: "Carte Soleil au téléphone pendant le tracé : cachée ou montrée ?"
@@ -7969,7 +7969,7 @@ decisions:
         texte: "Montrée comme sur ordinateur"
     reponse: cachee
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 41) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL2111]
   - id: D-ACAL-291
     question: "Les hausses de la base de mesure des specs (Panneaux +8, Électrique +2, contrôles ajoutés fin novembre et absents de la maquette) sont-elles ratifiées ?"
@@ -7978,9 +7978,9 @@ decisions:
         texte: "Non ratifiées : la base ne se relève pas sans décision du fondateur"
       - cle: ratifiees
         texte: "Ratifiées : la base relevée devient la référence"
-    reponse: non_ratifiees
-    date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
+    reponse: ratifiees
+    date: "2026-12-19"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 41) ; RÉPONSE DU FONDATEUR le 19/12/2026 (question interactive) : ratifiées, la base relevée devient la limite et ne remonte plus sans son accord"
     taches: [ACAL1286]
   - id: D-ACAL-292
     question: "ACAL2073 : « jamais refusé » vaut-il aussi pour un contour de champ au sol tracé illisible (moins de trois sommets, côtés qui se croisent, aire nulle) ?"
@@ -7991,7 +7991,7 @@ decisions:
         texte: "Jamais refusé : un contour illisible retombe sur le rectangle largeur × profondeur"
     reponse: illisible_refuse_en_clair
     date: "2026-12-18"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 42)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (18/12/2026, lot 42) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL2073]
   - id: D-ACAL-293
     question: "ACAL1260 : quand le lead ne donne que les CV de la pompe actuelle, le générateur agricole écrit-il le kW dans « Plaque : puissance (kW) » ?"
@@ -8013,7 +8013,7 @@ decisions:
         texte: "Oui : toute tâche dont un `@after` est ouvert reste non cochée."
     reponse: ordre_de_preuve
     date: "2026-12-19"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (19/12/2026, lot 44)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (19/12/2026, lot 44) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL2093, ACAL1620, ACAL1193, ACAL1644, ACAL1808]
   - id: D-ACAL-295
     question: "Comment traiter les clauses d'une ligne ACAL qui ne peuvent pas être jouées sur la pile de revue ou que l'écran a rendues caduques ?"
@@ -8024,7 +8024,7 @@ decisions:
         texte: "Garder la clause telle quelle et la tâche ouverte jusqu'à ce que la clause soit jouable."
     reponse: amender_la_ligne
     date: "2026-12-19"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (19/12/2026, lot 44)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (19/12/2026, lot 44) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL1620, ACAL1276, ACAL2098, ACAL1957, ACAL2073, ACAL1271, ACAL1982]
   - id: D-ACAL-296
     question: "Quels plafonds de contrôles visibles en mode Guidé ACAL1293 retient-elle, maintenant que des décisions postérieures au 15/12/2026 ont ajouté des contrôles aux étapes Toit et Panneaux ?"
@@ -8035,8 +8035,69 @@ decisions:
         texte: "Garder 35 et 26 et retirer les contrôles ajoutés depuis."
     reponse: plafonds_amendes
     date: "2026-12-19"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (19/12/2026, lot 45)"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (19/12/2026, lot 45) ; CONFIRMÉE par le fondateur le 19/12/2026 (question interactive)"
     taches: [ACAL1293]
+  - id: D-ACAL-297
+    question: "Niveau 15 : la liste dépasse les 104 devis autorisés par D-ACAL-263 (147 au dernier compte) ; que monte-t-on, et qui lance la commande en production ?"
+    options:
+      - cle: les_147_par_orchestrateur
+        texte: "Tous les envoyés et expirés de la liste (147 au plus) ; commande lancée en production par l’orchestrateur après le déploiement, liste refaite juste avant, arrêt et nouvelle question au-delà de 147 ; niveau seul, trace dans l’historique (D-ACAL-274)"
+      - cle: les_104
+        texte: "Seulement les 104 de la liste du 15/12"
+      - cle: aucun
+        texte: "Aucun"
+    reponse: les_147_par_orchestrateur
+    date: "2026-12-19"
+    source: "fondateur, 19/12/2026, question interactive, option recommandée ; accepte une écriture en production pour CETTE commande seulement"
+    taches: [ACAL2065, ACAL2071, ACAL1001]
+  - id: D-ACAL-298
+    question: "Coupure n° 11 (inclinaison supposée 30° vers 20°) : appliquer sans remontrer la liste ?"
+    options:
+      - cle: si_2_pour_cent
+        texte: "Oui tant que l’écart de la liste ne dépasse pas 2 % ; au-delà, la liste est montrée d’abord"
+      - cle: montrer
+        texte: "Montrer la liste d’abord"
+      - cle: garder_30
+        texte: "Garder 30°"
+    reponse: si_2_pour_cent
+    date: "2026-12-19"
+    source: "fondateur, 19/12/2026, question interactive, option recommandée ; précise D-ACAL-222 et D-ACAL-243"
+    taches: [ACAL2061]
+  - id: D-ACAL-299
+    question: "Marque du lot 10 (ancienne mise en page du PDF) : la retirer sans remontrer la liste ?"
+    options:
+      - cle: si_texte_seul
+        texte: "Oui si la liste ne montre que du texte ou de la mise en page ; si un chiffre bouge, la liste est montrée d’abord"
+      - cle: montrer
+        texte: "Montrer la liste d’abord"
+      - cle: garder
+        texte: "Ne rien changer"
+    reponse: si_texte_seul
+    date: "2026-12-19"
+    source: "fondateur, 19/12/2026, question interactive, option recommandée ; précise D-ACAL-221 et D-ACAL-243"
+    taches: [ACAL2059]
+  - id: D-ACAL-300
+    question: "Surfaces au sol, ombrière et façade : corriger l’orientation lue par le serveur (décalage de 90°) sans remontrer la liste d’ACAL1194 ?"
+    options:
+      - cle: corriger
+        texte: "Oui : 180 = sud partout, les simulations rangées sur ces surfaces deviennent périmées, la liste des dossiers touchés est donnée dans le rapport"
+      - cle: montrer
+        texte: "Montrer la liste d’abord"
+    reponse: corriger
+    date: "2026-12-19"
+    source: "fondateur, 19/12/2026, question interactive, option recommandée"
+    taches: [ACAL921, ACAL1001]
+  - id: D-ACAL-301
+    question: "Rapport PVsyst réel (ACAL486) : en attendre un ?"
+    options:
+      - cle: fermer
+        texte: "Non : aucun rapport disponible, la tâche est fermée ; le moteur reste comparé à PVGIS"
+      - cle: attendre
+        texte: "Oui, la tâche reste ouverte"
+    reponse: fermer
+    date: "2026-12-19"
+    source: "fondateur, 19/12/2026, question interactive, option recommandée"
+    taches: [ACAL486]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
