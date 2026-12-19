@@ -5,7 +5,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
-import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI } from './cadrageZoneLibre'
+import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
+  PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX } from './cadrageZoneLibre'
 import { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
@@ -401,7 +402,8 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     expect(pl.toitMinimal).toBe(true)
     expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(TOIT_MIN_PX)
     expect(pl.replis[0]).toBe('soleil:puce')
-    expect(pl.pieces.lecteur.etat).toBe('posee') // le geste (l'heure du soleil) passe avant l'information
+    // Zone de ZONE_TOIT_MIN_PX : à 260 px le lecteur passe aussi en puce, mais APRÈS toute l'information (geste en dernier).
+    expect(pl.replis.indexOf('lecteur:puce')).toBeGreaterThan(pl.replis.indexOf('statut:masquee'))
     expect(sansRecouvrement(pl, 260)).toBe('')
   })
 
@@ -419,10 +421,23 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
         for (const toit of [true, false]) {
           const pl = placementTelephone({ hauteur: H, pieces, toit })
           if (!pl.deborde) expect(sansRecouvrement(pl, H), `H ${H}`).toBe('')
-          if (pl.toitMinimal) expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(toit ? TOIT_MIN_PX : 0)
+          if (pl.toitMinimal) expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(toit ? ZONE_TOIT_MIN_PX : 0)
         }
       }
     }
+  })
+
+  // CI 50498196658 (390 × 844) — toit cadré de 58 à 94 px alors que le placement disait « il tient » : le cadrage
+  // (cadrageToit.ts::cadrerToit, marges mesurées) ne donne au toit que PART_VOLUME_ATELIER = 0,72 du plus petit côté de la
+  // zone libre (69 px pour 96). Ce n'est pas le zoom maximal (z 24 : un toit de 10 m y ferait ≈ 2 500 px).
+  it('zone libre d’au moins TOIT_MIN_PX / 0,72 = 134 px : entre 96 et 134 px, l’information se replie encore', () => {
+    expect(PART_CADRAGE_TELEPHONE).toBe(0.72)
+    expect(ZONE_TOIT_MIN_PX).toBe(134)
+    expect(Math.round(ZONE_TOIT_MIN_PX * PART_CADRAGE_TELEPHONE)).toBeGreaterThanOrEqual(TOIT_MIN_PX)
+    const pl = placementTelephone({ hauteur: 304, pieces: TOIT, toit: true }) // tout posé : 110 px de zone, 79 px de toit
+    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee'])
+    expect(pl.toitMinimal).toBe(true)
+    expect(pl.libre.hauteur).toBeGreaterThanOrEqual(ZONE_TOIT_MIN_PX)
   })
 
   it('l’ordre de repli est explicite : l’information d’abord, les gestes (outils, raccordement) jamais', () => {
@@ -491,10 +506,11 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     try {
       const t = monterCoque()
       expect(t.coque.getAttribute('data-pl-libre')).toBe('122,318')
-      boite(t.container.querySelector('.cal-sur-carte-resume'), [12, 0, 200, 140])
+      // 120 px (non plus 140) : la zone restante (138 px) reste au-dessus de ZONE_TOIT_MIN_PX, rien ne se replie.
+      boite(t.container.querySelector('.cal-sur-carte-resume'), [12, 0, 200, 120])
       act(() => { rappels.forEach((f) => f([])) })
       await act(() => new Promise((r) => { window.requestAnimationFrame(r) }))
-      expect(t.coque.getAttribute('data-pl-libre')).toBe('200,318')
+      expect(t.coque.getAttribute('data-pl-libre')).toBe('180,318')
     } finally { globalThis.ResizeObserver = avantRO }
   })
 

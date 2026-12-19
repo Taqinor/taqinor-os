@@ -125,14 +125,19 @@ export function cadrerDansZoneLibre(builder) {
      (lecteur de l'heure), carte du soleil (légende), puce du soleil ;
    - ECART_PX entre deux pièces et autour de la zone libre. Les bandes ne se recouvrent pas PAR CONSTRUCTION ; la zone
      libre est ce qui reste, le toit s'y cadre (margesCouvertes lit `data-pl-libre`).
-   Sans TOIT_MIN_PX de zone libre, les pièces se replient dans l'ordre ORDRE_DE_REPLI — le geste passe avant
+   Sans ZONE_TOIT_MIN_PX de zone libre (de quoi cadrer TOIT_MIN_PX de toit), les pièces se replient dans l'ordre ORDRE_DE_REPLI — le geste passe avant
    l'information : d'abord ce qu'on lit (bulle, légende, carte du soleil en puce, pastille resserrée puis masquée, chiffres),
    puis le lecteur de l'heure en puce, la rangée d'adresse en dernier ; la barre d'outils, « Raccorder automatiquement » et
    la puce ne se replient jamais. Tout replié, c'est seulement alors le toit qui rétrécit (`toitMinimal` faux).
    TOIT_MIN_PX = 96 : deux cibles de toucher de 44 px et leur écart de 8 px (un sommet à saisir, un pan à toucher à côté) ;
-   c'est aussi la hauteur du tiroir guidé, la plus petite pièce « lisible » de l'atelier. Le cadrage pose le toit sans
-   marge interne (cadrageToit.ts, padding 0) : 96 px de zone libre = 96 px de toit sur le côté contraint. 1980 avait 18 × 6. */
+   c'est aussi la hauteur du tiroir guidé, la plus petite pièce « lisible » de l'atelier. 1980 avait 18 × 6.
+   ZONE_TOIT_MIN_PX — le cadrage (cadrageToit.ts::cadrerToit, marges mesurées) ne donne au toit que PART_VOLUME_ATELIER
+   = 0,72 du plus petit côté de la zone libre (CI 50498196658, 390 × 844 : 96 px de zone ⇒ 69 px de toit). La zone exigée
+   est donc TOIT_MIN_PX / 0,72 = 134 px. Le zoom maximal du cadrage (ZOOM_MAX_CADRAGE_ATELIER, z 24) n'y est pour rien :
+   un toit de 10 m y ferait ≈ 2 500 px. */
 export const TOIT_MIN_PX = 96
+export const PART_CADRAGE_TELEPHONE = 0.72 // miroir de cadrageToit.ts::PART_VOLUME_ATELIER (non exporté)
+export const ZONE_TOIT_MIN_PX = Math.ceil(TOIT_MIN_PX / PART_CADRAGE_TELEPHONE)
 export const ECART_PX = 8
 export const HAUTEUR_PUCE_PX = 44
 export const HAUTEUR_STATUT_PX = 44
@@ -177,7 +182,7 @@ function placer(H, pieces, toit, verrous) {
   for (const nom of [...PIECES_HAUT, ...PIECES_BAS]) etats[nom] = pieces[nom]?.present ? 'posee' : 'absente'
   const puceUtile = () => etats.soleil === 'puce' || etats.lecteur === 'puce' || verrous.has('puce')
   etats.puce = puceUtile() ? 'posee' : 'absente'
-  const besoin = toit ? TOIT_MIN_PX : 0
+  const besoin = toit ? ZONE_TOIT_MIN_PX : 0
   const replis = []
   let d = disposer(H, pieces, etats)
   for (const [nom, cible] of ORDRE_DE_REPLI) {
