@@ -15,7 +15,6 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from authentication.permissions import LectureDuModule
 from core.champs_stricts import date_ou_400
 
 import datetime
@@ -24,16 +23,12 @@ from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semai
 from ..prochaine_action import voit_montants_vente
 from . import _openapi as oa
 
-#: Lectures de la fiche : l'octroi de lecture du module, rien de plus.
-ACTIONS_FICHE = ('argent', 'fil', 'materiel')
+#: Lectures de la fiche : l'octroi de lecture du module, rien de plus. LUES
+#: par ``InstallationViewSet.get_permissions`` (liste unique ``LectureDuModule``).
+ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'suivi_client')
 
 
 class ChantierFicheMixin:
-    def get_permissions(self):
-        if getattr(self, 'action', None) in ACTIONS_FICHE:
-            return [LectureDuModule()]
-        return super().get_permissions()
-
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='argent')
     def argent(self, request, pk=None):
@@ -65,7 +60,7 @@ class ChantierFicheMixin:
 
     @oa.extend_schema(parameters=[oa.qdv('debut')], responses={200: oa.OBJ, 400: oa.OBJ})
     @action(detail=False, methods=['get'], url_path='planning-semaine',
-            pagination_class=None, permission_classes=[LectureDuModule])
+            pagination_class=None)
     def planning_semaine(self, request):
         """ACHT1330 — équipes x jours, conflits, « À placer », charge. Lecture
         seule (planifier reste ``planifier-pose``). Défaut : le lundi courant."""
@@ -84,7 +79,3 @@ class ChantierFicheMixin:
         hors portée ⇒ 404."""
         from ..suivi_client import suivi_client
         return Response(suivi_client(self.get_object(), request))
-
-
-#: ACHT1370 — lecture de la fiche, même octroi que les autres.
-ACTIONS_FICHE = ACTIONS_FICHE + ('suivi_client',)

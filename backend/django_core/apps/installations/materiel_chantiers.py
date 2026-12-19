@@ -6,7 +6,10 @@ recopié) sur une fenêtre BORNÉE : chantiers non annulés ni clôturés, en
 « à venir » (signé → planifié) plafonnés à ``PLAFOND_A_VENIR``, en pose
 plafonnés à ``PLAFOND_EN_POSE``. AUCUN prix, ni d'achat ni de vente :
 seules les clés nommées ci-dessous sortent des lignes d'approvisionnement.
-« Matériel commandé » = bons de commande ENVOYÉS (``en_commande_envoye``)."""
+« Matériel commandé » = bons de commande ENVOYÉS (``en_commande_envoye``).
+
+Le technicien (ni ``stock_modifier`` ni ``achats_commander``) ne lit que
+``{date, a_charger}`` (ACHT1320 : « le technicien ⇒ ``a_charger`` seulement »)."""
 from collections import OrderedDict
 from datetime import date, timedelta
 
@@ -25,6 +28,14 @@ S = Installation.Statut
 STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
 STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
 BCF_ENVOYE = 'envoye'
+#: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
+#: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
+CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
+
+
+def voit_l_approvisionnement(user):
+    from .synthese_chantiers import a_le_droit
+    return any(a_le_droit(user, code) for code in CODES_VUE_APPRO)
 
 
 def _client(inst):
@@ -161,6 +172,10 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     company = user.company
     base = (scoper_chantiers(chantiers_qs.filter(company=company, annule=False), user)
             .select_related('client', 'company'))
+    demain = today + timedelta(days=1)
+    if not voit_l_approvisionnement(user):
+        return {'date': today.isoformat(),
+                'a_charger': _a_charger(company, demain, base.values('pk'))}
     a_venir = list(base.filter(statut__in=STATUTS_A_VENIR)
                    .order_by('date_pose_prevue', 'pk')[:PLAFOND_A_VENIR])
     en_pose = list(base.filter(statut__in=STATUTS_EN_POSE)
@@ -217,5 +232,5 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), today, equipes.get(i.pk))
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
-        'a_charger': _a_charger(company, today + timedelta(days=1), ids),
+        'a_charger': _a_charger(company, demain, ids),
     }

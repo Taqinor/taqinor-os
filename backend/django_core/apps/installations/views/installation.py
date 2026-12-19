@@ -24,8 +24,8 @@ from .. import energy_report
 from ..services import create_installation_from_devis, ensure_checklist_items
 from . import _openapi as oa
 from .assistant import ChantierAssistantMixin  # copilote vague 2 (CHTA)
-from .chantier_fiche import ChantierFicheMixin  # ACHT1002 — lectures de la fiche
-from .chantier_synthese import ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
+from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — lectures de la fiche
+from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -311,6 +311,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             'etat_assistant', 'liste_assistant',  # copilote vague 2 (CHTA2/3) — lectures de l'assistant.
             # ACAL589 — plan de pose du calepinage retenu (lecture terrain, « Ma journée »).
             'plan_pose',
+            # ACHT1002 / 1310 / 1320 / 1330 / 1370 — lectures greffées par les
+            # mixins (argent, fil, materiel, planning_semaine, suivi_client,
+            # synthese, aujourdhui) : CETTE liste est leur seul octroi.
+            *ACTIONS_FICHE, *ACTIONS_SYNTHESE,
         ]:
             return [LectureDuModule()]
         elif self.action in WRITE_ACTIONS + [

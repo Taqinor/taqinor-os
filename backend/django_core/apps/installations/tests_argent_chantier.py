@@ -128,3 +128,123 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(set(r.data), set(attendu))
         for cle in ('vendu_ttc', 'encaisse_ttc', 'reste_ttc', 'prochaine_echeance'):
             self.assertIsNone(r.data[cle])
+
+
+# ---------------------------------------------------------------------------
+# CRITIQUE-SERVEUR B1 — les sept lectures greffées (argent, fil, materiel,
+# planning_semaine, suivi_client, synthese, aujourdhui) passent par la liste
+# UNIQUE ``LectureDuModule`` de ``InstallationViewSet.get_permissions`` ; qui
+# lit quoi, rôle par rôle (Directeur, Administrateur, Commercial, Technicien,
+# autre société).
+# ---------------------------------------------------------------------------
+_ROUTES = {
+    'argent': 'argent', 'fil': 'fil', 'suivi_client': 'suivi-client',
+    'materiel': 'materiel', 'planning_semaine': 'planning-semaine',
+    'synthese': 'synthese', 'aujourdhui': 'aujourdhui',
+}
+_DETAIL = {'argent', 'fil', 'suivi_client'}
+_MATERIEL = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                        / 'chantiers_materiel.json').read_text(encoding='utf-8'))
+
+
+def _cles_montant(o, chemin=''):
+    """Chemins des montants de vente servis NON nuls (clé ``*_ttc``,
+    ``montant*``, ``vendu*``, ``encaisse*``, ``a_encaisser*``)."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            bas = str(k).lower()
+            if (bas.endswith('_ttc') or bas.startswith(('montant', 'vendu', 'encaisse', 'a_encaisser'))) \
+                    and v is not None:
+                yield f'{chemin}.{k}'
+            yield from _cles_montant(v, f'{chemin}.{k}')
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from _cles_montant(v, f'{chemin}[{i}]')
+
+
+class LecturesGreffeesParRoleTests(TestCase):
+    setUp = ArgentChantierTests.setUp
+    _user = ArgentChantierTests._user
+
+    def _get(self, user, action):
+        route = _ROUTES[action]
+        url = f'{BASE}{self.inst.id}/{route}/' if action in _DETAIL else f'{BASE}{route}/'
+        return _auth(user).get(url)
+
+    def test_garde_chaque_lecture_greffee_a_lecture_du_module(self):
+        """Toute ``@action`` des mixins de lecture est dans la liste unique ;
+        un mixin ne porte plus son propre ``get_permissions`` (code mort)."""
+        from types import SimpleNamespace
+
+        from authentication.permissions import LectureDuModule
+        from apps.installations.views.chantier_fiche import ChantierFicheMixin
+        from apps.installations.views.chantier_synthese import ChantierSyntheseMixin
+        from apps.installations.views.installation import InstallationViewSet
+        greffees = {nom for mixin in (ChantierFicheMixin, ChantierSyntheseMixin)
+                    for nom, f in vars(mixin).items() if hasattr(f, 'mapping')}
+        self.assertEqual(greffees, set(_ROUTES))
+        for mixin in (ChantierFicheMixin, ChantierSyntheseMixin):
+            self.assertNotIn('get_permissions', vars(mixin))
+            for nom, f in vars(mixin).items():
+                if hasattr(f, 'mapping'):
+                    self.assertNotIn('permission_classes', f.kwargs, nom)
+        for action in sorted(greffees):
+            vue = InstallationViewSet()
+            vue.action = action
+            vue.request = SimpleNamespace(method='GET', user=self.technicien)
+            self.assertEqual([type(p) for p in vue.get_permissions()],
+                             [LectureDuModule], action)
+
+    def test_directeur_et_administrateur_lisent_les_sept(self):
+        for user in (self.directeur, self.admin):
+            for action in _ROUTES:
+                with self.subTest(role=user.role.nom, action=action):
+                    r = self._get(user, action)
+                    self.assertEqual(r.status_code, 200, (action, getattr(r, 'data', None)))
+            self.assertEqual(set(self._get(user, 'materiel').data),
+                             set(_MATERIEL['exemple']))
+
+    def test_commercial_lit_les_sept_et_le_materiel_a_charger_seulement(self):
+        for action in _ROUTES:
+            with self.subTest(action=action):
+                r = self._get(self.commercial, action)
+                self.assertEqual(r.status_code, 200, (action, getattr(r, 'data', None)))
+        # Ni ``stock_modifier`` ni ``achats_commander`` : pas la vue d'appro.
+        self.assertEqual(set(self._get(self.commercial, 'materiel').data),
+                         {'date', 'a_charger'})
+
+    def test_technicien_aucun_montant_de_vente_et_argent_refuse_en_clair(self):
+        from apps.installations.argent_chantier import MESSAGE_REFUS
+        r = self._get(self.technicien, 'argent')
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(str(r.data['detail']), MESSAGE_REFUS)
+        for action in set(_ROUTES) - {'argent'}:
+            with self.subTest(action=action):
+                r = self._get(self.technicien, action)
+                self.assertEqual(r.status_code, 200, (action, getattr(r, 'data', None)))
+                self.assertEqual(list(_cles_montant(r.data)), [], action)
+                self.assertNotRegex(json.dumps(r.data, default=str), r'\d DH\b')
+        self.assertNotIn('a_encaisser', self._get(self.technicien, 'synthese').data)
+        self.assertNotIn('a_encaisser', self._get(self.technicien, 'aujourdhui').data['synthese'])
+        # ACHT1320 : « le technicien ⇒ ``a_charger`` seulement ».
+        materiel = self._get(self.technicien, 'materiel').data
+        self.assertEqual(set(materiel), {'date', 'a_charger'})
+        self.assertEqual(set(materiel['a_charger']), set(_MATERIEL['exemple']['a_charger']))
+        # ACHT1330 : le planning n'a aucun montant ; le technicien le lit.
+        planning = self._get(self.technicien, 'planning_semaine').data
+        self.assertIn(self.inst.id, [p['installation_id'] for p in planning['a_placer']])
+
+    def test_autre_societe_404_sur_la_fiche_et_rien_dans_les_listes(self):
+        autre = _company()
+        call_command('init_roles', verbosity=0)
+        intrus = User.objects.create_user(
+            username=f'acht1002-y-{next(_seq)}', password='x', company=autre,
+            role=Role.objects.get(company=autre, nom='Directeur'))
+        for action in _ROUTES:
+            with self.subTest(action=action):
+                r = self._get(intrus, action)
+                if action in _DETAIL:
+                    self.assertEqual(r.status_code, 404)
+                else:
+                    self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+                    self.assertNotIn(self.inst.reference, json.dumps(r.data, default=str))
