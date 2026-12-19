@@ -11,9 +11,8 @@ from __future__ import annotations
 CLE_MIN = 'rendement_specifique_min_kwh_kwc'
 CLE_MAX = 'rendement_specifique_max_kwh_kwc'
 MOTIF_RENDEMENT_INVRAISEMBLABLE = (
-    'Rendement spécifique de {valeur} kWh/kWc par an hors de la plage '
-    'vraisemblable [{bas} ; {haut}] : vérifiez la fenêtre météo, la '
-    'puissance posée et la série reçue. La valeur est publiée telle quelle.')
+    'Rendement spécifique de {valeur} kWh/kWc par an hors de la plage vraisemblable [{bas} ; {haut}] '
+    ': vérifiez météo et puissance.')
 BORNE_NON_SAISIE = 'non saisie'
 
 __all__ = ['CLE_MIN', 'CLE_MAX', 'MOTIF_RENDEMENT_INVRAISEMBLABLE',

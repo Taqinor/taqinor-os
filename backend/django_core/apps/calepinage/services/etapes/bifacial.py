@@ -158,45 +158,34 @@ __all__ = ['CLE_ALBEDO', 'CLE_HAUTEUR', 'CLE_OCCUPATION', 'CLE_PAS',
 # ── les motifs, chacun nommant ce qui manque ───────────────────────────
 
 MOTIF_MONOFACIAL = (
-    'La fiche du module ne déclare aucune bifacialité '
-    f'(« {CHAMP_BIFACIALITE} ») : ce module est monofacial, il n\'a pas de '
-    "face arrière à compter. Rien ne manque — l'étape est simplement sans "
-    'objet ici.')
+    "La fiche du module ne déclare aucune bifacialité : il est monofacial, l'étape est sans objet et rien ne manque.")
 
 MOTIF_MOIS_ABSENT = (
-    "La série horaire ne porte pas le mois de chacune de ses heures : un "
-    "albédo mensuel ne peut être attribué à aucune heure, et aucun mois n'est "
-    "comblé par la moyenne des autres.")
+    "La série horaire ne donne pas le mois de chaque heure : l'albédo mensuel ne peut pas "
+    "s'appliquer, aucun mois n'est comblé.")
 
 MOTIF_AUCUN_PAN = (
     "Aucun pan exploitable n'est décrit : sans géométrie de rangée, la "
     "fraction de sol vue depuis la face arrière n'a aucun sens.")
 
 MOTIF_REFLECHIE_ABSENTE = (
-    "PVGIS n'a pas rendu la composante réfléchie « gr_i_w_m2 » : le repère "
-    "de réflexion de face avant reste inconnu. Il n'entre dans aucun facteur "
-    'du gain arrière — seul le repère manque, pas le calcul.')
+    'La météo ne donne pas la composante réfléchie de la face avant : ce repère reste inconnu, sans '
+    'effet sur le gain arrière.')
 
 
 #: ACAL376 — la même phrase quand la série est un FICHIER DÉPOSÉ : elle ne
 #: nomme jamais PVGIS pour une météo que PVGIS n'a pas servie.
 MOTIF_REFLECHIE_ABSENTE_FICHIER = (
-    "Le fichier météo déposé ne porte pas la composante réfléchie "
-    "« gr_i_w_m2 » : le repère de réflexion de face avant reste inconnu. Il "
-    "n'entre dans aucun facteur du gain arrière — seul le repère manque, pas "
-    "le calcul.")
+    'Le fichier météo déposé ne donne pas la composante réfléchie de la face avant : ce repère reste '
+    'inconnu, sans effet sur le gain arrière.')
 
 LECTURE_REPERE_PVGIS = (
-    "Composante RÉFLÉCHIE de la face avant telle que PVGIS la rend, "
-    "calculée avec l'albédo de PVGIS : c'est l'albédo « du projet », "
-    "distinct de celui du sol sous les rangées employé ci-dessus. "
-    "Aucun facteur du gain arrière n'en dépend.")
+    "Composante réfléchie de la face avant avec l'albédo de PVGIS (celui du projet, distinct de "
+    "l'albédo du sol sous les rangées).")
 
 LECTURE_REPERE_FICHIER = (
-    "Composante RÉFLÉCHIE de la face avant telle que le fichier météo "
-    "déposé la porte, avec l'albédo de ce fichier : c'est l'albédo « du "
-    "projet », distinct de celui du sol sous les rangées employé ci-dessus. "
-    "Aucun facteur du gain arrière n'en dépend.")
+    "Composante réfléchie de la face avant avec l'albédo du fichier météo déposé (celui du projet, "
+    "distinct de l'albédo du sol sous les rangées).")
 
 
 def _est_un_fichier(serie):
@@ -319,7 +308,7 @@ def _albedos_mensuels(contexte):
     saisie = _etapes.reglage(contexte, CLE_ALBEDO)
     if not saisie:
         return ([(None, None)] * 12, MODE_UNIQUE,
-                f"Aucun albédo saisi (« simulation.{CLE_ALBEDO} »).")
+                "Aucun albédo du sol n'est saisi : le gain bifacial n'est pas calculé.")
 
     source_globale = saisie.get('source')
     brute = saisie.get('valeur')
@@ -327,14 +316,12 @@ def _albedos_mensuels(contexte):
         brute = _douze_depuis_dict(brute)
         if brute is None:
             return ([(None, None)] * 12, MODE_MENSUEL,
-                    f"La saisie « simulation.{CLE_ALBEDO} » ne porte pas les "
-                    'douze mois.')
+                    "L'albédo du sol saisi ne couvre pas les douze mois : le gain bifacial n'est pas calculé.")
     if isinstance(brute, (list, tuple)):
         if len(brute) != 12:
             return ([(None, None)] * 12, MODE_MENSUEL,
-                    f"La saisie mensuelle « simulation.{CLE_ALBEDO} » attend "
-                    f'12 valeurs, une par mois (reçu : {len(brute)}). Une '
-                    'année incomplète se lirait comme une année complète.')
+                    f"L'albédo du sol saisi compte {len(brute)} valeur(s) au lieu de 12, une par mois : "
+                    "le gain bifacial n'est pas calculé.")
         valeurs = []
         for entree in brute:
             if isinstance(entree, dict):
@@ -676,11 +663,16 @@ def _repere_reflechi(serie):
 # ── les motifs qui NOMMENT, un par un ──────────────────────────────────
 
 def _motif_manquants(temoin, motif_albedo):
-    """Le motif d'omission, bâti sur les « manquants » de ``gain_bifacial``."""
-    motif = temoin['motif']
-    if motif_albedo and 'albédo' in motif:
-        motif = f'{motif} {motif_albedo}'
-    return motif
+    """Le motif d'omission, en une phrase, bâti sur les « manquants » de ``gain_bifacial``."""
+    manquants = temoin.get('manquants') or []
+    if not manquants:
+        return ("Le gain bifacial n'est pas calculé : une valeur saisie sort des bornes admises "
+                "(albédo, occupation, hauteur, pas, bifacialité).")
+    if motif_albedo and dict(PARAMETRES_REQUIS).get('albedo') in manquants:
+        return motif_albedo
+    autres = len(manquants) - 1
+    suite = f' et {autres} autre(s) donnée(s)' if autres else ''
+    return f"Le gain bifacial n'est pas calculé : il manque {manquants[0]}{suite}."
 
 
 def _champ_manquant(temoin):
@@ -708,10 +700,8 @@ def _champ_manquant(temoin):
 
 def _motif_mois_refuses(echecs):
     """Le motif quand un MOIS précis n'a pas de gain calculable."""
-    noms = ', '.join(f'« {mois} »' for mois, _ in echecs)
-    premier = echecs[0][1]
-    return (f"L'albédo mensuel n'est pas exploitable pour {noms} : {premier} "
-            "Aucun mois n'est comblé par la moyenne des autres.")
+    return (f"Le gain bifacial n'est pas calculable pour {len(echecs)} mois, dont « {echecs[0][0]} » : "
+            "aucun mois n'est comblé par la moyenne des autres.")
 
 
 def _mois_absent(serie):

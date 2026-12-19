@@ -52,9 +52,8 @@ __all__ = ['MOTIF_SANS_ACCES', 'acces_des_modules', 'acces_par_bande',
            'ombrage_des_chaines']
 
 MOTIF_SANS_ACCES = (
-    "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre "
-    "entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit "
-    "pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).")
+    "L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune "
+    "ombre n'est supposée d'ici là.")
 
 
 def _hauts(objets):
@@ -93,9 +92,8 @@ def motif_ombres_non_mesurees(layout):
     objets = ' et '.join(filter(None, (
         _compte(obstacles, 'obstacle', 'obstacles') if obstacles else '',
         _compte(voisins, 'objet voisin', 'objets voisins') if voisins else '')))
-    return ('Ce toit porte %s qui font de l’ombre, mais cette ombre n’est pas '
-            'encore comptée sur les panneaux posés : ouvrez le calcul des ombres '
-            'du toit, puis enregistrez et relancez la simulation.' % objets)
+    return ('Ce toit porte %s qui font de l’ombre, non comptée ici : ouvrez le calcul des ombres du toit, '
+            'puis relancez la simulation.' % objets)
 
 
 def acces_par_module(layout):
@@ -273,9 +271,9 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
 
     if sans_acces:
         avertissements.append(
-            f'{len(sans_acces)} module(s) affecté(s) n’ont pas d’accès '
-            'solaire dans le document : ils sont publiés SANS accès et '
-            'n’entrent dans aucun écart (aucune valeur n’est supposée).')
+            f'{len(sans_acces)} module(s) affecté(s) n’ont pas d’accès solaire '
+            'dans le document : ils n’entrent dans aucun écart, sans valeur '
+            'supposée.')
 
     publiees = []
     for cle in sorted(chaines, key=lambda c: (c[0], c[1])):
@@ -317,11 +315,10 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
             'acces': pire['acces_min'],
             'ecart': round(reference - pire['acces_min'], 4),
             'raison': (
-                'Cette chaîne contient le module le plus ombré du toit : son '
-                f'accès solaire est de {_fr(round(pire["acces_min"] * 100, 1))} % '
-                f'contre {_fr(round(reference * 100, 1))} % pour le module le '
-                'mieux exposé. Le courant d’une chaîne est celui de son '
-                'module le plus faible.'),
+                'Cette chaîne a le module le plus ombré du toit : '
+                f'{_fr(round(pire["acces_min"] * 100, 1))} % d’accès solaire '
+                f'contre {_fr(round(reference * 100, 1))} % pour le mieux '
+                'exposé, et le courant suit le module le plus faible.'),
         })
         # (2) Le seuil SAISI, s'il l'est : écart INTERNE à une chaîne.
         seuil = _nombre(ecart_signale)

@@ -420,11 +420,9 @@ def appliquer(serie, contexte):
     points = list((serie or {}).get('points') or ())
     mesure = perte_thermique(specs, points)
     if not mesure['calculable']:
-        motif = mesure['motif']
-        if not _forfait_saisi(contexte):
-            # ACAL1607 — aucun poste « thermique » saisi : aucun forfait
-            # n'est conservé, la phrase de ``services/thermique.py`` mentirait.
-            motif = motif.replace(PHRASE_FORFAIT, '')
+        # ACAL1607 — sans poste « thermique » saisi, aucun forfait n'est
+        # conservé : le motif ne le dit pas. ACAL1655 — une phrase courte.
+        motif = _motif_dit(mesure['motif'], _forfait_saisi(contexte))
         if ecart_societe:
             # ACAL1934 — la table société est REMPLIE mais ne sert pas cette
             # pose : la vraie cause part avec l'omission (``a_renseigner``).
@@ -645,6 +643,33 @@ def _provenance(modele, table_societe_employee):
 #: ACAL1607 — la phrase des motifs de ``services/thermique.py`` qui n'est
 #: vraie que si un poste « thermique » forfaitaire est SAISI.
 PHRASE_FORFAIT = ' Le poste forfaitaire est conservé et annoncé comme hypothèse.'
+
+
+#: ACAL1655 — les trois refus de ``services/thermique.py`` dits en une phrase
+#: courte (début du motif du modèle → phrase) ; le forfait saisi est dit en
+#: fin de phrase, jamais dans une seconde phrase.
+PHRASES_DITES = (
+    ('La fiche du panneau ne porte pas son coefficient',
+     "La fiche du panneau n'a pas son coefficient de température de "
+     "puissance : la perte thermique n'est pas calculée"),
+    ('La fiche du panneau ne porte ni NOCT',
+     "La fiche du panneau n'a ni NOCT ni coefficient d'échange Uc : la "
+     "perte thermique n'est pas calculée"),
+    ('La série horaire fournie ne porte aucune heure',
+     "La série ne porte aucune heure ensoleillée avec irradiance et "
+     "température : la perte thermique n'est pas calculée"),
+)
+FORFAIT_CONSERVE = ', le forfait saisi est conservé.'
+
+
+def _motif_dit(motif, forfait_saisi):
+    """Le motif du modèle de chaleur, en une phrase courte. Un motif inconnu
+    revient tel quel (hors forfait non saisi)."""
+    for debut, phrase in PHRASES_DITES:
+        if motif.startswith(debut):
+            garde_le_forfait = PHRASE_FORFAIT in motif and forfait_saisi
+            return phrase + (FORFAIT_CONSERVE if garde_le_forfait else '.')
+    return motif if forfait_saisi else motif.replace(PHRASE_FORFAIT, '')
 
 
 def _forfait_saisi(contexte):

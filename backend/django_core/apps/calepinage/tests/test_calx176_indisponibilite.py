@@ -70,7 +70,7 @@ class OmissionTest(unittest.TestCase):
         # D-ACAL-82 : le forfait de départ peut tenir la place des fenêtres ;
         # sans lui, l'omission le dit.
         _, etape = indisponibilite.appliquer(SERIE, {})
-        self.assertIn("Aucun forfait de départ n'est réglé",
+        self.assertIn("Aucune fenêtre d'arrêt ni forfait de départ",
                       etape['motif_omission'])
 
     def test_une_fenetre_hors_plage_est_refusee_en_citant_ses_dates(self):
@@ -132,10 +132,9 @@ class SaisonnaliteTest(unittest.TestCase):
 
     def test_l_avertissement_francais_accompagne_les_deux_chiffres(self):
         _, juin = self._etape('2021-06-01', '2021-06-08')
-        self.assertIn('ne se remplacent pas',
+        self.assertIn("n'est pas celui d'énergie perdue",
                       juin['entree']['avertissement'])
-        self.assertIn('TEMPS', juin['entree']['avertissement'])
-        self.assertIn('ÉNERGIE', juin['entree']['avertissement'])
+        self.assertIn('seul le second est compté', juin['entree']['avertissement'])
 
 
 class ArretTest(unittest.TestCase):
@@ -248,7 +247,7 @@ class ForfaitDeDepartTest(unittest.TestCase):
     def test_sans_forfait_ni_fenetre_l_omission_dit_les_deux(self):
         _, etape = indisponibilite.appliquer(SERIE, {})
         self.assertIn('indisponibilite_fenetres', etape['motif_omission'])
-        self.assertIn('Aucun forfait de départ', etape['motif_omission'])
+        self.assertIn('forfait de départ', etape['motif_omission'])
 
     def test_la_chaine_publie_la_perte_du_forfait(self):
         _, cascade = appliquer_chaine(SERIE, contexte_forfait())

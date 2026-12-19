@@ -228,7 +228,7 @@ ETAPES_HORS_CATALOGUE = {
                 'pertes.',
     'spectral': "L'effet spectral n'est pas modélisé : aucun forfait n'est "
                 'appliqué à sa place.',
-    'neige': 'Poste mensuel neuf, saisi par la société (CALX161).',
+    'neige': 'La neige est un poste mensuel saisi par la société, non calculé par le catalogue.',
     'mismatch_ombrage': "La dispersion d'ombrage se calcule par chaîne à "
                         'partir des I-V, jamais en pourcentage saisi.',
     'diodes': 'Les diodes se calculent par sous-chaînes (fiche × bandes), '
@@ -246,9 +246,9 @@ POSTES_HORS_CHAINE = {
     'vieillissement': "Le vieillissement se calcule sur plusieurs années : la "
                       "chaîne est celle de l'année 1, et il ne se "
                       'soustrait pas deux fois.',
-    'auxiliaires_nocturnes': "L'énergie soutirée la nuit (CAL139) n'est pas "
-                             'un pourcentage de la production : elle '
-                             's\'ajoute au bilan, elle ne la réduit pas.',
+    'auxiliaires_nocturnes': (
+        "L'énergie soutirée la nuit n'est pas un pourcentage de la production : elle s'ajoute au bilan, "
+        'elle ne la réduit pas.'),
 }
 
 
@@ -311,20 +311,16 @@ def _acces_module(contexte):
 EXCLUSIVITES = {
     'ombrage_proche': (
         _acces_module_disponible,
-        "Le document porte une lecture d'accès solaire module par module : "
-        "c'est elle qui s'applique, et la matrice 12×24 du même moteur "
-        "d'ombrage est écartée pour ne pas compter l'ombre deux fois."),
+        "L'accès solaire module par module s'applique, et la matrice d'ombrage 12×24 est écartée "
+        "pour ne pas compter l'ombre deux fois."),
     'inter_rangees': (
         _rangees_lues_par_acces_module,
-        "L'accès solaire par module déclare couvrir l'ombre des rangées "
-        "entre elles : l'auto-ombrage inter-rangées est écarté pour ne pas "
-        "la compter deux fois."),
+        "L'accès solaire par module couvre déjà l'ombre entre rangées : elle est écartée pour ne pas "
+        'être comptée deux fois.'),
     'diodes': (
         _diodes_sans_donnees,
-        "Les diodes se calculent par sous-chaînes : il faut le nombre de "
-        "sous-chaînes de la fiche du module et l'accès solaire par bande du "
-        "document. L'un des deux manque : aucun forfait n'est appliqué à "
-        'leur place.'),
+        "Il manque le nombre de sous-chaînes de la fiche du module ou l'accès solaire par bande : "
+        'les diodes ne sont pas calculées, sans forfait.'),
     'optimiseur': (
         _aucun_optimiseur,
         "Aucun optimiseur n'est déclaré (ni produit pour le document, ni "
@@ -1030,14 +1026,8 @@ JOURS_MAX_SERIE_PERSISTEE = 366
 PAS_JOURNALIER_MINUTES = 24 * 60
 
 MOTIF_SERIE_AGREGEE = (
-    'La série calculée porte {points} points au pas de {pas} min, au-delà de '
-    'la borne de {plafond} points ({jours} jours) que le résultat persiste. '
-    'Elle est publiée agrégée au jour plutôt que coupée au milieu de '
-    "l'année : les puissances et irradiances en moyenne sur les pas du jour, "
-    'les énergies par pas (charge, import et export réseau) en somme, les '
-    "grandeurs d'état (températures, vent, hauteur du soleil, état de "
-    'charge) en moyenne sur les points présents, si bien que l\'énergie du '
-    'jour est conservée. Le détail horaire se recalcule, il ne se devine pas.')
+    'La série de {points} points au pas de {pas} min dépasse {plafond} points : elle est publiée '
+    'agrégée au jour, énergie conservée.')
 
 
 def bloc_serie_horaire(serie):
@@ -1294,9 +1284,7 @@ from .rendement_plausible import (  # noqa: E402
     MOTIF_RENDEMENT_INVRAISEMBLABLE, avertissement_de_rendement)
 
 MOTIF_PAN_SANS_SERIE = (
-    'Aucune série de sortie de chaîne par pan : les colonnes par pan restent '
-    'vides. La chaîne ne répartit pas un total entre plusieurs pans — une '
-    'part supposée ne se distingue plus, ensuite, d\'une part mesurée.')
+    'Aucune série de sortie de chaîne par pan : les colonnes par pan restent vides, sans part supposée.')
 
 
 def _motif_quantile(masque, quantiles, cle):
@@ -2340,10 +2328,8 @@ def _refuser_si_modifiee(nom, avant, apres):
 
 #: Ce qui est dit à l'écran quand une étape calculée écarte une saisie.
 MOTIF_SAISIE_ECARTEE = (
-    'Le poste saisi « {poste} » est écarté : l\'étape « {etape} » l\'a '
-    'calculé à partir de ses propres entrées, et cumuler les deux '
-    'compterait la même perte deux fois. Le poste reste servi en lecture '
-    'seule au panneau de saisie, avec le nom de l\'étape qui l\'a calculé.')
+    "Le poste saisi « {poste} » est écarté : l'étape « {etape} » le calcule déjà, le cumuler "
+    'compterait la perte deux fois.')
 
 #: ACAL135 — la source publiée d'un poste FORCÉ (forçage signé).
 SOURCE_SAISIE_FORCEE = 'saisie_forcee'
@@ -2356,17 +2342,13 @@ STATUT_HORS_CHAINE = 'hors_chaine'
 STATUT_NON_SOURCE = 'non_source'
 STATUT_NON_SIMULE = 'non_simule'
 RAISON_NON_SIMULE = (
-    'Aucune simulation fraîche : le statut de ce poste sera connu au '
-    'prochain calcul (une étape calculable le remplace, un poste sans source '
-    'n’entre jamais).')
+    'Aucune simulation fraîche : le statut de ce poste sera connu au prochain calcul.')
 AVERTISSEMENT_HORS_CHAINE = (
-    'Poste « {poste} » saisi mais HORS CHAÎNE : {raison}')
+    'Poste « {poste} » saisi mais hors chaîne : {raison}')
 
 #: Ce qui est ajouté au motif d'omission quand la saisie n'a pas de source.
 MOTIF_SAISIE_SANS_SOURCE = (
-    ' Le poste saisi « {poste} » porte bien un pourcentage, mais sans '
-    'source : il n\'entre pas dans la cascade, et son nom figure dans '
-    '« postes_non_sources ».')
+    " Le poste saisi « {poste} » a un pourcentage sans source : il n'entre pas dans la cascade.")
 
 
 def _poste_saisi(contexte, nom):

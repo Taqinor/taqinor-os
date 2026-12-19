@@ -90,25 +90,19 @@ REFERENCE_AURORA = (
     '220450107-System-Losses)')
 
 MOTIF_SANS_SAISIE = (
-    "Aucune dispersion de fabrication saisie pour cette société : l'étape "
-    "est omise et la série ressort inchangée : aucun pourcentage par "
-    "défaut n'est appliqué à la place.")
+    "Aucune dispersion de fabrication n'est saisie pour cette société : l'étape est omise, aucun "
+    'pourcentage par défaut.')
 
 MOTIF_VALEUR_ILLISIBLE = (
-    "La dispersion de fabrication saisie n'est pas un pourcentage lisible "
-    "entre 0 et 100 : l'étape est omise plutôt que de retrancher un chiffre "
-    "qu'on ne sait pas relire.")
+    "La dispersion de fabrication saisie n'est pas un pourcentage lisible entre 0 et 100 : l'étape est omise.")
 
 MOTIF_MEME_ORIGINE = (
-    "L'étape « mismatch_ombrage » tire sa dispersion de la même "
-    "entrée que celle-ci : appliquer les deux compterait une seule "
-    "dispersion deux fois. La dispersion de fabrication est donc omise, et "
-    "c'est la dispersion d'ombrage, calculée par chaîne, qui s'applique.")
+    "La dispersion de fabrication est omise : celle d'ombrage, calculée par chaîne, lit la même "
+    "saisie et s'applique seule.")
 
 MOTIF_SUIVI_MPP = (
-    "Chaque module du groupe porte son propre suivi de point de puissance "
-    "({suivi}) : la dispersion de fabrication ne se propage plus dans aucune "
-    "chaîne, et le poste vaut 0,0 %.")
+    'Chaque module du groupe a son propre suivi de point de puissance ({suivi}) : la dispersion de '
+    'fabrication ne se propage plus, poste à 0,0 %.')
 
 __all__ = ['appliquer', 'CLE_REGLAGE', 'ENTREE_REGLAGE', 'CLE_SUIVI_MPP',
            'CLE_MISMATCH_OMBRAGE', 'SUIVIS_MPP', 'LIBELLE']

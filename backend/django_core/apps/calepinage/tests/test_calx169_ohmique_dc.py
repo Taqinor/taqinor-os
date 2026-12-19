@@ -147,7 +147,7 @@ class OmissionsNommeesTest(unittest.TestCase):
                 'omissions': ['descente verticale non saisie (m)']}
         serie, etape = ohmique_dc.appliquer(SERIE, contexte(cables=vide))
         self.assertIn('W1', etape['motif_omission'])
-        self.assertIn('descente verticale', etape['motif_omission'])
+        self.assertIn('métré du plan', etape['motif_omission'])
         self.assertEqual(etapes.energie_kwh(serie), 10.0)
 
     def test_sans_vmp_l_etape_nomme_le_champ(self):
@@ -204,7 +204,7 @@ class ValeurDeConceptionTest(unittest.TestCase):
         self.assertTrue(etape['entree']['supposee'])
         self.assertEqual(etape['entree']['mode'], 'valeur_de_conception')
         self.assertIn('supposé', etape['entree']['mention'])
-        self.assertIn('descente verticale',
+        self.assertIn('métré du plan',
                       etape['entree']['motif_du_calcul_reel'])
         self.assertAlmostEqual(etapes.energie_kwh(serie), 10.0 * (1 - 0.012),
                                places=9)

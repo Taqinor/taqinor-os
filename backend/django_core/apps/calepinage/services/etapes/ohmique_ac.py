@@ -71,20 +71,16 @@ REFERENCE_PVSOL = (
     '(https://help.valentin-software.com/pvsol/en/pages/cables/)')
 
 MOTIF_SANS_ALTERNATIF = (
-    "La série ne déclare pas de puissance alternative : la conversion "
-    "continu → alternatif (étape « onduleur ») ne s'est pas "
-    "appliquée, et il n'y a aucun transit alternatif à faire chuter. Étape "
-    "omise.")
+    "La série ne déclare pas de puissance alternative : la conversion de l'onduleur ne s'est pas "
+    "appliquée, la chute AC n'est pas calculée.")
 
 MOTIF_SANS_PHASES = (
-    "La fiche de l'onduleur ne publie pas son nombre de phases : "
-    "monophasé et triphasé ne perdent pas la même chose pour le même "
-    "transit, et le régime ne se suppose pas. Étape omise.")
+    "La fiche de l'onduleur n'a pas son nombre de phases : monophasé et triphasé ne perdent pas "
+    "pareil, l'étape est omise.")
 
 MOTIF_SANS_SECTION = (
-    "Le métré ne publie pas de section pour le câble AC de repère "
-    "« {repere} » : la résistance de la liaison n'est pas calculable. Étape "
-    "omise.")
+    "Le métré n'a pas de section pour le câble AC de repère « {repere} » : la résistance de la "
+    "liaison n'est pas calculée, étape omise.")
 
 __all__ = ['appliquer', 'LIBELLE', 'REPERE_AC', 'COLONNE_ALTERNATIVE',
            'CONDUCTEURS_ACTIFS']
@@ -229,8 +225,8 @@ def _motif_longueur_ac(contexte):
     _, manques = longueur_ac(contexte.get('cheminement'))
     if manques:
         return 'Liaison AC non dimensionnée : %s.' % manques[0]
-    return ("Aucun câble AC de repère « %s » n'est publié par le métré : la "
-            "perte ohmique alternative n'est pas calculable. Étape omise."
+    return ("Aucun câble AC de repère « %s » n'est publié par le métré : la perte ohmique alternative n'est "
+            'pas calculée, étape omise.'
             % REPERE_AC)
 
 

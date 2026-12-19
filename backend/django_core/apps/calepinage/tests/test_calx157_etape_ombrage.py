@@ -188,13 +188,13 @@ class MatriceRefuseeTest(SimpleTestCase):
         motif = self._refus(matrice(1.0)[:11])
         self.assertIn('11 ligne(s)', motif)
         self.assertIn('12 mois', motif)
-        self.assertIn('refusée en bloc', motif)
+        self.assertIn('refusée en entier', motif)
 
     def test_une_ligne_de_vingt_trois_heures_est_nommee(self):
         brute = matrice(1.0)
         brute[4] = [1.0] * 23
         motif = self._refus(brute)
-        self.assertIn('ligne n°5', motif)
+        self.assertIn('mois 5', motif)
         self.assertIn('23 heure(s)', motif)
 
     def test_une_case_hors_de_zero_un_est_nommee(self):
@@ -211,7 +211,7 @@ class MatriceRefuseeTest(SimpleTestCase):
 
     def test_une_matrice_qui_n_est_pas_une_liste_est_refusee(self):
         motif = self._refus({'janvier': [1.0] * 24})
-        self.assertIn('refusée en bloc', motif)
+        self.assertIn('refusée en entier', motif)
 
 
 class EntreeManquanteTest(SimpleTestCase):

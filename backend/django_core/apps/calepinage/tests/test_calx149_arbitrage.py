@@ -75,7 +75,7 @@ class CalculePrimeTest(unittest.TestCase):
         self.assertEqual(ecartee['pct'], 8.0)
         self.assertEqual(ecartee['source'], 'saisie')
         self.assertIn('écarté', ecartee['motif'])
-        self.assertIn('LECTURE', ecartee['motif'].upper())
+        self.assertIn('le calcule déjà', ecartee['motif'])
         self.assertEqual(etape['entree']['champ'], 'temp_coeff_pmax_pct_c',
                          'l’entrée réelle de l’étape reste lisible.')
 

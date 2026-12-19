@@ -320,7 +320,7 @@ class EtapeOmise(unittest.TestCase):
                 'solarAccess': {'values': [0.9],
                                 'method': {'horizon': False, 'rangees': True}}}}]}}),
             par_le_module=False)
-        self.assertIn('rangées entre elles', motif)
+        self.assertIn('ombre entre rangées', motif)
 
 
 class HeureLocale(unittest.TestCase):

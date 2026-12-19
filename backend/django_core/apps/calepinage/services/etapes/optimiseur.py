@@ -37,8 +37,8 @@ MOTIF_AUCUN_OPTIMISEUR = (
     'marqué) : aucune perte de conversion à compter, et aucun 0 % supposé.')
 
 MOTIF_RENDEMENT_ABSENT = (
-    "Un optimiseur est déclaré mais sa fiche ne publie pas son rendement : "
-    "la perte de conversion ne se calcule pas, aucune valeur n'est supposée.")
+    "Un optimiseur est déclaré mais sa fiche n'a pas son rendement : la perte de conversion n'est "
+    "pas calculée, rien n'est supposé.")
 
 MOTIF_AUCUN_MODULE_EQUIPE = (
     "Un optimiseur est déclaré mais aucun module de ce pan n'en est équipé "

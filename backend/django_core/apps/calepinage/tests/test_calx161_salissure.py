@@ -74,7 +74,7 @@ class OmissionTest(unittest.TestCase):
 
     def test_onze_valeurs_sont_refusees_comme_annee_incomplete(self):
         _, etape = salissure.appliquer(SERIE, contexte_de(ETE_SALE[:11]))
-        self.assertIn('12 valeurs', etape['motif_omission'])
+        self.assertIn('au lieu de 12', etape['motif_omission'])
 
     def test_une_valeur_hors_bornes_est_nommee_par_son_mois(self):
         hors = list(ETE_SALE)
@@ -141,7 +141,7 @@ class ValeurDeDepartTest(unittest.TestCase):
         _rendue, etape = salissure.appliquer(SERIE, self._contexte_du_profil())
         self.assertIs(etape['entree']['supposee'], True)
         self.assertTrue(etape['entree']['mention'].startswith('supposé — valeur de départ'))
-        self.assertIn(salissure.CLE_REGLAGE, etape['entree']['mention'])
+        self.assertIn('réglage de salissure', etape['entree']['mention'])
 
     def test_une_valeur_retouchee_ou_du_site_n_est_pas_supposee(self):
         for contexte in (self._contexte_du_profil(valeur=4), contexte_de(ETE_SALE)):
@@ -220,7 +220,7 @@ class MachineriePartageeTest(unittest.TestCase):
         valeurs, _, motif = salissure.valeurs_mensuelles(
             'beaucoup', champ='simulation.neige_mensuelle_pct')
         self.assertIsNone(valeurs)
-        self.assertIn('simulation.neige_mensuelle_pct', motif)
+        self.assertIn('liste de douze valeurs', motif)
 
 
 class DansLaChaineTest(unittest.TestCase):
@@ -315,7 +315,7 @@ class NeigeTest(unittest.TestCase):
         incomplete[2] = None
         _, vide = neige.appliquer(SERIE, contexte_neige(incomplete))
 
-        self.assertIn('12 valeurs', onze['motif_omission'])
+        self.assertIn('au lieu de 12', onze['motif_omission'])
         self.assertIn('mars', vide['motif_omission'])
         self.assertIn('de la neige', vide['motif_omission'])
         self.assertNotIn('salissure', vide['motif_omission'])
@@ -361,9 +361,8 @@ class InclinaisonEtNettoyageTest(unittest.TestCase):
         self.assertEqual(entree['source_nettoyages'], 'societe')
         self.assertEqual(
             entree['avertissement_inclinaison'],
-            "Pan à 5° : sous l'inclinaison de 10° à partir de laquelle la "
-            'pluie lave les panneaux (réglage de la société). La poussière '
-            'peut y rester.')
+            'Pan à 5°, sous les 10° à partir desquels la pluie lave les '
+            'panneaux (réglage de la société) : la poussière peut y rester.')
 
     def test_pan_designe_par_son_nom_dans_plans(self):
         contexte = self._contexte(5.0)

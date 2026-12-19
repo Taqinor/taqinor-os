@@ -623,8 +623,8 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé.",
-          "motif_lisible": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place.",
+          "motif_lisible": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -693,7 +693,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }
@@ -2272,8 +2272,8 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé.",
-          "motif_lisible": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place.",
+          "motif_lisible": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -2342,7 +2342,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }

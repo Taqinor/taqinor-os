@@ -171,8 +171,8 @@ class MethodeDeclareeTest(SimpleTestCase):
     def test_une_methode_qui_inclut_l_horizon_est_refusee(self):
         motif = self._omise(contexte_de(
             [0.9], methode={'horizon': True, 'rangees': False}))
-        self.assertIn('masque lointain', motif)
-        self.assertIn('deux fois', motif)
+        self.assertIn('horizon lointain', motif)
+        self.assertIn('compté à part', motif)
 
     def test_rangees_vrai_ne_bloque_pas_cette_etape(self):
         _rendue, etape = acces_module.appliquer(
@@ -189,7 +189,7 @@ class ResolutionTest(SimpleTestCase):
     def test_par_defaut_la_resolution_annuelle_est_publiee(self):
         _rendue, etape = acces_module.appliquer(SERIE, contexte_de([0.8]))
         self.assertEqual(etape['entree']['resolution'], 'annuelle')
-        self.assertIn('CONSTANT', etape['entree']['avertissement'])
+        self.assertIn('sans courbe horaire', etape['entree']['avertissement'])
         self.assertIn('facteur constant', etape['entree']['application'])
 
     def test_une_methode_horaire_declaree_est_republiee(self):

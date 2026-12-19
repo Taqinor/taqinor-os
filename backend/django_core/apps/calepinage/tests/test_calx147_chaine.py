@@ -134,10 +134,10 @@ class ChaineVideTest(unittest.TestCase):
         for etape in self.cascade['etapes']:
             self.assertTrue(etape['motif_omission'].strip(),
                             f'{etape["etape"]} : omise sans motif.')
-            self.assertIn(
-                etape['etape'], etape['motif_omission'],
-                f'{etape["etape"]} : le motif ne nomme pas le module '
-                'attendu — l’écran ne saurait pas quoi livrer.')
+            self.assertTrue(
+                etape['libelle'].strip(),
+                f'{etape["etape"]} : sans libellé, l’écran ne saurait pas '
+                'quelle étape le motif concerne.')
             for champ in ('kwh_apres', 'perte_kwh', 'perte_pct'):
                 self.assertIsNone(
                     etape[champ],

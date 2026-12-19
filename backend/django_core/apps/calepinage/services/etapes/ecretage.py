@@ -64,26 +64,22 @@ CHAMP_COS_PHI = 'raccordement.cos_phi_impose'
 CHAMP_SOURCE_COS_PHI = 'raccordement.source_cos_phi'
 
 MENTION_COS_PHI_ABSENT = (
-    "cos φ non saisi : la borne d'écrêtage reste la puissance ACTIVE de "
-    "l'onduleur. Aucun cos φ n'est supposé — saisissez « %s » et sa source "
-    "« %s » au raccordement pour borner l'injection sur la puissance "
-    "apparente." % (CHAMP_COS_PHI, CHAMP_SOURCE_COS_PHI))
+    "cos φ non saisi : la borne d'écrêtage reste la puissance active de "
+    "l'onduleur, sans cos φ supposé (à saisir au raccordement).")
 
 MENTION_S_MAX_ABSENTE = (
-    "puissance apparente non publiée par la fiche (« %s ») : la borne "
-    "d'écrêtage reste la puissance ACTIVE, même avec un cos φ saisi."
-    % CHAMP_S_MAX)
+    "puissance apparente absente de la fiche de l'onduleur : la borne "
+    "d'écrêtage reste la puissance active, même avec un cos φ saisi.")
 
 MENTION_DECLASSEMENT_ABSENT = (
     "déclassement thermique non modélisé — fiche incomplète")
 
 MOTIF_SERIE_ILLISIBLE = (
-    "Aucune colonne d'énergie lisible sur la série : il n'y a pas de "
-    "puissance à plafonner. Étape omise.")
+    "La série n'a aucune colonne d'énergie lisible : il n'y a pas de puissance à plafonner, l'étape est omise.")
 
 MOTIF_SANS_ONDULEUR = (
-    "Aucun onduleur au bloc « electrique.onduleurs » : ni puissance, ni "
-    "nombre d'appareils, donc aucune borne d'écrêtage. Étape omise.")
+    "Aucun onduleur retenu pour ce projet : ni puissance ni nombre d'appareils, donc aucune borne "
+    "d'écrêtage, étape omise.")
 
 REFERENCE_ECRETAGE = (
     'HelioScope — Understanding DC/AC Ratio : table chiffrée de la perte '

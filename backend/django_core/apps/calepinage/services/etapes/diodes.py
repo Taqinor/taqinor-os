@@ -38,34 +38,28 @@ POSTE = 'diodes'
 CHAMP_SOUS_CHAINES = 'sous_chaines_par_module'
 
 MOTIF_SANS_DONNEES = (
-    'Les diodes se calculent par sous-chaînes : il faut le nombre de '
-    'sous-chaînes de la fiche du module et l\'accès solaire par bande du '
-    'document. Aucun forfait n\'est appliqué à leur place.')
+    "Il manque le nombre de sous-chaînes de la fiche du module ou l'accès solaire par bande : les "
+    'diodes ne sont pas calculées, sans forfait.')
 
 MOTIF_AUCUNE_CHAINE_AFFINEE = (
-    'Aucune chaîne ne porte, sur tous ses modules, des bandes en nombre égal '
-    'aux sous-chaînes de la fiche : rien n\'est affiné, et aucun chiffre '
-    'n\'est supposé.')
+    "Aucune chaîne n'a, sur tous ses modules, autant de bandes que de sous-chaînes sur la fiche : "
+    "rien n'est affiné, aucun chiffre supposé.")
 
 RAISON_NON_AFFINEE = (
     'Un module de cette chaîne n\'a pas de bandes en nombre égal aux '
     'sous-chaînes de la fiche : la chaîne garde son calcul par module.')
 
 RAISON_OMBRES_EQUIPES = (
-    'Les modules ombrés de cette chaîne portent un optimiseur ou un '
-    'micro-onduleur : chacun travaille à son propre point, leurs bandes '
-    'ombrées ne tirent pas le courant de la chaîne. Aucune perte de '
-    'dérivation ne leur est comptée ici.')
+    'Les modules ombrés de cette chaîne ont un optimiseur ou un micro-onduleur : ils ne tirent pas '
+    'le courant de la chaîne, aucune perte comptée.')
 
 RAISON_CHAINE_EQUIPEE = (
-    'Tous les modules de cette chaîne portent un optimiseur ou un '
-    "micro-onduleur : aucun ne limite la chaîne, il n'y a rien à affiner et "
-    'aucune perte de dérivation ne lui est comptée.')
+    'Tous les modules de cette chaîne ont un optimiseur ou un micro-onduleur : aucun ne limite la '
+    'chaîne, aucune perte de dérivation comptée.')
 
 MOTIF_TOUTES_EQUIPEES = (
-    "Toutes les chaînes ont tous leurs modules équipés d'un optimiseur ou "
-    "d'un micro-onduleur : aucune diode ne limite une chaîne, rien n'est "
-    "affiné, et aucun chiffre n'est supposé.")
+    'Tous les modules de toutes les chaînes ont un optimiseur ou un micro-onduleur : aucune diode ne '
+    "limite une chaîne, rien n'est affiné.")
 
 REFERENCE = (
     'PV*SOL et PVsyst modélisent les diodes de dérivation par sous-chaînes. '
@@ -194,9 +188,7 @@ def appliquer(serie, contexte):
     mesure = mesurer_les_chaines(contexte)
     if 'omission' in mesure:
         motif, champ = mesure['omission']
-        return serie, etapes.etape_omise(
-            libelle, "L'étape « dispersion d'ombrage » est omise, les diodes "
-            'qui la raffinent le sont aussi : ' + motif, champ=champ)
+        return serie, etapes.etape_omise(libelle, motif, champ=champ)
 
     n = _sous_chaines(contexte)
     bandes = _bandes_par_module(_layout(contexte))

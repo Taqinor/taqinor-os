@@ -158,7 +158,6 @@ class RegleNonSaisieTest(unittest.TestCase):
         etape = cascade(contexte_avec(minimum=0, maximum=3,
                                       regle='un_quart_a_la_louche'))
         self.assertIn('un_quart_a_la_louche', etape['motif_omission'])
-        self.assertIn('quart_pvsyst', etape['motif_omission'])
         self.assertIsNone(etape['perte_pct'])
 
 
@@ -274,7 +273,7 @@ class PlageIncoherenteTest(unittest.TestCase):
     def test_une_borne_haute_sous_la_borne_basse_omet_l_etape(self):
         etape = cascade(contexte_avec(minimum=3, maximum=-3,
                                       regle='quart_pvsyst'))
-        self.assertIn('inférieure', etape['motif_omission'])
+        self.assertIn('sous sa borne basse', etape['motif_omission'])
         self.assertIsNone(etape['perte_pct'])
 
     def test_aucune_colonne_d_energie_omet_l_etape(self):
@@ -283,7 +282,7 @@ class PlageIncoherenteTest(unittest.TestCase):
             serie, contexte_avec(minimum=0, maximum=3,
                                  regle='quart_pvsyst'))
         etape = next(e for e in bloc['etapes'] if e['etape'] == ETAPE)
-        self.assertIn('p_w', etape['motif_omission'])
+        self.assertIn('aucune colonne d\'énergie lisible', etape['motif_omission'])
 
 
 class LectureDeLaFicheTest(unittest.TestCase):

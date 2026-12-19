@@ -67,9 +67,8 @@ MOTIF_SANS_MATRICE = (
 
 #: Le motif publié quand l'accès solaire par module prend la main.
 MOTIF_ACCES_MODULE = (
-    "Le document porte une lecture d'accès solaire module par module : c'est "
-    "elle qui s'applique, et la matrice 12×24 du même moteur d'ombrage est "
-    "écartée pour ne pas compter l'ombre deux fois.")
+    "L'accès solaire module par module s'applique, et la matrice d'ombrage 12×24 est écartée pour ne "
+    "pas compter l'ombre deux fois.")
 
 #: La référence publiée dans ``cascade[].reference``.
 REFERENCE = (
@@ -175,33 +174,28 @@ def _lire_matrice(brute):
     """
     if not isinstance(brute, (list, tuple)):
         return None, (
-            "La matrice d'ombrage n'est pas une liste de lignes (reçu : "
-            f'{type(brute).__name__}) : elle est refusée en bloc.')
+            "La matrice d'ombrage n'est pas une liste de lignes : elle est refusée en entier.")
     if len(brute) != MOIS:
         return None, (
-            f"La matrice d'ombrage porte {len(brute)} ligne(s) au lieu des "
-            f'{MOIS} mois attendus : elle est refusée en bloc plutôt que '
-            'complétée.')
+            f"La matrice d'ombrage compte {len(brute)} ligne(s) au lieu de "
+            f'{MOIS} mois : elle est refusée en entier.')
     lues = []
     for rang, ligne in enumerate(brute):
         if not isinstance(ligne, (list, tuple)):
             return None, (
-                f"La ligne n°{rang + 1} de la matrice d'ombrage (mois "
-                f"{rang + 1}) n'est pas une liste d'heures (reçu : "
-                f'{type(ligne).__name__}).')
+                f"La ligne du mois {rang + 1} de la matrice d'ombrage n'est pas une liste "
+                "d'heures : elle est refusée en entier.")
         if len(ligne) != HEURES:
             return None, (
-                f"La ligne n°{rang + 1} de la matrice d'ombrage (mois "
-                f'{rang + 1}) porte {len(ligne)} heure(s) au lieu de '
-                f'{HEURES}.')
+                f"La ligne du mois {rang + 1} de la matrice d'ombrage compte "
+                f'{len(ligne)} heure(s) au lieu de {HEURES} : elle est refusée en entier.')
         facteurs = []
         for heure, valeur in enumerate(ligne):
             facteur = _nombre(valeur)
             if facteur is None or not 0.0 <= facteur <= 1.0:
                 return None, (
-                    f"La case [mois {rang + 1}, heure {heure}] de la matrice "
-                    f"d'ombrage n'est pas un facteur de 0 à 1 (reçu : "
-                    f'{valeur!r}).')
+                    f"La case du mois {rang + 1}, heure {heure}, de la matrice d'ombrage "
+                    "n'est pas un facteur de 0 à 1 : elle est refusée en entier.")
             facteurs.append(facteur)
         lues.append(facteurs)
     return lues, ''

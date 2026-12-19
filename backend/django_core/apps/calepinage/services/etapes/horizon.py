@@ -89,10 +89,8 @@ MOTIF_SANS_PROFIL = (
 #: Le motif publié quand la série ne dit pas à quelle base de temps ses
 #: heures se rapportent — sans elle, la position du soleil serait décalée.
 MOTIF_SANS_BASE_DE_TEMPS = (
-    "La base de temps de la série n'est pas déclarée : PVGIS rend ses heures "
-    "en heure locale standard (« localtime=1 ») et le décalage du site n'est "
-    'pas posé. Sans lui, la position du soleil serait décalée et le masque '
-    'tomberait sur les mauvaises heures.')
+    "La base de temps de la série n'est pas déclarée : sans décalage horaire, le masque d'horizon "
+    'tombe sur de mauvaises heures.')
 
 #: Les valeurs de ``simulation.attenuation_horizon`` qui DÉSACTIVENT
 #: l'atténuation du diffus et du réfléchi.

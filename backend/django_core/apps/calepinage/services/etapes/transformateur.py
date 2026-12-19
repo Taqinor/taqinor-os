@@ -107,19 +107,15 @@ def appliquer(serie, contexte):
     if manquants:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            'Un transformateur est déclaré, mais ses pertes ne sont pas '
-            'saisies : la perte à vide et la perte en charge se saisissent '
-            'séparément, chacune avec sa source. '
-            f'Non renseigné(s) : {_liste(manquants)}.',
+            f'Un transformateur est déclaré mais ses pertes manquent : {_liste(manquants)} à saisir, avec leur source.',
             champ=_champ(manquants))
 
     nominal = _saisie(declaration, CHAMP_NOMINAL)
     if nominal is None or nominal['valeur'] <= 0:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            'La puissance nominale du transformateur n\'est pas saisie : '
-            'sans elle, le taux de charge de chaque heure — et donc la perte '
-            'cuivre en I² — ne peut pas être calculé.',
+            "La puissance nominale du transformateur n'est pas saisie : sans elle, le taux de charge "
+            "de chaque heure n'est pas calculable.",
             champ=_champ([CHAMP_NOMINAL]))
 
     rendue, heures, energie_a_vide, energie_en_charge = _appliquer(

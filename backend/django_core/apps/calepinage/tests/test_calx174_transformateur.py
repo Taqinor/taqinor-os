@@ -111,7 +111,7 @@ class DeclareSansPertesTest(unittest.TestCase):
         _, etape = transformateur.appliquer(
             SERIE, contexte_de(declaration))
         self.assertIn('puissance_nominale_kw', etape['motif_omission'])
-        self.assertIn('I²', etape['motif_omission'])
+        self.assertIn('taux de charge', etape['motif_omission'])
 
     def test_la_serie_ressort_intacte(self):
         rendue, _ = transformateur.appliquer(SERIE, contexte_de(True))

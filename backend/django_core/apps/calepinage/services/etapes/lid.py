@@ -84,10 +84,8 @@ def appliquer(serie, contexte):
     if not saisie:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            "Aucune perte LID déclarée par cette société : PVsyst ne propose "
-            'aucune valeur par défaut, et il n\'en est donc appliqué aucune. '
-            'La table se saisit technologie par technologie, chacune avec sa '
-            'source.',
+            "Aucune perte LID n'est saisie pour cette société : renseignez la table des pertes LID "
+            'par technologie, avec sa source.',
             champ=f'simulation.{CLE_REGLAGE}')
 
     fiche = fiche_du_module(contexte)
@@ -102,9 +100,8 @@ def appliquer(serie, contexte):
     if not lue and cle_inconnue is None:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            "La fiche du module ne dit pas sa technologie de cellule : la "
-            f'table « {CLE_REGLAGE} » ne peut pas être consultée, et aucune '
-            'ligne n\'est choisie à sa place.',
+            'La fiche du module ne dit pas sa technologie de cellule : aucune ligne de la table LID '
+            "de la société n'est choisie.",
             champ=f'fiche_module.{CHAMP_TECHNO}')
 
     ligne = _ligne_de_la_techno(table, lue) if lue else None
@@ -114,12 +111,8 @@ def appliquer(serie, contexte):
     if ligne is None:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            f'La technologie lue sur la fiche — « {lue} » — ne figure pas '
-            f'dans la table société « {CLE_REGLAGE} » : aucune perte LID n\'a '
-            'été saisie pour elle. PVsyst rappelle que les technologies de '
-            "type n ne sont pas affectées par le LID ; l'absence de ligne "
-            "n'est donc pas forcément un oubli, mais elle n'est jamais "
-            'comblée par un chiffre supposé.',
+            f"La technologie « {lue} » de la fiche n'a pas de ligne dans la table LID de la société : "
+            "aucune perte n'est supposée pour elle.",
             champ=f'simulation.{CLE_REGLAGE} (ligne « {lue} »)')
 
     source = (ligne.get('source') or '').strip() \
@@ -127,17 +120,14 @@ def appliquer(serie, contexte):
     if not source:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            f'La ligne « {lue} » de la table société « {CLE_REGLAGE} » est '
-            'refusée : sa source n\'est pas indiquée. Chaque technologie se '
-            'saisit avec la provenance de son chiffre.',
+            f"La ligne « {lue} » de la table LID de la société est refusée : sa source n'est pas indiquée.",
             champ=f'simulation.{CLE_REGLAGE} (ligne « {lue} », source)')
 
     pct = _pourcentage(ligne.get('pct'))
     if pct is None:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            f'La ligne « {lue} » de la table société « {CLE_REGLAGE} » ne '
-            'porte pas de pourcentage lisible entre 0 et 100.',
+            f"La ligne « {lue} » de la table LID de la société n'a pas de pourcentage lisible entre 0 et 100.",
             champ=f'simulation.{CLE_REGLAGE} (ligne « {lue} », pct)')
 
     rendue = _etapes.mettre_a_l_echelle(serie, 1.0 - pct / 100.0)

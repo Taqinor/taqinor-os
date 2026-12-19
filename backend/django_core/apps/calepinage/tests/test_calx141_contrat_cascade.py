@@ -371,6 +371,35 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
 
     ACRONYMES = {'STC', 'MPPT', 'PVGIS', 'LID', 'IAM', 'NOCT', 'TRI', 'DEM'}
 
+    #: ACAL1655 — des contextes REMPLIS (fiches vides, fiche partielle, réglages illisibles, météo sans heure
+    #: déclarée) : les branches de motif que le contexte vide ne sert pas.
+    CONTEXTES_REMPLIS = {
+        'fiches vides': {'fiche_module': {}, 'fiche_onduleur': {}, 'site': {}, 'raccordement': {}},
+        'fiches posées': {
+            'fiche_module': {'puissance_wc': 550, 'vmp_v': 41.5, 'voc_v': 49.5, 'isc_a': 13.9, 'imp_a': 13.2,
+                             'tolerance_pmax_min_pct': -3},
+            'fiche_onduleur': {'puissance_ac_kw': 50}, 'nb_modules': 100,
+            'site': {'latitude': 33.5, 'longitude': -7.6, 'fuseau': 'Africa/Casablanca'}},
+        'réglages illisibles': {'reglages_simulation': {
+            cle: {'valeur': 'zzz', 'source': 'x'} for cle in (
+                'regle_qualite_module', 'indisponibilite_fenetres', 'fenetre_annees', 'lid_par_techno',
+                'mismatch_fabricant_pct')}},
+        'fiche partielle': {
+            'fiche_module': {'temp_coeff_pmax_pct_c': -0.35, 'noct_c': 45, 'vmp_v': 41.5, 'puissance_wc': 550,
+                             'bifacial': True, 'bifacialite_pct': 70},
+            'fiche_onduleur': {'mppt_v_min': 200, 'mppt_v_max': 800, 'ac_kw': 50}, 'nb_modules': 100,
+            'plans': [{'inclinaison_deg': 20, 'azimut_pvgis_deg': 0}], 'raccordement': {'cos_phi_impose': 0.9},
+            'reglages_simulation': {
+                'salissure_mensuelle_pct': {'valeur': [1] * 5, 'source': 's'},
+                'neige_mensuelle_pct': {'valeur': 'x', 'source': 's'},
+                'lid_par_techno': {'valeur': {'a': 1}, 'source': 's'},
+                'mismatch_fabricant_pct': {'valeur': 'x', 'source': 's'},
+                'regle_qualite_module': {'valeur': 'zzz', 'source': 's'},
+                'indisponibilite_fenetres': {'valeur': [{'debut': 'x'}], 'source': 's'}}},
+        'météo sans base': {'meteo': {'service': 'pvgis', 'heure': {'base': 'zzz'}},
+                            'site': {'latitude': 33.5, 'longitude': -7.6}},
+    }
+
     def test_les_motifs_de_la_cascade_reelle_sont_du_francais_de_metier(self):
         import re
 
@@ -491,11 +520,81 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
         self.assertIn('l\'étape est sans effet', motif)
         self._rien_de_releve(motif)
 
+    #: ACAL1655 — la borne d'un motif servi (la tête de phrase, avant le repère « Champ manquant »).
+    BORNE_MOTIF = 140
+    #: Le vocabulaire de développeur qu'aucun texte servi à un commercial ne porte.
+    MOTS_DE_DEVELOPPEUR = (
+        r'\bcontexte\b', r'\bbloc\b', r'\bfourni(?:e|es|s)?\b', r'\bclés?\b', r'\blittéral',
+        r'\bv1\b', r'\bnull\b', r'\bdispatch', r'\blayout\b', r'\bTOUJOURS_OMISES\b', r'\bDÉJÀ\b',
+        r'PV\*SOL assume', r'silence est explicite', r'fiche de le ', r'\bUne donnée manque\b',
+        r'\bCALX?\d+', r'\.py\b', r'\b[a-z]+_[a-z_0-9]+\b', r'\b[a-z]+\.[a-z_]+\b')
+
+    @staticmethod
+    def _tete_de_phrase(texte):
+        """Le motif sans son repère de champ (``Champ manquant : « … ».``), lu par « Renseigner »."""
+        import re
+
+        return re.sub(r'\s*Champ manquant : « [^»]* »\.?\s*$', '', texte).strip()
+
+    def _defauts_d_un_motif(self, origine, texte):
+        """Les défauts d'un motif : trop long, plusieurs phrases, mot de développeur, majuscule d'insistance."""
+        import re
+
+        tete = self._tete_de_phrase(texte)
+        defauts = []
+        if len(tete) > self.BORNE_MOTIF:
+            defauts.append('%d caractères' % len(tete))
+        if len(re.split(r'(?<=[.!?])\s+(?=\S)', tete)) != 1:
+            defauts.append('plusieurs phrases')
+        defauts += ['mot interdit %s' % m for m in self.MOTS_DE_DEVELOPPEUR if re.search(m, tete)]
+        defauts += ['majuscules %s' % m for m in re.findall(r'\b[A-ZÀ-Ý]{3,}\b', tete) if m not in self.ACRONYMES]
+        if re.search(r'« [^»]*[_/=][^»]* »', tete):
+            defauts.append('texte technique entre guillemets')
+        return ['%s : %s : %s' % (origine, ', '.join(defauts), tete)] if defauts else []
+
+    def _textes_des_etapes(self):
+        """Tout motif, hypothèse, mention ou raison que les 26 étapes peuvent servir, lu dans les VALEURS des
+        modules importés (aucun fichier source lu, ATST53) ; ``{x}`` et ``%s`` reçoivent une valeur d'exemple."""
+        import importlib
+        import importlib.util
+        import re
+
+        from apps.calepinage.services.chaine_pertes import ORDRE_ETAPES
+
+        base = 'apps.calepinage.services.'
+        noms = [base + 'etapes.' + etape for etape in ORDRE_ETAPES
+                if importlib.util.find_spec(base + 'etapes.' + etape)]
+        noms += [base + 'etapes', base + 'chaine_pertes']
+        prefixes = ('MOTIF_', '_MOTIF_', 'RAISON_', 'MENTION_', 'HYPOTHESE_', '_HYPOTHESE_',
+                    'AVERTISSEMENT', 'PHRASE_', 'NOTE_', 'LECTURE_')
+        tables = ('TOUJOURS_OMISES', 'ETAPES_HORS_CATALOGUE', 'POSTES_HORS_CHAINE', 'EXCLUSIVITES',
+                  'LIBELLES_LIGNE_TABLE', 'LIBELLES_LIGNE_TABLE_GENERIQUES')
+        trouves = []
+
+        def recueillir(origine, valeur, profondeur=0):
+            if isinstance(valeur, str):
+                texte = re.sub(r'\{[^{}]*\}|%[sd]', 'exemple', valeur)
+                trouves.append((origine, texte))
+            elif isinstance(valeur, dict) and profondeur < 3:
+                for cle, v in valeur.items():
+                    recueillir('%s[%s]' % (origine, cle), v, profondeur + 1)
+            elif isinstance(valeur, (list, tuple)) and profondeur < 3:
+                for i, v in enumerate(valeur):
+                    recueillir('%s[%d]' % (origine, i), v, profondeur + 1)
+
+        for nom in noms:
+            module = importlib.import_module(nom)
+            for cle, valeur in vars(module).items():
+                if cle.startswith(prefixes) or cle in tables:
+                    recueillir('%s.%s' % (nom.rsplit('.', 1)[-1], cle), valeur)
+        return trouves
+
     def test_acal1655_aucune_etape_servie_ne_dit_une_donnee_manque_et_les_motifs_sont_courts(self):
-        """ACAL1655 (restes) — la cascade réelle servie par ``avec_motifs_lisibles`` : chaque
-        « Champ manquant » nomme sa donnée en français (plus de « Une donnée manque »), aucun
-        chemin de champ ne reste, les motifs salissure et suivi du point de puissance tiennent en
-        une phrase courte ; le motif RANGÉ garde le chemin (le lien « Renseigner » le relit)."""
+        """ACAL1655 — GARDE-FOU de tous les textes que « Voir les 26 étapes » peut servir : la cascade réelle
+        servie par ``avec_motifs_lisibles`` (contexte vide) ET toutes les constantes de motif, d'hypothèse, de
+        mention et de raison des étapes (les autres branches) tiennent en UNE phrase de 140 caractères au plus,
+        sans mot de développeur ni majuscule d'insistance ; chaque « Champ manquant » nomme sa donnée en
+        français ; le motif RANGÉ garde le chemin (le lien « Renseigner » le relit)."""
         import re
 
         from apps.calepinage.services.chaine_pertes import appliquer_chaine
@@ -505,21 +604,28 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
         ranges = {e['etape']: e['motif_omission'] for e in cascade['etapes']}
         servis = {e['etape']: e['motif_omission'] or ''
                   for e in avec_motifs_lisibles({'cascade': cascade})['cascade']['etapes']}
+        defauts = []
+        for nom_contexte, contexte in self.CONTEXTES_REMPLIS.items():
+            _serie, remplie = appliquer_chaine(self.SERIE, contexte)
+            for etape in avec_motifs_lisibles({'cascade': remplie})['cascade']['etapes']:
+                motif = etape['motif_omission'] or ''
+                self.assertNotIn('Une donnée manque', motif, (nom_contexte, etape['etape']))
+                defauts += self._defauts_d_un_motif('contexte %s, étape %s' % (nom_contexte, etape['etape']), motif)
         for etape, motif in servis.items():
             self.assertNotIn('Une donnée manque', motif, etape)
             self.assertIsNone(re.search(r'« [a-zA-Z_\[\]]+\.[a-zA-Z_.\[\]]+', motif), (etape, motif))
+            defauts += self._defauts_d_un_motif('cascade servie ' + etape, motif) if motif else []
         for etape, intitule in (('inter_rangees', 'géométrie des rangées posées'),
                                 ('iam', 'pans du toit'),
                                 ('niveau_irradiance', 'rendement du module sous faible éclairement'),
                                 ('qualite_module', 'tolérance de puissance du module'),
                                 ('horizon', "profil d'horizon du site")):
             self.assertIn('Champ manquant : « ' + intitule, servis[etape])
-        for etape in ('salissure', 'mppt'):
-            self.assertLessEqual(len(servis[etape]), 240, servis[etape])
-            for interdit in ('ne se suppose pas', 'assumée', 'ferait passer', 'dérive du Vmp'):
-                self.assertNotIn(interdit, servis[etape])
-        self.assertIn('renseignez les douze mois', servis['salissure'])
-        self.assertIn('Complétez la fiche du module', servis['mppt'])
+        textes = self._textes_des_etapes()
+        self.assertGreater(len(textes), 120)
+        for origine, texte in textes:
+            defauts += self._defauts_d_un_motif(origine, texte)
+        self.assertEqual(defauts, [], '%d texte(s) à réécrire' % len(defauts))
         self.assertIn('simulation.salissure_mensuelle_pct', ranges['salissure'])
         self.assertIn('fiche_module.temp_coeff_pmax_pct_c', ranges['mppt'])
 

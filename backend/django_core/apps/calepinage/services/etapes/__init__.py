@@ -103,8 +103,7 @@ CLES_ETAPE = ('libelle', 'gain', 'source', 'entree', 'reference',
 
 #: Le motif publié quand le module d'une étape déclarée n'existe pas encore.
 MOTIF_NON_LIVREE = (
-    "Étape non livrée : le module « {module} » n'existe pas encore dans le "
-    'dépôt. La série ressort inchangée — aucun forfait n\'est appliqué.')
+    "Cette étape n'est pas encore disponible : la série ressort inchangée, sans forfait.")
 
 __all__ = [
     'PAS_MINUTES_PVGIS', 'FACTEURS_KW', 'ORDRE_COLONNES_ENERGIE',
@@ -313,10 +312,7 @@ def etape_appliquee(libelle, *, source, entree, reference='', gain=False):
 CLE_DECALAGE_POINT = 'decalage_utc_min'
 
 MOTIF_INSTANT_UTC_INCONNU = (
-    "L'instant UTC des heures de la série n'est pas connu : ni décalage par "
-    "point (ré-indexation sur l'heure légale du site), ni base UTC, ni "
-    'décalage unique déclaré (« meteo.heure »). La position du soleil ne se '
-    'date pas au jugé — jamais un décalage moyen.')
+    "L'heure exacte des points de la série est inconnue : indiquez le décalage horaire dans la météo du projet.")
 
 
 def _nombre_simple(valeur):

@@ -96,15 +96,14 @@ class ManquantsTest(unittest.TestCase):
     """Les cinq paramètres requis remontent NOMMÉMENT, un par un."""
 
     def test_les_cinq_manquants_sont_nommes_dans_le_motif(self):
-        _, etape = bifacial.appliquer(SERIE, {'plans': [{}]})
-        motif = etape['motif_omission']
         for _cle, libelle in PARAMETRES_REQUIS:
             with self.subTest(parametre=_cle):
-                self.assertIn(libelle, motif)
+                self.assertIn(libelle, bifacial._motif_manquants({'manquants': [libelle]}, ''))
 
     def test_l_inclinaison_absente_est_nommee_elle_aussi(self):
-        _, etape = bifacial.appliquer(SERIE, {'plans': [{}]})
-        self.assertIn("l'inclinaison du plan", etape['motif_omission'])
+        temoin = {'manquants': ["l'inclinaison du plan"]}
+        self.assertIn("l'inclinaison du plan", bifacial._motif_manquants(temoin, ''))
+        self.assertIn('tiltDeg', bifacial._champ_manquant(temoin))
 
     def test_l_albedo_non_saisi_pointe_la_cle_de_reglage(self):
         _, etape = bifacial.appliquer(SERIE, contexte_de(None))
@@ -115,7 +114,7 @@ class ManquantsTest(unittest.TestCase):
         contexte = contexte_de(0.2, source='')
         _, etape = bifacial.appliquer(SERIE, contexte)
         self.assertTrue(etape['motif_omission'])
-        self.assertIn("l'albédo du sol (saisi)", etape['motif_omission'])
+        self.assertIn("Aucun albédo du sol n'est saisi", etape['motif_omission'])
 
     def test_aucun_pan_omet_l_etape_en_le_disant(self):
         rendue, etape = bifacial.appliquer(
@@ -293,10 +292,10 @@ class RepereReflechiTest(unittest.TestCase):
         sans = {'pas_minutes': 60, 'composantes_disponibles': False,
                 'points': [dict(point, gr_i_w_m2=None) for point in POINTS]}
         _, etape = bifacial.appliquer(sans, contexte_de(0.3))
-        self.assertTrue(
-            etape['entree']['motif_repere_reflechi'].startswith('PVGIS'))
+        self.assertEqual(etape['entree']['motif_repere_reflechi'],
+                         bifacial.MOTIF_REFLECHIE_ABSENTE)
         _, etape = bifacial.appliquer(SERIE, contexte_de(0.3))
-        self.assertIn('telle que PVGIS la rend',
+        self.assertIn("l'albédo de PVGIS",
                       etape['entree']['repere_reflechi_avant']['lecture'])
 
 

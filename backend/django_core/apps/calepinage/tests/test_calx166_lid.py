@@ -42,7 +42,7 @@ class OmissionTest(unittest.TestCase):
     def test_aucune_table_societe_omet_l_etape_en_nommant_la_cle(self):
         rendue, etape = lid.appliquer(SERIE, contexte_de(techno='PERC'))
         self.assertIn('lid_par_techno', etape['motif_omission'])
-        self.assertIn('aucune valeur par défaut', etape['motif_omission'])
+        self.assertIn("Aucune perte LID n'est saisie", etape['motif_omission'])
         self.assertIs(rendue, SERIE)
 
     def test_une_fiche_sans_techno_omet_l_etape_en_le_disant(self):
@@ -58,7 +58,7 @@ class OmissionTest(unittest.TestCase):
         _, etape = lid.appliquer(
             SERIE, contexte_de(techno='HJT bifacial', table=TABLE))
         self.assertIn('« HJT bifacial »', etape['motif_omission'])
-        self.assertIn('type n', etape['motif_omission'])
+        self.assertIn("aucune perte n'est supposée", etape['motif_omission'])
 
     def test_une_ligne_sans_source_est_refusee_en_nommant_la_technologie(self):
         table = dict(TABLE, **{'HJT': {'pct': 0.6}})
