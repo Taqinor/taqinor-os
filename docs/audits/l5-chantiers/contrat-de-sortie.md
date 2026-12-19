@@ -77,3 +77,16 @@ En-tête
 - 19/12/2026 — D1 répondue par Reda (« Maquette approved ») : la maquette de `maquettes/` fait foi pour le module
   Chantiers. D2, D3, D5 et D6 en découlent (ce sont des écrans de la maquette). D4, D7 et D8 gardent une part prise par
   défaut, à confirmer, réversible.
+- 19/12/2026 — K10 enregistré vert sur `a2162de68b` (job `backend-tests` du run CI 50430736303) :
+  `backend/django_core/apps/installations/test_gel_l5_chantiers.py`, détail `lot1/GEL-K10.md`.
+- 19/12/2026 — trois attentes du gel recalées sur le comportement réel du code intact (commit 95625d1924, fusionné par
+  a2162de68b ; `lot1/GEL-K10.md` points 5 à 7) :
+  (5) `GET /etapes-chantier/` sert 19 clés, `exige_hse` en plus
+  (`serializers_stage.py::StageModeleSerializer.Meta.fields`, CIQ623) ; le fichier de contrat est inchangé.
+  (6) le test devient `test_sans_besoin_ni_bcf_avance_a_materiel_commande` : un chantier sans nomenclature a un besoin
+  vide et passe de Signé à Matériel commandé sans bon de commande fournisseur.
+  (7) le refus 400 de `planifier-pose` pour `motif_override_acompte` (`views/assistant.py::_corps_planifier`) a pour
+  corps `{detail, field: 'motif_override_acompte', code: 'champ_refuse', error}` ; la clé n'est pas à la racine.
+- 19/12/2026 — écart connu, NON corrigé au lot 1 : « Matériel commandé sans bon de commande fournisseur envoyé ».
+  `_avancer_materiel_commande` (imbriquée dans `views/installation.py`) appelle avec `exiger_couverture=False` et
+  avance dès que le bon est un brouillon. Mis en GATED : ACHT1908 / D-CHL5-17 (question ouverte au fondateur).
