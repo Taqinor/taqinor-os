@@ -61,6 +61,17 @@ describe('ACHT1201 — FilChantier', () => {
     expect(onFiltre).toHaveBeenCalledWith('photos')
   })
 
+  it('pastilles de la fiche (une seule rangée) : une pastille remonte son code, le fil reste entier', async () => {
+    const onPastille = vi.fn()
+    render(<FilChantier fil={fil} onPastille={onPastille} />)
+    const nav = screen.getByRole('navigation', { name: 'Aller au détail du chantier' })
+    const photos = within(nav).getByRole('button', { name: /Photos/ })
+    expect(photos).not.toHaveAttribute('aria-pressed')
+    await userEvent.click(photos)
+    expect(onPastille).toHaveBeenCalledWith('photos')
+    expect(titres()).toHaveLength(fil.entrees.length)
+  })
+
   it('« Noter » passe le texte saisi au geste de note puis vide la zone', async () => {
     const onNoter = vi.fn().mockResolvedValue(undefined)
     render(<FilChantier fil={fil} onNoter={onNoter} />)

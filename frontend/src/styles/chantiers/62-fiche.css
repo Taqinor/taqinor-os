@@ -27,7 +27,11 @@
   color: var(--ch-texte-1);
 }
 .chantiers-v2 .ch-fiche { display: flex; flex-direction: column; gap: 16px; }
-.chantiers-v2 .ch-fiche > .ch-bandeau { padding-right: 64px; }
+/* Corps : le rail de la coque (76 px) puis la colonne principale (maquette :
+   rail à 16 px du bord, contenu à 108 px). */
+.chantiers-v2 .ch-fiche__corps { display: flex; gap: 16px; min-height: 0; }
+.chantiers-v2 .ch-fiche__corps > .ch-rail { position: static; align-self: stretch; }
+.chantiers-v2 .ch-fiche__principal { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-fiche__haut {
   display: flex;
   min-height: 188px;
@@ -36,31 +40,34 @@
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
-.chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; border-radius: 0; box-shadow: none; }
+.chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; justify-content: space-between; border-radius: 0; box-shadow: none; }
 .chantiers-v2 .ch-fiche__haut > .ch-prochaine { flex: 0 0 430px; border-radius: 0; }
 .chantiers-v2 .ch-fiche__bas { display: flex; align-items: flex-start; gap: 16px; }
-.chantiers-v2 .ch-fiche__fil { flex: 1 1 auto; min-width: 0; }
+.chantiers-v2 .ch-fiche__bas > .ch-fil { flex: 1 1 auto; min-width: 0; padding: 22px 24px 0; }
 .chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.chantiers-v2 .ch-fiche .ch-carte__tete { justify-content: flex-start; gap: 8px; }
 .chantiers-v2 .ch-fiche__detail-titre { margin: 8px 0 0; font: 600 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
-/* ACHT1205 — pastilles vers « Tout le détail » (jamais dorées : l'or reste à la prochaine action). */
-.chantiers-v2 .ch-fiche__pastilles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
-.chantiers-v2 .ch-fiche__pastille {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 17px;
-  background: var(--ch-surface);
-  color: var(--ch-texte-1);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.chantiers-v2 .ch-fiche__pastille-compte { margin-left: 2px; color: var(--ch-texte-3); }
-.chantiers-v2 .ch-fiche__pastille:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+/* Pastilles du fil (34 px, comme la maquette) et bouton « Noter » : la cible
+   tactile de 44 px déborde de 5 px en haut et en bas, sans changer le dessin. */
+.chantiers-v2 .ch-fil__puce::after,
+.chantiers-v2 .ch-fil__noter::after { content: ''; position: absolute; inset: -5px 0; }
+.chantiers-v2 .ch-fil__puce:focus-visible,
+.chantiers-v2 .ch-fil__noter:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 @media (hover: hover) {
-  .chantiers-v2 .ch-fiche__pastille:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .ch-fil__puce[aria-pressed='false']:hover,
+  .chantiers-v2 .ch-fil__puce:not([aria-pressed]):hover { background: var(--ch-surface-2); }
+}
+/* Grand écran : la fiche tient dans la fenêtre comme la maquette (1440 × 900) ;
+   le fil et la colonne défilent chacun chez eux, « Tout le détail » suit. */
+@media (min-width: 1024px) {
+  .chantiers-v2 .ch-fiche { height: calc(100dvh - 32px); min-height: 760px; }
+  .chantiers-v2 .ch-fiche__corps { flex: 1 1 auto; }
+  .chantiers-v2 .ch-fiche__principal { flex: 1 1 auto; min-height: 0; }
+  .chantiers-v2 .ch-fiche__haut { flex: 0 0 188px; }
+  .chantiers-v2 .ch-fiche__bas { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  .chantiers-v2 .ch-fiche__bas > .ch-fil { overflow-y: auto; }
+  .chantiers-v2 .ch-fiche__colonne { min-height: 0; overflow-y: auto; }
+  .chantiers-v2 .ch-fiche__colonne > .ch-client { flex: 1 0 auto; display: flex; flex-direction: column; }
 }
 @media (max-width: 1023px) {
   .chantiers-v2 .ch-fiche__haut,

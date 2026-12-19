@@ -35,6 +35,7 @@ vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNa
 
 import InstallationDetail from '../../../pages/installations/InstallationDetail'
 import FicheChantier from './FicheChantier'
+import { ContexteCoque } from '../coque/contexteCoque'
 
 beforeAll(polyfillResizeObserver)
 afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) => delete vus[k]) })
@@ -101,23 +102,46 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
 })
 
 describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
+  // Les pastilles vivent dans l'en-tête du fil (une seule rangée, maquette) :
+  // FilChantier remonte le code de la pastille (FilChantier.test), la fiche
+  // ouvre l'onglet qui porte ce détail.
   it('chaque pastille ouvre son onglet ; les 7 onglets restent rendus', async () => {
-    const { compteurs } = reponseContrat('installations', 'chantier_fil').data
     ouvrir()
     const dialogue = screen.getByRole('dialog')
-    const nav = within(dialogue).getByRole('navigation', { name: 'Aller au détail du chantier' })
-    await within(nav).findByRole('button', { name: `Photos ${compteurs.photos}` })
+    await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+    expect(dialogue.querySelector('.ch-fiche__pastilles')).toBeNull()
     const attendus = [
-      [`Matériel ${compteurs.materiel.recu}/${compteurs.materiel.total}`, /Matériel/],
-      [`Photos ${compteurs.photos}`, /^Photos$/],
-      [`Documents ${compteurs.documents}`, /Documents/],
-      ['Plan de pose', /Aperçu/],
-      ['Tout le détail', /Aperçu/],
+      ['materiel', /Matériel/],
+      ['photos', /^Photos$/],
+      ['documents', /Documents/],
+      ['plan', /Aperçu/],
+      ['detail', /Aperçu/],
     ]
     for (const [pastille, onglet] of attendus) {
-      await userEvent.click(within(nav).getByRole('button', { name: pastille }))
+      await userEvent.click(within(dialogue).getByRole('tab', { name: /Contrats/ }))
+      act(() => vus.fil.onPastille(pastille))
       expect(within(dialogue).getByRole('tab', { name: onglet })).toHaveAttribute('aria-selected', 'true')
       expect(within(dialogue).getAllByRole('tab')).toHaveLength(7)
     }
+  })
+})
+
+describe('Fiche plein écran — rail de la coque', () => {
+  it('dans la coque, la fiche reprend le rail des vues ; hors coque, aucun rail', async () => {
+    const config = { nav: { items: [{ to: '/chantiers', label: 'Chantiers', roles: ['admin'] }] }, routes: [] }
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+    api.getChantierArgent = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_argent')))
+    api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
+    const fiche = <FicheChantier installation={{ ...LIGNE, ...detail }} />
+    const { rerender } = render(
+      <Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>
+        <ContexteCoque.Provider value={{ config, badgeMateriel: null }}>{fiche}</ContexteCoque.Provider>
+      </MemoryRouter></Provider>,
+    )
+    const rail = screen.getByRole('navigation', { name: 'Vues du module' })
+    expect(within(rail).getByRole('link', { name: /Chantiers/ })).toHaveAttribute('aria-current', 'page')
+    rerender(<Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>{fiche}</MemoryRouter></Provider>)
+    expect(screen.queryByRole('navigation', { name: 'Vues du module' })).toBeNull()
+    await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
   })
 })

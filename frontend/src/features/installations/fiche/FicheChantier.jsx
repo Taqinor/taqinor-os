@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import { waHref } from '../../../lib/contactLinks'
 import BandeauChantier from '../coque/BandeauChantier'
+import RailChantiers from '../coque/RailChantiers'
+import { useCoqueChantiers } from '../coque/contexteCoque'
 import FriseEtapes from '../coque/FriseEtapes'
 import ProchaineAction from '../coque/ProchaineAction'
 import FilChantier from './FilChantier'
@@ -36,12 +38,18 @@ function tableGestes({ installation, ouvrirOnglet, navigate }) {
   }).filter(([, g]) => g))
 }
 
+// ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail
+// (CalepinageRetenuCard, le plan de pose, est dans l'Aperçu).
+const ONGLET_DE_LA_PASTILLE = {
+  materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'apercu', detail: 'apercu',
+}
+
 export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet }) {
   const navigate = useNavigate()
+  const coque = useCoqueChantiers()
   const id = installation.id
   const [argent, setArgent] = useState({ etat: 'chargement', data: null })
   const [fil, setFil] = useState(null)
-  const [filtre, setFiltre] = useState(null)
 
   const chargerFil = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantierFil(id, 1))
@@ -69,43 +77,30 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   const entete = installation.entete
     ?? { client: installation.client_nom || null, ville: installation.site_ville || null }
 
-  // ACHT1205 — pastilles vers l'onglet d'aujourd'hui qui porte le détail ;
-  // compteurs lus dans `fil.compteurs` servi, omis s'ils manquent.
-  const c = fil?.compteurs
-  const pastilles = [
-    ['materiel', 'Matériel', c?.materiel ? `${c.materiel.recu}/${c.materiel.total}` : null],
-    ['photos', 'Photos', c?.photos ?? null],
-    ['documents', 'Documents', c?.documents ?? null],
-    ['apercu', 'Plan de pose', null], // CalepinageRetenuCard est dans l'Aperçu
-    ['apercu', 'Tout le détail', null],
-  ]
-
   return (
     <div className="ch-fiche" onClickCapture={retour}>
       <BandeauChantier entete={entete} reference={installation.reference ?? null}
         retard={installation.retard ?? null} annule={Boolean(installation.annule)} />
       {alertes}
-      <div className="ch-fiche__haut">
-        <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
-          annule={Boolean(installation.annule)} complement={installation.equipe_pose?.equipe_nom ?? null} />
-        <ProchaineAction action={installation.prochaine_action ?? null}
-          gestes={tableGestes({ installation, ouvrirOnglet, navigate })} />
-      </div>
-      <div className="ch-fiche__bas">
-        <div className="ch-fiche__fil">
-          <nav className="ch-fiche__pastilles" aria-label="Aller au détail du chantier">
-            {pastilles.map(([cle, libelle, compte]) => (
-              <button key={libelle} type="button" className="ch-fiche__pastille" onClick={() => ouvrirOnglet?.(cle)}>
-                {libelle}{compte != null && <> <span className="ch-fiche__pastille-compte">{compte}</span></>}
-              </button>
-            ))}
-          </nav>
-          <FilChantier fil={fil} onNoter={onNoter} filtre={filtre} onFiltre={setFiltre} />
-        </div>
-        <div className="ch-fiche__colonne">
-          <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
-          {argent.etat === 'pret' && <ArgentChantier argent={argent.data} />}
-          <ClientChantier installation={installation} />
+      {/* Même rail que la coque (vues + « Plus »), lu dans son contexte. */}
+      <div className="ch-coque ch-fiche__corps">
+        {coque?.config ? <RailChantiers config={coque.config} badgeMateriel={coque.badgeMateriel} /> : null}
+        <div className="ch-coque__ecran ch-fiche__principal">
+          <div className="ch-fiche__haut">
+            <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
+              annule={Boolean(installation.annule)} complement={installation.equipe_pose?.equipe_nom ?? null} />
+            <ProchaineAction action={installation.prochaine_action ?? null}
+              gestes={tableGestes({ installation, ouvrirOnglet, navigate })} />
+          </div>
+          <div className="ch-fiche__bas">
+            <FilChantier fil={fil} onNoter={onNoter}
+              onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
+            <div className="ch-fiche__colonne">
+              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
+              {argent.etat === 'pret' && <ArgentChantier argent={argent.data} />}
+              <ClientChantier installation={installation} />
+            </div>
+          </div>
         </div>
       </div>
     </div>
