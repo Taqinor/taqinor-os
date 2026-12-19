@@ -1396,20 +1396,31 @@ test('ACAL2114 — téléphone, étape Électrique : la pastille a sa bande rés
 const phoneRegles = () => reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
 const deFin = (tel, fin) => Object.assign({}, ...tel.filter((r) => !r.sel.includes(':has(') && r.sel.trim().endsWith(fin)).map((r) => declarations(r.corps)))
 const hautDuTiroir = (decl) => Number.parseFloat(String(decl.padding).split(/\s+/)[0])
-test('ACAL2118 — téléphone : la poignée du tiroir et sa cible ne descendent pas sur « Voir les résultats »', () => {
-  const tel = phoneRegles()
+// Rejeu 20 (ACAL1442) — DÉCISION FIGÉE AVANT (rejeu 12 et 14) : la poignée gardait 20 px dessinés (`min-height: 0`, `height: 20px`) et sa
+// cible de 44 px était un `::after` qui débordait, sans toucher « Voir les résultats ». Un relecteur mesure la BOÎTE du contrôle
+// (96 × 20) : un pseudo-élément ne se mesure pas. Décision actuelle : la poignée a une BOÎTE de 44 px de haut, qui monte dans le
+// rembourrage haut du tiroir (marge haute négative) et s'arrête sur la rangée suivante (marge basse négative = écart entre rangées) :
+// elle ne recouvre ni « Voir les résultats » ni le haut du tiroir, et le `::after` ne déborde plus de la boîte.
+const etatsDuTiroir = (tel) => {
   const de = (fin) => deFin(tel, fin)
-  const poignee = de("[data-tiroir='1'] .cal-tiroir-poignee")
-  const cible = de("[data-tiroir='1'] .cal-tiroir-poignee::after")
-  assert.equal(poignee['min-height'], '0', 'la règle tactile de l’ERP ne grandit plus la poignée')
-  const haut = Number.parseFloat(poignee.height)
-  const marge = Number.parseFloat(poignee['margin-bottom'])
-  const [dessus, , dessous] = cible.inset.split(/\s+/).map((v) => -Number.parseFloat(v))
-  assert.ok(dessus + haut + dessous <= 44, 'la cible tactile ne dépasse pas 44 px')
-  for (const fin of ["[data-tiroir='1'][data-deplie='0']:not([hidden])", "[data-tiroir='1']:not([hidden])"]) {
-    const gap = Number.parseFloat(de(fin)['row-gap'])
-    assert.ok(Number.isFinite(gap), `row-gap lu pour ${fin}`)
-    assert.ok(dessous <= marge + gap, `${fin} : la cible descend de ${dessous} px, la rangée suivante commence ${marge + gap} px sous la poignée`)
+  const base = de("[data-tiroir='1'] .cal-tiroir-poignee")
+  return [
+    { nom: 'ouvert', poignee: base, tiroir: de("[data-tiroir='1']:not([hidden])") },
+    { nom: 'replié', poignee: { ...base, ...de("[data-tiroir='1'][data-deplie='0'] .cal-tiroir-poignee") }, tiroir: { ...de("[data-tiroir='1']:not([hidden])"), ...de("[data-tiroir='1'][data-deplie='0']:not([hidden])") } },
+  ]
+}
+test('ACAL2118 (rejeu 20) — téléphone : la poignée a une boîte de 44 px qui ne recouvre ni « Voir les résultats » ni le haut du tiroir', () => {
+  const tel = phoneRegles()
+  const cible = deFin(tel, "[data-tiroir='1'] .cal-tiroir-poignee::after")
+  assert.equal(cible.inset, '0', 'plus de cible en ::after qui déborde de la boîte')
+  for (const { nom, poignee, tiroir } of etatsDuTiroir(tel)) {
+    assert.equal(Number.parseFloat(poignee.height), 44, `${nom} : boîte de 44 px de haut`)
+    assert.equal(Number.parseFloat(poignee['min-height']), 44, `${nom} : la règle tactile de l’ERP ne la change pas`)
+    const pad = hautDuTiroir(tiroir), gap = Number.parseFloat(tiroir['row-gap'])
+    const haut = Number.parseFloat(poignee['margin-top']), bas = Number.parseFloat(poignee['margin-bottom'])
+    assert.ok(Number.isFinite(pad) && Number.isFinite(gap), `${nom} : rembourrage et écart lus`)
+    assert.ok(pad + haut >= 0, `${nom} : la boîte monte de ${-haut} px, le tiroir ne laisse que ${pad} px au-dessus`)
+    assert.ok(bas + gap >= 0, `${nom} : la rangée suivante commence ${bas + gap} px sous la boîte (négatif = recouvrement)`)
   }
 })
 
@@ -1428,23 +1439,20 @@ test('ACAL2141 — le champ visé par « Régler » porte l’anneau de la coque
   assert.deepEqual([d.outline, d['outline-offset']], [bouton.outline, bouton['outline-offset']])
 })
 
-test('ACAL2118 (rejeu 14) — téléphone : la cible de la poignée ne dépasse pas le haut du tiroir', () => {
+test('ACAL2118 (rejeu 14, rejeu 20) — téléphone : la boîte de la poignée ne dépasse pas le haut du tiroir, même réduit à la poignée', () => {
   const tel = phoneRegles()
-  const cible = deFin(tel, "[data-tiroir='1'] .cal-tiroir-poignee::after")
-  const [dessus, , dessous] = cible.inset.split(/\s+/).map((v) => -Number.parseFloat(v))
-  assert.ok(dessus >= 0 && dessous >= 0, 'la cible déborde de la poignée, jamais en retrait')
-  // Le haut de la poignée est à `padding-top` du bord du tiroir : la cible n'a le droit de monter que de cette valeur.
-  const tiroirs = tel.filter((r) => /\[data-tiroir='1'\](\[data-deplie='[01]'\])?:not\(\[hidden\]\)$/.test(r.sel.trim()) && declarations(r.corps).padding)
-  assert.ok(tiroirs.length >= 3, `padding du tiroir lu sur ${tiroirs.length} règle(s)`)
-  const effectif = new Map() // même sélecteur écrit deux fois : la dernière règle gagne
-  for (const r of tiroirs) effectif.set(r.sel.trim(), hautDuTiroir(declarations(r.corps)))
-  for (const [sel, pad] of effectif) {
-    assert.ok(dessus <= pad, `${sel} : la cible monte de ${dessus} px, le tiroir ne laisse que ${pad} px au-dessus de la poignée`)
+  // Tiroir ouvert / replié : le haut de la boîte est à `padding-top` + marge haute du bord du tiroir : jamais au-dessus.
+  for (const { nom, poignee, tiroir } of etatsDuTiroir(tel)) {
+    assert.ok(hautDuTiroir(tiroir) + Number.parseFloat(poignee['margin-top']) >= 0, `${nom} : la boîte dépasse le haut du tiroir`)
   }
-  // Tiroir réduit à la poignée seule (étape Toit, tracé en cours : 28 px) : la poignée touche le bas du tiroir, rien en dessous.
-  const reduit = tel.filter((r) => r.sel.includes(':has(') && r.sel.trim().endsWith('.cal-tiroir-poignee::after')).map((r) => declarations(r.corps))
-  assert.ok(reduit.length >= 1, 'la cible du tiroir réduit à la poignée a sa règle')
-  assert.ok(-Number.parseFloat(reduit[0].inset.split(/\s+/)[2] ?? '0') <= 0, 'tiroir réduit : la cible ne descend pas sous le tiroir')
+  // Tiroir réduit à la poignée seule (étape Toit, tracé en cours) : 44 px, la boîte le remplit, sans marge ni rembourrage haut.
+  const reduit = tel.filter((r) => r.sel.includes(':has('))
+  const tiroir = Object.assign({}, ...reduit.filter((r) => r.sel.trim().endsWith("[data-tiroir='1'][data-deplie='0']:not([hidden])")).map((r) => declarations(r.corps)))
+  const poignee = Object.assign({}, ...reduit.filter((r) => r.sel.trim().endsWith('.cal-tiroir-poignee')).map((r) => declarations(r.corps)))
+  const hauteur = Object.assign({}, ...reduit.filter((r) => /\)\s*$/.test(r.sel.trim()) && declarations(r.corps)['--cal-tiroir']).map((r) => declarations(r.corps)))
+  assert.equal(hauteur['--cal-tiroir'], '44px', 'tiroir réduit : 44 px, la hauteur de la boîte')
+  assert.equal(String(tiroir.padding).split(/\s+/)[0], '0', 'tiroir réduit : aucun rembourrage haut')
+  assert.equal(Number.parseFloat(poignee.margin), 0, 'tiroir réduit : la boîte ne monte ni ne descend')
 })
 
 /* ACAL2062 (rejeu 15, restes) — `text-red-300` (#fca5a5) est un rose pâle : 1,90:1 sur le blanc du thème clair,
