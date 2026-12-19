@@ -86,6 +86,17 @@ describe('AffectationChaines — affectations obsolètes (ACAL266)', () => {
     ]))
   })
 
+  it('nomme le panneau en clair (libelle servi), jamais par sa clé (Lot 50)', async () => {
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    const ligne = screen.getByTestId(`acal266-obsolete-${OBSOLETE.module}`)
+    expect(OBSOLETE.libelle).toBe('le panneau n°9 du pan « PAN-B »')
+    expect(ligne).toHaveTextContent('Le panneau n°9 du pan « PAN-B » — module introuvable')
+    expect(screen.getByTestId(`acal266-retirer-${OBSOLETE.module}`))
+      .toHaveTextContent('Retirer l’affectation obsolète (le panneau n°9 du pan « PAN-B »)')
+    expect(ligne.textContent).not.toContain(OBSOLETE.module)
+  })
+
   it('le geste « Retirer » la retire du POST suivant', async () => {
     rendre()
     await screen.findByTestId('cal234-ecran')

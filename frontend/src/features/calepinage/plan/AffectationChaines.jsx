@@ -615,13 +615,14 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         ? (
           <section className="flex flex-col gap-1" data-testid="acal266-obsoletes">
             <p className="text-sm font-medium">Affectations obsolètes</p>
-            {obsoletes.map(({ module, motif }) => (
+            {/* Lot 50 (D-ACAL-228) — le panneau est nommé par le `libelle` servi, jamais par sa clé. */}
+            {obsoletes.map(({ module, motif, libelle = 'un panneau qui n’est plus posé' }) => (
               <div
                 key={module}
                 className="flex flex-wrap items-center gap-2 text-xs"
                 data-testid={`acal266-obsolete-${module}`}
               >
-                <span>{`${module} — ${motif}`}</span>
+                <span>{`${libelle.charAt(0).toUpperCase()}${libelle.slice(1)} — ${motif}`}</span>
                 {retirees.has(module)
                   ? <span className="text-muted-foreground">retirée (à enregistrer)</span>
                   : (
@@ -632,7 +633,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                       onClick={() => setRetirees((avant) => new Set(avant).add(module))}
                       data-testid={`acal266-retirer-${module}`}
                     >
-                      {`Retirer l’affectation obsolète ${module}`}
+                      {`Retirer l’affectation obsolète (${libelle})`}
                     </Button>
                   )}
               </div>

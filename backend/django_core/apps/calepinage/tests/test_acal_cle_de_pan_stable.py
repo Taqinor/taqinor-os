@@ -96,7 +96,8 @@ class CleDePanStableTest(SimpleTestCase):
         bloc, avertissements = bloc_electrique(conception, imposee=IMPOSEE)
 
         self.assertEqual(bloc['affectation_obsolete'],
-                         [{'module': 'zA#10', 'motif': 'module introuvable'}])
+                         [{'module': 'zA#10', 'motif': 'module introuvable',  # Lot 50 : libellé en clair
+                           'libelle': 'le panneau n°10 du pan « Pan 1 »'}])
         self.assertNotIn('zA#10', [ligne['module'] for ligne in bloc['affectation']])
         self.assertTrue(any('zA#10' in texte for texte in avertissements))
         # Le verdict (et donc verdict_publiable) la refuse en la nommant.
@@ -106,7 +107,8 @@ class CleDePanStableTest(SimpleTestCase):
         bloc, _a = bloc_electrique(conception, imposee=(
             {'module': 'zZ#1', 'chaine': 1, 'mppt': 1, 'onduleur': 1},))
         self.assertEqual(bloc['affectation_obsolete'],
-                         [{'module': 'zZ#1', 'motif': 'pan inconnu'}])
+                         [{'module': 'zZ#1', 'motif': 'pan inconnu',
+                           'libelle': "le panneau n°1 d'un pan qui n'existe plus"}])
 
     def test_meme_cle_sur_les_lecteurs(self):
         # Panneaux NUMÉROTÉS avec un trou (n = 1, 2, 4) : la clé suit n.
@@ -284,7 +286,8 @@ class ChainesManuellesComportementTest(SimpleTestCase):
         self.assertEqual(_manuels(retenue, stockee), [])  # jamais sur Y (zA#11 à x = 20)
         bloc, _a = bloc_electrique(_conception(retenue), imposee=stockee)
         self.assertEqual(bloc['affectation_obsolete'],
-                         [{'module': 'zA#11', 'motif': 'module introuvable'}])
+                         [{'module': 'zA#11', 'motif': 'module introuvable',
+                           'libelle': 'le panneau n°11 du pan « Toit Sud »'}])
         refus = verdict_affectation(_conception(retenue), stockee)
         self.assertTrue(any('zA#11' in r and 'obsolète' in r for r in refus), refus)
 

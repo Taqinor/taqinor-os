@@ -51,6 +51,7 @@ from core.electrique.types import (
 )
 from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
 from .libelle_materiel import libelle_marque_nom
+from .production import cle_de_module, pan_en_clair, panneau_en_clair
 from .valeurs import nombre as _nombre
 
 __all__ = [
@@ -152,8 +153,6 @@ class PanPose:
 
     def cle_module(self, rang):
         """``'<clé du pan>#<n>'`` du ``rang``-ième module (1…N)."""
-        from .production import cle_de_module
-
         return cle_de_module(self.cle_stable, rang, self.numeros)
 
 
@@ -1601,8 +1600,8 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
     imposee, reancrees = _reancrer_par_position(conception, imposee)
     if reancrees:
         avertissements.append(
-            "%d module(s) ont changé de chaîne, voir Affectation : %s"
-            % (len(reancrees), ', '.join('%s → %s' % c for c in reancrees)))
+            "%d module(s) ont changé de chaîne, voir Affectation : %s" % (len(reancrees), ', '.join(
+                dict.fromkeys(pan_en_clair(neuve, conception.pans) for _ancienne, neuve in reancrees))))
     table = list(affectation(conception, imposee=imposee))
     # ACAL1912 — les panneaux posés mais raccordés à rien sont DITS (le P50
     # ne les compte pas) ; tous non raccordés (micro-onduleurs…) : aucun dit.
@@ -1707,9 +1706,10 @@ def memoriser_centres(reglages, layout, entree_stockee=None):
 
 
 def _affectation_obsolete(conception, imposee, *, table=None):
-    """ACAL265 — ``[{module, motif}]`` : les lignes MANUELLES dont le module
-    n'est plus posé (pan réduit : ``module introuvable`` ; pan supprimé :
-    ``pan inconnu``). Publiées, jamais effacées en silence."""
+    """ACAL265 — ``[{module, libelle, motif}]`` : les lignes MANUELLES dont le
+    module n'est plus posé (pan réduit : ``module introuvable`` ; pan
+    supprimé : ``pan inconnu``). Publiées, jamais effacées en silence. Lot 50 :
+    ``libelle`` nomme le panneau en clair pour l'écran (jamais la clé)."""
     imposee = tuple(imposee or ())
     if not imposee:
         return []
@@ -1724,6 +1724,7 @@ def _affectation_obsolete(conception, imposee, *, table=None):
         pan = module.rsplit('#', 1)[0] if '#' in module else module
         obsoletes.append({
             'module': module,
+            'libelle': panneau_en_clair(module, conception.pans),
             'motif': (MOTIF_MODULE_INTROUVABLE if pan in pans
                       else MOTIF_PAN_INCONNU),
         })
