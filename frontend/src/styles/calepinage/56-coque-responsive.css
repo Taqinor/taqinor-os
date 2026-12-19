@@ -748,6 +748,8 @@
    elle tient sur UNE rangée de 56 px qui défile (fondu à droite), la légende se pose 8 px au-dessus (64 px au plus, elle
    défile au-delà), la note d'état 8 px au-dessus de la légende. */
 @media (min-width: 640px) and (max-width: 1279px) {
+  /* ACAL2131 (R45-3) — 820 × 1 180 : le nom du projet du bandeau (233 px dans 164) était coupé en « … » : il passe à la ligne (R41-25). */
+  .cal-coque .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur-valeur { white-space: normal; overflow-wrap: break-word; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur { min-width: 0; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { bottom: 96px; }

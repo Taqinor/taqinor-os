@@ -1235,3 +1235,13 @@ test('ACAL2122 (R43-6) : téléphone : pile de zoom et boussole hors de la consi
     ".cal-coque.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass")
   assert.equal(boussole.display, 'none', 'boussole hors de la barre d’outils et du lecteur du soleil, hors plein écran')
 })
+
+// ACAL2131 (R45-3, rejeu 11) — 820 × 1 180, étape électrique : le titre du bandeau (`.cal-projet-titre`, nom du projet)
+// mesurait 233 px dans 164 (1980) et 204 dans 154 (2004), coupé en « … » par la règle du bureau. Sur tablette il passe à
+// la ligne, entier, comme au téléphone (R41-25). Mutant : retirer la règle tablette de 56-coque-responsive.css ⇒ échec.
+test('ACAL2131 (R45-3) : tablette 820, le titre du bandeau se lit entier (passe à la ligne)', () => {
+  const titre = valeursMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1279px) {',
+    '.cal-coque .cal-projet-titre')
+  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
+  assert.equal(titre['overflow-wrap'], 'anywhere')
+})
