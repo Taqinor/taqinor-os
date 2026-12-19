@@ -39,3 +39,19 @@ so with the output. »
 ## Rapport
 Message final ≤ 15 lignes : ce qui est fait (sha de chaque commit + commande de contrôle lancée et sa sortie résumée),
 ce qui ne l'est pas et pourquoi, ce qui n'est pas vérifié.
+
+## Vague 2 (lanes parallèles depuis `base-l5ch-m2`) — règles de couture
+- Chaque tâche : texte complet dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (grep `<ID> —`), à lire EN ENTIER ; un commit par tâche ;
+  pousse ta branche après chaque commit ; ne coche rien dans le plan.
+- FRONT, composants de la fiche (`frontend/src/features/installations/fiche/`) : composants de PRÉSENTATION purs, export par
+  défaut, sans appel réseau : `FilChantier {fil, onNoter, filtre, onFiltre}` (fil = réponse de `chantier_fil.json`),
+  `PretAPoser {pretAPoser}`, `ArgentChantier {argent}` (argent = réponse de `chantier_argent.json` ; `null` → « à renseigner » ;
+  bloc `cout` rendu seulement s'il est servi), `ClientChantier {installation}`. Seule la lane de la page (ACHT1200) touche
+  `installationsApi.js`, `InstallationDetail.jsx` et charge les données. Composants de coque disponibles dans
+  `frontend/src/features/installations/coque/` (`Carte`, `BandeauChantier`, `FriseEtapes`, `ProchaineAction`) et jetons `--ch-*`
+  de `styles/chantiers/60-jetons-v2.css` : réutilise-les, n'en recrée pas. Tests vitest : importer l'`exemple` du contrat.
+- SERVEUR : chaque route neuve vit dans un NOUVEAU module (vue + calcul), comme `views/chantier_fiche.py` ; dans les fichiers
+  partagés (`urls.py`, `views/__init__.py`, `serializers.py`) n'ajoute que des lignes, en fin de bloc ; n'édite PAS
+  `docs/openapi-schema.yml` à la main (l'orchestrateur le régénère une fois au pli) ; test serveur qui charge le contrat et
+  compare les clés ; cloisonnement société ; aucun prix d'achat ; pas de migration sauf si la tâche la nomme.
+- Ne modifie jamais `apps/installations/test_gel_l5_chantiers.py`.
