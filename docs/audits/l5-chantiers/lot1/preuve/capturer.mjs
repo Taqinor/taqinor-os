@@ -64,6 +64,26 @@ const BASE_CHANTIER = {
   avertissements_cloture: null, divergence_devis: null, calepinage: null,
 };
 
+// ACHT1301 — « Tous les chantiers » : les chantiers de la maquette, chacun sur une variante du contrat
+// chantiers_liste_carte (seuls nom, ville, étape et identifiants changent ; aucun champ de carte inventé).
+const CARTES_MAQUETTE = [
+  [111, 'Villa El Amrani', 'Témara', 'signe', 'exemple_equipe_a_choisir_sans_materiel'],
+  [112, 'Boulangerie Nour', 'Salé', 'signe', 'exemple_equipe_a_choisir_sans_materiel'],
+  [113, 'Ferme Aït Lahcen', 'Berrechid', 'materiel_commande', 'exemple_manque'],
+  [101, 'Villa Bennani', 'Casablanca', 'planifie', 'exemple'],
+  [102, 'Villa Idrissi', 'Mohammedia', 'planifie', 'exemple'],
+  [103, 'Riad Fassi', 'Fès', 'planifie', 'exemple_manque'],
+  [104, 'Hôtel Al Kasbah', 'Marrakech', 'en_cours', 'exemple_en_retard'],
+  [105, 'Usine Atlas Plast', 'Mohammedia', 'en_cours', 'exemple'],
+  [106, 'Villa Chraibi', 'Rabat', 'installe', 'exemple'],
+  [107, 'Coopérative Agdal', 'Meknès', 'installe', 'exemple'],
+  [108, 'Villa Tazi', 'Casablanca', 'receptionne', 'exemple'],
+  [109, 'École Al Manar', 'Kénitra', 'receptionne', 'exemple'],
+].map(([id, nom, ville, statut, variante]) => ({
+  ...BASE_CHANTIER, ...contrat('chantiers_liste_carte', variante), id, client_nom: nom, lead_nom: nom, ville, site_ville: ville,
+  statut, statut_canonique: statut, reference: `CHT-202612-0${id}`,
+}));
+
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const page = (results) => ({ count: results.length, next: null, previous: null, results });
 
@@ -91,6 +111,7 @@ function routeur(profil, vides) {
       vides.add(`GET ${p}`); return [200, { lignes: [], items: [], results: [], reserves: [] }];
     }
     if (/^\/installations\/chantiers\/101\/?$/.test(p)) return [200, { ...BASE_CHANTIER, ...contrat('chantier_pret_a_poser', P.detail) }];
+    if (ECRAN === 'Chantiers' && /^\/installations\/chantiers\/?$/.test(p)) return [200, page(CARTES_MAQUETTE)];
     if (/^\/installations\/chantiers\/?$/.test(p)) return [200, page([BASE_CHANTIER])];
     if (/assignable|users|techniciens/.test(p)) return [200, [{ id: 11, nom: 'Hamza Idrissi', username: 'hamza.idrissi', full_name: 'Hamza Idrissi' }]];
     if (/\/notifications\/.*(count|non-lues|unread)/.test(p)) return [200, { count: 0, unread: 0, non_lues: 0 }];
@@ -113,6 +134,8 @@ for (const profil of PROFILS) {
       localStorage.setItem('taqinor:gps:consent', '1');
     } catch { /* */ }
   });
+  // ACHT1301 — l'écran Chantiers s'ouvre sur la vue par étape (choix mémorisé de la page).
+  if (ECRAN === 'Chantiers') await ctx.addInitScript(() => { try { localStorage.setItem('taqinor.chantiers.view', 'etape'); } catch { /* */ } });
   const pg = await ctx.newPage();
   const erreurs = [];
   const vides = new Set();
