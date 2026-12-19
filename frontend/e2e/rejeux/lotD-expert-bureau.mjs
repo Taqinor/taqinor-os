@@ -4,15 +4,16 @@
 // Compte : celui que la ligne ACAL1757 nomme pour le parcours expert (compte « b4 » de la copie de revue),
 // donné par l'environnement (COMPTE / MOT_DE_PASSE).
 // Fenêtre : bureau 1440x900 (c'est la taille de la preuve d'ACAL1746). Durée estimée : 1 à 2 minutes.
-// Dossiers : 1974, 2018, 1977 (variables CALEPINAGE_QUATRE_CARTES, CALEPINAGE_PRODUCTION, CALEPINAGE_ECONOMIE).
+// Dossiers : clés de la fabrique, défauts 1974, 2018, 1977 (variables CALEPINAGE_QUATRE_CARTES, CALEPINAGE_PRODUCTION, CALEPINAGE_CHEMINEMENT, CALEPINAGE_ECONOMIE).
 // Rien n'est enregistré : les « ? » s'ouvrent et se referment, aucune saisie.
-import { rejeu, dossier } from './_commun.mjs'
+import { rejeu, dossierFabrique } from './_commun.mjs'
 import { sonderPourquoi } from './lotD-outils.mjs'
 
-await rejeu('lotD-expert-bureau', { taille: 'bureau' }, async ({ page, preuve, lire, cliquer, ouvrir }) => {
-  const idCartes = dossier('CALEPINAGE_QUATRE_CARTES', 1974)
-  const idProduction = dossier('CALEPINAGE_PRODUCTION', 2018)
-  const idEconomie = dossier('CALEPINAGE_ECONOMIE', 1977)
+await rejeu('lotD-expert-bureau', { taille: 'bureau' }, async ({ page, preuve, lire, ouvrir }) => {
+  const idCartes = dossierFabrique('quatre_cartes_panneaux', { variable: 'CALEPINAGE_QUATRE_CARTES', defaut: 1974 })
+  const idProduction = dossierFabrique('production_p90_non_publie', { variable: 'CALEPINAGE_PRODUCTION', defaut: 2018 })
+  const idCheminement = dossierFabrique('cheminement_omissions', { variable: 'CALEPINAGE_CHEMINEMENT', defaut: 2018 })
+  const idEconomie = dossierFabrique('economie_horizon', { variable: 'CALEPINAGE_ECONOMIE', defaut: 1977 })
   const aller = async (id, query) => {
     await ouvrir(`/calepinage/${id}${query}`)
     await page.locator('[data-testid="cal-coque"]').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {})
@@ -25,13 +26,8 @@ await rejeu('lotD-expert-bureau', { taille: 'bureau' }, async ({ page, preuve, l
     atteint = await page.locator('[data-testid="cal-atelier-panneaux"] dl').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true, () => false)
     if (atteint) break
   }
-  if (!atteint) {
-    // Dernier recours : le rail, bouton « Panneaux ».
-    await cliquer('[data-testid="cal-etape-panneaux"]').catch(() => {})
-    atteint = await page.locator('[data-testid="cal-atelier-panneaux"] dl').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true, () => false)
-  }
   await preuve('ACAL1746', `Expert ${idCartes}, étape Panneaux : quatre cartes chiffrées sur deux lignes de deux, libellés entiers, sans chevauchement ni débordement`, async () => {
-    if (!atteint) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'repère incertain : cal-atelier-panneaux introuvable en Expert (onglets fiches et affectation essayés)' }
+    if (!atteint) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'cal-atelier-panneaux introuvable en Expert (onglets fiches et affectation essayés)' }
     const m = await page.locator('[data-testid="cal-atelier-panneaux"] dl').first().evaluate((dl) => {
       const cadre = dl.getBoundingClientRect()
       const cartes = [...dl.children].map((c) => {
@@ -57,16 +53,26 @@ await rejeu('lotD-expert-bureau', { taille: 'bureau' }, async ({ page, preuve, l
   // ---- ACAL1741 : « ? » du P90 dans les détails statistiques (2018) ----
   await aller(idProduction, '?onglet=production&mode=expert')
   await preuve('ACAL1741', `Production ${idProduction}, détails statistiques : le « ? » du P90 dit « Cette valeur n'est pas publiée : <raison> » sans unité ; « Pourquoi ce chiffre ? » cite la dégradation annuelle de la fiche du module`, async () => {
-    const detail = page.getByText(/d[ée]tails? statistiques?/i).first()
-    if (await detail.count()) await detail.click({ timeout: 3_000 }).catch(() => {})
-    await page.waitForTimeout(500)
+    // Les « ? » des détails statistiques sont dans un <details data-testid="acal443-details"> fermé : ils n'ont pas de boîte
+    // tant qu'il n'est pas ouvert (un clic sur son titre, puis on attend l'état ouvert).
+    const details = page.locator('[data-testid="acal443-details"]').first()
+    try { await details.waitFor({ state: 'visible', timeout: 20_000 }) } catch {
+      return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bloc acal443-details (Détails statistiques) absent après 20 s' }
+    }
+    if (!await details.evaluate((el) => el.open)) await details.locator('summary').first().click()
+    await page.waitForFunction(() => document.querySelector('[data-testid="acal443-details"]')?.open === true, null, { timeout: 5_000 }).catch(() => {})
+    await details.locator('button[data-grandeur="production.p90_kwh"]').first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
+    const lecture = ((await details.innerText()) || '').replace(/\s+/g, ' ')
+    const valeurP90 = lecture.match(/P90 \(annuel\)\s*(.{0,30})/)?.[1] ?? ''
     const zone = '[data-testid="cal-onglet-panneau"], [data-testid="cal-coque"]'
-    const p90 = await sonderPourquoi(page, zone, /p90/i)
-    if (p90.texte === null) return { verdict: 'NON_PROUVE', texte_lu: `« ? » lus : ${p90.lues.join(', ') || 'aucun'} sur ${p90.total}`, note: 'repère incertain : aucun « ? » de P90 trouvé (dossier sans P90 publié ou détails statistiques repliés)' }
+    const p90 = await sonderPourquoi(page, '[data-testid="acal443-details"]', /p90/i)
+    if (p90.texte === null) return { verdict: 'NON_PROUVE', texte_lu: `« ? » lus : ${p90.lues.join(', ') || 'aucun'} sur ${p90.total}`, note: 'aucun « ? » de P90 ouvrable dans les détails statistiques' }
     const nonPublie = /Cette valeur n.est pas publi[ée]e?\s*:/i.test(p90.texte)
     const sansUnite = !/\b(kWh|MWh|MAD|%)\b/.test(p90.texte.replace(/Cette valeur n.est pas publi[ée]e?\s*:/i, '').slice(0, 40))
     const degradation = await sonderPourquoi(page, zone, /d[ée]gradation annuelle de la fiche du module/i)
     const okDegradation = degradation.texte !== null
+    // Un P90 publié sur ce dossier (un chiffre dans la tuile) ne peut pas montrer la phrase « non publiée » : donnée absente, pas défaut.
+    if (/\d/.test(valeurP90) && !nonPublie) return { verdict: 'NON_PROUVE', texte_lu: `tuile P90 : ${valeurP90} ; « ? » : ${p90.texte.slice(0, 200)}`, note: 'le P90 est publié sur ce dossier : il faut un dossier dont le P90 n\'est pas publié (clé production_p90_non_publie)' }
     return {
       verdict: nonPublie && sansUnite && okDegradation ? 'PASS' : (nonPublie && sansUnite ? 'NON_PROUVE' : 'FAIL'),
       texte_lu: `« ? » ${p90.grandeur} : ${p90.texte.slice(0, 260)} ; phrase sur la dégradation : ${degradation.texte ? degradation.texte.slice(0, 200) : 'introuvable'}`,
@@ -75,21 +81,26 @@ await rejeu('lotD-expert-bureau', { taille: 'bureau' }, async ({ page, preuve, l
   })
 
   // ---- ACAL1743 : omissions de « Cheminement & câbles » en français (2018) ----
-  await aller(idProduction, '?onglet=cheminement-cables&mode=expert')
-  await preuve('ACAL1743', `Cheminement & câbles ${idProduction} : « Ce que le serveur n'a pas pu calculer » commence par « Cheminements de câble — » et non « electrical.cheminements — »`, async () => {
-    const t = await lire('[data-testid="calx229-omissions"]')
+  await aller(idCheminement, '?onglet=cheminement-cables&mode=expert')
+  await preuve('ACAL1743', `Cheminement & câbles ${idCheminement} : « Ce que le serveur n'a pas pu calculer » dit « le cheminement des câbles — » et non « electrical.cheminements — »`, async () => {
+    const t = await lire('[data-testid="calx229-omissions"]', { delai: 20_000 })
     if (t === null) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bloc calx229-omissions absent : ce dossier n\'a pas d\'omission, ou le repère est incertain' }
     const brut = /electrical\./.test(t)
-    const bon = /Cheminements de c[âa]ble\s*[—-]/.test(t)
+    // Le libellé servi est une fin de phrase, en minuscule : « le cheminement des câbles — … ».
+    const bon = /le cheminement des c[âa]bles\s*[—-]/i.test(t)
     return { verdict: bon && !brut ? 'PASS' : 'FAIL', texte_lu: t.slice(0, 300) }
   })
 
   // ---- ACAL1742 : « ? » de l'horizon économique (1977) ----
   await aller(idEconomie, '?onglet=economie&mode=expert')
   await preuve('ACAL1742', `Économie ${idEconomie} : le « ? » de l'horizon dit « 25 ans »`, async () => {
-    const zone = '[data-testid="cal-onglet-panneau"], [data-testid="cal-coque"]'
-    const horizon = await sonderPourquoi(page, zone, /horizon/i)
-    if (horizon.texte === null) return { verdict: 'NON_PROUVE', texte_lu: `« ? » lus : ${horizon.lues.join(', ') || 'aucun'} sur ${horizon.total}`, note: 'repère incertain : aucun « ? » d\'horizon trouvé' }
+    // La ligne « Horizon retenu : N ans » (calx289-horizon) porte le « ? » ; elle se monte après la lecture de l'économie.
+    const ligne = page.locator('[data-testid="calx289-horizon"]').first()
+    try { await ligne.waitFor({ state: 'visible', timeout: 20_000 }) } catch {
+      return { verdict: 'NON_PROUVE', texte_lu: null, note: 'ligne calx289-horizon absente après 20 s (économie non servie sur ce dossier ?)' }
+    }
+    const horizon = await sonderPourquoi(page, '[data-testid="calx289-horizon"]', /horizon/i)
+    if (horizon.texte === null) return { verdict: 'NON_PROUVE', texte_lu: `ligne : ${((await ligne.innerText()) || '').slice(0, 120)} ; « ? » lus : ${horizon.lues.join(', ') || 'aucun'} sur ${horizon.total}`, note: 'le « ? » de l\'horizon ne s\'est pas ouvert' }
     return { verdict: /25\s*ans/.test(horizon.texte) ? 'PASS' : 'FAIL', texte_lu: `« ? » ${horizon.grandeur} : ${horizon.texte.slice(0, 260)}` }
   })
 })
