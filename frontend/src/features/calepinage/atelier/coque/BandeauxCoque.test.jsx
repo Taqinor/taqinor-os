@@ -414,11 +414,28 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
   })
 
   it('carte du soleil ouverte d’un toucher : légende et barre reviennent, la puce reste pour refermer, d’autres pièces cèdent', () => {
-    const pl = placementTelephone({ hauteur: 260, pieces: PANNEAUX, toit: true, soleilOuvert: true })
+    const pl = placementTelephone({ hauteur: 370, pieces: PANNEAUX, toit: true, soleilOuvert: true })
     expect(pl.pieces.soleil.etat).toBe('posee')
     expect(pl.pieces.lecteur.etat).toBe('posee')
     expect(pl.pieces.puce.etat).toBe('posee')
-    expect(sansRecouvrement(pl, 260)).toBe('')
+    expect(pl.toitMinimal).toBe(true)
+    expect(sansRecouvrement(pl, 370)).toBe('')
+  })
+
+  // CI 50508888148 (390 × 844, brouillon, carte du soleil ouverte) — la carte couvrait le toit cadré sur 1 486 px² : elle
+  // s'ouvrait dès 24 px de zone libre, le toit n'avait plus où se cadrer. Ouverte, elle doit laisser ZONE_TOIT_MIN_PX au toit ;
+  // sinon elle reste repliée (la puce reste pour la refermer) et le toit garde sa zone.
+  it('carte du soleil ouverte : seulement si le toit garde ZONE_TOIT_MIN_PX, sinon repliée', () => {
+    for (const H of [200, 260, 300]) {
+      const ferme = placementTelephone({ hauteur: H, pieces: PANNEAUX, toit: true })
+      const pl = placementTelephone({ hauteur: H, pieces: PANNEAUX, toit: true, soleilOuvert: true })
+      if (pl.pieces.soleil.etat === 'posee') expect(pl.libre.hauteur, `H ${H}`).toBeGreaterThanOrEqual(ZONE_TOIT_MIN_PX)
+      else {
+        expect(pl.pieces.soleil.etat, `H ${H}`).toBe('masquee')
+        expect(pl.libre, `H ${H}`).toEqual(ferme.libre)
+      }
+    }
+    expect(placementTelephone({ hauteur: 260, pieces: PANNEAUX, toit: true, soleilOuvert: true }).pieces.soleil.etat).toBe('masquee')
   })
 
   it('toutes hauteurs de 40 à 700 px, toutes étapes : jamais deux pièces sur le même pixel, sauf débordement annoncé', () => {

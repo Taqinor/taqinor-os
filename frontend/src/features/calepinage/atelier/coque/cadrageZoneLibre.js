@@ -230,7 +230,9 @@ export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOu
   const replie = premier.pieces.soleil.etat === 'puce' || premier.pieces.lecteur.etat === 'puce'
   if (!soleilOuvert || !replie) return premier
   const ouvert = placer(H, pieces, toit, new Set(['soleil', 'lecteur', 'puce']))
-  if (ouvert.libre.hauteur >= ZONE_LIBRE_MIN_PLACEMENT_PX) return ouvert
+  // CI 50508888148 (390 × 844, brouillon) — ouverte dès 24 px de zone libre, la carte couvrait encore le toit cadré
+  // (1 486 px²) : elle ne s'ouvre que si le toit garde sa zone (ZONE_TOIT_MIN_PX avec un toit).
+  if (ouvert.libre.hauteur >= Math.max(ZONE_LIBRE_MIN_PLACEMENT_PX, toit ? ZONE_TOIT_MIN_PX : 0)) return ouvert
   // Ouverte, la carte ne tient pas dans une BANDE (CI 50498196658 : elle couvrait le toit cadré) : elle reste repliée
   // (`masquee`, même ouverte) ; jamais de feuille par-dessus le toit. La puce reste pour la refermer.
   const sorties = { ...premier.pieces }
