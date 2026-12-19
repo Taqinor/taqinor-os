@@ -259,12 +259,12 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
             continue
         e = i.equipe_ref
         nom = (e.nom if e else None)
-        pose = i.type == 'pose' and i.installation.duree_pose_jours
+        pose = i.type_intervention == 'pose' and i.installation.duree_pose_jours
         terrain.append({
             'equipe': nom, 'initiale': nom[:1].upper() if nom else None,
             'nb_poseurs': len(e.membres.all()) if e else None,
             'installation_id': i.installation_id, 'chantier': _titre(i.installation),
-            'libelle': i.get_type_display(),
+            'libelle': i.get_type_intervention_display(),
             'jour': _jour_de_pose(i, jour) if pose else None,
             'jours_total': i.installation.duree_pose_jours if pose else None,
             'statut': i.statut,
@@ -282,13 +282,13 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     for d in sorted(lignes_par_jour):
         pris = {}
         for i in lignes_par_jour[d]:
-            if i.equipe_ref_id and i.type == 'pose':
+            if i.equipe_ref_id and i.type_intervention == 'pose':
                 pris[i.equipe_ref_id] = pris.get(i.equipe_ref_id, 0) + 1
         jours.append({'date': d.isoformat(), 'lignes': [{
-            'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_display()}',
+            'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
             'installation_id': i.installation_id,
             'equipe': i.equipe_ref.nom if i.equipe_ref_id else None,
-            'a_deplacer': bool(i.equipe_ref_id and i.type == 'pose' and pris.get(i.equipe_ref_id, 0) > 1),
+            'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose' and pris.get(i.equipe_ref_id, 0) > 1),
         } for i in lignes_par_jour[d]]})
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),

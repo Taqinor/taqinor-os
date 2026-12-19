@@ -163,3 +163,31 @@ class SyntheseChantiersTests(TestCase):
                            date_pose_prevue=self.jour - timedelta(days=2))
         for r, n in base.items():
             self.assertEqual(mesure(r), n, r)
+
+    def test_aujourdhui_pose_a_j1_et_intervention_sur_site(self):
+        """CRITIQUE B2 — ``Intervention`` n'a pas de ``type`` : la vue lisait
+        ``i.type`` / ``get_type_display`` (500 dès une intervention servie)."""
+        from apps.installations.models import Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        demain = self.jour + timedelta(days=1)
+        inst = self._chantier(duree_pose_jours=3, site_ville='Fès',
+                              date_pose_prevue=self.jour - timedelta(days=1))
+        autre = self._chantier(site_ville='Fès')
+        for chantier in (inst, autre):  # deux poses de la même équipe à J+1
+            Intervention.objects.create(
+                company=self.company, installation=chantier, type_intervention='pose',
+                date_prevue=demain, equipe_ref=equipe)
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=self.jour, equipe_ref=equipe, statut='sur_site')
+        data = self._get('aujourdhui')
+        self.assertEqual(data['jours'][0]['date'], demain.isoformat())
+        lignes = data['jours'][0]['lignes']
+        self.assertEqual([li['libelle'] for li in lignes],
+                         [f'{inst.reference}, Pose', f'{autre.reference}, Pose'])
+        self.assertEqual([li['a_deplacer'] for li in lignes], [True, True])
+        terrain = data['sur_le_terrain'][0]
+        self.assertEqual(terrain['libelle'], 'Pose')
+        self.assertEqual((terrain['jour'], terrain['jours_total']), (2, 3))
+        self.assertEqual(terrain['statut'], 'sur_site')
+        self.assertEqual(terrain['installation_id'], inst.pk)
