@@ -378,7 +378,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     document.body.innerHTML = '';
     const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
     const ctx = {
-      // ACAL2143 — le pan porte l'obstacle (« pan À OBSTACLE ») : hors de tout pan, il n'ombrerait plus rien.
+      // ACAL2143 — le pan porte l'obstacle (« pan À OBSTACLE ») ; hors du pan il ombrerait aussi (lane 50-i), sans rien retirer.
       areas: [zone], activeAreaId: 'z1', vertices: [[-7.60012, 33.5], [-7.5999, 33.5], [-7.5999, 33.50012], [-7.60012, 33.50012]], closed: true,
       obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 3, widthM: 3, heightM: 8 }],
       batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
@@ -650,7 +650,7 @@ describe('ACAL726 — avecCarteDAcces sur la vraie interface : la carte déjà a
     document.body.innerHTML = '<button id="rp9-heatmap-toggle" aria-pressed="false">Carte</button>';
     const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
     const ctx = {
-      // ACAL2143 — le pan porte l'obstacle (« pan À OBSTACLE ») : hors de tout pan, il n'ombrerait plus rien.
+      // ACAL2143 — le pan porte l'obstacle (« pan À OBSTACLE ») ; hors du pan il ombrerait aussi (lane 50-i), sans rien retirer.
       areas: [zone], activeAreaId: 'z1', vertices: [[-7.60012, 33.5], [-7.5999, 33.5], [-7.5999, 33.50012], [-7.60012, 33.50012]], closed: true,
       obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 3, widthM: 3, heightM: 8 }],
       batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},

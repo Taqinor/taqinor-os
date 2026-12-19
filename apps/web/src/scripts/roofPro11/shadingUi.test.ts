@@ -871,7 +871,7 @@ describe('ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la
     document.body.innerHTML = '';
     const LAT = 33.5;
     const ctx = {
-      // ACAL2143 — le pan porte la cheminée (un obstacle hors de tout pan n'ombre plus rien) ; panneaux et accès inchangés.
+      // ACAL2143 — le pan porte la cheminée (hors du pan elle ombrerait aussi, sans rien retirer) ; panneaux et accès inchangés.
       areas: [], activeAreaId: 'z1', vertices: [[-7.60002, 33.49995], [-7.5999, 33.49995], [-7.5999, 33.5001], [-7.60002, 33.5001]], closed: true,
       // Cheminée 3 × 3 m, 5 m de haut, 3 m au sud du premier module (cf. CAL95 ci-dessus).
       obstacles: [{ id: 'o1', centerLng: -7.6, centerLat: LAT - 3 / 111320, lengthM: 3, widthM: 3, heightM: 5 }],

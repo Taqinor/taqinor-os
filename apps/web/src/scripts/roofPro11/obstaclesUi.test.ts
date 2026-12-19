@@ -1310,8 +1310,8 @@ describe('ACAL2143 — dupliquer un obstacle le garde sur son pan', () => {
   });
 });
 
-// ACAL2143 — un obstacle déjà hors du contour : nommé « À régler », sélectionnable, sans effet sur l'ombre.
-describe('ACAL2143 — un obstacle hors du toit est dit et n’agit plus', () => {
+// ACAL2143 — un obstacle déjà hors du contour : nommé « À régler », sélectionnable ; il ne retire rien mais garde son ombre (lane 50-i).
+describe('ACAL2143 — un obstacle hors du toit est dit, garde son ombre et ne retire rien', () => {
   const cos = Math.cos(33.5 * DEG2RAD);
   const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
   const pan: LngLat[] = [pt(-4, -4), pt(4, -4), pt(4, 4), pt(-4, 4)];
@@ -1336,12 +1336,17 @@ describe('ACAL2143 — un obstacle hors du toit est dit et n’agit plus', () =>
     monterObjetsSite(ctx, { selectArea: () => {}, selectObstacle: () => {} });
     expect(document.getElementById('rp9-hors-toit')!.hidden).toBe(true);
   });
-  it('hors du toit, il n’ombre aucun panneau et ne retire rien ; ramené sur le pan, il ombre de nouveau', () => {
+  // Lane 50-i — CHANGEMENT DE SPÉCIFICATION décidé (règle prudente) : un objet haut juste à côté du toit ombre réellement la
+  // pose ; l'ignorer gonflerait la production. Hors du toit, l'obstacle GARDE son ombre, et ne retire toujours aucun panneau.
+  it('hors du toit, il OMBRE (son ombre est comptée) mais ne retire aucun panneau ; ramené sur le pan, il ombre et retire', () => {
     const base = { shadeObstructions: [], environment: [], centroid: pt(0, 0), centroidLat: 33.5, vertices: pan, closed: true, areas: [{ id: 'a1', vertices: pan }] };
-    expect(matriceOmbrageDesSources({ ...base, obstacles: [hors] } as never, 6).factors).toBeNull();
-    expect(obstaclesSurLeToit([hors], pansDuToit(base as never))).toEqual([]);
+    const ombre = (o: typeof hors) => matriceOmbrageDesSources({ ...base, obstacles: [o] } as never, 6).factors;
+    const dehors = ombre(hors);
+    expect(dehors).not.toBeNull();
+    expect(dehors!.flat().some((f) => f < 1)).toBe(true); // une ombre réelle, pas une matrice neutre
+    expect(obstaclesSurLeToit([hors], pansDuToit(base as never))).toEqual([]); // ne retire rien
     const pres = { ...hors, centerLng: pt(3, 0)[0] };
-    expect(matriceOmbrageDesSources({ ...base, obstacles: [pres] } as never, 6).factors).not.toBeNull();
+    expect(ombre(pres)).not.toBeNull();
     expect(obstaclesSurLeToit([pres], pansDuToit(base as never))).toEqual([pres]);
   });
 });

@@ -61,7 +61,6 @@ import {
   type BatimentOsmServeur,
   type PropositionOsm,
 } from './batiment'; // CALX100 — la hauteur vient du DOCUMENT, plus d'une Map locale
-import { obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143 — un obstacle hors du toit n'ombre aucun panneau
 import { OBSTACLE_TYPES } from './types'; // ACAL1532 — la seule définition des types d'obstacle
 import { etiquette, registreAtelier } from './numerotation'; // CALX111 câblage
 import { $, esc } from './dom';
@@ -245,11 +244,12 @@ export function signatureSourcesOmbrage(ctx: Pick<Ctx, 'shadeObstructions' | 'ob
  * Aucune source ou tracé ouvert ⇒ `null` (aucun dérate inventé). PURE.
  */
 export function matriceOmbrageDesSources(
-  ctx: Pick<Ctx, 'shadeObstructions' | 'obstacles' | 'environment' | 'centroid' | 'centroidLat' | 'vertices'> & Partial<Pick<Ctx, 'areas' | 'closed'>>,
+  ctx: Pick<Ctx, 'shadeObstructions' | 'obstacles' | 'environment' | 'centroid' | 'centroidLat' | 'vertices'>,
   roofHeightM: number,
   poses?: readonly { x: number; y: number }[],
 ): { factors: number[][] | null; entries: number } {
-  const obstacles = obstaclesSurLeToit(ctx.obstacles ?? [], pansDuToit(ctx)); // ACAL2143 — hors du toit : n'ombre aucun panneau
+  // Lane 50-i — un obstacle hors du toit GARDE son ombre (un objet haut à côté du toit ombre réellement la pose).
+  const obstacles = ctx.obstacles ?? [];
   const sources =
     (ctx.shadeObstructions ?? []).length > 0 ||
     obstacles.some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
@@ -1016,7 +1016,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** CAL66/CAL67 — les obstructions vues de la zone active, TOUTES sources confondues
    *  (ombres tracées + obstacles de toiture à hauteur saisie + objets d'environnement). */
   const activeShadeEntries = (): ShadeObstructionENU[] =>
-    unifiedShadeEntries(ctx.shadeObstructions, obstaclesSurLeToit(ctx.obstacles, pansDuToit(ctx)), ctx.environment, ctx.centroid, roofHeightM()); // ACAL2143
+    unifiedShadeEntries(ctx.shadeObstructions, ctx.obstacles, ctx.environment, ctx.centroid, roofHeightM()); // hors du toit compris : il ombre
 
   /** CAL66/CAL67 — y a-t-il seulement quelque chose à ombrer ? (au moins une ombre tracée,
    *  un obstacle à hauteur saisie ou un objet d'environnement à hauteur saisie). */
@@ -1288,7 +1288,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const signales = pointsPosesDuPan(ctx).filter((_, i) => s.perModule[i] < seuil);
     if (!signales.length) return [];
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
-    return obstaclesSurLeToit(ctx.obstacles, pansDuToit(ctx)).filter((o) => { // ACAL2143 — hors du toit : n'ombre rien
+    return ctx.obstacles.filter((o) => { // hors du toit compris : son ombre est comptée
       const seul = roofObstacleShadeEntries([o], ctx.centroid);
       return seul.length > 0 && signales.some((p) => pointSolarAccess(ctx.centroidLat, seul, prod, p.x, p.y) < 1 - 1e-6);
     });
