@@ -150,13 +150,13 @@ describe('InstallationDetail — rejeu C1 date de pose', () => {
     rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
     const champ = await screen.findByLabelText('Pose prévue le')
     expect(champ).toHaveValue('2026-12-26')
-    expect(screen.getByText(/Intervention de pose planifiée le 19\/12\/2026/)).toBeTruthy()
+    expect(screen.getByText("Date saisie ici : 26/12 · l'intervention de pose est planifiée le 19/12, c'est elle qui fait foi")).toBeTruthy()
   })
 
   it('sans divergence, aucune mention', async () => {
     rendre({ ...CHANTIER, date_pose_prevue: '2026-12-19', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
     await screen.findByLabelText('Pose prévue le')
-    expect(screen.queryByText(/Intervention de pose planifiée/)).toBeNull()
+    expect(screen.queryByText(/intervention de pose est planifiée/)).toBeNull()
   })
 })
 
