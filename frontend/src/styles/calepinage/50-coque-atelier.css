@@ -600,7 +600,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-tuile-pointillee { border-style: dashed; color: var(--cal-texte-2); }
 
 .cal-coque button:focus-visible,
-.cal-coque a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.cal-coque a:focus-visible,
+.cal-coque [data-champ-vise]:focus { outline: 2px solid var(--ring); outline-offset: 2px; } /* R48-3 — le champ visé par « Régler » */
 
 /* Enregistrement — scène propre et état connu : le bouton SE LIT comme l'état de la maquette
    (« ✓ Enregistré à HH:MM », vert, 12 px, sans cadre) ; au survol, il dit qu'il ré-enregistre. */
