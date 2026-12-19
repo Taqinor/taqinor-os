@@ -1047,3 +1047,25 @@
     bottom: 232px;
   }
 }
+
+/* R44-2 (rejeu 9, 390 × 664, tracé du toit) — règle de placement du téléphone, étape Toit en Guidé : la pastille d'état, la
+   barre d'outils et la carte posée en haut (bulle « Contour tracé ») occupent des bandes disjointes. R42-16 posait la pastille
+   au-dessus de la barre (bas 20 px) ; pendant le tracé la barre remonte au-dessus de la bande « Terminer / Annuler le dernier
+   point » (R41-26 : bas 8 + 44 + 8 + 1 + 12 = 73 px) et la pastille restait à 84 px : elle cachait les outils (« Coin 2 placé »).
+   Pendant le tracé, la pastille monte avec la barre (73 + 56 + 8). */
+@media (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-cadre='carte']:not([data-presentation='1']):has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-statut:has(#rp9-status) {
+    bottom: calc(var(--cal-tiroir) + 8px + 44px + 8px + 1px + 12px + 56px + 8px);
+  }
+}
+
+/* R44-3 (rejeu 9, 390 × 664, Toit, carte raccourcie à ~172 px par le bandeau « Site non localisé ») — la bulle « Contour tracé »
+   (haut 12 px, titre + phrase : ~84 px) et la pastille d'état (deux lignes, posée au-dessus de la barre) ne tenaient pas
+   ensemble : la pastille couvrait la phrase de la bulle. Sur un téléphone court, la bulle garde son titre seul (la phrase reste
+   lue par les lecteurs d'écran) : bulle 8 → 44 px, pastille au-dessous de 48 px, barre en bas, sans recouvrement. */
+@media (max-width: 639px) and (max-height: 720px) {
+  .cal-coque[data-etape='toit'][data-expert='0'] .cal-coque-sur-carte .cal-toit-bulle { top: 8px; padding: 8px 12px; }
+  .cal-coque[data-etape='toit'][data-expert='0'] .cal-coque-sur-carte .cal-toit-bulle-texte {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}

@@ -136,3 +136,34 @@ test('R44-1 / ACAL2118 — à 820, la valeur du câble passe à la ligne et barr
   const finLegende = px(legende.bottom) + px(legende['max-height'])
   assert.ok(statut >= finLegende, `la note d’état (bas ${statut}) recouvre la légende (haut ${finLegende})`)
 })
+
+// R44-2 (rejeu 9, 390 × 664, tracé du toit) — la pastille d'état restait à 84 px au-dessus du tiroir pendant que la barre
+// d'outils remonte au-dessus de la bande « Terminer / Annuler le dernier point » (R41-26) : « Coin 2 placé » cachait les outils.
+// Les bandes se calculent à partir des valeurs déclarées (décalages au-dessus du tiroir, en px).
+const sommePx = (v) => (v ?? '').replace(/^calc\(|\)$/g, '').split('+').map((t) => t.trim())
+  .filter((t) => t !== 'var(--cal-tiroir)').reduce((s, t) => s + (px(t) ?? Number.NaN), 0)
+const reglesTelephone = () => lireBlocs(css).filter((b) => b.selecteur === '@media (max-width: 639px)').flatMap((b) => b.enfants)
+
+test('R44-2 — au téléphone, pendant le tracé du toit, la pastille d’état se pose au-dessus de la barre d’outils remontée', () => {
+  const regles = reglesTelephone()
+  const barre = regles.find((r) => r.selecteur.includes('#rp9-undo-point') && r.selecteur.endsWith('.cal-barre-outils-carte'))
+  const statut = regles.find((r) => r.selecteur.includes("[data-etape='toit']") && r.selecteur.includes('#rp9-undo-point')
+    && r.selecteur.endsWith('.cal-coque-statut:has(#rp9-status)'))
+  assert.ok(barre, 'aucune règle ne remonte la barre pendant le tracé')
+  assert.ok(statut, 'aucune règle ne place la pastille pendant le tracé')
+  const hautBarre = sommePx(barre.declarations.bottom) + 56
+  const basPastille = sommePx(statut.declarations.bottom)
+  assert.ok(basPastille >= hautBarre, `la pastille (bas ${basPastille}) recouvre la barre (haut ${hautBarre})`)
+})
+
+// R44-3 (rejeu 9, 390 × 664, carte raccourcie à ~172 px) — la pastille d'état couvrait la phrase de la bulle « Contour tracé ».
+test('R44-3 — sur un téléphone court, la bulle de l’étape Toit garde son titre seul, la phrase reste aux lecteurs d’écran', () => {
+  const media = lireBlocs(css).find((b) => b.selecteur === '@media (max-width: 639px) and (max-height: 720px)'
+    && b.enfants.some((r) => r.selecteur.endsWith('.cal-toit-bulle-texte')))
+  assert.ok(media, 'aucune règle pour la bulle sur un téléphone court')
+  const texte = media.enfants.find((r) => r.selecteur.endsWith('.cal-toit-bulle-texte')).declarations
+  assert.equal(texte.position, 'absolute')
+  assert.equal(texte['clip-path'], 'inset(50%)')
+  assert.notEqual(texte.display, 'none')
+  assert.equal(media.enfants.find((r) => r.selecteur.endsWith('.cal-toit-bulle')).declarations.top, '8px')
+})
