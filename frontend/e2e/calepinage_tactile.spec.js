@@ -667,7 +667,7 @@ test.describe('ACAL1813 — voile des deux doigts (téléphone 390×664)', () =>
     await carteRefusee(page.context())
     // Le défaut se voyait AVANT la fin du démarrage (opacité 1 à 3 s, la feuille de MapLibre arrivant ~4 s après la
     // carte) : `ouvrirAtelierGestes` attend le démarrage complet, une lecture faite ensuite ne le verrait plus. Le relevé
-    // part donc de la naissance du voile, dans la page, toutes les 100 ms pendant ses 3 premières secondes.
+    // part donc de la naissance du voile, dans la page, à chaque image pendant ses 3 premières secondes.
     await page.addInitScript(() => {
       const releves = (window.__voileDeuxDoigts = [])
       let ne = null
@@ -675,7 +675,7 @@ test.describe('ACAL1813 — voile des deux doigts (téléphone 390×664)', () =>
         const el = document.querySelector('#rp9-map .maplibregl-cooperative-gesture-screen')
         if (el && ne == null) ne = performance.now()
         if (el) releves.push({ t: performance.now() - ne, opacite: Number(getComputedStyle(el).opacity) })
-        if (ne == null || performance.now() - ne < 3_000) setTimeout(lire, 100)
+        if (ne == null || performance.now() - ne < 3_000) requestAnimationFrame(lire)
       }
       lire()
     })
