@@ -2,30 +2,48 @@
 // Compte attendu : le compte de revue de la société qui porte le dossier 1931 (droit calepinage_gerer) ; les lignes
 // du plan ne nomment pas de compte `rev_*`. Aucun geste d'enregistrement ici : lecture, puis gestes à l'état local
 // (saisie d'une heure, bascule Guidé/Expert, thème). Le thème est remis en clair à la fin.
-// Tâches : ACAL1405 1409 1421 1435 1436 1438 1442 1443 1444 1445 1446 1447.
-// Le plan décrit 1931 de trois façons (« toit fermé 36 m² », « un pan », « deux pans ») : les preuves 1442 (deux pans)
-// disent ce qu'elles lisent ; si le dossier n'a qu'un pan, elles le disent et restent NON_PROUVE.
-import { rejeu, dossier } from './_commun.mjs'
+// Tâches : ACAL1405 1409 1435 1436 1438 1442 1443 1444 1445 1447. Dossiers :
+//   CALEPINAGE_TOIT (défaut 1931)            : 1435 1436 1438 1443 1444 1445 (PROUVE x2 au rejeu 17, inchangés) ;
+//   « obstacles_relus » / CALEPINAGE_OBSTACLES (défaut 1931) : 1409 ;
+//   « photo_datee » / CALEPINAGE_PHOTO (aucun défaut : 1931 n'a pas la date) : 1405 et 1447 ;
+//   « toit_4_pans » / CALEPINAGE_DEUX_PANS (défaut 1931) : 1442.
+// Un dossier absent rend la preuve NON_PROUVE (« dossier « clé » absent : lancer fabrique-dossiers.mjs »), le script continue.
+// RETIRÉES de ce script (un navigateur ne les prouve pas, voir lotA-carte.md) : ACAL1446 (la détection appelle un service d'IA
+// absent de la pile : test unitaire existant) et ACAL1421 (la ligne « Image : … » n'existe que si la société a un réglage
+// d'imagerie, réglage de société qu'un rejeu n'écrit pas : tests unitaires existants).
+import { rejeu, dossier, dossierFabrique } from './_commun.mjs'
 import { mesurer, valeurChamp, styleCalcule, policeMini, poserTheme, poserMarque, marquePresente, aJuger, toutesVraies } from './lotA-outils.mjs'
 
 const CALEPINAGE = dossier('CALEPINAGE_TOIT', 1931)
+const OBSTACLES = dossierFabrique('obstacles_relus', { variable: 'CALEPINAGE_OBSTACLES', defaut: 1931 })
+const PHOTO = dossierFabrique('photo_datee', { variable: 'CALEPINAGE_PHOTO' })
+const DEUX_PANS = dossierFabrique('toit_4_pans', { variable: 'CALEPINAGE_DEUX_PANS', defaut: 1931 })
+const absent = (cle) => ({ verdict: 'NON_PROUVE', texte_lu: null, note: `dossier « ${cle} » absent : lancer fabrique-dossiers.mjs` })
 
 await rejeu('lotA-toit-1931-bureau', { taille: 'bureau' }, async ({ page, preuve, juger, lire, cliquer, ouvrir, capture }) => {
   const modeExpert = () => page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Expert' })
   const modeGuide = () => page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Guidé' })
+  // la coque pose data-avance=1 en Expert, 0 en Guidé : on attend cet état, jamais un délai.
+  const attendreMode = (avance) => page.waitForFunction((v) => document.querySelector('[data-testid="cal-coque"]')?.dataset.avance === v, avance ? '1' : '0', { timeout: 8_000 }).catch(() => {})
 
   // ---------- 1. Guidé, lecture seule ----------
+  await preuve('ACAL1409', 'objets du site relus : une ligne « nom · dimensions · hauteur » par obstacle (lecture du dossier enregistré)', async () => {
+    if (!OBSTACLES) return absent('obstacles_relus')
+    await ouvrir(`/calepinage/${OBSTACLES}`)
+    // Le bloc est un <details> replié (objetsSite.ts) : innerText n'en rend que le résumé. Les lignes réelles sont les boutons
+    // [data-objet] « type · cotes · hauteur H · provenance · pan » : on lit leur textContent, après leur apparition.
+    await page.waitForFunction(() => document.querySelectorAll('#rp9-objets-site [data-objet]').length > 0, null, { timeout: 10_000 }).catch(() => {})
+    const lignes = await page.evaluate(() => [...document.querySelectorAll('#rp9-objets-site [data-objet]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()))
+    if (!lignes.length) return { verdict: 'NON_PROUVE', texte_lu: null, note: `aucune ligne [data-objet] sur le dossier ${OBSTACLES} : le produit masque le bloc tant qu'il n'y a pas d'obstacle` }
+    const bonnes = lignes.filter((l) => /^\S.* · .+ · hauteur .+ · .+ · .+$/.test(l))
+    return toutesVraies([bonnes.length === lignes.length], `${lignes.length} ligne(s) : ${lignes.join(' | ')}`)
+  })
+
   await ouvrir(`/calepinage/${CALEPINAGE}`)
 
   await preuve('ACAL1445', 'étape Toit 1440x900 clair : carte pente (pastille de fond, boussole) à côté de Main.dc.html', async () => {
     const carte = await lire(page.getByTestId('cal-toit-pente-carte'))
     return aJuger(carte, 'à juger par un relecteur sur la capture, à côté de docs/audits/l5-calepinage/maquettes-v2/Main.dc.html')
-  })
-
-  await preuve('ACAL1409', 'objets du site relus : une ligne « nom · dimensions · hauteur » par obstacle (lecture du dossier enregistré)', async () => {
-    const liste = await lire('#rp9-objets-site')
-    if (liste === null) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'liste #rp9-objets-site absente en Guidé (repère incertain : peut exiger Expert)' }
-    return juger(liste, /\S+\s*·\s*\S+.*·\s*\S+/)
   })
 
   // ACAL1435 — « ? » ouvre l'aide des raccourcis, Échap la ferme (Guidé puis Expert).
@@ -34,7 +52,7 @@ await rejeu('lotA-toit-1931-bureau', { taille: 'bureau' }, async ({ page, preuve
     await page.keyboard.press('?')
     const texte = await lire(page.getByTestId('cal-raccourcis-aide'), { delai: 4_000 })
     await page.keyboard.press('Escape')
-    const encoreLa = await page.getByTestId('cal-raccourcis-aide').isVisible().catch(() => false)
+    const encoreLa = !(await page.getByTestId('cal-raccourcis-aide').waitFor({ state: 'hidden', timeout: 3_000 }).then(() => true).catch(() => false))
     return toutesVraies([/Ctrl\s*\+?\s*D.*Dupliquer l.obstacle sélectionné/i.test(texte || ''), !encoreLa],
       texte === null ? null : `${mode} : ${texte}${encoreLa ? ' [aide encore visible après Échap]' : ' [fermée par Échap]'}`)
   }
@@ -46,11 +64,11 @@ await rejeu('lotA-toit-1931-bureau', { taille: 'bureau' }, async ({ page, preuve
     await poserMarque(page, '__marqueRejeuA')
     const avant = [await visible('Exporter la 3D (glTF)'), await visible('Vidéo 10 s')]
     await modeExpert().click()
-    await page.waitForTimeout(800)
+    await attendreMode(true)
     const expert = [await visible('Exporter la 3D (glTF)'), await visible('Vidéo 10 s')]
     const sansRecharge = await marquePresente(page, '__marqueRejeuA')
     await modeGuide().click()
-    await page.waitForTimeout(800)
+    await attendreMode(false)
     const retour = [await visible('Exporter la 3D (glTF)'), await visible('Vidéo 10 s')]
     const lu = `Guidé avant : glTF ${avant[0]}, vidéo ${avant[1]} ; Expert : glTF ${expert[0]}, vidéo ${expert[1]} ; page non rechargée : ${sansRecharge} ; Guidé après : glTF ${retour[0]}, vidéo ${retour[1]}`
     return toutesVraies([!avant[0], !avant[1], expert[0], expert[1], sansRecharge, !retour[0], !retour[1]], lu)
@@ -61,44 +79,10 @@ await rejeu('lotA-toit-1931-bureau', { taille: 'bureau' }, async ({ page, preuve
 
   await preuve('ACAL1435', 'Expert : « ? » ouvre l\'aide, « Ctrl + D Dupliquer l\'obstacle sélectionné », Échap ferme', () => aideRaccourcis('Expert'))
 
-  await preuve('ACAL1405', 'date de photo 2026-06-21, source « page du fournisseur », hauteur 6 m « mesurée au télémètre » relues', async () => {
-    const date = await valeurChamp(page, '#rp9-image-date')
-    const source = await valeurChamp(page, '#rp9-image-date-source')
-    const hauteur = await lire(page.getByText(/Hauteur saisie\s*:/).first())
-    const lu = `date « ${date} » ; source « ${source} » ; ${hauteur}`
-    return toutesVraies([date === '2026-06-21', /fournisseur/i.test(source || ''), /6,0 m \(mesurée au télémètre\)/.test(hauteur || '')],
-      date === null ? null : lu)
-  })
-
-  await preuve('ACAL1421', 'ligne « Image : fournisseur, résolution » sous la barre d\'adresse (Expert)', async () => {
-    const ligne = await lire('#rp9-image-source')
-    return juger(ligne, /Image\s*:/)
-  })
-
   await preuve('ACAL1443', 'champs « Date de la photo » : bordure, fond, 44 px de haut', async () => {
     const s = await styleCalcule(page, '#rp9-image-date')
     if (!s) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'champ #rp9-image-date absent' }
     return toutesVraies([parseFloat(s.bordure) >= 1, s.fond !== 'rgba(0, 0, 0, 0)', s.hauteur >= 44], s.texte)
-  })
-
-  await preuve('ACAL1442', 'deux pans Expert 1440x900 : boutons >= 44 px, sans chevauchement dans #rp9-areas-window', async () => {
-    const fenetre = page.locator('#rp9-areas-window')
-    if (!(await fenetre.isVisible().catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'fenêtre des pans #rp9-areas-window non visible' }
-    const mesure = await fenetre.evaluate((racine) => {
-      const cibles = [...racine.querySelectorAll('button, input, select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
-      const boites = cibles.map((e) => e.getBoundingClientRect())
-      let chevauche = 0
-      for (let i = 0; i < boites.length; i += 1) for (let j = i + 1; j < boites.length; j += 1) {
-        const a = boites[i], b = boites[j]
-        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1 && !cibles[i].contains(cibles[j]) && !cibles[j].contains(cibles[i])) chevauche += 1
-      }
-      const petites = boites.filter((r) => r.height < 44).length
-      return { n: cibles.length, chevauche, petites, hauteurMini: Math.round(Math.min(...boites.map((r) => r.height))) }
-    })
-    const pans = (await page.locator('#rp9-areas-window').innerText()).match(/Pan\s*\d|Zone\s*\d/gi) || []
-    const lu = `${mesure.n} contrôles ; ${mesure.chevauche} chevauchements ; ${mesure.petites} sous 44 px (mini ${mesure.hauteurMini} px) ; ${pans.length} libellés de pan`
-    const r = toutesVraies([mesure.chevauche === 0, mesure.petites === 0, pans.length >= 2], lu)
-    return { ...r, note: 'étiquettes au-dessus des champs et 4 boutons d\'enveloppe sur deux lignes : à juger sur la capture ; 1931 doit porter deux pans' }
   })
 
   await preuve('ACAL1436', 'champ « Heure solaire de l\'image » : « 10,5 » + Tab donne « 10 h 30 » ; « abc » refusé', async () => {
@@ -106,12 +90,62 @@ await rejeu('lotA-toit-1931-bureau', { taille: 'bureau' }, async ({ page, preuve
     if (!(await champ.isVisible().catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'champ #rp9-shade-hour non visible (repère incertain : onglet Ombrage ?)' }
     await champ.fill('10,5')
     await page.keyboard.press('Tab')
+    await page.waitForFunction(() => /10\s*h\s*30/.test(document.querySelector('#rp9-shade-hour-value')?.textContent || ''), null, { timeout: 3_000 }).catch(() => {})
     const bon = await lire('#rp9-shade-hour-value', { delai: 3_000 })
     await champ.fill('abc')
     await page.keyboard.press('Tab')
+    await page.waitForFunction(() => /illisible/i.test(document.querySelector('#rp9-shade-hour-value')?.textContent || ''), null, { timeout: 3_000 }).catch(() => {})
     const mauvais = await lire('#rp9-shade-hour-value', { delai: 3_000 })
     await champ.fill('')
     return toutesVraies([/10\s*h\s*30/.test(bon || ''), /illisible/i.test(mauvais || '')], `« 10,5 » : ${bon} ; « abc » : ${mauvais}`)
+  })
+
+  await preuve('ACAL1442', 'deux pans Expert 1440x900 : boutons >= 44 px, sans chevauchement dans #rp9-areas-window', async () => {
+    if (!DEUX_PANS) return absent('toit_4_pans')
+    await ouvrir(`/calepinage/${DEUX_PANS}?mode=expert`)
+    const fenetre = page.locator('#rp9-areas-window')
+    if (!(await fenetre.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'fenêtre des pans #rp9-areas-window non visible' }
+    // « boutons >= 44 px » : boutons, listes et champs de saisie. Une case ou une pastille radio se touche par son <label> :
+    // on mesure alors le label qui l'enveloppe (zone réellement cliquable).
+    const mesure = await fenetre.evaluate((racine) => {
+      const nom = (e) => (e.id ? `#${e.id}` : e.getAttribute('data-area-lock') ? `[verrou ${e.getAttribute('data-area-lock')}]` : (e.getAttribute('aria-label') || e.textContent || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 28))
+      const tous = [...racine.querySelectorAll('button, select, input:not([type=hidden])')]
+      const cibles = tous.map((e) => {
+        const caseOuRadio = e.matches('input[type=checkbox], input[type=radio]')
+        const zone = caseOuRadio ? (e.closest('label') || e) : e
+        const r = zone.getBoundingClientRect()
+        return { e, zone, r, nom: nom(e) }
+      }).filter((c) => c.r.width > 0 && c.r.height > 0)
+      let chevauche = 0
+      for (let i = 0; i < cibles.length; i += 1) for (let j = i + 1; j < cibles.length; j += 1) {
+        const a = cibles[i].r, b = cibles[j].r
+        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+          && !cibles[i].zone.contains(cibles[j].zone) && !cibles[j].zone.contains(cibles[i].zone)) chevauche += 1
+      }
+      const petites = cibles.filter((c) => c.r.height < 44).map((c) => `${c.nom} ${Math.round(c.r.width)}x${Math.round(c.r.height)}`)
+      return { n: cibles.length, chevauche, petites, hauteurMini: Math.round(Math.min(...cibles.map((c) => c.r.height))) }
+    })
+    const verrous = await page.locator('[data-area-lock]').count()
+    const libelles = ((await fenetre.innerText()).match(/Pan\s*\d|Zone\s*\d/gi) || []).length
+    const pans = Math.max(verrous, libelles)
+    const lu = `${mesure.n} contrôles ; ${mesure.chevauche} chevauchements ; ${mesure.petites.length} sous 44 px (mini ${mesure.hauteurMini} px)${mesure.petites.length ? ` : ${mesure.petites.slice(0, 8).join(', ')}` : ''} ; ${pans} pan(s) (${verrous} cadenas, ${libelles} libellés)`
+    const r = toutesVraies([mesure.chevauche === 0, mesure.petites.length === 0, pans >= 2], lu)
+    return { ...r, note: 'un FAIL ici est un écart du produit tant que les contrôles listés sont de vrais boutons/champs ; étiquettes au-dessus des champs et 4 boutons d\'enveloppe sur deux lignes : à juger sur la capture' }
+  })
+
+  await preuve('ACAL1405', 'date de photo 2026-06-21, source « page du fournisseur », hauteur 6 m « mesurée au télémètre » relues', async () => {
+    if (!PHOTO) return absent('photo_datee')
+    await ouvrir(`/calepinage/${PHOTO}?mode=expert`)
+    // les deux champs sont remplis après le chargement du dossier : on attend la date, pas un délai.
+    await page.waitForFunction(() => !!document.querySelector('#rp9-image-date')?.value, null, { timeout: 10_000 }).catch(() => {})
+    const date = await valeurChamp(page, '#rp9-image-date')
+    const source = await valeurChamp(page, '#rp9-image-date-source')
+    // « Hauteur saisie : 6,0 m (mesurée au télémètre). » = batiment.ts::hauteurExtrusion, écrite dans #rp9-shade-height-note.
+    const hauteur = (await lire(page.getByText(/Hauteur saisie\s*:/).first(), { delai: 4_000 }))
+      ?? (await page.evaluate(() => document.querySelector('#rp9-shade-height-note')?.textContent?.replace(/\s+/g, ' ').trim() ?? null))
+    const lu = `date « ${date} » ; source « ${source} » ; ${hauteur}`
+    return toutesVraies([date === '2026-06-21', /fournisseur/i.test(source || ''), /6,0 m \(mesurée au télémètre\)/.test(hauteur || '')],
+      date === null ? null : lu)
   })
 
   await ouvrir(`/calepinage/${CALEPINAGE}?mode=expert&onglet=plan`)
@@ -133,29 +167,25 @@ await rejeu('lotA-toit-1931-bureau', { taille: 'bureau' }, async ({ page, preuve
   })
 
   await preuve('ACAL1447', 'hauteur du bâtiment « 6 m (mesurée au télémètre) », jamais « supposée » quand elle est saisie', async () => {
+    if (!PHOTO) return absent('photo_datee')
+    await ouvrir(`/calepinage/${PHOTO}?mode=expert&onglet=course-soleil`)
     const h = await lire(page.getByTestId('cal-course-soleil-hauteur-toit'))
-    return toutesVraies([/6\s*m/.test(h || ''), /mesurée au télémètre/.test(h || ''), !/supposée/.test(h || '')], h)
-  })
-
-  await ouvrir(`/calepinage/${CALEPINAGE}?mode=expert&onglet=detection-toit`)
-  await preuve('ACAL1446', 'onglet Détection du toit : case d\'un obstacle proposé, zone cliquable >= 44 x 44 (détection simulée par le relecteur)', async () => {
-    const case_ = page.getByTestId('cal-detection-obstacle').first()
-    if (!(await case_.isVisible().catch(() => false))) {
-      const msg = await lire(page.getByTestId('cal-detection-panneau'))
-      return { verdict: 'NON_PROUVE', texte_lu: msg, note: 'aucune proposition d\'obstacle à l\'écran : la détection doit être simulée par le relecteur (pas de clé IA sur la pile)' }
-    }
-    const m = await case_.evaluate((el) => { const c = el.closest('label') || el; const r = c.getBoundingClientRect(); return { l: Math.round(r.width), h: Math.round(r.height) } })
-    return toutesVraies([m.l >= 44, m.h >= 44], `zone de la case : largeur ${m.l} px, hauteur ${m.h} px`)
+    return toutesVraies([/\b6\s*m/.test(h || ''), /mesurée au télémètre/.test(h || ''), !/supposée/.test(h || '')], h)
   })
 
   // ---------- 4. Thème sombre (état local du navigateur), puis remise en clair ----------
-  await ouvrir(`/calepinage/${CALEPINAGE}?mode=expert`)
-  const sombre = await poserTheme(page, 'dark')
-  await preuve('ACAL1442', 'deux pans Expert 1440x900 en thème sombre : étiquettes et boutons lisibles', async () =>
-    aJuger(`thème sombre actif : ${sombre} ; ${(await lire('#rp9-areas-window')) || 'fenêtre des pans non lue'}`))
+  if (DEUX_PANS) {
+    await ouvrir(`/calepinage/${DEUX_PANS}?mode=expert`)
+    const sombre = await poserTheme(page, 'dark')
+    await preuve('ACAL1442', 'deux pans Expert 1440x900 en thème sombre : étiquettes et boutons lisibles', async () =>
+      aJuger(`thème sombre actif : ${sombre} ; ${(await lire('#rp9-areas-window')) || 'fenêtre des pans non lue'}`))
+  } else {
+    await preuve('ACAL1442', 'deux pans Expert 1440x900 en thème sombre : étiquettes et boutons lisibles', async () => absent('toit_4_pans'))
+  }
   await ouvrir(`/calepinage/${CALEPINAGE}`)
+  const sombreToit = await poserTheme(page, 'dark')
   await preuve('ACAL1445', 'étape Toit 1440x900 sombre à côté de ToitSombre.dc.html', async () =>
-    aJuger(`thème sombre actif : ${await page.evaluate(() => document.documentElement.classList.contains('dark'))}`,
+    aJuger(`thème sombre actif : ${sombreToit}`,
       'à juger par un relecteur sur la capture, à côté de docs/audits/l5-calepinage/maquettes-v2/ToitSombre.dc.html'))
   await poserTheme(page, 'light')
   await capture('theme-remis-en-clair')
