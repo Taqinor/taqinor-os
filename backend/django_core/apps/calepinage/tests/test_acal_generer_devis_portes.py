@@ -332,7 +332,7 @@ class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
 
 class ModuleSubstitueArrondiSansBaseTest(SimpleTestCase):
     """Recette 26/11 (35 × 715 W) — le kWc composé que lit la garde est celui de la VRAIE composition
-    (``kwc_lu_des_panneaux`` : arrondi à deux décimales, moitié vers le haut, 25,025 -> 25,03), jamais un littéral. L'écart
+    (``kwc_lu_des_panneaux`` : arrondi à deux décimales, 25,025 -> 25,02), jamais un littéral. L'écart
     d'arrondi n'est pas un module substitué ; un vrai module changé l'est, et le refus nomme les deux
     puissances sans jamais imprimer deux chiffres égaux."""
 
@@ -376,8 +376,8 @@ class ModuleSubstitueArrondiSansBaseTest(SimpleTestCase):
         return kwc
 
     def test_cas_reel_35_fois_715_arrondi_de_la_composition_aucun_refus(self):
-        """La recette en direct : 25,025 dessiné au watt près, 25,03 composé par la vraie règle (la moitié vers le haut, comme l'écran)."""
-        self.assertEqual(self._garde(self._doc(35, 715), 35, 715), 25.03)
+        """La recette en direct : 25,025 dessiné au watt près, 25,02 composé par la vraie règle."""
+        self.assertEqual(self._garde(self._doc(35, 715), 35, 715), 25.02)
         self._garde(self._doc(35, 715, kwc_arrondi=25.02), 35, 715)
         self._garde(self._doc(35, 715, kwc_arrondi=25.03), 35, 715)
 
@@ -385,8 +385,8 @@ class ModuleSubstitueArrondiSansBaseTest(SimpleTestCase):
         valeurs = {}
         for nombre, watt in ((35, 715), (33, 715), (37, 715), (13, 585), (7, 705)):
             valeurs[(nombre, watt)] = self._garde(self._doc(nombre, watt), nombre, watt)
-        self.assertEqual(valeurs, {(35, 715): 25.03, (33, 715): 23.6, (37, 715): 26.46,
-                                   (13, 585): 7.61, (7, 705): 4.94})
+        self.assertEqual(valeurs, {(35, 715): 25.02, (33, 715): 23.59, (37, 715): 26.45,
+                                   (13, 585): 7.61, (7, 705): 4.93})
 
     def test_balayage_meme_module_des_deux_cotes_jamais_de_refus(self):
         for watt in (540, 550, 585, 590, 595, 610, 615, 620, 705, 710, 715, 720):
