@@ -225,7 +225,7 @@ function ecartsVisibilite(mesure, base) {
 // rangée »), or cette garde juge la visibilité des éléments de l'atelier, pas le geste de tracé.
 const CAL = `${API_DJANGO}/calepinage`
 const SCHEMA_LAYOUT = join(here, '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json')
-async function calepinageParApi(request, prefixe, { layout = false, cadre = false } = {}) {
+async function calepinageParApi(request, prefixe, { layout = false, cadre = false, sansSite = false } = {}) {
   const T = { timeout: 120_000 }
   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
     ...T,
@@ -249,6 +249,9 @@ async function calepinageParApi(request, prefixe, { layout = false, cadre = fals
       Object.assign(document, { exclusionZones: [], measurements: [] })
       delete document.underlay
     }
+    // Lot 48 — « Site non localisé » : personne n'a localisé le site (contrat roof_layout_v2 : `siteLocalise: null`), le lead n'a
+    // pas de coordonnées ; l'atelier pose alors son bandeau au-dessus de la carte (ToitureDesign.jsx, `pv-sans-gps`).
+    if (sansSite) document.siteLocalise = null
     await lireJson(await request.post(`${CAL}/calepinages/${cal.id}/layout/`, {
       ...T, headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: document },
     }), 'écriture du layout')
@@ -984,6 +987,90 @@ test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 
     if (adresse.y < haut.y + haut.height) fautes.push(`la rangée d’adresse (y ${Math.round(adresse.y)}) recouvre le bandeau (bas ${Math.round(haut.y + haut.height)}) à ${taille.cle}`)
   }
   expect(fautes, 'rangée d’adresse, barre d’outils et bandeau du brouillon qui se recouvrent').toEqual([])
+})
+
+// Lot 48 — « Site non localisé » : le lead n'a pas de coordonnées et personne n'a localisé le site (bandeau `pv-sans-gps` au-dessus
+// de la carte, bande d'imagerie sous lui) ; à 390 × 664 il ne reste que ~128 px de carte. L'état est posé par l'API (lead sans
+// coordonnées, `siteLocalise: null`), jamais par un numéro de calepinage. Sans toit : 0 px² entre toutes les pièces posées sur la carte ;
+// avec un toit cadré : de même, et au moins la moitié du toit (grille 7 × 7) reste à découvert.
+test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390 × 500 — aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
+  test.setTimeout(900_000)
+  await carteRefusee(page.context())
+  await page.context().addInitScript(sondeCarte)
+  await amorcerSession(page)
+  const vide = await calepinageParApi(page.request, 'Lot48 SansSite')
+  const avecToit = await calepinageParApi(page.request, 'Lot48 SansSiteToit', { layout: true, cadre: true, sansSite: true })
+  const fautes = []
+  for (const [id, toit] of [[vide, false], [avecToit, true]]) {
+    for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '390x500', largeur: 390, hauteur: 500 }]) {
+      await ouvrirAtelier(page, id, taille)
+      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Site non localisé' }), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
+      await page.getByTestId('cal-etape-toit').click()
+      await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+      const nom = `Site non localisé${toit ? ' avec toit' : ''}`
+      const { fautes: f, mesures } = await piecesQuiSeRecouvrent(page)
+      if (mesures < 1) fautes.push(`${nom} à ${taille.cle} : aucune pièce mesurée, la garde n’a rien vérifié`)
+      fautes.push(...f.map((x) => `${nom} à ${taille.cle} : ${x}`))
+      if (toit) {
+        const part = await partDuToitVisible(page)
+        if (part.visibles * 2 < part.total) fautes.push(`${nom} à ${taille.cle} : ${part.visibles}/${part.total} points du toit visibles (moins de la moitié)`)
+      }
+    }
+  }
+  expect(fautes, 'pièces posées sur la carte qui se recouvrent sous « Site non localisé », ou toit à moitié caché').toEqual([])
+})
+
+// Lot 48 — « Brouillon d'un autre poste » AVEC un toit : à 390 × 664 il ne reste que ~40 px de carte (le bandeau de reprise, la barre
+// d'outils de 56 px) ; la moitié du toit ne peut pas rester à découvert dans 40 px, seule l'absence de recouvrement entre pièces est
+// tenue (0 px²), et la barre d'outils reste entière dans la fenêtre. Brouillon amorcé par l'API, comme le cas sans toit.
+test('Lot 48: bandeau « Brouillon d’un autre poste » avec un toit cadré, étape Toit à 390 × 664 — aucune pièce ne se recouvre', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await page.context().addInitScript(sondeCarte)
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Lot48 BrouillonToit', { layout: true, cadre: true })
+  await brouillonDunAutrePoste(page.request, id)
+  await ouvrirAtelier(page, id, { cle: '390x664', largeur: 390, hauteur: 664 })
+  await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau « Brouillon d’un autre poste » est posé').toBeVisible({ timeout: 60_000 })
+  await page.getByTestId('cal-etape-toit').click()
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  const { fautes, mesures } = await piecesQuiSeRecouvrent(page)
+  expect(mesures, 'au moins une pièce mesurée').toBeGreaterThanOrEqual(1)
+  expect(fautes, 'pièces posées sur la carte qui se recouvrent sous le bandeau du brouillon').toEqual([])
+})
+
+// ACAL2118 (rejeu 14) — la cible de 44 px de la poignée du tiroir captait des touchers jusqu'à 14 px AU-DESSUS du tiroir (sur la
+// carte). `elementFromPoint` au centre de la poignée : de 1 à 14 px au-dessus du bord haut du tiroir ce n'est PAS la poignée,
+// 10 px dessous c'est elle ; et la rangée suivante (« Voir les résultats ») reste atteignable sous la poignée.
+test('ACAL2118: poignée du tiroir à 390 × 664 — aucun toucher capté au-dessus du tiroir, la poignée répond à l’intérieur', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Lot48 Poignee', { layout: true, cadre: true })
+  await ouvrirAtelier(page, id, { cle: '390x664', largeur: 390, hauteur: 664 })
+  await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
+  const fautes = []
+  for (const etape of ['toit', 'panneaux']) {
+    await page.getByTestId(`cal-etape-${etape}`).click()
+    await expect(page.getByTestId(`cal-etape-${etape}`)).toHaveAttribute('aria-current', 'step')
+    const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+    await expect(poignee, `étape ${etape} : la poignée est posée`).toBeVisible()
+    const lues = await page.evaluate(() => {
+      const t = document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getBoundingClientRect()
+      const h = document.querySelector('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee').getBoundingClientRect()
+      const x = h.left + h.width / 2
+      const touche = (y) => {
+        const el = document.elementFromPoint(x, y)
+        return Boolean(el?.closest?.('.cal-tiroir-poignee'))
+      }
+      const dehors = []
+      for (let d = 1; d <= 14; d += 1) if (touche(t.top - d)) dehors.push(d)
+      return { haut: t.top, dehors, dedans: touche(t.top + 10) }
+    })
+    if (lues.dehors.length) fautes.push(`étape ${etape} : la poignée capte le toucher ${lues.dehors.join(', ')} px au-dessus du tiroir (haut ${Math.round(lues.haut)})`)
+    if (!lues.dedans) fautes.push(`étape ${etape} : la poignée ne capte plus le toucher 10 px sous le haut du tiroir`)
+  }
+  expect(fautes, 'cible de la poignée hors du tiroir, ou poignée muette dedans').toEqual([])
 })
 
 // Lot 48 / ACAL2121 — la cote d'un obstacle (étiquette « L × l m », dessinée par la scène 3D : aucun nœud du DOM) passait sous la
