@@ -166,7 +166,8 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
     if not chiffres or chiffres != nb:
         return lecture if chiffres else None
     with lecture_de_liste():
-        produits = resoudre_materiel(company, entree_stockee(calepinage) or {}, calepinage=calepinage)['produits']
+        materiel = resoudre_materiel(company, entree_stockee(calepinage) or {}, calepinage=calepinage)
+        produits = materiel.get('produits') or {}
         electrique = (selectors.resultat_servi(calepinage) or {}).get('electrique') or {}
     verdicts = [v for v in electrique.get('verdicts') or () if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
     nb_chaines, longueur, raccordes = _chaines_de_la_pose(electrique)
