@@ -83,6 +83,38 @@ class RefusClairsTests(unittest.TestCase):
         self.assertEqual(dettes, {"services/declaration.py::service::La_pointe_est_à_saisir_(409)."})
         self.assertEqual(lus, {"service": 2})
 
+    def test_un_refus_qui_insere_tel_quel_le_texte_d_une_bibliotheque_echoue(self):
+        # D-ACAL-228 : « 'devine' is not one of [...] » ne sort jamais à l'écran. Le `.message` d'une erreur jsonschema
+        # et le `str(exc)` d'une exception tierce (ou builtin) inséré dans un refus font échouer la garde.
+        root = _repo({
+            "services/io.py": ("def f(doc):\n    try:\n        jsonschema.validate(doc, S)\n"
+                               "    except jsonschema.exceptions.ValidationError as erreur:\n"
+                               "        raise ImportRefuse(f'Document refusé : {erreur.message}.') from erreur\n"),
+            "services/lecture.py": ("def g(t):\n    try:\n        return json.loads(t)\n"
+                                    "    except json.JSONDecodeError as exc:\n"
+                                    "        raise ImportRefuse('Fichier illisible : ' + str(exc))\n"),
+        })
+        dettes, _n, _lus = guard.analyser(root)
+        self.assertEqual(dettes, {
+            "services/io.py::service::insere_tel_quel:erreur.message",
+            "services/lecture.py::service::insere_tel_quel:exc",
+        })
+        erreurs = guard.verifier(dettes, set())
+        self.assertTrue(any("services/io.py" in e and "erreur.message" in e and "bibliothèque" in e
+                            for e in erreurs), erreurs)
+
+    def test_une_exception_de_l_app_ou_une_phrase_traduite_ne_sont_pas_des_insertions_brutes(self):
+        root = _repo({
+            "services/pertes.py": "class PertesInvalides(ValueError):\n    pass\n",
+            "services/projet.py": ("def f(x):\n    try:\n        valider(x)\n"
+                                   "    except PertesInvalides as refus:\n"
+                                   "        raise ImportRefuse('Projet refusé : %s' % refus) from refus\n"
+                                   "    except jsonschema.exceptions.ValidationError as erreur:\n"
+                                   "        raise ImportRefuse(f'Document refusé : {phrase(erreur)}.') from erreur\n"),
+        })
+        dettes, _n, _lus = guard.analyser(root)
+        self.assertEqual(dettes, set())
+
     def test_le_passif_gele_passe_et_une_cle_morte_echoue(self):
         cle = "services/plages.py::service::Plage_refusée_(E_PLAGE)."
         self.assertEqual(guard.verifier({cle}, {cle}), [])
