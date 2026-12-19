@@ -238,6 +238,7 @@ describe('CAL101 — le panneau de l’atelier le monte', () => {
       },
     }))
     vi.doMock('../commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true })) // hors Provider (ACAL893)
+    vi.doMock('../../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => true })) // hors Provider (ACAL2107)
     vi.doMock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
     const { MemoryRouter } = await import('react-router-dom')
     const { default: AtelierPanneaux } = await import('../AtelierPanneaux')
