@@ -19,7 +19,7 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     api.getSuiviClient = vi.fn(() => Promise.resolve(suivi))
     render(<ApercuClient id={101} ouvert onFermer={() => {}} />)
     const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
-    expect(await within(boite).findByText('Bonjour Bennani')).toBeInTheDocument()
+    expect(await within(boite).findByText('Bonjour, Bennani')).toBeInTheDocument()
     expect(api.getSuiviClient).toHaveBeenCalledWith(101)
     expect(within(boite).getByText('Votre pose est prévue mercredi 23 décembre.')).toBeInTheDocument()
     expect(within(boite).getByText(/^L'équipe de Hamza arrive entre 8\sh et 9\sh\.$/)).toBeInTheDocument()
