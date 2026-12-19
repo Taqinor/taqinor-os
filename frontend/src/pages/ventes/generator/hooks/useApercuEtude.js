@@ -266,10 +266,13 @@ export function useApercuEtude(ctx) {
   // E7d (CI e2e figures-parite) — les deux options montrées, la conception n'en sert
   // qu'une (nombre de panneaux imposé : le moteur chiffre une option) : l'option avec
   // batterie n'est pas chiffrée — l'écran le DIT, jamais les chiffres de l'option sans.
-  const apercuAvecAbsent = chiffres && showSans && showAvec && !valeursServies.avec
-    ? 'Option avec batterie non chiffrée pour ce nombre de panneaux : le moteur chiffre une seule option '
+  // ACAL1204 — l'option avec sans aucune ligne panneau : « à chiffrer », jamais « enregistrez ».
+  const panneauxSans = comptePanneauxOption(lines, 'sans', produits)
+  const panneauxAvec = comptePanneauxOption(lines, 'avec', produits)
+  const apercuAvecAbsent = !(chiffres && showSans && showAvec && !valeursServies.avec) ? null
+    : !(panneauxAvec > 0) ? 'à chiffrer : ajoutez les panneaux'
+    : 'Option avec batterie non chiffrée pour ce nombre de panneaux : le moteur chiffre une seule option '
       + 'quand le nombre de panneaux est imposé. Enregistrez le devis pour recalculer les deux options.'
-    : null
   const apercuEcoAvec = batterieInvendableServeur || apercuAvecAbsent ? null : (chiffres?.ecoAvec ?? null)
   // AGEN11 — le payback SERVI par option (celui du PDF, sur le devis de
   // référence de la conception rangée) ; absent ⇒ « N/A », jamais recalculé.
@@ -278,8 +281,6 @@ export function useApercuEtude(ctx) {
   // Au dixième, virgule française (règle unique de l'aperçu, `ApercuSimulation.ansFr`).
   // ACAL1204 — aucune ligne panneau (quantité > 0) dans l'option : jamais de retour
   // chiffré sur les lignes par défaut (onduleur seul) ; « à chiffrer ».
-  const panneauxSans = comptePanneauxOption(lines, 'sans', produits)
-  const panneauxAvec = comptePanneauxOption(lines, 'avec', produits)
   const chiffre = (total, v, panneaux) => (surApercu && panneaux > 0 && Number(total) > 0 && v != null
     ? formatNumber(v, { decimals: 1 }) : null)
   const apercuPaybackSans = chiffre(totals?.totalSans, chiffres?.paybackSans, panneauxSans)
