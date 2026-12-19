@@ -43,7 +43,8 @@ function repartirRail(config, role, permissions) {
   // commercial ou un technicien même si l'entrée de menu restreint son palier.
   const vues = VUES_RAIL.filter((vue) => {
     const route = routes.find((r) => r.path === vue.to)
-    if (!route) return false
+    // Sans route déclarée (config partielle) : la garde de l'entrée de menu, comme avant.
+    if (!route) return menu.some((it) => it.to === vue.to)
     return !route.roles || estAutoriseEntree(route, role, permissions)
   })
   const plus = menu.filter((it) => !vues.some((vue) => vue.to === it.to))
