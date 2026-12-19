@@ -123,3 +123,23 @@ test('D-ACAL-130 — structure de pompage chiffrée jamais structure résidentie
   assert.deepEqual(lignesParDefautDuMarche([...CATALOGUE, pompage], 'agricole'),
     lignesParDefautDuMarche(CATALOGUE, 'agricole'))
 })
+
+
+// ACAL1263 — « en Résidentiel le modèle d'aujourd'hui reste, à l'octet » : la table de départ d'un marché non agricole est
+// EXACTEMENT celle de `defaultProductLines` (mêmes lignes, mêmes clés, mêmes nombres, onduleur / batterie / Smart Meter
+// compris), pour chaque appel que fait l'écran : sans marché, « residentiel », avec ordre des lignes et TVA société.
+test('ACAL1263 — résidentiel : les lignes de départ sont, à l’octet, celles d’avant le marché (onduleur, batterie, Smart Meter gardés)', () => {
+  const sansOnduleur = (ls) => ls.filter((l) => !/onduleur|batterie|smart meter/i.test(l.designation))
+  const avant = defaultProductLines(CATALOGUE)
+  assert.ok(avant.length > sansOnduleur(avant).length, 'le modèle résidentiel porte bien onduleur / batterie / Smart Meter')
+  for (const mode of [undefined, '', 'residentiel']) {
+    assert.equal(JSON.stringify(lignesParDefautDuMarche(CATALOGUE, mode)), JSON.stringify(avant), `marché ${mode}`)
+  }
+  for (const tva of [undefined, 14]) {
+    assert.equal(JSON.stringify(lignesParDefautDuMarche(CATALOGUE, 'residentiel', undefined, tva)),
+      JSON.stringify(defaultProductLines(CATALOGUE, undefined, tva)), `TVA société ${tva}`)
+  }
+  // …et l'agricole, lui, n'en porte aucune (la clause de la ligne, côté table).
+  assert.equal(sansOnduleur(lignesParDefautDuMarche(CATALOGUE, 'agricole')).length,
+    lignesParDefautDuMarche(CATALOGUE, 'agricole').length)
+})
