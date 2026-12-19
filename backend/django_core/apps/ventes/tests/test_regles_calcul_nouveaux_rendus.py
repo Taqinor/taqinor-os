@@ -306,8 +306,7 @@ class ReglesCalculTests(SimpleTestCase):
             champs = {'regles_calcul': 14, 'statut': 'accepte', 'date_envoi': date_envoi,
                       'date_creation': envoi_avant, 'mode_installation': 'residentiel'}
             if signe_le != 'aucune':
-                champs.update(signature=SimpleNamespace(signed_at=signe_le),  # signer accepte le devis
-                              date_acceptation=signe_le.date() if signe_le else None)
+                champs.update(signature=SimpleNamespace(signed_at=signe_le), date_acceptation=signe_le)
             return SimpleNamespace(**champs)
         predicats = (phrases_pdf_2611_ouvertes, classe_par_role_ouverte, toit_plat_ouvert,
                      visite_avant_signature_ouverte)
