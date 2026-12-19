@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 700dfd74549271240c6b683d552f10b1d48d591252b7f6b4b9c0dc9db145f649
+Structure fingerprint: 1a0ae4ed11105d0309ee1f03fe1b7b7446d0f36b46b8c0a81876960c12567bb3
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -456,6 +456,11 @@ commercial section above). Both JWT-protected, both no-op without their key.
 
 - Règle : `docs/claude-memory/directeur-peut-tout.md` — un gel par statut reste la règle de l'équipe, le Directeur le passe outre (409 marqué `passe_outre: "directeur"` + `passe_outre_effet`, rejoué avec l'en-tête `X-Taqinor-Passe-Outre: directeur`, ligne « Passe-outre du directeur : … » au journal d'activité). Seule source serveur : `core/passe_outre.py` (`est_directeur`, `accorde`, `franchir`, `refus`, `marquer`, `tracer`). Écran : `frontend/src/lib/passeOutre.js`, intercepteur de `frontend/src/api/axios.js`, dialogue commun de `providers/ConfirmProvider.jsx`, `useEstDirecteur()` (`hooks/useHasPermission.js`). Gardes ouvertes : dossier contractuel (`apps/documents/contrats/services.py` : acte émis modifié puis réémis, acte signé rouvert avec sa version signée gardée dans `preuve['versions_signees']` ; `apps/installations/services_garantie.py`), factures (`apps/facturation/suppression.py` : suppression à tout statut avec ce qui en dépend ; `views/facture_cycle.py::remettre_brouillon` + `apps/facturation/reemission.py`), devis et bons de commande (`apps/ventes/domain/modifiabilite.py`, section passe-outre : édition sur place d'un devis accepté, refusé ou expiré, suppression quand rien n'en dépend ; `views/bon_commande.py`), chantiers (`apps/installations/suppression_chantier.py`, `serializers_gel_cloture.py`).
 - Vague 2 (03/12/2026), même mécanisme : devis accepté, refusé ou expiré (resynchronisation depuis le calepinage, taille d'offre, échéancier d'un refusé ou expiré : `apps/ventes/domain/modifiabilite.py`, `apps/calepinage/services/verrou.py`) ; ticket SAV (`apps/sav/suppression_ticket.py` : DELETE `sav/tickets/{id}/` pour le seul Directeur, 405 inchangé pour l'équipe) ; lead signé archivé (`apps/crm/fiche_bulk.py`) ; client supprimé avec ses devis dont rien ne dépend (`apps/crm/suppression_client.py` → `apps/ventes/domain/suppression_client.py`) ; paiement seul et avoir seul (`apps/facturation/suppression.py`, fin de module ; DELETE pour le seul Directeur) ; bon de commande livré (`apps/ventes/views/bon_commande.py`) ; fiche de recette sous PV signé (`apps/installations/views/commissioning.py`). Restent refusés à tous : sortie de « Signé » d'un lead dont la vente a une suite réelle, fiche produit qui a des mouvements (journal de stock), devis signé électroniquement par le client.
+
+### installations — Chantiers L5, coque et fiche (12/2026)
+
+- Front : coque du module sous `frontend/src/features/installations/coque/` (`CoqueChantiers`, `RailChantiers`, `Carte`, `BandeauChantier`, `FriseEtapes`, `ProchaineAction`) et fiche sous `frontend/src/features/installations/fiche/` (`FicheChantier`, `FilChantier`, `PretAPoser`, `ArgentChantier`, `ClientChantier`), montées par `pages/installations/InstallationDetail.jsx` ; jetons `--ch-*` dans `frontend/src/styles/chantiers/60-jetons-v2.css`.
+- Serveur : les réponses neuves (fil, argent, prêt à poser, ma tournée enrichie) ont leurs exemples sous `apps/installations/contract_samples/` ; les mocks de test les importent via `reponseContrat('installations', ...)`.
 
 ## 5. Frontend
 
