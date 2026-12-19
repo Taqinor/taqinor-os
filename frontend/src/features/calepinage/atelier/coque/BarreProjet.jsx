@@ -75,11 +75,15 @@ export default function BarreProjet({
     return () => clearTimeout(minuterie)
   }, [clicEnAttente])
   const occupe = gesteParti || clicEnAttente
+  // ACAL2078 — le libellé du bouton AU REPOS fait foi pour tout le geste : après le 201 le devis est lié, `libelleDevis` passe à
+  // « Resynchroniser » alors que le geste lancé était une génération (le bas dit encore « Génération du devis… »).
+  const [libelleAuRepos, setLibelleAuRepos] = useState(libelleDevis)
+  if (!occupe && libelleAuRepos !== libelleDevis) setLibelleAuRepos(libelleDevis)
   const cliquer = () => { if (occupe) return; setClicEnAttente(true); marquerClicDevisHaut(); onDevis() }
   // R41-13 — le MÊME libellé que le bouton du bas pour le même état (`libelleDevisOccupe`, partagé).
   // Le clic du haut précède la publication du bas : la première phase du geste est l'enregistrement.
   const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
-    { attente: attenteSimulation, resynchro: libelleDevis === 'Resynchroniser le devis' })
+    { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
   return (
     <header className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}>
