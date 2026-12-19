@@ -405,7 +405,7 @@ function DevisFicheNonLue({ actionEtape = false, fleche = actionEtape }) {
    puisse déclarer après `generer` la relance de son instance (aucun crochet sous un retour anticipé). */
 function BoutonDevisCalepinage(props) {
   const { detail = null, lectureSeule = false, revisionPossible = false } = props
-  if (!detail && !lectureSeule) return <DevisFicheNonLue actionEtape={props.actionEtape} fleche={props.fleche} />
+  if (!detail && !lectureSeule && props.calepinageId) return <DevisFicheNonLue actionEtape={props.actionEtape} fleche={props.fleche} />
   if (!detail || (lectureSeule && !(revisionPossible && detail?.devis?.id))) return null
   return <BoutonDevisCalepinageRendu {...props} />
 }
