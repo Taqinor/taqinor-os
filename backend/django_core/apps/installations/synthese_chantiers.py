@@ -203,7 +203,6 @@ def _libelle_jour(jour):
 def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     """Réponse de ``chantiers/aujourdhui/`` (contrat ``chantiers_aujourdhui.json``)."""
     from .selectors import scoper_interventions
-    from core.scoping import visible_user_ids
     jour = aujourd_hui or aujourd_hui_local()
     donnees = synthese(queryset, user, company, jour)
     actifs, materiel = donnees['_actifs'], donnees['_materiel']
@@ -217,7 +216,23 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     interventions = list(interventions)
     du_jour = [i for i in interventions if i.date_prevue == jour]
 
-    # Équipes sorties
+    detail = _equipes_sorties(interventions, du_jour, company, user)
+    sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
+    a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour)
+    terrain, sur_le_terrain_ids = _sur_le_terrain(du_jour, jour)
+    jours = _sept_jours(interventions, sur_le_terrain_ids)
+    return {
+        'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
+        'synthese': _public(donnees),
+        'equipes_sorties': {'sorties': sorties, 'total': len(detail), 'detail': detail},
+        'a_regler': a_regler, 'sur_le_terrain': terrain,
+        'meteo_a_risque': [], 'jours': jours,
+    }
+
+
+def _equipes_sorties(interventions, du_jour, company, user):
+    """Détail des équipes (et techniciens seuls) du jour avec leur statut."""
+    from core.scoping import visible_user_ids
     statut_equipe, seuls = {}, {}
     for i in du_jour:
         st = _statut_terrain(i)
@@ -243,9 +258,11 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         detail.append({'equipe_id': None, 'technicien_id': tech_id, 'nom': nom,
                        'initiale': initiale_equipe(nom), 'statut': st,
                        'motif': None, 'jusquau': None})
-    sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
+    return detail
 
-    # À régler : retard, manque, réception (client sans nouvelle : aucune source)
+
+def _a_regler(donnees, actifs, materiel, peut_commander, jour):
+    """Retards, manques de matériel et réceptions à fixer."""
     a_regler = []
     par_pk = {c.pk: c for c in actifs}
     for r in donnees['retards']:
@@ -273,8 +290,11 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
                 'genre': 'reception', 'installation_id': c.pk, 'reference': c.reference,
                 'titre': _titre(c), 'detail': f'Installé{depuis}, réception pas encore faite.',
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
+    return a_regler
 
-    # Sur le terrain
+
+def _sur_le_terrain(du_jour, jour):
+    """Lignes « sur le terrain » du jour et ids des interventions concernées."""
     terrain, sur_le_terrain_ids = [], set()
     for i in du_jour:
         statut = _statut_terrain(i)
@@ -296,8 +316,11 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
                        if i.arrivee_site_le and statut == 'sur_site' else None),
             'arrivee_prevue': None, 'client_prevenu_a': None, 'a_faire': None,
             'checklist': None, 'photos': None, 'series': None})
+    return terrain, sur_le_terrain_ids
 
-    # Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7.
+
+def _sept_jours(interventions, sur_le_terrain_ids):
+    """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7."""
     lignes_par_jour = {}
     for i in interventions:
         if i.pk not in sur_le_terrain_ids:
@@ -314,13 +337,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
             'equipe': i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien),
             'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose' and pris.get(i.equipe_ref_id, 0) > 1),
         } for i in lignes_par_jour[d]]})
-    return {
-        'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
-        'synthese': _public(donnees),
-        'equipes_sorties': {'sorties': sorties, 'total': len(detail), 'detail': detail},
-        'a_regler': a_regler, 'sur_le_terrain': terrain,
-        'meteo_a_risque': [], 'jours': jours,
-    }
+    return jours
 
 
 _TERMINEES = ('terminee', 'validee')
