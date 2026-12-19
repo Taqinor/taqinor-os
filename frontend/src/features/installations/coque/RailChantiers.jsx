@@ -16,7 +16,7 @@ const Picto = ({ children }) => (
 )
 
 // Aujourd'hui : visible seulement quand son écran est routé (ACHT1311).
-// Matériel : l'approvisionnement tient lieu de vue tant que ACHT1321 n'est pas livré.
+// Matériel : la vue de tous les chantiers (ACHT1321) ; l'approvisionnement reste dans « Plus ».
 const VUES_RAIL = [
   { cle: 'aujourdhui', libelle: "Aujourd'hui", to: '/chantiers/aujourdhui',
     picto: <Picto><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></Picto> },
@@ -24,7 +24,7 @@ const VUES_RAIL = [
     picto: <Picto><rect x="3.5" y="4.5" width="5" height="15" rx="1.5" /><rect x="10" y="4.5" width="5" height="10" rx="1.5" /><rect x="16.5" y="4.5" width="4" height="7" rx="1.5" /></Picto> },
   { cle: 'planning', libelle: 'Planning', to: '/planification',
     picto: <Picto><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></Picto> },
-  { cle: 'materiel', libelle: 'Matériel', to: '/chantiers/approvisionnement',
+  { cle: 'materiel', libelle: 'Matériel', to: '/chantiers/materiel',
     picto: <Picto><path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z" /><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9" /></Picto> },
   { cle: 'parc', libelle: 'Parc posé', to: '/parc',
     picto: <Picto><path d="M3 11.5L12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M9 14h6" /></Picto> },

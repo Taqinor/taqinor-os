@@ -827,6 +827,10 @@ const installationsApi = {
       { params: date ? { date } : {} }),
   getPresenceIntervention: (id) =>
     api.get(`/installations/interventions/${id}/presence/`),
+
+  // ACHT1321 — vue « Matériel » de tous les chantiers (lecture seule, aucun
+  // prix). Contrat : contract_samples/chantiers_materiel.json.
+  getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
 }
 
 export default installationsApi

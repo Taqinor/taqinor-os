@@ -57,6 +57,13 @@ const CleaningsPage = lazy(() => import('../../pages/monitoring/CleaningsPage').
 const OmReportPage = lazy(() => import('../../pages/monitoring/OmReportPage').then(enCoque))
 const ClientPortalPage = lazy(() => import('../../pages/monitoring/ClientPortalPage').then(enCoque))
 const OutillagePage = lazy(() => import('../../pages/outillage/OutillagePage').then(enCoque))
+// ACHT1321 — vue « Matériel » : l'écran lit sa réponse et rend lui-même la coque
+// (`Coque`, stable) pour que le badge Matériel du rail lise la clé servie.
+function CoqueDuModule(props) { return <CoqueChantiers config={config} {...props} /> }
+const MaterielChantiers = lazy(() => import('./ecrans/MaterielChantiers').then((mod) => {
+  const Ecran = mod.default
+  return { default: function EcranCoqueLue(props) { return <Ecran {...props} Coque={CoqueDuModule} /> } }
+}))
 
 const config = {
   key: 'installations',
@@ -104,6 +111,7 @@ const config = {
       { to: '/atelier/kits',         label: 'Paramétrage des kits', icon: navIcon(Wrench), roles: ['responsable','admin'] },
       { to: '/production',           label: 'Production',       k: 'nav.production', icon: navIcon(BarChart3),   roles: ['normal','responsable','admin'] },
       { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  roles: ['normal','responsable','admin'] },
+      { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), roles: ['responsable','admin'] },
     ],
   },
   routes: [
@@ -127,6 +135,7 @@ const config = {
     { path: '/production/rapports', component: OmReportPage },
     { path: '/production/portail-client', component: ClientPortalPage },
     { path: '/outillage', component: OutillagePage },
+    { path: '/chantiers/materiel', component: MaterielChantiers, roles: ['responsable', 'admin'] },
   ],
 }
 
