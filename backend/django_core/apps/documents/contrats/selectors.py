@@ -40,8 +40,11 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
     """Les gestes possibles : état de l'acte ET droits de l'utilisateur —
     l'écran ne propose jamais un geste que le serveur refusera."""
     droits = droits or DROITS_COMPLETS
+    # Rejeu direct 4 R2 : aucun geste annoncé sur un acte que
+    # l'utilisateur ne peut pas lire (le serveur les refuse : 403).
     annule = (acte.chantier.annule or acte.statut == T.ANNULE
-              or not droits.get('ecrire'))
+              or not droits.get('ecrire')
+              or not lisible(acte, _voit_montants(droits)))
     jumelle = any(a.pk != acte.pk and a.type == T.LIVRAISON == acte.type
                   and a.statut in (T.EMIS, T.SIGNE) for a in actes_du_chantier)
     peut_emettre = False

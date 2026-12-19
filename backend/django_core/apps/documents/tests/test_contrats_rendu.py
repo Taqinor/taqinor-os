@@ -803,28 +803,58 @@ class MontantsDesActesParRoleTests(TestCase):
                         self.assertEqual(rep.data['detail'], self.MESSAGE)
                         self.assertNotIn(b'%PDF', rep.content)
 
-    def test_ecriture_inchangee_reponse_sans_contenu_ni_lien(self):
-        """Le technicien responsable garde son droit d'écriture (registre,
-        tâche ACHT1426) : un PATCH passe, mais sa réponse ne porte ni contenu
-        ni montant ; le lien remis au client (il ouvre l'acte) lui est
-        refusé en clair."""
+    def test_aucun_geste_sur_un_acte_illisible_403_meme_phrase(self):
+        """Rejeu direct 4 R2 — le technicien responsable garde son droit
+        d'écriture du registre (ACHT1426, non touché), mais aucun geste
+        n'est annoncé (tous les ``peut_*`` à false) ni accepté (403, phrase
+        de la lecture) sur un acte à montants qu'il ne lit pas : PATCH,
+        émettre, régénérer, rouvrir, signer, marquer signé, remettre au
+        client ; rien n'est écrit. Le Directeur garde tout."""
         from apps.documents.contrats import types as T
-        from apps.documents.tests.test_contrats_api import ACTE, figer
+        from apps.documents.tests.test_contrats_api import (
+            ACTE, DOSSIER, figer)
+        gestes = ('peut_modifier', 'peut_emettre', 'peut_signer',
+                  'peut_rouvrir', 'peut_envoyer')
+        r = self._api(self.tech_resp).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
+        r = self._api(self.directeur).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertTrue(any(a['peut_modifier'] for a in r.data['actes']))
         contrat = next(a for a in self._actes() if a.type == T.CONTRAT)
-        r = self._api(self.tech_resp).patch(
+        livraison = figer(next(a for a in self._actes()
+                               if a.type == T.LIVRAISON), T.EMIS)
+        version = livraison.version
+        a = self._api(self.tech_resp)
+        reponses = {
+            'patch': a.patch(ACTE.format(contrat.pk), {'surcharges': {
+                'conditions_particulieres': 'Accès nord.'}}, format='json'),
+            'emettre': a.post(ACTE.format(contrat.pk) + 'emettre/'),
+            'regenerer': a.post(ACTE.format(livraison.pk) + 'regenerer/'),
+            'rouvrir': a.post(ACTE.format(livraison.pk) + 'rouvrir/'),
+            'signer': a.post(ACTE.format(livraison.pk) + 'signer/', {},
+                             format='json'),
+            'marquer_signe': a.post(ACTE.format(livraison.pk)
+                                    + 'marquer-signe/', {'signataire_nom':
+                                                         'Omar Tazi'},
+                                    format='json'),
+            'whatsapp': a.post(ACTE.format(livraison.pk) + 'whatsapp/'),
+        }
+        for geste, rep in reponses.items():
+            with self.subTest(geste=geste):
+                self.assertEqual(rep.status_code, 403, rep.data)
+                self.assertEqual(rep.data['detail'], self.MESSAGE)
+        contrat.refresh_from_db()
+        livraison.refresh_from_db()
+        self.assertEqual(contrat.statut, T.BROUILLON)
+        self.assertFalse(contrat.surcharges)
+        self.assertEqual((livraison.statut, livraison.version),
+                         (T.EMIS, version))
+        self.assertFalse(livraison.signataire_nom)
+        r = self._api(self.directeur).patch(
             ACTE.format(contrat.pk),
             {'surcharges': {'conditions_particulieres': 'Accès nord.'}},
             format='json')
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertIsNone(r.data['contenu'])
-        self.assertFalse(r.data['lisible'])
-        self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
-        livraison = figer(next(a for a in self._actes()
-                               if a.type == T.LIVRAISON), T.EMIS)
-        r = self._api(self.tech_resp).post(ACTE.format(livraison.pk)
-                                           + 'whatsapp/')
-        self.assertEqual(r.status_code, 403)
-        self.assertEqual(r.data['detail'], self.MESSAGE)
         r = self._api(self.directeur).post(ACTE.format(livraison.pk)
                                            + 'whatsapp/')
         self.assertEqual(r.status_code, 200, r.data)
