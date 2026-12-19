@@ -1150,6 +1150,20 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(document.body.textContent).not.toMatch(/Batterie\.fenetres/)
   })
 
+  it('ACAL2062 — heures de charge « 8, 31 » : la raison servie est dite en mots, jamais la phrase générale', async () => {
+    // Message recopié de `services/validation_batterie.py` (refus de `batterie.heures_charge`).
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({ response: { status: 400, data: {
+      'batterie.heures_charge': '« heures_charge » doit être une liste d\'heures entières comprises entre 0 et 23.' } } })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    regler('acal167-heures_charge', '8, 31')
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+
+    const refus = await screen.findByTestId('acal167-erreur-heures_charge')
+    expect(refus).toHaveTextContent('Heures de charge : les heures de charge vont de 0 à 23, séparées par des virgules.')
+    expect(refus.textContent).not.toMatch(/refusé par le serveur|heures_charge/)
+  })
+
   it('ACAL1644 — refus de la forme réelle du serveur (chemin dans la phrase) : la 2e fenêtre de décharge est nommée en mots', async () => {
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: { status: 400, data: { 'batterie.fenetres.decharge[1]': 'La fenêtre « fenetres.decharge[1] » recouvre une fenêtre de décharge précédente.' } },
