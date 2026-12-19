@@ -18,7 +18,7 @@
  * appelées d'ici ; l'état partagé (obstacles/zones/disposition) passe par `ctx`.
  */
 import * as maplibregl from 'maplibre-gl';
-import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
+import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { installerCroche, retirerCroche } from './etiquettesEcran'; // ACAL1185, ACAL2121
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
@@ -1551,7 +1551,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   // sur le contexte frais + re-rend). `glLost` met `render` en no-op tant que le contexte
   // est perdu (rien à dessiner sans GPU).
   let glLost = false;
-  let glCanvas: HTMLCanvasElement | null = null;
+  let glCanvas: HTMLCanvasElement | null = null; let matriceEcran: ArrayLike<number> | null = null; // ACAL2121 — dernière matrice ENU → clip (cotes d'obstacle à l'écran)
 
   /** (Re)construit le WebGLRenderer Three.js sur le contexte GL fourni + (re)configure
    *  ses options de rendu. Extrait de onAdd pour être réutilisable à la restauration. */
@@ -1609,7 +1609,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       // W89 — branche les gestionnaires de perte/restauration de contexte sur le canvas
       // MapLibre (un seul et même canvas WebGL partagé). preventDefault à la perte, rebuild
       // à la restauration.
-      glCanvas = map.getCanvas();
+      glCanvas = map.getCanvas(); installerCroche(() => ({ map, boites: ctx.obstacleMeshes, obstacles: ctx.obstacles, toit: ctx.vertices, m: matriceEcran, dims: dimsLabel }));
       glCanvas.addEventListener('webglcontextlost', onContextLost as EventListener, false);
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },
@@ -1619,7 +1619,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       if (!renderer || !scene || !threeCamera || !modelMatrix) return;
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
-      poignees3d.suivre(m.elements);
+      poignees3d.suivre(m.elements); matriceEcran = m.elements;
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
       renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
       renderer.render(scene, threeCamera);
@@ -1630,7 +1630,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // cela le renderer + ses textures fuient à chaque départ de la page.
     onRemove(_m: maplibregl.Map, _gl: WebGLRenderingContext | WebGL2RenderingContext) {
       debrancherTheme(); // ACAL1828
-      debrancherTheme = () => {};
+      debrancherTheme = () => {}; retirerCroche();
       disposeScene();
       disposeSharedCache(); // W71 — cache matériaux/géométries partagés (jamais dans disposeScene)
       panelTex.dispose();
