@@ -69,32 +69,62 @@ export function sondeCarte() {
   window.__carte440 = () => window.__cartes440.filter((m) => m.getContainer()?.isConnected && m.getContainer().id === 'rp9-map').pop()
 }
 
-/** Cadre la carte à l'échelle d'un toit (zoom 20, à plat, nord en haut) — sans quoi 4 clics tombent à l'échelle d'un pays. */
+/** Cadre la carte à l'échelle d'un toit (zoom 20, à plat, nord en haut) — sans quoi 4 clics tombent à l'échelle d'un pays.
+ *  Attend l'événement « idle » de la carte (plafonné à 4 s : sans tuiles réseau elle peut ne pas le dire), pas un délai fixe. */
 export async function cadrerCarte(page) {
-  return page.evaluate(() => {
+  return page.evaluate(() => new Promise((resolve) => {
     const c = window.__carte440?.()
-    if (!c) return false
+    if (!c) { resolve(false); return }
     c.jumpTo({ zoom: 20, pitch: 0, bearing: 0 })
-    return true
-  })
+    const plafond = setTimeout(() => resolve(true), 4_000) // plafond de sécurité, pas une attente
+    c.once('idle', () => { clearTimeout(plafond); resolve(true) })
+    c.triggerRepaint()
+  }))
 }
 
-/** Boîte stable de la carte (attend deux relevés identiques à 100 ms). */
+/** Boîte stable de la carte : attend 6 images d'affichage consécutives sans changement de position ni de taille
+ *  (requestAnimationFrame, plafonné à 120 images) — aucun délai fixe. */
 export async function boiteCarte(page) {
   const carte = page.locator('#rp9-map')
   await carte.waitFor({ state: 'visible', timeout: 15_000 })
-  let avant = await carte.boundingBox()
-  for (let i = 0; i < 20; i += 1) {
-    await page.waitForTimeout(100)
-    const apres = await carte.boundingBox()
-    if (avant && apres && avant.width === apres.width && avant.height === apres.height && avant.x === apres.x) return apres
-    avant = apres
-  }
-  return avant
+  await page.evaluate(() => new Promise((resolve) => {
+    const el = document.querySelector('#rp9-map')
+    let precedent = null
+    let stable = 0
+    let images = 0
+    const pas = () => {
+      const r = el.getBoundingClientRect()
+      const cle = [r.x, r.y, r.width, r.height].join('|')
+      stable = cle === precedent ? stable + 1 : 0
+      precedent = cle
+      images += 1
+      if (stable >= 6 || images >= 120) resolve(true)
+      else requestAnimationFrame(pas)
+    }
+    pas()
+  }))
+  return carte.boundingBox()
+}
+
+/** Clique un repère et attend l'ÉCRITURE réseau (méthode autre que GET) vers un calepinage : `{ parti, statut }`.
+ *  Pour les enregistrements dont la route exacte n'est pas figée ; un GET de relecture n'est jamais pris pour la sauvegarde. */
+export async function cliquerEtAttendreEcriture(page, cliquer, repere, { motifUrl = /\/calepinage\/calepinages\/\d+\//, delai = 20_000 } = {}) {
+  const attente = page.waitForResponse((r) => r.request().method() !== 'GET' && motifUrl.test(r.url()), { timeout: delai }).catch(() => null)
+  await cliquer(repere)
+  const reponse = await attente
+  return { parti: reponse !== null, statut: reponse ? reponse.status() : null }
+}
+
+/** Identifiant d'un lead lu dans une fiche de la fabrique (`lead` peut être un nombre, une chaîne ou un objet `{ id, nom }`). */
+export function idLeadDeFiche(fiche) {
+  const l = fiche && fiche.lead
+  if (l === undefined || l === null) return null
+  const id = typeof l === 'object' ? (l.id ?? null) : l
+  return id === null ? null : String(id)
 }
 
 /** Trace un rectangle de `largeurPx` x `hauteurPx` pixels écran au centre de la carte (4 clics espacés de 260 ms : le
- *  double-clic est neutralisé par l'outil), SANS cliquer « Terminer le tracé ». Rend la boîte de la carte. */
+ *  double-clic est neutralisé par l'outil ; ce seul délai fixe est TOLÉRÉ, il est dicté par le seuil de double-clic, pas par un chargement), SANS cliquer « Terminer le tracé ». Rend la boîte de la carte. */
 export async function poserQuatreCoins(page, largeurPx, hauteurPx) {
   const boite = await boiteCarte(page)
   const cx = boite.x + boite.width / 2
