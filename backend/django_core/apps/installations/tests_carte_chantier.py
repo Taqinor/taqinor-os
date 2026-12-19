@@ -107,9 +107,18 @@ class CarteChantierTests(TestCase):
             equipe_ref=equipe)
         lignes = self._liste()
         self.assertEqual(lignes[avec.pk]['equipe_nom'], 'Équipe Hamza')
-        self.assertEqual(lignes[avec.pk]['equipe_initiale'], 'É')
+        self.assertEqual(lignes[avec.pk]['equipe_initiale'], 'H')
         self.assertIsNone(lignes[sans.pk]['equipe_nom'])
         self.assertIsNone(lignes[sans.pk]['equipe_initiale'])
+
+    def test_initiale_sans_le_mot_equipe_et_nom_vide(self):
+        from apps.installations.carte_chantier import initiale_equipe
+        self.assertEqual(initiale_equipe('Équipe Hamza'), 'H')
+        self.assertEqual(initiale_equipe('equipe  karim'), 'K')
+        self.assertEqual(initiale_equipe('Youssef'), 'Y')
+        self.assertEqual(initiale_equipe('Équipe'), 'É')
+        for vide in ('', '   ', None):
+            self.assertIsNone(initiale_equipe(vide))
 
     def test_autre_societe_jamais_servie(self):
         autre = _societe('acht1300-autre')

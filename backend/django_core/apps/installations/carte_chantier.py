@@ -24,6 +24,22 @@ def _statuts_avant_installe():
     return set(ordre[:ordre.index(Installation.Statut.INSTALLE)])
 
 
+_MOT_EQUIPE = ('équipe', 'equipe')
+
+
+def initiale_equipe(nom):
+    """Initiale d'une équipe : la première lettre de son NOM, sans le mot
+    « Équipe » de tête (« Équipe Hamza » → « H »), en majuscule. ``None`` pour
+    un nom vide ou absent ; un nom réduit au seul mot « Équipe » garde sa
+    propre initiale. Fonction commune (carte, planning, matériel)."""
+    mots = (nom or '').split()
+    if not mots:
+        return None
+    if len(mots) > 1 and mots[0].casefold() in _MOT_EQUIPE:
+        mots = mots[1:]
+    return mots[0][:1].upper()
+
+
 def _equipe_du_chantier(chantier):
     """Équipe de l'intervention la plus récente (``date_prevue``) qui en a
     une ; ``(None, None)`` sans équipe affectée (le front écrit « équipe à
@@ -35,7 +51,7 @@ def _equipe_du_chantier(chantier):
     derniere = max(avec, key=lambda i: (i.date_prevue is not None,
                                         i.date_prevue or 0, i.pk))
     nom = (derniere.equipe_ref.nom or '').strip()
-    return (nom or None), (nom[:1].upper() if nom else None)
+    return (nom or None), initiale_equipe(nom)
 
 
 def _quantites(chantier):
