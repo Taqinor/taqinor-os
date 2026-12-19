@@ -390,27 +390,37 @@ export const LARGEUR_CARACTERE = 7.2 // 12 px × 0,6 : une borne HAUTE de la cha
 const LIGNES_RESERVEES = 3
 
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (testable) (ACAL1301)
-export function largeurEtiquetteReseau(plan, yTitre) {
+export function largeurEtiquetteReseau(plan, yTitre, x0 = X_ETIQUETTE_RESEAU) {
   const haut = yTitre - 12
   const bas = yTitre + (LIGNES_RESERVEES - 1) * PAS_LIGNE_ETIQUETTE + 4
   const cartes = [plan.onduleur, plan.batterie, plan.coffretDc, ...(plan.blocsAc ?? [])]
-    .filter((c) => c && [c.x, c.y, c.l, c.h].every(Number.isFinite) && c.x > X_ETIQUETTE_RESEAU && c.y < bas && c.y + c.h > haut)
-  const droite = Math.min(plan.largeur, ...cartes.map((c) => c.x)) - MARGE_ETIQUETTE
-  return droite - X_ETIQUETTE_RESEAU
+    .filter((c) => c && [c.x, c.y, c.l, c.h].every(Number.isFinite) && c.x + c.l > x0 && c.y < bas && c.y + c.h > haut)
+  const droite = Math.min(plan.largeur, ...cartes.map((c) => Math.max(c.x, x0))) - MARGE_ETIQUETTE
+  return droite - x0
 }
 
 /** Les lignes de la phrase, entière (jamais de « … ») : `couperTexte` (mots entiers) à la largeur disponible. */
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (testable) (ACAL1301)
-export function lignesEtiquetteReseau(plan, y, texte) {
-  const parLigne = Math.max(1, Math.floor(largeurEtiquetteReseau(plan, y) / LARGEUR_CARACTERE))
+export function lignesEtiquetteReseau(plan, y, texte, x0 = X_ETIQUETTE_RESEAU) {
+  const parLigne = Math.max(1, Math.floor(largeurEtiquetteReseau(plan, y, x0) / LARGEUR_CARACTERE))
   return couperTexte(texte, parLigne, 12)
 }
 
+/* Où se pose la phrase : la boîte en creux « Réseau du distributeur » est trop étroite pour la porter (elle porte déjà son
+   nom et « à calculer ») — la phrase se pose SOUS elle, alignée sur son bord gauche ; sans cette boîte, sur la ligne du titre
+   de la bande, comme avant. */
+// eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (testable)
+export function placeEtiquetteReseau(plan, yTitre) {
+  const boite = (plan.blocsAc ?? []).find((b) => b && b.aCalculer && b.cle === 'reseau' && [b.x, b.y, b.l, b.h].every(Number.isFinite))
+  return boite ? { x: boite.x, y: boite.y + boite.h + 20 } : { x: X_ETIQUETTE_RESEAU, y: yTitre }
+}
+
 function EtiquetteReseau({ plan, y, texte, className, testId = undefined }) {
-  const lignes = lignesEtiquetteReseau(plan, y, texte)
+  const { x, y: yy } = placeEtiquetteReseau(plan, y)
+  const lignes = lignesEtiquetteReseau(plan, yy, texte, x)
   return (
-    <text x={X_ETIQUETTE_RESEAU} y={y} className={className} data-testid={testId}>
-      {lignes.map((l, i) => <tspan key={`${i}-${l}`} x={X_ETIQUETTE_RESEAU} dy={i === 0 ? 0 : PAS_LIGNE_ETIQUETTE}>{i < lignes.length - 1 ? `${l} ` : l}</tspan>)}
+    <text x={x} y={yy} className={className} data-testid={testId}>
+      {lignes.map((l, i) => <tspan key={`${i}-${l}`} x={x} dy={i === 0 ? 0 : PAS_LIGNE_ETIQUETTE}>{i < lignes.length - 1 ? `${l} ` : l}</tspan>)}
     </text>
   )
 }

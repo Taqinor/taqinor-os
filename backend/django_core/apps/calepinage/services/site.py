@@ -81,7 +81,7 @@ FOURNISSEURS_AVEC_ATTRIBUTION = ('ign_bd_ortho',)
 #: tomber dans le « fournisseur inconnu » générique.
 FOURNISSEURS_GATES = {
     'google_solar': (
-        "Le fournisseur « google_solar » n'est pas ouvert (tâche CAL51) et "
+        "Le fournisseur Google Solar n'est pas encore ouvert et "
         "n'a aucune couverture au Maroc : choisissez un fournisseur de la "
         "liste."
     ),

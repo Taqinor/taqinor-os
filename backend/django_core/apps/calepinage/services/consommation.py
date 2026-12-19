@@ -431,7 +431,7 @@ def profil_depuis_layout(layout, *, saisies=None):
             'source': 'layout',
             'avertissements': [
                 "Aucune courbe de consommation saisie dans l'atelier "
-                "(document sans « consumption.courbe24 ») : le profil "
+                "(aucune courbe horaire dans le document) : le profil "
                 'reste VIDE — aucun repli sur une autre source ni aucune '
                 'moyenne inventée.'],
         }
@@ -734,7 +734,7 @@ def _appliquer_ramadan(courbe24, *, jour, lat=None, lon=None):
     if trouve is None:
         resultat['avertissements'].append(
             'Date au-delà de la table des plages du Ramadan '
-            '(apps.ventes.ramadan) : la courbe est rendue telle quelle.')
+            '(calendrier du Ramadan de la société) : la courbe est rendue telle quelle.')
         return resultat
     plage, dedans = trouve
     if not dedans:
@@ -1069,7 +1069,7 @@ AVIS_FORME_UNIFORME = (
     'Forme horaire UNIFORME : des factures mensuelles ne disent rien de la '
     'journée — affinez la courbe dans l’atelier (appareils ou relevé).')
 AVIS_FORME_DU_DEVIS = (
-    'Forme horaire du devis : {libelle} (champ « occupation_jour » du lead : '
+    'Forme horaire du devis : {libelle} (présence en journée indiquée sur le lead : '
     '{etat}).')
 ETAT_OCCUPATION_SUPPOSEE = 'non renseigné, présence supposée — à confirmer'
 AVIS_SAISONS_DES_FACTURES = (

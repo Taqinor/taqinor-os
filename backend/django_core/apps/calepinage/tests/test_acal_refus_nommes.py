@@ -268,3 +268,82 @@ class RefusEnClairGardeTest(BaseApiCalepinage):
                 self.assertTrue(phrases, (nom, reponse.data))
                 for phrase in phrases:
                     self.assertIsNone(NOM_TECHNIQUE.search(phrase), phrase)
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# Lot 48 — les textes SERVIS et lus tels quels à l'écran (tuiles production,
+# électrique, documents, « Prêt à envoyer ? ») ne portent ni identifiant
+# technique, ni code de décision ou de tâche, ni nom de fichier ou de module.
+# Les phrases sont rendues par les fonctions qui les servent (jamais lues dans
+# le source) ; le garde porte sur le TEXTE servi.
+# ───────────────────────────────────────────────────────────────────────────
+#: Classe A — un nom de champ ``snake_case``, un chemin pointé, un nom
+#: ``camelCase`` ou « None » dans une phrase lue par une vendeuse.
+IDENTIFIANT_TECHNIQUE = re.compile(
+    r'[a-z]+_[a-z_]+|[A-Za-z]{2,}\.[A-Za-z_]{2,}|[a-z]+[A-Z][a-z]+\b|\bNone\b')
+#: Classe B — un code de décision ou de tâche (D-ACAL-80, ACAL1234, CALX58…).
+CODE_DE_DECISION = re.compile(r'\bD-ACAL|\bACAL\d|\bCALX?\d|\bQJR|\(lot \d+\)')
+#: Classe C — un nom de fichier ou de module.
+NOM_DE_FICHIER = re.compile(r'\.(?:json|py|tsx?|jsx?)\b|\bservices/|\bapps[./]|\bdocs/')
+
+
+def _textes_servis():
+    """Les phrases que les services rendent, par appel des vraies fonctions."""
+    from apps.calepinage.services import (
+        batterie, consommation, electrique, pack_technique, plan_par_defaut,
+        rapport_ombrage, secours, simulation_modules, site, troncons)
+    from core.electrique import types as types_electrique
+
+    textes = []
+    # Tronçons : aucun tracé ni longueur saisie, longueur saisie négative.
+    for cheminement in ({'id': 'chX', 'cote': 'dc', 'de': 'z1', 'vers': 'eq2', 'points': []},
+                        {'id': 'chZ', 'cote': 'ac', 'points': [], 'longueurSaisieM': -4.0}):
+        paquet = troncons._troncons_du_document({'electrical': {'cheminements': [cheminement]}})
+        textes += [omission['motif'] for omission in paquet['omissions']]
+    # Plan par défaut : une étape omise pour une valeur de fiche, connue puis inconnue.
+    rendu = {'blocs': {'cascade': {'etapes': [
+        {'libelle': 'Échauffement', 'motif_omission': 'Champ manquant : « fiche_module.temp_coeff_pmax_pct_c »'},
+        {'libelle': 'Autre', 'motif_omission': 'Champ manquant : « fiche_module.inconnu_de_la_table »'}]}}}
+    textes += [s['message'] for s in plan_par_defaut._suppositions_du_module(rendu, {'module': {}}, 12, 550.0)]
+    # Coupures de courant : aucune déclaration, mauvaise stratégie, série non horaire.
+    for coupures, strategie, pas in ((None, 'backup', 1.0), ({}, 'peak_shaving', 1.0), ({}, 'backup', 0.5)):
+        textes.append(secours.rejouer_coupures(
+            [], coupures=coupures, strategie=strategie, parametres={}, etat_initial=0.0,
+            heure_de_depart=0, pas_heures=pas)[1])
+    textes += [secours.MOTIF_DUREE_TROP_LONGUE % 30, secours.MOTIF_SANS_APPAREILS]
+    # Températures du site : le froid de l'année type, puis le chaud supposé sans fiche.
+    site_tmy = electrique.temperatures_site(
+        pin={'lat': 33.57, 'lng': -7.59},
+        fournisseur=lambda lat, lon: {'temperature_min_c': 4.18, 'temperature_max_c': 38.0})
+    textes += [site_tmy.detail, types_electrique.froid_de_dimensionnement(None).detail]
+    # Les motifs et mentions servis tels quels par leurs modules.
+    textes += [
+        plan_par_defaut.MESSAGE_PUISSANCE_CONCEPTION % ('550', 12, 'module'),
+        batterie.MOTIF_TOU_ABSENTE, consommation.AVIS_FORME_DU_DEVIS.format(libelle='x', etat='y'),
+        electrique.MOTIF_RATIO_NON_PUBLIE % 'fiche', pack_technique.MENTION_RECETTE_GARANTIES,
+        simulation_modules.REFERENCE_PLAFOND, simulation_modules.MOTIF_SANS_METEO,
+        rapport_ombrage.AVERTISSEMENT_SANS_COURSE_SOLEIL, *rapport_ombrage.LIBELLE_METHODE_ACCES.values(),
+        rapport_ombrage.LIBELLE_METHODE_MATRICE, rapport_ombrage.LIBELLE_METHODE_HORIZON,
+        *site.FOURNISSEURS_GATES.values()]
+    return textes
+
+
+class TextesServisSansCodeTest(SimpleTestCase):
+    """Un seul garde par classe, sur le texte servi par les vraies fonctions."""
+
+    def _refuses(self, motif):
+        textes = _textes_servis()
+        self.assertGreaterEqual(len(textes), 25)
+        for texte in textes:
+            self.assertIsInstance(texte, str)
+            self.assertTrue(texte.strip(), texte)
+        return [texte for texte in textes if motif.search(texte)]
+
+    def test_aucun_identifiant_technique_dans_les_textes_servis(self):
+        self.assertEqual(self._refuses(IDENTIFIANT_TECHNIQUE), [])
+
+    def test_aucun_code_de_decision_ou_de_tache_dans_les_textes_servis(self):
+        self.assertEqual(self._refuses(CODE_DE_DECISION), [])
+
+    def test_aucun_nom_de_fichier_ou_de_module_dans_les_textes_servis(self):
+        self.assertEqual(self._refuses(NOM_DE_FICHIER), [])

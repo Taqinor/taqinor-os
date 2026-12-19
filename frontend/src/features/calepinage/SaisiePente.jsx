@@ -511,7 +511,7 @@ export default function SaisiePente({
             </div>
           )}
           {refusTel && (
-            <span role="alert" className="mt-1 block text-xs text-red-300" data-testid={`pente-tel-erreur-${refusTel.champ}`}>
+            <span role="alert" className="mt-1 block text-xs text-[color:var(--cal-refus)]" data-testid={`pente-tel-erreur-${refusTel.champ}`}>
               {refusTel.motif}
             </span>
           )}

@@ -404,7 +404,7 @@ function LignePoste({
           id={`cal-pertes-erreur-${poste}`}
           data-testid={`cal-pertes-erreur-${poste}`}
           role="alert"
-          className="mt-1 block text-xs text-red-300"
+          className="mt-1 block text-xs text-[color:var(--cal-refus)]"
         >
           {erreur}
         </span>

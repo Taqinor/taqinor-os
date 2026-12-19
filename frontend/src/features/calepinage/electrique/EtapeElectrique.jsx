@@ -10,7 +10,7 @@ import { estAtelierPompage } from '../atelier/contexteAtelier'
 import OutilPosePompage from '../commun/OutilPosePompage'
 import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
-import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
+import { PARAM_CHAMP, attendreElement } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import { signalerPoseDifferente } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
@@ -302,14 +302,22 @@ export default function EtapeElectrique(props) {
   const [avances, setAvances] = useState(demandee ? ['avances'] : [])
   const [sections, setSections] = useState(demandee ? [demandee] : [])
   const [cibleFocus, setCibleFocus] = useState(demandee ? { cle: demandee, n: 0 } : null)
+  // ACAL2141 — arrivée par « Régler » sur une case (`?champ=`) : la case prend le focus dès son montage (`useOuvrirChamp`) ;
+  // l'en-tête du volet ne le prend que si elle ne vient pas.
+  const [champArrivee] = useState(() => (demandee ? parametres.get(PARAM_CHAMP) : null))
   useEffect(() => {
     if (!cibleFocus) return undefined
     const declencheur = () => ecranRef.current?.querySelector(`[data-testid="cal-electrique-section-${cibleFocus.cle}"] button`)
-    declencheur()?.focus?.({ preventScroll: true })
+    const focaliserEntete = () => declencheur()?.focus?.({ preventScroll: true })
+    const champ = cibleFocus.n === 0 ? champArrivee : null
+    const arreter = champ ? attendreElement(champ, { surAbandon: focaliserEntete }) : null
+    if (!champ) focaliserEntete()
     // Les volets se déplient en animant leur hauteur : la section n'est amenée à l'écran qu'une fois dépliée.
-    const id = window.setTimeout(() => declencheur()?.scrollIntoView?.({ block: 'start' }), 320)
-    return () => window.clearTimeout(id)
-  }, [cibleFocus])
+    const id = window.setTimeout(() => {
+      if (!champ || !document.getElementById(champ)) declencheur()?.scrollIntoView?.({ block: 'start' })
+    }, 320)
+    return () => { window.clearTimeout(id); arreter?.() }
+  }, [cibleFocus, champArrivee])
   const reglerIci = (cible) => {
     if (cible?.onglet !== OUVERTURE) return false // les autres cibles changent l'URL : l'écran se remonte dessus
     setAvances((a) => (a.includes('avances') ? a : [...a, 'avances']))

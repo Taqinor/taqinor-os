@@ -549,7 +549,7 @@ class CoupuresRejoueesTest(SimpleTestCase):
                 (dict(coupures=None), 'Aucune coupure déclarée'),
                 (dict(strategie='autoconso'), 'backup'),
                 (dict(coupures=dict(self.COUPURES, duree_h=100)),
-                 'batterie.coupures.duree_h'),
+                 'la durée des coupures'),
                 (dict(pas_heures=0.5), 'non horaire')):
             with self.subTest(attendu=attendu):
                 params = dict(

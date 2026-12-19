@@ -1168,8 +1168,8 @@ describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () =>
   }
   afterEach(() => { delete window.matchMedia })
 
-  it('un lien Expert vers un onglet ouvre le tiroir', async () => {
-    rendre('?onglet=production&mode=expert')
+  it.each(['production', 'horizon'])('un lien Expert vers un onglet ouvre le tiroir (onglet %s, non l’étape Toit réduite)', async (onglet) => {
+    rendre(`?onglet=${onglet}&mode=expert`)
     await waitFor(() => expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]')).not.toBeNull())
     expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getAttribute('data-deplie')).toBe('1')
   })
@@ -1899,10 +1899,11 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))), ...extra,
   })
 
-  it('devis brouillon lié ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async () => {
+  // ACAL1638 — le brouillon se reconnaît à la conception servie, ou à l'écart seul (`recu` faux) quand elle manque.
+  it.each([['conception sans envoi', (d) => { d.conception = conceptionSans({ devis_envoye: null }) }], ['écart seul, `recu` faux', (d) => { d.ecart_devis = { ...ECART_275, recu: false } }]])('devis brouillon lié (%s) ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async (_cas, poser) => {
     const d = COMPLET()
     d.ecart_devis = ECART_275
-    d.conception = conceptionSans({ devis_envoye: null })
+    poser(d)
     servir(d)
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')

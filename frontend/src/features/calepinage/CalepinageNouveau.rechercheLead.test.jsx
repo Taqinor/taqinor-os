@@ -80,6 +80,8 @@ vi.mock('../../api/calepinageApi', () => ({
   },
 }))
 
+vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => true })) // hors Provider (ACAL2107)
+
 import CalepinageNouveau from './CalepinageNouveau'
 import CalepinageList from './CalepinageList'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'

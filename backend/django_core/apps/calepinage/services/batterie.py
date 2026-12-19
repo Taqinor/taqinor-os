@@ -133,8 +133,8 @@ def _hypotheses_de_reference():
 
     return {
         'dod_pct': (solar_design._BATTERY_DEFAULT_DOD * 100.0,
-                    'Hypothèse de référence du dépôt '
-                    '(apps/ventes/solar_design.py) — la fiche ne publie pas '
+                    'Hypothèse de référence du moteur de '
+                    'dimensionnement — la fiche ne publie pas '
                     'de profondeur de décharge.'),
     }
 
@@ -577,9 +577,9 @@ TRANCHE_DECHARGE = 'pointe'
 
 MOTIF_TOU_ABSENTE = (
     'La stratégie « heures du tarif » lit la grille horaire SAISIE par la '
-    'société (Paramètres → Tarification & ROI, tranches horaires '
-    '« tou_heures ») : aucune grille n’est saisie, la stratégie est donc '
-    'REFUSÉE. Aucune grille n’est supposée — ni celle de référence du dépôt, '
+    'société (Paramètres → Tarification & ROI, tranches horaires) : '
+    'aucune grille n’est saisie, la stratégie est donc REFUSÉE.'
+    ' Aucune grille n’est supposée — ni celle de référence du dépôt, '
     'ni une autre.')
 
 

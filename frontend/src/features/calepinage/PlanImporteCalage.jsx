@@ -78,7 +78,7 @@ function ChampNombre({ cle, label, valeur, erreur, onChange }) {
       />
       {erreur && (
         <span role="alert" data-testid={`cal-calage-erreur-${cle}`}
-          className="mt-1 block text-xs text-red-300">{erreur}</span>
+          className="mt-1 block text-xs text-[color:var(--cal-refus)]">{erreur}</span>
       )}
     </label>
   )
@@ -289,7 +289,7 @@ export default function PlanImporteCalage({
         Poser comme fond de l’atelier
       </button>
       {refusFond && (
-        <span role="alert" className="mt-1 block text-xs text-red-300">{refusFond}</span>
+        <span role="alert" className="mt-1 block text-xs text-[color:var(--cal-refus)]">{refusFond}</span>
       )}
       {messageFond && (
         <p className="mt-2 text-sm text-foreground" role="status">{messageFond}</p>
@@ -323,7 +323,7 @@ export default function PlanImporteCalage({
       </button>
       {refusImport?.champ === 'fichier' && (
         <span role="alert" data-testid="cal-calage-erreur-fichier"
-          className="mt-1 block text-xs text-red-300">{refusImport.message}</span>
+          className="mt-1 block text-xs text-[color:var(--cal-refus)]">{refusImport.message}</span>
       )}
 
       {analyse && (
@@ -353,7 +353,7 @@ export default function PlanImporteCalage({
             </select>
             {calqueManquant && (
               <span role="alert" data-testid="cal-calage-calque-manquant"
-                className="mt-1 block text-xs text-red-300">Choisissez d’abord le calque du plan qui porte le contour</span>
+                className="mt-1 block text-xs text-[color:var(--cal-refus)]">Choisissez d’abord le calque du plan qui porte le contour</span>
             )}
           </label>
           {entitesDuCalque.length > 0 && (
@@ -386,14 +386,14 @@ export default function PlanImporteCalage({
           </button>
           {refusImport?.champ === 'calque' && (
             <span role="alert" data-testid="cal-calage-erreur-calque"
-              className="mt-1 block text-xs text-red-300">{refusImport.message}</span>
+              className="mt-1 block text-xs text-[color:var(--cal-refus)]">{refusImport.message}</span>
           )}
         </div>
       )}
 
       {refusImport && (
         <p role="alert" data-testid="cal-calage-bandeau-import"
-          className="mt-2 text-xs text-red-300">
+          className="mt-2 text-xs text-[color:var(--cal-refus)]">
           À corriger{LIBELLES_CHAMP[refusImport.champ] ? ` — ${LIBELLES_CHAMP[refusImport.champ]}` : ''} : {refusImport.message}
         </p>
       )}

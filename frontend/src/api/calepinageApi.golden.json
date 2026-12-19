@@ -524,7 +524,9 @@
   ],
   "calepinages.enregistrerRaccordement": [
     {
-      "config": null,
+      "config": {
+        "k": 1
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/raccordement/",
       "verbe": "post"

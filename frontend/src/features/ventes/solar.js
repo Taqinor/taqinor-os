@@ -403,9 +403,23 @@ function _wattLigne(l, produits) {
   return parseWatt(l?.designation || '') || parseWatt(p?.nom || '') || null
 }
 
+// Lot 49 — LE seul arrondi du kWc, celui du serveur
+// (`lignes_classement.py::kwc_lu_des_panneaux` : `round(x, 2)` de Python sur le
+// flottant, au plus proche de sa valeur binaire exacte, égalité exacte au pair).
+// `toFixed` arrondit la même valeur binaire exacte (35,035 -> 35,03), sauf
+// l'égalité exacte (x = j/8, j impair : 2,125) qu'il porte vers le haut.
+export function arrondiKwcServeur(kwc) {
+  if (Number.isInteger(kwc * 8) && !Number.isInteger(kwc * 4)) {
+    const bas = Math.floor(kwc * 100)
+    return (bas % 2 === 0 ? bas : bas + 1) / 100
+  }
+  return Number(kwc.toFixed(2))
+}
+
 // AGNR18 — kWc des lignes panneau d'une option : somme quantité × watt LU de
 // CHAQUE ligne ; `panelW` n'est que le repli d'une ligne au watt illisible.
-// `null` sans ligne panneau ou sans aucun watt (lu ou repli).
+// `null` sans ligne panneau ou sans aucun watt (lu ou repli). Lot 49 — arrondi
+// comme le serveur (`arrondiKwcServeur`) : écran = PDF.
 export function kwcPanneauxOption(lines, option, panelW, produits = []) {
   const exclu = option === 'avec' ? 'sans' : 'avec'
   const repliW = parseFloat(panelW) || 0
@@ -420,7 +434,7 @@ export function kwcPanneauxOption(lines, option, panelW, produits = []) {
     n += q
     watts += q * w
   }
-  return n > 0 ? watts / 1000 : null
+  return n > 0 ? arrondiKwcServeur(watts / 1000) : null
 }
 
 // QJR568 — le kWc réellement FACTURÉ par les lignes (branche SANS : commun +

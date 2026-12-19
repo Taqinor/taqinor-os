@@ -439,8 +439,8 @@ class VerdictPanneauOnduleurTest(SimpleTestCase):
         self.assertNotIn('D-ACAL-80', catalogue['detail'])
         self.assertEqual((site['statut'], site['longueur_chaine']),
                          (cp.STATUT_COMPATIBLE, 6))
-        self.assertIn("froid : minimum de l'année type du lieu (règle "
-                      "D-ACAL-80)", site['detail'])
+        self.assertIn("froid : minimum de l'année type du lieu", site['detail'])
+        self.assertNotIn('D-ACAL-80', site['detail'])
         self.assertEqual(
             {k: suppose[k] for k in ('statut', 'longueur_chaine', 'raisons')},
             {k: catalogue[k] for k in ('statut', 'longueur_chaine', 'raisons')})
@@ -1291,6 +1291,54 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
     def test_sans_pose_le_cablage_suppose_reste_dit(self):
         couple = [m for m in self._composer(None) if m.startswith('Couple ')]
         self.assertIn('configuration supposée, aucune pose relue (16 panneaux', couple[0])
+
+    def test_residentiel_pose_complete_de_15_aucun_avertissement_a_16(self):
+        """ACAL2136 — ``moteur._residentiel`` avec la pose câblée de 15 panneaux : les étapes 1-4 reçoivent
+        SA pose (``intention.cible.pose_cablee``), et aucun avertissement ne parle de 16 panneaux."""
+        from dataclasses import dataclass
+
+        from apps.ventes.conception import moteur as M
+
+        @dataclass(frozen=True)
+        class Cible:
+            pose_cablee: object = None
+
+        @dataclass(frozen=True)
+        class Intention:
+            cible: Cible
+
+        class Arret(Exception):
+            pass
+
+        vus = []
+
+        def composer_l_intention(_devis, intention, avertissements):
+            avertissements.extend(self._composer(intention.cible.pose_cablee))
+            return None, None, []
+
+        def devis_neuf(_intention, _specs, avertissements):
+            vus.extend(avertissements)
+            raise Arret
+
+        pose = _pose_cablee(15, 3, 21, reserves=[COURANT_DE_LA_POSE])
+        patches = [mock.patch('apps.ventes.utils.company_settings.tva_standard', return_value=20),
+                   mock.patch('apps.ventes.conception.decisions.decider_taille_residentielle'),
+                   mock.patch('apps.ventes.conception.decisions.verifier_composition_residentielle',
+                              return_value=(None, None)),
+                   mock.patch('apps.ventes.domain.creation_auto_residentiel.intention_auto_residentielle',
+                              return_value=Intention(cible=Cible())),
+                   mock.patch('apps.ventes.domain.creation_auto_residentiel._verser_au_journal'),
+                   mock.patch('apps.ventes.domain.pipeline.composer_l_intention', side_effect=composer_l_intention),
+                   mock.patch('apps.ventes.domain.pipeline.specs_de_composition', return_value=[]),
+                   mock.patch.object(M, '_devis_neuf', side_effect=devis_neuf)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with self.assertRaises(Arret):
+            M._residentiel(SimpleNamespace(), None, None, SimpleNamespace(moteur=None), toit=None, imposes=None,
+                           pose_cablee=pose)
+        self.assertIn('pose relue (15 panneaux en 1 chaîne de 15 panneaux)', self._couple(vus))
+        self.assertEqual([m for m in vus if '16 panneaux' in m], [], vus)
 
     def test_une_pose_repartie_sur_plusieurs_onduleurs_n_est_pas_jugee_sur_un_seul(self):
         verdict = cp.verdict_du_couple(_panneau_710(), _onduleur_reseau_13a5(), pose_cablee=_pose_cablee(40, 3, 99))

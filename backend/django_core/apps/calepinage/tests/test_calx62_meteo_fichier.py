@@ -753,6 +753,18 @@ class SerieHorizontaleTest(SimpleTestCase):
         with self.assertRaises(MeteoFichierRefuse) as refus:
             lire_serie_horizontale(texte, format='csv')
         self.assertEqual(refus.exception.champ, 'dni_w_m2')
+        # D-ACAL-228 : dire d'abord CE QUE c'est, puis le nom exact de la colonne à mettre dans le fichier.
+        self.assertTrue(refus.exception.motif.startswith(
+            'Le rayonnement direct normal (colonne « dni_w_m2 ») manque dans ce fichier horizontal'),
+            refus.exception.motif)
+
+    def test_chaque_colonne_de_rayonnement_se_dit_en_mots_avant_son_nom(self):
+        from apps.calepinage.services.meteo_fichier import _colonne_en_mots
+
+        self.assertEqual(_colonne_en_mots('dni_w_m2'), 'le rayonnement direct normal (colonne « dni_w_m2 »)')
+        self.assertEqual(_colonne_en_mots('dhi_w_m2'), 'le rayonnement diffus horizontal (colonne « dhi_w_m2 »)')
+        self.assertEqual(_colonne_en_mots('ghi_w_m2'), 'le rayonnement global horizontal (colonne « ghi_w_m2 »)')
+        self.assertEqual(_colonne_en_mots('horodatage'), 'la colonne « horodatage »')
 
     def test_un_epw_sans_fuseau_est_refuse_en_nommant_la_ligne_1(self):
         texte = _epw(_quarante_huit_heures()).replace(

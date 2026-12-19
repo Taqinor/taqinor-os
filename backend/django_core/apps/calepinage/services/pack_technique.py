@@ -56,6 +56,8 @@ from __future__ import annotations
 import json
 import logging
 
+from .valeurs import motif_du_refus
+
 logger = logging.getLogger(__name__)
 
 __all__ = [
@@ -235,13 +237,16 @@ def _rendre_pieces(calepinage, *, company=None, rendus=None, spec=SPEC_PIECES):
             continue
         try:
             octets = rendu()
-        except Exception as erreur:  # le MOTIF est reporté
+        except Exception as erreur:  # refus de l'app en clair, erreur brute au journal
+            motif = motif_du_refus(erreur, "Pièce « %s » non rendue" % libelle)
             if obligatoire:
                 raise PackRefuse(
-                    "Dossier technique : la pièce « %s » ne se rend pas — %s. "
-                    "Un dossier amputé ne se remet pas."
-                    % (libelle, erreur), piece=code)
-            signalements.append('« %s » : %s' % (libelle, erreur))
+                    "Dossier technique : la pièce « %s » n'a pas pu être "
+                    "produite%s. Un dossier amputé ne se remet pas."
+                    % (libelle, ' : %s' % motif.rstrip('.') if motif else ''),
+                    piece=code)
+            signalements.append("« %s » : %s" % (
+                libelle, motif or "la pièce n'a pas pu être produite."))
             continue
         if not octets:
             if obligatoire:
@@ -301,9 +306,10 @@ def _fusionner_localement(pieces, refus):
         for code, libelle, octets, _pages in pieces:
             try:
                 segment = fitz.open(stream=octets, filetype='pdf')
-            except Exception as erreur:  # motif reporté
-                raise refus("La pièce « %s » n'est pas un PDF lisible — %s."
-                            % (libelle, erreur), piece=code)
+            except Exception as erreur:  # détail au journal seulement
+                logger.warning("Pièce « %s » illisible : %s", libelle, erreur)
+                raise refus("La pièce « %s » n'est pas un PDF lisible."
+                            % libelle, piece=code)
             try:
                 sortie.insert_pdf(segment)
             finally:
@@ -418,10 +424,13 @@ def deposer_et_fusionner(calepinage, *, pieces, famille, nom, folder_nom,
             checksum=compute_checksum(octets), uploaded_by=created_by)
     except DatabaseError:
         raise
-    except Exception as erreur:  # panne GED NOMMÉE (400)
-        if isinstance(erreur, refus):
+    except Exception as panne:  # panne GED NOMMÉE (400)
+        if isinstance(panne, refus):
             raise
-        raise refus("Dépôt en GED impossible — %s" % erreur, piece='ged')
+        motif = motif_du_refus(panne, "Dépôt en GED impossible")
+        raise refus("Dépôt en GED impossible : %s" % (
+            motif or "le classement du dossier dans la GED a échoué, réessayez."),
+            piece='ged')
     return {'document': document, 'pages': pages, 'nouvelle_version': True}
 
 
@@ -502,7 +511,7 @@ DOSSIER_FIN_CHANTIER = (
 #: croire à un dossier complet.
 MENTION_RECETTE_GARANTIES = (
     "Recette IEC 62446-1 et garanties : produites par le chantier "
-    "(apps.installations, assemblage de remise), non fabriquées par ce "
+    "(assemblage de remise), non fabriquées par ce "
     "dossier — voir le pack de remise du chantier.")
 
 

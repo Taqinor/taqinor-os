@@ -464,6 +464,11 @@ class AltimetreFichierTest(SimpleTestCase):
         with self.assertRaises(ReliefIllisible) as illisible:
             altimetre_depuis_geotiff(b'ceci n est pas un tiff')
         self.assertIn('illisible', str(illisible.exception))
+        # ACAL2062 (rejeu 15, restes) : le texte brut de la bibliothèque d'image ne sort jamais à l'écran.
+        phrase = str(illisible.exception)
+        self.assertIn('GeoTIFF', phrase)
+        for brut in ('cannot identify', 'image file', 'UnidentifiedImageError', 'BytesIO'):
+            self.assertNotIn(brut, phrase)
 
     def test_relief_trop_grand_refuse_avant_decodage(self):
         """Plafonds d'entrée : pixels et octets, refus en français."""

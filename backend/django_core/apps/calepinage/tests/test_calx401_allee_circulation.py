@@ -203,7 +203,8 @@ class RefusNommeLeChampTest(SimpleTestCase):
         del document['exclusionZones'][1]['largeurM']
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'exclusionZones.1')
-        self.assertIn('largeurM', str(refus))
+        # ACAL2062 (rejeu 15, restes) : la clé manquante dite en mots, jamais son nom technique.
+        self.assertIn('zone interdite 2 : il manque largeur (m)', str(refus))
 
     def test_une_allee_sans_axe_nomme_la_cle_axe(self):
         document = document_avec_allee()
