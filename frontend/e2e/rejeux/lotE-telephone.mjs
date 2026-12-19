@@ -12,17 +12,26 @@
 //   les deux gestes qui ENREGISTRENT sur le calepinage de la revue :
 //     — ACAL1814 : « Terminer le relevé » avec une orientation de 160° tapée (écrit un relevé et l'orientation du pan),
 //     — ACAL1816 : 10 visées d'horizon à 0° de hauteur (profil plat) puis « Enregistrer le profil ».
-//   Chacun est déclaré comme brouillon à la fin. `SANS_ECRITURE=1` les saute (preuves NON_PROUVE).
-import { rejeu, dossier } from './_commun.mjs'
+//   Chacun est déclaré comme brouillon à la fin.
+// Écritures : TOUT geste qui peut enregistrer (le clic « Terminer le relevé » compris, même pour provoquer un refus)
+//   passe par `ecriture()` du socle ; sous `SANS_ECRITURE=1` la preuve correspondante rend NON_PROUVE, rien n'est cliqué.
+//   Le script ne lit pas lui-même la variable d'environnement. Le refus est de plus joué avec les écritures de la page
+//   interceptées (aucune ne part, une tentative est comptée et fait échouer la preuve).
+import { rejeu, dossierFabrique } from './_commun.mjs'
 import { atelier, attendreEcran, boite, debordement, dire, planche } from './lotE-outils.mjs'
 
-const RELEVE = dossier('CALEPINAGE_RELEVE', 2004)
-const ECRIRE = process.env.SANS_ECRITURE !== '1'
+// Calepinage de revue avec un pan dessiné (ce qu'exige l'écriture de l'orientation tapée) ; clé de la fabrique : releve_visite.
+const RELEVE = dossierFabrique('releve_visite', { variable: 'CALEPINAGE_RELEVE', defaut: 2004 })
 const T664 = { width: 390, height: 664 }
 const T844 = { width: 390, height: 844 }
 
 await rejeu('lotE-telephone', { taille: 'telephone', tactile: true }, async (o) => {
-  const { page, preuve, lire, cliquer } = o
+  const { page, preuve, lire, cliquer, ecriture } = o
+  if (RELEVE === null) {
+    await preuve('ACAL1812', 'téléphone : dossier de relevé', async () => ({
+      verdict: 'NON_PROUVE', texte_lu: null, note: 'dossier « releve_visite » absent : lancer fabrique-dossiers.mjs' }))
+    return
+  }
 
   const BLOCS_RELEVE = {
     projet: '[data-testid="releve-projet"]', carte: '[data-testid="releve-carte-toit"]', mesures: '[data-testid="releve-mesures"]',
@@ -108,7 +117,8 @@ await rejeu('lotE-telephone', { taille: 'telephone', tactile: true }, async (o) 
     return { verdict: b.h >= 44 ? 'PASS' : 'FAIL', texte_lu: `curseur « Heure du soleil » ${b.l}×${b.h} px à y ${b.y}` }
   })
 
-  // ===== 4. Relevé à 390 × 664 : le refus (ACAL1812), sans écriture =====
+
+  // ===== 4. Relevé à 390 × 664 : le refus (ACAL1812) =====
   await o.changerTaille(T664)
   await ouvrirReleve()
   await page.getByTestId('releve-pente-bouton').click().catch(() => {})
@@ -126,25 +136,50 @@ await rejeu('lotE-telephone', { taille: 'telephone', tactile: true }, async (o) 
     }, 100)
   })
   await page.getByTestId('releve-orientation-bouton').click().catch(() => {})
-  await page.waitForTimeout(1500)
+  // Le champ de précision n'apparaît que lorsque la boussole a rendu un azimut : on l'attend, on ne temporise pas.
+  const champPrecision = page.getByTestId('releve-precision')
+  const precision = await champPrecision.first().waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
   await page.evaluate(() => clearInterval(window.__capteurTest))
-  const precision = await page.getByTestId('releve-precision').isVisible().catch(() => false)
-  await page.getByTestId('releve-terminer').click().catch(() => {})
-  await page.getByTestId('releve-message').waitFor({ state: 'visible', timeout: 6_000 }).catch(() => {})
+  // Précision déjà remplie ⇒ « Terminer » enregistrerait : on ne clique pas, la preuve le dit.
+  const precisionVide = precision && await page.evaluate(() => {
+    const e = document.querySelector('[data-testid="releve-precision"], #releve-precision')
+    const champ = e && (e.matches('input, select, textarea') ? e : e.querySelector('input, select, textarea'))
+    return !champ || champ.value === ''
+  })
   await preuve('ACAL1812', 'le refus s\'affiche au-dessus du pied, en entier, et le champ fautif prend le focus', async () => {
-    const r = await page.evaluate(() => {
-      const m = document.querySelector('[data-testid="releve-message"]')
-      if (!m) return null
-      const b = m.getBoundingClientRect()
-      const pied = document.querySelector('.cal-tel-pied')?.getBoundingClientRect()
-      const actif = document.activeElement
-      return { ton: m.getAttribute('data-ton'), texte: (m.textContent || '').trim(), haut: Math.round(b.top), bas: Math.round(b.bottom), piedHaut: pied ? Math.round(pied.top) : null,
-        fenetre: window.innerHeight, focus: actif?.getAttribute('data-testid') || actif?.id || actif?.tagName }
+    if (!precision) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'refus non provoqué : le champ de précision n\'est pas apparu (boussole simulée refusée par le navigateur ?) ; « Terminer » n\'a pas été cliqué' }
+    if (!precisionVide) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'la précision est déjà remplie : « Terminer » enregistrerait, il n\'a pas été cliqué' }
+    // « Terminer le relevé » peut enregistrer : le clic passe par `ecriture()` ; de plus les écritures de la page sont interceptées.
+    return ecriture('« Terminer le relevé » sans précision de boussole (refus attendu)', async () => {
+      const tentatives = []
+      const garde = async (route) => {
+        const requete = route.request()
+        if (requete.method() === 'GET' || requete.method() === 'HEAD' || requete.method() === 'OPTIONS' || /\/(token|auth)\//.test(requete.url())) return route.fallback()
+        tentatives.push(`${requete.method()} ${requete.url().replace(/^https?:\/\/[^/]+/, '')}`)
+        return route.abort()
+      }
+      await page.route('**/api/**', garde)
+      try {
+        await page.getByTestId('releve-terminer').click()
+        await page.getByTestId('releve-message').waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+        const r = await page.evaluate(() => {
+          const m = document.querySelector('[data-testid="releve-message"]')
+          if (!m) return null
+          const b = m.getBoundingClientRect()
+          const pied = document.querySelector('.cal-tel-pied')?.getBoundingClientRect()
+          const actif = document.activeElement
+          return { ton: m.getAttribute('data-ton'), texte: (m.textContent || '').trim(), haut: Math.round(b.top), bas: Math.round(b.bottom), piedHaut: pied ? Math.round(pied.top) : null,
+            fenetre: window.innerHeight, focus: actif?.getAttribute('data-testid') || actif?.id || actif?.tagName }
+        })
+        if (tentatives.length) return { verdict: 'FAIL', texte_lu: `écritures tentées par « Terminer » : ${tentatives.join(' ; ')}`, note: 'le refus devait précéder toute requête' }
+        if (!r) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'aucun message affiché après « Terminer »' }
+        const entier = r.haut >= 0 && r.bas <= r.fenetre && (r.piedHaut === null || r.bas <= r.piedHaut + 1)
+        return { verdict: r.ton === 'refus' && entier && /releve-precision/.test(r.focus || '') ? 'PASS' : 'FAIL',
+          texte_lu: `ton ${r.ton} ; message de ${r.haut} à ${r.bas} px (pied à ${r.piedHaut}, fenêtre ${r.fenetre}) ; focus sur « ${r.focus} » ; texte « ${r.texte.slice(0, 160)} »` }
+      } finally {
+        await page.unroute('**/api/**', garde)
+      }
     })
-    if (!r) return { verdict: 'NON_PROUVE', texte_lu: null, note: precision ? 'aucun message affiché' : 'refus non provoqué : le champ de précision n\'est pas apparu (boussole simulée refusée par le navigateur ?)' }
-    const entier = r.haut >= 0 && r.bas <= r.fenetre && (r.piedHaut === null || r.bas <= r.piedHaut + 1)
-    return { verdict: r.ton === 'refus' && entier && /releve-precision/.test(r.focus || '') ? 'PASS' : 'FAIL',
-      texte_lu: `ton ${r.ton} ; message de ${r.haut} à ${r.bas} px (pied à ${r.piedHaut}, fenêtre ${r.fenetre}) ; focus sur « ${r.focus} » ; texte « ${r.texte.slice(0, 160)} »` }
   })
   await preuve('ACAL1812', 'la pente tapée reste lue « 22° · saisie à la main »', async () => {
     const t = await lire('[data-testid="releve-pente"]')
@@ -158,65 +193,59 @@ await rejeu('lotE-telephone', { taille: 'telephone', tactile: true }, async (o) 
     }
   })
 
-  // ===== 5. Les gestes qui enregistrent, en dernier =====
+  // ===== 5. Les gestes qui enregistrent, en dernier : tous dans `ecriture()` =====
   await o.changerTaille(T844)
-  if (!ECRIRE) {
-    await preuve('ACAL1814', 'orientation 160° tapée, « Terminer » sans précision, relue « Sud-sud-est · saisie à la main »', async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'SANS_ECRITURE=1 : geste qui enregistre non joué' }))
-    await preuve('ACAL1816', 'Horizon lointain : 10 visées, « Enregistrer le profil », « Enregistré à hh:mm »', async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'SANS_ECRITURE=1 : geste qui enregistre non joué' }))
-    return
-  }
 
   // ACAL1814 — l'orientation tapée.
-  await ouvrirReleve()
-  await page.getByTestId('releve-orientation-bouton').click().catch(() => {})
-  const azimut = page.getByTestId('releve-azimut-main')
-  const champAzimut = await azimut.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-  let terminee = null
-  if (champAzimut) {
+  await preuve('ACAL1814', 'orientation 160° tapée, « Terminer » sans précision, relue « Sud-sud-est · saisie à la main »', async () => ecriture('relevé avec orientation 160° tapée', async () => {
+    await ouvrirReleve()
+    await page.getByTestId('releve-orientation-bouton').click().catch(() => {})
+    const azimut = page.getByTestId('releve-azimut-main')
+    const champAzimut = await azimut.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+    if (!champAzimut) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'champ « Orientation saisie à la main » introuvable après « Boussole »' }
     await azimut.fill('160')
-    await page.getByTestId('releve-terminer').click()
-    await page.waitForTimeout(3_000)
-    terminee = await page.evaluate(() => ({
+    // On attend la fin de l'enregistrement : le message de « Terminer » apparaît, ou la page change.
+    const envoi = await o.cliquerEtAttendre(page.getByTestId('releve-terminer'), {
+      apres: () => page.getByTestId('releve-message').waitFor({ state: 'visible', timeout: 15_000 }),
+    })
+    const terminee = await page.evaluate(() => ({
       url: location.pathname,
       erreurPrecision: !!document.querySelector('[data-testid="releve-erreur-precision"]'),
       message: (document.querySelector('[data-testid="releve-message"]')?.textContent || '').trim(),
     }))
     o.brouillon('relevé et orientation du pan', RELEVE, 'ACAL1814 : orientation 160° tapée et relevé enregistré ; à corriger dans l\'atelier si besoin')
-  }
-  await ouvrirReleve()
-  await preuve('ACAL1814', 'orientation 160° tapée, « Terminer » sans précision, relue « Sud-sud-est · saisie à la main »', async () => {
-    if (!champAzimut) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'champ « Orientation saisie à la main » introuvable après « Boussole »' }
+    if (!envoi.parti) return { verdict: 'NON_PROUVE', texte_lu: `adresse ${terminee.url}`, note: 'aucun message après « Terminer » : enregistrement non constaté' }
+    await ouvrirReleve()
     const t = await lire('[data-testid="releve-orientation"]')
-    const sansRefus = terminee && !terminee.erreurPrecision && !/précision/i.test(terminee.message)
     if (t === null) return { verdict: 'NON_PROUVE', texte_lu: null }
+    const sansRefus = !terminee.erreurPrecision && !/précision/i.test(terminee.message)
     return { verdict: sansRefus && /Sud-sud-est.*saisie à la main/.test(t) ? 'PASS' : 'FAIL',
-      texte_lu: `après « Terminer » : adresse ${terminee?.url}, erreur de précision ${terminee?.erreurPrecision}, message « ${terminee?.message} » ; après rechargement : « ${t} »` }
-  })
+      texte_lu: `après « Terminer » : adresse ${terminee.url}, erreur de précision ${terminee.erreurPrecision}, message « ${terminee.message} » ; après rechargement : « ${t} »` }
+  }))
 
-  // ACAL1816 — l'horizon lointain.
-  await o.ouvrir(`/calepinage/${RELEVE}?onglet=horizon`)
-  await attendreEcran(page)
-  await page.getByTestId('cal-mode-expert').check({ force: true }).catch(() => {})
-  const panneau = page.getByTestId('cal-horizon')
-  const present = await panneau.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true).catch(() => false)
-  let enregistre = null
-  if (present) {
+  // ACAL1816 — l'horizon lointain (mode Expert imposé par l'adresse, sans toucher au réglage du navigateur).
+  await preuve('ACAL1816', 'Horizon lointain : 10 visées, « Enregistrer le profil », l\'en-tête dit « Enregistré à hh:mm »', async () => ecriture('profil d\'horizon de 10 visées', async () => {
+    await o.ouvrir(`/calepinage/${RELEVE}?onglet=horizon&mode=expert`)
+    await attendreEcran(page)
+    const present = await page.getByTestId('cal-horizon').waitFor({ state: 'visible', timeout: 15_000 }).then(() => true).catch(() => false)
+    if (!present) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'panneau Horizon lointain introuvable (repère incertain : Expert › Horizon lointain à 390 px)' }
     for (let i = 0; i < 10; i += 1) {
       await page.getByTestId('cal-horizon-champ-azimut').locator('input').fill(String(i * 36))
       await page.getByTestId('cal-horizon-champ-hauteur').locator('input').fill('0')
       await page.getByRole('button', { name: 'Ajouter le point' }).click()
     }
-    await page.getByRole('button', { name: 'Enregistrer le profil' }).click()
-    await page.waitForTimeout(2_000)
-    enregistre = await lire('[data-testid="cal-etat-enregistrement"]', { delai: 4_000 })
+    const envoi = await o.cliquerEtAttendre(page.getByRole('button', { name: 'Enregistrer le profil' }), { motifUrl: /layout\/section/, methode: 'PATCH' })
     o.brouillon('profil d\'horizon', RELEVE, 'ACAL1816 : 10 visées à 0° de hauteur (profil plat) enregistrées ; à retirer dans Horizon lointain si besoin')
-  }
-  await preuve('ACAL1816', 'Horizon lointain : 10 visées, « Enregistrer le profil », l\'en-tête dit « Enregistré à hh:mm »', async () => {
-    if (!present) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'panneau Horizon lointain introuvable (repère incertain : Expert › Horizon lointain à 390 px)' }
-    if (enregistre === null) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'état d\'enregistrement de l\'en-tête introuvable' }
-    return { verdict: /Enregistré à \d{1,2}:\d{2}/.test(enregistre) && !/Modifications non enregistrées/.test(enregistre) ? 'PASS' : 'FAIL', texte_lu: `en-tête : « ${enregistre} »` }
-  })
-  await o.ouvrir(`/calepinage/${RELEVE}?onglet=horizon`)
+    if (!envoi.parti) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'aucune requête d\'enregistrement du profil constatée après le clic' }
+    // L'en-tête se met à jour après la réponse : on attend son texte, sans délai aveugle.
+    await page.waitForFunction(() => /Enregistré à|Modifications non enregistrées/.test(document.querySelector('[data-testid="cal-etat-enregistrement"]')?.textContent || ''), null, { timeout: 8_000 }).catch(() => {})
+    const enregistre = await lire('[data-testid="cal-etat-enregistrement"]', { delai: 4_000 })
+    if (enregistre === null) return { verdict: 'NON_PROUVE', texte_lu: `réponse ${envoi.statut}`, note: 'état d\'enregistrement de l\'en-tête introuvable' }
+    return { verdict: /Enregistré à \d{1,2}:\d{2}/.test(enregistre) && !/Modifications non enregistrées/.test(enregistre) ? 'PASS' : 'FAIL', texte_lu: `réponse ${envoi.statut} ; en-tête : « ${enregistre} »` }
+  }))
+
+  // Lecture seule : après rechargement, aucun brouillon d'horizon n'est proposé.
+  await o.ouvrir(`/calepinage/${RELEVE}?onglet=horizon&mode=expert`)
   await attendreEcran(page)
   await preuve('ACAL1816', 'après rechargement, aucun brouillon n\'est proposé', async () => {
     const t = (await page.locator('body').innerText().catch(() => null))
@@ -225,6 +254,5 @@ await rejeu('lotE-telephone', { taille: 'telephone', tactile: true }, async (o) 
     const mesure = await debordement(page)
     return { verdict: m ? 'FAIL' : 'PASS', texte_lu: m ? `texte lu : « ${m[0]} »` : `aucun mot « brouillon » à l'écran (page de ${mesure.defile} px de large)` }
   })
-  await page.getByTestId('cal-mode-expert').uncheck({ force: true }).catch(() => {})
   void dire
 })

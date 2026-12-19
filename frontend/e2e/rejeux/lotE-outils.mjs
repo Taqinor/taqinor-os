@@ -53,7 +53,11 @@ export function motifCouleur(hex) {
   return new RegExp(`^rgba?\\(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}(,|\\))`)
 }
 
-/** Valeur calculée d'une propriété CSS (jeton `--cal-*` compris) sur le premier élément du sélecteur. */
+/**
+ * Valeur calculée d'une propriété CSS (jeton `--cal-*` compris) sur le premier élément du sélecteur.
+ * Un jeton `--cal-*` se lit sur l'élément qui le PORTE (`.cal-coque`, `.cliste`, `.cal-tel`, `.cal-client`,
+ * `.cal-reglages`), jamais sur `body` : voir `jetonSur` pour le résoudre là où l'écran le voit.
+ */
 export async function styleCalcule(page, selecteur, propriete) {
   return page.evaluate(([sel, prop]) => {
     const el = document.querySelector(sel)
@@ -61,6 +65,40 @@ export async function styleCalcule(page, selecteur, propriete) {
     const s = getComputedStyle(el)
     return (prop.startsWith('--') ? s.getPropertyValue(prop) : s[prop]).trim()
   }, [selecteur, propriete])
+}
+
+/**
+ * Couleur à laquelle `var(<jeton>)` se résout DANS l'élément du sélecteur (une sonde invisible y est posée puis retirée).
+ * Un champ, une image ou un select ne peut pas porter d'enfant : la sonde va alors dans son parent. `null` si l'élément manque.
+ */
+export async function jetonSur(page, selecteur, jeton) {
+  return page.evaluate(([sel, j]) => {
+    const el = document.querySelector(sel)
+    if (!el) return null
+    const hote = ['INPUT', 'TEXTAREA', 'SELECT', 'IMG'].includes(el.tagName) ? el.parentElement : el
+    const sonde = document.createElement('i')
+    sonde.style.cssText = `position:absolute;width:0;height:0;visibility:hidden;background-color:var(${j}, transparent)`
+    hote.appendChild(sonde)
+    const v = getComputedStyle(sonde).backgroundColor
+    sonde.remove()
+    return v
+  }, [selecteur, jeton])
+}
+
+/** Premier fond non transparent en remontant de l'élément du sélecteur vers la racine (le fond réellement peint derrière lui). */
+export async function fondPeint(page, selecteur) {
+  return page.evaluate((sel) => {
+    let el = document.querySelector(sel)
+    if (!el) return null
+    while (el) {
+      const c = getComputedStyle(el).backgroundColor
+      const m = c.match(/rgba?\(([^)]+)\)/)
+      const alpha = m && m[1].split(',').length > 3 ? parseFloat(m[1].split(',')[3]) : 1
+      if (m && alpha > 0) return c
+      el = el.parentElement
+    }
+    return null
+  }, selecteur)
 }
 
 /** Débordement horizontal de la page : largeur de défilement contre largeur de fenêtre. */
@@ -78,7 +116,9 @@ export async function attendreEcran(page, { repere = '[data-testid="cal-rail-eta
     const s = document.querySelector('#rp9-status')
     return !s || !/^Chargement/.test(s.textContent || '')
   }, null, { timeout: delai }).catch(() => {})
-  await page.waitForTimeout(700)
+  // Plus d'attente aveugle : la page est prête quand plus rien n'est « occupé » et que le réseau s'est calmé.
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: delai }).catch(() => {})
+  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
 }
 
 /** Ouvre l'atelier d'un calepinage, puis (facultatif) clique l'étape du rail : toit, panneaux, electrique, resultats, documents. */
@@ -87,7 +127,9 @@ export async function atelier(outils, id, etape) {
   await attendreEcran(outils.page)
   if (etape) {
     await outils.cliquer(outils.page.getByTestId(`cal-etape-${etape}`))
-    await outils.page.waitForTimeout(900)
+    // L'étape est atteinte quand le rail la marque comme courante (aucun délai aveugle).
+    await outils.page.locator(`[data-testid="cal-etape-${etape}"][aria-current="step"]`).first()
+      .waitFor({ state: 'visible', timeout: 10_000 }).catch(() => {})
     await attendreEcran(outils.page, { delai: 15_000 })
   }
 }
