@@ -37,6 +37,7 @@ export default function ReceptionChantier() {
   const [refus, setRefus] = useState({})
   const [aEmettre, setAEmettre] = useState(false)
   const [aSigner, setASigner] = useState(false)
+  const [suite, setSuite] = useState(null)
 
   const charger = useCallback(() => Promise.allSettled([
     installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
@@ -45,8 +46,10 @@ export default function ReceptionChantier() {
     const inst = lire(r[0])
     const recette = inst ? await (inst.type_installation === 'agricole'
       ? installationsApi.getRecettePompage(id) : installationsApi.getRecette(id)).then((x) => x.data, () => null) : null
-    setD({ inst, recette, reserves: Array.isArray(lire(r[1])) ? lire(r[1]) : [], pack: lire(r[2]),
-      dossier: lire(r[3]), argent: lire(r[4]), erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null })
+    const etat = { inst, recette, reserves: Array.isArray(lire(r[1])) ? lire(r[1]) : [], pack: lire(r[2]),
+      dossier: lire(r[3]), argent: lire(r[4]), erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
+    setD(etat)
+    return etat
   }), [id])
 
   useEffect(() => { if (id) charger() }, [id, charger])
@@ -82,6 +85,29 @@ export default function ReceptionChantier() {
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const action = acte && !annule ? actionPrincipale(acte) : null
   const reste = toNumber(argent?.reste_ttc)
+  // UN geste : « Faire signer » ouvre la signature si l'acte est émis ; sinon il
+  // demande d'abord l'émission (même confirmation que l'onglet Contrats), puis
+  // ouvre la signature sur l'acte RELU. Jamais « Régénérer » : un acte signé est figé.
+  const faireSigner = () => {
+    setSuite(null)
+    if (action === 'signer') setASigner(true)
+    else if (action === 'emettre') setAEmettre(true)
+  }
+  const emettrePuisSigner = async () => {
+    setAEmettre(false)
+    setOccupe(true)
+    setRefus((e) => ({ ...e, acte: null }))
+    try {
+      await documentsApi.emettreActe(acte.id)
+      const frais = (await charger())?.dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte)
+      if (frais && actionPrincipale(frais) === 'signer') setASigner(true)
+      else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
+    } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
+  }
+  const peutSigner = (action === 'emettre' || action === 'signer') && !occupe
+  const explication = action === 'emettre'
+    ? "Un seul geste : l'acte de réception est d'abord émis (texte et PDF figés), puis la signature du client s'ouvre ici."
+    : action === 'signer' ? "La signature du client s'ouvre ici ; une fois signé, l'acte est figé." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
@@ -182,15 +208,13 @@ export default function ReceptionChantier() {
           <h2 id="reception-signature-titre" className="ch-reception__titre">Signature de la réception</h2>
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {!annule && !acte ? <p className="ch-reception__note" role="status">{d.erreurDossier ?? "L'acte de réception n'est pas encore préparé : ouvrez l'onglet Contrats du chantier."}</p> : null}
-          {acte && !annule ? <p className="ch-reception__note">{acte.titre} · {libelleStatut(acte)}</p> : null}
-          {action === 'emettre' && (
-            <button type="button" className="ch-reception__bouton" disabled={occupe} onClick={() => setAEmettre(true)}>Émettre l'acte de réception</button>
-          )}
-          <button type="button" className="ch-reception__zone" disabled={action !== 'signer'} onClick={() => setASigner(true)}>
+          {acte && !annule && !action ? <p className="ch-reception__note" role="status">{acte.titre} · {libelleStatut(acte)}</p> : null}
+          <button type="button" className="ch-reception__zone" disabled={!peutSigner} onClick={faireSigner}>
             <strong>{dossier?.client || 'Le client'}</strong><small>le client</small><span>Signer ici</span>
           </button>
-          <button type="button" className="ch-reception__or" disabled={action !== 'signer'} onClick={() => setASigner(true)}>Faire signer la réception</button>
-          {action === 'emettre' && <p className="ch-reception__note">L'acte est encore un brouillon : émettez-le, puis faites-le signer.</p>}
+          <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
+          {explication ? <p className="ch-reception__note">{explication}</p> : null}
+          {suite ? <p className="ch-reception__note" role="status">{suite}</p> : null}
           {refusDe('acte')}
           {reste !== null && (
             <p className="ch-reception__note" data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
@@ -201,9 +225,12 @@ export default function ReceptionChantier() {
       </aside>
       <Confirmation open={aEmettre} titre={`Émettre « ${acte?.titre} » ?`}
         description="Émettre fige le texte et le PDF. Tant que l’acte n’est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante."
-        enfants={acte?.avertissements?.length > 0 && <ul>{acte.avertissements.map((a) => <li key={a}>{a}</li>)}</ul>}
+        enfants={<>
+          {acte?.avertissements?.length > 0 && <ul>{acte.avertissements.map((a) => <li key={a}>{a}</li>)}</ul>}
+          <p className="ch-reception__note">Ensuite, la signature du client s'ouvre aussitôt sur cet écran.</p>
+        </>}
         libelleConfirmer="Émettre l’acte" destructif={false} onRester={() => setAEmettre(false)}
-        onConfirmer={() => { setAEmettre(false); geste('acte', () => documentsApi.emettreActe(acte.id)) }} />
+        onConfirmer={emettrePuisSigner} />
       {aSigner && acte && (
         <SignatureActeDialog open acte={acte} onOpenChange={(o) => { if (!o) setASigner(false) }}
           onSigned={() => { setASigner(false); charger() }} />

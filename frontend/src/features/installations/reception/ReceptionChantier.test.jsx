@@ -19,7 +19,7 @@ vi.mock('../../../api/installationsApi', () => ({
   },
 }))
 vi.mock('../../../api/documentsApi', () => ({
-  default: { dossierContrats: vi.fn(), emettreActe: vi.fn(), signerActe: vi.fn() },
+  default: { dossierContrats: vi.fn(), emettreActe: vi.fn(), signerActe: vi.fn(), acte: vi.fn() },
 }))
 
 const chantier = (extra = {}) => {
@@ -65,8 +65,27 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(grille.textContent).toMatch(/Relevé, sans verdict/)
     // Une seule source pour les réserves : jamais « avec réserves » à côté de « Aucune réserve ouverte ».
     expect(document.body.textContent).not.toMatch(/Conforme avec réserves/)
-    expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: "Émettre l'acte de réception" })).toBeEnabled()
+  })
+
+  it("un seul geste : « Faire signer » émet (même confirmation que Contrats) puis ouvre la signature", async () => {
+    preparer()
+    const emis = dossier().data
+    const relu = { data: { ...emis, actes: emis.actes.map((a) => (a.type === 'pv_reception'
+      ? { ...a, statut: 'emis', peut_emettre: false, peut_signer: true } : a)) } }
+    documentsApi.emettreActe.mockResolvedValue({ data: {} })
+    documentsApi.acte.mockImplementation(async (id) => ({ data: relu.data.actes.find((a) => a.id === id) }))
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(bouton).toBeEnabled()
+    expect(screen.getByText(/l'acte de réception est d'abord émis/)).toBeInTheDocument()
+    documentsApi.dossierContrats.mockResolvedValue(relu)
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Émettre fige le texte et le PDF/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Émettre l’acte' }))
+    const acte = emis.actes.find((a) => a.type === 'pv_reception')
+    await vi.waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledWith(acte.id))
+    expect(await screen.findByRole('dialog', { name: /sign/i })).toBeInTheDocument()
+    expect(documentsApi.signerActe).not.toHaveBeenCalled()
   })
 
   it("sans essai saisi : le dit en clair et mène à la saisie existante", async () => {
@@ -102,7 +121,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(bouton).toBeDisabled()
     fireEvent.click(bouton)
     expect(documentsApi.signerActe).not.toHaveBeenCalled()
-    expect(screen.queryByRole('button', { name: "Émettre l'acte de réception" })).toBeNull()
+    expect(documentsApi.emettreActe).not.toHaveBeenCalled()
     expect(document.body.textContent).not.toMatch(/Request failed|status code|\bErreur \d|annule\b|pv_reception/)
   })
 })
