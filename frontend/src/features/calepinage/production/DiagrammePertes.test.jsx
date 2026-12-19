@@ -613,6 +613,20 @@ describe('DiagrammePertes — motif sans bande (ACAL2074)', () => {
     expect(autres.length).toBeGreaterThan(0)
   })
 
+  it("optimiseur omis (aucun déclaré) : la ligne dit le motif d'omission ET pourquoi aucune fourchette n'est affichée", async () => {
+    const { sans } = servir()
+    const donnees = (await calepinageApi.calepinages.resultat()).data
+    const omis = donnees.cascade.etapes[0]
+    Object.assign(omis, { etape: 'optimiseur', libelle: 'Optimiseur de puissance', perte_pct: null, kwh_apres: null, source: null,
+      motif_lisible: '', motif_omission: "Aucun optimiseur n'est déclaré : aucune perte de conversion à compter." })
+    rendre()
+    await screen.findByTestId('calx48-cascade-detaillee')
+    const ligne = screen.getByTestId('acal444-ligne-optimiseur')
+    expect(ligne).toHaveAttribute('data-omise', 'true')
+    expect(ligne.textContent).toContain("Aucun optimiseur n'est déclaré")
+    expect(within(ligne).getByTestId('acal2074-sans-bande-optimiseur')).toHaveTextContent(sans[0].motif)
+  })
+
   it('sans clé sans_bande servie : aucun motif', () => {
     const etapes = [{ rang: 1, etape: 'optimiseur', libelle: 'O', kwh_avant: 200, kwh_apres: 190, perte_pct: 5, gain: false, source: 'fiche', motif_omission: '' }]
     expect(construireCascadeDetaillee(etapes, null, { etapes: {} })[1].motifSansBande).toBeNull()
