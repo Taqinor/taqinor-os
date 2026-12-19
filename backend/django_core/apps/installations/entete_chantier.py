@@ -7,9 +7,13 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 
 - ``entete`` : nom du client, ``site_ville``, libellé de ``type_installation``
   et ``resume_materiel`` dérivé de la nomenclature GELÉE à l'acceptation du
-  devis (``Installation.bom``, types d'équipement des produits) et de
-  ``puissance_installee_kwc``. La puissance d'un onduleur n'est stockée nulle
-  part : elle n'est jamais écrite.
+  devis (``Installation.bom``) et de ``puissance_installee_kwc``. Un article
+  est classé par le RÔLE du produit (``_genre`` : rôle déclaré, puis famille
+  de catégorie, puis mots-clés — ``core.product_roles.role_effectif``, la
+  règle du devis ; rôle muet ⇒ ``stock.selectors.est_onduleur``), jamais par
+  la seule catégorie (rejeu C5 : « Batterie 5 kWh » rangée dans « Onduleurs »).
+  La puissance d'un onduleur n'est stockée nulle part : elle n'est jamais
+  écrite.
 - ``frise`` : les sept statuts de ``STATUT_ORDER`` ; date réelle d'un passage
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut la date
@@ -71,6 +75,23 @@ def _pluriel(n, singulier, pluriel):
     return f'{_nombre_fr(n)} {pluriel if n > 1 else singulier}'
 
 
+def _genre(produit):
+    """``'panneau'`` / ``'onduleur'`` / ``None`` d'un produit du catalogue,
+    par son rôle (même règle que le devis), jamais par sa seule catégorie."""
+    from apps.stock.selectors import est_onduleur
+    from apps.ventes.selectors import classer_produit_nom
+    from core.product_roles import est_onduleur_devis, role_effectif
+    role, _source = role_effectif(
+        role_devis=produit.role_devis,
+        type_equipement=getattr(produit.categorie, 'type_equipement', None),
+        nom=produit.nom, classer_nom=classer_produit_nom)
+    if role == 'panneau':
+        return 'panneau'
+    if est_onduleur_devis(role) or (role is None and est_onduleur(produit)):
+        return 'onduleur'
+    return None
+
+
 def resume_materiel(inst):
     """« 12 panneaux · 6,96 kWc · 1 onduleur » ou ``None`` si la nomenclature
     est vide (jamais « 0 panneau ») ; chaque morceau sans source est omis."""
@@ -81,9 +102,9 @@ def resume_materiel(inst):
     types = {}
     if ids:
         produit = django_apps.get_model('stock', 'Produit')
-        types = dict(produit.objects.filter(
+        types = {p.pk: _genre(p) for p in produit.objects.filter(
             company_id=inst.company_id, id__in=ids,
-        ).values_list('id', 'categorie__type_equipement'))
+        ).select_related('categorie', 'fiche_technique')}
     totaux = {'panneau': 0, 'onduleur': 0}
     for ligne in bom:
         genre = types.get(ligne.get('produit_id'))

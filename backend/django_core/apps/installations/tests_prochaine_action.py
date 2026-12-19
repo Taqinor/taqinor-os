@@ -296,6 +296,27 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual((entete['ville'], entete['type_libelle']), ('Casablanca', 'Résidentiel'))
         self.assertEqual(entete['client'], 'Youssef Bennani')
 
+    def test_entete_une_batterie_rangee_dans_onduleurs_n_est_pas_un_onduleur(self):
+        """Rejeu C5 — le catalogue démo range « Batterie 5 kWh » dans la
+        catégorie « Onduleurs » : le résumé classe par le RÔLE du produit
+        (rôle déclaré, puis famille de catégorie, puis mots-clés — la règle du
+        devis), jamais par la seule catégorie."""
+        from apps.stock.models import Categorie, Produit
+        cat_o = Categorie.objects.create(company=self.company, nom='Onduleurs',
+                                         type_equipement='onduleur')
+
+        def produit(nom, **kw):
+            return Produit.objects.create(company=self.company, nom=nom, categorie=cat_o,
+                                          sku=f'C5-{next(_seq)}', prix_vente=Decimal('100'), **kw)
+        batterie = produit('Batterie 5 kWh')
+        hybride = produit('Onduleur hybride 5 kW')
+        declare = produit('Huawei SUN2000-5KTL', role_devis='onduleur_reseau')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            bom=[{'produit_id': batterie.id, 'quantite': 2},
+                 {'produit_id': hybride.id, 'quantite': 1},
+                 {'produit_id': declare.id, 'quantite': 1}])
+        self.assertEqual(self._detail()['entete']['resume_materiel'], '2 onduleurs')
+
     def test_client_site_telephone_seulement_avec_client_pii_voir(self):
         from apps.roles.models import Role
         Installation.objects.filter(pk=self.inst.pk).update(
