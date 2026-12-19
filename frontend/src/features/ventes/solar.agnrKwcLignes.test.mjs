@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { comptePanneauxOption, kwcFactureDesLignes, kwcPanneauxOption } from './solar.js'
+import { formatKwc } from '../../lib/format.js'
 
 const ICI = dirname(fileURLToPath(import.meta.url))
 const CONTRAT = JSON.parse(readFileSync(join(ICI,
@@ -72,4 +73,19 @@ test('branche AVEC : variante « sans » exclue, watt de chaque ligne', () => {
   ]
   assert.equal(kwcPanneauxOption(lignes, 'avec', 710), 6.6)
   assert.equal(kwcPanneauxOption(lignes, 'sans', 710), 6.05)
+})
+
+// Lot 49 — UN seul arrondi du kWc : l'écran prend celui du serveur
+// (`lignes_classement.py::kwc_lu_des_panneaux`, `round(Σ / 1000, 2)` de Python
+// sur le flottant), jamais la demi-unité vers le haut d'`Intl` (49 × 715 W
+// s'affichait 35,04 à l'écran et s'imprimait 35,03 au PDF). Valeurs attendues
+// calculées par Python (`round(n * w / 1000, 2)`), y compris les égalités
+// exactes au pair (5 × 425 W = 2,125 -> 2,12).
+test('kWc arrondi comme le serveur : 49 × 715 W = 35,03 à l’écran comme au PDF', () => {
+  const attendus = [[49, 715, 35.03], [35, 715, 25.02], [33, 715, 23.59], [37, 715, 26.45],
+    [13, 585, 7.61], [7, 705, 4.93], [5, 425, 2.12], [3, 125, 0.38], [7, 375, 2.62]]
+  for (const [n, w, kwc] of attendus) {
+    assert.equal(kwcPanneauxOption([ligne(`Panneau Jinko ${w}W`, n)], 'sans', 710), kwc, `${n} × ${w} W`)
+  }
+  assert.equal(formatKwc(kwcPanneauxOption([ligne('Panneau Jinko 715W', 49)], 'sans', 710)), '35,03 kWc')
 })
