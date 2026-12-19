@@ -487,10 +487,18 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.equal(pied['padding-bottom'], '14px')
   assert.equal(pied['row-gap'], '4px')
   assert.equal(decl('.cdoc-ecran .cdoc-devis').gap, '0')
+  // Rejeu 20 (ACAL1725) : détail lu en entier (ni coupure ni « Tout voir »), colonne de gauche élargie, devis à droite du texte du pied, colonne de droite à la hauteur du cadre
+  assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail')['-webkit-line-clamp'], 'unset')
+  assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail').overflow, 'visible')
+  assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus').display, 'none')
+  assert.equal(decl('.cdoc-ecran')['grid-template-columns'], 'minmax(0, 700px) minmax(0, 1fr)')
+  assert.equal(pied['flex-wrap'], 'nowrap')
+  assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child')['align-self'], 'stretch')
+  assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child').height, 'auto')
   // aucune hauteur fixe ni défilement ajouté : le cadre reste le contenu
   for (const r of dense) {
     const d = declarations(r.corps)
-    assert.equal(d.height, undefined, r.sel)
+    assert.ok([undefined, 'auto'].includes(d.height), r.sel) // `auto` : rend la colonne de droite à la hauteur de la rangée (jamais un nombre de px)
     assert.equal(d['max-height'], undefined, r.sel)
     assert.equal(d['overflow-y'], undefined, r.sel)
   }
