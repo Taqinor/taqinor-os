@@ -180,7 +180,7 @@ import { createProdWindow } from './roofPro11/prodWindow';
 import { createMatrix } from './roofPro11/matrix';
 import { createLayoutEditor, resnapEnMasse } from './roofPro11/layoutEditor';
 import { creerBandeauDuPlan, modulesAnnoncesParLePlan, phrasePlanApplique } from './roofPro11/layoutResnap'; // R75 — le bandeau d'« Appliquer ce plan »
-import { pointsProches } from './roofPro11/snap'; // ACAL926
+import { pointsProches, DECALAGE_COTE_OBSTACLE } from './roofPro11/snap'; // ACAL926 ; ACAL2121
 // CALX3 — l'entrée du moteur de calepinage, composée depuis la scène vivante.
 import {
   composerEntreeMoteur,
@@ -1792,7 +1792,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       id: 'rp9-obs-label',
       type: 'symbol',
       source: 'rp9-obs',
-      layout: { 'text-field': ['get', 'dims'], 'text-size': 13, 'text-font': ['Open Sans Bold', 'Noto Sans Bold'], 'text-allow-overlap': true, 'symbol-placement': 'point' },
+      layout: { 'text-field': ['get', 'dims'], 'text-size': 13, 'text-font': ['Open Sans Bold', 'Noto Sans Bold'], 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-variable-anchor': ['top'], 'text-radial-offset': DECALAGE_COTE_OBSTACLE as never },
       paint: { 'text-color': '#ffffff', 'text-halo-color': '#070b1d', 'text-halo-width': 1.6 },
     });
     // CAL69 — calque des ZONES (interdite/réservée/préférée), code couleur DISTINCT des

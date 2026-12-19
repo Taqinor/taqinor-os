@@ -177,6 +177,18 @@ export function metresParPixel(latDeg: number, zoom: number): number {
   return (2 * Math.PI * WGS84_RADIUS * cosLat) / (512 * Math.pow(2, zoom));
 }
 
+/** ACAL2121 (R43-2) — la cote « L × l m » d'un obstacle se pose SOUS sa forme, jamais dessus (le petit repère rouge la
+ *  barrait) : rayon, en px au zoom 0, du cercle centré qui contient l'anneau (toute orientation de la carte). */
+export function rayonCotePx0(anneau: LngLat[], centre: LngLat): number {
+  const cos = Math.max(1e-6, Math.cos(centre[1] * DEG2RAD));
+  const r = Math.max(0, ...anneau.map(([x, y]) => Math.hypot((x - centre[0]) * cos, y - centre[1])));
+  return (r * DEG2M) / metresParPixel(centre[1], 0);
+}
+/** Décalage radial (em d'un texte de 13 px) de la cote : rayon × 2^(zoom + 1) + 4 px. Une propriété de mise en page se
+ *  calcule au zoom entier de la tuile : le facteur 2 couvre l'agrandissement jusqu'au zoom entier suivant. */
+export const DECALAGE_COTE_OBSTACLE = ['interpolate', ['exponential', 2], ['zoom'],
+  0, ['+', 0.3, ['*', ['get', 'coteR0'], 2 / 13]], 24, ['+', 0.3, ['*', ['get', 'coteR0'], 2 ** 25 / 13]]];
+
 /**
  * CALX91 — projeté ORTHOGONAL de `p` sur l'arête `a`→`b`, ou `null` quand le projeté tombe
  * HORS du segment (y compris exactement sur `a` ou `b` : il y a déjà un sommet là, insérer
