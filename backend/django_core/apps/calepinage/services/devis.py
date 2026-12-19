@@ -994,6 +994,7 @@ def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
                     user=user, journal=journal,
                     confirmer_taille=choix['confirmer_taille']), False
 
+    from .pose_pour_moteur import cablage_de_la_pose
     journal_composition = {}
     try:
         with transaction.atomic():
@@ -1002,6 +1003,7 @@ def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
                 client=client, journal=journal_composition,
                 onduleur_designe=_onduleur_designe(calepinage),  # D-ACAL-148
                 batterie_designee=_batterie_designee(calepinage),  # D-ACAL-164
+                pose_cablee=cablage_de_la_pose(company, calepinage.pk, layout),  # D-ACAL-278
                 marquer_designations=True, **montants)  # né sous la règle (relecture, point 1)
             _garde_kwh_declare(devis)
             _garde_module_substitue(devis, layout)  # ACAL914

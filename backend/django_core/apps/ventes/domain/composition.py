@@ -521,7 +521,7 @@ def composition_deux_optimiseurs(produits, *, panel_watt,
                                  batterie_module_kwh=None,
                                  regles_2710=True, modules_affleurants=0,
                                  froid=None, onduleur_designe=None, batterie_designee=None,
-                                 panneau_prefere_id=None):
+                                 panneau_prefere_id=None, pose_cablee=None):
     """L-2OPT — LE devis « Les deux » quand les deux optimums DIVERGENT.
 
     ``panneau_prefere_id`` (D-ACAL-169) — le panneau par défaut, transmis TEL
@@ -585,7 +585,7 @@ def composition_deux_optimiseurs(produits, *, panel_watt,
         # RSIZ2/RSIZ5 — les deux kits suivent les mêmes règles (27/10).
         regles_2710=regles_2710, modules_affleurants=modules_affleurants,  # ACAL927
         froid=froid,  # ADEV156 — le froid du site, aux deux kits
-        panneau_prefere_id=panneau_prefere_id)  # D-ACAL-169
+        panneau_prefere_id=panneau_prefere_id, pose_cablee=pose_cablee)  # D-ACAL-169 / 278
 
     if not regles_2710:
         # Règles d'origine (< 3) : un devis envoyé garde ses lignes servies.
@@ -1193,6 +1193,8 @@ def _refuser_couple_panneau_onduleur_impossible(devis, lignes, lignes_panneau,
                         revision_possible=False, code=COUPLE_INCOMPATIBLE)
                 continue
             verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid)
+            if verdict.get('statut') == STATUT_INCOMPATIBLE:  # R47-3 : redit au compte de la pose
+                verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid, nb_panneaux=compte_juge)
             if verdict.get('statut') != STATUT_INCOMPATIBLE:
                 continue
             raisons = verdict.get('raisons') or []
