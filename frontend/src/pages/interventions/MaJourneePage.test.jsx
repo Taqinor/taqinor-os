@@ -494,6 +494,18 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
   })
 
+  it('fin-tel — le pli n’a ni second titre « Ma journée » ni visite imposée : un lien la propose', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+    expect(screen.queryByRole('heading', { name: 'Ma journée' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Revoir la visite guidée' }))
+    expect(screen.getByTestId('onboarding-terrain')).toBeInTheDocument()
+  })
+
   const routes = (cible) => (
     <MemoryRouter initialEntries={['/ma-journee']}>
       <Routes>
