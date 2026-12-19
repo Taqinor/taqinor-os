@@ -306,7 +306,10 @@ def _recomposer_residentiel(devis, version, user):
     de ``version`` (ADEV142) : la décision lit la recommandation rangée
     (aucun moteur horaire rappelé), le pipeline réécrit ses lignes, ses études
     et ses totaux. Rend les avertissements de la composition."""
+    from dataclasses import replace
+
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
+    from apps.ventes.conception.porte_calepinage import cablage_de_la_pose_du_devis
     from apps.ventes.domain import creation_auto_residentiel as R
     from apps.ventes.domain.pipeline import appliquer
 
@@ -322,6 +325,10 @@ def _recomposer_residentiel(devis, version, user):
         decision, lead=lead, company=company, user=user, taux_tva=devis.taux_tva,
         remise_globale=devis.remise_globale, structure_produit_id=structure_produit_id,
         structure_type=structure_type, imposition=imposition)
+    # Lot 49 (ACAL2136) — un brouillon lié à un calepinage juge le couple sur SA pose, comme le moteur.
+    pose = cablage_de_la_pose_du_devis(devis)
+    if pose and pose.get('nb_panneaux') == intention.cible.nb_panneaux:
+        intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose))
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
     return avertissements

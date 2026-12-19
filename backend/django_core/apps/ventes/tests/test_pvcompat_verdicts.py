@@ -1392,3 +1392,35 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
                                imposes={'nb_panneaux': 15, 'panneau_produit_id': 3}, pose_cablee=pose)
         self.assertIs(controle.call_args.kwargs['pose_cablee'], pose)
         self.assertIs(composer.call_args.args[1].cible.pose_cablee, pose)
+
+    def test_mettre_a_jour_le_brouillon_relit_la_pose_du_calepinage(self):
+        """Lot 49 (ACAL2136) — ``brouillons._recomposer_residentiel`` (« Mettre à jour », « Réviser »,
+        suivi de la conception) : un brouillon lié à un calepinage compose avec SA pose ; sans
+        calepinage lié, ou à un autre compte que la pose, le câblage supposé reste dit."""
+        from apps.ventes.conception import brouillons as B, decisions, porte_calepinage as porte
+        from apps.ventes.domain import creation_auto_residentiel as R
+        from apps.ventes.domain import pipeline as pl
+
+        def recomposer(calepinage, pose, compte=15):
+            intention = pl.IntentionDevis(origine=pl.ORIGINE_AUTO, company=None,
+                                          cible=pl.CibleDevis(nb_panneaux=compte))
+            devis = SimpleNamespace(pk=5, company='societe', lead=None, taux_tva=None, remise_globale=None)
+            with mock.patch.object(B, '_imposition_de_la_version', return_value=None), \
+                    mock.patch.object(R, 'dimensionneur_de_la_conception', return_value=None), \
+                    mock.patch.object(decisions, 'decider_taille_residentielle', return_value=None), \
+                    mock.patch.object(decisions, 'verifier_composition_residentielle', return_value=(None, 'acier')), \
+                    mock.patch.object(R, 'intention_auto_residentielle', return_value=intention), \
+                    mock.patch.object(R, '_poser_marqueur_impose'), \
+                    mock.patch.object(porte, 'calepinage_lie_au_devis', return_value=calepinage) as lie, \
+                    mock.patch.object(porte, 'cablage_de_la_pose', return_value=pose) as lue, \
+                    mock.patch.object(pl, 'appliquer', return_value={}) as appliquer:
+                B._recomposer_residentiel(devis, SimpleNamespace(), None)
+            self.assertEqual(lie.call_args.args, (5, 'societe'))
+            if calepinage is not None:
+                self.assertEqual(lue.call_args.args[:2], ('societe', calepinage.pk))
+            return appliquer.call_args.args[1].cible.pose_cablee
+
+        pose = _pose_cablee(15, 3, 21)
+        self.assertIs(recomposer(SimpleNamespace(pk=7), pose), pose)
+        self.assertIsNone(recomposer(None, pose))  # aucun calepinage lié : configuration supposée
+        self.assertIsNone(recomposer(SimpleNamespace(pk=7), pose, compte=12))  # jamais le compte d'une autre pose

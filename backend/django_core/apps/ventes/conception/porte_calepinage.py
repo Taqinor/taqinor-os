@@ -124,12 +124,23 @@ def pose_du_calepinage(company, calepinage_id):
     return pose_servie(company, calepinage_id) if calepinage_id else None
 
 
-def cablage_de_la_pose(company, calepinage_id):
+def cablage_de_la_pose(company, calepinage_id, layout=None):
     """R47-3 / R48-1 — le compte et les chaînes de la pose, avec ce qu'ils disent du couple (façade du
-    calepinage) : ce que lit ``compatibilites.verdict_du_couple``. ``None`` sans calepinage posé."""
+    calepinage) : ce que lit ``compatibilites.verdict_du_couple``. ``None`` sans calepinage posé.
+    ``layout`` : le document réellement chiffré, comme à la génération."""
     from apps.calepinage.services.pose_pour_moteur import cablage_de_la_pose as lire
 
-    return lire(company, calepinage_id) if calepinage_id else None
+    if not calepinage_id:
+        return None
+    return lire(company, calepinage_id) if layout is None else lire(company, calepinage_id, layout)
+
+
+def cablage_de_la_pose_du_devis(devis, layout=None):
+    """Lot 49 (ACAL2136) — :func:`cablage_de_la_pose` du calepinage LIÉ au devis : la resynchro juge
+    le couple sur la pose relue, comme la génération ; ``None`` sans calepinage lié (câblage supposé)."""
+    company, devis_id = getattr(devis, 'company', None), getattr(devis, 'pk', None)
+    calepinage = calepinage_lie_au_devis(devis_id, company) if devis_id and company is not None else None
+    return cablage_de_la_pose(company, calepinage.pk, layout or None) if calepinage is not None else None
 
 
 def refus_du_couple_sur_la_pose(company, calepinage_id, panneau_id, onduleur_id):

@@ -1198,7 +1198,8 @@ def reconcilier(devis, intention):
                 # « sans » laisserait l'option « avec » incomplète au PDF.
                 avec_batterie=True if devis_deux_options else a_batterie,
                 avertissements=avertissements,
-                modules_affleurants=_affleurants_au_niveau(verrou, layout))  # ACAL927
+                modules_affleurants=_affleurants_au_niveau(verrou, layout),  # ACAL927
+                layout=layout)  # lot 49 — la pose relue du calepinage lié
 
         # ── QJR220 — LES FORFAITS AU PANNEAU SUIVENT LE COMPTE RÉELLEMENT
         # ÉCRIT ──
