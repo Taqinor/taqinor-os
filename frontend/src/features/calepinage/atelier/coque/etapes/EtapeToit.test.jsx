@@ -693,6 +693,22 @@ describe('Étape Toit — sur la carte', () => {
     } finally { style.remove() }
   })
 
+  // ACAL2120 — la molette (delta vertical) ne faisait pas défiler la barre, qui ne défile qu'en horizontal, et la carte dessous zoomait.
+  it('téléphone : la molette fait défiler la barre d’outils du Toit', () => {
+    rendre()
+    const barre = within(surCarte).getByRole('toolbar', { name: 'Outils du plan' })
+    Object.defineProperty(barre, 'scrollWidth', { configurable: true, value: 427 })
+    Object.defineProperty(barre, 'clientWidth', { configurable: true, value: 364 })
+    const molette = (deltaY) => { const e = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }); barre.dispatchEvent(e); return e }
+    const e = molette(40)
+    expect(barre.scrollLeft).toBe(40)
+    expect(e.defaultPrevented).toBe(true) // la carte dessous ne zoome pas
+    barre.scrollLeft = 0
+    Object.defineProperty(barre, 'scrollWidth', { configurable: true, value: 300 }) // rien ne déborde : le geste passe
+    expect(molette(40).defaultPrevented).toBe(false)
+    expect(barre.scrollLeft).toBe(0)
+  })
+
   it('chaque outil clique le VRAI contrôle du constructeur', async () => {
     rendre()
     const barre = within(surCarte).getByRole('toolbar')
