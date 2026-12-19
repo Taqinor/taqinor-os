@@ -50,6 +50,11 @@ def builder_qui_avale(devis, opts):
     return faux_builder(devis, opts)
 
 
+def angle_lu(devis):
+    from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
+    return angle_suppose_du_devis(devis)
+
+
 def builder_avant_nul(devis, opts):
     from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
     return {'prod_kwh': 0 if angle_suppose_du_devis(devis) == 30 else 10}
@@ -199,6 +204,77 @@ class AcalDryrunInclinaison20Tests(TestCase):
         self.assertIn('périmètre : 4 devis ; hors de la tâche : 1', out)
         self.assertNotIn('DEV-ACAL2061-X', out)
         self.assertNotIn(x.pk, {appel.args[0].pk for appel in faux.call_args_list})
+
+    # ── ACAL2061, étape 2 (D-ACAL-298 : la coupure se plie si l'écart de la liste ne dépasse pas 2 %) ──
+    def test_ecart_en_pourcentage_par_devis_et_au_total(self):
+        """L'écart se lit d'un coup d'œil : par devis (le plus grand, en %) et au total de la liste
+        (somme avant -> somme après, par figure), puis le seuil de 2 % dit en clair."""
+        out, _ = self._jouer()
+        self.assertIn('ÉCART EN % PAR DEVIS (le plus grand écart de ses figures) :\n'
+                      f'  devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : '
+                      '-33,3 % (prod_kwh)\n', out)
+        self.assertIn('ÉCART EN % AU TOTAL DE LA LISTE (somme avant -> somme après, par figure) :\n'
+                      '  prod_kwh : 1500 -> 1000 (écart -33,3 %)\n', out)
+        self.assertIn('plus grand écart d\'un devis : 33,3 % ; il dépasse 2 % : la liste est à montrer '
+                      'au fondateur avant de plier la coupure', out)
+        faible = lambda devis, opts: {'prod_kwh': 1000 + angle_lu(devis)}  # noqa: E731
+        out, _ = self._jouer('--ids', str(self.a.pk), builder=faible)
+        self.assertIn('  prod_kwh : 1030 -> 1020 (écart -1,0 %)\n', out)
+        self.assertIn('plus grand écart d\'un devis : 1,0 % ; il ne dépasse pas 2 %', out)
+
+    def test_devis_sans_onduleur_dit_ecarte_puis_continue(self):
+        """Le VRAI moteur refuse le document à options d'un devis sans onduleur : la commande le dit
+        en clair pour ce devis, continue avec les suivants et compte les écartés à la fin."""
+        from apps.parametres.models_tariff import TariffSettings
+        from apps.ventes.models import LigneDevis
+        TariffSettings.get(self.co)
+        LigneDevis.objects.filter(devis=self.b, designation__startswith='Onduleur').delete()
+        buf = StringIO()
+        call_command('acal_dryrun_inclinaison_20', '--ids', f'{self.b.pk},{self.a.pk}', stdout=buf)
+        out = buf.getvalue()
+        self.assertIn(f'  devis {self.b.pk} (réf. DEV-ACAL2061-B, société {self.co.pk}, envoye, niveau 14) : '
+                      "écarté : aucune option ne contient d'onduleur, le document à options ne se rend pas\n", out)
+        self.assertIn('rendus comparés : 2 ;', out)  # le suivant (A) a bien été rendu
+        self.assertIn("devis écartés (aucune option ne contient d'onduleur) : 1\n", out)
+        self.assertNotIn('ValueError', out)
+
+    def test_la_liste_compare_30_a_20_quel_que_soit_l_instant(self):
+        """Coupure pliée et instant posé : A suppose déjà 20° en service, la liste compare
+        pourtant toujours l'avant (30°) à l'après (20°) ; un signé reste hors liste."""
+        from apps.ventes.domain import regles_calcul
+        with mock.patch.object(regles_calcul, 'instant_retrait_inclinaison_20', return_value=timezone.now()):
+            self.assertEqual(regles_calcul.angle_suppose_du_devis(Devis.objects.get(pk=self.a.pk)), 20)
+            self.assertEqual(regles_calcul.angle_suppose_du_devis(Devis.objects.get(pk=self.s.pk)), 30)
+            out, _ = self._jouer()
+        self.assertIn('      prod_kwh : 1500 -> 1000 (écart -33,3 %)', out)
+        self.assertIn('candidats non signés : 2', out)
+
+    def test_un_seul_rendu_quand_l_angle_suppose_n_est_pas_lu(self):
+        """Coût : un rendu qui ne lit jamais l'angle supposé ne dépend pas de l'inclinaison :
+        un seul rendu, compté identique ; sinon avant, après, et un témoin seulement si
+        quelque chose bouge (mutant : toujours trois rendus ⇒ rouge)."""
+        out, faux = self._jouer('--ids', str(self.a.pk), builder=builder_sans_angle)
+        self.assertEqual(faux.call_count, 1)
+        self.assertIn('identiques : 1', out)
+        _, faux = self._jouer('--ids', str(self.a.pk))
+        self.assertEqual(faux.call_count, 3)
+
+    def test_instant_du_retrait_lu_sur_sa_propre_cle_jamais_celle_du_lot_22(self):
+        """L'instant du retrait de la coupure n° 11 est posé au déploiement sous une clé PROPRE :
+        l'instant du lot 22 (déjà passé) n'ouvre rien ; jamais une date écrite dans le code."""
+        from core.models import IdempotencyKey
+
+        from apps.ventes import selectors_deploiement as sd
+        from apps.ventes.domain.regles_calcul import instant_retrait_inclinaison_20 as lu
+        oublier_instant_retrait_coupures()
+        self.addCleanup(oublier_instant_retrait_coupures)
+        self.assertIsNone(lu())
+        IdempotencyKey.objects.create(cle=sd.CLE_RETRAIT_COUPURES)
+        self.assertIsNone(lu())
+        sd.marquer_mise_en_service()  # un processus serveur de ce code pose les clés absentes
+        pose = datetime(2026, 12, 21, 7, 0, tzinfo=dt_timezone.utc)
+        self.assertEqual(IdempotencyKey.objects.filter(cle=sd.CLE_INCLINAISON_20).update(created_at=pose), 1)
+        self.assertEqual(lu(), pose)
 
 
 # ACAL2060 (liste seulement) — la commande à blanc ``acal_dryrun_coupures_signature``,
