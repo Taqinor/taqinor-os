@@ -27,7 +27,8 @@ import math
 
 from core.calepinage.types import INCLINAISON_MAX_DEG
 
-__all__ = ['pente_hors_bornes', 'saisie_hors_bornes', 'saisie_hors_bornes_section']
+__all__ = ['enregistrer_layout_borne', 'enregistrer_section_bornee', 'pente_hors_bornes',
+           'saisie_hors_bornes']
 
 
 def _nombre(valeur):
@@ -237,7 +238,7 @@ def saisie_hors_bornes(nouveau, ancien=None, *, refus=None):
     return None
 
 
-def saisie_hors_bornes_section(ancien, cle, zone_id, champs, *, refus=None):
+def _saisie_hors_bornes_section(ancien, cle, zone_id, champs, *, refus=None):
     """Même contrôle pour ``layout/section`` : la section (champs de zone de la liste
     blanche, ou clé racine de la liste blanche) est posée sur une COPIE du document
     stocké, puis comparée à lui. Hors liste blanche : rien ici, ``enregistrer_section``
@@ -257,3 +258,21 @@ def saisie_hors_bornes_section(ancien, cle, zone_id, champs, *, refus=None):
     else:
         return None
     return saisie_hors_bornes(nouveau, ancien, refus=refus)
+
+
+def enregistrer_layout_borne(calepinage, payload, **options):
+    """``POST layout/`` : les bornes de saisie (refus ``LayoutRefuse`` en clair), puis
+    ``services.layout.enregistrer_layout`` inchangé. Tient la vue à 0 ligne nette."""
+    from .layout import LayoutRefuse, enregistrer_layout
+
+    saisie_hors_bornes(payload, calepinage.roof_layout, refus=LayoutRefuse)
+    return enregistrer_layout(calepinage, payload, **options)
+
+
+def enregistrer_section_bornee(calepinage, cle, valeur, *, zone_id=None, **options):
+    """``POST layout/section/`` : :func:`_saisie_hors_bornes_section`, puis
+    ``services.layout.enregistrer_section`` inchangé."""
+    from .layout import LayoutRefuse, enregistrer_section
+
+    _saisie_hors_bornes_section(calepinage.roof_layout, cle, zone_id, valeur, refus=LayoutRefuse)
+    return enregistrer_section(calepinage, cle, valeur, zone_id=zone_id, **options)

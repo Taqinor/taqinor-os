@@ -92,13 +92,11 @@ from ..services.devis_retenu import memoriser_option_dessinee
 from ..services.devis import (
     DevisRefuse, generer_devis, reponses_du_corps, resynchroniser_devis,
 )
-from ..services import lecture_liste
+from ..services import bornes_saisie, lecture_liste
 from ..services.approbation import LIBELLES_STATUT, statut_derive
-from ..services.bornes_saisie import saisie_hors_bornes, saisie_hors_bornes_section
 from ..services.layout import (
     MESSAGE_JETON_VERSION_MANQUANT,
-    DocumentModifie, LayoutRefuse, empreinte_document, enregistrer_layout,
-    enregistrer_section, layout_decrit_une_geometrie,
+    DocumentModifie, LayoutRefuse, empreinte_document, layout_decrit_une_geometrie,
 )
 # ACAL196 — référence et aperçu : UNE définition, lue aussi par la liste.
 from ..services.presentation import image_apercu, reference_calepinage
@@ -714,11 +712,8 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
             return Response({'detail': MESSAGE_JETON_VERSION_MANQUANT},
                             status=status.HTTP_428_PRECONDITION_REQUIRED)
         try:
-            saisie_hors_bornes(payload, calepinage.roof_layout, refus=LayoutRefuse)  # lot 50 (rejeu 18)
-            resultat = enregistrer_layout(calepinage, payload,
-                                          user=request.user,
-                                          base_empreinte=base,
-                                          valider_factures=True)  # ACAL1927
+            resultat = bornes_saisie.enregistrer_layout_borne(  # lot 50 (rejeu 18) : bornes de saisie d'abord
+                calepinage, payload, user=request.user, base_empreinte=base, valider_factures=True)  # ACAL1927
         except DocumentModifie as conflit:
             return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
         except LayoutRefuse as refus:
@@ -759,8 +754,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         cle = corps.get('cle')
         valeur = corps.get('champs') if cle == 'zones' else corps.get('valeur')
         try:
-            saisie_hors_bornes_section(calepinage.roof_layout, cle, corps.get('zone_id'), valeur, refus=LayoutRefuse)
-            resultat = enregistrer_section(
+            resultat = bornes_saisie.enregistrer_section_bornee(  # lot 50 (rejeu 18) : bornes de saisie d'abord
                 calepinage, cle, valeur,
                 base_empreinte=corps.get('base_empreinte'),
                 zone_id=corps.get('zone_id'), user=request.user)
