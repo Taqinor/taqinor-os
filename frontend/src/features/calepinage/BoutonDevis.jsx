@@ -1260,11 +1260,13 @@ function BoutonDevisCalepinageRendu({
 /** R41-23 — « Devis à jour » : UN rendu pour le haut (BarreProjet, suffixe `-haut`) et le bas (ici) — coche + libellé,
     « Ouvrir le devis » toujours là, « Resynchroniser le devis » en lien discret. Les deux bandes ne peuvent plus diverger. */
 export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suffixe = '' }) {
+  // ACAL2099 — le libellé se tronque dans le bandeau (classe `cal-etat-texte`), le texte entier reste dans `title`.
+  const libelle = devis.reference ? `Devis à jour · ${devis.reference}` : 'Devis à jour'
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
-      <span className="cal-etat-ok" role="status">
+    <div className="cal-devis-a-jour flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
+      <span className="cal-etat-ok" role="status" title={libelle}>
         <Icone nom="coche" taille={16} epaisseur={2.2} />
-        {devis.reference ? `Devis à jour · ${devis.reference}` : 'Devis à jour'}
+        <span className="cal-etat-texte">{libelle}</span>
       </span>
       <Link to={`/ventes/devis/${devis.id}`} data-testid={`cal-ouvrir-devis${suffixe}`}
         className="inline-flex min-h-11 items-center font-semibold underline">

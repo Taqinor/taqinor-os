@@ -2,7 +2,7 @@
    « Montrer au client » s'ouvre depuis la barre : l'entrée ne porte AUCUN chiffre et ne calcule AUCUNE estimation — elle ouvre la
    vue client (`/calepinage/:id/client`), qui lit la conception courante servie (client/VueClient.test.jsx, ACAL2023). */
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
@@ -312,6 +312,17 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(resync.className).toMatch(/underline/)
     fireEvent.click(resync)
     expect(onDevis).toHaveBeenCalledTimes(1)
+  })
+
+  // ACAL2099 (rejeu 8) — « Devis à jour · DEV-… » ne pousse plus le segmenté Guidé / Expert : le libellé se tronque (points de
+  // suspension, classe `cal-etat-texte`), le texte entier reste dans `title` ; le bloc porte la classe que la coque borne.
+  it('ACAL2099 — à jour : le libellé se tronque, le texte entier reste dans title', async () => {
+    await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+    const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+    expect(bloc).toHaveClass('cal-devis-a-jour')
+    const etat = within(bloc).getByRole('status')
+    expect(etat).toHaveAttribute('title', 'Devis à jour · DEV-2612-0003')
+    expect(etat.querySelector('.cal-etat-texte')).toHaveTextContent('Devis à jour · DEV-2612-0003')
   })
 
   it('pas à jour : le bouton d’avant', async () => {

@@ -785,3 +785,11 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   color: var(--cal-texte-1);
   border-color: var(--cal-filet-fort);
 }
+
+/* ACAL2099 (rejeu 8, 1 440 × 900) — « Devis à jour · DEV-… » + « Ouvrir le devis » + « Resynchroniser le devis » tenaient sur
+   une ligne sans borne et repoussaient le segmenté Guidé / Expert (x 798 au lieu de 1125). Dans le bandeau, le bloc est borné,
+   ne passe jamais à la ligne ; c'est le libellé d'état qui cède (points de suspension, texte entier dans `title`). */
+.cal-coque .cal-barre-projet .cal-devis-a-jour { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; max-width: 24rem; column-gap: 12px; }
+.cal-coque .cal-barre-projet .cal-devis-a-jour > .cal-etat-ok { flex: 0 1 auto; min-width: 0; }
+.cal-coque .cal-barre-projet .cal-devis-a-jour > :is(a, button) { flex: none; white-space: nowrap; }
+.cal-coque .cal-etat-texte { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
