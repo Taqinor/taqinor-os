@@ -427,7 +427,11 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     survoler(0);
     expect(bulle.texte()).toBe('');
     ctx.layoutMode = true;
-    poserAffectationChaines(ctx, []); // table vide : ni chaîne ni « non raccordé » (rien d'inventé)
+    poserAffectationChaines(ctx, []); // ACAL1641 (rejeu 8) — table SERVIE vide : aucun module raccordé, la bulle le dit
+    survoler(0);
+    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).not.toContain('chaîne');
+    poserAffectationChaines(ctx, null); // résultat absent ou illisible : ni chaîne ni « non raccordé » (rien d'inventé)
     survoler(0);
     expect(bulle.texte()).not.toMatch(/chaîne|raccordé/);
     expect(bulle.texte()).not.toBe('');
