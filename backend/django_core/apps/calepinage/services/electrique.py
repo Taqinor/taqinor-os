@@ -1952,7 +1952,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
             # le P50 annuel reste absent (jamais comparé au devis).
             periode_kwh = total_servi.get('periode_kwh')
     simule = _est_un_nombre(p50) or _est_un_nombre(periode_kwh)
-    if not simule:
+    if not simule and not perimee:
         messages.append("La production n'est pas encore calculée : lancez la "
                         "simulation à l'étape Résultats pour connaître ce que "
                         "l'installation produira.")
