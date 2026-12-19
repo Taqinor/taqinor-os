@@ -178,10 +178,14 @@ def _pluriel(n, singulier, pluriel):
     return f'{n} {singulier if n == 1 else pluriel}'
 
 
-def etat_et_action(chantier, materiel, retard, livraison):
+_LIRE = object()
+
+
+def etat_et_action(chantier, materiel, retard, livraison, date_pose=_LIRE):
     """``(etat_carte, action)`` d'une carte, construits UNIQUEMENT depuis des
     faits mesurés (retard serveur, manques du matériel, BCF en route, date de
-    pose). Chantier annulé : ``(None, None)``. Aucun chiffre sans source."""
+    pose ``date_de_pose`` — règle unique, rejeu C1). Chantier annulé :
+    ``(None, None)``. Aucun chiffre sans source."""
     from .entete_chantier import _jour
     if chantier.annule:
         return None, None
@@ -191,7 +195,10 @@ def etat_et_action(chantier, materiel, retard, livraison):
     if retard and retard.get('en_retard'):
         jours = _pluriel(retard['jours'], 'jour', 'jours')
         return {'niveau': 'a_regler', 'libelle': f'En retard de {jours}'}, action
-    pose = chantier.date_pose_prevue
+    if date_pose is _LIRE:
+        from .date_de_pose import date_de_pose
+        date_pose = date_de_pose(chantier)
+    pose = date_pose
     if manques:
         libelle = (_pluriel(manques, 'article manque', 'articles manquent')
                    + (f' pour la pose du {_jour(pose)}' if pose else ''))
@@ -217,14 +224,16 @@ def cartes_de_la_page(chantiers):
     # srv-complements — livraison, état et petit bouton de la carte (une
     # requête groupée de plus, aucune par chantier).
     from core.dates import aujourd_hui_local
+    from .date_de_pose import dates_de_pose
     from .retard_chantier import retard_du_chantier
     livraisons = _livraisons_prevues(chantiers)
     aujourd_hui = aujourd_hui_local()
+    dates = dates_de_pose(chantiers, aujourd_hui)
     for chantier in chantiers:
         carte = cartes[chantier.pk]
         livraison = livraisons.get(chantier.pk)
         carte['livraison_prevue'] = livraison.isoformat() if livraison else None
         carte['etat_carte'], carte['action'] = etat_et_action(
             chantier, carte['materiel_resume'],
-            retard_du_chantier(chantier, aujourd_hui), livraison)
+            retard_du_chantier(chantier, aujourd_hui), livraison, dates.get(chantier.pk))
     return cartes

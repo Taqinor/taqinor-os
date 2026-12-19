@@ -127,8 +127,11 @@ def _intervention(company, payload, user=None):
 
 
 def _chantier(company, payload, user=None):
-    from .selectors import scoper_chantiers
-    qs = scoper_chantiers(Installation.objects.filter(company=company), user)
+    # Rejeu C7 — le technicien d'une intervention non annulée coche la
+    # check-list de SON chantier (même portée que `cocher-checklist` en ligne).
+    from .selectors import scoper_chantiers_du_technicien
+    qs = scoper_chantiers_du_technicien(
+        Installation.objects.filter(company=company), user)
     inst = qs.filter(id=payload.get('chantier')).first()
     if inst is None:
         raise FieldOpError('Chantier inconnu.')

@@ -6,7 +6,18 @@ la clé ``suivi_client`` du lien public « technicien en route » (sans compte).
 LISTE BLANCHE : seules les clés de ``CLES`` sortent ; aucun prix, aucune marge,
 aucun montant, aucun produit, aucun identifiant de connexion. Lecture seule :
 aucun jeton n'est créé ici. Confirmation de date (ACHT1902) et nouvelles
-(ACHT1903) attendent une décision : servies ``None`` / ``[]``."""
+(ACHT1903) attendent une décision : servies ``None`` / ``[]``.
+
+Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
+unique : intervention de pose non annulée la plus proche, sinon
+``date_pose_prevue``). Étape : celle du statut du chantier (``STATUT_ORDER``) ;
+le statut d'une intervention ne touche jamais le chantier, donc une ARRIVÉE
+ENREGISTRÉE sur une intervention de pose (``arrivee_site_le``, fait réel) fait
+passer le client à l'étape existante « Pose » si le chantier est avant elle ;
+aucune autre étape n'est déduite."""
+from django.utils import timezone
+
+from .date_de_pose import date_de_pose, intervention_de_pose
 from .models import Installation, Intervention
 
 #: Les sept étapes dites avec les MOTS DU CLIENT (exception voulue de la
@@ -35,26 +46,35 @@ def _prenom(user):
     return prenom if prenom and '@' not in prenom else None
 
 
+def _arrivee_en_pose(installation):
+    """Date locale de la première arrivée enregistrée sur une intervention de
+    pose non annulée du chantier, ou ``None``."""
+    arrivee = (Intervention.objects
+               .filter(installation=installation, company_id=installation.company_id,
+                       type_intervention=Intervention.Type.POSE, annulee=False,
+                       arrivee_site_le__isnull=False)
+               .order_by('arrivee_site_le').values_list('arrivee_site_le', flat=True).first())
+    return timezone.localtime(arrivee).date() if arrivee else None
+
+
 def _etapes(installation):
     canon = Installation.canonical_statut(installation.statut)
     ordre = [str(s) for s in Installation.STATUT_ORDER]
     rang = ordre.index(canon) if canon in ordre else 0
+    rang_pose = ordre.index(str(Installation.Statut.EN_COURS))
+    arrivee = _arrivee_en_pose(installation) if rang < rang_pose else None
+    if arrivee is not None:
+        rang = rang_pose
     tout_fait = canon == Installation.Statut.CLOTURE
     etapes = []
     for i, cle in enumerate(ordre):
         libelle, champ_date = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
         date = _iso(getattr(installation, champ_date)) if champ_date else None
+        if i == rang_pose and arrivee is not None and date is None:
+            date = _iso(arrivee)
         etapes.append({'cle': cle, 'libelle': libelle, 'etat': etat, 'date': date})
     return rang + 1, etapes
-
-
-def _intervention_de_pose(installation):
-    return (Intervention.objects
-            .filter(installation=installation, company_id=installation.company_id,
-                    type_intervention=Intervention.Type.POSE, annulee=False)
-            .select_related('technicien', 'equipe_ref')
-            .order_by('date_prevue', 'id').first())
 
 
 def _documents(installation, request):
@@ -90,7 +110,8 @@ def suivi_client(installation, request=None):
     from .selectors import membres_intervention
 
     etape_courante, etapes = _etapes(installation)
-    pose_interv = _intervention_de_pose(installation)
+    pose_interv = intervention_de_pose(installation)
+    debut, fin = date_de_pose(installation), installation.date_pose_fin_prevue
     devis = installation.devis if installation.devis_id else None
     conseiller = _prenom(getattr(devis, 'created_by', None))
     client = installation.client if installation.client_id else None
@@ -100,8 +121,8 @@ def suivi_client(installation, request=None):
         'etape_courante': etape_courante,
         'etapes': etapes,
         'pose': {
-            'date_debut': _iso(installation.date_pose_prevue),
-            'date_fin': _iso(installation.date_pose_fin_prevue),
+            'date_debut': _iso(debut),
+            'date_fin': _iso(fin if fin and (debut is None or fin >= debut) else None),
             'duree_jours': installation.duree_pose_jours,
             'fenetre_debut': _iso(getattr(pose_interv, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(pose_interv, 'fenetre_fin', None)),

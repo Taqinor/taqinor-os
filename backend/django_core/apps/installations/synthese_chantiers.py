@@ -13,6 +13,14 @@ Le retard est CELUI de ``retard_chantier.retard_du_chantier`` (règle unique) ;
 rien n'est recalculé autrement. Ce que le serveur ne sait pas est servi
 ``null`` ou liste vide (indisponibilité d'équipe, météo, « client sans
 nouvelle », nombres de la check-list). Aucun prix d'achat, aucune marge.
+
+Rejeu C9 — « Aujourd'hui » : la fenêtre est ``date_de_pose.dans_les_7_jours``
+(aujourd'hui et J+7 compris, la même que le bandeau du Matériel) ; une
+intervention SANS équipe compte, servie sous le nom de son technicien
+(``equipe_id`` ``None``, ``technicien_id`` posé), jamais effacée ; une
+intervention du jour pas encore sur le terrain est servie dans ``jours`` à la
+date du jour ; l'arrivée enregistrée (``arrivee_site_le``, check-in en ligne
+qui ne change pas le statut) vaut « sur site ».
 """
 from datetime import timedelta
 from decimal import Decimal
@@ -22,6 +30,7 @@ from django.utils import timezone
 from core.dates import aujourd_hui_local
 
 from .carte_chantier import initiale_equipe, resumes_materiel
+from .date_de_pose import FENETRE_JOURS
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
@@ -201,27 +210,39 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     ids = {c.pk for c in actifs} | {pk for pk in _pks_clotures(queryset)}
     interventions = scoper_interventions(
         Intervention.objects.filter(company=company, installation_id__in=ids, annulee=False,
-                                    date_prevue__gte=jour, date_prevue__lte=jour + timedelta(days=7)),
-        user).select_related('equipe_ref', 'installation', 'installation__client'
+                                    date_prevue__gte=jour,
+                                    date_prevue__lte=jour + timedelta(days=FENETRE_JOURS)),
+        user).select_related('equipe_ref', 'technicien', 'installation', 'installation__client'
                              ).prefetch_related('equipe_ref__membres').order_by('date_prevue', 'pk')
     interventions = list(interventions)
     du_jour = [i for i in interventions if i.date_prevue == jour]
 
     # Équipes sorties
-    statut_equipe = {}
+    statut_equipe, seuls = {}, {}
     for i in du_jour:
-        if i.equipe_ref_id and i.statut in ('sur_site', 'en_route'):
+        st = _statut_terrain(i)
+        if i.equipe_ref_id is None and i.technicien_id is not None:
+            avant = seuls.get(i.technicien_id, (None, 'dispo'))[1]
+            st = max(avant, st or 'dispo', key=_RANG_TERRAIN.get)
+            seuls[i.technicien_id] = (i.technicien, st)
+        elif i.equipe_ref_id and st:
             if statut_equipe.get(i.equipe_ref_id) != 'sur_site':
-                statut_equipe[i.equipe_ref_id] = i.statut
+                statut_equipe[i.equipe_ref_id] = st
     equipes = Equipe.objects.filter(company=company, actif=True).order_by('nom', 'pk')
     if visible_user_ids(user) is not None:
         visibles = {i.equipe_ref_id for i in interventions if i.equipe_ref_id}
         equipes = [e for e in equipes if e.pk in visibles or e.membres.filter(pk=user.pk).exists()]
     else:
         equipes = list(equipes)
-    detail = [{'equipe_id': e.pk, 'nom': e.nom, 'initiale': initiale_equipe(e.nom),
+    detail = [{'equipe_id': e.pk, 'technicien_id': None, 'nom': e.nom,
+               'initiale': initiale_equipe(e.nom),
                'statut': statut_equipe.get(e.pk, 'dispo'), 'motif': None, 'jusquau': None}
               for e in equipes]
+    for tech_id, (tech, st) in sorted(seuls.items(), key=lambda kv: (_nom_technicien(kv[1][0]), kv[0])):
+        nom = _nom_technicien(tech)
+        detail.append({'equipe_id': None, 'technicien_id': tech_id, 'nom': nom,
+                       'initiale': initiale_equipe(nom), 'statut': st,
+                       'motif': None, 'jusquau': None})
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
 
     # À régler : retard, manque, réception (client sans nouvelle : aucune source)
@@ -254,12 +275,14 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
 
     # Sur le terrain
-    terrain = []
+    terrain, sur_le_terrain_ids = [], set()
     for i in du_jour:
-        if i.statut not in ('sur_site', 'en_route'):
+        statut = _statut_terrain(i)
+        if statut is None:
             continue
+        sur_le_terrain_ids.add(i.pk)
         e = i.equipe_ref
-        nom = (e.nom if e else None)
+        nom = e.nom if e else _nom_technicien(i.technicien)
         pose = i.type_intervention == 'pose' and i.installation.duree_pose_jours
         terrain.append({
             'equipe': nom, 'initiale': initiale_equipe(nom),
@@ -268,16 +291,16 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
             'libelle': i.get_type_intervention_display(),
             'jour': _jour_de_pose(i, jour) if pose else None,
             'jours_total': i.installation.duree_pose_jours if pose else None,
-            'statut': i.statut,
+            'statut': statut,
             'depuis': (timezone.localtime(i.arrivee_site_le).strftime('%H:%M')
-                       if i.arrivee_site_le and i.statut == 'sur_site' else None),
+                       if i.arrivee_site_le and statut == 'sur_site' else None),
             'arrivee_prevue': None, 'client_prevenu_a': None, 'a_faire': None,
             'checklist': None, 'photos': None, 'series': None})
 
-    # Les 7 prochains jours (à partir de demain)
+    # Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7.
     lignes_par_jour = {}
     for i in interventions:
-        if i.date_prevue > jour:
+        if i.pk not in sur_le_terrain_ids:
             lignes_par_jour.setdefault(i.date_prevue, []).append(i)
     jours = []
     for d in sorted(lignes_par_jour):
@@ -288,7 +311,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         jours.append({'date': d.isoformat(), 'lignes': [{
             'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
             'installation_id': i.installation_id,
-            'equipe': i.equipe_ref.nom if i.equipe_ref_id else None,
+            'equipe': i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien),
             'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose' and pris.get(i.equipe_ref_id, 0) > 1),
         } for i in lignes_par_jour[d]]})
     return {
@@ -298,6 +321,33 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         'a_regler': a_regler, 'sur_le_terrain': terrain,
         'meteo_a_risque': [], 'jours': jours,
     }
+
+
+_TERMINEES = ('terminee', 'validee')
+_RANG_TERRAIN = {'dispo': 0, 'en_route': 1, 'sur_site': 2}
+
+
+def _statut_terrain(intervention):
+    """``sur_site`` / ``en_route`` / ``None`` : le statut, à défaut les
+    horodatages réels (le check-in en ligne pose ``arrivee_site_le`` sans
+    changer le statut ; le départ dépôt pose ``depart_depot_le``)."""
+    if intervention.statut in ('sur_site', 'en_route'):
+        return intervention.statut
+    if intervention.statut in _TERMINEES:
+        return None
+    if intervention.arrivee_site_le:
+        return 'sur_site'
+    if intervention.depart_depot_le:
+        return 'en_route'
+    return None
+
+
+def _nom_technicien(user):
+    """Nom affiché du technicien d'une intervention sans équipe, ``None``
+    sans technicien (jamais un nom inventé)."""
+    if user is None:
+        return None
+    return (user.get_full_name() or '').strip() or user.username
 
 
 def _pks_clotures(queryset):
