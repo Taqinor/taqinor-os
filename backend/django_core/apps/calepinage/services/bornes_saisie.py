@@ -20,13 +20,9 @@ import math
 
 from core.calepinage.types import INCLINAISON_MAX_DEG
 
+from .valeurs import nombre
+
 __all__ = ['pente_hors_bornes', 'pente_hors_bornes_section']
-
-
-def _nombre(valeur):
-    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
-        return None  # pas un nombre : le schéma du document s'en charge
-    return float(valeur)
 
 
 def _ecrit(valeur):
@@ -78,7 +74,7 @@ def pente_hors_bornes(nouveau, ancien=None, *, refus=None):
     for index, zone in enumerate(_zones(nouveau)):
         avant = anciennes.get(str(zone.get('id')), {})
         for champ, brute, unite in _valeurs_de_pente(zone):
-            valeur = _nombre(brute)
+            valeur = nombre(brute)
             if valeur is None or _dans_les_bornes(valeur, unite):
                 continue
             if ancien is not None and avant.get(champ) == brute:
