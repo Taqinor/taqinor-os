@@ -53,6 +53,11 @@ def builder_avant_nul(devis, opts):
     return {'prod_kwh': 0 if angle_suppose_du_devis(devis) == 30 else 10}
 
 
+def builder_sans_angle(devis, opts):
+    """Figures indépendantes de l'angle : le rendu ne change pas."""
+    return {'prod_kwh': 1500, 'puissance_kwc': 5}
+
+
 class AcalDryrunInclinaison20Tests(TestCase):
     def setUp(self):
         self.co = make_company('acal2061')
@@ -172,3 +177,23 @@ class AcalDryrunInclinaison20Tests(TestCase):
         with self.assertRaisesMessage(
                 CommandError, f'société (--company) : aucune société ne porte l\'identifiant {inconnue}'):
             call_command('acal_dryrun_inclinaison_20', '--company', str(inconnue), stdout=StringIO())
+
+    def test_identique_compte_jamais_liste(self):
+        """Clause « les devis inchangés sont COMPTÉS » : figures indépendantes de
+        l'angle ⇒ A compté « identique », absent de la liste, liste vide concluante
+        (mutant : un identique rangé avec ceux qui changent ⇒ rouge)."""
+        out, _ = self._jouer('--ids', str(self.a.pk), builder=builder_sans_angle)
+        self.assertIn('rendus comparés : 1 ; identiques : 1 ; changent : 0', out)
+        self.assertNotIn(f'devis {self.a.pk} (réf.', out)
+        self.assertTrue(out.rstrip().endswith('LISTE VIDE'))
+
+    def test_autre_societe_jamais_lue_avec_company(self):
+        """Multi-société : avec ``--company``, le candidat d'une autre société n'est
+        ni compté, ni rendu, ni listé (mutant : filtre société retiré ⇒ rouge)."""
+        autre = make_company('acal2061x')
+        x = make_devis(autre, make_user(autre), make_client(autre), 'DEV-ACAL2061-X')
+        Devis.objects.filter(pk=x.pk).update(regles_calcul=14, date_envoi=ENVOI_AVANT_COUPURE)
+        out, faux = self._jouer()
+        self.assertIn('périmètre : 4 devis ; hors de la tâche : 1', out)
+        self.assertNotIn('DEV-ACAL2061-X', out)
+        self.assertNotIn(x.pk, {appel.args[0].pk for appel in faux.call_args_list})
