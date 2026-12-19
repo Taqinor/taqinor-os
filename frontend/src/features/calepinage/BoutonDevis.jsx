@@ -1,4 +1,4 @@
-import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
@@ -383,11 +383,29 @@ function useIssueRetenue(calepinageId, nom, utilisateurId) {
   return [valeur, poser]
 }
 
+/* ACAL2141 — fiche (agrégat) en lecture ou non lue : le bouton ne disparaît pas sans rien dire. Il reste, désactivé,
+   avec son motif ; aucun geste n'est deviné (générer, resynchroniser ou rien se décide sur la fiche lue). */
+export const MOTIF_FICHE_NON_LUE = 'Fiche du calepinage non chargée : le devis se génère une fois la fiche chargée.'
+const CLASSE_BOUTON_DEVIS = 'inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60'
+function DevisFicheNonLue({ actionEtape = false, fleche = actionEtape }) {
+  const idMotif = useId()
+  return (
+    <div className="space-y-2">
+      <button type="button" disabled data-testid="cal-generer-devis" aria-describedby={idMotif}
+        className={actionEtape ? 'cal-bouton-or cal-bouton-or-grand' : CLASSE_BOUTON_DEVIS}>
+        Générer le devis{fleche ? <Icone nom="suivant" taille={18} epaisseur={2.2} /> : null}
+      </button>
+      <p id={idMotif} className="text-sm text-muted-foreground">{MOTIF_FICHE_NON_LUE}</p>
+    </div>
+  )
+}
+
 /* ACAL93 — en LECTURE SEULE, le seul geste offert est « Réviser (nouvelle version) », quand le serveur le dit possible
-   (jamais masqué par rôle ni refusé). Sans agrégat, rien. R41-6 : ce retour anticipé vit ICI, pour que le corps du bouton
+   (jamais masqué par rôle ni refusé). Sans agrégat en lecture seule, rien. R41-6 : ce retour anticipé vit ICI, pour que le corps du bouton
    puisse déclarer après `generer` la relance de son instance (aucun crochet sous un retour anticipé). */
 function BoutonDevisCalepinage(props) {
   const { detail = null, lectureSeule = false, revisionPossible = false } = props
+  if (!detail && !lectureSeule) return <DevisFicheNonLue actionEtape={props.actionEtape} fleche={props.fleche} />
   if (!detail || (lectureSeule && !(revisionPossible && detail?.devis?.id))) return null
   return <BoutonDevisCalepinageRendu {...props} />
 }
@@ -410,8 +428,7 @@ function BoutonDevisCalepinageRendu({
   devisAJourId = null,
 }) {
   const navigate = useNavigate()
-  const classeDuBouton = actionEtape ? 'cal-bouton-or cal-bouton-or-grand'
-    : 'inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60'
+  const classeDuBouton = actionEtape ? 'cal-bouton-or cal-bouton-or-grand' : CLASSE_BOUTON_DEVIS
   // ACAL171 — le droit SERVI par l'agrégat (`permissions.peut_deroger`,
   // calepinage_approuver), jamais deviné côté écran.
   const peutDeroger = !!detail?.permissions?.peut_deroger
