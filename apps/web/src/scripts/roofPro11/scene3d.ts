@@ -19,6 +19,7 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
+import { etiquettesObstaclesEcran, type SpriteEcran } from './etiquettesEcran'; // ACAL2121
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
@@ -1552,6 +1553,16 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   // est perdu (rien à dessiner sans GPU).
   let glLost = false;
   let glCanvas: HTMLCanvasElement | null = null;
+  let matriceEcran: ArrayLike<number> | null = null; // dernière matrice ENU → clip (cotes d'obstacle à l'écran, ACAL2121)
+  const etiquettesEcran = () => { // contrat de la spec e2e du téléphone : `window.__rp9EtiquettesEcran`
+    const cv = map.getCanvas(); const r = cv.getBoundingClientRect(); const mesure = document.createElement('canvas').getContext('2d');
+    if (mesure) mesure.font = 'bold 13px sans-serif';
+    const sprites = new Map<string | number, SpriteEcran>();
+    for (const [id, mesh] of ctx.obstacleMeshes) { const sp = mesh.children.find((c) => (c as THREE.Sprite).isSprite && c.visible) as THREE.Sprite | undefined; mesh.updateWorldMatrix(true, false);
+      if (sp) { const p = sp.getWorldPosition(new THREE.Vector3()); sprites.set(id, { texte: dimsLabel(ctx.obstacles.find((o) => o.id === id) as Obstacle), x: p.x, y: p.y, z: p.z, largeurM: sp.scale.x, hauteurM: sp.scale.y }); } }
+    return etiquettesObstaclesEcran({ obstacles: ctx.obstacles, sprites, penteDeg: map.getPitch(), m: matriceEcran, zoom: map.getZoom(), toit: ctx.vertices, cadre: r,
+      projeter: (p) => map.project(p as [number, number]), largeurTexte: (t) => mesure?.measureText(t).width ?? t.length * 8, dims: dimsLabel });
+  };
 
   /** (Re)construit le WebGLRenderer Three.js sur le contexte GL fourni + (re)configure
    *  ses options de rendu. Extrait de onAdd pour être réutilisable à la restauration. */
@@ -1610,6 +1621,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       // MapLibre (un seul et même canvas WebGL partagé). preventDefault à la perte, rebuild
       // à la restauration.
       glCanvas = map.getCanvas();
+      (window as unknown as { __rp9EtiquettesEcran?: unknown }).__rp9EtiquettesEcran = etiquettesEcran;
       glCanvas.addEventListener('webglcontextlost', onContextLost as EventListener, false);
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },
@@ -1619,7 +1631,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       if (!renderer || !scene || !threeCamera || !modelMatrix) return;
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
-      poignees3d.suivre(m.elements);
+      poignees3d.suivre(m.elements); matriceEcran = m.elements;
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
       renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
       renderer.render(scene, threeCamera);
@@ -1631,6 +1643,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     onRemove(_m: maplibregl.Map, _gl: WebGLRenderingContext | WebGL2RenderingContext) {
       debrancherTheme(); // ACAL1828
       debrancherTheme = () => {};
+      delete (window as unknown as { __rp9EtiquettesEcran?: unknown }).__rp9EtiquettesEcran;
       disposeScene();
       disposeSharedCache(); // W71 — cache matériaux/géométries partagés (jamais dans disposeScene)
       panelTex.dispose();

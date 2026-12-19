@@ -719,3 +719,44 @@ describe('ACAL2121 (R43-2) — la cote d’un obstacle évite son repère rouge'
     expect(ancreCoteObstacle(lat0, [])).toBe('top');
   });
 });
+
+describe('ACAL2121 — les cotes d’obstacle à l’écran (window.__rp9EtiquettesEcran) et l’écart avec la bande interdite', () => {
+  // projection orthographique : x_clip = x / 50, y_clip = y / 50 → sur 200 × 200 px, px = 2 × m + 100
+  const ortho = [1 / 50, 0, 0, 0, 0, 1 / 50, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  it('ACAL2121 — un sprite de cote connu donne la boîte écran attendue', async () => {
+    const { projeterEtiquette3d } = await import('./etiquettesEcran');
+    const b = projeterEtiquette3d('1,3 × 1,3 m', { x: 0, y: 0, z: 3 }, 10, 4, ortho, 200, 200);
+    expect(b).toMatchObject({ texte: '1,3 × 1,3 m', x: 90, y: 96, hauteur: 8 });
+    expect(b?.largeur).toBeCloseTo(20, 6);
+    expect(projeterEtiquette3d('x', { x: 0, y: 0, z: 0 }, 1, 1, [...ortho.slice(0, 15), -1], 200, 200)).toBeNull(); // derrière la caméra
+  });
+  it('ACAL2121 — la liste ne compte que les cotes visibles, dans le repère du viewport', async () => {
+    const { etiquettesObstaclesEcran } = await import('./etiquettesEcran');
+    const o = (id: number, x: number) => ({ id, centerLng: x, centerLat: 33.5, lengthM: 1.3, widthM: 1.3 });
+    const entree = {
+      obstacles: [o(1, 0), o(2, 40)], sprites: new Map([[1, { texte: 'a', x: 0, y: 0, z: 0, largeurM: 10, hauteurM: 4 }], [2, { texte: 'b', x: 500, y: 0, z: 0, largeurM: 10, hauteurM: 4 }]]),
+      penteDeg: 45, m: ortho, zoom: 19, toit: [] as [number, number][], projeter: () => ({ x: 0, y: 0 }),
+      cadre: { left: 10, top: 20, width: 200, height: 200 }, largeurTexte: () => 60, dims: () => 'dims',
+    };
+    const l = etiquettesObstaclesEcran(entree);
+    expect(l).toHaveLength(1); // la seconde cote tombe hors du cadre
+    expect(l[0]).toMatchObject({ texte: 'a', x: 100, y: 116, hauteur: 8 });
+    expect(l[0].largeur).toBeCloseTo(20, 6);
+    expect(etiquettesObstaclesEcran({ ...entree, obstacles: [] })).toEqual([]);
+  });
+  it('ACAL2121 — en vue Plan la cote est celle de la carte : sous l’obstacle, à l’écart du repère', async () => {
+    const { boiteCotePlan } = await import('./etiquettesEcran');
+    const b = boiteCotePlan('1,3 × 1,3 m', { x: 100, y: 100 }, 5, 19, 'top', 60);
+    expect(b.y).toBeGreaterThan(100 + 5 * 2 ** 19); // sous le disque de l'obstacle
+    expect(boiteCotePlan('x', { x: 100, y: 100 }, 5, 19, 'bottom', 60).y + b.hauteur).toBeLessThan(100 - 5 * 2 ** 19);
+  });
+  it('ACAL2121 — la cote se tient à l’écart minimal du texte de la bande interdite', async () => {
+    const { ecarterDesBandes, ECART_ETIQUETTES_PX } = await import('./etiquettesEcran');
+    const cote = { texte: 'c', x: 100, y: 100, largeur: 60, hauteur: 16 };
+    const bande = { texte: 'Zone interdite', x: 90, y: 104, largeur: 90, hauteur: 16 }; // se mêle à la cote
+    const r = ecarterDesBandes(cote, [bande]);
+    const recouvre = r.y < bande.y + bande.hauteur + ECART_ETIQUETTES_PX && r.y + r.hauteur > bande.y - ECART_ETIQUETTES_PX;
+    expect(recouvre).toBe(false);
+    expect(ecarterDesBandes(cote, [{ ...bande, y: 300 }])).toEqual(cote); // loin : inchangée
+  });
+});
