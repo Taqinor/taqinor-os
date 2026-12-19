@@ -654,7 +654,8 @@ class TestCompletionDuKit(TestCase):
         def composer(intention):
             reel(replace(intention, company=None, reglages=fiches, panel_watt=710, phase='triphase',
                          scenario=ec.COMPOSITION_SANS, gamme_nom_devis=None, structure_produit_id=None,
-                         modeles=[{'produit_id': 3, 'watt': 710, 'count': intention.nb_panneaux}]))
+                         modeles=[{'produit_id': 3, 'watt': 710, 'count': intention.nb_panneaux}],
+                         onduleur_impose=None))  # lot 50 — l'onduleur du devis n'est pas dans ces fiches
             return reel(replace(intention, avertissements=[]))
 
         with mock.patch.object(C, 'composer', side_effect=composer), \
