@@ -57,6 +57,15 @@ const ECRANS = {
     },
   },
 };
+// ACHT1361 — téléphone « Fin de journée » : même journée que TelJournee, ouverte par le bouton « Fin de journée ».
+ECRANS.TelPhotos = {
+  ...ECRANS.TelJournee,
+  attend: async (pg) => {
+    await ECRANS.TelJournee.attend(pg);
+    await pg.getByRole('button', { name: 'Fin de journée' }).click();
+    await pg.getByRole('heading', { name: 'Fin de journée' }).waitFor({ timeout: 15000 });
+  },
+};
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
 
