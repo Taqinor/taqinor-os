@@ -843,3 +843,33 @@ describe('Rejeu 18 — le seuil d’accès solaire ne retire jamais en silence u
     expect(ctx.layoutPlan!.grid.panels.length).toBeLessThan(pose.length);
   });
 });
+
+// Lane 50-i — « Accès solaire : non calculé (aucun module posé sur ce pan) » s'affichait alors que des modules étaient posés :
+// `solarAccess()` rend `null` aussi quand AUCUNE obstruction n'est retenue pour le calcul (un arbre plus bas que le toit…),
+// et la phrase prenait cette absence pour « aucun module ». Elle dit maintenant la vraie raison ; sans module, l'ancienne.
+describe('Lane 50-i — Accès solaire non calculé : la vraie raison, jamais « aucun module posé » quand des modules le sont', () => {
+  function atelier(poses: number) {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [[-7.60012, 33.5], [-7.5999, 33.5], [-7.5999, 33.50012], [-7.60012, 33.50012]], closed: true,
+      obstacles: [], shadeObstructions: [], batiments: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+      // Un arbre SAISI (2 m) plus bas que le toit (hauteur par défaut) : une source, mais aucune ombre retenue.
+      environment: [{ id: 'e1', kind: 'arbre', centerLng: -7.6, centerLat: 33.4999, heightM: 2, crownDiameterM: 3 }],
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }, { cx: 2, cy: 0 }], kwc: 1 } }, layoutOptimalCount: poses,
+    } as unknown as Ctx;
+    const ui = createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    ui.refreshHeatmap();
+    return document.getElementById('rp9-solar-access')!.textContent ?? '';
+  }
+  it('deux modules posés, aucune obstruction retenue : la phrase le dit, sans prétendre qu’aucun module n’est posé', () => {
+    const t = atelier(2);
+    expect(t).toContain('Accès solaire : non calculé');
+    expect(t).not.toContain('aucun module posé');
+    expect(t).toContain('aucune obstruction saisie n’est retenue pour ce pan');
+  });
+  it('aucun module posé : la phrase d’avant, inchangée', () => {
+    expect(atelier(0)).toBe('Accès solaire : non calculé (aucun module posé sur ce pan).');
+  });
+});

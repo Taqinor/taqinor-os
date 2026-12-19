@@ -1337,9 +1337,14 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const s = solarAccess();
     publierOmbrePourEcran(el, s);
     if (!s) {
-      el.textContent = hasShadeSources()
-        ? 'Accès solaire : non calculé (aucun module posé sur ce pan).'
-        : 'Accès solaire : non renseigné — aucune obstruction n’a été saisie et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.';
+      // Lane 50-i — `solarAccess()` est nul aussi quand des modules SONT posés mais qu'aucune obstruction saisie n'est
+      // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
+      const posesSansOmbre = ctx.vertices.length >= 3 && pointsPosesDuPan(ctx).length > 0 && activeShadeEntries().length === 0;
+      el.textContent = !hasShadeSources()
+        ? 'Accès solaire : non renseigné — aucune obstruction n’a été saisie et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.'
+        : posesSansOmbre
+          ? 'Accès solaire : non calculé — aucune obstruction saisie n’est retenue pour ce pan (plus basse que le toit, ou sans emprise saisie).'
+          : 'Accès solaire : non calculé (aucun module posé sur ce pan).';
       return;
     }
     const pct = (v: number) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
