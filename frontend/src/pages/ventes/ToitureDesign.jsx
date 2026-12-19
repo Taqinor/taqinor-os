@@ -1296,7 +1296,7 @@ function AtelierToiture({
             le brouillon, « Effacer ce brouillon » l'efface — « rien n'est
             réhydraté sans le geste ». */}
         {estCalepinage && brouillonPropose && (
-          <div className="rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
+          <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
             data-testid="cal-brouillon-bandeau">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
               {brouillonPropose.serveur && !brouillonPropose.cePoste ? 'Brouillon d’un autre poste' : 'Brouillon local'}
@@ -1315,7 +1315,7 @@ function AtelierToiture({
               onClick={() => setBrouillonDetailOuvert((o) => !o)}>
               {brouillonDetailOuvert ? 'Masquer le détail' : 'Voir le détail'}
             </button>
-            <div className="mt-2 flex flex-wrap gap-2 sm:mt-3 sm:gap-3">
+            <div className="cal-brouillon-actions mt-2 flex flex-wrap gap-2 sm:mt-3 sm:gap-3">
               <button
                 type="button"
                 onClick={reprendreBrouillon}

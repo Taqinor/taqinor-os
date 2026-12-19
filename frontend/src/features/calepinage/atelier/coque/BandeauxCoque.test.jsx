@@ -350,3 +350,40 @@ describe('ACAL2114 — scène minuscule : seuil, drapeau, bande de la pastille',
     }
   })
 })
+
+/* ACAL2114 / rangée d'adresse — scène courte, étape Toit sans toit tracé, bandeau « Brouillon d'un autre poste » : la rangée
+   d'adresse entre dans le flux sous la pastille (elle ne tombe plus sur la barre d'outils) et le bandeau se resserre. La
+   feuille 56 est la vraie ; le bandeau est rendu avec les classes de ToitureDesign.jsx (jsdom ne pose aucune boîte). */
+describe('Lot 48 — rangée d’adresse et bandeau « Brouillon d’un autre poste » en scène courte', () => {
+  const monter = (attrs) => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(style)
+    document.body.innerHTML = `<div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau"><p>Brouillon d’un autre poste</p>
+      <p data-testid="cal-brouillon-detail" class="hidden">Détail</p><button data-testid="cal-brouillon-detail-toggle">Voir le détail</button>
+      <div class="cal-brouillon-actions"><button>Reprendre</button><button>Effacer</button></div></div>
+      <div class="cal-coque" data-etape="toit" data-avance="0" data-sans-toit="1" ${attrs}><div id="rp9-studio-scene" class="cal-coque-scene">
+      <div class="cal-coque-statut" data-masque="0"><span id="rp9-status">Localisez le site</span></div>
+      <form id="rp9-search"></form><div class="cal-coque-sur-carte"></div></div></div>`
+    return { style, recherche: document.getElementById('rp9-search'), couche: document.querySelector('.cal-coque-sur-carte'),
+      bandeau: document.querySelector('.cal-brouillon-bandeau'), statut: document.querySelector('.cal-coque-statut') }
+  }
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it('scène courte : la rangée d’adresse est dans le flux (plus absolue), sous la pastille ; le bandeau passe en rangées resserrées', () => {
+    const t = monter('data-scene-courte="1"')
+    expect(getComputedStyle(t.recherche).position).toBe('relative')
+    expect(getComputedStyle(t.recherche).order).toBe('-1')
+    expect(getComputedStyle(t.statut).order).toBe('-2') // la pastille garde la première place
+    expect(getComputedStyle(t.bandeau).display).toBe('flex')
+    expect(getComputedStyle(t.bandeau).padding).toBe('6px 12px')
+    expect(getComputedStyle(t.bandeau.querySelector('.cal-brouillon-actions button')).minHeight).toBe('44px') // cibles de 44 px gardées
+    expect(document.querySelector('[data-testid="cal-brouillon-detail-toggle"]')).toBeTruthy() // rien n'est retiré
+  })
+
+  it('scène normale : ni la rangée ni le bandeau ne changent', () => {
+    const t = monter('')
+    expect(getComputedStyle(t.recherche).position).not.toBe('relative')
+    expect(getComputedStyle(t.bandeau).display).not.toBe('flex')
+  })
+})

@@ -1221,3 +1221,26 @@
 .cal-coque[data-scene-courte='1'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille) { top: 8px; }
 .cal-coque[data-scene-courte='1'] .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 8px; }
 .cal-coque[data-scene-courte='1'][data-etape='electrique'] .cal-coque-sur-carte .cel-legende { display: none; }
+
+/* ACAL2114 / rangée d'adresse — SCÈNE COURTE, étape Toit sans toit tracé : la rangée « adresse / Localiser » (absolue, 12 px
+   sous la bande de la pastille) tombait sur la barre d'outils quand le bandeau « Brouillon d'un autre poste » ne laisse que
+   40 à 128 px de scène. Elle entre dans le FLUX, sous la pastille (comme la bande de la pastille : ACAL2114), et le calque
+   des pièces part sous elle (`--cal-recherche-bande` : 44 px de champ + 12 px d'écarts). Les 72 px de droite restent
+   libres pour la pile de zoom. */
+.cal-coque[data-scene-courte='1'][data-avance='0'][data-sans-toit='1'] #rp9-studio-scene { --cal-recherche-bande: 56px; }
+.cal-coque[data-scene-courte='1'][data-avance='0'][data-sans-toit='1'] #rp9-studio-scene > #rp9-search {
+  position: relative; inset: auto; order: -1; flex: none; align-self: stretch; box-sizing: border-box;
+  margin: 6px 72px 6px 12px;
+}
+.cal-coque[data-scene-courte='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut { order: -2; }
+.cal-coque[data-scene-courte='1'] #rp9-studio-scene > .cal-coque-sur-carte { top: calc(var(--cal-statut-bande) + var(--cal-recherche-bande, 0px)); }
+/* Bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, hors de la coque, posé au-dessus de l'atelier) : sur une scène courte
+   le titre et « Voir le détail » partagent une rangée, les deux boutons (44 px) la suivante ; le détail, quand on le demande,
+   prend la rangée entière. Rien n'est retiré : seules les marges et les écarts se resserrent. */
+body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 6px 12px; margin-top: 4px;
+}
+body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { flex: 1 0 100%; margin-top: 0; }
+body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > .cal-brouillon-actions { flex: 1 0 100%; margin-top: 2px; gap: 4px 8px; }
+body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { margin-top: 0; }
+body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau .cal-brouillon-actions > button { min-height: 44px; padding: 0 10px; font-size: 0.8125rem; flex: 1 1 auto; }

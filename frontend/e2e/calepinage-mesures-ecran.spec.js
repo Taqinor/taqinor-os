@@ -945,6 +945,47 @@ test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664
   expect(fautes, 'pièces posées sur la carte qui se recouvrent, ou toit à moitié caché').toEqual([])
 })
 
+// Lot 48 — « Brouillon d'un autre poste » : un brouillon SERVEUR du même compte (contrat calepinage_brouillon.json : `PUT
+// calepinages/<id>/brouillon/` avec l'empreinte « document » sur laquelle l'atelier ouvre), jamais écrit par ce navigateur
+// (stockage vide) ; l'atelier ouvre alors avec le bandeau de reprise au-dessus de la carte.
+async function brouillonDunAutrePoste(request, id) {
+  const T = { timeout: 120_000 }
+  const lu = await lireJson(await request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout (empreinte)')
+  await lireJson(await request.put(`${CAL}/calepinages/${id}/brouillon/`, {
+    ...T,
+    data: { layout: { schema_version: 2, zones: [{ id: 1 }] }, horodatage: new Date().toISOString(), base_empreinte: lu.empreinte_document || '' },
+  }), 'brouillon serveur')
+}
+
+test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 664 et 390 × 500 — la rangée d’adresse ne recouvre ni la barre d’outils ni le bandeau', async ({ page }) => {
+  test.setTimeout(900_000)
+  await carteRefusee(page.context())
+  await page.context().addInitScript(sondeCarte)
+  await amorcerSession(page)
+  const vide = await calepinageParApi(page.request, 'Lot48 Brouillon')
+  await brouillonDunAutrePoste(page.request, vide)
+  const fautes = []
+  for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '390x500', largeur: 390, hauteur: 500 }]) {
+    await ouvrirAtelier(page, vide, taille)
+    const bandeau = page.getByTestId('cal-brouillon-bandeau')
+    await expect(bandeau, 'le bandeau « Brouillon d’un autre poste » est posé').toBeVisible({ timeout: 60_000 })
+    await expect(bandeau).toContainText('Brouillon d’un autre poste')
+    await expect(page.locator('#rp9-search'), 'étape Toit sans toit tracé : la rangée d’adresse est posée').toBeVisible()
+    const { fautes: f, mesures } = await piecesQuiSeRecouvrent(page)
+    if (mesures < 2) fautes.push(`Toit avec bandeau à ${taille.cle} : ${mesures} pièce(s) mesurée(s), la garde n’a rien vérifié`)
+    fautes.push(...f.map((x) => `Toit avec bandeau à ${taille.cle} : ${x}`))
+    // Le bandeau garde ses deux boutons à 44 px et la rangée d'adresse ne passe pas sous lui.
+    for (const bouton of ['cal-brouillon-reprendre', 'cal-brouillon-ignorer']) {
+      const b = await page.getByTestId(bouton).boundingBox()
+      if (b.height < 44) fautes.push(`« ${bouton} » à ${taille.cle} : ${Math.round(b.height)} px de haut (minimum 44)`)
+    }
+    const haut = await bandeau.boundingBox()
+    const adresse = await page.locator('#rp9-search').boundingBox()
+    if (adresse.y < haut.y + haut.height) fautes.push(`la rangée d’adresse (y ${Math.round(adresse.y)}) recouvre le bandeau (bas ${Math.round(haut.y + haut.height)}) à ${taille.cle}`)
+  }
+  expect(fautes, 'rangée d’adresse, barre d’outils et bandeau du brouillon qui se recouvrent').toEqual([])
+})
+
 // Lot 48 / ACAL2121 — la cote d'un obstacle (étiquette « L × l m », dessinée par la scène 3D : aucun nœud du DOM) passait sous la
 // carte du soleil. Repliée en puce, la carte du soleil ne tient plus qu'un coin de 44 px : ni la légende ni le lecteur ne sont
 // peints sur la scène (0 px²), l'étiquette n'a plus rien au-dessus d'elle que la puce. Mesure DOM des boîtes de la carte du soleil.
