@@ -427,6 +427,26 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('lecture en cours'))
   })
 
+  /* ACAL2097 (rejeu 11) — PREMIÈRE ouverture, la liste tarde (15 s) : le rail n'était que `aria-busy`, aucun mot visible. */
+  it('ACAL2097 — première lecture : les QUATRE tuiles à compte disent « lecture… » jusqu’à la réponse', async () => {
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    let servir
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation(() => new Promise((r) => { servir = r }))
+    const parcours = { etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }], manque: [] }
+    render(<MemoryRouter><RailEtapes calepinageId={2097} etapeActive="toit" parcours={parcours} onChoisir={() => {}}
+      avance={false} onAvance={() => {}} /></MemoryRouter>)
+    await waitFor(() => expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalled())
+    for (const cle of ['toit', 'panneaux', 'electrique', 'resultats']) {
+      const mot = screen.getByTestId(`cal-etape-${cle}`).querySelector('[data-lecture="en_cours"]')
+      expect(mot, `tuile ${cle}`).not.toBeNull()
+      expect(mot).toHaveTextContent(/^lecture…$/)
+      expect(mot).toHaveAttribute('title', 'lecture en cours…')
+    }
+    expect(screen.getByTestId('cal-etape-documents').querySelector('[data-lecture]')).toBeNull()
+    await act(async () => { servir(servi([])) })
+    await waitFor(() => expect(screen.getByTestId('cal-rail-etapes').querySelector('[data-lecture]')).toBeNull())
+  })
+
   /* Reprise de c29a438e8 (critique lot 22) — le parcours relu après un enregistrement échouait UNE fois : « à relire »
      restait collé au rail et à la carte jusqu'au prochain enregistrement, même après des relectures réussies. Désormais
      l'échec se dit en clair (« relecture impossible ») avec « Réessayer la lecture » ; toute relecture réussie du

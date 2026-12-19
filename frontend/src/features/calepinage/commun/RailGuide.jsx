@@ -5,6 +5,11 @@ import {
 } from './lecturePretAEnvoyer'
 import { useRefusPublie } from '../production/refusPublie'
 import { BoutonRelireCompte } from './GroupesPretAEnvoyer'
+import { ETAPE_DU_CODE } from './PretAEnvoyer.helpers'
+
+/* ACAL2097 — les étapes qui PEUVENT porter un compte (celles d'un contrôle de « Prêt à envoyer ? ») : pendant la PREMIÈRE
+   lecture, ce sont elles qui disent « lecture… » (la tuile sans contrôle reste muette). */
+const ETAPES_COMPTEES = new Set(Object.values(ETAPE_DU_CODE))
 
 /* ============================================================================
    ACAL393 — LES CINQ BOUTONS D'ÉTAPE DU PARCOURS GUIDÉ.
@@ -73,13 +78,16 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
               <span data-testid={`cal-etape-${etape.cle}-etat`} className="sr-only">{LIBELLE_ETAT[etat]}</span>
             )}
             {/* Compte périmé : le mot sur chaque étape qui avait un compte ET sur l'étape ouverte (où la pose a changé). */}
-            {lecture && (aRegler > 0 || actif) ? (
+            {/* ACAL2097 — PREMIÈRE lecture (aucun compte encore lu) : le rail n'était que `aria-busy`, aucun mot visible
+                pendant toute l'attente ; chaque étape à compte dit « lecture… » comme pendant une relecture. */}
+            {(lecture && (aRegler > 0 || actif)) || (neutre && ETAPES_COMPTEES.has(etape.cle)) ? (
               <>
                 {/* La tuile du rail fait 60 px : le mot visible est COURT (il tient entier), la phrase complète reste lue et en infobulle. */}
-                <span className="cal-rail-a-regler" data-lecture={lecture} title={LIBELLE_LECTURE_PRET[lecture]} aria-hidden="true">
-                  {LIBELLE_LECTURE_RAIL[lecture]}
+                <span className="cal-rail-a-regler" data-lecture={lecture ?? 'en_cours'}
+                  title={LIBELLE_LECTURE_PRET[lecture ?? 'en_cours']} aria-hidden="true">
+                  {LIBELLE_LECTURE_RAIL[lecture ?? 'en_cours']}
                 </span>
-                <span className="sr-only">{LIBELLE_LECTURE_PRET[lecture]}</span>
+                <span className="sr-only">{LIBELLE_LECTURE_PRET[lecture ?? 'en_cours']}</span>
               </>
             ) : aRegler > 0 && <span className="cal-rail-a-regler">{`${aRegler} à régler`}</span>}
           </button>
