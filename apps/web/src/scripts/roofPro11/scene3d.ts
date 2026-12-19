@@ -53,7 +53,7 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle, selonLaVue } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069
+import { boiteObstacle, selonLaVue, NOM_DALLE } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
@@ -1954,7 +1954,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // CAL61 — pan plat relevé : la dalle suit le mur étiré ci-dessus (même `ridgeLiftM`).
     // Pan en pente : inchangé (son relief est déjà porté par les sommets, pitchedDeckZ).
     deck.position.z = wallH + 0.02 + (flush ? 0 : ridgeLiftM);
-    deck.receiveShadow = true;
+    deck.receiveShadow = true; deck.name = NOM_DALLE; // ACAL2143 — la surface où s'assoient les boîtes d'obstacle
     sceneRoot!.add(deck);
     /** z monde du dessus de dalle au point (x, y) — plan incliné en pente, plat sinon. */
     const dessusDalle = (x: number, y: number) => (flush ? wallH + 0.02 + pitchedDeckZ(x, y, pitchEaveCoord, ridgeLiftM, tiltDeg, pack.azimuthDeg) : deck.position.z);
@@ -2314,7 +2314,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     if (!teintes) teintesDalle.poser(deckMat, 0x8b9099, racineSombre(racineTheme())); // ACAL1828
     const deck = new THREE.Mesh(new THREE.ShapeGeometry(shape), deckMat);
     deck.position.z = wallH + 0.02;
-    deck.receiveShadow = true;
+    deck.receiveShadow = true; deck.name = NOM_DALLE; // ACAL2143 — la surface où s'assoient les boîtes d'obstacle
     sceneRoot!.add(deck);
     if (enPente) {
       const egout = eaveUpSlopeCoord(ring, pente.azimuthDeg);

@@ -4,7 +4,10 @@
 // `obstaclesUi.ts` prend avant d'agir : Alt maintenue = suppression et JAMAIS un glissé, et
 // aucun geste sommet hors des gardes déjà en place (contour fermé, hors mode obstacle /
 // disposition) — donc le comportement d'aujourd'hui tant qu'Alt n'est pas maintenue.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { JSDOM } from 'jsdom'; // ACAL2143
+import { createScene3d } from './scene3d'; // ACAL2143
+import { DEG2M, DEG2RAD } from './constants'; // ACAL2143
 import {
   createObstaclesUi, // ACAL1406
   gesteSommet,
@@ -1087,5 +1090,101 @@ describe('obstacle 3D — la boîte s’assoit sur la pente, une seule cote par 
     expect([etiquette.visible, b.children.every((c) => c === etiquette || c.visible)]).toEqual([false, true]); // arêtes gardées
     cotesObstaclesSelonVue([b], 58); // vue 3D
     expect(etiquette.visible).toBe(true);
+  });
+});
+
+// ACAL2143 — « l'obstacle qui paraît flotter en 3D » (2046, rejeu 13), établi PAR LE CALCUL sur le chemin renderScene : pour chaque
+// boîte, l'écart entre sa base et le dessus de la dalle RÉELLE (triangles des dalles de la scène) aux 4 coins et au centre ; le plus
+// grand écart est le jeu d'assise (5 cm) au point le plus bas, les autres points sont DANS la dalle (boîte verticale à base plate).
+// Un seul pan (plat ; 10, 25, 45° ; quatre orientations ; près de l'égout et du faîtage ; hauteur saisie ou non ; atelier ERP et
+// lien de confiance) : posé. Le défaut : un toit à deux pans (zones A et B, faîtage commun) — la boîte s'asseyait sur le plan de SA
+// zone PROLONGÉ au-delà du faîtage : à cheval sur le faîtage, 0,40 m au-dessus de la dalle de B ; posée sur B, 2,36 m.
+describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous elle, sur un pan comme à cheval sur deux', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  const o: LngLat = [-7.6, 33.5];
+  const cosLat = Math.cos(o[1] * DEG2RAD);
+  const enLL = (x: number, y: number): LngLat => [o[0] + x / (DEG2M * cosLat), o[1] + y / DEG2M];
+  const obs = (id: string, x: number, y: number, heightM?: number) => ({ id, centerLng: enLL(x, y)[0], centerLat: enLL(x, y)[1], widthM: 1.3, lengthM: 1.3, ...(heightM ? { heightM } : {}) });
+  type Pan = { ring: [number, number][]; az: number; tilt: number; obstacles?: ReturnType<typeof obs>[] };
+  const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+  const packDe = (p: Pan) => ({ origin: o, ringENU: p.ring, azimuthDeg: p.az, tiltDeg: p.tilt, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille });
+  const zoneDe = (id: string, p: Pan) => ({ id, roofType: p.tilt > 0 ? 'pitched' : 'flat', pitchDeg: p.tilt, facingAzimuthDeg: p.az, vertices: p.ring.map(([x, y]) => enLL(x, y)) });
+  function monter(A: Pan, B: Pan | null, opts: object) {
+    const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 60, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = zoneDe('A', A);
+    const voisin = B && { ...zoneDe('B', B), renderPlan: { pack: packDe(B), grid: grille, tiltDeg: B.tilt, family: 'south', flush: B.tilt > 0, count: 0, obstacles: B.obstacles ?? [] } };
+    const ctx = { opts, activeAreaId: 'A', areas: voisin ? [zone, voisin] : [zone], activeArea: () => zone, vertices: zone.vertices, obstacles: A.obstacles ?? [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [] } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    scene.renderScene(packDe(A) as never, grille as never, A.tilt, 'south', 0, A.tilt > 0);
+    const image = () => scene.customLayer.render({} as never, {} as never); // une image : ce que l'écran montre
+    image();
+    return { ctx, racine: groupe.parent!, image };
+  }
+  /** Dessus de la plus haute dalle (ShapeGeometry de la scène) au point (x, y) du repère de la scène ; NaN hors de toute dalle. */
+  function dessus(racine: THREE.Object3D, x: number, y: number): number {
+    let haut = NaN;
+    for (const d of racine.children) {
+      const m = d as THREE.Mesh;
+      if (!m.isMesh || m.geometry.type !== 'ShapeGeometry') continue;
+      const p = m.geometry.attributes.position as THREE.BufferAttribute;
+      const ix = m.geometry.index;
+      for (let t = 0; t < (ix ? ix.count : p.count); t += 3) {
+        const v = [0, 1, 2].map((k) => { const i = ix ? ix.getX(t + k) : t + k; return [p.getX(i) + m.position.x, p.getY(i) + m.position.y, p.getZ(i) + m.position.z]; });
+        const den = (v[1][1] - v[2][1]) * (v[0][0] - v[2][0]) + (v[2][0] - v[1][0]) * (v[0][1] - v[2][1]);
+        const a = ((v[1][1] - v[2][1]) * (x - v[2][0]) + (v[2][0] - v[1][0]) * (y - v[2][1])) / den;
+        const b = ((v[2][1] - v[0][1]) * (x - v[2][0]) + (v[0][0] - v[2][0]) * (y - v[2][1])) / den;
+        if (a < -1e-9 || b < -1e-9 || 1 - a - b < -1e-9) continue;
+        haut = Math.max(Number.isNaN(haut) ? -Infinity : haut, a * v[0][2] + b * v[1][2] + (1 - a - b) * v[2][2]);
+      }
+    }
+    return haut;
+  }
+  /** Par boîte : base − dessus de la dalle aux 4 coins et au centre (points hors de toute dalle écartés). */
+  const ecarts = (racine: THREE.Object3D, boite: THREE.Mesh) => {
+    const g = (boite.geometry as THREE.BoxGeometry).parameters;
+    const base = boite.position.z - g.depth / 2;
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([sx, sy]) => base - dessus(racine, boite.position.x + sx * g.width / 2, boite.position.y + sy * g.height / 2)).filter(Number.isFinite);
+  };
+  const boites = (racine: THREE.Object3D) => racine.children.filter((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh === true && (m as THREE.Mesh).geometry.type === 'BoxGeometry');
+  const pose = (racine: THREE.Object3D) => boites(racine).map((b) => Math.max(...ecarts(racine, b)));
+  const S: [number, number][] = [[0, 0], [8, 0], [8, 8], [0, 8]];
+  const surUnPan = (tilt: number, az: number): Pan => ({ ring: S, az, tilt, obstacles: [obs('milieu', 4, 4), obs('egout', 1, 1, 1.5), obs('faitage', 7, 7.3, 2)] });
+  const A = (t: number, ...ob: ReturnType<typeof obs>[]): Pan => ({ ring: [[0, 0], [8, 0], [8, 4], [0, 4]], az: 180, tilt: t, obstacles: ob }); // égout au sud, faîtage y = 4
+  const B = (t: number, ...ob: ReturnType<typeof obs>[]): Pan => ({ ring: [[0, 4], [8, 4], [8, 8], [0, 8]], az: 0, tilt: t, obstacles: ob }); // égout au nord
+  const cas: [string, Pan, Pan | null, number][] = [
+    ['pan plat', { ring: S, az: 180, tilt: 0, obstacles: [obs('milieu', 4, 4), obs('coin', 1, 1, 2)] }, null, 2],
+    ...[10, 25, 45].flatMap((t) => [180, 90, 45, 270].map((az): [string, Pan, null, number] => [`pan ${t}°, face ${az}° (milieu, égout, faîtage)`, surUnPan(t, az), null, 3])),
+    ['deux pans 30° : obstacle de A à cheval sur le faîtage', A(30, obs('x', 4, 4.3)), B(30), 1],
+    ['deux pans 30° : obstacle de A posé sur B', A(30, obs('x', 4, 6)), B(30), 1],
+    ['deux pans 30° : obstacle de la zone B (autre zone) à cheval', A(30), B(30, obs('y', 4, 3.7, 1.2)), 1],
+    ['deux pans 30° : obstacle de la zone B sur B', A(30), B(30, obs('y', 4, 6)), 1],
+    ['deux pans 15° / 35° : obstacle de A à cheval', A(15, obs('x', 4, 4)), B(35), 1],
+  ];
+  for (const [nomJeu, opts] of [['atelier ERP', { productionAtelier: {} }], ['lien de confiance', { presentationClient: true }]] as const) {
+    it.each(cas)(`ACAL2143 (${nomJeu}) — %s : la base touche la dalle à son point le plus bas (5 cm), aucun point ne flotte`, (_n, pa, pb, n) => {
+      const { racine } = monter(pa, pb, opts);
+      const p = pose(racine);
+      expect(p).toHaveLength(n);
+      for (const e of p) expect(e).toBeCloseTo(0.05, 6); // > 0,05 : un coin flotte ; < 0,05 : le point le plus bas est enfoui
+    });
+  }
+  it('ACAL2143 — au glissé en direct (x, y seuls, obstaclesUi), l’image suivante assoit la boîte sur la dalle sous elle', () => {
+    const { ctx, racine, image } = monter(A(30, obs('x', 4, 3)), B(30), { productionAtelier: {} });
+    const boite = ctx.obstacleMeshes.get('x') as THREE.Mesh;
+    boite.position.x = 4; boite.position.y = 6; // glissé de A vers B, avant le re-pavage du lâcher
+    image();
+    expect(Math.max(...ecarts(racine, boite))).toBeCloseTo(0.05, 6);
+  });
+  it('ACAL2143 — hors de toute dalle (position hors contour), la boîte garde l’assise de son pan : rien à toucher', () => {
+    const { ctx, racine } = monter({ ring: S, az: 180, tilt: 0, obstacles: [obs('h', 12, 4)] }, null, { productionAtelier: {} });
+    const boite = ctx.obstacleMeshes.get('h') as THREE.Mesh;
+    expect(ecarts(racine, boite)).toEqual([]);
+    expect(boite.position.z - 0.4).toBeCloseTo(dessus(racine, 4, 4) + 0.05, 6); // au niveau du toit, à côté du bâtiment
   });
 });
