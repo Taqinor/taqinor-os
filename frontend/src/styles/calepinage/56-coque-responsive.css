@@ -1162,12 +1162,19 @@
   }
 }
 
-/* ACAL2118 (rejeu 12, 390 × 664) — au toucher, la règle de l'ERP (deploy/01-base.css : `button { min-height: 44px }`) portait
+/* ACAL2118 (rejeu 12 puis 14, 390 × 664) — au toucher, la règle de l'ERP (deploy/01-base.css : `button { min-height: 44px }`) portait
    la poignée du tiroir à 44 px, et sa marge négative la faisait descendre sur « Voir les résultats » (256 px²). La poignée
-   garde ses 20 px dessinés ; sa cible de 44 px (::after) monte au-dessus d'elle au lieu de descendre sur la rangée suivante. */
+   garde ses 20 px dessinés. Sa cible (::after) déborde de façon transparente VERS L'INTÉRIEUR du tiroir : vers le haut de
+   `padding-top` (8 px, jusqu'au bord du tiroir, jamais au-dessus : à -24 px elle captait des touchers 14 px hors du tiroir,
+   sur la carte) et vers le bas de la rangée vide qui la sépare de la suivante (4 px au plus serré), sans toucher « Voir les
+   résultats ». Le trait visible ne bouge pas. */
 @media (max-width: 639px) {
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee { min-height: 0; height: 20px; margin-bottom: 0; }
-  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee::after { inset: -24px 0 0; }
+  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee::after { inset: -8px 0 -4px; }
+  /* Tiroir réduit à la poignée seule (étape Toit, tracé en cours : 28 px) : la poignée touche le bas du tiroir, rien en dessous. */
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] .cal-tiroir-poignee::after {
+    inset: -8px 0 0;
+  }
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
