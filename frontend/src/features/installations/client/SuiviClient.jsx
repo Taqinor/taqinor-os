@@ -80,7 +80,10 @@ const Icone = ({ d }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
 )
 
-export default function SuiviClient({ suivi, niveauTitre = 1, children = null }) {
+/* fin-ecrans T2-5 — `arrivee` (facultatif) : l'équipe du jour est EN ROUTE.
+   La carte du haut le dit d'abord ; les minutes ne viennent que du serveur
+   (`eta_minutes`), jamais d'une estimation de la page. */
+export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null }) {
   const s = suivi || {}
   const etapes = Array.isArray(s.etapes) ? s.etapes : []
   const documents = Array.isArray(s.documents) ? s.documents : []
@@ -93,7 +96,11 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null })
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
 
   let titre
-  if (rang === 4) titre = 'Votre pose est en cours'
+  if (arrivee) {
+    titre = arrivee.eta_minutes != null
+      ? `Votre équipe arrive, dans environ ${arrivee.eta_minutes} minutes`
+      : 'Votre équipe est en route'
+  } else if (rang === 4) titre = 'Votre pose est en cours'
   else if (avantPose && datePose) titre = <>Votre pose est prévue <span className="ch-suivi__date">{datePose}</span></>
   else if (avantPose) titre = <>Date de votre pose : <span className="ch-suivi__date">à fixer</span></>
   else if (courante?.libelle) titre = <>Votre installation : <span className="ch-suivi__date">{courante.libelle}</span></>

@@ -90,6 +90,26 @@ ECRANS.FicheMinimale = {
   ...ECRANS.Fiche, maquette: 'Fiche',
   sansCles: ['entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose', 'client_site', 'resume_materiel'],
 };
+// fin-ecrans — TelClient : en route (ETA servie), panne serveur (500) et lien expiré (404). Paires avec la maquette TelClient.
+const telIntervention = /^\/public\/installations\/intervention\/[^/]+\/?$/;
+ECRANS.TelClientRoute = {
+  ...ECRANS.TelClient, maquette: 'TelClient',
+  routes: (p) => (telIntervention.test(p) ? [200, {
+    statut: 'en_route', statut_display: 'En route', technicien_nom: 'Hamza I.', technicien_avatar_url: null,
+    fenetre_debut: null, fenetre_fin: null, date_prevue: '2026-12-23', distance_km: 4.2, eta_minutes: 12,
+    site_ville: 'Casablanca', suivi_client: contrat('chantier_suivi_client'),
+  }] : null),
+};
+ECRANS.TelClientPanne = {
+  ...ECRANS.TelClient, maquette: 'TelClient',
+  routes: (p) => (telIntervention.test(p) ? [500, { detail: 'Erreur' }] : null),
+  attend: (pg) => pg.getByText('Un souci de notre côté', { exact: true }).waitFor({ timeout: 15000 }),
+};
+ECRANS.TelClientExpire = {
+  ...ECRANS.TelClient, maquette: 'TelClient',
+  routes: (p) => (telIntervention.test(p) ? [404, { detail: 'Lien invalide ou expiré.' }] : null),
+  attend: (pg) => pg.getByText("Ce lien n'est plus valide").waitFor({ timeout: 15000 }),
+};
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
 

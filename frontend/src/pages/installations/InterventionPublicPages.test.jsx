@@ -18,6 +18,8 @@ const api = vi.hoisted(() => ({
   getLienClientIntervention: vi.fn(),
   getLienRapportIntervention: vi.fn(),
 }))
+// fin-ecrans — la page de suivi lit par la variante silencieuse (même endpoint).
+api.getInterventionPubliqueSilencieuse = api.getInterventionPublique
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 
 import InterventionSuiviPublicPage from './InterventionSuiviPublicPage'
@@ -113,7 +115,9 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
     renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
     const bloc = await screen.findByRole('region', { name: 'Votre intervention' })
     expect(bloc).toHaveTextContent('Technicien : Youssef B.')
-    expect(bloc).toHaveTextContent('Le technicien est en route.')
+    // fin-ecrans T2-5 — « en route » est dit par la carte du haut, pas répété dans le bloc
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe est en route')
+    expect(bloc).not.toHaveTextContent('en route')
     expect(bloc).not.toHaveTextContent('Statut')
   })
 })
