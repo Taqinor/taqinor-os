@@ -373,6 +373,38 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
                 for anglais in (' is not ', 'required property', 'is too', 'Additional properties'):
                     self.assertNotIn(anglais, str(refus))
 
+    def test_l_endroit_et_les_valeurs_admises_en_mots_de_metier(self):
+        """ACAL2062 (rejeu 15, restes) — unité collée dite « (m) », zone d'exclusion dite comme l'écran,
+        l'enveloppe « electrical » tue, les valeurs admises en mots de l'écran, une clé inconnue lisible."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.io_layout import phrase_erreur_schema
+
+        def phrase(validateur, valeur, instance, chemin):
+            return phrase_erreur_schema(SimpleNamespace(
+                validator=validateur, validator_value=valeur, instance=instance, absolute_path=list(chemin),
+                schema={}))
+
+        cas = [
+            (phrase('required', ['largeurM'], {}, ('exclusionZones', 1)), 'zone interdite 2 : il manque largeur (m)'),
+            (phrase('minimum', 0, -1, ('zones', 0, 'edges', 1, 'retraitM')),
+             'toit 1, arête 2, retrait (m) : valeur trop basse : -1 (minimum : 0)'),
+            (phrase('required', ['rayonM'], {}, ('zones', 0, 'obstacles', 3)),
+             'toit 1, obstacle 4 : il manque rayon (m)'),
+            (phrase('enum', ['flat', 'pitched'], 'dome', ('zones', 0, 'roofType')),
+             'toit 1, type de toit : valeur inconnue « dome » (valeurs admises : toit plat, toit en pente)'),
+            (phrase('enum', ['onduleur', 'coffret_dc'], 'x', ('electrical', 'equipements', 0, 'type')),
+             'équipement 1, type : valeur inconnue « x » (valeurs admises : Onduleur, Coffret DC)'),
+            (phrase('type', 'number', 'a', ('zones', 0, 'hauteurFaitageMm')), 'toit 1, hauteur faitage (mm) :'),
+            (phrase('type', 'array', 'a', ('exclusionZones',)), 'zones interdites : valeur attendue'),
+        ]
+        for obtenu, attendu in cas:
+            with self.subTest(attendu=attendu):
+                self.assertIn(attendu, obtenu)
+                for jargon in ('largeurM', 'retraitM', 'rayonM', 'exclusion zones', 'electrical', 'flat',
+                               'pitched', 'coffret_dc', 'Faitage'):
+                    self.assertNotIn(jargon, obtenu)
+
     def test_la_phrase_partagee_traduit_chaque_validateur_sans_texte_de_bibliotheque(self):
         from types import SimpleNamespace
 
