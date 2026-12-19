@@ -1249,6 +1249,9 @@ test('ACAL2122 (R43-6) : téléphone : pile de zoom et boussole hors de la consi
   const boussole = valeursMedia(src, TEL,
     ".cal-coque.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass")
   assert.equal(boussole.display, 'none', 'boussole hors de la barre d’outils et du lecteur du soleil, hors plein écran')
+  // Étape Panneaux : le lecteur du soleil (« Hiver / Été ») s'arrête avant la pile de zoom.
+  const lecteur = valeursMedia(src, TEL, ".cal-coque[data-expert='0'][data-etape='panneaux'] .cal-carte-soleil .cal-pan-lecteur")
+  assert.ok(somme(lecteur.right) >= somme(pile.right) + LARGEUR_PILE, `lecteur du soleil (right ${lecteur.right}) sous la pile de zoom`)
 })
 
 // ACAL2131 (R45-3, rejeu 11) — 820 × 1 180, étape électrique : le titre du bandeau (`.cal-projet-titre`, nom du projet)

@@ -935,6 +935,10 @@
      droite, et la maquette Téléphone n'en dessine pas ; elle se tait hors plein écran (« Plan » remet la carte au nord). */
   .rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide { right: calc(12px + 46px + 8px) !important; }
   .cal-coque.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass { display: none; }
+  /* ACAL2122 (reste) — étape Panneaux : la pile de zoom (top 88 px, plein écran à 177 px) descendait sur « Été » du lecteur du
+     soleil, posé sur toute la largeur en bas de la carte. Le lecteur s'arrête avant la pile (12 + 46 + 8 px du bord droit),
+     quelle que soit la hauteur de la carte : le curseur du mois rétrécit, « Été » reste entier. */
+  .cal-coque[data-expert='0'][data-etape='panneaux'] .cal-carte-soleil .cal-pan-lecteur { right: calc(12px + 46px + 8px); }
 }
 
 /* R41-25 (rejeu du lot 41) — téléphone 390 × 664 : le titre du projet n'a que ~127 px entre le retour et Guidé | Expert ;
