@@ -2,16 +2,19 @@
 // ACAL1962 (aucune courbe de base de 24 zéros pour un lead sans facture ni socle).
 // Compte : un compte de revue de la société de revue (aucun nom cité par le plan pour ces lignes). Taille : bureau. Durée : 1 minute.
 // Cas par FORME (aucun numéro dans le plan, donc aucun défaut) : voir lotO2-carte.md.
-import { rejeu, dossier } from './_commun.mjs'
+import { rejeu, dossierFabrique } from './_commun.mjs'
 import { API_CAL, trouverCles, dire } from './lotO2-outils.mjs'
 
-const CHAINE_PLUS_QUE_PVGIS = dossier('CALEPINAGE_CHAINE_PVGIS')
-const SANS_FACTURE_NI_SOCLE = dossier('CALEPINAGE_SANS_FACTURE')
+// Clés de fabrique `chaine_au_dessus_pvgis` et `lead_sans_facture_ni_socle` (formes dans lotO2-carte.md) ; sans clé : NON_PROUVE dit.
+const CHAINE_PLUS_QUE_PVGIS = dossierFabrique('chaine_au_dessus_pvgis', { variable: 'CALEPINAGE_CHAINE_PVGIS' })
+const SANS_FACTURE_NI_SOCLE = dossierFabrique('lead_sans_facture_ni_socle', { variable: 'CALEPINAGE_SANS_FACTURE' })
+const ABSENT = (cle) => ({ verdict: 'NON_PROUVE', texte_lu: null, note: `donnée absente : clé ${cle} non fabriquée (voir lotO2-carte.md)` })
 
 await rejeu('lotO2-lecture-cas-forme', { taille: 'bureau' }, async ({ preuve, api, ouvrir }) => {
   await ouvrir('/calepinage')
 
   await preuve('ACAL1961', "aucun poste principal quand la chaîne produit plus que PVGIS (écart positif hors tolérance)", async () => {
+    if (!CHAINE_PLUS_QUE_PVGIS) return ABSENT('chaine_au_dessus_pvgis')
     const { statut, corps } = await api(`${API_CAL(CHAINE_PLUS_QUE_PVGIS)}resultat/`)
     const validation = corps?.validation
     if (statut !== 200 || !validation) return { verdict: 'NON_PROUVE', texte_lu: null, note: `resultat/ ${statut} ; validation absente (calepinage non simulé ?)` }
@@ -22,6 +25,7 @@ await rejeu('lotO2-lecture-cas-forme', { taille: 'bureau' }, async ({ preuve, ap
   })
 
   await preuve('ACAL1962', 'aucune courbe de base de 24 zéros écrite au document', async () => {
+    if (!SANS_FACTURE_NI_SOCLE) return ABSENT('lead_sans_facture_ni_socle')
     const { statut, corps } = await api(`${API_CAL(SANS_FACTURE_NI_SOCLE)}layout/`)
     if (statut !== 200 || !corps) return { verdict: 'NON_PROUVE', texte_lu: null, note: `layout/ a répondu ${statut}` }
     const courbes = trouverCles(corps, /^(base|courbe_base|base24|courbe24)$/i)
