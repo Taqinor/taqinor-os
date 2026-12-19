@@ -18,7 +18,7 @@ import { ReactReduxContext } from 'react-redux'
 import {
   CalendarDays, MapPin, ChevronRight, ClipboardList, Navigation, Camera,
   Tag, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
-  PenLine, RefreshCw, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight,
+  PenLine, RefreshCw, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import installationsApi from '../../api/installationsApi'
@@ -81,6 +81,7 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import IndicateurTirerPourActualiser from '../../ui/IndicateurTirerPourActualiser'
 // ACHT1341 — état d'envoi de la file hors ligne (MÊME crochet que le badge d'en-tête).
 import { useFieldOutbox } from '../../features/installations/offline/useFieldOutbox'
+import FinDeJournee from '../../features/installations/terrain/FinDeJournee'
 
 // VX105 — clés de persistance de session (survit à un backgrounding suivi d'un
 // rechargement — appel entrant en chantier) : fiche ouverte + onglet visité.
@@ -521,6 +522,8 @@ export default function MaJourneePage() {
       .catch(() => {})
     return () => { vivant = false }
   }, [])
+  // ACHT1361 — « Fin de journée » : vue téléphone du chantier en cours.
+  const [finJournee, setFinJournee] = useState(null)
 
   if (consentementBloquant(consentementGps)) {
     return (
@@ -530,6 +533,11 @@ export default function MaJourneePage() {
           load() // les interventions relisent `gps_consentement: 'actif'`
         }} />
     )
+  }
+
+  const stopFin = finJournee && rows.find((r) => r.id === finJournee)
+  if (stopFin) {
+    return <FinDeJournee stop={stopFin} date={today} onRetour={() => setFinJournee(null)} onTerminee={onFieldChanged} />
   }
 
   return (
@@ -563,6 +571,11 @@ export default function MaJourneePage() {
       {courant && (
         <button type="button" className="ch-journee__manque" onClick={() => openInterv(courant, 'prep')}>
           <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
+        </button>
+      )}
+      {courant && (
+        <button type="button" className="ch-journee__manque" onClick={() => setFinJournee(courant.id)}>
+          <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
         </button>
       )}
 
