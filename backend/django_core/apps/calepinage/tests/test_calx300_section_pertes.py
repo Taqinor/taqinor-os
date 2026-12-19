@@ -522,7 +522,7 @@ class FamilleDeMotifsSansNomInterneTest(unittest.TestCase):
         )
 
         resultat = {'electrique': {'optimiseurs': {
-            'longueur_source': 'fiche « X » : 25 modules (« %s »), V (« %s »)' % (CHAMP_OPT_MODULES_MAX, CHAMP_OPT_V_OUT),
+            'longueur_source': f'fiche « X » : 25 modules (« {CHAMP_OPT_MODULES_MAX} »), V (« {CHAMP_OPT_V_OUT} »)',
             'motif': MOTIF_RATIO_NON_PUBLIE % 'Opt',
             'bornes_non_verifiables': ['borne « FicheTechnique.champ_inconnu_pct » absente'],
         }, 'micro': {
