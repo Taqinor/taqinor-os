@@ -202,7 +202,8 @@ describe('Projet — import, un APERÇU avant toute écriture (CALX371)', () => 
     expect(mocks.importerProjet).toHaveBeenCalledTimes(1) // le seul appel reste l'aperçu
   })
 
-  it('un refus serveur NOMME le chemin du champ fautif, sous le champ de dépôt', async () => {
+  // ACAL2062 (rejeu 15, défaut 3) — le motif servi nomme l'endroit en mots (« toit 1, sommets ») : le chemin brut n'est plus dit.
+  it('un refus serveur nomme l’endroit fautif en mots, sous le champ de dépôt, jamais son chemin brut', async () => {
     mocks.importerProjet.mockRejectedValue({ response: { data: REFUS_CHAMP } })
     const utilisateur = userEvent.setup()
     rendre()
@@ -212,21 +213,34 @@ describe('Projet — import, un APERÇU avant toute écriture (CALX371)', () => 
 
     const [champ, motif] = Object.entries(REFUS_CHAMP)[0]
     const erreur = await screen.findByTestId('cal-projet-erreur')
-    expect(erreur).toHaveTextContent(champ)
     expect(erreur).toHaveTextContent(motif)
+    expect(erreur).not.toHaveTextContent(champ)
   })
 
   it('lot22 — le refus se lit sous un NOM de champ en français, jamais sous la clé brute', async () => {
+    const [champ] = Object.entries(REFUS_CHAMP)[0]
+    mocks.importerProjet.mockRejectedValue({ response: { data: { [champ]: 'toit 1, sommets : valeur attendue : une liste.' } } })
+    const utilisateur = userEvent.setup()
+    rendre()
+    await waitFor(() => expect(mocks.get).toHaveBeenCalled())
+    await utilisateur.upload(await screen.findByTestId('cal-projet-fichier'), fichierProjet())
+
+    const erreur = await screen.findByTestId('cal-projet-erreur')
+    expect(erreur.textContent.startsWith('Conception : ')).toBe(true)
+    expect(erreur.textContent.startsWith(`${champ} : `)).toBe(false)
+  })
+
+  // ACAL2062 (rejeu 15, restes) — « Conception : Fichier de projet refusé, dans la conception : … » disait deux fois son début.
+  it('un refus qui nomme déjà son contexte (« Fichier de projet refusé… ») ne reçoit pas de second début', async () => {
     mocks.importerProjet.mockRejectedValue({ response: { data: REFUS_CHAMP } })
     const utilisateur = userEvent.setup()
     rendre()
     await waitFor(() => expect(mocks.get).toHaveBeenCalled())
     await utilisateur.upload(await screen.findByTestId('cal-projet-fichier'), fichierProjet())
 
-    const [champ] = Object.entries(REFUS_CHAMP)[0]
+    const [, motif] = Object.entries(REFUS_CHAMP)[0]
     const erreur = await screen.findByTestId('cal-projet-erreur')
-    expect(erreur.textContent.startsWith('Conception : ')).toBe(true)
-    expect(erreur.textContent.startsWith(`${champ} : `)).toBe(false)
+    expect(erreur.textContent).toBe(motif)
   })
 
   it('lot22 — un refus sans champ connu (permission) montre la phrase seule, sans « detail »', async () => {

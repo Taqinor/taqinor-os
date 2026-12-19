@@ -10,7 +10,7 @@ import { messageLectureSimulation } from '../delaiReseau'
 import RegimeEtInjection from './RegimeEtInjection'
 import Pourquoi from '../commun/Pourquoi'
 import {
-  CHAMPS, PLAGES_MAXIMUM, champExpertEnErreur, TONS_STATUT, corpsDeSaisie, erreursParChamp, libelleStatut, limitesDistributeurSaisies, saisieVide,
+  CHAMPS, PLAGES_MAXIMUM, champExpertEnErreur, libelleDuRefus, TONS_STATUT, corpsDeSaisie, erreursParChamp, libelleStatut, limitesDistributeurSaisies, saisieVide,
 } from './Raccordement.helpers'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
@@ -194,9 +194,7 @@ function ChampRaccordement({ champ, saisie, bloc, erreurs, modifier }) {
 function BandeauRefus({ erreurs }) {
   const cles = Object.keys(erreurs).filter((cle) => cle !== 'error') // `error` : l'enveloppe du serveur, pas un champ
   if (cles.length === 0) return null
-  const plage = (cle) => /^plages_plafond_injection\[(\d+)\]$/.exec(cle)
-  const libelleDe = (cle) => CHAMPS.find((champ) => champ.cle === cle)?.libelle
-    ?? (plage(cle) ? `Plage horaire ${+plage(cle)[1] + 1} du plafond d’injection` : null)
+  const libelleDe = libelleDuRefus
   const nommes = cles.map((cle) => ({ cle, libelle: libelleDe(cle) ?? 'un champ du raccordement' }))
   // Aucun champ nommé (permission, repli) : la PHRASE du serveur reste lue, sous le bandeau.
   const generaux = cles.filter((cle) => !libelleDe(cle))
@@ -308,7 +306,8 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
     setEnregistrement(true)
     setErreurs({})
     calepinageApi.calepinages
-      .enregistrerRaccordement(id, corpsDeSaisie(saisie))
+      // ACAL2062 — l'alerte flottante nomme le champ avec le libellé du bandeau, jamais la clé.
+      .enregistrerRaccordement(id, corpsDeSaisie(saisie), { libelleDeChamp: libelleDuRefus })
       .then((reponse) => {
         setBlocPoste(reponse?.data ?? null)
         setBrouillon(null)

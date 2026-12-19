@@ -59,8 +59,10 @@ def valider_batterie(saisie, calepinage=None, fusionnee=None):
         if (not isinstance(heures, (list, tuple))
                 or any(isinstance(h, bool) or not isinstance(h, int)
                        or not 0 <= h <= 23 for h in heures)):
-            _refus_champ("« %s » doit être une liste d'heures entières "
-                         "comprises entre 0 et 23." % cle, 'batterie.%s' % cle)
+            # D-ACAL-228 — la phrase est lue telle quelle à l'écran : la plage, puis ce qui a été reçu.
+            recu = (', '.join(str(h) for h in heures) if isinstance(heures, (list, tuple)) else str(heures))
+            _refus_champ("Les heures de %s vont de 0 à 23, séparées par des virgules (reçu : %s)."
+                         % ('charge' if cle == 'heures_charge' else 'décharge', recu), 'batterie.%s' % cle)
     if calepinage is not None:  # D-ACAL-157 — la désignation d'un produit batterie (écriture de l'entrée)
         _valider_batterie_designee(calepinage, fusionnee or {}, {'batterie': saisie})
 

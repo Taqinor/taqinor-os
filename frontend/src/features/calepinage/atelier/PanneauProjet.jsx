@@ -60,7 +60,11 @@ const NOM_CHAMP = {
   variantes: 'Variantes', saisies: 'Saisies électriques', lead: 'Lead', client: 'Client', titre: 'Titre',
 }
 
-const prefixe = (champ) => {
+// Une phrase qui nomme déjà son contexte (« Fichier de projet refusé, dans la conception : … ») n'a pas besoin d'un second début.
+const CONTEXTE_DEJA_DIT = /^\s*Fichier de projet refusé/i
+
+const prefixe = (champ, motif) => {
+  if (CONTEXTE_DEJA_DIT.test(String(motif ?? ''))) return ''
   const cle = champ.split(/[.[]/)[0]
   return Object.hasOwn(NOM_CHAMP, cle) ? `${NOM_CHAMP[cle]} : ` : ''
 }
@@ -250,7 +254,7 @@ export default function Projet({ calepinageId: idPropose } = {}) {
 
         {erreur && (
           <p role="alert" className="mt-2 text-sm text-destructive" data-testid="cal-projet-erreur">
-            {prefixe(erreur.champ)}{erreur.motif}
+            {prefixe(erreur.champ, erreur.motif)}{erreur.motif}
           </p>
         )}
 

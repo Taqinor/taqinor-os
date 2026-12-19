@@ -114,8 +114,9 @@ export const simulation = {
     // `refus_limite_sans_source` du contrat) : une limite ou un cos φ sans
     // leur provenance n'entre jamais en base.
     raccordement: (id) => api.get(`${pivot(id)}raccordement/`, LECTURE_LENTE),
-    enregistrerRaccordement: (id, corps) =>
-      api.post(`${pivot(id)}raccordement/`, corps),
+    // ACAL2062 — `config` porte `libelleDeChamp` (le libellé du refus dans l'alerte flottante).
+    enregistrerRaccordement: (id, corps, config) =>
+      api.post(`${pivot(id)}raccordement/`, corps, config),
 
     // ACAL887 — la PRODUCTION MESURÉE (contrat `calepinage_production_mesuree.json`,
     // ACAL886), servie par `views/production_mesuree.py`. `GET` rend les mesures

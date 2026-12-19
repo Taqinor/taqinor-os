@@ -521,7 +521,17 @@ def kwc_lu_des_panneaux(lignes):
     premier = next((w for _n, w in paires if w), None)
     if not premier or not sum(n for n, _w in paires):
         return None
-    return round(sum(n * (w or premier) for n, w in paires) / 1000, 2)
+    return arrondi_kwc_demi_haut(sum(n * (w or premier) for n, w in paires))
+
+
+def arrondi_kwc_demi_haut(total_wc):
+    """Lot 49 — UN SEUL arrondi du kWc d'un devis : Σ watts → kWc à 2 décimales,
+    la moitié VERS LE HAUT (``ROUND_HALF_UP`` sur le décimal écrit, comme les
+    montants et comme ``formatNumber`` de l'écran). ``round()`` Python sur le
+    flottant ``35.035`` rendait 35,03 là où l'écran affichait 35,04."""
+    from decimal import ROUND_HALF_UP, Decimal
+    return float((Decimal(str(total_wc)) / 1000).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 def kwc_des_lignes(lignes, nb, watt, devis):

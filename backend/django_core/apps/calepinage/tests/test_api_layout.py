@@ -304,6 +304,15 @@ class FacturesMoisValidationTest(SimpleTestCase):
             valider_factures_mois({'consumption': {'factures_mois': [{'mois': 4, 'valeur': 4, 'unite': 'w'}]}})
         self.assertIn("l'unité doit être « kwh » ou « mad »", str(refus.exception))
         self.assertNotIn(' is not one of', str(refus.exception))
+        # ACAL2062 (rejeu 15, restes) : l'endroit se dit en mots, jamais en chemin pointé.
+        with self.assertRaises(ImportLayoutRefuse) as en_mots:
+            valider_factures_mois({'consumption': {'factures_mois': [
+                {'mois': 1, 'valeur': 5, 'unite': 'kwh'}, {'mois': 13, 'valeur': 5, 'unite': 'kwh'}]}})
+        self.assertIn('Facture mensuelle refusée (facture 2, mois) : le mois doit être un entier de 1 à 12',
+                      str(en_mots.exception))
+        self.assertNotIn('consumption', str(en_mots.exception))
+        self.assertNotIn('factures_mois', str(en_mots.exception))
+        self.assertEqual(en_mots.exception.champ, 'consumption.factures_mois.1.mois')
         self.assertEqual(self._refus({'mois': 4, 'valeur': 400, 'unite': 'w'}),
                          'consumption.factures_mois.0.unite')
         self.assertEqual(self._refus({'mois': 4, 'valeur': -1, 'unite': 'kwh'}),
@@ -316,3 +325,78 @@ class FacturesMoisValidationTest(SimpleTestCase):
         valider_factures_mois({'consumption': {}})
         valider_factures_mois({})
         valider_factures_mois(None)
+
+
+class RefusSchemaEnFrancaisTest(SimpleTestCase):
+    """D-ACAL-228 — une erreur du schéma JSON se dit en français, par TYPE d'erreur, l'endroit en mots."""
+
+    def _refus(self, modifier):
+        import copy
+        import json
+        from pathlib import Path
+
+        from apps.calepinage.services import io_layout
+
+        document = copy.deepcopy(json.loads(
+            (Path(io_layout.__file__).resolve().parent.parent / 'contract_samples'
+             / 'roof_layout_v2.schema.json').read_text(encoding='utf-8'))['exemple'])
+        modifier(document)
+        with self.assertRaises(io_layout.ImportLayoutRefuse) as refus:
+            io_layout.valider_document(document)
+        return refus.exception
+
+    def test_une_provenance_inconnue_nomme_le_toit_et_l_obstacle(self):
+        refus = self._refus(lambda d: d['zones'][0].__setitem__(
+            'obstacles', [{'id': 'o', 'provenance': 'devine'}]))
+        self.assertEqual(refus.champ, 'zones.0.obstacles.0.provenance')
+        self.assertTrue(str(refus).startswith(
+            'Document refusé : toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : '
+            'Relevé sur place, Relevé douteux, Plan, Deviné, Déclaré par le client, Écarté)'),
+            str(refus))
+        # ACAL2062 (rejeu 15, restes) : jamais les codes de la base, les mots de l'écran.
+        for code in ('RELEVE', 'MESURE', 'DEVINE', 'DECLARE_CLIENT', 'ECARTE'):
+            self.assertNotIn(code, str(refus))
+        self.assertNotIn(' is not ', str(refus))
+        self.assertNotIn('zones.0', str(refus))
+
+    def test_chaque_type_d_erreur_a_sa_phrase(self):
+        def liste_en_texte(d):
+            d['zones'][0]['vertices'] = 'x'
+
+        cas = [
+            (liste_en_texte, 'toit 1, sommets : valeur attendue : une liste (reçu : un texte).'),
+        ]
+        for modifier, attendu in cas:
+            with self.subTest(attendu=attendu):
+                refus = self._refus(modifier)
+                self.assertIn(attendu, str(refus))
+                for anglais in (' is not ', 'required property', 'is too', 'Additional properties'):
+                    self.assertNotIn(anglais, str(refus))
+
+    def test_la_phrase_partagee_traduit_chaque_validateur_sans_texte_de_bibliotheque(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.io_layout import phrase_erreur_schema
+
+        def erreur(validateur, valeur, instance, chemin=('zones', 0, 'pitchDeg'), schema=None):
+            return SimpleNamespace(validator=validateur, validator_value=valeur, instance=instance,
+                                   absolute_path=list(chemin), schema=schema or {},
+                                   message="ANGLAIS DE LA BIBLIOTHEQUE")
+
+        cas = [
+            (erreur('minimum', 0, -5), 'valeur trop basse (minimum : 0)'),
+            (erreur('maximum', 90, 120), 'valeur trop haute (maximum : 90)'),
+            (erreur('exclusiveMinimum', 0, 0), 'doit être strictement supérieure à 0'),
+            (erreur('minItems', 3, [1], ('parcelle', 'vertices')), 'au moins 3 éléments attendus (reçu : 1)'),
+            (erreur('additionalProperties', False, {'a': 1, 'zzz': 2}, schema={'properties': {'a': {}}}),
+             'champ non prévu : « zzz »'),
+            (erreur('required', ['id'], {'label': 'x'}, ('zones', 1)), 'toit 2 : il manque id'),
+            (erreur('pattern', '^x$', 'y'), 'format non reconnu'),
+            (erreur('oneOf', [], 1), 'ne correspond à aucune forme admise'),
+            (erreur('inconnu_de_la_bibliotheque', None, 1), 'valeur refusée par le format du fichier'),
+        ]
+        for brut, attendu in cas:
+            with self.subTest(validateur=brut.validator):
+                phrase = phrase_erreur_schema(brut)
+                self.assertIn(attendu, phrase)
+                self.assertNotIn('ANGLAIS', phrase)

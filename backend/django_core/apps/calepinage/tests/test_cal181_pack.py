@@ -91,13 +91,15 @@ class RenduDesPiecesTest(SimpleTestCase):
 
     def test_une_piece_obligatoire_qui_echoue_refuse_le_pack(self):
         def casse():
-            raise ValueError('aucune conception enregistrée')
+            raise ValueError('boom_interne ne doit pas sortir')
 
         with self.assertRaises(PackRefuse) as capture:
             _rendre_pieces(self.calepinage, company='societe-essai',
                            rendus=dict(self.rendus, planche=casse))
         self.assertEqual(capture.exception.piece, 'planche')
-        self.assertIn('aucune conception', str(capture.exception))
+        # ACAL2062 (rejeu 15, restes) : la phrase dit quelle pièce, pas le texte brut de l'erreur.
+        self.assertIn('n\'a pas pu être produite', str(capture.exception))
+        self.assertNotIn('boom_interne', str(capture.exception))
 
     def test_une_piece_obligatoire_vide_refuse_le_pack(self):
         # Un PDF vide dans un dossier remis est un défaut INVISIBLE.

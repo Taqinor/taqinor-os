@@ -437,12 +437,13 @@ describe('PanneauDocuments — export/import du document de conception (CALX28)'
     expect(calepinageApi.calepinages.importerConception).toHaveBeenCalledWith(1, document)
   })
 
-  it('un document invalide affiche le CHEMIN JSON du premier défaut et n’écrase rien', async () => {
+  // ACAL2062 (rejeu 15, défaut 3) — le serveur nomme l'endroit en mots (`io_layout.phrase_erreur_schema`), plus le chemin pointé.
+  it('un document invalide nomme l’endroit du premier défaut en mots, sans chemin pointé, et n’écrase rien', async () => {
     servirInventaire('exemple')
     calepinageApi.calepinages.importerConception.mockRejectedValue({
       response: {
         status: 400,
-        data: { 'zones.0.vertices': 'Document refusé au champ « zones.0.vertices » : trop peu de sommets.' },
+        data: { 'zones.0.vertices': 'Document refusé : toit 1, sommets : trop peu de sommets.' },
       },
     })
     const utilisateur = userEvent.setup()
@@ -453,8 +454,9 @@ describe('PanneauDocuments — export/import du document de conception (CALX28)'
     await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
 
     await waitFor(() => {
-      expect(screen.getByTestId('cal-doc-conception')).toHaveTextContent('zones.0.vertices')
+      expect(screen.getByTestId('cal-doc-conception')).toHaveTextContent('Document refusé : toit 1, sommets')
     })
+    expect(screen.getByTestId('cal-doc-conception')).not.toHaveTextContent(/zones\.0|\w\.\w|\[|_/)
     expect(screen.queryByTestId('cal-doc-conception-confirmation')).toBeNull()
     expect(downloadBlob).not.toHaveBeenCalled()
   })
