@@ -83,3 +83,5 @@
 @import "./styles/chantiers/62-fiche.css";
 /* ACHT1311 — vue « Aujourd'hui » (l'écran du matin du gérant). */
 @import "./styles/chantiers/64-aujourdhui.css";
+/* ACHT1321 — vue « Matériel » de tous les chantiers. */
+@import "./styles/chantiers/65-materiel.css";

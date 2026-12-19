@@ -831,6 +831,10 @@ const installationsApi = {
     api.get(`/installations/interventions/${id}/presence/`),
   // ACHT1311 — vue « Aujourd'hui » (contrat chantiers_aujourdhui, ACHT1310).
   getChantiersAujourdhui: () => api.get('/installations/chantiers/aujourdhui/'),
+
+  // ACHT1321 — vue « Matériel » de tous les chantiers (lecture seule, aucun
+  // prix). Contrat : contract_samples/chantiers_materiel.json.
+  getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
 }
 
 export default installationsApi

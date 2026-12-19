@@ -63,6 +63,13 @@ const AujourdhuiChantiers = lazy(() => import('./ecrans/AujourdhuiChantiers').th
   const Ecran = mod.default
   return { default: function AujourdhuiAvecConfig(props) { return <Ecran {...props} config={config} /> } }
 }))
+// ACHT1321 — vue « Matériel » : l'écran lit sa réponse et rend lui-même la coque
+// (`Coque`, stable) pour que le badge Matériel du rail lise la clé servie.
+function CoqueDuModule(props) { return <CoqueChantiers config={config} {...props} /> }
+const MaterielChantiers = lazy(() => import('./ecrans/MaterielChantiers').then((mod) => {
+  const Ecran = mod.default
+  return { default: function EcranCoqueLue(props) { return <Ecran {...props} Coque={CoqueDuModule} /> } }
+}))
 
 const config = {
   key: 'installations',
@@ -112,6 +119,7 @@ const config = {
       { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  roles: ['normal','responsable','admin'] },
       // ACHT1311 — l'écran du matin du gérant (entrée « Aujourd'hui » du rail).
       { to: '/chantiers/aujourdhui', label: "Aujourd'hui", icon: navIcon(CalendarClock), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
+      { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), roles: ['responsable','admin'] },
     ],
   },
   routes: [
@@ -136,6 +144,7 @@ const config = {
     { path: '/production/portail-client', component: ClientPortalPage },
     { path: '/outillage', component: OutillagePage },
     { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
+    { path: '/chantiers/materiel', component: MaterielChantiers, roles: ['responsable', 'admin'] },
   ],
 }
 
