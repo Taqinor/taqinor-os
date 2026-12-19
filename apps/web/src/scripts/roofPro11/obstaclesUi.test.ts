@@ -17,6 +17,8 @@ import {
   gestesObstacle, // Lot 15
 } from './obstaclesUi';
 import { createClavier } from './clavier'; // Lot 15
+import * as THREE from 'three'; // obstacle 3D
+import { boiteObstacle, cotesObstaclesSelonVue } from './obstacle3d'; // obstacle 3D
 import {
   newEnvironmentObject,
   environmentShadeEntries,
@@ -1057,5 +1059,33 @@ describe('ACAL1441 — phrase de dégagement de la carte obstacle', () => {
     const note = dims.querySelector('.rp9-obs-dims-note');
     expect(note?.textContent).toBe('(recul de base, aucun dégagement société pour ce type)');
     expect(dims.firstChild?.textContent).toBe('1,2 × 1,7 m · Dégagement autour : 0,3 m');
+  });
+});
+
+// obstacle 3D — « l'obstacle qui flotte en 3D avec une étiquette doublée ». (1) Sur un pan en pente, la boîte (verticale, base
+// plate) était posée à la hauteur de la dalle en son CENTRE : côté égout, sa base restait en l'air de ½ longueur × tan(pente).
+// (2) En vue Plan, la carte pose déjà la cote « L × l m » (couche rp9-obs-label, ACAL2121) ; l'étiquette 3D de la boîte s'y
+// ajoutait, en travers de l'obstacle. La scène (scene3d.ts) passe le plan de sa dalle et appelle le second à chaque image.
+describe('obstacle 3D — la boîte s’assoit sur la pente, une seule cote par vue', () => {
+  const pente = Math.tan(25 * Math.PI / 180);
+  const dalle = (_x: number, y: number) => 6 + y * pente; // pan à 25°, égout au sud (y = 0)
+  const cheminee = { widthM: 1, lengthM: 1.2, heightM: 1 };
+  it('obstacle 3D : sur un pan en pente, la base touche la dalle à son coin le plus bas (elle ne flotte plus)', () => {
+    const b = boiteObstacle(cheminee, { x: 4, y: 4, murM: 6, dessusDalleM: dalle, teinte: 0xff6b6b, opacite: 0.42, ombres: true });
+    const base = b.position.z - cheminee.heightM / 2;
+    const ecarts = [[-0.5, -0.6], [0.5, -0.6], [0.5, 0.6], [-0.5, 0.6]].map(([dx, dy]) => base - dalle(4 + dx, 4 + dy));
+    expect(Math.max(...ecarts)).toBeGreaterThanOrEqual(0); // au coin bas, la base n’est pas sous la dalle
+    expect(Math.max(...ecarts)).toBeLessThanOrEqual(0.05 + 1e-9); // ni en l’air : le jeu d’assise d’hier (5 cm) au plus
+    // une valeur seule (dalle plate) garde l'assise d'hier
+    expect(boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, dessusDalleM: 7.49, teinte: 0, opacite: 0.4, ombres: true }).position.z).toBeCloseTo(7.49 + 0.5 + 0.05, 9);
+  });
+  it('obstacle 3D : une seule cote par vue — en Plan celle de la carte, en 3D l’étiquette de la boîte', () => {
+    const b = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true });
+    const etiquette = new THREE.Sprite();
+    b.add(etiquette);
+    cotesObstaclesSelonVue([b], 0); // vue Plan (cibleVue('dessus') : inclinaison 0)
+    expect([etiquette.visible, b.children.every((c) => c === etiquette || c.visible)]).toEqual([false, true]); // arêtes gardées
+    cotesObstaclesSelonVue([b], 58); // vue 3D
+    expect(etiquette.visible).toBe(true);
   });
 });

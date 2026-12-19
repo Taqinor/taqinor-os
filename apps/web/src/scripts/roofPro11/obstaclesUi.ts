@@ -31,7 +31,7 @@ import { isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof'; /
 import { OBSTACLE_TAP_PX, VERTEX_GRAB_PX, DEG2RAD, DEG2M } from './constants';
 import { coinLePlusProche, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
 import { montreALEtape } from './presentationCarte'; // ACAL2080
-import { insertionSurContour, supprimerSommet, metresParPixel, rayonCotePx0 } from './snap';
+import { insertionSurContour, supprimerSommet, metresParPixel, rayonCotePx0, ancreCoteObstacle } from './snap';
 import { $, esc } from './dom';
 import { type Ctx } from './context';
 import {
@@ -1479,7 +1479,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
         return {
           type: 'Feature',
           geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
-          properties: { id: o.id, selected: o.id === ctx.selectedObsId, dims: dimsLabel(o), coteR0: rayonCotePx0(ring, [o.centerLng, o.centerLat]) },
+          properties: { id: o.id, selected: o.id === ctx.selectedObsId, dims: dimsLabel(o), coteR0: rayonCotePx0(ring, [o.centerLng, o.centerLat]), coteAncre: ancreCoteObstacle(o.centerLat, ctx.vertices) },
         };
       }),
     } as never);

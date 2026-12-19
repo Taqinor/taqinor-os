@@ -37,15 +37,17 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
 }
 
 /* Carte plus petite que ses pièces (390 × 664 avec un bandeau d'alerte : carte de 309 px, marges de 317) : une zone libre
-   négative faisait tomber la carte en erreur. Les deux marges d'un axe sont réduites dans la même proportion pour laisser
-   au moins ZONE_LIBRE_MIN_PX : le toit reste cadré, quitte à passer en partie sous une pièce. */
+   négative faisait tomber la carte en erreur. Les deux marges d'un axe perdent le même nombre de pixels pour laisser au moins
+   ZONE_LIBRE_MIN_PX : la bande restante reste CENTRÉE sur l'espace vraiment libre entre les deux piles de pièces (ACAL1982 :
+   une réduction proportionnelle la décalait sous la pile la plus haute ; 64 px entièrement couverts, le toit et la cote d'un
+   petit obstacle y étaient cachés). Le toit reste cadré, quitte à passer en partie sous une pièce. */
 const ZONE_LIBRE_MIN_PX = 64
 function garderUneZoneLibre(marges, a, b, taille) {
-  const somme = marges[a] + marges[b]
-  const permis = Math.max(0, Math.floor(taille) - ZONE_LIBRE_MIN_PX)
-  if (somme <= permis) return
-  marges[a] = Math.floor((marges[a] * permis) / somme)
-  marges[b] = Math.floor((marges[b] * permis) / somme)
+  const exces = marges[a] + marges[b] - Math.max(0, Math.floor(taille) - ZONE_LIBRE_MIN_PX)
+  if (exces <= 0) return
+  const retraitA = Math.min(marges[a], Math.max(Math.ceil(exces / 2), exces - marges[b]))
+  marges[a] -= retraitA
+  marges[b] -= exces - retraitA
 }
 
 /* ACAL1982 — au téléphone (le rail est la barre du bas, hors de la carte) les chiffres, la pastille d'état, la légende du
@@ -71,7 +73,9 @@ function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
     if (!r || !(r.width > 0 && r.height > 0)) continue
     if (r.bottom <= carte.top || r.top >= carte.bottom) continue // ACAL2114 — hors de la carte (bande de la pastille au téléphone) : ne la couvre pas
-    const enBas = pastilleSurBarre && el.classList.contains('cal-coque-statut')
+    // La légende et le lecteur du soleil sont ancrés au BAS de la carte (52-etape-panneaux.css : `bottom`) : jamais comptés en haut,
+    // même quand une carte courte met leur milieu dans la moitié haute (ACAL1982).
+    const enBas = (pastilleSurBarre && el.classList.contains('cal-coque-statut')) || Boolean(el.closest('.cal-carte-soleil'))
     if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
     else marges.bas = Math.max(marges.bas, pixels(carte.bottom - r.top + ECART_PIECE_PX))
   }

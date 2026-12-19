@@ -705,4 +705,17 @@ describe('ACAL2121 (R43-2) — la cote d’un obstacle évite son repère rouge'
       expect(em * 13).toBeGreaterThan(r0 * 2 ** (zTuile + 1));
     }
   });
+  it('ACAL2121 — obstacle près du bord sud d’un grand toit : la cote se pose vers l’intérieur du toit', async () => {
+    const { ancreCoteObstacle } = await import('./snap');
+    const [lng0, lat0] = [-7.6, 33.5];
+    const dLat = 1 / DEG2M; // 1 m en latitude
+    const dLng = dLat / Math.cos(lat0 * DEG2RAD);
+    const toit: [number, number][] = [[lng0, lat0], [lng0 + 40 * dLng, lat0], [lng0 + 40 * dLng, lat0 + 24 * dLat],
+      [lng0, lat0 + 24 * dLat]]; // 40 × 24 m, bord sud à lat0
+    // à 1 m du bord sud, la cote posée SOUS l'obstacle sortait du toit, sous les pièces du téléphone : elle monte
+    expect(ancreCoteObstacle(lat0 + 1 * dLat, toit)).toBe('bottom');
+    // à 1 m du bord nord, elle reste sous lui (dans le toit) ; sans toit tracé, la pose d'hier
+    expect(ancreCoteObstacle(lat0 + 23 * dLat, toit)).toBe('top');
+    expect(ancreCoteObstacle(lat0, [])).toBe('top');
+  });
 });
