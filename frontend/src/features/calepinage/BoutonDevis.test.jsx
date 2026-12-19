@@ -453,6 +453,28 @@ describe('BoutonDevis (CAL38)', () => {
     }
   })
 
+  it('rejeu 15 — trois 409 « simulation_en_cours » puis le 201 : la phrase d’attente reste visible entre chaque essai, jamais un code', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const refus = { response: { status: 409, data: { detail: 'Serveur.', code: 'simulation_en_cours', champ: 'calepinage' } } }
+      calepinageApi.calepinages.genererDevis
+        .mockRejectedValueOnce(refus).mockRejectedValueOnce(refus).mockRejectedValueOnce(refus)
+        .mockResolvedValueOnce({ data: { devis: 95, reference: 'DEV-2612-0095' } })
+      const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+      for (let essai = 1; essai <= 3; essai += 1) {
+        await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(essai))
+        expect(await screen.findByTestId('cal-devis-attente-simulation')).toHaveTextContent(PHRASE_ATTENTE_SIMULATION)
+        expect(vue.container).not.toHaveTextContent(/409|simulation_en_cours|calepinage\b.*champ/)
+        await vi.advanceTimersByTimeAsync(DELAI_RELANCE_SIMULATION_MS)
+      }
+      await waitFor(() => expect(vue.container).toHaveTextContent('DEV-2612-0095'))
+      expect(screen.queryByTestId('cal-devis-attente-simulation')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('R41-6 — portail remonté pendant le 409 (bouton du HAUT) : la relance part de l’instance montée, avec SON enregistrement, et aboutit', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
