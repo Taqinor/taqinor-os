@@ -946,21 +946,21 @@ class PansVidesTest(SimpleTestCase):
         return controle
 
     def test_pan_vide_a_cote_d_un_pan_garni_est_une_information(self):
-        """T4-X5-006 — un pan laissé vide (le mode guidé laisse le pan nord
-        vide) n'est pas un point à régler : une information, hors du compte."""
-        controle = self._controle([_pan('A', 8), _pan('B', 0, 'non pavé')])
-        self.assertEqual(controle['etat'], 'info')
-        self.assertEqual(controle['valeur_texte'],
-                         'le pan B est laissé sans panneau : il n’est ni '
-                         'chiffré ni simulé')
+        """ACAL1734 (T4-X5-006) — pose sur le pan sud : info sans geste qui dit où est la pose ; relue, identique."""
+        pans = [_pan('Pan sud', 8), _pan('Pan nord', 0, 'non pavé')]
+        controle = self._controle(pans)
+        self.assertEqual((controle['etat'], controle['valeur_texte']),
+                         ('info', 'Le pan nord n’a pas de panneau (la pose est sur le pan sud)'))
         self.assertFalse(controle.get('geste'))
+        self.assertEqual(self._controle(pans), controle)
 
     def test_aucun_pan_garni_reste_a_regler(self):
         controle = self._controle([_pan('B', 0, 'non pavé'),
                                    _pan('C', 0, 'non pavé')])
         self.assertEqual(controle['etat'], 'a_regler')
-        nomme = self._controle([_pan('A', 8), _pan('Pan nord', 0, 'non pavé')])
-        self.assertIn('le pan nord est laissé', nomme['valeur_texte'])  # jamais « pan Pan nord »
+        nomme = self._controle([_pan('A', 8), _pan('C', 2), _pan('Pan nord', 0, 'non pavé')])
+        self.assertEqual(nomme['valeur_texte'],  # jamais « pan Pan nord »
+                         'Le pan nord n’a pas de panneau (la pose est sur le pan A et le pan C)')
         # ACAL1734 — toit entièrement vide : « Poser les panneaux », jamais le
         # jargon interne « non pavé ».
         self.assertEqual(controle['valeur_texte'],
