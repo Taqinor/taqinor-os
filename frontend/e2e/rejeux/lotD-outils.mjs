@@ -91,18 +91,41 @@ export function motsDuPdf(fichier) {
   }
 }
 
-/** Rend la page n (1-based) en PNG dans SORTIE/documents ; rend le chemin ou null. */
-export function pageEnPng(fichier, numero, etiquette) {
+/** Rend la page n (1-based) en PNG dans SORTIE/documents ; rend le chemin ou null. `resolution` en dpi. */
+export function pageEnPng(fichier, numero, etiquette, resolution = 70) {
   try {
     const dossierDocs = join(SORTIE, 'documents')
     mkdirSync(dossierDocs, { recursive: true })
     const base = join(dossierDocs, `${etiquette}-p${numero}`)
-    execFileSync('pdftoppm', ['-png', '-r', '70', '-f', String(numero), '-l', String(numero), '-singlefile', fichier, base])
+    execFileSync('pdftoppm', ['-png', '-r', String(resolution), '-f', String(numero), '-l', String(numero), '-singlefile', fichier, base])
     return `${base}.png`
   } catch {
     return null
   }
 }
+
+/**
+ * Affiche la page n du PDF (rendue par `pdftoppm`) dans la fenêtre du navigateur : la capture qui suit
+ * (`preuve` photographie la page courante) est alors LE PDF, pas l'écran de l'application.
+ * Rend '' si l'image est affichée ; sinon la phrase à ajouter à `texte_lu` pour dire que la capture
+ * n'est pas le PDF. La page de l'application est perdue : le script rouvre ses adresses avec `ouvrir`.
+ */
+export async function afficherPageDuPdf(page, fichier, numero, etiquette) {
+  if (!fichier) return "capture : page de l'application, pas le PDF (aucun PDF lu)"
+  const png = pageEnPng(fichier, numero, etiquette, 90)
+  if (!png) return "capture : page de l'application, pas le PDF (pdftoppm absent ou en échec)"
+  try {
+    const base64 = readFileSync(png).toString('base64')
+    await page.setContent(`<!doctype html><html><body style="margin:0;background:#777"><img id="pdf-page" alt="PDF page ${numero}" style="display:block;margin:0 auto;max-width:100%;max-height:100vh" src="data:image/png;base64,${base64}"></body></html>`)
+    await page.waitForFunction(() => { const i = document.getElementById('pdf-page'); return Boolean(i) && i.complete && i.naturalWidth > 0 }, null, { timeout: 10_000 })
+    return ''
+  } catch {
+    return "capture : page de l'application, pas le PDF (l'image du PDF n'a pas pu être affichée)"
+  }
+}
+
+/** Ajoute la mention de `afficherPageDuPdf` (si elle n'est pas vide) à un texte lu. */
+export const avecMention = (texte, mention) => (mention ? `${texte} ; ${mention}` : texte)
 
 /** Premier index de page (0-based) dont le texte correspond, ou -1. */
 export function pageContenant(pages, motif) {
