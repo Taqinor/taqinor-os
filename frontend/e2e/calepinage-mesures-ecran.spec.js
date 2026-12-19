@@ -24,6 +24,13 @@ const PLAFOND_MAQUETTE = { controles: 35, tailles_texte: 7 }
 const MAQUETTE_V2 = join(here, '../../docs/audits/l5-calepinage/maquettes-v2/Main.dc.html')
 // ACAL1293 — contrôles visibles de l'étape Toit guidée SANS pendant dans la v2 : clé (libellé normalisé) -> tâche qui l'a décidé.
 const SANS_PENDANT_V2 = { 'montrer au client': 'ACAL1809' }
+// ACAL1293 — contrôles RENOMMÉS du produit : nom lu sur l'écran -> nom du MÊME contrôle dans la v2 (rejeu 41 : « renommés : Calepinages,
+// Ajouter un pan »). Ce n'est pas une exception : le pendant nommé ici doit exister dans la v2, sinon le contrôle redevient une faute.
+const RENOMMES_V2 = { 'calepinages': 'retour aux calepinages', 'ajouter un pan': 'tracer un pan' }
+// Contrôles de l'écran sans pendant dans la v2 : ni le même nom, ni le nom de la correspondance RENOMMES_V2, ni la liste nommée.
+function controlesSansPendant(reels, pendants) {
+  return reels.filter((nom) => !pendants.has(RENOMMES_V2[nom] ?? nom) && !(nom in SANS_PENDANT_V2))
+}
 const CLES = ['controles_visibles', 'tailles_texte_distinctes', 'cibles_sous_44px', 'gestes_lead_production']
 // D-ACAL-291 (ratifiée par le fondateur le 19/12/2026) : la base relevée — dont Panneaux 7 → 15 et Électrique 16 → 18, contrôles
 // ajoutés fin novembre — est la LIMITE et ne peut que BAISSER ; elle ne remonte jamais sans son accord. Les hausses non ratifiées
@@ -95,8 +102,11 @@ async function lirePremierEcran(page, { sansAlertes = false } = {}) {
     // Le rail suffixe son nom accessible de l'état de l'étape (RailGuide : « Toit (fait) ») ; la maquette n'a que « Toit ».
     // Seul ce vocabulaire fermé, et seulement dans le rail, est retiré : le contrôle reste compté et comparé.
     const ETAT_RAIL = / \((à faire|en cours|fait|bloqué)\)$/
+    // Un champ enveloppé par son étiquette (la v2 : « Longueur <champ> m ») est nommé par le texte propre de l'étiquette, jamais par sa
+    // valeur (« 12,4 ») : un nom lu dans la valeur change à chaque saisie et ne peut pas être un pendant.
+    const etiquette = (el) => [...(el.labels?.[0]?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(' ')
     const nom = (el) => {
-      const lu = (el.getAttribute('aria-label') || el.innerText || el.title || el.getAttribute('placeholder') || el.value || '')
+      const lu = (el.getAttribute('aria-label') || etiquette(el) || el.innerText || el.title || el.getAttribute('placeholder') || el.value || '')
         .replace(/\s+/g, ' ').trim().toLowerCase()
       return el.closest('[data-testid="cal-rail-etapes"]') ? lu.replace(ETAT_RAIL, '') : lu
     }
@@ -1895,6 +1905,22 @@ test('ACAL1293: PLAFOND_MAQUETTE = contrôles de maquettes-v2/Main.dc.html à 14
 })
 })
 
+// ACAL1293 — la COMPARAISON des noms (sans pile) : un champ de la v2 porte son étiquette (« Longueur » enveloppe le champ, dont la
+// valeur « 12,4 » n'est pas un nom), un contrôle RENOMMÉ a son pendant nommé dans RENOMMES_V2, et un pendant absent de la v2 reste une faute.
+test('ACAL1293: la v2 nomme ses champs par leur étiquette, un contrôle renommé a son pendant, un pendant absent reste une faute', async ({ page }) => {
+  await page.setContent('<a href="#" aria-label="Retour aux calepinages">x</a>'
+    + '<label>Longueur <span><input value="12,4" inputmode="decimal"><span>m</span></span></label>'
+    + '<label>Largeur <span><input value="8,6" inputmode="decimal"><span>m</span></span></label>'
+    + '<input aria-label="Hauteur" value="3"><button type="button" aria-label="Tracer un pan">t</button>')
+  const pendants = new Set(await lirePremierEcran(page))
+  expect([...pendants]).toEqual(['retour aux calepinages', 'longueur', 'largeur', 'hauteur', 'tracer un pan'])
+  const reels = ['calepinages', 'ajouter un pan', 'longueur', 'largeur', 'montrer au client']
+  expect(controlesSansPendant(reels, pendants)).toEqual([])
+  // Le pendant doit EXISTER dans la v2 : sans « Tracer un pan », « Ajouter un pan » redevient une faute ; un nom inconnu aussi.
+  pendants.delete('tracer un pan')
+  expect(controlesSansPendant([...reels, 'poser un obstacle'], pendants)).toEqual(['ajouter un pan', 'poser un obstacle'])
+})
+
 // ACAL1293 — l'étape Toit guidée n'a aucun contrôle visible sans pendant dans la v2, hors SANS_PENDANT_V2 (clé + tâche).
 // Compte sans bandeau d'alerte (`.cal-coque-alertes`). CRÉE un calepinage : à jouer sur la pile, pas hors série.
 test('ACAL1293: chaque contrôle visible de l’étape Toit guidée a son pendant dans la maquette v2', async ({ page, browser }) => {
@@ -1920,7 +1946,7 @@ test('ACAL1293: chaque contrôle visible de l’étape Toit guidée a son pendan
   const pendants = new Set(await lirePremierEcran(maquette))
   await maquette.close()
 
-  const sansPendant = reels.filter((nom) => !pendants.has(nom) && !(nom in SANS_PENDANT_V2))
+  const sansPendant = controlesSansPendant(reels, pendants)
   expect(sansPendant, 'contrôles de l’étape Toit sans pendant dans la v2 (hors liste nommée)').toEqual([])
   expect(reels.length, 'contrôles sans bandeau d’alerte').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
 })
