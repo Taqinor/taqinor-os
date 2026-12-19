@@ -350,7 +350,7 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
             'obstacles', [{'id': 'o', 'provenance': 'devine'}]))
         self.assertEqual(refus.champ, 'zones.0.obstacles.0.provenance')
         self.assertTrue(str(refus).startswith(
-            'Document refusé : toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : '
+            'Document refusé : toit 1, obstacle 1, provenance : valeur inconnue « devine » (valeurs admises : '
             'Relevé sur place, Relevé douteux, Plan, Deviné, Déclaré par le client, Écarté)'),
             str(refus))
         # ACAL2062 (rejeu 15, restes) : jamais les codes de la base, les mots de l'écran.
@@ -384,14 +384,14 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
                                    message="ANGLAIS DE LA BIBLIOTHEQUE")
 
         cas = [
-            (erreur('minimum', 0, -5), 'valeur trop basse (minimum : 0)'),
-            (erreur('maximum', 90, 120), 'valeur trop haute (maximum : 90)'),
+            (erreur('minimum', 0, -5), 'valeur trop basse : -5 (minimum : 0)'),
+            (erreur('maximum', 90, 120), 'valeur trop haute : 120 (maximum : 90)'),
             (erreur('exclusiveMinimum', 0, 0), 'doit être strictement supérieure à 0'),
             (erreur('minItems', 3, [1], ('parcelle', 'vertices')), 'au moins 3 éléments attendus (reçu : 1)'),
             (erreur('additionalProperties', False, {'a': 1, 'zzz': 2}, schema={'properties': {'a': {}}}),
              'champ non prévu : « zzz »'),
             (erreur('required', ['id'], {'label': 'x'}, ('zones', 1)), 'toit 2 : il manque id'),
-            (erreur('pattern', '^x$', 'y'), 'format non reconnu'),
+            (erreur('pattern', '^x$', 'y'), 'format non reconnu : « y »'),
             (erreur('oneOf', [], 1), 'ne correspond à aucune forme admise'),
             (erreur('inconnu_de_la_bibliotheque', None, 1), 'valeur refusée par le format du fichier'),
         ]

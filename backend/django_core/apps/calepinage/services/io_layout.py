@@ -278,6 +278,30 @@ def _nombre(valeur):
     return ('%g' % valeur).replace('.', ',') if isinstance(valeur, (int, float)) else str(valeur)
 
 
+#: Au-delà, un texte reçu est coupé dans la phrase (« … ») : le refus reste lisible.
+_LONGUEUR_MAX_RECU = 60
+
+
+def _valeur_recue(valeur):
+    """La valeur REÇUE, redite dans la phrase : un texte entre « », un nombre écrit à la française, vrai ou
+    faux en mots ; une liste ou un objet ne se redit pas (``None``)."""
+    if isinstance(valeur, bool):
+        return 'vrai' if valeur else 'faux'
+    if isinstance(valeur, str):
+        if len(valeur) > _LONGUEUR_MAX_RECU:
+            valeur = valeur[:_LONGUEUR_MAX_RECU - 1] + '…'
+        return '« %s »' % valeur
+    if isinstance(valeur, (int, float)):
+        return _nombre(valeur)
+    return None
+
+
+def _avec_recu(debut, instance, suite):
+    """« valeur trop basse : -1 (minimum : 0) » — la valeur reçue entre le constat et ce qui est admis."""
+    recu = _valeur_recue(instance)
+    return '%s%s %s' % (debut, ' %s' % recu if recu is not None else '', suite)
+
+
 def phrase_erreur_schema(erreur):
     """D-ACAL-228 — une erreur du schéma JSON (``jsonschema``) en français, PAR TYPE d'erreur, l'endroit en mots
     de métier (« toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : … ) ») : jamais le texte anglais
@@ -288,9 +312,10 @@ def phrase_erreur_schema(erreur):
     attendu, instance, genre = erreur.validator_value, erreur.instance, erreur.validator
     if genre == 'enum':
         admises = list(dict.fromkeys(LIBELLES_PROVENANCE.get(v, str(v)) for v in attendu))
-        explication = 'valeur inconnue (valeurs admises : %s)' % ', '.join(admises)
+        explication = _avec_recu('valeur inconnue', instance, '(valeurs admises : %s)' % ', '.join(admises))
     elif genre == 'const':
-        explication = 'valeur attendue : %s' % attendu
+        recu = _valeur_recue(instance)
+        explication = 'valeur attendue : %s%s' % (attendu, ' (reçu : %s)' % recu if recu is not None else '')
     elif genre == 'type':
         types = [attendu] if isinstance(attendu, str) else list(attendu)
         explication = 'valeur attendue : %s (reçu : %s)' % (
@@ -299,19 +324,21 @@ def phrase_erreur_schema(erreur):
         manquants = [m for m in attendu if not isinstance(instance, dict) or m not in instance]
         explication = 'il manque %s' % ', '.join(_mot_de_cle(m) for m in manquants)
     elif genre == 'minimum':
-        explication = 'valeur trop basse (minimum : %s)' % _nombre(attendu)
+        explication = _avec_recu('valeur trop basse :', instance, '(minimum : %s)' % _nombre(attendu))
     elif genre == 'maximum':
-        explication = 'valeur trop haute (maximum : %s)' % _nombre(attendu)
+        explication = _avec_recu('valeur trop haute :', instance, '(maximum : %s)' % _nombre(attendu))
     elif genre == 'exclusiveMinimum':
-        explication = 'la valeur doit être strictement supérieure à %s' % _nombre(attendu)
+        explication = _avec_recu('valeur trop basse :', instance,
+                                 '(elle doit être strictement supérieure à %s)' % _nombre(attendu))
     elif genre == 'exclusiveMaximum':
-        explication = 'la valeur doit être strictement inférieure à %s' % _nombre(attendu)
+        explication = _avec_recu('valeur trop haute :', instance,
+                                 '(elle doit être strictement inférieure à %s)' % _nombre(attendu))
     elif genre == 'minItems':
         explication = 'au moins %s éléments attendus (reçu : %d)' % (attendu, len(instance))
     elif genre == 'maxItems':
         explication = 'au plus %s éléments admis (reçu : %d)' % (attendu, len(instance))
     elif genre == 'minLength':
-        explication = 'texte trop court (au moins %s caractères)' % attendu
+        explication = _avec_recu('texte trop court :', instance, '(au moins %s caractères)' % attendu)
     elif genre == 'maxLength':
         explication = 'texte trop long (au plus %s caractères)' % attendu
     elif genre == 'additionalProperties':
@@ -319,7 +346,8 @@ def phrase_erreur_schema(erreur):
         en_trop = sorted(str(c) for c in instance if c not in prevus) if isinstance(instance, dict) else []
         explication = 'champ non prévu : %s' % ', '.join('« %s »' % c for c in en_trop)
     elif genre == 'pattern':
-        explication = 'format non reconnu'
+        recu = _valeur_recue(instance)
+        explication = 'format non reconnu%s' % (' : %s' % recu if recu is not None else '')
     elif genre in ('oneOf', 'anyOf'):
         explication = 'la valeur ne correspond à aucune forme admise'
     else:
