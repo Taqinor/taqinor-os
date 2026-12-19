@@ -21,7 +21,9 @@ import { fileURLToPath } from 'node:url'
    `dist/` n'existe pas encore (le cas normal en CI à cet endroit du job), il
    se tait — SILENCIEUX, jamais un FAUX rouge sur un artefact qui n'a pas
    encore de raison d'exister ; s'il existe (un `vite build` local, ou un
-   futur réordonnancement du job), il devient un VRAI gate. Le garde STATIQUE
+   futur réordonnancement du job), il devient un VRAI gate. ACAL2046 : l'étape
+   « Check calepinage module budget » (APRÈS « Build frontend ») pose
+   BUDGET_EXIGE_DIST=1 : sans `dist/` le garde ÉCHOUE au lieu de sauter. Le garde STATIQUE
    ci-dessous (aucun `dist/` requis) reste, lui, TOUJOURS actif.
 
    CALX398 — RE-MESURE APRÈS LE LOT (rail + onglets de l'atelier, CALX1 et
@@ -159,6 +161,23 @@ export function fichiersParPrefixe(fichiers, prefixes) {
   })
 }
 
+// ACAL2046 — l'étape de CI qui joue ce fichier APRÈS `npm run build` pose BUDGET_EXIGE_DIST=1 : sans `dist/` le
+// garde mesuré ÉCHOUE (il ne saute plus). Les passes AVANT build (`node --test "src/**/*.test.mjs"`, ci.yml et
+// release-verify.yml) et un poste local sans build n'ont pas la variable : saut dit, comme avant.
+export const VARIABLE_EXIGENCE = 'BUDGET_EXIGE_DIST'
+
+/** Message de saut (chaîne) si le garde mesuré doit sauter ; `false` s'il doit tourner (et échouer faute de dist/). */
+export function sautSansDist(distPresent, env) {
+  if (distPresent || env[VARIABLE_EXIGENCE] === '1') return false
+  return 'dist/ absent (build pas encore lancé — voir en-tête)'
+}
+
+/** Rouge au-dessus du plafond, en nommant le poids mesuré et le plafond. */
+export function verifierPoidsModule(totalKb, plafondKb, detail = []) {
+  assert.ok(totalKb <= plafondKb,
+    `module calepinage MESURÉ: ${totalKb.toFixed(2)} Ko (gzip) > plafond ${plafondKb} Ko.\n${detail.join('\n')}`)
+}
+
 function fichiersDuModule() {
   return fichiersParPrefixe(readdirSync(DIST_ASSETS), CHUNKS_DU_MODULE)
 }
@@ -217,9 +236,19 @@ test('ACAL2046 — ci.yml joue budget.test.mjs après « Build frontend » (sur 
 // ── 2. GARDE MESURÉ (actif seulement si `dist/` existe — voir en-tête) ────
 
 const distDisponible = existsSync(DIST_ASSETS)
+const SAUT_SANS_DIST = sautSansDist(distDisponible, process.env)
+
+test('ACAL2046 — sans dist/, le garde mesuré échoue quand la CI l’exige (jamais un saut muet)',
+  { skip: distDisponible && 'dist/ présent : le garde mesuré tourne ci-dessous' },
+  () => {
+    // Local sans exigence : ce test est sans objet (le garde mesuré saute, dit). En CI exigée : il rougit ici.
+    if (SAUT_SANS_DIST) return
+    assert.fail(`dist/assets introuvable (${DIST_ASSETS}) alors que ${VARIABLE_EXIGENCE}=1 : `
+      + 'le contrôle du poids du module doit suivre `npm run build` — étape de CI mal ordonnée ?')
+  })
 
 test('CAL224 — le poids gzip des chunks du module reste sous le budget MESURÉ',
-  { skip: !distDisponible && 'dist/ absent (build pas encore lancé — voir en-tête)' },
+  { skip: SAUT_SANS_DIST },
   async (t) => {
     const { checkBundleBudget } = await import('../../../scripts/check_bundle_budget.mjs')
     const result = checkBundleBudget(join(FRONTEND_ROOT, 'dist'))
@@ -242,13 +271,13 @@ test('CAL224 — le poids gzip des chunks du module reste sous le budget MESURÉ
     const ligne = `module calepinage: mesure ${totalKb.toFixed(2)} Ko (gzip) / plafond ${MODULE_BUDGET_KB} Ko`
     t.diagnostic(ligne)
     console.log(ligne)
-    assert.ok(totalKb <= MODULE_BUDGET_KB,
-      `module calepinage MESURÉ: ${totalKb.toFixed(2)} Ko (gzip) > plafond `
-      + `${MODULE_BUDGET_KB} Ko.\n${detail.join('\n')}`)
+    verifierPoidsModule(totalKb, MODULE_BUDGET_KB, detail)
+    // Mutant embarqué : le même contrôle, plafond abaissé sous la mesure, DOIT rougir.
+    assert.throws(() => verifierPoidsModule(totalKb, totalKb - 0.01, detail), /plafond/)
   })
 
 test('D-ACAL-177 — les panneaux de l’atelier sont dans le chunk `panneauxAtelier-*.js`, jamais dans le chunk d’entrée ni à part',
-  { skip: !distDisponible && 'dist/ absent (build pas encore lancé — voir en-tête)' },
+  { skip: SAUT_SANS_DIST },
   () => {
     const fichiers = readdirSync(DIST_ASSETS).filter((f) => f.endsWith('.js'))
     const [chunkPanneaux] = fichiersParPrefixe(fichiers, [CHUNK_PANNEAUX_ATELIER])
@@ -273,7 +302,7 @@ test('D-ACAL-177 — les panneaux de l’atelier sont dans le chunk `panneauxAte
   })
 
 test('CAL224 — aucun chunk du module n\u2019est modulepreloadé sur /login',
-  { skip: !distDisponible && 'dist/ absent (build pas encore lancé — voir en-tête)' },
+  { skip: SAUT_SANS_DIST },
   () => {
     if (!existsSync(DIST_INDEX)) return // index.html absent d'un dist partiel.
     const html = readFileSync(DIST_INDEX, 'utf8')
@@ -305,4 +334,20 @@ test('ACAL2046 — un chunk par préfixe passe', () => {
   assert.deepEqual(
     fichiersParPrefixe(['PanneauProjet-x.js', 'Projet-y.js', 'PanneauProjet-x.js.map'], ['PanneauProjet', 'Projet']),
     ['PanneauProjet-x.js', 'Projet-y.js'])
+})
+
+// ── 4. EXIGENCE « JAMAIS MUET EN CI » ET PLAFOND (purs, sans dist/) ──
+
+test('ACAL2046 — sans dist/ : saut dit hors exigence, aucun saut (le garde tourne donc échoue) quand BUDGET_EXIGE_DIST=1', () => {
+  assert.match(sautSansDist(false, {}), /dist\/ absent/)
+  assert.match(sautSansDist(false, { CI: 'true' }), /dist\/ absent/) // passe AVANT build : saut dit
+  assert.equal(sautSansDist(false, { BUDGET_EXIGE_DIST: '1' }), false)
+  assert.equal(sautSansDist(true, {}), false)
+})
+
+test('ACAL2046 — au-dessus du plafond le garde est rouge et nomme le poids mesuré et le plafond', () => {
+  assert.throws(() => verifierPoidsModule(209.17, 203, ['panneauxAtelier-x.js: 180.00 Ko']),
+    (e) => /209\.17 Ko/.test(e.message) && /plafond 203 Ko/.test(e.message) && /panneauxAtelier/.test(e.message))
+  assert.doesNotThrow(() => verifierPoidsModule(203, 203))
+  assert.throws(() => verifierPoidsModule(MODULE_BUDGET_KB + 0.01, MODULE_BUDGET_KB), /plafond/)
 })
