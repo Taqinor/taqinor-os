@@ -41,14 +41,18 @@ const astuceAjout = () => (auDoigt()
   : 'Cliquez sur la carte pour poser chaque coin du pan, double-cliquez pour le fermer. Échap annule l’ajout.')
 const DUREE_BULLE_MS = 8000
 
-function Champ({ id, libelle, valeur, onChange, onBlur, desactive }) {
+/* ACAL1293 — `lecture` : la cote du TOIT ENTIER (plusieurs pans, réponse n° 8) se LIT, elle ne se saisit pas : un <output>
+   nommé par son libellé, pas un champ désactivé (deux contrôles de plus à l'écran, sans nom quand la cote est inconnue). Le
+   champ saisissable porte son nom en `aria-label` : la mesure de l'écran (`mesurerPremierEcran`) ne lit pas les <label>. */
+function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = false }) {
   return (
     <div className="cal-toit-champ">
       <label htmlFor={id}>{libelle}</label>
       <div className="cal-toit-saisie">
-        <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valeur}
-          onChange={onChange} onBlur={onBlur} disabled={desactive} />
-        <span aria-hidden="true">m</span>
+        {lecture ? <output id={id} className="cal-toit-lecture">{valeur || '—'}</output> : (
+          <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valeur} aria-label={libelle}
+            onChange={onChange} onBlur={onBlur} disabled={desactive} />)}
+        {(!lecture || valeur) && <span aria-hidden="true">m</span>}
       </div>
     </div>
   )
@@ -73,14 +77,14 @@ function Dimensions({ cotes, relire, pans = null }) {
     relire()
   }
   const surSortie = cotes.mode === 'pan' ? appliquer : undefined
-  const paire = (id, v, suffixe, off) => ['longueur', 'largeur'].map((cle) => (
+  const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
-      onChange={changer(cle)} onBlur={surSortie} desactive={off} />))
+      onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture} />))
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
       <SectionEtape titre="Dimensions">
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
-          {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', toitEntier || desactive)}
+          {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
           {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer">Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
