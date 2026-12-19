@@ -10,6 +10,7 @@ import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
+import usePeutLireVentes from '../usePeutLireVentes'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -43,10 +44,13 @@ export default function ReceptionChantier() {
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
   const [aLever, setALever] = useState(null)
+  const peutLireVentes = usePeutLireVentes()
 
   const charger = useCallback(() => Promise.allSettled([
     installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
-    installationsApi.getPackRemise(id), documentsApi.dossierContrats(id), installationsApi.getChantierArgent(id),
+    installationsApi.getPackRemise(id), documentsApi.dossierContrats(id),
+    // Rejeu direct 5 — sans le droit de lire les ventes, l'argent n'est pas demandé (pas de 403 en console).
+    peutLireVentes ? installationsApi.getChantierArgent(id) : Promise.resolve({ data: null }),
   ]).then(async (r) => {
     const inst = lire(r[0])
     const recette = inst ? await (inst.type_installation === 'agricole'
@@ -55,7 +59,7 @@ export default function ReceptionChantier() {
       dossier: lire(r[3]), argent: lire(r[4]), erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
     setD(etat)
     return etat
-  }), [id])
+  }), [id, peutLireVentes])
 
   useEffect(() => { if (id) charger() }, [id, charger])
 
