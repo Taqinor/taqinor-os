@@ -462,6 +462,30 @@ test('ACAL1725 : la liste des contrôles ne défile pas en interne et le détail
   assert.equal(valeursFeuille(src, ".cdoc-ligne-detail[data-ouvert='oui']").overflow, 'visible')
 })
 
+// ACAL1725 (lot 50, rejeu 17, dossier 2291) — à 1440 × 900 la colonne des contrôles faisait 928 px dans un cadre de 796 px
+// (`.cal-coque-plein`, seul à défiler) : le cadre coupait « Ombrage proche chiffré » au milieu du bouton. Cause : l'écran
+// ne se compactait pas à cette hauteur (carte à 22/20 px de marge, lignes à régler à 52 px mini, pied à 14 px). Les
+// règles de densité d'une fenêtre ≤ 960 px de haut sont figées ici ; la mesure (cadre = contenu) se prend à l'écran.
+// Mutant : retirer le bloc ou rendre sa hauteur mini aux lignes à régler ⇒ échec.
+test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compacte pour tenir dans le cadre sans défiler', () => {
+  const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
+  const decl = (sel) => declarations(dense.find((r) => r.sel === sel)?.corps ?? '')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').gap, '8px')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '16px 20px 14px')
+  assert.equal(decl('.cdoc-ecran .cdoc-groupes').gap, '4px')
+  const aRegler = dense.find((r) => r.sel.includes("[data-etat='a_regler']"))
+  assert.ok(aRegler, 'règle des lignes à régler')
+  assert.equal(declarations(aRegler.corps)['min-height'], '0')
+  assert.equal(decl('.cdoc-ecran .cdoc-pied')['padding-top'], '8px')
+  // aucune hauteur fixe ni défilement ajouté : le cadre reste le contenu
+  for (const r of dense) {
+    const d = declarations(r.corps)
+    assert.equal(d.height, undefined, r.sel)
+    assert.equal(d['max-height'], undefined, r.sel)
+    assert.equal(d['overflow-y'], undefined, r.sel)
+  }
+})
+
 /** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
 const blocMedia = (src, entete) => {
   const debut = src.indexOf(entete)
