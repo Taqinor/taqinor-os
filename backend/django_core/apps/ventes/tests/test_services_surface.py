@@ -302,6 +302,7 @@ SURFACE_PUBLIQUE = (
     "recommended_option_effective",
     "record_payment_from_link",
     "refresh_marge_snapshot",
+    "refus_tout_deja_en_place",  # ACAL2112 — « panneaux déjà en place », lu par le calepinage avant le clic
     "regler_envoi_gamme",
     "rejeter_paiement",
     "relancer",
