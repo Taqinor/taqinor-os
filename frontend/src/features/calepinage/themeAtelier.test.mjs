@@ -1101,7 +1101,7 @@ test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Solei
   assert.equal(auTelephone('.cal-coque .cal-coque-sur-carte .cal-toit-soleil').display, 'none')
   const consigne = auTelephone(".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
   assert.deepEqual([consigne.left, consigne.right, consigne.transform, consigne['max-width']],
-    ['12px !important', '12px !important', 'none !important', 'none !important'])
+    ['12px !important', 'calc(12px + 46px + 8px) !important', 'none !important', 'none !important']) // R43-6 : s'arrête avant la pile de zoom
   assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })
 
@@ -1219,4 +1219,19 @@ test('ACAL2120 (R43-1) : téléphone : la barre d’outils du Toit tient dans l�
   assert.ok(fondu, `bord droit effacé (indice de défilement) : ${barre['mask-image']}`)
   assert.equal(barre['-webkit-mask-image'], barre['mask-image'], 'WebKit (iPhone) lit le même indice')
   assert.equal(barre['padding-right'], fondu, 'le dernier outil sort entier du fondu en fin de défilement')
+})
+
+test('ACAL2122 (R43-6) : téléphone : pile de zoom et boussole hors de la consigne et de la barre', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const TEL = '@media (max-width: 639px) {'
+  const somme = (v) => (String(v ?? '').match(/\d+(?:\.\d+)?px/g) ?? []).reduce((t, n) => t + Number.parseFloat(n), 0)
+  const pile = valeursMedia(src, TEL, ".cal-coque[data-expert='0'] .maplibregl-ctrl-top-right")
+  const consigne = valeursMedia(src, TEL, ".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  const LARGEUR_PILE = 46 // bouton de 44 px + filet de 1 px de chaque côté (50-coque-atelier.css)
+  assert.ok(somme(pile.right) > 0, 'pile posée à droite au téléphone')
+  assert.ok(somme(consigne.right.replace('!important', '')) >= somme(pile.right) + LARGEUR_PILE,
+    `consigne (right ${consigne.right}) sous la pile (right ${pile.right} + ${LARGEUR_PILE} px)`)
+  const boussole = valeursMedia(src, TEL,
+    ".cal-coque.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass")
+  assert.equal(boussole.display, 'none', 'boussole hors de la barre d’outils et du lecteur du soleil, hors plein écran')
 })
