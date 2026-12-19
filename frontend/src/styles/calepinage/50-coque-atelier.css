@@ -815,3 +815,11 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
    grandir la colonne de la grille au-delà du gabarit. Le corps ne pèse plus rien dans le calcul de la colonne (largeur 0) et
    s'étire ensuite à toute la case (min-width 100 %) : seul le gabarit « Générer le devis » fixe la largeur. */
 .cal-coque .cal-barre-projet .cal-devis-a-jour-corps { width: 0; min-width: 100%; }
+/* R46-3 (rejeu 11, 390 et 1 440 : « ✓ D… DEV-… / Ouvrir le devis  Resyn… ») — dans la case du gabarit, deux lignes lisibles :
+   « ✓ Devis à jour · » entier, puis le numéro (lien vers le devis) et la resynchronisation en icône nommée (title). */
+.cal-coque .cal-devis-a-jour-corps > .cal-etat-bandeau { flex-direction: column; align-items: flex-start; gap: 2px; }
+.cal-coque .cal-etat-bandeau .cal-etat-ligne { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.cal-coque .cal-etat-bandeau .cal-etat-texte { overflow: visible; text-overflow: clip; }
+.cal-coque .cal-etat-bandeau .cal-etat-resync {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; margin: -5px 0;
+}

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
+import { RefreshCw } from 'lucide-react'
 import CarteDevisCree from './CarteDevisCree'
 import { destinationManque, lienEtape, lienManque } from './production/lienManque'
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
@@ -1289,12 +1290,31 @@ export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suf
   if (gabarit) {
     // ACAL2099 + R44-9 — dans le bandeau, le bloc occupe EXACTEMENT la place du bouton qu'il remplace : un gabarit caché du
     // même bouton (`cal-bouton-devis`, même libellé) fixe la largeur de la case, l'état et les liens s'y posent sur deux lignes.
+    // R46-3 (rejeu 11) — la case de ~140 px coupait « Devis à jour » (« D… ») et « Resyn… » : 1re ligne « ✓ Devis à jour · »
+    // entier, 2e ligne le numéro (lien qui ouvre le devis, nommé « Ouvrir le devis DEV-… ») et la resynchronisation en icône nommée.
+    const ouvrir = devis.reference ? `Ouvrir le devis ${devis.reference}` : 'Ouvrir le devis'
     return (
       <div className="cal-devis-a-jour cal-devis-a-jour-borne text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
         <BoutonMarine className="cal-bouton-devis cal-devis-gabarit" aria-hidden="true" tabIndex={-1} disabled>{gabarit}</BoutonMarine>
         <div className="cal-devis-a-jour-corps">
-          {etat}
-          <span className="cal-devis-a-jour-liens">{liens}</span>
+          <span className="cal-etat-ok cal-etat-bandeau" role="status" title={libelle}>
+            <span className="cal-etat-ligne">
+              <Icone nom="coche" taille={14} epaisseur={2.2} />
+              <span className="cal-etat-texte">{devis.reference ? 'Devis à jour ·' : libelle}</span>
+            </span>
+            <span className="cal-etat-ligne">
+              {' '}
+              <Link to={`/ventes/devis/${devis.id}`} data-testid={`cal-ouvrir-devis${suffixe}`} title={ouvrir} aria-label={ouvrir}
+                className="cal-etat-reference font-semibold underline">
+                {devis.reference || 'Ouvrir le devis'}
+              </Link>
+              <button type="button" onClick={onResynchroniser} disabled={desactive} data-testid={`cal-resynchroniser-devis${suffixe}`}
+                title="Resynchroniser le devis" aria-label="Resynchroniser le devis"
+                className="cal-etat-resync text-muted-foreground underline disabled:cursor-not-allowed disabled:opacity-60">
+                <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </span>
+          </span>
         </div>
       </div>
     )
