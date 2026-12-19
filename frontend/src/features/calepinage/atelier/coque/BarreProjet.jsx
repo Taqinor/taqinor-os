@@ -57,6 +57,8 @@ export default function BarreProjet({
   libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false,
   // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
   devisAJour = null,
+  // ACAL2112 — motif servi (`devis_refus_connu`) : le devis serait refusé ; bouton désactivé, motif dit à côté.
+  refusDevis = null,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -122,6 +124,9 @@ export default function BarreProjet({
           {PHRASE_ATTENTE_SIMULATION}
         </p>
       )}
+      {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
+      )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
       {onDevis && peutDevis && devisAJour && !occupe ? (
@@ -129,7 +134,7 @@ export default function BarreProjet({
         <EtatDevisAJour devis={devisAJour} onResynchroniser={cliquer} suffixe="-haut" gabarit="Générer le devis" />
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
-          data-testid="cal-generer-devis-haut" disabled={occupe} aria-busy={occupe || undefined}>
+          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null} aria-busy={occupe || undefined}>
           {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>
       )}

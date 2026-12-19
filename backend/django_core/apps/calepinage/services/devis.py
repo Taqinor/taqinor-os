@@ -190,10 +190,9 @@ def _refuser_la_pose_incomplete(manquants):
 def _rien_de_neuf_a_chiffrer(calepinage):
     """ACAL2112 — des panneaux posés, TOUS sur des pans « Modules déjà en place » : il n'y a rien à
     simuler pour un devis, et c'est le pré-vol de composition qui dit la vraie raison (le pan à décocher)."""
-    from apps.ventes.services import pans_du_document, pans_vendus
+    from apps.ventes.services import refus_tout_deja_en_place
 
-    poses = [p for p in pans_du_document(calepinage.roof_layout or {}) if p['modules'] > 0]
-    return bool(poses) and not pans_vendus(poses)
+    return refus_tout_deja_en_place(calepinage.roof_layout) is not None
 
 
 def _attendre_la_pose_simulee(calepinage, user):
@@ -994,6 +993,7 @@ def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
                     user=user, journal=journal,
                     confirmer_taille=choix['confirmer_taille']), False
 
+    from .pose_pour_moteur import cablage_de_la_pose
     journal_composition = {}
     try:
         with transaction.atomic():
@@ -1002,6 +1002,7 @@ def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
                 client=client, journal=journal_composition,
                 onduleur_designe=_onduleur_designe(calepinage),  # D-ACAL-148
                 batterie_designee=_batterie_designee(calepinage),  # D-ACAL-164
+                pose_cablee=cablage_de_la_pose(company, calepinage.pk, layout),  # D-ACAL-278
                 marquer_designations=True, **montants)  # né sous la règle (relecture, point 1)
             _garde_kwh_declare(devis)
             _garde_module_substitue(devis, layout)  # ACAL914

@@ -550,7 +550,10 @@ function BoutonDevisCalepinageRendu({
   // R41-10 — du clic au 201 (ou à l'échec final), le bouton reste occupé : la relance automatique n'est pas un nouveau clic.
   // R41-11 — et DÈS le clic (phase posée avant l'enregistrement préalable), même dans une instance remontée entre-temps.
   const occupe = enCours || attendSimulation || phaseDevis != null
-  const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee
+  // ACAL2112 — refus connu du document ENREGISTRÉ (tout est déjà en place) : dit d'emblée, jamais après un envoi. Une scène
+  // retouchée (« Modules déjà en place » décoché) rend le bouton : le geste enregistre d'abord.
+  const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
+  const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null
 
   const executer = async (appel, { messageServeur } = {}) => {
     if (enCours) return
@@ -1048,6 +1051,10 @@ function BoutonDevisCalepinageRendu({
           data-testid="cal-devis-variante-manquante">
           Choisissez d’abord une variante retenue.
         </p>
+      )}
+
+      {refusConnu && !occupe && (
+        <p className="text-sm text-destructive" role="status" data-testid="cal-devis-refus-connu">{refusConnu}</p>
       )}
 
       {/* REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du

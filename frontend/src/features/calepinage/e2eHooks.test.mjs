@@ -102,6 +102,8 @@ export const ALL_HOOKS = [
   'cal-devis-attente-simulation-haut',
   'cal-devis-conflit',
   'cal-devis-refus',
+  'cal-devis-refus-connu',
+  'cal-devis-refus-connu-haut',
   'cal-devis-reviser',
   'cal-devis-variante-manquante',
   'cal-devis-surfaces',

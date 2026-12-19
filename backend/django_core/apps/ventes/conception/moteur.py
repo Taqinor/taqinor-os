@@ -15,7 +15,7 @@ jamais simulé : « une seule batterie » C&I (``poser_depart`` simule dans une
 transaction) et toute étude qui lève (le devis l'aurait avalée).
 """
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 import logging
 
@@ -219,10 +219,10 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
             # D-ACAL-278 — le compte d'une pose complète SANS module au catalogue : le module est
             # celui du moteur (jamais le défaut 710 Wc du résolveur, refusé hors catalogue).
             calcul = partial(_residentiel, module_du_moteur=True)
-        if taille_de_la_pose and pose['complete']:
-            # ACAL2095 — le couple panneau / onduleur d'une pose complète est jugé sur SES chaînes.
-            from apps.ventes.conception.porte_calepinage import refus_du_couple_sur_la_pose
-            calcul = partial(calcul, juge_de_la_pose=partial(refus_du_couple_sur_la_pose, company, calepinage_id))
+        if taille_de_la_pose:
+            # ACAL2095 / D-ACAL-278 — la pose qui donne la taille juge le couple : son compte, SES chaînes.
+            from apps.ventes.conception.porte_calepinage import cablage_de_la_pose
+            calcul = partial(calcul, pose_cablee=cablage_de_la_pose(company, calepinage_id))
         refus = _calcul_et_repli(resultat, calcul, (lead, company, entrees), toit, imposes, designes)
     if refus is not None:
         resultat.etat, resultat.refus = 'refus', refus
@@ -545,14 +545,14 @@ def _provenance(devis, contexte, intention):
 
 
 def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=False, scenario=None,
-                 module_du_moteur=False, juge_de_la_pose=None):
+                 module_du_moteur=False, pose_cablee=None):
     """``_build_devis_auto_residentiel`` sans écriture : décision, contrôle à
     blanc, intention, étapes 1-4, lignes de l'écrivain, étapes 6-8. ``completer``
     (relecture E6 B2) : un matériel désigné sans compte reçoit celui du moteur ;
     ``scenario`` (D-ACAL-109) : l'option demandée de ce compte. ``module_du_moteur``
     (D-ACAL-278, pose complète sans module au catalogue) : un compte imposé sans panneau
     reçoit le module que le moteur choisirait (:func:`_compte_designe`), le compte reste.
-    ``juge_de_la_pose`` (ACAL2095, pose complète) : le couple est jugé sur ses chaînes réelles."""
+    ``pose_cablee`` (ACAL2095, D-ACAL-278) : le couple est jugé sur le compte et les chaînes de la pose."""
     demande_option = scenario
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
     from apps.ventes.domain import creation_auto_residentiel as R
@@ -585,7 +585,7 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
             module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
             imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))
         imposition, alertes, _phase, _isole = preparer_imposition(
-            company=company, lead=lead, imposes=imposes, scenario=demande, juge_de_la_pose=juge_de_la_pose)
+            company=company, lead=lead, imposes=imposes, scenario=demande, pose_cablee=pose_cablee)
         scenario = imposition.scenario
         for alerte in alertes:
             _alerter(journal.setdefault('alertes', []), alerte['code'], alerte['message'], alerte.get('champ'))
@@ -598,11 +598,10 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
     intention = R.intention_auto_residentielle(
         decision, lead=lead, company=company, taux_tva=taux, structure_produit_id=structure_produit_id,
         structure_type=structure_type, imposition=imposition, entrees=entrees.moteur)
+    if pose_cablee:  # D-ACAL-278 — la pose juge le couple
+        intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose_cablee))
     avertissements = []
     _entrees, _cible, composition = composer_l_intention(None, intention, avertissements)
-    if juge_de_la_pose:  # R47-3 — la pose juge le couple : aucun câblage supposé, un seul compte
-        from apps.ventes.domain.composition_imposee import ecarter_couple_suppose
-        avertissements[:] = ecarter_couple_suppose(avertissements, composition)
     devis, contexte, resultat.lignes = _devis_neuf(intention, specs_de_composition(composition), avertissements)
     _base_de_la_pose(resultat, devis, company)
     _fusion(devis, es.CALEPINAGE, **cles_etude_de_composition(contexte, intention, composition))

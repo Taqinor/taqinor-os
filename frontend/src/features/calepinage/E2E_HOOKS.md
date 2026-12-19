@@ -111,6 +111,8 @@ retiré plus un hook ajouté.
 | `cal-devis-attente-simulation` | « Générer le devis » : phrase d’attente sous le bouton du bas pendant le 409 « simulation en cours » (jusqu’au 201). |
 | `cal-devis-attente-simulation-haut` | coque : la même phrase, sous le bouton du haut. |
 | `cal-devis-refus` | devis refus serveur. |
+| `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
+| `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
 | `cal-devis-reviser` | devis réviser. |
 | `cal-devis-variante-manquante` | devis variante manquant. |
 | `cal-devis-surfaces` | étape Documents : surfaces chiffrées par le devis repliées sur une ligne qui se déplie (`<details>`, BoutonDevis `compact`). |
