@@ -241,6 +241,34 @@ describe('générateur — formulaire agricole vide', () => {
     expect(api.post).not.toHaveBeenCalledWith(
       '/ventes/etude-pompage/preview/', expect.anything(), expect.anything())
   })
+
+  // ACAL1264 — écran entier : la ligne « Auto-remplir indisponible » dit « HMT impossible »
+  // (et non « à renseigner ») pour une HMT de −5, garde « à renseigner » pour une HMT vide.
+  it('ACAL1264 HMT −5 : le message est sous le champ ET la ligne Auto-remplir nomme « HMT impossible » ; vide : « à renseigner »', async () => {
+    render(
+      <Provider store={configureStore({
+        reducer: { auth: authReducer, ventes: ventesReducer },
+        preloadedState: { auth: {
+          user: { id: 1 }, role: 'normal', role_nom: 'Directeur',
+          permissions: [], isAuthenticated: true, loading: false } },
+      })}>
+        <MemoryRouter initialEntries={['/ventes/devis/nouveau']}>
+          <DevisGenerator />
+        </MemoryRouter>
+      </Provider>,
+    )
+    fireEvent.click(await screen.findByRole('radio', { name: /Agricole/ }))
+    await waitFor(() => expect(screen.getByTestId('pompage-manquants').textContent).toContain('la hauteur'))
+    expect(screen.getByTestId('pompage-manquants').textContent).toMatch(/à renseigner : .*la hauteur/)
+    expect(screen.queryByTestId('hmt-impossible')).toBeNull()
+    fireEvent.change(document.getElementById('gen-hmt'), { target: { value: '-5' } })
+    await waitFor(() => expect(screen.getByTestId('hmt-impossible'))
+      .toHaveTextContent('HMT impossible : une hauteur positive est attendue'))
+    expect(document.getElementById('gen-hmt').value).toBe('-5')
+    const ligne = screen.getByTestId('pompage-manquants').textContent
+    expect(ligne).toContain('HMT impossible : une hauteur positive est attendue')
+    expect(ligne).not.toContain('la hauteur')
+  })
 })
 
 // ── AGR129 — le résultat serveur en direct ─────────────────────────────────

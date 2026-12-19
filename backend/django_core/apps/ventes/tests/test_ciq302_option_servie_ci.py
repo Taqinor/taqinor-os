@@ -753,3 +753,42 @@ class TestDCiq29ApercuEgalDevisCree(_t120._Base):
                 self._option_egale(avec, devis, None)
                 self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
                                        float(self._somme(avec)), places=2)
+
+    def test_acal1231_investissement_avec_egal_document_rendu_au_centime(self):
+        # ACAL1231 « fini quand » — l'investissement « avec » servi par le
+        # générateur égale, au centime, le HT « avec » du document rendu
+        # (``build_quote_data`` : le moteur du PDF, après QJR200).
+        from apps.ventes.quote_engine.builder import build_quote_data
+        data, devis = self._cas()
+        self.assertEqual(devis.etude_params.get('scenario'), 'Les deux (Sans + Avec)')
+        document = build_quote_data(devis)
+        self.assertEqual(document['option_batterie']['totaux'], document['totaux_avec'])
+        totaux = document['totaux_avec']
+        rendu = Decimal(str(totaux['ht_brut'])).quantize(Decimal('0.01'))
+        self.assertEqual(Decimal(str(data['option_avec']['cout_vente_ht'])), rendu)
+        # Seul écart permis avec le HT net imprimé : l'arrondi du TTC au palier
+        # de 100 MAD (ARRONDI-100), jamais une ligne ; aucune remise ici.
+        self.assertEqual(totaux['remise'], 0)
+        self.assertAlmostEqual(totaux['ht_brut'] - totaux['arrondi'], totaux['ht_net'], places=2)
+        # Le compteur n'est ni dans le panier « avec » imprimé ni chiffré.
+        self.assertNotIn(self.compteur.nom, str(document['avec_items']))
+
+    def test_acal1231_devis_existant_lit_ses_lignes(self):
+        # Nouveaux aperçus seulement : un devis EXISTANT dont l'option « avec »
+        # porte encore un Smart Meter (composé avant D-CIQ-29) n'est pas
+        # recomposé ; sa ligne reste, et document comme total lisent ses
+        # lignes après QJR200 — ni l'un ni l'autre ne bouge.
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.utils import options
+        _data, devis = self._cas()
+        avant = options.option_totaux(devis, options.AVEC_BATTERIE)
+        LigneDevis.objects.create(
+            devis=devis, produit=self.compteur, designation=self.compteur.nom,
+            quantite=1, prix_unitaire=Decimal('3000'), variante=options.VARIANTE_AVEC,
+            type_ligne='produit', ordre=999)
+        self.assertTrue(devis.lignes.filter(produit=self.compteur,
+                                            variante=options.VARIANTE_AVEC).exists())
+        self.assertEqual(options.option_totaux(devis, options.AVEC_BATTERIE), avant)
+        self.assertEqual(Decimal(str(build_quote_data(devis)['totaux_avec']['ht_brut'])),
+                         avant['ht_brut'])
