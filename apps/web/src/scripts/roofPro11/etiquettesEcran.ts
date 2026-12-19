@@ -127,3 +127,41 @@ export const REGLAGE_ECART_TEXTE = { 'text-padding': ECART_ETIQUETTES_PX } as co
 export function remonterEtiquettes(map: { getLayer(id: string): unknown; moveLayer(id: string): void }): void {
   for (const id of COUCHES_TEXTE_AU_DESSUS) if (map.getLayer(id)) map.moveLayer(id);
 }
+
+// ── Lot 50 (b) — UN registre des boîtes déjà posées : la pastille « Chaîne n » / « Onduleur » (sprite 3D) et la cote « 12,0 m »
+// d'une arête (texte de la carte) ne se recouvrent plus. Les pastilles se posent d'abord ; la cote glisse le long de SON côté, et à
+// défaut se tait : c'est la moins importante (elle redit une longueur lisible au tracé, la pastille nomme la chaîne).
+type BoitesPosees = () => BoiteEcran[];
+const posees = new WeakMap<object, BoitesPosees>();
+/** La scène déclare, par carte, les boîtes écran (px du conteneur) de ses pastilles. */
+export function declarerEtiquettesPosees(map: object, boites: BoitesPosees): void { posees.set(map, boites); }
+export function etiquettesPoseesDe(map: object): BoiteEcran[] { return posees.get(map)?.() ?? []; }
+
+const COTE_CARACTERE_PX = 7.5; // texte gras 12 px
+const COTE_MARGE_X_PX = 16; // 2 × 8 px de `icon-text-fit-padding`
+const COTE_HAUTEUR_PX = 12 * HAUTEUR_LIGNE + 6;
+/** Boîte écran de la pilule d'une cote d'arête centrée en `centre`. */
+export function boiteCoteArete(texte: string, centre: { x: number; y: number }): BoiteEcran {
+  const largeur = texte.length * COTE_CARACTERE_PX + COTE_MARGE_X_PX;
+  return { texte, x: centre.x - largeur / 2, y: centre.y - COTE_HAUTEUR_PX / 2, largeur, hauteur: COTE_HAUTEUR_PX };
+}
+const seRecouvrent = (a: BoiteEcran, b: BoiteEcran, ecart: number): boolean =>
+  !(a.x >= b.x + b.largeur + ecart || b.x >= a.x + a.largeur + ecart || a.y >= b.y + b.hauteur + ecart || b.y >= a.y + a.hauteur + ecart);
+
+/** Les positions le long de l'arête essayées dans l'ordre : le milieu, puis de plus en plus loin de chaque côté. */
+const POSITIONS_SUR_ARETE = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88];
+/** Pour chaque cote (extrémités écran de son arête) : la fraction `t` de l'arête où la poser (0,5 = le milieu) sans recouvrir une
+ *  boîte de `occupees` ni une cote déjà placée ; `null` si nulle part (la cote se tait). */
+export function placerCotesAretes(cotes: readonly { texte: string; a: { x: number; y: number }; b: { x: number; y: number } }[],
+  occupees: readonly BoiteEcran[], ecart = ECART_ETIQUETTES_PX): (number | null)[] {
+  const prises: BoiteEcran[] = [...occupees];
+  return cotes.map((c) => {
+    for (const t of POSITIONS_SUR_ARETE) {
+      const boite = boiteCoteArete(c.texte, { x: c.a.x + (c.b.x - c.a.x) * t, y: c.a.y + (c.b.y - c.a.y) * t });
+      if (prises.some((p) => seRecouvrent(boite, p, ecart))) continue;
+      prises.push(boite);
+      return t;
+    }
+    return null;
+  });
+}

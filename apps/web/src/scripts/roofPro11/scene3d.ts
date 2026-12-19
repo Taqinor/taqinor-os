@@ -18,7 +18,7 @@
  * appelées d'ici ; l'état partagé (obstacles/zones/disposition) passe par `ctx`.
  */
 import * as maplibregl from 'maplibre-gl';
-import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { installerCroche, retirerCroche } from './etiquettesEcran'; import { creerLiberationDifferee } from './liberationDifferee'; // ACAL1185, ACAL2121, ACAL1347
+import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { installerCroche, retirerCroche, declarerEtiquettesPosees } from './etiquettesEcran'; import { creerLiberationDifferee } from './liberationDifferee'; // ACAL1185, ACAL2121, ACAL1347
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
@@ -56,7 +56,7 @@ import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // 
 import { boiteObstacle, selonLaVue, NOM_DALLE } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
-import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
+import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; // ACAL1839
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
@@ -1608,7 +1608,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       // W89 — branche les gestionnaires de perte/restauration de contexte sur le canvas
       // MapLibre (un seul et même canvas WebGL partagé). preventDefault à la perte, rebuild
       // à la restauration.
-      glCanvas = map.getCanvas(); installerCroche(() => ({ map, boites: ctx.obstacleMeshes, obstacles: ctx.obstacles, toit: ctx.vertices, m: matriceEcran, dims: dimsLabel }));
+      glCanvas = map.getCanvas(); installerCroche(() => ({ map, boites: ctx.obstacleMeshes, obstacles: ctx.obstacles, toit: ctx.vertices, m: matriceEcran, dims: dimsLabel })); declarerEtiquettesPosees(map, () => pastillesEcran([groupeChaines, groupeElectrique], matriceEcran, glCanvas)); // Lot 50 (b)
       glCanvas.addEventListener('webglcontextlost', onContextLost as EventListener, false);
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },

@@ -759,6 +759,55 @@ describe('ACAL2121 — les cotes d’obstacle à l’écran (window.__rp9Etiquet
     expect(recouvre).toBe(false);
     expect(ecarterDesBandes(cote, [{ ...bande, y: 300 }])).toEqual(cote); // loin : inchangée
   });
+  it('Lot 50 (b) snap.test.ts::placerCotesAretes — la cote et la pastille au même point : les boîtes calculées ne se recouvrent pas', async () => {
+    const { placerCotesAretes, boiteCoteArete, ECART_ETIQUETTES_PX } = await import('./etiquettesEcran');
+    const arete = { texte: '12,0 m', a: { x: 0, y: 100 }, b: { x: 200, y: 100 } };
+    const pastille = { texte: 'Chaîne 1', x: 65, y: 88, largeur: 70, hauteur: 24 }; // centrée sur le milieu (100, 100)
+    const [t] = placerCotesAretes([arete], [pastille]);
+    expect(t).not.toBeNull();
+    expect(t).not.toBe(0.5);
+    const c = boiteCoteArete(arete.texte, { x: arete.a.x + (arete.b.x - arete.a.x) * (t as number), y: 100 });
+    expect(c.x + c.largeur + ECART_ETIQUETTES_PX <= pastille.x || pastille.x + pastille.largeur + ECART_ETIQUETTES_PX <= c.x).toBe(true);
+    expect(placerCotesAretes([arete], [])).toEqual([0.5]); // rien à éviter : au milieu
+    expect(placerCotesAretes([arete], [{ ...pastille, x: -10, largeur: 300 }])).toEqual([null]); // aucune place : la cote se tait
+    // deux cotes au même point ne se recouvrent pas non plus
+    const [t1, t2] = placerCotesAretes([arete, { ...arete, texte: '9,1 m' }], []);
+    expect(t1).toBe(0.5);
+    expect(t2).not.toBe(0.5);
+  });
+  it('Lot 50 (b) snap.test.ts::la cote « 12,4 m » montée sur la carte ne recouvre pas la pastille « Chaîne 1 » : elle glisse sur son arête, ou se tait', async () => {
+    const { declarerEtiquettesPosees, boiteCoteArete } = await import('./etiquettesEcran');
+    const { monterCotesAretes } = await import('./cotesAretes');
+    const { rectRing } = await import('./harnaisAtelier');
+    const ring = rectRing(12.4, 8.1);
+    const k = 200 / (ring[1][0] - ring[0][0]); // 200 px pour la première arête
+    const project = (p: LngLat) => ({ x: (p[0] - ring[0][0]) * k, y: -(p[1] - ring[0][1]) * k });
+    const milieu = { x: (project(ring[0]).x + project(ring[1]).x) / 2, y: (project(ring[0]).y + project(ring[1]).y) / 2 };
+    const donnees = new Map<string, { features: Array<{ properties: { texte: string }; geometry: { coordinates: LngLat } }> }>();
+    const ecoute: Array<() => void> = [];
+    const calques = new Set<string>();
+    const carte = {
+      addSource: (id: string, s: { data: never }) => { donnees.set(id, s.data); }, getSource: (id: string) => ({ setData: (d: never) => { donnees.set(id, d); } }),
+      addLayer: (l: { id: string }) => { calques.add(l.id); }, getLayer: (id: string) => (calques.has(id) ? {} : undefined),
+      getLayoutProperty: () => 'visible', setLayoutProperty: () => {}, getPitch: () => 0, project,
+      on: (t: string, fn: () => void) => { if (t === 'idle') ecoute.push(fn); },
+    };
+    const posees: Array<{ texte: string; x: number; y: number; largeur: number; hauteur: number }> = [];
+    declarerEtiquettesPosees(carte as never, () => posees);
+    monterCotesAretes(carte as never, () => [{ sommets: ring, ferme: true }], true);
+    const idle = () => ecoute.forEach((fn) => fn());
+    const cote = () => (donnees.get('rp9-cotes')?.features ?? []).filter((f) => f.properties.texte === '12,4 m').map((f) => f.geometry.coordinates);
+    idle();
+    expect(cote()[0][0]).toBeCloseTo((ring[0][0] + ring[1][0]) / 2, 12); // sans pastille : au milieu de l'arête
+    posees.push({ texte: 'Chaîne 1', x: milieu.x - 35, y: milieu.y - 12, largeur: 70, hauteur: 24 }); // posée sur le milieu
+    idle();
+    const b = boiteCoteArete('12,4 m', project(cote()[0] as LngLat));
+    const p = posees[0];
+    expect(b.x + b.largeur <= p.x || p.x + p.largeur <= b.x || b.y + b.hauteur <= p.y || p.y + p.hauteur <= b.y).toBe(true);
+    posees[0] = { texte: 'Chaîne 1', x: -50, y: -50, largeur: 300, hauteur: 100 }; // couvre toute l'arête
+    idle();
+    expect(cote().length).toBe(1); // la cote se tait, seule l'arête opposée garde la sienne ; la pastille reste
+  });
   it('ACAL2121 — la cote et le texte de bande montent au-dessus de la 3D, la cote tout en haut ; un seul écart', async () => {
     const { remonterEtiquettes, REGLAGE_ECART_TEXTE, ECART_ETIQUETTES_PX } = await import('./etiquettesEcran');
     const ordre: string[] = [];
