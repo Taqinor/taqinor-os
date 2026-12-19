@@ -3547,7 +3547,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // valeurs saisies : personne ne les additionne à la main, et l'affichage suit
         // exactement ce que le pavage applique réellement (`lateralTotalM`/`extremityTotalM`).
         note.textContent =
-          warning ??
+          (warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
           `Retraits appliqués : latéral ${setbacks.lateralM} m (total rive+acrotère ${lateralTotalM(setbacks)} m) · ` +
             `extrémité ${setbacks.extremityM} m · acrotère ${setbacks.parapetM} m · joint ${setbacks.jointM} m ` +
             `(total extrémité+joint ${extremityTotalM(setbacks)} m).`;
