@@ -1,51 +1,98 @@
 // Lot B — pose des panneaux dans l'Expert (« Déplacer les panneaux », Structure et pose, Comparer les poses). Bureau 1440 × 900.
 // Compte : celui que la ligne du plan ACAL1554 nomme (`rev_pose`) — passé par COMPTE / MOT_DE_PASSE, jamais écrit ici.
-// Tâches : ACAL1522, 1520, 1521, 1523, 1524, 1525, 1526, 1530, 1533, 1527, 1528, 1552 (ACAL1529 : glissé à la souris, non automatisé).
-// Dossiers par défaut (copie de revue) : 1968 (CALEPINAGE_POSE_5 : 5 panneaux de 710 Wc, 28 × 12 m),
-//   1970 (CALEPINAGE_PLAT : toit plat 20 × 12 m), 2003 (CALEPINAGE_3_PANS : trois pans).
-// Dossiers SANS défaut (le plan ne donne pas de numéro ; la carte dit la forme) :
-//   CALEPINAGE_PAN_EXISTANT (pan « existant » coché), CALEPINAGE_TOIT_PLAT_10X7 (lead 1 200 MAD/mois, toit plat 10 × 7),
-//   CALEPINAGE_B_SEUIL98 (« calepinage B » : cheminée 1,1 m, accès solaire minimal 98 % enregistré),
-//   CALEPINAGE_CHEMINEE (pan avec cheminée, lignes Portrait / Paysage).
-// Tout se joue dans l'état local de la page : RIEN n'est enregistré, sauf si ENREGISTRER_POSE=oui (ACAL1552 puis ACAL1523, en dernier :
-// le dossier 1970 reçoit 42 panneaux et le 1968 ses châssis 2 × 10 ; un second passage de ce script ne retrouverait plus les 5 panneaux de 1968).
-import { rejeu, dossier } from './_commun.mjs'
-import { optionnel, urlAtelier, dossierAbsent, nu, compter, nombre, contraste } from './lotB-outils.mjs'
+// Tâches : ACAL1522, 1520, 1523, 1521, 1524, 1525, 1526, 1530, 1533, 1527, 1528, 1552 (ACAL1529 : glissé à la souris, non automatisé).
+// Dossiers : clés de la fabrique (forme exacte dans lotB-carte.md ; la variable d'environnement nommée passe d'abord), AUCUN identifiant écrit ici.
+//   pose_5_panneaux (CALEPINAGE_POSE_5)             toit TRACÉ, 5 panneaux de 710 Wc (3,55 kWc), 28 × 12 m     ACAL1522 / 1520 / 1523
+//   pose_centree (CALEPINAGE_POSE_CENTREE)          pose enregistrée, alignement des rangées « Centre »        ACAL1521
+//   pan_existant (CALEPINAGE_PAN_EXISTANT)          un pan « existant » coché                                  ACAL1524
+//   toit_10x7 (CALEPINAGE_TOIT_PLAT_10X7)           toit plat 10 × 7 m, lead à 1 200 MAD/mois                  ACAL1525
+//   seuil_98_cheminee (CALEPINAGE_B_SEUIL98)        cheminée 1,1 m, accès solaire minimal 98 % enregistré       ACAL1526 / 1530
+//   cheminee_toit_plat (CALEPINAGE_CHEMINEE)        toit plat ombré, lignes « Portrait / Paysage : N panneaux » ACAL1533
+//   toit_4_pans (CALEPINAGE_TOIT_4PANS)             3 pans ou plus (bouton « Appliquer ces réglages à… »)       ACAL1527
+//   pose_partielle_6 (CALEPINAGE_POSE_PARTIELLE)    6 panneaux posés, place pour 2 de plus dans le pan          ACAL1528
+//   toit_plat_a_remplir (CALEPINAGE_PLAT_A_REMPLIR) toit plat 20 × 12 m, aucune pose enregistrée (« Remplir » → 42)  ACAL1552
+// Gestes qui ENREGISTRENT (« Enregistrer le calepinage ») : ACAL1552 puis ACAL1523, EN DERNIER, dans `ecriture()` (non joués sous
+// SANS_ECRITURE=1). Le dossier d'ACAL1523 est réécrit (châssis 2 × 10) : un second passage ne retrouverait plus les 5 panneaux.
+import { rejeu, dossierFabrique } from './_commun.mjs'
+import { urlAtelier, dossierAbsent, nu, compter, nombre, contraste, texteCorps } from './lotB-outils.mjs'
 
-const POSE_5 = dossier('CALEPINAGE_POSE_5', 1968)
-const PLAT = dossier('CALEPINAGE_PLAT', 1970)
-const TROIS_PANS = dossier('CALEPINAGE_3_PANS', 2003)
-const PAN_EXISTANT = optionnel('CALEPINAGE_PAN_EXISTANT')
-const PLAT_10X7 = optionnel('CALEPINAGE_TOIT_PLAT_10X7')
-const SEUIL98 = optionnel('CALEPINAGE_B_SEUIL98')
-const CHEMINEE = optionnel('CALEPINAGE_CHEMINEE')
-const ENREGISTRER = optionnel('ENREGISTRER_POSE') === 'oui'
+const POSE_5 = dossierFabrique('pose_5_panneaux', { variable: 'CALEPINAGE_POSE_5' })
+const POSE_CENTREE = dossierFabrique('pose_centree', { variable: 'CALEPINAGE_POSE_CENTREE' })
+const PAN_EXISTANT = dossierFabrique('pan_existant', { variable: 'CALEPINAGE_PAN_EXISTANT' })
+const TOIT_10X7 = dossierFabrique('toit_10x7', { variable: 'CALEPINAGE_TOIT_PLAT_10X7' })
+const SEUIL98 = dossierFabrique('seuil_98_cheminee', { variable: 'CALEPINAGE_B_SEUIL98' })
+const CHEMINEE = dossierFabrique('cheminee_toit_plat', { variable: 'CALEPINAGE_CHEMINEE' })
+const QUATRE_PANS = dossierFabrique('toit_4_pans', { variable: 'CALEPINAGE_TOIT_4PANS' })
+const POSE_PARTIELLE = dossierFabrique('pose_partielle_6', { variable: 'CALEPINAGE_POSE_PARTIELLE' })
+const A_REMPLIR = dossierFabrique('toit_plat_a_remplir', { variable: 'CALEPINAGE_PLAT_A_REMPLIR' })
 
 const TOGGLE = '#rp9-layout-toggle'
+const FENETRE = '#rp9-layout-window'
+// Le conteneur `cal-enregistrer-calepinage` est un DIV ; le bouton n'existe que si la scène est modifiée ou pas encore enregistrée.
+const ENREGISTREMENT = '[data-testid="cal-enregistrer-calepinage"] button.cal-bouton-enregistrer'
+const URL_ENREGISTREMENT = /\/layout\/?(\?|$)/
 
-await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preuve, lire, cliquer, ouvrir, changerTaille }) => {
+const FORMES = {
+  pose_5_panneaux: 'toit TRACÉ (28 × 12 m), 5 panneaux de 710 Wc, aucun châssis réglé',
+  pose_centree: 'toit plat, pose enregistrée avec l\'alignement des rangées « Centre »',
+  toit_10x7: 'toit plat 10 × 7 m rattaché à un lead à 1 200 MAD/mois',
+  seuil_98_cheminee: 'calepinage B : cheminée 1,1 m, accès solaire minimal 98 % enregistré',
+  cheminee_toit_plat: 'pan avec une cheminée relevée sur place, toit plat ombré (lignes Portrait / Paysage visibles)',
+  toit_4_pans: 'toit de 3 pans ou plus, pans de modules différents',
+  pose_partielle_6: 'un pan avec 6 panneaux posés et la place pour 2 de plus',
+  toit_plat_a_remplir: 'toit plat 20 × 12 m, aucune pose enregistrée',
+  pan_existant: 'calepinage dont un pan est « Pan existant » coché',
+}
+
+await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preuve, lire, cliquer, cliquerEtAttendre, ouvrir, changerTaille, ecriture }) => {
   /** Ouvre l'Expert d'un calepinage et attend le bouton « Déplacer les panneaux » (faux s'il ne vient pas). */
   async function ouvrirExpert(id) {
     await ouvrir(urlAtelier(id, null, { expert: true }))
     return page.locator(TOGGLE).first().waitFor({ state: 'attached', timeout: 20_000 }).then(() => true).catch(() => false)
   }
-  /** Active « Déplacer les panneaux » s'il ne l'est pas ; rend le texte du bouton. */
+  /**
+   * Active « Déplacer les panneaux » s'il ne l'est pas ; rend le texte du bouton, ou `null` si la fenêtre « Personnaliser
+   * la disposition » reste masquée (aucun toit tracé : le moteur ne la montre qu'avec un résultat).
+   */
   async function activer() {
     const bouton = page.locator(TOGGLE).first()
-    if ((await bouton.getAttribute('aria-pressed')) !== 'true') await cliquer(bouton)
-    await page.locator('#rp9-layout-panel').first().waitFor({ state: 'visible', timeout: 6_000 }).catch(() => {})
+    if (!(await bouton.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true).catch(() => false))) return null
+    if ((await bouton.getAttribute('aria-pressed')) !== 'true') {
+      await cliquerEtAttendre(bouton, { apres: () => page.locator('#rp9-layout-panel').first().waitFor({ state: 'visible', timeout: 6_000 }) })
+    }
     return nu(await bouton.innerText())
   }
   const brut = async (repere) => nu(await page.locator(repere).first().textContent({ timeout: 4_000 }).catch(() => ''))
+  /** Attend (état) que le texte d'un repère réponde à `motif` ; rend ce texte (lu en l'état si l'attente échoue). */
+  async function attendre(repere, motif, delai = 8_000) {
+    await page.waitForFunction(([r, source, drapeaux]) => {
+      const el = document.querySelector(r)
+      return !!el && new RegExp(source, drapeaux).test((el.textContent || '').replace(/\s+/g, ' '))
+    }, [repere, motif.source, motif.flags], { timeout: delai }).catch(() => {})
+    return brut(repere)
+  }
   const sansExpert = (nom) => ({ verdict: 'NON_PROUVE', texte_lu: null, note: `bouton « Déplacer les panneaux » introuvable sur le dossier ${nom} (Expert non chargé ?)` })
+  const sansToit = (nom) => ({ verdict: 'NON_PROUVE', texte_lu: null, note: `dossier ${nom} : aucun toit tracé, la fenêtre « Personnaliser la disposition » reste masquée (donnée absente, pas un défaut)` })
+  const absent = (cle) => dossierAbsent(cle, FORMES[cle])
+  const saisirChassis = async () => {
+    for (const [repere, valeur] of [['#rp9-chassis-rangs', '2'], ['#rp9-chassis-modules', '10'], ['#rp9-chassis-jeu', '0.03']]) {
+      const champ = page.locator(repere).first()
+      if (!(await champ.waitFor({ state: 'visible', timeout: 4_000 }).then(() => true).catch(() => false))) return repere
+      await champ.fill(valeur)
+      await champ.dispatchEvent('change')
+    }
+    return null
+  }
 
-  // ═══ 1968 : lectures du groupe et de la puissance ═══
-  const ok1968 = await ouvrirExpert(POSE_5)
+  // ═══ pose_5_panneaux : lectures du groupe, de la puissance et de la note de châssis (rien n'est enregistré) ═══
+  const ok5 = POSE_5 ? await ouvrirExpert(POSE_5) : false
   await preuve('ACAL1522', 'Groupe « Structure et pose » (châssis, coupures, portée) visible SANS activer « Déplacer les panneaux »', async () => {
-    if (!ok1968) return sansExpert(POSE_5)
+    if (!POSE_5) return absent('pose_5_panneaux')
+    if (!ok5) return sansExpert(POSE_5)
+    if (!(await page.locator(FENETRE).first().waitFor({ state: 'visible', timeout: 10_000 }).then(() => true).catch(() => false))) return sansToit(POSE_5)
     const presse = await page.locator(TOGGLE).first().getAttribute('aria-pressed')
     const groupe = page.locator('#rp9-structure-pose').first()
-    if (!(await groupe.isVisible({ timeout: 6_000 }).catch(() => false))) return { verdict: 'FAIL', texte_lu: `« Déplacer les panneaux » pressé = ${presse} · groupe #rp9-structure-pose non visible` }
+    if (!(await groupe.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false))) return { verdict: 'FAIL', texte_lu: `« Déplacer les panneaux » pressé = ${presse} · fenêtre visible, groupe #rp9-structure-pose non visible` }
     const dedans = {}
     for (const id of ['rp9-coupures', 'rp9-portee', 'rp9-chassis']) dedans[id] = await groupe.locator(`#${id}`).count()
     const lu = `« Déplacer les panneaux » pressé = ${presse} · groupe : « ${nu(await groupe.innerText()).slice(0, 220)} » · rubriques dedans ${JSON.stringify(dedans)}`
@@ -53,63 +100,61 @@ await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preu
   })
 
   await preuve('ACAL1520', 'Bandeau de « Déplacer les panneaux » et pastille lisent « 3,55 kWc » pour 5 panneaux', async () => {
-    if (!ok1968) return sansExpert(POSE_5)
-    await activer()
-    const bandeau = nu(await lire('#rp9-layout-kwc') ?? '')
-    const posés = nu(await lire('#rp9-layout-count') ?? '')
-    const pastille = nu(await lire('[data-testid="cal-sur-carte-resume"]') ?? await lire('[data-testid="cal-resume-kwc"]') ?? '')
+    if (!POSE_5) return absent('pose_5_panneaux')
+    if (!ok5) return sansExpert(POSE_5)
+    if ((await activer()) === null) return sansToit(POSE_5)
+    const bandeau = await attendre('#rp9-layout-kwc', /\d/)
+    const posés = await brut('#rp9-layout-count')
+    const pastille = nu((await lire('[data-testid="cal-resume-kwc"]')) ?? (await lire('[data-testid="cal-sur-carte-resume"]', { delai: 2_000 })) ?? '')
     const partout = await compter(page, /3,55 kWc/)
     const lu = `bandeau « ${bandeau} » · posés « ${posés} » · pastille « ${pastille || 'introuvable'} » · « 3,55 kWc » ×${partout} dans la page`
     if (!bandeau) return { verdict: 'NON_PROUVE', texte_lu: lu, note: 'bandeau introuvable' }
     const bon = /3,55/.test(bandeau) && /\b5\b/.test(posés) && (pastille ? /3,55/.test(pastille) : false)
-    return { verdict: bon ? 'PASS' : (/3,55/.test(bandeau) && !pastille ? 'NON_PROUVE' : 'FAIL'), texte_lu: lu, note: pastille ? undefined : 'repère incertain : pastille (cal-sur-carte-resume / cal-resume-kwc) introuvable ici, à juger sur la capture' }
+    return { verdict: bon ? 'PASS' : (/3,55/.test(bandeau) && !pastille ? 'NON_PROUVE' : 'FAIL'), texte_lu: lu, note: pastille ? undefined : 'pastille (cal-resume-kwc / cal-sur-carte-resume) introuvable ici : à juger sur la capture' }
   })
 
   await preuve('ACAL1523', 'Châssis 2 / 10 / 0,03 : la note dit « N châssis de 2 × 10 posés » (non enregistré)', async () => {
-    if (!ok1968) return sansExpert(POSE_5)
-    await activer()
-    const champs = [['#rp9-chassis-rangs', '2'], ['#rp9-chassis-modules', '10'], ['#rp9-chassis-jeu', '0.03']]
-    for (const [repere, valeur] of champs) {
-      const champ = page.locator(repere).first()
-      if (!(await champ.isVisible({ timeout: 4_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: `champ ${repere} introuvable (rubrique « Châssis » repliée ?)` }
-      await champ.fill(valeur)
-      await champ.dispatchEvent('change')
-    }
-    const note = await brut('#rp9-chassis-note')
+    if (!POSE_5) return absent('pose_5_panneaux')
+    if (!ok5) return sansExpert(POSE_5)
+    if ((await activer()) === null) return sansToit(POSE_5)
+    const manquant = await saisirChassis()
+    if (manquant) return { verdict: 'NON_PROUVE', texte_lu: null, note: `champ ${manquant} introuvable (rubrique « Châssis » repliée ?)` }
+    const note = await attendre('#rp9-chassis-note', /châssis de 2 × 10 posés/)
     const lu = `note « ${note} »`
     if (!note) return { verdict: 'NON_PROUVE', texte_lu: lu, note: 'note du châssis vide' }
-    return { verdict: /\d+ châssis de 2 × 10 posés/.test(note) ? 'PASS' : 'FAIL', texte_lu: lu, note: 'le layout enregistré relu (rangs jointifs à 0,03 m) : non rejoué sans ENREGISTRER_POSE=oui ; D-ACAL-265 : le compte suit le besoin' }
+    return { verdict: /\d+ châssis de 2 × 10 posés/.test(note) ? 'PASS' : 'FAIL', texte_lu: lu, note: 'la pose enregistrée relue (rangs jointifs à 0,03 m) : variante enregistrée plus bas ; D-ACAL-265 : le compte suit le besoin' }
   })
 
-  // ═══ 1970 : alignement des rangées ═══
-  const ok1970 = await ouvrirExpert(PLAT)
+  // ═══ pose_centree : alignement des rangées ═══
   const etiquette = () => page.locator('#rp9-alignement-select').first().evaluate((s) => s.selectedOptions[0]?.textContent?.trim() ?? null)
   await preuve('ACAL1521', 'Alignement « Droite » puis Ctrl+Z : la liste revient ; à la réouverture d\'une pose centrée : « Centre »', async () => {
-    if (!ok1970) return sansExpert(PLAT)
-    await activer()
+    if (!POSE_CENTREE) return absent('pose_centree')
+    if (!(await ouvrirExpert(POSE_CENTREE))) return sansExpert(POSE_CENTREE)
+    if ((await activer()) === null) return sansToit(POSE_CENTREE)
     const liste = page.locator('#rp9-alignement-select').first()
-    if (!(await liste.isVisible({ timeout: 6_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'liste « Alignement des rangées » introuvable (pose non pavée ?)' }
+    if (!(await liste.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'liste « Alignement des rangées » introuvable (pose non pavée ?)' }
     const avant = await etiquette()
     await liste.selectOption({ label: 'Droite' })
     const droite = await etiquette()
     const noteDroite = await brut('#rp9-alignement-note')
     await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
     await page.keyboard.press('Control+z')
-    await page.waitForTimeout(600)
+    // On attend l'ÉTAT (la liste qui revient à sa valeur d'avant), pas un délai.
+    await page.waitForFunction((v) => document.querySelector('#rp9-alignement-select')?.selectedOptions[0]?.textContent?.trim() === v, avant, { timeout: 8_000 }).catch(() => {})
     const apres = await etiquette()
     const noteApres = await brut('#rp9-alignement-note')
-    await ouvrir(urlAtelier(PLAT, null, { expert: true }))
-    await page.locator(TOGGLE).first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})
-    await activer()
+    await ouvrirExpert(POSE_CENTREE)
+    if ((await activer()) === null) return sansToit(POSE_CENTREE)
+    await page.locator('#rp9-alignement-select').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
     const rouvert = await etiquette().catch(() => null)
     const lu = `avant « ${avant} » · après « Droite » « ${droite} » (note « ${noteDroite} ») · après Ctrl+Z « ${apres} » (note « ${noteApres} ») · réouverture « ${rouvert} »`
     const bon = droite === 'Droite' && apres === avant && rouvert === 'Centre'
-    return { verdict: bon ? 'PASS' : 'FAIL', texte_lu: lu, note: 'les rangées d\'avant restaurées sur le plan : à juger sur la capture ; « Centre » à la réouverture suppose une pose enregistrée centrée' }
+    return { verdict: bon ? 'PASS' : 'FAIL', texte_lu: lu, note: 'les rangées d\'avant restaurées sur le plan : à juger sur la capture ; « Centre » à la réouverture suppose une pose enregistrée centrée (dossier pose_centree)' }
   })
 
-  // ═══ Dossiers donnés par variable d'environnement ═══
+  // ═══ Autres dossiers de la fabrique ═══
   await preuve('ACAL1524', '« Déplacer les panneaux » grisé (contraste ≥ 3:1), motif écrit sous lui', async () => {
-    if (!PAN_EXISTANT) return dossierAbsent('CALEPINAGE_PAN_EXISTANT', 'calepinage dont un pan est « Pan existant » coché')
+    if (!PAN_EXISTANT) return absent('pan_existant')
     if (!(await ouvrirExpert(PAN_EXISTANT))) return sansExpert(PAN_EXISTANT)
     const bouton = page.locator(TOGGLE).first()
     const grise = await bouton.isDisabled()
@@ -122,16 +167,16 @@ await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preu
   })
 
   await preuve('ACAL1525', '« Comparer les poses » dans 320 px : kWh/an et % du besoin sans défilement horizontal ; « — » sans cible', async () => {
-    if (!PLAT_10X7) return dossierAbsent('CALEPINAGE_TOIT_PLAT_10X7', 'toit plat 10 × 7 m rattaché à un lead à 1 200 MAD/mois')
+    if (!TOIT_10X7) return absent('toit_10x7')
     await changerTaille({ width: 320, height: 640 })
     try {
-      if (!(await ouvrirExpert(PLAT_10X7))) return sansExpert(PLAT_10X7)
+      if (!(await ouvrirExpert(TOIT_10X7))) return sansExpert(TOIT_10X7)
       const enveloppe = page.locator('#rp9-compare-wrap').first()
-      if (!(await enveloppe.isVisible({ timeout: 5_000 }).catch(() => false))) {
+      if (!(await enveloppe.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false))) {
         const ouvrirComparer = page.getByText('Comparer les poses', { exact: false }).first()
-        if (await ouvrirComparer.isVisible({ timeout: 3_000 }).catch(() => false)) await cliquer(ouvrirComparer)
+        if (await ouvrirComparer.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false)) await cliquer(ouvrirComparer)
       }
-      if (!(await enveloppe.isVisible({ timeout: 8_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'tableau « Comparer les poses » introuvable (balayage non lancé ?)' }
+      if (!(await enveloppe.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'tableau « Comparer les poses » introuvable (balayage non lancé ?)' }
       const mesure = await enveloppe.evaluate((el) => ({ defile: el.scrollWidth > el.clientWidth + 1, scroll: el.scrollWidth, client: el.clientWidth, page: document.documentElement.scrollWidth, fenetre: window.innerWidth }))
       const texte = nu(await enveloppe.innerText())
       const tirets = (texte.match(/—/g) || []).length
@@ -147,17 +192,18 @@ await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preu
   const SEUIL = /3 posés \/ 6 cible — 4 emplacements écartés par le seuil d'accès solaire/
   const okB = SEUIL98 ? await ouvrirExpert(SEUIL98) : false
   await preuve('ACAL1526', 'Seuil 98 % : la note sous « Panneaux nécessaires » dit « 3 posés / 6 cible — 4 emplacements écartés… »', async () => {
-    if (!SEUIL98) return dossierAbsent('CALEPINAGE_B_SEUIL98', 'calepinage B : cheminée 1,1 m, accès solaire minimal 98 % enregistré')
+    if (!SEUIL98) return absent('seuil_98_cheminee')
     if (!okB) return sansExpert(SEUIL98)
-    const texte = nu(await page.evaluate(() => document.body.textContent || ''))
-    const posee = texte.match(/\d+ posés? \/ \d+ cible[^.]{0,90}/)?.[0] ?? null
+    await page.waitForFunction(() => /\d+ posés? \/ \d+ cible/.test(document.body.textContent || ''), null, { timeout: 15_000 }).catch(() => {})
+    const texte = await texteCorps(page)
+    const posee = nu(texte).match(/\d+ posés? \/ \d+ cible[^.]{0,90}/)?.[0] ?? null
     const reste = await compter(page, /il reste de la place sur le toit/)
     const lu = `note « ${posee ?? 'introuvable'} » · « il reste de la place sur le toit » ×${reste}`
     if (!posee) return { verdict: 'NON_PROUVE', texte_lu: lu, note: 'note de pose réelle introuvable' }
     return { verdict: SEUIL.test(nu(posee)) && reste === 0 ? 'PASS' : 'FAIL', texte_lu: lu }
   })
   await preuve('ACAL1530', 'Seuil 98 % : « Personnaliser la disposition » reste présent, ou une phrase dit pourquoi', async () => {
-    if (!SEUIL98) return dossierAbsent('CALEPINAGE_B_SEUIL98', 'calepinage B : cheminée 1,1 m, accès solaire minimal 98 % enregistré')
+    if (!SEUIL98) return absent('seuil_98_cheminee')
     if (!okB) return sansExpert(SEUIL98)
     const bouton = page.locator(TOGGLE).first()
     const grise = await bouton.isDisabled()
@@ -168,17 +214,16 @@ await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preu
   })
 
   await preuve('ACAL1533', 'Clic sur « Portrait : N panneaux » : le nombre annoncé est le nombre posé, la ligne est marquée', async () => {
-    if (!CHEMINEE) return dossierAbsent('CALEPINAGE_CHEMINEE', 'pan avec une cheminée relevée sur place, toit plat ombré (lignes Portrait / Paysage visibles)')
+    if (!CHEMINEE) return absent('cheminee_toit_plat')
     if (!(await ouvrirExpert(CHEMINEE))) return sansExpert(CHEMINEE)
     const ligne = page.locator('[data-orient-ombre="portrait"]').first()
-    if (!(await ligne.isVisible({ timeout: 8_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'ligne « Portrait : N panneaux » absente (pas de toit plat ombré ?)' }
+    if (!(await ligne.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'ligne « Portrait : N panneaux » absente (pas de toit plat ombré ?)' }
     const avant = nu(await ligne.innerText())
     const annonce = Number(avant.match(/:\s*(\d+) panneaux/)?.[1])
-    await ligne.click()
-    await page.waitForTimeout(800)
+    await cliquerEtAttendre(ligne, { apres: () => page.waitForFunction(() => document.querySelector('[data-orient-ombre="portrait"]')?.getAttribute('aria-pressed') === 'true', null, { timeout: 8_000 }) })
     const apres = nu(await page.locator('[data-orient-ombre="portrait"]').first().innerText())
     const marquee = await page.locator('[data-orient-ombre="portrait"]').first().getAttribute('aria-pressed')
-    const posés = nombre(await brut('#rp9-layout-count'))
+    const posés = nombre(await attendre('#rp9-layout-count', /\d/))
     const lu = `ligne avant « ${avant} » · après clic « ${apres} » (marquée ${marquee}) · panneaux posés lus « ${posés} »`
     if (!Number.isFinite(annonce)) return { verdict: 'NON_PROUVE', texte_lu: lu, note: 'nombre annoncé illisible' }
     const apresN = Number(apres.match(/:\s*(\d+) panneaux/)?.[1])
@@ -186,51 +231,64 @@ await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preu
     return { verdict: bon ? 'PASS' : 'FAIL', texte_lu: lu, note: posés === null ? 'compteur posé illisible : nombre posé à lire sur la capture' : 'la marge de rive inchangée : à juger sur la capture' }
   })
 
-  // ═══ Trois pans : report de réglages, puis Ctrl+Z ; copier-coller ═══
-  const ok3 = await ouvrirExpert(TROIS_PANS)
-  await preuve('ACAL1527', '« Appliquer ces réglages à… » sur Zone 1 → 2 pans : boîte nommant Zone 2 / Zone 3 ; Ctrl+Z rend l\'état d\'avant', async () => {
-    if (!ok3) return sansExpert(TROIS_PANS)
+  // ═══ Report de réglages (pans), puis Ctrl+Z ; copier-coller ═══
+  // Repères réels (apps/web/src/scripts/roofPro11/zones.ts, ouvrirReport) : la boîte `#rp9-pan-report` liste en cases à cocher
+  // CHAQUE autre pan (« Zone N ») ; « Appliquer » demande une confirmation (note `#rp9-pan-report-note`), le second clic applique.
+  // L'effet se lit sur les lignes de la liste des pans (`#rp9-areas-list [data-area-row]` : « N panneaux · X kWc »).
+  const lignesDesPans = () => page.locator('#rp9-areas-list [data-area-row]').evaluateAll((l) => l.map((li) => (li.textContent || '').replace(/\s+/g, ' ').trim()))
+  const ok4 = QUATRE_PANS ? await ouvrirExpert(QUATRE_PANS) : false
+  await preuve('ACAL1527', '« Appliquer ces réglages à… » : boîte qui nomme chaque autre pan « Zone N » ; les pans changent ; Ctrl+Z rend l\'état d\'avant', async () => {
+    if (!QUATRE_PANS) return absent('toit_4_pans')
+    if (!ok4) return sansExpert(QUATRE_PANS)
     const report = page.locator('[data-area-report]').first()
-    if (!(await report.isVisible({ timeout: 8_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Appliquer ces réglages à… » introuvable (repère : [data-area-report])' }
-    const avant = { canadien: await compter(page, /Canadien/), jinko: await compter(page, /Jinko/) }
-    await report.click()
+    if (!(await report.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Appliquer ces réglages à… » introuvable (un seul pan, ou fenêtre des zones masquée) : repère [data-area-report]' }
+    const avant = await lignesDesPans()
+    await cliquer(report)
     const boite = page.locator('#rp9-pan-report').first()
     await boite.waitFor({ state: 'visible', timeout: 6_000 })
+    const noms = (await boite.locator('[data-report-liste] label').allInnerTexts()).map(nu)
     const cases = boite.locator('[data-report-liste] input[type="checkbox"]')
     const n = await cases.count()
     for (let i = 0; i < n; i += 1) await cases.nth(i).check()
-    await boite.locator('[data-report="ok"]').click()
-    const confirmation = nu(await boite.innerText())
-    await boite.locator('[data-report="ok"]').click()
-    await page.waitForTimeout(1_000)
-    const milieu = { canadien: await compter(page, /Canadien/), jinko: await compter(page, /Jinko/) }
+    const ok = boite.locator('[data-report="ok"]')
+    await cliquer(ok)
+    const confirmation = await attendre('#rp9-pan-report-note', /re-pavés/)
+    await cliquer(ok)
+    await boite.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {})
+    const statut = await attendre('#rp9-status', /appliqués/, 10_000)
+    const milieu = await lignesDesPans()
     await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
     await page.keyboard.press('Control+z')
-    await page.waitForTimeout(1_000)
-    const fin = { canadien: await compter(page, /Canadien/), jinko: await compter(page, /Jinko/) }
-    const nomme = /Zone 2/.test(confirmation) && /Zone 3/.test(confirmation) && !/area-copie/.test(confirmation)
-    const lu = `boîte « ${confirmation.slice(0, 260)} » · Canadien/Jinko avant ${JSON.stringify(avant)} · après report ${JSON.stringify(milieu)} · après Ctrl+Z ${JSON.stringify(fin)}`
-    const revenu = fin.canadien === avant.canadien && fin.jinko === avant.jinko && (milieu.canadien !== avant.canadien || milieu.jinko !== avant.jinko)
-    return { verdict: nomme && revenu ? 'PASS' : (nomme || revenu ? 'NON_PROUVE' : 'FAIL'), texte_lu: lu, note: 'comptes lus sur le texte de la page (noms de modules) : repère incertain ; les modules des zones 2 et 3 à juger sur la capture' }
+    await page.waitForFunction((v) => JSON.stringify([...document.querySelectorAll('#rp9-areas-list [data-area-row]')].map((li) => (li.textContent || '').replace(/\s+/g, ' ').trim())) === v, JSON.stringify(avant), { timeout: 10_000 }).catch(() => {})
+    const fin = await lignesDesPans()
+    const nomme = noms.length > 0 && noms.every((t) => /^Zone \d+$/.test(t)) && !/area-copie/.test(`${confirmation} ${statut}`)
+    const change = JSON.stringify(milieu) !== JSON.stringify(avant)
+    const revenu = JSON.stringify(fin) === JSON.stringify(avant)
+    const lu = `boîte : pans nommés ${JSON.stringify(noms)} · confirmation « ${confirmation.slice(0, 200)} » · état « ${statut.slice(0, 120)} » · lignes avant ${JSON.stringify(avant)} · après report ${JSON.stringify(milieu)} · après Ctrl+Z ${JSON.stringify(fin)}`
+    if (!nomme) return { verdict: 'FAIL', texte_lu: lu, note: 'un pan est nommé autrement que « Zone N » dans la boîte ou la confirmation' }
+    if (change && !revenu) return { verdict: 'FAIL', texte_lu: lu, note: 'Ctrl+Z ne rend pas l\'état d\'avant le report' }
+    if (!change) return { verdict: 'NON_PROUVE', texte_lu: lu, note: 'le report ne change aucune ligne : les pans portaient déjà les mêmes réglages (donnée : pans de modules différents) ; noms de la boîte prouvés, effet non' }
+    return { verdict: 'PASS', texte_lu: lu, note: 'les modules des pans : lus par leur effet sur les lignes (panneaux · kWc), à juger sur la capture' }
   })
 
-  await ouvrirExpert(TROIS_PANS)
+  const okP = POSE_PARTIELLE ? await ouvrirExpert(POSE_PARTIELLE) : false
   await preuve('ACAL1528', 'Ctrl+clic sur 2 panneaux, Ctrl+C, Ctrl+V : une seule note « Collé — 2 panneaux », 6 → 8 panneaux', async () => {
-    if (!ok3) return sansExpert(TROIS_PANS)
-    await activer()
+    if (!POSE_PARTIELLE) return absent('pose_partielle_6')
+    if (!okP) return sansExpert(POSE_PARTIELLE)
+    if ((await activer()) === null) return sansToit(POSE_PARTIELLE)
     const libre = page.locator('#rp9-layout-mode-free').first()
-    if (await libre.isVisible({ timeout: 2_000 }).catch(() => false)) await libre.click()
+    if (await libre.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true).catch(() => false)) await cliquer(libre)
     const occupees = page.locator('#rp9-layout-grid [data-cell][data-occupied="true"]')
+    await occupees.first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
     if ((await occupees.count()) < 2) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'moins de 2 panneaux posés dans la grille du pan actif' }
     const avant = nombre(await brut('#rp9-layout-count'))
     await occupees.nth(0).click({ modifiers: ['Control'] })
     await occupees.nth(1).click({ modifiers: ['Control'] })
-    const selection = nu(await brut('#rp9-layout-selcount'))
+    const selection = await attendre('#rp9-layout-selcount', /2/)
     await page.keyboard.press('Control+c')
     await page.mouse.move(700, 450)
     await page.keyboard.press('Control+v')
-    await page.waitForTimeout(800)
-    const note = await brut('#rp9-layout-note')
+    const note = await attendre('#rp9-layout-note', /Coll[ée]|Collage refusé/)
     const apres = nombre(await brut('#rp9-layout-count'))
     const lu = `sélection « ${selection} » · panneaux ${avant} → ${apres} · note « ${note} »`
     const colle = /Collé — 2 panneaux/.test(note)
@@ -239,53 +297,67 @@ await rejeu('lotB-expert-pose-bureau', { taille: 'bureau' }, async ({ page, preu
     return { verdict: refuse && apres !== avant ? 'FAIL' : 'NON_PROUVE', texte_lu: lu, note: 'repère incertain : position de la souris au collage (zone libre) et sélection par Ctrl+clic ; geste à refaire à la main si besoin' }
   })
 
-  // ═══ 1970 : « Remplir » (état local) ═══
-  const ok1970b = await ouvrirExpert(PLAT)
-  await preuve('ACAL1552', '« Remplir » sur 1970 : compteur 42 (état local, non enregistré)', async () => {
-    if (!ok1970b) return sansExpert(PLAT)
-    await activer()
+  // ═══ toit_plat_a_remplir : « Remplir » (état local), puis enregistrement (ecriture) ═══
+  const okR = A_REMPLIR ? await ouvrirExpert(A_REMPLIR) : false
+  let remplis = null
+  await preuve('ACAL1552', '« Remplir » sur le toit plat 20 × 12 m : compteur 42 (état local, non enregistré)', async () => {
+    if (!A_REMPLIR) return absent('toit_plat_a_remplir')
+    if (!okR) return sansExpert(A_REMPLIR)
+    if ((await activer()) === null) return sansToit(A_REMPLIR)
     const remplir = page.locator('#rp9-layout-fill').first()
-    if (!(await remplir.isVisible({ timeout: 5_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Remplir automatiquement » introuvable (#rp9-layout-fill)' }
+    if (!(await remplir.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Remplir automatiquement » introuvable (#rp9-layout-fill) alors que la fenêtre est ouverte' }
+    if (await remplir.isDisabled()) return { verdict: 'NON_PROUVE', texte_lu: `bouton « ${nu(await remplir.innerText())} » grisé`, note: 'bouton grisé : aucun emplacement libre ou pan verrouillé ?' }
     const libelle = nu(await remplir.innerText())
-    await remplir.click()
-    await page.waitForTimeout(800)
+    const avant = await brut('#rp9-layout-count')
+    await cliquerEtAttendre(remplir, { apres: () => page.waitForFunction((v) => (document.querySelector('#rp9-layout-count')?.textContent || '').trim() !== v, avant, { timeout: 10_000 }) })
     const compte = nombre(await brut('#rp9-layout-count'))
-    const lu = `bouton « ${libelle} » · compteur « ${compte} » · note « ${await brut('#rp9-layout-note')} »`
+    remplis = compte
+    const lu = `bouton « ${libelle} » · compteur avant « ${avant} » · après « ${compte} » · note « ${await brut('#rp9-layout-note')} »`
     return { verdict: compte === 42 ? 'PASS' : 'FAIL', texte_lu: lu }
   })
 
-  // ═══ Geste qui ENREGISTRE — en dernier, seulement avec ENREGISTRER_POSE=oui ═══
-  await preuve('ACAL1552', 'Enregistrer 42 panneaux, recharger : 42 dessinés, ou « Disposition recalculée à l\'ouverture : N panneaux (42 enregistrés) »', async () => {
-    if (!ENREGISTRER) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'geste qui enregistre non lancé : ENREGISTRER_POSE=oui pour le jouer (écrit 42 panneaux dans le dossier 1970)' }
-    await cliquer('[data-testid="cal-enregistrer-calepinage"]')
-    await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
-    const etat = await lire('[data-testid="cal-etat-enregistrement"]')
-    await page.reload({ waitUntil: 'networkidle' })
-    await page.locator(TOGGLE).first().waitFor({ state: 'attached', timeout: 15_000 })
-    await activer()
-    const compte = nombre(await brut('#rp9-layout-count'))
-    const phrase = nu((await page.evaluate(() => document.body.textContent || '')).match(/Disposition recalculée à l.ouverture[^.]*\.?/)?.[0] ?? '')
-    const lu = `état d'enregistrement « ${etat ?? '—'} » · après rechargement compteur « ${compte} » · phrase « ${phrase || 'aucune'} »`
-    return { verdict: compte === 42 || /\(42 enregistrés\)/.test(phrase) ? 'PASS' : 'FAIL', texte_lu: lu, note: 'décision D-ACAL-75 : rejouer ou re-poser, les deux issues sont admises ; le second « Enregistrer » sans rien changer n\'est pas joué' }
+  // ═══ Gestes qui ENREGISTRENT — en dernier, dans `ecriture()` ═══
+  await preuve('ACAL1552', 'Enregistrer la pose remplie, recharger : le même nombre dessiné, ou « Disposition recalculée à l\'ouverture : N panneaux (N enregistrés) »', async () => {
+    if (!A_REMPLIR) return absent('toit_plat_a_remplir')
+    if (remplis === null) return { verdict: 'NON_PROUVE', texte_lu: null, note: '« Remplir » n\'a pas été joué (voir la preuve précédente) : rien à enregistrer' }
+    return ecriture('Enregistrer le calepinage (pose remplie)', async () => {
+      const bouton = page.locator(ENREGISTREMENT)
+      if (!(await bouton.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Enregistrer le calepinage » absent : la scène est lue comme propre' }
+      const depart = await cliquerEtAttendre(bouton, { motifUrl: URL_ENREGISTREMENT, methode: 'POST' })
+      if (!depart.parti) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'aucune réponse du serveur à « Enregistrer le calepinage »' }
+      if (depart.statut >= 400) return { verdict: depart.statut >= 500 ? 'FAIL' : 'NON_PROUVE', texte_lu: `enregistrement : statut ${depart.statut}`, note: 'enregistrement refusé par le serveur' }
+      const etat = await attendre('[data-testid="cal-etat-enregistrement"]', /Enregistré/, 10_000)
+      await ouvrirExpert(A_REMPLIR)
+      if ((await activer()) === null) return sansToit(A_REMPLIR)
+      await attendre('#rp9-layout-count', /\d/)
+      const compte = nombre(await brut('#rp9-layout-count'))
+      const corps = await texteCorps(page)
+      const phrase = nu(corps.match(/Disposition recalculée à l.ouverture[^.]*\.?/)?.[0] ?? '')
+      const lu = `état d'enregistrement « ${etat || '—'} » · avant l'enregistrement ${remplis} · après rechargement compteur « ${compte} » · phrase « ${phrase || 'aucune'} »`
+      const memes = compte === remplis || new RegExp(`\\(${remplis} enregistrés\\)`).test(phrase)
+      return { verdict: memes ? 'PASS' : 'FAIL', texte_lu: lu, note: 'décision D-ACAL-75 : rejouer ou re-poser, les deux issues sont admises' }
+    })
   })
 
-  await preuve('ACAL1523', 'Châssis 2 × 10 enregistré sur 1968, rechargé : la note dit « N châssis de 2 × 10 posés »', async () => {
-    if (!ENREGISTRER) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'geste qui enregistre non lancé : ENREGISTRER_POSE=oui pour le jouer (réécrit la pose du dossier 1968)' }
-    if (!(await ouvrirExpert(POSE_5))) return sansExpert(POSE_5)
-    await activer()
-    for (const [repere, valeur] of [['#rp9-chassis-rangs', '2'], ['#rp9-chassis-modules', '10'], ['#rp9-chassis-jeu', '0.03']]) {
-      const champ = page.locator(repere).first()
-      await champ.fill(valeur)
-      await champ.dispatchEvent('change')
-    }
-    await cliquer('[data-testid="cal-enregistrer-calepinage"]')
-    await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
-    await page.reload({ waitUntil: 'networkidle' })
-    await page.locator(TOGGLE).first().waitFor({ state: 'attached', timeout: 15_000 })
-    await activer()
-    const note = await brut('#rp9-chassis-note')
-    const compte = nombre(await brut('#rp9-layout-count'))
-    const lu = `après rechargement : note « ${note} » · panneaux « ${compte} »`
-    return { verdict: /\d+ châssis de 2 × 10 posés/.test(note) && compte % 20 !== 0 ? 'PASS' : 'FAIL', texte_lu: lu, note: 'D-ACAL-265 : le compte suit le besoin, pas un multiple de 20 ; paires de rangs à 0,03 m : à juger sur la capture' }
+  await preuve('ACAL1523', 'Châssis 2 × 10 enregistré, rechargé : la note dit « N châssis de 2 × 10 posés »', async () => {
+    if (!POSE_5) return absent('pose_5_panneaux')
+    return ecriture('Enregistrer le calepinage (châssis 2 × 10)', async () => {
+      if (!(await ouvrirExpert(POSE_5))) return sansExpert(POSE_5)
+      if ((await activer()) === null) return sansToit(POSE_5)
+      const manquant = await saisirChassis()
+      if (manquant) return { verdict: 'NON_PROUVE', texte_lu: null, note: `champ ${manquant} introuvable` }
+      const bouton = page.locator(ENREGISTREMENT)
+      if (!(await bouton.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Enregistrer le calepinage » absent : la saisie des châssis n\'a pas rendu la scène modifiée' }
+      const depart = await cliquerEtAttendre(bouton, { motifUrl: URL_ENREGISTREMENT, methode: 'POST' })
+      if (!depart.parti) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'aucune réponse du serveur à « Enregistrer le calepinage »' }
+      if (depart.statut >= 400) return { verdict: depart.statut >= 500 ? 'FAIL' : 'NON_PROUVE', texte_lu: `enregistrement : statut ${depart.statut}`, note: 'enregistrement refusé par le serveur' }
+      await ouvrirExpert(POSE_5)
+      if ((await activer()) === null) return sansToit(POSE_5)
+      const note = await attendre('#rp9-chassis-note', /châssis/)
+      await attendre('#rp9-layout-count', /\d/)
+      const compte = nombre(await brut('#rp9-layout-count'))
+      const lu = `après rechargement : note « ${note} » · panneaux « ${compte} »`
+      return { verdict: /\d+ châssis de 2 × 10 posés/.test(note) && compte % 20 !== 0 ? 'PASS' : 'FAIL', texte_lu: lu, note: 'D-ACAL-265 : le compte suit le besoin, pas un multiple de 20 ; paires de rangs à 0,03 m : à juger sur la capture' }
+    })
   })
 })
