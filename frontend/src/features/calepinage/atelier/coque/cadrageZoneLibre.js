@@ -138,7 +138,7 @@ export function cadrerDansZoneLibre(builder) {
    est donc TOIT_MIN_PX / 0,72 = 134 px. Le zoom maximal du cadrage (ZOOM_MAX_CADRAGE_ATELIER, z 24) n'y est pour rien :
    un toit de 10 m y ferait ≈ 2 500 px. */
 export const TOIT_MIN_PX = 96
-export const PART_CADRAGE_TELEPHONE = 0.72 // miroir de cadrageToit.ts::PART_VOLUME_ATELIER (non exporté)
+export const PART_CADRAGE_TELEPHONE = 0.72 // cadrageToit.ts::PART_VOLUME_ATELIER : égalité vérifiée par BandeauxCoque.test.jsx
 export const ZONE_TOIT_MIN_PX = Math.ceil(TOIT_MIN_PX / PART_CADRAGE_TELEPHONE)
 export const ECART_PX = 8
 export const HAUTEUR_PUCE_PX = 44

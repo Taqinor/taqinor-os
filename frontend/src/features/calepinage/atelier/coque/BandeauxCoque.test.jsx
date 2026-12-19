@@ -7,6 +7,7 @@ import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX } from './cadrageZoneLibre'
+import { PART_VOLUME_ATELIER } from '@roofpro/cadrageToit'
 import { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
@@ -510,7 +511,7 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
   })
 
   it('zone libre d’au moins TOIT_MIN_PX / 0,72 = 134 px : entre 96 et 134 px, l’information se replie encore', () => {
-    expect(PART_CADRAGE_TELEPHONE).toBe(0.72)
+    expect(PART_CADRAGE_TELEPHONE).toBe(PART_VOLUME_ATELIER) // la part que l’outil applique vraiment au cadrage
     expect(ZONE_TOIT_MIN_PX).toBe(134)
     expect(Math.round(ZONE_TOIT_MIN_PX * PART_CADRAGE_TELEPHONE)).toBeGreaterThanOrEqual(TOIT_MIN_PX)
     const pl = placementTelephone({ hauteur: 304, pieces: TOIT, toit: true }) // tout posé : 110 px de zone, 79 px de toit

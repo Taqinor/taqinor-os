@@ -59,7 +59,7 @@ export interface SourcesCamera {
 /** ACAL1839 — la part de la zone libre (largeur ET hauteur) que le volume occupe au plus : l'air autour de la maison ; sans
  *  `part` demandée (atelier), un peu moins, ses cartes flottantes n'étant pas toutes comptées dans ses marges. */
 const PART_VOLUME_MAX = 0.8;
-const PART_VOLUME_ATELIER = 0.72; // l'air autour du volume à l'entrée d'une étape (inchangé) ; à la fermeture, `cadrerALaFermeture` passe `part` (0,80, plafonné ici à PART_VOLUME_MAX)
+export const PART_VOLUME_ATELIER = 0.72; // l'air autour du volume à l'entrée d'une étape (inchangé) ; à la fermeture, `cadrerALaFermeture` passe `part` (0,80, plafonné ici à PART_VOLUME_MAX)
 const M_PAR_DEG = (Math.PI / 180) * WGS84_RADIUS;
 
 /**
