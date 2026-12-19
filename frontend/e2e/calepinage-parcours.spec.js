@@ -767,7 +767,18 @@ test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d�
 // l'écran Documents (quinze contrôles, plis des groupes sans point) doit y tenir SANS défilement interne, avec ≥ 16 px de
 // marge sous la colonne des contrôles, et la ligne « Ombrage proche chiffré » doit se lire en entier (titre non tronqué).
 // Mesuré sur la pile réelle ; en l'absence de simulation le serveur sert tout de même ses contrôles (a_regler compris).
-test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page }) => {
+test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page, context }) => {
+  // Le runner n'a pas de clé MapTiler : le bandeau « Carte indisponible » (52 px + 16 px) s'ajoutait à l'écran mesuré, 68 px
+  // de trop que la production n'a pas. Même fond de repli que calepinage-mesures-ecran.spec.js::carteRefusee.
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal1725', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: corps })
+  })
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
   await page.setViewportSize({ width: 1440, height: 900 })
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('R19 Lead'), facture: 900, ville: 'Casablanca' })
@@ -785,6 +796,7 @@ test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 90
   const ecran = page.getByTestId('cal-etape-documents-ecran')
   await expect(ecran).toBeVisible()
   await expect(page.getByTestId('cal-docs-controles').locator('[data-testid^="cal-pret-ligne-"]').first()).toBeVisible()
+  await expect(page.getByText('Carte indisponible'), 'bandeau de carte propre au runner').toHaveCount(0)
 
   const mesure = () => ecran.evaluate((el) => {
     const cadre = el.closest('.cal-coque-plein')
