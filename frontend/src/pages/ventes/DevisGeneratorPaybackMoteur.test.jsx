@@ -161,6 +161,33 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     await waitFor(() => expect(figure(container, 'payback_ans')).toBe('4,2 ans'), { timeout: 5000 })
   }, 20000)
 
+  // ACAL1204 — « Les deux » : l'option « avec » sans aucune ligne panneau ne chiffre aucun retour,
+  // même quand le serveur en sert un ; l'option « sans » (4 panneaux) garde le sien.
+  it('ACAL1204 — option « avec » sans panneau : « à chiffrer : ajoutez les panneaux », « sans » garde son retour', async () => {
+    const devis = devisRouvert(RANGEE.lead)
+    devis.data.etude_params = { scenario: 'Les deux' }
+    const [panneau, onduleur] = devis.data.lignes
+    devis.data.lignes = [
+      { ...panneau, quantite: '4', variante: 'sans' },
+      { ...onduleur, variante: 'sans' },
+      { ...ligneProduit({ id: 4, produit: HYBRIDE, quantite: '1', prix_unitaire: '14000.00', taux_tva: '20.00', ordre: 3 }), variante: 'avec' },
+      { ...ligneProduit({ id: 5, produit: BATTERIE, quantite: '1', prix_unitaire: '16000.00', taux_tva: '20.00', ordre: 4 }), variante: 'avec' },
+    ]
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockRejectedValue({ response: { status: 404 } })
+    const une = (opt) => ({ ...APERCU, option_retenue: opt, valeurs: { [opt]: { ...APERCU.valeurs.sans,
+      payback: { valeur: 4.2, unite: 'ans', source: 'devis' } } } })
+    ventesApi.apercuConception.mockImplementation((corps) => Promise.resolve({ data:
+      corps?.imposes?.batterie_produit_id ? une('avec') : une('sans') }))
+    const { container } = renderEdition()
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '1400' } }) })
+    const roi = (opt) => container.querySelector(`[data-figure="payback_ans"][data-figure-option="${opt}"]`)
+      ?.getAttribute('data-figure-value') ?? null
+    await waitFor(() => expect(roi('sans')).toBe('4,2 ans'), { timeout: 10000 })
+    expect(roi('avec')).toBeNull()
+    expect(container.textContent).toContain('à chiffrer : ajoutez les panneaux')
+  }, 30000)
+
   it('sans lead : rien avant la saisie, « Calcul en cours… » pendant l’appel, puis les chiffres servis', async () => {
     ventesApi.getDevisById.mockResolvedValue(devisRouvert(null))
     let repondre
