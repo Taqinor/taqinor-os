@@ -204,7 +204,11 @@ class ValidationTest(unittest.TestCase):
             with self.subTest(version=version):
                 erreur = refus(fichier(format_version=version))
                 self.assertEqual(erreur.champ, 'format_version')
-                self.assertIn(json.dumps(version), str(erreur))
+                if version is None:
+                    self.assertIn("ce fichier n'indique pas sa version de format", str(erreur))
+                    self.assertNotIn('null', str(erreur))
+                else:
+                    self.assertIn(json.dumps(version), str(erreur))
 
     def test_un_fichier_qui_n_est_pas_un_objet(self):
         for brut in (None, [], 'texte'):
@@ -220,6 +224,14 @@ class ValidationTest(unittest.TestCase):
         document = fichier()
         document['equipements']['panneau']['specs']['cout_unitaire'] = 1
         self.assertIn('cout_unitaire', refus(document).champ)
+
+    def test_le_prix_de_l_onduleur_repris_se_dit_en_mots(self):
+        document = fichier()
+        document['saisies']['onduleur_repris'] = {'onduleur_produit': 3, 'prix': 1}
+        erreur = refus(document)
+        self.assertEqual(erreur.champ, 'saisies.onduleur_repris.prix')  # le champ machine reste lisible par l'écran
+        self.assertIn("le prix de l'onduleur repris", str(erreur))
+        self.assertNotIn('saisies.onduleur_repris', str(erreur))
 
     def test_le_document_de_pose_invalide_nomme_son_chemin(self):
         casse = fichier()
