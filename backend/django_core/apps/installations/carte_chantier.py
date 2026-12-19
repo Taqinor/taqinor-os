@@ -100,9 +100,9 @@ def _resume(lignes_ok, total, manques, en_route):
             'etat': etat, 'libelle': f'{lignes_ok} / {total}'}
 
 
-def cartes_de_la_page(chantiers):
-    """``{pk: {equipe_nom, equipe_initiale, materiel_resume}}`` pour une page
-    de chantiers (instances), en nombre constant de requêtes."""
+def resumes_materiel(chantiers):
+    """``{pk: resume ou None}`` du matériel d'une liste de chantiers
+    (instances), en nombre constant de requêtes. Aucune lecture d'équipe."""
     chantiers = list(chantiers)
     avant = _statuts_avant_installe()
     quantites = {c.pk: _quantites(c) for c in chantiers}
@@ -111,9 +111,8 @@ def cartes_de_la_page(chantiers):
     if produit_ids:
         stock, reservations, assemblage, en_commande = _lectures_groupees(
             chantiers, produit_ids)
-    cartes = {}
+    out = {}
     for chantier in chantiers:
-        nom, initiale = _equipe_du_chantier(chantier)
         requis = quantites[chantier.pk]
         resume = None
         if requis:
@@ -139,6 +138,18 @@ def cartes_de_la_page(chantiers):
                 if lignes:
                     resume = _resume(lignes - manques, lignes, manques,
                                      bool(couvertes))
+        out[chantier.pk] = resume
+    return out
+
+
+def cartes_de_la_page(chantiers):
+    """``{pk: {equipe_nom, equipe_initiale, materiel_resume}}`` pour une page
+    de chantiers (instances), en nombre constant de requêtes."""
+    chantiers = list(chantiers)
+    materiel = resumes_materiel(chantiers)
+    cartes = {}
+    for chantier in chantiers:
+        nom, initiale = _equipe_du_chantier(chantier)
         cartes[chantier.pk] = {'equipe_nom': nom, 'equipe_initiale': initiale,
-                               'materiel_resume': resume}
+                               'materiel_resume': materiel[chantier.pk]}
     return cartes

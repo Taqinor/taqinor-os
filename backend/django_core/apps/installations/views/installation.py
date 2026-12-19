@@ -25,6 +25,7 @@ from ..services import create_installation_from_devis, ensure_checklist_items
 from . import _openapi as oa
 from .assistant import ChantierAssistantMixin  # copilote vague 2 (CHTA)
 from .chantier_fiche import ChantierFicheMixin  # ACHT1002 — lectures de la fiche
+from .chantier_synthese import ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -122,7 +123,7 @@ def seed_types_intervention(company):
     p7=oa.qs('type_installation'),
     p8=oa.qi('technicien'),
 )
-class InstallationViewSet(ChantierFicheMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
+class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
                           CompanyScopedModelViewSet):
     """Chantiers + historique « chatter ». Tout est scopé à la société du
     user ; l'acteur et la société sont posés côté serveur, jamais lus du corps.
