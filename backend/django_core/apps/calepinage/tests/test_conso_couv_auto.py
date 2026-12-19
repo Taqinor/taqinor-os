@@ -645,6 +645,47 @@ class CalepinageDeLeadTest(unittest.TestCase):
         self.assertEqual(servi['taux_source'], 'conception')
         self.assertNotIn("aujourd'hui en version", servi['definition'])
 
+    def test_acal2083_une_conception_recalculee_une_seule_part_celle_du_chiffrage(self):
+        """ACAL2083 — MESURE des deux parts d'une même conception de lead, puis parité. Les deux
+        nombres et leur source :
+        - 53 % : ``etapes/autoconsommation.py::_publier`` range ``taux_couverture`` lu par
+          ``taux_de_la_conception`` À LA SIMULATION (conception version 3) ; la tuile « De la
+          consommation » des Résultats le lit dans ``GET resultat/``.
+        - 55 % : ``ventes/domain/chiffrage_conception.py::_depuis_conception`` (``couverture_pct``)
+          relit la conception DU JOUR (version 5) ; la carte de l'atelier le lit.
+        Piste « l'empreinte n'inclut pas le taux » : CONFIRMÉE (la conception recalculée laisse la
+        simulation à jour, ``simulation_perimee`` False) ; correctif retenu à la lecture (lot 26,
+        voie (a)), l'empreinte ne change pas. Mutant : ``relire_les_taux_a_la_conception`` rend le
+        bloc rangé ⇒ 0,53 servi à côté de 55,3, échec. Mêmes nombres que l'écran
+        (``EtapeResultats.test.jsx``, ACAL2083)."""
+        import types
+
+        from apps.calepinage.services.etapes import autoconsommation as etape
+        from apps.calepinage.tests.test_calx190_autoconsommation import contexte_de_test, serie_de_test
+        from apps.ventes.domain.chiffrage_conception import _depuis_conception
+
+        def conception(version, couverture):
+            return {'etat': 'complet', 'marche': 'residentiel', 'option_retenue': 'sans', 'version': version,
+                    'entrees_utilisees': {'facture_hiver': 900},
+                    'valeurs': {'sans': {'autoconsommation': {'valeur': 0.38}, 'couverture': {'valeur': couverture},
+                                         'nb_panneaux': {'valeur': 16}}}}
+
+        lead = types.SimpleNamespace(lead_id=7)
+        v3, v5 = conception(3, 0.53), conception(5, 0.553)
+        contexte = dict(contexte_de_test(), **{etape.CLE_TAUX_CONCEPTION: self._lire(lead, v3)[0]})
+        contexte['consommation'] = dict(contexte['consommation'], source={'origine': 'conception', 'version': 3})
+        contexte['plans_poses'] = [{'kwc': 11.36}]
+        _serie, range_ = etape.bloc_autoconsommation(serie_de_test(), contexte)
+        self.assertEqual((range_['taux_source'], range_['taux_couverture']), ('conception', 0.53))  # le 53 %
+        chiffrage = _depuis_conception(v5, 'residentiel')['couverture_pct']
+        self.assertEqual(chiffrage['valeur'], 55.3)  # le 55 %, celui de la carte
+
+        servi = self._servi_par_resultat_calepinage(range_, self._lire(lead, v5)[0])  # simulation toujours à jour
+        self.assertEqual((servi['taux_source'], round(servi['taux_couverture'] * 100, 1)), ('conception', 55.3))
+        self.assertEqual(round(servi['taux_couverture'] * 100, 1), chiffrage['valeur'])  # une seule part
+        self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
+        self.assertEqual(servi['energie'], range_['energie'])
+
     def test_r95_reprise_sans_conso_de_conception_le_bloc_ne_change_pas_de_forme(self):
         """Consommation importée, saisie, ou calepinage sans lead : aucune clé ajoutée."""
         from apps.calepinage.services.etapes import autoconsommation as etape
