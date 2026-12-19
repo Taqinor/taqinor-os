@@ -28,7 +28,7 @@ from pathlib import Path
 __all__ = [
     'ImportLayoutRefuse', 'ImportEffaceraitLeToit', 'VERSION_SCHEMA',
     'exporter_layout', 'document_du_corps', 'valider_document',
-    'importer_layout', 'module_du_pan', 'phrase_erreur_schema',
+    'importer_layout', 'module_du_pan',
 ]
 
 #: Numéro de version du schéma v2 publié (CAL232) — celui que ``exporter_
@@ -347,7 +347,7 @@ def _avec_recu(debut, instance, suite):
     return '%s%s %s' % (debut, ' %s' % recu if recu is not None else '', suite)
 
 
-def phrase_erreur_schema(erreur):
+def _phrase_erreur_schema(erreur):
     """D-ACAL-228 — une erreur du schéma JSON (``jsonschema``) en français, PAR TYPE d'erreur, l'endroit en mots
     de métier (« toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : … ) ») : jamais le texte anglais
     de la bibliothèque ni un chemin pointé. UNE seule fonction, partagée par l'import de conception et par
@@ -487,7 +487,7 @@ def valider_document(document):
         chemin = '.'.join(str(segment) for segment in erreur.absolute_path)
         chemin = chemin or '<racine>'
         raise ImportLayoutRefuse(
-            f'Document refusé : {phrase_erreur_schema(erreur)}.',
+            f'Document refusé : {_phrase_erreur_schema(erreur)}.',
             champ=chemin) from erreur
     _controles_croises(document)
 

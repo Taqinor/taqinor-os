@@ -378,10 +378,10 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
         l'enveloppe « electrical » tue, les valeurs admises en mots de l'écran, une clé inconnue lisible."""
         from types import SimpleNamespace
 
-        from apps.calepinage.services.io_layout import phrase_erreur_schema
+        from apps.calepinage.services.io_layout import _phrase_erreur_schema
 
         def phrase(validateur, valeur, instance, chemin):
-            return phrase_erreur_schema(SimpleNamespace(
+            return _phrase_erreur_schema(SimpleNamespace(
                 validator=validateur, validator_value=valeur, instance=instance, absolute_path=list(chemin),
                 schema={}))
 
@@ -408,7 +408,7 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
     def test_la_phrase_partagee_traduit_chaque_validateur_sans_texte_de_bibliotheque(self):
         from types import SimpleNamespace
 
-        from apps.calepinage.services.io_layout import phrase_erreur_schema
+        from apps.calepinage.services.io_layout import _phrase_erreur_schema
 
         def erreur(validateur, valeur, instance, chemin=('zones', 0, 'pitchDeg'), schema=None):
             return SimpleNamespace(validator=validateur, validator_value=valeur, instance=instance,
@@ -429,6 +429,6 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
         ]
         for brut, attendu in cas:
             with self.subTest(validateur=brut.validator):
-                phrase = phrase_erreur_schema(brut)
+                phrase = _phrase_erreur_schema(brut)
                 self.assertIn(attendu, phrase)
                 self.assertNotIn('ANGLAIS', phrase)
