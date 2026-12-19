@@ -99,8 +99,10 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
 
   // « pose le mercredi 23 décembre, Équipe Hamza » : date et équipe SERVIES
   // (equipe_pose) ; une donnée absente n'est simplement pas dite.
+  // Sans `equipe_pose` (fiche minimale), la date vient du champ existant
+  // `date_pose_prevue` (« Pose prévue le » du détail).
   const pose = installation.equipe_pose
-  const jourPose = dateLongue(pose?.date_debut)
+  const jourPose = dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue)
   const equipe = pose?.equipe_nom || null
   const complement = jourPose || equipe ? (
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>

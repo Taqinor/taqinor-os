@@ -104,6 +104,13 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(zone.contains(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))).toBe(true)
   })
 
+  it('fiche minimale (sans equipe_pose) : la date de pose vient du champ existant date_pose_prevue', async () => {
+    ouvrir({ servi: { ...detail, equipe_pose: undefined, date_pose_prevue: '2026-12-23' } })
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(dialogue.querySelector('.ch-frise__sous strong')?.textContent).toBe('mercredi 23 décembre'))
+    expect(dialogue.querySelector('.ch-frise__sous').textContent).toMatch(/pose le mercredi 23 décembre$/)
+  })
+
   it('« … » du bandeau : « Annuler ce chantier… » ouvre la même confirmation ; « Ce que voit le client » ouvre l’aperçu', async () => {
     api.getSuiviClient = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_suivi_client')))
     ouvrir()
