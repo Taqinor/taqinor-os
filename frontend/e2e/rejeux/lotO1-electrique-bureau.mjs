@@ -5,7 +5,7 @@
 import { rejeu, dossierFabrique } from './_commun.mjs'
 import { aJuger, ouvrirCal, premierEntier, texteBrut } from './lotO1-aide.mjs'
 
-const ELEC = dossierFabrique('toit_plein_20', { variable: 'CAL_ELEC', defaut: 1969 })
+const ELEC = dossierFabrique('elec_1969', { variable: 'CAL_ELEC', defaut: 1969 })
 
 await rejeu('lotO1-electrique-bureau', { taille: 'bureau' }, async ({ page, preuve, lire, cliquer, cliquerEtAttendre, ouvrir }) => {
   // ACAL1937 — le même nombre de points à régler au rail, à la pastille, à la ligne « Dossier électrique » et au Verdict.
