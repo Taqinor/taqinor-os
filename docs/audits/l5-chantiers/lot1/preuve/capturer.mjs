@@ -25,6 +25,8 @@ const PROFILS = (process.env.PROFILS || 'directeur,commercial,technicien').split
 const ECRANS = {
   Fiche: { url: '/chantiers?id=101', w: 1440, h: 900, attend: (pg) => pg.getByRole('dialog').first().waitFor({ timeout: 15000 }) },
   Chantiers: { url: '/chantiers', w: 1440, h: 900, attend: (pg) => pg.getByText('CHT-202612-0101').first().waitFor({ timeout: 15000 }) },
+  // ACHT1350 — téléphone « Sur le toit » : 390×844, écran tactile.
+  TelIntervention: { url: '/ma-journee/sur-le-toit/31', w: 390, h: 844, tactile: true, attend: (pg) => pg.getByText('Prendre la photo suivante').first().waitFor({ timeout: 15000 }) },
 };
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
@@ -64,6 +66,25 @@ const BASE_CHANTIER = {
   avertissements_cloture: null, divergence_devis: null, calepinage: null,
 };
 
+// ACHT1350 — champs de l'intervention 31 (sérialiseur existant) et réponses de ses routes existantes.
+const INTERVENTION_31 = {
+  installation: 12, installation_reference: 'CHT-202612-0012', client_nom: 'Usine Atlas Plast', type_intervention_display: 'Pose',
+  statut: 'en_cours', arrivee_site_le: '2026-12-18T08:12:00', arrivee_gps_lat: 33.6861, arrivee_gps_lng: -7.3833,
+};
+const SAFETY_31 = {
+  signe: true, signe_par_nom: 'Hamza Idrissi', signe_le: '2026-12-18T08:20:00+01:00',
+  items: [['harnais', 'Harnais'], ['ligne_vie', 'Ligne de vie'], ['balisage', 'Balisage']].map(([cle, libelle]) => ({ cle, libelle, coche: true })),
+};
+const VIGNETTE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#6b7280"/></svg>')}`;
+const PHOTOS_31 = {
+  groupes: {
+    pendant: [['fixations', 'Fixations'], ['etancheite', 'Étanchéité'], ['cablage', 'Câblage'], ['coffret', 'Coffret ouvert'], ['onduleur', 'Onduleur'], ['etiquettes', 'Étiquettes'], ['reperage', 'Repérage']]
+      .map(([cle, libelle], i) => ({ cle, libelle, obligatoire: i < 6, photos: i < 5 ? [{ id: i + 1, url: VIGNETTE, filename: `${cle}.jpg` }] : [] })),
+  },
+  autres: [],
+};
+const CHECKLIST_12 = { completion: 100, items: Array.from({ length: 11 }, (_, i) => ({ cle: `c${i}`, libelle: `Point ${i + 1}`, fait: true })) };
+
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const page = (results) => ({ count: results.length, next: null, previous: null, results });
 
@@ -92,6 +113,15 @@ function routeur(profil, vides) {
     }
     if (/^\/installations\/chantiers\/101\/?$/.test(p)) return [200, { ...BASE_CHANTIER, ...contrat('chantier_pret_a_poser', P.detail) }];
     if (/^\/installations\/chantiers\/?$/.test(p)) return [200, page([BASE_CHANTIER])];
+    // ACHT1350 — arrêt du jour (contrat ma_tournee_journee + champs de l'intervention existante) et ses gestes.
+    if (/^\/installations\/interventions\/ma-tournee\/?$/.test(p)) {
+      const t = contrat('ma_tournee_journee');
+      return [200, { ...t, stops: t.stops.map((s, i) => (i ? s : { ...s, ...INTERVENTION_31 })) }];
+    }
+    if (/^\/installations\/gps-consentements\/mon-consentement\/?$/.test(p)) return [200, { statut: 'actif' }];
+    if (/^\/installations\/interventions\/31\/safety\/?$/.test(p)) return [200, SAFETY_31];
+    if (/^\/installations\/interventions\/31\/photos\/?$/.test(p)) return [200, PHOTOS_31];
+    if (/^\/installations\/chantiers\/12\/checklist\/?$/.test(p)) return [200, CHECKLIST_12];
     if (/assignable|users|techniciens/.test(p)) return [200, [{ id: 11, nom: 'Hamza Idrissi', username: 'hamza.idrissi', full_name: 'Hamza Idrissi' }]];
     if (/\/notifications\/.*(count|non-lues|unread)/.test(p)) return [200, { count: 0, unread: 0, non_lues: 0 }];
     vides.add(`GET ${p}`);
@@ -106,7 +136,7 @@ let echecs = 0;
 for (const profil of PROFILS) {
   if (!PROFIL[profil]) { console.error(`Profil inconnu : ${profil}`); echecs++; continue; }
   const suffixe = profil === 'directeur' ? '' : `-${profil}`;
-  const ctx = await browser.newContext({ viewport: { width: ecran.w, height: ecran.h }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: ecran.w, height: ecran.h }, deviceScaleFactor: 1, ...(ecran.tactile ? { hasTouch: true, isMobile: true, timezoneId: 'Africa/Casablanca' } : {}) });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1');
