@@ -5,11 +5,10 @@ import {
 } from './lecturePretAEnvoyer'
 import { useRefusPublie } from '../production/refusPublie'
 import { BoutonRelireCompte } from './GroupesPretAEnvoyer'
-import { ETAPE_DU_CODE } from './PretAEnvoyer.helpers'
 
-/* ACAL2097 — les étapes qui PEUVENT porter un compte (celles d'un contrôle de « Prêt à envoyer ? ») : pendant la PREMIÈRE
-   lecture, ce sont elles qui disent « lecture… » (la tuile sans contrôle reste muette). */
-const ETAPES_COMPTEES = new Set(Object.values(ETAPE_DU_CODE))
+/* ACAL2097 — pendant la PREMIÈRE lecture, TOUTES les tuiles du rail (Documents comprise) disent « lecture… » : une tuile
+   muette pendant l'attente laissait croire qu'elle était finie. */
+const ETAPES_COMPTEES = new Set(ETAPES.map((e) => e.cle))
 
 /* ============================================================================
    ACAL393 — LES CINQ BOUTONS D'ÉTAPE DU PARCOURS GUIDÉ.

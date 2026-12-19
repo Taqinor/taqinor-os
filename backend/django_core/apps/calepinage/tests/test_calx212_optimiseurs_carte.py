@@ -189,7 +189,7 @@ class FicheMuetteTest(SimpleTestCase):
         self.assertIsNone(bloc['ratio'])
         self.assertIsNone(bloc['quantite'])
         self.assertEqual(bloc['affectation'], [])
-        self.assertIn('opt_modules_par_optimiseur', bloc['motif'])
+        self.assertIn('nombre de modules par optimiseur', bloc['motif'])
         self.assertIn('Optimiseur d essai', bloc['motif'])
 
     def test_aucun_un_pour_un_n_est_suppose(self):

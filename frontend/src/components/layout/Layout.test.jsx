@@ -207,4 +207,22 @@ describe('ACAL1276 — menu latéral replié par défaut sur tablette portrait',
       unmount()
     }
   })
+
+  it('bornes du palier : 769 et 900 px repliés ; 768 px (mobile) et 901 px ouverts', () => {
+    const etats = {}
+    for (const w of [768, 769, 900, 901]) {
+      poser(w)
+      const { container, unmount } = renderLayout()
+      etats[w] = container.querySelector('.sidebar').getAttribute('data-collapsed')
+      unmount()
+    }
+    expect(etats).toEqual({ 768: 'false', 769: 'true', 900: 'true', 901: 'false' })
+  })
+
+  it('1440 px, « 1 » mémorisé : le choix replié de l’utilisateur est respecté', () => {
+    poser(1440)
+    window.localStorage.setItem('taqinor.sidebar.collapsed', '1')
+    const { container } = renderLayout()
+    expect(container.querySelector('.sidebar')).toHaveAttribute('data-collapsed', 'true')
+  })
 })

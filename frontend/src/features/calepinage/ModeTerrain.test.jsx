@@ -293,6 +293,74 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     expect(espions.pose).not.toHaveBeenCalled()
   })
 
+  // Suite d'ACAL2073 (rejeu, calepinages 2095 et 2065) — saisir 18 × 9 sous un champ TRACÉ faisait passer la pose de 13 à
+  // 9 modules, enregistrée, sous la phrase « Largeur et profondeur ne s'appliquent pas à un contour tracé ». Ces deux champs
+  // ne changent rien quand un contour est tracé : désactivés et ignorés ; le plan relu reste, s'enregistre identique.
+  it('champ tracé : largeur 18 × profondeur 9 ne changent rien, la pose reste de 13 modules, enregistrée identique (ACAL2073)', async () => {
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    const tables = REPONSE_POSE.plans[0].tables
+    espions.layout.mockResolvedValue(documentAvec([{ ...TRACE_400, engine: { modules: 13, tables } }]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-modules')).toHaveTextContent('13'))
+    const largeur = screen.getByTestId('cal-terrain-largeurM')
+    const profondeur = screen.getByTestId('cal-terrain-profondeurM')
+    expect(largeur).toBeDisabled()
+    expect(profondeur).toBeDisabled()
+    fireEvent.change(largeur, { target: { value: '18' } })
+    fireEvent.change(profondeur, { target: { value: '9' } })
+    expect(screen.getByTestId('cal-terrain-modules')).toHaveTextContent('13')
+    expect(screen.queryByText(/recalculez le plan/)).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    const [ecrite] = espions.enregistrerSectionLayout.mock.calls[0][1].valeur
+    expect(ecrite.engine.modules).toBe(13)
+    expect(ecrite.contourM).toEqual(TRACE.contourM)
+    expect(ecrite.areaM2).toBe(400)
+    expect(espions.pose).not.toHaveBeenCalled()
+  })
+
+  // ACAL2073 (D-ACAL-292) — un contour tracé ILLISIBLE (moins de trois sommets, côtés qui se croisent, aire nulle) est
+  // refusé en mots qui nomment le contour ; largeur × profondeur saisis, il ne retombe JAMAIS sur ce rectangle : aucune
+  // demande au moteur, et « Enregistrer » n'écrit rien.
+  it.each([
+    ['moins de trois sommets', { vertices: TRACE.vertices.slice(0, 2), contourM: [[0, 0], [20, 0]] },
+      'Le contour tracé de ce champ a moins de trois sommets lisibles'],
+    ['côtés qui se croisent', { vertices: TRACE.vertices.slice(0, 4), contourM: [[0, 0], [20, 0], [0, 10], [20, 10]] },
+      'Les côtés du contour tracé de ce champ se croisent'],
+    ['aire nulle', { vertices: TRACE.vertices.slice(0, 3), contourM: [[0, 0], [10, 0], [20, 0]] },
+      'Le contour tracé de ce champ n’a aucune surface'],
+  ])('contour tracé illisible (%s) : refus dit en clair, ni rectangle ni demande au moteur, rien d’enregistré (ACAL2073)', async (_cas, contour, phrase) => {
+    espions.layout.mockResolvedValue(documentAvec([{ ...TRACE_400, ...contour }]))
+    monter()
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-relief-lire')).not.toBeDisabled())
+    saisirSol()
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    const message = await screen.findByTestId('cal-terrain-message')
+    expect(message.textContent.startsWith(phrase)).toBe(true)
+    expect(message).toHaveTextContent('rien n’est envoyé au moteur')
+    expect(message.textContent).not.toMatch(/contourM|vertices|Error/)
+    expect(espions.pose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    expect(espions.enregistrerSectionLayout).not.toHaveBeenCalled()
+  })
+
+  it('contour tracé lisible, concave ou stocké en anneau fermé : jamais refusé, le moteur pose dans ce contour (ACAL2073)', async () => {
+    const enL = [[0, 0], [30, 0], [30, 10], [10, 10], [10, 25], [0, 25]]
+    for (const contourM of [enL, [...enL, [0, 0]]]) {
+      cleanup()
+      espions.pose.mockClear()
+      espions.layout.mockResolvedValue(documentAvec([{ ...TRACE_400, vertices: TRACE.vertices.slice(0, 4), contourM }]))
+      monter()
+      await screen.findByTestId('cal-terrain-contour-trace')
+      saisirSol()
+      fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+      await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+      expect(espions.pose.mock.calls[0][0].demande.contour).toEqual(contourM)
+      expect(screen.queryByTestId('cal-terrain-message')?.textContent ?? '').not.toMatch(/contour tracé/)
+    }
+  })
+
   // J1 (critique lot 25) — un contour tracé est en repère est/nord, et le moteur pose ses rangées le long de x
   // (`SurfacePolygone`). Le contour part donc TOURNÉ selon l'azimut saisi (`versRepereRangees`, la rotation du
   // constructeur) ; plein sud = l'identité, au bit près. Le contour ENREGISTRÉ reste l'original, au bit près.

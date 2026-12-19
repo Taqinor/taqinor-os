@@ -187,7 +187,7 @@ export default function OngletCoupeRangees({ calepinageId: idPropose } = {}) {
         d’ombre — toutes valeurs lues de la géométrie déjà posée, aucune recalculée.
       </p>
 
-      {erreur && <p className="mt-2 text-sm text-red-300" role="alert">{erreur}</p>}
+      {erreur && <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert">{erreur}</p>}
 
       {!erreur && !zone && (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="cal-coupe-vide">

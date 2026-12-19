@@ -931,8 +931,8 @@ describe('ACAL1621 — composition de l’image de la carte de chaleur', () => {
 
 // ACAL729 — l'info-bulle d'un module : accès annuel et chaîne en tête, jamais une valeur inventée.
 describe('ACAL729 — tête d’info-bulle d’un module', () => {
-  it('accès 0,82 + chaîne 2 ⇒ « Accès solaire 82 % (année entière) · chaîne 2 · »', () => {
-    expect(teteInfoBulleModule(0.82, 'chaîne 2')).toBe('Accès solaire 82 % (année entière) · chaîne 2 · ');
+  it('accès 0,82 + chaîne 2 ⇒ « chaîne 2 · Accès solaire 82 % (année entière) · »', () => {
+    expect(teteInfoBulleModule(0.82, 'chaîne 2')).toBe('chaîne 2 · Accès solaire 82 % (année entière) · ');
   });
   it('sans table servie : pas de chaîne ; sans accès calculé : aucune valeur', () => {
     expect(teteInfoBulleModule(0.82, null)).toBe('Accès solaire 82 % (année entière) · ');

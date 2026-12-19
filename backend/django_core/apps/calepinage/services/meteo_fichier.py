@@ -123,11 +123,31 @@ OCTETS_MAX = LIGNES_MAX * 160
 #: (``services/export_csv.py``) ; la virgule est celui des exports anglo-saxons.
 SEPARATEURS = (';', ',')
 
+#: D-ACAL-228 — ce que porte chaque colonne de rayonnement, dit AVANT son nom exact (celui à écrire dans le fichier).
+_COLONNES_EN_MOTS = {
+    'dni_w_m2': 'le rayonnement direct normal', 'dhi_w_m2': 'le rayonnement diffus horizontal',
+    'ghi_w_m2': 'le rayonnement global horizontal',
+}
+
+
+def _colonne_en_mots(colonne):
+    """``'dni_w_m2'`` → « le rayonnement direct normal (colonne « dni_w_m2 ») » ; une autre colonne → « la colonne
+    « x » ». Le nom exact reste entre « » : c'est ce que l'on écrit dans le fichier."""
+    mot = _COLONNES_EN_MOTS.get(colonne)
+    return '%s (colonne « %s »)' % (mot, colonne) if mot else 'la colonne « %s »' % colonne
+
+
+def colonne_en_mots_maj(colonne):
+    phrase = _colonne_en_mots(colonne)
+    return phrase[0].upper() + phrase[1:]
+
+
 MOTIF_HORIZONTAL_SEUL = (
     "Cette colonne (« {colonne} ») porte une irradiance HORIZONTALE sous un nom "
     "que le dépôt ne lit pas : la chaîne de pertes a besoin de l'irradiance sur "
     "le PLAN des modules (colonne « {attendue} ») ou, à l'horizontale, de la "
-    'colonne « ghi_w_m2 » (avec dni_w_m2 et dhi_w_m2, ou seule : ses composantes '
+    'colonne « ghi_w_m2 » (avec le rayonnement direct normal, colonne « dni_w_m2 », et le rayonnement diffus '
+    'horizontal, colonne « dhi_w_m2 », ou seule : ses composantes '
     "sont alors déduites par le modèle saisi). Aucune irradiance de plan n'est "
     'supposée.'
 )
@@ -244,17 +264,17 @@ def _cellule_numerique(valeur, *, colonne, ligne, obligatoire=False):
     if not texte:
         if obligatoire:
             raise MeteoFichierRefuse(
-                'La colonne « {0} » est vide à la ligne {1} : une heure sans '
+                '{0} est vide à la ligne {1} : une heure sans '
                 'irradiance laisserait un trou dans la série. Complétez la '
-                'ligne ou retirez-la.'.format(colonne, ligne),
+                'ligne ou retirez-la.'.format(colonne_en_mots_maj(colonne), ligne),
                 champ=colonne, ligne=ligne)
         return None
     try:
         return float(texte.replace(',', '.'))
     except ValueError:
         raise MeteoFichierRefuse(
-            'La colonne « {0} » de la ligne {1} n\'est pas un nombre (lu : '
-            '« {2} »).'.format(colonne, ligne, texte),
+            '{0}, à la ligne {1}, n\'est pas un nombre (lu : '
+            '« {2} »).'.format(colonne_en_mots_maj(colonne), ligne, texte),
             champ=colonne, ligne=ligne)
 
 

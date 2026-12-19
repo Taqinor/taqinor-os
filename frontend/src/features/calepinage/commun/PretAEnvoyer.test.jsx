@@ -421,14 +421,13 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
       expect(tuile).not.toHaveTextContent(/\d/)
     }
     // La cinquième tuile (Documents) n'avait aucun compte et n'est pas ouverte : pas de mot de lecture.
-    expect(screen.getByTestId('cal-etape-documents').querySelector('[data-lecture]')).toBeNull()
     // La lecture se termine : l'état de lecture (partagé par module) ne déborde pas sur le test suivant.
     await act(async () => { servirParcours(parcoursServi) })
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('lecture en cours'))
   })
 
   /* ACAL2097 (rejeu 11) — PREMIÈRE ouverture, la liste tarde (15 s) : le rail n'était que `aria-busy`, aucun mot visible. */
-  it('ACAL2097 — première lecture : les QUATRE tuiles à compte disent « lecture… » jusqu’à la réponse', async () => {
+  it('ACAL2097 — première lecture : les CINQ tuiles (Documents comprise) disent « lecture… » jusqu’à la réponse', async () => {
     const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
     let servir
     calepinageApi.calepinages.pretAEnvoyer.mockImplementation(() => new Promise((r) => { servir = r }))
@@ -436,13 +435,12 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     render(<MemoryRouter><RailEtapes calepinageId={2097} etapeActive="toit" parcours={parcours} onChoisir={() => {}}
       avance={false} onAvance={() => {}} /></MemoryRouter>)
     await waitFor(() => expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalled())
-    for (const cle of ['toit', 'panneaux', 'electrique', 'resultats']) {
+    for (const cle of ['toit', 'panneaux', 'electrique', 'resultats', 'documents']) {
       const mot = screen.getByTestId(`cal-etape-${cle}`).querySelector('[data-lecture="en_cours"]')
       expect(mot, `tuile ${cle}`).not.toBeNull()
       expect(mot).toHaveTextContent(/^lecture…$/)
       expect(mot).toHaveAttribute('title', 'lecture en cours…')
     }
-    expect(screen.getByTestId('cal-etape-documents').querySelector('[data-lecture]')).toBeNull()
     await act(async () => { servir(servi([])) })
     await waitFor(() => expect(screen.getByTestId('cal-rail-etapes').querySelector('[data-lecture]')).toBeNull())
   })
@@ -757,6 +755,25 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     await userEvent.click(await screen.findByTestId('cal-pret-regler-un_seul_chiffre'))
     expect(screen.getByTestId('ou')).toHaveTextContent(/^\/calepinage\/reglages$/)
   })
+
+  it('ACAL1709 — « Un seul chiffre » d’un devis récent à règles anciennes : le bouton dit « Resynchroniser le devis » et mène aux Documents', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...aRegler('un_seul_chiffre', { etape: 'documents', onglet: 'documents', champ: '' }),
+      libelle: 'Un seul chiffre de production', geste: 'Resynchroniser le devis',
+    }]))
+    render(
+      <MemoryRouter initialEntries={['/calepinage/205']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={205} groupes /><Ou /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const bouton = await screen.findByTestId('cal-pret-regler-un_seul_chiffre')
+    expect(bouton).toHaveTextContent('Resynchroniser le devis')
+    expect(bouton).not.toHaveTextContent(/Régler dans/)
+    await userEvent.click(bouton)
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/205?onglet=documents')
+  })
 })
 
 /* T4-U4-014 — un calepinage SANS lead (créé depuis un client) : le « ? » de « Facture ou taille souhaitée renseignée »
@@ -1007,7 +1024,8 @@ describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL
     const pastille = li.querySelector('svg.cdoc-ico[data-etat="a_regler"]')
     expect(pastille).not.toBeNull()
     expect(pastille.querySelector('path').getAttribute('fill')).toContain('--cal-production')
-    expect(li).toHaveTextContent('Régler') // le geste « Resynchroniser le devis » est derrière le « ? » de la ligne
+    // le bouton dit le geste servi (la tâche : « Resynchroniser le devis »), pas « Régler dans … »
+    expect(within(li).getByTestId('cal-pret-regler-un_seul_chiffre')).toHaveTextContent('Resynchroniser le devis')
   })
 
   it('état ok : la pastille verte (coche)', async () => {

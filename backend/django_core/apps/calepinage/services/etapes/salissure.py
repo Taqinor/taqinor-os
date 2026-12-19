@@ -74,8 +74,8 @@ REFERENCE = (
 LIBELLE = 'Salissure'
 
 #: ACAL1968 (D-ACAL-82) — la salissure encore posée par le profil de départ.
-MENTION_SUPPOSEE = ('supposé — valeur de départ du réglage « %s », remplacée dès '
-                    "qu'une salissure du site est saisie" % CLE_REGLAGE)
+MENTION_SUPPOSEE = ('supposé — valeur de départ du réglage de salissure, remplacée dès '
+                    "qu'une salissure du site est saisie")
 
 __all__ = ['CLE_REGLAGE', 'COLONNE_IRRADIANCE', 'MODE_MENSUEL',
            'MODE_ANNUEL', 'REFERENCE', 'LIBELLE', 'valeurs_mensuelles',
@@ -105,8 +105,8 @@ def valeurs_mensuelles(saisie, *, champ, poste='la salissure'):
     unique = _pourcentage(saisie)
     if unique is None:
         return None, None, (
-            f'La saisie « {champ} » n\'est ni un pourcentage unique ni une '
-            f'liste de douze valeurs mensuelles (reçu : {saisie!r}).')
+            f"La saisie de {poste} n'est ni un pourcentage unique ni une "
+            'liste de douze valeurs mensuelles.')
     return [unique] * 12, MODE_ANNUEL, ''
 
 
@@ -170,8 +170,8 @@ def _nettoyage_et_inclinaison(contexte):
     texte = ''
     if seuil is not None and pente is not None and pente < seuil:
         pente_fr, seuil_fr = (('%g' % x).replace('.', ',') for x in (pente, seuil))
-        texte = (f"Pan à {pente_fr}° : sous l'inclinaison de {seuil_fr}° à partir de laquelle la pluie "
-                 'lave les panneaux (réglage de la société). La poussière peut y rester.')
+        texte = (f"Pan à {pente_fr}°, sous les {seuil_fr}° à partir desquels la pluie lave les panneaux "
+                 '(réglage de la société) : la poussière peut y rester.')
     return {'nettoyages_par_an': nettoyages.get('valeur'),
             'source_nettoyages': nettoyages.get('source'),
             'avertissement_inclinaison': texte}
@@ -183,9 +183,8 @@ def _douze_valeurs(saisie, *, champ, poste='la salissure'):
     """Douze valeurs exactement, toutes lisibles — ou le motif qui le dit."""
     if len(saisie) != 12:
         return None, None, (
-            f'La saisie mensuelle « {champ} » attend 12 valeurs, une par mois '
-            f'(reçu : {len(saisie)}). Une année incomplète se lirait comme '
-            'une année complète.')
+            f"La saisie mensuelle de {poste} compte {len(saisie)} valeur(s) au lieu de 12 : "
+            'une année incomplète ne se lit pas comme complète.')
     valeurs, manquants, illisibles = [], [], []
     for rang, brut in enumerate(saisie):
         if brut is None or brut == '':
@@ -200,19 +199,19 @@ def _douze_valeurs(saisie, *, champ, poste='la salissure'):
         valeurs.append(nombre)
     if manquants:
         return None, None, (
-            f'La saisie mensuelle de {poste} est incomplète : '
-            f'{_liste(manquants)} sans valeur. Aucun mois n\'est comblé par '
-            'la moyenne des autres.')
+            f'La saisie mensuelle de {poste} est incomplète : {_liste(manquants)} sans '
+            "valeur, aucun mois n'est comblé.")
     if illisibles:
         return None, None, (
-            f'La saisie mensuelle de {poste} porte des valeurs '
-            f'illisibles ou hors bornes : {_liste(illisibles)}. Un '
-            'pourcentage se situe entre 0 et 100.')
+            f'La saisie mensuelle de {poste} a des valeurs illisibles ou hors de 0 à '
+            f'100 % : {_liste(illisibles)}.')
     return valeurs, MODE_MENSUEL, ''
 
 
 def _liste(mois):
-    return ', '.join(f'« {nom} »' for nom in mois)
+    """Les trois premiers mois nommés, puis le nombre des autres : la phrase reste courte."""
+    noms = ', '.join(f'« {nom} »' for nom in mois[:3])
+    return noms + (f' et {len(mois) - 3} autre(s)' if len(mois) > 3 else '')
 
 
 def _pourcentage(valeur):

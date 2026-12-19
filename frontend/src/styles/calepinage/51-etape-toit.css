@@ -42,7 +42,13 @@
 
 /* ── Intitulés de section (ACAL1827, demande croisée de la coque) : 13 px demi-gras en texte 2, 10 px sous l'intitulé ── */
 .cal-coque .cal-etape-toit .cal-section-etape { gap: 10px; }
-.cal-coque .cal-etape-toit .cal-section-etape-tete h2 { font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
+.cal-coque .cal-etape-toit .cal-section-etape-tete h2 {
+  font-family: var(--cal-police-texte);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: normal;
+  color: var(--cal-texte-2);
+}
 .cal-coque .cal-toit-obstacles-compte { font-weight: 500; color: var(--cal-texte-3); }
 
 /* ── Forme : les puces du script en tuiles 3 × 2 (maquette v2 : 56 de haut, rayon 12, pictogramme 26 × 18) ───── */
@@ -108,6 +114,8 @@
 }
 .cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > .rp9-tuile-forme[data-forme='libre'] {
   border-style: dashed;
+  border-color: var(--cal-tuile-libre-filet);
+  background: var(--cal-tuile-libre-fond);
   color: var(--cal-texte-2);
 }
 .cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > .rp9-tuile-forme[aria-disabled='true'] { opacity: 0.55; }
@@ -239,9 +247,10 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--cal-filet);
+  border: 1px solid var(--cal-liste-filet);
   border-radius: var(--cal-rayon-tuile);
   overflow: hidden;
+  background: var(--cal-liste-fond);
 }
 .cal-coque .cal-toit-obstacles:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .cal-coque .cal-toit-obstacles > li {

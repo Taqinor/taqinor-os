@@ -60,6 +60,10 @@ vi.mock('../../api/crmApi', () => ({
   },
 }))
 
+// ACAL2107 — le droit de lister les responsables assignables (route réservée du CRM) : accordé par défaut ici.
+const droits = vi.hoisted(() => ({ assignables: true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => droits.assignables }))
+
 import CalepinageNouveau from './CalepinageNouveau'
 
 // La personne connectée (identifiant 7) : lue du magasin, comme la liste (« Mes calepinages »).
@@ -141,6 +145,16 @@ const attendreChoix = async () => {
 }
 
 describe('CalepinageNouveau (CAL36)', () => {
+  it('ACAL2107 — sans le droit de lister les responsables assignables, la route réservée n\'est pas lue (plus de 403)', async () => {
+    droits.assignables = false
+    try {
+      rendre()
+      await screen.findByRole('tab', { name: 'Lead' })
+      await new Promise((r) => setTimeout(r, 30))
+      expect(mocks.getAssignableUsers).not.toHaveBeenCalled()
+    } finally { droits.assignables = true }
+  })
+
   it('ouvre sur l’onglet Lead, avec les deux onglets disponibles', () => {
     rendre()
     expect(screen.getByRole('tab', { name: 'Lead' })).toHaveAttribute('data-state', 'active')

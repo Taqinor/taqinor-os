@@ -665,8 +665,8 @@ class TestDCiq29ApercuEgalDevisCree(_t120._Base):
         self._option_egale(avec, devis, options.AVEC_BATTERIE)
         self._option_egale(sans, devis, options.SANS_BATTERIE)
         # ACAL1231 — l'investissement « avec » de l'aperçu = ses lignes = le devis.
-        self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
-                               float(self._somme(avec)), places=2)
+        self.assertEqual(Decimal(str(data['option_avec']['cout_vente_ht'])),
+                         options.option_totaux(devis, options.AVEC_BATTERIE)['ht'])
         # Le compteur ne vit plus que dans l'offre réseau.
         self.assertEqual(set(devis.lignes.filter(produit=self.compteur)
                              .values_list('variante', flat=True)), {options.VARIANTE_SANS})
@@ -691,8 +691,8 @@ class TestDCiq29ApercuEgalDevisCree(_t120._Base):
                 self.assertIn(self.compteur.id, {c[0] for c in sans})
                 self._option_egale(avec, devis, options.AVEC_BATTERIE)
                 self._option_egale(sans, devis, options.SANS_BATTERIE)
-                self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
-                                       float(self._somme(avec)), places=2)
+                self.assertEqual(Decimal(str(data['option_avec']['cout_vente_ht'])),
+                                 options.option_totaux(devis, options.AVEC_BATTERIE)['ht'])
 
     def test_acal1231_cle_wifi_du_panier_deye_apercu_egal_devis(self):
         # ACAL1231 — QJR200 ôte du panier « avec » non-Huawei le Smart Meter ET
@@ -712,9 +712,8 @@ class TestDCiq29ApercuEgalDevisCree(_t120._Base):
         self._option_egale(avec, devis, options.AVEC_BATTERIE)
         self.assertNotIn(cle.id, {c[0] for c in avec})
         self.assertNotIn('une clé wifi par onduleur', str(data['option_avec']['composition']))
-        self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
-                               float(options.option_totaux(devis, options.AVEC_BATTERIE)['ht_brut']),
-                               places=2)
+        self.assertEqual(Decimal(str(data['option_avec']['cout_vente_ht'])),
+                         options.option_totaux(devis, options.AVEC_BATTERIE)['ht'])
         # Persistance : le même lead relu ⇒ même investissement « avec ».
         self.assertEqual(self._cas()[0]['option_avec']['cout_vente_ht'],
                          data['option_avec']['cout_vente_ht'])
@@ -741,6 +740,7 @@ class TestDCiq29ApercuEgalDevisCree(_t120._Base):
         # compteur sans marque ou d'une autre marque reste composé, imprimé et
         # facturé : total du devis = somme de l'aperçu, compteur compris.
         from apps.stock.models import Produit
+        from apps.ventes.utils import options
         for marque in ('', 'Deye'):
             with self.subTest(marque=marque):
                 Produit.objects.filter(pk=self.compteur.pk).update(marque=marque)
@@ -751,5 +751,61 @@ class TestDCiq29ApercuEgalDevisCree(_t120._Base):
                 self.assertIn(self.compteur.id,
                               set(devis.lignes.values_list('produit_id', flat=True)))
                 self._option_egale(avec, devis, None)
-                self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
-                                       float(self._somme(avec)), places=2)
+                self.assertEqual(Decimal(str(data['option_avec']['cout_vente_ht'])),
+                                 options.option_totaux(devis, None)['ht'])
+
+    def test_acal1231_investissement_avec_egal_document_rendu_au_centime(self):
+        # ACAL1231 « fini quand » — l'investissement « avec » servi par le
+        # générateur égale, au centime, le montant que le PDF IMPRIME sur la
+        # carte « Avec batterie » (``options_cote.lignes_avec``, HT net après
+        # l'arrondi ARRONDI-100) : une valeur, un chiffre, aucune tolérance.
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.ci.options_cote import lignes_avec
+        data, devis = self._cas()
+        self.assertEqual(devis.etude_params.get('scenario'), 'Les deux (Sans + Avec)')
+        document = build_quote_data(devis)
+        self.assertEqual(document['option_batterie']['totaux'], document['totaux_avec'])
+        totaux = document['totaux_avec']
+        # Le palier de 100 MAD joue bel et bien sur ce panier (sinon le test ne prouve rien).
+        self.assertNotEqual(Decimal(str(totaux['arrondi'])), 0)
+        document['ci_synthese'] = {'argent': {'base': 'ht'}}
+        imprime = dict(lignes_avec(document, 'ci', lambda v: str(v),
+                                   lambda v: '%.2f' % float(v)))
+        texte = next(v for k, v in imprime.items() if 'HT' in str(k))
+        imprime_ht = Decimal(texte.split('&#160;')[0])
+        self.assertEqual(imprime_ht, Decimal(str(totaux['ht_net'])).quantize(Decimal('0.01')))
+        self.assertEqual(Decimal(str(data['option_avec']['cout_vente_ht'])), imprime_ht)
+        # Le compteur n'est ni dans le panier « avec » imprimé ni chiffré.
+        self.assertNotIn(self.compteur.nom, str(document['avec_items']))
+
+    def test_acal1231_pdf_imprime_le_meme_montant_qu_avant(self):
+        # Aucun montant du PDF ne change : le HT net « avec » imprimé reste
+        # celui d'``option_totaux`` (lignes du devis, après ARRONDI-100).
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.utils import options
+        _data, devis = self._cas()
+        document = build_quote_data(devis)
+        attendu = options.option_totaux(devis, options.AVEC_BATTERIE)
+        self.assertEqual(Decimal(str(document['totaux_avec']['ht_net'])), attendu['ht'])
+        self.assertEqual(Decimal(str(document['totaux_avec']['ttc'])), attendu['ttc'])
+        self.assertEqual(attendu['ttc'] % 100, 0)
+
+    def test_acal1231_devis_existant_lit_ses_lignes(self):
+        # Nouveaux aperçus seulement : un devis EXISTANT dont l'option « avec »
+        # porte encore un Smart Meter (composé avant D-CIQ-29) n'est pas
+        # recomposé ; sa ligne reste, et document comme total lisent ses
+        # lignes après QJR200 — ni l'un ni l'autre ne bouge.
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.utils import options
+        _data, devis = self._cas()
+        avant = options.option_totaux(devis, options.AVEC_BATTERIE)
+        LigneDevis.objects.create(
+            devis=devis, produit=self.compteur, designation=self.compteur.nom,
+            quantite=1, prix_unitaire=Decimal('3000'), variante=options.VARIANTE_AVEC,
+            type_ligne='produit', ordre=999)
+        self.assertTrue(devis.lignes.filter(produit=self.compteur,
+                                            variante=options.VARIANTE_AVEC).exists())
+        self.assertEqual(options.option_totaux(devis, options.AVEC_BATTERIE), avant)
+        self.assertEqual(Decimal(str(build_quote_data(devis)['totaux_avec']['ht_brut'])),
+                         avant['ht_brut'])

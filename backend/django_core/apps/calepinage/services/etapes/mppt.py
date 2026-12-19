@@ -71,34 +71,27 @@ REFERENCE_PVSOL = (
     '(https://help.valentin-software.com/pvsol/en/calculation/inverters/)')
 
 MOTIF_SANS_TEMPERATURE = (
-    "La série ne porte pas de température de cellule heure par heure : sans "
-    "elle, la tension de la chaîne ne se calcule pour aucune heure et "
-    "l'étape est omise. Elle est écrite par l'étape « thermique » "
-    "quand celle-ci s'applique.")
+    "La température de cellule horaire manque, l'étape thermique la donne quand elle s'applique : la "
+    "tension de chaîne n'est pas calculée.")
 
 MOTIF_SANS_COEFFICIENT = (
-    "La fiche du module ne publie pas son coefficient de température de "
-    "puissance : la tension des chaînes par forte chaleur n'est pas "
-    "calculable. Complétez la fiche du module.")
+    "La fiche du module n'a pas son coefficient de température de puissance : la tension par forte "
+    "chaleur n'est pas calculée.")
 
 MOTIF_SANS_TENSION_STC = (
-    "La tension de la chaîne au STC n'est pas connue : il y faut le Vmp de "
-    "la fiche module et le nombre de modules par chaîne (bloc « "
-    "electrique.chainage »). Étape omise.")
+    'La tension de la chaîne au STC est inconnue (Vmp de la fiche module ou nombre de modules par '
+    'chaîne manquant) : étape omise.')
 
 MOTIF_SANS_FENETRE = (
-    "La fiche de l'onduleur ne publie aucune borne de fenêtre MPPT : il n'y "
-    "a rien à vérifier, et l'étape est omise plutôt que de supposer une "
-    "plage.")
+    "La fiche de l'onduleur n'a aucune borne de fenêtre MPPT : rien à vérifier, l'étape est omise "
+    'sans plage supposée.')
 
 MOTIF_SERIE_ILLISIBLE = (
-    "Aucune colonne d'énergie lisible sur la série : les heures hors plage "
-    "n'ont pas d'énergie à retirer. Étape omise.")
+    "La série n'a aucune colonne d'énergie lisible : les heures hors plage n'ont rien à retirer, l'étape est omise.")
 
 MOTIF_AUCUNE_HEURE = (
-    "Aucune heure de production ne porte à la fois une énergie et une "
-    "température de cellule : il n'y a aucune heure à examiner, et l'étape "
-    "est omise plutôt que de publier 0 % sur un échantillon vide.")
+    "Aucune heure n'a à la fois une énergie et une température de cellule : l'étape est omise, aucun "
+    "0 % n'est publié sur un échantillon vide.")
 
 __all__ = ['appliquer', 'LIBELLE', 'COLONNE_TEMPERATURE',
            'CHAMP_COEFFICIENT']

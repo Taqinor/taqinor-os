@@ -288,7 +288,7 @@ class RegleDuFroidDesChainesTest(SimpleTestCase):
         site = temperatures_site(pin={'lat': 33.57, 'lng': -7.59}, fournisseur=lambda lat, lon: {
             'temperature_min_c': 4.18, 'temperature_max_c': 38.0})
         self.assertEqual((site.froid_c, site.source), (4.18, 'tmy'))
-        self.assertIn("minimum de l'année type du lieu (règle D-ACAL-80)", site.detail)
+        self.assertIn("minimum de l'année type du lieu", site.detail)
 
 
 class UneSeuleRegleDeFroidPourLeDevisEtLeCalepinage(SimpleTestCase):
@@ -321,7 +321,7 @@ class UneSeuleRegleDeFroidPourLeDevisEtLeCalepinage(SimpleTestCase):
         self.assertEqual(devis, calepinage)
         # Mutant « le devis garde −5 °C » : une chaîne plus courte.
         self.assertGreater(devis, longueur_max_appareil(module, onduleur))
-        self.assertIn('D-ACAL-80', site.detail)
+        self.assertIn("minimum de l'année type du lieu", site.detail)
         self.assertEqual(froid.source, 'tmy')
 
     def test_sans_epingle_ni_annee_type_moins_cinq_dit(self):

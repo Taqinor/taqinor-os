@@ -32,18 +32,29 @@ _EPSILON = 1e-9
 #: Le calendrier : un jour = 24 heures.
 HEURES_PAR_JOUR = 24
 
-MOTIF_SANS_COUPURES = ('Aucune coupure déclarée : saisissez « batterie.'
-                       'coupures » (nombre par an, durée, heure de début).')
-MOTIF_HORS_BACKUP = ("Les coupures se rejouent avec la stratégie « backup » : "
-                     "« %s » n'a pas de réserve réservée aux coupures.")
+MOTIF_SANS_COUPURES = ('Aucune coupure déclarée : saisissez les coupures de '
+                       'la batterie (nombre par an, durée, heure de début).')
+MOTIF_HORS_BACKUP = ("Les coupures se rejouent avec la stratégie « Secours "
+                     "(backup) » : « %s » n'a pas de réserve réservée aux "
+                     "coupures.")
+#: Le nom de chaque stratégie tel qu'on le lit à l'écran.
+NOMS_STRATEGIES = {
+    'autoconso': 'Autoconsommation',
+    'peak_shaving': 'Effacement de pointe',
+    'backup': 'Secours (backup)',
+    'decalage': 'Décalage horaire',
+    'plafond_injection': "Plafond d'injection",
+    'heures_tarif': 'Heures du tarif',
+}
 MOTIF_NON_HORAIRE = ('Série non horaire : les coupures se rejouent heure par '
                      'heure, la série en a un autre pas : elles ne sont donc pas '
                      'rejouées.')
 MOTIF_DUREE_TROP_LONGUE = ('La durée de coupure déclarée (%s h) ne tient dans '
                            'aucun jour de la série. Champ à corriger : '
-                           '« batterie.coupures.duree_h ».')
-MOTIF_SANS_APPAREILS = ('Aucun appareil secouru déclaré (stratégie « backup » '
-                        'avec « batterie.appareils ») : aucune durée tenue.')
+                           'la durée des coupures de la batterie.')
+MOTIF_SANS_APPAREILS = ('Aucun appareil secouru déclaré (stratégie « Secours '
+                        '(backup) » avec la liste des appareils secourus de la '
+                        'batterie) : aucune durée tenue.')
 MENTION = ('Attendu par an : %s coupures × la moyenne de %s jours testés. La '
            'date des coupures est inconnue : chacune est rejouée sur tous les '
            "jours de la série, depuis l'état de charge du dispatch à l'heure "
@@ -89,7 +100,7 @@ def rejouer_coupures(flux, *, coupures, strategie, parametres, etat_initial,
     if not isinstance(coupures, dict):
         return None, MOTIF_SANS_COUPURES
     if strategie != 'backup':
-        return None, MOTIF_HORS_BACKUP % strategie
+        return None, MOTIF_HORS_BACKUP % NOMS_STRATEGIES.get(strategie, strategie)
     if abs(pas_heures - 1.0) > _EPSILON:
         return None, MOTIF_NON_HORAIRE
     lus = [nombre(coupures.get(cle)) for cle in

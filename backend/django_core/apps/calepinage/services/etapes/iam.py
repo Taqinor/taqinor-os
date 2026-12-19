@@ -110,10 +110,8 @@ REFERENCE = (
 #: Le motif publié quand la série ne dit pas à quelle base de temps ses
 #: heures se rapportent.
 MOTIF_SANS_BASE_DE_TEMPS = (
-    "La base de temps de la série n'est pas déclarée : PVGIS rend ses heures "
-    "en heure locale standard (« localtime=1 ») et le décalage du site n'est "
-    "pas posé. Sans lui, l'angle d'incidence serait calculé à la mauvaise "
-    'heure.')
+    "La base de temps de la série n'est pas déclarée : sans décalage horaire, l'angle d'incidence "
+    'serait calculé à la mauvaise heure.')
 
 __all__ = ['POSTE', 'INDICE_VERRE', 'INDICE_VERRE_ANTIREFLET',
            'CLES_ANTIREFLET', 'MODELES', 'ANGLE_DERRIERE_LE_PLAN_DEG',
@@ -306,16 +304,16 @@ def _plan(contexte):
             if str(candidat.get('cle')) == plan:
                 return candidat, None
         return None, (
-            f'Le contexte désigne le pan « {plan} », que « plans » ne porte '
-            "pas : l'angle d'incidence ne peut pas être calculé.", 'plan')
+            f"Le pan « {plan} » demandé n'existe pas dans le projet : "
+            "l'angle d'incidence ne peut pas être calculé.", 'plan')
     if len(plans) == 1:
         return plans[0], None
     if not plans:
-        return None, ("Le contexte ne porte aucun pan : sans inclinaison ni "
-                      "azimut, l'angle d'incidence n'existe pas.", 'plans')
+        return None, ("Le projet ne décrit aucun pan : sans inclinaison ni azimut, "
+                      "l'angle d'incidence n'existe pas.", 'plans')
     return None, (
-        f'Le contexte porte {len(plans)} pans sans dire lequel cette série '
-        "décrit : l'étape ne choisit pas à la place du document.", 'plan')
+        f"Le projet compte {len(plans)} pans sans préciser lequel décrit la série : "
+        "l'angle d'incidence n'est pas calculé.", 'plan')
 
 
 def _modele(contexte):
@@ -331,19 +329,15 @@ def _modele(contexte):
         valeur = _nombre((coefficient or {}).get('valeur'))
         if valeur is None:
             return dict(fresnel, modele_demande='ashrae', repli=(
-                "Le modèle ASHRAE est demandé mais son coefficient « b0 » "
-                "n'est pas saisi avec sa provenance (réglage "
-                '« b0_iam ») : le modèle physique de Fresnel s’applique, '
-                'aucun b0 par défaut n’est inventé.'))
+                "Le modèle ASHRAE demandé n'a pas de coefficient b0 saisi : le modèle de Fresnel "
+                "s'applique, sans b0 par défaut."))
         return {'modele': 'ashrae', 'b0': valeur,
                 'source': coefficient.get('source')}
 
     if demande == 'martin_ruiz':
         return dict(fresnel, modele_demande='martin_ruiz', repli=(
-            'Le modèle Martin-Ruiz est demandé, mais son coefficient '
-            '« a_r » ne figure pas au registre des réglages de simulation '
-            '(CALX145) : il ne peut donc pas être saisi avec sa provenance, '
-            'et le modèle physique de Fresnel s’applique.'))
+            "Le modèle Martin-Ruiz demandé n'a pas de coefficient saisi avec sa provenance : le "
+            "modèle de Fresnel s'applique."))
 
     return dict(fresnel, modele_demande=demande, repli=(
         f'Le modèle d’incidence « {demande} » n’est pas connu de cette '

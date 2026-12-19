@@ -203,8 +203,8 @@ def liaison_du_pan(zone, chemin, saisie_du_pan, descente, vers_onduleur):
     """
     depart = _depart_dans_le_pan(zone, chemin)
     if depart is None:
-        return (None, "le départ du tracé « %s » ne se place pas dans le pan (point ou "
-                      "« geometry.origin » absent) : la course depuis le module le plus "
+        return (None, "le départ du tracé « %s » ne se place pas dans le pan (point de départ "
+                      "absent du tracé) : la course depuis le module le plus "
                       "éloigné n'est pas mesurable" % chemin.reperes[0])
     course = course_de_chaine(None, (zone.get('geometry') or {}).get('panels'),
                               saisie_du_pan.get('motif_parcours'), point_collecte=depart)

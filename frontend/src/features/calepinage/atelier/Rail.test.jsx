@@ -1,6 +1,6 @@
 import { lazy, useEffect, useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
+  useCanListAssignableUsers: () => true,
 }))
 
 import AtelierPanneaux from '../AtelierPanneaux'
@@ -57,7 +58,7 @@ import { BoutonCalculer } from '../production/PanneauProduction'
 import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } from './coque/primitives'
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles } from './parcoursGuide'
+import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles, vueParcours } from './parcoursGuide'
 import { ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module. Sa première transformation sous vitest dure plus que le
@@ -630,6 +631,15 @@ describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
     await waitFor(() => expect(document.getElementById('champ-norme')).toHaveFocus())
   })
 
+  it('R48-3 — le champ visé porte la marque de l’anneau de focus, et la perd quand le focus s’en va', async () => {
+    rendreAvecChamp('champ-norme')
+    const champ = document.getElementById('champ-norme')
+    await waitFor(() => expect(champ).toHaveFocus())
+    expect(champ).toHaveAttribute('data-champ-vise')
+    act(() => champ.blur())
+    expect(champ).not.toHaveAttribute('data-champ-vise')
+  })
+
   it('ACAL2132 — une case qui n’existe qu’après plus d’une seconde (section différée puis lue) reçoit quand même le focus', async () => {
     const champ = 'acal154-champ-justification_continuite'
     function CaseTardive() {
@@ -647,6 +657,27 @@ describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
     await waitFor(() => expect(document.getElementById(champ)).toHaveFocus(), { timeout: 6000 })
   }, 20_000)
 
+  // ACAL2141 — « Régler » (refus de la terre) ouvre « Décisions » ; la case n'existe qu'après la lecture `entree-electrique/`.
+  // Elle a le focus DÈS son montage, horloge arrêtée ; l'en-tête « Décisions » ne l'a pas pris pendant la lecture.
+  it('ACAL2141 — la case visée par « Régler » a le focus à son montage, sans tic d’horloge ; l’en-tête ne l’a pas pris avant', async () => {
+    const champ = 'acal154-champ-justification_continuite'
+    const livraisons = [] // toutes les lectures en attente (l'étape lit aussi `entree-electrique/`)
+    mocks.entreeElectrique.mockImplementation(() => new Promise((r) => { livraisons.push(r) }))
+    try {
+      rendreRail(`?${PARAM_ONGLET}=decisions-electriques&champ=${champ}`)
+      const section = await screen.findByTestId('cal-electrique-section-decisions-electriques', {}, { timeout: DELAI_PANNEAU })
+      await within(section).findByTestId('cal-retour-atelier', {}, { timeout: DELAI_PANNEAU }) // « Décisions » monté, en lecture
+      const entete = within(section).getByRole('button', { name: 'Décisions' })
+      expect(entete).not.toHaveFocus()
+      vi.useFakeTimers()
+      await act(async () => { livraisons.forEach((livrer) => livrer({ data: {} })) })
+      expect(document.getElementById(champ)).toHaveFocus()
+    } finally {
+      vi.useRealTimers()
+      mocks.entreeElectrique.mockImplementation(() => Promise.resolve({ data: {} }))
+    }
+  }, 30_000)
+
   it('un `champ` sans élément n’ouvre que le panneau, sans erreur', async () => {
     rendreAvecChamp('introuvable')
     await panneauOuvert()
@@ -663,6 +694,15 @@ describe('T4-X3-007 — un lien profond vers un panneau que l’étape ne montre
     expect(SEIZE.filter((cle) => ongletDansLaFeuille(cle))).toEqual(['fiches', 'pente', 'production', 'pertes'])
     expect(SEIZE.filter((cle) => ongletDansLaFeuille(cle, true))).toEqual([])
     expect(ongletDansLaFeuille(null)).toBe(false)
+  })
+})
+
+describe('ACAL1815 — `?onglet=horizon&mode=expert` ouvre l’onglet Horizon, pas Toit', () => {
+  it('en expert, la vue du rail est l’onglet Horizon (aucun écran guidé ne le remplace)', () => {
+    expect(resoudreOnglet('horizon').cle).toBe('horizon')
+    const vue = vueParcours('horizon', {}, true)
+    expect(vue.ecran).toBeNull()
+    expect(vue.cleVue).toBe('horizon')
   })
 })
 

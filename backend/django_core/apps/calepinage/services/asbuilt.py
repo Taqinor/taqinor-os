@@ -465,8 +465,8 @@ def _valider_saisie(donnees, pans, deja_releves=()):
     unique reste admis) ; ``deja_releves`` porte des identifiants.
     """
     if not isinstance(donnees, dict):
-        raise PoseRefusee("Le corps attendu est la saisie d'un pan : "
-                          "{pan, modules_poses, ecarts_position, releve_le}.",
+        raise PoseRefusee("Le corps attendu est la saisie d'un pan : le pan, les modules "
+                          "posés, les écarts de position et la date du relevé.",
                           'pan')
     pan = str(donnees.get('pan') or '').strip()
     zone_id, libelle = _zone_de_la_saisie(pan, pans)

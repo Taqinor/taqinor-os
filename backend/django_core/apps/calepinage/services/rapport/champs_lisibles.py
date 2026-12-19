@@ -41,6 +41,8 @@ INTITULES_CHEMINS = {
     'serie.points.t_cell_c': 'température de cellule de la série horaire',
     'serie.colonne_energie': "colonne d'énergie de la série horaire",
     'serie_horaire.mois': 'mois couverts par la série horaire',
+    'serie_horaire.gi_w_m2 et serie_horaire.t2m_c': "irradiance et température de la série horaire",
+    'fiche_module.techno_cellule': 'technologie de cellule du module',
     'meteo.heure.decalage_minutes': 'décalage horaire de la série météo',
     'horizon.points': "profil d'horizon du site",
     'site.lat': 'latitude du site',
@@ -57,6 +59,16 @@ INTITULES_CHEMINS = {
     # Champs de fiche technique cités par leur nom de base de données.
     'degradation_annuelle_pct': 'dégradation annuelle du module (%/an)',
     'degradation_annee1_pct': 'dégradation du module la première année (%)',
+    # Les autres champs de fiche que les motifs de la cascade citent en « FicheTechnique.xxx ».
+    'garantie_pct_a_10_ans': 'garantie de production à 10 ans (%)',
+    'garantie_pct_a_25_ans': 'garantie de production à 25 ans (%)',
+    'opt_modules_max_par_chaine': "nombre maximal de modules par chaîne d'optimiseurs",
+    'opt_v_out_nominal_v': "tension de sortie nominale de l'optimiseur (V)",
+    'rendement_par_irradiance': 'rendement du module sous faible éclairement',
+    'techno_cellule': 'technologie de cellule du module',
+    'tolerance_pmax_min_pct': 'tolérance de puissance minimale du module (%)',
+    'tolerance_pmax_max_pct': 'tolérance de puissance maximale du module (%)',
+    'type_fiche': 'type de fiche technique',
     'ond_rendement_euro_pct': "rendement européen de l'onduleur (%)",
     'opt_rendement_pct': "rendement de l'optimiseur (%)",
     'rendement_par_charge': "courbe de rendement de l'onduleur selon la charge",
@@ -215,6 +227,8 @@ def _intitule_champ(chemin):
         libelle = INTITULES_CHEMINS[sans]
     else:
         prefixe, _, cle = sans.partition('.')
+        if prefixe == 'parametres' and '.' in cle:
+            prefixe, _, cle = cle.partition('.')
         if not cle:
             prefixe, cle = '', sans
         libelle = _registre_ou_fiche(prefixe, cle)

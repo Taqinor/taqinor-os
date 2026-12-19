@@ -16,7 +16,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 // ACAL37 — l'atelier ouvert sur un devis monte les panneaux du MODULE (droits lus
 // sur le store) : on fige le droit, comme les autres tests de l'atelier.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNavigation'
@@ -33,6 +33,7 @@ import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import ToitureDesign from './ToitureDesign'
 import { MESSAGE_DEVIS_ERREUR_SERVEUR } from '../../features/calepinage/BoutonDevis' // ACAL2078
+import { publierPoseModifiee } from '../../features/calepinage/atelier/simulationFraiche' // ACAL2112
 
 /* ACAL37 (D-ACAL-1) — `/ventes/devis/:id/design` ouvre le CALEPINAGE lié :
    `POST calepinages/depuis-modele/ {devis_id}` puis le design-context DU
@@ -1547,5 +1548,75 @@ describe('ACAL2078 — erreur de génération en français depuis le bouton du h
     expect(await screen.findByText(MESSAGE_DEVIS_ERREUR_SERVEUR, {}, { timeout: 10_000 })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Internal Server Error|<html/)
     expect(screen.queryByTestId('cal-devis-cree')).toBeNull()
+  }, 60000)
+})
+
+/* ACAL2137 / R47-5 (rejeu 12) — après le 201, « Générer le devis » redevenait cliquable 1 à 1,4 s avant « Devis à jour » :
+   la relecture de l'agrégat ne rendait pas de promesse et la phase tombait au `finally`. Vrai bouton, vraie relecture
+   (`calepinages.get` tenue en suspens) : occupé tant que l'agrégat relu ne porte pas le devis créé. Mutant : retirer
+   `attendreRelecture` ⇒ le bouton du bas redevient libre pendant la relecture ⇒ rouge. */
+describe('ACAL2137 — « Générer le devis » reste occupé jusqu’à la relecture qui porte le devis créé', () => {
+  it('ACAL2137 / R47-5 — 201 reçu, relecture en vol : les deux boutons restent occupés ; agrégat relu avec le devis : libérés', async () => {
+    const lie = reponseContrat('calepinage', 'calepinage_design_context')
+    // Avant le devis, le contexte n'en porte aucun (le haut dit « Générer ») ; après le 201 il le porte (« Resynchroniser »).
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      { ...lie, data: { ...lie.data, calepinage: { ...lie.data.calepinage, devis_lie: null } } })
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null } })
+    const vide = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    calepinageApi.calepinages.get.mockResolvedValue(vide)
+    let rendreRelecture
+    calepinageApi.calepinages.genererDevis.mockImplementation(async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(lie)
+      calepinageApi.calepinages.get.mockImplementation(() => new Promise((ok) => { rendreRelecture = ok }))
+      return { status: 201, data: { devis: 77, reference: 'DEV-77' } }
+    })
+
+    rendreCalepinage(CTX_CAL.calepinage.id, '?onglet=documents')
+    const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
+    await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled(), { timeout: 15_000 })
+    await userEvent.click(haut)
+    await waitFor(() => expect(rendreRelecture).toBeTypeOf('function'), { timeout: 15_000 })
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent(/…$/) // ACAL2078 : l'état en cours du haut tient, même libellé que le bas
+    expect(screen.getByTestId('cal-generer-devis-haut').textContent).toBe(screen.getByTestId('cal-generer-devis').textContent)
+
+    await act(async () => {
+      rendreRelecture({ ...vide, data: { ...vide.data, devis: { id: 77, reference: 'DEV-77', statut: 'brouillon' } } })
+    })
+    await waitFor(() => expect(screen.queryByTestId('cal-generer-devis')?.getAttribute('aria-busy') ?? null).toBeNull(),
+      { timeout: 5_000 })
+  }, 60000)
+})
+
+/* ACAL2112 / R48-2 — « pan déjà en place » n'arrivait qu'après l'enregistrement et l'envoi (3 à 4 s), puis disparaissait au
+   rechargement. Le motif est servi avec l'agrégat (`devis_refus_connu`) : les deux boutons sont désactivés et le disent dès
+   l'ouverture, sans aucun envoi. Mutant : ne plus lire la clé ⇒ les boutons sont actifs ⇒ rouge. */
+describe('ACAL2112 — le refus « panneaux déjà en place » est dit avant tout envoi', () => {
+  it('ACAL2112 / R48-2 — à l’ouverture : motif en haut et en bas, boutons désactivés, rien envoyé ; scène retouchée : bouton rendu', async () => {
+    const motif = 'Les 4 panneaux posés sont déjà en place (pan existant : « Toit nord ») : il n\'y a aucun panneau neuf à chiffrer.'
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    const vide = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    calepinageApi.calepinages.get.mockResolvedValue({ ...vide, data: { ...vide.data, devis_refus_connu: motif } })
+    calepinageApi.calepinages.genererDevis.mockClear()
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockClear()
+
+    rendreCalepinage(CTX_CAL.calepinage.id, '?onglet=documents')
+    expect(await screen.findByTestId('cal-devis-refus-connu', {}, { timeout: 15_000 })).toHaveTextContent(motif)
+    expect(await screen.findByTestId('cal-devis-refus-connu-haut', {}, { timeout: 15_000 })).toHaveTextContent(motif)
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).not.toHaveBeenCalled()
+
+    act(() => publierPoseModifiee(CTX_CAL.calepinage.id, true))
+    await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled(), { timeout: 15_000 })
+    expect(screen.queryByTestId('cal-devis-refus-connu')).toBeNull()
+    act(() => publierPoseModifiee(CTX_CAL.calepinage.id, false))
   }, 60000)
 })

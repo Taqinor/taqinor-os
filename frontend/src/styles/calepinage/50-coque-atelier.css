@@ -158,7 +158,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-weight: 500;
   font-size: 0.8125rem;
 }
-.cal-coque .cal-segmente-grand > button { height: 38px; border-radius: 9px; }
+.cal-coque .cal-segmente-grand > button { height: 38px; padding: 0 16px; border-radius: 9px; }
 /* ACAL1280 — cible tactile de 44 × 44 px sans changer le dessin de la maquette (30/38 px) : la zone cliquable
    déborde du bouton par un pseudo-élément transparent (la bande de 3 px du groupe est comptée dans la cible). */
 .cal-coque .cal-segmente > button { position: relative; min-width: 44px; }
@@ -546,7 +546,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre { font-family: var(--font-display); }
+.cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre { font-family: var(--cal-police-titre); line-height: normal; }
 .cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre::before {
   content: '';
   display: inline-block;
@@ -599,8 +599,10 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 }
 .cal-coque .cal-tuile-pointillee { border-style: dashed; color: var(--cal-texte-2); }
 
+/* ACAL2141 / R48-3 — le champ visé par « Régler » (focus posé par programme : `:focus-visible` ne s'allume pas). */
 .cal-coque button:focus-visible,
-.cal-coque a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.cal-coque a:focus-visible,
+.cal-coque [data-champ-vise]:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* Enregistrement — scène propre et état connu : le bouton SE LIT comme l'état de la maquette
    (« ✓ Enregistré à HH:MM », vert, 12 px, sans cadre) ; au survol, il dit qu'il ré-enregistre. */

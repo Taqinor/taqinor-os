@@ -403,7 +403,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -472,7 +472,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }
@@ -955,12 +955,12 @@
         "motif_verdict": "Verdict non rendu : réglage société non saisi (batterie_seuil_nuits_pct, batterie_seuil_jours_pleine_pct).",
         "secours": {
           "coupures": null,
-          "motif_coupures": "Aucune coupure déclarée : saisissez « batterie.coupures » (nombre par an, durée, heure de début)."
+          "motif_coupures": "Aucune coupure déclarée : saisissez les coupures de la batterie (nombre par an, durée, heure de début)."
 ,
           "appareils": null,
           "energie_disponible_kwh": null,
           "heures_tenues_ensemble": null,
-          "motif_appareils": "Aucun appareil secouru déclaré (stratégie « backup » avec « batterie.appareils ») : aucune durée tenue."
+          "motif_appareils": "Aucun appareil secouru déclaré (stratégie « Secours (backup) » avec la liste des appareils secourus de la batterie) : aucune durée tenue."
         }
       },
       "avertissements": [],
@@ -1939,7 +1939,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -2008,7 +2008,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }
@@ -3183,7 +3183,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -3252,7 +3252,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }
@@ -3638,12 +3638,12 @@
         "motif_verdict": "Verdict non rendu : réglage société non saisi (batterie_seuil_nuits_pct, batterie_seuil_jours_pleine_pct).",
         "secours": {
           "coupures": null,
-          "motif_coupures": "Aucune coupure déclarée : saisissez « batterie.coupures » (nombre par an, durée, heure de début)."
+          "motif_coupures": "Aucune coupure déclarée : saisissez les coupures de la batterie (nombre par an, durée, heure de début)."
 ,
           "appareils": null,
           "energie_disponible_kwh": null,
           "heures_tenues_ensemble": null,
-          "motif_appareils": "Aucun appareil secouru déclaré (stratégie « backup » avec « batterie.appareils ») : aucune durée tenue."
+          "motif_appareils": "Aucun appareil secouru déclaré (stratégie « Secours (backup) » avec la liste des appareils secourus de la batterie) : aucune durée tenue."
         }
       },
       "avertissements": [],

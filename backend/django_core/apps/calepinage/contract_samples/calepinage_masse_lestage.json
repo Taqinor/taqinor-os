@@ -243,7 +243,7 @@
         {
           "quoi": "poids_module",
           "libelle": "Module posé",
-          "message": "La fiche de ce produit ne publie aucun poids (« poids_kg ») : la masse posée n'est pas publiée pour ce module."
+          "message": "La fiche de ce produit ne publie aucun poids (poids du module, en kg) : la masse posée n'est pas publiée pour ce module."
         },
         {
           "quoi": "masse_structure",

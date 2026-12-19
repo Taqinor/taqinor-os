@@ -223,6 +223,15 @@ const CLE_ENTRE_PARENTHESES = /\s*\(«\s*[a-z]+(?:_[a-z]+)+\s*»\)/gi
 // « « Frigo » : … » / « L’appareil n° 1 : … » en tête d'une phrase d'appareil : le libellé dit déjà l'appareil, on ne le redit pas.
 const NOM_APPAREIL_CITE = /^\s*(?:«[^»]*»|L’appareil n° \d+)\s*:\s*/
 const PHRASE_GENERALE = 'Ce champ est refusé par le serveur : corrigez la saisie.'
+// ACAL2062 — une raison SERVIE qui porte le nom technique d'une liste d'heures (« « heures_charge » doit être une liste
+// d'heures entières… ») est dite en mots de métier ; la phrase générale ne reste qu'un repli sans raison lisible.
+const HEURES = new Set(CHAMPS_BATTERIE.filter((c) => c.genre === 'heures').map((c) => `batterie.${c.cle}`))
+const raisonEnMots = (cle, libelle) => {
+  if (HEURES.has(cle)) return `les ${libelle.charAt(0).toLowerCase()}${libelle.slice(1)} vont de 0 à 23, séparées par des virgules.`
+  // ACAL2062 (rejeu 15, restes) — « « coupures » doit être un objet {…} » : les trois réponses des coupures, dites en mots.
+  if (cle === 'batterie.coupures') return 'trois réponses sont attendues, le nombre par an, la durée en heures et l’heure de début.'
+  return null
+}
 
 /** « Libellé : phrase » ; un libellé-question de l'écran (« De combien d’heures ? ») garde sa question, la phrase suit. */
 const joindre = (libelle, phrase) => (libelle.endsWith('?')
@@ -251,7 +260,7 @@ export function refusEnMots(parChamp, etat) {
     const brut = app ? etat?.appareils?.[Number(app[1])]?.[app[2]] : (cle === 'batterie.duree_secours_h' ? etat?.duree_secours_h : undefined)
     const saisi = nombreOuNull(brut)
     if (CHAMPS_POSITIFS.test(cle) && saisi !== null && saisi <= 0) return [cle, `${libelle} : saisissez un nombre positif`]
-    if (technique) return [cle, joindre(libelle, PHRASE_GENERALE)]
+    if (technique) return [cle, joindre(libelle, (reste.trim() && raisonEnMots(cle, libelle)) || PHRASE_GENERALE)]
     return [cle, reste !== texte ? joindre(libelle, reste.replace(NOM_APPAREIL_CITE, '')) : texte]
   }))
 }

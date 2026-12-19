@@ -106,27 +106,23 @@ REGLES = {
 }
 
 MOTIF_TOLERANCE_ABSENTE = (
-    "Aucune tolérance de puissance n'est publiée sur la fiche de {produit} : "
-    "rien ne dit de combien la puissance réelle des modules s'écarte du "
-    "nominal. L'étape est omise — aucun forfait n'est appliqué à sa place.")
+    "La fiche de {produit} ne publie aucune tolérance de puissance : l'étape est omise, aucun forfait n'est appliqué.")
 
 #: D-ACAL-98 (fondateur, 24/11/2026) — la tolérance supposée d'une fiche qui
 #: n'en publie pas : le tri usuel des fabricants de premier rang, en % du nominal.
 TOLERANCE_SUPPOSEE_PCT = (0.0, 3.0)
 
 MENTION_TOLERANCE_SUPPOSEE = (
-    'supposé — aucune tolérance de puissance publiée sur la fiche de '
-    '{produit} : tri usuel des fabricants supposé ({minimum} % à +{maximum} %), '
-    'remplacé dès que la tolérance est saisie sur la fiche')
+    'supposé — la fiche de {produit} ne publie aucune tolérance : tri usuel des fabricants '
+    '({minimum} % à +{maximum} %), remplacé dès la saisie')
 
 MOTIF_REGLE_ABSENTE = (
     "La règle de calcul de la qualité du module n'est pas choisie : "
     "saisissez-la, avec sa source, dans les réglages de la société.")
 
 MOTIF_REGLE_INCONNUE = (
-    'La règle de qualité module saisie par la société, « {valeur} », ne fait '
-    'partie des règles connues ({connues}). Aucune règle n\'est devinée : '
-    "l'étape est omise.")
+    "La règle de qualité module « {valeur} » n'est pas une règle connue : aucune règle n'est "
+    "devinée, l'étape est omise.")
 
 MOTIF_REGLE_AUCUNE = (
     'La société a choisi de ne retenir aucune perte de qualité module '
@@ -134,18 +130,15 @@ MOTIF_REGLE_AUCUNE = (
     "manquante.")
 
 MOTIF_BORNE_HAUTE_ABSENTE = (
-    'La règle « {regle} » a besoin des deux bornes de tolérance, et la borne '
-    "haute de {produit} n'est pas publiée. L'étape est omise plutôt que "
-    'calculée sur une seule borne.')
+    "La règle « {regle} » a besoin des deux bornes de tolérance : celle de {produit} manque, l'étape est omise.")
 
 MOTIF_BORNES_INCOHERENTES = (
-    'La tolérance publiée de {produit} a une borne haute ({maximum} %) '
-    'inférieure à sa borne basse ({minimum} %) : la plage ne se lit pas. '
-    "L'étape est omise plutôt que calculée sur une plage retournée.")
+    'La borne haute de {produit} ({maximum} %) est sous sa borne basse ({minimum} %) : la plage est '
+    "illisible, l'étape est omise.")
 
 MOTIF_ENERGIE_ILLISIBLE = (
-    "Aucune colonne d'énergie lisible dans la série ({colonnes}) : il n'y a "
-    "rien à quoi appliquer la tolérance de {produit}. L'étape est omise.")
+    "La série ne porte aucune colonne d'énergie lisible : la tolérance de {produit} n'a rien à "
+    "corriger, l'étape est omise.")
 
 __all__ = ['CHAMP_MIN', 'CHAMP_MAX', 'CHAMP_MIN_AFFICHE',
            'CHAMP_MAX_AFFICHE', 'CLE_REGLAGE', 'REGLAGE_AFFICHE', 'REGLES',

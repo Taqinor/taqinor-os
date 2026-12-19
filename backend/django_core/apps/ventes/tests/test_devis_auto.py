@@ -816,6 +816,11 @@ class OnduleurDeLaPoseCompleteTest(TestCase):
         self.lead = Lead.objects.create(company=self.company, nom='Pose', prenom='Lead', ville=VILLE_ANCRE,
                                         raccordement='monophase', facture_hiver=Decimal('900'))
 
+    def _pose_cablee(self, onduleur, nb):
+        """``cablage_de_la_pose`` : ``nb`` panneaux en une chaîne sous ``onduleur``, que ses chaînes acceptent."""
+        return {'nb_panneaux': nb, 'nb_chaines': 1, 'longueur_chaine': nb, 'raccordes': nb, 'jugee': True,
+                'module': self.panneau.pk, 'onduleur': onduleur.pk, 'refus': [], 'reserves': []}
+
     def _concevoir(self, designes):
         """La conception du lead sur une pose complète de 6 panneaux câblée sous l'hybride."""
         from unittest import mock
@@ -824,12 +829,11 @@ class OnduleurDeLaPoseCompleteTest(TestCase):
 
         pose = {'a_la_main': False, 'complete': True, 'nb_panneaux': 6, 'module_produit': self.panneau.pk}
 
-        def juge(_company, _calepinage_id, panneau_id, onduleur_id):  # la pose ne juge que SON onduleur
-            return [] if onduleur_id == self.hybride.pk else None
+        pose_cablee = self._pose_cablee(self.hybride, 6)  # la pose ne juge que SON onduleur
         with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
                 mock.patch.object(moteur, '_base_de_la_pose'), \
                 mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
-                mock.patch('apps.ventes.conception.porte_calepinage.refus_du_couple_sur_la_pose', side_effect=juge):
+                mock.patch('apps.ventes.conception.porte_calepinage.cablage_de_la_pose', return_value=pose_cablee):
             return moteur.calculer_conception(self.lead, self.company, calepinage_id=1, imposes=designes,
                                               souple=designes is not None)
 
@@ -872,8 +876,8 @@ class OnduleurDeLaPoseCompleteTest(TestCase):
         with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
                 mock.patch.object(moteur, '_base_de_la_pose'), \
                 mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
-                mock.patch('apps.ventes.conception.porte_calepinage.refus_du_couple_sur_la_pose',
-                           side_effect=lambda _c, _id, _p, o: [] if o == hybride.pk else None):
+                mock.patch('apps.ventes.conception.porte_calepinage.cablage_de_la_pose',
+                           return_value=self._pose_cablee(hybride, 12)):
             resultat = moteur.calculer_conception(self.lead, self.company, calepinage_id=1, souple=True,
                                                   imposes={'onduleur_produit_id': hybride.pk})
         self.assertIsNone(resultat.refus, resultat.refus)
@@ -903,8 +907,8 @@ class OnduleurDeLaPoseCompleteTest(TestCase):
         with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
                 mock.patch.object(moteur, '_base_de_la_pose'), \
                 mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
-                mock.patch('apps.ventes.conception.porte_calepinage.refus_du_couple_sur_la_pose',
-                           side_effect=lambda _c, _id, _p, o: [] if o == hybride.pk else None):
+                mock.patch('apps.ventes.conception.porte_calepinage.cablage_de_la_pose',
+                           return_value=self._pose_cablee(hybride, 12)):
             resultat = moteur.calculer_conception(self.lead, self.company, calepinage_id=1, souple=True,
                                                   imposes={'onduleur_produit_id': hybride.pk})
         self.assertIsNone(resultat.refus, resultat.refus)

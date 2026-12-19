@@ -159,3 +159,26 @@ test('premiereErreurDeLaCoupure : vrai une fois par coupure, rouvert par finDeCo
   finDeCoupure()
   assert.equal(premiereErreurDeLaCoupure(), true)
 })
+
+// ACAL2062 (D-ACAL-228) — CLASSE : un refus du calepinage ne montre jamais une clé technique dans l'alerte flottante.
+// Avant : le préfixe était fabriqué depuis la clé (« Plages plafond injection[0] : », « Saisies.onduleur repris.prix : »).
+test('getApiError: calepinage — aucun crochet, aucun point entre deux mots, aucun soulignement (clés de toutes formes)', () => {
+  const refusServis = [
+    { tension_nominale_v: ['Saisissez la tension du compteur, en volts.'] },
+    { format_version: ['Ce fichier n’est pas une conception exportée par l’atelier.'] },
+    { dni_w_m2: ['Le rayonnement direct normal manque dans le fichier.'] },
+    { 'saisies.onduleur_repris.prix': ['Le prix de l’onduleur repris doit être un nombre positif.'] },
+    { 'plages_plafond_injection[0]': ['Cette plage chevauche une autre plage.'] },
+    { 'zones.0.obstacles.0.x': ['La position de l’obstacle sort du toit.'] },
+    { non_field_errors: ['Le calepinage est verrouillé.'] },
+    { detail: 'Vous n’avez pas le droit de modifier ce calepinage.' },
+  ]
+  for (const data of refusServis) {
+    const erreur = { config: { url: '/calepinage/calepinages/7/projet/' }, response: { status: 400, data } }
+    const texte = getApiError(erreur).message
+    assert.ok(texte.trim(), JSON.stringify(data))
+    assert.doesNotMatch(texte, /[[\]_]|\w\.\w/, `clé technique affichée : « ${texte} »`)
+    // Sans libellé de métier connu : la phrase servie SEULE (« Tension nominale v : … » était une clé humanisée).
+    assert.equal(texte, data.detail ?? Object.values(data)[0][0])
+  }
+})

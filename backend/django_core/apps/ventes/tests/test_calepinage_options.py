@@ -1384,7 +1384,10 @@ class AnnexeEnvoyeeTests(SimpleTestCase):
                              (180.0, 0.0), statut)
             annexe = self._annexe(layout, statut, 14, envoi=avant)
             self.assertEqual(annexe['orientation_deg'], 180.0, statut)
-            self.assertNotIn('inclinaison_deg', annexe, statut)
+            if statut == 'accepte':  # D-ACAL-62 (15/12/2026) : accepté avant, même non signé, il garde son calcul
+                self.assertEqual(annexe['inclinaison_deg'], 0.0)
+            else:
+                self.assertNotIn('inclinaison_deg', annexe, statut)
         # D-ACAL-149 — un brouillon aux règles 14 lit le toit plat sans tables
         # (la lecture d'avant ACAL911 les écarte) : aucune inclinaison n'est
         # tirée du curseur, elle est omise ; l'orientation reste celle du toit.

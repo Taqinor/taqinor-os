@@ -238,7 +238,7 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
       )}
 
       {erreurLecture && (
-        <p role="alert" data-testid="cal-reprise-erreur-lecture" className="mt-3 text-sm text-red-300">
+        <p role="alert" data-testid="cal-reprise-erreur-lecture" className="mt-3 text-sm text-[color:var(--cal-refus)]">
           {erreurLecture}
         </p>
       )}
@@ -352,7 +352,7 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
           key={champ}
           role="alert"
           data-testid={`cal-reprise-erreur-${champ}`}
-          className="mt-2 text-xs text-red-300"
+          className="mt-2 text-xs text-[color:var(--cal-refus)]"
         >
           {erreurs[champ]}
         </p>

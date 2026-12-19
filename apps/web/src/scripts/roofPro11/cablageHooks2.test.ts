@@ -29,6 +29,7 @@ import { hydrateFromDevis, serializeLayout } from './prefill'; // ACAL1532
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1532
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
+import { numeroterDocument, poserEtiquettesNumeros, registreAtelier } from './numerotation'; // ACAL1641 — pose à obstacle relue
 
 // ACAL1641 — le contexte de la VRAIE entrée (`initRoofToolPro8`) : sans WebGL en jsdom, on relève le `ctx` passé à la scène.
 const entree: { ctx: Ctx | null } = { ctx: null };
@@ -390,10 +391,30 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     const ui = atelier([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
     const bulle = creerInfoBulleOmbrage();
     bulle.montrer(ui.moduleShadeTooltip(0), 10, 10);
-    expect(bulle.texte()).toContain('· chaîne 1 ·');
+    expect(bulle.texte()).toContain('chaîne 1 · ');
     bulle.montrer(ui.moduleShadeTooltip(1), 10, 10);
-    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).toContain('non raccordé · ');
     expect(bulle.texte()).not.toContain('chaîne');
+  });
+
+  // Rejeu 16 : pan À OBSTACLE, ombrage mesuré (« Accès solaire … Ombrage : … ») ; la chaîne se dit EN PREMIER, jamais tue.
+  it('ACAL1641 — avec données d’ombrage : la chaîne (ou « non raccordé ») ouvre la bulle, avant l’accès solaire et l’ombrage', () => {
+    const ui = atelier([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
+    for (const [k, mot] of [[0, 'chaîne 1'], [1, 'non raccordé']] as const) {
+      const t = ui.moduleShadeTooltip(k) ?? '';
+      expect(t).toContain('Accès solaire');
+      expect(t).toContain('Ombrage :');
+      expect(t.startsWith(`${mot} · Accès solaire`)).toBe(true);
+    }
+  });
+
+  it('ACAL1641 — affectation périmée (modules absents de la table servie) : la bulle dit « câblage à refaire », jamais le silence', () => {
+    const ui = atelier([{ module: 'z1#8', chaine: 1, mppt: 1 }, { module: 'z1#9', chaine: 1, mppt: 1 }]);
+    for (const k of [0, 1]) {
+      const t = ui.moduleShadeTooltip(k) ?? '';
+      expect(t.startsWith('câblage à refaire · Accès solaire')).toBe(true);
+      expect(t).not.toMatch(/chaîne \d|non raccordé/);
+    }
   });
 
   it('aucune affectation servie : l’info-bulle ne dit NI chaîne NI « non raccordé » (rien d’inventé)', () => {
@@ -415,9 +436,9 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     const survoler = (cellule: number | null) => ecouteurs.get('mousemove')!({ point: cellule, originalEvent: { clientX: 40, clientY: 30 } });
     poserAffectationChaines(ctx, [{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
     survoler(0);
-    expect(bulle.texte()).toContain('· chaîne 1 ·');
+    expect(bulle.texte()).toContain('chaîne 1 · ');
     survoler(1);
-    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).toContain('non raccordé · ');
     expect(bulle.texte()).not.toContain('chaîne');
     survoler(null); // hors module : rien
     expect(bulle.texte()).toBe('');
@@ -430,7 +451,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     ctx.layoutMode = true;
     poserAffectationChaines(ctx, []); // ACAL1641 (rejeu 8) — table SERVIE vide : aucun module raccordé, la bulle le dit
     survoler(0);
-    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).toContain('non raccordé · ');
     expect(bulle.texte()).not.toContain('chaîne');
     poserAffectationChaines(ctx, null); // résultat absent ou illisible : ni chaîne ni « non raccordé » (rien d'inventé)
     survoler(0);
@@ -483,6 +504,34 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       expect(bulle()).toBe('');
     } finally {
       vi.unstubAllGlobals(); vi.resetModules();
+    }
+  });
+
+  // Rejeu écran : pose À OBSTACLE (2 × 6 modules, les places sous la cheminée vides, `n` du document 1..16 troués), rouverte
+  // sur la lattice repavée (re-snap de quelques cm, ACAL1299) ; le sondage de lecture la voit « pavée dans la session » et lui
+  // donne des numéros PROVISOIRES. La bulle doit nommer le module par la clé SERVIE (`z1#<n du document>`), jamais par eux.
+  it('ACAL1641 — pose à obstacle rouverte et relue : « chaîne 1 » / « chaîne 2 » servies, module non câblé « non raccordé »', () => {
+    const places = [-1.5, 1.5].flatMap((y) => [0, 1, 2, 5, 6, 7].map((i) => ({ cx: -5.25 + 1.5 * i, cy: y })));
+    const numeros = [1, 2, 3, 6, 7, 8, 9, 10, 11, 14, 15, 16];
+    const rendus = places.map((p) => ({ cx: p.cx + 0.03, cy: p.cy + 0.02 }));
+    const racine = { children: [] as unknown[], remove: () => {} };
+    try {
+      registreAtelier.oublier();
+      registreAtelier.absorberDocument({ zones: [{ id: 'z1', geometry: { azimuthDeg: 180, panels: places.map((p, k) => ({ ...p, n: numeros[k] })) } }] });
+      poserEtiquettesNumeros({ three: {} as never, racine: racine as never, panId: 'z1', modules: rendus, matrices: [], zoom: null });
+      numeroterDocument({ zones: [{ id: 'z1', geometry: { azimuthDeg: 180, panels: rendus.map((p) => ({ ...p })) } }] }, undefined, undefined, { pansPaves: new Set(['z1']) });
+      const servies = (chaine: (k: number) => number | null) => numeros.map((n, k) => ({ module: `z1#${n}`, chaine: chaine(k), mppt: chaine(k) }));
+      const deuxChaines = atelier(servies((k) => (k < 6 ? 1 : 2)), rendus);
+      for (let k = 0; k < 12; k++) expect(deuxChaines.moduleShadeTooltip(k)).toContain(`chaîne ${k < 6 ? 1 : 2} · `);
+      const partielle = atelier(servies((k) => (k < 6 ? 1 : null)), rendus);
+      for (let k = 6; k < 12; k++) {
+        expect(partielle.moduleShadeTooltip(k)).toContain('non raccordé · ');
+        expect(partielle.moduleShadeTooltip(k)).not.toContain('chaîne');
+      }
+      expect(partielle.moduleShadeTooltip(0)).toContain('chaîne 1 · ');
+    } finally {
+      registreAtelier.oublier();
+      poserEtiquettesNumeros({ three: {} as never, racine: racine as never, panId: '', modules: [], matrices: [], zoom: null });
     }
   });
 

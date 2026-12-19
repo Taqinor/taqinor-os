@@ -225,6 +225,39 @@ describe('BoutonDevis (CAL38)', () => {
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
   })
 
+  /* ACAL2140 — tous les panneaux posés sont déjà en place : le serveur sert la raison avec l'agrégat (`devis_refus_connu`,
+     la seule définition de « rien de neuf à chiffrer »). L'écran la dit au montage, sans envoi ni « Génération du devis… »,
+     et la redit à un remontage (= rechargement) sans nouveau clic. Mutant : attendre la réponse de generer-devis (le bouton
+     redevient actif et la raison ne se lit plus d'emblée) ⇒ rouge. */
+  it('ACAL2140 — tous les panneaux déjà en place : la raison sans attente, relue au montage', async () => {
+    const motif = 'Les 6 panneaux posés sont déjà en place (pan existant : « Toit nord ») : il n\'y a aucun panneau neuf à chiffrer.'
+    const detail = { ...DETAIL_VIDE, devis_refus_connu: motif }
+    calepinageApi.calepinages.genererDevis.mockClear()
+    const { unmount } = rendre({ calepinageId: detail.id, detail })
+    expect(await screen.findByTestId('cal-devis-refus-connu')).toHaveTextContent(motif)
+    const bouton = screen.getByTestId('cal-generer-devis')
+    expect(bouton).toBeDisabled()
+    expect(bouton).not.toHaveTextContent('Génération du devis…')
+    expect(bouton).not.toHaveTextContent('Enregistrement…')
+    await userEvent.click(bouton)
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
+    expect(screen.getByTestId('cal-generer-devis')).not.toHaveTextContent('Génération du devis…')
+    unmount()
+    rendre({ calepinageId: detail.id, detail })
+    expect(await screen.findByTestId('cal-devis-refus-connu')).toHaveTextContent(motif)
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+  })
+
+  it('ACAL2140 — jumeau : une pose qui compte un panneau neuf (aucun refus servi) crée son devis comme avant', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({ data: { devis: 43, reference: 'DEV-2609-0043', deduplique: false } })
+    const detail = { ...DETAIL_VIDE, devis_refus_connu: null }
+    rendre({ calepinageId: detail.id, detail })
+    expect(screen.queryByTestId('cal-devis-refus-connu')).toBeNull()
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledWith(detail.id, {}, SANS_TOAST))
+    expect(await screen.findByTestId('cal-devis-cree')).toHaveTextContent('DEV-2609-0043')
+  })
+
   // ACAL1705 — la carte « Devis … créé » est AMENÉE dans la vue et reçoit le focus (annoncée), une seule fois à la création.
   it('ACAL1705 — la carte « Devis … créé » est amenée dans la vue et reçoit le focus, une seule fois', async () => {
     calepinageApi.calepinages.genererDevis.mockResolvedValue({
@@ -1182,7 +1215,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     calepinageApi.calepinages.genererDevis.mockImplementationOnce(() => new Promise((r) => { finir = r }))
     const onRelire = vi.fn()
     const Haut = () => <span data-testid="haut">{libelleDevisOccupe(usePhaseDevis())}</span>
-    const monter = () => render(<MemoryRouter><Haut /><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE}
+    const monter = (detail = DETAIL_VIDE) => render(<MemoryRouter><Haut /><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={detail}
       enregistrerAvant={enregistrerAvant} onRelire={onRelire} /></MemoryRouter>)
     const premier = monter()
     const bas = await screen.findByTestId('cal-generer-devis')
@@ -1209,7 +1242,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(enregistrerAvant).toHaveBeenCalledTimes(1)
     expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(MESSAGE_ENREGISTREMENT_ECHOUE)).toBeNull()
-    expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(false)
+    cleanup(); monter({ ...DETAIL_VIDE, devis: { id: 715 } }); await waitFor(() => expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(false))
   })
 
   it('ACAL935 (D3) : la carte dit le MÊME total que le rail (Électrique 4 + Résultats 1 = 5), pas les seuls points électriques', async () => {

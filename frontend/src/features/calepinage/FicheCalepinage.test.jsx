@@ -11,6 +11,11 @@ import { documentContrat, exempleContrat } from '../../test/fixtures/contractSam
 // Rendu hors Provider : le droit d'écrire les réglages de la société (ACAL893) est accordé.
 vi.mock('./commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true }))
 
+// ACAL2107 — le droit de lister les responsables assignables (route réservée du CRM, `IsResponsableOrAdmin` + un code
+// `crm_*`) est celui que le serveur sert au front : ici il est accordé par défaut, retiré dans le cas « sans droit ».
+const droits = vi.hoisted(() => ({ assignables: true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => droits.assignables }))
+
 vi.mock('../../api/calepinageApi', () => ({
   default: {
     calepinages: {
@@ -94,7 +99,8 @@ const ARCHIVABLE = {
 // Responsable (`cal-fiche-responsable-sans-acces`, test dédié plus bas).
 // Lot 42 (R42-12) — `pans_optimisables` : lu par l'onglet « Optimiser » (`atelier/PanneauOptimiser.jsx`, choix du pan
 // et motif d'un pan non optimisable), pas par la fiche.
-const NON_RENDUES = ['id', 'statut', 'etat_conception', 'etat_conception_motif', 'responsable_sans_acces', 'pans_optimisables']
+const NON_RENDUES = ['id', 'statut', 'etat_conception', 'etat_conception_motif', 'responsable_sans_acces', 'pans_optimisables',
+  'devis_refus_connu'] // ACAL2112 — dit par le bouton du devis
 const CLES = Object.keys(DOC.exemple).filter((cle) => !NON_RENDUES.includes(cle))
 
 const rendre = (detail) => render(
@@ -103,6 +109,7 @@ const rendre = (detail) => render(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  droits.assignables = true
   // CALX42 — par défaut, la fiche lit la liste des modèles au montage : ce
   // calepinage-ci n'en est pas un.
   calepinageApi.calepinages.modeles.mockResolvedValue({ data: [] })
@@ -118,6 +125,16 @@ describe('FicheCalepinage — T4-X3-016 le menu Responsable connaît le lead', (
     rendre(DETAIL)
     await waitFor(() => expect(crmApi.getAssignableUsers)
       .toHaveBeenCalledWith({ permission: 'calepinage_voir', lead: DETAIL.lead.id }))
+  })
+})
+
+describe('FicheCalepinage — ACAL2107 la route réservée n\'est pas lue sans droit', () => {
+  it('un compte qui ne peut pas lister les responsables assignables ne les demande pas (plus de 403 à l\'ouverture)', async () => {
+    droits.assignables = false
+    rendre(DETAIL)
+    await screen.findByTestId('cal-fiche-responsable')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(crmApi.getAssignableUsers).not.toHaveBeenCalled()
   })
 })
 
@@ -142,14 +159,14 @@ describe('FicheCalepinage — T4-X3-016 un responsable qui ne peut pas ouvrir le
 })
 
 describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
-  it('rend une clé du contrat, et le contrat en publie bien trente (vingt-quatre rendues)', () => {
+  it('rend une clé du contrat, et le contrat en publie bien trente et une (vingt-quatre rendues)', () => {
     // Garde de dérive : si le contrat grossit, la liste ci-dessous grossit avec
     // lui et le test suivant exigera le rendu de la nouvelle clé.
     // CIQ136 — `contraintes_site` ; ACAL6 — `custom_data` : 25 clés ; ACAL915 — `surfaces_chiffrables` : 26 ;
     // ACAL966 : 2 ne sont plus rendues (`id`, `statut`) ; lot 42 (R42-12) — `pans_optimisables` : 30 publiées,
-    // 6 lues ailleurs (NON_RENDUES).
-    expect(Object.keys(DOC.exemple)).toHaveLength(30)
-    expect(NON_RENDUES).toHaveLength(6)
+    // 6 lues ailleurs (NON_RENDUES) ; ACAL2112 — `devis_refus_connu` : 31 publiées, 7 lues ailleurs.
+    expect(Object.keys(DOC.exemple)).toHaveLength(31)
+    expect(NON_RENDUES).toHaveLength(7)
     expect(CLES.length).toBe(24)
   })
 

@@ -41,6 +41,22 @@ describe('BarreProjet — l’entrée « Montrer au client »', () => {
   })
 })
 
+describe('BarreProjet — ACAL2139 : titre et sous-titre portent leur texte entier', () => {
+  it('titre long : title entier (titre et sous-titre)', () => {
+    const titre = 'Calepinage 1980 — Casablanca'
+    const sous = '5 panneaux · 3,55 kWc · 1 onduleur'
+    render(
+      <MemoryRouter initialEntries={['/calepinage/7']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre={titre} sousTitre={sous} onExpert={() => {}} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('cal-projet-titre')).toHaveAttribute('title', titre)
+    expect(screen.getByTestId('cal-projet-sous-titre')).toHaveAttribute('title', sous)
+  })
+})
+
 describe('BarreProjet — l’ordre du bandeau suit la maquette v2 (Main.dc.html)', () => {
   it('nom, enregistrement, segmenté Guidé / Expert, « Générer le devis » en dernier ; l’entrée « Montrer au client » ne le pousse pas', async () => {
     const { Provider } = await import('react-redux')

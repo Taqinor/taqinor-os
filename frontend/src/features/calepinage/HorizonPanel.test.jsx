@@ -34,7 +34,7 @@ describe('HorizonPanel — onglet monté', () => {
     fireEvent.change(screen.getByTestId('cal-horizon-champ-azimut').querySelector('input'), { target: { value: '90' } })
     fireEvent.change(screen.getByTestId('cal-horizon-champ-hauteur').querySelector('input'), { target: { value: '12' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter le point' }))
-    expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('12.0°')
+    expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('12,0°')
   })
 
   it('latitude du contexte sans épingle : la course du soleil est tracée (ACAL251)', async () => {
@@ -115,7 +115,7 @@ describe('HorizonPanel — onglet monté', () => {
       expect(lignes).toHaveLength(8)
       // azimut de face triés : 0 (−180), 45, 90 (−90), 135, 180 (0), 225, 270 (+90), 315
       expect(lignes.map((t) => t.split('°')[0])).toEqual(['0', '45', '90', '135', '180', '225', '270', '315'])
-      expect(lignes[0]).toContain('1.0°')
+      expect(lignes[0]).toContain('1,0°')
       expect(screen.getByRole('status')).toHaveTextContent(/horizon\.txt.*0° = Sud/)
     })
 
@@ -132,7 +132,7 @@ describe('HorizonPanel — onglet monté', () => {
       await vi.waitFor(() => expect(bouton).toBeEnabled())
       fireEvent.click(bouton)
       expect(liste().map((t) => t.split('°')[0])).toEqual(['0', '45', '90', '135', '180', '225', '270', '315'])
-      expect(liste()[2]).toContain('3.0°')
+      expect(liste()[2]).toContain('3,0°')
     })
 
     it('ligne illisible nommée ; tour incomplet refusé', async () => {
@@ -165,7 +165,7 @@ describe('ACAL876 — le « ? » de la hauteur maximale d’horizon', () => {
     const points = [0, 120, 240].map((azimuthDeg, i) => ({ azimuthDeg, heightDeg: 4 + i }))
     espions.layout.mockResolvedValue({ data: { roof_layout: { horizonProfile: { source: 'saisie', points } } } })
     rendre()
-    await vi.waitFor(() => expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('6.0°'))
+    await vi.waitFor(() => expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('6,0°'))
     const bouton = await vi.waitFor(() => {
       const b = document.querySelector('[data-grandeur="toit.horizon_hauteur_max"]')
       expect(b).not.toBeNull()
@@ -174,5 +174,40 @@ describe('ACAL876 — le « ? » de la hauteur maximale d’horizon', () => {
     expect(bouton.closest('div')).toContainElement(screen.getByTestId('cal-horizon-hauteur-max'))
     await userEvent.click(bouton)
     expect(await screen.findByText(registre.find((e) => e.cle === 'toit.horizon_hauteur_max').phrase)).toBeInTheDocument()
+  })
+})
+
+/* Rejeu sur la pile (suite d'ACAL1815, 390 × 664) — une hauteur relevée de -0,04° s'affichait « -0.0° » ; les degrés se
+   lisent en français (« 0° », « 2,5° »). Après « Enregistrer le profil », seule la première ligne du message passait le
+   pli : le message entier est amené à la vue. */
+describe('Horizon lointain — degrés en français et message amené à la vue', () => {
+  const huit = (hauteurs) => [0, 45, 90, 135, 180, 225, 270, 315].map((azimuthDeg, i) => ({ azimuthDeg, heightDeg: hauteurs[i] }))
+
+  it('une hauteur nulle se lit « 0° » (jamais « -0.0° »), une décimale avec la virgule', async () => {
+    espions.layout.mockResolvedValue({ data: { roof_layout: { horizonProfile: { source: 'saisie', points: huit([-0.04, 2.5, 0, 0, 0, 0, 0, 12]) } } } })
+    rendre()
+    const liste = await screen.findByTestId('cal-horizon-points')
+    await vi.waitFor(() => expect(liste.querySelectorAll('li')).toHaveLength(8))
+    const hauteurs = [...liste.querySelectorAll('li')].map((li) => li.querySelectorAll('.fig')[1].textContent)
+    expect(hauteurs).toEqual(['0°', '2,5°', '0°', '0°', '0°', '0°', '0°', '12,0°'])
+    expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('12,0°')
+  })
+
+  it('« Enregistrer le profil » : le message entier est amené à la vue', async () => {
+    const vers = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = vers
+    try {
+      espions.layout.mockResolvedValue({ data: { roof_layout: { horizonProfile: { source: 'saisie', points: huit([1, 2, 3, 4, 5, 6, 7, 8]) } } } })
+      espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+      rendre()
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer le profil' })).not.toBeDisabled())
+      fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+      const message = await screen.findByText(/Profil d’horizon enregistré/)
+      await vi.waitFor(() => expect(vers.mock.contexts).toContain(message))
+      expect(vers).toHaveBeenCalledWith({ block: 'nearest' })
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
   })
 })

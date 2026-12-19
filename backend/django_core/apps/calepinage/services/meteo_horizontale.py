@@ -46,6 +46,7 @@ from .meteo_fichier import (
     _octets,
     _texte,
     _verifier_calendrier,
+    colonne_en_mots_maj,
 )
 
 __all__ = ['COLONNES_HORIZONTALES_REQUISES', 'lire_serie_horizontale']
@@ -89,9 +90,9 @@ def _valeur_epw(cases, nom, rang):
     if valeur is not None and valeur == _EPW_MANQUANT[nom]:
         if nom in COLONNES_HORIZONTALES_REQUISES:
             raise MeteoFichierRefuse(
-                'La colonne « {0} » porte le code « manquant » EPW ({1:g}) à la '
+                '{0} porte le code « manquant » EPW ({1:g}) à la '
                 'ligne {2} : une heure sans rayonnement laisserait un trou dans '
-                'la série.'.format(nom, valeur, rang), champ=nom, ligne=rang)
+                'la série.'.format(colonne_en_mots_maj(nom), valeur, rang), champ=nom, ligne=rang)
         return None
     return valeur
 
@@ -129,10 +130,10 @@ def _points_csv(lignes, rang_entete, separateur, titres):
     for colonne in COLONNES_HORIZONTALES_REQUISES:
         if colonne not in titres and not (seul and colonne != 'ghi_w_m2'):
             raise MeteoFichierRefuse(
-                'Aucune colonne « {0} » dans ce fichier horizontal : donnez '
-                'dni_w_m2 ET dhi_w_m2, ou ni l\'un ni l\'autre (le global seul '
+                '{0} manque dans ce fichier horizontal : donnez '
+                'le rayonnement normal direct ET le rayonnement diffus, ou ni l\'un ni l\'autre (le global seul '
                 'est décomposé par le modèle saisi) — aucune composante n\'est '
-                'supposée à sa place.'.format(colonne),
+                'supposée à sa place.'.format(colonne_en_mots_maj(colonne)),
                 champ=colonne, ligne=rang_entete)
     points, moments = [], []
     for rang, ligne in lignes:

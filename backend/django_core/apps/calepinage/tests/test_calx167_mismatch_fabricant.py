@@ -177,7 +177,7 @@ class MemeOrigineQueLOmbrageTest(unittest.TestCase):
 
     def test_omise_en_nommant_les_deux_etapes(self):
         self.assertTrue(self.etape['motif_omission'])
-        self.assertIn('mismatch_ombrage', self.etape['motif_omission'])
+        self.assertIn("celle d'ombrage", self.etape['motif_omission'])
 
     def test_energie_intacte(self):
         self.assertEqual(etapes.energie_kwh(self.serie), 10.0)

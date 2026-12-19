@@ -98,7 +98,7 @@ export default function RemplissageProuve({
       )}
 
       {refus && (
-        <p className="mt-3 text-sm text-red-300" role="alert"
+        <p className="mt-3 text-sm text-[color:var(--cal-refus)]" role="alert"
           data-testid="cal-remplissage-refus">{refus}</p>
       )}
 

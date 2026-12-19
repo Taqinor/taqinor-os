@@ -656,8 +656,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (needMinusEl) needMinusEl.disabled = !active || ctx.neededPanels <= 1;
     if (needPlusEl) needPlusEl.disabled = !editable || ctx.neededPanels >= 400;
     if (!needNoteEl) return; // ACAL1514 — `data-tiennent` = le compte de la carte « Le plus » (re-résolu à chaque nouvelle pose seulement)
-    if (maxMemo?.pack !== pack) maxMemo = { pack, n: pack && ctx.closed && ctx.roofType === 'flat' ? maxSensCarte()?.n ?? null : null };
-    if (maxMemo.n == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(maxMemo.n);
+    if (ctx.roofType === 'flat' && maxMemo?.pack !== pack) maxMemo = { pack, n: pack && ctx.closed ? maxSensCarte()?.n ?? null : null };
+    const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : ctx.closed ? capacite : null; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente, « + » atteint ce qui tient sur le pan (le compte de sa note, R58) : la carte « Le plus » se chiffre dès l'ouverture, même quand la note n'a aucun nombre (pose rouverte)
     if (!active) {
       // CAL37 — trois situations DISTINCTES, jamais la phrase d'une autre : un devis
       // sans ligne panneau (cible vendue de zéro), un calepinage sans cible du tout

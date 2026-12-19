@@ -697,8 +697,8 @@ def _verdict_regime_phases(saisie, phases_onduleur):
             code=CODE_REGIME_PHASES, nature=NATURE_MATERIELLE,
             statut=STATUT_NON_VERIFIABLE,
             libelle="le branchement est saisi à %d phase(s), mais la fiche "
-                    "onduleur ne publie pas son régime : « phases » manque "
-                    "sur la fiche, et aucun régime n'est supposé."
+                    "onduleur ne publie pas son régime (monophasé ou triphasé), "
+                    "et aucun régime n'est supposé."
                     % phases_saisies,
             borne=float(phases_saisies), valeur=None, source=source)
     if phases_onduleur == 3 and phases_saisies == 1:
@@ -707,7 +707,7 @@ def _verdict_regime_phases(saisie, phases_onduleur):
             statut=STATUT_BLOQUANT,
             libelle="onduleur triphasé sur un branchement saisi à 1 phase : "
                     "ce raccordement est impossible en l'état. Corrigez "
-                    "« phases » si l'abonnement est en réalité triphasé, ou "
+                    "le nombre de phases si l'abonnement est en réalité triphasé, ou "
                     "retenez un onduleur monophasé.",
             borne=float(phases_saisies), valeur=float(phases_onduleur),
             source=source)

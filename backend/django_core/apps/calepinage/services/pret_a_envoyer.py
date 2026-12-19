@@ -1010,22 +1010,23 @@ def controle_pans_vides(calepinage):
         return _controle('pans_vides', libelle, 'ok', 'Tous garnis',
                          cible=CIBLE_PANNEAUX)
     if len(vides) < len(pans):
-        # T4-X5-006 — un pan laissé vide à côté d'un pan garni (le mode guidé
-        # laisse le pan nord vide) est permis : une information, hors du
-        # compte des points à régler.
+        # T4-X5-006 / ACAL1734 — un pan laissé vide à côté d'un pan garni est
+        # permis : une information sans geste, qui dit où est la pose.
+        poses = _et([pan for pan in pans if not pan['motif']])
         return _controle('pans_vides', libelle, 'info', ' ; '.join(
-            'le %s est laissé sans panneau : il n’est ni chiffré ni '
-            'simulé' % _le_pan(pan['pan']) for pan in vides), cible=CIBLE_PANNEAUX)
+            'Le %s n’a pas de panneau (la pose est sur %s)' % (_le_pan(pan['pan']), poses)
+            for pan in vides), cible=CIBLE_PANNEAUX)
     # ACAL1734 — toit entièrement vide : à régler, geste « Poser les
     # panneaux », les pans nommés sans le motif interne (« non pavé »).
-    noms = ['le %s' % _le_pan(pan['pan']) for pan in vides]
-    if len(noms) == 1:
-        texte = 'aucun panneau posé : %s est vide' % noms[0]
-    else:
-        texte = 'aucun panneau posé : %s et %s sont vides' % (
-            ', '.join(noms[:-1]), noms[-1])
+    texte = 'aucun panneau posé : %s %s' % (_et(vides), 'est vide' if len(vides) == 1 else 'sont vides')
     return _controle('pans_vides', libelle, 'a_regler', texte,
                      geste='Poser les panneaux', cible=CIBLE_PANNEAUX)
+
+
+def _et(pans):
+    """« le pan A », « le pan A et le pan B », « le pan A, le pan B et le pan C »."""
+    noms = ['le %s' % _le_pan(pan['pan']) for pan in pans]
+    return ' et '.join([', '.join(noms[:-1]), noms[-1]] if len(noms) > 1 else noms)
 
 
 # ── ACAL862 — la puissance annoncée par le document = modules × Wc des fiches.

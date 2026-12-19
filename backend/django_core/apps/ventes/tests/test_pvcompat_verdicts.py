@@ -27,6 +27,7 @@ Run :
 from dataclasses import replace
 from functools import partial
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -438,8 +439,8 @@ class VerdictPanneauOnduleurTest(SimpleTestCase):
         self.assertNotIn('D-ACAL-80', catalogue['detail'])
         self.assertEqual((site['statut'], site['longueur_chaine']),
                          (cp.STATUT_COMPATIBLE, 6))
-        self.assertIn("froid : minimum de l'année type du lieu (règle "
-                      "D-ACAL-80)", site['detail'])
+        self.assertIn("froid : minimum de l'année type du lieu", site['detail'])
+        self.assertNotIn('D-ACAL-80', site['detail'])
         self.assertEqual(
             {k: suppose[k] for k in ('statut', 'longueur_chaine', 'raisons')},
             {k: catalogue[k] for k in ('statut', 'longueur_chaine', 'raisons')})
@@ -1151,6 +1152,12 @@ class CommandeMesureVerdictsDemarrageTest(TestCase):
             self._lancer('societe-inconnue')
 
 
+def _pose_cablee(nb, module, onduleur, **plus):
+    """``cablage_de_la_pose`` : ``nb`` panneaux ``module`` en une chaîne sous ``onduleur``."""
+    return {'nb_panneaux': nb, 'nb_chaines': 1, 'longueur_chaine': nb, 'raccordes': nb, 'jugee': True,
+            'module': module, 'onduleur': onduleur, 'refus': [], 'reserves': [], **plus}
+
+
 class ControleABlancSurLaPoseTest(SimpleTestCase):
     """ACAL2095 — le contrôle à blanc d'une composition imposée juge le couple sur les chaînes
     RÉELLES de la pose quand le calepinage les sert, jamais sur un câblage supposé."""
@@ -1172,14 +1179,14 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
     def test_une_pose_valide_passe_la_ou_le_cablage_suppose_refusait(self):
         from apps.ventes.domain.taille import AutoDevisError
 
-        etroit, juge = _onduleur_isc_etroit_fictif(), mock.Mock(return_value=[])
+        etroit = _onduleur_isc_etroit_fictif()
         with self.assertRaises(AutoDevisError) as suppose:  # sans pose : le contrôle d'avant
             self._controler(etroit)
         self.assertIn('incompatible', suppose.exception.message)
-        self._controler(etroit, juge_de_la_pose=juge)  # la pose relue passe : aucun refus
-        juge.assert_called_once_with(3, etroit.pk)
-        with self.assertRaises(AutoDevisError):  # la pose ne sait pas juger ce couple : inchangé
-            self._controler(etroit, juge_de_la_pose=mock.Mock(return_value=None))
+        self._controler(etroit, pose_cablee=_pose_cablee(12, 3, etroit.pk))  # la pose relue passe : aucun refus
+        with self.assertRaises(AutoDevisError) as autre:  # pose sous un autre onduleur : son compte, recalculé
+            self._controler(etroit, pose_cablee=_pose_cablee(12, 3, 99))
+        self.assertIn('nombre de panneaux de la pose', autre.exception.message)
 
     def test_une_pose_reellement_incompatible_reste_refusee_avec_la_meme_phrase(self):
         from apps.ventes.domain.taille import AutoDevisError
@@ -1187,33 +1194,36 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
         large = _onduleur_haute_tension_fictif()  # couple que le câblage supposé accepte
         self._controler(large)
         with self.assertRaises(AutoDevisError) as refus:
-            self._controler(large, juge_de_la_pose=lambda *_: ['pose relue — 1 012,0 V au-dessus de 1 000,0 V'])
+            self._controler(large, pose_cablee=_pose_cablee(
+                12, 3, large.pk, refus=['1 012,0 V au-dessus de 1 000,0 V']))
         self.assertEqual(refus.exception.field, 'panneau_produit_id')
         self.assertEqual(refus.exception.message, (
-            'Couple %s / %s incompatible : pose relue — 1 012,0 V au-dessus de 1 000,0 V. Aucun panneau '
+            'Couple %s / %s incompatible : pose relue (12 panneaux en 1 chaîne de 12 panneaux) — '
+            '1 012,0 V au-dessus de 1 000,0 V. Aucun panneau '
             "n'est remplacé en composition imposée : choisissez un autre panneau ou un autre onduleur."
             % (_panneau_710().nom, large.nom)))
 
-    def test_le_moteur_confie_le_couple_a_la_pose_complete_seulement(self):
-        """Une pose COMPLÈTE donne son juge au calcul résidentiel (société et calepinage liés) ;
-        une pose ajustée à la main mais incomplète n'en donne pas : contrôle d'avant."""
+    def test_le_moteur_confie_le_couple_a_la_pose_qui_donne_la_taille(self):
+        """La pose qui donne la taille (complète, ou ajustée à la main) donne aussi son compte et ses
+        chaînes au calcul résidentiel ; une pose incomplète et non ajustée n'en donne pas."""
         from apps.ventes.conception import moteur as M
         from apps.ventes.conception import porte_calepinage as P
 
-        def calcul_retenu(complete):
-            pose = {'nb_panneaux': 12, 'complete': complete, 'a_la_main': True, 'module_produit': 3}
+        def calcul_retenu(complete, a_la_main):
+            pose = {'nb_panneaux': 12, 'complete': complete, 'a_la_main': a_la_main, 'module_produit': 3}
             entrees = SimpleNamespace(marche='residentiel', entrees_utilisees={})
             with mock.patch.object(M, 'pose_reelle', return_value=pose), \
                     mock.patch.object(M, 'empreinte_conception', return_value='e'), \
                     mock.patch.object(M, 'refus_localisation', return_value=None), \
                     mock.patch.object(P, 'designations_ecartees', return_value=[]), \
+                    mock.patch.object(P, 'cablage_de_la_pose', side_effect=lambda *a: a), \
                     mock.patch.object(M, '_calcul_et_repli', return_value={'code': 'x'}) as repli:
                 M._calculer('lead', 'societe', entrees, None, None, None, calepinage_id=41)
             return repli.call_args.args[1]
 
-        juge = calcul_retenu(True).keywords['juge_de_la_pose']
-        self.assertEqual((juge.func, juge.args), (P.refus_du_couple_sur_la_pose, ('societe', 41)))
-        self.assertIs(calcul_retenu(False), M._residentiel)
+        for etat in ((True, False), (True, True), (False, True)):
+            self.assertEqual(calcul_retenu(*etat).keywords, {'pose_cablee': ('societe', 41)}, etat)
+        self.assertIs(calcul_retenu(False, False), M._residentiel)
 
 
 def _onduleur_reseau_13a5(pk=21):
@@ -1221,61 +1231,164 @@ def _onduleur_reseau_13a5(pk=21):
     (Imp 17,6 A) y écrête — « à vérifier », jamais refusée pour une seule chaîne."""
     return _onduleur(pk, 'Onduleur réseau Huawei 10kW Triphasé', ond_bat_aucune=True,
                      ond_bat_v_min=None, ond_bat_v_max=None,
+                     ond_v_max_abs=Decimal('1100.0'), ond_mppt_v_max=Decimal('980.0'),
                      ond_i_max_mppt_a=Decimal('13.5'), ond_isc_max_mppt_a=Decimal('19.5'))
 
 
+#: La réserve que les chaînes de la pose rendent pour ce couple (verdict ``courant_par_entree_mppt``).
+COURANT_DE_LA_POSE = ("le courant de fonctionnement des panneaux (17,6 A) dépasse ce qu'une entrée de cet "
+                      'onduleur accepte (13,5 A)')
+
+
 class UnSeulCompteDePanneauxTest(SimpleTestCase):
-    """R47-3 (rejeu 12, D-ACAL-278) — 15 panneaux posés, et l'encart du devis disait « 16
-    panneaux en 1 chaîne de 16 » : le couple y était jugé sur un câblage SUPPOSÉ (balayage). Une
-    pose complète juge le couple : le devis ne dit plus que le compte de la pose."""
+    """R47-3 / R48-1 (D-ACAL-278) — 15 panneaux posés, et l'encart du devis disait « 16 panneaux en
+    1 chaîne de 16 … ÉCRÊTAGE permanent » : le couple y était jugé sur un câblage SUPPOSÉ. Le devis né
+    d'une pose ne dit que le compte de la pose, et ce que SES chaînes disent du couple."""
 
-    def test_la_composition_rend_a_part_ses_avertissements_de_couple_supposes(self):
+    def _composer(self, pose_cablee):
+        """Les avertissements des étapes 1 à 4 de la création (``composer_l_intention``, le chemin de
+        « Générer le devis » ET du moteur) pour 15 panneaux 710 Wc sous le réseau 10 kW."""
+        from apps.ventes.domain import etape_composer as ec
+
         avertissements = []
-        lignes = sv.composition_residentielle(
-            [_panneau_710(), _onduleur_reseau_13a5()], kwc=10.65, panel_watt=710,
-            nb_panneaux=15, phase='triphase', avertissements=avertissements,
-            modeles=[{'produit_id': 3, 'watt': 710, 'count': 15}])
-        supposes = lignes.avertissements_couple_suppose
-        self.assertEqual(len(supposes), 1, avertissements)
-        self.assertIn('configuration supposée', supposes[0])
-        self.assertIn(supposes[0], avertissements)
-        self.assertIn(supposes[0], lignes.avertissements_composition)
+        reglages = SimpleNamespace(catalogue=[_panneau_710(), _onduleur_reseau_13a5()], marques=None,
+                                   ordre_lignes=None)
+        ec.composer(ec.IntentionComposition(
+            company=None, kwc=10.65, nb_panneaux=15, panel_watt=710, scenario=ec.COMPOSITION_SANS,
+            phase='triphase', avertissements=avertissements, reglages=reglages,
+            modeles=[{'produit_id': 3, 'watt': 710, 'count': 15}], pose_cablee=pose_cablee))
+        return avertissements
 
-    def _controler(self, juge, alertes):
-        from apps.ventes.domain import composition_imposee as ci
-
-        class Lignes(list):
-            roles = ('panneau', 'onduleur_reseau')
-
-        suppose = ('Couple panneau / onduleur à vérifier : configuration supposée, aucune pose '
-                   'relue (16 panneaux en 1 chaîne de 16 panneaux)')
-        lignes = Lignes([SimpleNamespace(produit=_panneau_710()), SimpleNamespace(produit=_onduleur_reseau_13a5())])
-        lignes.avertissements_composition = [suppose, 'Autre avertissement de composition.']
-        lignes.avertissements_couple_suppose = [suppose]
-        imposition = ci.Imposition(nb_panneaux=12, panel_watt=710.0, panneau_id=3, scenario='sans')
-        with mock.patch('apps.ventes.domain.etape_composer.composer', return_value=lignes), \
-                mock.patch.object(cp, 'froid_du_lead', return_value=None), \
-                mock.patch.object(ci, '_refuser_marques_manquantes'):
-            ci._controle_a_blanc(None, lead=None, imposition=imposition, hors_reseau=False,
-                                 phase_lead=None, alertes=alertes, juge_de_la_pose=juge)
-        return [a['message'] for a in alertes if a['code'] == 'composition']
-
-    def test_la_pose_qui_juge_le_couple_ecarte_le_cablage_suppose(self):
-        messages = self._controler(mock.Mock(return_value=[]), [])
-        self.assertEqual(messages, ['Autre avertissement de composition.'])
-
-    def test_un_autre_onduleur_est_juge_au_compte_reel_de_la_pose(self):
-        messages = self._controler(mock.Mock(return_value=None), [])
-        self.assertFalse([m for m in messages if 'configuration supposée' in m], messages)
+    def _couple(self, messages):
         couple = [m for m in messages if m.startswith('Couple ')]
         self.assertEqual(len(couple), 1, messages)
-        self.assertIn('nombre de panneaux de la pose', couple[0])
-        self.assertIn('(12 panneaux en ', couple[0])
+        self.assertEqual({int(n) for n in re.findall(r'(\d+) panneaux', couple[0])}, {15}, couple[0])
+        self.assertNotIn('configuration supposée', couple[0])
+        self.assertNotIn('aucune pose relue', couple[0])
+        return couple[0]
+
+    def test_le_couple_de_la_pose_est_dit_par_ses_chaines(self):
+        message = self._couple(self._composer(_pose_cablee(15, 3, 21, reserves=[COURANT_DE_LA_POSE])))
+        self.assertEqual(message, 'Couple %s / %s à vérifier : pose relue (15 panneaux en 1 chaîne de 15 '
+                                  'panneaux) — %s.' % (_panneau_710().nom, _onduleur_reseau_13a5().nom,
+                                                       COURANT_DE_LA_POSE))
+
+    def test_une_pose_conforme_ne_dit_rien_du_couple(self):
+        messages = self._composer(_pose_cablee(15, 3, 21))
+        self.assertEqual([m for m in messages if m.startswith('Couple ')], [])
+
+    def test_une_pose_sans_chaine_dit_son_compte_et_chaines_non_concues(self):
+        message = self._couple(self._composer(_pose_cablee(
+            15, 3, 21, nb_chaines=0, longueur_chaine=None, raccordes=0, jugee=False)))
+        self.assertIn('15 panneaux de la pose, chaînes non conçues — ', message)
+        self.assertNotIn(' chaîne de ', message)
+
+    def test_un_autre_onduleur_est_juge_au_compte_de_la_pose(self):
+        message = self._couple(self._composer(_pose_cablee(15, 3, 99)))
+        self.assertIn('nombre de panneaux de la pose, chaînes recalculées pour cet onduleur (15 panneaux en ',
+                      message)
 
     def test_sans_pose_le_cablage_suppose_reste_dit(self):
+        couple = [m for m in self._composer(None) if m.startswith('Couple ')]
+        self.assertIn('configuration supposée, aucune pose relue (16 panneaux', couple[0])
+
+    def test_residentiel_pose_complete_de_15_aucun_avertissement_a_16(self):
+        """ACAL2136 — ``moteur._residentiel`` avec la pose câblée de 15 panneaux : les étapes 1-4 reçoivent
+        SA pose (``intention.cible.pose_cablee``), et aucun avertissement ne parle de 16 panneaux."""
+        from dataclasses import dataclass
+
+        from apps.ventes.conception import moteur as M
+
+        @dataclass(frozen=True)
+        class Cible:
+            pose_cablee: object = None
+
+        @dataclass(frozen=True)
+        class Intention:
+            cible: Cible
+
+        class Arret(Exception):
+            pass
+
+        vus = []
+
+        def composer_l_intention(_devis, intention, avertissements):
+            avertissements.extend(self._composer(intention.cible.pose_cablee))
+            return None, None, []
+
+        def devis_neuf(_intention, _specs, avertissements):
+            vus.extend(avertissements)
+            raise Arret
+
+        pose = _pose_cablee(15, 3, 21, reserves=[COURANT_DE_LA_POSE])
+        patches = [mock.patch('apps.ventes.utils.company_settings.tva_standard', return_value=20),
+                   mock.patch('apps.ventes.conception.decisions.decider_taille_residentielle'),
+                   mock.patch('apps.ventes.conception.decisions.verifier_composition_residentielle',
+                              return_value=(None, None)),
+                   mock.patch('apps.ventes.domain.creation_auto_residentiel.intention_auto_residentielle',
+                              return_value=Intention(cible=Cible())),
+                   mock.patch('apps.ventes.domain.creation_auto_residentiel._verser_au_journal'),
+                   mock.patch('apps.ventes.domain.pipeline.composer_l_intention', side_effect=composer_l_intention),
+                   mock.patch('apps.ventes.domain.pipeline.specs_de_composition', return_value=[]),
+                   mock.patch.object(M, '_devis_neuf', side_effect=devis_neuf)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with self.assertRaises(Arret):
+            M._residentiel(SimpleNamespace(), None, None, SimpleNamespace(moteur=None), toit=None, imposes=None,
+                           pose_cablee=pose)
+        self.assertIn('pose relue (15 panneaux en 1 chaîne de 15 panneaux)', self._couple(vus))
+        self.assertEqual([m for m in vus if '16 panneaux' in m], [], vus)
+
+    def test_une_pose_repartie_sur_plusieurs_onduleurs_n_est_pas_jugee_sur_un_seul(self):
+        verdict = cp.verdict_du_couple(_panneau_710(), _onduleur_reseau_13a5(), pose_cablee=_pose_cablee(40, 3, 99))
+        self.assertEqual(verdict['statut'], cp.STATUT_RESERVE)
+        self.assertEqual(verdict['raisons'], [
+            "les 40 panneaux de la pose se répartissent sur plusieurs onduleurs : vérifiez les chaînes à l'étape "
+            'Électrique du calepinage'])
+
+    def test_le_cablage_de_la_pose_se_dit_tel_qu_il_est(self):
+        """Chaînes inégales, panneau non raccordé : la phrase ne donne aucun autre compte que le réel."""
+        def phrase(**plus):
+            pose = _pose_cablee(15, 3, 21, reserves=['r'], **plus)
+            return cp.verdict_du_couple(_panneau_710(), _onduleur_reseau_13a5(), pose_cablee=pose)['raisons'][0]
+        self.assertEqual(phrase(nb_chaines=2, longueur_chaine=None), 'pose relue (15 panneaux en 2 chaînes) — r')
+        self.assertEqual(phrase(longueur_chaine=14, raccordes=14),
+                         'pose relue (15 panneaux en 1 chaîne de 14 panneaux, 1 non raccordé) — r')
+
+    def test_la_generation_du_calepinage_donne_la_pose_a_la_composition(self):
+        """La cible du pipeline (« Générer le devis », aperçu, moteur) porte la pose jusqu'à l'intention
+        de composition — la première correction ne couvrait que le moteur."""
+        from apps.ventes.domain import pipeline as pl
+
+        pose = _pose_cablee(15, 3, 21)
+        cible = pl.CibleDevis(nb_panneaux=15, panel_watt=710, kwc=10.65, source='calepinage', pose_cablee=pose)
+        intention = pl.IntentionDevis(origine=pl.ORIGINE_CALEPINAGE, company=None, cible=cible)
+        with mock.patch.object(cp, 'froid_du_lead', return_value=None):
+            self.assertIs(pl.intention_de_composition(intention, cible).pose_cablee, pose)
+
+    def test_le_moteur_residentiel_compose_avec_la_pose(self):
+        """``moteur._residentiel`` : la pose arrive au contrôle de l'imposition ET à l'intention composée."""
+        from apps.ventes.conception import decisions, moteur as M
         from apps.ventes.domain import composition_imposee as ci
-        lignes = SimpleNamespace(avertissements_couple_suppose=['a'])
-        self.assertEqual(ci.ecarter_couple_suppose(['a', 'b'], lignes), ['b'])
-        self.assertEqual(ci.ecarter_couple_suppose(['a', 'b'], SimpleNamespace()), ['a', 'b'])
-        messages = self._controler(None, [])
-        self.assertIn('configuration supposée', messages[0])
+        from apps.ventes.domain import creation_auto_residentiel as R
+        from apps.ventes.domain import pipeline as pl
+
+        class Compose(Exception):
+            """Arrête le calcul à la composition : la suite n'est pas l'objet du test."""
+
+        pose = _pose_cablee(15, 3, 21)
+        intention = pl.IntentionDevis(origine=pl.ORIGINE_AUTO, company=None, cible=pl.CibleDevis(nb_panneaux=15))
+        imposition = ci.Imposition(nb_panneaux=15, panel_watt=710.0, panneau_id=3, scenario='sans')
+        with mock.patch('apps.ventes.utils.company_settings.tva_standard', return_value=Decimal('20')), \
+                mock.patch.object(ci, 'preparer_imposition', return_value=(imposition, [], None, False)) as controle, \
+                mock.patch.object(decisions, 'decider_taille_residentielle',
+                                  return_value=SimpleNamespace(journal={})), \
+                mock.patch.object(decisions, 'verifier_composition_residentielle', return_value=(None, 'acier')), \
+                mock.patch.object(R, 'intention_auto_residentielle', return_value=intention), \
+                mock.patch.object(pl, 'composer_l_intention', side_effect=Compose) as composer:
+            with self.assertRaises(Compose):
+                M._residentiel(SimpleNamespace(), None, None, SimpleNamespace(moteur=None), toit=None,
+                               imposes={'nb_panneaux': 15, 'panneau_produit_id': 3}, pose_cablee=pose)
+        self.assertIs(controle.call_args.kwargs['pose_cablee'], pose)
+        self.assertIs(composer.call_args.args[1].cible.pose_cablee, pose)

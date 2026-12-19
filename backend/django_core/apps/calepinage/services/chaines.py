@@ -731,7 +731,7 @@ def _verdict_mppt(pans, onduleur, specs_onduleur_brut):
         "partage d'entrée MPPT NON autorisé : la fiche de %s ne publie aucune "
         "capacité polystring (%s) — %s"
         % (nom,
-           'clé « chaines_max_par_mppt » absente' if maxi is None
+           'nombre de chaînes par entrée non publié' if maxi is None
            else 'une seule chaîne par entrée',
            REGLE_UNE_ORIENTATION_PAR_CHAINE),
         False,
@@ -1587,7 +1587,7 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
             avertissements.append(
                 "%d onduleurs retenus : l'affectation nomme la chaîne et "
                 "l'entrée MPPT, jamais l'exemplaire d'onduleur (le noyau "
-                "dimensionne un MODÈLE) — clé « onduleur » laissée vide"
+                "dimensionne un MODÈLE) — l'onduleur n'est pas précisé par ligne"
                 % evaluation.nombre)
     # CALX53 — le même avertissement remonte dans le résultat publié
     # (``resultat['avertissements']``) : l'atelier le lit à côté des bornes

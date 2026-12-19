@@ -12,7 +12,7 @@ import {
 } from './surfacePose'
 import {
   alerteOmbrageMutuel, demandeMoteur, ligneEntraxeCalcule, vueDuChamp, repereDeLaDemande, champARecalculer,
-  PHRASE_A_RECALCULER,
+  PHRASE_A_RECALCULER, motifContourIllisible,
 } from './ModeTerrain.helpers'
 
 /* ============================================================================
@@ -199,13 +199,18 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   const tracee = estSurfaceTracee(surfaceCourante)
   // ACAL2073 (« Garder le contour », 15/12/2026) — le contour métrique tracé : le moteur pose DANS lui.
   const contourTrace = contourTraceM(surfaceCourante)
+  // Suite d'ACAL2073 (rejeu 2095, 2065) — sur un champ TRACÉ, largeur et profondeur sont sans objet : désactivées ET
+  // ignorées ; les taper invalidait le plan relu, et le recalcul suivant était enregistré (13 ⇒ 9 modules).
+  const sansObjet = (cle) => tracee && (cle === 'largeurM' || cle === 'profondeurM')
+  // D-ACAL-292 — un contour tracé illisible (moins de trois sommets, aire nulle, côtés qui se croisent) est refusé en
+  // mots qui le nomment ; un contour lisible ne l'est jamais.
+  const motifIllisible = motifContourIllisible(surfaceCourante)
   const [calcule, setCalcule] = useState(false)
   const calculer = (s = saisie) => {
     setCalcule(true)
-    if (tracee && contourTrace === null) {
+    if (motifIllisible) {
       // Un champ tracé n'est jamais calculé dans le rectangle largeur × profondeur à la place de son contour.
-      pose.poser(null, 'Le contour tracé de ce champ n’a pas de cotes en mètres lisibles : rien n’est envoyé au '
-        + 'moteur. Retracez le champ sur la carte puis enregistrez-le avant de calculer.')
+      pose.poser(null, motifIllisible)
       return
     }
     pose.poser(
@@ -280,7 +285,8 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
               <ChampDecimal
                 natif
                 value={saisie[cle]}
-                onValeur={(v) => majChamp(cle, v)}
+                onValeur={(v) => { if (!sansObjet(cle)) majChamp(cle, v) }}
+                disabled={sansObjet(cle)}
                 data-testid={`cal-terrain-${cle}`}
                 aria-describedby={cle === 'penteTerrainDeg' ? 'cal-terrain-pente-mention' : aide ? `cal-terrain-${cle}-aide` : undefined}
                 className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1 text-foreground"

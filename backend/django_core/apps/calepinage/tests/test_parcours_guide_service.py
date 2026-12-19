@@ -35,6 +35,50 @@ def _etats(**faits):
     return {e['cle']: e['etat'] for e in _etapes_du_parcours(**base)}
 
 
+MOTIF_DEGRADATION = (
+    "La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et "
+    "seule l'année 1 est publiée. Non renseigné(s) : « FicheTechnique.degradation_annuelle_pct », "
+    "« FicheTechnique.degradation_annee1_pct ».")
+
+#: Chaque champ de fiche que les motifs de la cascade citent, avec le libellé clair attendu.
+CHAMPS_FICHE_CITES = {
+    'degradation_annuelle_pct': 'dégradation annuelle du module (%/an)',
+    'degradation_annee1_pct': 'dégradation du module la première année (%)',
+    'garantie_pct_a_10_ans': 'garantie de production à 10 ans (%)',
+    'garantie_pct_a_25_ans': 'garantie de production à 25 ans (%)',
+    'opt_modules_max_par_chaine': "nombre maximal de modules par chaîne d'optimiseurs",
+    'opt_v_out_nominal_v': "tension de sortie nominale de l'optimiseur (V)",
+    'rendement_par_irradiance': 'rendement du module sous faible éclairement',
+    'techno_cellule': 'technologie de cellule du module',
+    'tolerance_pmax_min_pct': 'tolérance de puissance minimale du module (%)',
+    'tolerance_pmax_max_pct': 'tolérance de puissance maximale du module (%)',
+    'type_fiche': 'type de fiche technique',
+}
+
+
+class ManqueSansNomTechniqueTest(unittest.TestCase):
+    """« Ce qui manque encore » ne porte jamais un nom de champ : un libellé clair, ou « une donnée »."""
+
+    def test_degradation_dite_en_clair(self):
+        ligne, = regrouper_manque([MOTIF_DEGRADATION])
+        self.assertIn('« dégradation annuelle du module (%/an) »', ligne['message'])
+        self.assertIn('« dégradation du module la première année (%) »', ligne['message'])
+        self.assertNotIn('FicheTechnique', ligne['message'])
+        self.assertNotIn('_pct', ligne['message'])
+
+    def test_chaque_champ_de_fiche_cite_a_son_libelle(self):
+        for champ, libelle in CHAMPS_FICHE_CITES.items():
+            with self.subTest(champ=champ):
+                ligne, = regrouper_manque(['Non renseigné : « FicheTechnique.%s ».' % champ])
+                self.assertIn('« %s »' % libelle, ligne['message'])
+                self.assertNotIn(champ, ligne['message'])
+
+    def test_champ_inconnu_tombe_sur_un_libelle_generique(self):
+        ligne, = regrouper_manque(['Non renseigné : « FicheTechnique.champ_inconnu_pct ».'])
+        self.assertNotIn('FicheTechnique', ligne['message'])
+        self.assertNotIn('champ_inconnu', ligne['message'])
+
+
 class ManqueRegroupeTest(unittest.TestCase):
     def test_norme_absente_trois_fois_donne_une_ligne_nombre_3(self):
         lignes = regrouper_manque([NORME, NORME, NORME])
@@ -152,9 +196,8 @@ class ManqueRegroupeTest(unittest.TestCase):
         self.assertEqual(ligne['etape'], 'resultats')
         self.assertEqual(ligne['message'],
                          'Ce toit porte 1 obstacle et 1 objet voisin qui font de '
-                         'l’ombre, mais cette ombre n’est pas encore comptée sur les '
-                         'panneaux posés : ouvrez le calcul des ombres du toit, puis '
-                         'enregistrez et relancez la simulation.')
+                         'l’ombre, non comptée ici : ouvrez le calcul des ombres du '
+                         'toit, puis relancez la simulation.')
         self.assertNotIn('Aucune ombre', ligne['message'])
         plat = {'version': 2, 'zones': [{'id': 'sud', 'obstacles': [
             {'id': 'o2', 'type': 'antenne'}]}]}

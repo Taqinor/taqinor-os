@@ -159,8 +159,8 @@ function Ligne({ ligne, ouverte, onBascule, expert }) {
             {ligne.motif ? ` — ${ligne.motif}` : ''}
           </span>
         )}
-        {/* ACAL2074 — étape sans bande publiée : le motif servi, en clair, tel quel (guidé et Expert). */}
-        {!ligne.omise && !ligne.plage && ligne.motifSansBande && (
+        {/* ACAL2074 — étape sans bande publiée : le motif servi, en clair, tel quel (guidé et Expert), y compris sur une étape omise. */}
+        {!ligne.plage && ligne.motifSansBande && (
           <span data-testid={`acal2074-sans-bande-${id}`} className="block text-xs text-muted-foreground">
             {ligne.motifSansBande}
           </span>

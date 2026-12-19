@@ -18,7 +18,7 @@
  * appelées d'ici ; l'état partagé (obstacles/zones/disposition) passe par `ctx`.
  */
 import * as maplibregl from 'maplibre-gl';
-import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
+import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { installerCroche, retirerCroche } from './etiquettesEcran'; import { creerLiberationDifferee } from './liberationDifferee'; // ACAL1185, ACAL2121, ACAL1347
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
@@ -53,7 +53,7 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle } from './obstacle3d'; // ACAL1820
+import { boiteObstacle, selonLaVue, NOM_DALLE } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
@@ -1340,7 +1340,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   const atelierErp = opts?.productionAtelier !== undefined; // ACAL1984 — `productionAtelier` : ERP seul (types.ts) ; site public : rendu inchangé
   const fmt1 = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dimsLabel = (o: Obstacle) => `${fmt1(o.lengthM)} × ${fmt1(o.widthM)} m`;
-
+  const liberation = creerLiberationDifferee(disposeObject); // ACAL1347 — matériaux purgés libérés APRÈS le rendu suivant (programmes GPU repris, pas recompilés)
   let renderer: THREE.WebGLRenderer | null = null;
   let scene: THREE.Scene | null = null;
   let sceneRoot: THREE.Group | null = null;
@@ -1551,7 +1551,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   // sur le contexte frais + re-rend). `glLost` met `render` en no-op tant que le contexte
   // est perdu (rien à dessiner sans GPU).
   let glLost = false;
-  let glCanvas: HTMLCanvasElement | null = null;
+  let glCanvas: HTMLCanvasElement | null = null; let matriceEcran: ArrayLike<number> | null = null; // ACAL2121 — dernière matrice ENU → clip (cotes d'obstacle à l'écran)
 
   /** (Re)construit le WebGLRenderer Three.js sur le contexte GL fourni + (re)configure
    *  ses options de rendu. Extrait de onAdd pour être réutilisable à la restauration. */
@@ -1601,40 +1601,39 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       sun.shadow.mapSize.set(shadowSize, shadowSize);
       sun.shadow.bias = -0.0005;
       sun.shadow.normalBias = 0.03;
-      scene.add(sun);
-      scene.add(sun.target);
+      scene.add(sun, sun.target);
       debrancherTheme();
       debrancherTheme = suivreThemeDalles(racineTheme(), teintesDalle, () => map.triggerRepaint()); // ACAL1828
       buildRenderer(gl);
       // W89 — branche les gestionnaires de perte/restauration de contexte sur le canvas
       // MapLibre (un seul et même canvas WebGL partagé). preventDefault à la perte, rebuild
       // à la restauration.
-      glCanvas = map.getCanvas();
+      glCanvas = map.getCanvas(); installerCroche(() => ({ map, boites: ctx.obstacleMeshes, obstacles: ctx.obstacles, toit: ctx.vertices, m: matriceEcran, dims: dimsLabel }));
       glCanvas.addEventListener('webglcontextlost', onContextLost as EventListener, false);
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },
     render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: maplibregl.CustomRenderMethodInput) {
-      if (glLost || !renderer || !scene || !threeCamera || !modelMatrix) return;
+      if (glLost) return; // W89 — contexte perdu : rien
+      selonLaVue(sceneRoot, ctx.obstacleMeshes.values(), map.getPitch()); // ACAL2069 — en Plan, porteurs d'ombre muets ; obstacle 3D — une cote par vue
+      if (!renderer || !scene || !threeCamera || !modelMatrix) return;
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
-      poignees3d.suivre(m.elements);
+      poignees3d.suivre(m.elements); matriceEcran = m.elements;
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
       renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
-      renderer.render(scene, threeCamera);
+      renderer.render(scene, threeCamera); liberation.apresRendu(); // ACAL1347
     },
     // W70 — libère TOUTES les ressources GPU quand la couche est retirée (navigation
     // client Astro, démontage de la carte) : meshes/matériaux de scène (disposeScene),
     // textures partagées (panneau + photo de toit) et le WebGLRenderer lui-même. Sans
     // cela le renderer + ses textures fuient à chaque départ de la page.
     onRemove(_m: maplibregl.Map, _gl: WebGLRenderingContext | WebGL2RenderingContext) {
-      debrancherTheme(); // ACAL1828
-      debrancherTheme = () => {};
+      debrancherTheme(); debrancherTheme = () => {}; // ACAL1828
       disposeScene();
       disposeSharedCache(); // W71 — cache matériaux/géométries partagés (jamais dans disposeScene)
       panelTex.dispose();
       galvaTex?.dispose(); // texture procédurale du profilé perforé (absente en lowEnd)
-      roofTex?.dispose();
-      roofTex = null;
+      roofTex?.dispose(); roofTex = null; retirerCroche(); liberation.apresRendu(); // ACAL2121 ; ACAL1347 : rien ne reste en attente
       renderer?.dispose();
       renderer = null;
       // W89 — détache les gestionnaires de perte/restauration de contexte (pas de fuite
@@ -1663,13 +1662,9 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     porterOmbreSousDalle(building, new THREE.ExtrudeGeometry(shape, { depth: depth - retrait, bevelEnabled: false }), 'ombre-murs');
   }
 
-  /** ACAL2069 — la JUPE d'un pan en pente (faces verticales double face, sommet AU bord de la dalle) : même règle que les
-   *  murs (ACAL2042). Elle ne projette plus elle-même ; un volume invisible, la même jupe descendue de `RETRAIT_OMBRE_MURS_M`
-   *  (sommet à 0,10 m sous la dalle, base au sommet des murs : -0,10), porte l'ombre des pignons ; à l'égout (dalle à 0,02 m),
-   *  rien au-dessus de -0,10 (sinon liseré en vue Plan, lot 43). `hauteurDalle` : dessous de la dalle, repère de la jupe.
-   *  Le porteur est une bande OUVERTE (ni dessus ni dessous) et le sens de l'anneau n'est normalisé nulle part : comme
-   *  l'ancienne jupe double face, ses DEUX faces entrent dans la carte d'ombre (`shadowSide`), sinon l'ombre au sol des
-   *  pignons dépend du sens du tracé (un contour horaire, soleil au sud, la perdait entière). */
+  /** ACAL2069 — la JUPE d'un pan en pente : même règle que les murs (ACAL2042). Elle ne projette plus ; un volume invisible, la même
+   *  jupe descendue de `RETRAIT_OMBRE_MURS_M`, porte l'ombre des pignons (rien au-dessus de -0,10 : liseré en vue Plan, lot 43).
+   *  Bande OUVERTE, sens d'anneau non normalisé : ses DEUX faces entrent dans la carte d'ombre (`shadowSide`). */
   function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number) {
     porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > RETRAIT_OMBRE_MURS_M ? hauteurDalle(x, y) : 0)).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
   }
@@ -1704,7 +1699,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   }
 
   function disposeScene() {
-    if (!sceneRoot) return;
+    if (!sceneRoot) return; liberation.rotation(); // ACAL1347
     teintesDalle.vider(); // ACAL1828 — les dalles purgées ne sont plus repeintes
     // CALX219 câblage — la couche électrique n'appartient PAS à la scène : on la DÉTACHE
     // avant la purge pour que ses géométries/matériaux survivent au re-rendu (elle est
@@ -1712,7 +1707,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // scène libérerait des ressources GPU dont `electrique3d.ts` se croit propriétaire.
     if (groupeElectrique && groupeElectrique.parent === sceneRoot) sceneRoot.remove(groupeElectrique);
     for (const child of [...sceneRoot.children]) {
-      child.traverse(disposeObject); // inclut les arêtes/étiquettes enfants
+      liberation.differer(child); // ACAL1347 — libéré (arêtes/étiquettes enfants incluses) après le rendu suivant
       sceneRoot.remove(child);
     }
   }
@@ -1956,7 +1951,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // CAL61 — pan plat relevé : la dalle suit le mur étiré ci-dessus (même `ridgeLiftM`).
     // Pan en pente : inchangé (son relief est déjà porté par les sommets, pitchedDeckZ).
     deck.position.z = wallH + 0.02 + (flush ? 0 : ridgeLiftM);
-    deck.receiveShadow = true;
+    deck.receiveShadow = true; deck.name = NOM_DALLE; // ACAL2143 — la surface où s'assoient les boîtes d'obstacle
     sceneRoot!.add(deck);
     /** z monde du dessus de dalle au point (x, y) — plan incliné en pente, plat sinon. */
     const dessusDalle = (x: number, y: number) => (flush ? wallH + 0.02 + pitchedDeckZ(x, y, pitchEaveCoord, ridgeLiftM, tiltDeg, pack.azimuthDeg) : deck.position.z);
@@ -2271,7 +2266,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         const oy = (o.centerLat - pack.origin[1]) * DEG2M + offY;
         const tint = dim ? 0xc06464 : 0xff6b6b;
         // CAL66 — hauteur SAISIE, sinon le repli visuel ; ACAL1820 — assise sur la dalle et ombres (atelier ERP).
-        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: dessusDalle(ox, oy), teinte: tint, opacite: dim ? 0.3 : 0.42, opaciteAretes: dim ? 0.6 : 0.95, ombres: ombresObstacles(opts) });
+        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: dessusDalle, teinte: tint, opacite: dim ? 0.3 : 0.42, opaciteAretes: dim ? 0.6 : 0.95, ombres: ombresObstacles(opts) });
         sceneRoot!.add(mesh);
       }
     }
@@ -2316,7 +2311,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     if (!teintes) teintesDalle.poser(deckMat, 0x8b9099, racineSombre(racineTheme())); // ACAL1828
     const deck = new THREE.Mesh(new THREE.ShapeGeometry(shape), deckMat);
     deck.position.z = wallH + 0.02;
-    deck.receiveShadow = true;
+    deck.receiveShadow = true; deck.name = NOM_DALLE; // ACAL2143 — la surface où s'assoient les boîtes d'obstacle
     sceneRoot!.add(deck);
     if (enPente) {
       const egout = eaveUpSlopeCoord(ring, pente.azimuthDeg);
@@ -2553,15 +2548,13 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         // CAL66 — hauteur SAISIE, sinon le repli visuel ; ACAL1820 — assise sur la dalle, porte et reçoit les ombres (ERP).
         const boxH = o.heightM ?? OBSTACLE_BOX_H_M;
         const client = jeuScene() === 'presentation'; // ACAL1839 — au client : une cheminée en brique, sans cote
-        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: built.dessusDalle?.(ox, oy), teinte: client ? TEINTES_PRESENTATION.cheminee : tint, opacite: client ? 1 : selected ? 0.5 : 0.42, ombres: ombresObstacles(opts) });
+        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: built.dessusDalle, teinte: client ? TEINTES_PRESENTATION.cheminee : tint, opacite: client ? 1 : selected ? 0.5 : 0.42, ombres: ombresObstacles(opts) });
         // Change B : taille affichée SUR la boîte, en 3D (plus de libellé « en
         // dessous » sur la carte). Enfant du mesh → suit la boîte au déplacement.
         // VISIONNEUSE : aucune étiquette de cote — c'est une aide au PLACEMENT
         // (l'obstacle lui-même reste visible, à sa vraie taille).
         if (!readOnly && !client) {
-          const label = makeDimSprite(dimsLabel(o));
-          label.position.set(0, 0, boxH / 2 + 0.6);
-          mesh.add(label);
+          const label = makeDimSprite(dimsLabel(o)); label.position.set(0, 0, boxH / 2 + 0.6); mesh.add(label);
         }
         sceneRoot.add(mesh);
         ctx.obstacleMeshes.set(o.id, mesh);

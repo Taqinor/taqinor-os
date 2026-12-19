@@ -563,6 +563,50 @@ class EndpointPlanCablageEnBaseTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 403)
 
 
+class PlanCablageGetSansEffetTest(BaseApiCalepinage):
+    """Rejeu 15 (lot 49) — deux ``GET plan-cablage.pdf`` sans écriture entre
+    eux rendent la MÊME réponse : le GET n'écrit rien et ne met en file
+    AUCUNE relance de conception (dont l'écriture en arrière-plan changeait
+    le matériel lu, donc la réponse suivante : 200 puis 409)."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.services import layout_hash
+
+        from .acal_livrables_helpers import (
+            LAYOUT_PLANCHE_SIMULABLE, calepinage_simule_reel,
+        )
+        pivot = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Rejeu 15',
+            roof_layout=copy.deepcopy(pivot.roof_layout),
+            resultat=copy.deepcopy(pivot.resultat),
+            layout_hash=layout_hash(pivot.roof_layout) or '',
+            version_moteur=pivot.version_moteur or '')
+
+    def test_deux_get_sans_ecriture_ni_relance(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .acal_livrables_helpers import patch_materiel
+        url = '%splan-cablage.pdf/' % url_detail(self.calepinage.pk)
+        statuts = []
+        for _rang in (1, 2):
+            with mock.patch('apps.ventes.conception.receivers.mettre_en_file',
+                            return_value='lancee') as file_relance, \
+                    patch_materiel(), \
+                    mock.patch('core.pdf.render_pdf', return_value=PDF), \
+                    CaptureQueriesContext(connection) as requetes:
+                reponse = self.api.get(url)
+            ecritures = [q['sql'] for q in requetes.captured_queries
+                         if q['sql'].lstrip().upper().startswith(
+                             ('INSERT', 'UPDATE', 'DELETE'))]
+            self.assertEqual(ecritures, [])
+            file_relance.assert_not_called()
+            statuts.append(reponse.status_code)
+        self.assertEqual(statuts, [200, 200])
+
+
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()
 
@@ -653,6 +697,11 @@ class SensDeNumerotationTest(unittest.TestCase):
         for signe, attendu in (('+', attendus[0]), ('−', attendus[-1])):
             self.assertAlmostEqual(signes[signe][0], attendu[0], delta=0.05)
             self.assertAlmostEqual(signes[signe][1], attendu[1], delta=0.05)
+        # ACAL1719 — la pointe pleine est sur le DERNIER module (rang N = 6).
+        pointe = [e for e in premiere.iter() if e.tag.endswith('polygon')][0]
+        bout = tuple(float(c) for c in pointe.get('points').split()[0].split(','))
+        self.assertAlmostEqual(bout[0], attendus[-1][0], delta=0.05)
+        self.assertAlmostEqual(bout[1], attendus[-1][1], delta=0.05)
 
     def test_une_chaine_d_un_seul_module_n_a_pas_de_fleche(self):
         table = AFFECTATION[:11] + [ligne(12, 3, mppt=2)]

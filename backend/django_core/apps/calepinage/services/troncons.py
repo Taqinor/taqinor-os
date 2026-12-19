@@ -195,7 +195,7 @@ def _longueur_du_troncon(cheminement, rang=1):
     if saisie is not None and saisie < 0:
         return (None,
                 "le tronçon « %s » porte une longueur saisie négative "
-                "(« longueurSaisieM » = %s) : une longueur de câble ne peut "
+                "(longueur saisie : %s m) : une longueur de câble ne peut "
                 "pas être négative — corrigez la saisie, elle n'est pas "
                 "réinterprétée." % (nom, saisie))
 
@@ -207,8 +207,8 @@ def _longueur_du_troncon(cheminement, rang=1):
 
     if not composantes:
         return (None,
-                "le tronçon « %s » n'a ni tracé exploitable (« points », deux "
-                "points minimum) ni longueur saisie (« longueurSaisieM ») : "
+                "le tronçon « %s » n'a ni tracé exploitable (deux points "
+                "minimum sur le plan) ni longueur saisie : "
                 "tracez-le dans l'atelier, ou saisissez sa longueur en "
                 "mètres — elle ne peut pas être devinée, et aucune longueur "
                 "par défaut n'est substituée." % nom)
@@ -500,7 +500,7 @@ def _dimensionner_troncon(troncon, contexte):
             return (champs, _omission(
                 nom, 'nb_conducteurs',
                 "le nombre de phases du tronçon AC « %s » n'est pas publié "
-                "(« phases ») : ni le barème d'ampacité ni le coefficient de "
+                "(monophasé ou triphasé) : ni le barème d'ampacité ni le coefficient de "
                 "la formule de chute ne sont déterminés." % nom))
         bareme = (noyau.AMPACITE_U1000R2V_TRI if triphase
                   else noyau.AMPACITE_U1000R2V_MONO)

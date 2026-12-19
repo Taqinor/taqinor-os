@@ -1168,8 +1168,8 @@ describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () =>
   }
   afterEach(() => { delete window.matchMedia })
 
-  it('un lien Expert vers un onglet ouvre le tiroir', async () => {
-    rendre('?onglet=production&mode=expert')
+  it.each(['production', 'horizon'])('un lien Expert vers un onglet ouvre le tiroir (onglet %s, non l’étape Toit réduite)', async (onglet) => {
+    rendre(`?onglet=${onglet}&mode=expert`)
     await waitFor(() => expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]')).not.toBeNull())
     expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getAttribute('data-deplie')).toBe('1')
   })
@@ -1626,14 +1626,14 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
       `Part de la consommation calculée pour la conception du lead : ${kwc(2.13)} — votre pose en compte ${kwc(d.pose.kwc)}.`))
   })
 
-  it('T4-X9-008 — même taille : la jauge garde son pourcentage', async () => {
-    const d = { ...COMPLET(), conception: sans() }
+  it('T4-X9-008 / ACAL2083 — même taille : la jauge garde la part servie (conception du jour, 55 %) et dit sa source, jamais les 53 % des énergies', async () => {
+    const base = COMPLET(), d = { ...base, conception: sans(), autoconsommation: { ...base.autoconsommation, taux_source: 'conception', taux_couverture: 0.553, definition: 'Taux lus sur la conception du lead (version 5, 16 panneaux).', energie: { ...base.autoconsommation.energie, autoconsomme_kwh: 5300, consommation_kwh: 10000 } } } // les nombres de test_conso_couv_auto::test_acal2083_… (énergies de la v3 : 53 %)
     calepinageApi.calepinages.designContext.mockResolvedValue(contexteDeTaille(d.pose.kwc, d.pose.total_modules))
     servir(d)
     rendre()
-    await screen.findByTestId('cal-resultats-tuiles')
-    await waitFor(() => expect(calepinageApi.calepinages.designContext).toHaveBeenCalled())
-    expect(document.querySelector('[data-tuile="couverture"]')).toHaveTextContent('%')
+    const tuile = await waitFor(() => { expect(calepinageApi.calepinages.designContext).toHaveBeenCalled(); return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]') })
+    fireEvent.click(within(tuile).getByRole('button', { name: 'Pourquoi ce chiffre ?' }))
+    expect(tuile).toHaveTextContent(/^De la consommation\s*55\s*%\s*Pourquoi ce chiffre \?\s*Taux lus sur la conception du lead \(version 5, 16 panneaux\)\.$/)
   })
 
   /* Relecture E5 M2 — « porte le même chiffre » n'est dit que si la production RANGÉE par le devis (servie) l'égale. */
@@ -1899,10 +1899,11 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))), ...extra,
   })
 
-  it('devis brouillon lié ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async () => {
+  // ACAL1638 — le brouillon se reconnaît à la conception servie, ou à l'écart seul (`recu` faux) quand elle manque.
+  it.each([['conception sans envoi', (d) => { d.conception = conceptionSans({ devis_envoye: null }) }], ['écart seul, `recu` faux', (d) => { d.ecart_devis = { ...ECART_275, recu: false } }]])('devis brouillon lié (%s) ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async (_cas, poser) => {
     const d = COMPLET()
     d.ecart_devis = ECART_275
-    d.conception = conceptionSans({ devis_envoye: null })
+    poser(d)
     servir(d)
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')

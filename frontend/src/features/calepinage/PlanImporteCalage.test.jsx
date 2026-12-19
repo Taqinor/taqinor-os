@@ -229,6 +229,22 @@ describe('PlanImporteCalage (CALX39) — les refus nomment leur champ', () => {
       .toHaveAttribute('aria-invalid', 'true')
   })
 
+  /* ACAL2062 (défaut 6) — « Ce fichier dépasse 5 Mo » était en rose très pâle sur blanc (text-red-300, contraste 1,9).
+     Le refus rendu porte le jeton de refus du module ; le contraste de ce jeton (valeurs réelles, clair ET sombre)
+     est gardé par `themeAtelier.test.mjs` (« ACAL2062 : --cal-refus se lit… »). */
+  it('ACAL2062 — le refus « Ce fichier dépasse 5 Mo » prend le jeton de refus lisible, jamais text-red-300', async () => {
+    const utilisateur = userEvent.setup()
+    const trop = 'Ce fichier dépasse 5 Mo : simplifiez-le (purge des calques inutiles) puis réessayez.'
+    calepinageApi.calepinages.importerPlan.mockRejectedValue({ response: { status: 400, data: { fichier: [trop] } } })
+    rendre()
+    await screen.findByTestId('cal-calage-sans-plan')
+    await deposer(utilisateur)
+    const refus = await screen.findByTestId('cal-calage-erreur-fichier')
+    expect(refus).toHaveTextContent(trop)
+    expect(refus).toHaveClass('text-[color:var(--cal-refus)]')
+    expect(refus).not.toHaveClass('text-red-300')
+  })
+
   it('lot 22 — un refus sous une clé technique du serveur : le motif seul, ni la clé ni l’enveloppe `error`', async () => {
     const utilisateur = userEvent.setup()
     calepinageApi.calepinages.importerPlan

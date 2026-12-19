@@ -8,7 +8,10 @@ import { gotoLeads, createLead, uniq } from './helpers'
 
 // Appareil WebKit (iPhone 13) pour TOUT le fichier : lance WebKit même sous le projet `chromium`
 // (même mécanisme que `calepinage-atelier-telephone.spec.js`, ACAL482).
-test.use({ ...devices['iPhone 13'] })
+// ACAL1815 — `E2E_MOTEUR_TELEPHONE=chromium` : même appareil (390 × 664, tactile) joué sous Chromium quand WebKit n'est
+// pas installé ; la mise en page mesurée vient de la feuille de style, pas du moteur. Par défaut : WebKit.
+const SOUS_CHROMIUM = process.env.E2E_MOTEUR_TELEPHONE === 'chromium'
+test.use(SOUS_CHROMIUM ? { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } : { ...devices['iPhone 13'] })
 
 const API = '/api/django/calepinage'
 const CAPS = Array.from({ length: 12 }, (_, i) => i * 30) // 0 à 330°, pas de 30°
@@ -49,6 +52,7 @@ async function ouvrirHorizon(page) {
 const debordement = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 
 test('ACAL521 : le navigateur joué est bien WebKit', async ({ browserName }) => {
+  test.skip(SOUS_CHROMIUM, 'rejeu volontaire sous Chromium (WebKit absent de la machine)')
   expect(browserName, 'la surcharge d’appareil n’a pas lancé WebKit').toBe('webkit')
 })
 
@@ -115,4 +119,38 @@ test('ACAL521 : une permission refusée bascule en saisie manuelle', async ({ pa
   await page.getByRole('button', { name: 'Ajouter le point' }).click()
   await expect(page.getByTestId('cal-horizon-points').locator('li')).toContainText('45')
   expect(await debordement(page), 'défilement horizontal (px)').toBeLessThanOrEqual(0)
+})
+
+/** Les boîtes que la ligne ACAL1815 compare (px), lues sur le rendu à 390 × 664. */
+const boite = (loc) => loc.first().boundingBox()
+const chevauche = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+
+test('ACAL1815 : après Enregistrer le profil, message et bouton ne se chevauchent pas ; la pastille ne couvre pas la barre du bas', async ({ page }) => {
+  await simulerCapteurs(page, 'granted')
+  await ouvrirHorizon(page)
+  await page.getByText('Relever au téléphone').click()
+  await page.getByTestId('horizon-tel-demarrer').click()
+  await page.getByTestId('horizon-tel-precision').fill('10')
+  const viser = page.getByTestId('horizon-tel-viser')
+  for (const cap of CAPS.slice(0, 10)) {
+    await page.evaluate((c) => window.__viser(c), cap)
+    await expect(viser, `visée ${cap}° : bouton inactif`).toBeEnabled()
+    await viser.click()
+  }
+  await expect(page.getByTestId('cal-horizon-points').locator('li')).toHaveCount(10)
+  const enregistrer = page.getByRole('button', { name: 'Enregistrer le profil' })
+  await enregistrer.click()
+  const message = page.getByRole('status').filter({ hasText: 'Profil d’horizon enregistré' })
+  await expect(message).toBeVisible()
+  const [b, m] = [await boite(enregistrer), await boite(message)]
+  expect(chevauche(b, m), 'le message recouvre le bouton').toBe(false)
+  expect(m.y, 'le message est SOUS le bouton, pas sur sa rangée').toBeGreaterThanOrEqual(b.y + b.height - 1)
+  expect(m.width, 'le message prend la pleine largeur du panneau').toBeGreaterThan(b.width)
+  expect(b.height, 'hauteur du bouton').toBeGreaterThanOrEqual(44)
+  for (const champ of ['azimut', 'hauteur']) {
+    expect((await boite(page.getByTestId(`cal-horizon-champ-${champ}`).locator('input'))).height, `champ ${champ}`).toBeGreaterThanOrEqual(44)
+  }
+  const pastille = page.locator('#rp9-fond-chip')
+  await expect(pastille, 'la pastille « Caler le fond » doit être affichée').toBeVisible()
+  expect(chevauche(await boite(pastille), await boite(page.locator('.cal-rail'))), 'la pastille recouvre la barre du bas').toBe(false)
 })

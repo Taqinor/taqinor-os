@@ -212,6 +212,8 @@ function ContenuPourquoi({ controle, calepinageId, cause, entree, gesteServi }) 
 const libelleBouton = (controle, etape) => {
   const geste = String(controle?.geste || '')
   if (/^Compléter la fiche/.test(geste) && geste.length <= 48) return geste
+  // ACAL1709 — « Resynchroniser le devis » est le geste servi ET le bouton qui l'exécute (étape Documents) : on le dit.
+  if (geste === 'Resynchroniser le devis') return geste
   return etape ? `Régler dans ${etape}` : 'Régler'
 }
 

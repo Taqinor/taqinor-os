@@ -4,7 +4,9 @@
    ce qu'elle LIT et CLIQUE. */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
-import { BandeauAlertes } from './BandeauxCoque'
+import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
+import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI } from './cadrageZoneLibre'
+import { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import { MemoryRouter } from 'react-router-dom'
@@ -132,5 +134,467 @@ describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat para
     const { visibles } = monterCoque('?mode=expert&onglet=pente')
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
     expect(visibles).toEqual(['toit', 'pose', 'onglets'])
+  })
+})
+
+/* ACAL2138 — la pastille d'état (`#rp9-status`, écrite par le script) : au téléphone elle peut être coupée ; son texte entier
+   reste lisible en `title`. Le script ne tourne pas sous vitest : on écrit le noeud à la main, comme il l'écrit. */
+describe('ACAL2138 — StatutCarte : message long, title entier', () => {
+  const LONG = 'Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement.'
+
+  it('message long : le title de la pastille porte le texte entier, et le suit quand le message change', async () => {
+    const { container } = render(<StatutCarte />)
+    const hote = container.querySelector('.cal-coque-statut')
+    const statut = container.querySelector('#rp9-status')
+    await act(async () => { statut.textContent = LONG; await Promise.resolve() })
+    expect(hote.getAttribute('title')).toBe(LONG)
+    await act(async () => { statut.textContent = 'Toit tracé.'; await Promise.resolve() })
+    expect(hote.getAttribute('title')).toBe('Toit tracé.')
+  })
+})
+
+/* Lot 48 (ACAL1982 / ACAL2114 / ACAL2121) — scène COURTE au téléphone (390 × 664 avec un bandeau : 40 à 128 px de scène utile).
+   jsdom ne dispose rien : on juge ici l'ÉTAT (le drapeau `data-scene-courte` posé sur la coque, sa valeur calculée par
+   `cadrageZoneLibre`, la puce du soleil qui s'ouvre au toucher) ; ce que ces règles laissent à l'écran se mesure en
+   Chromium (calepinage-mesures-ecran.spec.js, « Lot 48 »). */
+const boite = (el, [x, y, r, b]) => { el.getBoundingClientRect = () => ({ left: x, top: y, right: r, bottom: b, width: r - x, height: b - y, x, y }) }
+
+describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
+  it('sous le seuil, courte ; au-dessus, normale ; entre les deux, l’état précédent tient (pas de va-et-vient)', () => {
+    expect(sceneEstCourte(SCENE_COURTE_PX - 1, false, true)).toBe(true)
+    expect(sceneEstCourte(SCENE_COURTE_PX, false, true)).toBe(false)
+    expect(sceneEstCourte(SCENE_COURTE_RETOUR_PX - 1, true, true)).toBe(true) // les bandeaux se resserrent : la scène regagne des pixels, elle reste courte
+    expect(sceneEstCourte(SCENE_COURTE_RETOUR_PX, true, true)).toBe(false)
+    expect(sceneEstCourte(SCENE_COURTE_PX + 40, false, true)).toBe(false)
+  })
+
+  it('jamais courte hors téléphone, ni sans mesure (scène absente, masquée ou plein écran)', () => {
+    expect(sceneEstCourte(120, false, false)).toBe(false)
+    expect(sceneEstCourte(0, true, true)).toBe(false)
+    expect(sceneEstCourte(Number.NaN, false, true)).toBe(false)
+  })
+
+  it('hauteurSceneUtile lit la scène de la coque ; 0 sans scène ou en plein écran', () => {
+    document.body.innerHTML = '<div class="cal-coque"><div id="rp9-studio-scene"></div></div>'
+    boite(document.getElementById('rp9-studio-scene'), [0, 100, 390, 230])
+    expect(hauteurSceneUtile(document.querySelector('.cal-coque'))).toBe(130)
+    document.getElementById('rp9-studio-scene').setAttribute('data-plein-ecran', '1')
+    expect(hauteurSceneUtile(document.querySelector('.cal-coque'))).toBe(0)
+    document.body.innerHTML = '<div class="cal-coque"></div>'
+    expect(hauteurSceneUtile(document.querySelector('.cal-coque'))).toBe(0)
+    document.body.innerHTML = ''
+  })
+})
+
+describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la scène', () => {
+  const avant = window.matchMedia
+  afterEach(() => { window.matchMedia = avant; cleanup() })
+  const telephone = (oui) => { window.matchMedia = vi.fn(() => ({ matches: oui, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) }
+  function monterScene() {
+    const r = render(<div className="cal-coque" data-etape="panneaux"><BandeauAlertes /><div id="rp9-studio-scene" /></div>)
+    const scene = r.container.querySelector('#rp9-studio-scene')
+    const regler = (h) => { boite(scene, [0, 100, 390, 100 + h]); act(() => { window.dispatchEvent(new Event('resize')) }) }
+    return { coque: r.container.querySelector('.cal-coque'), regler, scene, ...r }
+  }
+
+  it('téléphone : une scène de 130 px pose le drapeau ; elle le garde jusqu’au seuil de retour, puis le retire', () => {
+    telephone(true)
+    const t = monterScene()
+    t.regler(130)
+    expect(t.coque.getAttribute('data-scene-courte')).toBe('1')
+    t.regler(SCENE_COURTE_RETOUR_PX - 1)
+    expect(t.coque.getAttribute('data-scene-courte')).toBe('1')
+    t.regler(SCENE_COURTE_RETOUR_PX + 10)
+    expect(t.coque.hasAttribute('data-scene-courte')).toBe(false)
+  })
+
+  it('une scène haute (390 × 844) ou un écran large ne pose jamais le drapeau', () => {
+    telephone(true)
+    const haute = monterScene()
+    haute.regler(600)
+    expect(haute.coque.hasAttribute('data-scene-courte')).toBe(false)
+    cleanup()
+    telephone(false)
+    const large = monterScene()
+    large.regler(120)
+    expect(large.coque.hasAttribute('data-scene-courte')).toBe(false)
+  })
+
+  it('démontée, la bande retire le drapeau (rien ne reste sur la coque)', () => {
+    telephone(true)
+    const t = monterScene()
+    t.regler(130)
+    t.unmount()
+    expect(t.coque.hasAttribute('data-scene-courte')).toBe(false)
+  })
+})
+
+describe('Lot 48 — zone libre de la scène courte : le toit reste cadré dans l’espace qui reste', () => {
+  const DOM = (courte) => `<div class="cal-coque" data-scene-courte="${courte}"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div>
+    <div class="cal-coque-sur-carte"><div class="cal-pan-puce"></div><div class="cal-carte-soleil"><button class="cal-soleil-puce"></button></div></div>
+    <aside id="rp9-studio-inspecteur" data-tiroir="1"></aside></div>`
+  const poser = (courte) => {
+    document.body.innerHTML = DOM(courte)
+    boite(document.querySelector('[data-testid="cal-rail-etapes"]'), [0, 600, 390, 664])
+    boite(document.getElementById('rp9-map'), [0, 400, 390, 600])
+    boite(document.querySelector('#rp9-studio-inspecteur'), [0, 504, 390, 600])
+    boite(document.querySelector('.cal-pan-puce'), [12, 412, 378, 474])
+    boite(document.querySelector('.cal-soleil-puce'), [12, 540, 56, 584])
+  }
+  afterEach(() => { document.body.innerHTML = '' })
+
+  // Lot 49 — le drapeau « scène courte » ne règle plus que le bandeau d'alertes : au téléphone, la zone libre (et son minimum
+  // de 24 px) vient du placement publié (`data-pl-libre`, describe « margesCouvertes lit la zone libre publiée »). Sans
+  // placement, courte ou non, l'heuristique d'avant garde ses 64 px libres.
+  it('carte de 200 px, pièces de 266 px, sans placement publié : 64 px libres, que la scène soit courte ou non', () => {
+    poser('0')
+    const normale = margesCouvertes(document)
+    expect(normale.haut + normale.bas).toBeLessThanOrEqual(200 - 64)
+    poser('1')
+    const courte = margesCouvertes(document)
+    expect(courte).toEqual(normale)
+  })
+
+  it('la puce du soleil posée sur la carte compte dans la marge du bas (comme la légende qu’elle remplace)', () => {
+    poser('0')
+    expect(margesCouvertes(document).bas).toBeGreaterThanOrEqual(600 - 540 + 8)
+  })
+})
+
+describe('Lot 48 — la carte du soleil se replie en puce, qui s’ouvre au toucher', () => {
+  it('la puce est un bouton replié ; un toucher ouvre la légende et le lecteur, un second les referme ; rien n’est retiré du DOM', () => {
+    render(<CarteSoleil><p>Légende</p><p>Lecteur</p></CarteSoleil>)
+    const bloc = screen.getByTestId('cal-carte-soleil')
+    const puce = screen.getByRole('button', { name: /soleil/i })
+    expect(bloc.getAttribute('data-ouvert')).toBe('0')
+    expect(puce.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByText('Légende')).toBeTruthy() // la fonction reste : la règle de la feuille la masque, le DOM la garde
+    fireEvent.click(puce)
+    expect(bloc.getAttribute('data-ouvert')).toBe('1')
+    expect(puce.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(puce)
+    expect(bloc.getAttribute('data-ouvert')).toBe('0')
+  })
+})
+
+/* Lot 48 — la VRAIE feuille 56 (règles sans média : le drapeau n'existe qu'au téléphone) : la puce paraît et masque la
+   carte du soleil sur une scène courte, l'ouvre au toucher, et reste muette hors scène courte. */
+describe('Lot 48 — feuille 56 : la puce du soleil et la carte repliée', () => {
+  const styles = []
+  afterEach(() => { styles.splice(0).forEach((s) => s.remove()); cleanup() })
+  function monter(courte) {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(style)
+    styles.push(style)
+    // Lot 49 — la puce est posée par LE placement (`data-pl-soleil="puce"`, `data-pl-puce="posee"`), plus par la scène courte.
+    render(<div className="cal-coque" data-expert="0" data-pl="1" data-pl-soleil={courte === '1' ? 'puce' : 'posee'}
+      data-pl-puce={courte === '1' ? 'posee' : undefined}>
+      <CarteSoleil><div className="cal-pan-legende" data-testid="legende">Légende</div></CarteSoleil></div>)
+    return { puce: screen.getByTestId('cal-carte-soleil').querySelector('.cal-soleil-puce'), legende: screen.getByTestId('legende') }
+  }
+  const affiche = (el) => getComputedStyle(el).display
+
+  it('carte du soleil repliée par le placement : la puce s’affiche, la légende est repliée ; un toucher la montre, un second la replie', () => {
+    const { puce, legende } = monter('1')
+    expect(affiche(puce)).not.toBe('none')
+    expect(affiche(legende)).toBe('none')
+    fireEvent.click(puce)
+    expect(affiche(legende)).not.toBe('none')
+    fireEvent.click(puce)
+    expect(affiche(legende)).toBe('none')
+  })
+
+  it('carte du soleil posée : pas de puce, la légende reste affichée comme avant', () => {
+    const { puce, legende } = monter('0')
+    expect(affiche(puce)).toBe('none')
+    expect(affiche(legende)).not.toBe('none')
+  })
+})
+
+
+/* Lot 49 « téléphone » — UN SEUL placement décide qui occupe quoi sur la scène (cadrageZoneLibre.js::placementTelephone) :
+   bande du haut (pastille d'état dans le flux, rangée d'adresse, bulle, chiffres, légende des chaînes) et bande du bas (barre
+   d'outils avec Plan/3D, « Raccorder automatiquement », barre du soleil, carte du soleil, puce du soleil), rangs calculés ; la
+   zone libre est ce qui reste, le toit s'y cadre. Sans place pour TOIT_MIN_PX de toit, les pièces se replient dans l'ordre
+   ORDRE_DE_REPLI (le geste passe avant l'information), puis seulement le toit rétrécit. jsdom ne dispose rien : on juge la
+   fonction, l'état publié sur la coque et les règles de la vraie feuille 56 ; les pixels se mesurent en e2e (« Lot 49 »). */
+const posees = (pl) => Object.entries(pl.pieces).filter(([, p]) => p.etat === 'posee' || p.etat === 'compacte')
+// Intervalles verticaux [haut, bas[ de chaque pièce posée, en px depuis le haut de la scène.
+const intervalles = (pl, H) => posees(pl).map(([nom, p]) => (p.bande === 'haut'
+  ? { nom, a: p.haut, b: p.haut + p.hauteur } : { nom, a: H - p.bas - p.hauteur, b: H - p.bas }))
+function sansRecouvrement(pl, H) {
+  const iv = intervalles(pl, H)
+  for (let i = 0; i < iv.length; i += 1) for (let j = i + 1; j < iv.length; j += 1) {
+    if (Math.min(iv[i].b, iv[j].b) - Math.max(iv[i].a, iv[j].a) > 0) return `${iv[i].nom} / ${iv[j].nom}`
+  }
+  for (const x of iv) if (x.b > pl.libre.haut && x.a < pl.libre.bas) return `${x.nom} dans la zone libre`
+  return ''
+}
+const TOIT = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 62 }, outils: { present: true, hauteur: 56 } }
+const PANNEAUX = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 62 },
+  lecteur: { present: true, hauteur: 56 }, soleil: { present: true, hauteur: 54 } }
+const ELEC = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 76 }, legende: { present: true, hauteur: 40 },
+  raccorder: { present: true, hauteur: 56 } }
+
+describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, zone libre et toit minimal', () => {
+  it('390 × 664 sans brouillon (scène utile de 390 px) : rien ne se replie, le toit dispose d’au moins TOIT_MIN_PX', () => {
+    for (const pieces of [TOIT, PANNEAUX, ELEC]) {
+      const pl = placementTelephone({ hauteur: 390, pieces, toit: true })
+      expect(pl.replis).toEqual([])
+      expect(pl.toitMinimal).toBe(true)
+      expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(TOIT_MIN_PX)
+      expect(sansRecouvrement(pl, 390)).toBe('')
+    }
+    const pl = placementTelephone({ hauteur: 390, pieces: TOIT, toit: true })
+    expect(pl.pieces.statut).toMatchObject({ etat: 'posee', bande: 'haut', rang: 0, haut: 0 })
+    expect(pl.pieces.resume).toMatchObject({ etat: 'posee', bande: 'haut', rang: 1, haut: 52 })
+    expect(pl.pieces.outils).toMatchObject({ etat: 'posee', bande: 'bas', rang: 0, bas: 8 })
+  })
+
+  it('390 × 664 avec le bandeau du brouillon (128 px) : l’information se replie avant le geste, la barre d’outils reste', () => {
+    const pl = placementTelephone({ hauteur: 128, pieces: TOIT, toit: true })
+    expect(pl.pieces.outils.etat).toBe('posee')
+    expect(pl.pieces.statut.etat).toBe('masquee')
+    expect(pl.pieces.resume.etat).toBe('masquee')
+    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee', 'statut:masquee'])
+    expect(pl.toitMinimal).toBe(false) // plus rien à replier : le toit rétrécit, en dernier
+    expect(pl.deborde).toBe(false)
+    expect(sansRecouvrement(pl, 128)).toBe('')
+    const pan = placementTelephone({ hauteur: 128, pieces: PANNEAUX, toit: true })
+    expect(pan.pieces.soleil.etat).toBe('puce')
+    expect(pan.pieces.lecteur.etat).toBe('puce')
+    expect(pan.pieces.puce).toMatchObject({ etat: 'posee', bande: 'bas', bas: 8, hauteur: 44 })
+    expect(sansRecouvrement(pan, 128)).toBe('')
+    const elec = placementTelephone({ hauteur: 128, pieces: ELEC, toit: true })
+    expect(elec.pieces.raccorder).toMatchObject({ etat: 'posee', bas: 8 }) // « Raccorder automatiquement » ne se replie jamais
+    expect(elec.pieces.legende.etat).toBe('masquee')
+    expect(sansRecouvrement(elec, 128)).toBe('')
+  })
+
+  it('adresse longue, étape Toit sans toit : la rangée d’adresse et la barre d’outils ne se recouvrent jamais', () => {
+    const pieces = { statut: { present: true, hauteur: 44 }, adresse: { present: true, hauteur: 56 }, outils: { present: true, hauteur: 56 } }
+    const large = placementTelephone({ hauteur: 390, pieces, toit: false })
+    expect(large.replis).toEqual([])
+    expect(large.pieces.adresse).toMatchObject({ etat: 'posee', bande: 'haut', haut: 52 })
+    expect(sansRecouvrement(large, 390)).toBe('')
+    const courte = placementTelephone({ hauteur: 160, pieces, toit: false })
+    expect(courte.pieces.adresse.etat).toBe('posee') // la pastille cède d'abord
+    expect(courte.pieces.statut.etat).not.toBe('posee')
+    expect(sansRecouvrement(courte, 160)).toBe('')
+    const etroite = placementTelephone({ hauteur: 128, pieces, toit: false })
+    expect(etroite.pieces.outils.etat).toBe('posee')
+    expect(sansRecouvrement(etroite, 128)).toBe('')
+  })
+
+  it('scène de 40 px : seuls les gestes restent, le placement dit qu’il déborde et que le toit minimal n’est pas tenu', () => {
+    const pl = placementTelephone({ hauteur: 40, pieces: TOIT, toit: true })
+    expect(pl.pieces.outils.etat).toBe('posee')
+    expect(pl.pieces.statut.etat).toBe('masquee')
+    expect(pl.pieces.resume.etat).toBe('masquee')
+    expect(pl.deborde).toBe(true)
+    expect(pl.toitMinimal).toBe(false)
+  })
+
+  it('1980 (Panneaux, scène de 260 px) : le toit de 18 × 6 px devient au moins TOIT_MIN_PX, la carte du soleil se replie d’abord', () => {
+    const pl = placementTelephone({ hauteur: 260, pieces: PANNEAUX, toit: true })
+    expect(pl.toitMinimal).toBe(true)
+    expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(TOIT_MIN_PX)
+    expect(pl.replis[0]).toBe('soleil:puce')
+    expect(pl.pieces.lecteur.etat).toBe('posee') // le geste (l'heure du soleil) passe avant l'information
+    expect(sansRecouvrement(pl, 260)).toBe('')
+  })
+
+  it('carte du soleil ouverte d’un toucher : légende et barre reviennent, la puce reste pour refermer, d’autres pièces cèdent', () => {
+    const pl = placementTelephone({ hauteur: 260, pieces: PANNEAUX, toit: true, soleilOuvert: true })
+    expect(pl.pieces.soleil.etat).toBe('posee')
+    expect(pl.pieces.lecteur.etat).toBe('posee')
+    expect(pl.pieces.puce.etat).toBe('posee')
+    expect(sansRecouvrement(pl, 260)).toBe('')
+  })
+
+  it('toutes hauteurs de 40 à 700 px, toutes étapes : jamais deux pièces sur le même pixel, sauf débordement annoncé', () => {
+    for (const pieces of [TOIT, PANNEAUX, ELEC, { ...TOIT, adresse: { present: true, hauteur: 56 }, bulle: { present: true, hauteur: 70 } }]) {
+      for (let H = 40; H <= 700; H += 6) {
+        for (const toit of [true, false]) {
+          const pl = placementTelephone({ hauteur: H, pieces, toit })
+          if (!pl.deborde) expect(sansRecouvrement(pl, H), `H ${H}`).toBe('')
+          if (pl.toitMinimal) expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(toit ? TOIT_MIN_PX : 0)
+        }
+      }
+    }
+  })
+
+  it('l’ordre de repli est explicite : l’information d’abord, les gestes (outils, raccordement) jamais', () => {
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('outils')
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('raccorder')
+    const rang = (cle) => ORDRE_DE_REPLI.findIndex(([n, e]) => `${n}:${e}` === cle)
+    expect(rang('soleil:puce')).toBeLessThan(rang('lecteur:puce'))
+    expect(rang('statut:masquee')).toBeLessThan(rang('lecteur:puce'))
+    expect(rang('lecteur:puce')).toBeLessThan(rang('adresse:masquee'))
+  })
+})
+
+/* Lot 49 — la coque publie le placement (BandeauxCoque.jsx::usePlacementTelephone) : drapeaux par pièce, rangs en variables
+   CSS, zone libre. Boîtes posées à la main (jsdom ne dispose rien). */
+describe('Lot 49 — la coque publie le placement au téléphone', () => {
+  const avant = window.matchMedia
+  afterEach(() => { window.matchMedia = avant; cleanup() })
+  const telephone = (oui) => { window.matchMedia = vi.fn(() => ({ matches: oui, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) }
+  function monterCoque({ brouillon = false } = {}) {
+    const r = render(<div className="cal-coque" data-etape="toit" data-expert="0"><BandeauAlertes />
+      <div id="rp9-studio-scene"><div className="cal-coque-statut" data-masque="0"><span id="rp9-status">Toit tracé.</span></div>
+        <div className="cal-coque-sur-carte"><div className="cal-sur-carte-resume" /><div className="cal-barre-outils-carte" /></div></div>
+      <aside className="cal-panneau-etape" data-tiroir="1" /></div>)
+    const q = (s) => r.container.querySelector(s)
+    const H = brouillon ? 128 : 390
+    boite(q('#rp9-studio-scene'), [0, 100, 390, 100 + H + 96])
+    boite(q('.cal-panneau-etape'), [0, 100 + H, 390, 100 + H + 96])
+    boite(q('.cal-sur-carte-resume'), [12, 0, 200, 62])
+    boite(q('.cal-barre-outils-carte'), [12, 0, 378, 56])
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    return { coque: q('.cal-coque'), scene: q('#rp9-studio-scene'), ...r }
+  }
+
+  it('390 × 664 sans brouillon : tout est posé, rangs publiés, zone libre publiée', () => {
+    telephone(true)
+    const t = monterCoque()
+    expect(t.coque.getAttribute('data-pl')).toBe('1')
+    expect(t.coque.getAttribute('data-pl-statut')).toBe('posee')
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee')
+    expect(t.coque.getAttribute('data-pl-outils')).toBe('posee')
+    expect(t.scene.style.getPropertyValue('--cal-pl-resume')).toBe('52px')
+    expect(t.scene.style.getPropertyValue('--cal-pl-outils')).toBe('8px')
+    expect(t.scene.style.getPropertyValue('--cal-statut-bande')).toBe('44px')
+    expect(t.scene.style.getPropertyValue('--cal-pl-dessous')).toBe('96px')
+    expect(t.coque.getAttribute('data-pl-libre')).toBe('122,318')
+    expect(t.coque.getAttribute('data-pl-toit-min')).toBe('1')
+  })
+
+  it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
+    telephone(true)
+    const t = monterCoque({ brouillon: true })
+    expect(t.coque.getAttribute('data-pl-statut')).toBe('masquee')
+    expect(t.scene.style.getPropertyValue('--cal-statut-bande')).toBe('0px')
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
+    expect(t.coque.getAttribute('data-pl-outils')).toBe('posee')
+    expect(t.coque.getAttribute('data-pl-toit-min')).toBe('0')
+  })
+
+  // Rejeu 16 (2030, 1980) — simulation PÉRIMÉE : le résumé gagne la ligne « Simulation à refaire… » et grandit ; le placement
+  // prend sa hauteur MESURÉE et republie la zone libre dès que la pièce change de taille (pas seulement au changement d'étape).
+  it('le résumé grandit (simulation périmée) : sa hauteur réelle est relue à son redimensionnement, la zone libre recule', async () => {
+    telephone(true)
+    const avantRO = globalThis.ResizeObserver
+    const rappels = []
+    globalThis.ResizeObserver = class { constructor(f) { rappels.push(f) } observe() {} unobserve() {} disconnect() {} }
+    try {
+      const t = monterCoque()
+      expect(t.coque.getAttribute('data-pl-libre')).toBe('122,318')
+      boite(t.container.querySelector('.cal-sur-carte-resume'), [12, 0, 200, 140])
+      act(() => { rappels.forEach((f) => f([])) })
+      await act(() => new Promise((r) => { window.requestAnimationFrame(r) }))
+      expect(t.coque.getAttribute('data-pl-libre')).toBe('200,318')
+    } finally { globalThis.ResizeObserver = avantRO }
+  })
+
+  it('hors téléphone ou démontée : aucun drapeau ni variable ne reste', () => {
+    telephone(false)
+    const large = monterCoque()
+    expect(large.coque.hasAttribute('data-pl')).toBe(false)
+    cleanup()
+    telephone(true)
+    const t = monterCoque()
+    t.unmount()
+    expect(t.coque.hasAttribute('data-pl')).toBe(false)
+    expect(t.coque.hasAttribute('data-pl-outils')).toBe(false)
+    expect(t.scene.style.getPropertyValue('--cal-pl-outils')).toBe('')
+  })
+})
+
+/* Lot 49 — zone libre du placement : le toit se cadre ENTRE les bandes publiées (plus d'heuristique « moitié haute / basse »). */
+describe('Lot 49 — margesCouvertes lit la zone libre publiée par le placement', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  it('carte sous la pastille (44 px) : marge haute = haut de la zone libre, marge basse = sous le bas de la zone libre', () => {
+    document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-pl-libre="122,318"><nav data-testid="cal-rail-etapes"></nav>
+      <div id="rp9-studio-scene"><div id="rp9-map"></div><div class="cal-coque-sur-carte"><div class="cal-sur-carte-resume"></div></div></div>
+      <aside class="cal-panneau-etape" data-tiroir="1"></aside></div>`
+    boite(document.querySelector('[data-testid="cal-rail-etapes"]'), [0, 600, 390, 664])
+    boite(document.getElementById('rp9-studio-scene'), [0, 100, 390, 586])
+    boite(document.getElementById('rp9-map'), [0, 144, 390, 586])
+    boite(document.querySelector('.cal-sur-carte-resume'), [12, 152, 200, 214])
+    const m = margesCouvertes(document)
+    expect(m.haut).toBe(100 + 122 - 144)
+    expect(m.bas).toBe(586 - (100 + 318))
+  })
+})
+
+/* Lot 49 — la VRAIE feuille 56 sous le placement (règles sans média : `data-pl` n'existe qu'au téléphone). */
+describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces repliées ne sont plus peintes', () => {
+  const style = () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(s)
+    return s
+  }
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it('rangs : la rangée d’adresse et les chiffres en haut, la barre d’outils et « Raccorder » en bas, au px publié', () => {
+    style()
+    document.body.innerHTML = `<div class="cal-coque" data-etape="toit" data-avance="0" data-sans-toit="1" data-pl="1" data-pl-adresse="posee"
+      data-pl-outils="posee" data-pl-resume="posee" data-pl-raccorder="posee"><div id="rp9-studio-scene" class="cal-coque-scene"
+      style="--cal-pl-adresse: 52px; --cal-pl-outils: 8px; --cal-pl-resume: 116px; --cal-pl-raccorder: 72px; --cal-statut-bande: 44px">
+      <form id="rp9-search"></form><div class="cal-coque-sur-carte"><div class="cal-sur-carte-resume"></div>
+      <div class="cal-barre-outils-carte"></div><div class="cel-barre"></div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('#rp9-search').top).toBe('var(--cal-pl-adresse)')
+    expect(vu('.cal-barre-outils-carte').bottom).toBe('var(--cal-pl-outils)')
+    expect(vu('.cel-barre').bottom).toBe('var(--cal-pl-raccorder)')
+    expect(vu('.cal-sur-carte-resume').top).toBe('calc(var(--cal-pl-resume) - var(--cal-statut-bande))')
+  })
+
+  it('repliées : pastille masquée (display none), chiffres et adresse masqués (plus peints ni touchables)', () => {
+    style()
+    document.body.innerHTML = `<div class="cal-coque" data-etape="toit" data-pl="1" data-pl-statut="masquee" data-pl-resume="masquee"
+      data-pl-adresse="masquee" data-pl-legende="masquee"><div id="rp9-studio-scene"><div class="cal-coque-statut" data-masque="0">
+      <span id="rp9-status">Toit tracé.</span></div><form id="rp9-search"></form><div class="cal-coque-sur-carte">
+      <div class="cal-sur-carte-resume"></div><div class="cel-legende"></div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-coque-statut').display).toBe('none')
+    for (const s of ['.cal-sur-carte-resume', '#rp9-search', '.cel-legende']) {
+      expect(vu(s).visibility, s).toBe('hidden')
+      expect(vu(s).pointerEvents, s).toBe('none')
+    }
+  })
+
+  it('pastille compacte : une ligne', () => {
+    style()
+    document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-pl-statut="compacte"><div id="rp9-studio-scene">
+      <div class="cal-coque-statut" data-masque="0"><span id="rp9-status">Toit tracé.</span></div></div></div>`
+    expect(getComputedStyle(document.getElementById('rp9-status')).webkitLineClamp ?? getComputedStyle(document.getElementById('rp9-status')).getPropertyValue('-webkit-line-clamp')).toBe('1')
+  })
+})
+
+/* Lot 49 — bandeau « Brouillon d'un autre poste » au téléphone (ToitureDesign.jsx, classes seules) : le titre se lit EN ENTIER
+   (il passe à la ligne, jamais de points de suspension) et les boutons restent dans l'écran (la rangée passe à la ligne, le
+   libellé long de « Reprendre le brouillon du … » aussi). La vraie feuille 56 ; la largeur de 390 px se mesure en e2e. */
+describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons dans l’écran', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('feuille 56 : titre sur plusieurs lignes, rangée des actions qui passe à la ligne, boutons au plus de la largeur du bandeau', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon d’un autre poste</p>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon du 19/12/2026 à 10:42</button><button class="cal-brouillon-bouton">Effacer</button></div></div>
+      <div class="cal-coque" data-pl="1"></div>`
+    const titre = getComputedStyle(document.querySelector('.cal-brouillon-titre'))
+    expect(titre.whiteSpace).toBe('normal')
+    expect(titre.textOverflow).not.toBe('ellipsis')
+    expect(titre.overflowWrap).toBe('anywhere')
+    expect(getComputedStyle(document.querySelector('.cal-brouillon-actions')).flexWrap).toBe('wrap')
+    const bouton = getComputedStyle(document.querySelector('.cal-brouillon-bouton'))
+    expect(bouton.whiteSpace).toBe('normal')
+    expect(bouton.maxWidth).toBe('100%')
+    expect(bouton.minHeight).toBe('44px')
   })
 })

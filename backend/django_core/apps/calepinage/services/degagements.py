@@ -261,14 +261,14 @@ def _allee_circulation_entree(brut, indice):
     if not isinstance(brut, dict):
         raise ReglageInvalide(
             f"« {prefixe} » doit être un objet "
-            "{pays, largeur_m, source, reference} "
+            "avec le pays, la largeur (m), la source et la référence "
             f"(reçu : {type(brut).__name__}).", champ=prefixe)
 
     surplus = sorted(set(brut) - set(_CLES_ALLEE_CIRCULATION))
     if surplus:
         raise ReglageInvalide(
-            f"« {prefixe} » ne porte que pays, largeur_m, source et "
-            f"reference (reçu en plus : {', '.join(surplus)}).",
+            f"« {prefixe} » ne porte que le pays, la largeur (m), la source "
+            f"et la référence (reçu en plus : {', '.join(surplus)}).",
             champ=f'{prefixe}.{surplus[0]}')
 
     pays = str(brut.get('pays') or '').strip().lower()
@@ -375,8 +375,8 @@ def _allees_circulation(brut):
     if not isinstance(brut, list):
         raise ReglageInvalide(
             f"« {CLE_ALLEES_CIRCULATION} » doit être une liste "
-            "{pays, largeur_m, source, reference} "
-            f"(reçu : {type(brut).__name__}).",
+            "d'allées avec le pays, la largeur (m), la source et la "
+            f"référence (reçu : {type(brut).__name__}).",
             champ=CLE_ALLEES_CIRCULATION)
 
     propres = []
@@ -618,7 +618,7 @@ def normaliser_contraintes_site(valeur):
         return {}
     if not isinstance(valeur, dict):
         raise ContraintesSiteInvalides('contraintes_site',
-                                       'contraintes_site doit être un objet.')
+                                       'Les contraintes du site doivent être un objet.')
     _refuser_nul(valeur)
     permises = {'assureur', 'degagements_m', 'ilot_max_m', 'allee_ilot_m',
                 'source', 'regles'}
@@ -637,7 +637,7 @@ def normaliser_contraintes_site(valeur):
     brut_ilot = valeur.get('ilot_max_m') or {}
     if not isinstance(brut_deg, dict) or not isinstance(brut_ilot, dict):
         raise ContraintesSiteInvalides(
-            'contraintes_site', 'degagements_m et ilot_max_m sont des objets.')
+            'contraintes_site', 'Les dégagements et l\'îlot maximal doivent être des objets.')
     inconnues = set(brut_deg) - set(CLES_DEGAGEMENT_PROJET)
     if inconnues:
         raise ContraintesSiteInvalides(
@@ -662,7 +662,7 @@ def normaliser_contraintes_site(valeur):
     source = valeur.get('source') or {}
     if not isinstance(source, dict):
         raise ContraintesSiteInvalides('contraintes_site.source',
-                                       'source doit être un objet.')
+                                       'La source des contraintes du site doit être un objet.')
     source = {'document': str(source.get('document') or '').strip(),
               'date': (str(source['date']) if source.get('date') else None),
               'reference': str(source.get('reference') or '').strip()}

@@ -251,6 +251,29 @@ describe('AGR420 — le pompage se pré-remplit des seules entrées du lead', ()
     expect(document.getElementById('gen-heures')).toBeNull()
   })
 
+  // ACAL1260 — le générateur ouvert depuis la fiche (7,5 CV, 380 V, 8 h/jour,
+  // pompe existante) : l'alimentation de la plaque et les heures de pompage
+  // ACTUELLES sont remplies ; le champ kW reste vide (le kW tiré des CV n'est
+  // montré que dessous, décision D-ACAL-293 ouverte) ; aucune heure solaire.
+  it('ACAL1260 — lead 7,5 CV, 380 V, 8 h : alimentation « tri » et heures actuelles 8 remplies, kW vide, heures solaires absentes', async () => {
+    const entrees = [
+      { colonne: 'mode_pompe', valeur: 'existante', provenance: 'client', date: '2026-11-20' },
+      { colonne: 'pompe_actuelle_cv', valeur: 7.5, provenance: 'client', date: '2026-11-20' },
+      { colonne: 'pompe_actuelle_tension_v', valeur: 380, provenance: 'client', date: '2026-11-20' },
+      { colonne: 'pompe_actuelle_debit_m3h', valeur: 12, provenance: 'client', date: '2026-11-20' },
+      { colonne: 'pompage_heures_jour', valeur: 8, provenance: 'client', date: '2026-11-20' },
+    ]
+    const lead = { ...LEAD_POMPAGE, entrees_pompage: { ...LEAD_POMPAGE.entrees_pompage, entrees } }
+    crmApi.getLeads.mockResolvedValue({ data: [dansListe(lead)] })
+    crmApi.getLead.mockResolvedValue({ data: lead })
+    renderLead(lead.id)
+    await waitFor(() => expect(document.getElementById('gen-plaque-phases')?.value).toBe('tri'), { timeout: 5000 })
+    expect(document.getElementById('gen-besoin-heures-actuelles').value).toBe('8')
+    expect(document.getElementById('gen-pompecv').value).toBe('7.5')
+    expect(document.getElementById('gen-plaque-kw').value).toBe('')
+    expect(document.getElementById('gen-heures')).toBeNull()
+  })
+
   it('un lead sans entrée laisse tout VIDE : ni butane, ni 20 m, ni région', async () => {
     const vide = {
       ...LEAD_POMPAGE, entrees_pompage: { entrees: [], manquants: [] },

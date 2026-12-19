@@ -33,7 +33,8 @@ export function lignesEconomieCi(lignes, { scenario, produits } = {}) {
     const net = 1 - Math.min(Math.max(parseFloat(l.remise) || 0, 0), 100) / 100
     const ttc = (parseFloat(l.prix_unit_ttc) || 0) * q * net
     return {
-      produit: Number(l.produit), quantite: q, taux_tva: tva,
+      // ACAL1213 — le drapeau du contrat : une ligne optionnelle sort de l'investissement (lignes_ecran).
+      produit: Number(l.produit), quantite: q, taux_tva: tva, optionnelle: Boolean(l.optionnelle),
       totaux: { ht: htFromTtc(parseFloat(l.prix_unit_ttc) || 0, tva) * q * net, ttc },
     }
   })

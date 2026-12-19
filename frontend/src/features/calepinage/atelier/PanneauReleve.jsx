@@ -153,7 +153,7 @@ function BlocChaine({ index, chaine, erreur, onChange, onRetirer }) {
         <p
           role="alert"
           data-testid={`cal-releve-erreur-chaine-${index}`}
-          className="mt-2 text-xs text-red-300"
+          className="mt-2 text-xs text-[color:var(--cal-refus)]"
         >
           {erreur}
         </p>
@@ -190,7 +190,7 @@ function ChaineResolue({ index, resolue }) {
           <p
             role="alert"
             data-testid={`cal-releve-resultat-chaine-${index}-rupture`}
-            className="text-sm text-red-300"
+            className="text-sm text-[color:var(--cal-refus)]"
           >
             {`Point de rupture (solveur) : ${resolue.motif || 'fermeture non tenue'}`}
           </p>
@@ -277,7 +277,7 @@ const libelleChamp = (cle) => {
 function ErreurChamp({ champ, erreurs }) {
   if (!erreurs[champ]) return null
   return (
-    <p role="alert" data-testid={`cal-releve-erreur-${champ}`} className="mt-1 text-xs text-red-300">
+    <p role="alert" data-testid={`cal-releve-erreur-${champ}`} className="mt-1 text-xs text-[color:var(--cal-refus)]">
       {erreurs[champ]}
     </p>
   )
@@ -400,7 +400,7 @@ function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectu
       </button>
       {retour && (
         <p role={retour.ok ? 'status' : 'alert'} data-testid="cal-releve-cote-retour"
-          className={`mt-2 text-sm ${retour.ok ? 'text-muted-foreground' : 'text-red-300'}`}>
+          className={`mt-2 text-sm ${retour.ok ? 'text-muted-foreground' : 'text-[color:var(--cal-refus)]'}`}>
           {retour.texte}
         </p>
       )}
@@ -514,7 +514,7 @@ function AppliquerAzimutAuPan({
       </button>
       {retour && (
         <p role={retour.ok ? 'status' : 'alert'} data-testid="cal-releve-azimut-retour"
-          className={`mt-2 text-sm ${retour.ok ? 'text-muted-foreground' : 'text-red-300'}`}>
+          className={`mt-2 text-sm ${retour.ok ? 'text-muted-foreground' : 'text-[color:var(--cal-refus)]'}`}>
           {retour.texte}
         </p>
       )}
@@ -778,7 +778,7 @@ export default function PanneauReleve({
               onClick={supprimer}
               disabled={enCours || lectureSeule}
               data-testid="cal-releve-supprimer"
-              className="block px-2 py-2 text-sm text-red-300 underline"
+              className="block px-2 py-2 text-sm text-[color:var(--cal-refus)] underline"
             >
               Supprimer ce relevé
             </button>

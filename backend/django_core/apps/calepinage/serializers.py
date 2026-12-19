@@ -267,6 +267,15 @@ def surfaces_chiffrables(document, devis=None):
             if int(pan.get('modules') or 0) > 0]
 
 
+def devis_refus_connu(document):
+    """ACAL2112 — la phrase du refus que « Générer le devis » rendrait pour ce
+    document (tous les panneaux posés sont déjà en place), dite AVANT le clic ;
+    ``None`` quand rien ne s'y oppose. Même règle et même phrase que le 400."""
+    from apps.ventes.services import refus_tout_deja_en_place
+
+    return refus_tout_deja_en_place(document)
+
+
 class _CalepinageListSerializer(serializers.ListSerializer):
     """CALX407 — la PAGE précharge tous ses leads en UNE requête.
 

@@ -57,6 +57,8 @@ export default function BarreProjet({
   libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false,
   // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
   devisAJour = null,
+  // ACAL2112 — motif servi (`devis_refus_connu`) : le devis serait refusé ; bouton désactivé, motif dit à côté.
+  refusDevis = null,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -75,11 +77,15 @@ export default function BarreProjet({
     return () => clearTimeout(minuterie)
   }, [clicEnAttente])
   const occupe = gesteParti || clicEnAttente
+  // ACAL2078 — le libellé du bouton AU REPOS fait foi pour tout le geste : après le 201 le devis est lié, `libelleDevis` passe à
+  // « Resynchroniser » alors que le geste lancé était une génération (le bas dit encore « Génération du devis… »).
+  const [libelleAuRepos, setLibelleAuRepos] = useState(libelleDevis)
+  if (!occupe && libelleAuRepos !== libelleDevis) setLibelleAuRepos(libelleDevis)
   const cliquer = () => { if (occupe) return; setClicEnAttente(true); marquerClicDevisHaut(); onDevis() }
   // R41-13 — le MÊME libellé que le bouton du bas pour le même état (`libelleDevisOccupe`, partagé).
   // Le clic du haut précède la publication du bas : la première phase du geste est l'enregistrement.
   const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
-    { attente: attenteSimulation, resynchro: libelleDevis === 'Resynchroniser le devis' })
+    { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
   return (
     <header className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}>
@@ -97,8 +103,9 @@ export default function BarreProjet({
         </Link>
       )}
       <h1 className="cal-projet">
-        <span className="cal-projet-titre" data-testid="cal-projet-titre">{titre}</span>
-        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre">{sousTitre}</span>}
+        <span className="cal-projet-titre" data-testid="cal-projet-titre" title={titre || undefined}>{titre}</span>
+        {/* ACAL2139 — à 820 px le sous-titre est coupé (« … ») : son texte entier reste lu en info-bulle. */}
+        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" title={sousTitre}>{sousTitre}</span>}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
@@ -122,6 +129,9 @@ export default function BarreProjet({
           {PHRASE_ATTENTE_SIMULATION}
         </p>
       )}
+      {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
+      )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
       {onDevis && peutDevis && devisAJour && !occupe ? (
@@ -129,7 +139,7 @@ export default function BarreProjet({
         <EtatDevisAJour devis={devisAJour} onResynchroniser={cliquer} suffixe="-haut" gabarit="Générer le devis" />
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
-          data-testid="cal-generer-devis-haut" disabled={occupe} aria-busy={occupe || undefined}>
+          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null} aria-busy={occupe || undefined}>
           {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>
       )}

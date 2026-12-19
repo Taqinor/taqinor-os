@@ -241,6 +241,9 @@ class LeRegimeDePreuveRemonteTelQuel(SimpleTestCase):
         with self.assertRaises(TraductionRefusee) as refus:
             entree_depuis_layout(document)
         self.assertIn('provenance', refus.exception.champ)
+        self.assertIn('les anciens termes de mesure restent acceptés',
+                      str(refus.exception))
+        self.assertNotIn('MESURE_DOUTEUX', str(refus.exception))
 
     def test_le_degagement_respecte_le_plancher_de_provenance(self):
         """Une provenance qui EXIGE plus que l'atelier gagne (jamais l'inverse)."""
@@ -325,6 +328,9 @@ class LaLatitudeDuSiteEstDeclaree(SimpleTestCase):
         self.assertEqual(premiere.document, seconde.document)
         self.assertEqual([(r, p.code) for r, p in premiere.politiques],
                          [(r, p.code) for r, p in seconde.politiques])
+        for declare in ('bac_acier', 'toiture_inclinee'):   # « avec ou sans mode déclaré »
+            avec_mode = entree_depuis_layout({**document, 'modePoseDeclare': declare})
+            self.assertEqual({p.code for _, p in avec_mode.politiques}, {'ANTI_OMBRAGE'}, declare)
         for pan in document['zones']:
             pan['roofType'] = 'pitched'
         en_pente = entree_depuis_layout(document)
