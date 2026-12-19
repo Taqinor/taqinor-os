@@ -376,6 +376,53 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
   })
 
+  /* ACAL2097 — pendant la relecture, CHAQUE tuile du rail qui portait un compte (Toit, Panneaux, Électrique, Résultats)
+     dit le mot court « lecture… » et porte la phrase entière en infobulle (`title`) ; la tuile sans compte reste muette. */
+  it('ACAL2097 — pendant la lecture, les QUATRE tuiles du rail disent « lecture… » avec la phrase entière en title', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    const complete = [
+      ligne(modeleARegler, 'pans_vides'), ligne(modeleARegler, 'kwc_coherent'),
+      ligne(modeleARegler, 'chutes_tension'), ligne(modeleARegler, 'ecart_pvgis'),
+    ]
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(
+      servi(params?.etape ? complete.filter((c) => ETAPE_DU_CODE[c.code] === params.etape) : complete)))
+    const parcoursServi = { data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }, { cle: 'electrique', etat: 'en_cours' }],
+      manque: [],
+    } }
+    calepinageApi.calepinages.parcours.mockResolvedValue(parcoursServi)
+    function Atelier({ enregistreLe }) {
+      const parcours = useParcours(113, enregistreLe)
+      return (
+        <MemoryRouter>
+          <RailEtapes calepinageId={113} etapeActive="electrique" parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+          <PretAEnvoyer testIdCompte="compte" calepinageId={113} filtre="electrique" court />
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier enregistreLe={null} />)
+    const QUATRE = ['toit', 'panneaux', 'electrique', 'resultats']
+    for (const cle of QUATRE) {
+      await waitFor(() => expect(screen.getByTestId(`cal-etape-${cle}`)).toHaveTextContent('1 à régler'))
+    }
+    // Pose enregistrée : le parcours est relu, la réponse tient (promesse en attente) ⇒ la lecture est « en cours ».
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => new Promise(() => {}))
+    rerender(<Atelier enregistreLe="2026-12-06T10:00:00Z" />)
+    await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
+    for (const cle of QUATRE) {
+      const tuile = screen.getByTestId(`cal-etape-${cle}`)
+      const mot = tuile.querySelector('[data-lecture="en_cours"]')
+      expect(mot, `tuile ${cle}`).not.toBeNull()
+      expect(mot).toHaveTextContent(/^lecture…$/)
+      expect(mot).toHaveAttribute('title', 'lecture en cours…')
+      expect(tuile).not.toHaveTextContent(/\d/)
+    }
+    // La cinquième tuile (Documents) n'avait aucun compte et n'est pas ouverte : pas de mot de lecture.
+    expect(screen.getByTestId('cal-etape-documents').querySelector('[data-lecture]')).toBeNull()
+  })
+
   /* Reprise de c29a438e8 (critique lot 22) — le parcours relu après un enregistrement échouait UNE fois : « à relire »
      restait collé au rail et à la carte jusqu'au prochain enregistrement, même après des relectures réussies. Désormais
      l'échec se dit en clair (« relecture impossible ») avec « Réessayer la lecture » ; toute relecture réussie du
