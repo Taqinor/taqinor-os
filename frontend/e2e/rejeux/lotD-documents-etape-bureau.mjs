@@ -4,16 +4,19 @@
 // Compte : celui que la ligne ACAL1757 nomme pour les documents (compte « docs » de la copie de revue),
 // donné par l'environnement (COMPTE / MOT_DE_PASSE).
 // Fenêtre : bureau 1440x900. Durée estimée : 1 minute.
-// Dossiers (calepinages de la copie de revue citée par le plan) : 1945, 1952, 1947, 1936.
+// Dossiers : clés de la fabrique (voir lotD-carte.md) ; un dossier absent donne NON_PROUVE, jamais FAIL.
 // Ordre : lectures seules d'abord ; les trois clics « Régler » de 1703 (navigation seule, rien n'est enregistré)
 // viennent en dernier. Aucun envoi, aucune acceptation : aucune des actions ne passe par un libellé interdit.
-import { rejeu, dossier } from './_commun.mjs'
+import { rejeu, dossierFabrique } from './_commun.mjs'
 
-await rejeu('lotD-documents-etape-bureau', { taille: 'bureau' }, async ({ page, preuve, juger, lire, cliquer, ouvrir }) => {
-  const idPret = dossier('CALEPINAGE_DOCUMENTS_PRET', 1945)
-  const idSansSimulation = dossier('CALEPINAGE_SANS_SIMULATION', 1952)
-  const idNote = dossier('CALEPINAGE_NOTE_CALCUL', 1947)
-  const idSchema = dossier('CALEPINAGE_SCHEMA', 1936)
+await rejeu('lotD-documents-etape-bureau', { taille: 'bureau' }, async ({ page, preuve, juger, lire, ouvrir, cliquerEtAttendre }) => {
+  // 1725 reste tel quel (DEFAUT constaté) : son dossier garde le numéro du plan.
+  const idPret = dossierFabrique('documents_pret_a_envoyer', { variable: 'CALEPINAGE_DOCUMENTS_PRET', defaut: 1945 })
+  const idTroisPoints = dossierFabrique('documents_trois_points_a_regler', { variable: 'CALEPINAGE_DOCUMENTS_REGLER' })
+  const idSansSimulation = dossierFabrique('rapport_sans_simulation', { variable: 'CALEPINAGE_SANS_SIMULATION', defaut: 1952 })
+  const idNote = dossierFabrique('note_calcul_sans_simulation', { variable: 'CALEPINAGE_NOTE_CALCUL' })
+  const idSchema = dossierFabrique('toit_plein_20', { variable: 'CALEPINAGE_SCHEMA', defaut: 1936 })
+  const absent = (cle, variable, tache) => ({ verdict: 'NON_PROUVE', texte_lu: null, note: `dossier « ${cle} » non fabriqué (variable ${variable}) : voir lotD-carte.md, ${tache}` })
 
   const ecranDocuments = async (id) => {
     await ouvrir(`/calepinage/${id}?onglet=documents`)
@@ -60,8 +63,10 @@ await rejeu('lotD-documents-etape-bureau', { taille: 'bureau' }, async ({ page, 
     })
   }
 
-  // ---- ACAL1724 : la note de calcul d'un dossier sans simulation dit « il manque le calcul : lancez la simulation » (1947) ----
-  if (await ecranDocuments(idNote) === null) {
+  // ---- ACAL1724 : la note de calcul d'un dossier sans simulation dit « il manque le calcul : lancez la simulation » ----
+  if (idNote === null) {
+    await preuve('ACAL1724', 'Documents (dossier sans simulation) : carte de la note de calcul', async () => absent('note_calcul_sans_simulation', 'CALEPINAGE_NOTE_CALCUL', 'ACAL1724'))
+  } else if (await ecranDocuments(idNote) === null) {
     await preuve('ACAL1724', `Documents ${idNote} : carte de la note de calcul`, async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'écran Documents introuvable' }))
   } else {
     await preuve('ACAL1724', `Documents ${idNote} : carte de la note de calcul « Conception enregistrée — il manque le calcul : lancez la simulation »`, async () => {
@@ -72,7 +77,7 @@ await rejeu('lotD-documents-etape-bureau', { taille: 'bureau' }, async ({ page, 
     })
   }
 
-  // ---- ACAL1723 : aperçu puis téléchargement du schéma (1936) ; la réponse HTTP lue, rien n'est envoyé ----
+  // ---- ACAL1723 : aperçu puis téléchargement du schéma ; la réponse HTTP lue, rien n'est envoyé ----
   if (await ecranDocuments(idSchema) === null) {
     await preuve('ACAL1723', `Documents ${idSchema} : carte du schéma`, async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'écran Documents introuvable' }))
   } else {
@@ -82,41 +87,59 @@ await rejeu('lotD-documents-etape-bureau', { taille: 'bureau' }, async ({ page, 
       const c = carte('schema')
       await c.first().waitFor({ state: 'visible', timeout: 10_000 })
       const texteCarte = (await c.first().innerText()).replace(/\s+/g, ' ')
-      const apercu = page.locator('[data-testid="cal-docs-apercu-schema"]')
-      if (await apercu.count()) { await cliquer(apercu); await page.waitForTimeout(2_500) }
-      const telecharger = page.locator('[data-testid="cal-docs-telecharger-schema"]')
-      if (await telecharger.count()) { await cliquer(telecharger); await page.waitForTimeout(2_500) }
+      // Chaque geste attend la réponse du PDF (pas de pause fixe) ; sans réponse, le geste n'a pas servi de PDF.
+      const gestes = []
+      for (const [nom, repere] of [['Aperçu', '[data-testid="cal-docs-apercu-schema"]'], ['Télécharger', '[data-testid="cal-docs-telecharger-schema"]']]) {
+        if (!await page.locator(repere).count()) { gestes.push(`${nom} : bouton absent`); continue }
+        const { parti, statut } = await cliquerEtAttendre(repere, { motifUrl: /schema-unifilaire\.pdf/ })
+        gestes.push(parti ? `${nom} : réponse ${statut}` : `${nom} : aucune réponse du PDF`)
+      }
       const cablage = await lire('[data-testid="cal-docs-plan-cablage-schema"]', { delai: 2_500 })
       const reponse = reponses.at(-1)
-      if (!reponse) return { verdict: 'NON_PROUVE', texte_lu: `carte : ${texteCarte.slice(0, 200)}`, note: 'aucune réponse « schema-unifilaire.pdf » vue (repère incertain : boutons Aperçu / Télécharger)' }
+      if (!reponse) return { verdict: 'NON_PROUVE', texte_lu: `carte : ${texteCarte.slice(0, 200)} ; ${gestes.join(' ; ')}`, note: 'aucune réponse « schema-unifilaire.pdf » vue après les clics' }
       const ok = reponse.statut === 200 && /pdf/i.test(reponse.type) && Boolean(cablage)
-      return { verdict: ok ? 'PASS' : 'FAIL', texte_lu: `réponse ${reponse.statut} ${reponse.type} sur ${reponse.url} ; pièce « plan de câblage » : ${cablage ?? 'absente'} ; carte : ${texteCarte.slice(0, 160)}` }
+      return { verdict: ok ? 'PASS' : 'FAIL', texte_lu: `${gestes.join(' ; ')} ; dernière réponse ${reponse.statut} ${reponse.type} sur ${reponse.url} ; pièce « plan de câblage » : ${cablage ?? 'absente'} ; carte : ${texteCarte.slice(0, 160)}` }
     })
   }
 
-  // ---- ACAL1703 (dernier : navigation seule) : trois clics « Régler » du dossier 1945 ----
+  // ---- ACAL1703 (dernier : navigation seule) : « Régler » de trois points du dossier ----
+  // Les lignes se trouvent par leur code (cal-pret-ligne-<code>) ; un groupe replié ne monte pas ses lignes
+  // avant un clic sur son titre (ACAL1193). Le bouton n'existe que si la ligne est à régler.
   const lignesRegler = [
-    { libelle: /Obstacles dans leur pan/i, nom: 'Obstacles dans leur pan', attendu: (url, etape) => etape === 'toit', but: 'ouvre le Toit (objets du site)' },
-    { libelle: /Mat[ée]riel [ée]lectrique d[ée]sign[ée]/i, nom: 'Matériel électrique désigné', attendu: (url) => /onglet=materiel-electrique/.test(url), but: "ouvre l'onglet materiel-electrique" },
-    { libelle: /pertes/i, nom: 'ligne des pertes', attendu: (url) => /\/calepinage\/reglages/.test(url), but: 'ouvre les réglages de calepinage à la section' },
+    { code: 'obstacle_hors_pan', nom: 'Obstacles dans leur pan', attendu: (url, etape) => etape === 'toit', but: 'ouvre le Toit (objets du site)', arrive: () => page.waitForFunction(() => document.querySelector('[data-testid="cal-coque"]')?.getAttribute('data-etape') === 'toit', null, { timeout: 15_000 }) },
+    { code: 'materiel_designe', nom: 'Matériel électrique désigné', attendu: (url) => /onglet=materiel-electrique/.test(url), but: "ouvre l'onglet materiel-electrique", arrive: () => page.waitForURL(/onglet=materiel-electrique/, { timeout: 15_000 }) },
+    { code: 'un_seul_chiffre', nom: 'Un seul chiffre de production (pertes manquantes)', attendu: (url) => /\/calepinage\/reglages/.test(url), but: 'ouvre les réglages de calepinage', arrive: () => page.waitForURL(/\/calepinage\/reglages/, { timeout: 15_000 }) },
   ]
   for (const ligne of lignesRegler) {
-    if (await ecranDocuments(idPret) === null) {
-      await preuve('ACAL1703', `Documents ${idPret} : « Régler » de ${ligne.nom}`, async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'écran Documents introuvable' }))
+    if (idTroisPoints === null) {
+      await preuve('ACAL1703', `Documents (dossier à trois points) : « Régler » de ${ligne.nom}`, async () => absent('documents_trois_points_a_regler', 'CALEPINAGE_DOCUMENTS_REGLER', 'ACAL1703'))
       continue
     }
-    await preuve('ACAL1703', `Documents ${idPret} : « Régler » de « ${ligne.nom} » ${ligne.but}`, async () => {
-      const cible = page.locator('[data-testid^="cal-pret-ligne-"]').filter({ hasText: ligne.libelle }).first()
-      if (!await cible.count()) return { verdict: 'NON_PROUVE', texte_lu: null, note: `ligne « ${ligne.nom} » absente (point déjà réglé ou groupe replié ?)` }
-      const bouton = cible.locator('[data-testid^="cal-pret-regler-"]').first()
-      if (!await bouton.count()) return { verdict: 'NON_PROUVE', texte_lu: (await cible.innerText()).replace(/\s+/g, ' ').slice(0, 200), note: 'pas de bouton « Régler » sur cette ligne (repère incertain : ligne repliée)' }
-      await cliquer(bouton)
-      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
-      await page.waitForTimeout(800)
+    if (await ecranDocuments(idTroisPoints) === null) {
+      await preuve('ACAL1703', `Documents ${idTroisPoints} : « Régler » de ${ligne.nom}`, async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'écran Documents introuvable' }))
+      continue
+    }
+    await preuve('ACAL1703', `Documents ${idTroisPoints} : « Régler » de « ${ligne.nom} » ${ligne.but}`, async () => {
+      const cible = page.locator(`[data-testid="cal-pret-ligne-${ligne.code}"]`).first()
+      if (!await cible.count()) {
+        // la ligne est peut-être dans un groupe replié : un clic sur chaque titre replié monte ses lignes
+        const replies = page.locator('details.cdoc-groupe-replie:not([open]) > summary')
+        for (let tour = 0, restant = await replies.count(); restant > 0 && tour < 10; tour += 1, restant = await replies.count()) {
+          await replies.first().click()
+          await page.waitForFunction((n) => document.querySelectorAll('details.cdoc-groupe-replie:not([open])').length < n, restant, { timeout: 5_000 }).catch(() => {})
+          if (await cible.count()) break
+        }
+        await cible.waitFor({ state: 'attached', timeout: 3_000 }).catch(() => {})
+      }
+      if (!await cible.count()) return { verdict: 'NON_PROUVE', texte_lu: null, note: `ligne « ${ligne.code} » absente de l'écran, même groupes dépliés` }
+      const etat = await cible.getAttribute('data-etat')
+      const bouton = cible.locator(`[data-testid="cal-pret-regler-${ligne.code}"]`).first()
+      if (!await bouton.count()) return { verdict: 'NON_PROUVE', texte_lu: `état ${etat} : ${(await cible.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`, note: `pas de bouton « Régler » : la ligne n'est pas à régler dans ce dossier (état ${etat})` }
+      const { parti } = await cliquerEtAttendre(bouton, { apres: ligne.arrive })
       const url = page.url().replace(/^https?:\/\/[^/]+/, '')
       const etape = await page.locator('[data-testid="cal-coque"]').first().getAttribute('data-etape').catch(() => null)
       const titre = await lire('[data-testid="cal-panneau-etape-titre"], h1, h2', { delai: 2_500 })
-      return { verdict: ligne.attendu(url, etape) ? 'PASS' : 'FAIL', texte_lu: `adresse ${url} ; étape ${etape ?? 'n/a'} ; titre lu : ${titre ?? 'n/a'}` }
+      return { verdict: parti && ligne.attendu(url, etape) ? 'PASS' : 'FAIL', texte_lu: `état de la ligne ${etat} ; adresse ${url} ; étape ${etape ?? 'n/a'} ; titre lu : ${titre ?? 'n/a'}` }
     })
   }
 })
