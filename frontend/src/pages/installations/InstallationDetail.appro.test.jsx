@@ -123,6 +123,28 @@ describe('InstallationDetail — approvisionnement', () => {
   })
 })
 
+describe('InstallationDetail — rejeu N2 technicien affecté', () => {
+  it('peut_modifier faux + route matériel fermée : ni « Mettre à jour », ni « Matériel & BC », jamais l\'anglais brut', async () => {
+    mocks.getApprovisionnement.mockRejectedValue({
+      response: { status: 404, data: { detail: 'No Installation matches the given query.' } },
+    })
+    const user = userEvent.setup()
+    rendre({ ...CHANTIER, peut_modifier: false })
+    const onglet = await screen.findByRole('tab', { name: /Matériel/ })
+    await waitFor(() => expect(onglet.textContent).not.toContain('Matériel & BC'))
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    await user.click(onglet)
+    expect(screen.queryByRole('button', { name: /Commander les manques/ })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/matches the given query/)
+  })
+
+  it('peut_modifier vrai : « Mettre à jour » reste proposé', async () => {
+    rendre({ ...CHANTIER, peut_modifier: true })
+    expect(await screen.findByRole('button', { name: 'Mettre à jour' })).toBeTruthy()
+    expect((await screen.findByRole('tab', { name: /Matériel/ })).textContent).toContain('Matériel & BC')
+  })
+})
+
 describe('InstallationDetail — interventions standard', () => {
   it('« Créer les interventions standard » appelle le serveur puis recharge la fiche', async () => {
     mocks.creerInterventionsStandard.mockResolvedValue({ data: { created: [{ id: 1 }, { id: 2 }] } })

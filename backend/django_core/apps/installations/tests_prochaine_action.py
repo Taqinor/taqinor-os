@@ -336,3 +336,32 @@ class ComplementsDetailTests(TestCase):
         self.inst.technicien_responsable = sans
         self.inst.save(update_fields=['technicien_responsable'])
         self.assertIsNone(self._detail(_auth(sans))['client_site']['telephone'])
+
+    def test_peut_modifier_suit_la_regle_des_ecritures(self):
+        """Rejeu N2 — ``peut_modifier`` (détail) dit si CE compte peut écrire
+        CE chantier, par la règle même du PATCH : le responsable oui ; le
+        technicien affecté lit la fiche (200) mais son PATCH répond 404 —
+        la clé dit non, l'écran ne propose pas « Mettre à jour »."""
+        from apps.installations.models import Intervention
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        self.assertIs(self._detail()['peut_modifier'], True)
+        r = self.api.patch(f'{BASE}{self.inst.id}/', {'notes': 'ok'},
+                           format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIs(r.data['peut_modifier'], True)
+        role = Role.objects.create(company=self.company, nom='Technicien',
+                                   permissions=list(TECHNICIEN_PERMISSIONS))
+        tech = User.objects.create_user(
+            username=f'acht1001-t-{next(_seq)}', password='x',
+            company=self.company, role=role)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', created_by=self.user, technicien=tech)
+        self.assertIs(self._detail(_auth(tech))['peut_modifier'], False)
+        r = _auth(tech).patch(f'{BASE}{self.inst.id}/', {'notes': 'x'},
+                              format='json')
+        self.assertEqual(r.status_code, 404)
+        rows = self.api.get(BASE).data
+        rows = rows['results'] if isinstance(rows, dict) else rows
+        self.assertNotIn('peut_modifier', rows[0])
