@@ -117,3 +117,31 @@ export function extrait(texte, motif, avant = 40, apres = 160) {
 }
 
 export const fichierExiste = (f) => Boolean(f) && existsSync(f)
+
+/**
+ * Ouvre un à un les « ? » (aria-label « Pourquoi ce chiffre ? ») d'une zone et rend le premier popover dont le
+ * texte correspond au motif : { grandeur, texte, total, lues } ; `texte` = null si aucun ne correspond.
+ * Geste local (rien n'est enregistré) ; chaque popover est refermé par Échap.
+ */
+export async function sonderPourquoi(page, zone, motif, { max = 40 } = {}) {
+  const boutons = page.locator(`${zone} button[aria-label="Pourquoi ce chiffre ?"]`)
+  const total = await boutons.count()
+  const lues = []
+  for (let i = 0; i < Math.min(total, max); i += 1) {
+    const bouton = boutons.nth(i)
+    const grandeur = await bouton.getAttribute('data-grandeur')
+    try {
+      await bouton.scrollIntoViewIfNeeded({ timeout: 2_000 })
+      await bouton.click({ timeout: 2_000 })
+      const contenu = page.locator('[data-radix-popper-content-wrapper]').last()
+      await contenu.waitFor({ state: 'visible', timeout: 2_000 })
+      const texte = ((await contenu.innerText()) || '').replace(/\s+/g, ' ').trim()
+      lues.push(grandeur || `#${i}`)
+      await page.keyboard.press('Escape')
+      if (motif.test(`${grandeur || ''} ${texte}`)) return { grandeur, texte, total, lues }
+    } catch {
+      await page.keyboard.press('Escape').catch(() => {})
+    }
+  }
+  return { grandeur: null, texte: null, total, lues }
+}
