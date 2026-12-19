@@ -97,6 +97,45 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         return r.data
 
+    def test_fiche_synthese_et_planning_disent_la_meme_chose(self):
+        """CRITIQUE I4 — une seule définition de « prêt à poser » : pour un même
+        chantier, la fiche, la synthèse (« Prêts à poser ») et le planning
+        (« À placer ») disent prêt / pas prêt, avec les mêmes manques."""
+        def prepare(inst, devis, client, acompte, date):
+            if acompte:
+                _acompte_paye(self.company, devis, client)
+            Installation.objects.filter(pk=inst.pk).update(
+                date_pose_prevue=date,
+                statut=(Installation.Statut.PLANIFIE if date
+                        else Installation.Statut.SIGNE))
+            return inst
+
+        jour = datetime.date(2026, 12, 23)
+        pret = prepare(self.inst, self.devis, self.client_, True, jour)
+        sans_acompte = prepare(*_chantier(self.company, self.user), False, jour)
+        a_placer_pret = prepare(*_chantier(self.company, self.user), True, None)
+        a_placer_non = prepare(*_chantier(self.company, self.user), False, None)
+
+        fiche = {i.pk: self.api.get(f'{BASE}{i.pk}/').data['pret_a_poser']
+                 for i in (pret, sans_acompte, a_placer_pret, a_placer_non)}
+        synthese = self.api.get(f'{BASE}synthese/').data
+        dans_synthese = {c['installation_id']
+                         for c in synthese['prets_a_poser']['chantiers']}
+        planning = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+        par_id = {x['installation_id']: x for x in planning}
+
+        for inst in (pret, sans_acompte, a_placer_pret, a_placer_non):
+            self.assertEqual(fiche[inst.pk]['ok'], inst.pk in dans_synthese, inst.pk)
+        self.assertEqual(dans_synthese, {pret.pk})
+        self.assertEqual(synthese['filtres']['prets_a_poser'], 1)
+        for inst in (a_placer_pret, a_placer_non):
+            manques = [p['cle'] for p in fiche[inst.pk]['points']
+                       if not p['ok'] and p['cle'] != 'date_equipe']
+            self.assertEqual(par_id[inst.pk]['manques'], manques, inst.pk)
+            self.assertEqual(par_id[inst.pk]['prete'], not manques, inst.pk)
+        self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
+        self.assertTrue(par_id[a_placer_pret.pk]['prete'])
+
     def test_acompte_absent_prochaine_action_demander_acompte(self):
         data = self._detail()
         pret = data['pret_a_poser']

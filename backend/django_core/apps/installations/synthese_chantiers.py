@@ -124,7 +124,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
     avant = [c for c in actifs if Installation.canonical_statut(c.statut) in _AVANT_INSTALLE]
     materiel = resumes_materiel(avant)
     manquants = [c for c in avant if (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
-    prets = _prets_a_poser(avant, materiel, user)
+    prets = _prets_a_poser(avant, user)
 
     droit_ventes = a_le_droit(user, 'ventes_voir')
     voit_montants = voit_montants_vente(user)
@@ -163,25 +163,18 @@ def synthese(queryset, user, company, aujourd_hui=None):
     return out
 
 
-def _prets_a_poser(avant, materiel, user):
-    """Matériel complet (nomenclature non vide, aucun manque) ET acompte reçu
-    (paiement lu sur l'état de la vente) ; chantier encore à poser."""
-    from apps.ventes.selectors import etat_vente_map
-    candidats = [c for c in avant
-                 if materiel.get(c.pk) and materiel[c.pk]['etat'] != 'a_commander'
-                 and c.devis_id]
-    if not candidats:
-        return []
-    etats = etat_vente_map([c.devis for c in candidats], user)
+def _prets_a_poser(avant, user):
+    """Chantiers encore à poser dont la préparation de la fiche
+    (``prochaine_action.preparations_chantiers``, LA définition) est complète."""
+    from .prochaine_action import preparations_chantiers
+    preparations = preparations_chantiers(avant, user)
     out = []
-    for c in candidats:
-        paye = (etats.get(c.devis_id) or {}).get('paye_ttc')
-        if paye is None or Decimal(str(paye)) <= 0:
+    for c in avant:
+        if not preparations[c.pk]['pret_a_poser']['ok']:
             continue
-        date = 'date fixée' if c.date_pose_prevue else 'date à fixer'
         out.append({'installation_id': c.pk, 'reference': c.reference,
                     'client': _client(c), 'ville': c.site_ville or None,
-                    'resume': f'Matériel complet, acompte reçu, {date}'})
+                    'resume': 'Matériel complet, acompte reçu, date fixée'})
     return out
 
 
