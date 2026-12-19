@@ -43,6 +43,9 @@
   --cal-action-texte: rgb(12 19 53);
   --cal-action-ombre: 0 8px 20px rgba(201, 154, 43, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   --cal-or-texte: rgb(138 106 18);
+  /* Lot 50 (rejeu 17) — lien / texte doré posé sur le papier ou la surface CLAIRE : ≥ 4,5:1 sur papier, surface et surface-2 ;
+     en sombre, le doré du thème (inchangé). */
+  --cal-lien-or: rgb(112 84 10);
   --cal-or-trait: rgb(201 154 43);
   --cal-progression-faite: rgb(190 187 176);
   --cal-progression-a-venir: rgb(235 233 226);
@@ -127,6 +130,7 @@
   --cal-marine-ombre: 0 2px 6px rgba(0, 0, 0, 0.3);
   --cal-action-ombre: 0 8px 22px rgba(226, 181, 74, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   --cal-or-texte: rgb(226 181 74);
+  --cal-lien-or: var(--primary);
   --cal-or-trait: rgb(226 181 74);
   --cal-progression-faite: rgba(255, 255, 255, 0.34);
   --cal-progression-a-venir: rgba(255, 255, 255, 0.1);
