@@ -845,8 +845,13 @@ const PIECES_LOT48 = {
   'légende des chaînes': '.cel-legende',
   'rangée d’adresse': '#rp9-search',
 }
-const TAILLES_LOT48 = TAILLES_COUCHE.filter((t) => t.largeur === 390).concat({ cle: '390x844', largeur: 390, hauteur: 844 })
-  .filter((t, i, tout) => tout.findIndex((u) => u.cle === t.cle) === i)
+// 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau : la
+// puce du soleil y est toujours posée, la garde n'est jamais vide de la scène courte).
+const TAILLES_LOT48 = [
+  { cle: '390x844', largeur: 390, hauteur: 844 },
+  { cle: '390x664', largeur: 390, hauteur: 664 },
+  { cle: '390x500', largeur: 390, hauteur: 500, courte: true },
+]
 async function piecesQuiSeRecouvrent(page) {
   const lues = await page.evaluate((pieces) => {
     const boites = []
@@ -908,7 +913,7 @@ async function mesurerScene(page, ecran, taille) {
   ]
 }
 
-test('Lot 48: scène courte — Panneaux à 390 × 664 et 390 × 844, aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
+test('Lot 48: scène courte — Panneaux à 390 × 844, 664 et 500, aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
   test.setTimeout(900_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
@@ -921,18 +926,44 @@ test('Lot 48: scène courte — Panneaux à 390 × 664 et 390 × 844, aucune pi�
     await page.getByTestId('cal-etape-panneaux').click()
     await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
     await expect(page.getByTestId('cal-carte-soleil')).toBeVisible()
+    if (taille.courte) await expect(page.locator('.cal-carte-soleil .cal-soleil-puce'), 'scène courte : la puce du soleil est posée').toBeVisible()
     fautes.push(...await mesurerScene(page, 'Panneaux', taille))
     // Scène courte : la carte du soleil est repliée en puce ; au toucher la légende et le lecteur s'ouvrent, puis se referment.
     const puce = page.locator('.cal-carte-soleil .cal-soleil-puce')
     if (await puce.isVisible()) {
-      await puce.tap()
+      await puce.click()
       await expect(puce).toHaveAttribute('aria-expanded', 'true')
       fautes.push(...await mesurerScene(page, 'Panneaux (puce ouverte)', taille))
-      await puce.tap()
+      await puce.click()
       await expect(puce).toHaveAttribute('aria-expanded', 'false')
     }
   }
   expect(fautes, 'pièces posées sur la carte qui se recouvrent, ou toit à moitié caché').toEqual([])
+})
+
+// Lot 48 / ACAL2121 — la cote d'un obstacle (étiquette « L × l m », dessinée par la scène 3D : aucun nœud du DOM) passait sous la
+// carte du soleil. Repliée en puce, la carte du soleil ne tient plus qu'un coin de 44 px : ni la légende ni le lecteur ne sont
+// peints sur la scène (0 px²), l'étiquette n'a plus rien au-dessus d'elle que la puce. Mesure DOM des boîtes de la carte du soleil.
+test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient qu’un coin de 44 px de la carte', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Lot48 Cote', { layout: true, cadre: true })
+  await ouvrirAtelier(page, id, { cle: '390x500', largeur: 390, hauteur: 500 })
+  await page.getByTestId('cal-etape-panneaux').click()
+  await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
+  const puce = page.locator('.cal-carte-soleil .cal-soleil-puce')
+  await expect(puce, 'scène courte : la puce du soleil est posée').toBeVisible()
+  await expect(page.locator('.cal-carte-soleil .cal-pan-legende'), 'carte repliée : la légende n’est pas peinte').toBeHidden()
+  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'carte repliée : le lecteur n’est pas peint').toBeHidden()
+  const boite = await puce.boundingBox()
+  expect(boite.width, 'puce : largeur').toBeLessThanOrEqual(120)
+  expect(boite.height, 'puce : hauteur').toBeGreaterThanOrEqual(44)
+  expect(boite.height, 'puce : hauteur').toBeLessThanOrEqual(48)
+  // Au toucher la carte s'ouvre : la légende et le lecteur reviennent (fonction conservée), la puce reste atteignable.
+  await puce.click()
+  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur')).toBeVisible()
+  await expect(puce).toHaveAttribute('aria-expanded', 'true')
 })
 
 // ACAL1819 — liste des calepinages au téléphone (390 × 664) : titre + « + » 44 × 44 sur une ligne, pastilles d'état derrière
