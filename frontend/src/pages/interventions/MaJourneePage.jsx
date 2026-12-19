@@ -11,11 +11,14 @@
 // 3 taps (ouvrir la fiche → onglet Trajet → bouton). Rail d'onglets
 // icône+libellé (au lieu des 9 icônes seules) avec bandeau « Prochaine
 // action ». FAB « Photo rapide » posé au pouce.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+} from 'react'
+import { ReactReduxContext } from 'react-redux'
 import {
   CalendarDays, MapPin, ChevronRight, ClipboardList, Navigation, Camera,
   Tag, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
-  PenLine, RefreshCw, Map as MapIcon,
+  PenLine, RefreshCw, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import installationsApi from '../../api/installationsApi'
@@ -24,7 +27,7 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
   Tabs, TabsList, TabsTrigger, TabsContent,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  toast, FloatingActionButton,
+  toast,
   // APX26 — bandeau « Prochaine action » partagé avec la fiche chantier
   // (la duplication était auto-documentée juste sous NEXT_ACTION).
   NextActionBanner,
@@ -76,6 +79,9 @@ import useWakeLock from '../../hooks/useWakeLock'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import { todayLocalIso } from '../../lib/dateLocale'
 import IndicateurTirerPourActualiser from '../../ui/IndicateurTirerPourActualiser'
+// ACHT1341 — état d'envoi de la file hors ligne (MÊME crochet que le badge d'en-tête).
+import { useFieldOutbox } from '../../features/installations/offline/useFieldOutbox'
+import FinDeJournee from '../../features/installations/terrain/FinDeJournee'
 
 // VX105 — clés de persistance de session (survit à un backgrounding suivi d'un
 // rechargement — appel entrant en chantier) : fiche ouverte + onglet visité.
@@ -181,6 +187,137 @@ function mapsHref(interv) {
   return null
 }
 
+// ── ACHT1341 — téléphone « Ma journée » (maquette TelJournee) ────────────────
+// Prénom du profil (store lu par son CONTEXTE, comme useDroitMetier : rendu sans
+// <Provider> possible). Jamais l'identifiant de connexion.
+const sansAbonnement = () => () => {}
+function usePrenom() {
+  const store = useContext(ReactReduxContext)?.store
+  return useSyncExternalStore(store?.subscribe ?? sansAbonnement,
+    () => String(store?.getState().auth?.user?.first_name ?? '').trim())
+}
+const fr = (iso, o) => (iso ? new Intl.DateTimeFormat('fr-FR', o).format(new Date(iso)) : null)
+const jourLong = (iso) => fr(`${iso}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long' })
+const pluriel = (n, mot, suite = '') => `${n} ${mot}${n > 1 ? 's' : ''}${suite && ` ${suite}${n > 1 ? 's' : ''}`}`
+const A_RENSEIGNER = 'à renseigner'
+
+function PuceEnvoi() {
+  const { online, pending, pendingPhotos, failed, flushing, flush } = useFieldOutbox()
+  const n = pending + pendingPhotos
+  const texte = failed.length > 0 ? `${failed.length} en échec` : flushing ? 'Envoi en cours…'
+    : n > 0 ? `${n} à envoyer` : online ? 'Tout est envoyé' : 'Hors ligne'
+  return (
+    <button type="button" className="ch-journee__envoi" data-echec={failed.length > 0 || undefined}
+      onClick={() => { if (online && n > 0 && !flushing) flush().catch(() => {}) }}>
+      <CloudUpload className="size-5" aria-hidden="true" />
+      <span aria-live="polite">{texte}{online || n === 0 ? '' : ' · hors ligne'}</span>
+    </button>
+  )
+}
+
+function ChantierEnCours({ stop, onOpen }) {
+  const nom = stop.client_nom || stop.installation_reference || '—'
+  const tel = telHref(stop.contact_site_telephone)
+  const maps = stop.itineraire_url || mapsHref(stop)
+  const surSite = stop.statut === 'sur_site'
+  const pastille = surSite || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention'
+  const depuis = fr(surSite ? stop.arrivee_site_le : stop.depart_depot_le, { hour: '2-digit', minute: '2-digit' })
+  const { checklist: ck, series, bilan_du_jour: bilan } = stop
+  const restants = ck ? ck.total - ck.faits : null
+  // Check-list du CHANTIER (contrat : aucune source par jour) : information
+  // seule, sa saisie vit sur la fiche chantier.
+  const lignes = [
+    { Icon: Camera, label: 'Photos du jour', tab: 'photos', valeur: bilan?.photos == null ? A_RENSEIGNER : pluriel(bilan.photos, 'prise') },
+    { Icon: ListChecks, label: 'Check-list', valeur: !ck ? A_RENSEIGNER : restants > 0 ? pluriel(restants, 'point', 'restant') : 'Tout est fait' },
+    { Icon: Tag, label: 'Numéros de série', tab: 'serials', valeur: !series ? A_RENSEIGNER : series.total != null ? `${series.faits} sur ${series.total}` : pluriel(series.faits, 'saisi') },
+  ]
+  return (
+    <>
+      <section className="ch-journee__hero" aria-label={pastille}>
+        <div className="ch-journee__hero-haut">
+          <span className="ch-journee__pastille">{pastille}</span>
+          {pastille === 'Maintenant' && depuis && (
+            <span className="ch-journee__depuis"><MapPin className="size-4" aria-hidden="true" />
+              {surSite ? 'Sur site' : 'En route'} depuis {depuis}</span>)}
+          {PRIORITE_BADGE[stop.priorite] && (
+            <Badge tone={PRIORITE_BADGE[stop.priorite].tone}>{PRIORITE_BADGE[stop.priorite].label}</Badge>)}
+        </div>
+        <h2 className="ch-journee__nom"><button type="button" onClick={() => onOpen(stop, 'prep')}>{nom}</button></h2>
+        <p className="ch-journee__lieu">{[stop.site_ville, typeLabel(stop.type_intervention)].filter(Boolean).join(' · ')}</p>
+        <div className="ch-journee__ck">
+          <span>Check-list du chantier</span>
+          <span className="ch-journee__ck-val">{ck ? `${ck.faits} / ${ck.total}` : A_RENSEIGNER}</span>
+        </div>
+        {ck?.total > 0 && (
+          <div className="ch-journee__barre" role="progressbar" aria-label="Check-list du chantier"
+            aria-valuemin={0} aria-valuemax={ck.total} aria-valuenow={ck.faits}>
+            <span style={{ width: `${Math.round((ck.faits / ck.total) * 100)}%` }} />
+          </div>)}
+        {(tel || maps) && (
+          <div className="ch-journee__liens">
+            {maps && (
+              <a href={maps} target="_blank" rel="noopener noreferrer"
+                aria-label={`Ouvrir l'itinéraire vers ${stop.site_ville || 'le chantier'}`}>
+                <Navigation className="size-5" aria-hidden="true" /> Itinéraire
+              </a>)}
+            {tel && (
+              <a href={tel} aria-label={`Appeler le contact sur site pour ${nom}`}>
+                <Phone className="size-5" aria-hidden="true" /> Appeler
+              </a>)}
+          </div>)}
+      </section>
+      <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
+        <h2 id="mj-afaire-titre" className="ch-journee__h2">À faire sur ce chantier</h2>
+        <div className="ch-journee__liste">
+          {lignes.map((l) => {
+            const contenu = (<>
+              <span className="ch-journee__tuile"><l.Icon className="size-5" aria-hidden="true" /></span>
+              <span className="ch-journee__libelle">{l.label}</span>
+              <span className="ch-journee__valeur" data-vide={l.valeur === A_RENSEIGNER || undefined}>{l.valeur}</span>
+            </>)
+            return l.tab ? (
+              <button key={l.label} type="button" className="ch-journee__ligne" onClick={() => onOpen(stop, l.tab)}>
+                {contenu}<ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+              </button>
+            ) : <div key={l.label} className="ch-journee__ligne">{contenu}</div>
+          })}
+        </div>
+      </section>
+    </>
+  )
+}
+
+// `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
+// `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
+function Ensuite({ demain }) {
+  const charge = demain?.a_charger
+  return (
+    <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
+      <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+      <div className="ch-journee__liste">
+        <div className="ch-journee__ligne">
+          <span className="ch-journee__tuile"><CalendarDays className="size-5" aria-hidden="true" /></span>
+          <span className="ch-journee__libelle">
+            {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
+              : `Demain ${jourLong(demain.date).replace(/ \S+$/, '')} · ${demain.client_nom || demain.installation_reference}`}
+          </span>
+        </div>
+        {demain && (
+          <div className="ch-journee__ligne">
+            <span className="ch-journee__tuile"><Package className="size-5" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="ch-journee__petit">À charger demain matin</span>
+              <span className="ch-journee__charge" data-vide={charge == null || undefined}>
+                {charge == null ? A_RENSEIGNER : charge.length === 0 ? 'Tout est chargé'
+                  : charge.map((l) => `${l.quantite} ${l.designation}`).join(', ')}
+              </span>
+            </span>
+          </div>)}
+      </div>
+    </section>
+  )
+}
+
 export default function MaJourneePage() {
   // ADRG151 — `ma-tournee/` : lecture du module (LectureDuModule), sinon 403 : aucune lecture sans le droit.
   const peutLire = useDroitMetier('installation_voir')
@@ -225,12 +362,16 @@ export default function MaJourneePage() {
   const [cachedAt, setCachedAt] = useState(null)
   // AERR36 — tournée illisible SANS cache : le dire, jamais une journée vide.
   const [erreur, setErreur] = useState(false)
+  const [demain, setDemain] = useState(undefined)
+  const prenom = usePrenom()
   const load = useCallback(() => (!peutLire ? Promise.resolve([]) : installationsApi
     .getMaTournee(today)
     .then((r) => {
       // Réponse : { date, stops: [ {...intervention, itineraire_url} ] }.
       const stops = r.data?.stops ?? []
       setRows(stops)
+      // ACHT1341 — `demain` (clé additive) : `null` = rien demain ; absente = inconnu.
+      setDemain(r.data && 'demain' in r.data ? r.data.demain : undefined)
       lastFetchedAtRef.current = Date.now()
       // VX105 — restauration one-shot de la fiche/onglet persistés (au retour
       // après un backgrounding qui a rechargé la page).
@@ -261,6 +402,7 @@ export default function MaJourneePage() {
     // vide « aucune intervention » qui ferait croire à une journée libre.
     .catch(() => readCache.get('tournee', today)
       .then((entree) => {
+        setDemain(undefined) // le cache ne garde que les arrêts : demain inconnu
         if (!entree) { setRows([]); setErreur(true); return [] }
         setRows(entree.data)
         setCachedAt(entree.cachedAt)
@@ -363,6 +505,11 @@ export default function MaJourneePage() {
   // (en route / sur site) porte le suivi de position automatique.
   const sessionGps = rows.find(
     (r) => ['en_route', 'sur_site'].includes(r.statut) && !r.annulee) ?? null
+  // ACHT1341 — le chantier « Maintenant » : la session ouverte, sinon le premier
+  // arrêt pas encore terminé. Les autres arrêts restent dans la liste du jour.
+  const courant = sessionGps ?? rows.find((r) => !r.annulee
+    && interventionStatusRank(r.statut) < interventionStatusRank('terminee')) ?? rows[0] ?? null
+  const autres = rows.filter((r) => r !== courant)
 
   // Fondateur 27/10/2026 — `mon-consentement` (le serveur crée l'accord en
   // attente d'un utilisateur terrain ; un responsable/admin reste « absent »).
@@ -375,6 +522,8 @@ export default function MaJourneePage() {
       .catch(() => {})
     return () => { vivant = false }
   }, [])
+  // ACHT1361 — « Fin de journée » : vue téléphone du chantier en cours.
+  const [finJournee, setFinJournee] = useState(null)
 
   if (consentementBloquant(consentementGps)) {
     return (
@@ -386,28 +535,26 @@ export default function MaJourneePage() {
     )
   }
 
+  const stopFin = finJournee && rows.find((r) => r.id === finJournee)
+  if (stopFin) {
+    return <FinDeJournee stop={stopFin} date={today} onRetour={() => setFinJournee(null)} onTerminee={onFieldChanged} />
+  }
+
   return (
     <div
-      className="mx-auto flex max-w-2xl flex-col gap-3 overflow-y-auto p-3 sm:p-4"
+      className="chantiers-v2 ch-journee mx-auto flex max-w-2xl flex-col gap-3 overflow-y-auto p-3 sm:p-4"
       {...containerProps}
     >
       <IndicateurTirerPourActualiser pullDistance={pullDistance} refreshing={refreshing} />
-      <header className="flex items-center gap-2">
-        <CalendarDays className="size-5 text-primary" aria-hidden="true" />
-        <h1 className="text-lg font-semibold">Ma journée</h1>
-        <span className="text-sm text-muted-foreground">{formatDate(today, { long: true })}</span>
-        {/* EZ9 — bascule « Plein soleil » à portée de pouce sur l'écran terrain. */}
-        <SunlightToggle className="ml-auto" />
-        {/* VX226(b) — actualisation manuelle discrète (repli au throttle
-            visibilitychange ci-dessus, pour un besoin immédiat). */}
-        <Button size="sm" variant="ghost" onClick={refreshNow} disabled={manualRefreshing}
-                aria-label="Actualiser">
-          <RefreshCw className={`size-4${manualRefreshing ? ' animate-spin' : ''}`} aria-hidden="true" />
-        </Button>
+      {/* ACHT1341 — TelJournee : le prénom (jamais l'identifiant de connexion)
+          et l'état d'envoi de la file hors ligne, toujours visible. */}
+      <header className="ch-journee__entete">
+        <div className="min-w-0">
+          <h1 className="ch-journee__bonjour">{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
+          <p className="ch-journee__date">{jourLong(today)}</p>
+        </div>
+        <PuceEnvoi />
       </header>
-
-      {/* NTMOB33 — aide contextuelle premiere utilisation terrain. */}
-      <OnboardingTerrain />
 
       {/* NTMOB27 — la tournée affichée vient du cache hors-ligne : on datte
           la donnée plutôt que de la faire passer pour fraîche. */}
@@ -418,6 +565,40 @@ export default function MaJourneePage() {
           puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
           ci-dessus). Rien hors session. */}
       {sessionGps && <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />}
+
+      {courant && <ChantierEnCours stop={courant} onOpen={openInterv} />}
+      {!loading && <Ensuite demain={demain} />}
+      {courant && (
+        <button type="button" className="ch-journee__manque" onClick={() => openInterv(courant, 'prep')}>
+          <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
+        </button>
+      )}
+      {courant && (
+        <button type="button" className="ch-journee__manque" onClick={() => setFinJournee(courant.id)}>
+          <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
+        </button>
+      )}
+
+      {/* ACHT1341 — la journée complète (carte + autres arrêts) reste là, sous
+          le chantier en cours : rien n'est retiré. */}
+      <section className="ch-journee__jour" aria-labelledby="mj-jour-titre">
+      <div className="flex items-center gap-2">
+        <CalendarDays className="size-5" aria-hidden="true" />
+        <h2 id="mj-jour-titre" className="ch-journee__h2">Ma journée</h2>
+        <span className="ch-journee__date">{formatDate(today, { long: true })}</span>
+        {/* EZ9 — bascule « Plein soleil » à portée de pouce sur l'écran terrain. */}
+        <SunlightToggle className="ml-auto" />
+        {/* VX226(b) — actualisation manuelle discrète (repli au throttle
+            visibilitychange ci-dessus, pour un besoin immédiat). */}
+        <Button size="sm" variant="ghost" onClick={refreshNow} disabled={manualRefreshing}
+                aria-label="Actualiser">
+          <RefreshCw className={`size-4${manualRefreshing ? ' animate-spin' : ''}`} aria-hidden="true" />
+        </Button>
+      </div>
+
+      {/* NTMOB33 — aide contextuelle première utilisation terrain (sous le
+          chantier en cours : elle ne le pousse plus hors de l'écran). */}
+      <OnboardingTerrain />
 
       {/* NTMOB21 — alerte météo du jour au point du premier chantier
           (Open-Meteo, informatif : ne bloque et ne masque jamais rien). */}
@@ -453,10 +634,12 @@ export default function MaJourneePage() {
             l'onglet « Ma tournée » de la planification. Les données viennent de
             l'endpoint tournée DÉJÀ appelé — zéro endpoint nouveau. Les cartes
             terrain riches ci-dessous (VX42/VX226) restent inchangées. */}
-        <TourneeStops stops={rows} showList={false} mapHeight="220px"
-          onStopClick={(stop) => openInterv(stop, 'trajet')} />
+        <div className="ch-journee__carte">
+          <TourneeStops stops={rows} showList={false} mapHeight="220px"
+            onStopClick={(stop) => openInterv(stop, 'trajet')} />
+        </div>
         <ol className="flex flex-col gap-2">
-          {rows.map((interv, i) => {
+          {autres.map((interv) => {
             const tel = telHref(interv.contact_site_telephone)
             // VX88 — un seul lien maps : l'itinéraire optimisé de « Ma tournée »
             // (`itineraire_url`, GPS du chantier) prime ; repli sur mapsHref
@@ -471,7 +654,7 @@ export default function MaJourneePage() {
                   <button type="button" onClick={() => openInterv(interv, 'prep')}
                     className="flex w-full items-center gap-3 p-3 text-left active:bg-accent">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                      {i + 1}
+                      {rows.indexOf(interv) + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -532,8 +715,14 @@ export default function MaJourneePage() {
             )
           })}
         </ol>
+        {/* VX42 — « Photo rapide » (ex-FAB, désormais dans le flux : le bas
+            d'écran porte le bouton or) — Photos de l'arrêt en cours. */}
+        <Button variant="outline" className="ch-journee__cible" onClick={() => openInterv(courant, 'photos')}>
+          <Camera className="size-5" aria-hidden="true" /> Photo rapide
+        </Button>
         </>
       )}
+      </section>
 
       {/* ERR103 — dériver la fiche de l'état VIVANT (rows), pas du snapshot
           capturé au tap : les changements de statut/photos faits dans la fiche
@@ -554,14 +743,14 @@ export default function MaJourneePage() {
           l'ouverture du volet seulement). */}
       <MesPositionsDuJour />
 
-      {/* VX42 — FAB « Photo rapide » : ouvre directement la première
-          intervention du jour sur l'onglet Photos (le pouce vit dans le
-          tiers bas de l'écran). Masqué s'il n'y a aucune intervention. */}
-      {rows.length > 0 && (
-        <FloatingActionButton
-          label="Photo rapide"
-          icon={<Camera className="size-5" aria-hidden="true" />}
-          onClick={() => openInterv(rows[0], 'photos')} />
+      {/* ACHT1341 — l'UNIQUE bouton or, au pouce : la prochaine étape du flux. */}
+      {courant && (
+        <div className="ch-journee__zone-or">
+          <button type="button" className="ch-journee__or"
+            onClick={() => openInterv(courant, prochaineAction(courant)?.tab ?? 'prep')}>
+            Continuer le chantier <ArrowRight className="size-5" aria-hidden="true" />
+          </button>
+        </div>
       )}
     </div>
   )

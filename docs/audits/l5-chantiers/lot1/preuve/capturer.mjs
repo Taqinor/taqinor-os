@@ -30,6 +30,46 @@ const ECRANS = {
   Materiel: { url: '/chantiers/materiel', w: 1440, h: 900, attend: (pg) => pg.getByText('À commander maintenant').first().waitFor({ timeout: 15000 }) },
   // ACHT1331 — vue « Planning » de la semaine (contrat chantiers_planning_semaine).
   Planning: { url: '/planification', w: 1440, h: 900, attend: (pg) => pg.getByText('Semaine du 21 décembre').first().waitFor({ timeout: 15000 }) },
+  // ACHT1341 — téléphone « Ma journée » : tactile mobile (CDP), arrêt et `demain` du contrat ma_tournee_journee.
+  TelJournee: {
+    url: '/ma-journee', w: 390, h: 844, attend: (pg) => pg.getByText('Usine Atlas Plast').first().waitFor({ timeout: 15000 }),
+    avant: async (pg) => {
+      const cdp = await pg.context().newCDPSession(pg);
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await cdp.send('Emulation.setTimezoneOverride', { timezoneId: 'Africa/Casablanca' });
+    },
+    routes: (p, P) => {
+      if (/\/auth\/me\/?$/.test(p)) {
+        return [200, {
+          id: 11, username: P.username, email: `${P.username}@taqinor.ma`, first_name: 'Hamza', last_name: 'Idrissi', role: P.role,
+          menu_tier: P.role, role_legacy: P.role, role_nom: P.role_nom, permissions: P.permissions, modules_desactives: [],
+          must_change_password: false, is_staff: false, is_superuser: false, company: { id: 1, nom: 'TAQINOR' }, company_nom: 'TAQINOR',
+          langue_interface: 'fr', portee: 'interne',
+        }];
+      }
+      if (/^\/installations\/interventions\/ma-tournee\/?$/.test(p)) {
+        const ex = contrat('ma_tournee_journee');
+        return [200, { ...ex, stops: ex.stops.map((s) => ({
+          installation: 12, installation_reference: 'CH-2026-0012', client_nom: 'Usine Atlas Plast', site_ville: 'Mohammedia',
+          type_intervention: 'pose', statut: 'sur_site', priorite: 'normale', date_prevue: ex.date, gps_consentement: 'actif',
+          depart_depot_le: `${ex.date}T07:30:00+01:00`, arrivee_site_le: `${ex.date}T08:12:00+01:00`, contact_site_telephone: '+212 5 23 00 00 00', ...s,
+        })) }];
+      }
+      if (/mon-consentement/.test(p)) return [200, { statut: 'actif' }];
+      if (/meteo/.test(p)) return [200, null];
+      return null;
+    },
+  },
+};
+// ACHT1361 — téléphone « Fin de journée » : même journée que TelJournee, ouverte par le bouton « Fin de journée ».
+ECRANS.TelPhotos = {
+  ...ECRANS.TelJournee,
+  attend: async (pg) => {
+    await ECRANS.TelJournee.attend(pg);
+    await pg.getByRole('button', { name: 'Fin de journée' }).click();
+    await pg.getByRole('heading', { name: 'Fin de journée' }).waitFor({ timeout: 15000 });
+  },
 };
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
@@ -99,6 +139,7 @@ function routeur(profil, vides) {
   return (url, method) => {
     const p = new URL(url).pathname.replace(/^\/api\/django/, '').replace(/^\/api/, '');
     if (method !== 'GET') return [200, { ok: true, id: 1 }];
+    if (ecran.routes) { const r = ecran.routes(p, P); if (r) return r; }
     if (/\/auth\/me\/?$/.test(p)) {
       return [200, {
         id: 1, username: P.username, email: `${P.username}@taqinor.ma`, first_name: 'Reda', last_name: 'Benjelloun', role: P.role,
@@ -153,6 +194,7 @@ for (const profil of PROFILS) {
   // ACHT1301 — l'écran Chantiers s'ouvre sur la vue par étape (choix mémorisé de la page).
   if (ECRAN === 'Chantiers') await ctx.addInitScript(() => { try { localStorage.setItem('taqinor.chantiers.view', 'etape'); } catch { /* */ } });
   const pg = await ctx.newPage();
+  if (ecran.avant) await ecran.avant(pg);
   const erreurs = [];
   const vides = new Set();
   pg.on('console', (m) => { if (m.type() === 'error') erreurs.push(`console: ${m.text().slice(0, 200)}`); });
