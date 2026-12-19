@@ -308,6 +308,29 @@ class LaLatitudeDuSiteEstDeclaree(SimpleTestCase):
         self.assertEqual(politiques['z1'].code, 'ANTI_OMBRAGE')
         self.assertEqual(politiques['z2'].code, 'AFFLEURANT')
 
+    def test_acal1250_pan_plat_neuf_a_22_degres_pose_plate_traduit_deux_fois_meme_pose(self):
+        """ACAL1250 (D-ACAL-62 = tous) — un pan NEUF « Toit plat » (``roofType: 'flat'``,
+        ``pitchDeg: 22`` du pan vierge), sans mode de pose déclaré : politique de toit plat
+        (rangées anti-ombrage, pente 0), jamais affleurant à 22° ; le même pan déclaré en
+        pente reste affleurant à 22° ; traduire deux fois ⇒ même pose."""
+        document = _document_or()
+        for pan in document['zones']:
+            pan.pop('modePose', None)
+            pan['roofType'] = 'flat'
+            pan['pitchDeg'] = 22.0
+        document.pop('modePoseDeclare', None)
+        premiere, seconde = entree_depuis_layout(document), entree_depuis_layout(document)
+        self.assertEqual({p.code for _, p in premiere.politiques}, {'ANTI_OMBRAGE'})
+        self.assertEqual({s['pente_deg'] for s in premiere.document['surfaces']}, {0.0})
+        self.assertEqual(premiere.document, seconde.document)
+        self.assertEqual([(r, p.code) for r, p in premiere.politiques],
+                         [(r, p.code) for r, p in seconde.politiques])
+        for pan in document['zones']:
+            pan['roofType'] = 'pitched'
+        en_pente = entree_depuis_layout(document)
+        self.assertEqual({p.code for _, p in en_pente.politiques}, {'AFFLEURANT'})
+        self.assertEqual({s['pente_deg'] for s in en_pente.document['surfaces']}, {22.0})
+
     def test_un_toit_plat_au_curseur_garde_ses_rangees(self):
         """D-ACAL-149 — sur un toit plat, ``pitchDeg`` (22 par défaut) n'est que
         le curseur mémorisé : la pente traduite vaut 0 et le pan garde

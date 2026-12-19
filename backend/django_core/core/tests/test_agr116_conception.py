@@ -250,6 +250,43 @@ class Alertes(unittest.TestCase):
                 with self.subTest(interdit=interdit, message=message[:40]):
                     self.assertNotIn(interdit, message)
 
+    def test_acal1265_code_champ_et_interne_inchanges_messages_en_clair(self):
+        # ACAL1265 — seuls les TEXTES changent : ``code``, ``champ`` et ``interne``
+        # des trois alertes restent ceux d'avant, et le texte dit quoi faire.
+        from core.pompage.kit import composer_kit
+        from core.tests.test_agr119_kit_options import BASE
+
+        def alerte(resultat, code):
+            (trouvee,) = [a for a in resultat["alertes"] if a["code"] == code]
+            return trouvee
+
+        besoin = besoin_retenu(volume_declare_m3_jour=100)
+        releve = alerte(conception(besoin=besoin, profils_horaires=PROFILS,
+                                   debit_exploitation_m3h=50),
+                        "releve_point_eau_requis")
+        self.assertEqual((releve["champ"], "interne" in releve),
+                         ("niveau_eau_m", False))
+        self.assertEqual(releve["message"], "Relevé du point d'eau à faire en "
+                         "visite avant le devis : niveau d'eau inconnu.")
+        sans_debit = alerte(conception(besoin=besoin, profils_horaires=PROFILS,
+                                       niveau_eau_m=30),
+                            "releve_point_eau_requis")
+        self.assertEqual(sans_debit["champ"], "debit_exploitation_m3h")
+        existante = pompe_existante(plaque={"cv": 3, "phases": 1}, variateurs=[])
+        plaque = alerte(existante, "kw_plaque_a_relever")
+        self.assertEqual((plaque["champ"], "interne" in plaque),
+                         ("plaque.kw", False))
+        self.assertIn("à relever lors de la visite", plaque["message"])
+        self.assertEqual(existante["variateur"]["motif"],
+                         "kW de plaque à relever lors de la visite du point "
+                         "d'eau : variateur non choisi")
+        bareme = alerte(composer_kit(**BASE), "bareme_installation_toiture")
+        self.assertEqual((bareme["champ"], bareme["interne"]),
+                         ("kit.installation", True))
+        for message in (releve["message"], plaque["message"], bareme["message"],
+                        existante["variateur"]["motif"]):
+            self.assertNotRegex(message, r"INST-PMP|D-AGR-|alerte interne")
+
     def test_acal1265_aucun_message_servi_ne_porte_un_code_de_decision(
             self):
         # Balayage : tous les messages d'alerte produits par la conception, la
