@@ -276,6 +276,56 @@ def _ligne_flux(designation, ht, ttc, *, onduleur=False, role_ci=''):
             'optionnelle': False, 'onduleur': onduleur, 'role_ci': role_ci}
 
 
+def _lignes_chiffrees(evaluation, taux_tva_pct):
+    """``(désignation, ht, taux, role_ci, onduleur)`` des lignes chiffrées de la
+    composition « avec » : la lecture unique du coût d'aperçu."""
+    from apps.ventes.moteur_ci.composition import prix_palier_ht
+    composition = evaluation.get('composition') or {}
+    onduleurs = evaluation.get('onduleurs') or {}
+    if _num(onduleurs.get('prix_vente_total_ht')):
+        yield 'Onduleur(s) hybride(s)', float(onduleurs['prix_vente_total_ht']), None, '', True
+    for ligne in composition.get('lignes') or []:
+        if ligne.get('role') == 'onduleur_string_tri' or ligne.get('a_chiffrer_visite') \
+                or not ligne.get('prix_connu'):
+            continue
+        quantite = _num(ligne.get('quantite'))
+        unitaire = prix_palier_ht(ligne, taux_tva_pct)
+        unitaire = _num(ligne.get('prix_unitaire_ht')) if unitaire is None else float(unitaire)
+        if not quantite or unitaire is None:
+            continue
+        nom = str(ligne.get('designation') or '')
+        if ligne.get('role') == 'batterie_ci' and 'batterie' not in nom.lower():
+            nom = 'Batterie ' + nom
+        yield (nom, quantite * unitaire, ligne.get('tva_pct'),
+               'om_ci' if ligne.get('role') == 'om_ci' else '', False)
+
+
+def arrondi_palier(evaluation, taux_tva_pct):
+    """ACAL1231 — ``(baisse de HT, TTC arrondi)`` de l'option « avec » composée :
+    le palier de 100 MAD (ARRONDI-100) que le PDF applique au TTC de l'option,
+    par la MÊME chaîne (``noyau_totaux._canonical_totaux``). ``(0, None)`` sans
+    TVA connue ou sans rien à ramener."""
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from core.money import quantize_mad
+    from .argent import PAS_ARRONDI_DEVIS
+    from .noyau_totaux import _canonical_totaux
+    defaut = _num(taux_tva_pct)
+    lignes = []
+    for _nom, ht, taux, _role, _ond in _lignes_chiffrees(evaluation, taux_tva_pct):
+        taux = _num(taux)
+        taux = defaut if taux is None else taux
+        if taux is None:
+            return 0.0, None
+        lignes.append(SimpleNamespace(total_ht=Decimal(str(quantize_mad(str(ht)))),
+                                      taux_tva_effectif=Decimal(str(taux))))
+    if not lignes:
+        return 0.0, None
+    can = _canonical_totaux(lignes, remise_globale_pct=0, fallback_taux=defaut,
+                            arrondi_pas=PAS_ARRONDI_DEVIS)
+    return float(can['arrondi']), float(can['ttc'])
+
+
 def _investissement_composition(evaluation, taux_tva_pct, regles_2710=True):
     """CMP6 — ``{ht, ttc, lignes}`` de l'option « avec » composée : le HT est
     ``evaluation['cout']`` (le coût de vente servi) ; le TTC, la somme des
@@ -285,7 +335,6 @@ def _investissement_composition(evaluation, taux_tva_pct, regles_2710=True):
     total qui n'est pas celui de l'installation) ou sans coût. Jamais
     ``prix_achat``. ``regles_2710`` faux (devis envoyé au niveau ≤ 2) : l'O&M
     reste dans l'année 0, comme avant CEC1."""
-    from apps.ventes.moteur_ci.composition import prix_palier_ht
     composition, cout = evaluation.get('composition'), evaluation.get('cout')
     if not composition or composition.get('incomplet') or not cout or cout <= 0:
         return None
@@ -310,27 +359,11 @@ def _investissement_composition(evaluation, taux_tva_pct, regles_2710=True):
         ttc_total += ht * (1 + taux / 100.0)
         return _mad(ht * (1 + taux / 100.0))
 
-    onduleurs = evaluation.get('onduleurs') or {}
-    if _num(onduleurs.get('prix_vente_total_ht')):
-        ht = float(onduleurs['prix_vente_total_ht'])
-        lignes.append(_ligne_flux('Onduleur(s) hybride(s)', _mad(ht),
-                                  ttc_de(ht, None), onduleur=True))
-    for ligne in composition.get('lignes') or []:
-        if ligne.get('role') == 'onduleur_string_tri' or ligne.get('a_chiffrer_visite') \
-                or not ligne.get('prix_connu'):
-            continue
-        quantite = _num(ligne.get('quantite'))
-        unitaire = prix_palier_ht(ligne, taux_tva_pct)
-        unitaire = _num(ligne.get('prix_unitaire_ht')) if unitaire is None else float(unitaire)
-        if not quantite or unitaire is None:
-            continue
-        ht = quantite * unitaire
-        nom = str(ligne.get('designation') or '')
-        if ligne.get('role') == 'batterie_ci' and 'batterie' not in nom.lower():
-            nom = 'Batterie ' + nom
-        lignes.append(_ligne_flux(
-            nom, _mad(ht), ttc_de(ht, ligne.get('tva_pct')),
-            role_ci='om_ci' if ligne.get('role') == 'om_ci' else ''))
+    for nom, ht, taux, role_ci, onduleur in _lignes_chiffrees(evaluation, taux_tva_pct):
+        lignes.append(_ligne_flux(nom, _mad(ht), ttc_de(ht, taux), onduleur=onduleur, role_ci=role_ci))
+    arrondi, ttc_palier = arrondi_palier(evaluation, taux_tva_pct)
+    if arrondi:
+        cout, ttc_total = float(cout) - arrondi, (ttc_palier if ttc_connu else ttc_total)
     from apps.ventes.economie_ci_options import investissement_hors_om
     investissement = investissement_hors_om(
         {'ht': float(cout), 'ttc': _mad(ttc_total) if ttc_connu else None}, lignes, regles_2710)
@@ -428,6 +461,8 @@ def _bloc(evaluation, valoriser=None, ctx=None, investissement=None, recommandee
         # ERR-CEC6-RETOUR-AVEC-BATTERIE-PERDU — option des LIGNES : le coût de
         # vente HT est le total NET de l'option « avec » du devis.
         cout = investissement.get('cout_vente_ht')
+    elif cout is not None and investissement is None and evaluation.get('composition'):
+        cout = float(cout) - arrondi_palier(evaluation, ctx.get('taux_tva_pct'))[0]  # ACAL1231
     complet = getattr(valoriser, 'complet', None)
     economie_ci = complet(evaluation['bilan']) if complet else None
     flux = None
