@@ -1014,6 +1014,21 @@ test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à c
   assert.equal(bords.at(-1), 'var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet)')
 })
 
+/* Lot 47 — ACAL1828, écart (4) « en-tête rgba(12,19,53,.82) flouté » : ToitSombre.dc.html mesuré en Chromium à 1440 × 900,
+   l'en-tête a le fond rgba(12,19,53,.82) et `backdrop-filter: blur(18px) saturate(1.3)`. Le fond était gardé (jeton
+   `--cal-flottante`), le flou non. Mutant : `--cal-flou: blur(8px)` ou la règle du bandeau sans `backdrop-filter`. */
+test('ACAL1828 : en sombre, l’en-tête du projet à carte est sur le fond flottant de la maquette et flouté (18 px, saturation 1,3)', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  assert.equal(normaliser(sombre['--cal-flottante']), normaliser('rgba(12,19,53,0.82)'))
+  assert.equal(normaliser(sombre['--cal-flou'] ?? clair['--cal-flou']), normaliser('blur(18px) saturate(1.3)'))
+  const bandeau = ".cal-coque[data-cadre='carte'] .cal-barre-projet"
+  const decl = Object.assign({}, ...regles(feuille('calepinage/56-coque-responsive.css'))
+    .filter((r) => r.sel.split(',').map((s) => s.trim()).includes(bandeau)).map((r) => declarations(r.corps)))
+  assert.equal(decl.background, 'var(--cal-flottante)')
+  assert.equal(decl['backdrop-filter'], 'var(--cal-flou)')
+})
+
 // ACAL1808 — téléphone, tracé au doigt (mesuré en Chromium, 390 × 844, 3 coins posés) : la consigne garde la ligne de la pastille
 // (le second texte cède en premier) et « Terminer le tracé » passe au-dessus de la pastille : il se touche sur toute sa surface.
 test('ACAL1808 : téléphone, la pastille d’état ne recouvre plus « Terminer le tracé »', () => {
