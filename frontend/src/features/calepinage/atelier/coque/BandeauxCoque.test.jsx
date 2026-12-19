@@ -536,9 +536,12 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
   const avant = window.matchMedia
   afterEach(() => { window.matchMedia = avant; cleanup() })
   const telephone = (oui) => { window.matchMedia = vi.fn(() => ({ matches: oui, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) }
-  function monterCoque({ brouillon = false, tiroirSurLeHaut = false } = {}) {
+  function monterCoque({ brouillon = false, tiroirSurLeHaut = false, carte = false } = {}) {
+    // `carte` : la carte MapLibre et sa pile de zoom, comme MapLibre les rend (le conteneur des commandes n'a AUCUNE hauteur :
+    // ses coins sont posés en absolu sur `.maplibregl-map`).
     const r = render(<div className="cal-coque" data-etape="toit" data-expert="0"><BandeauAlertes />
       <div id="rp9-studio-scene"><div className="cal-coque-statut" data-masque="0"><span id="rp9-status">Toit tracé.</span></div>
+        {carte ? <div className="maplibregl-map"><div className="maplibregl-control-container"><div className="maplibregl-ctrl-top-right" /></div></div> : null}
         <div className="cal-coque-sur-carte"><div className="cal-sur-carte-resume" /><div className="cal-barre-outils-carte" /></div></div>
       <aside className="cal-panneau-etape" data-tiroir="1" /></div>)
     const q = (s) => r.container.querySelector(s)
@@ -547,6 +550,11 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     boite(q('.cal-panneau-etape'), tiroirSurLeHaut ? [0, 90, 390, 100 + H + 96] : [0, 100 + H, 390, 100 + H + 96])
     boite(q('.cal-sur-carte-resume'), [12, 0, 200, 62])
     boite(q('.cal-barre-outils-carte'), [12, 0, 378, 56])
+    if (carte) {
+      boite(q('.maplibregl-map'), [0, 144, 390, 100 + H + 96])
+      boite(q('.maplibregl-control-container'), [0, 144, 0, 144])
+      boite(q('.maplibregl-ctrl-top-right'), [332, 232, 378, 365])
+    }
     act(() => { window.dispatchEvent(new Event('resize')) })
     return { coque: q('.cal-coque'), scene: q('#rp9-studio-scene'), ...r }
   }
@@ -604,6 +612,29 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
       await act(() => new Promise((r) => { window.requestAnimationFrame(r) }))
       expect(t.coque.getAttribute('data-pl-libre')).toBe('180,318')
     } finally { globalThis.ResizeObserver = avantRO }
+  })
+
+  // CI 50525910074 (rejeu 18, a44cc3108e) — « la place de la pile n'est pas publiée (data-pile) » à 390 × 664 et 820 × 1180 :
+  // la coque mesurait `.maplibregl-control-container`, qui n'a aucune hauteur sous MapLibre (ses coins sont en absolu sur
+  // `.maplibregl-map`) ; la pile n'était jamais placée. Le repère est la carte elle-même.
+  it('téléphone, vraie pile MapLibre : la pile est publiée en haut de la zone libre, depuis le haut de la carte', () => {
+    telephone(true)
+    const t = monterCoque({ carte: true })
+    expect(t.coque.getAttribute('data-pl-libre')).toBe('122,318')
+    expect(t.coque.getAttribute('data-pile')).toBe('posee')
+    expect(t.coque.style.getPropertyValue('--cal-pile-haut')).toBe(`${100 + 122 - 144}px`)
+  })
+
+  it('tablette, vraie pile MapLibre : la pile se pose sous le résumé qui croise sa colonne', () => {
+    window.matchMedia = vi.fn((q) => ({ matches: q.includes('min-width: 640px'), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }))
+    const t = monterCoque({ carte: true })
+    boite(t.container.querySelector('.maplibregl-map'), [0, 0, 820, 1000])
+    boite(t.container.querySelector('.maplibregl-ctrl-top-right'), [762, 0, 808, 133])
+    boite(t.container.querySelector('.cal-sur-carte-resume'), [16, 92, 804, 214])
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    expect(t.coque.hasAttribute('data-pl')).toBe(false)
+    expect(t.coque.getAttribute('data-pile')).toBe('posee')
+    expect(t.coque.style.getPropertyValue('--cal-pile-haut')).toBe('222px')
   })
 
   it('hors téléphone ou démontée : aucun drapeau ni variable ne reste', () => {

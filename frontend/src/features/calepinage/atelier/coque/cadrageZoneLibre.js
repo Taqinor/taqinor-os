@@ -249,7 +249,7 @@ export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOu
    placement, au-dessus du tiroir ; à la tablette : sous la plus basse des pièces du haut qui croisent sa colonne), sans
    toucher un obstacle de la colonne à ECART_PX près et sans dépasser `bas`. Faute de place, elle se replie — le geste passe
    avant l'information : la boussole d'abord (« Plan » remet le nord), puis la puce plein écran (`compacte` : + et − seuls),
-   puis toute la pile (`masquee` : le pincement zoome encore). Coordonnées en px depuis le haut du conteneur des commandes. */
+   puis toute la pile (`masquee` : le pincement zoome encore). Coordonnées en px depuis le haut de la carte (`.maplibregl-map`). */
 export const PILE_ZOOM_PX = 89 // deux boutons de 44 px et leur filet
 export const PILE_PLEIN_ECRAN_PX = 44 // la puce plein écran, collée sous le −
 export const PILE_BOUSSOLE_PX = 44 // la boussole, ECART_PX sous la puce
