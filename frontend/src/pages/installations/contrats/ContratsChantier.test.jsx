@@ -198,6 +198,18 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2)
   })
 
+  it.each([[403], [404]])('C7 — dossier refusé au profil (%s) : « non accessible avec votre profil », pas de chargement ni de Réessayer', async (status) => {
+    documentsApiMock.dossierContrats.mockRejectedValueOnce({
+      response: { status, data: { detail: 'Not found.' } },
+    })
+    monter()
+    expect(await screen.findByText(/non accessible avec votre profil/)).toBeInTheDocument()
+    expect(screen.queryByText(/Chargement du dossier contractuel/)).toBeNull()
+    expect(screen.queryByText('Not found.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+  })
+
   it('F7 — chaque bouton d’une carte est relié au titre de son acte (aria-describedby)', async () => {
     monter()
     await screen.findByText("Contrat d'installation")

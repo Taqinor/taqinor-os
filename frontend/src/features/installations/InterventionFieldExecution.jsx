@@ -938,6 +938,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [slots, setSlots] = useState([])
   const [enFile, setEnFile] = useState([])
   const [items, setItems] = useState([])
+  // C7 (rejeu) — check-list refusée (403/404) ou non chargée : dit en clair,
+  // jamais « 0 / 8 » sans cases ; le reste de l'écran continue.
+  const [checklistRefus, setChecklistRefus] = useState(null)
   const [busy, setBusy] = useState(false)
   // fix-tel S2 — « Scanner » et la note vocale s'ouvrent ICI (feuille basse).
   const [volet, setVolet] = useState(null)
@@ -955,7 +958,13 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       .then((ops) => setEnFile(ops.filter((o) => o.meta?.intervention === id).map((o) => o.meta.slot)))
       .catch(() => setEnFile([])),
     stop.installation && installationsApi.getChecklist(stop.installation)
-      .then((r) => setItems(r.data?.items ?? [])).catch(() => setItems([])),
+      .then((r) => { setItems(r.data?.items ?? []); setChecklistRefus(null) })
+      .catch((err) => {
+        setItems([])
+        setChecklistRefus([403, 404].includes(err?.response?.status)
+          ? 'Check-list du chantier non accessible avec votre profil : prévenez votre responsable.'
+          : 'Check-list du chantier non chargée (réseau) : elle reviendra au prochain rechargement.')
+      }),
   ]), [id, stop.installation])
   useEffect(() => { load() }, [load])
   const recharger = () => { load(); onChanged?.() }
@@ -1031,9 +1040,13 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           </button>
         )))}
       </div>
-      <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
-        {cl && cl.faits < cl.total && <small>les deux suivants</small>}
-        <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></p>
+      {checklistRefus ? (
+        <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
+          <small role="status">{checklistRefus}</small></p>
+      ) : (
+        <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
+          {cl && cl.faits < cl.total && <small>les deux suivants</small>}
+          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></p>)}
       {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
         <label key={it.cle} className="ch-toit__case">
           <Checkbox aria-label={it.libelle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />

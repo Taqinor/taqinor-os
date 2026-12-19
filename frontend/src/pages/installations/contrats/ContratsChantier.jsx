@@ -25,6 +25,9 @@ const DESCRIPTION_WA_A_SIGNER = 'Rien n’est encore envoyé : vérifiez le text
 const DESCRIPTION_WA_REMIS = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
   + 'Le lien ouvre l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert.'
 
+const REFUS_PROFIL = 'Dossier contractuel non accessible avec votre profil : '
+  + 'demandez-le à votre responsable.'
+
 function nomFichier(acte, langue = 'fr') {
   const variante = acte.variante ? `-${acte.variante}` : ''
   const suffixe = langue === 'ar' ? '-ar' : ''
@@ -39,7 +42,7 @@ export default function ContratsChantier({
   // gèle ; le serveur refuse, le dialogue commun (api/axios.js) lui demande.
   const estDirecteur = useEstDirecteur()
   const [dossier, setDossier] = useState(null)
-  const [etat, setEtat] = useState('chargement') // chargement | pret | erreur
+  const [etat, setEtat] = useState('chargement') // chargement | pret | erreur | refuse
   const [erreurChargement, setErreurChargement] = useState('')
   const [cle, setCle] = useState(0)
   const [occupe, setOccupe] = useState(null) // id de l'acte en cours d'action
@@ -63,6 +66,15 @@ export default function ContratsChantier({
         setEtat('pret')
       })
       .catch(async (err) => {
+        // C7 — un 403/404 est un refus du PROFIL, pas une panne : le dire en
+        // mots, sans « Réessayer » (réessayer donnerait le même refus).
+        const status = err?.response?.status
+        if (status === 403 || status === 404) {
+          if (annule) return
+          setErreurChargement(REFUS_PROFIL)
+          setEtat('refuse')
+          return
+        }
         const detail = await detailErreur(err)
         if (annule) return
         setErreurChargement(detail)
@@ -198,6 +210,14 @@ export default function ContratsChantier({
         <p className="contrats-chantier__chargement" role="status">
           <Spinner /> Chargement du dossier contractuel…
         </p>
+      </div>
+    )
+  }
+
+  if (etat === 'refuse') {
+    return (
+      <div className="contrats-chantier">
+        <p className="contrats-chantier__refus" role="status">{erreurChargement}</p>
       </div>
     )
   }
