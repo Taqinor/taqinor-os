@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import KanbanView, { StatusMover } from './KanbanView'
+import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
   buildKanbanAnnouncements,
 } from '../../../features/kanban/kanbanA11y'
@@ -67,6 +68,52 @@ describe('KanbanView chantiers · carte ouvrable au clavier + pas de window.aler
     // au moins qu'aucun rendu initial ne le déclenche.
     expect(alertSpy).not.toHaveBeenCalled()
     alertSpy.mockRestore()
+  })
+})
+
+/* ACHT1301 — vue « Tous les chantiers » par étape : les compteurs viennent de
+   `chantiers/synthese/` (serveur, TOUS les chantiers) et le retard de la clé
+   `retard` servie sur chaque carte — jamais un recalcul côté client. Charges
+   utiles = exemples COMMITTÉS des contrats (aucun mock inventé). */
+const carte = (id, statut, variante, client_nom) => ({
+  id, statut, client_nom, reference: `CHT-ACHT1301-${id}`,
+  ...reponseContrat('installations', 'chantiers_liste_carte', variante).data,
+})
+
+describe('Vue par étape (ACHT1301)', () => {
+  const synthese = reponseContrat('installations', 'chantiers_synthese').data
+
+  it('En retard compte retard.en_retard servi', () => {
+    // Page chargée SANS carte en retard : seul le serveur en connaît un.
+    const items = [carte(1, 'planifie', 'exemple', 'Villa Bennani'),
+      carte(2, 'planifie', 'exemple_manque', 'Riad Fassi')]
+    render(<VueParEtape items={items} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const pilule = screen.getByRole('button', { name: /^En retard/ })
+    expect(pilule).toHaveTextContent(new RegExp(`^En retard\\s*${synthese.filtres.en_retard}$`))
+    expect(synthese.filtres.en_retard).toBeGreaterThan(0)
+    // Colonne Clôturé : le compte servi (23) alors qu'aucune carte n'est chargée.
+    expect(screen.getByRole('region', { name: /^Clôturé, 23 chantiers/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${synthese.en_cours} chantiers en cours`)
+  })
+
+  it('carte en retard : le mot et les jours servis ; clic ⇒ fiche', () => {
+    const onOpen = vi.fn()
+    const enRetard = carte(4, 'en_cours', 'exemple_en_retard', 'Hôtel Al Kasbah')
+    render(<VueParEtape items={[enRetard]} synthese={synthese} onOpen={onOpen} onChangeStatus={vi.fn()} />)
+    const bouton = screen.getByRole('button', { name: /Hôtel Al Kasbah/ })
+    expect(bouton).toHaveTextContent('En retard de 2 jours')
+    expect(bouton).toHaveTextContent('Commerce · 37 kWc')
+    fireEvent.click(bouton)
+    expect(onOpen).toHaveBeenCalledWith(enRetard)
+  })
+
+  it('kanban : lit `retard` servi, plus la date de pose dépassée', () => {
+    const passee = { ...inst, date_pose_prevue: '2020-01-01', retard: { en_retard: false, jours: null } }
+    const { unmount } = render(<KanbanView items={[passee]} onOpen={vi.fn()} />)
+    expect(screen.queryByText(/retard/i)).toBeNull()
+    unmount()
+    render(<KanbanView items={[carte(4, 'en_cours', 'exemple_en_retard', 'Hôtel')]} onOpen={vi.fn()} />)
+    expect(screen.getByText('En retard de 2 jours')).toBeInTheDocument()
   })
 })
 

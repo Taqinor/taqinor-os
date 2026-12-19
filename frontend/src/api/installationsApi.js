@@ -827,6 +827,8 @@ const installationsApi = {
       { params: date ? { date } : {} }),
   getPresenceIntervention: (id) =>
     api.get(`/installations/interventions/${id}/presence/`),
+  // ACHT1301 — compteurs serveur (par étape, filtres, à encaisser) sur TOUS les chantiers.
+  getChantiersSynthese: () => api.get('/installations/chantiers/synthese/'),
 }
 
 export default installationsApi

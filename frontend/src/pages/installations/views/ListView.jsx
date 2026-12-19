@@ -6,7 +6,6 @@ import { Eye, GitBranch, UserCog } from 'lucide-react'
 import {
   statusLabel,
   statusOrder,
-  isPoseEnRetard,
   canMoveStatus,
   canonicalStatus,
   INSTALLATION_STATUSES,
@@ -201,7 +200,11 @@ export default function ListView({
           <span className="flex flex-wrap items-center gap-1.5">
             <StatusPill status={row.statut} label={statusLabel(row.statut)} />
             {row.annule && <StatusPill tone="danger" label="Annulé" />}
-            {isPoseEnRetard(row) && <StatusPill tone="danger" label="Pose en retard" />}
+            {/* ACHT1301 — retard SERVI (mot + jours), jamais recalculé côté client. */}
+            {row.retard?.en_retard === true && (
+              <StatusPill tone="danger" label={Number.isInteger(row.retard.jours) && row.retard.jours > 0
+                ? `En retard de ${row.retard.jours} jour${row.retard.jours > 1 ? 's' : ''}` : 'En retard'} />
+            )}
           </span>
         ),
         exportValue: (row) => statusLabel(row.statut) + (row.annule ? ' (annulé)' : ''),
