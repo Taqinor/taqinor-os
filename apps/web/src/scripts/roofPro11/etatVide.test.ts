@@ -58,6 +58,7 @@ describe('ACAL2081 — « Plat » répond sur un pan fermé', () => {
       existants: () => [{ id: 'area-1', vertices: rectRing(12, 8), roofType: type }],
       appliquer: (pans) => void decoupes.push(pans), setStatus: () => {},
       mettreAPlat: () => { if (accepte) type = 'flat'; return accepte; },
+      remettreEnPente: () => { if (accepte) type = 'pitched'; return accepte; },
     });
     f.rafraichir(); // contour fermé : la tuile du pan en pente rouvert est « 1 pan »
     const tuile = (forme: string) => doc.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement;
@@ -76,6 +77,19 @@ describe('ACAL2081 — « Plat » répond sur un pan fermé', () => {
       m.f.rafraichir(); // le rendu suivant lit la forme du pan : toujours « Plat »
       expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('true');
     }
+  });
+
+  it('R45-6 / ACAL2126 — « Plat » puis « 1 pan » sur un toit d’un pan qui porte des obstacles : le type revient, rien découpé', () => {
+    const m = monterPanFerme(2, true);
+    m.tuile('flat').click();
+    expect(m.f.cliquer('shed')).toEqual({ ok: true, pans: [] });
+    expect(m.type()).toBe('pitched');
+    expect(m.tuile('shed').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('false');
+    expect(m.decoupes).toHaveLength(0); // obstacles et pose gardés
+    // une VRAIE découpe (« 2 pans ») garde son refus nommé tant que des obstacles sont posés
+    expect(m.f.cliquer('gable').ok).toBe(false);
+    expect(m.decoupes).toHaveLength(0);
   });
 
   it('pan verrouillé ou existant (le geste refuse) : la puce ne s’allume pas, le pan garde son type', () => {

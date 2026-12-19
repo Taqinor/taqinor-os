@@ -70,8 +70,10 @@ export default function BandeauDeriveLead({ devisId, statut, champs, onResolu, o
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline"
-                    disabled={enCours != null} onClick={() => agir('reprendre')}>
-              Reprendre les valeurs du lead
+                    disabled={enCours != null} aria-busy={enCours === 'reprendre' || undefined}
+                    onClick={() => agir('reprendre')}>
+              {/* R45-5 — la reprise recalcule le devis : l'état « en cours » se voit pendant toute l'attente. */}
+              {enCours === 'reprendre' ? 'Reprise des valeurs du lead en cours…' : 'Reprendre les valeurs du lead'}
             </Button>
             <Button type="button" size="sm" variant="ghost"
                     disabled={enCours != null} onClick={() => agir('garder')}>

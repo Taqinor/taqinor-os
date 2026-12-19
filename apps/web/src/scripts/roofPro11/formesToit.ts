@@ -177,6 +177,8 @@ export interface FormesToitDeps {
   appliquer: (pans: AreaRecord[]) => void;
   /** ACAL2081 — « Plat » sur un pan fermé : le geste « type de toit » de l'outil (`setRoofType('flat')`), `false` s'il est refusé. */
   mettreAPlat?: () => boolean;
+  /** R45-6 / ACAL2126 — « 1 pan » sur un toit d'UN pan : le geste « type de toit » en pente (`setRoofType('pitched')`), `false` s'il est refusé. */
+  remettreEnPente?: () => boolean;
   setStatus: (msg: string) => void;
 }
 
@@ -209,6 +211,14 @@ export function monterFormesToit(deps: FormesToitDeps): {
     // gardés ; un pan verrouillé ou existant refuse en se nommant). La découpe refusait dès qu'un obstacle était posé.
     if (forme === 'flat' && deps.mettreAPlat) {
       if (!deps.mettreAPlat()) return { ok: false, motif: MOTIF_PLAT_REFUSE };
+      choisie = forme;
+      marquer();
+      return { ok: true, pans: [] };
+    }
+    // R45-6 / ACAL2126 — « 1 pan » sur un toit qui n'a qu'UN pan ne découpe rien non plus : c'est son type qui revient en
+    // pente (obstacles et pose gardés). Le refus « retirez-les » reste aux seules découpes (D-ACAL-295).
+    if (forme === 'shed' && deps.remettreEnPente && deps.obstacles() > 0 && (deps.pansVivants?.() ?? deps.existants()).length <= 1) {
+      if (!deps.remettreEnPente()) return { ok: false, motif: MOTIF_PLAT_REFUSE };
       choisie = forme;
       marquer();
       return { ok: true, pans: [] };
