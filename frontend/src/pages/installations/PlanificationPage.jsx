@@ -998,8 +998,11 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
         { date_pose_prevue: date, ...(tech ? { technicien: Number(tech) } : {}) })
       toast.success(`Pose planifiée le ${dateLongue(date)}.`)
       // Numéro du contact du chantier, lu sur la fiche ; absent = WhatsApp sans destinataire.
-      const tel = await installationsApi.getInstallation(cible.installation_id)
-        .then((r) => r?.data?.contact_site_telephone ?? null).catch(() => null)
+      // ACRM50 : client opposé (peut_contacter faux) = aucun message proposé.
+      const fiche = await installationsApi.getInstallation(cible.installation_id)
+        .then((r) => r?.data ?? null).catch(() => null)
+      if (fiche?.peut_contacter === false) { onFait(); return }
+      const tel = fiche?.contact_site_telephone ?? null
       const message = messagePose(date)
       setApercu({ reference: cible.reference, message, url: null, tel: Boolean(waHref(tel, message)), wa_url: waHref(tel, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}` })
     } catch (err) {

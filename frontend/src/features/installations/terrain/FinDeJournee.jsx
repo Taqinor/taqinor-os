@@ -99,6 +99,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
 
   const envoyerCompteRendu = async () => {
     setRefus(null)
+    // ACRM50 : un client qui a demandé à ne plus être contacté ne reçoit aucun lien.
+    if (stop.peut_contacter === false) {
+      setRefus('Ce client a demandé à ne plus être contacté : le compte rendu ne lui est pas envoyé.')
+      return
+    }
     try {
       const r = await installationsApi.getLienRapportIntervention(stop.id)
       const url = r?.data?.url ?? r?.data?.path
