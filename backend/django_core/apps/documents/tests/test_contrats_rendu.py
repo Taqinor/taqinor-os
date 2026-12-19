@@ -455,6 +455,106 @@ class RenduPdfTests(unittest.TestCase):
                     self.assertNotIn(interdit, texte)
 
 
+#: Un montant imprimé : des chiffres suivis de DH, MAD ou درهم.
+MONTANT_IMPRIME = re.compile(r'\d[\d\s.,\u00a0\u202f]*(?:DH|MAD|درهم)')
+#: Les libellés qui n'existent que pour un montant (livraison, réception).
+LIBELLES_MONETAIRES = ('paiement_cette_etape', 'a_regler_livraison',
+                       'regle_a_ce_jour', 'solde_installation',
+                       'solde_a_regler', 'paye_integralement', 'part_retenue',
+                       'restera_reception', 'chapeau_livraison')
+
+
+def montants_lus(texte, langue, contenu=None):
+    """Ce qu'un texte imprimé dit d'un montant : chiffres + devise, libellés
+    monétaires, montants en lettres. Vide : le texte n'en dit rien. Le
+    capital social de l'en-tête de ``contenu`` (mention légale de la
+    société, imprimée partout) n'est pas un prix de vente : ignoré."""
+    from apps.documents.contrats.rendu.libelles import libelle
+    texte = re.sub(r'\s+', ' ', texte)
+    capital = re.findall(r'\d+', ((contenu or {}).get('societe') or {}).get(
+        'capital_social') or '')
+    if capital:
+        texte = re.sub(r'\s?'.join(capital) + r'\s?(?:DH|درهم)', '', texte)
+    trouves = MONTANT_IMPRIME.findall(texte)
+    for cle in LIBELLES_MONETAIRES:
+        fixe = re.split(r'\{|<b>|…', libelle(cle, langue))[0].strip()
+        if fixe and fixe in texte:
+            trouves.append(fixe)
+    trouves += re.findall(r'dirhams?|Solde du prix|Retard de paiement'
+                          r'|Paiement de cette étape|réglés?\b', texte)
+    return trouves
+
+
+class VersionSansMontantRenduTests(unittest.TestCase):
+    """D-CHL5-18 — la livraison (deux variantes) et la réception en version
+    sans montant, en français et en arabe : même matériel, mêmes réserves et
+    signatures ; aucun montant ni phrase de paiement dans le HTML ni dans le
+    PDF (rendu en mémoire, texte extrait). La version à montants est
+    inchangée."""
+
+    def _cas(self):
+        from apps.documents.contrats.contenu import sans_montant
+        for cle, langue, contenu in exemples_deux_langues():
+            if contenu['type'] in ('pv_livraison', 'pv_reception'):
+                yield cle, langue, contenu, sans_montant(contenu)
+
+    def test_aucun_montant_ni_html_ni_pdf(self):
+        vus = set()
+        for cle, langue, complet, sm in self._cas():
+            vus.add((complet['type'], complet.get('variante'), langue))
+            with self.subTest(exemple=cle, langue=langue):
+                self.assertTrue(montants_lus(texte_html(html_de(complet)),
+                                             langue, complet))
+                self.assertEqual(montants_lus(texte_html(html_de(sm)),
+                                              langue, sm), [])
+                _n, texte = texte_pdf(pdf_de(sm))
+                self.assertEqual(montants_lus(texte, langue, sm), [])
+                for cle_sec in ('prix', 'echeancier', 'paiement'):
+                    self.assertNotIn(cle_sec, sm)
+                self.assertTrue(sm['sans_montant'])
+        self.assertEqual({(t, lg) for t, _v, lg in vus}, {
+            (t, lg) for t in ('pv_livraison', 'pv_reception')
+            for lg in ('fr', 'ar')})
+
+    def test_meme_materiel_reserves_signatures(self):
+        for cle, langue, complet, sm in self._cas():
+            with self.subTest(exemple=cle, langue=langue):
+                for section in ('systeme', 'signatures', 'constats',
+                                'client', 'chantier', 'reference'):
+                    self.assertEqual(sm.get(section), complet.get(section))
+                if complet['type'] == 'pv_livraison':
+                    html = texte_html(html_de(sm))
+                    for ligne in complet['systeme']['lignes']:
+                        self.assertIn(ligne['designation'], html)
+                gardes = [a['cle'] for a in complet['articles']
+                          if a['cle'] not in ('paiement', 'solde', 'retard')]
+                self.assertEqual([a['cle'] for a in sm['articles']], gardes)
+
+    def test_version_a_montants_inchangee_et_idempotence(self):
+        from apps.documents.contrats.contenu import sans_montant
+        for cle, langue, complet, sm in self._cas():
+            with self.subTest(exemple=cle, langue=langue):
+                avant = copy.deepcopy(complet)
+                self.assertEqual(sans_montant(sm), sm)
+                self.assertEqual(complet, avant)
+                self.assertNotIn('sans_montant', complet)
+
+    def test_montant_ecrit_a_la_main_retire(self):
+        """Un texte personnalisé, une condition ou une réserve qui citerait un
+        montant : le paragraphe (ou le montant de la réserve) est ôté."""
+        from apps.documents.contrats.contenu import sans_montant
+        contenu = exemple('pv_reception')
+        contenu['articles'][0]['paragraphes'].append(
+            'Remise commerciale de 1 500,00 DH accordée.')
+        contenu['conditions_particulieres'] = 'Acompte de 2 000 MAD.'
+        contenu['reserves'] = ['Onduleur rayé, retenue de 900 DH.']
+        sm = sans_montant(contenu)
+        self.assertEqual(montants_lus(texte_html(html_de(sm)), 'fr', sm), [])
+        self.assertEqual(sm['conditions_particulieres'], '')
+        self.assertEqual(len(sm['reserves']), 1)
+        self.assertIn('Onduleur rayé', sm['reserves'][0])
+
+
 def cloture_non_soldee(langue='fr'):
     """La clôture d'une vente dont 110 400 DH restent dus (recette C2)."""
     from apps.documents.tests.test_contrats_arabe import _arabiser
