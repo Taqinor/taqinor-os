@@ -3,7 +3,7 @@
    Cibles ≥ 48 px, action principale 56 px, texte ≥ 13 px, texte terrain en
    --ch-texte-1 / --ch-texte-2 (≥ 7:1). Aucun z-index. */
 .chantiers-v2.ch-fin {
-  display: flex; flex-direction: column; gap: 8px; min-height: 100%;
+  display: flex; flex-direction: column; gap: 8px; min-height: 100dvh;
   max-width: 42rem; margin: 0 auto; padding: 10px 12px 0;
   background: var(--ch-fond); color: var(--ch-texte-1); font-size: 15px;
 }

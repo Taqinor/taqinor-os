@@ -207,6 +207,19 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
   })
 
+  it('fix-tel S3 — la photo prise s’ouvre ; « Tout le détail » est un lien discret en bas', async () => {
+    const onTab = vi.fn()
+    const user = userEvent.setup()
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} onTab={onTab} /></MemoryRouter>)
+    const photo = await screen.findByRole('link', { name: 'Voir la photo Rails' })
+    expect(photo).toHaveAttribute('href', 'http://x/r.jpg')
+    expect(photo).toHaveAttribute('target', '_blank')
+    const detail = screen.getByRole('button', { name: /Tout le détail/ })
+    expect(container.querySelector('.ch-toit__corps').lastElementChild).toBe(detail)
+    await user.click(detail)
+    expect(onTab).toHaveBeenCalledWith('prep')
+  })
+
   it('fix-tel S2 — « Scanner » ouvre la saisie des séries SUR l’écran', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)

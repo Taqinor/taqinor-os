@@ -940,9 +940,11 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
         <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
-          <span key={s.cle} className="ch-toit__tuile" data-etat="prise">
-            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span><Check aria-label="Prise" />
-          </span>
+          // fix-tel S3 — la photo prise s'ouvre (même geste que les vignettes du volet Photos).
+          <a key={s.cle} className="ch-toit__tuile" data-etat="prise" href={s.photos[0].url}
+            target="_blank" rel="noreferrer" aria-label={`Voir la photo ${s.libelle}`}>
+            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span><Check aria-hidden="true" />
+          </a>
         ) : (
           <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy}
             data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
@@ -982,11 +984,14 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
       </header>
       <main className="ch-toit__corps">
         <OfflineSyncIndicator />
-        <div className="ch-toit__barres" aria-hidden="true">
-          {ETAPES_TOIT.map(([nom], i) => (
-            <span key={nom} data-etat={i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
+        {/* fix-tel S2 — barres et compte sur UNE ligne : les 5 étapes tiennent à 844 px. */}
+        <div className="ch-toit__progression">
+          <div className="ch-toit__barres" aria-hidden="true">
+            {ETAPES_TOIT.map(([nom], i) => (
+              <span key={nom} data-etat={i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
+          </div>
+          <p className="ch-toit__compte"><b>{courant + 1}</b> sur 5 aujourd'hui</p>
         </div>
-        <p className="ch-toit__compte"><b>{courant + 1}</b> sur 5 aujourd'hui</p>
         {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}
         <section className="ch-toit__courante" data-etape={ETAPES_TOIT[courant][0]}>
           <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}<small>En cours</small></h1>
@@ -995,10 +1000,11 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
           {courant === 2 && pose}
         </section>
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
-        {onTab && <button type="button" className="ch-toit__detail" onClick={() => onTab('prep')}>Tout le détail</button>}
+        {/* fix-tel S3 — lien discret en bas : la fiche complète reste à un geste. */}
+        {onTab && <button type="button" className="ch-toit__detail" onClick={() => onTab('prep')}>Tout le détail de l’intervention</button>}
       </main>
       <footer className="ch-toit__pied">
-        <p>Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).</p>
+        <p>Tout est gardé sur le téléphone, même sans réseau.</p>
         <div>
           <button type="button" className="ch-toit__micro" aria-label="Note vocale" onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>

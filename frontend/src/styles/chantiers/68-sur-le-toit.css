@@ -5,6 +5,8 @@
   --toit-cible: 48px;
   display: flex;
   flex-direction: column;
+  /* fix-tel S2 — écran plein (sans Layout) : le document défile, l'écran occupe la hauteur. */
+  min-height: 100dvh;
   background: var(--ch-fond);
   color: var(--ch-texte-1);
   font-size: 15px;
@@ -39,11 +41,12 @@
   white-space: nowrap;
 }
 .chantiers-v2 .ch-toit__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; padding: 12px; }
-.chantiers-v2 .ch-toit__barres { display: flex; gap: 4px; }
+.chantiers-v2 .ch-toit__progression { display: flex; align-items: center; gap: 10px; }
+.chantiers-v2 .ch-toit__barres { display: flex; flex: 1 1 auto; gap: 4px; }
 .chantiers-v2 .ch-toit__barres span { flex: 1 1 0; height: 5px; border-radius: 3px; background: var(--ch-a-venir); }
 .chantiers-v2 .ch-toit__barres [data-etat='fait'] { background: var(--ch-ok); }
 .chantiers-v2 .ch-toit__barres [data-etat='courant'] { background: var(--ch-navy); }
-.chantiers-v2 .ch-toit__compte { margin: -4px 0 0; text-align: right; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__compte { margin: 0; white-space: nowrap; text-align: right; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-toit__compte b { color: var(--ch-texte-1); }
 .chantiers-v2 .ch-toit__liste {
   margin: 0;
@@ -54,10 +57,10 @@
   box-shadow: var(--ch-ombre-posee);
 }
 .chantiers-v2 .ch-toit__liste[data-a-venir] { border: 1px dashed var(--ch-filet-fort); background: transparent; box-shadow: none; }
-.chantiers-v2 .ch-toit__ligne { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; }
+.chantiers-v2 .ch-toit__ligne { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; }
 .chantiers-v2 .ch-toit__ligne + .ch-toit__ligne { border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-toit__ligne-texte { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-.chantiers-v2 .ch-toit__ligne em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__ligne em { flex-shrink: 0; white-space: nowrap; font-style: normal; font-size: 13px; font-weight: 700; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-toit__ligne[data-etat='fait'] em { font-size: 15px; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-toit__puce {
   display: inline-flex;
@@ -106,7 +109,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 64px;
+  min-height: 56px;
   overflow: hidden;
   padding: 6px;
   border: 1px dashed var(--ch-filet-fort);
@@ -162,15 +165,21 @@
   font-weight: 700;
 }
 .chantiers-v2 .ch-toit__detail { min-height: var(--toit-cible); border: 1px solid var(--ch-filet-fort); background: var(--ch-surface); }
-/* Le pied colle au BAS VISIBLE du défileur `.layout-content`, juste au-dessus de
-   la tabbar : on annule sa réserve basse (MB6, 12-progression-mobile.css). */
+/* fix-tel S3 — « Tout le détail » : lien discret en bas (cible 48 px gardée). */
+.chantiers-v2 .ch-toit__corps > .ch-toit__detail {
+  align-self: center; border: 0; background: transparent;
+  color: var(--ch-texte-2); font-size: 14px; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+/* fix-tel S2 — écran plein (sans Layout ni tabbar) : le pied colle au bas de
+   l'écran ; la zone sûre basse reste sous les boutons. */
 .chantiers-v2 .ch-toit__pied {
   position: sticky;
-  bottom: calc(-64px - max(0.9rem, env(safe-area-inset-bottom)));
+  bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
   background: var(--ch-surface);
   border-top: 1px solid var(--ch-filet);
 }
@@ -205,4 +214,5 @@
   .chantiers-v2 .ch-toit__or:hover:not(:disabled) { background: color-mix(in srgb, var(--ch-or) 88%, var(--ch-navy)); }
   .chantiers-v2 .ch-toit__series button:hover,
   .chantiers-v2 .ch-toit__detail:hover { background: var(--ch-a-venir); }
+  .chantiers-v2 .ch-toit__corps > .ch-toit__detail:hover { background: transparent; color: var(--ch-texte-1); }
 }
