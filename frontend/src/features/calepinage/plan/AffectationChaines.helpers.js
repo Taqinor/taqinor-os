@@ -94,6 +94,24 @@ export function affectationComplete(lignes, proposees, marques) {
   return Array.from(parModule.values())
 }
 
+/**
+ * Lot 51 (point 4) — un onduleur saisi qui n'existe pas est dit AVANT le clic, avec la règle et la phrase du
+ * serveur (`services/bornes_affectation.py::refus_numeros`) : le numéro est borné par le nombre d'onduleurs SERVI
+ * (`electrique.onduleurs[0].nombre`, la même évaluation que la borne serveur). Nombre non servi : aucune phrase
+ * (le serveur ne borne pas non plus). Une phrase par chaîne ; le numéro tapé n'est ni changé ni arrondi.
+ */
+export function onduleursInexistants(lignes, nombre) {
+  if (!Number.isInteger(nombre) || nombre < 1) return []
+  const choix = nombre === 1 ? 'choisissez 1' : nombre === 2 ? 'choisissez 1 ou 2' : `choisissez un numéro de 1 à ${nombre}`
+  const compte = nombre === 1 ? 'n\'en compte qu\'un' : `n'en compte que ${nombre}`
+  const phrases = new Map()
+  for (const { chaine, onduleur } of lignes || []) {
+    if (chaine == null || onduleur == null || (onduleur >= 1 && onduleur <= nombre) || phrases.has(chaine)) continue
+    phrases.set(chaine, `Chaîne ${chaine} : l'onduleur ${onduleur} n'existe pas, le matériel désigné ${compte} : ${choix}.`)
+  }
+  return [...phrases.values()]
+}
+
 /** Clé de groupe d'une ligne. `null` = module non affecté (gris). */
 export function cleGroupe(ligne, mode) {
   if (mode === 'chaine') return ligne.chaine == null ? null : `c${ligne.chaine}`

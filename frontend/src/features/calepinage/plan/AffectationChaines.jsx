@@ -4,7 +4,9 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules } from './AffectationChaines.helpers'
+import {
+  affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
+} from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
 import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
@@ -591,6 +593,11 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       verdict.verdict === 'bloquant' ? bloquants.length : (verdict.manquantes || []).length))
   const alertes = verdict?.alertes || []
   const aProposition = editions.size > 0 || retirees.size > 0
+  // Lot 51 (point 4) — l'évaluation à chaud ne borne pas les numéros quand le dossier a des manquantes (réponse
+  // anticipée, `bloquants: []`), ni pendant qu'elle est en vol : l'onduleur inexistant est dit ICI, avec la phrase
+  // du serveur, et bloque l'enregistrement comme un bloquant servi.
+  const bloquantsVus = [...new Set([...bloquants, ...(aProposition
+    ? onduleursInexistants(lignesProposees, resultat?.electrique?.onduleurs?.[0]?.nombre) : [])])]
   // CALX53 — les avertissements publiés AVEC le résultat (coefficients de
   // température non sourcés, exemplaire d'onduleur non nommé…).
   const avertissements = resultat?.avertissements || []
@@ -902,7 +909,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         {phrasesChaines(verdict?.chaines, new Set([...editions.values()].map((e) => e.chaine))).map((phrase) => (
           <p key={phrase} role="status" className="text-sm text-foreground" data-testid="acal619-bulle">{phrase}</p>
         ))}
-        {bloquants.map((motif) => (
+        {bloquantsVus.map((motif) => (
           <p key={motif} className="text-sm text-destructive" data-testid="cal234-bloquant">{motif}</p>
         ))}
         {alertes.map((motif) => (
@@ -930,7 +937,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         <Button
           type="button"
           onClick={enregistrer}
-          disabled={lectureSeule || !aProposition || bloquants.length > 0}
+          disabled={lectureSeule || !aProposition || bloquantsVus.length > 0}
           title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
           data-testid="cal234-enregistrer"
         >
