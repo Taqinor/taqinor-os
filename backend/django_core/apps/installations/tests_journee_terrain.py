@@ -1,4 +1,5 @@
-"""ACHT1340 / ACHT1360 — « Ma journée » : compteurs par arrêt et ``demain`` de ``GET interventions/ma-tournee/``.
+"""ACHT1340 / ACHT1360 — « Ma journée » : compteurs par arrêt, ``bilan_du_jour``
+et ``demain`` de ``GET interventions/ma-tournee/``.
 
 Nouveau fichier car : module neuf ``journee_terrain.py``.
 
@@ -15,6 +16,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from django.utils.timezone import localdate
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -32,6 +34,7 @@ CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                       / 'ma_tournee_journee.json').read_text(encoding='utf-8'))
 MOTS_DE_PRIX = ('prix', 'tarif', 'montant', 'marge', 'cout', 'achat', 'ttc',
                 'budget', 'valeur')
+CLES_ARRET = ('photos_demandees', 'checklist', 'series', 'bilan_du_jour')
 
 
 def _cles(valeur):
@@ -96,11 +99,13 @@ class JourneeTerrainTests(TestCase):
         exemple = CONTRAT['exemple']
         self.assertEqual(set(data), {'date', 'stops', 'demain'})
         stop = data['stops'][0]
-        for cle in set(exemple["stops"][0]) - {"bilan_du_jour"}:  # ACHT1360 : suite
+        for cle in exemple['stops'][0]:  # clés du contrat, dont les 4 neuves
             self.assertIn(cle, stop)
         for cle in ('id', 'statut', 'installation', 'technicien', 'date_prevue',
                     'itineraire_url', 'site_lat', 'site_lng', 'crew_time'):
             self.assertIn(cle, stop)  # forme d'avant : aucune clé retirée
+        self.assertEqual(set(stop['bilan_du_jour']),
+                         set(exemple['stops'][0]['bilan_du_jour']))
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
 
@@ -146,6 +151,11 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(stop['series']['faits'], 2)
         self.assertEqual(stop['series']['jour'], 3)
         self.assertIsNone(stop['series']['total'])
+        bilan = stop['bilan_du_jour']
+        self.assertEqual(bilan['photos'], 2)
+        self.assertEqual(bilan['checklist'], {'faits': 1, 'total': 2})
+        self.assertEqual((bilan['series_jour'], bilan['series_total']), (3, 2))
+        self.assertIsNone(bilan['panneaux_poses'])
 
     def test_sans_source_le_compteur_est_null_jamais_zero(self):
         ShotListSlot.objects.filter(company=self.company).delete()
@@ -153,6 +163,21 @@ class JourneeTerrainTests(TestCase):
         stop = self._lire()['stops'][0]
         self.assertIsNone(stop['photos_demandees'])
         self.assertIsNone(stop['checklist'])
+        self.assertIsNone(stop['bilan_du_jour']['checklist'])
+        self.assertIsNone(stop['bilan_du_jour']['panneaux_poses'])
+
+    def test_duree_sur_site_null_sans_arrivee_declaree(self):
+        iv = self._iv(
+            depart_gps_lat='33.5', depart_gps_lng='-7.5',
+            arrivee_gps_lat='33.6', arrivee_gps_lng='-7.4')  # GPS seul
+        stop = self._lire()['stops'][0]
+        self.assertIsNone(stop['bilan_du_jour']['duree_sur_site_min'])
+        arrivee = timezone.now() - timedelta(hours=8, minutes=10)
+        Intervention.objects.filter(pk=iv.pk).update(
+            arrivee_site_le=arrivee, retour_depot_le=arrivee + timedelta(
+                hours=8, minutes=10))
+        stop = self._lire()['stops'][0]
+        self.assertEqual(stop['bilan_du_jour']['duree_sur_site_min'], 490)
 
     def test_demain_chantier_et_a_charger(self):
         self.assertIsNone(self._lire()['demain'])  # rien demain

@@ -2,7 +2,7 @@
 
 Greffés sur ``GET interventions/ma-tournee/`` (contrat
 ``contract_samples/ma_tournee_journee.json``) : par arrêt ``photos_demandees``,
-``checklist`` et ``series`` ; au niveau de la réponse
+``checklist``, ``series`` et ``bilan_du_jour`` ; au niveau de la réponse
 ``demain``. Lecture pure, bornée à la société, NOMBRE DE REQUÊTES CONSTANT
 (une requête par source pour tous les arrêts, jamais une par arrêt).
 
@@ -69,6 +69,13 @@ def _series(company, interventions):
     return jour, distincts
 
 
+def _duree_sur_site(iv):
+    """Minutes arrivée -> retour déclarés (check-in, retour dépôt) ; ``None``
+    sans les deux heures. Jamais déduite d'une position GPS."""
+    from .field_capture import crew_time
+    return crew_time(iv)['duree_sur_site_min']
+
+
 def calculer_arrets(company, interventions):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour}}``."""
     from .field_services import active_shotlist
@@ -88,6 +95,14 @@ def calculer_arrets(company, interventions):
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
                        'total': None},
+            'bilan_du_jour': {
+                'panneaux_poses': None,
+                'photos': nb_photos[iv.pk],
+                'checklist': checklist,
+                'series_jour': series_jour[iv.pk],
+                'series_total': cumul,
+                'duree_sur_site_min': _duree_sur_site(iv),
+            },
         }
     return out
 
