@@ -293,6 +293,33 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     expect(espions.pose).not.toHaveBeenCalled()
   })
 
+  // Suite d'ACAL2073 (rejeu, calepinages 2095 et 2065) — saisir 18 × 9 sous un champ TRACÉ faisait passer la pose de 13 à
+  // 9 modules, enregistrée, sous la phrase « Largeur et profondeur ne s'appliquent pas à un contour tracé ». Ces deux champs
+  // ne changent rien quand un contour est tracé : désactivés et ignorés ; le plan relu reste, s'enregistre identique.
+  it('champ tracé : largeur 18 × profondeur 9 ne changent rien, la pose reste de 13 modules, enregistrée identique (ACAL2073)', async () => {
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    const tables = REPONSE_POSE.plans[0].tables
+    espions.layout.mockResolvedValue(documentAvec([{ ...TRACE_400, engine: { modules: 13, tables } }]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-modules')).toHaveTextContent('13'))
+    const largeur = screen.getByTestId('cal-terrain-largeurM')
+    const profondeur = screen.getByTestId('cal-terrain-profondeurM')
+    expect(largeur).toBeDisabled()
+    expect(profondeur).toBeDisabled()
+    fireEvent.change(largeur, { target: { value: '18' } })
+    fireEvent.change(profondeur, { target: { value: '9' } })
+    expect(screen.getByTestId('cal-terrain-modules')).toHaveTextContent('13')
+    expect(screen.queryByText(/recalculez le plan/)).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    const [ecrite] = espions.enregistrerSectionLayout.mock.calls[0][1].valeur
+    expect(ecrite.engine.modules).toBe(13)
+    expect(ecrite.contourM).toEqual(TRACE.contourM)
+    expect(ecrite.areaM2).toBe(400)
+    expect(espions.pose).not.toHaveBeenCalled()
+  })
+
   // ACAL2073 (D-ACAL-292) — un contour tracé ILLISIBLE (moins de trois sommets, côtés qui se croisent, aire nulle) est
   // refusé en mots qui nomment le contour ; largeur × profondeur saisis, il ne retombe JAMAIS sur ce rectangle : aucune
   // demande au moteur, et « Enregistrer » n'écrit rien.
