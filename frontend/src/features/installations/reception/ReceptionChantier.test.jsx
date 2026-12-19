@@ -224,16 +224,15 @@ describe('ACHT1380 — Réception avec le client', () => {
       expect(screen.queryByText(/le procès-verbal de réception est préparé, puis le client le signe ici/)).toBeNull()
     })
 
-  it('réception trop tôt : le Directeur garde un geste (non doré), le serveur tranche', async () => {
+  // rejeu N7 — le serveur n'a AUCUNE garde « pas avant Installé » sur l'acte
+  // de réception (ni refus, ni passe_outre marqué) : un « quand même » ouvrait
+  // la signature sans rien trancher. Pas de chemin de signature trop tôt.
+  it('réception trop tôt : aucun chemin de signature, même pour le Directeur', async () => {
     preparer({ inst: chantier({ statut: 'signe' }) })
     monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
     await screen.findByText(/La réception n'est pas encore possible/)
     expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
-    const quandMeme = screen.getByRole('button', { name: 'Faire signer quand même' })
-    expect(quandMeme).toBeEnabled()
-    expect(quandMeme.className).not.toMatch(/ch-reception__or/)
-    fireEvent.click(quandMeme)
-    expect(await screen.findByText('Faire signer la réception · 1 sur 2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /quand même/ })).toBeNull()
   })
 
   it('dès « Installé », la réception est ouverte (aucun refus)', async () => {
