@@ -1255,3 +1255,9 @@ body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > [data-testi
 body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > .cal-brouillon-actions { flex: 1 0 100%; margin-top: 2px; gap: 4px 8px; }
 body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { margin-top: 0; }
 body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau .cal-brouillon-actions > button { min-height: 44px; padding: 0 10px; font-size: 0.8125rem; flex: 1 1 auto; }
+
+/* ACAL1346 — plan tactile des emplacements (« Déplacer les panneaux », BuilderPose.jsx) : le bouton de cellule a 44 px de
+   haut au minimum (règle globale des boutons) et un rapport 1,83 : il mesure donc 81 px de large, alors que la colonne de la
+   grille n'en offrait que 34 (44 sous 640 px). Les cellules se recouvraient, un toucher sur l'une tombait sur sa voisine. La
+   colonne est désormais au moins aussi large que la cellule la plus petite (44 × 1,83), à toutes les largeurs. */
+.rp9-host #rp9-layout-grid { grid-template-columns: repeat(auto-fill, minmax(calc(44px * 1.83), 1fr)); }
