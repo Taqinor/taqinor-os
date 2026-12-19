@@ -672,11 +672,11 @@ export default function MaJourneePage() {
           Revoir la visite guidée
         </button>
         {/* EZ9 — bascule « Plein soleil » à portée de pouce sur l'écran terrain. */}
-        <SunlightToggle className="ml-auto" />
+        <SunlightToggle className="ml-auto ch-journee__cible" />
         {/* VX226(b) — actualisation manuelle discrète (repli au throttle
             visibilitychange ci-dessus, pour un besoin immédiat). */}
         <Button size="sm" variant="ghost" onClick={refreshNow} disabled={manualRefreshing}
-                aria-label="Actualiser">
+                aria-label="Actualiser" className="ch-journee__cible">
           <RefreshCw className={`size-4${manualRefreshing ? ' animate-spin' : ''}`} aria-hidden="true" />
         </Button>
       </div>
