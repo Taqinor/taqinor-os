@@ -866,7 +866,7 @@ describe('Rejeu 18 — le seuil d’accès solaire ne retire jamais en silence u
     const tiennent = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
     expect(tiennent()).toBe(a.poses()); // pavage neuf : le seuil s'applique à l'annonce comme à la pose
     (a.ctx.activeArea() as { geometrieEnregistree?: unknown }).geometrieEnregistree = { panels: a.ctx.layoutPlan!.grid.panels.slice(0, a.poses()) };
-    a.opt.majChiffrage(null); // après « Enregistrer » : la note relue avec le même pavage
+    (a.opt as unknown as { majChiffrage: (c: null) => void }).majChiffrage(null); // après « Enregistrer » : la note relue avec le même pavage
     const annonce = tiennent();
     a.ctx.neededPanels = 400; a.opt.liveResolveFlat();
     expect(a.poses()).toBe(annonce);
