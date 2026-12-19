@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Chantiers — fiche d'un chantier</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1f4fd8}a:hover{color:#0c1335}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; background: #f5f4f0; color: #0c1335; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums">
+
+  <!-- Bandeau du chantier -->
+  <header style="position: absolute; left: 16px; right: 16px; top: 16px; height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 8px; border-radius: 16px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+    <a href="Chantiers.dc.html" aria-label="Retour aux chantiers" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: #4a5072; text-decoration: none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <div style="width: 1px; height: 24px; background: rgba(12,19,53,0.10)"></div>
+    <div style="display: flex; flex-direction: column; gap: 1px; padding-left: 4px">
+      <span style="font: 600 16px/1.2 'Archivo', sans-serif; letter-spacing: -0.01em">Villa Bennani — Casablanca</span>
+      <span style="font-size: 12px; color: #4a5072">CHT-202612-0101 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur 6 kW</span>
+    </div>
+    <div style="flex: 1"></div>
+    <span style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #1e7a57">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+      À l'heure
+    </span>
+    <a href="TelClient.dc.html" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 11px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+      Ce que voit le client
+    </a>
+    <button type="button" aria-label="Autres actions : annuler le chantier, exporter, supprimer" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 11px; background: #f5f4f0; color: #0c1335">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+    </button>
+  </header>
+
+  <!-- Rail -->
+  <nav aria-label="Vues du module" style="position: absolute; left: 16px; top: 88px; bottom: 16px; width: 76px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 20px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+    <a href="Main.dc.html" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+      Aujourd'hui
+    </a>
+    <a href="Chantiers.dc.html" aria-current="page" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; background: #0c1335; color: #ffffff; text-decoration: none; font: 600 12px 'Hanken Grotesk', sans-serif; box-shadow: 0 6px 14px rgba(12,19,53,0.28)">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e2b54a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="10" y="4.5" width="5" height="10" rx="1.5"/><rect x="16.5" y="4.5" width="4" height="7" rx="1.5"/></svg>
+      Chantiers
+    </a>
+    <a href="Planning.dc.html" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      Planning
+    </a>
+    <a href="Materiel.dc.html" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></svg>
+      Matériel
+    </a>
+    <a href="#" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M9 14h6"/></svg>
+      Parc posé
+    </a>
+    <div style="flex: 1"></div>
+    <a href="#" style="width: 64px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      Plus
+    </a>
+  </nav>
+
+  <main style="position: absolute; left: 108px; right: 16px; top: 88px; bottom: 16px; display: flex; flex-direction: column; gap: 16px">
+
+    <!-- La frise des sept étapes et LA prochaine action -->
+    <section aria-label="Où en est ce chantier" style="height: 188px; box-sizing: border-box; display: flex; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); overflow: hidden">
+      <div style="flex: 1; min-width: 0; box-sizing: border-box; padding: 22px 26px; display: flex; flex-direction: column">
+        <div style="display: flex; align-items: baseline; gap: 10px">
+          <h1 style="margin: 0; font: 600 24px/1.15 'Archivo', sans-serif; letter-spacing: -0.02em">Planifié</h1>
+          <span style="font-size: 14px; color: #4a5072">étape 3 sur 7 · pose le <strong style="color: #0c1335; font-weight: 600">mercredi 24 décembre</strong>, Équipe Hamza</span>
+        </div>
+        <div style="flex: 1"></div>
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; gap: 6px">
+          <li style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #1e7a57"></span><span style="font-size: 13px; font-weight: 600">Signé</span><span style="font-size: 12px; color: #656b8c">2 déc.</span></li>
+          <li style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #1e7a57"></span><span style="font-size: 13px; font-weight: 600; white-space: nowrap; letter-spacing: -0.01em">Matériel commandé</span><span style="font-size: 12px; color: #656b8c">5 déc. · reçu le 16</span></li>
+          <li aria-current="step" style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #0c1335; box-shadow: 0 0 0 3px rgba(12,19,53,0.14)"></span><span style="font-size: 13px; font-weight: 700">Planifié</span><span style="font-size: 12px; font-weight: 600; color: #0c1335">Vous êtes ici</span></li>
+          <li style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #e3e0d6"></span><span style="font-size: 13px; color: #4a5072">En cours</span><span style="font-size: 12px; color: #656b8c">prévu 24 déc.</span></li>
+          <li style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #e3e0d6"></span><span style="font-size: 13px; color: #4a5072">Installé</span><span style="font-size: 12px; color: #656b8c">prévu 25 déc.</span></li>
+          <li style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #e3e0d6"></span><span style="font-size: 13px; color: #4a5072">Réceptionné</span><span style="font-size: 12px; color: #656b8c">avec le client</span></li>
+          <li style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #e3e0d6"></span><span style="font-size: 13px; color: #4a5072">Clôturé</span><span style="font-size: 12px; color: #656b8c">tout est payé</span></li>
+        </ol>
+      </div>
+      <div style="width: 430px; box-sizing: border-box; padding: 22px 24px; background: #0c1335; color: #ffffff; display: flex; flex-direction: column">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #e2b54a">Prochaine action</span>
+        <p style="margin: 6px 0 0; font: 600 18px/1.3 'Archivo', sans-serif; letter-spacing: -0.01em">Confirmer la pose avec M. Bennani</p>
+        <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #c7cce3">Tout est prêt de notre côté. Il n'a pas encore répondu au message du 17.</p>
+        <div style="flex: 1"></div>
+        <button type="button" style="height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 13px; background: #e2b54a; color: #0c1335; font: 700 15px 'Hanken Grotesk', sans-serif; box-shadow: 0 8px 20px rgba(201,154,43,0.38), inset 0 1px 0 rgba(255,255,255,0.45)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.4-4.2A8 8 0 1112 20a8 8 0 01-3.6-.9z"/></svg>
+          Envoyer le rappel par WhatsApp
+        </button>
+      </div>
+    </section>
+
+    <div style="flex: 1; min-height: 0; display: flex; gap: 16px">
+
+      <!-- Le fil : un seul endroit pour tout ce qui s'est passé -->
+      <section aria-label="Le fil du chantier" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 22px 24px 0; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); display: flex; flex-direction: column; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <h2 style="margin: 0; font: 600 18px/1.2 'Archivo', sans-serif; letter-spacing: -0.01em">Le fil du chantier</h2>
+          <div style="flex: 1"></div>
+          <a href="#" style="height: 34px; display: flex; align-items: center; padding: 0 12px; border-radius: 17px; background: #f5f4f0; color: #0c1335; font-size: 13px; font-weight: 600; text-decoration: none">Matériel <span style="margin-left: 6px; color: #1e7a57">14 / 14</span></a>
+          <a href="#" style="height: 34px; display: flex; align-items: center; padding: 0 12px; border-radius: 17px; background: #f5f4f0; color: #0c1335; font-size: 13px; font-weight: 600; text-decoration: none">Photos <span style="margin-left: 6px; color: #656b8c">9</span></a>
+          <a href="#" style="height: 34px; display: flex; align-items: center; padding: 0 12px; border-radius: 17px; background: #f5f4f0; color: #0c1335; font-size: 13px; font-weight: 600; text-decoration: none">Documents <span style="margin-left: 6px; color: #656b8c">5</span></a>
+          <a href="#" style="height: 34px; display: flex; align-items: center; padding: 0 12px; border-radius: 17px; background: #f5f4f0; color: #0c1335; font-size: 13px; font-weight: 600; text-decoration: none">Plan de pose</a>
+          <a href="#" style="height: 34px; display: flex; align-items: center; padding: 0 12px; border-radius: 17px; background: #f5f4f0; color: #0c1335; font-size: 13px; font-weight: 600; text-decoration: none">Tout le détail</a>
+        </div>
+        <label style="margin-top: 14px; height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 14px; border-radius: 13px; background: #f5f4f0; color: #656b8c">
+          <input aria-label="Écrire une note sur ce chantier" placeholder="Écrire une note, ou glisser une photo ou un document ici" style="flex: 1; border: 0; outline: 0; background: transparent; font: 400 14px 'Hanken Grotesk', sans-serif; color: #0c1335">
+          <button type="button" style="height: 34px; padding: 0 14px; border: 0; border-radius: 9px; background: #0c1335; color: #ffffff; font: 600 13px 'Hanken Grotesk', sans-serif">Noter</button>
+        </label>
+        <ol style="list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column">
+          <li style="display: flex; gap: 14px; padding: 13px 0; border-bottom: 1px solid rgba(12,19,53,0.08)">
+            <span style="flex: none; width: 64px; font-size: 12px; color: #656b8c; padding-top: 2px">Mer. 17<br>16:05</span>
+            <div style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Message envoyé au client : « Votre pose est prévue le mercredi 24 »</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #8a6a12">WhatsApp · lu, pas encore de réponse · par Salma</span></div>
+          </li>
+          <li style="display: flex; gap: 14px; padding: 13px 0; border-bottom: 1px solid rgba(12,19,53,0.08)">
+            <span style="flex: none; width: 64px; font-size: 12px; color: #656b8c; padding-top: 2px">Mar. 16<br>11:20</span>
+            <div style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Matériel reçu en entier : 14 lignes sur 14</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #4a5072">12 panneaux, 1 onduleur, structure, coffrets, câbles · rangé pour l'Équipe Hamza</span></div>
+          </li>
+          <li style="display: flex; gap: 14px; padding: 13px 0; border-bottom: 1px solid rgba(12,19,53,0.08)">
+            <span style="flex: none; width: 64px; font-size: 12px; color: #656b8c; padding-top: 2px">Ven. 12<br>09:40</span>
+            <div style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Pose planifiée : mercredi 24 et jeudi 25 décembre, Équipe Hamza</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #4a5072">par Reda</span></div>
+          </li>
+          <li style="display: flex; gap: 14px; padding: 13px 0; border-bottom: 1px solid rgba(12,19,53,0.08)">
+            <span style="flex: none; width: 64px; font-size: 12px; color: #656b8c; padding-top: 2px">Lun. 8<br>14:12</span>
+            <div style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Acompte reçu : 18 600 DH</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #4a5072">Virement · facture d'acompte FAC-202612-0031</span></div>
+          </li>
+          <li style="display: flex; gap: 14px; padding: 13px 0; border-bottom: 1px solid rgba(12,19,53,0.08)">
+            <span style="flex: none; width: 64px; font-size: 12px; color: #656b8c; padding-top: 2px">Jeu. 4<br>10:30</span>
+            <div style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Visite technique faite : 9 photos, toit en tuiles, pente 10°</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #4a5072">Accès par l'escalier extérieur · compteur au rez-de-chaussée · par Karim</span></div>
+            <div aria-hidden="true" style="flex: none; display: flex; gap: 4px"><span style="width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(160deg,#c98e6c,#a86b4c)"></span><span style="width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(160deg,#b9c59c,#8fa37a)"></span><span style="width: 44px; height: 44px; border-radius: 8px; background: #ebe9e2; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #4a5072">+7</span></div>
+          </li>
+          <li style="display: flex; gap: 14px; padding: 13px 0">
+            <span style="flex: none; width: 64px; font-size: 12px; color: #656b8c; padding-top: 2px">Mar. 2<br>18:02</span>
+            <div style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Devis signé : chantier créé tout seul</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #4a5072">DEV-202611-0148 · le matériel et le plan de pose viennent du devis · vendu par Salma</span></div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- Trois cartes : prêt ? · l'argent · le client -->
+      <div style="width: 430px; display: flex; flex-direction: column; gap: 16px">
+        <section aria-label="Prêt à poser" style="box-sizing: border-box; padding: 20px 22px; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 18px/1.2 'Archivo', sans-serif; letter-spacing: -0.01em">Prêt à poser ?</h2><span style="font-size: 13px; color: #8a6a12; font-weight: 600">4 sur 5</span></div>
+          <ul style="list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; font-size: 14px">
+            <li style="display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="fait" role="img"><path d="M20 6L9 17l-5-5"/></svg><span style="flex: 1">Acompte reçu</span><span style="color: #656b8c; font-size: 13px">18 600 DH</span></li>
+            <li style="display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="fait" role="img"><path d="M20 6L9 17l-5-5"/></svg><span style="flex: 1">Matériel complet</span><span style="color: #656b8c; font-size: 13px">14 / 14</span></li>
+            <li style="display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="fait" role="img"><path d="M20 6L9 17l-5-5"/></svg><span style="flex: 1">Dossier réseau (loi 82-21)</span><span style="color: #656b8c; font-size: 13px">déclaration déposée</span></li>
+            <li style="display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="fait" role="img"><path d="M20 6L9 17l-5-5"/></svg><span style="flex: 1">Date et équipe</span><span style="color: #656b8c; font-size: 13px">24 déc. · Hamza</span></li>
+            <li style="display: flex; align-items: center; gap: 10px"><span aria-label="à faire" role="img" style="width: 14px; height: 14px; margin: 0 2px; box-sizing: border-box; border-radius: 7px; border: 2px solid #c99a2b"></span><span style="flex: 1; font-weight: 600">Le client a confirmé</span><span style="color: #8a6a12; font-size: 13px; font-weight: 600">en attente</span></li>
+          </ul>
+        </section>
+
+        <section aria-label="L'argent du chantier" style="box-sizing: border-box; padding: 20px 22px; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+          <h2 style="margin: 0; font: 600 18px/1.2 'Archivo', sans-serif; letter-spacing: -0.01em">L'argent</h2>
+          <div style="margin-top: 12px; display: flex; gap: 18px">
+            <div style="flex: 1"><span style="display: block; font-size: 12px; color: #656b8c">Vendu</span><span style="font: 700 24px/1.2 'Archivo', sans-serif; letter-spacing: -0.02em">62 000</span> <span style="font-size: 12px; color: #656b8c">DH</span></div>
+            <div style="flex: 1"><span style="display: block; font-size: 12px; color: #656b8c">Encaissé</span><span style="font: 700 24px/1.2 'Archivo', sans-serif; letter-spacing: -0.02em">18 600</span> <span style="font-size: 12px; color: #656b8c">DH</span></div>
+            <div style="flex: 1"><span style="display: block; font-size: 12px; color: #656b8c">Reste</span><span style="font: 700 24px/1.2 'Archivo', sans-serif; letter-spacing: -0.02em">43 400</span> <span style="font-size: 12px; color: #656b8c">DH</span></div>
+          </div>
+          <div role="img" aria-label="30 % encaissé" style="margin-top: 12px; height: 6px; border-radius: 3px; background: #ebe9e2; overflow: hidden"><div style="width: 30%; height: 100%; border-radius: 3px; background: #1e7a57"></div></div>
+          <p style="margin: 10px 0 0; font-size: 13px; color: #4a5072">Prochaine échéance : 40 % à la livraison du matériel, <a href="#" style="font-weight: 600; text-decoration: none">à facturer</a>.</p>
+          <p style="margin: 6px 0 0; font-size: 13px; color: #656b8c">Coût prévu 41 300 DH · dépensé à ce jour 38 900 DH <span style="white-space: nowrap">(vous seul le voyez)</span></p>
+        </section>
+
+        <section aria-label="Le client" style="flex: 1; box-sizing: border-box; padding: 20px 22px; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); display: flex; flex-direction: column">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 18px/1.2 'Archivo', sans-serif; letter-spacing: -0.01em">M. Youssef Bennani</h2><span style="font-size: 13px; color: #656b8c">suivi par Salma</span></div>
+          <p style="margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: #4a5072">14, rue des Orangers, Californie, Casablanca<br>Sonner au portail vert · chien dans le jardin</p>
+          <div style="flex: 1"></div>
+          <div style="display: flex; gap: 8px">
+            <a href="#" style="flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none">Appeler</a>
+            <a href="#" style="flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none">WhatsApp</a>
+            <a href="#" style="flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none">Itinéraire</a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

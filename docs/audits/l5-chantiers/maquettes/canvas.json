@@ -1,0 +1,24 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-19T01:10:00Z" },
+  "title": "Chantiers — maquettes L5",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 900, "title": "1 · Aujourd'hui (le gérant, chaque matin)" },
+    "Fiche.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 900, "title": "2 · Fiche chantier" },
+    "Chantiers.dc.html": { "x": 3040, "y": 0, "w": 1440, "h": 900, "title": "3 · Tous les chantiers, par étape" },
+    "Planning.dc.html": { "x": 0, "y": 1020, "w": 1440, "h": 900, "title": "4 · Planning des équipes" },
+    "Materiel.dc.html": { "x": 1520, "y": 1020, "w": 1440, "h": 900, "title": "5 · Matériel de tous les chantiers" },
+    "Reception.dc.html": { "x": 3040, "y": 1020, "w": 1180, "h": 820, "title": "6 · Réception avec le client (tablette)" },
+    "TelJournee.dc.html": { "x": 0, "y": 2040, "w": 390, "h": 844, "title": "Téléphone · Ma journée" },
+    "TelIntervention.dc.html": { "x": 470, "y": 2040, "w": 390, "h": 844, "title": "Téléphone · Sur le toit" },
+    "TelPhotos.dc.html": { "x": 940, "y": 2040, "w": 390, "h": 844, "title": "Téléphone · Fin de journée" },
+    "TelClient.dc.html": { "x": 1410, "y": 2040, "w": 390, "h": 844, "title": "Téléphone · Ce que voit le client" }
+  },
+  "order": ["Main.dc.html", "Fiche.dc.html", "Chantiers.dc.html", "Planning.dc.html", "Materiel.dc.html", "Reception.dc.html", "TelJournee.dc.html", "TelIntervention.dc.html", "TelPhotos.dc.html", "TelClient.dc.html"],
+  "notes": {
+    "titre": { "x": 0, "y": -300, "text": "Chantiers — maquettes L5", "kind": "title1", "maxW": 4480 }
+  },
+  "designSystems": []
+}

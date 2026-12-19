@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Chantiers — le suivi que voit le client</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1f4fd8}a:hover{color:#0c1335}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #f5f4f0; color: #0c1335; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums">
+
+  <!-- Bandeau : la maison, sans logo dessiné -->
+  <header style="position: absolute; left: 0; right: 0; top: 0; height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 20px">
+    <span style="font: 700 17px/1 'Archivo', sans-serif; letter-spacing: 0.12em">TAQINOR</span>
+    <span style="font-size: 13px; font-weight: 500; color: #4a5072">Votre installation solaire</span>
+  </header>
+
+  <!-- La nouvelle du moment : la date, qui vient, et la réponse en un geste -->
+  <section aria-label="Votre prochaine étape" style="position: absolute; left: 16px; top: 44px; width: 358px; height: 217px; box-sizing: border-box; padding: 16px 18px; border-radius: 22px; background: #0c1335; color: #ffffff; overflow: hidden; box-shadow: 0 16px 36px rgba(12,19,53,0.30)">
+    <svg width="358" height="217" viewBox="0 0 358 217" aria-hidden="true" style="position: absolute; left: 0; top: 0"><defs><radialGradient id="tkLueur" cx="96%" cy="0%" r="72%"><stop offset="0" stop-color="#e2b54a" stop-opacity="0.34"/><stop offset="0.55" stop-color="#e2b54a" stop-opacity="0.05"/><stop offset="1" stop-color="#e2b54a" stop-opacity="0"/></radialGradient></defs><rect width="358" height="217" fill="url(#tkLueur)"/><circle cx="330" cy="24" r="54" fill="none" stroke="#e2b54a" stroke-opacity="0.16"/><circle cx="330" cy="24" r="86" fill="none" stroke="#e2b54a" stroke-opacity="0.08"/></svg>
+    <div style="position: relative; display: flex; flex-direction: column">
+      <span style="font: 500 14px/17px 'Hanken Grotesk', sans-serif; color: #c7cce3">Bonjour M. Bennani</span>
+      <h1 style="margin: 2px 0 0; font: 600 26px/1.12 'Archivo', sans-serif; letter-spacing: -0.02em">Votre pose est prévue <span style="color: #f0d48a">mercredi 24 décembre</span></h1>
+      <p style="margin: 6px 0 0; font-size: 14px; line-height: 19px; color: #dfe3f3">L'équipe de Hamza (3 personnes) arrive entre 8&nbsp;h et 9&nbsp;h. Comptez deux jours.</p>
+      <div style="margin-top: 12px; display: flex; align-items: center; gap: 14px">
+        <button type="button" style="flex: 1; height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; background: #e2b54a; color: #0c1335; font: 700 16px 'Hanken Grotesk', sans-serif; box-shadow: 0 8px 20px rgba(201,154,43,0.38), inset 0 1px 0 rgba(255,255,255,0.45)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          Confirmer cette date
+        </button>
+        <a href="#" style="flex: none; height: 52px; display: flex; align-items: center; color: #ffffff; font: 600 13px/17px 'Hanken Grotesk', sans-serif; text-decoration: underline; text-decoration-color: rgba(255,255,255,0.45); text-underline-offset: 3px">Proposer une<br>autre date</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Les sept étapes, dites avec les mots du client -->
+  <section aria-label="Les étapes de votre installation" style="position: absolute; left: 16px; top: 271px; width: 358px; height: 188px; box-sizing: border-box; padding: 12px 16px 12px 14px; border-radius: 20px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+    <div style="height: 18px; display: flex; align-items: baseline; justify-content: space-between">
+      <h2 style="margin: 0; font: 600 15px/18px 'Archivo', sans-serif; letter-spacing: -0.01em">Les étapes</h2>
+      <span style="font-size: 13px; color: #656b8c">étape 3 sur 7</span>
+    </div>
+    <span aria-hidden="true" style="position: absolute; left: 22px; top: 46px; width: 2px; height: 40px; background: #1e7a57"></span>
+    <span aria-hidden="true" style="position: absolute; left: 22px; top: 86px; width: 2px; height: 80px; background: #e3e0d6"></span>
+    <ol style="position: relative; list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column">
+      <li style="height: 20px; display: flex; align-items: center; gap: 10px; font-size: 13px">
+        <span role="img" aria-label="fait" style="flex: none; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #1e7a57"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+        <span><span style="font-weight: 600">Devis signé</span><span style="color: #4a5072"> · 2 déc.</span></span>
+      </li>
+      <li style="height: 20px; display: flex; align-items: center; gap: 10px; font-size: 13px">
+        <span role="img" aria-label="fait" style="flex: none; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #1e7a57"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+        <span><span style="font-weight: 600">Matériel commandé</span><span style="color: #4a5072"> · reçu le 16 déc.</span></span>
+      </li>
+      <li aria-current="step" style="height: 20px; display: flex; align-items: center; gap: 10px; font-size: 13px">
+        <span style="flex: none; width: 16px; height: 16px; box-sizing: border-box; border-radius: 8px; background: #0c1335; box-shadow: 0 0 0 3px rgba(12,19,53,0.14); display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 3px; background: #e2b54a"></span></span>
+        <span style="font-weight: 700">Pose planifiée</span>
+        <span style="flex: 1"></span>
+        <span style="height: 20px; display: flex; align-items: center; padding: 0 9px; border-radius: 10px; background: #0c1335; color: #ffffff; font-size: 13px; font-weight: 600">Vous êtes ici</span>
+      </li>
+      <li style="height: 20px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #656b8c">
+        <span aria-label="à venir" role="img" style="flex: none; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 5px; border: 2px solid #b4b8c9; background: #ffffff"></span></span>
+        <span>Pose</span>
+      </li>
+      <li style="height: 20px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #656b8c">
+        <span aria-label="à venir" role="img" style="flex: none; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 5px; border: 2px solid #b4b8c9; background: #ffffff"></span></span>
+        <span>Mise en service</span>
+      </li>
+      <li style="height: 20px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #656b8c">
+        <span aria-label="à venir" role="img" style="flex: none; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 5px; border: 2px solid #b4b8c9; background: #ffffff"></span></span>
+        <span>Réception avec vous</span>
+      </li>
+      <li style="height: 20px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #656b8c">
+        <span aria-label="à venir" role="img" style="flex: none; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 5px; border: 2px solid #b4b8c9; background: #ffffff"></span></span>
+        <span>Dossier complet et garanties</span>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Les nouvelles et les documents -->
+  <section aria-label="Nouvelles et documents" style="position: absolute; left: 16px; top: 469px; width: 358px; height: 264px; box-sizing: border-box; padding: 12px 14px 10px; border-radius: 20px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+    <h2 style="margin: 0; height: 18px; font: 600 15px/18px 'Archivo', sans-serif; letter-spacing: -0.01em">Dernières nouvelles</h2>
+    <ol style="list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+      <li style="height: 44px; display: flex; align-items: center; gap: 8px">
+        <span style="flex: none; width: 48px; font-size: 13px; font-weight: 600; color: #4a5072">16 déc.</span>
+        <span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px">Tout votre matériel est arrivé chez nous.</span>
+        <a href="#" aria-label="Voir la photo : vos panneaux arrivés" style="flex: none; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; display: block">
+          <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" style="display: block"><defs><linearGradient id="tkPh1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d2c2"/><stop offset="1" stop-color="#b9ae98"/></linearGradient><linearGradient id="tkPh1p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22306d"/><stop offset="1" stop-color="#0f1a48"/></linearGradient></defs><rect width="44" height="44" fill="url(#tkPh1)"/><g transform="rotate(-8 22 22)"><rect x="8" y="9" width="26" height="30" rx="1.5" fill="url(#tkPh1p)" stroke="#dfe5f3" stroke-width="1"/><path d="M8 19h26M8 29h26M17 9v30M25 9v30" stroke="#4b5c9e" stroke-width="0.8"/></g><rect x="0" y="38" width="44" height="6" fill="#8c7d63" opacity="0.5"/></svg>
+        </a>
+        <a href="#" aria-label="Voir la photo : l'onduleur et les coffrets" style="flex: none; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; display: block">
+          <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" style="display: block"><defs><linearGradient id="tkPh2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e7e2d6"/><stop offset="1" stop-color="#cfc6b2"/></linearGradient></defs><rect width="44" height="44" fill="url(#tkPh2)"/><rect x="6" y="16" width="17" height="22" rx="1.5" fill="#c49a6c"/><path d="M6 22h17" stroke="#a87d52" stroke-width="1"/><rect x="25" y="10" width="13" height="28" rx="2" fill="#f4f4f1" stroke="#b7b3a8" stroke-width="1"/><rect x="28" y="14" width="7" height="4" rx="1" fill="#0c1335"/></svg>
+        </a>
+      </li>
+      <li style="min-height: 20px; display: flex; align-items: center; gap: 8px">
+        <span style="flex: none; width: 48px; font-size: 13px; font-weight: 600; color: #4a5072">4 déc.</span>
+        <span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px">Visite technique faite, toit en bon état.</span>
+      </li>
+    </ol>
+
+    <div style="height: 1px; margin: 9px 0 9px; background: rgba(12,19,53,0.09)"></div>
+
+    <h2 style="margin: 0; height: 18px; font: 600 15px/18px 'Archivo', sans-serif; letter-spacing: -0.01em">Vos documents</h2>
+    <ul style="list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column">
+      <li style="border-bottom: 1px solid rgba(12,19,53,0.08)">
+        <a href="#" style="height: 44px; display: flex; align-items: center; gap: 10px; color: #0c1335; text-decoration: none">
+          <span style="flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: #f5f4f0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0c1335" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+          <span style="flex: 1; font-size: 14px; font-weight: 600">Devis signé</span>
+          <span style="display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: #1f4fd8">Télécharger<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></span>
+        </a>
+      </li>
+      <li>
+        <a href="#" style="height: 44px; display: flex; align-items: center; gap: 10px; color: #0c1335; text-decoration: none">
+          <span style="flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: #f5f4f0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0c1335" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+          <span style="flex: 1; font-size: 14px; font-weight: 600">Reçu de l'acompte, <span style="font-family: 'Archivo', sans-serif">18 600</span> <span style="font-size: 13px; font-weight: 500; color: #656b8c">DH</span></span>
+          <span style="display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: #1f4fd8">Télécharger<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></span>
+        </a>
+      </li>
+      <li style="margin-top: 2px; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 18px; color: #656b8c">
+        <span style="flex: none; width: 20px; display: flex; justify-content: flex-start; padding-top: 1px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+        <span>Garanties et notices : remises le jour de la réception</span>
+      </li>
+    </ul>
+  </section>
+
+  <p style="position: absolute; left: 20px; right: 20px; top: 740px; margin: 0; font-size: 13px; line-height: 17px; color: #656b8c">Nous vous écrivons à chaque étape. Si une date change, vous le savez le jour même, avec la raison.</p>
+
+  <!-- Bas fixe : une personne à qui parler -->
+  <footer style="position: absolute; left: 0; right: 0; bottom: 0; height: 68px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #ffffff; box-shadow: 0 -1px 0 rgba(12,19,53,0.08), 0 -8px 24px rgba(12,19,53,0.06)">
+    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+      <span style="font: 600 15px/18px 'Archivo', sans-serif; letter-spacing: -0.01em">Salma,</span>
+      <span style="font-size: 13px; color: #4a5072">votre conseillère</span>
+    </span>
+    <a href="#" style="flex: none; height: 48px; display: flex; align-items: center; gap: 7px; padding: 0 13px; border-radius: 13px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.4-4.2A8 8 0 1112 20a8 8 0 01-3.6-.9z"/></svg>
+      WhatsApp
+    </a>
+    <a href="#" style="flex: none; height: 48px; display: flex; align-items: center; gap: 7px; padding: 0 13px; border-radius: 13px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg>
+      Appeler
+    </a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
