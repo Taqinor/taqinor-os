@@ -4,7 +4,7 @@
    ce qu'elle LIT et CLIQUE. */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
-import { BandeauAlertes } from './BandeauxCoque'
+import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import { MemoryRouter } from 'react-router-dom'
@@ -132,5 +132,21 @@ describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat para
     const { visibles } = monterCoque('?mode=expert&onglet=pente')
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
     expect(visibles).toEqual(['toit', 'pose', 'onglets'])
+  })
+})
+
+/* ACAL2138 — la pastille d'état (`#rp9-status`, écrite par le script) : au téléphone elle peut être coupée ; son texte entier
+   reste lisible en `title`. Le script ne tourne pas sous vitest : on écrit le noeud à la main, comme il l'écrit. */
+describe('ACAL2138 — StatutCarte : message long, title entier', () => {
+  const LONG = 'Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement.'
+
+  it('message long : le title de la pastille porte le texte entier, et le suit quand le message change', async () => {
+    const { container } = render(<StatutCarte />)
+    const hote = container.querySelector('.cal-coque-statut')
+    const statut = container.querySelector('#rp9-status')
+    await act(async () => { statut.textContent = LONG; await Promise.resolve() })
+    expect(hote.getAttribute('title')).toBe(LONG)
+    await act(async () => { statut.textContent = 'Toit tracé.'; await Promise.resolve() })
+    expect(hote.getAttribute('title')).toBe('Toit tracé.')
   })
 })

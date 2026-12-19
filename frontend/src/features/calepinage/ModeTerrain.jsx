@@ -12,7 +12,7 @@ import {
 } from './surfacePose'
 import {
   alerteOmbrageMutuel, demandeMoteur, ligneEntraxeCalcule, vueDuChamp, repereDeLaDemande, champARecalculer,
-  PHRASE_A_RECALCULER,
+  PHRASE_A_RECALCULER, motifContourIllisible,
 } from './ModeTerrain.helpers'
 
 /* ============================================================================
@@ -199,13 +199,15 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   const tracee = estSurfaceTracee(surfaceCourante)
   // ACAL2073 (« Garder le contour », 15/12/2026) — le contour métrique tracé : le moteur pose DANS lui.
   const contourTrace = contourTraceM(surfaceCourante)
+  // D-ACAL-292 — un contour tracé illisible (moins de trois sommets, aire nulle, côtés qui se croisent) est refusé en
+  // mots qui le nomment ; un contour lisible ne l'est jamais.
+  const motifIllisible = motifContourIllisible(surfaceCourante)
   const [calcule, setCalcule] = useState(false)
   const calculer = (s = saisie) => {
     setCalcule(true)
-    if (tracee && contourTrace === null) {
+    if (motifIllisible) {
       // Un champ tracé n'est jamais calculé dans le rectangle largeur × profondeur à la place de son contour.
-      pose.poser(null, 'Le contour tracé de ce champ n’a pas de cotes en mètres lisibles : rien n’est envoyé au '
-        + 'moteur. Retracez le champ sur la carte puis enregistrez-le avant de calculer.')
+      pose.poser(null, motifIllisible)
       return
     }
     pose.poser(

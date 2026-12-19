@@ -558,8 +558,7 @@ describe('étape Panneaux — panneau de droite', () => {
     servir({ cible: { panneaux: 12, kwc: 6.96, module_wc: 580, couverture_pct: { valeur: 63, unite: '%', etat: 'servi' } } }) // ACAL1917 — servie
     calepinageApi.calepinages.couverture.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_couverture') })
     rendre()
-    const facture = screen.getByTestId('cal-panneaux-option-facture')
-    const max = screen.getByTestId('cal-panneaux-option-max')
+    const [facture, max] = ['facture', 'max'].map((o) => screen.getByTestId(`cal-panneaux-option-${o}`))
     await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
     await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc · ≈ 68 % de la consommation')) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
     fireEvent.click(max)

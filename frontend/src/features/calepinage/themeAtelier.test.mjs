@@ -1320,3 +1320,18 @@ test('ACAL2118 — téléphone : la poignée du tiroir et sa cible de 44 px ne d
     assert.ok(dessous <= marge + gap, `${fin} : la cible descend de ${dessous} px, la rangée suivante commence ${marge + gap} px sous la poignée`)
   }
 })
+
+// ACAL2141 — après « Régler », la case de justification de la terre a le focus (posé par programme) : la coque lui donne
+// l'anneau de ses boutons et liens, à `:focus` (`:focus-visible` ne s'allume pas après un clic), couleur par jeton.
+test('ACAL2141 — une case focalisée de la coque porte l’anneau, même focus posé par programme', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const anneau = feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes(".cal-coque input[type='checkbox']:focus"))
+    .map((r) => declarations(r.corps))
+  assert.ok(anneau.length > 0, 'aucune règle pour une case focalisée')
+  const d = Object.assign({}, ...anneau)
+  assert.equal(d.outline, '2px solid var(--ring)')
+  const bouton = Object.assign({}, ...feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes('.cal-coque button:focus-visible'))
+    .map((r) => declarations(r.corps)))
+  assert.deepEqual([d.outline, d['outline-offset']], [bouton.outline, bouton['outline-offset']])
+})
