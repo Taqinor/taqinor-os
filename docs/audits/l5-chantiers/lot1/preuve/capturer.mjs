@@ -63,6 +63,8 @@ const ECRANS = {
   },
   // ACHT1371 — page PUBLIQUE à jeton : téléphone tactile, AUCUN utilisateur connecté (/auth/me → 401).
   TelClient: { url: '/intervention/JETON-DEMO', w: 390, h: 844, mobile: true, anonyme: true, attend: (pg) => pg.getByText('Les étapes').first().waitFor({ timeout: 15000 }) },
+  // ACHT1380 — vue tablette « Réception avec le client » (maquette Reception, 1180 × 820).
+  Reception: { url: '/chantiers/reception?id=101', w: 1180, h: 820, attend: (pg) => pg.getByRole('heading', { name: 'Signature de la réception' }).first().waitFor({ timeout: 15000 }) },
 };
 // ACHT1361 — téléphone « Fin de journée » : même journée que TelJournee, ouverte par le bouton « Fin de journée ».
 ECRANS.TelPhotos = {
@@ -193,6 +195,11 @@ function routeur(profil, vides) {
     }
     if (/^\/installations\/chantiers\/101\/suivi-client\/?$/.test(p)) return [200, contrat('chantier_suivi_client')];
     if (/^\/installations\/chantiers\/101\/fil\/?$/.test(p)) return [200, contrat('chantier_fil', P.fil)];
+    // ACHT1380 — Réception : recette (contrat recette_ci) et dossier contractuel (contrat documents/dossier_contractuel).
+    if (/^\/installations\/chantiers\/101\/recette\/?$/.test(p)) return [200, contrat('recette_ci')];
+    if (/^\/documents\/chantiers\/101\/contrats\/?$/.test(p)) {
+      return [200, JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/django_core/apps/documents/contract_samples/dossier_contractuel.json'), 'utf8')).exemple];
+    }
     if (/^\/installations\/chantiers\/101\/historique\/?$/.test(p)) { vides.add(`GET ${p}`); return [200, []]; }
     if (/^\/installations\/chantiers\/101\/(approvisionnement|checklist|historique|etapes|cout|besoin-materiel|reserves|plan-pose)\/?$/.test(p)) {
       vides.add(`GET ${p}`); return [200, { lignes: [], items: [], results: [], reserves: [] }];

@@ -95,3 +95,5 @@
 @import "./styles/chantiers/69-fin-de-journee.css";
 /* ACHT1371 — « Suivi du client » : page publique à jeton et aperçu interne. */
 @import "./styles/chantiers/70-suivi-client.css";
+/* ACHT1380 — vue tablette « Réception avec le client ». */
+@import "./styles/chantiers/71-reception.css";
