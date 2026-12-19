@@ -1529,6 +1529,44 @@ test('ACAL1819: liste à 390 × 664 — le nom de la première carte est dans le
   await page.getByTestId('acal957-filtres-basculer').click()
   await expect(page.getByTestId('cal-liste-filtres-etat')).toBeVisible()
 })
+
+// Rejeu 19 (ACAL1825) — la maquette v2 de la liste n'a PAS de barre latérale d'ERP : ses cartes (435 × 334 à 1440 × 900) sont
+// mesurées sur une zone de 1 344 px. La cote équivalente de l'écran réel est CALCULÉE : même nombre de colonnes, même gouttière,
+// zone de la maquette réduite de la largeur de la barre lue sur l'écran (`.sidebar`, 240 px), jamais la constante 435.
+test('Rejeu 19: liste des calepinages — carte à la mesure équivalente de la maquette v2 avec la barre ERP de 240 px (1440 × 900)', async ({ page, browser }) => {
+  test.setTimeout(300_000)
+  const grille = () => {
+    const cartes = [...document.querySelectorAll('.cliste-carte, [data-carte-maquette]')]
+    const boite = (e) => e.getBoundingClientRect()
+    const rangee = cartes.filter((c) => Math.abs(boite(c).y - boite(cartes[0]).y) < 2)
+    const g = getComputedStyle(cartes[0].parentElement)
+    return {
+      colonnes: rangee.length, gouttiere: parseFloat(g.columnGap), zone: boite(cartes[0].parentElement).width,
+      largeur: boite(cartes[0]).width, hauteur: boite(cartes[0]).height, rayon: getComputedStyle(cartes[0]).borderTopLeftRadius,
+      barre: document.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0,
+    }
+  }
+  const maquette = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  await maquette.goto(pathToFileURL(join(here, '../../docs/audits/l5-calepinage/maquettes-v2/Liste.dc.html')).href)
+  await maquette.evaluate(() => document.querySelectorAll('main a[href="#"][style*="border-radius: 20px"]')
+    .forEach((a) => a.setAttribute('data-carte-maquette', '')))
+  const m = await maquette.evaluate(grille)
+  expect(m.colonnes, 'maquette : trois colonnes').toBe(3)
+  await amorcerSession(page)
+  for (let i = 0; i < 3; i += 1) await calepinageParApi(page.request, `Rejeu 19 Liste ${i}`)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/calepinage')
+  await expect(page.locator('.cliste-carte').nth(2)).toBeVisible({ timeout: 120_000 })
+  const r = await page.evaluate(grille)
+  expect(r.barre, 'la barre latérale de l’ERP est là (240 px)').toBeGreaterThan(200)
+  const equivalente = (m.zone - r.barre - (m.colonnes - 1) * m.gouttiere) / m.colonnes
+  test.info().annotations.push({ type: 'mesure', description: `réel ${r.largeur.toFixed(1)} × ${r.hauteur.toFixed(1)} ; équivalente ${equivalente.toFixed(1)} ; maquette ${m.largeur.toFixed(1)} × ${m.hauteur}` })
+  expect(r.colonnes, 'même nombre de colonnes que la maquette').toBe(m.colonnes)
+  expect(r.gouttiere, 'même gouttière que la maquette').toBe(m.gouttiere)
+  expect(r.rayon, 'même rayon que la maquette').toBe(m.rayon)
+  expect(Math.abs(r.largeur - equivalente), `largeur de carte ${r.largeur} contre l’équivalente ${equivalente}`).toBeLessThanOrEqual(4)
+  expect(r.hauteur, 'une carte n’est pas plus haute que celle de la maquette').toBeLessThanOrEqual(m.hauteur + 4)
+})
 })
 
 test.describe('plafond de la maquette (sans pile, hors série)', () => {

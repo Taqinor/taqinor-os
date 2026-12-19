@@ -1343,3 +1343,12 @@
 .rp9-host.cal-coque[data-pile='masquee'] .maplibregl-ctrl-top-right { display: none; }
 .rp9-host.cal-coque.cal-coque[data-pile-boussole='0'] #rp9-compass,
 .rp9-host.cal-coque.cal-coque[data-pile='masquee'] #rp9-compass { display: none; }
+
+/* Rejeu 19 (ACAL1825) — la liste des calepinages à 1440 × 900 dans l'ERP (barre latérale de 240 px). La maquette v2 (Liste.dc.html)
+   pose 48 px de marge de chaque côté de sa grille (3 colonnes, gouttière 20 px) : sans barre, sa carte mesure 434,66 px. L'ERP
+   apporte déjà 2 rem (`.layout-content`) : la page ajoute les 1 rem qui manquent aux 48 px de la maquette, de sorte que la zone
+   de la grille soit celle de la maquette moins la barre (1 344 − 240 = 1 104 px) et la carte (1 104 − 2 × 20) / 3 = 354,67 px
+   (365,33 avant). Seulement là où la grille passe à 3 colonnes (`lg`, 1 024 px) : au-dessous, la marge de l'ERP suffit. */
+@media (min-width: 1024px) {
+  .cliste-page { padding-inline: 1rem; }
+}
