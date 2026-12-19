@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
-import { render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -1936,6 +1936,16 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     fetchDevis.mockClear()
     fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
     expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, actifs: 1 })
+  })
+
+  it('lot 42 : totaux périmés servis tout de suite, l’écran dit combien de devis attendent leur recalcul', () => {
+    renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
+    expect(screen.queryByTestId('devis-synthese-en-attente')).toBeNull()
+    cleanup()
+    renderPage({ devis: [ligne(1)], devisCount: 1,
+      devisSynthese: { ...synthese, totaux_a_jour: false, totaux_en_attente: 200 } })
+    expect(screen.queryByTestId('devis-synthese-calcul')).toBeNull()
+    expect(screen.getByTestId('devis-synthese-en-attente').textContent).toContain('200 devis à recalculer')
   })
 
   it('filtre sans résultat après une page servie : barre de filtres et message gardés', () => {

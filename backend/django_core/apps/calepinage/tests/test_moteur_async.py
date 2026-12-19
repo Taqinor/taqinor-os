@@ -17,6 +17,7 @@ Le MOTEUR est simulé : ce fichier prouve la file, pas la géométrie.
 Run :
     python manage.py test apps.calepinage.tests.test_moteur_async -v2
 """
+import copy
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
@@ -446,6 +447,50 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION], simulation)
         self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
         self.assertEqual(self._hash_servi(), simulation['hash_entree'])  # « Simulation à jour », toujours
+
+    def test_lot42_un_echec_de_simulation_garde_le_resultat_precedent(self):
+        """Lot 42 (S3-1) — un échec PASSAGER de la simulation de la pose (délai dépassé, source météo
+        injoignable) n'écrit rien : ni conception de repli (rouge avant : une version de plus, calculée
+        sur la production de la ville, qui périmait le résultat servi), ni résultat ; le job dit
+        l'échec et ``GET resultat/`` sert toujours la simulation d'avant. Un refus NOMMÉ (saisie
+        manquante) garde le comportement d'avant : la conception est rangée."""
+        from celery.exceptions import SoftTimeLimitExceeded
+        from django.apps import apps as registre
+
+        from apps.calepinage.services.electrique import resultat_calepinage
+        from apps.calepinage.services.pvgis_serie import PvgisIndisponible
+        from apps.calepinage.services.simulation import CLE_SIMULATION, SimulationRefusee
+        from apps.ventes.conception import porte_calepinage
+
+        from .acal_livrables_helpers import patch_materiel
+
+        conceptions = registre.get_model('ventes', 'ConceptionLead').objects.filter(company=self.societe)
+        self._enregistrer_puis_executer_la_file()
+        self.calepinage.refresh_from_db()
+        range_avant = copy.deepcopy(self.calepinage.resultat)
+        injoignable = SimulationRefusee('PVGIS est injoignable.', champ='meteo')
+        injoignable.__cause__ = PvgisIndisponible('PVGIS est injoignable.')
+
+        def jouer(erreur):
+            """« Simuler » quand le moteur juge qu'il doit re-simuler la pose, et que cela échoue."""
+            avant = conceptions.count()
+            job, _charge = self._cliquer_simuler(
+                mock.patch('apps.calepinage.selectors_devis.productible_pose_du_calepinage', return_value=None),
+                mock.patch.object(porte_calepinage, 'simuler_la_pose', side_effect=erreur))
+            self.assertEqual(job.statut, job.STATUT_FAILED)
+            self.assertTrue(job.message_erreur)
+            self.calepinage.refresh_from_db()
+            self.assertEqual(self.calepinage.resultat, range_avant)
+            return conceptions.count() - avant
+
+        for erreur in (SoftTimeLimitExceeded(), injoignable):
+            with self.subTest(erreur=type(erreur).__name__):
+                self.assertEqual(jouer(erreur), 0)
+                with self._niveau(15), patch_materiel():
+                    servi = resultat_calepinage(self.calepinage)
+                self.assertTrue(servi['simule'])
+                self.assertEqual(servi['calcule_le'], range_avant[CLE_SIMULATION]['calcule_le'])
+        self.assertEqual(jouer(SimulationRefusee('Le mode météo reste à saisir.', champ='meteo')), 1)
 
     def test_lot41_conception_refusee_devenue_complete_un_seul_appui_suffit(self):
         """Lot 41 — la relance range une conception COMPLÈTE là où elle était refusée : la pose,
