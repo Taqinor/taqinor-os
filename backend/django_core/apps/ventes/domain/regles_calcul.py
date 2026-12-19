@@ -330,6 +330,29 @@ def _signe_electroniquement_avant_retrait(devis, retrait=RETRAIT_COUPURES_LE) ->
     return signe_le < retrait
 
 
+#: ACAL1217 — la marque de RENDU posée par la migration ventes 0164 dans ``etude_params``
+#: de tout devis sorti du brouillon à étude non vide (texte d'avant le lot 10).
+MARQUE_PDF_LOT10 = 'regles_pdf_historique_lot10'
+
+
+def marque_pdf_lot10(etude, signe):
+    """ACAL2059 (D-ACAL-221, D-ACAL-299) — LA règle de la marque du lot 10, seule à la lire.
+    ``None`` : étude sans marque ; ``True`` : marque lue, le devis garde le texte d'avant le lot 10,
+    à l'octet (devis SIGNÉ électroniquement : sa signature a vu ce texte) ; ``False`` : marque
+    ignorée, mise en page actuelle (devis sans signature électronique). ``signe`` : un booléen ou
+    une fonction (:func:`signe_electroniquement`), appelée pour un devis marqué seulement."""
+    if not (isinstance(etude, dict) and etude.get(MARQUE_PDF_LOT10)):
+        return None
+    return bool(signe() if callable(signe) else signe)
+
+
+def signe_electroniquement(devis) -> bool:
+    """Le devis porte-t-il une ``DevisSignature`` (``related_name='signature'``), SANS date ?
+    Faux pour ``None``, une doublure sans champ ou un devis sans signature (l'accès inverse
+    absent lève une ``AttributeError``)."""
+    return getattr(devis, 'signature', None) is not None
+
+
 def signe_avant_retrait_reel(devis) -> bool:
     """Lot 22 (fondateur 06/12/2026, réponses 1 et 2) — ce devis ACCEPTÉ
     porte-t-il une signature électronique posée avant l'instant RÉEL du retrait

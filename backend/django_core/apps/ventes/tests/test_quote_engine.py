@@ -445,6 +445,36 @@ class Page1UneLigneAcal1266Test(SimpleTestCase):
         self.assertEqual(html.count(_entree('fr', 'niveau_statique_m')), 2)
 
 
+class Page1MarqueLot10SignatureAcal2059Test(SimpleTestCase):
+    """ACAL2059 — par ``page1`` et le drapeau du builder (``drapeau_pdf_lot10_rendu``) : un devis
+    agricole marqué par la migration 0164 SANS signature électronique imprime la mise en page
+    actuelle (une ligne) ; marqué ET signé, ses deux listes reçues à l'octet ; non marqué, rien ne
+    bouge. Mutant : ``page1`` lit la marque sans la règle ⇒ le non signé garde deux listes, rouge."""
+
+    def _page1(self, signe, marque=True):
+        from types import SimpleNamespace as NS
+        from apps.ventes.quote_engine.agricole import pages, renderer
+        from apps.ventes.quote_engine.ci.onepage import DRAPEAU_PDF_HISTORIQUE_LOT10, drapeau_pdf_lot10_rendu
+        from apps.ventes.tests.test_agr310_renderer_agricole import data_complete
+        d = renderer._augment(data_complete())
+        if marque:
+            d['etude'] = {**d['etude'], DRAPEAU_PDF_HISTORIQUE_LOT10: True}
+        d.update(drapeau_pdf_lot10_rendu(NS(mode_installation='agricole', signature=object() if signe else None), d))
+        d['synthese'] = {**d['synthese'], **ProvenanceUneLigneAcal1266Test.SYNTHESE}
+        return pages.page1(pages.build_ctx(d))
+
+    def test_marque_non_signe_mise_en_page_actuelle(self):
+        self.assertEqual(self._page1(signe=False), self._page1(signe=False, marque=False))
+        self.assertIn('30 m — déclaré par vous le 20/11/2026, à confirmer par la visite', self._page1(signe=False))
+
+    def test_marque_et_signe_ancien_texte_a_l_octet(self):
+        self.assertEqual(self._page1(signe=True), Page1UneLigneAcal1266Test()._page1(True))
+        self.assertNotIn(', à confirmer par la visite', self._page1(signe=True))
+
+    def test_non_marque_inchange(self):
+        self.assertEqual(self._page1(signe=True, marque=False), Page1UneLigneAcal1266Test()._page1(False))
+
+
 class FicheRemisePremiumMultivilla(TestCase):
     """ADOC198 (C-ADOC-VER4-002) — la fiche de remise premium liste le
     matériel VENDU × nombre de villas (``lignes_vendues``), comme le dossier

@@ -443,6 +443,51 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         # Rendre deux fois ⇒ même texte.
         self.assertEqual(html, self._html('Agadir, Agadir', historique=True))
 
+    def _html_par_le_builder(self, adresse, signe, marque=True):
+        """ACAL2059 — la charge utile reçoit le drapeau du builder (``drapeau_pdf_lot10_rendu``) d'un
+        devis avec ou sans signature électronique, puis le une-page est rendu."""
+        from types import SimpleNamespace as NS
+        from apps.ventes.quote_engine.ci.onepage import DRAPEAU_PDF_HISTORIQUE_LOT10, drapeau_pdf_lot10_rendu
+        from apps.ventes.tests import _moteur_fixtures as F
+        etude = dict(F.donnees_legacy('deux').get('etude') or {'kwc': 5.5})
+        if marque:
+            etude[DRAPEAU_PDF_HISTORIQUE_LOT10] = True
+        devis = NS(mode_installation='residentiel', signature=object() if signe else None)
+        drapeau = drapeau_pdf_lot10_rendu(devis, {'etude': etude, 'pdf_mode': 'onepage'})
+        with G._RENDER_LOCK:
+            return _plat(F.html_onepage(client_addr=adresse, client_city='Agadir', client_ville_libelle=None,
+                                        client_phone='0612345678', etude=etude, **drapeau))
+
+    def test_acal2059_marque_non_signe_prend_la_mise_en_page_actuelle(self):
+        """ACAL2059 — marqué par la migration 0164, SANS signature électronique : le une-page est
+        celui d'un devis non marqué (mutant : un lecteur qui lit la marque sans la règle ⇒ rouge)."""
+        marque = self._html_par_le_builder('Agadir, Agadir', signe=False)
+        self.assertEqual(marque, self._html_par_le_builder('Agadir, Agadir', signe=False, marque=False))
+        self.assertIn('+212 6 12 34 56 78', marque)
+        self.assertNotIn('Agadir, Agadir', marque)
+
+    def test_acal2059_marque_et_signe_garde_l_ancien_texte_a_l_octet(self):
+        """ACAL2059 — marqué ET signé électroniquement : le texte reçu, à l'octet (charge utile sans
+        drapeau, rendu identique à celui d'avant la tâche). Mutant : ignorer la signature ⇒ rouge."""
+        signe = self._html_par_le_builder('Agadir, Agadir', signe=True)
+        self.assertEqual(signe, self._html('Agadir, Agadir', historique=True))
+        self.assertIn('margin-top:1px;">0612345678</div>', signe)
+
+    def test_acal2059_non_marque_inchange_et_signature_jamais_lue(self):
+        """ACAL2059 — non marqué, signé ou non : charge utile inchangée (aucun drapeau) et rendu
+        identique ; la signature n'est lue que pour un devis marqué (aucune requête de plus)."""
+        from apps.ventes.quote_engine.ci.onepage import drapeau_pdf_lot10_rendu
+
+        class SansLecture:
+            mode_installation = 'residentiel'
+
+            @property
+            def signature(self):
+                raise AssertionError('signature lue pour un devis non marqué')
+        self.assertEqual(drapeau_pdf_lot10_rendu(SansLecture(), {'etude': {'kwc': 5}, 'pdf_mode': 'onepage'}), {})
+        self.assertEqual(self._html_par_le_builder('Agadir, Agadir', signe=True, marque=False),
+                         self._html('Agadir, Agadir'))
+
     def test_brouillon_sans_ligne_etude_vide_telephone_formate(self):
         """ACAL1217 (reprise) — un brouillon SANS ligne (étude vide) porte le drapeau de rendu
         ``pdf_lot10_neuf`` du builder : téléphone formaté, adresse sans ville répétée ; sans le
