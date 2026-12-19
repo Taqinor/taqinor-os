@@ -1298,7 +1298,7 @@ function AtelierToiture({
         {estCalepinage && brouillonPropose && (
           <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
             data-testid="cal-brouillon-bandeau">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
+            <p className="cal-brouillon-titre text-xs font-semibold uppercase tracking-wide text-primary-text">
               {brouillonPropose.serveur && !brouillonPropose.cePoste ? 'Brouillon d’un autre poste' : 'Brouillon local'}
             </p>
             <p className={`mt-1 text-sm text-foreground ${brouillonDetailOuvert ? '' : 'hidden'} sm:block`} role="status"
@@ -1320,7 +1320,7 @@ function AtelierToiture({
                 type="button"
                 onClick={reprendreBrouillon}
                 data-testid="cal-brouillon-reprendre"
-                className="inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
+                className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
               >
                 {`Reprendre le brouillon du ${formaterHeureBrouillon(brouillonPropose.horodatage)}`}
               </button>
@@ -1328,7 +1328,7 @@ function AtelierToiture({
                 type="button"
                 onClick={ignorerBrouillon}
                 data-testid="cal-brouillon-ignorer"
-                className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base"
+                className="cal-brouillon-bouton inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base"
               >
                 Effacer ce brouillon
               </button>

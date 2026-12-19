@@ -1182,27 +1182,62 @@
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   Lot 48 — SCÈNE COURTE (téléphone 390 × 664 avec un bandeau : 40 à 128 px de scène utile).
-   `data-scene-courte="1"` est posé sur la coque par BandeauxCoque.jsx::usePublierSceneCourte (seuil et hystérésis :
-   cadrageZoneLibre.js::sceneEstCourte ; le drapeau n'existe qu'au téléphone). Sur si peu de scène, tout ce qui flotte se
-   dispute le même pixel : chaque pièce se REPLIE (la fonction reste, d'un toucher) ou se resserre sur UNE ligne.
+   Lot 49 « téléphone » — UN SEUL placement des pièces posées sur la scène (remplace les règles par paire du lot 48 :
+   puce du soleil en scène courte, pastille de 28 px, scène minuscule, chiffres à 8 px, légende des chaînes repliée,
+   rangée d'adresse dans le flux, `--cal-recherche-bande`). La bande, le rang et le repli de chaque pièce sont CALCULÉS par
+   cadrageZoneLibre.js::placementTelephone et publiés par BandeauxCoque.jsx::usePlacementTelephone : `data-pl-<pièce>` sur
+   la coque, `--cal-pl-<pièce>` (px) sur la scène. Les deux bandes ne se recouvrent pas par construction ; le toit se cadre
+   dans ce qui reste. Règles sans média : `data-pl` n'existe qu'au téléphone. `!important` sur top / bottom : les placements
+   par étape plus haut (R42-16, R44-2, R43-5, R45-2, ACAL1982, sélecteurs jusqu'à deux identifiants) n'ont plus d'effet.
    ════════════════════════════════════════════════════════════════════════════ */
 
-/* ACAL1982 / ACAL2121 — la carte du soleil (légende « Ensoleillement de chaque panneau » + lecteur de l'heure) devient une
-   PUCE de 44 px en bas à gauche : elle recouvrait « Panneaux / Puissance / Production » et passait sur la cote du toit
-   (« 0,8 × 0,8 m »). Un toucher sur la puce l'ouvre (EtapePanneaux.jsx::CarteSoleil, `data-ouvert`) ; ouverte, la puce monte
-   au-dessus de la légende. Hors scène courte la puce n'existe pas : la carte garde sa forme d'avant. */
+/* Le calque des pièces finit au haut du tiroir MESURÉ (replié, déplié, réduit à la poignée pendant le tracé). */
+.cal-coque[data-pl='1'] #rp9-studio-scene > .cal-coque-sur-carte { bottom: var(--cal-pl-dessous); }
+
+/* Bande du HAUT — décalage depuis le haut de la scène ; le calque part sous la pastille (`--cal-statut-bande`, ACAL2114). */
+.cal-coque[data-pl-adresse='posee'] #rp9-studio-scene > #rp9-search { top: var(--cal-pl-adresse) !important; bottom: auto !important; }
+.cal-coque[data-pl-bulle='posee'] .cal-coque-sur-carte .cal-toit-bulle {
+  top: calc(var(--cal-pl-bulle) - var(--cal-statut-bande)) !important; bottom: auto !important;
+}
+.cal-coque[data-pl-resume='posee'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille) {
+  top: calc(var(--cal-pl-resume) - var(--cal-statut-bande)) !important; bottom: auto !important;
+}
+.cal-coque[data-pl-legende='posee'] .cal-coque-sur-carte .cel-legende {
+  top: calc(var(--cal-pl-legende) - var(--cal-statut-bande)) !important; bottom: auto !important;
+}
+/* Bande du BAS — décalage depuis le bas de la boîte (haut du tiroir). */
+.cal-coque[data-pl-outils='posee'] .cal-coque-sur-carte .cal-barre-outils-carte { bottom: var(--cal-pl-outils) !important; top: auto !important; }
+.cal-coque[data-pl-raccorder='posee'] .cal-coque-sur-carte .cel-barre { bottom: var(--cal-pl-raccorder) !important; top: auto !important; }
+.cal-coque[data-pl-lecteur='posee'] .cal-carte-soleil > .cal-pan-lecteur { bottom: var(--cal-pl-lecteur) !important; top: auto !important; }
+.cal-coque[data-pl-soleil='posee'] .cal-carte-soleil > .cal-pan-legende { bottom: var(--cal-pl-soleil) !important; top: auto !important; }
+
+/* Repliées — information MASQUÉE : plus peinte ni touchable, sa boîte reste mesurable (le placement la rend dès qu'il y a
+   la place). La pastille masquée cède sa bande (`--cal-statut-bande: 0px`, posé par le placement) ; son texte reste
+   dans la région de statut de la page, lue par les lecteurs d'écran. Resserrée, elle tient sur UNE ligne de 28 px. */
+.cal-coque[data-pl-adresse='masquee'] #rp9-studio-scene > #rp9-search,
+.cal-coque[data-pl-bulle='masquee'] .cal-coque-sur-carte .cal-toit-bulle,
+.cal-coque[data-pl-resume='masquee'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille),
+.cal-coque[data-pl-legende='masquee'] .cal-coque-sur-carte .cel-legende { visibility: hidden !important; pointer-events: none !important; }
+.cal-coque[data-pl-statut='masquee']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut { display: none !important; }
+.cal-coque[data-pl-statut='compacte']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut #rp9-status {
+  padding: 4px 12px; -webkit-line-clamp: 1;
+}
+
+/* ACAL1982 / ACAL2121 — carte du soleil repliée en PUCE de 44 px (EtapePanneaux.jsx::CarteSoleil, `data-ouvert`) : un toucher
+   l'ouvre (le placement rend alors sa place à la légende et au lecteur, la puce reste au-dessus pour refermer), un second la
+   replie. Sans repli la puce n'existe pas : la carte garde sa forme d'avant. */
 .cal-coque .cal-carte-soleil > .cal-soleil-puce { display: none; }
-.cal-coque[data-expert='0'][data-scene-courte='1'] .cal-carte-soleil > .cal-soleil-puce {
-  display: inline-flex; align-items: center; gap: 8px; left: 12px; bottom: 12px; min-height: 44px; padding: 0 14px;
+.cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce {
+  display: inline-flex; align-items: center; gap: 8px; left: 12px; top: auto; bottom: var(--cal-pl-puce); min-height: 44px; padding: 0 14px;
   border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-champ); background: var(--card); color: var(--foreground);
   box-shadow: var(--shadow-md); font-size: 0.875rem; font-weight: 600; white-space: nowrap;
 }
-.cal-coque[data-expert='0'][data-scene-courte='1'] .cal-carte-soleil[data-ouvert='0'] > :not(.cal-soleil-puce) { display: none; }
-.cal-coque[data-expert='0'][data-scene-courte='1'] .cal-carte-soleil[data-ouvert='1'] > .cal-soleil-puce { bottom: 140px; }
+.cal-coque[data-pl-soleil='puce'] .cal-carte-soleil[data-ouvert='0'] > .cal-pan-legende,
+.cal-coque[data-pl-lecteur='puce'] .cal-carte-soleil[data-ouvert='0'] > .cal-pan-lecteur { display: none; }
 
-/* ACAL1982 — le bandeau d'alertes tient sur UNE ligne (les alertes bloquantes, `role=alert`, gardent leur place entière) :
-   la première phrase en points de suspension, ses boutons à droite ; « En savoir plus » rend le texte entier. */
+/* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
+   bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;
+   « En savoir plus » rend le texte entier. */
 @media (max-width: 639px) {
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']) { min-height: 32px; gap: 8px; }
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']) > p {
@@ -1213,48 +1248,26 @@
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes .cal-coque-alertes-plus { min-height: 32px; }
 }
 
-/* ACAL2114 — SCÈNE COURTE : la pastille d'état garde sa bande RÉSERVÉE dans le flux, mais sur UNE ligne de 28 px (44 px sur deux
-   lignes à 390 × 664 avec un bandeau : 128 px de scène, 56 + 44 + 28 de pièces, rien ne restait pour le toit). Le calque des
-   pièces part toujours du bas de la bande (`--cal-statut-bande`) : barre d'outils (Toit), barre du soleil (Panneaux) et
-   « Raccorder automatiquement » (Électrique) ne passent plus dessous. Règles sans média : le drapeau n'existe qu'au téléphone. */
-.cal-coque[data-scene-courte='1'] #rp9-studio-scene:has(> .cal-coque-statut[data-masque='0'] #rp9-status:not(:empty):not([data-contredit='1'])) {
-  --cal-statut-bande: 28px;
+/* Lot 49 — bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, hors de la coque, au-dessus de l'atelier) au téléphone :
+   le titre se lit EN ENTIER (il passe à la ligne, jamais de points de suspension : à 390 px « BROUILLON D'UN AUTRE POSTE »
+   était coupé) ; la rangée des actions passe à la ligne et chaque bouton tient dans le bandeau, son libellé long
+   (« Reprendre le brouillon du … ») sur deux lignes au besoin : il sortait de l'écran. Rien n'est retiré. */
+body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 6px 12px; margin-top: 4px; max-width: 100%;
+  box-sizing: border-box; min-width: 0;
 }
-.cal-coque[data-scene-courte='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut #rp9-status {
-  padding: 4px 12px; -webkit-line-clamp: 1;
+body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > .cal-brouillon-titre {
+  flex: 1 1 12rem; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
 }
-/* Scène MINUSCULE (moins de 110 px) : barre d'outils (56 px) + bande ne tiennent plus ensemble ; le geste passe avant
-   l'information, la pastille cède sa bande (son texte reste dans la région de statut de la page, lue par les lecteurs d'écran). */
-.cal-coque[data-scene-minuscule='1'] #rp9-studio-scene { --cal-statut-bande: 0px !important; }
-.cal-coque[data-scene-minuscule='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut { display: none !important; }
-/* Chiffres resserrés d'un cran, barre d'outils à 8 px du bas, légende des chaînes (Électrique) repliée : elle se posait à
-   148 px du haut, hors de la scène. Les couleurs des chaînes restent dans le tiroir. */
-.cal-coque[data-scene-courte='1'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille) { top: 8px; }
-.cal-coque[data-scene-courte='1'] .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 8px; }
-.cal-coque[data-scene-courte='1'][data-etape='electrique'] .cal-coque-sur-carte .cel-legende { display: none; }
-
-/* ACAL2114 / rangée d'adresse — SCÈNE COURTE, étape Toit sans toit tracé : la rangée « adresse / Localiser » (absolue, 12 px
-   sous la bande de la pastille) tombait sur la barre d'outils quand le bandeau « Brouillon d'un autre poste » ne laisse que
-   40 à 128 px de scène. Elle entre dans le FLUX, sous la pastille (comme la bande de la pastille : ACAL2114), et le calque
-   des pièces part sous elle (`--cal-recherche-bande` : 44 px de champ + 12 px d'écarts). Les 72 px de droite restent
-   libres pour la pile de zoom. */
-.cal-coque[data-scene-courte='1'][data-avance='0'][data-sans-toit='1'] #rp9-studio-scene { --cal-recherche-bande: 56px; }
-.cal-coque[data-scene-courte='1'][data-avance='0'][data-sans-toit='1'] #rp9-studio-scene > #rp9-search {
-  position: relative; inset: auto; order: -1; flex: none; align-self: stretch; box-sizing: border-box;
-  margin: 6px 72px 6px 12px;
+body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { flex: 1 0 100%; margin-top: 0; }
+body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { margin-top: 0; }
+body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > .cal-brouillon-actions {
+  display: flex; flex-wrap: wrap; flex: 1 0 100%; min-width: 0; margin-top: 2px; gap: 4px 8px;
 }
-.cal-coque[data-scene-courte='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut { order: -2; }
-.cal-coque[data-scene-courte='1'] #rp9-studio-scene > .cal-coque-sur-carte { top: calc(var(--cal-statut-bande) + var(--cal-recherche-bande, 0px)); }
-/* Bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, hors de la coque, posé au-dessus de l'atelier) : sur une scène courte
-   le titre et « Voir le détail » partagent une rangée, les deux boutons (44 px) la suivante ; le détail, quand on le demande,
-   prend la rangée entière. Rien n'est retiré : seules les marges et les écarts se resserrent. */
-body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau {
-  display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 6px 12px; margin-top: 4px;
+body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau .cal-brouillon-actions > .cal-brouillon-bouton {
+  flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 4px 10px; font-size: 0.8125rem;
+  white-space: normal; overflow-wrap: anywhere; text-align: left;
 }
-body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { flex: 1 0 100%; margin-top: 0; }
-body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > .cal-brouillon-actions { flex: 1 0 100%; margin-top: 2px; gap: 4px 8px; }
-body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { margin-top: 0; }
-body:has(.cal-coque[data-scene-courte='1']) .cal-brouillon-bandeau .cal-brouillon-actions > button { min-height: 44px; padding: 0 10px; font-size: 0.8125rem; flex: 1 1 auto; }
 
 /* ACAL1346 — plan tactile des emplacements (« Déplacer les panneaux », BuilderPose.jsx) : le bouton de cellule a 44 px de
    haut au minimum (règle globale des boutons) et un rapport 1,83 : il mesure donc 81 px de large, alors que la colonne de la
