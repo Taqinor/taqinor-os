@@ -138,6 +138,10 @@ class NoteDeCalculSurCalepinageReelTest(SimpleTestCase):
                                       resultat={}, company=None)
         self.assertEqual(motif_note_indisponible(sans_calcul),
                          MOTIF_SANS_SIMULATION_DOCUMENT)
+        self.assertEqual(
+            MOTIF_SANS_SIMULATION_DOCUMENT,
+            'Conception enregistrée — il manque le calcul : lancez la '
+            'simulation à l\'étape Résultats.')
 
     def test_inventaire_note_et_pack_disponibles_sur_calepinage_frais(self):
         class Inventorie:
