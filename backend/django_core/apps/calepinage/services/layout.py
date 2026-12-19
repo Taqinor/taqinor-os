@@ -182,7 +182,8 @@ def _disjoints(obstacle, pan):
 
 def _sans_obstacles_hors_toit(document):
     """T4-X2-002 — le document de l'EMPREINTE, privé des obstacles ENTIÈREMENT hors de tout pan
-    (l'atelier le dit : « il n'a aucun effet ici »). Géométrie illisible, sans projection ou
+    (l'atelier le signale « hors du toit » ; son ombre reste comptée dans l'accès solaire).
+    Géométrie illisible, sans projection ou
     obstacle qui touche un pan : rien n'est retiré. Un document sans tel obstacle est rendu TEL
     QUEL (même objet) : son empreinte ne bouge pas d'un bit."""
     from .planche import _points_geo, _projection, _zones

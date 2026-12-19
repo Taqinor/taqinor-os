@@ -134,7 +134,7 @@ class EmpreinteDocumentPureTest(SimpleTestCase):
 
 
 class ObstacleHorsToitTest(SimpleTestCase):
-    """T4-X2-002 — un obstacle ENTIÈREMENT hors de tout pan (« il n'a aucun effet ici ») n'entre
+    """T4-X2-002 — un obstacle ENTIÈREMENT hors de tout pan (signalé « hors du toit ») n'entre
     pas dans l'empreinte « document » ; l'empreinte de tout autre document ne bouge pas d'un bit."""
 
     PAN = [[-7.6000, 33.5000], [-7.5998, 33.5000], [-7.5998, 33.5001], [-7.6000, 33.5001]]
