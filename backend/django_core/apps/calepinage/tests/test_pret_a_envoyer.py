@@ -949,9 +949,8 @@ class PansVidesTest(SimpleTestCase):
         """ACAL1734 (T4-X5-006) — pose sur le pan sud : info sans geste qui dit où est la pose ; relue, identique."""
         pans = [_pan('Pan sud', 8), _pan('Pan nord', 0, 'non pavé')]
         controle = self._controle(pans)
-        self.assertEqual((controle['etat'], controle['valeur_texte']),
-                         ('info', 'Le pan nord n’a pas de panneau (la pose est sur le pan sud)'))
-        self.assertFalse(controle.get('geste'))
+        self.assertEqual((controle['etat'], controle['valeur_texte'], controle['geste']),
+                         ('info', 'Le pan nord n’a pas de panneau (la pose est sur le pan sud)', ''))
         self.assertEqual(self._controle(pans), controle)
 
     def test_aucun_pan_garni_reste_a_regler(self):
@@ -1259,9 +1258,9 @@ class UnSeulChiffreTest(SimpleTestCase):
     def test_acal1709_devis_recent_a_regles_anciennes_a_resynchroniser(self):
         lu = self._lu('la conception a changé depuis la simulation', regles=False, apres=True)  # simulation périmée
         controle, _ = self._controle(lu)
-        self.assertEqual((controle['etat'], controle['geste'], controle['cible']['etape']),
-                         ('a_regler', 'Resynchroniser le devis', 'documents'))
-        self.assertEqual(controle['valeur_texte'], 'Le devis retombera sur le standard de la ville')
+        self.assertEqual((controle['etat'], controle['geste'], controle['cible']['etape'], controle['valeur_texte']),
+                         ('a_regler', 'Resynchroniser le devis', 'documents',
+                          'Le devis retombera sur le standard de la ville'))
         self.assertIn('21/11', controle['cause'])
         relu, lecture = self._controle(lu)  # relire : recalculé à chaque lecture, identique
         self.assertEqual((relu, lecture.call_count), (controle, 1))
