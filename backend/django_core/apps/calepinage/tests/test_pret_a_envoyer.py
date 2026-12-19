@@ -946,21 +946,20 @@ class PansVidesTest(SimpleTestCase):
         return controle
 
     def test_pan_vide_a_cote_d_un_pan_garni_est_une_information(self):
-        """T4-X5-006 — un pan laissé vide (le mode guidé laisse le pan nord
-        vide) n'est pas un point à régler : une information, hors du compte."""
-        controle = self._controle([_pan('A', 8), _pan('B', 0, 'non pavé')])
-        self.assertEqual(controle['etat'], 'info')
-        self.assertEqual(controle['valeur_texte'],
-                         'le pan B est laissé sans panneau : il n’est ni '
-                         'chiffré ni simulé')
-        self.assertFalse(controle.get('geste'))
+        """ACAL1734 (T4-X5-006) — pose sur le pan sud : info sans geste qui dit où est la pose ; relue, identique."""
+        pans = [_pan('Pan sud', 8), _pan('Pan nord', 0, 'non pavé')]
+        controle = self._controle(pans)
+        self.assertEqual((controle['etat'], controle['valeur_texte'], controle['geste']),
+                         ('info', 'Le pan nord n’a pas de panneau (la pose est sur le pan sud)', ''))
+        self.assertEqual(self._controle(pans), controle)
 
     def test_aucun_pan_garni_reste_a_regler(self):
         controle = self._controle([_pan('B', 0, 'non pavé'),
                                    _pan('C', 0, 'non pavé')])
         self.assertEqual(controle['etat'], 'a_regler')
-        nomme = self._controle([_pan('A', 8), _pan('Pan nord', 0, 'non pavé')])
-        self.assertIn('le pan nord est laissé', nomme['valeur_texte'])  # jamais « pan Pan nord »
+        nomme = self._controle([_pan('A', 8), _pan('C', 2), _pan('Pan nord', 0, 'non pavé')])
+        self.assertEqual(nomme['valeur_texte'],  # jamais « pan Pan nord »
+                         'Le pan nord n’a pas de panneau (la pose est sur le pan A et le pan C)')
         # ACAL1734 — toit entièrement vide : « Poser les panneaux », jamais le
         # jargon interne « non pavé ».
         self.assertEqual(controle['valeur_texte'],
@@ -1257,14 +1256,14 @@ class UnSeulChiffreTest(SimpleTestCase):
         self.assertEqual(controle['cause'], motif)
 
     def test_acal1709_devis_recent_a_regles_anciennes_a_resynchroniser(self):
-        controle, _ = self._controle(
-            self._lu('base de la ville', regles=False, apres=True))
-        self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['geste'], 'Resynchroniser le devis')
-        self.assertEqual(controle['cible']['etape'], 'documents')
-        self.assertEqual(controle['valeur_texte'],
-                         'Le devis retombera sur le standard de la ville')
+        lu = self._lu('la conception a changé depuis la simulation', regles=False, apres=True)  # simulation périmée
+        controle, _ = self._controle(lu)
+        self.assertEqual((controle['etat'], controle['geste'], controle['cible']['etape'], controle['valeur_texte']),
+                         ('a_regler', 'Resynchroniser le devis', 'documents',
+                          'Le devis retombera sur le standard de la ville'))
         self.assertIn('21/11', controle['cause'])
+        relu, lecture = self._controle(lu)  # relire : recalculé à chaque lecture, identique
+        self.assertEqual((relu, lecture.call_count), (controle, 1))
 
     def test_acal2056_devis_signe_info_sans_geste_non_signe_garde_le_geste(self):
         """ACAL2056 (D-ACAL-223) — signé ⇒ ``info``, la phrase décidée, aucun

@@ -653,6 +653,11 @@ class SensDeNumerotationTest(unittest.TestCase):
         for signe, attendu in (('+', attendus[0]), ('−', attendus[-1])):
             self.assertAlmostEqual(signes[signe][0], attendu[0], delta=0.05)
             self.assertAlmostEqual(signes[signe][1], attendu[1], delta=0.05)
+        # ACAL1719 — la pointe pleine est sur le DERNIER module (rang N = 6).
+        pointe = [e for e in premiere.iter() if e.tag.endswith('polygon')][0]
+        bout = tuple(float(c) for c in pointe.get('points').split()[0].split(','))
+        self.assertAlmostEqual(bout[0], attendus[-1][0], delta=0.05)
+        self.assertAlmostEqual(bout[1], attendus[-1][1], delta=0.05)
 
     def test_une_chaine_d_un_seul_module_n_a_pas_de_fleche(self):
         table = AFFECTATION[:11] + [ligne(12, 3, mppt=2)]
