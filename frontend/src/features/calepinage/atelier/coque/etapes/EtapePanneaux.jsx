@@ -47,7 +47,8 @@ import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
 function Seg({ texte }) {
   const m = /^(≈\s*)?(\d(?:[\d\u00a0\u202f ,.]*\d)?(?:\s%)?)(.*)$/.exec(texte)
-  if (!m) return <span>{texte}</span>
+  // Un morceau sans chiffre est une PHRASE (« Aucun panneau ne tient… ») : elle se replie, jamais coupée (les chiffres restent d'un bloc).
+  if (!m) return <span className="cal-pan-seg-phrase">{texte}</span>
   return <span>{m[1]}<b>{m[2]}</b>{m[3]}</span>
 }
 function Ligne({ texte }) {
