@@ -660,16 +660,16 @@ describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
   // Elle a le focus DÈS son montage, horloge arrêtée ; l'en-tête « Décisions » ne l'a pas pris pendant la lecture.
   it('ACAL2141 — la case visée par « Régler » a le focus à son montage, sans tic d’horloge ; l’en-tête ne l’a pas pris avant', async () => {
     const champ = 'acal154-champ-justification_continuite'
-    let livrer = null
-    mocks.entreeElectrique.mockImplementation(() => new Promise((r) => { livrer = r }))
+    const livraisons = [] // toutes les lectures en attente (l'étape lit aussi `entree-electrique/`)
+    mocks.entreeElectrique.mockImplementation(() => new Promise((r) => { livraisons.push(r) }))
     try {
       rendreRail(`?${PARAM_ONGLET}=decisions-electriques&champ=${champ}`)
       const section = await screen.findByTestId('cal-electrique-section-decisions-electriques', {}, { timeout: DELAI_PANNEAU })
-      await waitFor(() => expect(livrer).not.toBeNull(), { timeout: DELAI_PANNEAU })
+      await within(section).findByTestId('cal-retour-atelier', {}, { timeout: DELAI_PANNEAU }) // « Décisions » monté, en lecture
       const entete = within(section).getByRole('button', { name: 'Décisions' })
       expect(entete).not.toHaveFocus()
       vi.useFakeTimers()
-      await act(async () => { livrer({ data: {} }) })
+      await act(async () => { livraisons.forEach((livrer) => livrer({ data: {} })) })
       expect(document.getElementById(champ)).toHaveFocus()
     } finally {
       vi.useRealTimers()
