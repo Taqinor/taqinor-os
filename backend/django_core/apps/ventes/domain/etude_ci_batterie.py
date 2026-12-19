@@ -601,19 +601,19 @@ def _dimensionner(catalogue, bat, batteries, evaluation, *, phase, ps_kva, compo
     )
     from apps.ventes.moteur_ci.composition import sans_smart_meter_huawei_orphelin
     # D-CIQ-29 — LA règle QJR200 du noyau, injectée dans le moteur pur.
-    from apps.ventes.utils.options import _is_smart_meter, _panier_sert_huawei
+    from apps.ventes.utils.options import _panier_sert_huawei, est_accessoire_huawei
 
     def composer_avec(kwc, onduleurs):
         composition = composer(kwc, onduleurs, bat.get('elements'))
         if not sans_compteur_orphelin:
             return composition
         # D-CIQ-29 + ACAL1231 — devis à DEUX options : QJR200 ôte le Smart
-        # Meter Huawei du panier « avec » non-Huawei ; l'aperçu (coût,
+        # Meter et la clé wifi du panier « avec » non-Huawei ; l'aperçu (coût,
         # retour, choix de la banque) lit ce même panier.
         return sans_smart_meter_huawei_orphelin(
             composition,
             list(catalogue.get('elements') or []) + list(bat.get('elements') or []),
-            onduleurs, est_smart_meter=_is_smart_meter,
+            onduleurs, est_smart_meter=est_accessoire_huawei,
             panier_sert_huawei=_panier_sert_huawei)
     from apps.ventes.moteur_ci.onduleurs import combiner_impose, combiner_onduleurs
     from apps.ventes.moteur_ci.taille import inclinaison_pose
