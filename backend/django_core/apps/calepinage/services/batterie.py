@@ -1717,10 +1717,8 @@ def _candidate_saisie(brute, rang, communs):
             f'La capacité candidate n°{rang + 1} est illisible (reçu : '
             f'{brute!r}) : une capacité SAISIE est un nombre de kWh utiles '
             'strictement positif.', champ=champ)
-    candidate = dict(communs)
-    candidate.update({'libelle': f'{_fr(capacite)} kWh', 'source': 'saisie',
-                      'capacite_utile_kwh': capacite})
-    return candidate
+    return dict(communs, libelle=f'{_fr(capacite)} kWh', source='saisie',
+                capacite_utile_kwh=capacite)
 
 
 def _taux(numerateur, denominateur):
