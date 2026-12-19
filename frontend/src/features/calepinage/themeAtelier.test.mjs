@@ -481,6 +481,12 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus')['min-height'], '0')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-texte').gap, '0')
   assert.equal(decl('.cdoc-ecran .cdoc-groupe-replie > summary')['min-height'], '30px')
+  // Rejeu 20 : le pied collé ne descend jamais plus bas que la marge basse de la carte (14 px)
+  const pied = decl('.cdoc-ecran .cdoc-pret > .cdoc-pied')
+  assert.equal(pied['margin-bottom'], '-14px')
+  assert.equal(pied['padding-bottom'], '14px')
+  assert.equal(pied['row-gap'], '4px')
+  assert.equal(decl('.cdoc-ecran .cdoc-devis').gap, '0')
   // aucune hauteur fixe ni défilement ajouté : le cadre reste le contenu
   for (const r of dense) {
     const d = declarations(r.corps)

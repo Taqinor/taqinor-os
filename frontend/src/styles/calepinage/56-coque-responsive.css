@@ -173,6 +173,10 @@
   .cdoc-ecran .cdoc-ligne-plus { min-height: 0; line-height: 1.2; }
   .cdoc-ecran .cdoc-ligne-texte { gap: 0; }
   .cdoc-ecran .cdoc-groupe-replie > summary { min-height: 30px; }
+  /* Rejeu 20 (2156, 818 px pour 796) — le pied collé descendait de 20 px dans une marge de 14 : 6 px de trop sur toute carte ; avec
+     un devis lié il s'empile sur trois rangées, dont les intervalles se resserrent. */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; }
+  .cdoc-ecran .cdoc-devis { gap: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
