@@ -211,6 +211,29 @@ describe('Raccordement (CALX244)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(calepinageApi.calepinages.raccordement).toHaveBeenCalledTimes(2))
   })
+
+  // ACAL2117 — les QUATRE branches du message de lecture de la simulation (delaiReseau.js::messageLectureSimulation), lues
+  // par le rendu réel de l'onglet : texte exact dans l'encadré d'erreur, puis « Réessayer » RELIT (2e appel du serveur).
+  const SERVEUR = 'La simulation n’a pas pu être lue : le serveur a rencontré une erreur ; réessayez dans un instant.'
+  const CONNEXION = 'La simulation n’a pas pu être lue : vérifiez la connexion puis réessayez.'
+  const LENT = 'Calcul en cours… la lecture de la simulation prend plus de temps que prévu. '
+    + 'Patientez un instant, puis cliquez sur « Réessayer ».'
+  it.each([
+    ['panne du serveur 5xx (500)', { response: { status: 500, data: {} } }, SERVEUR],
+    ['réseau coupé (aucune réponse, aucun code)', Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }), CONNEXION],
+    ['délai dépassé ECONNABORTED', Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }), LENT],
+    ['délai dépassé ETIMEDOUT', Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }), LENT],
+    ['refus servi 4xx (403)', { response: { status: 403, data: {} } }, CONNEXION],
+  ])('ACAL2117 — lecture en échec : %s ⇒ texte exact et « Réessayer » relit', async (_nom, erreur, texte) => {
+    calepinageApi.calepinages.raccordement.mockRejectedValue(erreur)
+
+    rendre()
+
+    expect((await screen.findByTestId('calx244-erreur')).textContent).toBe(texte)
+    expect(screen.queryByTestId('calx244-panneau')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.raccordement).toHaveBeenCalledTimes(2))
+  })
 })
 
 describe('Raccordement — plafond d’injection (ACAL156)', () => {
