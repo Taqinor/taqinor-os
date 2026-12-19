@@ -785,6 +785,46 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
             self.assertEqual(data['sld_svg'], '<svg>neuf</svg>')
             self.assertTrue(data['schema_electrique_annexe'])
 
+    def test_annexe_avant_et_apres_la_pose_de_l_instant_reel(self):
+        """ACAL2060 — l'annexe rendue d'un devis envoyé non signé et d'un devis signé
+        électroniquement APRÈS ``RETRAIT_COUPURES_LE`` mais avant l'instant réel :
+        instant non posé ⇒ rendu d'aujourd'hui inchangé (non signé neuf, signé
+        ancien) ; instant posé ⇒ le non signé garde le neuf, le signé avant garde
+        l'ancien dessin à l'octet, un signé à partir de l'instant prend le neuf.
+        Mutant : une date écrite dans le code au lieu de l'instant lu ⇒ rouge."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import regles_calcul as rc
+        from apps.ventes.quote_engine import artefacts_rendu
+        envoi = datetime.datetime(2026, 11, 20, 9, 0)
+        instant = rc.RETRAIT_COUPURES_LE + datetime.timedelta(days=3)
+
+        def devis(signe_le=None, statut='envoye'):
+            d = self._devis(statut=statut, envoi=envoi)
+            d.signature = SimpleNamespace(signed_at=signe_le) if signe_le else None
+            d.electrical_design, d.roof_image = {'materiel': {'nb_modules': 1}}, None
+            return d
+
+        def annexe(d):
+            data = {}
+            with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
+                    mock.patch.object(artefacts_rendu, '_schema_electrique_svg', return_value='<svg>neuf</svg>'):
+                artefacts_rendu.ajouter_artefacts_rendu(
+                    data, d, {'include_calepinage': False, 'include_annexe_technique': True}, {}, False, [])
+            return data['sld_svg']
+        non_signe = devis()
+        signe_avant = devis(rc.RETRAIT_COUPURES_LE + datetime.timedelta(days=1), 'accepte')
+        signe_apres = devis(instant, 'accepte')
+        lu = 'apps.ventes.selectors_deploiement.instant_retrait_coupures'
+        with mock.patch(lu, return_value=None):
+            self.assertEqual([annexe(non_signe), annexe(signe_avant), annexe(signe_apres)],
+                             ['<svg>neuf</svg>', '<svg>hier</svg>', '<svg>hier</svg>'])
+        with mock.patch(lu, return_value=instant):
+            self.assertEqual([annexe(non_signe), annexe(signe_avant), annexe(signe_apres)],
+                             ['<svg>neuf</svg>', '<svg>hier</svg>', '<svg>neuf</svg>'])
+            # Relire : identique (l'instant posé ne bouge pas d'un rendu à l'autre).
+            self.assertEqual(annexe(signe_avant), '<svg>hier</svg>')
+
 
 class ToitPlatNouveauxRendusTests(SimpleTestCase):
     """D-ACAL-149 — la pente d'un toit plat lue 0, NOUVEAUX RENDUS seulement.
