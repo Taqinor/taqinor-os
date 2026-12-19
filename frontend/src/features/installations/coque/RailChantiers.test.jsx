@@ -8,6 +8,8 @@ import config from '../module.config.jsx'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RailChantiers from './RailChantiers'
+import CoqueChantiers from './CoqueChantiers'
+import { mockMatchMedia } from '../../../test/matchMedia'
 
 /* ACHT1101 — le rail garde cinq vues et « Plus » garde TOUTES les autres
    entrées du menu du module, droits respectés. Les attentes sont recalculées
@@ -106,5 +108,48 @@ describe('ACHT1101 — RailChantiers', () => {
     unmount()
     rendre()
     expect(within(rail()).getByRole('link', { name: /Matériel/ }).textContent).toBe('Matériel')
+  })
+})
+
+/* L5 coque-cadre — sur une vue du rail (`plein: 'bureau'`), la coque remplit la
+   fenêtre : en-tête du module, sortie vers les applications à un geste. Ailleurs
+   (entrée de « Plus ») et sur téléphone : aucun en-tête, le cadre de l'ERP reste. */
+describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
+  function rendreCoque(chemin) {
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+    return render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={[chemin]}>
+          <CoqueChantiers config={config}><p>écran</p></CoqueChantiers>
+        </MemoryRouter>
+      </Provider>,
+    )
+  }
+  const vuesPleines = config.routes.filter((r) => r.plein === 'bureau').map((r) => r.path)
+
+  it('les cinq vues du rail sont déclarées plein cadre, et elles seules', () => {
+    expect(vuesPleines.sort()).toEqual(['/chantiers', '/chantiers/aujourdhui', '/chantiers/materiel', '/parc', '/planification'])
+  })
+
+  it('vue du rail sur bureau : en-tête du module, date en toutes lettres, lien vers les applications', () => {
+    mockMatchMedia(false)
+    const { container } = rendreCoque('/planification')
+    expect(container.querySelector('.ch-coque')).toHaveAttribute('data-cadre', 'plein')
+    const entete = container.querySelector('.ch-entete')
+    expect(entete).toHaveTextContent('Planning')
+    expect(entete.querySelector('.ch-entete__date').textContent).toMatch(/^[A-Z][a-z]+ (1er|\d{1,2}) [a-zéû]+$/)
+    expect(within(entete).getByRole('link', { name: 'Toutes les applications' })).toHaveAttribute('href', '/apps')
+  })
+
+  it('entrée de Plus ou téléphone : pas d’en-tête de module', () => {
+    mockMatchMedia(false)
+    const { container, unmount } = rendreCoque('/chantiers/approvisionnement')
+    expect(container.querySelector('.ch-entete')).toBeNull()
+    unmount()
+    mockMatchMedia(true)
+    const r2 = rendreCoque('/chantiers')
+    expect(r2.container.querySelector('.ch-entete')).toBeNull()
+    expect(r2.container.querySelector('.ch-coque')).not.toHaveAttribute('data-cadre')
+    mockMatchMedia(false)
   })
 })
