@@ -808,9 +808,9 @@ class GrilleParDefautCoutParPointTest(unittest.TestCase):
         points = len(mesure['sortie']['grille'])
         self.assertEqual(points, 12)
         self.assertEqual(mesure['compte'], {'simulations': 12, 'contextes': 12})
-        # Une série par couple (inclinaison, orientation) + la série à 0° du
-        # gain d'inclinaison, demandée une fois puis lue au cache.
-        self.assertEqual(mesure['reseau']['seriescalc'], points + 1, mesure)
+        # Une série par couple (inclinaison, orientation) ; rejeu 18 : plus la
+        # série à 0° du gain d'inclinaison (aucun chiffre de la grille).
+        self.assertEqual(mesure['reseau']['seriescalc'], points, mesure)
         for facultatif in ('pvcalc', 'nasa_power'):
             self.assertEqual(mesure['reseau'][facultatif], 0,
                              f'{facultatif} refait à chaque point du balayage : {mesure}')
@@ -834,6 +834,63 @@ class GrilleParDefautCoutParPointTest(unittest.TestCase):
         self.assertEqual(apres['grille'], avant['grille'])
         for cle in ('optimum', 'optimum_mois', 'complete', 'socle_manquant', 'etat'):
             self.assertEqual(apres.get(cle), avant.get(cle), cle)
+
+
+# ── Rejeu 18 — la grille par défaut de l'ÉCRAN (PanneauOptimiser.jsx::AXES) ──
+CORPS_ECRAN = {'pan': 1, 'critere': {'nom': 'mois', 'mois': 7}, 'axes': [
+    {'nom': 'inclinaison_deg', 'min': 15, 'max': 35, 'pas': 20},
+    {'nom': 'azimut_deg', 'min': 150, 'max': 210, 'pas': 30}]}
+
+
+class GrilleEcranAuPlusUnAppelParOrientationTest(unittest.TestCase):
+    """Rejeu 18 — la grille par défaut (6 cases) échouait à 125 s : un VRAI ``ClientPvgis`` (cache
+    neuf, transport qui compte) faisait 8 appels PVGIS en série (6 orientations + la série à 0° du
+    gain d'inclinaison + PVcalc « optimalangles »), dont aucun des 2 derniers ne nourrit un chiffre
+    de la grille. Au plus K appels, K = nombre d'orientations distinctes."""
+
+    def test_rejeu18_au_plus_un_appel_pvgis_par_orientation_distincte(self):
+        import copy
+        import pathlib
+        import urllib.parse
+        from unittest import mock
+
+        from apps.calepinage.services import balayage, pvgis_serie, simulation
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+        corps = {'seriescalc': 'seriescalc_casablanca_annee_2020_sud_20.json', 'tmy': 'tmy_casablanca.json',
+                 'printhorizon': 'printhorizon_casablanca.json', 'PVcalc': 'pvcalc_optimalangles_casablanca.json'}
+        reseau, ailleurs = [], []
+
+        def transport(url, timeout_s, journal=reseau):
+            service = url.split('?')[0].rsplit('/', 1)[-1]
+            journal.append((service, dict(urllib.parse.parse_qsl(url.split('?', 1)[1]))))
+            return 200, (fixtures / corps[service]).read_text()
+
+        reglages = copy.deepcopy(c5.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        vrai_contexte = simulation.construire_contexte
+        # Les températures (année type) passent par LEUR client : réseau coupé, compté à part.
+        patch = mock.patch.object(pvgis_serie, '_transport_urllib',
+                                  lambda url, timeout_s: transport(url, timeout_s, ailleurs))
+        patch.start()
+        self.addCleanup(patch.stop)
+        patch = mock.patch.object(simulation, 'construire_contexte', lambda *a, **k: vrai_contexte(
+            *a, **dict(k, materiel=c5.MATERIEL, reglages=reglages)))
+        patch.start()
+        self.addCleanup(patch.stop)
+        client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+
+        sortie = balayage.balayer(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), CORPS_ECRAN, client=client)
+
+        self.assertEqual(len(sortie['grille']), 6)
+        self.assertTrue(all(ligne['rendement_specifique_kwh_kwc'] for ligne in sortie['grille']), sortie)
+        pvgis = [(service, q.get('angle'), q.get('aspect')) for service, q in reseau if service != 'tmy']
+        orientations = {(ligne['inclinaison_deg'], ligne['azimut_deg']) for ligne in sortie['grille']}
+        self.assertLessEqual(len(pvgis), len(orientations), pvgis)
+        self.assertEqual(len(set(pvgis)), len(pvgis), f'un plan demandé deux fois : {pvgis}')
+        self.assertEqual(sortie['appels_pvgis'], len(orientations))
+        self.assertEqual({service for service, _q in ailleurs} - {'tmy'}, set(), ailleurs)
 
 
 if __name__ == '__main__':
