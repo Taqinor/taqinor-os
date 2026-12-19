@@ -393,12 +393,12 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     } }
     calepinageApi.calepinages.parcours.mockResolvedValue(parcoursServi)
     function Atelier({ enregistreLe }) {
-      const parcours = useParcours(113, enregistreLe)
+      const parcours = useParcours(114, enregistreLe)
       return (
         <MemoryRouter>
-          <RailEtapes calepinageId={113} etapeActive="electrique" parcours={parcours} onChoisir={() => {}}
+          <RailEtapes calepinageId={114} etapeActive="electrique" parcours={parcours} onChoisir={() => {}}
             avance={false} onAvance={() => {}} />
-          <PretAEnvoyer testIdCompte="compte" calepinageId={113} filtre="electrique" court />
+          <PretAEnvoyer testIdCompte="compte" calepinageId={114} filtre="electrique" court />
         </MemoryRouter>
       )
     }
@@ -408,7 +408,8 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
       await waitFor(() => expect(screen.getByTestId(`cal-etape-${cle}`)).toHaveTextContent('1 à régler'))
     }
     // Pose enregistrée : le parcours est relu, la réponse tient (promesse en attente) ⇒ la lecture est « en cours ».
-    calepinageApi.calepinages.parcours.mockImplementationOnce(() => new Promise(() => {}))
+    let servirParcours
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => new Promise((r) => { servirParcours = r }))
     rerender(<Atelier enregistreLe="2026-12-06T10:00:00Z" />)
     await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
     for (const cle of QUATRE) {
@@ -421,6 +422,9 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     }
     // La cinquième tuile (Documents) n'avait aucun compte et n'est pas ouverte : pas de mot de lecture.
     expect(screen.getByTestId('cal-etape-documents').querySelector('[data-lecture]')).toBeNull()
+    // La lecture se termine : l'état de lecture (partagé par module) ne déborde pas sur le test suivant.
+    await act(async () => { servirParcours(parcoursServi) })
+    await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('lecture en cours'))
   })
 
   /* Reprise de c29a438e8 (critique lot 22) — le parcours relu après un enregistrement échouait UNE fois : « à relire »
