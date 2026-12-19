@@ -51,6 +51,9 @@ describe('ACAL893 — Réglages › Allées', () => {
     await waitFor(() => expect(getParametres).toHaveBeenCalled())
     fireEvent.change(document.getElementById('cal-allees-largeur'), { target: { value: '1,2' } })
     expect(document.getElementById('cal-allees-largeur')).toHaveValue('1,2')
+    // ACAL1823 — le champ actif lit --cal-surface (fond de champ du langage, deux thèmes), jamais un noir translucide.
+    expect(document.getElementById('cal-allees-largeur').classList).toContain('bg-[var(--cal-surface)]')
+    expect(document.getElementById('cal-allees-largeur').className).not.toMatch(/bg-(black|white)\//)
     fireEvent.click(screen.getByTestId('cal-allees-confirmer-societe'))
     fireEvent.click(screen.getByTestId('cal-allees-enregistrer'))
     await waitFor(() => expect(updateParametres).toHaveBeenCalledTimes(1))

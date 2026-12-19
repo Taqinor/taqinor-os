@@ -105,6 +105,9 @@ describe('ACAL208 — la mesure de la visite est proposée, posée au pan choisi
     await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zB'))
     fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '22,5' } })
     expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue('22,5')
+    // ACAL1823 — le champ actif lit le fond de champ du langage (--cal-surface, suit le thème), jamais un noir translucide.
+    expect(screen.getByLabelText(/Pente \(°\)/).classList).toContain('bg-[var(--cal-surface)]')
+    expect(screen.getByLabelText(/Pente \(°\)/).className).not.toMatch(/bg-(black|white)\//)
     fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
     await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(1))
     expect(enregistrerSectionLayout.mock.calls[0][1].champs.pitchDeg).toBe(22.5)
