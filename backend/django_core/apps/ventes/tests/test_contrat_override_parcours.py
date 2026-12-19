@@ -785,6 +785,19 @@ class PreseanceR4ATests(_ParcoursBase):
         self.assertIsNone(verdict.avertissement)
         self.assertEqual(avertissements, [])
 
+    def test_l49_le_conflit_dit_un_libelle_metier_jamais_le_nom_du_champ(self):
+        """Lot 49 (rejeu 15) — la boîte « À lire avant d'envoyer ce devis » lisait « taille.nb_panneaux » : le
+        vendeur lit « nombre de panneaux », jamais un chemin du registre. Mutant : remettre le chemin ⇒ rouge."""
+        parcours = Parcours(self)
+        ligne = self._ligne_panneaux(parcours)
+        ligne.quantite_manuelle = True
+        ligne.save(update_fields=['quantite_manuelle'])
+        self.poser(parcours, 'taille.nb_panneaux', 21)
+        message = overrides.preseance_nb_panneaux(parcours.recharger(), ligne).avertissement
+        self.assertNotIn('taille.', message)
+        self.assertNotIn('nb_panneaux', message)
+        self.assertIn('nombre de panneaux demandé pour le devis', message)
+
     def test_verrou_et_chemin_de_devis_D_ACCORD_n_avertissent_pas(self):
         """Un désaccord seul mérite un avertissement — pas la coexistence."""
         parcours = Parcours(self)
