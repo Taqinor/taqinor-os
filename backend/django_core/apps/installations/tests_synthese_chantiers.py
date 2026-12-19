@@ -5,6 +5,7 @@ ventes, une autre société n'est jamais servie, requêtes en nombre constant.""
 import itertools
 import json
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -191,3 +192,47 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual((terrain['jour'], terrain['jours_total']), (2, 3))
         self.assertEqual(terrain['statut'], 'sur_site')
         self.assertEqual(terrain['installation_id'], inst.pk)
+
+
+class AEncaisserParTrancheTests(TestCase):
+    """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance
+    (même tranche), jamais celui de l'échéance de même rang ; une tranche due
+    dont le montant n'est pas lisible n'entre ni dans le montant ni dans
+    ``nb_etapes`` (le compte et la somme couvrent les mêmes étapes)."""
+
+    def _calcul(self, dues, echeances_par_devis):
+        from types import SimpleNamespace
+        from unittest import mock
+        from apps.installations.synthese_chantiers import _a_encaisser
+        devis = {pk: SimpleNamespace(pk=100 + pk) for pk in (1, 2, 3)}
+        etats = {100 + pk: {'prochaines_echeances': e} for pk, e in echeances_par_devis.items()}
+        with mock.patch('apps.installations.services.chantiers_a_facturer', return_value=dues), \
+                mock.patch('apps.ventes.selectors.etat_vente_map', return_value=etats):
+            return _a_encaisser(None, None, {1, 2, 3},
+                                {1: 'planifie', 2: 'planifie', 3: 'installe'}, devis.get)
+
+    def test_le_solde_du_prend_le_montant_du_solde_pas_du_premier_rang(self):
+        dues = [{'installation_id': 1, 'tranche': 'solde'}]
+        par_etape, total, nb = self._calcul(dues, {1: [
+            {'cle': 'materiel', 'libelle': 'Matériel', 'montant_ttc': '40000.00'},
+            {'cle': 'solde', 'libelle': 'Solde', 'montant_ttc': '10000.00'}]})
+        self.assertEqual(total, Decimal('10000.00'))
+        self.assertEqual(par_etape, {'planifie': Decimal('10000.00')})
+        self.assertEqual(nb, 1)
+
+    def test_tranche_sans_montant_lisible_hors_du_compte(self):
+        dues = [{'installation_id': 1, 'tranche': 'acompte'},
+                {'installation_id': 2, 'tranche': 'acompte'},     # devis hors tête : []
+                {'installation_id': 3, 'tranche': 'solde'}]       # aucune échéance « solde »
+        par_etape, total, nb = self._calcul(dues, {
+            1: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '30000.00'}],
+            2: [],
+            3: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '5000.00'}]})
+        self.assertEqual(total, Decimal('30000.00'))
+        self.assertEqual(par_etape, {'planifie': Decimal('30000.00')})
+        self.assertEqual(nb, 1)
+
+    def test_rien_de_lisible_total_nul(self):
+        _p, total, nb = self._calcul([{'installation_id': 2, 'tranche': 'acompte'}], {2: []})
+        self.assertIsNone(total)
+        self.assertEqual(nb, 0)

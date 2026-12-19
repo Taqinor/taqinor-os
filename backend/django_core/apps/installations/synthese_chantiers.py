@@ -55,36 +55,43 @@ def _a_encaisser(company, user, qs_ids, statut_de, devis_de):
     """``(par_etape {cle: Decimal}, total Decimal|None, nb_etapes)``.
 
     Tranches DUES (jalon atteint, non facturées : ``chantiers_a_facturer``) ;
-    montant = les premières échéances à venir de l'état de la vente, une par
-    tranche due (les tranches se facturent dans l'ordre du plan). Une tranche
-    sans échéance lisible n'ajoute aucun montant (jamais inventé)."""
+    montant d'une tranche due = celui de SON échéance à venir dans l'état de
+    la vente (``type`` de l'échéance s'il est servi, sinon la clé sans son
+    suffixe ``#n``), jamais celui de l'échéance de même rang (CRITIQUE I1).
+    Une tranche due sans échéance lisible (devis hors tête de chaîne, clé
+    d'un autre type) n'entre NI dans le montant NI dans ``nb_etapes`` : le
+    compte et la somme couvrent les mêmes étapes, rien n'est inventé."""
     from .services import chantiers_a_facturer
     from apps.ventes.selectors import etat_vente_map
     dues = [d for d in chantiers_a_facturer(company, user)
             if d['installation_id'] in qs_ids]
-    nb = len(dues)
     if not dues:
         return {}, None, 0
-    par_chantier = {}
-    for d in dues:
-        par_chantier[d['installation_id']] = par_chantier.get(d['installation_id'], 0) + 1
     devis = {}
-    for pk in par_chantier:
-        dv = devis_de(pk)
+    for d in dues:
+        dv = devis_de(d['installation_id'])
         if dv is not None:
             devis[dv.pk] = dv
     etats = etat_vente_map(list(devis.values()), user) if devis else {}
-    par_etape, total = {}, None
-    for pk, k in par_chantier.items():
-        dv = devis_de(pk)
-        echeances = (etats.get(dv.pk) or {}).get('prochaines_echeances') or [] if dv else []
-        somme = sum((Decimal(str(e['montant_ttc'])) for e in echeances[:k]
-                     if e.get('montant_ttc') is not None), Decimal('0'))
-        if not echeances:
+    restantes = {}   # installation_id -> échéances non encore attribuées
+    par_etape, total, nb = {}, None, 0
+    for d in dues:
+        pk = d['installation_id']
+        if pk not in restantes:
+            dv = devis_de(pk)
+            restantes[pk] = list(((etats.get(dv.pk) or {}).get('prochaines_echeances') or [])
+                                 if dv is not None else [])
+        echeance = next((e for e in restantes[pk]
+                         if str(e.get('type') or str(e.get('cle') or '').split('#')[0]) == d['tranche']
+                         and e.get('montant_ttc') is not None), None)
+        if echeance is None:
             continue
+        restantes[pk].remove(echeance)
+        montant = Decimal(str(echeance['montant_ttc']))
         cle = Installation.canonical_statut(statut_de[pk])
-        par_etape[cle] = par_etape.get(cle, Decimal('0')) + somme
-        total = (total or Decimal('0')) + somme
+        par_etape[cle] = par_etape.get(cle, Decimal('0')) + montant
+        total = (total or Decimal('0')) + montant
+        nb += 1
     return par_etape, total, nb
 
 
