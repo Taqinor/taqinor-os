@@ -216,6 +216,14 @@ function routeur(profil, vides) {
     if (/^\/installations\/interventions\/31\/safety\/?$/.test(p)) return [200, SAFETY_31];
     if (/^\/installations\/interventions\/31\/photos\/?$/.test(p)) return [200, PHOTOS_31];
     if (/^\/installations\/chantiers\/12\/checklist\/?$/.test(p)) return [200, CHECKLIST_12];
+    // Formes réelles du serveur : /crm/assignable-users/ sert first_name (crm/views.py) ;
+    // calendrier (views/intervention.py) et historique (views/installation.py) sont
+    // pagination_class=None, donc une liste nue, jamais {count, results}.
+    if (/^\/crm\/assignable-users\/?$/.test(p)) {
+      return [200, [{ id: 11, username: 'hamza.idrissi', first_name: 'Hamza', last_name: 'Idrissi' }, { id: 12, username: 'karim.benali', first_name: 'Karim', last_name: 'Benali' }]];
+    }
+    if (/^\/installations\/interventions\/calendrier\/?$/.test(p)) return [200, []];
+    if (/^\/installations\/chantiers\/\d+\/historique\/?$/.test(p)) return [200, []];
     if (/assignable|users|techniciens/.test(p)) return [200, [{ id: 11, nom: 'Hamza Idrissi', username: 'hamza.idrissi', full_name: 'Hamza Idrissi' }]];
     if (/\/notifications\/.*(count|non-lues|unread)/.test(p)) return [200, { count: 0, unread: 0, non_lues: 0 }];
     vides.add(`GET ${p}`);

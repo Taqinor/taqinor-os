@@ -45,6 +45,9 @@ import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
+// Après la planification : le message au client, prêt, jamais envoyé seul.
+import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
+import { waHref } from '../../lib/contactLinks'
 
 function todayISO() {
   return todayLocalIso()
@@ -945,24 +948,42 @@ const CHAMPS_REFUS = { date_prevue: 'Date de pose', date_pose_prevue: 'Date de p
 
 // Planifier = la route EXISTANTE planifier-pose (garde d'acompte serveur). Le refus
 // est dit tel que le serveur l'écrit ; le passe-outre du Directeur reste celui de
-// l'intercepteur commun (api/axios.js), jamais réécrit ici.
+// l'intercepteur commun (api/axios.js), jamais réécrit ici. Même dialogue pour
+// « Régler le conflit », « Planifier », et les gestes « Replanifier et prévenir » /
+// « Fixer la date » d'Aujourd'hui et de Matériel.
+// Téléphone = lecture seule, comme le calendrier d'aujourd'hui.
+function usePeutPlanifier() {
+  const isMobile = useIsMobile()
+  const gerer = useDroitMetier('installation_gerer')
+  const intervenir = useDroitMetier('intervention_gerer')
+  const responsable = useIsAdminOrResponsable()
+  return !isMobile && gerer && intervenir && responsable
+}
+
+// Le client n'est PAS prévenu par le serveur : après l'enregistrement, le message
+// prêt (date seule, rien d'inventé) s'ouvre dans WhatsApp d'un geste, jamais seul.
+const messagePose = (date) => `Bonjour, la pose de votre installation solaire est planifiée le ${dateLongue(date)}. N’hésitez pas à nous répondre ici pour toute question.`
+
 function DialoguePlanifier({ cible, onFerme, onFait }) {
   const [date, setDate] = useState(cible.date || '')
   const [tech, setTech] = useState('')
-  const [comptes, setComptes] = useState([])
+  const [comptes, setComptes] = useState(null)
   const [refus, setRefus] = useState(null)
   const [envoi, setEnvoi] = useState(false)
+  const [apercu, setApercu] = useState(null)
   const peutLister = useCanListAssignableUsers()
+  const propose = cible.technicien_nom?.trim() || null
   useEffect(() => {
     if (!peutLister) return
     crmApi.getAssignableUsers({ permission: 'intervention_gerer' }).then(({ data }) => {
-      const liste = (Array.isArray(data) ? data : []).filter((u) => u.first_name)
+      const liste = (Array.isArray(data) ? data : (data?.results ?? [])).filter((u) => u.first_name)
       setComptes(liste)
-      const nom = cible.technicien_nom?.trim().toLowerCase()
+      const nom = propose?.toLowerCase()
       const trouves = liste.filter((u) => nom && u.first_name.trim().toLowerCase() === nom)
       if (trouves.length === 1) setTech(String(trouves[0].id))
     }).catch(() => setComptes([]))
-  }, [cible, peutLister])
+  }, [propose, peutLister])
+  const retenu = (comptes ?? []).find((u) => String(u.id) === tech)
   const envoyer = async (e) => {
     e.preventDefault()
     if (!date) { setRefus({ champ: 'Date de pose', texte: 'choisissez le jour de la pose.' }); return }
@@ -972,11 +993,26 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
       await installationsApi.planifierPose(cible.installation_id,
         { date_pose_prevue: date, ...(tech ? { technicien: Number(tech) } : {}) })
       toast.success(`Pose planifiée le ${dateLongue(date)}.`)
-      onFait()
+      // Numéro du contact du chantier, lu sur la fiche ; absent = WhatsApp sans destinataire.
+      const tel = await installationsApi.getInstallation(cible.installation_id)
+        .then((r) => r?.data?.contact_site_telephone ?? null).catch(() => null)
+      const message = messagePose(date)
+      setApercu({ reference: cible.reference, message, url: null, tel: Boolean(waHref(tel, message)), wa_url: waHref(tel, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}` })
     } catch (err) {
       const d = err?.response?.data
       setRefus({ champ: CHAMPS_REFUS[d?.field], texte: typeof d?.detail === 'string' ? d.detail : 'la planification n’a pas abouti, réessayez.' })
     } finally { setEnvoi(false) }
+  }
+  if (apercu) {
+    return (
+      <ApercuWhatsAppDialog apercu={apercu} titre={`Prévenir ${cible.client}`}
+        description={apercu.tel
+          ? 'La pose est enregistrée. Le client n’est pas prévenu automatiquement : relisez le message, rien ne part avant que vous l’envoyiez dans WhatsApp.'
+          : 'La pose est enregistrée. Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client.'}
+        libelleAnnuler="Ne pas prévenir"
+        onFermer={onFait}
+        onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); onFait() }} />
+    )
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFerme() }}>
@@ -993,9 +1029,17 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           <label className="pl-dialogue__champ">Technicien
             <select value={tech} onChange={(e) => setTech(e.target.value)}>
               <option value="">Garder le technicien actuel</option>
-              {comptes.map((u) => <option key={u.id} value={u.id}>{u.first_name}</option>)}
+              {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{u.first_name}</option>)}
             </select>
           </label>
+          {propose && (
+            <p className="pl-dialogue__note">
+              {retenu && retenu.first_name.trim().toLowerCase() === propose.toLowerCase()
+                ? `Technicien proposé : ${propose}, présélectionné — technicien à confirmer.`
+                : `Technicien proposé : ${propose} — technicien à confirmer : choisissez-le dans la liste.`}
+            </p>
+          )}
+          <p className="pl-dialogue__note">Le client n’est pas prévenu automatiquement : après l’enregistrement, un message WhatsApp prêt vous est proposé.</p>
           {refus && (
             <p role="alert" className="pl-refus">
               {refus.champ ? `${refus.champ} : ` : ''}{refus.texte}{' '}
@@ -1012,11 +1056,31 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   )
 }
 
-function CartePlanning({ c }) {
+// Le geste « planifier ce chantier » pour les autres vues (Aujourd'hui, Matériel) :
+// le bouton ouvre CE dialogue ; sans les droits (ou au téléphone), il devient le
+// lien « Ouvrir le planning », qui dit ce qu'il fait.
+export function GestePlanifier({ cible, libelle, className, onFait }) {
+  const peut = usePeutPlanifier()
+  const [ouvert, setOuvert] = useState(false)
+  if (!peut) return <Link to="/planification" className={className}>Ouvrir le planning</Link>
   return (
-    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined}>
+    <>
+      <button type="button" className={className} onClick={() => setOuvert(true)}>{libelle}</button>
+      {ouvert && <DialoguePlanifier cible={cible} onFerme={() => setOuvert(false)} onFait={() => { setOuvert(false); onFait?.() }} />}
+    </>
+  )
+}
+
+function CartePlanning({ c }) {
+  const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
+  const detail = morceaux.join(' · ')
+  return (
+    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined}
+      title={[c.client, detail].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{c.client}</span>
-      <span className="pl-carte__detail">{[c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean).join(' · ')}</span>
+      <span className="pl-carte__detail">
+        {morceaux.map((m, i) => <span key={m} className="pl-carte__morceau">{i ? ` · ${m}` : m}</span>)}
+      </span>
       {c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
     </Link>
   )
@@ -1038,11 +1102,7 @@ export function PlanningSemaine() {
   const [erreur, setErreur] = useState(null)
   const [cible, setCible] = useState(null)
   const isMobile = useIsMobile()
-  const gerer = useDroitMetier('installation_gerer')
-  const intervenir = useDroitMetier('intervention_gerer')
-  const responsable = useIsAdminOrResponsable()
-  // Téléphone = lecture seule, comme le calendrier d'aujourd'hui.
-  const peutPlanifier = !isMobile && gerer && intervenir && responsable
+  const peutPlanifier = usePeutPlanifier()
   useEffect(() => {
     let vivant = true
     installationsApi.getPlanningSemaine(debut)
