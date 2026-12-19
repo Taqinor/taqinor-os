@@ -255,6 +255,7 @@ pans_du_document = _geometrie.pans_du_document
 face_saisie_du_devis = _geometrie.face_saisie_du_devis
 lecture_de_face = _geometrie.lecture_de_face
 pans_vendus = _geometrie.pans_vendus  # Critique D1 : sans les pans existants
+refus_tout_deja_en_place = _geometrie.refus_tout_deja_en_place  # ACAL2112
 DRAPEAU_MOTEUR_CALEPINAGE = _geometrie.DRAPEAU_MOTEUR_CALEPINAGE
 TOLERANCE_ARBITRAGE_MODULES = _geometrie.TOLERANCE_ARBITRAGE_MODULES
 TOLERANCE_ARBITRAGE_PCT = _geometrie.TOLERANCE_ARBITRAGE_PCT

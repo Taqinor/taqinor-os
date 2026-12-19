@@ -10,7 +10,6 @@
 # REGLE ABSOLUE : CETTE LISTE NE PEUT QUE RETRECIR. Une tache cochee ou retiree en
 # sort (`python scripts/check_taches_cablage.py --write-baseline`) ; aucun ajout
 # n'est possible : une tache nouvelle est v3 par construction.
-ACAL275
 ACAL351
 ADEV46
 ADEV66

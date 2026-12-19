@@ -1260,3 +1260,63 @@ test('ACAL2131 (R45-3) : tablette 820, le titre du bandeau se lit entier (passe 
   assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
   assert.equal(titre['overflow-wrap'], 'anywhere')
 })
+
+// ACAL2114 (rejeu 12, 390 × 664) — la pastille d'état, posée en absolu par des règles propres à chaque étape, recouvrait
+// « Ensoleillement de chaque panneau » (Panneaux), la carte d'actions du raccordement (Électrique) et, carte raccourcie par un
+// bandeau, le titre et le bouton du tiroir. Règle unique : au téléphone la pastille prend une bande réservée en tête de la
+// scène (dans le flux), le calque des pièces part du bas de cette bande. Valeurs lues dans les VRAIES feuilles 56 et 58 :
+// le placement de la bande l'emporte (`!important`) sur chaque règle de l'étape, aucune autre n'est `!important`, et la bande
+// (deux lignes de texte) finit là où commencent les pièces. Mutant : retirer la règle ACAL2114 ⇒ rouge aux trois étapes.
+const PLACEMENT = ['position', 'inset', 'top', 'bottom', 'left', 'right', 'height', 'max-width', 'margin']
+const bandePastille = (etape) => {
+  const tel = ['calepinage/56-coque-responsive.css', 'calepinage/58-telephone.css']
+    .flatMap((f) => reglesDesBlocs(feuille(f), '@media (max-width: 639px)'))
+  const visePastille = (s) => /\.cal-coque-statut(:has\([^()]*\))?$/.test(s.trim())
+    && !/data-expert='1'|data-presentation='1'\]\)?\s*\./.test(s) && [etape, undefined].includes(/data-etape='(\w+)'/.exec(s)?.[1])
+  const pastille = tel.filter((r) => r.sel.split(',').some(visePastille)).map((r) => ({ sel: r.sel, d: declarations(r.corps) }))
+  const bande = pastille.find((r) => r.sel.endsWith('#rp9-studio-scene > .cal-coque-statut'))
+  assert.ok(bande, `étape ${etape} : aucune bande réservée à la pastille`)
+  const autres = pastille.filter((r) => r !== bande)
+  assert.ok(autres.some((r) => PLACEMENT.some((p) => r.d[p] !== undefined)), `étape ${etape} : aucune règle de placement de l'étape lue`)
+  for (const p of ['position', 'inset', 'height', 'max-width', 'margin']) {
+    assert.ok((bande.d[p] ?? '').endsWith('!important'), `étape ${etape} : ${p} de la bande ne l'emporte pas`)
+  }
+  for (const r of autres) for (const p of PLACEMENT) {
+    assert.ok(!/!important/.test(r.d[p] ?? ''), `étape ${etape} : ${r.sel} { ${p}: ${r.d[p]} } passerait devant la bande`)
+  }
+  assert.equal(bande.d.position, 'relative !important', 'dans le flux de la scène : la carte commence sous elle')
+  assert.equal(bande.d.inset, 'auto !important', 'aucun décalage d’étape ne la sort de sa bande')
+  assert.equal(bande.d.height, 'var(--cal-statut-bande) !important')
+  const hauteur = Object.assign({}, ...tel.filter((r) => r.sel.includes('#rp9-studio-scene:has(')).map((r) => declarations(r.corps)))['--cal-statut-bande']
+  const texte = tel.find((r) => r.sel.endsWith('#rp9-studio-scene > .cal-coque-statut #rp9-status'))
+  const t = declarations(texte.corps)
+  const [hautTexte, basTexte] = t.padding.split(/\s+/).map((v) => Number.parseFloat(v))
+  assert.equal(t['-webkit-line-clamp'], '2', 'deux lignes au plus')
+  assert.ok(2 * Number.parseFloat(t['line-height']) + 2 * hautTexte + 1 <= Number.parseFloat(hauteur), `deux lignes dans ${hauteur} (${basTexte})`)
+  const calque = tel.filter((r) => r.sel.endsWith('#rp9-studio-scene > .cal-coque-sur-carte')).map((r) => declarations(r.corps))
+  assert.ok(calque.some((d) => d.top === 'var(--cal-statut-bande)'), 'les pièces de la carte partent du bas de la bande')
+}
+test('ACAL2114 — téléphone, étape Toit : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('toit'))
+test('ACAL2114 — téléphone, étape Panneaux : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('panneaux'))
+test('ACAL2114 — téléphone, étape Électrique : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('electrique'))
+
+// ACAL2118 (rejeu 12, 390 × 664) — la poignée du tiroir (44 px au toucher par la règle `button { min-height: 44px }` de
+// l'ERP) recouvrait « Voir les résultats » de 256 px². Valeurs lues dans les VRAIES feuilles : la poignée, sa cible et la
+// rangée suivante, pour le tiroir replié du mode guidé (rangée la plus serrée) et le tiroir ouvert.
+// Mutant : retirer le bloc ACAL2118 ⇒ hauteur 44 / marge -4 ⇒ rouge.
+test('ACAL2118 — téléphone : la poignée du tiroir et sa cible de 44 px ne descendent pas sur « Voir les résultats »', () => {
+  const tel = reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const de = (fin) => Object.assign({}, ...tel.filter((r) => r.sel.trim().endsWith(fin)).map((r) => declarations(r.corps)))
+  const poignee = de("[data-tiroir='1'] .cal-tiroir-poignee")
+  const cible = de("[data-tiroir='1'] .cal-tiroir-poignee::after")
+  assert.equal(poignee['min-height'], '0', 'la règle tactile de l’ERP ne grandit plus la poignée')
+  const haut = Number.parseFloat(poignee.height)
+  const marge = Number.parseFloat(poignee['margin-bottom'])
+  const [dessus, , dessous] = cible.inset.split(/\s+/).map((v) => -Number.parseFloat(v))
+  assert.equal(dessus + haut + dessous, 44, 'la cible tactile reste de 44 px')
+  for (const fin of ["[data-tiroir='1'][data-deplie='0']:not([hidden])", "[data-tiroir='1']:not([hidden])"]) {
+    const gap = Number.parseFloat(de(fin)['row-gap'])
+    assert.ok(Number.isFinite(gap), `row-gap lu pour ${fin}`)
+    assert.ok(dessous <= marge + gap, `${fin} : la cible descend de ${dessous} px, la rangée suivante commence ${marge + gap} px sous la poignée`)
+  }
+})

@@ -228,6 +228,10 @@ def _refus_structures(n, mod, inv, temperatures):
             for v in resultat.verdicts if v.statut == STATUT_BLOQUANT]
 
 
+#: R47-3 (D-ACAL-278) — la valeur de ``de_la_pose`` d'une pose dont les chaînes ne sont pas conçues.
+CHAINES_NON_CONCUES = 'chaines_non_concues'
+
+
 def _annonce_de_l_hypothese(n, verdicts, temperatures, de_la_pose=False):
     """Rejeu R59 — ce que le verdict SUPPOSE, dit avant sa première raison.
 
@@ -236,13 +240,16 @@ def _annonce_de_l_hypothese(n, verdicts, temperatures, de_la_pose=False):
     le dit, avec les chiffres réellement jugés (compte, chaînes, longueur,
     froid, chaleur), pour qu'aucun refus ne passe pour celui d'un toit.
     ``de_la_pose`` (ACAL2095) : le compte EST celui de la pose du calepinage, seules
-    les chaînes sont recalculées pour cet onduleur — la phrase le dit."""
+    les chaînes sont recalculées pour cet onduleur — la phrase le dit ; ``CHAINES_NON_CONCUES``
+    (R47-3) : la pose n'a pas de chaîne, la phrase dit son compte et rien d'un câblage calculé."""
     from core.electrique.types import fr
 
     def compte(nombre, singulier, pluriel):
         return '%d %s' % (nombre, pluriel if nombre > 1 else singulier)
 
     parties = [compte(n, 'panneau', 'panneaux')]
+    if de_la_pose == CHAINES_NON_CONCUES:
+        return '%s de la pose, chaînes non conçues' % parties[0]
     longueur, nb_chaines = verdicts.get('longueur_chaine'), verdicts.get('nb_chaines')
     if longueur and nb_chaines:
         parties[0] += ' en %s de %s' % (compte(nb_chaines, 'chaîne', 'chaînes'),
@@ -348,7 +355,7 @@ def froid_du_lead(lead, devis=None):
         'lon': getattr(lead, 'gps_lng', None)}))
 
 
-def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None):
+def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None, chaines_concues=True):
     """PVCOMPAT — ce panneau et cet onduleur vont-ils ensemble ?
 
     On balaie les champs PV dont le ratio DC/AC reste plausible pour l'onduleur
@@ -367,9 +374,9 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None):
     dit ; ``None`` (catalogue sans site) ⇒ −5 °C, verdict inchangé.
     ``nb_panneaux`` (ACAL2095) : le compte RÉEL d'une pose complète — seul ce
     compte est jugé (aucun balayage), et le refus dit que ce sont les panneaux
-    de la pose câblés pour cet onduleur.
+    de la pose câblés pour cet onduleur (``chaines_concues`` faux : pose sans chaîne, et c'est dit).
     """
-    de_la_pose = bool(nb_panneaux)
+    de_la_pose = bool(nb_panneaux) and (True if chaines_concues else CHAINES_NON_CONCUES)
     manquantes_module = module_specs_manquantes(panneau)
     if manquantes_module:
         return _inconnu(manquantes_module,
@@ -444,6 +451,46 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None):
     # aberrantes) — on ne prétend pas savoir.
     return _inconnu(['puissance crête (Wc)', 'puissance AC (kW)'],
                     'aucune configuration plausible à évaluer')
+
+
+def verdict_du_couple(panneau, onduleur, froid=None, pose_cablee=None):
+    """R47-3 / R48-1 (D-ACAL-278) — LE contrôle d'un couple pour un devis : un seul compte de panneaux.
+
+    ``pose_cablee`` (``calepinage…cablage_de_la_pose``) : la pose dont vient le devis. Son propre couple
+    est jugé par SES chaînes, jamais recomposé ; un autre panneau ou un autre onduleur l'est sur le compte
+    de la pose (chaînes recalculées pour lui, ou « chaînes non conçues »). Au-delà de ce qu'UN onduleur
+    porte, la pose se répartit : un seul appareil ne la juge pas, seul un couple impossible en soi est
+    refusé. ``None`` (aucune pose : catalogue, devis à la facture) ⇒ :func:`verdict_panneau_onduleur`."""
+    pose = pose_cablee or {}
+    nb, nb_chaines = pose.get('nb_panneaux'), pose.get('nb_chaines')
+    if not nb:
+        return verdict_panneau_onduleur(panneau, onduleur, froid=froid)
+    if pose.get('jugee') and [str(pose.get('module')), str(pose.get('onduleur'))] == [
+            str(getattr(panneau, 'pk', None)), str(getattr(onduleur, 'pk', None))]:
+        refus, longueur = list(pose.get('refus') or ()), pose.get('longueur_chaine')
+        raisons = refus or list(pose.get('reserves') or ())
+        if raisons:
+            cablage = '%d panneau%s' % (nb, 'x' if nb > 1 else '')
+            if nb_chaines:
+                cablage += ' en %d chaîne%s' % (nb_chaines, 's' if nb_chaines > 1 else '')
+                cablage += ' de %d panneau%s' % (longueur, 'x' if longueur > 1 else '') if longueur else ''
+            libres = nb - (pose.get('raccordes') or nb)
+            cablage += ', %d non raccordé%s' % (libres, 's' if libres > 1 else '') if libres > 0 else ''
+            raisons[0] = 'pose relue (%s) — %s' % (cablage, raisons[0])
+        statut = STATUT_INCOMPATIBLE if refus else STATUT_RESERVE if raisons else STATUT_COMPATIBLE
+        return _verdict(statut, raisons, nb_panneaux=nb, nb_chaines=nb_chaines, longueur_chaine=longueur, detail='')
+    verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid, nb_panneaux=nb,
+                                       chaines_concues=bool(nb_chaines))
+    if verdict['statut'] not in (STATUT_RESERVE, STATUT_INCOMPATIBLE) or nb <= max(_comptes_plausibles(
+            float(specs_module_pour_produit(panneau)['puissance_w']),
+            float(fenetre_onduleur_pour_produit(onduleur)['ac_kw']))):
+        return verdict
+    seul = verdict_panneau_onduleur(panneau, onduleur, froid=froid)['statut']
+    if seul == STATUT_INCOMPATIBLE:
+        return verdict
+    return _verdict(seul, [] if seul == STATUT_COMPATIBLE else [
+        "les %d panneaux de la pose se répartissent sur plusieurs onduleurs : vérifiez les chaînes à l'étape "
+        'Électrique du calepinage' % nb], nb_panneaux=nb, nb_chaines=None, longueur_chaine=None, detail='')
 
 
 # ═══════════════════════════════════════════════════════════════════════════

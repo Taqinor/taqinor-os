@@ -1127,3 +1127,45 @@
 @media (max-width: 639px) {
   .cal-coque .cal-barre-projet .cal-devis-a-jour-borne { order: 5; margin-left: auto; }
 }
+
+/* ACAL2114 (rejeu 12, 390 × 664) — posée EN ABSOLU sur la carte (88 ou 96 px du haut, ou au-dessus de la barre d'outils),
+   la pastille d'état tombait sur ce que la carte porte à cette hauteur : « Ensoleillement de chaque panneau » (Panneaux,
+   1980), la carte d'actions et « Raccorder automatiquement » (Électrique, 1980) ; et quand un bandeau (alerte de cinq lignes,
+   brouillon d'un autre poste) raccourcit la carte, sur le titre et le bouton du tiroir (2197). 2004 était propre parce que
+   la carte y restait assez haute. Règle UNIQUE du téléphone, à toutes les étapes : la pastille prend une bande réservée en
+   tête de la scène, DANS LE FLUX (deux lignes au plus, texte entier en infobulle : BandeauxCoque.jsx::StatutCarte) ; la
+   carte commence sous elle et le calque des pièces part du bas de la bande. La hauteur de la bande est portée par
+   `--cal-statut-bande` (0 quand la pastille est cachée). `!important` : les placements par étape plus haut (R42-16, R44-2,
+   R43-5, R45-2, ACAL1982, sélecteurs jusqu'à deux identifiants) restent écrits mais n'ont plus d'effet au téléphone.
+   Le bandeau d'alertes replié tient en deux lignes à toutes les étapes (R45-2 ne le faisait qu'à l'Électrique). */
+@media (max-width: 639px) {
+  .cal-coque #rp9-studio-scene { --cal-statut-bande: 0px; }
+  .cal-coque #rp9-studio-scene:has(> .cal-coque-statut[data-masque='0'] #rp9-status:not(:empty):not([data-contredit='1'])) {
+    --cal-statut-bande: 44px;
+  }
+  .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut {
+    position: relative !important; inset: auto !important; height: var(--cal-statut-bande) !important;
+    max-width: none !important; margin: 0 !important; border-radius: 0 !important;
+    order: -1; flex: none; align-self: stretch; box-sizing: border-box; flex-wrap: nowrap; overflow: hidden;
+    border-width: 0 0 1px; white-space: normal;
+  }
+  .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut #rp9-status {
+    flex: 1 1 auto; min-width: 0; padding: 5px 12px; font-size: 0.75rem; line-height: 16px;
+    white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+  .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut #rp9-jeu-reglages { display: none; }
+  .cal-coque #rp9-studio-scene > .cal-coque-sur-carte { top: var(--cal-statut-bande); }
+  .cal-coque[data-avance='0'][data-sans-toit='1'] #rp9-studio-scene #rp9-search { top: calc(var(--cal-statut-bande) + 12px); }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 20px;
+  }
+}
+
+/* ACAL2118 (rejeu 12, 390 × 664) — au toucher, la règle de l'ERP (deploy/01-base.css : `button { min-height: 44px }`) portait
+   la poignée du tiroir à 44 px, et sa marge négative la faisait descendre sur « Voir les résultats » (256 px²). La poignée
+   garde ses 20 px dessinés ; sa cible de 44 px (::after) monte au-dessus d'elle au lieu de descendre sur la rangée suivante. */
+@media (max-width: 639px) {
+  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee { min-height: 0; height: 20px; margin-bottom: 0; }
+  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee::after { inset: -24px 0 0; }
+}

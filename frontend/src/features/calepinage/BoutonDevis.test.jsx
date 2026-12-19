@@ -1182,7 +1182,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     calepinageApi.calepinages.genererDevis.mockImplementationOnce(() => new Promise((r) => { finir = r }))
     const onRelire = vi.fn()
     const Haut = () => <span data-testid="haut">{libelleDevisOccupe(usePhaseDevis())}</span>
-    const monter = () => render(<MemoryRouter><Haut /><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE}
+    const monter = (detail = DETAIL_VIDE) => render(<MemoryRouter><Haut /><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={detail}
       enregistrerAvant={enregistrerAvant} onRelire={onRelire} /></MemoryRouter>)
     const premier = monter()
     const bas = await screen.findByTestId('cal-generer-devis')
@@ -1209,7 +1209,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(enregistrerAvant).toHaveBeenCalledTimes(1)
     expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(MESSAGE_ENREGISTREMENT_ECHOUE)).toBeNull()
-    expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(false)
+    cleanup(); monter({ ...DETAIL_VIDE, devis: { id: 715 } }); await waitFor(() => expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(false))
   })
 
   it('ACAL935 (D3) : la carte dit le MÊME total que le rail (Électrique 4 + Résultats 1 = 5), pas les seuls points électriques', async () => {

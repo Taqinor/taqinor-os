@@ -483,27 +483,16 @@ def _aucun_onduleur_assez_puissant(role, repli):
             'la pose.' % (famille, phase, _fmt(repli['seuil']), _fmt(repli['kwc']), _fmt(repli['kw'])))
 
 
-def ecarter_couple_suppose(messages, composition):
-    """R47-3 (rejeu 12, D-ACAL-278) — ``messages`` sans les avertissements de couple que la
-    composition a jugés sur un câblage SUPPOSÉ (``.avertissements_couple_suppose``) : une pose
-    complète juge le couple sur SES chaînes et son compte, le devis ne dit qu'un nombre de panneaux."""
-    suppose = set(getattr(composition, 'avertissements_couple_suppose', ()) or ())
-    return [message for message in messages if message not in suppose]
-
-
 def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
-                      alertes, juge_de_la_pose=None):
+                      alertes, pose_cablee=None):
     """La composition À BLANC (sans écriture) de l'imposition : le couple
     panneau/onduleur et la fenêtre de la batterie sont jugés sur les produits
     RÉELLEMENT composés — jamais un remplacement silencieux. ADEV156 : le
     couple est jugé au froid du site du lead (D-ACAL-80), comme le devis.
-    ACAL2095 — ``juge_de_la_pose(panneau_id, onduleur_id)`` (pose complète du
-    calepinage) rend les refus bloquants des chaînes RÉELLES de la pose : il
-    remplace alors le câblage supposé ; ``None`` (autre onduleur que celui de la
-    pose) ⇒ le couple composé est jugé sur le compte RÉEL de la pose."""
+    ACAL2095 / D-ACAL-278 — ``pose_cablee`` (la pose du calepinage) juge le couple,
+    ici comme dans la composition : ``compatibilites.verdict_du_couple``."""
     from apps.ventes.compatibilites import (
-        STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_panneau_onduleur, froid_du_lead,
-        verdict_panneau_onduleur)
+        STATUT_INCOMPATIBLE, avertissement_panneau_onduleur, froid_du_lead, verdict_du_couple)
     from apps.ventes.domain.catalogue import (
         _batterie_compatible, _plage_batterie_de_l_onduleur)
     from apps.ventes.domain.etape_composer import (
@@ -519,7 +508,7 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
         modeles=[{'produit_id': imposition.panneau_id,
                   'watt': imposition.panel_watt, 'count': nb}],
         onduleur_impose=imposition.onduleur_impose,
-        batterie_imposee=imposition.batterie_imposee, froid=froid))
+        batterie_imposee=imposition.batterie_imposee, froid=froid, pose_cablee=pose_cablee))
     roles = list(getattr(lignes, 'roles', ()) or ())
     par_role = {}
     for index, ligne in enumerate(lignes):
@@ -532,17 +521,7 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
     onduleur = par_role.get(role_onduleur)
     batterie = par_role.get('batterie')
     if panneau is not None and onduleur is not None:
-        refus = juge_de_la_pose(panneau.pk, onduleur.pk) if juge_de_la_pose else None
-        if refus is not None:
-            verdict = {'statut': STATUT_INCOMPATIBLE if refus else '', 'raisons': refus}
-        else:
-            # Pose complète sous un AUTRE onduleur que celui composé : ses chaînes ne valent pas
-            # pour lui, mais son compte de panneaux est réel — jamais un compte supposé.
-            verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid,
-                                               **({'nb_panneaux': nb} if juge_de_la_pose else {}))
-            if juge_de_la_pose and verdict['statut'] == STATUT_RESERVE:
-                # R47-3 — la réserve dite au compte RÉEL de la pose, à la place du câblage supposé.
-                _alerter(alertes, 'composition', avertissement_panneau_onduleur(panneau, onduleur, verdict))
+        verdict = verdict_du_couple(panneau, onduleur, froid=froid, pose_cablee=pose_cablee)
         repli = (getattr(lignes, 'onduleurs_sous_seuil', None) or {}).get(role_onduleur)
         if verdict['statut'] == STATUT_INCOMPATIBLE and repli:
             raise AutoDevisError(_aucun_onduleur_assez_puissant(role_onduleur, repli),
@@ -560,8 +539,7 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
             'choisissez une batterie compatible.' % (batterie.nom, onduleur.nom),
             field='batterie_kwh')
     _refuser_marques_manquantes(lignes, imposition)
-    for message in (ecarter_couple_suppose(getattr(lignes, 'avertissements_composition', ()) or (), lignes)
-                    if juge_de_la_pose else getattr(lignes, 'avertissements_composition', ()) or ()):
+    for message in getattr(lignes, 'avertissements_composition', ()) or ():
         _alerter(alertes, 'composition', str(message))
     if onduleur is not None:
         from apps.ventes.domain.catalogue import _parse_kw
@@ -578,7 +556,7 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
 
 def preparer_imposition(*, company, lead, imposes, scenario=None,
                         target_kwc=None, user=None, hors_reseau=False,
-                        juge_de_la_pose=None):
+                        pose_cablee=None):
     """Résout et contrôle une composition imposée SANS rien écrire : rend
     ``(Imposition, alertes, phase du lead, hors réseau)``. Partagée par la
     création (:func:`build_devis_auto_impose`) et le dry-run
@@ -670,7 +648,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
         })
     _controle_a_blanc(company, lead=lead, imposition=imposition,
                       hors_reseau=hors_reseau, phase_lead=phase_lead,
-                      alertes=alertes, juge_de_la_pose=juge_de_la_pose)
+                      alertes=alertes, pose_cablee=pose_cablee)
     return imposition, alertes, phase_lead, hors_reseau
 
 

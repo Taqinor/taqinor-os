@@ -70,6 +70,7 @@ function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false) {
   for (const el of racine.querySelectorAll(PIECES_SUR_CARTE)) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
     if (!r || !(r.width > 0 && r.height > 0)) continue
+    if (r.bottom <= carte.top || r.top >= carte.bottom) continue // ACAL2114 — hors de la carte (bande de la pastille au téléphone) : ne la couvre pas
     const enBas = pastilleSurBarre && el.classList.contains('cal-coque-statut')
     if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
     else marges.bas = Math.max(marges.bas, pixels(carte.bottom - r.top + ECART_PIECE_PX))
