@@ -1,6 +1,7 @@
 // ACAL2121 — où tombent, À L'ÉCRAN, les cotes « L × l m » des obstacles (contrat partagé avec la spec e2e du téléphone :
 // `window.__rp9EtiquettesEcran()` → [{ texte, x, y, largeur, hauteur }] en px CSS du viewport, comme getBoundingClientRect).
 import { metresParPixel, ancreCoteObstacle } from './snap';
+import * as THREE from 'three';
 import type { LngLat } from '../../lib/roof';
 
 /** Écart minimal (px) entre deux libellés de la carte (cote d'obstacle, texte de bande interdite) : décidé ICI, une fois. */
@@ -84,4 +85,45 @@ export function etiquettesObstaclesEcran(e: EntreeEtiquettes): BoiteEcran[] {
     sortie.push({ ...b, x: b.x + left, y: b.y + top });
   }
   return sortie;
+}
+
+/** Ce que la scène fournit au crochet `window.__rp9EtiquettesEcran` (relu à chaque appel). */
+export interface SourceCroche {
+  map: { getCanvas(): HTMLCanvasElement; getPitch(): number; getZoom(): number; project(p: [number, number]): { x: number; y: number } };
+  boites: ReadonlyMap<string | number, THREE.Object3D>;
+  obstacles: EntreeEtiquettes['obstacles'];
+  toit: readonly LngLat[];
+  m: ArrayLike<number> | null;
+  dims: EntreeEtiquettes['dims'];
+}
+type FenetreCroche = { __rp9EtiquettesEcran?: () => BoiteEcran[] };
+
+export function installerCroche(source: () => SourceCroche): void {
+  (window as unknown as FenetreCroche).__rp9EtiquettesEcran = () => {
+    const s = source();
+    const mesure = document.createElement('canvas').getContext('2d');
+    if (mesure) mesure.font = `bold ${TAILLE_TEXTE_PX}px sans-serif`;
+    const sprites = new Map<string | number, SpriteEcran>();
+    for (const [id, mesh] of s.boites) {
+      const sp = mesh.children.find((c) => (c as THREE.Sprite).isSprite && c.visible) as THREE.Sprite | undefined;
+      const o = s.obstacles.find((x) => x.id === id);
+      if (!sp || !o) continue;
+      mesh.updateWorldMatrix(true, false);
+      const p = sp.getWorldPosition(new THREE.Vector3());
+      sprites.set(id, { texte: s.dims(o), x: p.x, y: p.y, z: p.z, largeurM: sp.scale.x, hauteurM: sp.scale.y });
+    }
+    return etiquettesObstaclesEcran({ obstacles: s.obstacles, sprites, penteDeg: s.map.getPitch(), m: s.m, zoom: s.map.getZoom(), toit: s.toit,
+      cadre: s.map.getCanvas().getBoundingClientRect(), projeter: (p) => s.map.project(p as [number, number]),
+      largeurTexte: (t) => mesure?.measureText(t).width ?? t.length * 8, dims: s.dims });
+  };
+}
+export function retirerCroche(): void { delete (window as unknown as FenetreCroche).__rp9EtiquettesEcran; }
+
+/** ACAL2121 — l'ordre des couches de texte de la carte, du plus bas au plus haut : le texte de la bande, puis la cote de
+ *  l'obstacle. Ces deux couches montent AU-DESSUS de la couche 3D (ajoutée après elles, elle masquait la cote en vue Plan). */
+export const COUCHES_TEXTE_AU_DESSUS = ['rp9-zones-label', 'rp9-obs-label'] as const;
+/** Réglage de collision commun aux deux textes : l'écart minimal vient de `ECART_ETIQUETTES_PX`, seul. */
+export const REGLAGE_ECART_TEXTE = { 'text-padding': ECART_ETIQUETTES_PX } as const;
+export function remonterEtiquettes(map: { getLayer(id: string): unknown; moveLayer(id: string): void }): void {
+  for (const id of COUCHES_TEXTE_AU_DESSUS) if (map.getLayer(id)) map.moveLayer(id);
 }

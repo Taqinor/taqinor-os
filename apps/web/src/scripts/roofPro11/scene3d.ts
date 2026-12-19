@@ -18,8 +18,7 @@
  * appelées d'ici ; l'état partagé (obstacles/zones/disposition) passe par `ctx`.
  */
 import * as maplibregl from 'maplibre-gl';
-import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
-import { etiquettesObstaclesEcran, type SpriteEcran } from './etiquettesEcran'; // ACAL2121
+import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { installerCroche, retirerCroche } from './etiquettesEcran'; // ACAL1185, ACAL2121
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
@@ -1552,17 +1551,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   // sur le contexte frais + re-rend). `glLost` met `render` en no-op tant que le contexte
   // est perdu (rien à dessiner sans GPU).
   let glLost = false;
-  let glCanvas: HTMLCanvasElement | null = null;
-  let matriceEcran: ArrayLike<number> | null = null; // dernière matrice ENU → clip (cotes d'obstacle à l'écran, ACAL2121)
-  const etiquettesEcran = () => { // contrat de la spec e2e du téléphone : `window.__rp9EtiquettesEcran`
-    const cv = map.getCanvas(); const r = cv.getBoundingClientRect(); const mesure = document.createElement('canvas').getContext('2d');
-    if (mesure) mesure.font = 'bold 13px sans-serif';
-    const sprites = new Map<string | number, SpriteEcran>();
-    for (const [id, mesh] of ctx.obstacleMeshes) { const sp = mesh.children.find((c) => (c as THREE.Sprite).isSprite && c.visible) as THREE.Sprite | undefined; mesh.updateWorldMatrix(true, false);
-      if (sp) { const p = sp.getWorldPosition(new THREE.Vector3()); sprites.set(id, { texte: dimsLabel(ctx.obstacles.find((o) => o.id === id) as Obstacle), x: p.x, y: p.y, z: p.z, largeurM: sp.scale.x, hauteurM: sp.scale.y }); } }
-    return etiquettesObstaclesEcran({ obstacles: ctx.obstacles, sprites, penteDeg: map.getPitch(), m: matriceEcran, zoom: map.getZoom(), toit: ctx.vertices, cadre: r,
-      projeter: (p) => map.project(p as [number, number]), largeurTexte: (t) => mesure?.measureText(t).width ?? t.length * 8, dims: dimsLabel });
-  };
+  let glCanvas: HTMLCanvasElement | null = null; let matriceEcran: ArrayLike<number> | null = null; // ACAL2121 — dernière matrice ENU → clip (cotes d'obstacle à l'écran)
 
   /** (Re)construit le WebGLRenderer Three.js sur le contexte GL fourni + (re)configure
    *  ses options de rendu. Extrait de onAdd pour être réutilisable à la restauration. */
@@ -1620,8 +1609,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       // W89 — branche les gestionnaires de perte/restauration de contexte sur le canvas
       // MapLibre (un seul et même canvas WebGL partagé). preventDefault à la perte, rebuild
       // à la restauration.
-      glCanvas = map.getCanvas();
-      (window as unknown as { __rp9EtiquettesEcran?: unknown }).__rp9EtiquettesEcran = etiquettesEcran;
+      glCanvas = map.getCanvas(); installerCroche(() => ({ map, boites: ctx.obstacleMeshes, obstacles: ctx.obstacles, toit: ctx.vertices, m: matriceEcran, dims: dimsLabel }));
       glCanvas.addEventListener('webglcontextlost', onContextLost as EventListener, false);
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },
@@ -1642,8 +1630,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // cela le renderer + ses textures fuient à chaque départ de la page.
     onRemove(_m: maplibregl.Map, _gl: WebGLRenderingContext | WebGL2RenderingContext) {
       debrancherTheme(); // ACAL1828
-      debrancherTheme = () => {};
-      delete (window as unknown as { __rp9EtiquettesEcran?: unknown }).__rp9EtiquettesEcran;
+      debrancherTheme = () => {}; retirerCroche();
       disposeScene();
       disposeSharedCache(); // W71 — cache matériaux/géométries partagés (jamais dans disposeScene)
       panelTex.dispose();

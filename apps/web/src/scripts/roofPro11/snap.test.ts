@@ -759,4 +759,14 @@ describe('ACAL2121 — les cotes d’obstacle à l’écran (window.__rp9Etiquet
     expect(recouvre).toBe(false);
     expect(ecarterDesBandes(cote, [{ ...bande, y: 300 }])).toEqual(cote); // loin : inchangée
   });
+  it('ACAL2121 — la cote et le texte de bande montent au-dessus de la 3D, la cote tout en haut ; un seul écart', async () => {
+    const { remonterEtiquettes, REGLAGE_ECART_TEXTE, ECART_ETIQUETTES_PX } = await import('./etiquettesEcran');
+    const ordre: string[] = [];
+    remonterEtiquettes({ getLayer: (id) => (id === 'absente' ? undefined : {}), moveLayer: (id) => { ordre.push(id); } });
+    expect(ordre).toEqual(['rp9-zones-label', 'rp9-obs-label']); // le dernier déplacé est le plus haut : la cote
+    const sans: string[] = [];
+    remonterEtiquettes({ getLayer: () => undefined, moveLayer: (id) => { sans.push(id); } });
+    expect(sans).toEqual([]); // couche pas encore ajoutée : rien à déplacer
+    expect(REGLAGE_ECART_TEXTE['text-padding']).toBe(ECART_ETIQUETTES_PX);
+  });
 });
