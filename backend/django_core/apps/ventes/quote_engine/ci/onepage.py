@@ -4,8 +4,9 @@ PURES (données et libellés en entrée, valeur ou fragment HTML en sortie), et
 les drapeaux de rendu du une-page lus par ``rib_devis_final.drapeaux_rendu``.
 
 Rendu SEUL — aucun calcul d'argent, aucun statut touché (règle #4). Seule
-exception à « aucun accès base » : :func:`drapeau_une_page_sans_economie` lit
-la signature du devis et l'instant de mise en service de sa règle (lectures
+exceptions à « aucun accès base » : :func:`drapeau_une_page_sans_economie` lit
+la signature du devis et l'instant de mise en service de sa règle,
+:func:`drapeau_pdf_lot10_rendu` la signature d'un devis marqué (lectures
 seules, une requête au plus chacune). ``chiffres`` est ``chiffres_cles(synthese_ci)`` (``None`` hors
 C&I : chaque fonction rend alors la valeur résidentielle d'hier, octet pour
 octet).
@@ -14,26 +15,26 @@ from __future__ import annotations
 
 import logging
 
-logger = logging.getLogger(__name__)
+from apps.ventes.domain.regles_calcul import MARQUE_PDF_LOT10 as DRAPEAU_PDF_HISTORIQUE_LOT10  # noqa: F401
 
-#: ACAL1217 / ACAL1266 — drapeau de RENDU (``etude_params``) posé par la
-#: migration ventes 0164 sur tout devis NON brouillon : son PDF garde le texte
-#: que le client a reçu (adresse et téléphone bruts du une-page, double liste
-#: du point d'eau agricole). Un devis neuf ne le porte pas : texte corrigé.
-DRAPEAU_PDF_HISTORIQUE_LOT10 = "regles_pdf_historique_lot10"
+logger = logging.getLogger(__name__)
 
 
 def drapeau_pdf_lot10_rendu(devis, data):
-    """ACAL1217 (reprise) + D-ACAL-181 (fondateur 05/12/2026 : plus aucune coupure datée) —
-    ``{'pdf_lot10_neuf': True}`` pour TOUT devis (brouillon ou envoyé, sans lire de date), posé
-    dans la charge utile SEULEMENT là où il change le rendu : étude vide (sinon
-    :func:`pdf_historique_lot10` l'ignore) ET une-page ou agricole (ses deux lecteurs :
-    ``legacy_onepage``, ``agricole.pages``). Ailleurs, ``{}`` : la charge utile et son empreinte
-    ne bougent pas d'un octet (document complet, étude saisie). La clé est GARDÉE (jamais retirée) :
-    sa présence change l'empreinte des données, donc le PDF stocké d'un devis envoyé est re-rendu."""
+    """ACAL1217 (reprise) + D-ACAL-181 (plus aucune coupure datée) + ACAL2059 (D-ACAL-221) —
+    ``{'pdf_lot10_neuf': True}`` posé dans la charge utile SEULEMENT là où il change le rendu,
+    une-page ou agricole (ses deux lecteurs : ``legacy_onepage``, ``agricole.pages``) : étude vide
+    (tout devis, sans lire de date) ou étude marquée par la migration 0164 d'un devis SANS
+    signature électronique (``regles_calcul.marque_pdf_lot10`` : marque ignorée). Ailleurs, ``{}`` :
+    la charge utile et son empreinte ne bougent pas d'un octet (étude saisie non marquée, devis
+    marqué ET signé, document complet). La signature n'est lue que pour un devis marqué. Sa
+    présence change l'empreinte des données : le PDF stocké est re-rendu à la régénération."""
+    from apps.ventes.domain.regles_calcul import marque_pdf_lot10, signe_electroniquement
     d = data if isinstance(data, dict) else {}
     marche = str(getattr(devis, "mode_installation", None) or d.get("mode_installation") or "").strip().lower()
-    if d.get("etude") or (d.get("pdf_mode") != "onepage" and marche != "agricole"):
+    if d.get("pdf_mode") != "onepage" and marche != "agricole":
+        return {}
+    if d.get("etude") and marque_pdf_lot10(d.get("etude"), lambda: signe_electroniquement(devis)) is not False:
         return {}
     return {"pdf_lot10_neuf": True}
 
@@ -65,13 +66,16 @@ def drapeau_une_page_sans_economie(devis, data):
 
 
 def pdf_historique_lot10(etude, neuf=False):
-    """Rendre le texte d'AVANT le lot 10 ? Vrai pour un devis marqué par la
-    migration 0164 et pour une étude vide (la migration n'y écrit rien : un
-    envoyé sans étude garde lui aussi le texte reçu, à l'octet) — sauf ``neuf``
-    (drapeau :func:`drapeau_pdf_lot10_rendu`, posé à toute étude vide une-page ou agricole)."""
-    if neuf and isinstance(etude, dict) and not etude:
-        return False
-    return not isinstance(etude, dict) or not etude or bool(etude.get(DRAPEAU_PDF_HISTORIQUE_LOT10))
+    """Rendre le texte d'AVANT le lot 10 ? Le drapeau ``neuf`` du builder
+    (:func:`drapeau_pdf_lot10_rendu`) porte le fait « marque ignorée » : sans lui,
+    une étude vide ou marquée (devis signé, charge utile hors builder) garde le
+    texte reçu, à l'octet ; la marque n'est lue que par ``regles_calcul.marque_pdf_lot10``."""
+    from apps.ventes.domain.regles_calcul import marque_pdf_lot10
+    if not isinstance(etude, dict):
+        return True
+    if not etude:
+        return not neuf
+    return bool(marque_pdf_lot10(etude, signe=not neuf))
 
 
 def adresse(adresse_esc, ville_esc, historique=True):

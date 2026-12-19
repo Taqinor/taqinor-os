@@ -23,6 +23,10 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.calepinage.services.valeurs import nombre as _nombre
 
+# Lecture par tranches courtes, chacune terminée AVANT le calcul : jamais un
+# curseur serveur tenu ouvert (le délai SQL le coupait sur une grosse base).
+TAILLE_LOT = 200
+
 
 def ecarts_azimut_surfaces(layout):
     """``[{surface, genre, saisi, face_aujourdhui, face_apres}]`` des surfaces
@@ -76,23 +80,39 @@ class Command(BaseCommand):
         ecrire("calepinage | surface (id, genre) | valeur saisie | face lue "
                "aujourd'hui | face lue après ACAL921 | devis lié (id, statut)")
         surfaces, calepinages, statuts = 0, 0, Counter()
-        for calepinage in qs.iterator(chunk_size=200):
-            lignes = ecarts_azimut_surfaces(calepinage.roof_layout)
-            if not lignes:
-                continue
-            calepinages += 1
-            devis = calepinage.devis
-            lie = '%s (%s)' % (devis.pk, devis.statut) if devis else '—'
-            if devis:
-                statuts[devis.statut] += 1
-            for ligne in lignes:
-                surfaces += 1
-                ecrire('%s | %s (%s) | %g | %g | %g | %s' % (
-                    calepinage.pk, ligne['surface'], ligne['genre'],
-                    ligne['saisi'], ligne['face_aujourdhui'],
-                    ligne['face_apres'], lie))
+        ecartes = 0
+        ids = list(qs.values_list('pk', flat=True))
+        for debut in range(0, len(ids), TAILLE_LOT):
+            tranche = ids[debut:debut + TAILLE_LOT]
+            lot = list(Calepinage.objects.filter(pk__in=tranche)
+                       .select_related('devis')
+                       .order_by('company_id', 'pk'))
+            for calepinage in lot:
+                try:
+                    lignes = ecarts_azimut_surfaces(calepinage.roof_layout)
+                    devis = calepinage.devis
+                    lie = '%s (%s)' % (devis.pk, devis.statut) if devis else '—'
+                    sorties = ['%s | %s (%s) | %g | %g | %g | %s' % (
+                        calepinage.pk, ligne['surface'], ligne['genre'],
+                        ligne['saisi'], ligne['face_aujourdhui'],
+                        ligne['face_apres'], lie) for ligne in lignes]
+                except Exception as erreur:  # noqa: BLE001 — dit, puis la suite
+                    ecartes += 1
+                    ecrire('écarté : calepinage %s (devis %s) — %s' % (
+                        calepinage.pk, calepinage.devis_id or '—', erreur))
+                    continue
+                if not lignes:
+                    continue
+                calepinages += 1
+                if devis:
+                    statuts[devis.statut] += 1
+                for sortie in sorties:
+                    surfaces += 1
+                    ecrire(sortie)
         ecrire('%d surface(s) sur %d calepinage(s) concernés.'
                % (surfaces, calepinages))
         ecrire('Devis liés par statut : %s.' % (
             ', '.join('%s %d' % paire for paire in sorted(statuts.items()))
             or 'aucun'))
+        if ecartes:
+            ecrire('%d calepinage(s) écarté(s).' % ecartes)

@@ -541,8 +541,8 @@ def page1(ctx):
         entete = f'<div class="ag-logo">{logo}</div>{entete}'
     # AGC12 — un bloc argent absent n'empile plus deux respirations.
     argent = _argent(synthese, lg) or _depense_declaree(synthese, lg)
-    # ACAL1266 — nouveaux rendus : une ligne par entrée non mesurée ; un devis envoyé (drapeau
-    # ``regles_pdf_historique_lot10`` de la migration 0164) garde ses deux listes reçues.
+    # ACAL1266 — nouveaux rendus : une ligne par entrée non mesurée ; un devis marqué par la
+    # migration 0164 ET signé électroniquement garde ses deux listes reçues (ACAL2059).
     provenance = _provenance(synthese, lg, ctx["nom_societe"], bool(d.get("phrases_pdf_2511")),
                              une_ligne=not pdf_historique_lot10(d.get("etude"), bool(d.get("pdf_lot10_neuf"))))
     return (f'<div class="ag-pad">{entete}{_qj(10)}{_hero(synthese, lg, declare)}'

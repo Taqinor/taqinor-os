@@ -145,7 +145,7 @@ def _onepage_header_html():
 def _totaux_et_historique():
     """:func:`page_onepage` — les totaux canoniques du builder et le drapeau ACAL1217."""
     totaux = _g.TOTAUX_ALL
-    # ACAL1217 — devis envoyé (drapeau de la migration 0164) : adresse et téléphone reçus.
+    # ACAL1217 / ACAL2059 — marque de la migration 0164 lue pour un devis signé seulement : texte reçu.
     _hist = _g.ci_onepage.pdf_historique_lot10(_g.ETUDE, getattr(_g, 'PDF_LOT10_NEUF', False))
     return totaux, _hist
 

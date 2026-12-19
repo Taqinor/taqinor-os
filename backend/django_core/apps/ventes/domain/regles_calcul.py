@@ -330,6 +330,29 @@ def _signe_electroniquement_avant_retrait(devis, retrait=RETRAIT_COUPURES_LE) ->
     return signe_le < retrait
 
 
+#: ACAL1217 — la marque de RENDU posée par la migration ventes 0164 dans ``etude_params``
+#: de tout devis sorti du brouillon à étude non vide (texte d'avant le lot 10).
+MARQUE_PDF_LOT10 = 'regles_pdf_historique_lot10'
+
+
+def marque_pdf_lot10(etude, signe):
+    """ACAL2059 (D-ACAL-221, D-ACAL-299) — LA règle de la marque du lot 10, seule à la lire.
+    ``None`` : étude sans marque ; ``True`` : marque lue, le devis garde le texte d'avant le lot 10,
+    à l'octet (devis SIGNÉ électroniquement : sa signature a vu ce texte) ; ``False`` : marque
+    ignorée, mise en page actuelle (devis sans signature électronique). ``signe`` : un booléen ou
+    une fonction (:func:`signe_electroniquement`), appelée pour un devis marqué seulement."""
+    if not (isinstance(etude, dict) and etude.get(MARQUE_PDF_LOT10)):
+        return None
+    return bool(signe() if callable(signe) else signe)
+
+
+def signe_electroniquement(devis) -> bool:
+    """Le devis porte-t-il une ``DevisSignature`` (``related_name='signature'``), SANS date ?
+    Faux pour ``None``, une doublure sans champ ou un devis sans signature (l'accès inverse
+    absent lève une ``AttributeError``)."""
+    return getattr(devis, 'signature', None) is not None
+
+
 def signe_avant_retrait_reel(devis) -> bool:
     """Lot 22 (fondateur 06/12/2026, réponses 1 et 2) — ce devis ACCEPTÉ
     porte-t-il une signature électronique posée avant l'instant RÉEL du retrait
@@ -644,19 +667,37 @@ INCLINAISON_TOIT_PLAT_SUPPOSEE_DEG = 20
 #: déploiement attendu le 03/12/2026 : un devis sans bloc envoyé le 03/12 AVANT le
 #: déploiement (manuel) garde 30° sur la page de son client. À DÉPLACER au
 #: lendemain du jour réel si le déploiement glisse.
+#: ACAL2061 (D-ACAL-298, fondateur 19/12/2026) : coupure RETIRÉE sur le modèle
+#: D-ACAL-194 — tout devis non signé électroniquement suppose 20° ; seul un
+#: devis que la date fermait ET signé électroniquement avant l'instant RÉEL du
+#: retrait (:func:`instant_retrait_inclinaison_20`) garde 30°.
 COUPURE_INCLINAISON_20 = (2026, 12, 4)
 
 
+def instant_retrait_inclinaison_20():
+    """ACAL2061 — l'instant RÉEL où le retrait de la coupure n° 11 a commencé à
+    servir (``apps.ventes.selectors_deploiement``, clé propre) ; ``None`` : pas
+    encore en service (toute signature compte comme antérieure). Import local :
+    ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_retrait_inclinaison_20 as lire
+    return lire()
+
+
+def inclinaison_20_ouverte_avant_retrait(devis) -> bool:
+    """L'ancienne règle datée (avant ACAL2061) : la liste à blanc en tire ses candidats."""
+    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111, COUPURE_INCLINAISON_20)
+
+
 def inclinaison_20_ouverte(devis) -> bool:
-    """Fondateur 03/12/2026 — ce devis suppose-t-il 20° (et non 30°) ? Voir
-    :data:`COUPURE_INCLINAISON_20`."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_INCLINAISON_20)
+    """Ce devis suppose-t-il 20° (et non 30°) ? Voir :data:`COUPURE_INCLINAISON_20`."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111, COUPURE_INCLINAISON_20,
+                                             instant_retrait_inclinaison_20)
 
 
 def angle_suppose_du_devis(devis):
-    """L'inclinaison SUPPOSÉE (°) des calculs de ce devis : 20 ouvert, 30
-    envoyé avant :data:`COUPURE_INCLINAISON_20` (``None`` : un aperçu, 20)."""
+    """L'inclinaison SUPPOSÉE (°) des calculs de ce devis : 20, sauf 30 pour un
+    devis envoyé avant :data:`COUPURE_INCLINAISON_20` et signé électroniquement
+    avant le retrait (``None`` : un aperçu, 20)."""
     from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG, PVGIS_ANGLE_HISTORIQUE_DEG
     return PVGIS_ANGLE_DEG if inclinaison_20_ouverte(devis) else PVGIS_ANGLE_HISTORIQUE_DEG
 
