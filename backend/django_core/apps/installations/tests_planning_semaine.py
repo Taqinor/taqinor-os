@@ -65,7 +65,8 @@ class PlanningSemaineTests(TestCase):
     def test_peut_modifier_servi_sur_cartes_et_a_placer_selon_le_compte(self):
         """ACHT1426 — le Technicien reçoit `peut_modifier: false` (cartes et
         « À placer »), le Directeur `true` ; même garde que l'écriture."""
-        a, b = self._chantier('Usine'), self._chantier('Riad')
+        a = self._chantier('Usine')
+        self._chantier('Riad')
         tech = User.objects.create_user(
             username=f'acht1426-t-{next(_seq)}', password='x', company=self.company,
             role=Role.objects.get(company=self.company, nom='Technicien'))
