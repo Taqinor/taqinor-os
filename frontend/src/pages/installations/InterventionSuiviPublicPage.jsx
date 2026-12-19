@@ -13,6 +13,7 @@ import installationsApi from '../../api/installationsApi'
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
 import { formatDateTime } from '../../lib/format'
 import { usePagePublique } from './usePagePublique'
+import SuiviClient from '../../features/installations/client/SuiviClient'
 
 // `formatDateTime` renvoie « — » sur une valeur vide/illisible : ici on veut
 // masquer la ligne, donc on distingue explicitement l'absence.
@@ -46,13 +47,33 @@ export default function InterventionSuiviPublicPage() {
     )
   }
 
-  const fenetreDebut = fmtHeure(data?.fenetre_debut)
-  const fenetreFin = fmtHeure(data?.fenetre_fin)
+  // ACHT1371 — le suivi du chantier (clé additive `suivi_client`) quand il est
+  // servi ; l'intervention du jour (statut, technicien en route…) reste affichée.
+  if (data?.suivi_client) {
+    return (
+      <SuiviClient suivi={data.suivi_client}>
+        <section className="ch-suivi__carte" aria-label="Votre intervention">
+          <h2 className="ch-suivi__h2">Votre intervention</h2>
+          <InfosIntervention data={data} />
+        </section>
+      </SuiviClient>
+    )
+  }
 
   return (
     <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
       <h2>Suivi de votre intervention</h2>
+      <InfosIntervention data={data} />
+    </div>
+  )
+}
 
+function InfosIntervention({ data }) {
+  const fenetreDebut = fmtHeure(data?.fenetre_debut)
+  const fenetreFin = fmtHeure(data?.fenetre_fin)
+
+  return (
+    <>
       <p role="status" data-testid="suivi-statut">
         Statut : <strong>{data?.statut_display ?? data?.statut ?? '—'}</strong>
       </p>
@@ -77,6 +98,6 @@ export default function InterventionSuiviPublicPage() {
           {data?.distance_km != null ? ` (${data.distance_km} km)` : ''}.
         </p>
       )}
-    </div>
+    </>
   )
 }

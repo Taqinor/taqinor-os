@@ -93,3 +93,5 @@
 @import "./styles/chantiers/67-ma-journee.css";
 @import "./styles/chantiers/68-sur-le-toit.css";
 @import "./styles/chantiers/69-fin-de-journee.css";
+/* ACHT1371 — « Suivi du client » : page publique à jeton et aperçu interne. */
+@import "./styles/chantiers/70-suivi-client.css";
