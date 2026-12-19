@@ -1,0 +1,103 @@
+/* ACHT1101 — coque du module Chantiers : rail des vues + « Plus » (maquettes
+   Main/Fiche). Toutes les couleurs passent par les jetons --ch-* (60-jetons-v2). */
+.chantiers-v2.ch-coque {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  color: var(--ch-texte-1);
+}
+.ch-coque .ch-coque__ecran { flex: 1 1 auto; min-width: 0; }
+
+.ch-coque .ch-rail {
+  position: sticky;
+  top: 16px;
+  flex: 0 0 76px;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.ch-coque .ch-rail__vue {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: var(--ch-rayon-tuile);
+  background: transparent;
+  color: var(--ch-texte-2);
+  font: 500 12px/1.2 inherit;
+  font-size: 12px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ch-coque .ch-rail__vue[aria-current='page'] {
+  background: var(--ch-actif);
+  color: var(--ch-actif-texte);
+  font-weight: 600;
+  box-shadow: var(--ch-actif-ombre);
+}
+.ch-coque .ch-rail__vue[aria-current='page'] svg { stroke: var(--ch-actif-picto); }
+.ch-coque .ch-rail__vue:focus-visible,
+.ch-coque .ch-rail__lien:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.ch-coque .ch-rail__badge {
+  position: absolute;
+  right: 7px;
+  top: 6px;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ch-refus);
+  color: var(--ch-refus-texte);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--ch-surface);
+}
+.ch-coque .ch-rail__plus { position: relative; margin-top: auto; }
+.ch-coque .ch-rail__vue--plus { height: 56px; gap: 4px; }
+.ch-coque .ch-rail__vue--plus[data-courant='oui'] { color: var(--ch-texte-1); font-weight: 600; text-decoration: underline; }
+.ch-coque .ch-rail__liste {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: 0;
+  z-index: var(--z-dropdown);
+  min-width: 240px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee), 0 0 0 1px var(--ch-filet);
+}
+.ch-coque .ch-rail__lien {
+  display: flex;
+  align-items: center;
+  min-height: var(--ch-cible);
+  padding: 0 12px;
+  border-radius: var(--ch-rayon-puce);
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  text-decoration: none;
+}
+.ch-coque .ch-rail__lien[aria-current='page'] { background: var(--ch-surface-2); font-weight: 600; }
+@media (hover: hover) {
+  .ch-coque .ch-rail__vue:not([aria-current='page']):hover,
+  .ch-coque .ch-rail__lien:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+}
+/* Téléphone : le menu global reste la navigation ; le rail s'efface. */
+@media (max-width: 767px) {
+  .ch-coque .ch-rail { display: none; }
+}
