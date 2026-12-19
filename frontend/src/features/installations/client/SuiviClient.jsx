@@ -85,8 +85,6 @@ const Icone = ({ d }) => (
    (`eta_minutes`), jamais d'une estimation de la page. */
 export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null }) {
   const s = suivi || {}
-  // C12 — le nom tel que servi, sans civilité inventée (« Bonjour, Youssef Tazi »).
-  const nomServi = typeof s.client_nom === 'string' ? s.client_nom.trim() : ''
   const etapes = Array.isArray(s.etapes) ? s.etapes : []
   const documents = Array.isArray(s.documents) ? s.documents : []
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
@@ -134,7 +132,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
         <div className="ch-suivi__une-corps">
-          <span className="ch-suivi__bonjour">{nomServi ? `Bonjour, ${nomServi}` : 'Bonjour'}</span>
+          {/* Rejeu C12 — `client_nom` est un nom de famille et aucune civilité n'est
+              servie : « Bonjour, Tazi » sonnait faux, M./Mme serait inventé → « Bonjour ». */}
+          <span className="ch-suivi__bonjour">Bonjour</span>
           <Titre className="ch-suivi__titre">{titre}</Titre>
           {lignes.length > 0 && (
             <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>

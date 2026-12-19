@@ -42,8 +42,9 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose est prévue mercredi 23 décembre')
     expect(screen.getByText("L'équipe de Hamza arrive entre 8 h et 9 h.")).toBeInTheDocument()
     expect(screen.getByText('Trois personnes, pendant deux jours.')).toBeInTheDocument()
-    // C12 — aucune civilité inventée : « Bonjour, » + le nom servi, tel quel.
-    expect(screen.getByText('Bonjour, Bennani')).toBeInTheDocument()
+    // Rejeu C12 — `client_nom` est un nom de famille sans civilité servie : « Bonjour » seul.
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
+    expect(screen.queryByText(/Bennani/)).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText(/Confirmer|autre date/)).toBeNull()
     expect(screen.getByText('Salma,')).toBeInTheDocument()
@@ -68,9 +69,10 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText('Date de votre pose : mercredi 23 décembre.')).toBeInTheDocument()
   })
 
-  it('C12 — salutation : nom complet servi, ou « Bonjour » seul ; jamais M./Mme inventé', () => {
-    render(<SuiviClient suivi={{ ...SUIVI, client_nom: 'Youssef Tazi' }} />)
-    expect(screen.getByText('Bonjour, Youssef Tazi')).toBeInTheDocument()
+  it('rejeu C12 — salutation : « Bonjour » seul, jamais « Bonjour, Tazi » ni M./Mme inventé', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, client_nom: 'Tazi' }} />)
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
+    expect(screen.queryByText(/Bonjour,/)).toBeNull()
     expect(screen.queryByText(/Bonjour (M\.|Mme|Monsieur|Madame)/)).toBeNull()
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, client_nom: '  ' }} />)
