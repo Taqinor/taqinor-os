@@ -90,6 +90,48 @@ ECRANS.FicheMinimale = {
   ...ECRANS.Fiche, maquette: 'Fiche',
   sansCles: ['entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose', 'client_site', 'resume_materiel'],
 };
+// fin-ecrans — TelClient : en route (ETA servie), panne serveur (500) et lien expiré (404). Paires avec la maquette TelClient.
+const telIntervention = /^\/public\/installations\/intervention\/[^/]+\/?$/;
+ECRANS.TelClientRoute = {
+  ...ECRANS.TelClient, maquette: 'TelClient',
+  routes: (p) => (telIntervention.test(p) ? [200, {
+    statut: 'en_route', statut_display: 'En route', technicien_nom: 'Hamza I.', technicien_avatar_url: null,
+    fenetre_debut: null, fenetre_fin: null, date_prevue: '2026-12-23', distance_km: 4.2, eta_minutes: 12,
+    site_ville: 'Casablanca', suivi_client: contrat('chantier_suivi_client'),
+  }] : null),
+};
+ECRANS.TelClientPanne = {
+  ...ECRANS.TelClient, maquette: 'TelClient',
+  routes: (p) => (telIntervention.test(p) ? [500, { detail: 'Erreur' }] : null),
+  attend: (pg) => pg.getByText('Un souci de notre côté', { exact: true }).waitFor({ timeout: 15000 }),
+};
+ECRANS.TelClientExpire = {
+  ...ECRANS.TelClient, maquette: 'TelClient',
+  routes: (p) => (telIntervention.test(p) ? [404, { detail: 'Lien invalide ou expiré.' }] : null),
+  attend: (pg) => pg.getByText("Ce lien n'est plus valide").waitFor({ timeout: 15000 }),
+};
+// fin-ecrans — Réception : geste = « Faire signer » ouvre la fenêtre « 1 sur 2 » ; ReceptionSignee = acte pv_reception
+// signé (signe_le / signataire_nom, forme du contrat acte_contractuel), geste = « Lever » demande confirmation.
+ECRANS.Reception.geste = async (pg) => {
+  await pg.getByRole('button', { name: 'Faire signer la réception' }).click();
+  await pg.getByRole('alertdialog').waitFor({ timeout: 10000 });
+};
+ECRANS.ReceptionSignee = {
+  ...ECRANS.Reception, maquette: 'Reception',
+  routes: (p, P) => {
+    if (/^\/documents\/chantiers\/101\/contrats\/?$/.test(p)) {
+      const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/django_core/apps/documents/contract_samples/dossier_contractuel.json'), 'utf8')).exemple;
+      return [200, { ...d, actes: d.actes.map((a) => (a.type === 'pv_reception'
+        ? { ...a, statut: 'signe', signe_le: '2026-12-23', signataire_nom: 'Omar Chraibi', peut_emettre: false, peut_signer: false, peut_modifier: false, peut_rouvrir: false } : a)) }];
+    }
+    return ECRANS.Reception.routes ? ECRANS.Reception.routes(p, P) : null;
+  },
+  ecrit: (...a) => (ECRANS.Reception.ecrit ? ECRANS.Reception.ecrit(...a) : null),
+  geste: async (pg) => {
+    await pg.getByRole('button', { name: 'Lever' }).first().click();
+    await pg.getByRole('alertdialog', { name: 'Lever cette réserve ?' }).waitFor({ timeout: 10000 });
+  },
+};
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
 
@@ -134,6 +176,19 @@ if (ECRANS.Reception) {
   };
 }
 
+// fin-ecrans — Matériel en technicien : le serveur sert la réponse réduite `{date, a_charger}` (variante
+// exemple_technicien du contrat) ; l'écran s'attend sur la liste à charger, commune aux deux réponses.
+ECRANS.Materiel.attend = (pg) => pg.getByRole('heading', { name: 'À charger demain matin' }).first().waitFor({ timeout: 15000 });
+ECRANS.Materiel.routes = (p, P) => (P.role === 'technicien' && /^\/installations\/chantiers\/materiel\/?$/.test(p)
+  ? [200, contrat('chantiers_materiel', 'exemple_technicien')] : null);
+
+// fin-ecrans — Planning : hauteur de document mesurée (tient dans 900 px ?) puis dialogue « Planifier la pose » ouvert (marge du titre).
+ECRANS.Planning.geste = async (pg) => {
+  console.log(`  docH : ${await pg.evaluate(() => document.documentElement.scrollHeight)}`);
+  if (process.env.MENU) { await pg.getByText('Autres vues').click(); await pg.getByRole('button', { name: 'Camionnettes' }).waitFor({ timeout: 5000 }); return; }
+  await pg.getByRole('button', { name: 'Planifier', exact: true }).first().click();
+  await pg.getByRole('dialog').waitFor({ timeout: 5000 });
+};
 // ------------------------------------------------------------------ profils
 const PERMS_BASE = ['chantiers_voir', 'installation_voir', 'installations_voir'];
 const PROFIL = {

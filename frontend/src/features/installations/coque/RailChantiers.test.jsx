@@ -54,9 +54,9 @@ describe('ACHT1101 — RailChantiers', () => {
     expect(screen.getByRole('link', { name: 'Nouvel écran du module' })).toHaveAttribute('href', ajout.to)
   })
 
-  it('le technicien ne voit ni Matériel ni Approvisionnement ; ses entrées suivent la garde du menu', () => {
+  it('le technicien voit Matériel (sa liste à charger), jamais Approvisionnement ; ses entrées suivent la garde du menu', () => {
     rendre({ role: 'normal', permissions: ['installation_voir'] })
-    expect(within(rail()).queryByRole('link', { name: /Matériel/ })).toBeNull()
+    expect(within(rail()).getByRole('link', { name: /Matériel/ })).toHaveAttribute('href', '/chantiers/materiel')
     ouvrirPlus()
     expect(liensPlus()).not.toContain('/chantiers/approvisionnement')
     expect(liensPlus()).not.toContain('/chantiers/import')
@@ -75,7 +75,9 @@ describe('ACHT1101 — RailChantiers', () => {
       const vues = vuesRail()
       expect(vues).toContain('/chantiers')
       expect(vues).toEqual(ouvrables(role, permissions))
-      expect(vues).not.toContain('/chantiers/materiel')
+      // Matériel suit la lecture du module : le technicien l'ouvre (réponse réduite), le commercial sans elle non.
+      if (permissions.includes('installation_voir')) expect(vues).toContain('/chantiers/materiel')
+      else expect(vues).not.toContain('/chantiers/materiel')
       unmount()
     }
   })

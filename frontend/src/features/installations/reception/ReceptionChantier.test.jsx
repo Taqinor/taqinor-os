@@ -77,15 +77,57 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
     expect(bouton).toBeEnabled()
-    expect(screen.getByText(/l'acte de réception est d'abord émis/)).toBeInTheDocument()
+    expect(screen.getByText(/le procès-verbal de réception est préparé, puis le client le signe ici/)).toBeInTheDocument()
     documentsApi.dossierContrats.mockResolvedValue(relu)
     fireEvent.click(bouton)
-    expect(await screen.findByText(/Émettre fige le texte et le PDF/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Émettre l’acte' }))
+    // fin-ecrans T2-2 — une phrase pour le client, « 1 sur 2 », aucun jargon de bureau
+    expect(await screen.findByText('Faire signer la réception · 1 sur 2')).toBeInTheDocument()
+    expect(screen.getByText(/juste après, le client le signe sur cet écran/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/fige le texte|version suivante/)
+    fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
     const acte = emis.actes.find((a) => a.type === 'pv_reception')
     await vi.waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledWith(acte.id))
     expect(await screen.findByRole('dialog', { name: /sign/i })).toBeInTheDocument()
     expect(documentsApi.signerActe).not.toHaveBeenCalled()
+  })
+
+  it('réception signée : « Signée le … par … » à la place de la zone et du bouton doré', async () => {
+    const base = dossier().data
+    const signe = { data: { ...base, actes: base.actes.map((a) => (a.type === 'pv_reception'
+      ? { ...a, statut: 'signe', signe_le: '2026-12-23', signataire_nom: 'Omar Chraibi', peut_emettre: false, peut_signer: false } : a)) } }
+    preparer({ dos: signe })
+    monter()
+    const etat = await screen.findByText('Réception signée')
+    expect(etat.closest('[role="status"]').textContent).toMatch(/Signée le 23 décembre 2026 par Omar Chraibi/)
+    expect(screen.queryByRole('button', { name: 'Faire signer la réception' })).toBeNull()
+    expect(screen.queryByText('Signer ici')).toBeNull()
+  })
+
+  it("lever une réserve se confirme (Annuler n'écrit rien) et efface « Réserve notée »", async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante] })
+    monter()
+    expect(await screen.findByText(existante.description)).toBeInTheDocument()
+    const ajoutee = { ...existante, id: existante.id + 1, description: 'Goulotte du garage à refixer', date_echeance: null, responsable: '' }
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: ajoutee })
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante, ajoutee] })
+    fireEvent.change(screen.getByLabelText('Ajouter une réserve'), { target: { value: ajoutee.description } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    expect(await screen.findByText(/Réserve notée : « Goulotte du garage à refixer »/)).toBeInTheDocument()
+    const lever = () => screen.getAllByRole('button', { name: 'Lever' }).at(-1)
+    fireEvent.click(lever())
+    expect(await screen.findByRole('alertdialog', { name: 'Lever cette réserve ?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(installationsApi.leverReserveChantier).not.toHaveBeenCalled()
+    installationsApi.leverReserveChantier.mockResolvedValue({ data: { ...ajoutee, statut: 'levee' } })
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante, { ...ajoutee, statut: 'levee' }] })
+    fireEvent.click(lever())
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
+    await vi.waitFor(() => expect(installationsApi.leverReserveChantier).toHaveBeenCalledWith(101, ajoutee.id))
+    expect(await screen.findByText('Levée')).toBeInTheDocument()
+    expect(screen.queryByText(/Réserve notée/)).toBeNull()
   })
 
   it("sans essai saisi : le dit en clair et mène à la saisie existante", async () => {

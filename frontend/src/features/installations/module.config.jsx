@@ -123,7 +123,8 @@ const config = {
       { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  roles: ['normal','responsable','admin'] },
       // ACHT1311 — l'écran du matin du gérant (entrée « Aujourd'hui » du rail).
       { to: '/chantiers/aujourdhui', label: "Aujourd'hui", icon: navIcon(CalendarClock), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
-      { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), roles: ['responsable','admin'] },
+      // fin-ecrans — lecture du module (comme Aujourd'hui) : le technicien y lit sa liste à charger, le serveur réduit la réponse.
+      { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
     ],
   },
   // L5 coque-cadre — `plein: 'bureau'` : les cinq vues du rail remplissent la fenêtre
@@ -152,7 +153,7 @@ const config = {
     { path: '/production/portail-client', component: ClientPortalPage },
     { path: '/outillage', component: OutillagePage },
     { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: 'bureau' },
-    { path: '/chantiers/materiel', component: MaterielChantiers, roles: ['responsable', 'admin'], plein: 'bureau' },
+    { path: '/chantiers/materiel', component: MaterielChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: 'bureau' },
   ],
 }
 

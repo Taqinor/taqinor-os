@@ -8,9 +8,28 @@
 }
 .chantiers-v2 .pl-entete__titre { margin: 0; font: 600 16px var(--ch-police-titre); }
 .chantiers-v2 .pl-entete__date { font-size: 13px; color: var(--ch-texte-2); }
-.chantiers-v2 .pl-vues { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px; height: auto; padding: 4px; border-radius: 12px; background: var(--ch-fond); }
-.chantiers-v2 .pl-vues__onglet { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ch-cible); padding: 0 9px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
-.chantiers-v2 .pl-vues__onglet[data-state='active'] { background: var(--ch-surface); color: var(--ch-texte-1); box-shadow: var(--ch-ombre-posee); }
+.chantiers-v2 .pl-entete .pl-autres { margin-left: auto; }
+/* fin-ecrans (Planning-N1) — « Autres vues » : un seul accès discret, menu posé par-dessus. */
+.chantiers-v2 .pl-autres { position: relative; }
+.chantiers-v2 .pl-autres__bouton {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--ch-cible); padding: 0 12px;
+  border-radius: var(--ch-rayon-bouton); border: 1px solid var(--ch-filet-fort); background: var(--ch-surface);
+  font-size: 13px; font-weight: 600; color: var(--ch-texte-1); cursor: pointer; list-style: none;
+}
+.chantiers-v2 .pl-autres__bouton::-webkit-details-marker { display: none; }
+.chantiers-v2 .pl-autres__menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: var(--z-dropdown);
+  display: flex; flex-direction: column; gap: 2px; min-width: 240px; margin: 0; padding: 6px; list-style: none;
+  border-radius: 12px; background: var(--ch-surface); box-shadow: var(--ch-ombre-posee); border: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .pl-autres__choix {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--ch-cible); padding: 0 10px;
+  border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 14px; color: var(--ch-texte-1); text-align: left; cursor: pointer;
+}
+.chantiers-v2 .pl-autres__choix[aria-current='true'] { background: var(--ch-surface-2); font-weight: 600; }
+/* fin-ecrans (dialogue) — `.safe-top` (deploy/02-coquille.css) ramène le padding-top à
+   l'encart système (0 sur bureau) : le titre collait au bord. Marge de la maquette rendue. */
+.chantiers-v2.pl-dialogue { padding-top: max(20px, env(safe-area-inset-top)); }
 
 .chantiers-v2 .pl-planning { display: flex; gap: 16px; align-items: stretch; }
 .chantiers-v2 .pl-semaine {
@@ -136,7 +155,9 @@
 
 @media (hover: hover) {
   .chantiers-v2 .pl-nav:hover,
-  .chantiers-v2 .pl-bouton--doux:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .pl-bouton--doux:hover,
+  .chantiers-v2 .pl-autres__bouton:hover,
+  .chantiers-v2 .pl-autres__choix:hover { background: var(--ch-surface-2); }
   .chantiers-v2 .pl-carte:hover { border-left-width: 6px; }
   .chantiers-v2 .pl-placer__titre:hover { text-decoration: underline; }
 }
@@ -148,7 +169,8 @@
   .chantiers-v2 .pl-semaine { overflow-x: auto; }
   .chantiers-v2 .pl-grille { min-width: 760px; }
   .chantiers-v2 .pl-nav { width: 48px; height: 48px; }
-  .chantiers-v2 .pl-vues__onglet { min-height: 48px; }
+  .chantiers-v2 .pl-autres__bouton,
+  .chantiers-v2 .pl-autres__choix { min-height: 48px; }
   .chantiers-v2 .pl-carte__detail,
   .chantiers-v2 .pl-case__vide,
   .chantiers-v2 .pl-grille__jour,

@@ -25,12 +25,35 @@ const fmtHeure = (iso) => {
 
 export default function InterventionSuiviPublicPage() {
   const { token } = useParams()
-  const { etat, data } = usePagePublique(installationsApi.getInterventionPublique, token)
+  // fin-ecrans T2-2 — lecture sans toast global : la page dit elle-même la panne.
+  const { etat, data, panne, erreur } = usePagePublique(installationsApi.getInterventionPubliqueSilencieuse, token)
 
   if (etat === 'loading') {
     return (
       <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
         <p>Chargement…</p>
+      </div>
+    )
+  }
+
+  // fin-ecrans T2-7 — la marque n'est affichée que si le serveur la sert avec
+  // le refus (`societe.nom`) ; aucun nom n'est inventé côté page.
+  const marque = erreur?.societe?.nom || null
+
+  // fin-ecrans T2-2 — serveur injoignable ou 5xx : ce n'est PAS le lien qui est
+  // en cause, on le dit simplement et on propose de réessayer.
+  if (etat === 'invalide' && panne) {
+    return (
+      <div className="chantiers-v2 ch-suivi">
+        <EnteteRefus marque={marque} />
+        <section className="ch-suivi__carte" aria-label="Souci passager">
+          <h2 className="ch-suivi__h2">Un souci de notre côté</h2>
+          <p role="alert">Un souci de notre côté, réessayez dans un instant.</p>
+          <p>Votre lien de suivi reste valable.</p>
+          <button type="button" className="ch-suivi__reessayer" onClick={() => window.location.reload()}>
+            Réessayer
+          </button>
+        </section>
       </div>
     )
   }
@@ -41,10 +64,7 @@ export default function InterventionSuiviPublicPage() {
   if (etat === 'invalide') {
     return (
       <div className="chantiers-v2 ch-suivi">
-        <header className="ch-suivi__entete">
-          <span />
-          <span className="ch-suivi__lead">Suivi de votre intervention</span>
-        </header>
+        <EnteteRefus marque={marque} />
         <section className="ch-suivi__carte" aria-label="Lien expiré">
           <h2 className="ch-suivi__h2">Ce lien n'est plus valide</h2>
           <p role="alert">
@@ -65,14 +85,19 @@ export default function InterventionSuiviPublicPage() {
   // Le bloc « Votre intervention » n'apparaît que s'il apprend quelque chose
   // que le suivi ne dit pas déjà : technicien en route, distance ou ETA.
   if (data?.suivi_client) {
-    const apporte = data.statut === 'en_route' || data.eta_minutes != null || data.distance_km != null
+    const enRoute = data.statut === 'en_route'
+    const apporte = enRoute || data.eta_minutes != null || data.distance_km != null
+    // fin-ecrans T2-5 — en route, la carte du haut porte déjà l'arrivée : le
+    // bloc ne la répète pas (technicien et distance seulement).
     return (
-      <SuiviClient suivi={data.suivi_client}>
+      <SuiviClient suivi={data.suivi_client} arrivee={enRoute ? { eta_minutes: data.eta_minutes } : null}>
         {apporte && (
           <section className="ch-suivi__carte" aria-label="Votre intervention">
             <h2 className="ch-suivi__h2">Votre intervention</h2>
             {data.technicien_nom && <p>Technicien : {data.technicien_nom}</p>}
-            <LigneArrivee data={data} />
+            {enRoute
+              ? data.distance_km != null && <p data-testid="suivi-eta">Le technicien est à environ {km(data.distance_km)}.</p>
+              : <LigneArrivee data={data} />}
           </section>
         )}
       </SuiviClient>
@@ -84,6 +109,16 @@ export default function InterventionSuiviPublicPage() {
       <h2>Suivi de votre intervention</h2>
       <InfosIntervention data={data} />
     </div>
+  )
+}
+
+// En-tête des pages de refus : la marque si le serveur l'a servie, sinon rien.
+function EnteteRefus({ marque }) {
+  return (
+    <header className="ch-suivi__entete">
+      {marque ? <span className="ch-suivi__marque">{marque}</span> : <span />}
+      <span className="ch-suivi__lead">Suivi de votre intervention</span>
+    </header>
   )
 }
 

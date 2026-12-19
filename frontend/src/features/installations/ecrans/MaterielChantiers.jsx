@@ -199,9 +199,10 @@ export function GesteCommander({ installationId, client, libelle = 'Commander le
 
 /* L5 coque-cadre — en plein cadre, l'en-tête du module porte titre et date ; la
    recherche de l'écran et son « à jour » y passent (portail), une seule fois. */
-function EnteteMateriel({ date, q, setQ, a }) {
+function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
   const plein = useCadrePlein()
-  const recherche = <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+  // Réponse réduite (`{date, a_charger}`) : la recherche ne filtrerait rien, elle n'est pas posée.
+  const recherche = !sansRecherche && <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
   const ajour = a && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
   if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
   return (
@@ -266,7 +267,7 @@ export default function MaterielChantiers(props) {
   return (
     <Coque badgeMateriel={d?.manques_a_commander?.chantiers ?? null}>
       <div className="mat">
-        <EnteteMateriel date={d?.date} q={q} setQ={setQ} a={etat.erreur ? null : etat.a} />
+        <EnteteMateriel date={d?.date} q={q} setQ={setQ} a={etat.erreur ? null : etat.a} sansRecherche={Boolean(d && !d.poses_7_jours)} />
         {etat.erreur && <p role="alert" className="mat-erreur">{etat.erreur} <button type="button" className="mat-geste" onClick={charger}>Réessayer</button></p>}
         {!d && !etat.erreur && <p role="status" className="mat-carte">Chargement du matériel des chantiers…</p>}
         {d && !d.poses_7_jours && (<>

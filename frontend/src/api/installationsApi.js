@@ -210,6 +210,10 @@ const installationsApi = {
   // d'auth) : le jeton EST l'autorisation.
   getInterventionPublique: (token) =>
     api.get(`/public/installations/intervention/${token}/`),
+  // fin-ecrans — même lecture, SANS le toast global « Erreur » : la page publique
+  // du client dit elle-même ce qui se passe (lien expiré / souci passager).
+  getInterventionPubliqueSilencieuse: (token) =>
+    api.get(`/public/installations/intervention/${token}/`, { suppressErrorToast: true }),
   getInterventionRapportPublic: (token) =>
     api.get(`/public/installations/intervention-rapport/${token}/`),
 

@@ -22,13 +22,13 @@ import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import {
   CalendarRange, Navigation, Users, AlertTriangle, Scale, Truck,
-  Wrench, Gauge, GripVertical,
+  Wrench, Gauge, GripVertical, ChevronDown,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
   CardHeader, CardTitle, CardDescription, Badge, Spinner, EmptyState, Select, SelectTrigger, SelectValue,
-  SelectContent, SelectItem, Tabs, TabsList, TabsTrigger, TabsContent,
+  SelectContent, SelectItem,
   Input, Button, toast,
   // APX28 — confirmation avant d'écrire un créneau (fenêtre de RDV client).
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
@@ -48,6 +48,7 @@ import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
+import { DansEnteteModule } from '../../features/installations/coque/EnteteModule'
 
 function todayISO() {
   return todayLocalIso()
@@ -1235,41 +1236,66 @@ const TABS = [
   { value: 'outils', label: 'Outils chantier', icon: Wrench },
 ]
 
+/* fin-ecrans (Planning-N1) — les vues d'avant restent joignables, mais par UN accès
+   discret de l'en-tête (« Autres vues ») et non par une bande d'onglets au-dessus de la
+   grille : la semaine tient dans l'écran. Le menu se referme au choix. */
+function AutresVues({ vue, choisir }) {
+  const [ouvert, setOuvert] = useState(false)
+  const courante = TABS.find((t) => t.value === vue)
+  return (
+    <details className="pl-autres" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)}>
+      <summary className="pl-autres__bouton">
+        {vue === 'planning' ? 'Autres vues' : `Vue : ${courante?.label}`}
+        <ChevronDown className="size-4" aria-hidden="true" />
+      </summary>
+      <ul className="pl-autres__menu" aria-label="Vues de la planification">
+        {TABS.map((tab) => {
+          const Icon = tab.icon
+          return (
+            <li key={tab.value}>
+              <button type="button" className="pl-autres__choix" aria-current={tab.value === vue ? 'true' : undefined}
+                onClick={() => { choisir(tab.value); setOuvert(false) }}>
+                <Icon className="size-4" aria-hidden="true" />
+                {tab.label}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
 export default function PlanificationPage() {
   // ADRG151 — calendrier, tournée et plan de charge : lecture du module (LectureDuModule), sinon 403.
   const peutLire = useDroitMetier('installation_voir')
   const plein = useCadrePlein()
   // ACHT1331 — « Planning » de la semaine d'abord ; les vues d'aujourd'hui restent
-  // joignables par le même sélecteur d'onglets.
+  // joignables par « Autres vues » (fin-ecrans, Planning-N1).
+  const [vue, setVue] = useState('planning')
+  const acces = <AutresVues vue={vue} choisir={setVue} />
   return (
     <div className="page lp-page">
       {/* La racine reste « page lp-page », sans attribut de vue (scoping APX3) ; la mise en
           page du Planning (ACHT1331) vit sur l'enveloppe intérieure. */}
       <div className="pl-page">
-      <Tabs defaultValue="planning">
-        <header className="pl-entete">
-          {/* L5 coque-cadre — en plein cadre, l'en-tête du module dit le titre et la date. */}
-          <h1 className={plein ? 'sr-only' : 'pl-entete__titre'}>Planning</h1>
-          {!plein && <span className="pl-entete__date">{majuscule(dateLongue(todayISO()))}</span>}
-          <TabsList className="pl-vues" aria-label="Vues de la planification">
-            {TABS.map((tab) => {
-              const Icon = tab.icon
-              return (
-                <TabsTrigger key={tab.value} value={tab.value} className="pl-vues__onglet">
-                  <Icon className="size-4" aria-hidden="true" />
-                  {tab.label}
-                </TabsTrigger>
-              )
-            })}
-          </TabsList>
-        </header>
-        <TabsContent value="planning">{peutLire && <PlanningSemaine />}</TabsContent>
-        <TabsContent value="calendrier">{peutLire && <CalendrierTab />}</TabsContent>
-        <TabsContent value="ma-tournee">{peutLire && <MaTourneeTab />}</TabsContent>
-        <TabsContent value="charge">{peutLire && <ChargeTab />}</TabsContent>
-        <TabsContent value="camionnettes"><CamionnettesTab /></TabsContent>
-        <TabsContent value="outils"><OutilsChantierTab /></TabsContent>
-      </Tabs>
+        {plein ? (
+          /* L5 coque-cadre — en plein cadre, l'en-tête du module dit le titre et la date ;
+             l'accès aux autres vues s'y range, rien ne repousse la grille. */
+          <><h1 className="sr-only">Planning</h1><DansEnteteModule>{acces}</DansEnteteModule></>
+        ) : (
+          <header className="pl-entete">
+            <h1 className="pl-entete__titre">Planning</h1>
+            <span className="pl-entete__date">{majuscule(dateLongue(todayISO()))}</span>
+            {acces}
+          </header>
+        )}
+        {vue === 'planning' && peutLire && <PlanningSemaine />}
+        {vue === 'calendrier' && peutLire && <CalendrierTab />}
+        {vue === 'ma-tournee' && peutLire && <MaTourneeTab />}
+        {vue === 'charge' && peutLire && <ChargeTab />}
+        {vue === 'camionnettes' && <CamionnettesTab />}
+        {vue === 'outils' && <OutilsChantierTab />}
       </div>
     </div>
   )
