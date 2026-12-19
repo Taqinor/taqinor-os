@@ -77,11 +77,15 @@ export default function BarreProjet({
     return () => clearTimeout(minuterie)
   }, [clicEnAttente])
   const occupe = gesteParti || clicEnAttente
+  // ACAL2078 — le libellé du bouton AU REPOS fait foi pour tout le geste : après le 201 le devis est lié, `libelleDevis` passe à
+  // « Resynchroniser » alors que le geste lancé était une génération (le bas dit encore « Génération du devis… »).
+  const [libelleAuRepos, setLibelleAuRepos] = useState(libelleDevis)
+  if (!occupe && libelleAuRepos !== libelleDevis) setLibelleAuRepos(libelleDevis)
   const cliquer = () => { if (occupe) return; setClicEnAttente(true); marquerClicDevisHaut(); onDevis() }
   // R41-13 — le MÊME libellé que le bouton du bas pour le même état (`libelleDevisOccupe`, partagé).
   // Le clic du haut précède la publication du bas : la première phase du geste est l'enregistrement.
   const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
-    { attente: attenteSimulation, resynchro: libelleDevis === 'Resynchroniser le devis' })
+    { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
   return (
     <header className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}>
@@ -99,8 +103,9 @@ export default function BarreProjet({
         </Link>
       )}
       <h1 className="cal-projet">
-        <span className="cal-projet-titre" data-testid="cal-projet-titre">{titre}</span>
-        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre">{sousTitre}</span>}
+        <span className="cal-projet-titre" data-testid="cal-projet-titre" title={titre || undefined}>{titre}</span>
+        {/* ACAL2139 — à 820 px le sous-titre est coupé (« … ») : son texte entier reste lu en info-bulle. */}
+        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" title={sousTitre}>{sousTitre}</span>}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
