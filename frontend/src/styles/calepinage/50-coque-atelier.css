@@ -158,7 +158,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-weight: 500;
   font-size: 0.8125rem;
 }
-.cal-coque .cal-segmente-grand > button { height: 38px; border-radius: 9px; }
+.cal-coque .cal-segmente-grand > button { height: 38px; padding: 0 16px; border-radius: 9px; }
 /* ACAL1280 — cible tactile de 44 × 44 px sans changer le dessin de la maquette (30/38 px) : la zone cliquable
    déborde du bouton par un pseudo-élément transparent (la bande de 3 px du groupe est comptée dans la cible). */
 .cal-coque .cal-segmente > button { position: relative; min-width: 44px; }
@@ -546,7 +546,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre { font-family: var(--font-display); }
+.cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre { font-family: var(--cal-police-titre); line-height: normal; }
 .cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre::before {
   content: '';
   display: inline-block;

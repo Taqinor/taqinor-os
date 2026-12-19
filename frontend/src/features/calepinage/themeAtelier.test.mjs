@@ -1038,6 +1038,39 @@ test('ACAL1828 : en sombre, l’en-tête du projet à carte est sur le fond flot
   assert.equal(decl['backdrop-filter'], 'var(--cal-flou)')
 })
 
+/* Lot 49 — ACAL1828, écarts RESTANTS mesurés en Chromium 1440 × 900 (ToitSombre.dc.html contre /calepinage/<id> en sombre) :
+   intitulés « Forme / Obstacles » rendus en Archivo SemiBold 13 px sur 20 px de haut (v2 : Hanken Grotesk, hauteur normale) ;
+   « Tracé libre » sur rgb(26,35,80) filet 12 % (v2 : sans fond, pointillés blancs 28 % ; clair : #fff, pointillés 28 %) ;
+   liste des obstacles sans fond, filet 8 % (v2 : fond blanc 2 %, filet 10 % ; clair : filet 10 %) ; Plan | 3D à 14 px de
+   marge (v2 : 16 px, comme Hiver | Été) ; titre de la bulle « Contour tracé » sur 21 px avec Noto en tête (v2 : Archivo, 16).
+   Mutant : `--cal-tuile-libre-fond` sombre = `var(--cal-surface-2)` (la tuile reprend le fond des autres). */
+test('ACAL1828 : panneau Toit sombre — intitulés en Hanken, « Tracé libre » sans fond en pointillés 28 %, liste des obstacles v2, Plan | 3D à 16 px', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  const attendu = {
+    '--cal-tuile-libre-fond': ['var(--cal-surface)', 'transparent'],
+    '--cal-tuile-libre-filet': ['rgba(12,19,53,0.28)', 'rgba(255,255,255,0.28)'],
+    '--cal-liste-fond': ['transparent', 'rgba(255,255,255,0.02)'],
+    '--cal-liste-filet': ['rgba(12,19,53,0.1)', 'rgba(255,255,255,0.1)'],
+  }
+  for (const [nom, [c, s]] of Object.entries(attendu)) {
+    assert.equal(normaliser(clair[nom]), normaliser(c), `${nom} (clair)`)
+    assert.equal(normaliser(sombre[nom]), normaliser(s), `${nom} (sombre)`)
+  }
+  const toit = feuille('calepinage/51-etape-toit.css')
+  const libre = valeursFeuille(toit, ".cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > .rp9-tuile-forme[data-forme='libre']")
+  assert.deepEqual([libre.background, libre['border-color'], libre['border-style']],
+    ['var(--cal-tuile-libre-fond)', 'var(--cal-tuile-libre-filet)', 'dashed'])
+  const liste = valeursFeuille(toit, '.cal-coque .cal-toit-obstacles')
+  assert.deepEqual([liste.background, liste.border], ['var(--cal-liste-fond)', '1px solid var(--cal-liste-filet)'])
+  const intitule = valeursFeuille(toit, '.cal-coque .cal-etape-toit .cal-section-etape-tete h2')
+  assert.deepEqual([intitule['font-family'], intitule['line-height']], ['var(--cal-police-texte)', 'normal'])
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  const bulle = valeursFeuille(coque, '.cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre')
+  assert.deepEqual([bulle['font-family'], bulle['line-height']], ['var(--cal-police-titre)', 'normal'])
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-segmente-grand > button').padding, '0 16px')
+})
+
 // ACAL1808 — téléphone, tracé au doigt (mesuré en Chromium, 390 × 844, 3 coins posés) : la consigne garde la ligne de la pastille
 // (le second texte cède en premier) et « Terminer le tracé » passe au-dessus de la pastille : il se touche sur toute sa surface.
 test('ACAL1808 : téléphone, la pastille d’état ne recouvre plus « Terminer le tracé »', () => {
