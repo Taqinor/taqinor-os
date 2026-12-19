@@ -8,8 +8,8 @@
 }
 .chantiers-v2 .pl-entete__titre { margin: 0; font: 600 16px var(--ch-police-titre); }
 .chantiers-v2 .pl-entete__date { font-size: 13px; color: var(--ch-texte-2); }
-.chantiers-v2 .pl-vues { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; height: auto; padding: 4px; border-radius: 12px; background: var(--ch-fond); }
-.chantiers-v2 .pl-vues__onglet { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ch-cible); padding: 0 12px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-vues { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px; height: auto; padding: 4px; border-radius: 12px; background: var(--ch-fond); }
+.chantiers-v2 .pl-vues__onglet { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ch-cible); padding: 0 9px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-vues__onglet[data-state='active'] { background: var(--ch-surface); color: var(--ch-texte-1); box-shadow: var(--ch-ombre-posee); }
 
 .chantiers-v2 .pl-planning { display: flex; gap: 16px; align-items: stretch; }
@@ -37,25 +37,27 @@
   font-size: 12px; font-weight: 600; color: var(--ch-texte-3); line-height: 44px;
 }
 .chantiers-v2 .pl-grille__jour strong { font: 600 18px var(--ch-police-titre); color: var(--ch-texte-1); }
-.chantiers-v2 .pl-equipe { display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; align-content: start; padding-top: 16px; border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-equipe { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 8px 0 0; border-bottom: 1px solid var(--ch-filet); }
 .chantiers-v2 .pl-equipe__initiale {
-  grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  margin-bottom: 8px; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ch-navy); color: var(--ch-or); font: 700 13px var(--ch-police-titre);
 }
 .chantiers-v2 .pl-equipe__nom { font-size: 14px; font-weight: 600; }
 .chantiers-v2 .pl-equipe__membres { font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-case {
-  display: flex; flex-direction: column; gap: 6px; padding: 10px 6px;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 5px; min-width: 0;
   border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet);
 }
 .chantiers-v2 .pl-case[data-conflit='oui'] {
+  align-self: start;
   border-radius: var(--ch-rayon-tuile); outline: 2px solid var(--ch-refus); outline-offset: -4px;
   background: color-mix(in srgb, var(--ch-refus) 5%, transparent);
 }
-.chantiers-v2 .pl-case__alerte { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .pl-case__alerte svg { flex: 0 0 auto; margin-top: 2px; }
+.chantiers-v2 .pl-case__alerte { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .pl-case__vide { padding: 4px; font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-carte {
-  display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); padding: 6px 8px 7px 11px;
+  display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow-wrap: break-word; hyphens: auto; padding: 6px 7px 7px 9px;
   border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy);
   background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
 }
