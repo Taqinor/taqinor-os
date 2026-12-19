@@ -144,6 +144,11 @@ const sommePx = (v) => (v ?? '').replace(/^calc\(|\)$/g, '').split('+').map((t) 
   .filter((t) => t !== 'var(--cal-tiroir)').reduce((s, t) => s + (px(t) ?? Number.NaN), 0)
 const reglesTelephone = () => lireBlocs(css).filter((b) => b.selecteur === '@media (max-width: 639px)').flatMap((b) => b.enfants)
 
+const FENETRE = 664
+const BANDEAU_PROJET_390 = 184
+const RAIL_390 = 64
+const CARTE_TRACE_390 = FENETRE - BANDEAU_PROJET_390 - RAIL_390 - 28
+
 test('R44-2 — au téléphone, pendant le tracé du toit, la pastille d’état se pose au-dessus de la barre d’outils remontée', () => {
   const regles = reglesTelephone()
   const barre = regles.find((r) => r.selecteur.includes('#rp9-undo-point') && r.selecteur.endsWith('.cal-barre-outils-carte'))
@@ -151,9 +156,31 @@ test('R44-2 — au téléphone, pendant le tracé du toit, la pastille d’état
     && r.selecteur.endsWith('.cal-coque-statut:has(#rp9-status)'))
   assert.ok(barre, 'aucune règle ne remonte la barre pendant le tracé')
   assert.ok(statut, 'aucune règle ne place la pastille pendant le tracé')
-  const hautBarre = sommePx(barre.declarations.bottom) + 56
-  const basPastille = sommePx(statut.declarations.bottom)
-  assert.ok(basPastille >= hautBarre, `la pastille (bas ${basPastille}) recouvre la barre (haut ${hautBarre})`)
+  // R45-1 : la pastille prend la bande du HAUT (deux lignes au plus, ~48 px) ; la barre reste en bas.
+  assert.equal(statut.declarations.bottom, 'auto')
+  const basPastille = px(statut.declarations.top) + 48
+  const hautBarre = CARTE_TRACE_390 - sommePx(barre.declarations.bottom) - 56
+  assert.ok(basPastille <= hautBarre, `la pastille (bas ${basPastille}) recouvre la barre (haut ${hautBarre})`)
+})
+
+// R45-1 (rejeu 10, 390 × 664, tracé du toit) — la carte ne gardait que ~15 px : bandeau du projet mesuré 184 px (titre sur deux
+// lignes, « Enregistrer », « Générer le devis »), bandeau d'alertes 95 px, rail 64 px, tiroir réduit 96 px. Pendant le tracé la
+// carte visible (entre le bandeau du projet et la poignée du tiroir) garde au moins 55 % de la fenêtre.
+test('R45-1 — à 390 × 664, pendant le tracé du toit, la carte garde au moins 55 % de la fenêtre', () => {
+  const regles = reglesTelephone()
+  const enTrace = (r) => r.selecteur.startsWith(".cal-coque[data-etape='toit'][data-expert='0']:has(") && r.selecteur.includes('#rp9-undo-point')
+  const coque = regles.find((r) => enTrace(r) && r.selecteur.endsWith(')))') && r.declarations['--cal-tiroir'])
+  assert.ok(coque, 'aucune règle ne replie le tiroir pendant le tracé')
+  const tiroir = px(coque.declarations['--cal-tiroir'])
+  const alertes = regles.find((r) => enTrace(r) && r.selecteur.endsWith('.cal-coque-alertes'))
+  const adresse = regles.find((r) => enTrace(r) && r.selecteur.endsWith('#rp9-search'))
+  assert.equal(alertes?.declarations.display, 'none')
+  assert.equal(adresse?.declarations.display, 'none')
+  const tete = regles.find((r) => enTrace(r) && r.selecteur.endsWith(':is(.cal-panneau-etape-tete, .cal-panneau-etape-pied)'))
+  assert.equal(tete?.declarations.display, 'none')
+  const carte = FENETRE - BANDEAU_PROJET_390 - RAIL_390 - tiroir
+  assert.ok(carte >= 0.55 * FENETRE, `carte visible ${carte} px < 55 % de ${FENETRE}`)
+  assert.ok(tiroir <= 28, `tiroir ${tiroir} px : plus que sa poignée`)
 })
 
 // R44-3 (rejeu 9, 390 × 664, carte raccourcie à ~172 px) — la pastille d'état couvrait la phrase de la bulle « Contour tracé ».

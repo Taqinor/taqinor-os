@@ -1053,10 +1053,31 @@
    barre d'outils et la carte posée en haut (bulle « Contour tracé ») occupent des bandes disjointes. R42-16 posait la pastille
    au-dessus de la barre (bas 20 px) ; pendant le tracé la barre remonte au-dessus de la bande « Terminer / Annuler le dernier
    point » (R41-26 : bas 8 + 44 + 8 + 1 + 12 = 73 px) et la pastille restait à 84 px : elle cachait les outils (« Coin 2 placé »).
-   Pendant le tracé, la pastille monte avec la barre (73 + 56 + 8). */
+   R45-1 (rejeu 10, 390 × 664) : empilée au-dessus de la barre, elle ajoutait une bande de plus et la carte ne gardait que
+   ~15 px (coins 3 et 4 impossibles à poser). Pendant le tracé la pastille prend la bande du HAUT (8 px, deux lignes au plus,
+   R42-9), à la place de la carte d'adresse (un coin est posé : le site est localisé) ; voir R45-1 plus bas. */
 @media (max-width: 639px) {
   .cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-cadre='carte']:not([data-presentation='1']):has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-statut:has(#rp9-status) {
-    bottom: calc(var(--cal-tiroir) + 8px + 44px + 8px + 1px + 12px + 56px + 8px);
+    top: 8px; bottom: auto;
+  }
+}
+
+/* R45-1 (rejeu 10, 390 × 664, tracé du toit) — bandeau du projet (~184 px), bandeau d'alertes (~95 px), carte d'adresse, pastille,
+   barre d'outils, bande « Annuler le dernier point », tiroir réduit (96 px) et rail : la carte ne gardait que ~15 px libres. Dès
+   qu'un coin est posé, la carte garde au moins 55 % de la fenêtre : le tiroir se replie à sa poignée (28 px ; la poignée l'ouvre
+   toujours), le bandeau d'alertes se tait le temps du tracé (il revient au contour fermé ou au dernier coin retiré), la carte
+   d'adresse aussi. */
+@media (max-width: 639px) {
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    --cal-tiroir: 28px;
+  }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-alertes { display: none; }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-scene #rp9-search { display: none; }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0']:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "poignee"; grid-template-rows: auto; row-gap: 0; padding: 8px 16px 4px;
+  }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] :is(.cal-panneau-etape-tete, .cal-panneau-etape-pied) {
+    display: none;
   }
 }
 
