@@ -81,3 +81,5 @@
 @import "./styles/chantiers/61-coque.css";
 /* ACHT1200 — fiche chantier v2 dans le dialogue plein écran. */
 @import "./styles/chantiers/62-fiche.css";
+/* ACHT1380 — vue tablette « Réception avec le client ». */
+@import "./styles/chantiers/71-reception.css";

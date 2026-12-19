@@ -25,6 +25,8 @@ const PROFILS = (process.env.PROFILS || 'directeur,commercial,technicien').split
 const ECRANS = {
   Fiche: { url: '/chantiers?id=101', w: 1440, h: 900, attend: (pg) => pg.getByRole('dialog').first().waitFor({ timeout: 15000 }) },
   Chantiers: { url: '/chantiers', w: 1440, h: 900, attend: (pg) => pg.getByText('CHT-202612-0101').first().waitFor({ timeout: 15000 }) },
+  // ACHT1380 — vue tablette « Réception avec le client » (maquette Reception, 1180 × 820).
+  Reception: { url: '/chantiers/reception?id=101', w: 1180, h: 820, attend: (pg) => pg.getByRole('heading', { name: 'Signature de la réception' }).first().waitFor({ timeout: 15000 }) },
 };
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
@@ -86,6 +88,11 @@ function routeur(profil, vides) {
       return P.argent ? [200, contrat('chantier_argent', P.argent)] : [403, { detail: 'Vous n’avez pas accès aux montants de ce chantier.' }];
     }
     if (/^\/installations\/chantiers\/101\/fil\/?$/.test(p)) return [200, contrat('chantier_fil', P.fil)];
+    // ACHT1380 — Réception : recette (contrat recette_ci) et dossier contractuel (contrat documents/dossier_contractuel).
+    if (/^\/installations\/chantiers\/101\/recette\/?$/.test(p)) return [200, contrat('recette_ci')];
+    if (/^\/documents\/chantiers\/101\/contrats\/?$/.test(p)) {
+      return [200, JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/django_core/apps/documents/contract_samples/dossier_contractuel.json'), 'utf8')).exemple];
+    }
     if (/^\/installations\/chantiers\/101\/historique\/?$/.test(p)) { vides.add(`GET ${p}`); return [200, []]; }
     if (/^\/installations\/chantiers\/101\/(approvisionnement|checklist|historique|etapes|cout|besoin-materiel|reserves|plan-pose)\/?$/.test(p)) {
       vides.add(`GET ${p}`); return [200, { lignes: [], items: [], results: [], reserves: [] }];
