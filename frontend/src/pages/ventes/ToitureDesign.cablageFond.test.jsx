@@ -17,7 +17,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    objet tapé à la main.
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 
 const poserFond = vi.fn(() => ({ ok: true }))
 const fondDuDocument = vi.fn(() => null)

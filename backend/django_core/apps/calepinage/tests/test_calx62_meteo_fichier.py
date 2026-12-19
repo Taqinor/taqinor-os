@@ -759,12 +759,12 @@ class SerieHorizontaleTest(SimpleTestCase):
             refus.exception.motif)
 
     def test_chaque_colonne_de_rayonnement_se_dit_en_mots_avant_son_nom(self):
-        from apps.calepinage.services.meteo_fichier import colonne_en_mots
+        from apps.calepinage.services.meteo_fichier import _colonne_en_mots
 
-        self.assertEqual(colonne_en_mots('dni_w_m2'), 'le rayonnement direct normal (colonne « dni_w_m2 »)')
-        self.assertEqual(colonne_en_mots('dhi_w_m2'), 'le rayonnement diffus horizontal (colonne « dhi_w_m2 »)')
-        self.assertEqual(colonne_en_mots('ghi_w_m2'), 'le rayonnement global horizontal (colonne « ghi_w_m2 »)')
-        self.assertEqual(colonne_en_mots('horodatage'), 'la colonne « horodatage »')
+        self.assertEqual(_colonne_en_mots('dni_w_m2'), 'le rayonnement direct normal (colonne « dni_w_m2 »)')
+        self.assertEqual(_colonne_en_mots('dhi_w_m2'), 'le rayonnement diffus horizontal (colonne « dhi_w_m2 »)')
+        self.assertEqual(_colonne_en_mots('ghi_w_m2'), 'le rayonnement global horizontal (colonne « ghi_w_m2 »)')
+        self.assertEqual(_colonne_en_mots('horodatage'), 'la colonne « horodatage »')
 
     def test_un_epw_sans_fuseau_est_refuse_en_nommant_la_ligne_1(self):
         texte = _epw(_quarante_huit_heures()).replace(

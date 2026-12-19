@@ -904,8 +904,8 @@ def _options_a_reparer(devis, lignes, *, kwc, watt, nb_panneaux,
     return vues or commune
 
 
-def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux,
-                               avec_batterie, avertissements, modules_affleurants=0):
+def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux, avec_batterie, avertissements,
+                               modules_affleurants=0, layout=None):
     """Ajoute les lignes du kit résidentiel ABSENTES du devis. N'écrit RIEN
     d'autre : aucune ligne existante n'est touchée (voir le bloc PVHEAL).
 
@@ -977,6 +977,9 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux,
     from apps.ventes.domain.regles_calcul import (
         REGLES_CORRIGEES_2710, regles_au_moins)
     retirees = set(classes_kit_retirees(devis))
+    # Lot 49 (ACAL2136) — le couple se juge sur la pose du calepinage lié, par la porte de la génération.
+    from apps.ventes.conception import porte_calepinage as porte
+    pose = porte.cablage_de_la_pose_du_devis(devis, layout)
 
     for vue in _options_a_reparer(devis, lignes, kwc=kwc, watt=watt,
                                   nb_panneaux=nb_panneaux,
@@ -1020,6 +1023,7 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux,
             regles_2710=regles_au_moins(
                 devis, REGLES_CORRIGEES_2710),
             modules_affleurants=modules_affleurants,  # ACAL927
+            pose_cablee=pose if pose and pose.get('nb_panneaux') == vue['nb_panneaux'] else None,
         ))
         # ACAL927 — une classe attendue à 0 (pose affleurante) n'est ni ajoutée ni dite « absente ».
         nulles = {c for c, n in quantites_derivees_du_compte(

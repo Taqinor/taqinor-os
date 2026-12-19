@@ -101,6 +101,28 @@ class RenduDesPiecesTest(SimpleTestCase):
         self.assertIn('n\'a pas pu être produite', str(capture.exception))
         self.assertNotIn('boom_interne', str(capture.exception))
 
+    def test_le_refus_de_l_app_garde_sa_phrase_l_erreur_brute_va_au_journal(self):
+        # ACAL2062 (rejeu 15, restes) : seule l'erreur BRUTE est masquée ; un refus
+        # de l'application dit son motif, l'erreur brute part au journal avec sa trace.
+        def refusee():
+            raise PackRefuse('saisissez la parcelle du terrain.', piece='planche')
+
+        with self.assertRaises(PackRefuse) as capture:
+            _rendre_pieces(self.calepinage, company='societe-essai',
+                           rendus=dict(self.rendus, planche=refusee))
+        self.assertIn('produite : saisissez la parcelle du terrain',
+                      str(capture.exception))
+
+        def casse():
+            raise ValueError('boom_interne')
+
+        with self.assertLogs('apps.calepinage.services.valeurs', 'ERROR') as journal, \
+                self.assertRaises(PackRefuse):
+            _rendre_pieces(self.calepinage, company='societe-essai',
+                           rendus=dict(self.rendus, planche=casse))
+        self.assertIn('boom_interne', journal.output[0])
+        self.assertIn('Traceback', journal.output[0])
+
     def test_une_piece_obligatoire_vide_refuse_le_pack(self):
         # Un PDF vide dans un dossier remis est un défaut INVISIBLE.
         with self.assertRaises(PackRefuse) as capture:

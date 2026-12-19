@@ -50,6 +50,7 @@ const TELEPHONE = '(max-width: 639px)'
 const SELECTEURS_PIECES = {
   statut: '#rp9-studio-scene > .cal-coque-statut',
   adresse: '#rp9-studio-scene > #rp9-search',
+  consigne: '#rp9-studio-scene #rp9-etat-vide',
   bulle: '.cal-coque-sur-carte .cal-toit-bulle',
   resume: '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille)',
   legende: '.cal-coque-sur-carte .cel-legende',
@@ -59,7 +60,7 @@ const SELECTEURS_PIECES = {
   soleil: '.cal-carte-soleil > .cal-pan-legende',
 }
 // Hauteurs de repli (px) d'une pièce que le placement a repliée (display: none) et qu'on n'a pas encore vue posée.
-const HAUTEURS_PAR_DEFAUT = { adresse: 56, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
+const HAUTEURS_PAR_DEFAUT = { adresse: 56, consigne: 48, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
 const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
 
 function lirePieces(coque, cache) {
@@ -76,8 +77,9 @@ function lirePieces(coque, cache) {
     const r = el.getBoundingClientRect()
     const vue = window.getComputedStyle(el).display !== 'none' && r.height > 0
     if (vue) cache[nom] = Math.round(r.height)
-    // La carte et le lecteur du soleil repliés en puce sont `display: none` : ils restent présents (la puce les rend).
-    const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && coque.getAttribute(`data-pl-${nom}`) === 'puce'
+    // La carte et le lecteur du soleil repliés (puce, ou masqués faute de place une fois ouverts) sont `display: none` :
+    // ils restent présents (la puce les rend).
+    const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && ['puce', 'masquee'].includes(coque.getAttribute(`data-pl-${nom}`))
     if (vue || replieeParNous) pieces[nom] = { present: true, hauteur: cache[nom] ?? HAUTEURS_PAR_DEFAUT[nom] }
   }
   return pieces
@@ -114,7 +116,9 @@ function usePlacementTelephone(ref) {
       if (!actif) { effacer(scene); return }
       const rs = scene.getBoundingClientRect()
       const tiroir = [...coque.querySelectorAll('.cal-panneau-etape[data-tiroir="1"]')].find((e) => !e.closest('[hidden]'))?.getBoundingClientRect()
-      const fin = tiroir && tiroir.height > 0 && tiroir.top > rs.top ? Math.min(rs.bottom, tiroir.top) : rs.bottom
+      // CI 50508888148 — un tiroir qui couvre le HAUT de la scène (bandeau du brouillon) était ignoré : la boîte valait la
+      // scène entière et la puce du soleil se posait sous le tiroir. Il borne désormais la boîte, jusqu'à 0 px.
+      const fin = tiroir && tiroir.height > 0 ? Math.min(rs.bottom, Math.max(rs.top, tiroir.top)) : rs.bottom
       const pl = placementTelephone({
         hauteur: fin - rs.top,
         pieces: lirePieces(coque, cache),

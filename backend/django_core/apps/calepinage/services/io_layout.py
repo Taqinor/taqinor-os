@@ -28,7 +28,7 @@ from pathlib import Path
 __all__ = [
     'ImportLayoutRefuse', 'ImportEffaceraitLeToit', 'VERSION_SCHEMA',
     'exporter_layout', 'document_du_corps', 'valider_document',
-    'importer_layout', 'module_du_pan', 'phrase_erreur_schema',
+    'importer_layout', 'module_du_pan',
 ]
 
 #: Numéro de version du schéma v2 publié (CAL232) — celui que ``exporter_
@@ -227,6 +227,44 @@ _MOTS_DU_DOCUMENT = {
     'source': 'source', 'nature': 'nature', 'forme': 'forme', 'roofType': 'type de toit', 'battery': 'batterie',
     'consumption': 'consommation', 'result': 'résultat', 'pin': 'épingle', 'mode': 'mode', 'unite': 'unité',
     'mois': 'mois', 'valeur': 'valeur', 'lat': 'latitude', 'lng': 'longitude',
+    # Le mot de l'écran pour ces zones (« Zone interdite », réglages des gabarits d'obstacle).
+    'exclusionZones': 'zone interdite',
+    # Le calque de fond, les surfaces de pose et l'optimisation (CALX86 à CALX88), en mots de l'écran.
+    'underlay': 'plan de fond', 'kind': 'type', 'photoSiteId': 'photo du site',
+    'distanceReelleM': 'distance réelle (m)', 'poseSurfaces': 'surface de pose', 'cible': 'objectif',
+    'priorite': 'priorité',
+}
+#: Une liste nommée sans rang (« toit 1, sommets ») : son pluriel en mots.
+_PLURIELS_DU_DOCUMENT = {
+    'zones': 'toits', 'obstacles': 'obstacles', 'panels': 'modules', 'vertices': 'sommets',
+    'exclusionZones': 'zones interdites', 'equipements': 'équipements', 'edges': 'arêtes',
+    'poseSurfaces': 'surfaces de pose',
+}
+#: Les clés-enveloppes qui ne disent rien à l'ouvrier : tues dans l'endroit (« équipement 1 », pas
+#: « electrical, équipement 1 »).
+_CLES_MUETTES = frozenset({'electrical'})
+#: Le suffixe d'unité collé à une clé (``largeurM``, ``hauteur_m``) → l'unité dite entre parenthèses.
+_SUFFIXES_D_UNITE = (('Mm', 'mm'), ('M', 'm'), ('Deg', '°'), ('Kg', 'kg'),
+                     ('_mm', 'mm'), ('_m', 'm'), ('_deg', '°'), ('_kg', 'kg'))
+#: Les valeurs admises dites en mots de l'écran (types de toit de l'étape Toit, types d'équipement de
+#: ``EquipementsElectriques.helpers.js::LIBELLES_TYPE``) ; une valeur sans libellé est dite sans « _ ».
+_LIBELLES_VALEURS = {
+    'flat': 'toit plat', 'pitched': 'toit en pente',
+    'onduleur': 'Onduleur', 'coffret_dc': 'Coffret DC', 'coffret_ac': 'Coffret AC',
+    'compteur_production': 'Compteur de production', 'compteur_reseau': 'Compteur réseau', 'tgbt': 'TGBT',
+    'batterie': 'Batterie', 'parafoudre': 'Parafoudre',
+}
+#: Les valeurs admises propres À UN CHAMP (un même code dit deux choses : « faitage »). Objectifs : les
+#: définitions du contrat CALX88 (aucun écran ne les libelle encore) ; priorités : les libellés de l'écran
+#: (``apps/web/src/scripts/roofPro11/optimizer.ts::PRIORITES_REMPLISSAGE``).
+_LIBELLES_PAR_CHAMP = {
+    'cible': {'compte': 'le plus de modules posés', 'kwc': 'la plus grande puissance crête',
+              'energie': 'la plus grande énergie annuelle', 'ombrage': "le moins d'ombrage subi",
+              'faitage': 'le plus près du faîtage'},
+    'priorite': {'aucune': 'Aucune (ordre du pavage)', 'faitage': 'Coller au faîtage',
+                 'egout': 'Coller à l’égout', 'rive-debut': 'Coller à la rive de départ',
+                 'rive-fin': 'Coller à la rive opposée',
+                 'ensoleillement': 'Meilleur ensoleillement (loin des ombres)'},
 }
 #: Les provenances, EN MOTS DE L'ÉCRAN (mêmes libellés que ``apps/web/src/scripts/roofPro11/objetsSite.ts``) :
 #: un refus ne sort jamais le code de la base. Un code sans libellé connu garde son code.
@@ -242,8 +280,27 @@ _TYPES_DU_DOCUMENT = {
 
 
 def _mot_de_cle(cle):
+    """Le mot de métier d'une clé ; une clé inconnue reste LISIBLE : jamais en camelCase ni avec « _ », son
+    unité collée dite entre parenthèses (``largeurM`` → « largeur (m) »)."""
     import re
-    return _MOTS_DU_DOCUMENT.get(cle) or re.sub(r'(?<=[a-z])(?=[A-Z])|_', ' ', cle).lower()
+
+    cle = str(cle)
+    if cle in _MOTS_DU_DOCUMENT:
+        return _MOTS_DU_DOCUMENT[cle]
+    unite = ''
+    for suffixe, nom in _SUFFIXES_D_UNITE:
+        racine = cle[:-len(suffixe)]
+        if cle.endswith(suffixe) and racine[-1:].islower():
+            cle, unite = racine, ' (%s)' % nom
+            break
+    mots = re.sub(r'(?<=[a-z0-9])(?=[A-Z])|_', ' ', cle).lower()
+    return ' '.join(mots.split()) + unite
+
+
+def _valeur_admise(valeur, champ=None):
+    texte = (_LIBELLES_PAR_CHAMP.get(champ, {}).get(valeur) or LIBELLES_PROVENANCE.get(valeur)
+             or _LIBELLES_VALEURS.get(valeur))
+    return texte or str(valeur).replace('_', ' ')
 
 
 def _endroit_en_mots(chemin):
@@ -251,14 +308,15 @@ def _endroit_en_mots(chemin):
     morceaux, i = [], 0
     while i < len(chemin):
         segment = chemin[i]
-        if isinstance(segment, int):
+        if segment in _CLES_MUETTES:
+            pass
+        elif isinstance(segment, int):
             morceaux.append('élément %d' % (segment + 1))
         elif i + 1 < len(chemin) and isinstance(chemin[i + 1], int):
             morceaux.append('%s %d' % (_mot_de_cle(segment), chemin[i + 1] + 1))
             i += 1
         else:
-            morceaux.append(_mot_de_cle(segment) if segment not in ('zones', 'obstacles', 'panels', 'vertices')
-                            else _mot_de_cle(segment) + 's')
+            morceaux.append(_PLURIELS_DU_DOCUMENT.get(segment) or _mot_de_cle(segment))
         i += 1
     return ', '.join(morceaux) or 'le document'
 
@@ -274,11 +332,40 @@ def _type_recu(valeur):
     return 'une valeur inattendue'
 
 
-def _nombre(valeur):
-    return ('%g' % valeur).replace('.', ',') if isinstance(valeur, (int, float)) else str(valeur)
+def _nombre_en_texte(valeur):
+    """Un nombre écrit à la française (« 0,5 ») ; LU par la lecture unique du module (``valeurs.nombre``) —
+    une valeur illisible est redite telle quelle, jamais corrigée."""
+    from .valeurs import nombre
+
+    lu = nombre(valeur)
+    return ('%g' % lu).replace('.', ',') if lu is not None else str(valeur)
 
 
-def phrase_erreur_schema(erreur):
+#: Au-delà, un texte reçu est coupé dans la phrase (« … ») : le refus reste lisible.
+_LONGUEUR_MAX_RECU = 60
+
+
+def _valeur_recue(valeur):
+    """La valeur REÇUE, redite dans la phrase : un texte entre « », un nombre écrit à la française, vrai ou
+    faux en mots ; une liste ou un objet ne se redit pas (``None``)."""
+    if isinstance(valeur, bool):
+        return 'vrai' if valeur else 'faux'
+    if isinstance(valeur, str):
+        if len(valeur) > _LONGUEUR_MAX_RECU:
+            valeur = valeur[:_LONGUEUR_MAX_RECU - 1] + '…'
+        return '« %s »' % valeur
+    if isinstance(valeur, (int, float)):
+        return _nombre_en_texte(valeur)
+    return None
+
+
+def _avec_recu(debut, instance, suite):
+    """« valeur trop basse : -1 (minimum : 0) » — la valeur reçue entre le constat et ce qui est admis."""
+    recu = _valeur_recue(instance)
+    return '%s%s %s' % (debut, ' %s' % recu if recu is not None else '', suite)
+
+
+def _phrase_erreur_schema(erreur):
     """D-ACAL-228 — une erreur du schéma JSON (``jsonschema``) en français, PAR TYPE d'erreur, l'endroit en mots
     de métier (« toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : … ) ») : jamais le texte anglais
     de la bibliothèque ni un chemin pointé. UNE seule fonction, partagée par l'import de conception et par
@@ -287,10 +374,12 @@ def phrase_erreur_schema(erreur):
     endroit = _endroit_en_mots(chemin)
     attendu, instance, genre = erreur.validator_value, erreur.instance, erreur.validator
     if genre == 'enum':
-        admises = list(dict.fromkeys(LIBELLES_PROVENANCE.get(v, str(v)) for v in attendu))
-        explication = 'valeur inconnue (valeurs admises : %s)' % ', '.join(admises)
+        champ = chemin[-1] if chemin else None
+        admises = list(dict.fromkeys(_valeur_admise(v, champ) for v in attendu))
+        explication = _avec_recu('valeur inconnue', instance, '(valeurs admises : %s)' % ', '.join(admises))
     elif genre == 'const':
-        explication = 'valeur attendue : %s' % attendu
+        recu = _valeur_recue(instance)
+        explication = 'valeur attendue : %s%s' % (attendu, ' (reçu : %s)' % recu if recu is not None else '')
     elif genre == 'type':
         types = [attendu] if isinstance(attendu, str) else list(attendu)
         explication = 'valeur attendue : %s (reçu : %s)' % (
@@ -299,19 +388,21 @@ def phrase_erreur_schema(erreur):
         manquants = [m for m in attendu if not isinstance(instance, dict) or m not in instance]
         explication = 'il manque %s' % ', '.join(_mot_de_cle(m) for m in manquants)
     elif genre == 'minimum':
-        explication = 'valeur trop basse (minimum : %s)' % _nombre(attendu)
+        explication = _avec_recu('valeur trop basse :', instance, '(minimum : %s)' % _nombre_en_texte(attendu))
     elif genre == 'maximum':
-        explication = 'valeur trop haute (maximum : %s)' % _nombre(attendu)
+        explication = _avec_recu('valeur trop haute :', instance, '(maximum : %s)' % _nombre_en_texte(attendu))
     elif genre == 'exclusiveMinimum':
-        explication = 'la valeur doit être strictement supérieure à %s' % _nombre(attendu)
+        explication = _avec_recu('valeur trop basse :', instance,
+                                 '(elle doit être strictement supérieure à %s)' % _nombre_en_texte(attendu))
     elif genre == 'exclusiveMaximum':
-        explication = 'la valeur doit être strictement inférieure à %s' % _nombre(attendu)
+        explication = _avec_recu('valeur trop haute :', instance,
+                                 '(elle doit être strictement inférieure à %s)' % _nombre_en_texte(attendu))
     elif genre == 'minItems':
         explication = 'au moins %s éléments attendus (reçu : %d)' % (attendu, len(instance))
     elif genre == 'maxItems':
         explication = 'au plus %s éléments admis (reçu : %d)' % (attendu, len(instance))
     elif genre == 'minLength':
-        explication = 'texte trop court (au moins %s caractères)' % attendu
+        explication = _avec_recu('texte trop court :', instance, '(au moins %s caractères)' % attendu)
     elif genre == 'maxLength':
         explication = 'texte trop long (au plus %s caractères)' % attendu
     elif genre == 'additionalProperties':
@@ -319,7 +410,8 @@ def phrase_erreur_schema(erreur):
         en_trop = sorted(str(c) for c in instance if c not in prevus) if isinstance(instance, dict) else []
         explication = 'champ non prévu : %s' % ', '.join('« %s »' % c for c in en_trop)
     elif genre == 'pattern':
-        explication = 'format non reconnu'
+        recu = _valeur_recue(instance)
+        explication = 'format non reconnu%s' % (' : %s' % recu if recu is not None else '')
     elif genre in ('oneOf', 'anyOf'):
         explication = 'la valeur ne correspond à aucune forme admise'
     else:
@@ -414,7 +506,7 @@ def valider_document(document):
         chemin = '.'.join(str(segment) for segment in erreur.absolute_path)
         chemin = chemin or '<racine>'
         raise ImportLayoutRefuse(
-            f'Document refusé : {phrase_erreur_schema(erreur)}.',
+            f'Document refusé : {_phrase_erreur_schema(erreur)}.',
             champ=chemin) from erreur
     _controles_croises(document)
 

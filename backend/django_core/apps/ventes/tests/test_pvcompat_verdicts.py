@@ -1292,6 +1292,54 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
         couple = [m for m in self._composer(None) if m.startswith('Couple ')]
         self.assertIn('configuration supposée, aucune pose relue (16 panneaux', couple[0])
 
+    def test_residentiel_pose_complete_de_15_aucun_avertissement_a_16(self):
+        """ACAL2136 — ``moteur._residentiel`` avec la pose câblée de 15 panneaux : les étapes 1-4 reçoivent
+        SA pose (``intention.cible.pose_cablee``), et aucun avertissement ne parle de 16 panneaux."""
+        from dataclasses import dataclass
+
+        from apps.ventes.conception import moteur as M
+
+        @dataclass(frozen=True)
+        class Cible:
+            pose_cablee: object = None
+
+        @dataclass(frozen=True)
+        class Intention:
+            cible: Cible
+
+        class Arret(Exception):
+            pass
+
+        vus = []
+
+        def composer_l_intention(_devis, intention, avertissements):
+            avertissements.extend(self._composer(intention.cible.pose_cablee))
+            return None, None, []
+
+        def devis_neuf(_intention, _specs, avertissements):
+            vus.extend(avertissements)
+            raise Arret
+
+        pose = _pose_cablee(15, 3, 21, reserves=[COURANT_DE_LA_POSE])
+        patches = [mock.patch('apps.ventes.utils.company_settings.tva_standard', return_value=20),
+                   mock.patch('apps.ventes.conception.decisions.decider_taille_residentielle'),
+                   mock.patch('apps.ventes.conception.decisions.verifier_composition_residentielle',
+                              return_value=(None, None)),
+                   mock.patch('apps.ventes.domain.creation_auto_residentiel.intention_auto_residentielle',
+                              return_value=Intention(cible=Cible())),
+                   mock.patch('apps.ventes.domain.creation_auto_residentiel._verser_au_journal'),
+                   mock.patch('apps.ventes.domain.pipeline.composer_l_intention', side_effect=composer_l_intention),
+                   mock.patch('apps.ventes.domain.pipeline.specs_de_composition', return_value=[]),
+                   mock.patch.object(M, '_devis_neuf', side_effect=devis_neuf)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with self.assertRaises(Arret):
+            M._residentiel(SimpleNamespace(), None, None, SimpleNamespace(moteur=None), toit=None, imposes=None,
+                           pose_cablee=pose)
+        self.assertIn('pose relue (15 panneaux en 1 chaîne de 15 panneaux)', self._couple(vus))
+        self.assertEqual([m for m in vus if '16 panneaux' in m], [], vus)
+
     def test_une_pose_repartie_sur_plusieurs_onduleurs_n_est_pas_jugee_sur_un_seul(self):
         verdict = cp.verdict_du_couple(_panneau_710(), _onduleur_reseau_13a5(), pose_cablee=_pose_cablee(40, 3, 99))
         self.assertEqual(verdict['statut'], cp.STATUT_RESERVE)
@@ -1344,3 +1392,35 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
                                imposes={'nb_panneaux': 15, 'panneau_produit_id': 3}, pose_cablee=pose)
         self.assertIs(controle.call_args.kwargs['pose_cablee'], pose)
         self.assertIs(composer.call_args.args[1].cible.pose_cablee, pose)
+
+    def test_mettre_a_jour_le_brouillon_relit_la_pose_du_calepinage(self):
+        """Lot 49 (ACAL2136) — ``brouillons._recomposer_residentiel`` (« Mettre à jour », « Réviser »,
+        suivi de la conception) : un brouillon lié à un calepinage compose avec SA pose ; sans
+        calepinage lié, ou à un autre compte que la pose, le câblage supposé reste dit."""
+        from apps.ventes.conception import brouillons as B, decisions, porte_calepinage as porte
+        from apps.ventes.domain import creation_auto_residentiel as R
+        from apps.ventes.domain import pipeline as pl
+
+        def recomposer(calepinage, pose, compte=15):
+            intention = pl.IntentionDevis(origine=pl.ORIGINE_AUTO, company=None,
+                                          cible=pl.CibleDevis(nb_panneaux=compte))
+            devis = SimpleNamespace(pk=5, company='societe', lead=None, taux_tva=None, remise_globale=None)
+            with mock.patch.object(B, '_imposition_de_la_version', return_value=None), \
+                    mock.patch.object(R, 'dimensionneur_de_la_conception', return_value=None), \
+                    mock.patch.object(decisions, 'decider_taille_residentielle', return_value=None), \
+                    mock.patch.object(decisions, 'verifier_composition_residentielle', return_value=(None, 'acier')), \
+                    mock.patch.object(R, 'intention_auto_residentielle', return_value=intention), \
+                    mock.patch.object(R, '_poser_marqueur_impose'), \
+                    mock.patch.object(porte, 'calepinage_lie_au_devis', return_value=calepinage) as lie, \
+                    mock.patch.object(porte, 'cablage_de_la_pose', return_value=pose) as lue, \
+                    mock.patch.object(pl, 'appliquer', return_value={}) as appliquer:
+                B._recomposer_residentiel(devis, SimpleNamespace(), None)
+            self.assertEqual(lie.call_args.args, (5, 'societe'))
+            if calepinage is not None:
+                self.assertEqual(lue.call_args.args[:2], ('societe', calepinage.pk))
+            return appliquer.call_args.args[1].cible.pose_cablee
+
+        pose = _pose_cablee(15, 3, 21)
+        self.assertIs(recomposer(SimpleNamespace(pk=7), pose), pose)
+        self.assertIsNone(recomposer(None, pose))  # aucun calepinage lié : configuration supposée
+        self.assertIsNone(recomposer(SimpleNamespace(pk=7), pose, compte=12))  # jamais le compte d'une autre pose

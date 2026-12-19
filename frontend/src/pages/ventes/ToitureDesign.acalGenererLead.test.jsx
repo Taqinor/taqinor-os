@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
    idempotente best-effort » (POST /ventes/devis/<id>/layout/) l'écrasait.
    Seul le client HTTP est simulé, comme dans les autres tests ToitureDesign. */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { initRoofToolPro8, rendreLead, rendreCalepinage, reinitialiserBoot, simulerApiLead }

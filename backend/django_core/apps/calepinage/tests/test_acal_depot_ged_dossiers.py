@@ -177,10 +177,16 @@ class DepotGedDossiersTest(TestCase):
 
     def test_panne_de_lecture_ged_donne_400_nomme(self):
         # La GED est une dépendance EXTERNE : seule sa panne est simulée.
+        # ACAL2062 (rejeu 15, restes) : la panne est NOMMÉE en français ; le texte brut
+        # du pilote part au journal serveur avec sa trace, jamais à l'écran.
         with mock.patch('apps.ged.services.find_document_by_source',
-                        side_effect=ValueError('lecture MinIO impossible')):
+                        side_effect=ValueError('lecture MinIO impossible')), \
+                self.assertLogs('apps.calepinage.services.valeurs', 'ERROR') as journal:
             reponse = self._composer()
         self.assertEqual(reponse.status_code, 400,
                          getattr(reponse, 'data', reponse.content[:300]))
         self.assertIn('ged', reponse.data)
-        self.assertIn('lecture MinIO impossible', reponse.data['ged'])
+        self.assertIn('classement du dossier dans la GED a échoué', str(reponse.data['ged']))
+        self.assertNotIn('MinIO', str(reponse.data['ged']))
+        self.assertIn('lecture MinIO impossible', journal.output[0])
+        self.assertIn('Traceback', journal.output[0])

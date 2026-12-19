@@ -119,30 +119,43 @@ export function cadrerDansZoneLibre(builder) {
    seuils de scène « courte » / « minuscule » ; chaque correctif déplaçait le recouvrement vers une autre paire (2161, 2163,
    2197) et le toit cadré de 1980 tombait à 18 × 6 px. Désormais une fonction PURE reçoit la hauteur de la boîte (scène
    moins tiroir) et la taille de chaque pièce, et rend la bande, le rang et le décalage de chacune, ou son repli :
-   - bande du HAUT, depuis le haut de la scène : pastille d'état (dans le flux, ACAL2114), rangée d'adresse, bulle de
-     consigne, chiffres (résumé / puce de Panneaux / pastille de l'Électrique), légende des chaînes ;
+   - bande du HAUT, depuis le haut de la scène : pastille d'état (dans le flux, ACAL2114), rangée d'adresse, consigne du
+     tracé, bulle de consigne, chiffres (résumé / puce de Panneaux / pastille de l'Électrique), légende des chaînes ;
    - bande du BAS, depuis le bas de la boîte : barre d'outils (Plan/3D), « Raccorder automatiquement », barre du soleil
      (lecteur de l'heure), carte du soleil (légende), puce du soleil ;
    - ECART_PX entre deux pièces et autour de la zone libre. Les bandes ne se recouvrent pas PAR CONSTRUCTION ; la zone
      libre est ce qui reste, le toit s'y cadre (margesCouvertes lit `data-pl-libre`).
-   Sans TOIT_MIN_PX de zone libre, les pièces se replient dans l'ordre ORDRE_DE_REPLI — le geste passe avant
+   Sans ZONE_TOIT_MIN_PX de zone libre (de quoi cadrer TOIT_MIN_PX de toit), les pièces se replient dans l'ordre ORDRE_DE_REPLI — le geste passe avant
    l'information : d'abord ce qu'on lit (bulle, légende, carte du soleil en puce, pastille resserrée puis masquée, chiffres),
-   puis le lecteur de l'heure en puce, la rangée d'adresse en dernier ; la barre d'outils, « Raccorder automatiquement » et
-   la puce ne se replient jamais. Tout replié, c'est seulement alors le toit qui rétrécit (`toitMinimal` faux).
+   puis le lecteur de l'heure en puce, la rangée d'adresse en dernier (jamais sans toit : c'est alors le geste de l'étape) ;
+   la consigne du tracé ne se replie jamais (CI 50508888148 : c'est l'instruction de l'étape, ACAL1824 la veut lisible) ;
+   « Raccorder automatiquement » ne se replie jamais, la barre d'outils seulement sans toit quand l'adresse et elle ne
+   tiennent pas ensemble, la puce seulement si la scène déborde encore (boîte de 40 px). Tout replié, c'est seulement alors le toit qui rétrécit (`toitMinimal` faux).
    TOIT_MIN_PX = 96 : deux cibles de toucher de 44 px et leur écart de 8 px (un sommet à saisir, un pan à toucher à côté) ;
-   c'est aussi la hauteur du tiroir guidé, la plus petite pièce « lisible » de l'atelier. Le cadrage pose le toit sans
-   marge interne (cadrageToit.ts, padding 0) : 96 px de zone libre = 96 px de toit sur le côté contraint. 1980 avait 18 × 6. */
+   c'est aussi la hauteur du tiroir guidé, la plus petite pièce « lisible » de l'atelier. 1980 avait 18 × 6.
+   ZONE_TOIT_MIN_PX — le cadrage (cadrageToit.ts::cadrerToit, marges mesurées) ne donne au toit que PART_VOLUME_ATELIER
+   = 0,72 du plus petit côté de la zone libre (CI 50498196658, 390 × 844 : 96 px de zone ⇒ 69 px de toit). La zone exigée
+   est donc TOIT_MIN_PX / 0,72 = 134 px. Le zoom maximal du cadrage (ZOOM_MAX_CADRAGE_ATELIER, z 24) n'y est pour rien :
+   un toit de 10 m y ferait ≈ 2 500 px. */
 export const TOIT_MIN_PX = 96
+export const PART_CADRAGE_TELEPHONE = 0.72 // miroir de cadrageToit.ts::PART_VOLUME_ATELIER (non exporté)
+export const ZONE_TOIT_MIN_PX = Math.ceil(TOIT_MIN_PX / PART_CADRAGE_TELEPHONE)
 export const ECART_PX = 8
 export const HAUTEUR_PUCE_PX = 44
 export const HAUTEUR_STATUT_PX = 44
 export const HAUTEUR_STATUT_COMPACTE_PX = 28
-export const PIECES_HAUT = ['statut', 'adresse', 'bulle', 'resume', 'legende']
-export const PIECES_BAS = ['outils', 'raccorder', 'lecteur', 'soleil', 'puce']
+// `consigne` : la consigne du tracé du constructeur (#rp9-etat-vide, « 1 · Localisez le toit… ») — ACAL1824, CI 50498196658 :
+// hors du placement, elle passait sous la barre d'outils.
+export const PIECES_HAUT = ['statut', 'adresse', 'consigne', 'bulle', 'resume', 'legende']
+// La puce du soleil juste au-dessus des gestes : même place carte ouverte ou fermée, la carte s'empile au-dessus d'elle
+// (CI 50498196658 : empilée au-dessus de la carte ouverte, elle sortait de la scène sous le bandeau du brouillon).
+export const PIECES_BAS = ['outils', 'raccorder', 'puce', 'lecteur', 'soleil']
 export const ORDRE_DE_REPLI = Object.freeze([
   ['bulle', 'masquee'], ['legende', 'masquee'], ['soleil', 'puce'], ['statut', 'compacte'],
   ['resume', 'masquee'], ['statut', 'masquee'], ['lecteur', 'puce'], ['adresse', 'masquee'],
 ].map((r) => Object.freeze(r)))
+
+const ZONE_LIBRE_MIN_PLACEMENT_PX = 24
 
 function disposer(H, pieces, etats) {
   const hauteurDe = (nom) => (nom === 'statut' && etats.statut === 'compacte' ? HAUTEUR_STATUT_COMPACTE_PX
@@ -172,20 +185,35 @@ function disposer(H, pieces, etats) {
   return { pieces: sortie, libre }
 }
 
-function placer(H, pieces, toit, verrous) {
+function placer(H, pieces, toit, verrousDonnes) {
+  // Sans toit, la rangée d'adresse EST le geste de l'étape (localiser le site) : elle ne se replie pas (CI 50498196658).
+  const verrous = toit ? verrousDonnes : new Set([...verrousDonnes, 'adresse'])
   const etats = {}
   for (const nom of [...PIECES_HAUT, ...PIECES_BAS]) etats[nom] = pieces[nom]?.present ? 'posee' : 'absente'
   const puceUtile = () => etats.soleil === 'puce' || etats.lecteur === 'puce' || verrous.has('puce')
-  etats.puce = puceUtile() ? 'posee' : 'absente'
-  const besoin = toit ? TOIT_MIN_PX : 0
+  const majPuce = () => { if (etats.puce !== 'masquee') etats.puce = puceUtile() ? 'posee' : 'absente' }
+  majPuce()
+  const besoin = toit ? ZONE_TOIT_MIN_PX : 0
   const replis = []
   let d = disposer(H, pieces, etats)
   for (const [nom, cible] of ORDRE_DE_REPLI) {
     if (d.libre.hauteur >= besoin) break
     if (etats[nom] === 'absente' || etats[nom] === 'masquee' || etats[nom] === cible || verrous.has(nom)) continue
     etats[nom] = cible
-    etats.puce = puceUtile() ? 'posee' : 'absente'
+    majPuce()
     replis.push(`${nom}:${cible}`)
+    d = disposer(H, pieces, etats)
+  }
+  // Sans toit et sans place pour l'adresse ET la barre d'outils : la barre cède (avec un toit, jamais).
+  if (!toit && d.libre.hauteur < 0 && etats.outils === 'posee' && etats.adresse === 'posee') {
+    etats.outils = 'masquee'
+    replis.push('outils:masquee')
+    d = disposer(H, pieces, etats)
+  }
+  // Tout replié et la scène déborde encore (boîte de 40 px) : la puce cède en tout dernier, plutôt que de sortir de la scène.
+  if (d.libre.hauteur < 0 && etats.puce === 'posee' && !verrous.has('puce')) {
+    etats.puce = 'masquee'
+    replis.push('puce:masquee')
     d = disposer(H, pieces, etats)
   }
   return { ...d, replis, toitMinimal: d.libre.hauteur >= besoin, deborde: d.libre.hauteur < 0 }
@@ -201,12 +229,19 @@ export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOu
   const premier = placer(H, pieces, toit, new Set())
   const replie = premier.pieces.soleil.etat === 'puce' || premier.pieces.lecteur.etat === 'puce'
   if (!soleilOuvert || !replie) return premier
-  return placer(H, pieces, toit, new Set(['soleil', 'lecteur', 'puce']))
+  const ouvert = placer(H, pieces, toit, new Set(['soleil', 'lecteur', 'puce']))
+  // CI 50508888148 (390 × 844, brouillon) — ouverte dès 24 px de zone libre, la carte couvrait encore le toit cadré
+  // (1 486 px²) : elle ne s'ouvre que si le toit garde sa zone (ZONE_TOIT_MIN_PX avec un toit).
+  if (ouvert.libre.hauteur >= Math.max(ZONE_LIBRE_MIN_PLACEMENT_PX, toit ? ZONE_TOIT_MIN_PX : 0)) return ouvert
+  // Ouverte, la carte ne tient pas dans une BANDE (CI 50498196658 : elle couvrait le toit cadré) : elle reste repliée
+  // (`masquee`, même ouverte) ; jamais de feuille par-dessus le toit. La puce reste pour la refermer.
+  const sorties = { ...premier.pieces }
+  for (const nom of ['soleil', 'lecteur']) if (sorties[nom].etat === 'puce') sorties[nom] = { etat: 'masquee' }
+  return { ...premier, pieces: sorties }
 }
 
 /* La zone libre publiée par le placement (BandeauxCoque.jsx, `data-pl-libre="haut,bas"` en px depuis le haut de la scène),
    rapportée à la carte : le toit se cadre ENTRE les deux bandes. Rien sans placement (bureau, tablette, plein écran). */
-const ZONE_LIBRE_MIN_PLACEMENT_PX = 24
 function margesDuPlacement(racine, carte) {
   const coque = racine.querySelector?.('.cal-coque[data-pl="1"][data-pl-libre]')
   const scene = coque?.querySelector?.('#rp9-studio-scene')?.getBoundingClientRect?.()

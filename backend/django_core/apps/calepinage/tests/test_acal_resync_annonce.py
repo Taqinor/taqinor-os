@@ -1304,6 +1304,53 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertIn('n’est pas mise au devis', phrase)
         self.assertIn(phrase, genere['avertissements'])  # la même phrase
 
+    # ── Lot 49 (replay 15, ACAL2136) — la resynchro relit la pose du calepinage lié ──
+    def _avertissements_du_couple(self, chemin):
+        """Les phrases « Couple … » de l'aperçu (``apercu``) ou de la resynchronisation appliquée
+        (``sync``) pour une pose ENREGISTRÉE de 15 panneaux 710 Wc sous le réseau 10 kW : le couple
+        se juge sur les fiches de ``test_pvcompat_verdicts`` (le catalogue semé n'en a pas), le
+        reste de la composition est le vrai."""
+        from dataclasses import replace
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import composition as C, etape_composer as ec
+        from apps.ventes.tests.test_pvcompat_verdicts import (
+            COURANT_DE_LA_POSE, _onduleur_reseau_13a5, _panneau_710, _pose_cablee)
+
+        modifie = copy.deepcopy(TOIT)
+        modifie['result']['panels'] = 15
+        enregistrer_layout(self.calepinage, modifie, user=self.user)
+        reel = ec.composer
+        fiches = SimpleNamespace(catalogue=[_panneau_710(), _onduleur_reseau_13a5()], marques=None,
+                                 ordre_lignes=None)
+
+        def composer(intention):
+            reel(replace(intention, company=None, reglages=fiches, panel_watt=710, phase='triphase',
+                         scenario=ec.COMPOSITION_SANS, gamme_nom_devis=None, structure_produit_id=None,
+                         modeles=[{'produit_id': 3, 'watt': 710, 'count': intention.nb_panneaux}]))
+            return reel(replace(intention, avertissements=[]))
+
+        with mock.patch.object(C, 'composer', side_effect=composer), \
+                mock.patch('apps.ventes.conception.porte_calepinage.cablage_de_la_pose',
+                           return_value=_pose_cablee(15, 3, 21, reserves=[COURANT_DE_LA_POSE])):
+            reponse = (self._apercu_resync() if chemin == 'apercu'
+                       else self.api.post(f'{self.base}sync-devis/', {}, format='json'))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        couples = [a for a in reponse.data['avertissements'] if a.startswith('Couple ')]
+        self.assertTrue(couples, reponse.data['avertissements'])
+        return couples
+
+    def test_apercu_resync_relit_la_pose_du_calepinage(self):
+        couples = self._avertissements_du_couple('apercu')
+        for phrase in couples:
+            self.assertNotIn('configuration supposée', phrase)
+            self.assertNotIn('16 panneaux', phrase)
+            self.assertIn('pose relue (15 panneaux en 1 chaîne de 15 panneaux)', phrase)
+
+    def test_resync_appliquee_relit_la_pose_du_calepinage(self):
+        couples = self._avertissements_du_couple('sync')
+        self.assertFalse([p for p in couples if 'configuration supposée' in p or '16 panneaux' in p], couples)
+
 
 class ApercuBrouillonLibreSansBaseTest(SimpleTestCase):
     """Lot 8 (B2) — sans base : le rôle d'une ligne de brouillon et la phrase R2-22."""

@@ -44,6 +44,7 @@ const calquesDisponibles = vi.fn(() => [])
 // Rendu hors Provider : le droit d'écrire les réglages de la société (ACAL893) est accordé.
 vi.mock('../../features/calepinage/commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true }))
 
+vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => true })) // hors Provider (ACAL2107)
 import '../../test/toitureDesignHarnessCalepinage'
 import {
   initRoofToolPro8, rendreCalepinage, reinitialiserBoot,

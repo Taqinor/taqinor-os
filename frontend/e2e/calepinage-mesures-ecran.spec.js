@@ -893,7 +893,12 @@ const PIECES_LOT48 = {
   'légende des chaînes': '.cel-legende',
   'barre de raccordement': '.cal-coque-sur-carte .cel-barre',
   'rangée d’adresse': '#rp9-search',
+  'consigne du tracé': '#rp9-etat-vide',
+  // CI 50508888148 (390 × 664, brouillon) — le titre du tiroir replié captait le toucher de la puce du soleil : le tiroir est
+  // une pièce mesurée comme les autres (il ne compte pas dans « pièces mesurées » : il est toujours là).
+  tiroir: '.cal-panneau-etape[data-tiroir="1"]',
 }
+const TIROIR = 'tiroir'
 // 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau). Lot 49 :
 // la puce du soleil n'y est plus imposée, le placement (cadrageZoneLibre.js::placementTelephone) la pose s'il manque de place.
 const TAILLES_LOT48 = [
@@ -924,7 +929,16 @@ async function piecesQuiSeRecouvrent(page) {
       if (aire > 0) fautes.push(`« ${a.nom} » et « ${c.nom} » se recouvrent sur ${Math.round(aire)} px²`)
     }
   }
-  return { fautes, mesures: lues.length }
+  return { fautes, mesures: lues.filter((l) => l.nom !== TIROIR).length }
+}
+// Ce que le placement a publié et où sont la scène, la carte et le tiroir : joint à une faute de toit pour la lire sans trace.
+async function diagnosticPlacement(page) {
+  return page.evaluate(() => {
+    const c = document.querySelector('.cal-coque')
+    const r = (s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? `${Math.round(b.top)}-${Math.round(b.bottom)}` : '—' }
+    return `libre ${c?.getAttribute('data-pl-libre') ?? '—'}, toit-min ${c?.getAttribute('data-pl-toit-min') ?? '—'}, scène ${r('#rp9-studio-scene')}, `
+      + `carte ${r('#rp9-map')}, tiroir ${r('.cal-panneau-etape[data-tiroir="1"]')}, fenêtre ${window.innerHeight}, défilement ${Math.round(window.scrollY)}/${document.documentElement.scrollHeight}`
+  })
 }
 // Le toit cadré (contour de l'API) échantillonné sur une grille 7 × 7 : la part des points dont l'élément au-dessus est la
 // carte elle-même (ni pièce posée dessus, ni hors fenêtre). Rend `{ visibles, total }`.
@@ -958,7 +972,7 @@ async function mesurerScene(page, ecran, taille) {
   return [
     ...(mesures < 1 ? [`${ecran} à ${taille.cle} : aucune pièce mesurée, la garde n’a rien vérifié`] : []),
     ...fautes.map((f) => `${ecran} à ${taille.cle} : ${f}`),
-    ...(toit.visibles * 2 < toit.total ? [`${ecran} à ${taille.cle} : ${toit.visibles}/${toit.total} points du toit visibles (moins de la moitié)`] : []),
+    ...(toit.visibles * 2 < toit.total ? [`${ecran} à ${taille.cle} : ${toit.visibles}/${toit.total} points du toit visibles (moins de la moitié) — ${await diagnosticPlacement(page)}`] : []),
   ]
 }
 
@@ -1057,7 +1071,7 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
       fautes.push(...f.map((x) => `${nom} à ${taille.cle} : ${x}`))
       if (toit) {
         const part = await partDuToitVisible(page)
-        if (part.visibles * 2 < part.total) fautes.push(`${nom} à ${taille.cle} : ${part.visibles}/${part.total} points du toit visibles (moins de la moitié)`)
+        if (part.visibles * 2 < part.total) fautes.push(`${nom} à ${taille.cle} : ${part.visibles}/${part.total} points du toit visibles (moins de la moitié) — ${await diagnosticPlacement(page)}`)
       }
     }
   }
@@ -1167,7 +1181,9 @@ const PIECES_LOT49 = {
   'lecteur du soleil': '.cal-carte-soleil .cal-pan-lecteur',
   'carte du soleil': '.cal-carte-soleil .cal-pan-legende',
   'puce du soleil': '.cal-carte-soleil .cal-soleil-puce',
+  tiroir: '.cal-panneau-etape[data-tiroir="1"]', // CI 50508888148 : son titre captait le toucher de la puce du soleil
 }
+// La consigne du tracé ne se replie jamais (CI 50508888148, cadrageZoneLibre.js::ORDRE_DE_REPLI).
 const REPLIABLES_LOT49 = ['bulle', 'legende', 'soleil', 'statut', 'resume', 'lecteur', 'adresse']
 const ADRESSE_LONGUE = 'Lotissement des Jardins de la Corniche, immeuble 12, entrée B, appartement 47, boulevard de la Corniche, quartier Aïn Diab, 20180 Casablanca'
 const SIMULATIONS_LOT49 = ['fraiche', 'perimee', 'en_cours', 'absente']
@@ -1208,7 +1224,7 @@ async function mesurerLot49(page, nom, { toit }) {
         vues.push({ n, el, x: r.left, y: r.top, r: r.right, b: r.bottom })
       }
     }
-    if (!vues.length) fautes.push(`${nom} : aucune pièce mesurée, la garde n’a rien vérifié`)
+    if (!vues.some((v) => v.n !== 'tiroir')) fautes.push(`${nom} : aucune pièce mesurée, la garde n’a rien vérifié`)
     const aire = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.y, c.y))
     for (let i = 0; i < vues.length; i += 1) {
       for (let j = i + 1; j < vues.length; j += 1) {
@@ -1241,12 +1257,14 @@ async function mesurerLot49(page, nom, { toit }) {
       }
       for (const p of vues) {
         const s = aire(p, t)
-        if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre le toit cadré sur ${Math.round(s)} px²`)
+        if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre le toit cadré sur ${Math.round(s)} px² (libre ${coque.getAttribute('data-pl-libre')}, toit-min ${coque.getAttribute('data-pl-toit-min')})`)
       }
       const cote = Math.max(t.r - t.x, t.b - t.y)
       if (cote < minimum) {
         if (coque.getAttribute('data-pl-toit-min') !== '0') fautes.push(`${nom} : toit cadré de ${Math.round(t.r - t.x)} × ${Math.round(t.b - t.y)} px (minimum ${minimum} px), le placement dit qu’il tient`)
-        for (const r of repliables) {
+        // Carte du soleil ouverte d'un toucher : elle et son lecteur restent posés (le toit rétrécit, annoncé par le placement).
+        const ouverte = Boolean(document.querySelector('.cal-carte-soleil[data-ouvert="1"]'))
+        for (const r of repliables.filter((x) => !(ouverte && (x === 'soleil' || x === 'lecteur')))) {
           const etat = coque.getAttribute(`data-pl-${r}`)
           if (etat === 'posee' || etat === 'compacte') fautes.push(`${nom} : toit de ${Math.round(cote)} px alors que « ${r} » reste ${etat}`)
         }

@@ -241,7 +241,8 @@ class RefusNommeLeChampTest(SimpleTestCase):
     def test_une_entree_sans_lng_est_refusee(self):
         document = document_avec_equipements()
         del document['electrical']['equipements'][0]['lng']
-        self.assertIn('lng', str(self._refus(document)))
+        # ACAL2062 (rejeu 15, restes) : en mots, sans l'enveloppe « electrical ».
+        self.assertIn('Document refusé : équipement 1 : il manque longitude', str(self._refus(document)))
 
     def test_une_provenance_inconnue_est_refusee(self):
         document = document_avec_equipements()

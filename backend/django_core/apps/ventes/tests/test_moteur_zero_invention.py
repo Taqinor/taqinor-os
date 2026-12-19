@@ -178,27 +178,28 @@ class M3WattNonLuTests(SimpleTestCase):
         self.assertEqual(
             builder._scalaires_par_option(mixtes, mixtes, n11)["kwc_sans"], 11.0)
 
-    def test_kwc_une_seule_valeur_a_la_demi_unite_ecran_et_pdf(self):
-        """Lot 49 « un seul chiffre » — 49 × 715 W = 35,035 kWc EXACT : l'écran
-        (``solar.js::kwcPanneauxOption`` puis ``formatNumber`` à 2 décimales,
-        la moitié vers le haut) affiche 35,04 ; le PDF (``round()`` Python sur
-        le flottant 35.035, donc 35.03) imprimait 35,03. Règle du projet : la
-        moitié part vers le haut (``ROUND_HALF_UP``, comme les montants).
-        ROUGE AVANT : 35.03."""
+    def test_kwc_une_seule_valeur_ecran_et_pdf_arrondi_du_serveur(self):
+        """Lot 49 « un seul chiffre » — l'écran prend l'arrondi du serveur
+        (``solar.js::arrondiKwcServeur``, même table dans
+        ``solar.agnrKwcLignes.test.mjs``) : 49 × 715 W = 35,035 -> 35,03 au PDF
+        comme à l'écran ; aucun rendu d'un devis déjà envoyé ne bouge."""
         from types import SimpleNamespace
 
         from apps.ventes.quote_engine import builder
         from apps.ventes.quote_engine.lignes_classement import (
             kwc_des_lignes, kwc_lu_des_panneaux)
 
-        lignes = [SimpleNamespace(designation="Panneau 715W", quantite=49,
-                                  produit=None)]
+        attendus = [(49, 715, 35.03), (35, 715, 25.02), (33, 715, 23.59), (37, 715, 26.45),
+                    (13, 585, 7.61), (7, 705, 4.93), (5, 425, 2.12), (3, 125, 0.38), (7, 375, 2.62)]
         n12 = SimpleNamespace(regles_calcul=12)
-        self.assertEqual(kwc_lu_des_panneaux(lignes), 35.04)
-        nb, watt = builder.panneaux_et_watt_lu(lignes)
-        self.assertEqual(kwc_des_lignes(lignes, nb, watt, n12), 35.04)
-        self.assertEqual(
-            builder._scalaires_par_option(lignes, lignes, n12)["kwc_sans"], 35.04)
+        for n, w, kwc in attendus:
+            lignes = [SimpleNamespace(designation="Panneau %sW" % w, quantite=n, produit=None)]
+            nb, watt = builder.panneaux_et_watt_lu(lignes)
+            with self.subTest(n=n, w=w):
+                self.assertEqual(kwc_lu_des_panneaux(lignes), kwc)
+                self.assertEqual(kwc_des_lignes(lignes, nb, watt, n12), kwc)
+                self.assertEqual(kwc_des_lignes(lignes, nb, watt, SimpleNamespace(regles_calcul=11)), kwc)
+                self.assertEqual(builder._scalaires_par_option(lignes, lignes, n12)["kwc_sans"], kwc)
 
 
 class M4UnePageMemeBrancheTests(SimpleTestCase):
