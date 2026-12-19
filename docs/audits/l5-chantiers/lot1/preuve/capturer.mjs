@@ -104,6 +104,7 @@ const PROFIL = {
 };
 // Matériel : le directeur de la maquette a le droit d'acheter (bouton « Préparer la commande »).
 if (ECRAN === 'Materiel') PROFIL.directeur.permissions.push('achats_commander');
+if (ECRAN === 'Main') PROFIL.directeur.permissions.push('achats_commander'); // « Commander les manques » ouvre « Préparer la commande » comme sur Matériel
 
 const BASE_CHANTIER = {
   id: 101, reference: 'CHT-202612-0101', client_nom: 'Villa Bennani — Casablanca', client: 301, lead_nom: 'Villa Bennani — Casablanca',
