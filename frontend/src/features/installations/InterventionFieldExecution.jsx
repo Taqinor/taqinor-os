@@ -1042,7 +1042,7 @@ export function SurLeToitPage() {
     installationsApi.getMonConsentementGps().then((r) => setConsentement(r?.data ?? null)).catch(() => {})
   }, [])
   const onTab = (tab) => {
-    try { sessionStorage.setItem('mj.activeId', String(id)); sessionStorage.setItem('mj.tab', tab) } catch { /* stockage indisponible */ }
+    try { sessionStorage.setItem('mj.activeId', String(id)); sessionStorage.setItem('mj.tab', tab) } catch { console.warn('Ma journée : onglet non mémorisé, stockage indisponible.') }
     navigate('/ma-journee')
   }
   if (consentementBloquant(consentement)) {
