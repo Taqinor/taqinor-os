@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within, act } from '@testing-library/react'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
@@ -33,7 +33,17 @@ const mocks = vi.hoisted(() => ({
   updateInstallation: vi.fn(),
   toastWithUndo: vi.fn(),
   getChantiersSynthese: vi.fn(),
+  dnd: null,
 }))
+
+// Fin de lot L5 — le glisser n'est pas jouable sous jsdom (aucune géométrie) :
+// le vrai DndContext est rendu, ses props sont gardées pour appeler `onDragEnd`
+// comme le ferait dnd-kit au dépôt (refus SERVEUR simulé, voir plus bas).
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const vrai = await importOriginal()
+  const { createElement } = await import('react')
+  return { ...vrai, DndContext: (props) => { mocks.dnd = props; return createElement(vrai.DndContext, props) } }
+})
 
 vi.mock('../../lib/toast', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -284,5 +294,50 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(screen.getAllByText('CH-L5-062').length).toBeGreaterThan(0))
     await waitFor(() => expect(mocks.getChantiersSynthese).toHaveBeenCalled())
     expect(screen.queryByTestId('chantiers-synthese-liste')).toBeNull()
+  })
+
+  // Fin de lot L5 — « Clôturé 23 » déplié sans carte chargée : une phrase et un
+  // lien qui ouvre la Liste filtrée sur Clôturé (jamais une colonne muette).
+  it('Par étape : Clôturé déplié vide ⇒ phrase + « Ouvrir la liste des chantiers clôturés »', async () => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 71, reference: 'CH-L5-071', client_nom: 'Villa Test', statut: 'signe' }] },
+    })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: {
+      en_cours: 1, par_etape: [{ cle: 'cloture', libelle: 'Clôturé', nombre: 23, a_encaisser_ttc: null }],
+    } })
+    const { container } = renderPage('/chantiers', undefined, { plein: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Déplier la colonne Clôturé' }))
+    const colonne = screen.getByRole('region', { name: /^Clôturé/ })
+    expect(colonne).toHaveTextContent('Aucun chantier clôturé chargé dans ce tableau.')
+    fireEvent.click(within(colonne).getByRole('button', { name: 'Ouvrir la liste des chantiers clôturés' }))
+    await waitFor(() => expect(container.querySelector('.cte-ecran')).toBeNull())
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
+    // La Liste est filtrée sur Clôturé : le chantier « Signé » n'y figure pas.
+    expect(screen.queryAllByText('CH-L5-071')).toHaveLength(0)
+  })
+
+  // Fin de lot L5 — glisser Signé → Matériel commandé REFUSÉ par le serveur :
+  // la raison en clair au-dessus du tableau, la carte reste dans Signé, on relit.
+  it('Par étape : glisser refusé par le serveur ⇒ refus dit en clair, carte remise dans sa colonne', async () => {
+    const inst = { id: 72, reference: 'CH-L5-072', client_nom: 'Villa Refus', statut: 'signe' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    mocks.updateInstallation.mockRejectedValue({ response: { status: 400, data: {
+      statut: ['L’acompte n’est pas encaissé : le matériel ne peut pas encore être commandé.'],
+    } } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Refus')
+    const appels = mocks.getInstallations.mock.calls.length
+    await act(async () => {
+      mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'materiel_commande' } })
+    })
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(72, { statut: 'materiel_commande' }))
+    const refus = await screen.findByText(/Villa Refus reste à l’étape « Signé »/)
+    expect(refus).toHaveAttribute('role', 'status')
+    expect(refus).toHaveTextContent('L’acompte n’est pas encaissé : le matériel ne peut pas encore être commandé.')
+    expect(refus.textContent).not.toMatch(/400|materiel_commande|Error/)
+    expect(within(screen.getByRole('region', { name: /^Signé/ })).getByText('Villa Refus')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: /^Matériel commandé/ })).queryByText('Villa Refus')).toBeNull()
+    await waitFor(() => expect(mocks.getInstallations.mock.calls.length).toBeGreaterThan(appels))
   })
 })

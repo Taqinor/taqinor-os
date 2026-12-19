@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -238,6 +238,37 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
   const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
   const tab = onglet ?? ongletLocal
   const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
+  // N1 — pastille / geste → « Tout le détail » : une fois le corps RENDU
+  // déplié sur l'onglet demandé, on y défile et on y pose le focus (l'onglet
+  // actif, ou l'encart du plan de pose pour « plan »).
+  const [demandeDetail, setDemandeDetail] = useState(null)
+  const demandeTraitee = useRef(0)
+  useEffect(() => {
+    if (!demandeDetail || demandeDetail.n === demandeTraitee.current || !detailOuvert) return
+    const { cible } = demandeDetail
+    if (cible && tab !== (cible === 'plan' ? 'apercu' : cible)) return
+    const corps = document.getElementById('ch-tout-le-detail-corps')
+    if (!corps || corps.hidden) return
+    // Le panneau d'un onglet qu'on vient d'activer peut n'être monté qu'à
+    // l'image suivante : l'encart du plan est attendu quelques images.
+    let essais = 0
+    let image = null
+    const agir = () => {
+      const plan = cible === 'plan' ? document.getElementById('ch-detail-plan-pose') : null
+      if (cible === 'plan' && !plan && essais < 10) {
+        essais += 1
+        image = requestAnimationFrame(agir)
+        return
+      }
+      demandeTraitee.current = demandeDetail.n
+      const titre = document.getElementById('ch-tout-le-detail')
+      ;(plan || titre)?.scrollIntoView?.({ block: 'start' })
+      const focus = plan || (cible ? corps.querySelector('[role="tab"][aria-selected="true"]') : titre)
+      focus?.focus?.({ preventScroll: true })
+    }
+    agir()
+    return () => { if (image != null) cancelAnimationFrame(image) }
+  }, [demandeDetail, detailOuvert, tab])
   const F = (k, d = '') => (autreChantier ? installation : current)?.[k] ?? d
   const initialFields = {
     statut: F('statut', 'a_planifier'),
@@ -1005,27 +1036,38 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
     },
   ].filter(Boolean)
   const fermer = () => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())
-  const allerAuDetail = () => {
+  // N1 — le défilement attend que le détail soit RENDU déplié (effet plus haut) :
+  // appelé tout de suite, il butait sur un corps encore masqué (60 px).
+  const allerAuDetail = (cible = null) => {
     setDetailOuvert(true)
-    document.getElementById('ch-tout-le-detail')?.scrollIntoView?.({ block: 'start' })
+    setDemandeDetail((d) => ({ cible, n: (d?.n ?? 0) + 1 }))
   }
-  const ouvrirOnglet = (cle) => { if (cle) setTab(cle); allerAuDetail() }
+  // « plan » : l'encart du plan de pose (CalepinageRetenuCard) vit dans l'Aperçu.
+  const ouvrirOnglet = (cle) => {
+    if (cle) setTab(cle === 'plan' ? 'apercu' : cle)
+    allerAuDetail(cle)
+  }
   const ouvrirAnnulation = () => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }
   // Fiche v2 : gestes rares du « … » du bandeau. « Annuler ce chantier… » ouvre
   // la MÊME confirmation que le bouton « Annuler le chantier » (resté seul de son
   // nom, en bas de « Tout le détail ») ; le second mène à toutes les commandes.
   const gestesRares = [
     peutGerer && !current.annule && { cle: 'annuler', libelle: 'Annuler ce chantier…', onClick: ouvrirAnnulation },
-    { cle: 'commandes', libelle: 'Toutes les commandes du chantier', onClick: allerAuDetail },
+    { cle: 'commandes', libelle: 'Toutes les commandes du chantier', onClick: () => allerAuDetail() },
   ].filter(Boolean)
   // Barre de commandes : collante en bas du dialogue ; dans la fiche v2 elle
   // vit dans la zone « Tout le détail » et n'en sort pas (elle ne couvre plus
   // la fiche, et apparaît dès qu'on arrive dans le détail).
+  // T1-2 — fiche v2 : UN seul bouton or à l'écran (celui de la prochaine
+  // action). « Mettre à jour » n'est or que s'il y a des modifications non
+  // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
+  // même confirmation). Hors fiche v2, rendu inchangé.
   const actions = (
     <FormActions>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
-        <Button variant="destructive" className="sm:mr-auto" onClick={ouvrirAnnulation}>
+        <Button variant={fiche ? 'outline' : 'destructive'}
+          className={fiche ? 'sm:mr-auto ch-fiche__annuler' : 'sm:mr-auto'} onClick={ouvrirAnnulation}>
           Annuler le chantier
         </Button>
       )}
@@ -1036,7 +1078,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
         </Button>
       )}
       <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
-      {peutGerer && <Button loading={saving} onClick={handleSave}>
+      {peutGerer && <Button loading={saving} onClick={handleSave}
+        {...(fiche ? {
+          variant: dirty ? 'default' : 'outline',
+          className: 'ch-fiche__enregistrer',
+          'data-modifie': dirty ? 'oui' : undefined,
+        } : {})}>
         {saving ? 'Enregistrement…' : 'Mettre à jour'}
       </Button>}
     </FormActions>
@@ -1170,7 +1217,16 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
             </Section>
             {/* ── CAL213 — l'encart disparaît de lui-même (rend `null`) quand
                 le devis du chantier n'a pas de calepinage retenu (CAL209). ── */}
-            <CalepinageRetenuCard calepinage={current.calepinage} />
+            {/* Fiche v2 : ancre de la pastille « Plan de pose » (défilement + focus). */}
+            {fiche ? (
+              <div id="ch-detail-plan-pose" tabIndex={-1} className="ch-fiche__plan-pose">
+                {current.calepinage ? <CalepinageRetenuCard calepinage={current.calepinage} /> : (
+                  <p className="text-sm text-muted-foreground">
+                    Plan de pose : aucun pour ce chantier, son devis n’a pas de calepinage retenu.
+                  </p>
+                )}
+              </div>
+            ) : <CalepinageRetenuCard calepinage={current.calepinage} />}
             {/* ── AVIS16 — visite technique du chantier : feu vert, date, complétude,
                 photos + mesures de la visite validée (rien sans `visites_voir`). ── */}
             <VisiteChantierBloc installationId={current.id} leadId={current.lead} />
