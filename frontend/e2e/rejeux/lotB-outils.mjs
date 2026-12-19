@@ -1,6 +1,6 @@
 // Petits outils locaux du lot B (pose des panneaux et électrique).
 // Le socle `_commun.mjs` n'est pas modifié : ce qui lui manque pour ce lot vit ici.
-//   - dossiers facultatifs (le socle quitte le processus si un dossier sans défaut manque) ;
+//   - verdict « dossier absent » (clé de la fabrique) ; attente d'un état (`interroger`, `attendreTexte`) ;
 //   - adresse de l'atelier, chemin de l'API de lecture ;
 //   - lectures sur la page entière (compte d'une phrase, contraste, recouvrement de cadres) ;
 //   - espions de console et de réponses du serveur (lecture seule : on n'émet aucune requête).
@@ -23,9 +23,36 @@ export function urlAtelier(id, onglet = null, { expert = false } = {}) {
   return `/calepinage/${id}${parametres.length ? `?${parametres.join('&')}` : ''}`
 }
 
-/** Verdict « dossier non fourni » : la carte dit quelle FORME de dossier il faut. */
-export function dossierAbsent(nom, forme) {
-  return { verdict: 'NON_PROUVE', texte_lu: null, note: `dossier non fourni : variable ${nom} (${forme})` }
+/** Verdict « dossier non fourni » : la carte dit quelle FORME de dossier il faut (clé de la fabrique). */
+export function dossierAbsent(cle, forme) {
+  return { verdict: 'NON_PROUVE', texte_lu: null, note: `dossier non fourni : clé de la fabrique « ${cle} » (${forme})` }
+}
+
+/**
+ * Interroge une lecture d'API jusqu'à ce que `pret(corps)` soit vrai (au plus `essais` fois, `pause` ms
+ * entre deux lectures) : attente d'un ÉTAT, jamais un délai aveugle. Rend la dernière lecture.
+ */
+export async function interroger(api, chemin, pret, { essais = 20, pause = 1_500 } = {}) {
+  let derniere = { statut: null, corps: null }
+  for (let i = 0; i < essais; i += 1) {
+    derniere = await api(chemin)
+    if (derniere.statut === 200 && derniere.corps && pret(derniere.corps)) return { ...derniere, pret: true }
+    await new Promise((fin) => { setTimeout(fin, pause) })
+  }
+  return { ...derniere, pret: false }
+}
+
+/** Attend (sans délai aveugle) que le texte d'un repère réponde à `motif` ; rend le texte lu, ou `null`. */
+export async function attendreTexte(page, repere, motif, delai = 15_000) {
+  try {
+    await page.waitForFunction(([r, source, drapeaux]) => {
+      const el = document.querySelector(r)
+      return !!el && new RegExp(source, drapeaux).test((el.textContent || '').replace(/\s+/g, ' '))
+    }, [repere, motif.source, motif.flags], { timeout: delai })
+  } catch { /* le texte attendu n'est pas venu : on lit ce qui est affiché */ }
+  const el = page.locator(repere).first()
+  if (!(await el.isVisible().catch(() => false))) return null
+  return nu(await el.innerText())
 }
 
 /** Texte de toute la page (contenu replié compris), espaces normalisés. */
