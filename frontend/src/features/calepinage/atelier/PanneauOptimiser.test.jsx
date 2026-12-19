@@ -308,3 +308,29 @@ describe('PanneauOptimiser — les pans servis (R42-12, `pans_optimisables`)', (
     expect(screen.getByTestId('acal469-lancer')).toBeDisabled()
   })
 })
+
+/* ACAL2115 (R42-19, rejeu 7) — la grille par défaut (10-40 pas 10 × 150-210 pas 30 = 12 cases) dépassait le temps permis
+   (127,9 s sur 2105, 107,8 s sur 2100, limite douce Celery 120 s). La grille proposée reste sous la borne de cases ; une
+   grille plus grande est dite AVANT le lancement, avec une grille qui tient. Mutant : grille 10-40 / 150-210 rétablie ⇒ échec. */
+describe('ACAL2115 — grille par défaut bornée par le temps permis', () => {
+  const cases = () => ['inclinaison_deg', 'azimut_deg'].reduce((n, axe) => {
+    const v = (cle) => Number(screen.getByLabelText(cle, { selector: `#acal469-${axe}-${cle}` }).value)
+    return n * (Math.floor((v('max') - v('min')) / v('pas') + 1e-9) + 1)
+  }, 1)
+
+  it('ACAL2115 grille par défaut ⇒ nombre de cases sous la borne du temps permis', () => {
+    render(<PanneauOptimiser calepinageId={7} />)
+    expect(cases()).toBeLessThanOrEqual(8)
+    expect(screen.queryByTestId('acal2115-grille-longue')).toBeNull()
+  })
+
+  it('ACAL2115 grille trop grande ⇒ la phrase le dit avant « Lancer » et propose la grille qui tient', () => {
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.change(document.querySelector('#acal469-inclinaison_deg-pas'), { target: { value: '5' } })
+    const phrase = screen.getByTestId('acal2115-grille-longue')
+    expect(phrase.textContent).toMatch(/temps permis/)
+    fireEvent.click(within(phrase).getByRole('button'))
+    expect(cases()).toBeLessThanOrEqual(8)
+    expect(screen.queryByTestId('acal2115-grille-longue')).toBeNull()
+  })
+})

@@ -1,0 +1,77 @@
+{
+  "sha": "7fe1d57d855044e742269366123a21817e142caa",
+  "date": "2026-12-19",
+  "groupe": "ACAL",
+  "verdict": "PASS",
+  "couvre": [
+    "ACAL1217",
+    "ACAL1228",
+    "ACAL1245",
+    "ACAL1265",
+    "ACAL1293",
+    "ACAL2105",
+    "ACAL2126",
+    "ACAL2133",
+    "ACAL2134",
+    "ACAL2135"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L46.TESTS",
+      "taches": [
+        "ACAL1217",
+        "ACAL1228",
+        "ACAL1245",
+        "ACAL1265",
+        "ACAL1293",
+        "ACAL2105",
+        "ACAL2133"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-7fe1d57d8.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L46.REJEU12",
+      "taches": [
+        "ACAL1228",
+        "ACAL1293",
+        "ACAL2105",
+        "ACAL2126",
+        "ACAL2133",
+        "ACAL2134",
+        "ACAL2135"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-7fe1d57d8.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

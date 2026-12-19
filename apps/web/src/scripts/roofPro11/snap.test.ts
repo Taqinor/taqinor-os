@@ -27,7 +27,7 @@ import {
   PAS_ANGLE_DEG,
   TOLERANCE_ANGLE_DEG,
 } from './snap';
-import { DEG2RAD, WGS84_RADIUS } from './constants';
+import { DEG2M, DEG2RAD, WGS84_RADIUS } from './constants';
 import { lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
 import { geodesicAreaM2 } from '../../lib/roof';
 import { type LngLat } from '../../lib/roof';
@@ -233,7 +233,7 @@ describe('CALX91 — projeterSurArete', () => {
 });
 
 describe('CALX91 — insertionSurContour', () => {
-  const carre: LngLat[] = [
+  const carre: [number, number][] = [
     [-7.6, 33.5],
     [-7.599, 33.5],
     [-7.599, 33.501],
@@ -268,7 +268,7 @@ describe('CALX91 — insertionSurContour', () => {
 });
 
 describe('CALX91 — supprimerSommet', () => {
-  const carre: LngLat[] = [
+  const carre: [number, number][] = [
     [-7.6, 33.5],
     [-7.599, 33.5],
     [-7.599, 33.501],
@@ -448,7 +448,7 @@ describe('CALX97 — pivoterAnneau', () => {
   });
 
   it('une rotation POSITIVE tourne dans le sens HORAIRE (nord → est)', () => {
-    const centre: LngLat = [-7.6, 33.5];
+    const centre: [number, number] = [-7.6, 33.5];
     const auNord: LngLat = [-7.6, 33.5005];
     const tourne = pivoterPoint(auNord, 90, centre);
     expect(tourne[0]).toBeGreaterThan(centre[0]); // parti vers l'est
@@ -680,5 +680,29 @@ describe('ACAL422 — rectangle depuis cotes : aire 96 m², 4 angles droits, ori
       if (!v.ok) expect(v.motif).toContain(champ);
     }
     expect(lireCotes('12,345', '8.5', '-45.25')).toEqual({ ok: true, longueurM: 12.345, largeurM: 8.5, orientationDeg: -45.25 });
+  });
+});
+
+describe('ACAL2121 (R43-2) — la cote d’un obstacle évite son repère rouge', () => {
+  it('ACAL2121 — la cote évite le repère de l’obstacle : posée sous lui à tout zoom', async () => {
+    const { createExpression } = await import('@maplibre/maplibre-gl-style-spec');
+    const { rayonCotePx0, DECALAGE_COTE_OBSTACLE } = await import('./snap');
+    const centre: [number, number] = [-7.6, 33.5];
+    const dLat = 0.65 / DEG2M;
+    const dLng = dLat / Math.cos(centre[1] * DEG2RAD);
+    const carre: [number, number][] = [[centre[0] - dLng, centre[1] - dLat], [centre[0] + dLng, centre[1] - dLat],
+      [centre[0] + dLng, centre[1] + dLat], [centre[0] - dLng, centre[1] + dLat]]; // 1,3 × 1,3 m
+    const r0 = rayonCotePx0(carre, centre);
+    expect(r0 * metresParPixel(centre[1], 0)).toBeCloseTo(Math.hypot(0.65, 0.65), 6); // demi-diagonale, en px au zoom 0
+    const expr = createExpression(DECALAGE_COTE_OBSTACLE, {
+      type: 'number', 'property-type': 'data-driven', expression: { interpolated: true, parameters: ['zoom', 'feature'] },
+    } as never);
+    expect(expr.result).toBe('success');
+    for (const zTuile of [14, 17, 19, 21]) {
+      const em = (expr.value as unknown as { evaluate: (g: object, f: object) => number })
+        .evaluate({ zoom: zTuile }, { type: 'Point', properties: { coteR0: r0 } });
+      // la tuile est calculée à son zoom entier et affichée jusqu'au suivant : la cote reste hors du disque de l'obstacle
+      expect(em * 13).toBeGreaterThan(r0 * 2 ** (zTuile + 1));
+    }
   });
 });

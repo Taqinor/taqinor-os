@@ -20,12 +20,9 @@ from . import delivery
 from .portees import SCOPE_READ_CALEPINAGES
 from .constants import ALL_EVENTS, EVENT_CALEPINAGE_VALIDE
 from .models import Webhook
-
-RESULTAT = {
-    'kwc': 8.64,
-    'total_modules': 12,
-    'plans': [{'surface': 'PAN-A', 'modules': 12}],
-}
+from .tests_cal214_calepinage import (
+    KWC_SIMULE, MODULES_SIMULES, poser_materiel_du_cas, simule_par_la_chaine,
+)
 
 #: ACON26 — on ne retient qu'une variante DESSINÉE.
 DESSIN = {'zones': [{'id': 'z1', 'panels': 12}]}
@@ -39,11 +36,14 @@ class CalepinageValideWebhookTests(TestCase):
     def setUp(self):
         self.co, _ = Company.objects.get_or_create(
             slug='pa-cal215', defaults={'nom': 'PA CAL215'})
+        poser_materiel_du_cas(self)
+        layout, resultat = simule_par_la_chaine()
         self.cal = modele('Calepinage').objects.create(
-            company=self.co, lead_id=1, titre='Toiture')
+            company=self.co, lead_id=987654, titre='Toiture',
+            roof_layout=layout, resultat=resultat)
         self.variante = modele('CalepinageVariante').objects.create(
             company=self.co, calepinage=self.cal, nom='Variante A',
-            roof_layout=DESSIN, layout_hash='a' * 64, resultat=RESULTAT)
+            roof_layout=layout, layout_hash='a' * 64)
 
     def retenir(self, variante):
         from apps.calepinage.services.variantes import retenir_variante
@@ -61,8 +61,8 @@ class CalepinageValideWebhookTests(TestCase):
         self.assertEqual(charge['calepinage_id'], self.cal.id)
         self.assertEqual(charge['variante_id'], self.variante.id)
         self.assertEqual(charge['nom'], 'Variante A')
-        self.assertEqual(charge['kwc'], 8.64)
-        self.assertEqual(charge['modules'], 12)
+        self.assertEqual(charge['kwc'], KWC_SIMULE)
+        self.assertEqual(charge['modules'], MODULES_SIMULES)
 
     def test_la_charge_utile_ne_porte_ni_geometrie_ni_cout(self):
         with mock.patch.object(delivery, 'dispatch_event') as m:
@@ -93,7 +93,8 @@ class CalepinageValideWebhookTests(TestCase):
         # ACAL187 (D-ACAL-12) — la source est le calepinage OUVERT de son
         # lead : la copie vise un AUTRE lead de la société (sinon 409).
         autre_lead = django_apps.get_model('crm', 'Lead').objects.create(
-            company=self.co, nom='Toiture copie')
+            company=self.co, nom='Toiture copie',
+            roof_point={'lat': 33.5731, 'lng': -7.5898})
         with mock.patch.object(delivery, 'dispatch_event') as m:
             copie = dupliquer(self.cal, lead_id=autre_lead.pk)
         self.assertNotEqual(copie.pk, self.cal.pk)

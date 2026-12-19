@@ -1501,30 +1501,18 @@ def contexte_geographique(calepinage, *, avec_repere=False):
     """CAL15 — de quoi PRÉ-REMPLIR la carte : pin, contour, adresse, ville.
 
     Les cinq clés sont TOUJOURS présentes, à ``None`` quand la donnée est
-    inconnue. C'est la moitié importante : un écran ne doit jamais avoir à
-    deviner si une clé manque parce qu'elle est vide ou parce que le serveur
-    l'a omise.
-
-    **JAMAIS une coordonnée devinée.** Sans aucune source, ``pin`` vaut
-    ``None`` et ``source`` vaut ``None`` — pas un centre du Maroc inventé.
-    Un chiffre montré doit être réel ou absent ; il n'y a pas de troisième
-    possibilité.
+    inconnue. **JAMAIS une coordonnée devinée** : sans source, ``pin`` et
+    ``source`` valent ``None`` (pas un centre du Maroc inventé).
 
     Le pin est LE repère toit du lead (``crm.selectors.repere_toit``, QJR598) :
     un GPS renseigné et différent de l'épingle (``Lead.roof_point``) vient
-    d'une correction et prime ; sinon l'épingle, sinon le GPS. Le client (fiche structurée) n'apporte qu'une adresse —
-    il ne
-    porte aucune géométrie.
+    d'une correction et prime ; sinon l'épingle, sinon le GPS. Le client
+    n'apporte qu'une adresse, aucune géométrie. Lectures crm par
+    ``apps.crm.selectors`` seulement, bornées à la société du calepinage.
 
-    Les lectures crm passent par ``apps.crm.selectors`` uniquement (jamais un
-    import de ``apps.crm.models``), et tout est borné à la société du
-    calepinage.
-
-    ACAL250 — ``avec_repere=True`` ajoute la clé ``contour_utilisable`` (le
-    drapeau de ``repere_toit``, jamais jeté : faux ⇒ le contour client n'est
-    qu'un calque, aucune graine éditable). Sans l'argument, les cinq clés
-    publiques restent exactement celles du détail (contrat
-    ``calepinage_detail.json``).
+    ACAL250 — ``avec_repere=True`` ajoute ``contour_utilisable`` (le drapeau
+    de ``repere_toit`` : faux ⇒ le contour client n'est qu'un calque). Sans
+    l'argument, les clés restent celles du contrat ``calepinage_detail.json``.
     """
     from apps.crm.selectors import (
         REPERE_SOURCE_GPS,
@@ -1956,6 +1944,15 @@ def _resultat_servi(calepinage, *, variante=None):
             'motif': str(refus),
             'avertissements': [str(refus)],
         }
+
+
+def puissance_et_modules(calepinage, *, variante=None):
+    """ACAL275 — ``{'kwc', 'modules'}`` lus dans le résultat SERVI (``pose``,
+    repli ``production.total.kwc``) ; ``None`` — jamais 0 — sans résultat.
+    ``variante`` : le résultat de LA variante. Lecture pure."""
+    from .selectors_devis import puissance_et_modules_du_servi
+
+    return puissance_et_modules_du_servi(resultat_servi(calepinage, variante=variante))
 
 
 def calepinages_a_traiter(user, *, limite=10):

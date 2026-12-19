@@ -1014,6 +1014,21 @@ test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à c
   assert.equal(bords.at(-1), 'var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet)')
 })
 
+/* Lot 47 — ACAL1828, écart (4) « en-tête rgba(12,19,53,.82) flouté » : ToitSombre.dc.html mesuré en Chromium à 1440 × 900,
+   l'en-tête a le fond rgba(12,19,53,.82) et `backdrop-filter: blur(18px) saturate(1.3)`. Le fond était gardé (jeton
+   `--cal-flottante`), le flou non. Mutant : `--cal-flou: blur(8px)` ou la règle du bandeau sans `backdrop-filter`. */
+test('ACAL1828 : en sombre, l’en-tête du projet à carte est sur le fond flottant de la maquette et flouté (18 px, saturation 1,3)', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  assert.equal(normaliser(sombre['--cal-flottante']), normaliser('rgba(12,19,53,0.82)'))
+  assert.equal(normaliser(sombre['--cal-flou'] ?? clair['--cal-flou']), normaliser('blur(18px) saturate(1.3)'))
+  const bandeau = ".cal-coque[data-cadre='carte'] .cal-barre-projet"
+  const decl = Object.assign({}, ...regles(feuille('calepinage/56-coque-responsive.css'))
+    .filter((r) => r.sel.split(',').map((s) => s.trim()).includes(bandeau)).map((r) => declarations(r.corps)))
+  assert.equal(decl.background, 'var(--cal-flottante)')
+  assert.equal(decl['backdrop-filter'], 'var(--cal-flou)')
+})
+
 // ACAL1808 — téléphone, tracé au doigt (mesuré en Chromium, 390 × 844, 3 coins posés) : la consigne garde la ligne de la pastille
 // (le second texte cède en premier) et « Terminer le tracé » passe au-dessus de la pastille : il se touche sur toute sa surface.
 test('ACAL1808 : téléphone, la pastille d’état ne recouvre plus « Terminer le tracé »', () => {
@@ -1101,7 +1116,7 @@ test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Solei
   assert.equal(auTelephone('.cal-coque .cal-coque-sur-carte .cal-toit-soleil').display, 'none')
   const consigne = auTelephone(".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
   assert.deepEqual([consigne.left, consigne.right, consigne.transform, consigne['max-width']],
-    ['12px !important', '12px !important', 'none !important', 'none !important'])
+    ['12px !important', 'calc(12px + 46px + 8px) !important', 'none !important', 'none !important']) // R43-6 : s'arrête avant la pile de zoom
   assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })
 
@@ -1198,4 +1213,50 @@ test('R43-4 — l’info-bulle de module a un fond opaque du thème, clair comme
     const alpha = /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(v)?.[1] ?? /\/\s*([\d.]+%?)\s*\)$/.exec(v)?.[1]
     assert.ok(alpha == null || Number.parseFloat(alpha) >= (String(alpha).endsWith('%') ? 100 : 1), `${fond[1]} = ${v} n'est pas opaque`)
   }
+})
+
+/** Déclarations fusionnées (ordre de la feuille) d'un sélecteur dans TOUS les blocs d'un en-tête @media donné. */
+const valeursMedia = (src, entete, selecteur) => {
+  const out = {}
+  for (let debut = src.indexOf(entete); debut >= 0; debut = src.indexOf(entete, debut + 1)) {
+    const fin = src.indexOf('\n}\n', debut)
+    for (const r of regles(src.slice(src.indexOf('{', debut) + 1, fin))) if (r.sel === selecteur) Object.assign(out, declarations(r.corps))
+  }
+  return out
+}
+
+test('ACAL2120 (R43-1) : téléphone : la barre d’outils du Toit tient dans l’écran (elle défile et le montre)', () => {
+  const barre = valeursMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px) {',
+    '.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte')
+  assert.equal(barre['max-width'], 'calc(100% - 24px)', 'barre bornée à l’écran (12 px de chaque bord)')
+  assert.equal(barre['overflow-x'], 'auto', 'la barre défile')
+  const fondu = /calc\(100% - (\d+px)\), transparent\)$/.exec(barre['mask-image'] ?? '')?.[1]
+  assert.ok(fondu, `bord droit effacé (indice de défilement) : ${barre['mask-image']}`)
+  assert.equal(barre['-webkit-mask-image'], barre['mask-image'], 'WebKit (iPhone) lit le même indice')
+  assert.equal(barre['padding-right'], fondu, 'le dernier outil sort entier du fondu en fin de défilement')
+})
+
+test('ACAL2122 (R43-6) : téléphone : pile de zoom et boussole hors de la consigne et de la barre', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const TEL = '@media (max-width: 639px) {'
+  const somme = (v) => [...String(v ?? '').matchAll(/\d+(?:\.\d+)?px/g)].map((m) => m[0]).reduce((t, n) => t + Number.parseFloat(n), 0)
+  const pile = valeursMedia(src, TEL, ".cal-coque[data-expert='0'] .maplibregl-ctrl-top-right")
+  const consigne = valeursMedia(src, TEL, ".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  const LARGEUR_PILE = 46 // bouton de 44 px + filet de 1 px de chaque côté (50-coque-atelier.css)
+  assert.ok(somme(pile.right) > 0, 'pile posée à droite au téléphone')
+  assert.ok(somme(consigne.right.replace('!important', '')) >= somme(pile.right) + LARGEUR_PILE,
+    `consigne (right ${consigne.right}) sous la pile (right ${pile.right} + ${LARGEUR_PILE} px)`)
+  const boussole = valeursMedia(src, TEL,
+    ".cal-coque.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass")
+  assert.equal(boussole.display, 'none', 'boussole hors de la barre d’outils et du lecteur du soleil, hors plein écran')
+})
+
+// ACAL2131 (R45-3, rejeu 11) — 820 × 1 180, étape électrique : le titre du bandeau (`.cal-projet-titre`, nom du projet)
+// mesurait 233 px dans 164 (1980) et 204 dans 154 (2004), coupé en « … » par la règle du bureau. Sur tablette il passe à
+// la ligne, entier, comme au téléphone (R41-25). Mutant : retirer la règle tablette de 56-coque-responsive.css ⇒ échec.
+test('ACAL2131 (R45-3) : tablette 820, le titre du bandeau se lit entier (passe à la ligne)', () => {
+  const titre = valeursMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1279px) {',
+    '.cal-coque .cal-projet-titre')
+  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
+  assert.equal(titre['overflow-wrap'], 'anywhere')
 })

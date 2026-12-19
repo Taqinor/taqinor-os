@@ -268,11 +268,11 @@ class PublicCalepinageSerializer(serializers.Serializer):
       plafond : cette vue publique en expose un SOUS-ENSEMBLE, jamais une clé
       de plus.
 
-    ``kwc`` et ``modules`` sont LUS du résultat réellement calculé par le
-    moteur (clés ``kwc`` / ``total_modules`` de
-    ``contract_samples/moteur_calculer.json``). Tant qu'aucun calcul n'a été
-    joué ils valent ``null``, JAMAIS ``0`` : publier un zéro ferait lire
-    « toiture vide » là où rien n'a encore été calculé.
+    ``kwc`` et ``modules`` sont LUS du résultat SERVI
+    (``selectors.puissance_et_modules`` : bloc ``pose``, repli
+    ``production.total.kwc``). Sans résultat ils valent ``null``, JAMAIS
+    ``0`` : publier un zéro ferait lire « toiture vide » là où rien n'a
+    encore été calculé.
     """
     id = serializers.IntegerField(read_only=True)
     titre = serializers.CharField(read_only=True)
@@ -296,13 +296,19 @@ class PublicCalepinageSerializer(serializers.Serializer):
             return libelle()
         return str(getattr(obj, 'statut', '') or '')
 
+    def _puissance(self, obj) -> dict:
+        """ACAL275 — kWc et modules du résultat SERVI, lus UNE fois par objet."""
+        from apps.calepinage.selectors import puissance_et_modules
+        cache = self.__dict__.setdefault('_puissances', {})
+        if id(obj) not in cache:
+            cache[id(obj)] = puissance_et_modules(obj)
+        return cache[id(obj)]
+
     def get_kwc(self, obj) -> float | None:
-        return _nombre_calepinage(_resultat_calepinage(obj).get('kwc'))
+        return self._puissance(obj)['kwc']
 
     def get_modules(self, obj) -> int | None:
-        valeur = _nombre_calepinage(
-            _resultat_calepinage(obj).get('total_modules'))
-        return int(valeur) if valeur is not None else None
+        return self._puissance(obj)['modules']
 
     def get_liens(self, obj) -> dict:
         """Les SORTIES du calepinage : aujourd'hui l'aperçu rendu.

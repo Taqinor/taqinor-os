@@ -405,6 +405,27 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         self.assertNotIn('0612345678', html)
         self.assertIn('margin-top:2px;">Quartier Founty, Agadir</div>', self._html('Quartier Founty, Agadir'))
 
+    def test_acal1217_adresse_une_fois_telephone_formate_et_envoye_marque_garde_son_texte(self):
+        """ACAL1217 — le Given de la ligne, d'un trait : adresse « Quartier Founty, Agadir » + ville
+        « Agadir » + téléphone « 0612345678 ». Brouillon : la ville n'est écrite qu'une fois (jamais
+        « Agadir, Agadir ») et le téléphone est celui du premium (``couverture.format_telephone``) ;
+        devis marqué par la migration 0164 : le texte reçu, tel quel."""
+        from apps.ventes.quote_engine.ci.couverture import format_telephone
+        for adresse in ('Quartier Founty, Agadir', 'Agadir, Agadir', 'Agadir'):
+            with self.subTest(adresse=adresse):
+                neuf = self._html(adresse)
+                self.assertNotIn('Agadir, Agadir', neuf)
+                attendue = adresse.replace('Agadir, Agadir', 'Agadir')
+                self.assertEqual(neuf.count('margin-top:2px;">%s</div>' % attendue), 1)
+                self.assertIn(format_telephone('0612345678'), neuf)
+                self.assertNotIn('0612345678', neuf)
+        self.assertEqual(format_telephone('0612345678'), '+212 6 12 34 56 78')
+        for adresse in ('Quartier Founty, Agadir', 'Agadir, Agadir'):
+            recu = self._html(adresse, historique=True)
+            self.assertIn('margin-top:2px;">%s</div>' % adresse, recu)
+            self.assertIn('margin-top:1px;">0612345678</div>', recu)
+            self.assertNotIn('+212 6 12 34 56 78', recu)
+
     def test_acal1217_brouillon_rendu_deux_fois_meme_rendu(self):
         """ACAL1217 Persistance — un brouillon rendu deux fois donne le même une-page corrigé."""
         premier = self._html('Quartier Founty, Agadir')

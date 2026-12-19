@@ -347,6 +347,21 @@ def _plus_petit_au_seuil(candidats, seuil, phase_client):
     return retenu, meilleure < seuil
 
 
+class _Recueil(list):
+    """Les avertissements de la composition ; R47-3 (rejeu 12) : ceux du COUPLE panneau / onduleur jugés
+    sur un câblage SUPPOSÉ (balayage de comptes plausibles) sont aussi rangés à part, pour que l'appelant
+    dont la pose complète juge le couple les écarte — jamais un second nombre de panneaux sur le devis."""
+
+    def __init__(self):
+        super().__init__()
+        self.couple_suppose = []
+
+    def couple(self, avertir, message):
+        if message not in self.couple_suppose:
+            self.couple_suppose.append(message)
+        avertir(message)
+
+
 def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                               avec_batterie=False, structure_type='acier',
                               structure_produit_id=None,
@@ -656,7 +671,9 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # RSIZ4 — TOUT avertissement de cette composition est AUSSI recueilli
     # ici et rendu sur le résultat (``.avertissements_composition``), que
     # l'appelant ait fourni un canal ou non.
-    recueil = []
+    # R47-3 (rejeu 12) — les avertissements de COUPLE jugés sur un câblage SUPPOSÉ sont aussi rangés
+    # à part (``.avertissements_couple_suppose``, voir ``_Recueil``).
+    recueil = _Recueil()
 
     def _avertir(message):
         """Consigne un avertissement UNE fois (deux onduleurs, un message)."""
@@ -819,7 +836,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                 panneau, statut, coince, exacts, tries, watt,
                 onduleurs_vendus, froid, _avertir, panneau_prefere_id)
         if statut in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince:
-            _avertir(avertissement_panneau_onduleur(
+            recueil.couple(_avertir, avertissement_panneau_onduleur(
                 panneau, coince[0], coince[1]))
 
     # ── ACAL63 — UNE LIGNE PANNEAU PAR MODÈLE DÉSIGNÉ ─────────────────────
@@ -870,7 +887,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                     choisi, onduleurs_vendus, froid)
                 if statut_m in (STATUT_INCOMPATIBLE, STATUT_RESERVE) \
                         and coince_m:
-                    _avertir(avertissement_panneau_onduleur(
+                    recueil.couple(_avertir, avertissement_panneau_onduleur(
                         choisi, coince_m[0], coince_m[1]))
         if panneaux_designes:
             nb = sum(n for _, n in panneaux_designes)
@@ -1264,7 +1281,8 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
             for p_m, n_m in panneaux_designes) / 1000.0, 3)
     lignes.blocs = blocs
     lignes.marques_manquantes = marques_manquantes
-    lignes.avertissements_composition = list(recueil)
+    lignes.avertissements_composition, lignes.avertissements_couple_suppose = (
+        list(recueil), list(recueil.couple_suppose))  # R47-3
     lignes.onduleurs_sous_seuil = sous_seuil
     # DIM2 — LES CAPACITÉS RÉELLEMENT DISPONIBLES, en kWh nominaux, telles que
     # le vivier batterie les a retenues (compatibilité de tension avec

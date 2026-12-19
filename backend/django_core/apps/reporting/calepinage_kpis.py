@@ -56,7 +56,7 @@ def indicateurs_calepinage(company, *, debut=None, fin=None):
     Returns:
         dict — voir la docstring du module pour la règle compteur/mesure.
     """
-    from apps.calepinage.selectors import liste_calepinages
+    from apps.calepinage.selectors import liste_calepinages, puissance_et_modules
 
     lignes = liste_calepinages(company, depuis=debut)
     if fin is not None:
@@ -66,7 +66,9 @@ def indicateurs_calepinage(company, *, debut=None, fin=None):
     statut_accepte = _statut_devis_accepte()
     par_statut = _compteurs_par_statut(lignes, rangs)
 
-    kwc_mesures = [v for v in (_kwc(ligne) for ligne in rangs) if v is not None]
+    # ACAL275 — kWc lus dans le résultat SERVI, jamais à une clé racine.
+    kwc_mesures = [v for v in (puissance_et_modules(ligne)['kwc'] for ligne in rangs)
+                   if v is not None]
     delais = [j for j in (_delai_jours(ligne) for ligne in rangs)
               if j is not None]
     avec_devis = sum(1 for ligne in rangs if ligne.devis_id)
@@ -168,17 +170,6 @@ def _compteurs_par_statut(queryset, rangs):
         statut = getattr(ligne, 'statut', '') or ''
         compteurs[statut] = compteurs.get(statut, 0) + 1
     return compteurs
-
-
-def _kwc(calepinage):
-    """Les kWc RÉELLEMENT calculés par le moteur, ou ``None``."""
-    resultat = getattr(calepinage, 'resultat', None)
-    if not isinstance(resultat, dict):
-        return None
-    valeur = resultat.get('kwc')
-    if valeur is None or isinstance(valeur, bool):
-        return None
-    return float(valeur) if isinstance(valeur, (int, float)) else None
 
 
 def _delai_jours(calepinage):

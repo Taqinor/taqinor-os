@@ -5,6 +5,11 @@ import api from './axios'
 // sur disque) : jamais une seconde liste blanche écrite en dur ici.
 import { cheminsRefuses } from '../features/ventes/quote/overrides'
 
+// R46-2 / ACAL2133 — un APERÇU (POST sans écriture) dont la réponse tarde n'est pas une action qui « a peut-être
+// abouti » : l'écran dit lui-même « aperçu indisponible ». Sans cette option, un aperçu en vol pendant la reprise
+// des valeurs du lead (serveur occupé) expirait et affichait l'alerte d'écriture expirée après la reprise réussie.
+const APERCU_SANS_ECRITURE = { silencieuxExpiration: true }
+
 const ventesApi = {
   // XSAL3 — résolution de prix (liste client / palier de quantité), lecture
   // seule, company-scoped (backend `prix_applicable_view`, XSAL1 `ListePrix`
@@ -361,7 +366,7 @@ const ventesApi = {
   // Budget dédié de 60 s (patron APXTMO / ADEV80) ; `config` (signal d'annulation)
   // passe après. Le verrou PVGIS côté serveur évite le double téléchargement.
   etudeCiPreview: (body, config = {}) =>
-    api.post('/ventes/etude-ci/preview/', body, { timeout: 60000, ...config }),
+    api.post('/ventes/etude-ci/preview/', body, { ...APERCU_SANS_ECRITURE, timeout: 60000, ...config }),
   // 17/11/2026 — choisir le nombre de batteries au départ : le serveur réécrit
   // les LIGNES de l'option batterie d'un brouillon (panneaux redimensionnés,
   // onduleur conservé). 409 {detail} non brouillon ; 400 {nb_batteries:[…]} ;
@@ -371,11 +376,11 @@ const ventesApi = {
   // CIQ223 — aperçu de l'économie C&I (CIQ205-CIQ210), aucune écriture.
   // Corps {sortie_etude_ci, saisies, lignes} ; forme : `contract_samples/economie_ci.json`.
   economieCiPreview: (body, config = {}) =>
-    api.post('/ventes/economie-ci/preview/', body, config),
+    api.post('/ventes/economie-ci/preview/', body, { ...APERCU_SANS_ECRITURE, ...config }),
   // AGR213 — aperçu de l'économie DÉCLARÉE de pompage (AGR206), aucune
   // écriture. Forme : `contract_samples/economie_pompage.json`.
   economiePompagePreview: (body, config = {}) =>
-    api.post('/ventes/economie-pompage/preview/', body, config),
+    api.post('/ventes/economie-pompage/preview/', body, { ...APERCU_SANS_ECRITURE, ...config }),
   // ANALYT1 (audit item 64) — « Lecture par le client » : visites distinctes
   // par section de la proposition web + alerte de friction (relecture
   // répétée). Réservé responsable/admin côté serveur (IsResponsableOrAdmin) —
@@ -664,7 +669,8 @@ const ventesApi = {
   // l'aperçu SANS écriture d'une saisie (ADEV137/ADEV152). Forme :
   // `apps/ventes/contract_samples/conception_lead.json`.
   getConceptionLead: (leadId, config = {}) => api.get(`/ventes/conception/${leadId}/`, config),
-  apercuConception: (corps, config = {}) => api.post('/ventes/conception/apercu/', corps, config),
+  apercuConception: (corps, config = {}) =>
+    api.post('/ventes/conception/apercu/', corps, { ...APERCU_SANS_ECRITURE, ...config }),
   // AGEN12 — « Mettre à jour » un brouillon retouché (ADEV148) ; corps vide.
   mettreAJourConception: (devisId) => api.post(`/ventes/devis/${devisId}/mettre-a-jour-conception/`, {}),
 }
