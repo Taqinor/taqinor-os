@@ -587,12 +587,12 @@ def toit_plat_ouvert(devis) -> bool:
     valeur du curseur) ? Voir :data:`COUPURE_TOIT_PLAT`.
     D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
     électroniquement avant :data:`RETRAIT_COUPURES_LE`.
-    D-ACAL-62 (fondateur 15/12/2026) : un devis ACCEPTÉ, même sans signature
-    électronique, garde son calcul (pente du pan)."""
-    if getattr(devis, 'statut', None) == 'accepte':
-        return False
-    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
-                                             COUPURE_TOIT_PLAT)
+    D-ACAL-62 (fondateur 15/12/2026) : un devis ACCEPTÉ avant cette date, même
+    sans signature électronique, garde aussi son calcul. Accepté depuis, il garde
+    le rendu neuf que le client a vu : l'acceptation ne change jamais le rendu."""
+    if _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111, COUPURE_TOIT_PLAT):
+        return True
+    return not accepte_ou_signe_avant_retrait(devis, RETRAIT_COUPURES_LE)
 
 
 #: Lecteurs en aval (fondateur 24/11/2026, « un produit se reconnaît à son rôle

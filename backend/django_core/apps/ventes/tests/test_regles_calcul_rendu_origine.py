@@ -861,15 +861,25 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
         self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=veille, signe=True)))
         self.assertFalse(toit_plat_ouvert(
             self._devis(statut='accepte', creation=veille, signe=True)))
-        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour, signe=True)))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour, signe=True)))
 
     def test_devis_accepte_non_signe_garde_son_calcul(self):
-        """ACAL1250 (D-ACAL-62) : accepté non signé ⇒ garde la pente du pan ;
-        brouillon / envoyé ⇒ pose plate ; signé (avant le retrait) ⇒ garde."""
-        from apps.ventes.domain.regles_calcul import toit_plat_ouvert
+        """ACAL1250 (D-ACAL-62) : accepté avant le retrait, même non signé ⇒ garde la
+        pente du pan ; accepté depuis ⇒ le rendu neuf vu par le client ne bouge pas."""
+        from apps.ventes.domain.regles_calcul import RETRAIT_COUPURES_LE, toit_plat_ouvert
         jour, veille = self._instants()
-        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte')))
-        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour)))
+        retrait = RETRAIT_COUPURES_LE.date()
+
+        def accepte(le, envoi=veille):
+            devis = self._devis(statut='accepte', envoi=envoi)
+            devis.date_acceptation = le
+            return devis
+        self.assertFalse(toit_plat_ouvert(accepte(None)))
+        self.assertFalse(toit_plat_ouvert(accepte(retrait - datetime.timedelta(days=1))))
+        self.assertTrue(toit_plat_ouvert(accepte(retrait)))
+        # Devis neuf : même rendu avant et après l'acceptation.
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='envoye', envoi=jour)))
+        self.assertTrue(toit_plat_ouvert(accepte(retrait - datetime.timedelta(days=1), envoi=jour)))
         self.assertTrue(toit_plat_ouvert(self._devis(statut='brouillon')))
         self.assertTrue(toit_plat_ouvert(self._devis(statut='envoye', envoi=veille)))
         self.assertTrue(toit_plat_ouvert(self._devis(statut='envoye', envoi=jour)))

@@ -307,6 +307,7 @@ class ReglesCalculTests(SimpleTestCase):
                       'date_creation': envoi_avant, 'mode_installation': 'residentiel'}
             if signe_le != 'aucune':
                 champs['signature'] = SimpleNamespace(signed_at=signe_le)
+                champs['date_acceptation'] = signe_le.date() if signe_le else None  # signer accepte le devis
             return SimpleNamespace(**champs)
         predicats = (phrases_pdf_2611_ouvertes, classe_par_role_ouverte, toit_plat_ouvert,
                      visite_avant_signature_ouverte)
@@ -315,7 +316,8 @@ class ReglesCalculTests(SimpleTestCase):
         for predicat in predicats:
             with self.subTest(predicat=predicat.__name__):
                 # Pas de signature : règle neuve (inchangé).
-                self.assertTrue(predicat(devis()))
+                # D-ACAL-62 (15/12/2026) : le toit plat garde aussi un devis accepté avant, non signé.
+                self.assertEqual(predicat(devis()), predicat is not toit_plat_ouvert)
                 # Envoyé avant l'ancienne coupure, signé AVANT le retrait : ancien rendu, à l'identique.
                 self.assertFalse(predicat(devis(signe_avant)))
                 self.assertFalse(predicat(devis(RETRAIT_COUPURES_LE - timedelta(seconds=1))))
