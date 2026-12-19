@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -629,6 +629,23 @@ describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
     rendreAvecChamp('champ-norme')
     await waitFor(() => expect(document.getElementById('champ-norme')).toHaveFocus())
   })
+
+  it('ACAL2132 — une case qui n’existe qu’après plus d’une seconde (section différée puis lue) reçoit quand même le focus', async () => {
+    const champ = 'acal154-champ-justification_continuite'
+    function CaseTardive() {
+      const [la, setLa] = useState(false)
+      useEffect(() => { const t = setTimeout(() => setLa(true), 1500); return () => clearTimeout(t) }, [])
+      return la ? <input type="checkbox" id={champ} /> : null
+    }
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=pertes&champ=${champ}`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<><CaseTardive /><Rail /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(document.getElementById(champ)).toHaveFocus(), { timeout: 6000 })
+  }, 20_000)
 
   it('un `champ` sans élément n’ouvre que le panneau, sans erreur', async () => {
     rendreAvecChamp('introuvable')
