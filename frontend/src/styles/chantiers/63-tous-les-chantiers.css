@@ -262,6 +262,17 @@
 .chantiers-v2 .cte-legende > span { display: inline-flex; align-items: center; gap: 6px; }
 .chantiers-v2 .cte-legende-texte { flex: 1 1 320px; }
 
+/* ---- Fin de lot L5 (T1-3) — anciennes vues Liste / Kanban / Calendrier ouvertes
+   dans le cadre v2 : le cadre reste plein écran (coque), et leurs commandes
+   (sélecteur de vue, puces d'étape, filtres, onglets, actions de ligne) passent à
+   la cible tactile du module. Hors « Par étape » (déjà mesurée) et hors grille
+   du calendrier (les puces de jour y garderaient la mise en page). ---- */
+.chantiers-v2 .lp-page :is(button, [role='tab'], [role='radio'], [role='combobox'], select,
+  input:not([type='checkbox'], [type='radio'], [type='hidden'])):not([role='checkbox'], [role='switch'], .cte-ecran *, .cal-grid *) {
+  min-height: var(--ch-cible);
+  min-width: var(--ch-cible);
+}
+
 @media (hover: hover) {
   .chantiers-v2 .cte-pilule:not([aria-pressed='true']):hover,
   .chantiers-v2 .cte-vues button:not([aria-pressed='true']):hover { color: var(--ch-texte-1); background: var(--ch-surface); }
