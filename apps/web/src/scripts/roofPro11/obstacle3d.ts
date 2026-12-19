@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { OBSTACLE_BOX_H_M } from './constants';
 import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
+import { CALQUE_COTE_OBSTACLE } from './cotesAretes'; // ACAL2143
 export { obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143 — hors du toit : aucun volume
 
 export interface PoseObstacle {
@@ -59,10 +60,25 @@ export function cotesObstaclesSelonVue(boites: Iterable<THREE.Object3D>, penteDe
 /** ACAL2069 + obstacle 3D — appelée à chaque image : en vue Plan (pente < `PENTE_HAUTEURS_PLEINES_DEG`), les porteurs d'ombre
  *  invisibles des murs et des jupes ne projettent pas (sinon liseré sombre sous le bord haut de la dalle) ; la 3D inclinée garde
  *  l'ombre des murs. Une cote d'obstacle par vue (`cotesObstaclesSelonVue`). */
-export function selonLaVue(racine: THREE.Object3D | null, boites: Iterable<THREE.Object3D>, penteDeg: number): void {
+export function selonLaVue(racine: THREE.Object3D | null, boites: Iterable<THREE.Object3D>, penteDeg: number, carte?: CoteCarte): void {
   racine?.traverse((o) => { if (o.name === 'ombre-murs' || o.name === 'ombre-jupe') o.castShadow = penteDeg >= PENTE_HAUTEURS_PLEINES_DEG; });
   cotesObstaclesSelonVue(boites, penteDeg);
+  if (carte) coteCarteSelonVue(carte, penteDeg); // ACAL2143
   asseoirSurLesDalles(racine); // ACAL2143
+}
+
+/** ACAL2143 (2046) — deux étiquettes : en vue inclinée, la cote de la carte (rp9-obs-label, au sol) restait sous le sprite de la
+ *  boîte. Elle se tait alors pour chaque obstacle qui porte un sprite (atelier) ; sans sprite (lecture seule, client) ou sans
+ *  boîte (hors du toit), elle reste la seule. Filtre posé seulement quand il change. */
+export interface CoteCarte { map: { getLayer?(id: string): unknown; setFilter?(id: string, f: unknown): unknown }; boites: ReadonlyMap<string | number, THREE.Object3D> }
+const filtresPoses = new WeakMap<object, string>();
+export function coteCarteSelonVue({ map, boites }: CoteCarte, penteDeg: number): void {
+  if (!map.getLayer?.(CALQUE_COTE_OBSTACLE)) return;
+  const ids = penteDeg > 0 ? [...boites].filter(([, b]) => b.children.some((c) => (c as THREE.Sprite).isSprite)).map(([id]) => id) : [];
+  const cle = JSON.stringify(ids);
+  if (filtresPoses.get(map) === cle) return;
+  filtresPoses.set(map, cle);
+  map.setFilter?.(CALQUE_COTE_OBSTACLE, ids.length ? ['!', ['in', ['get', 'id'], ['literal', ids]]] : null);
 }
 
 const _a = new THREE.Vector3();

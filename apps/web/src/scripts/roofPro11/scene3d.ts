@@ -1614,7 +1614,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     },
     render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: maplibregl.CustomRenderMethodInput) {
       if (glLost) return; // W89 — contexte perdu : rien
-      selonLaVue(sceneRoot, ctx.obstacleMeshes.values(), map.getPitch()); // ACAL2069 — en Plan, porteurs d'ombre muets ; obstacle 3D — une cote par vue
+      selonLaVue(sceneRoot, ctx.obstacleMeshes.values(), map.getPitch(), { map, boites: ctx.obstacleMeshes }); // ACAL2069 — en Plan, porteurs d'ombre muets ; obstacle 3D — une cote par vue
       if (!renderer || !scene || !threeCamera || !modelMatrix) return;
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol

@@ -21,7 +21,8 @@ import {
 } from './obstaclesUi';
 import { createClavier } from './clavier'; // Lot 15
 import * as THREE from 'three'; // obstacle 3D
-import { boiteObstacle, cotesObstaclesSelonVue, NOM_DALLE } from './obstacle3d'; // obstacle 3D ; ACAL2069 (dalles nommées)
+import { boiteObstacle, cotesObstaclesSelonVue, NOM_DALLE, selonLaVue } from './obstacle3d'; // obstacle 3D ; ACAL2069 (dalles nommées) ; ACAL2143
+import { featureFilter, type FilterSpecification } from '@maplibre/maplibre-gl-style-spec'; // ACAL2143 — le filtre réel de la couche, évalué
 import {
   newEnvironmentObject,
   environmentShadeEntries,
@@ -1133,6 +1134,26 @@ describe('obstacle 3D — la boîte s’assoit sur la pente, une seule cote par 
     expect([etiquette.visible, b.children.every((c) => c === etiquette || c.visible)]).toEqual([false, true]); // arêtes gardées
     cotesObstaclesSelonVue([b], 58); // vue 3D
     expect(etiquette.visible).toBe(true);
+  });
+  // ACAL2143 (2046) — « deux étiquettes » : en vue inclinée, l'étiquette de la boîte s'allumait ET la cote de la carte
+  // (couche rp9-obs-label, posée au sol) restait affichée : deux « 1,3 × 1,3 m » pour un obstacle. On compte, par obstacle et par
+  // vue, les étiquettes réellement montrées : la cote de la carte si le filtre de SA couche la laisse passer, plus le sprite visible.
+  it('ACAL2143 — une seule étiquette par obstacle et par vue (Plan et 3D), comptée sur la carte ET sur la boîte', () => {
+    let filtre: unknown = null;
+    const carte = { getLayer: (id: string) => (id === 'rp9-obs-label' ? {} : undefined), setFilter: (id: string, f: unknown) => { if (id === 'rp9-obs-label') filtre = f; } };
+    const boites = new Map<string, THREE.Object3D>();
+    for (const id of ['a', 'b']) { const b = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true }); b.add(new THREE.Sprite()); boites.set(id, b); }
+    const sansSprite = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true }); // lecture seule / client
+    boites.set('c', sansSprite);
+    const compte = (id: string) => {
+      const surCarte = featureFilter((filtre ?? undefined) as FilterSpecification | undefined, 'filter').filter({ zoom: 20 }, { type: 1, properties: { id }, geometry: [] } as never) ? 1 : 0;
+      const surBoite = boites.get(id)!.children.filter((c) => (c as THREE.Sprite).isSprite && c.visible).length;
+      return surCarte + surBoite;
+    };
+    for (const pente of [0, 60, 0]) {
+      selonLaVue(null, boites.values(), pente, { map: carte, boites });
+      expect(['a', 'b', 'c'].map(compte)).toEqual([1, 1, 1]);
+    }
   });
 });
 
