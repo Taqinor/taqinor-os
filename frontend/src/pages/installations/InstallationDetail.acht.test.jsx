@@ -150,6 +150,30 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     expect(screen.getByRole('button', BTN)).toBeInTheDocument()
   })
 
+  // ACHT1426/ACHT1432 — décision fondateur 19/12/2026 : « pas annuler ni modifier,
+  // juste remplir les cases ». Le serveur sert peut_modifier:false / peut_remplir:true
+  // au Technicien : l'écran suit les clés servies, jamais un test de rôle côté client.
+  it('Technicien (peut_modifier faux, peut_remplir vrai) : ni fiche ni annulation, la note reste', async () => {
+    const user = userEvent.setup()
+    rendre({ id: 13, reference: 'CH-13', statut: 'installe', annule: false, peut_modifier: false, peut_remplir: true },
+      { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] })
+    await screen.findByLabelText('Statut')
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Annuler le chantier' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Marquer réceptionné' })).toBeNull()
+    await ouvrirJalons(user)
+    expect(screen.queryByRole('button', BTN)).toBeNull()
+    await user.click(screen.getByRole('tab', { name: /Documents & historique/ }))
+    expect(await screen.findByRole('button', { name: /Noter/ })).toBeInTheDocument()
+    cleanup()
+    rendre({ id: 14, reference: 'CH-14', statut: 'installe', annule: false, peut_modifier: false, peut_remplir: false },
+      { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] })
+    await screen.findByLabelText('Statut')
+    await user.click(screen.getByRole('tab', { name: /Documents & historique/ }))
+    await screen.findByPlaceholderText('Écrire une note…')
+    expect(screen.queryByRole('button', { name: /Noter/ })).toBeNull()
+  })
+
   // ADRG117 — les types d'intervention ne servent qu'au formulaire d'intervention (`intervention_gerer`).
   it('Commercial (lecture par ventes_voir) : aucun GET des types d’intervention', async () => {
     const user = userEvent.setup()

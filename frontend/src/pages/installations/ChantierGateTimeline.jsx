@@ -798,7 +798,9 @@ function JalonsBand({ installation }) {
 
 // `estDirecteur` (lu par la fiche chantier, `useEstDirecteur`) : passe-outre du
 // directeur (03/12/2026) — une recette au PV signé reste modifiable par lui seul.
-export default function ChantierGateTimeline({ installationId, installation, onAdvanced, estDirecteur = false }) {
+// `peutAvancer` (ACHT1432) : servi par la fiche depuis `peut_modifier` — faux pour
+// le Technicien (« pas avancer la fiche ») ; les cases de terrain restent.
+export default function ChantierGateTimeline({ installationId, installation, onAdvanced, estDirecteur = false, peutAvancer = true }) {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null) // { etape_courante, etapes: [] }
   const [error, setError] = useState(null)
@@ -1068,7 +1070,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
       {suivante ? (
         <NextActionBanner
           data-testid="ch6-next-action"
-          action={(
+          action={peutAvancer ? (
             <Button
               size="sm"
               className="self-start"
@@ -1078,7 +1080,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
             >
               Avancer vers « {suivante.libelle} »
             </Button>
-          )}
+          ) : null}
         >
           faire avancer le chantier vers « {suivante.libelle} ».
         </NextActionBanner>
@@ -1093,7 +1095,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
       )}
       {blockedReasons && (
         <RaisonsBlocageGate raisons={blockedReasons}>
-          {blockedReasons.some((r) => /acompte/i.test(r)) && (
+          {peutAvancer && blockedReasons.some((r) => /acompte/i.test(r)) && (
             <div className="mt-1 flex flex-col gap-1 text-foreground">
               <label htmlFor="ch6-motif-acompte">Motif (acompte non reçu)</label>
               <input id="ch6-motif-acompte" value={motifAcompte}

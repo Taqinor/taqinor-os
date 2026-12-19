@@ -372,6 +372,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // la vue d'écriture, portée comprise). Faux → aucun geste d'écriture proposé (un
   // technicien affecté lit la fiche mais son PATCH répondrait 404).
   const peutGerer = grilleGerer && current?.peut_modifier !== false
+  // ACHT1432 — décision fondateur 19/12/2026 (« pas annuler ni modifier, juste
+  // remplir les cases ») : le serveur sert `peut_modifier` faux au Technicien,
+  // mais `peut_remplir` vrai — signature de réception, note, actes sans montant.
+  const peutRemplir = grilleGerer && current?.peut_remplir !== false
   const { confirm: confirmerMes } = useConfirmDialog()
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
@@ -1582,7 +1586,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 fiche n'empile plus deux timelines redondantes. ── */}
             <Section icon={Milestone} title="Parcours & jalons">
               <ChantierGateTimeline installationId={id} installation={current}
-                                    onAdvanced={refreshInstallation} estDirecteur={estDirecteur} />
+                                    onAdvanced={refreshInstallation} estDirecteur={estDirecteur}
+                                    peutAvancer={peutGerer} />
             </Section>
             {/* ── Checklist d'exécution (N4/N9) ── */}
             <Section icon={ClipboardList} title="Checklist d'exécution">
@@ -2050,7 +2055,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   Bon de livraison
                 </Button>
                 {/* NTMOB16 — signature client tracée, jointe au PDF ci-dessus. */}
-                {peutGerer && <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
+                {peutRemplir && <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
                         onClick={() => setSignatureOpen(true)}>
                   <PenLine className="size-4" aria-hidden="true" />
                   {current.signe_le ? 'Signature de réception (signé)' : 'Signer la réception'}
@@ -2088,7 +2093,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <Input placeholder="Écrire une note…"
                        value={noteBody} onChange={(e) => setNoteBody(e.target.value)}
                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); postNote() } }} />
-                {peutGerer && <Button variant="outline" onClick={postNote}><Send /> Noter</Button>}
+                {peutRemplir && <Button variant="outline" onClick={postNote}><Send /> Noter</Button>}
               </div>
               <div className="flex flex-col gap-2">
                 {historique.length === 0 && <Hint>Aucune activité pour le moment.</Hint>}
@@ -2114,7 +2119,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </TabsContent>
 
             <TabsContent value="contrats" className="flex flex-col gap-4">
-              <ContratsChantier installation={current} peutGerer={peutGerer} ouvrirApercu={openPreview} rechargerApercu={reloadPreview} />
+              <ContratsChantier installation={current} peutGerer={peutRemplir} ouvrirApercu={openPreview} rechargerApercu={reloadPreview} />
             </TabsContent>
           </Tabs>
           </ZoneDetail>
