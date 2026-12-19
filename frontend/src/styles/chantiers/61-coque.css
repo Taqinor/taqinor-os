@@ -35,8 +35,10 @@
   border-radius: var(--ch-rayon-tuile);
   background: transparent;
   color: var(--ch-texte-2);
-  font: 500 12px/1.2 inherit;
+  font-family: inherit;
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -100,4 +102,92 @@
 /* Téléphone : le menu global reste la navigation ; le rail s'efface. */
 @media (max-width: 767px) {
   .ch-coque .ch-rail { display: none; }
+}
+
+/* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche, cibles ≥ 44 px). */
+.chantiers-v2 .ch-bandeau {
+  min-height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px 6px 8px;
+  border-radius: var(--ch-rayon-entete);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-bandeau__retour {
+  width: var(--ch-cible);
+  height: var(--ch-cible);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ch-rayon-puce);
+  color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-bandeau__filet { width: 1px; height: 24px; background: var(--ch-filet); }
+.chantiers-v2 .ch-bandeau__titres { display: flex; flex-direction: column; gap: 1px; padding-left: 4px; min-width: 0; }
+.chantiers-v2 .ch-bandeau__titre { font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; }
+.chantiers-v2 .ch-bandeau__sous { font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-bandeau__espace { flex: 1 1 auto; }
+.chantiers-v2 .ch-bandeau__delai { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-bandeau__delai[data-ton='ok'] { color: var(--ch-ok); }
+.chantiers-v2 .ch-bandeau__delai[data-ton='retard'] { color: var(--ch-refus); font-weight: 600; }
+.chantiers-v2 .ch-bandeau__pastille {
+  padding: 4px 10px;
+  border-radius: var(--ch-rayon-puce);
+  background: var(--ch-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ch-filet-fort);
+  font-size: 12px;
+  font-weight: 700;
+}
+.chantiers-v2 .ch-bandeau__bouton {
+  min-height: var(--ch-cible);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-bandeau__bouton--carre { width: var(--ch-cible); padding: 0; justify-content: center; }
+.chantiers-v2 .ch-bandeau__autres { position: relative; }
+.chantiers-v2 .ch-bandeau__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: var(--z-dropdown);
+  min-width: 240px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee), 0 0 0 1px var(--ch-filet);
+}
+.chantiers-v2 .ch-bandeau__geste {
+  width: 100%;
+  min-height: var(--ch-cible);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ch-rayon-puce);
+  background: transparent;
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-bandeau__retour:focus-visible,
+.chantiers-v2 .ch-bandeau__bouton:focus-visible,
+.chantiers-v2 .ch-bandeau__geste:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-bandeau__retour:hover,
+  .chantiers-v2 .ch-bandeau__geste:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .ch-bandeau__bouton:hover { background: var(--ch-surface-2); }
 }
