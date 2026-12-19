@@ -17,6 +17,7 @@ import {
   deplacementSommetAdmis, // ACAL77
   MOTIF_SOMMET_CROISE, // ACAL77
   obstacleHorsDesPans, // T4-U1-024
+  MOTIF_OBSTACLE_HORS_PAN, // lane 50-i — la phrase dite à la pose hors du toit
   gestesObstacle, // Lot 15
 } from './obstaclesUi';
 import { createClavier } from './clavier'; // Lot 15
@@ -949,7 +950,7 @@ describe('T4-U1-024 — obstacleHorsDesPans : un obstacle dont le centre n’est
     expect(obstacleHorsDesPans(aCote, [pan])).toBe(true);
   });
   // ACAL1749 (D13, rejeu R68 sur 606) — une cheminée de 2 × 2 m posée sur le bord du toit, centre 13 cm au-delà du faîtage :
-  // elle chevauche le pan (le placement libre a déplacé 6 panneaux) ; la pastille ne dit pas « aucun effet ici ».
+  // elle chevauche le pan (le placement libre a déplacé 6 panneaux) ; la pastille « hors du toit » ne s'affiche pas.
   it('emprise qui chevauche le pan (centre juste au-delà du bord) : non ; emprise entièrement à côté : oui', () => {
     const bord = { centerLng: -7.59995, centerLat: 33.5001 + 0.13 / 111_320, lengthM: 2, widthM: 2 };
     expect(obstacleHorsDesPans(bord, [pan])).toBe(false);
@@ -958,6 +959,10 @@ describe('T4-U1-024 — obstacleHorsDesPans : un obstacle dont le centre n’est
     // Une bande qui traverse le pan sans qu'aucun coin de l'un ne soit dans l'autre : elle le chevauche.
     const travers = { centerLng: -7.5997, centerLat: 33.50005, lengthM: 2, widthM: 60 }; // centre à côté du pan
     expect(obstacleHorsDesPans(travers, [pan])).toBe(false);
+  });
+  // Lane 50-i — la phrase de la pose hors du toit dit ce qui est VRAI : l'ombre est comptée, aucun panneau n'est retiré.
+  it('la phrase dite à la pose hors du toit : son ombre est comptée, il ne retire aucun panneau (jamais « aucun effet »)', () => {
+    expect(MOTIF_OBSTACLE_HORS_PAN).toBe('Obstacle posé hors du toit : son ombre est comptée, mais il ne retire aucun panneau. Déplacez-le sur un pan, ou supprimez-le.');
   });
   it('un pan vide (moins de trois sommets) ne contient rien ; aucun pan tracé : rien n’est signalé (rien à éviter)', () => {
     expect(obstacleHorsDesPans(sur, [{ id: 'z', vertices: [] }])).toBe(false);
@@ -1324,6 +1329,9 @@ describe('ACAL2143 — un obstacle hors du toit est dit, garde son ombre et ne r
     const alerte = document.getElementById('rp9-hors-toit')!;
     expect(alerte.hidden).toBe(false);
     expect(alerte.textContent).toContain('À régler : l\'obstacle « Cheminée 1,3 × 1,3 m » est hors du toit');
+    // Lane 50-i — la phrase dit VRAI : son ombre est comptée, il ne retire aucun panneau (plus « il n'ombre ni … »).
+    expect(alerte.textContent).toContain('D\'ici là, son ombre est comptée, mais il ne retire aucun panneau.');
+    expect(alerte.textContent).not.toMatch(/n'ombre|aucun effet/);
     alerte.querySelector<HTMLButtonElement>('[data-regler]')!.click();
     expect(choisis).toEqual(['obs-9']);
     expect(ctx.obstacles).toHaveLength(1); // rien n'est supprimé

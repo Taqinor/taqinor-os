@@ -32,8 +32,9 @@ function anneauxSeChevauchent(a: LngLat[], b: LngLat[]): boolean {
   };
   return a.some((p, i) => b.some((r, j) => croise(p, a[(i + 1) % a.length], r, b[(j + 1) % b.length])));
 }
-/** T4-U1-024 — la phrase dite à la pose (ou au déplacement) d'un obstacle hors de tout pan. */
-export const MOTIF_OBSTACLE_HORS_PAN = 'Obstacle posé hors du toit : il n’a aucun effet ici. Déplacez-le sur un pan, ou supprimez-le.';
+/** T4-U1-024 — la phrase dite à la pose (ou au déplacement) d'un obstacle hors de tout pan. Lane 50-i : il garde son ombre
+ *  (un objet haut à côté du toit ombre réellement la pose), mais ne retire aucun panneau. */
+export const MOTIF_OBSTACLE_HORS_PAN = 'Obstacle posé hors du toit : son ombre est comptée, mais il ne retire aucun panneau. Déplacez-le sur un pan, ou supprimez-le.';
 
 /** ACAL2143 — l'obstacle tient ENTIER dans le contour `vertices` (chaque point de son emprise réelle). */
 export function obstacleDansLePan(o: ObstaclePose, vertices: readonly LngLat[] | null | undefined): boolean {
@@ -61,7 +62,7 @@ export function positionDeCopie(o: ObstaclePose, vertices: readonly LngLat[] | n
 export function phraseObstacleHorsToit(nom: string): { titre: string; geste: string } {
   return {
     titre: `À régler : l'obstacle « ${nom} » est hors du toit`,
-    geste: `Sélectionnez l'obstacle « ${nom} » et ramenez-le dans le pan, ou supprimez-le. D'ici là, il n'ombre ni ne retire aucun panneau.`,
+    geste: `Sélectionnez l'obstacle « ${nom} » et ramenez-le dans le pan, ou supprimez-le. D'ici là, son ombre est comptée, mais il ne retire aucun panneau.`,
   };
 }
 
@@ -71,7 +72,8 @@ export function pansDuToit(ctx: { areas?: readonly PanTrace[] | null; closed?: b
   return [...(ctx.areas ?? []), ...vivant];
 }
 
-/** ACAL2143 — les obstacles qui AGISSENT (ombre, zones d'exclusion, volume 3D) : tous sauf ceux hors de tout pan. */
+/** ACAL2143 — les obstacles qui RETIRENT des panneaux (zones d'exclusion) et ont un volume 3D : tous sauf ceux hors de tout pan.
+ *  Lane 50-i — l'ombre, elle, compte TOUS les obstacles hauts, hors du toit compris. */
 export function obstaclesSurLeToit<T extends ObstaclePose>(obstacles: readonly T[], pans: PanTrace[]): T[] {
   return obstacles.filter((o) => !obstacleHorsDesPans(o, pans));
 }
