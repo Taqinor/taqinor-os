@@ -514,7 +514,7 @@ HEURES = ('heure_debut', 'heure_fin')
 def _champs_dits(lead, champs):
     """R45-7 — une valeur inchangée (« 22 → 22 ») ne se dit pas ; début et fin de journée se lisent
     ensemble, en plage : « Heures d'ouverture : 8 h–22 h → 6 h–22 h » (l'heure inchangée vient du lead)."""
-    changes = [c for c in champs or [] if c.get('avant') != c.get('apres')]
+    changes = [c for c in champs or [] if c.get('avant') is None or c.get('avant') != c.get('apres')]
     heures = {c['champ']: c for c in changes if c['champ'] in HEURES}
     if not heures:
         return changes
