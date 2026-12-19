@@ -134,6 +134,32 @@
   min-height: 60px;
 }
 
+/* Colonne dépliée sans carte chargée (Clôturé) : phrase + lien vers la Liste */
+.chantiers-v2 .cte-vide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ch-texte-2);
+}
+.chantiers-v2 .cte-lien {
+  min-height: var(--ch-cible);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ch-navy);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 /* Colonne repliée (Clôturé) */
 .chantiers-v2 .cte-col--repliee {
   flex: 0 0 96px;

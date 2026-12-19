@@ -203,13 +203,18 @@ function useGlisser(items, onChangeStatus) {
       window.setTimeout(() => setRefusMsg(''), 4000)
       return
     }
-    onChangeStatus?.(inst, over.id)
+    // Fin de lot L5 — refus du SERVEUR (ex. acompte non encaissé) : la page
+    // renvoie la phrase en clair ; la carte n'a pas bougé dans le magasin, elle
+    // revient d'elle-même dans sa colonne. Le message reste jusqu'au glisser suivant.
+    Promise.resolve(onChangeStatus?.(inst, over.id, { auGlisser: true })).then((refus) => {
+      if (typeof refus === 'string' && refus) setRefusMsg(refus)
+    })
   }
 
   const dndProps = {
     sensors,
     accessibility: { announcements, screenReaderInstructions: kanbanScreenReaderInstructions },
-    onDragStart: ({ active: a }) => setActive(a.data.current?.inst ?? null),
+    onDragStart: ({ active: a }) => { setRefusMsg(''); setActive(a.data.current?.inst ?? null) },
     onDragEnd: handleDragEnd,
     onDragCancel: () => setActive(null),
   }
@@ -352,7 +357,7 @@ function CarteGlissable({ inst, onOpen }) {
   )
 }
 
-function ColonneEtape({ cle, ligne, replie, onBasculer, children }) {
+function ColonneEtape({ cle, ligne, replie, onBasculer, vide, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: cle })
   const libelle = statusLabel(cle)
   const n = Number.isInteger(ligne?.nombre) ? ligne.nombre : null
@@ -371,12 +376,12 @@ function ColonneEtape({ cle, ligne, replie, onBasculer, children }) {
         <button type="button" className="cte-deplier" aria-expanded={!replie} onClick={onBasculer}
           aria-label={`${replie ? 'Déplier' : 'Replier'} la colonne ${libelle}`}><Chevron aria-hidden="true" /></button>
       )}
-      {!replie && <div className="cte-col-corps">{children}</div>}
+      {!replie && <div className="cte-col-corps">{children}{vide}</div>}
     </section>
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onVue }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onVue, onListeStatut }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
   const [filtre, setFiltre] = useState('tous')
@@ -427,7 +432,18 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
           {INSTALLATION_STATUSES.map((cle) => (
             <ColonneEtape key={cle} cle={cle} ligne={synthese?.par_etape?.find((l) => l.cle === cle)}
               replie={cle === 'cloture' && !clotureOuverte}
-              onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}>
+              onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
+              vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
+                // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.
+                <p className="cte-vide">
+                  Aucun chantier clôturé chargé dans ce tableau.
+                  {onListeStatut && (
+                    <button type="button" className="cte-lien" onClick={() => onListeStatut('cloture')}>
+                      Ouvrir la liste des chantiers clôturés
+                    </button>
+                  )}
+                </p>
+              ) : null}>
               {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
             </ColonneEtape>
           ))}

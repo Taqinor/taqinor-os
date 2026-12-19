@@ -69,6 +69,23 @@ function writeLastSeen(iso) {
   } catch { console.warn('InstallationsPage (writeLastSeen) : stockage indisponible') }
 }
 
+// Fin de lot L5 — refus SERVEUR d'un glisser, dit en clair : la raison servie
+// (`statut`, `transition_block_reason`, `detail`) ou une phrase de repli, jamais
+// un code ni un message technique (« Network Error », HTML d'une 500…).
+const raisonServie = (err) => {
+  if (!err || typeof err !== 'object') return null
+  const t = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  if (Array.isArray(err.statut)) {
+    const j = err.statut.map(t).filter(Boolean).join(' ')
+    if (j) return j
+  }
+  return t(err.statut) ?? t(err.transition_block_reason) ?? t(err.detail)
+}
+const refusEnClair = (inst, err) => (
+  `${inst.client_nom || inst.reference || 'Ce chantier'} reste à l’étape « ${statusLabel(inst.statut)} » : `
+  + (raisonServie(err) ?? 'le changement n’a pas été accepté. Réessayez, ou ouvrez la fiche pour voir ce qui manque.')
+)
+
 // Paramètres SERVEUR dérivés des filtres « annulés » et « Mes chantiers ».
 const serverParams = (filters) => {
   const p = {}
@@ -267,6 +284,9 @@ export default function InstallationsPage() {
   const view = vueChoisie ?? (plein ? 'etape' : 'liste')
   const setView = (v) => {
     setVueChoisie(v)
+    // « Par étape » n'a pas de filtre de statut visible (ses colonnes SONT les
+    // statuts) : un statut choisi en Liste n'y vide jamais des colonnes en silence.
+    if (v === 'etape') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
     try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
   }
 
@@ -336,7 +356,7 @@ export default function InstallationsPage() {
       .catch((err) => { throw new Error(raisonRefus(err, 'Réassignation impossible.')) })
   // AERR28 — Installé / Réceptionné / Clôturé ont des effets durables :
   // confirmation nommée d'abord ; les autres pas : PATCH immédiat + « Annuler ».
-  const onChangeStatus = async (inst, statut) => {
+  const onChangeStatus = async (inst, statut, { auGlisser = false } = {}) => {
     const nom = inst.reference || `#${inst.id}`
     const effet = EFFETS_STATUT[canonicalStatus(statut)]
     if (effet && !(await confirm({
@@ -345,12 +365,22 @@ export default function InstallationsPage() {
       confirmLabel: 'Confirmer', cancelLabel: 'Annuler', destructive: false,
     }))) return
     const avant = inst.statut
-    return changeStatusStrict(inst, statut).then(() => {
+    const reussi = () => {
       if (!effet) toastWithUndo({
         message: `${nom} passé à « ${statusLabel(statut)} ».`,
         onUndo: () => changeStatusStrict(inst, avant).catch(() => { toast.error('Annulation impossible.'); refetch() }),
       })
-    }).catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
+      return null
+    }
+    // Fin de lot L5 — glisser refusé par le serveur : la phrase revient à la vue
+    // (bandeau au-dessus du tableau), la carte reste dans sa colonne, on relit.
+    if (auGlisser) {
+      return dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
+        .then(reussi)
+        .catch((err) => { refetch(); return refusEnClair(inst, err) })
+    }
+    return changeStatusStrict(inst, statut).then(reussi)
+      .catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
   }
   const onReassign = (inst, technicien) =>
     reassignStrict(inst, technicien)
@@ -605,6 +635,7 @@ export default function InstallationsPage() {
         {!showSkeleton && enEtape && (
           <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView}
+            onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('liste') }}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}
         {!showSkeleton && view === 'liste' && (
