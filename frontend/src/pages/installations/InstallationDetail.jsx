@@ -1341,11 +1341,15 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
                 {/* rejeu C1 — la date dite partout est celle de l'intervention de
-                    pose planifiée (date_de_pose.py) : on le dit quand elle diffère. */}
+                    pose planifiée (date_de_pose.py) : on le dit quand elle diffère.
+                    Rejeu 3, R5 : la phrase nomme les DEUX dates (jour/mois). */}
                 <FormField label="Pose prévue le" htmlFor="ch-pp"
                            hint={current.equipe_pose?.date_debut
                              && current.equipe_pose.date_debut !== current.date_pose_prevue
-                             ? `Intervention de pose planifiée le ${formatDate(current.equipe_pose.date_debut)} : c'est la date dite partout.`
+                             ? `${current.date_pose_prevue
+                               ? `Date saisie ici : ${formatDate(current.date_pose_prevue).slice(0, 5)}`
+                               : 'Aucune date saisie ici'} · l'intervention de pose est planifiée le ${
+                               formatDate(current.equipe_pose.date_debut).slice(0, 5)}, c'est elle qui fait foi`
                              : undefined}>
                   <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
                          onChange={(e) => set('date_pose_prevue', e.target.value)} />

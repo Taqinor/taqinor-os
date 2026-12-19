@@ -496,3 +496,13 @@ export function raisonRefusStatut(err) {
 
 // Sentinelle « aucun technicien » (le Select du design system n'accepte pas '').
 export const NO_TECH = '__none__'
+
+// Rejeu 3, V2 — la phrase d'un dépôt refusé d'avance (plus d'une étape) : le
+// lecteur d'écran l'annonce à la place de « déposée dans la colonne … ».
+export function refusDuGlisser(inst, versStatut) {
+  if (!inst || versStatut === canonicalStatus(inst.statut)) return null
+  if (canMoveStatus(inst.statut, versStatut)) return null
+  return `Carte ${inst.reference ?? inst.id} non déplacée : un chantier ne peut avancer `
+    + "ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne "
+    + `${statusLabel(canonicalStatus(inst.statut))}.`
+}

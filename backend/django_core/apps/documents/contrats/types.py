@@ -43,6 +43,17 @@ TITRE_TRANCHE_REGLEE = 'Livraison du matériel — {pourcentage} réglés'
 TITRE_TRANCHE_REGLEE_SANS_DEVIS = (
     'Livraison du matériel — acompte et livraison réglés')
 
+#: D-ACAL-165 (comportement figé n° 13 : le technicien ne voit aucun prix de
+#: vente) — les types d'acte dont le RENDU (contenu JSON, aperçu, PDF) porte un
+#: montant de vente : TOUS. Le contenu de chaque type porte le bloc ``prix``
+#: (``contenu._contenu_vivant``) ; le contrat imprime le prix convenu et
+#: l'échéancier, la livraison (ses deux versions) le réglé et l'exigible, la
+#: réception la somme due, la clôture le reste ou le total réglé et le tableau
+#: des paiements (``rendu/documents.py``). Le document de livraison SANS prix
+#: du terrain est le bon de livraison du chantier
+#: (``chantiers/<pk>/bon-livraison/``, ``builders``), hors du dossier.
+TYPES_A_MONTANTS = frozenset(TYPES)
+
 #: Préfixe de référence de chaque acte ; la suite est la référence du
 #: chantier sans son propre préfixe (CHT-2026-11-0007 → CTR-2026-11-0007).
 PREFIXES = {CONTRAT: 'CTR', LIVRAISON: 'LIV', RECEPTION: 'REC', CLOTURE: 'CLO'}

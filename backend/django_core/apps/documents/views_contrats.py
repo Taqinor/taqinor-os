@@ -154,16 +154,30 @@ def ecrit_le_chantier(user, chantier):
 
 
 def voit_montants(user):
-    """Rejeu N1 — les montants de vente (prix, réglé, reste) : ``ventes_voir``
-    ET ``prix_vente_voir`` ; un compte hérité sans rôle fin garde l'accès
-    historique. Même règle que ``installations.prochaine_action.
-    voit_montants_vente`` (le technicien ne voit aucun prix de vente)."""
-    if getattr(user, 'is_superuser', False):
-        return True
-    if not getattr(user, 'role_id', None):
-        return True
-    codes = user.role.permissions or []
-    return 'ventes_voir' in codes and 'prix_vente_voir' in codes
+    """D-ACAL-165 — les montants de vente : LA règle du lot,
+    ``installations.prochaine_action.voit_montants_vente`` (``ventes_voir``
+    ET ``prix_vente_voir`` ; compte hérité sans rôle fin : accès historique),
+    jamais une copie."""
+    from apps.installations.prochaine_action import voit_montants_vente
+    return voit_montants_vente(user)
+
+
+#: Le refus servi à qui ne voit pas les prix de vente, sur un acte à montants.
+MSG_MONTANTS = ("Ce document porte des montants : il n'est pas visible avec "
+                "votre profil.")
+
+
+class MontantsVisibles(BasePermission):
+    """D-ACAL-165 (comportement figé n° 13) — le RENDU d'un acte à montants
+    (contenu, éditeur, PDF, lien remis au client) n'est servi qu'à qui voit
+    les prix de vente : 403 en clair sinon. Les droits d'écriture du
+    registre ne changent pas ; la page publique du client n'est pas visée."""
+    message = MSG_MONTANTS
+
+    def has_permission(self, request, view):
+        acte = getattr(view, 'acte', None)
+        return acte is None or selectors.lisible(
+            acte, voit_montants(request.user))
 
 
 class PorteeEcritureDuChantier(BasePermission):
@@ -200,7 +214,8 @@ def _detail(acte, langue='fr', avertissements=None, request=None):
         acte, langue,
         droits=(_droits(request, acte.chantier) if request is not None
                 else None))
-    if avertissements:
+    # D-ACAL-165 : les avertissements du dépôt citent des montants.
+    if avertissements and donnees['lisible']:
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
     return Response(donnees)
@@ -239,7 +254,8 @@ class ActeDetailView(_ActePortee, APIView):
 
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
-            return [LectureChantiersOuVentes()]
+            # L'éditeur ne s'ouvre pas sur un acte qu'on ne peut pas lire.
+            return [LectureChantiersOuVentes(), MontantsVisibles()]
         return [LectureChantiersOuVentes(), IsResponsableOrAdmin(),
                 DroitDeLaGrille(CODE_ECRITURE)(), PorteeEcritureDuChantier()]
 
@@ -275,7 +291,7 @@ class ActeDetailView(_ActePortee, APIView):
 
 class ActePdfView(_ActePortee, APIView):
     """Le PDF d'un acte : vivant pour un brouillon, figé ensuite."""
-    permission_classes = [LectureChantiersOuVentes]
+    permission_classes = [LectureChantiersOuVentes, MontantsVisibles]
 
     @extend_schema(parameters=[PARAM_LANGUE],
                    responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
@@ -412,7 +428,9 @@ class ActeWhatsappView(_ActeVue):
     (``liens.DUREE_JOURS`` jours) : le client y lit le PDF et, si l'acte est
     émis et signable à distance, le signe (``public_views``).
     Mêmes droits que les autres gestes d'un acte (qui émet un acte le remet) :
-    le geste écrit une ligne à l'historique du chantier."""
+    le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
+    lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas."""
+    permission_classes = _ActeVue.permission_classes + [MontantsVisibles]
 
     @extend_schema(request=CorpsWhatsappSerializer,
                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})

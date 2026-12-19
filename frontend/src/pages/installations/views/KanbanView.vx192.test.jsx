@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
+import { refusDuGlisser } from '../../../features/installations/statuses'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
   buildKanbanAnnouncements,
@@ -138,5 +139,21 @@ describe('kanbanA11y · annonces FR partagées (VX192)', () => {
       .toContain('déposée dans la colonne Installé')
     expect(ann.onDragCancel({ active: { id: 3 } }))
       .toContain('annulé')
+  })
+
+  it('rejeu 3 V2 — un saut d’étape refusé s’annonce comme refusé, jamais « déposée »', () => {
+    const a = buildKanbanAnnouncements((id) => String(id), {
+      refus: (active, over) => refusDuGlisser(active.data.current.inst, over.id),
+    })
+    const signe = { id: 9, reference: 'CH-0009', statut: 'signe' }
+    const saut = a.onDragEnd({ active: { id: 9, data: { current: { inst: signe } } }, over: { id: 'en_cours' } })
+    expect(saut).toContain('CH-0009 non déplacée')
+    expect(saut).toContain('une étape à la fois')
+    expect(saut).not.toContain('déposée')
+    // Le cas du rejeu : Signé → Planifié (deux étapes) annonce le refus.
+    expect(a.onDragEnd({ active: { id: 9, data: { current: { inst: signe } } }, over: { id: 'planifie' } }))
+      .toMatch(/non déplacée.*reste dans la colonne Signé/)
+    const pas = a.onDragEnd({ active: { id: 3, data: { current: { inst } } }, over: { id: 'installe' } })
+    expect(pas).toContain('déposée dans la colonne installe')
   })
 })

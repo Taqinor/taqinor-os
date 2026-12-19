@@ -15,6 +15,7 @@ import {
   canonicalStatus,
   canMoveStatus,
   adjacentStatuses,
+  refusDuGlisser,
 } from '../../../features/installations/statuses'
 import {
   buildKanbanAnnouncements,
@@ -190,7 +191,9 @@ function useGlisser(items, onChangeStatus) {
       const it = byId.get(id)
       return it?.reference ?? String(id)
     }
-    return buildKanbanAnnouncements(labelFor)
+    return buildKanbanAnnouncements(labelFor, {
+      refus: (a, over) => refusDuGlisser(a.data?.current?.inst, over.id),
+    })
   }, [items])
 
   const handleDragEnd = ({ active: a, over }) => {
