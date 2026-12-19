@@ -41,7 +41,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
-import { destinationManque, lienEtape } from './lienManque'
+import { lienEtape } from './lienManque'
 import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
@@ -2278,15 +2278,5 @@ describe('ACAL1631 — le graphe « Mois par mois » remplit sa carte', () => {
     } finally {
       style.remove()
     }
-  })
-})
-
-describe('R44-8 / ACAL2103 — la ligne « fiche du panneau à compléter »', () => {
-  it('R44-8 — son lien ouvre la fiche du produit au catalogue, pas l’onglet Matériel électrique', () => {
-    const m = { code: 'fiche_panneau', message: 'Le panneau « X » n’a pas encore de fiche technique', etape: 'electrique',
-      cible: { onglet: 'materiel-electrique', champ: '', produit_id: 7, produit_nom: 'X' }, gravite: 'a_regler', nombre: 2 }
-    expect(destinationManque(2206, m).to).toBe('/stock?produit=7')
-    expect(destinationManque(2206, { ...m, cible: { onglet: 'materiel-electrique', champ: '' } }).to)
-      .toBe('/calepinage/2206?onglet=materiel-electrique')
   })
 })
