@@ -1257,14 +1257,14 @@ class UnSeulChiffreTest(SimpleTestCase):
         self.assertEqual(controle['cause'], motif)
 
     def test_acal1709_devis_recent_a_regles_anciennes_a_resynchroniser(self):
-        controle, _ = self._controle(
-            self._lu('base de la ville', regles=False, apres=True))
-        self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['geste'], 'Resynchroniser le devis')
-        self.assertEqual(controle['cible']['etape'], 'documents')
-        self.assertEqual(controle['valeur_texte'],
-                         'Le devis retombera sur le standard de la ville')
+        lu = self._lu('la conception a changé depuis la simulation', regles=False, apres=True)  # simulation périmée
+        controle, _ = self._controle(lu)
+        self.assertEqual((controle['etat'], controle['geste'], controle['cible']['etape']),
+                         ('a_regler', 'Resynchroniser le devis', 'documents'))
+        self.assertEqual(controle['valeur_texte'], 'Le devis retombera sur le standard de la ville')
         self.assertIn('21/11', controle['cause'])
+        relu, lecture = self._controle(lu)  # relire : recalculé à chaque lecture, identique
+        self.assertEqual((relu, lecture.call_count), (controle, 1))
 
     def test_acal2056_devis_signe_info_sans_geste_non_signe_garde_le_geste(self):
         """ACAL2056 (D-ACAL-223) — signé ⇒ ``info``, la phrase décidée, aucun
