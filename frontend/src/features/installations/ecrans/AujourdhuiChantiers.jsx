@@ -137,13 +137,17 @@ function ARegler({ lignes, cible, onFait }) {
   )
 }
 
+function etatEquipe(t) {
+  if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
+  if (t.statut === 'pas_parti') return 'Pas encore parti'
+  return `En route${t.arrivee_prevue ? ` · arrivée vers ${t.arrivee_prevue}` : ''}`
+}
+
 function Equipe({ t }) {
   const sousTitre = [t.chantier || A_RENSEIGNER,
     [t.libelle, entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null].filter(Boolean).join(', ')]
     .filter(Boolean).join(' · ')
-  const etat = t.statut === 'sur_site'
-    ? `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
-    : `En route${t.arrivee_prevue ? ` · arrivée vers ${t.arrivee_prevue}` : ''}`
+  const etat = etatEquipe(t)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
   const faits = [

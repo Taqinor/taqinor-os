@@ -803,31 +803,113 @@ class MontantsDesActesParRoleTests(TestCase):
                         self.assertEqual(rep.data['detail'], self.MESSAGE)
                         self.assertNotIn(b'%PDF', rep.content)
 
-    def test_ecriture_inchangee_reponse_sans_contenu_ni_lien(self):
-        """Le technicien responsable garde son droit d'écriture (registre,
-        tâche ACHT1426) : un PATCH passe, mais sa réponse ne porte ni contenu
-        ni montant ; le lien remis au client (il ouvre l'acte) lui est
-        refusé en clair."""
+    def test_aucun_geste_sur_un_acte_illisible_403_meme_phrase(self):
+        """Rejeu direct 4 R2 — le technicien responsable garde son droit
+        d'écriture du registre (ACHT1426, non touché), mais aucun geste
+        n'est annoncé (tous les ``peut_*`` à false) ni accepté (403, phrase
+        de la lecture) sur un acte à montants qu'il ne lit pas : PATCH,
+        émettre, régénérer, rouvrir, signer, marquer signé, remettre au
+        client ; rien n'est écrit. Le Directeur garde tout."""
         from apps.documents.contrats import types as T
-        from apps.documents.tests.test_contrats_api import ACTE, figer
+        from apps.documents.tests.test_contrats_api import (
+            ACTE, DOSSIER, figer)
+        gestes = ('peut_modifier', 'peut_emettre', 'peut_signer',
+                  'peut_rouvrir', 'peut_envoyer')
+        r = self._api(self.tech_resp).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
+        r = self._api(self.directeur).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertTrue(any(a['peut_modifier'] for a in r.data['actes']))
         contrat = next(a for a in self._actes() if a.type == T.CONTRAT)
-        r = self._api(self.tech_resp).patch(
+        livraison = figer(next(a for a in self._actes()
+                               if a.type == T.LIVRAISON), T.EMIS)
+        version = livraison.version
+        a = self._api(self.tech_resp)
+        reponses = {
+            'patch': a.patch(ACTE.format(contrat.pk), {'surcharges': {
+                'conditions_particulieres': 'Accès nord.'}}, format='json'),
+            'emettre': a.post(ACTE.format(contrat.pk) + 'emettre/'),
+            'regenerer': a.post(ACTE.format(livraison.pk) + 'regenerer/'),
+            'rouvrir': a.post(ACTE.format(livraison.pk) + 'rouvrir/'),
+            'signer': a.post(ACTE.format(livraison.pk) + 'signer/', {},
+                             format='json'),
+            'marquer_signe': a.post(ACTE.format(livraison.pk)
+                                    + 'marquer-signe/', {'signataire_nom':
+                                                         'Omar Tazi'},
+                                    format='json'),
+            'whatsapp': a.post(ACTE.format(livraison.pk) + 'whatsapp/'),
+        }
+        for geste, rep in reponses.items():
+            with self.subTest(geste=geste):
+                self.assertEqual(rep.status_code, 403, rep.data)
+                self.assertEqual(rep.data['detail'], self.MESSAGE)
+        contrat.refresh_from_db()
+        livraison.refresh_from_db()
+        self.assertEqual(contrat.statut, T.BROUILLON)
+        self.assertFalse(contrat.surcharges)
+        self.assertEqual((livraison.statut, livraison.version),
+                         (T.EMIS, version))
+        self.assertFalse(livraison.signataire_nom)
+        r = self._api(self.directeur).patch(
             ACTE.format(contrat.pk),
             {'surcharges': {'conditions_particulieres': 'Accès nord.'}},
             format='json')
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertIsNone(r.data['contenu'])
-        self.assertFalse(r.data['lisible'])
-        self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
-        livraison = figer(next(a for a in self._actes()
-                               if a.type == T.LIVRAISON), T.EMIS)
-        r = self._api(self.tech_resp).post(ACTE.format(livraison.pk)
-                                           + 'whatsapp/')
-        self.assertEqual(r.status_code, 403)
-        self.assertEqual(r.data['detail'], self.MESSAGE)
         r = self._api(self.directeur).post(ACTE.format(livraison.pk)
                                            + 'whatsapp/')
         self.assertEqual(r.status_code, 200, r.data)
+
+    def test_pdf_fige_en_ged_jamais_servi_sans_le_droit_des_prix(self):
+        """Rejeu direct 4, chemin non essayé (a) — le PDF figé d'un acte émis,
+        rangé en GED, n'est servi par la GED (liste, détail, version,
+        aperçu) qu'à qui voit les prix de vente ; le technicien ne l'obtient
+        pas, même quand l'auteur du dépôt est dans sa portée (pair de même
+        superviseur, portée « équipe » du rôle Technicien)."""
+        from apps.documents.builders import GED_CABINET_CHANTIERS
+        from apps.documents.contrats import services as S
+        from apps.documents.contrats import types as T
+        from apps.ged import services as ged_services
+        from apps.ged.models import DocumentVersion
+        from apps.documents.tests.test_contrats_api import figer
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        type(self.affecte).objects.filter(
+            pk__in=(self.affecte.pk, self.responsable.pk)).update(
+                supervisor=self.directeur)
+        self.affecte.refresh_from_db()
+        document, _ = ged_services.deposit_document(
+            company=self.v.company, nom=f'Contrat {contrat.reference}',
+            source_type=S.source_ged(contrat), source_id=contrat.pk,
+            file_key='attachments/acte-temoin.pdf', mime='application/pdf',
+            filename='acte.pdf', cabinet_nom=GED_CABINET_CHANTIERS,
+            folder_nom=self.v.chantier.reference, created_by=self.responsable,
+            versionner_si_modifie=True)
+        version = DocumentVersion.objects.filter(document=document).first()
+        # Témoin : un document SANS montant du même auteur reste visible.
+        temoin = type(document).objects.create(
+            company=self.v.company, folder=document.folder, nom='Plan toiture',
+            created_by=self.responsable)
+        base = '/api/django/ged/'
+        tech, directeur = self._api(self.affecte), self._api(self.directeur)
+
+        def ids(rep):
+            data = rep.data.get('results', rep.data) if isinstance(
+                rep.data, dict) else rep.data
+            return {d['id'] for d in data}
+        r = directeur.get(f'{base}documents/')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(document.pk, ids(r))
+        r = tech.get(f'{base}documents/')
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn(document.pk, ids(r))
+        self.assertIn(temoin.pk, ids(r))
+        for url in (f'{base}documents/{document.pk}/',
+                    f'{base}versions/{version.pk}/',
+                    f'{base}versions/{version.pk}/apercu/'):
+            with self.subTest(url=url):
+                self.assertEqual(tech.get(url).status_code, 404)
+        r = tech.get(f'{base}versions/', {'document': document.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(ids(r), set())
 
     def test_page_publique_et_autre_societe_inchangees(self):
         from unittest import mock
@@ -841,6 +923,13 @@ class MontantsDesActesParRoleTests(TestCase):
             ACTE, DOSSIER, figer, jeton_de)
         from apps.documents.tests.test_contrats_dossier import Vente
         contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        # Le lien public ne naît QUE chez un profil qui lit les montants.
+        for user in (self.affecte, self.tech_resp):
+            with self.subTest(lien_refuse=user.username):
+                refus = self._api(user).post(ACTE.format(contrat.pk)
+                                             + 'whatsapp/')
+                self.assertEqual(refus.status_code, 403)
+                self.assertNotIn('url', refus.data)
         r = self._api(self.directeur).post(ACTE.format(contrat.pk)
                                            + 'whatsapp/')
         self.assertEqual(r.status_code, 200, r.data)

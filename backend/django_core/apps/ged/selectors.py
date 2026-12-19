@@ -74,6 +74,20 @@ def coffres_for_user(user):
     return qs.filter(proprietaire_id=user.id)
 
 
+#: Préfixes ``source_type`` des documents déposés en GED qui portent des
+#: montants de vente (actes du dossier contractuel, ``apps.documents``).
+SOURCES_A_MONTANTS_VENTE = ('documents.acte_',)
+
+
+def _voit_montants_vente(user):
+    """La règle des montants de vente (``ventes_voir`` ET ``prix_vente_voir`` ;
+    compte hérité sans rôle fin : accès historique), lue sur l'utilisateur
+    sans importer l'app qui la porte (``prochaine_action.voit_montants_vente``)."""
+    if user.is_superuser or not getattr(user, 'role_id', None):
+        return True
+    return user.can_view_sale_prices and 'ventes_voir' in (user.role.permissions or [])
+
+
 def documents_visible_to_user(user):
     """GED8 + GED19 — Documents d'une société filtrés par l'ACL coffre-fort + GED19.
 
@@ -108,6 +122,16 @@ def documents_visible_to_user(user):
         qs = qs.exclude(produit)
     elif (ids := visible_user_ids(user)) is not None:
         qs = qs.filter(~produit | Q(created_by_id__in=ids))
+    # Rejeu direct 4 (D-ACAL-165, figé n° 13) — le PDF figé d'un acte du
+    # dossier contractuel porte les montants de vente : hors liste, détail,
+    # versions et aperçu pour qui ne les voit pas, quel qu'en soit l'auteur.
+    # Sous-requête : un ``exclude`` direct sur la clé JSON écarterait aussi
+    # les documents SANS ``source_type`` (NOT NULL = NULL en SQL).
+    if not _voit_montants_vente(user):
+        qs = qs.exclude(pk__in=Document.objects.filter(
+            Q(*[('custom_data__source_type__startswith', prefixe)
+                for prefixe in SOURCES_A_MONTANTS_VENTE], _connector=Q.OR)
+        ).values('pk'))
     # Couche 2 — ACL GED19 (SOFT, backward-compatible). Si AUCUNE entrée ACL
     # n'existe dans la société, on n'a rien à filtrer : comportement existant
     # préservé sans le moindre travail supplémentaire (court-circuit).

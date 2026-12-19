@@ -237,6 +237,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // État local éditable + version courante (rafraîchie après interventions).
   // AERR91 — re-rendu avec un AUTRE chantier : l'état local le suit (réinitialisé au rendu).
   const [current, setCurrent, autreChantier] = useEtatSuivi(id, installation)
+  // Rejeu 4 R3 — `installation` est parfois la carte du planning (champs partiels,
+  // dont une date de pose qui n'est pas la règle serveur) : tant que le détail
+  // n'est pas relu, la fiche affiche un état de chargement.
+  const [detailCharge, setDetailCharge] = useEtatSuivi(id, false)
   // NTMOB16 — dialog de signature client (bon de livraison).
   const [signatureOpen, setSignatureOpen] = useState(false)
   // APX25 — onglet actif de la fiche (Aperçu par défaut).
@@ -502,12 +506,18 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
 
   useEffect(() => {
     // APRF37 — la LIGNE de liste porte `null` pour regime_suggere/calepinage/dossier : le détail est relu à l'ouverture.
-    Promise.resolve().then(() => installationsApi.getInstallation(id)).then((r) => { if (r?.data) setCurrent(r.data) }).catch(() => {})
+    Promise.resolve().then(() => installationsApi.getInstallation(id))
+      .then((r) => {
+        if (r?.data) setCurrent(r.data)
+        // Rejeu 4 R7 — `peut_modifier: false` (servi) = route d'approvisionnement fermée (404) : on ne l'appelle pas.
+        if (r?.data?.peut_modifier === false) { setApproFerme(true); setApproLoading(false) } else chargerAppro()
+      })
+      .catch(() => { chargerAppro() })
+      .finally(() => setDetailCharge(true))
     loadHistorique()
     loadEquipements()
     loadTickets()
     loadContrats()
-    chargerAppro()
     if (produits.length === 0) dispatch(fetchProduits())
     if (peutInterv) lireToutesLesPages((p) => installationsApi.getTypesIntervention(p)) // ADRG117 — sinon 403
       .then((rows) => setTypesInterv(rows.filter((t) => !t.archived))).catch(() => {})
@@ -1143,7 +1153,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, gestesRares })
+          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, gestesRares })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de

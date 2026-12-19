@@ -243,9 +243,13 @@ class DossierContractuelView(APIView):
 
 
 class _ActeVue(_ActePortee, APIView):
+    # Rejeu direct 4 R2 : un geste d'écriture (émettre, régénérer, rouvrir,
+    # signer, marquer signé, remettre) sur un acte à montants est refusé à
+    # qui ne les lit pas, avec la phrase de la lecture ; droits du registre
+    # inchangés.
     permission_classes = [LectureChantiersOuVentes, IsResponsableOrAdmin,
                           DroitDeLaGrille(CODE_ECRITURE),
-                          PorteeEcritureDuChantier]
+                          PorteeEcritureDuChantier, MontantsVisibles]
 
 
 class ActeDetailView(_ActePortee, APIView):
@@ -257,7 +261,8 @@ class ActeDetailView(_ActePortee, APIView):
             # L'éditeur ne s'ouvre pas sur un acte qu'on ne peut pas lire.
             return [LectureChantiersOuVentes(), MontantsVisibles()]
         return [LectureChantiersOuVentes(), IsResponsableOrAdmin(),
-                DroitDeLaGrille(CODE_ECRITURE)(), PorteeEcritureDuChantier()]
+                DroitDeLaGrille(CODE_ECRITURE)(), PorteeEcritureDuChantier(),
+                MontantsVisibles()]
 
     @extend_schema(parameters=[PARAM_LANGUE],
                    responses={200: DetailActeSerializer, **_ERREURS})
@@ -430,7 +435,6 @@ class ActeWhatsappView(_ActeVue):
     Mêmes droits que les autres gestes d'un acte (qui émet un acte le remet) :
     le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
     lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas."""
-    permission_classes = _ActeVue.permission_classes + [MontantsVisibles]
 
     @extend_schema(request=CorpsWhatsappSerializer,
                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})

@@ -106,7 +106,7 @@ function LigneEnPose({ p }) {
   const s = p.series
   return (
     <li className="mat-ligne">
-      <div className="mat-tuile mat-tuile--pose"><span>jour</span>{Number.isInteger(p.jour) && Number.isInteger(p.jours_total) ? <strong>{p.jour}<small> / {p.jours_total}</small></strong> : <b>à renseigner</b>}</div>
+      <div className="mat-tuile mat-tuile--pose"><span>jour</span>{Number.isInteger(p.jour) && Number.isInteger(p.jours_total) ? <strong>{p.jour}<small> / {p.jours_total}</small></strong> : <b>à dater</b>}</div>
       <div className="mat-ligne__texte">
         <div><Link to={fiche(p.installation_id)}>{p.client}{p.ville ? ` — ${p.ville}` : ''}</Link><span>{p.equipe || 'équipe à choisir'}</span></div>
         {p.demande?.libelle && <p>{p.demande.libelle}</p>}
@@ -280,7 +280,7 @@ export default function MaterielChantiers(props) {
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>jours de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               <ul>{p7.par_jour.map((j) => (
                 <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>

@@ -91,6 +91,15 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent).toContain('motif à renseigner')
   })
 
+  it('rejeu 4 F1 — intervention du jour pas encore démarrée : « Pas encore parti », jamais « Pas de chantier aujourd\'hui »', () => {
+    const d = exemple()
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
+    const { container } = rendre(d)
+    const etat = container.querySelector('.ch-auj__etat[data-statut="pas_parti"]')
+    expect(etat.textContent).toBe('Pas encore parti')
+    expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
+  })
+
   it('technicien sans droit ventes : pas de carte à encaisser servie, pas de bouton de facturation', () => {
     const d = exemple()
     delete d.synthese.a_encaisser

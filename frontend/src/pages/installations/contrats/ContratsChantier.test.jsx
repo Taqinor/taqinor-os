@@ -177,6 +177,18 @@ describe('Onglet Contrats', () => {
     expect(screen.queryByRole('button', { name: /Émettre cet acte|Faire signer sur place/ })).toBeNull()
   })
 
+  it('rejeu 4 C-b — acte non lisible : pas de « Prochaine action » à envoyer, une phrase neutre', async () => {
+    const d = dossier()
+    d.prix_ttc = null
+    d.regle_ttc = null
+    d.reste_ttc = null
+    d.actes.forEach((a) => { a.lisible = false })
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByText('Le contrat est suivi par le bureau.')
+    expect(screen.queryByText(/Prochaine action/)).toBeNull()
+  })
+
   it('rejeu 3 R2 — technicien responsable (écrit, sans le droit des prix) : ni aperçu, ni Modifier, ni Émettre, ni montant ; la liste et l’état restent', async () => {
     const d = dossier()
     d.prix_ttc = null
