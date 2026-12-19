@@ -212,6 +212,40 @@ class SyntheseChantiersTests(TestCase):
         self.assertIsNone(initiales.get('   '))
         self.assertEqual(data['sur_le_terrain'][0]['initiale'], 'H')
 
+    def test_aujourdhui_technicien_seul_compte_et_aujourd_hui_inclus(self):
+        """Rejeu C9 — une pose du jour sans équipe (technicien seul) n'est
+        jamais perdue : servie sous le nom du technicien dans « équipes
+        sorties » et dans les jours (aujourd'hui inclus) ; check-in fait
+        (``arrivee_site_le``) ⇒ sur le terrain, sur site."""
+        from django.utils import timezone
+
+        from apps.installations.models import Intervention
+        tech = User.objects.create_user(
+            username=f'acht1310-t-{next(_seq)}', password='x', company=self.company,
+            first_name='Hamza', last_name='Alaoui', role_legacy='technicien')
+        inst = self._chantier(site_ville='Fès', date_pose_prevue=self.jour)
+        interv = Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=self.jour, technicien=tech)
+        data = self._get('aujourdhui')
+        detail = {d['technicien_id']: d for d in data['equipes_sorties']['detail']}
+        self.assertEqual(detail[tech.pk]['nom'], 'Hamza Alaoui')
+        self.assertIsNone(detail[tech.pk]['equipe_id'])
+        self.assertEqual(data['equipes_sorties']['total'], 1)
+        self.assertEqual(data['jours'][0]['date'], self.jour.isoformat())
+        ligne = data['jours'][0]['lignes'][0]
+        self.assertEqual((ligne['installation_id'], ligne['equipe']), (inst.pk, 'Hamza Alaoui'))
+
+        Intervention.objects.filter(pk=interv.pk).update(arrivee_site_le=timezone.now())
+        data = self._get('aujourdhui')
+        self.assertEqual(data['equipes_sorties']['sorties'], 1)
+        self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'sur_site')
+        terrain = data['sur_le_terrain'][0]
+        self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
+                         (inst.pk, 'Hamza Alaoui', 'sur_site'))
+        self.assertNotIn(inst.pk, [li['installation_id'] for j in data['jours']
+                                   for li in j['lignes']])
+
 
 class AEncaisserParTrancheTests(TestCase):
     """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance
