@@ -5,7 +5,12 @@
   background: var(--ch-fond);
   color: var(--ch-texte-1);
   font-size: 15px;
+  /* La page n'est jamais bornée en hauteur (le défilement est celui de la
+     coque) : sans cela, la zone or collante se colle à ce bloc et sort de
+     l'écran. scrollTop reste lu à 0, comme avant (tirer pour actualiser). */
+  overflow: visible;
 }
+.chantiers-v2 .ch-journee__entete .ch-journee__date::first-letter { text-transform: uppercase; }
 .chantiers-v2 .ch-journee__entete {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 48px;
@@ -29,7 +34,7 @@
 
 /* Chantier en cours — carte navy (lueur or de la maquette). */
 .chantiers-v2 .ch-journee__hero {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex; flex-direction: column; gap: 2px;
   padding: 18px 18px 16px; border-radius: 24px;
   background:
     radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--ch-or) 22%, transparent), transparent 60%),
@@ -55,7 +60,7 @@
 .chantiers-v2 .ch-journee__lieu { font-size: 15px; color: var(--ch-navy-detail); }
 .chantiers-v2 .ch-journee__ck {
   display: flex; justify-content: space-between; align-items: baseline;
-  margin-top: 6px; font-size: 14px; color: var(--ch-navy-detail);
+  margin: 8px 0 6px; font-size: 14px; color: var(--ch-navy-detail);
 }
 .chantiers-v2 .ch-journee__ck-val { font-size: 16px; font-weight: 700; color: var(--ch-navy-texte); }
 .chantiers-v2 .ch-journee__barre {
@@ -63,7 +68,7 @@
   background: color-mix(in srgb, var(--ch-navy-texte) 16%, transparent);
 }
 .chantiers-v2 .ch-journee__barre span { display: block; height: 100%; background: var(--ch-or); }
-.chantiers-v2 .ch-journee__liens { display: flex; gap: 10px; margin-top: 8px; }
+.chantiers-v2 .ch-journee__liens { display: flex; gap: 10px; margin-top: 12px; }
 .chantiers-v2 .ch-journee__liens a {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; border-radius: var(--ch-rayon-tuile);
@@ -119,6 +124,12 @@
 .chantiers-v2 .ch-journee__zone-or {
   position: sticky; bottom: 0; margin: 0 -4px; padding: 8px 4px 4px;
   background: linear-gradient(to top, var(--ch-fond) 70%, transparent);
+}
+/* La réserve basse de .layout-content (MB1) laisse ~78 px sous le pied collant :
+   on la masque pour que la liste ne défile pas visible SOUS le bouton or. */
+.chantiers-v2 .ch-journee__zone-or::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%;
+  height: calc(64px + max(0.9rem, env(safe-area-inset-bottom))); background: var(--ch-fond);
 }
 .chantiers-v2 .ch-journee__or {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
