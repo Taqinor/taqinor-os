@@ -128,29 +128,67 @@ def simuler_pose(calepinage, *, materiel=None, client=None):
             'production_mensuelle': [m.get('p50_kwh') for m in production.get('mensuel') or []] or None}
 
 
-def refus_du_couple_sur_la_pose(company, calepinage_id, module_produit, onduleur_produit):
-    """ACAL2095 — ce couple panneau / onduleur jugé sur les chaînes RÉELLES de la pose : la liste
-    des refus BLOQUANTS (vide : la pose passe), lue des verdicts électriques servis (ceux de
-    « Prêt à envoyer ? », jamais un second contrôle). ``None`` quand la pose ne peut pas le
-    juger : calepinage introuvable, autre module ou autre onduleur que ceux de la pose, pose sans
-    chaîne ou sous micro-onduleurs — l'appelant garde alors son contrôle d'avant."""
+def _chaines_de_la_pose(electrique):
+    """``(nombre de chaînes, longueur commune ou None, panneaux raccordés)`` de l'affectation servie,
+    câblage manuel compris ; ``(0, None, 0)`` tant que rien n'est câblé."""
+    from collections import Counter
+
+    chaines = Counter((ligne.get('onduleur'), ligne.get('chaine')) for ligne in electrique.get('affectation') or ()
+                      if ligne.get('chaine') is not None)
+    longueurs = set(chaines.values())
+    return len(chaines), (longueurs.pop() if len(longueurs) == 1 else None), sum(chaines.values())
+
+
+def cablage_de_la_pose(company, calepinage_id, layout=None):
+    """R47-3 / R48-1 (D-ACAL-278) — LA lecture de la pose pour qui juge un couple panneau / onduleur :
+    le compte de panneaux posés et les chaînes de la conception électrique servie (les verdicts de
+    « Prêt à envoyer ? », jamais un second contrôle). ``None`` sans calepinage de la société ou sans
+    panneau posé ; sinon ``{nb_panneaux, nb_chaines, longueur_chaine, raccordes, module, onduleur, jugee,
+    refus, reserves}`` : ``nb_chaines`` 0 = chaînes non conçues ; ``jugee`` = ces chaînes jugent le couple
+    ``module`` / ``onduleur`` (faux sans verdict ou sous micro-onduleurs), ``refus`` ses phrases
+    bloquantes et ``reserves`` les autres. ``layout`` : le document réellement chiffré ; s'il ne porte
+    qu'une partie des panneaux (surfaces choisies), son compte sert et les chaînes ne le jugent pas."""
     from .. import selectors
     from .chaines import MOTIF_MICRO_SEUL
     from .devis_retenu import lecture_de_liste
     from .electrique import entree_stockee, resoudre_materiel
+    from .mesures import mesures_du_document
     from .pret_a_envoyer import _CHAMP_DU_VERDICT_DE_CHAINE, _phrase_du_verdict
 
     calepinage = _calepinage(company, calepinage_id)
     if calepinage is None:
         return None
+    pose = calepinage.roof_layout if isinstance(calepinage.roof_layout, dict) else {}
+    nb = mesures_du_document(pose)['modules']
+    chiffres = nb if layout is None else mesures_du_document(layout)['modules']
+    lecture = {'nb_panneaux': chiffres, 'nb_chaines': 0, 'longueur_chaine': None, 'raccordes': 0,
+               'module': None, 'onduleur': None, 'jugee': False, 'refus': [], 'reserves': []}
+    if not chiffres or chiffres != nb:
+        return lecture if chiffres else None
     with lecture_de_liste():
-        produits = resoudre_materiel(company, entree_stockee(calepinage) or {}, calepinage=calepinage)['produits']
-        if [str(produits.get(role)) for role in ('module', 'onduleur')] != [str(module_produit), str(onduleur_produit)]:
-            return None
-        verdicts = [v for v in ((selectors.resultat_servi(calepinage) or {}).get('electrique') or {}).get('verdicts')
-                    or () if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
-    if not verdicts or any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts):
+        materiel = resoudre_materiel(company, entree_stockee(calepinage) or {}, calepinage=calepinage)
+        produits = materiel.get('produits') or {}
+        electrique = (selectors.resultat_servi(calepinage) or {}).get('electrique') or {}
+    verdicts = [v for v in electrique.get('verdicts') or () if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
+    nb_chaines, longueur, raccordes = _chaines_de_la_pose(electrique)
+
+    def phrases(bloquant):
+        dites = [_phrase_du_verdict(v, v.get('detail') or '') for v in verdicts
+                 if v.get('conforme') is False and bool(v.get('bloquant')) is bloquant]
+        return [phrase[:1].lower() + phrase[1:] for phrase in dites]
+    return dict(lecture, nb_chaines=nb_chaines, longueur_chaine=longueur, raccordes=raccordes,
+                module=produits.get('module'), onduleur=produits.get('onduleur'),
+                jugee=bool(verdicts) and not any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts),
+                refus=phrases(True), reserves=phrases(False))
+
+
+def refus_du_couple_sur_la_pose(company, calepinage_id, module_produit, onduleur_produit):
+    """ACAL2095 — ce couple panneau / onduleur jugé sur les chaînes RÉELLES de la pose : la liste
+    des refus BLOQUANTS (vide : la pose passe), lue par :func:`cablage_de_la_pose`. ``None`` quand la
+    pose ne peut pas le juger : calepinage introuvable, autre module ou autre onduleur que ceux de la
+    pose, pose sans chaîne ou sous micro-onduleurs — l'appelant garde alors son contrôle d'avant."""
+    pose = cablage_de_la_pose(company, calepinage_id)
+    if pose is None or not pose['jugee'] or [str(pose['module']), str(pose['onduleur'])] != [
+            str(module_produit), str(onduleur_produit)]:
         return None
-    phrases = [_phrase_du_verdict(v, v.get('detail') or '')
-               for v in verdicts if v.get('conforme') is False and v.get('bloquant')]
-    return ['pose relue — ' + phrase[:1].lower() + phrase[1:] for phrase in phrases]
+    return ['pose relue — ' + phrase for phrase in pose['refus']]

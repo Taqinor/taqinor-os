@@ -1,6 +1,6 @@
 import { lazy, useEffect, useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
@@ -628,6 +628,15 @@ describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
   it('fait défiler jusqu’à l’élément d’id `champ` et lui donne le focus', async () => {
     rendreAvecChamp('champ-norme')
     await waitFor(() => expect(document.getElementById('champ-norme')).toHaveFocus())
+  })
+
+  it('R48-3 — le champ visé porte la marque de l’anneau de focus, et la perd quand le focus s’en va', async () => {
+    rendreAvecChamp('champ-norme')
+    const champ = document.getElementById('champ-norme')
+    await waitFor(() => expect(champ).toHaveFocus())
+    expect(champ).toHaveAttribute('data-champ-vise')
+    act(() => champ.blur())
+    expect(champ).not.toHaveAttribute('data-champ-vise')
   })
 
   it('ACAL2132 — une case qui n’existe qu’après plus d’une seconde (section différée puis lue) reçoit quand même le focus', async () => {

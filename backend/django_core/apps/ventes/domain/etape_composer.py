@@ -149,6 +149,9 @@ class IntentionComposition:
     #: posé SEULEMENT par un appelant qui compose un devis NOUVEAU à la
     #: puissance de ce panneau. ``None`` (LE DÉFAUT) ⇒ choix au wattage inchangé.
     panneau_prefere_id: object = None
+    #: R47-3 (D-ACAL-278) — le compte et les chaînes de la pose du calepinage d'où vient le devis
+    #: (``calepinage…cablage_de_la_pose``) : elle juge le couple panneau / onduleur. ``None`` : aucune pose.
+    pose_cablee: object = None
 
 
 @dataclass(frozen=True)
@@ -224,6 +227,7 @@ def composer(intention):
         modules_affleurants=getattr(intention, 'modules_affleurants', 0),  # ACAL927
         froid=getattr(intention, 'froid', None),  # ADEV156
         panneau_prefere_id=getattr(intention, 'panneau_prefere_id', None),  # D-ACAL-169
+        pose_cablee=getattr(intention, 'pose_cablee', None),  # D-ACAL-278
     )
     catalogue = reglages.catalogue
     kwc = float(intention.kwc or 0)
