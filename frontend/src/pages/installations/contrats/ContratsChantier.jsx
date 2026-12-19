@@ -301,7 +301,10 @@ export default function ContratsChantier({
           ))}
         </div>
         )}
-        {prochaine && !annule && (
+        {prochaine && !annule && acteProchain && acteProchain.lisible === false && (
+          <p className="contrats-chantier__prochaine">Le contrat est suivi par le bureau.</p>
+        )}
+        {prochaine && !annule && !(acteProchain && acteProchain.lisible === false) && (
           <div className="contrats-chantier__prochaine">
             <p>
               <strong>Prochaine action :</strong> {prochaine.libelle}
