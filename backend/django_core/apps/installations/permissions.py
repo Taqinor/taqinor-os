@@ -40,3 +40,40 @@ class PeutApprouverDemandeAchat(BasePermission):
         if getattr(user, 'portee', 'interne') != 'interne':
             return False
         return _user_has_or_legacy(user, PERM_APPROUVER_DEMANDE_ACHAT)
+
+
+# ── ACHT1426 / ACHT1432 — décision fondateur du 19/12/2026 ─────────────────
+# « Non pas annuler ni modifier, juste remplir les cases. » Le rôle système
+# Technicien garde ``installation_gerer`` (il porte ses cases de terrain :
+# check-list, photos, séries, réserves, recette, fin de journée, et les actes
+# du chantier gardés par ce même code dans ``apps/documents``) ; seuls les
+# gestes qui modifient, avancent ou annulent la FICHE lui sont fermés ici.
+
+#: Nom du rôle système visé (``roles.permissions_registre.CANONICAL_SYSTEM_ROLES``).
+ROLE_TECHNICIEN = 'Technicien'
+
+#: Actions de ``InstallationViewSet`` qui écrivent la fiche du chantier
+#: (champs, dates, équipe, statut/étape), l'annulent, la réactivent ou la
+#: réceptionnent : réservées au bureau.
+ACTIONS_FICHE_DU_BUREAU = frozenset({
+    'create', 'update', 'partial_update', 'creer_depuis_devis',
+    'annuler', 'reactiver', 'avancer_etape', 'mise_en_service',
+    'reception_definitive', 'planifier_pose',
+})
+
+
+class FicheReserveeAuBureau(BasePermission):
+    """Refuse au rôle Technicien les écritures de la fiche du chantier.
+
+    Seul ce rôle est visé (nom du rôle fin) ; aucun autre rôle, ni compte
+    hérité sans rôle fin, ni superutilisateur n'est touché — le Directeur
+    n'est donc jamais bloqué (``core/passe_outre.py`` inchangé)."""
+
+    message = 'Seul le bureau modifie la fiche du chantier.'
+
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        if getattr(user, 'is_superuser', False):
+            return True
+        role = getattr(user, 'role', None) if getattr(user, 'role_id', None) else None
+        return getattr(role, 'nom', None) != ROLE_TECHNICIEN

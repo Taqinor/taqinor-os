@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from .. import activity
 from ..models import Installation, Intervention, TypeIntervention, Reserve
+from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau  # ACHT1426
 from ..serializers import (
     InstallationSerializer,
     InterventionSerializer,
@@ -309,13 +310,16 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # ACHT54 — crée un BCF : `achats_commander` en plus du module.
             return [IsResponsableOrAdmin(),
                     HasPermissionOrLegacy('achats_commander')()]
+        # ACHT1426 — décision fondateur 19/12/2026 : le Technicien remplit les
+        # cases, la fiche (champs, dates, statut, annulation) reste au bureau.
+        bureau = [FicheReserveeAuBureau()] if self.action in ACTIONS_FICHE_DU_BUREAU else []
         if self.action == 'planifier_pose':  # CHTA5 — date + technicien + intervention de pose.
             return [IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')(),
                     DroitDeLaGrille('intervention_gerer')(),
-                    DroitDeLaGrille('technicien_assign', champ='technicien')()]
+                    DroitDeLaGrille('technicien_assign', champ='technicien')()] + bureau
         if self.action == 'creer_depuis_devis':
             return [(IsResponsableOrAdmin
-                     | HasPermissionOrLegacy('ventes_creer'))()]
+                     | HasPermissionOrLegacy('ventes_creer'))()] + bureau
         if self.action == 'a_facturer':
             return [(IsAdminRole | HasPermissionOrLegacy('ventes_creer'))()]
         if self.action in READ_ACTIONS + [
@@ -374,16 +378,24 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # ADRG99 — (ré)affecter le technicien responsable : ``technicien_assign``.
             affecter = [DroitDeLaGrille('technicien_assign', champ='technicien_responsable')]
             return [IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')()] + droits_de_la_grille(
-                self, create=affecter, update=affecter, partial_update=affecter)
+                self, create=affecter, update=affecter, partial_update=affecter) + bureau
         elif self.action == 'destroy':
             return [IsAdminRole()]
         return [IsAdminRole()]
 
     def peut_modifier_le_chantier(self, chantier):
-        """Rejeu N2 — ``peut_modifier`` du détail : les permissions du PATCH
-        (rôle + grille « Gérer ») ET la portée d'écriture (``scoper_chantiers``,
-        sans l'ouverture en lecture au technicien affecté) — l'écran ne
-        propose jamais une écriture que le serveur refusera."""
+        """Rejeu N2 — ``peut_modifier`` du détail : la règle même du PATCH,
+        garde ACHT1426 comprise (le Technicien ne modifie pas la fiche)."""
+        return (FicheReserveeAuBureau().has_permission(self.request, self)
+                and self.peut_remplir_le_chantier(chantier))
+
+    def peut_remplir_le_chantier(self, chantier):
+        """ACHT1432 — ``peut_remplir`` du détail : les cases de terrain du
+        chantier (signature de réception, actes, notes du fil) — permissions
+        d'écriture (rôle + grille « Gérer ») ET portée d'écriture
+        (``scoper_chantiers``, sans l'ouverture en lecture au technicien
+        affecté) — l'écran ne propose jamais une écriture que le serveur
+        refusera."""
         from ..selectors import scoper_chantiers
         user = self.request.user
         requete = _RequeteEcriture(self.request)

@@ -577,7 +577,7 @@ _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
                          'livraison_prevue', 'etat_carte', 'action', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          'peut_modifier', *_CLES_COMPLEMENTS_DETAIL)
+                          'peut_modifier', 'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
@@ -644,6 +644,9 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # Rejeu N2 — CE compte peut-il écrire CE chantier ? Règle même du PATCH
     # (``InstallationViewSet.peut_modifier_le_chantier``) ; DÉTAIL seulement.
     peut_modifier = serializers.SerializerMethodField()
+    # ACHT1432 — CE compte peut-il remplir les cases de terrain de CE chantier
+    # (``InstallationViewSet.peut_remplir_le_chantier``) ; DÉTAIL seulement.
+    peut_remplir = serializers.SerializerMethodField()
     # G14 (revue chantier 26/10/2026) — phrases CONSULTATIVES à lire avant de
     # clôturer (solde non facturé / non encaissé, réception définitive, séries
     # manquantes au parc, pack incomplet). Liste de textes, ``null`` en liste
@@ -842,6 +845,12 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     @extend_schema_field(serializers.BooleanField())
     def get_peut_modifier(self, obj):
         regle = getattr(self.context.get('view'), 'peut_modifier_le_chantier',
+                        None)
+        return bool(regle(obj)) if regle is not None else False
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_remplir(self, obj):
+        regle = getattr(self.context.get('view'), 'peut_remplir_le_chantier',
                         None)
         return bool(regle(obj)) if regle is not None else False
 

@@ -151,7 +151,8 @@ class GardesInlineTests(TestCase):
     def test_ecritures_chantier_exigent_installation_gerer(self):
         """ASEC75 (C-ASEC-VER4-040) — un rôle = Technicien du registre SANS
         ``installation_gerer`` : 403 ``droit_manquant`` au PATCH du chantier
-        et à ``noter``, instructions d'accès inchangées ; le Technicien du registre : 200.
+        et à ``noter``, instructions d'accès inchangées ; le Technicien du registre :
+        PATCH 403 nommé (ACHT1426), ``noter`` 201.
         Mutant : retirer la garde ⇒ échec."""
         prive = self._sans('Technicien sans chantier', 'installation_gerer')
         tech = User.objects.create_user(
@@ -171,8 +172,14 @@ class GardesInlineTests(TestCase):
         self.assertEqual(self.chantier.acces_instructions, 'Origine')
         Installation.objects.filter(pk=self.chantier.pk).update(
             technicien_responsable=tech)
+        # ACHT1426 (D-CHL5-19, décision fondateur 19/12/2026 : « pas annuler ni
+        # modifier, juste remplir les cases ») : le Technicien du registre ne
+        # modifie plus la fiche (403 nommé) mais garde la note de terrain (201).
         r = self._api(tech).patch(url, {'acces_instructions': 'Revue'}, format='json')
-        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertEqual(str(r.data['detail']), 'Seul le bureau modifie la fiche du chantier.')
+        r = self._api(tech).post(url + 'noter/', {'body': 'Revue'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
 
     def test_recette_reserves_pack_exigent_installation_gerer(self):
         """ASEC89 (C-ASEC-VER5-075, D-ASEC-4) — un rôle = Technicien du

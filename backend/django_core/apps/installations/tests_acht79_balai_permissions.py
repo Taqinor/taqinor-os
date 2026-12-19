@@ -267,3 +267,109 @@ class FuiteListesTechnicienTests(TestCase):
         self.assertEqual(api.get('/api/django/installations/interventions/').status_code, 403)
         api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.t1)}')
         self.assertEqual(api.get('/api/django/installations/chantiers/').status_code, 200)
+
+
+class FicheReserveeAuBureauTests(TestCase):
+    """ACHT1426 / ACHT1432 — décision fondateur 19/12/2026 : « pas annuler ni
+    modifier, juste remplir les cases ». Le Technicien, même responsable du
+    chantier, ne modifie, n'annule ni n'avance la fiche (403 nommé) ; il garde
+    les cases de terrain. Responsable et Directeur inchangés."""
+
+    BASE = '/api/django/installations/chantiers/'
+    REFUS = 'Seul le bureau modifie la fiche du chantier.'
+
+    def setUp(self):
+        from apps.installations.permissions import ACTIONS_FICHE_DU_BUREAU
+        self.actions = ACTIONS_FICHE_DU_BUREAU
+        self.company = Company.objects.create(nom='ACHT1426', slug='acht1426-co')
+        perms = dict(CANONICAL_SYSTEM_ROLES)
+        role_tech = Role.objects.create(
+            company=self.company, nom='Technicien',
+            permissions=list(TECHNICIEN_PERMISSIONS))
+        role_dir = Role.objects.create(
+            company=self.company, nom='Directeur',
+            permissions=list(perms['Directeur']))
+        self.tech = User.objects.create_user(
+            username='t-acht1426', password='x', company=self.company,
+            role=role_tech)
+        self.resp = User.objects.create_user(
+            username='r-acht1426', password='x', company=self.company,
+            role_legacy=User.ROLE_RESPONSABLE)
+        self.dir = User.objects.create_user(
+            username='d-acht1426', password='x', company=self.company,
+            role=role_dir)
+        self.chantier = Installation.objects.create(
+            company=self.company, reference='CH-ACHT1426',
+            technicien_responsable=self.tech, created_by=self.resp)
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _url(self, suffixe=''):
+        return f'{self.BASE}{self.chantier.id}/{suffixe}'
+
+    def test_chaine_ferme_chaque_action_de_fiche_au_technicien(self):
+        """Chaque action fermée : chaîne refusée au Technicien du registre,
+        acceptée au Responsable et au Directeur."""
+        from apps.installations.views.installation import InstallationViewSet
+        perms = dict(CANONICAL_SYSTEM_ROLES)
+        technicien = _utilisateur('Technicien', TECHNICIEN_PERMISSIONS)
+        heritage = User(username='legacy-acht1426', company_id=1,
+                        role_legacy=User.ROLE_RESPONSABLE)
+        directeur = _utilisateur('Directeur', perms['Directeur'])
+        for action in sorted(self.actions):
+            methode = STD.get(action, 'POST')
+            with self.subTest(action=action):
+                self.assertFalse(_autorise(InstallationViewSet, action, methode, technicien))
+                self.assertTrue(_autorise(InstallationViewSet, action, methode, heritage))
+                self.assertTrue(_autorise(InstallationViewSet, action, methode, directeur))
+
+    def test_technicien_responsable_recoit_403_nomme(self):
+        api = self._api(self.tech)
+        self.assertEqual(api.get(self._url()).status_code, 200)
+        appels = [
+            ('patch', self._url(), {'notes': 'x'}),
+            ('put', self._url(), {'notes': 'x'}),
+            ('post', self._url('annuler/'), {'motif': 'x'}),
+            ('post', self._url('reactiver/'), {}),
+            ('post', self._url('avancer-etape/'), {}),
+            ('post', self._url('mise-en-service/'), {}),
+            ('post', self._url('reception-definitive/'), {}),
+            ('post', self._url('planifier-pose/'), {}),
+            ('post', f'{self.BASE}', {'reference': 'CH-X'}),
+            ('post', f'{self.BASE}creer-depuis-devis/', {}),
+        ]
+        for methode, url, corps in appels:
+            with self.subTest(url=url, methode=methode):
+                r = getattr(api, methode)(url, corps, format='json')
+                self.assertEqual(r.status_code, 403, r.data)
+                self.assertEqual(str(r.data['detail']), self.REFUS)
+        self.chantier.refresh_from_db()
+        self.assertNotEqual(self.chantier.notes, 'x')
+        detail = api.get(self._url()).data
+        self.assertIs(detail['peut_modifier'], False)
+        self.assertIs(detail['peut_remplir'], True)
+
+    def test_responsable_et_directeur_modifient_et_annulent(self):
+        for user in (self.resp, self.dir):
+            with self.subTest(user=user.username):
+                api = self._api(user)
+                r = api.patch(self._url(), {'notes': f'n-{user.username}'}, format='json')
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertIs(r.data['peut_modifier'], True)
+                r = api.post(self._url('annuler/'), {'motif': 'test'}, format='json')
+                self.assertEqual(r.status_code, 200, r.data)
+                r = api.post(self._url('reactiver/'), {}, format='json')
+                self.assertEqual(r.status_code, 200, r.data)
+
+    def test_technicien_remplit_les_cases_de_terrain(self):
+        api = self._api(self.tech)
+        r = api.get(self._url('checklist/'))
+        self.assertEqual(r.status_code, 200, r.data)
+        cle = next(i['cle'] for i in r.data['items'] if not i.get('photo_obligatoire'))
+        r = api.post(self._url('cocher-checklist/'), {'cle': cle, 'fait': True}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        r = api.post(self._url('noter/'), {'body': 'Fin de journée : RAS'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
