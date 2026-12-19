@@ -31,7 +31,7 @@
   "exemple_entete_absent": {
     "lignes": [],
     "refus": [
-      {"ligne": 1, "colonne": null, "message": "En-tête attendu : module;chaine;mppt;onduleur"}
+      {"ligne": 1, "colonne": null, "message": "La première ligne du fichier n'annonce pas les quatre colonnes : écrivez exactement « module;chaine;mppt;onduleur » sur la première ligne du fichier (le module, sa chaîne, son entrée MPPT, son onduleur), puis une ligne par module."}
     ],
     "bloquants": [],
     "applique": false

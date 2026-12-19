@@ -369,6 +369,24 @@ class ImportCsvTest(unittest.TestCase):
                 self.assertEqual(lignes, [])
                 self.assertEqual([r['ligne'] for r in refus], [1])
 
+    def test_entete_refuse_dit_quoi_ecrire_en_clair(self):
+        """Lot 50 (D-ACAL-228) — le refus d'en-tête dit quoi faire, en
+        mots de l'écran, sans renvoyer à un modèle (aucun n'est
+        téléchargeable). Mutant : « En-tête attendu : … » ⇒ échec."""
+        for texte, debut in (
+                ('PAN-A#1;1;1;1', 'La colonne « pan-a#1 » n'),
+                ('module;chaine;mppt;inverter\nx;1;1;1',
+                 'La colonne « inverter » n'),
+                ('module;chaine;mppt\nx;1;1', 'La première ligne'),
+                ('', 'La première ligne')):
+            with self.subTest(texte=texte):
+                message = self._lire(texte)[1][0]['message']
+                self.assertTrue(message.startswith(debut), message)
+                self.assertIn('« module;chaine;mppt;onduleur »', message)
+                self.assertIn('une ligne par module', message)
+                self.assertNotIn('En-tête attendu', message)
+                self.assertNotIn('modèle', message)
+
     def test_un_module_inconnu_d_un_csv_nomme_sa_ligne(self):
         """ACAL1542 — le refus « module absent » nomme SA ligne du fichier et
         renvoie au fichier, pas à l'onglet (mutant : sans numéro ⇒ échec)."""
