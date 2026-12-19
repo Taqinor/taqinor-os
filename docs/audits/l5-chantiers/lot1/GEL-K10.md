@@ -42,6 +42,24 @@ py_compile seulement ; CI tranche.
 3. `planifier-pose` refuse `motif_override_acompte` (400) : le passe-outre ne s'y
    fait pas.
 4. Réouverture : 403 pour un non-Directeur AVEC motif, 409 SANS motif.
+5. (Correction après CI : 23 verts / 3 rouges, attentes recalées sur le code
+   intact.) `GET /etapes-chantier/` sert 19 clés par étape : celles de
+   `etapes_chantier.json` PLUS `exige_hse`
+   (`serializers_stage.py::StageModeleSerializer.Meta.fields`, CIQ623). Le
+   fichier de contrat n'est pas modifié (sha256 figé).
+6. `services.py::avancer_materiel_commande_si_couvert` : un chantier sans
+   nomenclature (sans devis) a un besoin vide
+   (`stock/services.py::compute_besoin_materiel` -> `[]`), donc zéro manque, et
+   passe Signé -> Matériel commandé sans aucun BCF (test renommé
+   `test_sans_besoin_ni_bcf_avance_a_materiel_commande`). Écart à signaler
+   avec la décision n° 9 « Matériel commandé = BCF envoyés » : de plus,
+   `installation.py::_avancer_materiel_commande` (commander-besoin) appelle
+   avec `exiger_couverture=False` et avance dès le BCF au brouillon quand
+   aucune étape bloquante `approvisionnement` n'existe.
+7. Refus 400 de `planifier-pose` pour `motif_override_acompte`
+   (`views/assistant.py::_corps_planifier`) : corps `{detail, field:
+   'motif_override_acompte', code: 'champ_refuse', error}` ; la clé n'est pas
+   au niveau racine du corps.
 
 ## Non figé, et pourquoi
 
