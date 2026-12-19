@@ -8740,5 +8740,5 @@ decisions:
         texte: "Ne rien lui ouvrir"
     reponse: lecture_etat
     date: "2026-12-19"
-    source: "fondateur (Reda), 19/12/2026 : « oui ouvre la lecture des chantiers au commercial mais restreinte juste l'état » ; construit par l'octroi existant `ventes_voir` (registre inchangé), garde serveur LectureDeLEtatSeulement et forme dédiée `vue: \"etat\"` ; la création du chantier depuis le devis (ASEC11) est gardée"
+    source: "fondateur (Reda), 19/12/2026 : « oui ouvre la lecture des chantiers au commercial mais restreinte juste l'état » ; construit par l'octroi existant `ventes_voir` (registre inchangé), garde serveur LectureDeLEtatSeulement et forme dédiée `vue: \"etat\"` ; la création du chantier depuis le devis (ASEC11) est gardée ; Admin Ventes garde tous ses accès — Reda, 19/12/2026 (distingué par le périmètre `ventes` de son rôle) ; « à facturer » reste servi aux rôles de vente (outil de facturation, servi avant ACHT1427)"
     taches: [ACHT1427]
