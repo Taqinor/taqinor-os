@@ -60,6 +60,8 @@ class Qx32DevisEventsTests(TestCase):
         events = devis_events_for_lead(self.lead.id, self.company)
         signed = [e for e in events if e['kind'] == 'signed']
         self.assertEqual(signed[0]['at'], quand.isoformat())
+        # Persistance : relire ⇒ même horodatage.
+        self.assertEqual(devis_events_for_lead(self.lead.id, self.company), events)
 
     def test_acal1235_signe_porte_le_nom_de_l_acteur(self):
         """ACAL1235 — `user_nom` = nom de l'utilisateur de l'acceptation."""

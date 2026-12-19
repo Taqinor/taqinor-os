@@ -1,0 +1,89 @@
+{
+  "sha": "d80e9895435a0d43f48417e3f9987230dd4d093d",
+  "date": "2026-12-19",
+  "groupe": "ACAL",
+  "verdict": "PASS",
+  "couvre": [
+    "ACAL2084",
+    "ACAL2109"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L43.TESTS",
+      "taches": [
+        "ACAL2084",
+        "ACAL2109"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-d80e98954.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L43.REJEU.SIMULER",
+      "taches": [
+        "ACAL2109"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-d80e98954.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L43.REJEU.PASS",
+      "taches": [
+        "ACAL1193",
+        "ACAL1244",
+        "ACAL1271",
+        "ACAL1620",
+        "ACAL1644",
+        "ACAL1982",
+        "ACAL2093",
+        "ACAL2104",
+        "ACAL2105",
+        "ACAL2106"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-d80e98954.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

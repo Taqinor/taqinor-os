@@ -119,3 +119,54 @@ class LireLayoutSurfacesDePoseTest(SimpleTestCase):
         self.assertEqual(lire_layout(layout).modeles,
                          [{'produit_id': None, 'watt': 710, 'count': 218}])
         self.assertEqual(modeles_designes(layout), [])
+
+
+def _document_deux_pans(existant):
+    """R42-17 — 1 module 710 W, 2 pans ; le second porte les 6 panneaux posés."""
+    return {'version': 2, 'modules': [{'id': 'm1', 'pmaxWc': 710}], 'zones': [
+        {'id': 'a', 'label': 'Pan 1', 'geometry': {'moduleId': 'm1', 'panels': []}},
+        dict({'id': 'b', 'label': 'Pan 2', 'geometry': {
+            'moduleId': 'm1', 'panels': [{'cx': i, 'cy': 0} for i in range(6)]}},
+            **({'existant': True} if existant else {}))]}
+
+
+class RefusSansPanneauNeufDitLaVeriteTest(SimpleTestCase):
+    """R42-17 — l'en-tête dit « 6 panneaux · 4,26 kWc » (la somme de
+    ``pans_du_document``, pans existants compris) ; le devis, lui, ne vend
+    jamais un pan « existant » (Critique D1) et rend 0. Seule forme où les deux
+    divergent : les 6 panneaux sont sur un pan marqué existant. Le refus le dit,
+    lu sur le MÊME lecteur, au lieu de « aucun panneau détecté ».
+    Mutant : garder ``MSG_AUCUN_PANNEAU`` pour ce document ⇒ rouge."""
+
+    def _prevol(self, document):
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        from apps.ventes.tests.test_qjr_pipeline_verifier import _CatalogueFictif
+        with _CatalogueFictif():
+            return validate_composition_for_layout(document, None)
+
+    def test_les_panneaux_deja_en_place_sont_nommes_avec_le_chiffre_de_l_en_tete(self):
+        from apps.ventes.domain.etape_composer import MSG_AUCUN_PANNEAU
+        document = _document_deux_pans(existant=True)
+        pans = pans_du_document(document)
+        self.assertEqual(sum(p['modules'] for p in pans), 6)  # le chiffre de l'en-tête
+        self.assertAlmostEqual(sum(p['kwc'] or 0 for p in pans), 4.26)
+        self.assertEqual(lire_layout(document).compte, 0)  # rien de neuf à vendre (D1)
+        erreurs = self._prevol(document)
+        self.assertEqual(len(erreurs), 1)
+        self.assertNotEqual(erreurs[0], MSG_AUCUN_PANNEAU)
+        for attendu in ('6 panneaux', 'déjà en place', '« Pan 2 »', 'Modules déjà en place',
+                        "l'étape Toit", "l'étape Panneaux", '« Générer le devis »'):
+            self.assertIn(attendu, erreurs[0])
+
+    def test_le_meme_document_sans_pan_existant_passe(self):
+        self.assertEqual(lire_layout(_document_deux_pans(existant=False)).compte, 6)
+        self.assertIsNone(self._prevol(_document_deux_pans(existant=False)))
+
+    def test_aucun_panneau_dit_quoi_faire_et_a_quelle_etape(self):
+        from apps.ventes.domain.etape_composer import MSG_AUCUN_PANNEAU
+        self.assertEqual(self._prevol({'zones': [{'id': 'a', 'geometry': {}}]}),
+                         [MSG_AUCUN_PANNEAU])
+        for interdit in ('layout', 'optimiseur'):
+            self.assertNotIn(interdit, MSG_AUCUN_PANNEAU.lower())
+        for attendu in ("l'étape Toit", "l'étape Panneaux", '« Générer le devis »'):
+            self.assertIn(attendu, MSG_AUCUN_PANNEAU)

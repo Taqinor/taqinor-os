@@ -110,3 +110,11 @@ class AcalDryrunPdfLot10Tests(TestCase):
         out, _ = self._jouer('--ids', f'{self.c.pk},{self.s.pk}')
         self.assertIn('candidats non signés : 0', out)
         self.assertTrue(out.rstrip().endswith('LISTE VIDE'))
+
+    def test_option_dry_run_acceptee_sans_effet(self):
+        """ACAL2071 — ``--dry-run`` tapé : même liste, rien d'écrit (la commande est à blanc de toute façon)."""
+        avant = self._instantane()
+        out, _ = self._jouer('--dry-run')
+        self.assertEqual(out, self._jouer()[0])
+        self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 2'))
+        self.assertEqual(self._instantane(), avant)

@@ -55,9 +55,16 @@ function regrouper(manque, code, minimum = 2) {
 
 /* R41-24 (rejeu 4) — les valeurs absentes d'une fiche se corrigent sur la fiche du produit, au catalogue : `/stock`
    (stock/module.config.jsx, seule route du catalogue — aucune `/stock/produits/:id`, cf. FichesIncompletes.jsx), où
-   ProduitForm porte chaque valeur. UN lien par fiche, qui dit où il mène ; jamais « Paramètres > Données ». */
+   ProduitForm porte chaque valeur. UN lien par fiche, qui dit où il mène ; jamais « Paramètres > Données ».
+   R42-11 (reste c) — le produit DÉSIGNÉ servi dans la cible (`produit_id`, `produit_nom`, parcours_guide._vers_la_fiche) :
+   le lien ouvre SA fiche (`/stock?produit=<id>`, lu par StockList) et la nomme ; inconnu, le catalogue. */
 const FICHES = { fiche_panneau: 'du panneau', fiche_onduleur: 'de l’onduleur' }
 const CATALOGUE = '/stock'
+function versLaFiche(membres) {
+  const cible = membres.map((x) => x?.cible).find((c) => c?.produit_id != null)
+  if (!cible) return { to: CATALOGUE, nom: '' }
+  return { to: `${CATALOGUE}?produit=${encodeURIComponent(cible.produit_id)}`, nom: cible.produit_nom ? ` ${cible.produit_nom}` : '' }
+}
 
 /* Phrases servies identiques : UNE ligne, la somme des `nombre`. */
 function regrouperLesPhrases(membres) {
@@ -135,6 +142,7 @@ function LigneFiche({ rang, m, membres, deplie }) {
   const calcul = membres.filter((x) => x.etape !== 'electrique')
   const valeurs = [...new Set((calcul.length ? calcul : membres).map((x) => x.message).filter(Boolean))]
   const n = calcul.length ? valeurs.length : 0
+  const fiche = versLaFiche(membres)
   return (
     <li className="cal-resinc-ligne" data-testid="cal-avant-ligne" data-code={m.code}>
       <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
@@ -146,8 +154,8 @@ function LigneFiche({ rang, m, membres, deplie }) {
         </span>
         {deplie && valeurs.map((v) => <span key={v} className="cal-resinc-raison" data-testid="cal-avant-servi">{v}</span>)}
       </span>
-      <Link to={CATALOGUE} className="cal-resinc-bouton" data-testid="cal-avant-renseigner">
-        {`Compléter la fiche ${de} dans le catalogue`}
+      <Link to={fiche.to} className="cal-resinc-bouton" data-testid="cal-avant-renseigner">
+        {`Compléter la fiche ${de}${fiche.nom} dans le catalogue`}
       </Link>
     </li>
   )

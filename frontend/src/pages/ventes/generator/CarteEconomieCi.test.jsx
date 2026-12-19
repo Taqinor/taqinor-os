@@ -227,4 +227,17 @@ describe('ACAL1214 — le libellé servi, jamais un code de poste', () => {
     expect(container).not.toHaveTextContent(/tranche_2/)
     expect(container).not.toHaveTextContent(/tranche_1\+tranche_2/)
   })
+  it('une omission ou un motif qui porte « (D-CIQ-n) » s’affiche sans ce code, et sans la clé de l’omission', () => {
+    const base = exempleContrat('ventes', 'economie_ci', 'exemple')
+    const donnees = { ...base, omissions: [{ cle: 'cle_technique_inconnue', motif: 'site MT : visite avant le devis final (D-CIQ-5); surface' }] }
+    const { container, unmount } = render(<CarteEconomieCi apercu={{ donnees }} />)
+    expect(screen.getByTestId('eco-ci-omissions')).toHaveTextContent('site MT : visite avant le devis final; surface')
+    expect(container).not.toHaveTextContent(/D-CIQ/)
+    expect(container).not.toHaveTextContent('cle_technique_inconnue')
+    unmount()
+    const omis = exempleContrat('ventes', 'economie_ci', 'exemple_omis')
+    render(<CarteEconomieCi apercu={{ donnees: { ...omis, motifs_omission: ['TVA inconnue (D-CIQ-3)'] } }} />)
+    expect(screen.getByTestId('eco-ci-omis')).toHaveTextContent('TVA inconnue')
+    expect(screen.getByTestId('eco-ci-omis')).not.toHaveTextContent(/D-CIQ/)
+  })
 })

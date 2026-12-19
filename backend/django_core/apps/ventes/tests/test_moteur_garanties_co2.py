@@ -20,6 +20,7 @@ un document client est la tonne ANNUELLE (production réelle du devis ×
 cumul 25 ans (× 23,5) quittent tout rendu client : aucune source ne les porte.
 """
 
+import datetime
 import re
 
 from django.test import SimpleTestCase
@@ -219,6 +220,10 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         self.assertIs(ouvert.get(theme.CLE_OPTION_RENDUE), True)
         self.assertNotEqual(empreinte_donnees_pdf(ouvert), empreinte_donnees_pdf(
             {k: v for k, v in ouvert.items() if k != theme.CLE_OPTION_RENDUE}))
+        # ACAL2063 (D-ACAL-181) — un devis déjà ENVOYÉ prend la ligne à sa prochaine régénération.
+        envoye = SimpleNamespace(statut='envoye', date_envoi=datetime.datetime(2026, 12, 1, 9, 0),
+                                 mode_installation='residentiel')
+        self.assertIs(_avec_regles_pose_reelle(dict(base), False, envoye).get(theme.CLE_OPTION_RENDUE), True)
         with mock.patch('apps.ventes.domain.regles_calcul.signe_avant_retrait_reel', return_value=True):
             signe = _avec_regles_pose_reelle(dict(base), False, brouillon)
         self.assertNotIn(theme.CLE_OPTION_RENDUE, signe)

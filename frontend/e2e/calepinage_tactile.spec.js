@@ -665,11 +665,31 @@ test.describe('ACAL1813 — voile des deux doigts (téléphone 390×664)', () =>
     test.skip(browserName !== 'chromium', 'le glissé d’un doigt passe par le protocole DevTools (Chromium seulement)')
     test.setTimeout(600_000)
     await carteRefusee(page.context())
+    // Le défaut se voyait AVANT la fin du démarrage (opacité 1 à 3 s, la feuille de MapLibre arrivant ~4 s après la
+    // carte) : `ouvrirAtelierGestes` attend le démarrage complet, une lecture faite ensuite ne le verrait plus. Le relevé
+    // part donc de la naissance du voile, dans la page, à chaque image pendant ses 3 premières secondes.
+    await page.addInitScript(() => {
+      const releves = (window.__voileDeuxDoigts = [])
+      let ne = null
+      const lire = () => {
+        const el = document.querySelector('#rp9-map .maplibregl-cooperative-gesture-screen')
+        if (el && ne == null) ne = performance.now()
+        if (el) releves.push({ t: performance.now() - ne, opacite: Number(getComputedStyle(el).opacity) })
+        if (ne == null || performance.now() - ne < 3_000) requestAnimationFrame(lire)
+      }
+      lire()
+    })
     const id = await calepinageVide(page.request)
     await ouvrirAtelierGestes(page, id)
     const voile = page.locator('#rp9-map .maplibregl-cooperative-gesture-screen')
     await expect(voile, 'la carte tactile porte le voile des deux doigts').toHaveCount(1)
-    await expect(voile, 'chargement sans geste : voile invisible').toHaveCSS('opacity', '0', { timeout: 10_000 })
+    await expect.poll(() => page.evaluate(() => window.__voileDeuxDoigts.at(-1)?.t ?? 0), {
+      message: 'le voile est relevé pendant ses 3 premières secondes', timeout: 30_000,
+    }).toBeGreaterThanOrEqual(3_000)
+    const releves = await page.evaluate(() => window.__voileDeuxDoigts)
+    const visibles = releves.filter((r) => r.opacite > 0)
+    expect(visibles, `chargement sans geste : voile invisible de sa naissance à 3 s (${releves.length} relevés)`).toEqual([])
+    await expect(voile, 'chargement sans geste : voile invisible').toHaveCSS('opacity', '0')
     const bornes = await voile.evaluate((el) => {
       const r = el.getBoundingClientRect()
       const carte = document.querySelector('#rp9-map').getBoundingClientRect()

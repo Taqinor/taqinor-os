@@ -840,7 +840,30 @@ def validate_composition_for_layout(layout, company, *, lead=None):
     # est le refus NOMMÉ du site isolé.
     if hors_reseau and erreurs and erreurs[0] != MSG_AUCUN_PANNEAU:
         raise AutoDevisError(erreurs[0], field='hors_reseau')
+    if erreurs and erreurs[0] == MSG_AUCUN_PANNEAU:
+        # R42-17 — l'en-tête compte les panneaux de ``pans_du_document``, pans
+        # existants compris ; le devis ne vend que ``pans_vendus`` (D1). Des
+        # panneaux posés, tous déjà en place : le refus le DIT, même lecteur.
+        en_place = [p for p in pans_du_document(layout)
+                    if p.get('existant') and p['modules'] > 0]
+        if en_place:
+            erreurs[0] = message_panneaux_deja_en_place(en_place)
     return erreurs
+
+
+def message_panneaux_deja_en_place(pans):
+    """R42-17 — le refus d'un document dont TOUS les panneaux posés sont sur
+    des pans « existant » (ACAL573) : leur nombre (celui de l'en-tête), les
+    pans nommés, et les deux gestes qui donnent un devis."""
+    nombre = sum(p['modules'] for p in pans)
+    noms = ', '.join('« %s »' % p['libelle'] for p in pans)
+    quoi = ('Le panneau posé est' if nombre == 1
+            else 'Les %d panneaux posés sont' % nombre)
+    return ("%s déjà en place (pan existant : %s) : il n'y a aucun panneau neuf "
+            "à chiffrer. Posez des panneaux neufs à l'étape Panneaux, ou, si ce "
+            "pan est à équiper, décochez « Modules déjà en place » dans sa "
+            "rubrique « Pan existant » à l'étape Toit, puis relancez « Générer "
+            "le devis »." % (quoi, noms))
 
 
 # ── AOF164 — bascule du calcul résidentiel sur le MOTEUR PARTAGÉ ────────────

@@ -289,8 +289,8 @@ def _onduleur_au_ratio(calepinage, layout, materiel):
     if (evaluation is None or not evaluation.nombre
             or not (evaluation.ac_kw_unitaire or 0) > 0):
         raise BalayageInvalide(
-            "L'axe « ratio_dc_ac » exige un onduleur désigné avec sa "
-            "puissance AC (« electrique.onduleurs »).",
+            "Faire varier le rapport panneaux / onduleur exige un onduleur "
+            "désigné avec sa puissance AC : désignez-le à l'étape Électrique.",
             champ='electrique.onduleurs')
     return resolu, evaluation.puissance_dc_kwc, evaluation.nombre
 
@@ -320,13 +320,23 @@ def simuler_a_blanc(cal, *, variante, client, **extra):
                               enregistrer=False, variante=variante, **extra)
 
 
+def _simuler_point(cal, *, variante, client, **extra):
+    """R42-19 — UN point de balayage : :func:`simuler_a_blanc` SANS les
+    comparaisons facultatives (l'autre base, PVcalc, NASA POWER), refaites à
+    chaque point alors qu'aucune ne nourrit un chiffre de la grille. Elles
+    coûtaient jusqu'à 3 appels réseau par point : la grille par défaut (12
+    points) dépassait le temps permis. Les chiffres rendus sont les mêmes."""
+    return simuler_a_blanc(cal, variante=variante, client=client,
+                           comparer=False, **extra)
+
+
 def balayer(calepinage, corps, *, client=None, simuler=None,
             progression=None, materiel=None):
     """Le résultat au contrat : ``{grille, optimum, appels_pvgis, complete,
     socle_manquant, etat}``. Aucune écriture.
 
     ``simuler(calepinage, variante=…, client=…)`` est injectable (tests) ;
-    par défaut la simulation complète. ``complete`` n'est vrai que si TOUS
+    par défaut :func:`_simuler_point` (R42-19). ``complete`` n'est vrai que si TOUS
     les points sont complets ; ``socle_manquant`` en est l'union (D-ACAL-7).
     """
     from .pvgis_serie import ClientPvgis
@@ -336,7 +346,7 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     mois = _mois_du_critere(corps)
     client = client if client is not None else ClientPvgis()
     if simuler is None:
-        simuler = simuler_a_blanc
+        simuler = _simuler_point
 
     grille, complete, socle = [], True, []
     points = _points_de_la_grille(axes)

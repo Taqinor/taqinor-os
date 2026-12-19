@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -445,6 +445,47 @@ describe('DevisList — QG1 : ouverture automatique du PDF après « Générer �
 
     clickSpy.mockRestore()
   }, 15000)
+})
+
+// ACAL1236 — un sondage `etat-pdf` manqué (502) replanifie au même pas ; après
+// 5 manqués de suite, le dialogue le dit (« Réessayer ») et le sondage s'arrête.
+describe('DevisList — ACAL1236 : le sondage du PDF survit à un sondage manqué', () => {
+  const panne = Object.assign(new Error('Request failed with status code 502'), { response: { status: 502 } })
+  const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const lancer = async () => {
+    renderList({ loading: false, devis: [{ id: 99, reference: 'DEV-PDF-502', client_nom: 'ACME', statut: 'brouillon', date_creation: '2026-07-01', total_ttc: 3000, nb_options: 1, version: 1 }] })
+    fireEvent.click(within(screen.getByText('DEV-PDF-502').closest('tr')).getByTitle('Générer le PDF (choix du format)'))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Générer/ }))
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ventesApi.etatPdfDevis.mockClear()
+    ventesApi.telechargerPdfDevis.mockClear()
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('un 502 puis prêt ⇒ le sondage reprend et le PDF est téléchargé', async () => {
+    ventesApi.etatPdfDevis.mockRejectedValueOnce(panne)
+    await lancer()
+    await avancer(2000)
+    expect(ventesApi.etatPdfDevis).toHaveBeenCalledTimes(1)
+    await avancer(2000)
+    expect(ventesApi.etatPdfDevis).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(ventesApi.telechargerPdfDevis).toHaveBeenCalledWith(99))
+  })
+
+  it('5 sondages manqués de suite ⇒ « la vérification du PDF a échoué » + Réessayer, puis arrêt', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    onTestFinished(() => erreur.mockRestore())
+    for (let i = 0; i < 5; i += 1) ventesApi.etatPdfDevis.mockRejectedValueOnce(panne)
+    await lancer()
+    for (let i = 0; i < 5; i += 1) await avancer(2000)
+    const dit = erreur.mock.calls.find(([m]) => /la vérification du PDF a échoué/.test(m))
+    expect(dit?.[1]?.action?.label).toBe('Réessayer')
+    await avancer(30000)
+    expect(ventesApi.etatPdfDevis).toHaveBeenCalledTimes(5)
+    expect(ventesApi.telechargerPdfDevis).not.toHaveBeenCalled()
+  })
 })
 
 describe('DevisList — U8 : état du bon de commande + incohérence', () => {

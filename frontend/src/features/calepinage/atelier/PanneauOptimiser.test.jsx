@@ -39,11 +39,18 @@ const servirDetail = (pans) => {
 beforeEach(() => { vi.clearAllMocks(); servirDetail(undefined) })
 afterEach(() => { cleanup() })
 
+// R42-12 (2028) — « Lancer » n'est actif qu'une fois le détail lu : on attend qu'il le soit avant de cliquer.
+const lancerPret = () => waitFor(() => {
+  const bouton = screen.getByTestId('acal469-lancer')
+  expect(bouton).toBeEnabled()
+  return bouton
+})
+
 describe('PanneauOptimiser (ACAL469)', () => {
   it('Lancer poste le balayage, suit le job puis affiche la grille colorée et l’optimum', async () => {
     servir({ ...resultat(), grille: resultat().grille.map((l) => ({ inclinaison_deg: l.inclinaison_deg, p50_kwh: l.p50_kwh, rendement_specifique_kwh_kwc: l.rendement_specifique_kwh_kwc })) })
     render(<PanneauOptimiser calepinageId={7} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     await screen.findByTestId('acal469-grille')
     const [, corps] = calepinageApi.calepinages.balayer.mock.calls[0]
     expect(calepinageApi.calepinages.balayer.mock.calls[0][0]).toBe(7)
@@ -64,7 +71,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
     })
     const appliquerSection = vi.fn()
     render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection }} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     fireEvent.click(await screen.findByTestId('acal469-appliquer'))
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', {
       tilt: 20, azimuth: 180, epingles: ['tilt', 'azimuth'],
@@ -75,7 +82,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
   it('un résultat incomplet est signalé avec le socle manquant', async () => {
     servir({ ...resultat(), complete: false, socle_manquant: ['pvgis'] })
     render(<PanneauOptimiser calepinageId={7} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     expect(await screen.findByTestId('acal469-incomplet')).toHaveTextContent('pvgis')
   })
 
@@ -89,7 +96,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
     const appliquerSection = vi.fn()
     render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection }} />)
     fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     const phrase = await screen.findByTestId('acal813-mois')
     expect(calepinageApi.calepinages.balayer.mock.calls[0][1].critere).toEqual({ nom: 'mois', mois: 7 })
     expect(phrase).toHaveTextContent(
@@ -101,7 +108,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
   it('ACAL813 — « Toute l’année » par défaut : aucun critère posté, aucune phrase du mois', async () => {
     servir(resultat())
     render(<PanneauOptimiser calepinageId={7} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     await screen.findByTestId('acal469-optimum')
     expect(calepinageApi.calepinages.balayer.mock.calls[0][1]).not.toHaveProperty('critere')
     expect(screen.queryByTestId('acal813-mois')).toBeNull()
@@ -131,7 +138,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
       'parametres.simulation.mode_meteo': ['L’optimisation demande une année type ou une série horaire : passez la fenêtre météo à un an (Réglages simulation).'],
     } } })
     render(<PanneauOptimiser calepinageId={7} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     const refus = await screen.findByTestId('acal469-refus')
     expect(refus).toHaveTextContent('passez la fenêtre météo à un an')
     expect(refus.textContent).not.toMatch(/mode_meteo|parametres\./)
@@ -149,7 +156,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
   }
   const lancerEtLireLeRefus = async () => {
     render(<PanneauOptimiser calepinageId={7} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     return screen.findByTestId('acal469-refus')
   }
 
@@ -197,7 +204,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
       'axes.inclinaison_deg': ['Le minimum dépasse le maximum.'],
     } } })
     render(<PanneauOptimiser calepinageId={7} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     const refus = await screen.findByTestId('acal469-refus')
     expect(refus).toHaveTextContent('axes.inclinaison_deg : Le minimum dépasse le maximum.')
   })
@@ -205,7 +212,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
   it('un refus 400 du serveur nomme le champ fautif', async () => {
     calepinageApi.calepinages.balayer.mockRejectedValue({ response: { data: { pan: ['Pan introuvable dans le document : 9.'] } } })
     render(<PanneauOptimiser calepinageId={7} />)
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     // Lot 42 (R42-12) — la phrase du serveur nomme déjà le pan : plus de préfixe brut « pan : ».
     await waitFor(() => expect(screen.getByTestId('acal469-refus').textContent).toBe('Pan introuvable dans le document : 9.'))
   })
@@ -223,7 +230,7 @@ describe('PanneauOptimiser — les pans servis (R42-12, `pans_optimisables`)', (
     expect(options[0]).toBeDisabled()
     expect(options[1]).not.toBeDisabled()
     expect(choix).toHaveValue('2')
-    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    fireEvent.click(await lancerPret())
     await screen.findByTestId('acal469-optimum')
     expect(calepinageApi.calepinages.balayer.mock.calls[0][1].pan).toBe(2)
   })
@@ -261,8 +268,43 @@ describe('PanneauOptimiser — les pans servis (R42-12, `pans_optimisables`)', (
   it('ancien serveur (clé absente) : le champ « Pan n° » libre d’aujourd’hui, pan 1 par défaut', async () => {
     render(<PanneauOptimiser calepinageId={7} />)
     await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalledWith(7))
+    expect(await screen.findByLabelText('Pan n°')).toHaveValue(1)
     expect(screen.queryByTestId('acal469-pan-choix')).toBeNull()
-    expect(screen.getByLabelText('Pan n°')).toHaveValue(1)
     expect(screen.getByTestId('acal469-lancer')).not.toBeDisabled()
+  })
+
+  /* R42-12 (2028) — le champ libre et un « Lancer » actif pendant la lecture du détail (ou après son échec) faisaient
+     poster un pan deviné, refusé en 409. Tant que le détail n'est pas lu : ni champ libre, ni Lancer actif. */
+  it('lecture du détail en cours : ni champ « Pan n° » libre, ni « Lancer » actif, la phrase le dit', async () => {
+    calepinageApi.calepinages.get.mockReturnValue(new Promise(() => {}))
+    render(<PanneauOptimiser calepinageId={7} />)
+    expect(await screen.findByTestId('acal469-pans-lecture')).toHaveTextContent('Lecture des pans')
+    expect(screen.queryByLabelText('Pan n°')).toBeNull()
+    const lancer = screen.getByTestId('acal469-lancer')
+    expect(lancer).toBeDisabled()
+    fireEvent.click(lancer)
+    expect(calepinageApi.calepinages.balayer).not.toHaveBeenCalled()
+  })
+
+  it('lecture du détail en 5xx : « le serveur a rencontré une erreur », Lancer désactivé, Réessayer relit les pans', async () => {
+    calepinageApi.calepinages.get.mockRejectedValueOnce({ response: { status: 500 } })
+    servirDetail(DETAIL().pans_optimisables)
+    render(<PanneauOptimiser calepinageId={7} />)
+    const echec = await screen.findByTestId('acal469-pans-echec')
+    expect(echec).toHaveTextContent('le serveur a rencontré une erreur ; réessayez dans un instant')
+    expect(screen.queryByLabelText('Pan n°')).toBeNull()
+    expect(screen.getByTestId('acal469-lancer')).toBeDisabled()
+    fireEvent.click(within(echec).getByTestId('acal469-pans-reessayer'))
+    expect(await screen.findByTestId('acal469-pan-choix')).toHaveValue('2')
+    expect(calepinageApi.calepinages.get).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('acal469-pans-echec')).toBeNull()
+  })
+
+  it('lecture du détail sans réponse (réseau) : « vérifiez la connexion », jamais le champ libre', async () => {
+    calepinageApi.calepinages.get.mockRejectedValueOnce(new Error('Network Error'))
+    render(<PanneauOptimiser calepinageId={7} />)
+    expect(await screen.findByTestId('acal469-pans-echec')).toHaveTextContent('vérifiez la connexion')
+    expect(screen.queryByLabelText('Pan n°')).toBeNull()
+    expect(screen.getByTestId('acal469-lancer')).toBeDisabled()
   })
 })

@@ -1518,7 +1518,7 @@ def _avertissements_de_fin(blocs, projection, avertissements):
 @au_niveau_du_devis
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
-                       reglages=None, variante=None, progression=None):
+                       reglages=None, variante=None, progression=None, comparer=True):
     """Simule le calepinage et ÉCRIT le résultat — le seul chemin (D-CALX 4).
 
     Args:
@@ -1540,7 +1540,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             FUSION SUR LA VARIANTE — ``Calepinage.resultat`` reste intact.
         progression: Lot 11 (durée) — appelée avec le pourcentage de chaque
             étape FRANCHIE (:data:`PROGRESSION_PAR_ETAPE`), jamais 100 : la
-            tâche seule clôt le job.
+            tâche seule clôt le job. comparer: ``False`` (R42-19, balayage) omet les comparaisons facultatives.
 
     Returns:
         dict — ``{deja_calcule: True, calcule_le, hash_entree, detail}`` quand
@@ -1553,7 +1553,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             champ fautif est nommé, jamais un refus générique.
     """
     depart = time.monotonic()
-    echeance = depart + ECHEANCE_APPELS_FACULTATIFS_S  # Lot 11 (durée)
+    echeance = depart + (ECHEANCE_APPELS_FACULTATIFS_S if comparer else 0)  # Lot 11 (durée) ; R42-19
     if variante is not None and not isinstance(
             getattr(variante, 'roof_layout', None), dict):
         raise SimulationRefusee(

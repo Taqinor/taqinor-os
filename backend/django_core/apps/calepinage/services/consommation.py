@@ -1092,8 +1092,8 @@ def _classe_saisie(corps, lead=None):
             str(getattr(lead, 'type_installation', '') or ''), '')
     if not classe:
         raise ProfilInvalide(
-            'La classe tarifaire n’est pas saisie (« classe » : '
-            'residentiel, force_motrice ou agricole) : un même montant ne '
+            'La classe tarifaire n’est pas saisie (résidentiel, force '
+            'motrice ou agricole) : un même montant ne '
             'vaut pas les mêmes kWh selon la classe — elle n’est jamais '
             'supposée.', champ='classe')
     return classe

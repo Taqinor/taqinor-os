@@ -684,5 +684,157 @@ class BalayageObjectifRouteTest(unittest.TestCase):
                 soumettre.assert_not_called()
 
 
+# ── R42-19 — la grille PAR DÉFAUT (4 inclinaisons × 3 orientations, juillet) ──
+CORPS_DEFAUT = {'pan': 1, 'critere': {'nom': 'mois', 'mois': 7}, 'axes': [
+    {'nom': 'inclinaison_deg', 'min': 10, 'max': 40, 'pas': 10},
+    {'nom': 'azimut_deg', 'min': 150, 'max': 210, 'pas': 30}]}
+
+
+def _annee_pleine(annees):
+    """Une série horaire SYNTHÉTIQUE d'années entières (la fenêtre du jeu
+    d'essai) : la simulation la lit comme une série PVGIS rejouée."""
+    import math
+
+    jours = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    points = []
+    for annee in annees:
+        for mois, nombre in enumerate(jours, 1):
+            for jour in range(1, nombre + 1):
+                for heure in range(24):
+                    hauteur = max(0.0, 60 - abs(heure - 13) * 8 + 10 * math.sin((mois * 31 + jour) / 58))
+                    gi = max(0.0, 900.0 - abs(heure - 13) * 120.0) if hauteur > 0 else 0.0
+                    points.append({'annee': annee, 'mois': mois, 'jour': jour, 'heure': heure,
+                                   'gi_w_m2': gi, 'gb_i_w_m2': gi * .8, 'gd_i_w_m2': gi * .18,
+                                   'gr_i_w_m2': gi * .02, 't2m_c': 20.0, 'ws10m': 2.5,
+                                   'h_sun_deg': hauteur})
+    return points
+
+
+class _ClientQuiCompte:
+    """Un client PVGIS (et NASA POWER) double qui COMPTE ce qui partirait sur
+    le réseau, par nature : la série d'un plan, PVcalc, le plan optimal, NASA."""
+
+    def __init__(self, reponse):
+        from apps.calepinage.services import meteo_comparee
+
+        self._omis = meteo_comparee._bloc_nasa_omis
+        self.reponse, self.cache, self.reseau, self.urls_appelees = reponse, set(), [], []
+        self.client_nasa_power = self
+
+    def serie_irradiance(self, **parametres):
+        cle = tuple(sorted((k, repr(v)) for k, v in parametres.items()))
+        depuis_cache = cle in self.cache
+        if not depuis_cache:
+            self.cache.add(cle)
+            self.reseau.append('seriescalc')
+        # L'irradiance du plan dépend de ses angles : chaque point de la
+        # grille a donc SES chiffres (la comparaison avant / après porte).
+        facteur = (1.0 - parametres['inclinaison_deg'] / 200.0
+                   - (parametres['aspect_deg'] + 90.0) / 1000.0)
+        points = [dict(point, **{cle: point[cle] * facteur for cle in
+                                 ('gi_w_m2', 'gb_i_w_m2', 'gd_i_w_m2', 'gr_i_w_m2')})
+                  for point in self.reponse['points']]
+        return dict(self.reponse, points=points, depuis_cache=depuis_cache,
+                    serie_horaire=dict(self.reponse['serie_horaire'], points=points))
+
+    def borne(self, _timeout_s):
+        return self
+
+    def _params_communs(self, **parametres):
+        return dict(parametres)
+
+    def _appeler(self, service, parametres, **_options):
+        from apps.calepinage.services.pvgis_serie import PvgisIndisponible
+
+        self.reseau.append('plan_optimal' if parametres.get('optimalangles') else 'pvcalc')
+        raise PvgisIndisponible('double')
+
+    def comparaison_horizontale(self, **_parametres):
+        self.reseau.append('nasa_power')
+        return self._omis(None, 'double')
+
+
+class GrilleParDefautCoutParPointTest(unittest.TestCase):
+    """R42-19 — la grille par défaut ne rendait jamais de résultat (108 à
+    128 s, la limite douce de la tâche est 120 s). Ce test MESURE le coût d'un
+    point par compte : simulations, contextes construits, appels réseau. Le
+    calcul d'un point est court ; ce sont les comparaisons FACULTATIVES
+    (l'autre base, PVcalc, NASA POWER) refaites à chaque point qui pèsent —
+    aucune ne nourrit un chiffre de la grille."""
+
+    @classmethod
+    def setUpClass(cls):
+        import collections
+        import copy
+        import time
+        from unittest import mock
+
+        from apps.calepinage.services import balayage, simulation
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        cls.mesures = {}
+        vrai_contexte = simulation.construire_contexte
+        vraie_simulation = simulation.simuler_calepinage
+        for nom in ('simulation_complete', 'balayage'):
+            reponse = c5._reponse_meteo()
+            reponse['points'] = _annee_pleine((2020, 2021))
+            reponse['serie_horaire'] = dict(reponse['serie_horaire'], points=reponse['points'])
+            client, compte = _ClientQuiCompte(reponse), collections.Counter()
+
+            def contexte(*args, compte=compte, **kwargs):
+                compte['contextes'] += 1
+                kwargs.update(materiel=c5.MATERIEL, reglages=c5.REGLAGES)
+                return vrai_contexte(*args, **kwargs)
+
+            def simuler(*args, compte=compte, **kwargs):
+                compte['simulations'] += 1
+                return vraie_simulation(*args, **kwargs)
+
+            # « simulation_complete » : chaque point simulé comme une
+            # simulation unique (le chemin d'avant R42-19).
+            avant = None if nom == 'balayage' else (
+                lambda cal, **kw: simulation.simuler_calepinage(cal, forcer=True, enregistrer=False, **kw))
+            debut = time.monotonic()
+            with mock.patch.object(simulation, 'construire_contexte', contexte), \
+                    mock.patch.object(simulation, 'simuler_calepinage', simuler):
+                sortie = balayage.balayer(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), CORPS_DEFAUT,
+                                          client=client, simuler=avant)
+            cls.mesures[nom] = {'sortie': sortie, 'compte': dict(compte),
+                                'reseau': collections.Counter(client.reseau),
+                                'duree_s': round(time.monotonic() - debut, 2)}
+
+    def test_r4219_un_point_coute_une_simulation_et_un_seul_appel_meteo(self):
+        mesure = self.mesures['balayage']
+        points = len(mesure['sortie']['grille'])
+        self.assertEqual(points, 12)
+        self.assertEqual(mesure['compte'], {'simulations': 12, 'contextes': 12})
+        # Une série par couple (inclinaison, orientation) + la série à 0° du
+        # gain d'inclinaison, demandée une fois puis lue au cache.
+        self.assertEqual(mesure['reseau']['seriescalc'], points + 1, mesure)
+        for facultatif in ('pvcalc', 'nasa_power'):
+            self.assertEqual(mesure['reseau'][facultatif], 0,
+                             f'{facultatif} refait à chaque point du balayage : {mesure}')
+
+    def test_r4219_une_simulation_unique_garde_ses_comparaisons(self):
+        mesure = self.mesures['simulation_complete']
+        points = len(mesure['sortie']['grille'])
+        # Mesure d'avant R42-19, par point : la série du plan, la série de
+        # l'AUTRE base, PVcalc, NASA POWER (+ la série à 0° une fois).
+        self.assertEqual(mesure['reseau']['seriescalc'], 2 * points + 1, mesure)
+        self.assertEqual(mesure['reseau']['pvcalc'], points, mesure)
+        self.assertEqual(mesure['reseau']['nasa_power'], points, mesure)
+
+    def test_r4219_les_chiffres_de_chaque_point_ne_changent_pas(self):
+        avant = self.mesures['simulation_complete']['sortie']
+        apres = self.mesures['balayage']['sortie']
+        self.assertTrue(all(ligne['p50_kwh'] for ligne in apres['grille']), apres['grille'])
+        self.assertTrue(all(ligne['p50_mois_kwh'] for ligne in apres['grille']), apres['grille'])
+        self.assertEqual(len({ligne['p50_kwh'] for ligne in apres['grille']}), 12,
+                         'chaque point doit avoir SES chiffres')
+        self.assertEqual(apres['grille'], avant['grille'])
+        for cle in ('optimum', 'optimum_mois', 'complete', 'socle_manquant', 'etat'):
+            self.assertEqual(apres.get(cle), avant.get(cle), cle)
+
+
 if __name__ == '__main__':
     unittest.main()

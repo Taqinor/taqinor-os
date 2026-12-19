@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime
 import re
+import json
 import unittest
 
 from django.test import SimpleTestCase
@@ -358,6 +359,28 @@ class PointeEtReserveServiesTest(SimpleTestCase):
         self.assertEqual(resultat['total']['reserve_secours'],
                          reserve_depuis_appareils(appareils, duree_h=4))
         self.assertIsNone(resultat['total']['pointe_apres_kw'])
+
+    def test_r42_4_les_phrases_de_la_reserve_et_du_seuil_ont_la_virgule(self):
+        """R42-4 — un nombre décimal d'une phrase affichée s'écrit à la
+        française (« 0,15 kW »), jamais avec le point anglais."""
+        appareils = [{'nom': 'Réfrigérateur', 'puissance_continue_kw': 0.15,
+                      'puissance_pointe_kw': 0.6, 'quantite': 1}]
+        contexte = contexte_de_test(strategie='backup', heures=48,
+                                    appareils=appareils, duree_secours_h=4)
+        _suite, resultat = bloc.bloc_batterie(serie_de_test(heures=48),
+                                              contexte)
+        phrases = ' | '.join(resultat['avertissements'])
+        self.assertIn('puissance continue 0,15 kW, pointe au démarrage '
+                      '0,6 kW', phrases)
+        self.assertNotIn('0.15', phrases)
+        self.assertNotIn('0.6 kW', phrases)
+        contexte = contexte_de_test(strategie='peak_shaving', heures=48,
+                                    seuil_effacement_kw=self.SEUIL_KW)
+        _suite, resultat = bloc.bloc_batterie(serie_de_test(heures=48),
+                                              contexte)
+        texte = json.dumps(resultat, ensure_ascii=False)
+        self.assertIn('seuil SAISI de 0,5 kW', texte)
+        self.assertNotIn('0.5 kW', texte)
 
     def test_acal793_faits_de_deux_jours_connus(self):
         # Deux jours : 4 kW de 8 h à 17 h, 1 kWh consommé chaque heure, une
