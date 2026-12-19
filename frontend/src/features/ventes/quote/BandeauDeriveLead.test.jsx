@@ -79,6 +79,27 @@ describe('QJR589 — bannière de dérive lead → devis', () => {
     expect(screen.getByTestId('lead-valeurs-modifiees')).toBeTruthy()
   })
 
+  // R45-5 / ACAL1228 (rejeu 10) — la reprise recalcule le devis : le timeout global de 20 s l'avortait (toast « la réponse
+  // n'est pas arrivée », bandeau maintenu). Elle a le délai des recalculs de devis et montre son état pendant l'attente.
+  it('R45-5 / ACAL1228 — « Reprendre » a le délai d’un recalcul de devis et se dit « en cours » pendant l’attente', async () => {
+    const axios = (await vi.importActual('../../../api/axios')).default
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: REPRIS })
+    const vrai = (await vi.importActual('../../../api/ventesApi')).default
+    await vrai.reappliquerLeadDevis(413)
+    expect(post).toHaveBeenCalledWith('/ventes/devis/413/reappliquer-lead/', {}, expect.objectContaining({ timeout: 120000 }))
+    post.mockRestore()
+
+    let repondre
+    ventesApi.reappliquerLeadDevis.mockReturnValue(new Promise((r) => { repondre = r }))
+    render(<BandeauDeriveLead devisId={413} statut="brouillon" champs={['facture_hiver']} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Reprendre les valeurs du lead' }))
+    const enCours = await screen.findByRole('button', { name: 'Reprise des valeurs du lead en cours…' })
+    expect(enCours).toBeDisabled()
+    expect(enCours).toHaveAttribute('aria-busy', 'true')
+    repondre({ data: REPRIS })
+    await waitFor(() => expect(screen.queryByTestId('lead-valeurs-modifiees')).toBeNull())
+  })
+
   it('aucune dérive → rien', () => {
     const { container } = render(<BandeauDeriveLead devisId={413} statut="brouillon" champs={[]} />)
     expect(container.textContent).toBe('')

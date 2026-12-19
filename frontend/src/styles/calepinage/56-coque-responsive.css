@@ -751,15 +751,16 @@
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur-valeur { white-space: normal; overflow-wrap: break-word; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur { min-width: 0; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { bottom: 96px; }
+  /* R45-3 (rejeu 10, 820 × 1 180) — la rangée unique qui défile gardait « Modifier une chaîne », « Placer l'onduleur »… hors de
+     la zone, SOUS le panneau droit (chevauchements jusqu'à 1 800 px²). La barre s'arrête au bord du panneau : ses boutons passent
+     à la ligne (quatre rangées au plus : 6 + 4 × 44 + 3 × 2 + 6 + 2 de bordure = 196 px), légende et note montent d'autant. */
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils {
-    height: 56px; min-height: 56px; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto;
-    -webkit-mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+    height: auto; min-height: 56px; max-height: 196px; max-width: 100%; flex-wrap: wrap; justify-content: flex-start; overflow: visible;
   }
-  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 0; }
-  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende { bottom: 160px; max-height: 64px; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 1; max-width: 100%; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende { bottom: 300px; max-height: 64px; }
   .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']):not(:has(.cel-barre-message)) .cal-coque-statut {
-    bottom: 232px;
+    bottom: 372px;
   }
 }
 
@@ -1028,15 +1029,25 @@
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case:last-child > .cal-indicateur { flex: 1 0 100%; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case:last-child > .cel-pastille-filet { display: none; }
   .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
-    top: 96px; bottom: auto; left: 12px; right: auto; height: 32px; max-width: calc(100% - 80px); flex-wrap: nowrap; overflow: hidden;
+    top: 96px; bottom: auto; left: 12px; right: auto; height: 44px; max-width: calc(100% - 80px); flex-wrap: nowrap; overflow: hidden;
+    border-radius: 16px;
   }
+  /* R45-2 (rejeu 10, 390 × 664) — « Imagerie satellite indisponible — fond neutre : trac… » : 461 px de texte coupés dans 308.
+     La note passe sur DEUX lignes (bande de 44 px), entière dans l'infobulle (StatutCarte) ; la légende descend d'autant. */
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status,
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status p {
-    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    min-width: 0; white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere;
+    font-size: 0.8125rem; line-height: 16px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   }
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-jeu-reglages { display: none; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende {
-    top: 136px; bottom: auto; left: 12px; max-width: calc(100% - 80px); max-height: 48px; padding: 6px 12px;
+    top: 148px; bottom: auto; left: 12px; max-width: calc(100% - 80px); max-height: 40px; padding: 4px 12px;
+  }
+  /* R45-2 — le bandeau d'alertes (« Site non localisé… », ~150 px sur cinq lignes) laissait ~170 px à la carte : pastille, note,
+     légende et barre se posaient les unes sur les autres. À cette étape il tient en deux lignes de 20 px ; « En savoir plus »
+     le déplie en entier. */
+  .cal-coque[data-etape='electrique'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 20px;
   }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { left: 12px; right: 12px; bottom: 12px; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-message { max-height: 5rem; }
@@ -1053,10 +1064,31 @@
    barre d'outils et la carte posée en haut (bulle « Contour tracé ») occupent des bandes disjointes. R42-16 posait la pastille
    au-dessus de la barre (bas 20 px) ; pendant le tracé la barre remonte au-dessus de la bande « Terminer / Annuler le dernier
    point » (R41-26 : bas 8 + 44 + 8 + 1 + 12 = 73 px) et la pastille restait à 84 px : elle cachait les outils (« Coin 2 placé »).
-   Pendant le tracé, la pastille monte avec la barre (73 + 56 + 8). */
+   R45-1 (rejeu 10, 390 × 664) : empilée au-dessus de la barre, elle ajoutait une bande de plus et la carte ne gardait que
+   ~15 px (coins 3 et 4 impossibles à poser). Pendant le tracé la pastille prend la bande du HAUT (8 px, deux lignes au plus,
+   R42-9), à la place de la carte d'adresse (un coin est posé : le site est localisé) ; voir R45-1 plus bas. */
 @media (max-width: 639px) {
   .cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-cadre='carte']:not([data-presentation='1']):has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-statut:has(#rp9-status) {
-    bottom: calc(var(--cal-tiroir) + 8px + 44px + 8px + 1px + 12px + 56px + 8px);
+    top: 8px; bottom: auto;
+  }
+}
+
+/* R45-1 (rejeu 10, 390 × 664, tracé du toit) — bandeau du projet (~184 px), bandeau d'alertes (~95 px), carte d'adresse, pastille,
+   barre d'outils, bande « Annuler le dernier point », tiroir réduit (96 px) et rail : la carte ne gardait que ~15 px libres. Dès
+   qu'un coin est posé, la carte garde au moins 55 % de la fenêtre : le tiroir se replie à sa poignée (28 px ; la poignée l'ouvre
+   toujours), le bandeau d'alertes se tait le temps du tracé (il revient au contour fermé ou au dernier coin retiré), la carte
+   d'adresse aussi. */
+@media (max-width: 639px) {
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    --cal-tiroir: 28px;
+  }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-alertes { display: none; }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-scene #rp9-search { display: none; }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0']:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "poignee"; grid-template-rows: auto; row-gap: 0; padding: 8px 16px 4px;
+  }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] :is(.cal-panneau-etape-tete, .cal-panneau-etape-pied) {
+    display: none;
   }
 }
 

@@ -184,6 +184,21 @@ class CinqSourcesDeRefusTest(unittest.TestCase):
         self.assertEqual(motifs[0]['code'], 'TERRE_JUSTIFICATION_MANQUANTE')
         self.assertIn('NF C 15-100', motifs[0]['source'])
 
+    def test_4ter_r45_8_le_bloquant_de_terre_sert_la_case_de_justification(self):
+        """R45-8 / ACAL2132 — le bloquant de terre du refus (409) porte la cible qui le RÈGLE : l'onglet
+        « Décisions électriques » et l'id de la case de justification ; un autre bloquant n'en porte aucune, et le
+        motif du rapport garde ses quatre clés."""
+        motifs = electrique._motifs_de_la_terre({
+            'justification_requise': True, 'justification_fournie': False, 'omissions': []})
+        autre = electrique._motif_publication('voc_cold_under_vmax', STATUT_BLOQUANT, 'Voc à froid', 'fiche')
+        rapport = {'motifs': [*motifs, autre], 'etat': 'bloquant', 'points': []}
+        with mock.patch.object(electrique, '_rapport_publication', return_value=(rapport, None, {})):
+            bloquants = electrique.verdict_de_conception(_Calepinage())['bloquants']
+        self.assertEqual(bloquants[0]['cible'], {'etape': 'electrique', 'onglet': 'decisions-electriques',
+                                                 'champ': 'acal154-champ-justification_continuite'})
+        self.assertEqual(sorted(bloquants[1]), ['code', 'detail', 'libelle'])
+        self.assertEqual(sorted(motifs[0]), ['code', 'libelle', 'source', 'statut'])
+
     def test_4bis_la_terre_omise_ne_refuse_pas(self):
         motifs = electrique._motifs_de_la_terre({
             'justification_requise': False, 'justification_fournie': False,

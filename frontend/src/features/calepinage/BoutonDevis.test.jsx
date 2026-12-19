@@ -990,7 +990,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
       // Lot 15 — le libellé tel que `_motifs_de_la_terre` le sert aujourd'hui (ACAL1540 : plus de clé finale).
       libelle: 'prise de terre non fournie au marché : la justification de continuité de la terre existante reste '
         + 'à cocher',
-      detail: '',
+      detail: '', cible: { etape: 'electrique', onglet: 'decisions-electriques', champ: 'acal154-champ-justification_continuite' },
     }
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({
       response: { status: 409, data: { ...REFUS, electrique: { ...REFUS.electrique, bloquants: [terre] } } },
@@ -998,8 +998,9 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     rendre({ calepinageId: DETAIL_VIDE.id, detail: avecDroit(false) })
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
     const bloc = await screen.findByTestId('cal-devis-bloquants')
-    expect(bloc).toHaveTextContent('reste à cocher')
-    expect(bloc).not.toHaveTextContent('terre.justification_continuite')
+    expect([bloc.textContent.includes('reste à cocher'), bloc.textContent.includes('terre.justification_continuite')]).toEqual([true, false])
+    // R45-8 / ACAL2132 — « Régler » mène à la case de justification servie (`terre.py::CIBLES_DES_MOTIFS`), focalisée.
+    expect(screen.getByTestId('cal-devis-regler').getAttribute('href')).toBe(`/calepinage/${DETAIL_VIDE.id}?onglet=decisions-electriques&champ=acal154-champ-justification_continuite`)
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
   })
 
