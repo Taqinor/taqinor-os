@@ -25,7 +25,7 @@ import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useStatutConfig from '../../features/parametres/useStatutConfig'
 import FilterBar from './FilterBar'
 import ListView from './views/ListView'
-import KanbanView from './views/KanbanView'
+import KanbanView, { VueParEtape } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
@@ -36,7 +36,7 @@ import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
 
 const VIEW_KEY = 'taqinor.chantiers.view'
-const VALID_VIEWS = ['liste', 'kanban', 'calendrier']
+const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
 
 // VX218 — horodatage de la dernière visite de l'écran (localStorage), pour
 // distinguer un chantier NOUVELLEMENT confié d'un ancien (badge « Nouveau »).
@@ -264,6 +264,7 @@ export default function InstallationsPage() {
   }, [view])
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const enEtape = view === 'etape'
 
   // VX218 — badge « Nouveau » : chantiers assignés à moi depuis ma dernière
   // visite (lue UNE fois au montage — figée pour la session, sinon le badge
@@ -344,7 +345,7 @@ export default function InstallationsPage() {
         message: `${nom} passé à « ${statusLabel(statut)} ».`,
         onUndo: () => changeStatusStrict(inst, avant).catch(() => { toast.error('Annulation impossible.'); refetch() }),
       })
-    }).catch(() => { toast.error('Changement de statut impossible.'); refetch() })
+    }).catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
   }
   const onReassign = (inst, technicien) =>
     reassignStrict(inst, technicien)
@@ -382,6 +383,18 @@ export default function InstallationsPage() {
   // VX79 — id demandé mais introuvable (une fois le chargement terminé) : on
   // affiche un EmptyState inline plutôt qu'un panneau vide ou une page blanche.
   const deepMissing = !!wantedId && !loading && !deepLoading && !deepItem
+
+  // ACHT1301 — vue par étape : compteurs SERVEUR (`chantiers/synthese/`, tous les
+  // chantiers), relus quand la liste change (ex. après un glisser) ; aucun recompte client.
+  const [syntheseServeur, setSyntheseServeur] = useState(null)
+  useEffect(() => {
+    if (!enEtape) return undefined
+    let vivant = true
+    Promise.resolve(installationsApi.getChantiersSynthese?.())
+      .then((r) => { if (vivant) setSyntheseServeur(r?.data ?? null) })
+      .catch(() => { if (vivant) setSyntheseServeur(null) })
+    return () => { vivant = false }
+  }, [enEtape, items])
 
   const onOpen = (it) => setSelected(it)
   const onClose = () => { setSelected(null); clearDeepLink() }
@@ -442,6 +455,7 @@ export default function InstallationsPage() {
           <Button size="sm" variant="outline" onClick={refetch}>Réessayer</Button>
         </div>
       )}
+      {!enEtape && (<>
       <div className="page-header lp-header">
         <h2 className="flex flex-wrap items-center gap-2">
           Chantiers
@@ -502,6 +516,7 @@ export default function InstallationsPage() {
           </Button>}
           <SelecteurVue view={view} onChange={setView}
             options={[
+              { value: 'etape', label: 'Par étape' },
               { value: 'liste', label: 'Liste' },
               { value: 'kanban', label: 'Kanban' },
               { value: 'calendrier', label: 'Calendrier' },
@@ -510,6 +525,7 @@ export default function InstallationsPage() {
       </div>
 
       <FilterBar filters={filters} setFilters={setFilters} items={items} />
+      </>)}
 
       {/* VX79 — lien profond ?id=<pk> pointant vers un chantier introuvable :
           EmptyState inline (jamais une page blanche). */}
@@ -523,7 +539,7 @@ export default function InstallationsPage() {
       )}
 
       {/* N14 — synthèse funnel : compte par statut + nb en retard. */}
-      <div className="flex flex-wrap items-center gap-2 py-1 text-xs">
+      {!enEtape && <div className="flex flex-wrap items-center gap-2 py-1 text-xs">
         {synthese.rows.map((r) => (
           <button
             key={r.key}
@@ -542,7 +558,7 @@ export default function InstallationsPage() {
             {synthese.retard} pose(s) en retard
           </span>
         )}
-      </div>
+      </div>}
 
       {/* N14 — charge installateur (poses à venir ≤ 14 j) sur Kanban/Calendrier. */}
       {(view === 'kanban' || view === 'calendrier') && charge.length > 0 && (
@@ -566,6 +582,11 @@ export default function InstallationsPage() {
             </span>
             <InstallationsSkeleton view={view} />
           </>
+        )}
+        {!showSkeleton && enEtape && (
+          <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+            mine={filters.mine === 'only'} onVue={setView}
+            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}
         {!showSkeleton && view === 'liste' && (
           <ListView items={filtered} onOpen={onOpen} users={users}

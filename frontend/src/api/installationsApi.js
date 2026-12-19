@@ -835,6 +835,8 @@ const installationsApi = {
   // ACHT1321 — vue « Matériel » de tous les chantiers (lecture seule, aucun
   // prix). Contrat : contract_samples/chantiers_materiel.json.
   getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
+  // ACHT1301 — compteurs serveur (par étape, filtres, à encaisser) sur TOUS les chantiers.
+  getChantiersSynthese: () => api.get('/installations/chantiers/synthese/'),
 }
 
 export default installationsApi
