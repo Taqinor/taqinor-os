@@ -2441,6 +2441,20 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
     } finally { nettoyer() }
   })
 
+  it('ACAL1958 — le bouton « Préparer les documents » fait 340 × 52 avec ou sans phrase de durée voisine, sans être étiré', () => {
+    const pied = (ligne) => `<div class="cal-res-pied">${ligne}<button type="button" class="cal-res-cta" id="cta">Préparer les documents</button></div>`
+    const { racine, nettoyer } = monter(`${pied('<span class="cal-res-pied-ligne"><span>Durée omise : motif servi.</span></span>')}${pied('<span class="cal-res-pied-ligne"></span>')}`)
+    try {
+      for (const cta of racine.querySelectorAll('.cal-res-cta')) {
+        const c = getComputedStyle(cta)
+        expect(c.width).toBe('340px')
+        expect(c.minHeight).toBe('52px')
+        expect(c.alignSelf).not.toBe('stretch') // la rangée n'étire plus le bouton à la hauteur de la phrase
+      }
+      expect(getComputedStyle(racine.querySelector('.cal-res-pied-ligne')).minHeight).toBe('52px')
+    } finally { nettoyer() }
+  })
+
   it('ACAL2077 — Expert garde sa mise en page : le milieu garde ses 448 px', () => {
     const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="1"><div class="cal-res"><section class="cal-res-milieu" id="milieu">
       <div class="cal-res-graphe" id="graphe"></div></section></div></div>`)
