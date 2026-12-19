@@ -27,6 +27,22 @@ class PhraseDuDeclencheurFuseauTests(SimpleTestCase):
             phrase = phrase_du_declencheur(SimpleNamespace(company=object()), [], 'pose_enregistree', quand)
         self.assertTrue(phrase.startswith('Recalculé le 24/11 à 8 h 30'), phrase)
 
+    def test_r44_5_plages_horaires_en_clair(self):
+        """R44-5 — la plage d'ouverture se lit en heures, jamais en structure Python brute."""
+        from datetime import datetime, timezone as tz
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception.service import phrase_du_declencheur
+
+        champs = [{'champ': 'plages', 'avant': {'ouvre': [[8, 22]]}, 'apres': {'ouvre': [[6, 22]]}}]
+        with mock.patch('core.tz_display._company_timezone_name', return_value='Africa/Casablanca'):
+            phrase = phrase_du_declencheur(SimpleNamespace(company=object()), champs, 'pose_enregistree',
+                                           datetime(2026, 12, 19, 0, 47, tzinfo=tz.utc))
+        self.assertIn("Heures d'ouverture : 8 h–22 h → 6 h–22 h", phrase)
+        self.assertNotIn('ouvre', phrase)
+        self.assertNotIn('[', phrase)
+
 
 class ContratConceptionAucuneTests(SimpleTestCase):
     """Un lead neuf sans conception : `exemple_aucune` a exactement les clés que la vue
