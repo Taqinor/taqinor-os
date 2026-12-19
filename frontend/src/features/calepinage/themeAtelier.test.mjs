@@ -1460,3 +1460,39 @@ test('ACAL2062 : --cal-refus se lit (≥ 4,5:1) sur la surface et le papier du c
   }
   assert.ok(ratio([252, 165, 165], [255, 255, 255]) < 4.5, 'preuve : text-red-300 sur blanc échoue (1,90:1)')
 })
+
+test('Rejeu 17 : la boussole N / S se lit (≥ 4,5:1, lettres sur fond) en thème clair ET sombre', () => {
+  // Couleurs SERVIES par thème : la cascade des règles de la boussole (roofbuilder.css puis 50-coque-atelier.css), chaque
+  // var(--…) résolue contre les jetons réels du thème (feuille des jetons de l'atelier, puis jetons globaux de l'ERP).
+  const lireCss = (chemin) => regles(readFileSync(new URL(chemin, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''))
+  const globaux = lireCss('../../design/tokens.css')
+  const decl = (liste, racine) => Object.assign({}, ...liste
+    .filter((r) => r.sel.split(',').map((x) => x.trim()).includes(racine)).map((r) => declarations(r.corps)))
+  const pose = (liste, sels) => liste.filter((r) => sels.includes(r.sel)).map((r) => declarations(r.corps))
+  const regsBoussole = [...lireCss('../../styles/roofbuilder.css'), ...lireCss('../../styles/calepinage/50-coque-atelier.css')]
+  const servi = (prop, theme) => Object.assign({}, ...pose(regsBoussole, ['.rp9-host .rp9-compass', '.rp9-host.cal-coque .rp9-compass', '.rp9-host .rp9-compass-arrow', '.rp9-host.cal-coque .rp9-compass-arrow']))[prop]
+  const lum = (c) => c.map((v) => v / 255).map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4))
+    .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
+  const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return (h + 0.05) / (l + 0.05) }
+  for (const [theme, rac, racG] of [['clair', '.cal-coque', ':root'], ['sombre', '.dark .cal-coque', '.dark']]) {
+    const jt = { ...decl(jetons(), '.cal-coque'), ...(theme === 'clair' ? {} : decl(jetons(), rac)) }
+    const gl = { ...decl(globaux, ':root'), ...(theme === 'clair' ? {} : decl(globaux, racG)) }
+    const rp = Object.assign({}, ...pose(lireCss('../../styles/roofbuilder.css'), ['.rp9-host']))
+    const resoudre = (v, garde = 0) => {
+      assert.ok(garde < 8, `boucle de jetons : ${v}`)
+      const m = /^var\((--[\w-]+)\)$/.exec(String(v).trim())
+      if (!m) return String(v).trim()
+      const suite = jt[m[1]] ?? rp[m[1]] ?? gl[m[1]]
+      assert.ok(suite, `${theme} : jeton ${m[1]} introuvable`)
+      return resoudre(suite, garde + 1)
+    }
+    const rgb = (v) => { const c = [...enRgb(v).matchAll(/[\d.]+/g)].map((m) => Number(m[0])); assert.ok(c.length >= 3, v); return c }
+    const fond = rgb(resoudre(servi('background', theme)))
+    const lettres = rgb(resoudre(servi('color', theme)))
+    const alpha = fond.length > 3 ? fond[3] : 1
+    // Le fond peut être translucide : on le pose sur le pire des deux extrêmes (carte blanche, carte noire).
+    const sur = (base) => fond.slice(0, 3).map((v, i) => v * alpha + base * (1 - alpha))
+    const pire = Math.min(ratio(lettres.slice(0, 3), sur(255)), ratio(lettres.slice(0, 3), sur(0)))
+    assert.ok(pire >= 4.5, `${theme} : lettres N / S sur le fond de la boussole = ${pire.toFixed(2)}:1`)
+  }
+})
