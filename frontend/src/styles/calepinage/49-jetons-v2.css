@@ -57,6 +57,11 @@
   --cal-pente-filet: var(--cal-surveiller-filet);
   --cal-panneau-filet: transparent;
   --cal-panneau-filet-largeur: 0px;
+  /* Lot 49 — ACAL1828 : tuile « Tracé libre » (Main / ToitSombre : #fff / sans fond, pointillés 28 %) et liste des obstacles (filet 10 %) */
+  --cal-tuile-libre-fond: var(--cal-surface);
+  --cal-tuile-libre-filet: rgba(12, 19, 53, 0.28);
+  --cal-liste-fond: transparent;
+  --cal-liste-filet: rgba(12, 19, 53, 0.1);
   --cal-surveiller-fond: rgb(251 246 230);
   --cal-surveiller-filet: rgb(239 223 174);
   --cal-surveiller-texte: rgb(91 74 18);
@@ -135,6 +140,10 @@
   --cal-pente-filet: rgba(226, 181, 74, 0.32); /* ToitSombre.dc.html : cadre de la pente, or 32 % (le filet « à surveiller » reste à 30 %) */
   --cal-panneau-filet: var(--cal-filet);
   --cal-panneau-filet-largeur: 1px;
+  --cal-tuile-libre-fond: transparent;
+  --cal-tuile-libre-filet: rgba(255, 255, 255, 0.28);
+  --cal-liste-fond: rgba(255, 255, 255, 0.02);
+  --cal-liste-filet: rgba(255, 255, 255, 0.1);
   --cal-surveiller-fond: rgba(226, 181, 74, 0.14);
   --cal-surveiller-filet: rgba(226, 181, 74, 0.3);
   --cal-surveiller-texte: rgb(240 212 138);
