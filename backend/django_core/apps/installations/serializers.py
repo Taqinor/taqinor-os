@@ -630,6 +630,9 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # et pour tout statut autre que « Réceptionné » (contrat
     # ``contract_samples/chantier_avertissements_cloture.json``).
     avertissements_cloture = serializers.SerializerMethodField()
+    # ACHT1000 — retard calculé par le SERVEUR seul (règle unique,
+    # ``retard_chantier.py``) ; liste et détail, aucune requête.
+    retard = serializers.SerializerMethodField()
 
     class Meta:
         model = Installation
@@ -714,6 +717,12 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     def get_divergence_devis(self, obj):
         from .services import divergence_devis_chantier
         return divergence_devis_chantier(obj)
+
+    @extend_schema_field(serializers.DictField())  # {en_retard, jours|null}
+    def get_retard(self, obj):
+        from core.dates import aujourd_hui_local
+        from .retard_chantier import retard_du_chantier
+        return retard_du_chantier(obj, aujourd_hui_local())
 
     @extend_schema_field(serializers.ListField(
         child=serializers.CharField(), allow_null=True))  # null hors « Réceptionné »
