@@ -10,7 +10,6 @@ import {
   statusColor,
   canonicalStatus,
   upcomingPoses,
-  funnelSummary,
   installerLoad,
   isNewlyAssigned,
 } from '../../features/installations/statuses'
@@ -34,6 +33,8 @@ import FicheChantier from '../../features/installations/fiche/FicheChantier'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
+import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
+import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 
 const VIEW_KEY = 'taqinor.chantiers.view'
 const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
@@ -246,22 +247,28 @@ function CalendarView({ items, onOpen, onReschedule }) {
 export default function InstallationsPage() {
   // APAR54 — libellés de statuts réglés dans Paramètres › Statuts ; la version
   // change à l'arrivée du réglage et recalcule les libellés mémorisés.
-  const statutsVersion = useStatutConfig('chantier')
+  useStatutConfig('chantier')
   const dispatch = useDispatch()
   const { items, loading, error } = useSelector(s => s.installations)
   const currentUser = useSelector(s => s.auth?.user)
 
-  const [view, setView] = useState(() => {
+  // L5 coque-cadre (S2) — dans le cadre plein (bureau), « Par étape » est la vue
+  // par défaut ; hors cadre (téléphone) la Liste reste le défaut. Seul un CHOIX
+  // explicite (sélecteur de vue) est mémorisé : le défaut n'est jamais écrit.
+  const plein = useCadrePlein()
+  const [vueChoisie, setVueChoisie] = useState(() => {
     try {
       const saved = localStorage.getItem(VIEW_KEY)
-      return VALID_VIEWS.includes(saved) ? saved : 'liste'
+      return VALID_VIEWS.includes(saved) ? saved : null
     } catch {
-      return 'liste'
+      return null
     }
   })
-  useEffect(() => {
-    try { localStorage.setItem(VIEW_KEY, view) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
-  }, [view])
+  const view = vueChoisie ?? (plein ? 'etape' : 'liste')
+  const setView = (v) => {
+    setVueChoisie(v)
+    try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
+  }
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
@@ -285,11 +292,9 @@ export default function InstallationsPage() {
     return filters.nouveaux ? base.filter((it) => nouveauxIds.has(it.id)) : base
   }, [items, filters, nouveauxIds])
 
-  // N13/N14 — synthèses calculées à la lecture (aucun appel serveur en plus) :
-  // poses à venir (≤ 7 j) et répartition funnel + nombre en retard.
+  // N13 — poses à venir (≤ 7 j), calculées à la lecture. La répartition par
+  // étape + le retard viennent de la synthèse SERVIE (L5 coque-cadre, voir plus bas).
   const aVenir = useMemo(() => upcomingPoses(items, 7), [items])
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `statutsVersion` : réglage des libellés arrivé après la liste (APAR54)
-  const synthese = useMemo(() => funnelSummary(items), [items, statutsVersion])
   const charge = useMemo(() => installerLoad(filtered, 14), [filtered])
 
   const [selected, setSelected] = useState(null)
@@ -384,17 +389,19 @@ export default function InstallationsPage() {
   // affiche un EmptyState inline plutôt qu'un panneau vide ou une page blanche.
   const deepMissing = !!wantedId && !loading && !deepLoading && !deepItem
 
-  // ACHT1301 — vue par étape : compteurs SERVEUR (`chantiers/synthese/`, tous les
-  // chantiers), relus quand la liste change (ex. après un glisser) ; aucun recompte client.
+  // ACHT1301 — compteurs SERVEUR (`chantiers/synthese/`, tous les chantiers),
+  // relus quand la liste change (ex. après un glisser) ; aucun recompte client.
+  // L5 coque-cadre — lus par TOUTES les vues : la Liste et « Par étape » montrent
+  // le même chiffre par étape (avant : Liste « Clôturé 0 » recompté sur la page
+  // chargée, Par étape « Clôturé 23 » servi).
   const [syntheseServeur, setSyntheseServeur] = useState(null)
   useEffect(() => {
-    if (!enEtape) return undefined
     let vivant = true
     Promise.resolve(installationsApi.getChantiersSynthese?.())
       .then((r) => { if (vivant) setSyntheseServeur(r?.data ?? null) })
       .catch(() => { if (vivant) setSyntheseServeur(null) })
     return () => { vivant = false }
-  }, [enEtape, items])
+  }, [items])
 
   const onOpen = (it) => setSelected(it)
   const onClose = () => { setSelected(null); clearDeepLink() }
@@ -527,6 +534,15 @@ export default function InstallationsPage() {
       <FilterBar filters={filters} setFilters={setFilters} items={items} />
       </>)}
 
+      {/* L5 coque-cadre — vue par étape en plein cadre : la recherche de la liste
+          (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
+      {enEtape && (
+        <DansEnteteModule>
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Rechercher référence, client, ville…"
+            valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
+        </DansEnteteModule>
+      )}
+
       {/* VX79 — lien profond ?id=<pk> pointant vers un chantier introuvable :
           EmptyState inline (jamais une page blanche). */}
       {deepMissing && (
@@ -538,27 +554,30 @@ export default function InstallationsPage() {
         />
       )}
 
-      {/* N14 — synthèse funnel : compte par statut + nb en retard. */}
-      {!enEtape && <div className="flex flex-wrap items-center gap-2 py-1 text-xs">
-        {synthese.rows.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-medium text-muted-foreground hover:bg-muted"
-            onClick={() => setFilters((f) => ({ ...f, statut: r.key }))}
-            title={`Filtrer : ${r.label}`}
-          >
-            <span className="size-2 rounded-full" style={{ background: statusColor(r.key) }} />
-            {r.label}
-            <span className="tabular-nums font-semibold text-foreground">{r.count}</span>
-          </button>
-        ))}
-        {synthese.retard > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 font-semibold text-destructive">
-            {synthese.retard} pose(s) en retard
-          </span>
-        )}
-      </div>}
+      {/* N14 — synthèse par étape + nb en retard, lus dans la synthèse SERVIE
+          (L5 coque-cadre) ; rien de servi → la rangée est omise (aucun chiffre inventé). */}
+      {!enEtape && Array.isArray(syntheseServeur?.par_etape) && syntheseServeur.par_etape.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 py-1 text-xs" data-testid="chantiers-synthese-liste">
+          {syntheseServeur.par_etape.map((l) => (
+            <button
+              key={l.cle}
+              type="button"
+              className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-medium text-muted-foreground hover:bg-muted"
+              onClick={() => setFilters((f) => ({ ...f, statut: l.cle }))}
+              title={`Filtrer : ${statusLabel(l.cle)}`}
+            >
+              <span className="size-2 rounded-full" style={{ background: statusColor(l.cle) }} />
+              {statusLabel(l.cle)}
+              <span className="tabular-nums font-semibold text-foreground">{l.nombre}</span>
+            </button>
+          ))}
+          {syntheseServeur.en_retard > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 font-semibold text-destructive">
+              {syntheseServeur.en_retard} pose(s) en retard
+            </span>
+          )}
+        </div>
+      )}
 
       {/* N14 — charge installateur (poses à venir ≤ 14 j) sur Kanban/Calendrier. */}
       {(view === 'kanban' || view === 'calendrier') && charge.length > 0 && (

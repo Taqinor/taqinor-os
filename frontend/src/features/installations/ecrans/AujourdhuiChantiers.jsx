@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
+import { useCadrePlein } from '../coque/contexteCoque'
 import { formatNumber, toNumber } from '../../../lib/format'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
@@ -260,13 +261,17 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger }) {
   const premierPret = prets?.chantiers?.[0]
   const encaisser = Object.prototype.hasOwnProperty.call(s, 'a_encaisser') ? s.a_encaisser : undefined
   const voirPlanning = permis(PLANNING)
+  const plein = useCadrePlein()
 
   return (
     <div className="ch-auj">
-      <header className="ch-auj__entete">
-        <h1 className="ch-auj__module">Chantiers</h1>
-        <span className="ch-auj__date">{donnees.jour_libelle || A_RENSEIGNER}</span>
-      </header>
+      {/* L5 coque-cadre — en plein cadre, l'en-tête du module dit déjà le titre et la date. */}
+      {plein ? <h1 className="sr-only">Chantiers</h1> : (
+        <header className="ch-auj__entete">
+          <h1 className="ch-auj__module">Chantiers</h1>
+          <span className="ch-auj__date">{donnees.jour_libelle || A_RENSEIGNER}</span>
+        </header>
+      )}
       <div className="ch-auj__rangee ch-auj__rangee--haut">
         <EnCours s={s} />
         <Chiffre titre="Équipes sorties" valeur={entier(eq.sorties) ? eq.sorties : null}

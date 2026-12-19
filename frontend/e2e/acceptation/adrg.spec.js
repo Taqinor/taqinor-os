@@ -640,7 +640,8 @@ iv = Intervention.objects.create(company_id=${SOC}, installation=i, type_interve
 sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
   try {
     // Fiche et liste au Commercial : lecture seule, aucun « Exporter Excel ».
-    const pc = await ecran(page, suivi, testInfo, co.nom)
+    // L5 coque-cadre — « Par étape » est le défaut en plein cadre : la LISTE (porteuse d'« Exporter Excel ») est choisie.
+    const pc = await ecran(page, suivi, testInfo, co.nom, { 'taqinor.chantiers.view': 'liste' })
     await pc.goto(`/chantiers?id=${ids.chantier}`)
     for (const passe of ['', 'relu après rechargement : ']) {
       if (passe) await pc.reload()

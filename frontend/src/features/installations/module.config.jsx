@@ -124,17 +124,19 @@ const config = {
       { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), roles: ['responsable','admin'] },
     ],
   },
+  // L5 coque-cadre — `plein: 'bureau'` : les cinq vues du rail remplissent la fenêtre
+  // sur bureau (rail + en-tête du module, sans le cadre de l'ERP) ; téléphone inchangé.
   routes: [
-    { path: '/chantiers', component: InstallationsPage },
+    { path: '/chantiers', component: InstallationsPage, plein: 'bureau' },
     { path: '/chantiers/demandes-achat', component: DemandesAchatList },
     { path: '/chantiers/approvisionnement', component: ApprovisionnementPage, roles: ['responsable', 'admin'] },
     { path: '/chantiers/import', component: SuiviImport, roles: ['responsable', 'admin'] },
     { path: '/interventions', component: InterventionsPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
-    { path: '/planification', component: PlanificationPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
+    { path: '/planification', component: PlanificationPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: 'bureau' },
     { path: '/planification/suivi-gps', component: SuiviGpsPage, roles: ['responsable', 'admin'] },
     { path: '/ma-journee', component: MaJourneePage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
     { path: '/ma-journee/sur-le-toit/:id', component: SurLeToitPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
-    { path: '/parc', component: ParcInstallePage },
+    { path: '/parc', component: ParcInstallePage, plein: 'bureau' },
     { path: '/atelier', component: AteliersPage },
     { path: '/atelier/kits', component: ParametrageKits, roles: ['responsable', 'admin'] },
     { path: '/production', component: ProductionPage },
@@ -146,8 +148,8 @@ const config = {
     { path: '/production/rapports', component: OmReportPage },
     { path: '/production/portail-client', component: ClientPortalPage },
     { path: '/outillage', component: OutillagePage },
-    { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
-    { path: '/chantiers/materiel', component: MaterielChantiers, roles: ['responsable', 'admin'] },
+    { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: 'bureau' },
+    { path: '/chantiers/materiel', component: MaterielChantiers, roles: ['responsable', 'admin'], plein: 'bureau' },
   ],
 }
 

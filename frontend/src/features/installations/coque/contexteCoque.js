@@ -7,3 +7,7 @@ import { createContext, useContext } from 'react'
 export const ContexteCoque = createContext(null)
 
 export const useCoqueChantiers = () => useContext(ContexteCoque)
+
+/* L5 coque-cadre — vrai quand la coque remplit la fenêtre (vue du rail, bureau) :
+   son en-tête porte alors le titre et la date, l'écran ne les redit pas. */
+export const useCadrePlein = () => Boolean(useContext(ContexteCoque)?.plein)

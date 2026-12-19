@@ -104,6 +104,92 @@
   .ch-coque .ch-rail { display: none; }
 }
 
+/* L5 coque-cadre — vue du rail en plein cadre (bureau) : la coque remplit la
+   fenêtre, sans le cadre de l'ERP. En-tête du module sur toute la largeur, rail
+   de 76 px à gauche (de sous l'en-tête jusqu'au bas de la fenêtre), écran à droite. */
+.chantiers-v2.ch-coque[data-cadre='plein'] {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: 16px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--ch-fond);
+}
+.ch-coque[data-cadre='plein'] .ch-entete { grid-column: 1 / -1; }
+/* « Tous les chantiers » en plein cadre : l'écran tient dans la fenêtre (en-tête
+   56 + écart 16 + marges 32 = 104 px), le tableau prend la hauteur restante et
+   chaque colonne fait défiler SES cartes : légende toujours visible, aucune
+   carte rognée. Largeur : (1440 − 32 − 76 − 16 − 96 repliée − 6 × 10) / 6 ≈ 193 px. */
+.chantiers-v2.ch-coque[data-cadre='plein'] { width: 100%; }
+.ch-coque[data-cadre='plein'] .ch-coque__ecran > .page { max-width: none; }
+.ch-coque[data-cadre='plein'] .lp-view-area:has(> .cte-ecran) { margin: 0; padding: 0; }
+.ch-coque[data-cadre='plein'] .cte-ecran {
+  height: calc(100vh - 104px);
+  min-height: 0;
+}
+.ch-coque[data-cadre='plein'] .cte-board { overflow-y: hidden; }
+.ch-coque[data-cadre='plein'] .cte-col { min-height: 0; }
+.ch-coque[data-cadre='plein'] .cte-col-corps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+}
+.ch-coque[data-cadre='plein'] .ch-rail {
+  top: 16px;
+  box-sizing: border-box;
+  height: calc(100vh - 104px);
+}
+.ch-coque .ch-entete {
+  min-height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--ch-rayon-entete);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+}
+.ch-coque .ch-entete__apps {
+  width: var(--ch-cible);
+  height: var(--ch-cible);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ch-rayon-puce);
+  color: var(--ch-texte-2);
+}
+.ch-coque .ch-entete__titre { font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; white-space: nowrap; }
+.ch-coque .ch-entete__date { font-size: 13px; color: var(--ch-texte-2); white-space: nowrap; }
+.ch-coque .ch-entete__espace { flex: 1 1 auto; }
+.ch-coque .ch-entete__outils { display: flex; align-items: center; gap: 14px; }
+.ch-coque .ch-entete__outils:empty { display: none; }
+.ch-coque .ch-entete__champ {
+  width: 380px;
+  height: var(--ch-cible);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond);
+  color: var(--ch-texte-3);
+}
+.ch-coque .ch-entete__champ input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ch-texte-1); }
+.ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
+.ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
+.ch-coque .ch-entete__apps:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .ch-coque .ch-entete__apps:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+}
+
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche, cibles ≥ 44 px). */
 .chantiers-v2 .ch-bandeau {
   min-height: 56px;

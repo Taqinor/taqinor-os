@@ -54,19 +54,20 @@ async function apiDe(testInfo, c) {
 }
 /** Onglet navigateur neuf connecté sous `c`, visites guidées fermées, observé par les oracles. La page demo_admin
  *  de l'étape est refermée : la capture de l'étape montre l'écran du rôle joué. */
-async function ecranDe(page, suivi, testInfo, c) {
+async function ecranDe(page, suivi, testInfo, c, stockage = {}) {
   if (!page.isClosed()) await page.close()
   const ctx = await page.context().browser().newContext({
     baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] }, serviceWorkers: 'block',
     viewport: { width: 1600, height: 1000 },
   })
   OUVERTS.push(() => ctx.close())
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((extra) => {
     try {
       localStorage.setItem('taqinor-pwa-install-dismissed', '1')
       localStorage.setItem('taqinor:welcome:seen:v1', '1')
+      for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v)
     } catch { /* mode privé */ }
-  })
+  }, stockage)
   await connexionApi(ctx.request, { username: c.username, password: MDP_ESSAI })
   const visites = await ctx.request.get(`${API}/onboarding/tours/`, T)
   if (visites.ok()) {
@@ -303,7 +304,9 @@ i = Installation.objects.create(company_id=${SOC}, reference='CHT-ADRG21-${m}', 
 iv = Intervention.objects.create(company_id=${SOC}, installation=i, type_intervention='pose', technicien_id=${te.id}, created_by_id=${te.id}, date_prevue=timezone.localdate())
 sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
   try {
-    const pc = await ecranDe(page, suivi, testInfo, co)
+    // L5 coque-cadre — « Par étape » est le défaut en plein cadre : la LISTE (porteuse d'« Exporter Excel ») est choisie.
+    const LISTE = { 'taqinor.chantiers.view': 'liste' }
+    const pc = await ecranDe(page, suivi, testInfo, co, LISTE)
     await pc.goto(`/chantiers?id=${ids.chantier}`)
     for (const passeRe of ['', 'relu après rechargement : ']) {
       if (passeRe) await pc.reload()
@@ -340,7 +343,7 @@ sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
       await expect(carte.getByRole('button', { name: /Déplacer l'intervention/ }), `${passeRe}Technicien : carte non glissable`).toHaveCount(0)
       await expect(pt.getByText(/Lecture seule : déplacer une intervention demande le droit/), `${passeRe}Technicien : lecture seule annoncée`).toBeVisible()
     }
-    const pr = await ecranDe(page, suivi, testInfo, tr)
+    const pr = await ecranDe(page, suivi, testInfo, tr, LISTE)
     await pr.goto('/planification')
     await expect(pr.getByTestId(`iv-${ids.iv}`).getByRole('button', { name: /Déplacer l'intervention/ }), 'Technicien responsable : carte glissable').toBeVisible(V)
     await liste(pr)
