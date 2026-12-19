@@ -46,6 +46,11 @@ async function parcoursCal107({ page }) {
   // builder — refuse de dimensionner, cf. commentaire de `createLead`).
   const name = await createLead(page, { nom: uniq('Tactile CAL107'), facture: 650, ville: 'Casablanca' })
   const leadId = await leadIdByName(page, name)
+  // ACAL1346 — sans point de site la carte s'ouvre au niveau du pays (le géocodage de la ville passe par le fournisseur de
+  // cartes, injoignable ici) : trois taps à 160 px y tracent des milliers de km², l'atelier refuse le contour et aucun
+  // obstacle n'y est posé. On donne au lead son point de site, comme `calepinageVide({ site: true })` plus bas.
+  const posePoint = await page.request.patch(`${API_DJANGO}/crm/leads/${leadId}/`, { data: { gps_lat: '33.573100', gps_lng: '-7.589800' } })
+  expect(posePoint.ok(), `PATCH /crm/leads/${leadId}/ (${posePoint.status()})`).toBeTruthy()
 
   // ERR121 — sans clé MapTiler (CI comme local) `ToitureDesign.boot()` avorte
   // (« Carte indisponible ») : `#rp9-map` reste un simple conteneur sans canvas
@@ -63,33 +68,41 @@ async function parcoursCal107({ page }) {
   await expect(map).toBeVisible({ timeout: 20_000 })
   // ACAL1346 — amenée dans la fenêtre, la carte y TIENT entière (boîte dans la fenêtre, à 1 px près) : aucun toucher
   // ne peut tomber hors écran. Une carte plus haute que la fenêtre est un défaut du produit, nommé ici.
-  await map.scrollIntoViewIfNeeded()
-  const box = await map.boundingBox()
-  expect(box, 'le canvas de la carte doit avoir une taille').toBeTruthy()
+  // La page BOUGE sous la carte (le message « OpenStreetMap n'a pas répondu » s'insère au-dessus, un bouton appuyé fait
+  // défiler) : le centre de la carte est donc remesuré JUSTE AVANT chaque toucher, jamais gardé d'une mesure ancienne.
   const { width: largeur, height: hauteur } = page.viewportSize()
-  expect([box.x >= -1, box.y >= -1, box.x + box.width <= largeur + 1, box.y + box.height <= hauteur + 1],
-    `la carte (${Math.round(box.width)} × ${Math.round(box.height)} en x ${Math.round(box.x)}, y ${Math.round(box.y)}) `
-    + `tient dans la fenêtre ${largeur} × ${hauteur}`).toEqual([true, true, true, true])
-  expect(box.height, 'au moins 200 px de carte pour le triangle').toBeGreaterThanOrEqual(200)
-  const hautVisible = box.y
-  const basVisible = box.y + box.height
+  const mesurer = async () => {
+    await map.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+    return map.boundingBox()
+  }
+  const tient = (b) => Boolean(b) && b.x >= -1 && b.y >= -1 && b.x + b.width <= largeur + 1 && b.y + b.height <= hauteur + 1
+  const centreCarte = async (quand) => {
+    // La mise en page se pose encore (message du fournisseur de cartes, barres) : on recentre jusqu'à ce que la carte tienne.
+    await expect.poll(async () => tient(await mesurer()), { timeout: 10_000, intervals: [100, 250, 500] }).toBe(true).catch(() => {})
+    const b = await mesurer()
+    expect(b, 'le canvas de la carte doit avoir une taille').toBeTruthy()
+    expect([b.x >= -1, b.y >= -1, b.x + b.width <= largeur + 1, b.y + b.height <= hauteur + 1],
+      `${quand} : la carte (${Math.round(b.width)} × ${Math.round(b.height)} en x ${Math.round(b.x)}, y ${Math.round(b.y)}) `
+      + `tient dans la fenêtre ${largeur} × ${hauteur}`).toEqual([true, true, true, true])
+    expect(b.height, 'au moins 200 px de carte pour le triangle').toBeGreaterThanOrEqual(200)
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  }
+  await centreCarte('à l’ouverture')
 
   // ── 1) TRACER un toit au doigt : trois taps forment un triangle, le bouton
   // « Terminer le tracé » ferme le contour (même chemin que le double-tap W77,
   // mais sans dépendre de sa fenêtre de temps — plus robuste en CI). ──────────
-  const cx = box.x + box.width / 2;
-  const cy = hautVisible + (basVisible - hautVisible) / 2;
-  const corners = [
-    { x: cx - 80, y: cy - 60 },
-    { x: cx + 80, y: cy - 60 },
-    { x: cx, y: cy + 70 },
-  ]
+  const corners = [[-80, -60], [80, -60], [0, 70]]
   // Le tracé tactile pose un sommet par tap ; entre deux taps le délai anti-dblclick
   // (W77, 240 ms) doit s'écouler. On attend une CONDITION observable (le bouton
   // « annuler le dernier point » reflète le sommet posé) plutôt qu'un sommeil fixe.
   const undoPoint = page.locator('#rp9-undo-point')
-  for (const pt of corners) {
-    await page.touchscreen.tap(pt.x, pt.y)
+  for (const [dx, dy] of corners) {
+    // La carte VOLE encore vers le point de site à l'ouverture : un coin posé pendant ce vol part avec la carte et le contour
+    // se retrouve à des kilomètres (bouton « Terminer » toujours grisé). On attend que le canvas ne change plus.
+    await attendreCarteImmobile(page)
+    const c = await centreCarte('avant un coin')
+    await page.touchscreen.tap(c.x + dx, c.y + dy)
     await expect(undoPoint).toBeEnabled({ timeout: 10_000 })
     await page.waitForFunction(
       (since) => Date.now() - since >= 260, Date.now(), { polling: 50 },
@@ -105,9 +118,13 @@ async function parcoursCal107({ page }) {
   const obstacleBtn = page.locator('#rp9-obstacle')
   await expect(obstacleBtn).toBeVisible()
   await obstacleBtn.tap()
-  await page.touchscreen.tap(cx - 20, cy) // amorce (touchstart) : dispatch séquentiel ci-dessous
-  const from = { x: cx - 20, y: cy - 15 }
-  const to = { x: cx + 20, y: cy + 15 }
+  // ACAL1346 — le bouton « Ajouter un obstacle » est sous la carte : l'appuyer fait défiler la page : on ramène
+  // la carte dans la fenêtre et on la remesure ; le toit tracé est au même endroit DE LA CARTE.
+  const { x: ox, y: oy } = await centreCarte('avant le glissé d’obstacle')
+  // Pas de tap d'« amorce » : en mode obstacle un simple tap POSE déjà un obstacle par défaut (20 × 2 m) et SORT du mode ;
+  // le glissé qui suit ne dessinerait plus rien. Le geste joué est le glissé seul (touchstart → touchmove → touchend).
+  const from = { x: ox - 20, y: oy - 15 }
+  const to = { x: ox + 20, y: oy + 15 }
   await page.evaluate(({ from, to }) => {
     const el = document.elementFromPoint(from.x, from.y)
     const dispatch = (type, p) =>
@@ -132,12 +149,17 @@ async function parcoursCal107({ page }) {
   const layoutToggle = page.locator('#rp9-layout-toggle, [data-testid="rp9-layout-toggle"]').first()
   if (await layoutToggle.count()) {
     await layoutToggle.tap()
+    // ACAL1346 — le plan tactile des emplacements vit dans le volet « Réglages avancés » (replié hors mode Expert) :
+    // l'installateur le DÉPLIE d'un toucher, comme ici, avant de toucher un panneau.
+    const avance = page.locator('#rp9-layout-avance')
+    if (await avance.count() && !(await avance.evaluate((d) => d.open))) await avance.locator('summary').tap()
     const cell = page.locator('.rp9-layout-cell[data-occupied="true"]').first()
     if (await cell.count()) {
       await expect(cell).toBeVisible()
       // Un tap sur une cellule occupée la sélectionne (repli tactile documenté
       // en W69) — preuve que le geste tactile atteint bien la disposition.
       await cell.tap()
+      await expect(cell, 'le tap sélectionne le panneau').toHaveAttribute('aria-pressed', 'true')
     }
   }
 }
@@ -351,7 +373,7 @@ async function tracerContour(page, coins, poser, { doubleClic = false } = {}) {
 async function contourEnregistre(page, id) {
   // On attend la réponse de l'écriture du document (sinon la relecture rendrait l'enregistrement précédent).
   const ecriture = page.waitForResponse((r) => /\/calepinages\/\d+\/layout\/$/.test(r.url()) && r.request().method() === 'POST', { timeout: 60_000 })
-  await page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }).click()
+  await page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }).click({ timeout: 90_000 })
   expect((await ecriture).status(), 'écriture du document de conception').toBeLessThan(300)
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0, { timeout: 30_000 })
   let contour = null
