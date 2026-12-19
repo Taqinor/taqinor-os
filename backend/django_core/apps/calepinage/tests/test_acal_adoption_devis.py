@@ -134,6 +134,39 @@ class AdoptionDevisTest(BaseApiCalepinage):
         self.assertFalse(reponse.data['cree'])
         self.assertEqual(self._du_lead().count(), 1)
 
+    def test_acal1419_devis_automatique_cree_rapide_quel_que_soit_le_mode(self):
+        """ACAL1419 — le chemin nominal (devis automatique -> « Concevoir en 3D »)
+        pose « rapide » pour TOUT mode d'installation, champ au sol compris : le
+        marqueur ne dépend que de ``origine_conception`` et des pans dessinés."""
+        zone_resume = {'id': 'auto', 'neededPanels': 12, 'result': {'count': 12, 'kwc': 6.6}}
+        resume = {'result': {'panels': 12, 'kwc': 6.6}, 'scenario': 'reseau', 'panelWatt': 550,
+                  'zones': [zone_resume]}
+        for rang, mode in enumerate((None, 'residentiel', 'agricole', 'industriel')):
+            with self.subTest(mode=mode):
+                devis = Devis.objects.create(
+                    company=self.company, client=self.client_a, lead=self.lead_2 if rang == 0 else None,
+                    reference=f'DEV-202610-1419{rang}', mode_installation=mode,
+                    etude_params={'origine_conception': 'rapide'}, roof_layout=copy.deepcopy(resume))
+                reponse = self.api.post(URL_DEPUIS_MODELE, {'devis_id': devis.pk}, format='json')
+                self.assertEqual(reponse.status_code, 201, reponse.data)
+                cree = calepinage_du_devis(devis.pk, self.company)
+                self.assertEqual(cree.etat_conception, 'rapide')
+
+    def test_acal1419_ouvert_du_lead_avec_surface_de_pose_reste_complet(self):
+        """Autre ordre de gestes : un champ au sol DÉJÀ dessiné sur le lead est adopté
+        tel quel (``complet``) ; ce n'est pas une conception rapide."""
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, lead=self.lead,
+            reference='DEV-202610-14199', etude_params={'origine_conception': 'rapide'},
+            roof_layout={'result': {'panels': 12}, 'scenario': 'reseau', 'panelWatt': 550})
+        Calepinage.objects.filter(pk=self.c1.pk).update(roof_layout={
+            'poseSurfaces': [{'id': 's1', 'moduleWc': 550, 'engine': {'modules': 40}}]})
+        reponse = self.api.post(URL_DEPUIS_MODELE, {'devis_id': devis.pk}, format='json')
+        self.assertIn(reponse.status_code, (200, 201), reponse.data)
+        self.c1.refresh_from_db()
+        self.assertEqual(calepinage_du_devis(devis.pk, self.company), self.c1)
+        self.assertEqual(self.c1.etat_conception, 'complet')
+
     def test_creation_sans_cles_privees(self):
         document = dict(copy.deepcopy(SAMPLE_LAYOUT),
                         _pans_geometry=[{'azimut_deg': 180}],
