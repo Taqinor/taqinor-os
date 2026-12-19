@@ -49,7 +49,10 @@ class ChantierFicheMixin:
             raise PermissionDenied(argent_chantier.MESSAGE_REFUS)
         return Response(argent_chantier.argent_du_chantier(installation, request.user))
 
-    @oa.extend_schema(parameters=[oa.qi('page')], responses={200: oa.OBJ, 400: oa.OBJ})
+    # api-fuzz-pr : le contrat publie la borne RÉELLE (``page >= 1``) ; un
+    # ``page=0`` reste un 400 documenté, plus une requête « conforme » rejetée.
+    @oa.extend_schema(parameters=[oa.q('page', {'type': 'integer', 'minimum': 1})],
+                      responses={200: oa.OBJ, 400: oa.OBJ})
     @action(detail=True, methods=['get'], url_path='fil',
             permission_classes=[LectureDuModule])
     def fil(self, request, pk=None):
