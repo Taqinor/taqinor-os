@@ -5,7 +5,7 @@ import { estAutoriseEntree } from '../../../router/moduleGating'
 
 /* ACHT1101 — rail du module Chantiers : cinq vues et « Plus ». Aucune liste
    d'entrées n'est recopiée ici : chaque vue pointe un chemin, prend les droits
-   de l'entrée de menu (ou de la route) qui porte ce chemin, et « Plus » liste
+   de la route qui porte ce chemin (L5 coque-cadre), et « Plus » liste
    toutes les autres entrées du menu du module, filtrées par la garde du menu
    (estAutoriseEntree, celle du Sidebar). Aucun import du registre des modules :
    ce fichier est chargé PAR un module.config (cycle sinon). */
@@ -37,10 +37,14 @@ function repartirRail(config, role, permissions) {
   const declares = config?.nav?.items ?? []
   const menu = declares.filter((it) => estAutoriseEntree(it, role, permissions))
   const routes = config?.routes ?? []
+  // L5 coque-cadre — une vue s'affiche dès que l'utilisateur a le DROIT de l'ouvrir :
+  // la garde de SA route (celle du routeur), jamais plus large. Une route sans rôle
+  // (/chantiers, /parc) s'ouvre pour tout connecté : la vue reste visible pour un
+  // commercial ou un technicien même si l'entrée de menu restreint son palier.
   const vues = VUES_RAIL.filter((vue) => {
-    if (declares.some((it) => it.to === vue.to)) return menu.some((it) => it.to === vue.to)
     const route = routes.find((r) => r.path === vue.to)
-    if (!route) return false
+    // Sans route déclarée (config partielle) : la garde de l'entrée de menu, comme avant.
+    if (!route) return menu.some((it) => it.to === vue.to)
     return !route.roles || estAutoriseEntree(route, role, permissions)
   })
   const plus = menu.filter((it) => !vues.some((vue) => vue.to === it.to))

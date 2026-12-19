@@ -21,7 +21,9 @@ test('zéro écriture serveur nouvelle : le seul PATCH est updateIntervention', 
   const appels = [...SRC.matchAll(/installationsApi\.(\w+)\(/g)].map((m) => m[1])
   const ecritures = appels.filter((n) => !n.startsWith('get'))
   assert.deepEqual([...new Set(ecritures)].sort(),
-    ['creerInterventionsStandard', 'updateIntervention'],
+    // 2026-12-19 — ACHT1331 : le dialogue « Planifier la pose » appelle
+    // `planifierPose`, route serveur `planifier-pose` qui existait déjà.
+    ['creerInterventionsStandard', 'planifierPose', 'updateIntervention'],
     'un appel d\'écriture inattendu est apparu dans la page')
   // …et cet endpoint existe déjà côté client (aucune route inventée).
   assert.match(API, /updateIntervention: \(id, data(?:, config)?\) => api\.patch\(/)

@@ -6,6 +6,8 @@ import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractS
 import { INSTALLATION_STATUSES, statusLabel } from '../statuses'
 
 const api = vi.hoisted(() => ({ getInterventionPublique: vi.fn() }))
+// fin-ecrans — la page de suivi lit par la variante silencieuse (même endpoint).
+api.getInterventionPubliqueSilencieuse = api.getInterventionPublique
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
 import SuiviClient from './SuiviClient'
@@ -75,10 +77,48 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
       fenetre_debut: null, fenetre_fin: null, site_ville: 'Casablanca', suivi_client: SUIVI,
     } })
     rendre()
-    expect(await screen.findByText('Votre pose est prévue', { exact: false })).toBeInTheDocument()
-    // compact : technicien + arrivée, sans répéter statut, site ni créneau
+    // fin-ecrans T2-5 — en route, la carte du haut dit l'arrivée (minutes du serveur)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe arrive, dans environ 12 minutes')
+    // compact : technicien + distance, sans répéter l'arrivée, le statut, le site ni le créneau
     expect(screen.queryByTestId('suivi-statut')).toBeNull()
-    expect(screen.getByTestId('suivi-eta')).toHaveTextContent('Arrivée estimée dans environ 12 minutes (4 km).')
+    expect(screen.getByTestId('suivi-eta')).toHaveTextContent('Le technicien est à environ 4 km.')
+    expect(screen.queryByText(/Arrivée estimée/)).toBeNull()
+  })
+
+  it('en route sans minutes servies → « Votre équipe est en route », aucun chiffre inventé', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      statut: 'en_route', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null, suivi_client: SUIVI,
+    } })
+    rendre()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe est en route')
+    expect(screen.queryByText(/minutes/)).toBeNull()
+  })
+
+  it('pas en route → le titre du suivi est inchangé', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
+    rendre()
+    expect(await screen.findByText('Votre pose est prévue', { exact: false })).toBeInTheDocument()
+  })
+
+  it('panne serveur (500) → « un souci de notre côté », pas « lien plus valide »', async () => {
+    api.getInterventionPublique.mockRejectedValue({ response: { status: 500, data: { detail: 'Erreur' } } })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté, réessayez dans un instant.')
+    expect(screen.queryByText("Ce lien n'est plus valide")).toBeNull()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+
+  it('serveur injoignable (aucune réponse) → même message de panne', async () => {
+    api.getInterventionPublique.mockRejectedValue(new Error('Network Error'))
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté')
+  })
+
+  it('lien expiré : la marque est affichée seulement si le serveur la sert', async () => {
+    api.getInterventionPublique.mockRejectedValue({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.', societe: { nom: 'Taqinor Solar' } } } })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    expect(screen.getByText('Taqinor Solar')).toBeInTheDocument()
   })
 
   it('jeton invalide → le message neutre existant', async () => {

@@ -136,3 +136,29 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(within(regler).getByRole('link', { name: 'Ouvrir le planning' }).getAttribute('href')).toBe('/planification')
   })
 })
+
+// fin-ecrans (Main-N1) — bandeau de la maquette : recherche Ctrl K et « Tout est à jour » à l'heure réelle.
+describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
+  it('la recherche ouvre la recherche transverse (Ctrl K) ; « Tout est à jour » porte l\'heure du chargement', async () => {
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
+          <VueAujourdhui donnees={exemple()} routes={config.routes} chargeA={new Date(2026, 11, 19, 8, 41)} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    const ecoute = vi.fn()
+    window.addEventListener('taqinor:command-palette', ecoute)
+    await userEvent.click(screen.getByRole('button', { name: /Rechercher un chantier.*Ctrl K/ }))
+    window.removeEventListener('taqinor:command-palette', ecoute)
+    expect(ecoute).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Tout est à jour · 08:41')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nouveau chantier/ })).toBeNull()
+  })
+
+  it('heure inconnue : aucun « à jour » affiché', () => {
+    rendre(exemple())
+    expect(screen.queryByText(/Tout est à jour/)).toBeNull()
+  })
+})

@@ -3,6 +3,8 @@ import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
+import { useCadrePlein } from '../coque/contexteCoque'
+import { DansEnteteModule } from '../coque/EnteteModule'
 import { formatNumber, toNumber } from '../../../lib/format'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
@@ -237,7 +239,32 @@ function Semaine({ jours, voirPlanning }) {
   )
 }
 
-export function VueAujourdhui({ donnees, routes = [], onRecharger }) {
+/* fin-ecrans (Main-N1) — outils du bandeau (maquette Main) : la recherche ouvre la
+   recherche transverse de l'ERP (Ctrl K, chantiers compris : CommandPalette) au lieu
+   d'un second moteur ; « Tout est à jour » porte l'heure RÉELLE du dernier chargement,
+   absent tant qu'elle n'est pas connue. Pas de « Nouveau chantier » : décision D8,
+   un chantier naît d'un devis signé. */
+function OutilsBandeau({ chargeA }) {
+  const ouvrirRecherche = () => window.dispatchEvent(new Event('taqinor:command-palette'))
+  return (<>
+    <button type="button" className="ch-auj__recherche" onClick={ouvrirRecherche}
+      aria-label="Rechercher un chantier, une équipe, une ville ou une référence (Ctrl K)" aria-keyshortcuts="Control+K">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+        <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" />
+      </svg>
+      <span className="ch-auj__recherche-texte">Chantier, équipe, ville ou référence</span>
+      <kbd className="ch-auj__touche">Ctrl K</kbd>
+    </button>
+    {chargeA instanceof Date ? (
+      <span className="ch-auj__ajour">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        {`Tout est à jour · ${chargeA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+      </span>
+    ) : null}
+  </>)
+}
+
+export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
   const permis = (chemin) => {
@@ -260,13 +287,18 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger }) {
   const premierPret = prets?.chantiers?.[0]
   const encaisser = Object.prototype.hasOwnProperty.call(s, 'a_encaisser') ? s.a_encaisser : undefined
   const voirPlanning = permis(PLANNING)
+  const plein = useCadrePlein()
 
   return (
     <div className="ch-auj">
-      <header className="ch-auj__entete">
-        <h1 className="ch-auj__module">Chantiers</h1>
-        <span className="ch-auj__date">{donnees.jour_libelle || A_RENSEIGNER}</span>
-      </header>
+      {/* L5 coque-cadre — en plein cadre, l'en-tête du module dit déjà le titre et la date. */}
+      {plein ? <><h1 className="sr-only">Chantiers</h1><DansEnteteModule><OutilsBandeau chargeA={chargeA} /></DansEnteteModule></> : (
+        <header className="ch-auj__entete">
+          <h1 className="ch-auj__module">Chantiers</h1>
+          <span className="ch-auj__date">{donnees.jour_libelle || A_RENSEIGNER}</span>
+          <span className="ch-auj__entete-outils"><OutilsBandeau chargeA={chargeA} /></span>
+        </header>
+      )}
       <div className="ch-auj__rangee ch-auj__rangee--haut">
         <EnCours s={s} />
         <Chiffre titre="Équipes sorties" valeur={entier(eq.sorties) ? eq.sorties : null}
@@ -292,17 +324,17 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger }) {
 }
 
 export default function AujourdhuiChantiers({ config = null }) {
-  const [etat, setEtat] = useState({ etape: 'chargement', donnees: null })
+  const [etat, setEtat] = useState({ etape: 'chargement', donnees: null, a: null })
   const charger = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantiersAujourdhui())
-    .then((r) => setEtat({ etape: 'pret', donnees: r?.data ?? null }))
+    .then((r) => setEtat({ etape: 'pret', donnees: r?.data ?? null, a: new Date() }))
     .catch(() => setEtat({ etape: 'erreur', donnees: null })), [])
   useEffect(() => { charger() }, [charger])
   const badge = etat.donnees?.synthese?.badge_materiel
 
   return (
     <CoqueChantiers config={config} badgeMateriel={Number.isInteger(badge) ? badge : null}>
-      {etat.etape === 'pret' && etat.donnees ? <VueAujourdhui donnees={etat.donnees} routes={config?.routes ?? []} onRecharger={charger} /> : (
+      {etat.etape === 'pret' && etat.donnees ? <VueAujourdhui donnees={etat.donnees} routes={config?.routes ?? []} onRecharger={charger} chargeA={etat.a} /> : (
         <div className="ch-auj">
           <p className="ch-auj__etat-page" role={etat.etape === 'erreur' ? 'alert' : 'status'}>
             {etat.etape === 'chargement' ? 'Chargement de la journée…' : 'La journée n\'a pas pu être chargée. Vérifiez la connexion puis réessayez.'}

@@ -307,6 +307,8 @@ etape('P1.1', ['AVIS1', 'AVIS2', 'AVIS3', 'AVIS4', 'AVIS10', 'AVIS11', 'AVIS14',
   // 8. K13 chantier — bloc « Visite technique » : feu vert + aperçu de la visite validée (AVIS16).
   await page.goto(`/chantiers?id=${chantier.id}`)
   await expect(page.getByRole('dialog')).toBeVisible()
+  // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+  await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
   const blocChantier = page.getByRole('region', { name: 'Visite technique' })
   await expect(blocChantier.getByTestId('visite-chantier-feu')).toContainText('Feu vert')
   await expect(blocChantier.getByTestId('visite-validee-apercu')).toBeVisible()

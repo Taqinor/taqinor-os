@@ -163,6 +163,8 @@ except Exception as exc: print('nettoyage client', exc)`))
   await scenarioFermer(p, boite, 'S2-AERR181', {
     ouvrir: async () => {
       await p.goto(`/chantiers?id=${ids.inst}`)
+      // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+      await p.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
       await expect(horaires, 'fiche chantier ouverte (Aperçu › Horaires d\'accès)').toBeVisible({ timeout: 60_000 })
     },
     fiche, champ: horaires, saisie: `8h-17h ${m}`, ecritures, affichageInitial: '',

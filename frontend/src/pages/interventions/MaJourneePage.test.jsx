@@ -36,6 +36,10 @@ vi.mock('../../api/installationsApi', async () => ({
     getInstallation: vi.fn(() => Promise.reject(new Error('non mocké'))),
     // ACHT1341 — l'arrêt du contrat porte site_lat/site_lng : la carte météo appelle.
     getMeteoTerrain: vi.fn(() => Promise.reject(new Error('non mocké'))),
+    // fin-tel — « Il me manque du matériel » : même route de création qu'au bureau.
+    createDemandeAchat: vi.fn(),
+    createDemandeAchatLigne: vi.fn(),
+    soumettreDemandeAchat: vi.fn(),
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
   },
 }))
@@ -93,7 +97,10 @@ describe('MaJourneePage (VX42)', () => {
     expect(screen.getByRole('link', { name: /Ouvrir l'itinéraire/ }))
       .toHaveAttribute('href', expect.stringContaining('33.5731,-7.5898'))
 
-    // FAB « Photo rapide » : présent dès qu'il y a au moins une intervention.
+    // FAB « Photo rapide » : présent dès qu'il y a au moins une intervention,
+    // rangé derrière l'accès « Carte et liste du jour » (fix-tel S1).
+    expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
   })
 
@@ -123,6 +130,7 @@ describe('MaJourneePage (VX42)', () => {
 
     await waitFor(() => expect(
       screen.getByText("Aucune intervention aujourd'hui")).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
   })
 
@@ -233,6 +241,7 @@ describe('MaJourneePage (VX226)', () => {
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
 
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(1))
+    await user.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     await user.click(screen.getByRole('button', { name: 'Actualiser' }))
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(2))
   })
@@ -288,12 +297,12 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
     expect(ecran.textContent).toContain("L'accès aux missions nécessite votre accord.")
     expect(screen.getByTestId('gps-notice').textContent).toContain('non encore déclaré')
     // Rien d'autre : ni la journée, ni un bouton de fermeture.
-    expect(screen.queryByRole('heading', { name: 'Ma journée' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Bonjour/ })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: /J'ai lu et j'accepte/ }))
     expect(installationsApi.accepterConsentementGps).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('heading', { name: 'Ma journée' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Bonjour/ })).toBeInTheDocument()
     expect(screen.queryByTestId('gps-consentement-bloquant')).not.toBeInTheDocument()
     // La tournée est relue (les interventions portent l'accord).
     await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBeGreaterThanOrEqual(2))
@@ -317,7 +326,7 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
       installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
       const { unmount } = render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
       await waitFor(() => expect(installationsApi.getMonConsentementGps).toHaveBeenCalled())
-      expect(await screen.findByRole('heading', { name: 'Ma journée' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: /Bonjour/ })).toBeInTheDocument()
       expect(screen.queryByTestId('gps-consentement-bloquant')).not.toBeInTheDocument()
       unmount()
     }
@@ -355,7 +364,9 @@ describe('MaJourneePage — relances commerciales gatées par la permission serv
   it("un Technicien (sans crm_voir) n'appelle pas les relances", async () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
     rendreAvec({ role: 'normal', role_nom: 'Technicien', permissions: ['sav_voir', 'installation_voir'] })
-    expect(await screen.findByRole('heading', { name: 'Ma journée' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Bonjour/ })).toBeInTheDocument()
+    // « À faire aujourd'hui » vit derrière l'accès « Carte et liste du jour » (fix-tel S1).
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalled())
     expect(crmApi.getRelances).not.toHaveBeenCalled()
   })
@@ -363,6 +374,7 @@ describe('MaJourneePage — relances commerciales gatées par la permission serv
   it('un porteur de crm_voir demande les relances du jour', async () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
     rendreAvec({ role: 'normal', permissions: ['crm_voir'] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Carte et liste du jour' }))
     await waitFor(() => expect(crmApi.getRelances).toHaveBeenCalledWith(
       { scope: 'today' }, expect.anything(),
     ))
@@ -463,6 +475,129 @@ describe('MaJourneePage (ACHT1341)', () => {
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(container.querySelector('.ch-journee__or'))
     expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('fix-tel S1 — la journée complète (aide, carte, positions) est rangée derrière UN accès', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    const acces = screen.getByRole('button', { name: 'Carte et liste du jour' })
+    expect(acces).toHaveAttribute('aria-expanded', 'false')
+    // Ni visite guidée, ni seconde page « Ma journée » sous le chantier en cours.
+    expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('mes-positions-du-jour')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
+    await userEvent.click(acces)
+    expect(acces).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('mes-positions-du-jour')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
+  })
+
+  it('fin-tel — le pli n’a ni second titre « Ma journée » ni visite imposée : un lien la propose', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+    expect(screen.queryByRole('heading', { name: 'Ma journée' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Revoir la visite guidée' }))
+    expect(screen.getByTestId('onboarding-terrain')).toBeInTheDocument()
+  })
+
+  const routes = (cible) => (
+    <MemoryRouter initialEntries={['/ma-journee']}>
+      <Routes>
+        <Route path="/ma-journee" element={<MaJourneePage />} />
+        <Route path="/ma-journee/sur-le-toit/:id" element={<p>Sur le toit n° {cible}</p>} />
+        <Route path="/chantiers/demandes-achat" element={<p>Demande d’achat {cible}</p>} />
+      </Routes>
+    </MemoryRouter>)
+  const Lieu = () => { const p = useParams(); return <>{p.id ?? window.location.search}</> }
+
+  it('fix-tel S2 — « Photos du jour » ouvre l’écran photo du chantier courant', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
+    expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('fix-tel S2 — « Numéros de série » ouvre la saisie des séries SUR l’écran', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Numéros de série/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Numéros de série' })
+    expect(within(volet).getByText(/même sans réseau/)).toBeInTheDocument()
+    // Toujours sur Ma journée (sous la feuille modale) : aucune navigation.
+    expect(screen.getByText('À faire sur ce chantier')).toBeInTheDocument()
+  })
+
+  it('fin-tel — « Il me manque du matériel » : feuille SUR l’écran, aucun prix, même route de création', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    installationsApi.getPreparation.mockResolvedValueOnce({
+      data: { materiel: [{ id: 7, designation: 'Rail de fixation', quantite_requise: 8, quantite_manquante: 2 }] },
+    })
+    installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
+    installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
+    installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+    const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+    // Comportement gelé : aucun champ ni mot de prix dans la feuille.
+    expect(feuille.textContent).not.toMatch(/prix|montant|co[uû]t|MAD|DH\b|€/i)
+    for (const champ of within(feuille).queryAllByRole('spinbutton')) {
+      expect(champ).toHaveAccessibleName('Quantité')
+    }
+    // Chantier et intervention déjà renseignés ; jamais la page bureau.
+    expect(within(feuille).getByText('Chantier')).toBeInTheDocument()
+    expect(screen.queryByText(/Demande d’achat/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(
+      await within(feuille).findByRole('combobox', { name: 'Choisir dans le matériel du chantier' }), '7')
+    expect(within(feuille).getByRole('textbox', { name: 'Désignation' })).toHaveValue('Rail de fixation')
+    expect(within(feuille).getByRole('spinbutton', { name: 'Quantité' })).toHaveValue(2)
+    await userEvent.click(within(feuille).getByRole('button', { name: /Envoyer la demande/ }))
+    await waitFor(() => expect(installationsApi.soumettreDemandeAchat).toHaveBeenCalledWith(41))
+    expect(installationsApi.createDemandeAchat).toHaveBeenCalledWith(expect.objectContaining({
+      chantier: 12, objet: `Besoin non prévu — intervention #${data.stops[0].id}` }))
+    const ligne = installationsApi.createDemandeAchatLigne.mock.calls[0][0]
+    expect(ligne).toEqual({ demande: 41, designation: 'Rail de fixation', quantite: 2 })
+    expect(ligne).not.toHaveProperty('prix_estime')
+    expect(await screen.findByText(/Demande de matériel envoyée/)).toBeInTheDocument()
+  })
+
+  it('fin-tel — « Annuler » referme la feuille et laisse sur Ma journée', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+    const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+    await userEvent.click(within(feuille).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText('À faire sur ce chantier')).toBeInTheDocument()
+    expect(installationsApi.createDemandeAchat).not.toHaveBeenCalled()
+  })
+
+  it('fin-tel — hors ligne, la feuille le dit et n’envoie rien', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    const enLigne = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      render(routes(<Lieu />))
+      await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+      await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+      const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+      expect(within(feuille).getByText(/demande du réseau/)).toBeInTheDocument()
+      expect(within(feuille).getByRole('button', { name: /Envoyer la demande/ })).toBeDisabled()
+      expect(installationsApi.createDemandeAchat).not.toHaveBeenCalled()
+    } finally { enLigne.mockRestore() }
   })
 
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {

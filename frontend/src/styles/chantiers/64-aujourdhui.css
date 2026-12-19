@@ -218,3 +218,23 @@
   .chantiers-v2 .ch-auj__lien-action { min-height: 48px; width: 100%; }
   .chantiers-v2 .ch-auj__bouton--or { min-height: 56px; }
 }
+
+/* fin-ecrans (Main-N1) — outils du bandeau : recherche (ouvre Ctrl K) et « Tout est à jour ». */
+.chantiers-v2 .ch-auj__entete-outils { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.chantiers-v2 .ch-auj__recherche {
+  width: 380px; min-height: var(--ch-cible); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px;
+  border: 0; border-radius: var(--ch-rayon-bouton); background: var(--ch-fond); color: var(--ch-texte-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.chantiers-v2 .ch-auj__recherche-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chantiers-v2 .ch-auj__touche {
+  padding: 2px 6px; border-radius: 6px; border: 1px solid var(--ch-filet-fort); background: var(--ch-surface);
+  font: inherit; font-size: 12px; font-weight: 500; color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-auj__ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; padding-right: 8px; }
+.chantiers-v2 .ch-auj__recherche:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-auj__recherche:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+}
+@media (max-width: 1099px) {
+  .chantiers-v2 .ch-auj__recherche { width: auto; flex: 1; }
+}
