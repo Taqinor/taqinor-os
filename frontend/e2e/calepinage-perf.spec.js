@@ -107,8 +107,9 @@ async function mesurerGlisse(page, id, nb = NB) {
   const { O, N, centre } = grille(nb)
   await page.goto(`/calepinage/${id}`)
   // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
-  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
-    .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
+  // ACAL1286 — cherchés dans le bandeau du projet (coque).
+  const barre = page.getByTestId('cal-barre-projet').getByTestId('cal-enregistrer-calepinage')
+  await expect(barre.getByRole('button', { name: /Enregistrer le calepinage/ }).or(barre.getByTestId('cal-etat-enregistrement')))
     .toBeEnabled({ timeout: 240_000 })
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
   await expect(page.locator('#rp9-need-note'), `${nb} modules posés avant la mesure`).toContainText(nombreLu(nb), T)
