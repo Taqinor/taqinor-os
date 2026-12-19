@@ -1,0 +1,90 @@
+REJEU DIRECT 4 — sha c62a5d1963c962d63d8360aeca201193c75ad9f6 — base erp_revue — 2026-12-19
+Instrument : front http://127.0.0.1:5173, API http://127.0.0.1:8000/api/django/
+
+=== POINT 3 (R1/R2 bloquant) ===
+
+[R1] Technicien : aucun prix de vente par aucun chemin essayé — OK
+  Gestes API (api_probe.py -> api/tech_probe.json, api/tech_probe.log), session demo_tech, fr et ar :
+   GET chantiers/{1,2,3}/contrats/ : 200, prix_ttc/regle_ttc/reste_ttc = null, lisible:false, document_ged_id:null, aucun DH/MAD.
+   GET documents/actes/{1..15}/ : 403 x30 « Ce document porte des montants : il n'est pas visible avec votre profil. »
+   GET documents/actes/{1..15}/pdf/ : 403 x30. POST /whatsapp/ : 403 x30. GET/POST /modele/ : 403.
+  Écran (n1.js -> n1.json, N1_*.png, 390x844) : onglet Contrats chantiers 1/2/3 = liste des actes avec état
+   « Brouillon — le PDF porte la mention PROJET » + phrase de refus, ZÉRO bouton dans le panneau
+   (captures N1_c1_04_onglet_6.png, N1_c2_04_onglet_6.png regardées). Balayage DH/MAD/montants : 0 occurrence
+   sur toutes les pages atteintes (liste, fiches 1/2/3, Ce que voit le client, 7 onglets, ma-journee, sur-le-toit,
+   fin-de-journee, materiel, planification, aujourdhui, reception?id=2, feuille « Il me manque »).
+  Contre-épreuve (api_contre.py -> api/contre_epreuve.json) : demo_admin et demo_resp lisent actes 1 et 6 (200,
+   lisible:true, total_ttc 110400.00), PDF 200 avec « 110 400,00 DH » / « 80 400,00 DH » et montants « درهم » en ar.
+
+[R2] Droits d'action annoncés par l'API au technicien — PARTIEL — gravité S3 — bloque la fusion : non
+  Geste : GET /api/django/documents/chantiers/2/contrats/ et /3/contrats/ en demo_tech (api/tech_probe.json).
+  Constaté : actes 6,7,9 (chantier 2) et 11,12,14 (chantier 3) portent peut_modifier:true et peut_emettre:true
+   (contrat, livraison du reste, réception), alors que l'écran n'offre aucun bouton Émettre/Modifier/Aperçu.
+  Sur chantier 1 (non assigné en responsable) tous les peut_* sont false et emettre/rouvrir/regenerer/
+   marquer-signe/signer/PATCH renvoient 403. Sur 2/3 : rouvrir 409, signer/marquer-signe 400 (corps vide), sans effet.
+  Attendu : un profil qui ne peut pas lire les montants ne devrait pas être annoncé comme pouvant émettre un acte
+   chiffré. Que le serveur ACCEPTE l'émission par le technicien n'a PAS été essayé (émission = geste destructif refusé
+   par le garde-fou de la session) -> à vérifier.
+
+[C-a] « Tout le détail » technicien, chantiers 2 et 3 : pied « Marquer réceptionné » et « Annuler le chantier »
+   offerts au technicien (connu V3, rejeu 3). n1.json. Gravité S3, bloque la fusion : non (connu).
+
+[C-b] Onglet Contrats technicien : « Prochaine action : Envoyer et faire signer le contrat » affichée à un profil qui
+   ne peut ni voir ni émettre l'acte (n1.json extrait c1, capture N1_c1_04_onglet_6.png). Gravité S4, bloque : non.
+
+[C-c] Erreurs console « Failed to load resource » chez le technicien (connu R7) : installations/chantiers/{1,2,3}/argent/
+   403, installations/chantiers/1/approvisionnement/ 404, records/attachments/*/download/ 404 (pièces factices
+   du rejeu 2, pas un défaut produit). n1.json. Gravité S4, bloque : non.
+
+[NON ESSAYÉ — chemin GED et page publique de signature]
+  ged/documents/ en Directeur : count 0 ; en technicien : 200 vide. Aucun acte émis -> aucun PDF figé n'existe.
+  Obtenir un lien réel /acte/<token> exige d'émettre (POST actes/1/whatsapp/ en Directeur -> 409 « Émettez l'acte
+  avant de l'envoyer »). L'émission a été refusée par le garde-fou de la session ; je ne l'ai contournée par aucun
+  autre moyen. Donc : fuite du PDF figé par la GED et ouverture sans session de /acte/<token> = À VÉRIFIER.
+
+[DONNÉES] Effet de bord de ma lecture : la première lecture du dossier contrats du chantier 3 en Directeur a créé
+  les actes 11 à 15 (brouillons) sur le chantier 3. Aucun autre changement à ce stade.
+
+=== ÉTAPES P1-P7 : constats ===
+
+[F1] NOUVEAU — S3 — /chantiers/aujourdhui : « Youssef Technicien — Pas de chantier aujourd'hui » alors qu'il a une pose aujourd'hui
+  Gestes : demo_admin 1440x900, /chantiers/aujourdhui (p3.js -> p3.json obs.auj, P3_01_aujourdhui.png regardée).
+  Vu : « Sur le terrain aujourd'hui : Youssef Technicien · Pas de chantier aujourd'hui », « Équipes sorties 0 équipe sur 1 »,
+   et sur le même écran « Les 7 prochains jours — Sam. 19 : Omar Tazi, Pose · Salma Bennani, Pose · Karim Alaoui, Pose ».
+   L'intervention 1 (Omar Tazi, pose, 2026-12-19, technicien demo_tech = Youssef, statut a_preparer) existe (API interventions/),
+   et /ma-journee de Youssef dit « Prochaine intervention : Tazi Omar · Casablanca · Pose » (N1_10_ma_journee.png).
+  Attendu : « Pose chez Omar Tazi, pas encore partie » (ou équivalent), pas « Pas de chantier aujourd'hui ».
+  Le directeur peut croire que Youssef est libre aujourd'hui. Bloque la fusion : non.
+  (État dépendant : au rejeu 3, i3 était en cours et l'écran montrait « Sur site depuis 06:02 ».)
+
+[F2] DÉJÀ PRÉSENT (rejeu 3, non signalé) — S4 — /chantiers/materiel : pastille de date de Karim Alaoui cassée
+  Gestes : demo_admin 1440x900, /chantiers/materiel, bloc « Déjà sur le chantier » (P3_02_materiel.png ; idem rejeu-direct-3/P3_02_materiel.png).
+  Vu : la pastille affiche « jour / à / renseigner » qui déborde et est rognée à gauche et à droite ; la fiche et le kanban
+   disent « Pose prévue le 19 déc. » pour ce chantier. Aussi « 1 jours de pose » (connu R4). Bloque la fusion : non.
+
+[R3 rejeu 3] TOUJOURS PRÉSENT — S3 — fiche ouverte depuis /planification : fausse date ~1 s
+  Gestes : demo_admin 1440x900, /planification → clic carte Omar Tazi → captures 300/900/1800 ms (p3.json obs.n9).
+  Vu à ~904 ms : « pose le samedi 26 décembre », « Prochaine action À renseigner », « Prêt à poser ? À renseigner »,
+   « Rien dans le fil pour l'instant » (P3_N9_900.png regardée) ; à 1,8 s : samedi 19 décembre / Demander l'acompte.
+  Bloque la fusion : non (transitoire, aucune perte).
+
+[R5 rejeu 3] PARTIEL — « Tout le détail » montre maintenant sous le champ : « Date saisie ici : 26/12 · l'intervention de pose est
+  planifiée le 19/12, c'est elle qui fait foi » (P1_08_apres_maj.png, haut). Le champ garde 26/12 (API date_pose_prevue 2026-12-26).
+
+[V2 rejeu 3] CORRIGÉ — kanban, saut Signé→Planifié par glisser : bandeau rouge « Mouvement impossible… » et zone
+  role=status aria-live=assertive : « Carte CHT-202612-0001 non déplacée : … ; elle reste dans la colonne Signé. » (p67c.json live_drag,
+  P7_03_lache.png). PATCH direct statut=installe → 409 « Passage de Signé à Installé refusé : un pas à la fois. » ; statut relu : signe.
+
+[Connus inchangés] R4 (trois « prêt à poser » : fiche « 3 sur 4 », Aujourd'hui « Prêts à poser 0 », Matériel « Complet, prêt à poser » ;
+  « 19 déc. · demo_admin » identifiant au lieu d'un nom) — P1_02_fiche.png, P3_01, P3_02. R6 (Planning « Sans équipe ») — P3_03_planification.png.
+  V1 (à vérifier, non visible à l'écran) : GET installations/chantiers/1/argent/ en demo_resp → prochaine_echeance montant_ttc "96.00"
+  alors que l'acompte du contrat est 33 120,00 DH (api/argent_resp_c1.json) ; l'écran dit seulement « Acompte, à facturer ».
+
+[Données écrites par ce rejeu] note « Note rejeu4 08:59:42 » et champ Notes « Notes rejeu4 09:00:06 » (chantier 1) ; case
+  « Structure posée » cochée (chantier 1, checklist 2/8) ; réserve 4 « Réserve rejeu4 09:04:50 — joint de goulotte » ajoutée puis
+  levée (chantier 2) ; actes 11-15 créés par lecture (chantier 3) ; 2 PATCH intervention 1 refusés 409 (aucun changement).
+  Aucun acte émis ni signé. Sélecteur kanban de CHT-202612-0003 ouvert sur « Installé » : boîte « Passer … à Installé ? » NON confirmée
+  (P7_04_select_installe.png), statut relu en_cours.
+
+[audit_coherence --no-persist] 14 violations, toutes sur les données de démonstration (6 SEC_COMPTE_DEMO_ACTIF, 3 DOC_ACCEPTE_SANS_DATE,
+  3 CRM_ACTIF_SANS_PROCHAINE_ETAPE, 1 QUOTE_BUILD DEV-DEMO-0005, 1 DOC_VALIDITE_AVANT_CREATION) ; aucune sur chantiers/actes. audit_coherence.json.
