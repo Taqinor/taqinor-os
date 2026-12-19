@@ -640,13 +640,16 @@ iv = Intervention.objects.create(company_id=${SOC}, installation=i, type_interve
 sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
   try {
     // Fiche et liste au Commercial : lecture seule, aucun « Exporter Excel ».
-    const pc = await ecran(page, suivi, testInfo, co.nom)
+    // L5 coque-cadre — « Par étape » est le défaut en plein cadre : la LISTE (porteuse d'« Exporter Excel ») est choisie.
+    const pc = await ecran(page, suivi, testInfo, co.nom, { 'taqinor.chantiers.view': 'liste' })
     await pc.goto(`/chantiers?id=${ids.chantier}`)
     for (const passe of ['', 'relu après rechargement : ']) {
       if (passe) await pc.reload()
       const fiche = pc.getByRole('dialog')
       await expect(fiche.getByText(`Chantier — ${ids.ref}`).first(), `${passe}Commercial : fiche ouverte`).toBeVisible({ timeout: 60_000 })
       await expect(fiche.getByRole('button', { name: 'Fermer', exact: true }).first(), `${passe}Commercial : fiche rendue`).toBeVisible()
+      // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+      await fiche.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
       for (const geste of ['Mettre à jour', 'Annuler le chantier', 'Marquer réceptionné']) {
         await expect(fiche.getByRole('button', { name: geste }), `${passe}Commercial : pas de « ${geste} »`).toHaveCount(0)
       }
@@ -655,11 +658,16 @@ sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
     // Témoin : le Technicien garde les gestes de la fiche.
     const pt = await ecran(page, suivi, testInfo, te.nom)
     await pt.goto(`/chantiers?id=${ids.chantier}`)
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await pt.getByRole('dialog').getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await expect(pt.getByRole('dialog').getByRole('button', { name: 'Mettre à jour' }), 'Technicien : gestes présents').toBeVisible({ timeout: 60_000 })
     // Planning : carte non glissable au Technicien (relue après rechargement), glissable au Technicien responsable.
     await pt.goto('/planification')
     for (const passe of ['', 'relu après rechargement : ']) {
       if (passe) await pt.reload()
+      // Planning L5 : la vue par défaut est « Planning » ; le calendrier techniciens (cartes iv-*, lecture seule) est sous « Autres vues ».
+      await pt.getByText('Autres vues', { exact: true }).click({ timeout: 60_000 })
+      await pt.getByRole('list', { name: 'Vues de la planification' }).getByRole('button', { name: 'Calendrier techniciens' }).click()
       const carte = pt.getByTestId(`iv-${ids.iv}`)
       await expect(carte, `${passe}Technicien : intervention au planning`).toBeVisible({ timeout: 60_000 })
       await expect(carte.getByRole('button', { name: /Déplacer l'intervention/ }), `${passe}Technicien : carte non glissable`).toHaveCount(0)
@@ -667,6 +675,8 @@ sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
     }
     const pr = await ecran(page, suivi, testInfo, tr.nom)
     await pr.goto('/planification')
+    await pr.getByText('Autres vues', { exact: true }).click({ timeout: 60_000 })
+    await pr.getByRole('list', { name: 'Vues de la planification' }).getByRole('button', { name: 'Calendrier techniciens' }).click()
     await expect(pr.getByTestId(`iv-${ids.iv}`).getByRole('button', { name: /Déplacer l'intervention/ }), 'Technicien responsable : carte glissable').toBeVisible({ timeout: 60_000 })
     // L'écart ne couvre QUE le refus déclaré (types d'intervention lus par la fiche) : tout autre incident fait tomber l'étape.
     const hors = suivi.incidents.filter((i) => !/\/installations\/types-intervention\//.test(i.texte))

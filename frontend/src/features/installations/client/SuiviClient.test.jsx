@@ -1,0 +1,158 @@
+// Nouveau fichier car : composant partagé neuf (page publique à jeton + aperçu interne).
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { INSTALLATION_STATUSES, statusLabel } from '../statuses'
+
+const api = vi.hoisted(() => ({ getInterventionPublique: vi.fn() }))
+// fin-ecrans — la page de suivi lit par la variante silencieuse (même endpoint).
+api.getInterventionPubliqueSilencieuse = api.getInterventionPublique
+vi.mock('../../../api/installationsApi', () => ({ default: api }))
+
+import SuiviClient from './SuiviClient'
+import InterventionSuiviPublicPage from '../../../pages/installations/InterventionSuiviPublicPage'
+
+/* ACHT1371 — « Suivi du client » : les sept étapes avec les MOTS DU CLIENT
+   servis par le contrat ; rien que la liste blanche (aucun montant) ; pas de
+   « Je confirme » (ACHT1902) ; documents = seulement ceux servis. */
+const SUIVI = reponseContrat('installations', 'chantier_suivi_client').data
+const DOCUMENT = exempleContrat('installations', 'chantier_suivi_client', 'exemple_document')
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+describe('SuiviClient — ACHT1371', () => {
+  it('sept étapes en mots du client ; aucun montant hors documents servis', () => {
+    const { container } = render(<SuiviClient suivi={SUIVI} />)
+    const liste = screen.getByRole('region', { name: 'Les étapes de votre installation' })
+    const textes = within(liste).getAllByRole('listitem').map((li) => li.querySelector('.ch-suivi__libelle').firstChild.textContent)
+    expect(textes).toEqual(SUIVI.etapes.map((e) => e.libelle))
+    expect(textes).toHaveLength(7)
+    // Mutant « étape en mot interne » : un libellé interne différent ne doit jamais apparaître.
+    const internes = INSTALLATION_STATUSES.map(statusLabel).filter((l) => !SUIVI.etapes.some((e) => e.libelle === l))
+    expect(internes.length).toBeGreaterThan(0)
+    internes.forEach((l) => expect(textes).not.toContain(l))
+    expect(within(liste).getByText('étape 3 sur 7')).toBeInTheDocument()
+    expect(within(liste).getByText('Vous êtes ici').closest('li')).toHaveAttribute('aria-current', 'step')
+    expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+  })
+
+  it('date, équipe et personne à joindre, sans bouton de confirmation', () => {
+    render(<SuiviClient suivi={SUIVI} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose est prévue mercredi 23 décembre')
+    expect(screen.getByText("L'équipe de Hamza arrive entre 8 h et 9 h.")).toBeInTheDocument()
+    expect(screen.getByText('Trois personnes, pendant deux jours.')).toBeInTheDocument()
+    // Rejeu C12 — `client_nom` est un nom de famille sans civilité servie : « Bonjour » seul.
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
+    expect(screen.queryByText(/Bennani/)).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByText(/Confirmer|autre date/)).toBeNull()
+    expect(screen.getByText('Salma,')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212522000000')
+    expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
+  })
+
+  it('rejeu N3 — équipe sur place : une ligne de plus, l\'étape et la date de pose restent', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, pose: { ...SUIVI.pose, equipe_sur_place: true } }} />)
+    expect(screen.getByText("Votre équipe est sur place aujourd'hui.")).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose est prévue mercredi 23 décembre')
+    expect(screen.getByText('étape 3 sur 7')).toBeInTheDocument()
+    cleanup()
+    render(<SuiviClient suivi={SUIVI} />)
+    expect(screen.queryByText(/sur place/)).toBeNull()
+  })
+
+  it('rejeu N3 — pose en cours : la date de pose reste dite jusqu\'à la fin de la pose', () => {
+    const etapes = SUIVI.etapes.map((e, i) => ({ ...e, etat: i < 3 ? 'fait' : i === 3 ? 'en_cours' : 'a_venir' }))
+    render(<SuiviClient suivi={{ ...SUIVI, etape_courante: 4, etapes }} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose est en cours')
+    expect(screen.getByText('Date de votre pose : mercredi 23 décembre.')).toBeInTheDocument()
+  })
+
+  it('rejeu C12 — salutation : « Bonjour » seul, jamais « Bonjour, Tazi » ni M./Mme inventé', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, client_nom: 'Tazi' }} />)
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
+    expect(screen.queryByText(/Bonjour,/)).toBeNull()
+    expect(screen.queryByText(/Bonjour (M\.|Mme|Monsieur|Madame)/)).toBeNull()
+    cleanup()
+    render(<SuiviClient suivi={{ ...SUIVI, client_nom: '  ' }} />)
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
+  })
+
+  it('documents : seulement ceux servis', () => {
+    render(<SuiviClient suivi={SUIVI} />)
+    const docs = screen.getByRole('region', { name: 'Vos documents' })
+    expect(within(docs).queryAllByRole('link')).toHaveLength(0)
+    expect(within(docs).getByText(/Aucun document/)).toBeInTheDocument()
+    expect(within(docs).queryByText(/Devis signé|acompte/i)).toBeNull()
+    cleanup()
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [DOCUMENT] }} />)
+    const lien = within(screen.getByRole('region', { name: 'Vos documents' })).getByRole('link')
+    expect(lien).toHaveAttribute('href', DOCUMENT.url)
+    expect(lien).toHaveTextContent("Compte rendu d'intervention")
+  })
+})
+
+describe('InterventionSuiviPublicPage — ACHT1371', () => {
+  const rendre = () => render(
+    <MemoryRouter initialEntries={['/intervention/JETON']}>
+      <Routes><Route path="/intervention/:token" element={<InterventionSuiviPublicPage />} /></Routes>
+    </MemoryRouter>,
+  )
+
+  it('monte le suivi servi et garde l’intervention du jour', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      statut: 'en_route', statut_display: 'En route', technicien_nom: 'Hamza', eta_minutes: 12, distance_km: 4,
+      fenetre_debut: null, fenetre_fin: null, site_ville: 'Casablanca', suivi_client: SUIVI,
+    } })
+    rendre()
+    // fin-ecrans T2-5 — en route, la carte du haut dit l'arrivée (minutes du serveur)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe arrive, dans environ 12 minutes')
+    // compact : technicien + distance, sans répéter l'arrivée, le statut, le site ni le créneau
+    expect(screen.queryByTestId('suivi-statut')).toBeNull()
+    expect(screen.getByTestId('suivi-eta')).toHaveTextContent('Le technicien est à environ 4 km.')
+    expect(screen.queryByText(/Arrivée estimée/)).toBeNull()
+  })
+
+  it('en route sans minutes servies → « Votre équipe est en route », aucun chiffre inventé', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      statut: 'en_route', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null, suivi_client: SUIVI,
+    } })
+    rendre()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe est en route')
+    expect(screen.queryByText(/minutes/)).toBeNull()
+  })
+
+  it('pas en route → le titre du suivi est inchangé', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
+    rendre()
+    expect(await screen.findByText('Votre pose est prévue', { exact: false })).toBeInTheDocument()
+  })
+
+  it('panne serveur (500) → « un souci de notre côté », pas « lien plus valide »', async () => {
+    api.getInterventionPublique.mockRejectedValue({ response: { status: 500, data: { detail: 'Erreur' } } })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté, réessayez dans un instant.')
+    expect(screen.queryByText("Ce lien n'est plus valide")).toBeNull()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+
+  it('serveur injoignable (aucune réponse) → même message de panne', async () => {
+    api.getInterventionPublique.mockRejectedValue(new Error('Network Error'))
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté')
+  })
+
+  it('lien expiré : la marque est affichée seulement si le serveur la sert', async () => {
+    api.getInterventionPublique.mockRejectedValue({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.', societe: { nom: 'Taqinor Solar' } } } })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    expect(screen.getByText('Taqinor Solar')).toBeInTheDocument()
+  })
+
+  it('jeton invalide → le message neutre existant', async () => {
+    api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+  })
+})

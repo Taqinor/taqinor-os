@@ -3704,6 +3704,25 @@ def scoper_chantiers(qs, user):
     return scope_queryset(qs, user, CHAMPS_PORTEE_CHANTIER)
 
 
+def scoper_chantiers_du_technicien(qs, user):
+    """Rejeu C7 — la portée de ``scoper_chantiers`` PLUS les chantiers où
+    ``user`` est le technicien d'une intervention NON annulée de SA société :
+    le technicien affecté coche la check-list de son chantier (en ligne et par
+    la synchro terrain) sans en être le responsable. Rien d'autre ne
+    s'élargit : un technicien non affecté ou d'une autre société reste dehors.
+    Portée 'all' → inchangé."""
+    from django.db.models import Exists, OuterRef, Q
+    from core.scoping import visible_user_ids
+    from .models import Intervention
+    portee = scoper_chantiers(qs, user)
+    if visible_user_ids(user) is None:
+        return portee
+    affecte = Intervention.objects.filter(
+        installation=OuterRef('pk'), technicien=user,
+        company_id=user.company_id, annulee=False)
+    return qs.filter(Q(pk__in=portee.values('pk')) | Q(Exists(affecte)))
+
+
 def interventions_visibles(user):
     """Interventions de la société de ``user`` visibles dans sa portée."""
     from .models import Intervention

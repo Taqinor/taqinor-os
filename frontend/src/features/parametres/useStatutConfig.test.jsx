@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   getInstallations: vi.fn(),
   getTickets: vi.fn(),
   getStatutsEffective: vi.fn(),
+  getChantiersSynthese: vi.fn(),
 }))
 
 vi.mock('../../api/parametresApi', () => ({
@@ -30,6 +31,7 @@ vi.mock('../../api/parametresApi', () => ({
 vi.mock('../../api/installationsApi', () => ({
   default: {
     getInstallations: (...a) => mocks.getInstallations(...a),
+    getChantiersSynthese: (...a) => mocks.getChantiersSynthese(...a),
     getHistorique: () => Promise.resolve({ data: [] }),
     getTypesIntervention: () => Promise.resolve({ data: [] }),
   },
@@ -59,6 +61,7 @@ import TicketsPage from '../../pages/sav/TicketsPage'
 import FilterBar from '../../pages/installations/FilterBar'
 import KanbanView from '../../pages/installations/views/KanbanView'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { EMPTY_FILTERS } from '../installations/statuses'
 
 function renderPage(ui) {
@@ -123,11 +126,31 @@ describe('useStatutConfig (APAR54)', () => {
         { id: 1, reference: 'CH-APAR54-3', client_nom: 'Client A', statut: 'cloture' },
       ] },
     })
+    // Les pastilles par statut lisent la synthèse servie et n'existent que dans la
+    // vue Liste (« Par étape », défaut en plein cadre, a ses colonnes) : Liste forcée.
+    localStorage.setItem('taqinor.chantiers.view', 'liste')
+    mocks.getChantiersSynthese.mockResolvedValue(reponseContrat('installations', 'chantiers_synthese'))
     renderPage(<InstallationsPage />)
     await waitFor(() => expect(screen.getByTitle('Filtrer : Clôturé')).toBeTruthy())
     livrer({ data: { results: [{ cle: 'cloture', libelle: 'Livré', ordre: 6 }] } })
     await waitFor(() => expect(screen.getByTitle('Filtrer : Livré')).toBeTruthy())
     expect(screen.queryByTitle('Filtrer : Clôturé')).toBeNull()
+  })
+
+  it('chantiers : la vue « Par étape » suit un statut renommé arrivé APRÈS la liste', async () => {
+    let livrer
+    mocks.getStatutsEffective.mockReturnValue(new Promise((resolve) => { livrer = resolve }))
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [
+        { id: 1, reference: 'CH-APAR54-4', client_nom: 'Client A', statut: 'cloture' },
+      ] },
+    })
+    mocks.getChantiersSynthese.mockResolvedValue(reponseContrat('installations', 'chantiers_synthese'))
+    localStorage.setItem('taqinor.chantiers.view', 'etape')
+    renderPage(<InstallationsPage />)
+    await waitFor(() => expect(screen.getAllByText('Clôturé').length).toBeGreaterThan(0))
+    livrer({ data: { results: [{ cle: 'cloture', libelle: 'Livré', ordre: 6 }] } })
+    await waitFor(() => expect(screen.getAllByText('Livré').length).toBeGreaterThan(0))
   })
 
   it('tickets SAV : « Résolu » renommé « Clos » s\'affiche (liste + filtre)', async () => {

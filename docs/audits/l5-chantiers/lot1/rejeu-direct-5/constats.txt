@@ -1,0 +1,79 @@
+REJEU DIRECT 5 (recette) — sha 2b7cdb218d371e5e77fe1188a9b08e1e2bb6ae28 (integ-l5ch) — base erp_revue — 2026-12-19
+Instrument : front http://127.0.0.1:5173 (vite preview, build VITE_E2E=1 de ce sha, index.html servi = dist), API http://127.0.0.1:8000/api/django/
+Comptes : demo_admin, demo_resp, demo_tech. Bureau 1440x900, téléphone 390x844.
+
+=== A. CONTRE-VÉRIFICATION DES CORRECTIFS DU REJEU 4 ===
+
+[F1] PARTIEL — /chantiers/aujourdhui
+  Cas visé, OK : intervention de pose du jour sans pointage (fixture i4 créée puis supprimée, api/f1_creation.txt) ->
+   « Youssef Technicien / Karim Alaoui — Marrakech · Pose / Pas encore parti », Équipes sorties 0 sur 1
+   (F1_01_aujourdhui_pas_parti.png 1440 ; F1_02_aujourdhui_390.png 390, scrollWidth 390, pas de débordement).
+  Cas réel du rejeu 4, TOUJOURS FAUX : i1 (Omar Tazi, pose 19/12, Youssef, « À préparer », arrivée 05:53 et retour dépôt 05:53
+   notés) -> « Youssef Technicien · Pas de chantier aujourd'hui » (P3_01_aujourdhui.png), alors que « Les 7 prochains jours »
+   liste Omar Tazi · Pose le 19 et que Ma journée de Youssef dit « Prochaine intervention Tazi Omar » (N1_10_ma_journee.png).
+   Attendu : une ligne pour la pose du jour (rentré au dépôt / non terminée), pas « Pas de chantier ». S3. Bloque : non.
+
+[R3] OK — fiche ouverte depuis /planification : 300 ms squelette, 900 ms « Chargement de la fiche… », 1,8 s « pose le samedi
+  19 décembre / Demander l'acompte ». Plus de 26 déc., « À renseigner » ni « Rien dans le fil » transitoires (P3_N9_*.png).
+  Reste mineur : l'en-tête passe de « Tazi Omar » à « Omar Tazi » pendant le chargement (S4).
+
+[R7] PARTIEL — erreurs console du technicien
+  Fiches 1/2/3 x 7 onglets, liste, Ma journée : plus de 403 argent ni 404 approvisionnement (n1.json).
+  Restent : /chantiers/reception?id=2 et ?id=3 en demo_tech -> GET installations/chantiers/{2,3}/argent/ 403
+   + « Failed to load resource … 403 » en console (r7.json, n1.json, R7_reception2_tech.png). S4. Bloque : non.
+  Ignorés comme demandé : 12 x 404 records/attachments/*/download/ (pièces factices d'un rejeu antérieur).
+
+[R2] OK — GET documents/chantiers/{1,2,3}/contrats/ en demo_tech : tous peut_modifier/emettre/signer/rouvrir/envoyer = false,
+  lisible false, prix_ttc null (api/r2_peut.json). PATCH actes 1..15 en demo_tech : 403 x15 « Ce document porte des montants :
+  il n'est pas visible avec votre profil. » (api/tech_probe.json). demo_resp et demo_admin gardent peut_modifier/peut_emettre true.
+
+[C-b] OK — onglet Contrats technicien c1/c2/c3 : « Le contrat est suivi par le bureau. », actes en brouillon + phrase de refus,
+  zéro bouton (N1_c1_04_onglet_6.png). Plus de « Prochaine action : Envoyer et faire signer ».
+
+[F2] OK — /chantiers/materiel : pastille « jour / à dater » sur deux lignes, lisible, non rognée ; « 1 jour de pose » au singulier
+  (P3_02_materiel.png). Connus inchangés R4 (« Complet, prêt à poser » vs fiche « 3 sur 4 ») et R6 (« équipe à choisir »).
+
+[PRIX DH/MAD] OK
+  Technicien écrans : 0 occurrence DH/MAD/Prix/Coût/Marge sur toutes les pages atteintes (n1.json, r7.json txt_reception2).
+  Technicien API fr et ar : actes GET 403 x30, pdf 403 x30, whatsapp POST 403 x30, modele GET 403 x15, modele POST 403 x15,
+   contrats/ 200 avec prix null (api/tech_probe.json, api/tech_probe.log).
+  Contre-épreuve : demo_admin et demo_resp lisent actes 1 et 6 (200, lisible:true), PDF « 110 400,00 DH » / « 80 400,00 DH »,
+   « درهم » en ar (api/contre.log). Onglet Contrats demo_resp/demo_admin : Prix 110 400,00 DH, Réglé, Reste, boutons
+   Émettre/Aperçu/Modifier/Télécharger ; Aperçu ouvre « Contrat d'installation — CTR-202612-0001 (brouillon — mention PROJET) »
+   avec 110 400,00 DH (p2c.json, P2_c_demo_resp_apercu.png regardée). 0 erreur.
+
+=== B. CONSTATS NOUVEAUX OU RECONDUITS ===
+
+[N5-1] DÉJÀ PRÉSENT (rejeu 4, N1_17 identique) — S4 — /chantiers/aujourdhui à 390x844 (technicien) : le champ de recherche
+  « Chantier, équipe, ville ou… » de l'en-tête est coupé à droite de l'écran (N1_17_aujourdhui.png, comparée à
+  rejeu-direct-4/N1_17_aujourdhui.png). Attendu : champ entier ou repli en icône. Bloque : non.
+
+[N5-2] DÉJÀ PRÉSENT (rejeu 4, dialog_apres_escape=1 aussi) — S4 — fiche chantier, « Ce que voit le client » : la touche Échap
+  ne ferme pas l'aperçu (p1.json obs.dialog_apres_escape=1) ; il faut cliquer « Fermer l'aperçu ». Bloque : non.
+
+[N5-3] S4 — ordre du nom client incohérent : « Omar Tazi » (fiche, aperçu client, réception) / « Tazi Omar » (Ma journée,
+  Sur le toit, Fin de journée, en-tête de fiche pendant le chargement) (P1_05, P4_04, P4_09). Bloque : non.
+
+[C-a] Connu, toujours présent — « Tout le détail » technicien c2/c3 : pied « Annuler le chantier » / « Mettre à jour ». S3. Bloque : non.
+
+=== À VÉRIFIER (non prouvé) ===
+  - Kanban : après le glisser refusé de CHT-0001, l'alerte « Carte CHT-202612-0001 non déplacée… » reste en place quand on
+    ouvre le sélecteur de CHT-0003 (p67c.json alertes_select) ; la boîte « Passer CHT-202612-0003 à « Installé » ? » est
+    correcte (P7_04_select_installe.png). Je n'ai pas mesuré si l'alerte périmée est encore visible et gênante.
+  - Oracle 4 : lib.js n'écoute pas l'évènement « dialog » ; l'absence de boîte native est déduite des confirmations
+    applicatives vues (P6_05, P7_04), pas mesurée.
+
+=== ORACLE 10 ===
+  audit_coherence --company taqinor-demo --json --no-persist : 14 violations, ensemble identique au rejeu 4 (données démo :
+  CRM_ACTIF_SANS_PROCHAINE_ETAPE x3, DOC_ACCEPTE_SANS_DATE x3, DEV-0005 QUOTE_BUILD/VALIDITE, SEC_COMPTE_DEMO_ACTIF x6),
+  aucune sur chantiers/interventions/actes (audit_coherence.json).
+
+=== DONNÉES ÉCRITES PAR CE REJEU ===
+  Intervention fixture 4 (chantier 3, pose 19/12, Youssef) créée puis supprimée (POST 201 / DELETE 204).
+  Chantier 1 : note « Note rejeu5 10:38:43 » ; champ Notes = « Notes rejeu5 10:39:08 » ; check-list « Panneaux posés » cochée
+   par demo_tech (2/8 -> 3/8).
+  Chantier 2 : réserve 5 « Réserve rejeu5 10:43:34 — joint de goulotte » ajoutée puis levée.
+  Refusés sans effet : PATCH intervention 1 statut x2 (409), PATCH chantier 1 statut=installe (409), PATCH actes 1..15 (403 x15),
+   POST whatsapp/modele (403). Sélecteur kanban CHT-0003 -> « Installé » : boîte de confirmation non validée (statut relu en_cours).
+  Aucun acte émis ni signé. Plus tracker-usage et ce-navigateur (enregistrement d'appareil du technicien).
+  État final : i1 a_preparer, i2/i3 terminee ; C1 signe, C2 installe, C3 en_cours (etat_apres.txt).

@@ -1,0 +1,65 @@
+// Nouveau fichier car : FicheChantier.test souche les blocs ; ici les vrais blocs
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
+
+/* Fiche v2 avec les clés du détail SERVIES (entete, frise, etape_rang,
+   etape_total, equipe_pose, client_site, resume_materiel) puis sans elles :
+   chaque bloc dit la donnée servie, ou son état « à renseigner » ; jamais un
+   trou, jamais « undefined » / « null ». */
+
+const api = vi.hoisted(() => ({}))
+vi.mock('../../../api/installationsApi', () => ({ default: api }))
+
+import FicheChantier from './FicheChantier'
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const servi = reponseContrat('installations', 'chantier_pret_a_poser').data
+const CLES = ['entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose', 'client_site', 'resume_materiel']
+
+async function rendre(installation) {
+  api.getChantierArgent = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+  api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
+  const { container } = render(<MemoryRouter><FicheChantier installation={installation} /></MemoryRouter>)
+  await screen.findByRole('heading', { name: 'Le fil du chantier' })
+  return container
+}
+
+describe('Fiche v2 — clés du détail servies ou absentes', () => {
+  it('servies : en-tête, frise datée, pose, client du site', async () => {
+    const c = await rendre({ id: 101, reference: 'CHT-202612-0101', statut: 'planifie', ...servi })
+    expect(screen.getByText('Villa Bennani — Casablanca')).toBeInTheDocument()
+    expect(c.textContent).toContain(servi.entete.resume_materiel)
+    expect(c.querySelector('.ch-fiche__haut').textContent).toMatch(/pose le .+, Équipe Hamza/)
+    const client = screen.getByRole('region', { name: 'Le client' })
+    expect(within(client).getByRole('heading', { name: servi.client_site.nom })).toBeInTheDocument()
+    expect(within(client).getByText(`suivi par ${servi.client_site.suivi_par}`)).toBeInTheDocument()
+    const dates = servi.frise.map((e) => e.date).filter(Boolean)
+    expect(dates.length).toBeGreaterThan(0)
+    expect(c.textContent).not.toMatch(/undefined|null|NaN/)
+  })
+
+  it('absentes : « à renseigner », les 7 étapes restent, aucun texte brut', async () => {
+    const minimal = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', ...servi }
+    CLES.forEach((k) => delete minimal[k])
+    const c = await rendre(minimal)
+    // Frise : les étapes restent sans aucune date inventée.
+    ;['Signé', 'Planifié'].forEach((e) => expect(screen.getAllByText(e).length).toBeGreaterThan(0))
+    expect(c.textContent).not.toContain('reçu le 15')
+    expect(c.querySelector('.ch-bandeau').textContent).toContain('Chantier : à renseigner')
+    expect(within(screen.getByRole('region', { name: 'Le client' }))
+      .getByRole('heading', { name: 'Client à renseigner' })).toBeInTheDocument()
+    expect(c.querySelector('.ch-fiche__haut').textContent).not.toContain('pose le')
+    expect(c.textContent).not.toMatch(/undefined|null|NaN/)
+  })
+
+  it('sans en-tête, la ville n’est pas redite quand le nom du client la porte', async () => {
+    const minimal = { id: 101, statut: 'planifie', ...servi, client_nom: 'Villa Bennani — Casablanca', site_ville: 'Casablanca' }
+    CLES.forEach((k) => delete minimal[k])
+    const c = await rendre(minimal)
+    expect(c.querySelector('.ch-bandeau').textContent).toContain('Villa Bennani — Casablanca')
+    expect(screen.queryByText(/Casablanca — Casablanca/)).toBeNull()
+  })
+})

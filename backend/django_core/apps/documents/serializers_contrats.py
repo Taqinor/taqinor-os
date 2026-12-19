@@ -61,6 +61,10 @@ class ResumeActeSerializer(serializers.Serializer):
     peut_signer = serializers.BooleanField()
     peut_rouvrir = serializers.BooleanField()
     peut_envoyer = serializers.BooleanField()
+    #: D-ACAL-165 — le rendu de l'acte (aperçu, PDF, éditeur) est servi à
+    #: l'utilisateur : faux pour un acte à montants lu sans le droit des prix
+    #: de vente (ces routes lui répondent 403).
+    lisible = serializers.BooleanField()
     document_ged_id = serializers.IntegerField(allow_null=True)
 
 
@@ -127,7 +131,9 @@ class DetailActeSerializer(ResumeActeSerializer):
     #: ``brouillon`` (une durée saisie ici lui est portée), ``emis`` ou
     #: ``signe`` (lecture seule à l'écran).
     garanties_du_contrat = serializers.CharField(allow_blank=True)
-    contenu = ContenuActeSerializer()
+    #: ``null`` quand ``lisible`` est faux (réponse d'un geste d'écriture
+    #: permis à qui ne voit pas les prix de vente).
+    contenu = ContenuActeSerializer(allow_null=True)
 
 
 class ModeleActeReponseSerializer(serializers.Serializer):

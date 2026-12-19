@@ -19,8 +19,9 @@ test('VX79 : ?id=<pk> ouvre le chantier ciblé (état dérivé, patron ?lead=)',
   assert.match(HOOK, /const wantedId = searchParams\.get\('id'\)/)
   assert.match(HOOK, /const dansListe = useMemo\(/)
   assert.match(SRC, /useDeepLinkId\(\s*searchParams, setSearchParams, items,/)
-  // Le panneau s'ouvre sur la sélection OU le chantier du lien profond.
-  assert.match(SRC, /const detailItem = selected \?\? deepItem/)
+  // Le panneau suit l'URL (rejeu C3) : ?id= décide ; la sélection n'est reprise que si elle est ce chantier,
+  // sinon le chantier du lien profond ; sans ?id= (retour navigateur), le panneau se ferme.
+  assert.match(SRC, /const detailItem = wantedId\s*\?\s*\(\(selected && String\(selected\.id\) === String\(wantedId\)\) \? selected : deepItem\)\s*:\s*null/)
   assert.match(SRC, /<InstallationDetail installation=\{detailItem\}/)
 })
 

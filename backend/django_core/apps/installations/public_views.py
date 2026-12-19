@@ -69,6 +69,8 @@ _SuiviInterventionPublic = inline_serializer('InterventionSuiviPublic', {
     'distance_km': serializers.FloatField(allow_null=True),
     'eta_minutes': serializers.IntegerField(allow_null=True),
     'site_ville': serializers.CharField(allow_null=True),
+    # ACHT1370 — clé ADDITIVE : contrat ``contract_samples/chantier_suivi_client.json``.
+    'suivi_client': serializers.JSONField(),
 })
 _RapportInterventionPublic = inline_serializer('InterventionRapportPublic', {
     'statut': serializers.CharField(),
@@ -104,13 +106,18 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
             Intervention.objects
             .select_related('installation', 'technicien')
             .filter(lien_client_token=token).first())
-        # ACHT51 — une intervention annulée est servie comme un lien expiré.
-        if interv is None or interv.annulee or interv.lien_client_expire:
+        # ACHT51 — une intervention annulée est servie comme un lien expiré ;
+        # ACHT1370 — un chantier annulé aussi (même réponse neutre).
+        if (interv is None or interv.annulee or interv.lien_client_expire
+                or interv.installation.annule):
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
         from .selectors import intervention_public_payload
-        return Response(intervention_public_payload(interv))
+        from .suivi_client import suivi_client
+        payload = intervention_public_payload(interv)
+        payload['suivi_client'] = suivi_client(interv.installation, request)
+        return Response(payload)
 
 
 #: APUB7 (D-APUB-4) — durée de vie du lien public après la clôture.

@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import installationsApi from '../../../api/installationsApi'
+import documentsApi from '../../../api/documentsApi'
+import { formatDate, formatNumber, toNumber } from '../../../lib/format'
+import BandeauChantier from '../coque/BandeauChantier'
+import Carte from '../coque/Carte'
+import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
+import Confirmation from '../../../pages/installations/contrats/Confirmation'
+import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
+import pointsRecette from './pointsRecette'
+import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
+import usePeutLireVentes from '../usePeutLireVentes'
+
+/* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
+   gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
+   route d'aujourd'hui : recette (lecture), réserves (ajouter / lever), pack de
+   remise (lire / générer), acte « Réception des travaux » du dossier
+   contractuel (émettre / signer, mêmes dialogues que l'onglet Contrats). Aucun
+   montant calculé : le reste à régler est celui servi par `argent`, rien sinon.
+   Le détail complet reste dans la fiche (onglets Jalons, Documents, Contrats). */
+
+// Le résultat de la recette dit les ESSAIS ; les réserves ont leur propre
+// temps, lu de la seule liste des réserves (jamais deux sources).
+const RESULTAT = { en_cours: 'Essais en cours', conforme: 'Essais conformes', reserves: 'Essais conformes', non_conforme: 'Essais non conformes' }
+const ETAT_ACTE = { brouillon: 'À émettre', emis: 'À faire signer', signe: 'Signée', annule: 'Annulée' }
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+const dateFr = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null)
+const lire = (r) => (r.status === 'fulfilled' ? r.value?.data ?? null : null)
+
+const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
+
+// Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
+const RANG_INSTALLE = canonicalRank('installe')
+export default function ReceptionChantier() {
+  const [params] = useSearchParams()
+  const id = Number(params.get('id')) || null
+  const [d, setD] = useState(null)
+  const [texte, setTexte] = useState('')
+  const [occupe, setOccupe] = useState(false)
+  const [refus, setRefus] = useState({})
+  const [aEmettre, setAEmettre] = useState(false)
+  const [aSigner, setASigner] = useState(false)
+  const [suite, setSuite] = useState(null)
+  const [notee, setNotee] = useState(null)
+  const [aLever, setALever] = useState(null)
+  const peutLireVentes = usePeutLireVentes()
+
+  const charger = useCallback(() => Promise.allSettled([
+    installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
+    installationsApi.getPackRemise(id), documentsApi.dossierContrats(id),
+    // Rejeu direct 5 — sans le droit de lire les ventes, l'argent n'est pas demandé (pas de 403 en console).
+    peutLireVentes ? installationsApi.getChantierArgent(id) : Promise.resolve({ data: null }),
+  ]).then(async (r) => {
+    const inst = lire(r[0])
+    const recette = inst ? await (inst.type_installation === 'agricole'
+      ? installationsApi.getRecettePompage(id) : installationsApi.getRecette(id)).then((x) => x.data, () => null) : null
+    const etat = { inst, recette, reserves: Array.isArray(lire(r[1])) ? lire(r[1]) : [], pack: lire(r[2]),
+      dossier: lire(r[3]), argent: lire(r[4]), erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
+    setD(etat)
+    return etat
+  }), [id, peutLireVentes])
+
+  useEffect(() => { if (id) charger() }, [id, charger])
+
+  const geste = async (zone, appel) => {
+    setOccupe(true)
+    setRefus((e) => ({ ...e, [zone]: null }))
+    try { await appel(); await charger() } catch (err) { setRefus((e) => ({ ...e, [zone]: err })) } finally { setOccupe(false) }
+  }
+  const [messages, setMessages] = useState({})
+  useEffect(() => {
+    let vivant = true
+    Promise.all(Object.entries(refus).map(async ([z, e]) => [z, e ? await detailErreur(e) : null]))
+      .then((l) => { if (vivant) setMessages(Object.fromEntries(l)) })
+    return () => { vivant = false }
+  }, [refus])
+  const refusDe = (zone) => (messages[zone] ? <p className="ch-reception__refus" role="alert">{messages[zone]}</p> : null)
+
+  if (!id) return <main className="chantiers-v2 ch-reception"><p role="alert">Aucun chantier indiqué : ouvrez la réception depuis l'onglet Jalons du chantier.</p></main>
+  if (!d) return <main className="chantiers-v2 ch-reception"><p role="status">Chargement de la réception…</p></main>
+  if (!d.inst) return <main className="chantiers-v2 ch-reception"><p role="alert">Ce chantier est introuvable ou vous n'y avez pas accès.</p></main>
+
+  const { inst, reserves, pack, dossier, argent } = d
+  const annule = !!(inst.annule || dossier?.chantier?.annule)
+  const { fiche, points } = pointsRecette(d.recette, { agricole: inst.type_installation === 'agricole' })
+  const resultat = fiche ? (RESULTAT[fiche.resultat] ?? 'Fiche de recette ouverte') : null
+  const juges = points.filter((p) => p.etat !== 'info')
+  const conformes = juges.filter((p) => p.etat === 'oui').length
+  const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
+  const ouvertes = reserves.filter((r) => r.statut === 'ouverte')
+  const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
+  const remises = pieces.filter((p) => p.present).length
+  const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
+  const action = acte && !annule ? actionPrincipale(acte) : null
+  const reste = toNumber(argent?.reste_ttc)
+  // UN geste : « Faire signer » ouvre la signature si l'acte est émis ; sinon il
+  // demande d'abord l'émission (même confirmation que l'onglet Contrats), puis
+  // ouvre la signature sur l'acte RELU. Jamais « Régénérer » : un acte signé est figé.
+  const faireSigner = () => {
+    setSuite(null)
+    if (action === 'signer') setASigner(true)
+    else if (action === 'emettre') setAEmettre(true)
+  }
+  const emettrePuisSigner = async () => {
+    setAEmettre(false)
+    setOccupe(true)
+    setRefus((e) => ({ ...e, acte: null }))
+    try {
+      await documentsApi.emettreActe(acte.id)
+      const frais = (await charger())?.dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte)
+      if (frais && actionPrincipale(frais) === 'signer') setASigner(true)
+      else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
+    } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
+  }
+  // fin-ecrans T2-1 — une fois signée, la réception le DIT (date, signataire
+  // servis par l'acte) à la place de la zone et du bouton doré.
+  const signee = !annule && acte?.statut === 'signe'
+  // Rejeu direct — avant « Installé », la réception n'est pas encore possible :
+  // dit en clair, sans bouton doré actif. Statut inconnu : rien n'est supposé.
+  const rang = canonicalRank(inst.statut)
+  const tropTot = !annule && !signee && rang !== -1 && rang < RANG_INSTALLE
+  const libelleEtape = STATUS_LABELS[inst.statut] ?? STATUS_LABELS[canonicalStatus(inst.statut)] ?? inst.statut
+  const gesteOuvert = (action === 'emettre' || action === 'signer') && !occupe
+  const peutSigner = gesteOuvert && !tropTot
+  // rejeu N7 — pas de « Faire signer quand même » : le serveur n'a aucune garde
+  // « pas avant Installé » sur l'acte de réception (tâche ouverte ACHT1428), donc
+  // pas de refus à « Passer outre » ; le geste aurait ouvert la signature tel quel.
+  const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
+  const explication = tropTot ? null : action === 'emettre'
+    ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
+    : action === 'signer' ? "La signature du client s'ouvre ici ; une fois signé, l'acte est figé." : null
+  const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
+  const etapes = [
+    ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
+    ['reserves', 'Réserves', ouvertes.length ? `${pluriel(ouvertes.length, 'ouverte')}` : 'Aucune réserve ouverte', ouvertes.length === 0],
+    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length} prêts${remises < pieces.length ? ` · ${pieces.length - remises} manque${pieces.length - remises > 1 ? 'nt' : ''}` : ''}` : 'Pack à préparer', pieces.length > 0 && remises === pieces.length],
+    ['signature', 'Signature', annule ? 'Chantier annulé' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
+  ]
+  // Le temps EN COURS : le premier qui n'est pas fait. Lui seul porte l'anneau.
+  const courant = etapes.find(([, , , fait]) => !fait)?.[0] ?? null
+  const marque = (cle) => (courant === cle ? 'oui' : 'non')
+  const versDocuments = () => {
+    const cible = document.getElementById('reception-documents')
+    cible?.scrollIntoView?.({ block: 'start' })
+    cible?.focus()
+  }
+
+  return (
+    <main className="chantiers-v2 ch-reception">
+      <h1 className="ch-reception__cache">Réception avec le client</h1>
+      <div className="ch-reception__bandeau">
+        <BandeauChantier entete={{ ...entete, client: `Réception — ${entete.client || inst.reference || 'chantier'}` }}
+          reference={inst.reference} retard={inst.retard ?? null} annule={annule} retourVers={`/chantiers?id=${id}`} />
+      </div>
+      <div className="ch-reception__gauche">
+        <nav className="ch-reception__etapes" aria-label="Étapes de la réception">
+          <ol>
+            {etapes.map(([cle, titre, etat, fait], i) => (
+              <li key={cle} data-fait={fait ? 'oui' : 'non'} data-courant={marque(cle)} aria-current={courant === cle ? 'step' : undefined}>
+                <a href={`#reception-${cle}`}><span className="ch-reception__barre" aria-hidden="true" />
+                  <span><strong>{`${i + 1} ${titre}`}</strong><small>{fait ? `Fait · ${etat}` : (courant === cle ? `En cours · ${etat}` : etat)}</small></span></a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div id="reception-verifier" data-courant={marque('verifier')}><Carte titre="Ce que nous avons vérifié ensemble" className="ch-reception__verifs"
+          compteur={juges.length ? { fait: conformes, total: juges.length } : null}>
+          {fiche && (resultat || dateEssai) ? (
+            <p className="ch-reception__note">{[resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}</p>
+          ) : null}
+          {points.length ? (
+            <ul className="ch-reception__grille">
+              {points.map((p) => (
+                <li key={p.cle} data-etat={p.etat}>
+                  <span className="ch-reception__puce" aria-hidden="true">{PUCE[p.etat]}</span>
+                  <span><strong>{p.titre}</strong>
+                    <small className="ch-reception__mesure">{[p.mesure, p.attendu].filter(Boolean).map((t) => `${t} · `).join('')}<span className="ch-reception__mot">{p.mot}</span></small></span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="ch-reception__vide" role="status">
+              <p className="ch-reception__note">{fiche
+                ? "La fiche de recette est ouverte, mais aucun résultat d'essai n'y est encore saisi."
+                : "Aucune fiche de recette : aucun essai n'est encore saisi pour ce chantier."}</p>
+              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Saisir les essais (fiche du chantier, onglet Jalons)</a>
+            </div>
+          )}
+        </Carte></div>
+        <div id="reception-reserves" data-courant={marque('reserves')}><Carte titre="Réserves" className="ch-reception__reserves">
+          <p className="ch-reception__note">{reserves.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} sur ${reserves.length} notée${reserves.length > 1 ? 's' : ''}.` : 'Aucune réserve notée.'}</p>
+          <ul className="ch-reception__liste">
+            {reserves.map((r) => (
+              <li key={r.id} className="ch-reception__reserve" data-statut={r.statut}>
+                <span><strong>{r.description}</strong>
+                  {r.responsable ? <small>Responsable : {r.responsable}</small> : null}
+                  <small className="ch-reception__statut">{r.statut === 'ouverte' ? `Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}` : 'Levée'}</small></span>
+                {r.statut === 'ouverte' && (
+                  <button type="button" className="ch-reception__bouton" disabled={occupe}
+                    onClick={() => setALever(r)}>Lever</button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {notee ? <p className="ch-reception__note ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessus.`}</p> : null}
+          {/* Photo et Dicter (maquette) : omis. La route des réserves du CHANTIER
+              n'accepte ni ne sert de photo ni de mémo vocal (seules les réserves
+              d'intervention les portent) : un bouton ici ne garderait rien. */}
+          <form className="ch-reception__ajout" noValidate onSubmit={(e) => {
+            e.preventDefault()
+            const description = texte.trim()
+            if (description) {
+              setNotee(null)
+              geste('reserves', async () => {
+                await installationsApi.ajouterReserveChantier(id, { description, origine: 'recette', bloquante: false, date_echeance: null, responsable: '' })
+                setTexte('')
+                setNotee(description)
+              })
+            }
+          }}>
+            <label htmlFor="reception-reserve" className="ch-reception__cache">Ajouter une réserve</label>
+            <input id="reception-reserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve : ce qui reste à faire" />
+            <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
+          </form>
+          {refusDe('reserves')}
+          <div className="ch-reception__pied">
+            <span>Rien d'autre à noter ? Passez aux documents remis, à droite.</span>
+            <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
+          </div>
+        </Carte></div>
+      </div>
+      <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
+        {/* Une seule carte, comme la maquette : les pièces du pack, puis la signature.
+            Les pièces sont celles du serveur (présentes ou non) : aucune route ne
+            garde une coche « remis », donc la liste se LIT, elle ne se coche pas. */}
+        <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre" tabIndex={-1}>
+          <div className="ch-reception__tete">
+            <h2 id="reception-documents-titre" className="ch-reception__titre">Remis au client aujourd'hui</h2>
+            {pieces.length ? <span className="ch-reception__compte">{`${remises} sur ${pieces.length} prêt${remises > 1 ? 's' : ''}`}</span> : null}
+          </div>
+          {pieces.length ? (
+            <ul className="ch-reception__pieces">
+              {pieces.map((p) => (
+                <li key={p.type} className="ch-reception__piece" data-present={p.present ? 'oui' : 'non'}>
+                  <span className="ch-reception__puce" aria-hidden="true">{p.present ? '✓' : '!'}</span>
+                  <span><strong>{p.libelle}</strong>
+                    {(p.present ? p.reference : p.detail) ? <small>{p.present ? p.reference : p.detail}</small> : null}</span>
+                  <span className="ch-reception__mot">{p.present ? 'Prêt' : (p.obligatoire ? 'Manquant' : 'Manquant · facultatif')}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
+          <p className="ch-reception__note">{pieces.length
+            ? "Cette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici."
+            : "Générez le pack : il rassemble les pièces réelles du dossier."}</p>
+          {pack && !pack.persiste && (
+            <button type="button" className="ch-reception__bouton" disabled={occupe}
+              onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
+          )}
+          {refusDe('pack')}
+        </section>
+        <hr className="ch-reception__separateur" />
+        <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
+          <h2 id="reception-signature-titre" className="ch-reception__titre">Signature de la réception</h2>
+          {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
+          {tropTot ? (
+            <p className="ch-reception__refus" role="status">
+              {`La réception n'est pas encore possible : le chantier est à l'étape « ${libelleEtape} ». Elle se fait avec le client une fois la pose terminée (étape « ${STATUS_LABELS.installe} »).`}
+            </p>
+          ) : null}
+          {!annule && !acte ? <p className="ch-reception__note" role="status">{d.erreurDossier ?? "L'acte de réception n'est pas encore préparé : ouvrez l'onglet Contrats du chantier."}</p> : null}
+          {acte && !annule && !action && !signee ? <p className="ch-reception__note" role="status">{acte.titre} · {libelleStatut(acte)}</p> : null}
+          {signee ? (
+            <div className="ch-reception__signee" role="status">
+              <span className="ch-reception__puce" aria-hidden="true">✓</span>
+              <span><strong>Réception signée</strong>
+                {signeeLe || acte.signataire_nom
+                  ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
+                  : null}
+                <small>Le procès-verbal signé est rangé dans l'onglet Contrats du chantier.</small></span>
+            </div>
+          ) : (
+            <>
+              <button type="button" className="ch-reception__zone" disabled={!peutSigner} onClick={faireSigner}>
+                <strong>{dossier?.client || 'Le client'}</strong><small>le client</small><span>Signer ici</span>
+              </button>
+              <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
+            </>
+          )}
+          {explication ? <p className="ch-reception__note">{explication}</p> : null}
+          {suite ? <p className="ch-reception__note" role="status">{suite}</p> : null}
+          {refusDe('acte')}
+          {reste !== null && (
+            <p className="ch-reception__note" data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
+              {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</p>
+          )}
+          <a className="ch-reception__lien" href={`/chantiers?id=${id}`}>Tout le détail du chantier</a>
+        </section>
+      </aside>
+      {/* fin-ecrans T2-2 — lue devant le client : une phrase simple, le même
+          appel (émettre puis signer) ; deux fenêtres, donc « 1 sur 2 ». */}
+      <Confirmation open={aEmettre} titre="Faire signer la réception · 1 sur 2"
+        description="Nous préparons le procès-verbal de réception ; juste après, le client le signe sur cet écran."
+        enfants={acte?.avertissements?.length > 0 ? <ul>{acte.avertissements.map((a) => <li key={a}>{a}</li>)}</ul> : null}
+        libelleConfirmer="Continuer" destructif={false} onRester={() => setAEmettre(false)}
+        onConfirmer={emettrePuisSigner} />
+      {/* fin-ecrans T2-4 — lever une réserve se confirme (ou s'annule) ; le
+          message d'ajout ne reste pas sous une réserve levée. */}
+      <Confirmation open={!!aLever} titre="Lever cette réserve ?"
+        description={aLever ? `« ${aLever.description} » passera à « Levée » : faites-le une fois le point réglé avec le client.` : ''}
+        libelleConfirmer="Lever la réserve" destructif={false} onRester={() => setALever(null)}
+        onConfirmer={() => {
+          const r = aLever
+          setALever(null)
+          setNotee(null)
+          if (r) geste('reserves', () => installationsApi.leverReserveChantier(id, r.id))
+        }} />
+      {aSigner && acte && (
+        <SignatureActeDialog open acte={acte} onOpenChange={(o) => { if (!o) setASigner(false) }}
+          onSigned={() => { setASigner(false); charger() }} />
+      )}
+    </main>
+  )
+}

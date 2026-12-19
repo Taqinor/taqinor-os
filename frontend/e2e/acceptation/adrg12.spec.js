@@ -373,6 +373,8 @@ sortie(dict(chantier=i.pk, ref=i.reference))`)
     expect(lignes.length, 'Technicien : types gérés servis').toBeGreaterThan(0)
     const fiche = t.p.getByRole('dialog')
     await expect(fiche.getByText(`Chantier — ${ids.ref}`).first(), 'Technicien : fiche ouverte').toBeVisible(V)
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await fiche.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await fiche.getByRole('tab', { name: /Interventions/ }).first().click()
     const champ = fiche.locator('#iv-type')
     await champ.scrollIntoViewIfNeeded()

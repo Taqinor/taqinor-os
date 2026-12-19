@@ -126,11 +126,17 @@ etape('PF4.4-ADRG139', ['ADRG139'], async ({ page, suivi, testInfo }) => {
   expect(cr.codes.includes('installation_voir'), `Given : Commercial responsable sans installation_voir ${J(cr.codes.filter((x) => x.startsWith('installation')))}`).toBe(false)
   const s = await ecranDe(page, suivi, testInfo, cr)
   for (const passe of ['', 'relu après rechargement : ']) {
-    // Menu de l'app Chantiers (barre latérale de l'app, ouverte sur son écran d'accueil /chantiers).
+    // Menu de l'app Chantiers : /chantiers s'ouvre en plein cadre (L5 coque-cadre) — le rail du module
+    // remplace la barre latérale ; ses vues + « Plus » (déplié) portent toutes les entrées du menu.
     if (passe) await s.p.reload(); else await s.p.goto('/chantiers')
-    const nav = s.p.getByRole('navigation', { name: /^Navigation / })
+    const nav = s.p.getByRole('navigation', { name: 'Vues du module' })
     await expect(nav.getByRole('link', { name: 'Chantiers', exact: true }), `${passe}Commercial responsable : menu de l'app Chantiers rendu`).toBeVisible(V)
     await calme(s.p)
+    const plus = nav.getByRole('button', { name: 'Plus', exact: true })
+    if (await plus.count()) {
+      await plus.click()
+      await expect(nav.getByRole('list', { name: 'Autres écrans du module' }), `${passe}Commercial responsable : « Plus » déplié`).toBeVisible(V)
+    }
     await expect(nav.getByRole('link', { name: 'Interventions', exact: true }), `${passe}Commercial responsable : aucune entrée « Interventions »`).toHaveCount(0)
     await expect(s.p.locator('a[href="/interventions"]'), `${passe}Commercial responsable : aucun lien /interventions`).toHaveCount(0)
   }

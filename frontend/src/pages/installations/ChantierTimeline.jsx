@@ -44,7 +44,12 @@ export default function ChantierTimeline({ installation }) {
   return (
     <div className="flex flex-wrap gap-4">
       {MILESTONES.map((m) => {
-        const date = formatDate(installation?.[m.key])
+        // rejeu C1 — « Pose prévue » = la date de pose servie (intervention de
+        // pose planifiée, date_de_pose.py), sinon la date saisie sur le chantier.
+        const brute = m.key === 'date_pose_prevue'
+          ? (installation?.equipe_pose?.date_debut || installation?.date_pose_prevue)
+          : installation?.[m.key]
+        const date = formatDate(brute)
         return (
           <Milestone key={m.key} label={m.label} tone={m.tone}
                      date={date} done={date !== '—'} />

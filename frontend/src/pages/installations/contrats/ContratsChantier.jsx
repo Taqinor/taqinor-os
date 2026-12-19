@@ -25,6 +25,9 @@ const DESCRIPTION_WA_A_SIGNER = 'Rien n’est encore envoyé : vérifiez le text
 const DESCRIPTION_WA_REMIS = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
   + 'Le lien ouvre l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert.'
 
+const REFUS_PROFIL = 'Dossier contractuel non accessible avec votre profil : '
+  + 'demandez-le à votre responsable.'
+
 function nomFichier(acte, langue = 'fr') {
   const variante = acte.variante ? `-${acte.variante}` : ''
   const suffixe = langue === 'ar' ? '-ar' : ''
@@ -39,7 +42,7 @@ export default function ContratsChantier({
   // gèle ; le serveur refuse, le dialogue commun (api/axios.js) lui demande.
   const estDirecteur = useEstDirecteur()
   const [dossier, setDossier] = useState(null)
-  const [etat, setEtat] = useState('chargement') // chargement | pret | erreur
+  const [etat, setEtat] = useState('chargement') // chargement | pret | erreur | refuse
   const [erreurChargement, setErreurChargement] = useState('')
   const [cle, setCle] = useState(0)
   const [occupe, setOccupe] = useState(null) // id de l'acte en cours d'action
@@ -63,6 +66,15 @@ export default function ContratsChantier({
         setEtat('pret')
       })
       .catch(async (err) => {
+        // C7 — un 403/404 est un refus du PROFIL, pas une panne : le dire en
+        // mots, sans « Réessayer » (réessayer donnerait le même refus).
+        const status = err?.response?.status
+        if (status === 403 || status === 404) {
+          if (annule) return
+          setErreurChargement(REFUS_PROFIL)
+          setEtat('refuse')
+          return
+        }
         const detail = await detailErreur(err)
         if (annule) return
         setErreurChargement(detail)
@@ -202,6 +214,14 @@ export default function ContratsChantier({
     )
   }
 
+  if (etat === 'refuse') {
+    return (
+      <div className="contrats-chantier">
+        <p className="contrats-chantier__refus" role="status">{erreurChargement}</p>
+      </div>
+    )
+  }
+
   if (etat === 'erreur') {
     return (
       <div className="contrats-chantier">
@@ -221,7 +241,15 @@ export default function ContratsChantier({
   const acteProchain = prochaine
     ? dossier.actes.find((a) => a.id === prochaine.acte_id)
     : null
-  const gestePrincipal = acteProchain ? actionPrincipale(acteProchain) : null
+  // D-ACAL-165 : un acte à montants non lisible (`lisible: false`) n'offre ni
+  // geste principal ni choix de langue des documents (aucun aperçu possible).
+  const gestePrincipal = acteProchain && acteProchain.lisible !== false
+    ? actionPrincipale(acteProchain) : null
+  const unActeLisible = dossier.actes.some((a) => a.lisible !== false)
+  // Rejeu N1 : sans le droit des prix de vente (technicien), le serveur sert
+  // les montants à null alors qu'un devis existe — aucun chiffre affiché,
+  // pas même « à préciser ».
+  const montantsServis = sansDevis || dossier.prix_ttc != null
 
   return (
     <div className="contrats-chantier">
@@ -238,6 +266,7 @@ export default function ContratsChantier({
       )}
 
       <section className="contrats-chantier__resume" aria-label="Situation du prix">
+        {montantsServis && (
         <dl className="contrats-chantier__chiffres">
           <div>
             <dt>Prix</dt>
@@ -252,7 +281,9 @@ export default function ContratsChantier({
             <dd>{formaterDh(dossier.reste_ttc)}</dd>
           </div>
         </dl>
+        )}
         <p className="contrats-chantier__client">{dossier.client}</p>
+        {unActeLisible && (
         <div className="contrats-chantier__langue" role="group" aria-label="Langue des documents">
           <span>Documents :</span>
           {[['fr', 'Français'], ['ar', 'العربية']].map(([code, libelle]) => (
@@ -269,7 +300,11 @@ export default function ContratsChantier({
             </Button>
           ))}
         </div>
-        {prochaine && !annule && (
+        )}
+        {prochaine && !annule && acteProchain && acteProchain.lisible === false && (
+          <p className="contrats-chantier__prochaine">Le contrat est suivi par le bureau.</p>
+        )}
+        {prochaine && !annule && !(acteProchain && acteProchain.lisible === false) && (
           <div className="contrats-chantier__prochaine">
             <p>
               <strong>Prochaine action :</strong> {prochaine.libelle}

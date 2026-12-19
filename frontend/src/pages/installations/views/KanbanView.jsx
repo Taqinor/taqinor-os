@@ -5,8 +5,8 @@
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
 import { useMemo, useState } from 'react'
-import { MapPin, Zap, CalendarDays } from 'lucide-react'
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useSensor, useSensors } from '@dnd-kit/core'
+import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft, Columns3, List, SquareKanban } from 'lucide-react'
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
   INSTALLATION_STATUSES,
   STATUS_LABELS,
@@ -15,7 +15,7 @@ import {
   canonicalStatus,
   canMoveStatus,
   adjacentStatuses,
-  isPoseEnRetard,
+  refusDuGlisser,
 } from '../../../features/installations/statuses'
 import {
   buildKanbanAnnouncements,
@@ -31,7 +31,7 @@ import {
   SelectContent,
   SelectItem,
 } from '../../../ui'
-import { formatDate } from '../../../lib/format'
+import { formatDate, formatNumber } from '../../../lib/format'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { ColonneStatut, SelectReaffectation } from '../../../ui/kanbanAffectation'
 
@@ -91,7 +91,18 @@ function ChantierReassign({ inst, users, onReassign }) {
   )
 }
 
+// ACHT1301 — `retard` = {en_retard, jours} calculé par le SERVEUR (règle unique) :
+// le mot et le nombre de jours servis, jamais la couleur seule.
+const libelleRetard = (retard) => {
+  if (retard?.en_retard !== true) return null
+  const j = retard.jours
+  return Number.isInteger(j) && j > 0 ? `En retard de ${j} jour${j > 1 ? 's' : ''}` : 'En retard'
+}
+
 function ChantierCard({ inst, isNew }) {
+  // rejeu C1 — la date de pose servie par la liste (date_de_pose.py) ; repli
+  // sur la date saisie pour un appelant qui ne la sert pas.
+  const datePose = inst.date_pose !== undefined ? inst.date_pose : inst.date_pose_prevue
   return (
     <div className="kb-card kc-card" style={{ '--kb-accent': STATUS_COLORS[canonicalStatus(inst.statut)] }}>
       <div className="kc-card-top">
@@ -108,11 +119,12 @@ function ChantierCard({ inst, isNew }) {
         {inst.puissance_installee_kwc && (
           <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{inst.puissance_installee_kwc} kWc</span>
         )}
-        {formatDate(inst.date_pose_prevue) !== '—' && (
-          <span className="kc-chip"><CalendarDays className="kc-chip-icon" aria-hidden="true" />{formatDate(inst.date_pose_prevue)}</span>
+        {formatDate(datePose) !== '—' && (
+          <span className="kc-chip"><CalendarDays className="kc-chip-icon" aria-hidden="true" />{formatDate(datePose)}</span>
         )}
-        {isPoseEnRetard(inst) && (
-          <StatusPill tone="danger" label="Pose en retard" dot={false} />
+        {/* ACHT1301 — retard SERVI (`retard`, règle unique serveur), jamais recalculé ici. */}
+        {libelleRetard(inst.retard) && (
+          <StatusPill tone="danger" label={libelleRetard(inst.retard)} dot={false} />
         )}
       </div>
       {Number.isInteger(inst.checklist_completion) && (
@@ -156,7 +168,9 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
   )
 }
 
-export default function KanbanView({ items, onOpen, onChangeStatus, users, onReassign, nouveauxIds }) {
+// ACHT1301 — câblage du glisser partagé par le kanban et la vue par étape :
+// capteurs, annonces FR, refus « un pas à la fois » dit en clair.
+function useGlisser(items, onChangeStatus) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -164,25 +178,9 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
     useSensor(KeyboardSensor),
   )
   const [active, setActive] = useState(null)
-  // VX135 — préférence reduced-motion lue en JS : tilt + dropAnimation
-  // échappent tous deux au garde global CSS (transforms/animations posés
-  // impérativement par dnd-kit).
-  const prefersReducedMotion = usePrefersReducedMotion()
   // VX192 — remplace window.alert (bloquant, inaccessible) par un bandeau
   // role="status" annoncé (patron du kanban leads « On ne recule pas… »).
   const [refusMsg, setRefusMsg] = useState('')
-
-  const columns = useMemo(() => {
-    const byCol = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
-    for (const it of items ?? []) {
-      const col = canonicalStatus(it.statut)
-      if (byCol[col]) byCol[col].push(it)
-      else (byCol[INSTALLATION_STATUSES[0]]).push(it)
-    }
-    return INSTALLATION_STATUSES.map((s) => ({
-      key: s, label: statusLabel(s), color: STATUS_COLORS[s], items: byCol[s],
-    }))
-  }, [items])
 
   // VX192 — annonces FR partagées : traduit un id de chantier (référence) ou de
   // colonne (libellé de statut) pour le lecteur d'écran.
@@ -193,7 +191,9 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
       const it = byId.get(id)
       return it?.reference ?? String(id)
     }
-    return buildKanbanAnnouncements(labelFor)
+    return buildKanbanAnnouncements(labelFor, {
+      refus: (a, over) => refusDuGlisser(a.data?.current?.inst, over.id),
+    })
   }, [items])
 
   const handleDragEnd = ({ active: a, over }) => {
@@ -209,26 +209,58 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
       window.setTimeout(() => setRefusMsg(''), 4000)
       return
     }
-    onChangeStatus?.(inst, over.id)
+    // Fin de lot L5 — refus du SERVEUR (ex. acompte non encaissé) : la page
+    // renvoie la phrase en clair ; la carte n'a pas bougé dans le magasin, elle
+    // revient d'elle-même dans sa colonne. Le message reste jusqu'au glisser suivant.
+    Promise.resolve(onChangeStatus?.(inst, over.id, { auGlisser: true })).then((refus) => {
+      if (typeof refus === 'string' && refus) setRefusMsg(refus)
+    })
   }
 
+  const dndProps = {
+    sensors,
+    accessibility: { announcements, screenReaderInstructions: kanbanScreenReaderInstructions },
+    onDragStart: ({ active: a }) => { setRefusMsg(''); setActive(a.data.current?.inst ?? null) },
+    onDragEnd: handleDragEnd,
+    onDragCancel: () => setActive(null),
+  }
+  return { dndProps, active, refusMsg }
+}
+
+function BandeauRefus({ msg }) {
+  if (!msg) return null
   return (
-    <DndContext sensors={sensors}
-                accessibility={{
-                  announcements,
-                  screenReaderInstructions: kanbanScreenReaderInstructions,
-                }}
-                onDragStart={({ active: a }) => setActive(a.data.current?.inst ?? null)}
-                onDragEnd={handleDragEnd}
-                onDragCancel={() => setActive(null)}>
-      {refusMsg && (
-        <div
-          className="kb-recul-msg mb-2 rounded-lg border border-destructive/30 bg-destructive/12 px-3 py-1.5 text-[13px] font-semibold text-destructive"
-          role="status"
-        >
-          {refusMsg}
-        </div>
-      )}
+    <div
+      className="kb-recul-msg mb-2 rounded-lg border border-destructive/30 bg-destructive/12 px-3 py-1.5 text-[13px] font-semibold text-destructive"
+      role="status"
+    >
+      {msg}
+    </div>
+  )
+}
+
+export default function KanbanView({ items, onOpen, onChangeStatus, users, onReassign, nouveauxIds }) {
+  // VX135 — préférence reduced-motion lue en JS : tilt + dropAnimation
+  // échappent tous deux au garde global CSS (transforms/animations posés
+  // impérativement par dnd-kit).
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+
+  const columns = useMemo(() => {
+    const byCol = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
+    for (const it of items ?? []) {
+      const col = canonicalStatus(it.statut)
+      if (byCol[col]) byCol[col].push(it)
+      else (byCol[INSTALLATION_STATUSES[0]]).push(it)
+    }
+    return INSTALLATION_STATUSES.map((s) => ({
+      key: s, label: statusLabel(s), color: STATUS_COLORS[s], items: byCol[s],
+    }))
+  }, [items])
+
+  return (
+    <DndContext {...dndProps}>
+      <BandeauRefus msg={refusMsg} />
       <div className="kb-board">
         {columns.map((col) => (
           <ColonneStatut key={col.key} col={col} vide="Aucun chantier">
@@ -249,5 +281,189 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
         ) : null}
       </DragOverlay>
     </DndContext>
+  )
+}
+
+// ── ACHT1301 — vue « Tous les chantiers » par étape (maquette Chantiers) ──────
+// Compteurs (titre, filtres, colonnes, « DH à encaisser ») = `chantiers/synthese/`
+// calculée par le serveur sur TOUS les chantiers : rien n'est recompté ici.
+// Cartes = clés servies de `GET chantiers/` ; absente ⇒ « à renseigner » ou omise.
+const NIVEAUX = { a_regler: 'à régler', a_surveiller: 'à surveiller', tout_va_bien: 'tout va bien' }
+const SOUS_TITRES = { signe: 'Acompte, puis commande', materiel_commande: 'En attente de livraison', en_cours: 'Sur le toit' }
+const FILTRES = [
+  { cle: 'tous', libelle: 'Tous', garde: () => true },
+  { cle: 'en_retard', libelle: 'En retard', forme: 'a_regler', garde: (it) => it.retard?.en_retard === true },
+  { cle: 'materiel_manquant', libelle: 'Matériel manquant', forme: 'a_regler', garde: (it) => (it.materiel_resume?.manques ?? 0) > 0 },
+  { cle: 'prets_a_poser', libelle: 'Prêts à poser', forme: 'tout_va_bien', garde: (it, prets) => prets.has(it.id) },
+]
+const VUES = [
+  { value: 'etape', label: 'Par étape', Icone: Columns3 }, { value: 'liste', label: 'Liste', Icone: List },
+  { value: 'kanban', label: 'Kanban', Icone: SquareKanban }, { value: 'calendrier', label: 'Calendrier', Icone: CalendarDays },
+]
+const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
+const jourCourt = (iso) => {
+  const [y, m, d] = String(iso).split('-').map(Number)
+  return y && m && d ? new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) : null
+}
+
+function Forme({ niveau, taille = 12 }) {
+  if (!NIVEAUX[niveau]) return null
+  return (
+    <svg className={`cte-forme cte-forme--${niveau}`} width={taille} height={taille} viewBox="0 0 12 12" aria-hidden="true">
+      {niveau === 'a_regler' ? <path d="M6 1l5 9.5H1z" /> : <circle cx="6" cy="6" r={niveau === 'a_surveiller' ? 4.6 : 5} />}
+    </svg>
+  )
+}
+
+function MaterielCarte({ inst }) {
+  const m = inst.materiel_resume
+  const livraison = inst.livraison_prevue ? jourCourt(inst.livraison_prevue) : null
+  if (m?.manques > 0) return <span>Manque <strong className="cte-refus">{m.manques}</strong></span>
+  if (livraison && !['complet', 'pose'].includes(m?.etat)) return <span>Livraison <strong>{livraison}</strong></span>
+  if (!m?.libelle) return <span>Matériel à renseigner</span>
+  return <span>Matériel <strong className={['complet', 'pose'].includes(m.etat) ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
+}
+
+function CarteEtape({ inst }) {
+  const etat = inst.etat_carte
+  const retard = libelleRetard(inst.retard)
+  const niveau = retard ? 'a_regler' : etat?.niveau
+  const phrase = retard && !etat?.libelle?.includes(retard) ? [retard, etat?.libelle].filter(Boolean).join(' · ') : etat?.libelle
+  const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
+  const type = [inst.type_libelle ?? inst.type_installation_display, kwc != null && kwc !== '' && `${nombreFr(kwc)} kWc`].filter(Boolean).join(' · ')
+  return (
+    <span className="cte-carte">
+      <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
+      <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
+      {type && <span className="cte-type">{type}</span>}
+      <span className="sr-only">{inst.reference}</span>
+      {phrase && (
+        <span className={`cte-etat cte-etat--${niveau || 'neutre'}`}>
+          <Forme niveau={niveau} />
+          {NIVEAUX[niveau] && <span className="sr-only">{NIVEAUX[niveau]} : </span>}{phrase}
+        </span>
+      )}
+      <span className="cte-pied">
+        <MaterielCarte inst={inst} />
+        {inst.equipe_initiale
+          ? <span className="cte-equipe" role="img" aria-label={inst.equipe_nom || `Équipe ${inst.equipe_initiale}`}>{inst.equipe_initiale}</span>
+          : <span className="cte-equipe cte-equipe--vide" role="img" aria-label="Équipe à choisir" />}
+      </span>
+    </span>
+  )
+}
+
+function CarteGlissable({ inst, onOpen }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: inst.id, data: { inst } })
+  return (
+    <button ref={setNodeRef} type="button" className={isDragging ? 'cte-ouvrir cte-ouvrir--source' : 'cte-ouvrir'}
+      onClick={() => onOpen?.(inst)} {...listeners} {...attributes}>
+      <CarteEtape inst={inst} />
+    </button>
+  )
+}
+
+function ColonneEtape({ cle, ligne, replie, onBasculer, vide, children }) {
+  const { setNodeRef, isOver } = useDroppable({ id: cle })
+  const libelle = statusLabel(cle)
+  const n = Number.isInteger(ligne?.nombre) ? ligne.nombre : null
+  const ttc = ligne?.a_encaisser_ttc
+  const sous = ttc != null && Number.isFinite(Number(ttc))
+    ? <><strong>{nombreFr(ttc)}</strong> DH à encaisser</> : SOUS_TITRES[cle]
+  const Chevron = replie ? ChevronRight : ChevronLeft
+  return (
+    <section ref={setNodeRef} className={`cte-col${replie ? ' cte-col--repliee' : ''}${isOver ? ' cte-col--survol' : ''}`}
+      aria-label={`${libelle}${n == null ? '' : `, ${n} chantier${n > 1 ? 's' : ''}`}${replie ? ', colonne repliée' : ''}`}>
+      <div className="cte-col-tete">
+        <div className="cte-col-titre"><h2>{libelle}</h2>{n != null && <span className="cte-compte">{n}</span>}</div>
+        {!replie && sous && <span className="cte-col-sous">{sous}</span>}
+      </div>
+      {onBasculer && (
+        <button type="button" className="cte-deplier" aria-expanded={!replie} onClick={onBasculer}
+          aria-label={`${replie ? 'Déplier' : 'Replier'} la colonne ${libelle}`}><Chevron aria-hidden="true" /></button>
+      )}
+      {!replie && <div className="cte-col-corps">{children}{vide}</div>}
+    </section>
+  )
+}
+
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onVue, onListeStatut }) {
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+  const [filtre, setFiltre] = useState('tous')
+  const [clotureOuverte, setClotureOuverte] = useState(false)
+  const colonnes = useMemo(() => {
+    const prets = new Set((synthese?.prets_a_poser?.chantiers ?? []).map((c) => c.installation_id))
+    const garde = FILTRES.find((f) => f.cle === filtre)?.garde ?? (() => true)
+    const par = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
+    for (const it of items ?? []) {
+      if (garde(it, prets)) (par[canonicalStatus(it.statut)] ?? par[INSTALLATION_STATUSES[0]]).push(it)
+    }
+    return par
+  }, [items, synthese, filtre])
+  const enCours = synthese?.en_cours
+  return (
+    <div className="cte-ecran">
+      <div className="cte-rangee">
+        <h1 className="cte-titre">
+          {Number.isInteger(enCours) ? `${enCours} chantier${enCours > 1 ? 's' : ''} en cours` : 'Tous les chantiers'}
+        </h1>
+        <div role="group" aria-label="Filtrer les chantiers" className="cte-filtres">
+          {FILTRES.map(({ cle, libelle, forme }) => (
+            <button key={cle} type="button" className="cte-pilule" aria-pressed={filtre === cle} onClick={() => setFiltre(cle)}>
+              <Forme niveau={forme} taille={11} />{libelle}
+              {Number.isInteger(synthese?.filtres?.[cle]) && (
+                <span className={`cte-pilule-n cte-pilule-n--${forme ?? 'tous'}`}>{synthese.filtres[cle]}</span>
+              )}
+            </button>
+          ))}
+          {onMine && <button type="button" className="cte-pilule" aria-pressed={!!mine} onClick={onMine}>Mes chantiers</button>}
+        </div>
+        {onVue && (
+          <div role="group" aria-label="Choisir la vue" className="cte-vues">
+            {VUES.map((vue) => {
+              const { value, label, Icone } = vue
+              return (
+                <button key={value} type="button" aria-pressed={value === 'etape'} onClick={() => onVue(value)}>
+                  <Icone aria-hidden="true" />{label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+      <BandeauRefus msg={refusMsg} />
+      <DndContext {...dndProps}>
+        <div className="cte-board">
+          {INSTALLATION_STATUSES.map((cle) => (
+            <ColonneEtape key={cle} cle={cle} ligne={synthese?.par_etape?.find((l) => l.cle === cle)}
+              replie={cle === 'cloture' && !clotureOuverte}
+              onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
+              vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
+                // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.
+                <p className="cte-vide">
+                  Aucun chantier clôturé chargé dans ce tableau.
+                  {onListeStatut && (
+                    <button type="button" className="cte-lien" onClick={() => onListeStatut('cloture')}>
+                      Ouvrir la liste des chantiers clôturés
+                    </button>
+                  )}
+                </p>
+              ) : null}>
+              {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
+            </ColonneEtape>
+          ))}
+        </div>
+        <DragOverlay dropAnimation={prefersReducedMotion ? DROP_ANIMATION_REDUCED : DROP_ANIMATION}>
+          {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} /></div> : null}
+        </DragOverlay>
+      </DndContext>
+      <div className="cte-legende">
+        <span className="cte-legende-texte">
+          Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
+        </span>
+        {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
+      </div>
+    </div>
   )
 }

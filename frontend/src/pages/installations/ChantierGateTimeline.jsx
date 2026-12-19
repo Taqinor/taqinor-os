@@ -998,6 +998,11 @@ export default function ChantierGateTimeline({ installationId, installation, onA
           </Button>
         )}
       </div>
+      {/* ACHT1380 — mêmes gestes, rangés sur un écran tablette face au client. */}
+      <a href={`/chantiers/reception?id=${installationId}`} data-testid="ch6-reception"
+        className="inline-flex min-h-11 items-center text-sm font-semibold underline">
+        Ouvrir la réception avec le client
+      </a>
     </>
   )
 

@@ -1,0 +1,299 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/materiel/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Écran Matériel de tous les chantiers (Materiel.dc.html : « Poses des 7 prochains jours » 5 jours dont 3 prêts et 2 avec un manque, cartes Complets 2 / En attente de livraison 1 / Manques à commander 3 articles, « Par chantier, dans l'ordre des poses » 12 / 14 articles, « Déjà sur le chantier » 96 / 216 posés · 44 %, « À commander maintenant » regroupé, « À charger demain matin »). Route pas encore servie : tâche serveur à venir (moitié neuve du lot 1, voir docs/audits/l5-chantiers/lot1/MOITIES-SERVEUR.md). Contrat écrit AVANT le code (PACT10) ; le front importe cet exemple, le test serveur affirmera la forme. Valeurs fictives (faits de maquettes/CORRECTIONS-1.md §2), aucune donnée réelle. Tâche : `GET chantiers/materiel/` construite par `selectors.py::materiel_tous_chantiers` qui boucle sur `approvisionnement_chantier` (lecture seule ; une requête stock par chantier, non mesuré : borner aux 7 jours et à signé→planifié). `poses_7_jours.par_jour[].etat` ∈ pret, manque. `chantiers[]` (4 à venir) dans l'ordre de `date_pose` ; `date_pose`, `equipe`, `livraison_prevue` = `null` sans donnée (« équipe à choisir », « date à fixer » côté écran) ; `articles_ok`/`articles_total` = lignes de nomenclature complètes sur total, jamais 0 / 0 : un chantier SANS nomenclature reste dans la liste avec `etat` = `sans_nomenclature`, `articles_ok`/`articles_total` = `null`, `ligne_etat` = « Nomenclature vide : à renseigner », `geste` = `null`, jamais compté complet ni prêt (son jour de pose est `manque`) ; `manque` = lignes nommées {designation, quantite, unite} ; `etat` ∈ complet, a_commander, en_route, sans_nomenclature ; `note` = toujours `null` (aucune source lue pour la précision libre « électricité mar. 22 »). Liste fermée des `geste` (clé d'action, jamais un libellé) : envoyer_rappel_whatsapp, commander_manques, fixer_date_pose, replanifier_prevenir, fixer_reception, donner_nouvelles, facturer_etape, demander_acompte, voir_demande, preparer_commande, imprimer_chargement, ouvrir_planning ; `null` = aucun bouton. Le front mappe chaque clé à son bouton et à son droit ; une clé inconnue n'affiche aucun bouton. `deja_sur_chantier[]` = chantiers en pose : `jour`/`jours_total` = `null` sans dates de pose prévues (début et fin) ; `series` {releves, attendues} et `pourcentage` (entier arrondi par le serveur : 96/216 = 44), `null` sans séries ; `demande` = {libelle} ou `null` : la « Demande » d'une équipe (« 3 crochets demandés par l'équipe ce matin ») n'est servie par AUCUNE route lue (maquette non placée côté serveur : à créer ou à omettre, jamais inventée). `a_commander[]` = manques de tous les chantiers regroupés par produit : {produit_id, designation, quantite, unite, fournisseur_nom|null, stock_total, chantiers[]} ; `fournisseur_nom` = `null` si aucun fournisseur connu ; AUCUN prix (le `prix_achat_min` de `stock.services.compute_besoin_materiel` n'est JAMAIS repris) ; « Préparer la commande » (écriture, relue avant tout envoi) = `POST chantiers/<id>/commander-besoin/` par chantier, droit `achats_commander` + `IsResponsableOrAdmin`. `a_charger` = {jour, equipes:[{equipe_id, equipe, initiale, chantier, lignes:[{designation, quantite, unite}]}]} du lendemain (agrégat de `PreparationMaterielLigne`), `equipes` vide sans chargement. `manques_a_commander` = {articles, chantiers, par_chantier} : `articles` = 3, `chantiers` = 2. Droit : lecture du module (`LectureDuModule`, aucun prix, nomenclature gelée sans prix : D-ASTK-2) ; la vue entière à qui agit sur l'approvisionnement (`stock_modifier` ou `achats_commander`) ; tout autre lecteur (le technicien, le commercial) reçoit `{date, a_charger}` SEULEMENT (ACHT1320 « le technicien ⇒ a_charger seulement », voir `exemple_technicien`). Aucun prix d'achat ni marge. CRITIQUE I6 — plafonds : au plus 60 chantiers « à venir » et 20 « en pose » sont évalués (dates de pose les plus proches d'abord). `tronque` = `null` quand rien n'est coupé ; sinon `{a_venir_servis, a_venir_total, en_pose_servis, en_pose_total}` (totaux comptés en base) : `poses_7_jours`, `complets`, `en_attente_livraison`, `manques_a_commander`, `chantiers`, `deja_sur_chantier` et `a_commander` portent alors sur les chantiers SERVIS seulement, et le front le dit (« sur les 60 premiers des 64 chantiers ») au lieu de les présenter comme des totaux. `a_charger` ne dépend d'aucun plafond (tous les chantiers de la portée). Rejeu C1/C9 : `chantiers[].date_pose` = `date_de_pose` (intervention de pose non annulée la plus proche du jour, sinon `date_pose_prevue`) ; `poses_7_jours` compte les dates de pose du jour à J+7, les deux bornes comprises (`date_de_pose.dans_les_7_jours`, la même fenêtre que « Aujourd'hui »).",
+  "exemple": {
+    "date": "2026-12-18",
+    "poses_7_jours": {
+      "jours": 5,
+      "prets": 3,
+      "avec_manque": 2,
+      "par_jour": [
+        {
+          "date": "2026-12-19",
+          "etat": "pret"
+        },
+        {
+          "date": "2026-12-21",
+          "etat": "manque"
+        },
+        {
+          "date": "2026-12-22",
+          "etat": "manque"
+        },
+        {
+          "date": "2026-12-23",
+          "etat": "pret"
+        },
+        {
+          "date": "2026-12-24",
+          "etat": "pret"
+        }
+      ]
+    },
+    "complets": {
+      "nombre": 2,
+      "chantiers": [
+        {
+          "installation_id": 101,
+          "client": "Villa Bennani"
+        },
+        {
+          "installation_id": 102,
+          "client": "Villa Idrissi"
+        }
+      ]
+    },
+    "en_attente_livraison": {
+      "nombre": 1,
+      "chantiers": [
+        {
+          "installation_id": 107,
+          "client": "Ferme Aït Lahcen",
+          "livraison_prevue": "2026-12-22"
+        }
+      ]
+    },
+    "manques_a_commander": {
+      "articles": 3,
+      "chantiers": 2,
+      "par_chantier": [
+        {
+          "installation_id": 103,
+          "client": "Riad Fassi",
+          "articles": 2
+        },
+        {
+          "installation_id": 105,
+          "client": "Usine Atlas Plast",
+          "articles": 1
+        }
+      ]
+    },
+    "chantiers": [
+      {
+        "installation_id": 103,
+        "reference": "CHT-202612-0103",
+        "client": "Riad Fassi",
+        "ville": "Fès",
+        "date_pose": "2026-12-21",
+        "equipe": "Équipe Hamza",
+        "note": "électricité mar. 22",
+        "articles_ok": 12,
+        "articles_total": 14,
+        "manque": [
+          {
+            "designation": "Coffret AC",
+            "quantite": 1,
+            "unite": "u"
+          },
+          {
+            "designation": "Câble 6 mm²",
+            "quantite": 20,
+            "unite": "m"
+          }
+        ],
+        "etat": "a_commander",
+        "ligne_etat": "À commander",
+        "livraison_prevue": null,
+        "geste": "commander_manques"
+      },
+      {
+        "installation_id": 101,
+        "reference": "CHT-202612-0101",
+        "client": "Villa Bennani",
+        "ville": "Casablanca",
+        "date_pose": "2026-12-23",
+        "equipe": "Équipe Hamza",
+        "note": null,
+        "articles_ok": 14,
+        "articles_total": 14,
+        "manque": [],
+        "etat": "complet",
+        "ligne_etat": "Complet, rangé pour l'Équipe Hamza",
+        "livraison_prevue": null,
+        "geste": "imprimer_chargement"
+      },
+      {
+        "installation_id": 107,
+        "reference": "CHT-202612-0107",
+        "client": "Ferme Aït Lahcen",
+        "ville": "Berrechid",
+        "date_pose": null,
+        "equipe": null,
+        "note": null,
+        "articles_ok": 9,
+        "articles_total": 16,
+        "manque": [],
+        "etat": "en_route",
+        "ligne_etat": "Pompe et variateur attendus le 22 déc.",
+        "livraison_prevue": "2026-12-22",
+        "geste": "donner_nouvelles"
+      },
+      {
+        "installation_id": 102,
+        "reference": "CHT-202612-0102",
+        "client": "Villa Idrissi",
+        "ville": "Mohammedia",
+        "date_pose": null,
+        "equipe": null,
+        "note": null,
+        "articles_ok": 11,
+        "articles_total": 11,
+        "manque": [],
+        "etat": "complet",
+        "ligne_etat": "Complet, prêt à poser dès qu'une date est fixée",
+        "livraison_prevue": null,
+        "geste": "fixer_date_pose"
+      }
+    ],
+    "deja_sur_chantier": [
+      {
+        "installation_id": 105,
+        "reference": "CHT-202612-0105",
+        "client": "Usine Atlas Plast",
+        "ville": "Mohammedia",
+        "equipe": "Équipe Hamza",
+        "jour": 2,
+        "jours_total": 4,
+        "series": {
+          "releves": 96,
+          "attendues": 216
+        },
+        "pourcentage": 44,
+        "demande": {
+          "libelle": "3 crochets demandés par l'équipe ce matin"
+        }
+      }
+    ],
+    "a_commander": [
+      {
+        "produit_id": 81,
+        "designation": "Coffret AC",
+        "quantite": 1,
+        "unite": "u",
+        "fournisseur_nom": "Dépôt Électrique Atlas",
+        "stock_total": 0,
+        "chantiers": [
+          {
+            "installation_id": 103,
+            "client": "Riad Fassi"
+          }
+        ]
+      },
+      {
+        "produit_id": 12,
+        "designation": "Câble 6 mm²",
+        "quantite": 20,
+        "unite": "m",
+        "fournisseur_nom": "Câblerie du Nord",
+        "stock_total": 0,
+        "chantiers": [
+          {
+            "installation_id": 103,
+            "client": "Riad Fassi"
+          }
+        ]
+      },
+      {
+        "produit_id": 82,
+        "designation": "Crochets de toit",
+        "quantite": 3,
+        "unite": "u",
+        "fournisseur_nom": "Fixations du Souss",
+        "stock_total": 0,
+        "chantiers": [
+          {
+            "installation_id": 105,
+            "client": "Usine Atlas Plast"
+          }
+        ]
+      }
+    ],
+    "tronque": {
+      "a_venir_servis": 60,
+      "a_venir_total": 64,
+      "en_pose_servis": 3,
+      "en_pose_total": 3
+    },
+    "a_charger": {
+      "jour": "2026-12-19",
+      "equipes": [
+        {
+          "equipe_id": 1,
+          "equipe": "Équipe Hamza",
+          "initiale": "H",
+          "chantier": "Usine Atlas Plast — Mohammedia",
+          "lignes": [
+            {
+              "designation": "Panneaux",
+              "quantite": 60,
+              "unite": "u"
+            },
+            {
+              "designation": "Rails",
+              "quantite": 4,
+              "unite": "u"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "exemple_vide": {
+    "date": "2026-12-18",
+    "poses_7_jours": {
+      "jours": 0,
+      "prets": 0,
+      "avec_manque": 0,
+      "par_jour": []
+    },
+    "complets": {
+      "nombre": 0,
+      "chantiers": []
+    },
+    "en_attente_livraison": {
+      "nombre": 0,
+      "chantiers": []
+    },
+    "manques_a_commander": {
+      "articles": 0,
+      "chantiers": 0,
+      "par_chantier": []
+    },
+    "chantiers": [],
+    "deja_sur_chantier": [],
+    "a_commander": [],
+    "tronque": null,
+    "a_charger": {
+      "jour": "2026-12-19",
+      "equipes": []
+    }
+  },
+  "exemple_technicien": {
+    "date": "2026-12-18",
+    "a_charger": {
+      "jour": "2026-12-19",
+      "equipes": [
+        {
+          "equipe_id": 1,
+          "equipe": "Équipe Hamza",
+          "initiale": "H",
+          "chantier": "Usine Atlas Plast — Mohammedia",
+          "lignes": [
+            {
+              "designation": "Panneaux",
+              "quantite": 60,
+              "unite": "u"
+            },
+            {
+              "designation": "Rails",
+              "quantite": 4,
+              "unite": "u"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

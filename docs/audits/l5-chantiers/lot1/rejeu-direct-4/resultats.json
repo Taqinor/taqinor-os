@@ -1,0 +1,299 @@
+{
+ "sha": "c62a5d1963c962d63d8360aeca201193c75ad9f6",
+ "date": "2026-12-19",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "raison": "Directeur 1440x900 : Par étape complet ; fiche v2 (Signé, étape 1/7, pose sam. 19 déc., prochaine action, fil, prêt à poser 3/4, L'argent avec « Coût prévu … vous seul le voyez ») ; note POST 201 relue après rechargement ; « Ce que voit le client » sans prix ; pastille Matériel ouvre l'onglet ; Notes PATCH 200 + toast, relues.",
+   "captures": [
+    "P1_01",
+    "P1_02",
+    "P1_03",
+    "P1_04",
+    "P1_05",
+    "P1_06",
+    "P1_07",
+    "P1_08",
+    "P1_09",
+    "P1_02b_fiche_full"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   }
+  },
+  {
+   "id": "P2",
+   "verdict": "FAIL",
+   "raison": "Écrans conformes (demo_resp : aucun coût ni marge sur fiche + 7 onglets ; technicien : aucun prix ni DH/MAD sur 3 fiches x 7 onglets, Matériel, Ma journée). Mais le technicien reçoit 403/404 en console sur argent/approvisionnement/pièces jointes (R7 non corrigé) -> oracles 2 et 3 en échec. Point 3 R1 : ok.",
+   "captures": [
+    "P2_r01_fiche",
+    "N1_01_liste",
+    "N1_c1_02_fiche",
+    "N1_c1_03_ce_que_voit",
+    "N1_c2_04_onglet_3",
+    "N1_15_materiel",
+    "N1_10_ma_journee"
+   ],
+   "console": [
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [
+    "GET /api/django/installations/chantiers/1/argent/ 403 x1",
+    "GET /api/django/installations/chantiers/1/approvisionnement/ 404 x1",
+    "GET /api/django/installations/chantiers/2/argent/ 403 x2",
+    "GET /api/django/records/attachments/1/download/ 404 x1",
+    "GET /api/django/records/attachments/3/download/ 404 x1",
+    "GET /api/django/records/attachments/4/download/ 404 x1",
+    "GET /api/django/records/attachments/5/download/ 404 x1",
+    "GET /api/django/records/attachments/2/download/ 404 x1",
+    "GET /api/django/records/attachments/6/download/ 404 x1",
+    "GET /api/django/installations/chantiers/3/argent/ 403 x1",
+    "GET /api/django/records/attachments/11/download/ 404 x1",
+    "GET /api/django/records/attachments/7/download/ 404 x1",
+    "GET /api/django/records/attachments/9/download/ 404 x1",
+    "GET /api/django/records/attachments/10/download/ 404 x1",
+    "GET /api/django/records/attachments/12/download/ 404 x1",
+    "GET /api/django/records/attachments/8/download/ 404 x1"
+   ],
+   "oracles": {
+    "1": "PASS",
+    "2": "FAIL",
+    "3": "FAIL",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   }
+  },
+  {
+   "id": "P3",
+   "verdict": "FAIL",
+   "raison": "0 erreur console, 0 5xx, pose Sam. 19 partout à l'état stable, navigation de semaine OK. Écarts connus R4/R6 présents (tolérés seuls), mais pas seuls : fiche ouverte depuis le planning affiche ~1 s « pose le samedi 26 décembre / À renseigner / Rien dans le fil » (R3 non fait) ; et NOUVEAU Aujourd'hui « Youssef — Pas de chantier aujourd'hui », « 0 équipe sur 1 » alors que la pose Tazi du jour lui est affectée (F1, S3).",
+   "captures": [
+    "P3_01_aujourdhui",
+    "P3_02_materiel",
+    "P3_03_planification",
+    "P3_04_semaine_suivante",
+    "P3_N9_300",
+    "P3_N9_900",
+    "P3_N9_1800"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "FAIL",
+    "9": "NA",
+    "10": "PASS"
+   }
+  },
+  {
+   "id": "P4",
+   "verdict": "PASS",
+   "raison": "Technicien 390x844 tactile : Ma journée -> Continuer -> Sur le toit ; « Structure posée » cochée (POST), relue 2/8 après rechargement ; Terminer i1 refusé 409 et le refus est dit en clair (« Confirmez « Tout est chargé »… ») ; feuille « Il me manque du matériel » sans prix, Annuler sans requête. Les 2 x 409 sont la réponse attendue à un geste interdit.",
+   "captures": [
+    "P4_01",
+    "P4_02",
+    "P4_03",
+    "P4_04",
+    "P4_05",
+    "P4_06",
+    "P4_07",
+    "P4_08",
+    "P4_09",
+    "P4_10",
+    "P4_11"
+   ],
+   "console": [
+    "[error] Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [
+    "PATCH /api/django/installations/interventions/1/ 409",
+    "PATCH /api/django/installations/interventions/1/ 409"
+   ],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   }
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "raison": "Page publique /intervention/<jeton i1> 390x844 : « Votre pose est prévue samedi 19 décembre », étape 1/7, identique à l'aperçu Directeur ; aucun montant (page ni JSON) ; jeton faux -> « Ce lien n'est plus valide » neutre (404 attendu).",
+   "captures": [
+    "P5_00_apercu_client",
+    "P5_01_public",
+    "P5_01b_public_full",
+    "P5_02_jeton_faux"
+   ],
+   "console": [
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "reseau": [
+    "GET /api/django/public/installations/intervention/faux-jeton-0000000000000000000000000000/ 404"
+   ],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   }
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "raison": "Réception chantier Signé/En cours : bandeau rouge explicite, signature désactivée. Chantier Installé : réserve ajoutée (POST 201), relue, « Lever » -> boîte applicative de confirmation -> POST lever 200, « Levée », 0 ouverte sur 3 après rechargement. Aucun acte émis/signé.",
+   "captures": [
+    "P6_01_reception_signe",
+    "P6_01b_reception_en_cours",
+    "P6_02_reception_installe",
+    "P6_04_reserve_ajoutee",
+    "P6_05_confirmation_levee",
+    "P6_06_levee",
+    "P6_07_apres_reload"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   }
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "raison": "Kanban : glisser Signé->Planifié refusé avec bandeau rouge et annonce aria-live assertive « non déplacée… reste dans la colonne Signé » (V2 corrigé), aucune requête d'écriture ; PATCH direct signe->installe 409 « un pas à la fois », statut relu signe ; sélecteur clavier n'offre que les étapes voisines, confirmation applicative.",
+   "captures": [
+    "N8_01_kanban",
+    "P7_02_glisse",
+    "P7_03_lache",
+    "P7_04_select_installe"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   }
+  }
+ ],
+ "contre_verification": [
+  {
+   "id": "R1",
+   "verdict": "ok",
+   "preuve": "Technicien, fr et ar : actes 1-15 JSON/PDF/WhatsApp 403 x30 chacun, modèle 403 ; contrats/ chantiers 1-3 200 avec prix_ttc/regle_ttc/reste_ttc null ; écran onglet Contrats sans montant ni bouton ; 0 DH/MAD sur toutes les pages atteintes (api/tech_probe.json, n1.json, N1_c1_04_onglet_6). Contre-épreuve : Directeur et demo_resp lisent 110 400,00 DH (api/contre_epreuve.json)."
+  },
+  {
+   "id": "R2",
+   "verdict": "partiel",
+   "preuve": "Aucun bouton d'émission/modification à l'écran technicien, mais l'API lui renvoie peut_modifier/peut_emettre=true pour les actes 6,7,9,11,12,14 (chantiers 2,3) ; pied de fiche montre encore « Marquer réceptionné » / « Annuler le chantier » au technicien (N1_c2_02_fiche, N1_c3_02_fiche)."
+  },
+  {
+   "id": "R3",
+   "verdict": "non-fait",
+   "preuve": "P3_N9_900 : fiche depuis le planning affiche « samedi 26 décembre », « À renseigner », « Rien dans le fil » avant de se corriger à 1,8 s."
+  },
+  {
+   "id": "R4",
+   "verdict": "non-fait",
+   "preuve": "Trois verdicts « prêt à poser » divergents (P1_02 3 sur 4, P3_01 « Prêts à poser 0 », P3_02 « Complet, prêt à poser ») ; « 1 jours de pose »."
+  },
+  {
+   "id": "R5",
+   "verdict": "partiel",
+   "preuve": "P1_08 : indication « Date saisie ici : 26/12 · l'intervention… 19/12 fait foi » ajoutée ; champ toujours 26/12."
+  },
+  {
+   "id": "R6",
+   "verdict": "non-fait",
+   "preuve": "P3_03_planification : « Sans équipe » alors que l'intervention a un technicien."
+  },
+  {
+   "id": "R7",
+   "verdict": "non-fait",
+   "preuve": "n1.json : console technicien 403 installations/chantiers/{1,2,3}/argent/ (x4) et 404 chantiers/1/approvisionnement/ ; plus 12 x 404 records/attachments/*/download (pièces factices du rejeu 2, pas un défaut produit)."
+  },
+  {
+   "id": "V1",
+   "verdict": "non-fait",
+   "preuve": "À vérifier à l'écran : API argent chantier 1 (demo_resp) prochaine_echeance montant_ttc \"96.00\" vs acompte 33 120 (api/argent_resp_c1.json)."
+  },
+  {
+   "id": "V2",
+   "verdict": "ok",
+   "preuve": "p67c.json + P7_03_lache : annonce aria-live assertive du refus."
+  }
+ ],
+ "connus": [
+  "R4 trois verdicts prêt à poser + identifiant « demo_admin » (écart toléré P3)",
+  "R6 nom d'équipe différent entre écrans / « Sans équipe » (écart toléré P3)",
+  "R7 403/404 console technicien",
+  "audit_coherence : 14 violations sur données de démo (6 SEC_COMPTE_DEMO_ACTIF, 3 DOC_ACCEPTE_SANS_DATE, 3 CRM_ACTIF_SANS_PROCHAINE_ETAPE, 1 QUOTE_BUILD DEV-DEMO-0005, 1 DOC_VALIDITE_AVANT_CREATION), aucune chantier/acte",
+  "F2 pastille « jour à renseigner » rognée sur Matériel (déjà au rejeu 3)",
+  "Non essayé : chemin GED du PDF figé et page publique /acte/<token> (aucun acte émis ; émission refusée par le garde-fou de session)",
+  "Effet de bord : lecture Directeur du dossier contrats chantier 3 a créé les actes brouillons 11-15"
+ ]
+}

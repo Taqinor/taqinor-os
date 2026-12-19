@@ -21,6 +21,7 @@ import { useIsMobile } from '../ui/ResponsiveDialog'
 import {
   fetchTours, findTourForPath, isNewUser, markTourSeen,
 } from '../features/onboarding/productTours'
+import { useAccueilOuvert } from './accueilOuvert'
 
 const PAD = 8
 
@@ -38,7 +39,11 @@ export default function ProductTour() {
   const user = useSelector((s) => s.auth?.user)
   const isMobile = useIsMobile()
   const [tours, setTours] = useState(null)
-  const [open, setOpen] = useState(false)
+  const [tourOuvert, setOpen] = useState(false)
+  // C11 — une seule fenêtre à la fois : la visite reste en attente (ni close,
+  // ni marquée vue) tant que « Bienvenue chez Taqinor » est affiché.
+  const accueilOuvert = useAccueilOuvert()
+  const open = tourOuvert && !accueilOuvert
   const [step, setStep] = useState(0)
   const [rect, setRect] = useState(null)
   const [dockTop, setDockTop] = useState(DOCK_TOP_FALLBACK)

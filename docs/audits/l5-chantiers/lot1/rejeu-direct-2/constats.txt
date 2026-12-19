@@ -1,0 +1,58 @@
+CONSTATS NOUVEAUX — rejeu direct 2, sha ae6ccde775, base erp_revue, 2026-12-19
+(gestes exacts · requête · capture regardée · attendu · gravité)
+
+N1 — ÉLEVÉ — Le technicien voit les montants du chantier (onglet Contrats)
+  Gestes : demo_tech, 390x844 tactile, /chantiers?id=1 → « Tout le détail » → onglet « Contrats ».
+  Vu : « Prix 110 400,00 DH · Réglé 0,00 DH · Reste 110 400,00 DH » et un bouton « Émettre cet acte » (non cliqué).
+  Capture : P2_t04_onglet_6.png. Le même rôle reçoit 403 sur GET installations/chantiers/1/argent/ (le serveur refuse l'argent ailleurs).
+  Attendu : aucun montant pour le technicien (règle P2), pas de geste d'émission d'acte.
+
+N2 — MOYEN — Technicien : onglet « Matériel & BC » en erreur anglaise brute, et boutons d'écriture que le serveur refuse
+  Gestes : demo_tech, /chantiers?id=1 → « Tout le détail » → onglet « Matériel & BC ».
+  Vu : bandeau rouge « No Installation matches the given query. » + « Réessayer » (GET installations/chantiers/1/approvisionnement/ → 404).
+  Le pied « Mettre à jour » / « Annuler le chantier » est visible pour le technicien ; or PATCH installations/chantiers/1/ {notes inchangées} en demo_tech → 404 « No Installation matches the given query. ».
+  Captures : P2_t04_onglet_2.png (bandeau + boutons), P2_t04_onglet_6.png (boutons).
+  Rejoué (p8.js) : demo_tech tape « Mettre à jour » → PATCH installations/chantiers/1/ {} → 404 ; message affiché (role=alert) « No Installation matches the given query. » (le toast n'est pas dans le cadre de P2_t06_maj_tech.png, le texte est relevé dans le DOM).
+  Attendu : onglet masqué ou message français compréhensible ; pas de bouton qui ne peut qu'échouer.
+
+N3 — MOYEN — Ce que le client lit contredit la fiche
+  Gestes : (a) demo_admin, fiche CHT-202612-0001 → « Ce que voit le client » ; (b) page publique /intervention/<jeton réel> en 390x844 sans session.
+  Vu côté client : « Votre pose est en cours », « étape 4 sur 7 », « Matériel commandé · 19 déc. » coché, « Pose planifiée » coché, « Pose — Vous êtes ici ».
+  Vu dans la fiche au même moment : « Signé · étape 1 sur 7 », « Matériel commandé — étape à venir » ; intervention 1 « À préparer » avec retour au dépôt noté 05:53.
+  Captures : P5_01_public.png, P1_05_ce_que_voit_le_client.png, P2_t03_fiche.png, P2_r02_argent.png.
+  Note : l'état vient en partie du premier rejeu (Signé→Matériel commandé→Signé, arrivée/retour sur l'intervention 1), mais c'est un parcours réel et le client lit une avance que l'entreprise ne reconnaît pas.
+  Et l'aperçu n'est pas la page : « Ce que voit le client » (C1_b03_ce_que_voit_client.png) titre « Votre pose est prévue samedi 19 décembre » quand la page publique (P5_01) titre « Votre pose est en cours » sans aucune date ; l'aperçu a « Dernières nouvelles », la page non.
+  Attendu : la page client suit l'étape de la fiche, et l'aperçu montre la même chose que la page.
+
+N4 — FAIBLE — Fin de journée refusée : « Terminer l'intervention » reste actif, le double tap envoie deux requêtes
+  Gestes : demo_tech 390x844 tactile, /ma-journee/fin-de-journee/1, deux taps rapides sur « Terminer l'intervention ».
+  Réseau : 2 × PATCH installations/interventions/1/ {statut: terminee} → 409 ; 2 erreurs console. Le refus est bien expliqué (« Confirmez « Tout est chargé »… »).
+  Capture : P4_08b_fin_i1_apres_full.png (bouton toujours doré actif sous le refus).
+  Attendu : un seul envoi ; bouton calmé tant que la cause n'est pas levée.
+
+N5 — FAIBLE — Aujourd'hui montre « Sur site depuis 05:53 » pour Omar Tazi alors que le retour au dépôt est noté à 05:53
+  Gestes : demo_admin 1440x900, /chantiers/aujourdhui.
+  Capture : P3_01_aujourdhui.png ; P4_08b montre « Retour au dépôt noté à 05:53 » pour la même intervention.
+  Attendu : l'équipe rentrée n'est plus « sur site ».
+
+N6 — FAIBLE — « Prêt à poser » dit trois choses différentes
+  Matériel (P3_02_materiel.png) : « 1 prêt », « prêt à poser 10/10 », « équipe à choisir » ; fiche (P2_r02_argent.png) : « Prêt à poser ? 3 sur 4 » (acompte en attente) et « Date et équipe 19 déc. · demo_admin » (identifiant, pas le poseur Youssef/demo_tech qui fait l'intervention) ; KPI Aujourd'hui « Prêts à poser 0 ».
+  Petit : « 1 jours de pose » (pluriel).
+  Attendu : un seul verdict « prêt à poser » et le nom de l'équipe réelle.
+
+N7 — MOYEN — Réception d'un chantier non installé : « Faire signer quand même » contourne le refus
+  Gestes : demo_admin 1180x820, /chantiers/reception?id=1 (Signé lors de C_reception_signe_full.png, Matériel commandé lors de C_signe_b01) → « Faire signer quand même ».
+  Vu : sous le bandeau rouge « La réception n'est pas encore possible… », le bouton doré est éteint mais « Faire signer quand même » est actif et ouvre « Faire signer la réception · 1 sur 2 — Nous préparons le procès-verbal… » avec « Continuer » doré.
+  Captures : C_reception_signe_full.png, C_signe_02_apres_clic.png, C_signe_b02_apres_clic.png. Écritures BLOQUÉES pendant ce geste, « Continuer » NON cliqué : la réponse du serveur à ce passage est à vérifier.
+  Attendu : pas de chemin de signature tant que le chantier n'est pas Installé (ou une raison et un rôle explicites).
+
+N8 — FAIBLE — Plateau Kanban : date 26/12/2026 et référence cassée en colonne
+  Gestes : demo_admin 1180x820, /chantiers → « Kanban ».
+  Vu : carte « CH / T- / 202 / 612 / -00 / 01 » (référence coupée sur 6 lignes) et date « 26/12/2026 » alors que l'en-tête, la frise, le plateau « Par étape » et le planning disent 19 déc.
+  Captures : P7_03_lache.png, P7b_03_lache.png.
+
+N9 — FAIBLE — Ouverture de la fiche depuis le planning : état provisoire faux
+  Gestes : demo_admin 1440x900, /planification → carte « Omar Tazi Casablanca · Pose » (lien) ; capture prise après networkidle + 1,2 s.
+  Vu : « pose le samedi 26 décembre », « Prochaine action À renseigner », « Prêt à poser ? À renseigner », « Rien dans le fil pour l'instant… » (le fil a 10+ entrées). Rejoué avec 5 s d'attente : tout redevient juste (19 déc., Demander l'acompte, fil rempli).
+  Captures : P3_06_planif_dialog.png (état provisoire), C1_b01_fiche_depuis_planning.png (état final). Durée de l'état provisoire non mesurée.
+  Attendu : un état « chargement », pas des affirmations fausses (date, fil vide).

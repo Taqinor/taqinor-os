@@ -1,0 +1,192 @@
+"""ACHT1003 — ``GET chantiers/{id}/fil/`` : le fil daté du chantier, du plus
+récent au plus ancien ; sans les montants de vente aucune entrée ``paiement`` ;
+nombre de requêtes constant ; 404 hors société.
+
+Run :
+    python manage.py test apps.installations.tests_fil_chantier -v2
+"""
+import itertools
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.crm.models import Client, Lead
+from apps.installations.models import InstallationActivity
+from apps.installations.services import create_installation_from_devis
+from apps.roles.models import Role
+from apps.ventes.models import Devis
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django/installations/chantiers/'
+CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                      / 'chantier_fil.json').read_text(encoding='utf-8'))
+PAIEMENT = {'id': 7, 'facture_id': 70, 'date_paiement': date(2026, 12, 7),
+            'montant': Decimal('18600'), 'mode': 'virement',
+            'mode_libelle': 'Virement', 'reference': ''}
+
+
+def _auth(user):
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+def _company():
+    from authentication.models import Company
+    n = next(_seq)
+    return Company.objects.create(slug=f'acht1003-{n}', nom=f'ACHT1003 {n}')
+
+
+def _avec_un_acompte():
+    """Une facture émise réglée, lue par les deux selectors ventes du fil."""
+    facture = SimpleNamespace(id=70, reference='FAC-202612-0031')
+    return (mock.patch('apps.installations.fil_chantier.factures_de_la_vente',
+                       return_value=[facture]),
+            mock.patch('apps.installations.fil_chantier.paiements_des_factures',
+                       return_value=[PAIEMENT]))
+
+
+class FilChantierTests(TestCase):
+    def setUp(self):
+        self.company = _company()
+        call_command('init_roles', verbosity=0)
+        self.directeur = self._user('Directeur')
+        self.commercial = self._user('Commercial')
+        self.technicien = self._user('Technicien')
+        n = next(_seq)
+        client = Client.objects.create(
+            company=self.company, nom='Bennani', prenom='Youssef',
+            email=f'acht1003-{n}@example.invalid')
+        lead = Lead.objects.create(
+            company=self.company, nom='Bennani', prenom='Youssef', stage='SIGNED')
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-1003-{n}', client=client,
+            lead=lead, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'),
+            created_by=self.commercial)
+        self.inst, _ = create_installation_from_devis(devis, self.directeur, self.company)
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        self._noter('Toit en tuiles, accès par l\'escalier extérieur')
+
+    def _user(self, nom):
+        return User.objects.create_user(
+            username=f'acht1003-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=nom))
+
+    def _noter(self, texte):
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=self.directeur,
+            kind=InstallationActivity.Kind.NOTE, body=texte)
+
+    def _fil(self, user, **params):
+        return _auth(user).get(f'{BASE}{self.inst.id}/fil/', params)
+
+    def _genres(self, r):
+        return [e['genre'] for e in r.data['entrees']]
+
+    def test_commercial_voit_le_paiement_et_suit_le_contrat(self):
+        a, b = _avec_un_acompte()
+        with a, b:
+            r = self._fil(self.commercial)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), set(CONTRAT['exemple']))
+        self.assertEqual(set(r.data['compteurs']), set(CONTRAT['exemple']['compteurs']))
+        for entree in r.data['entrees']:
+            self.assertEqual(set(entree), set(CONTRAT['exemple']['entrees'][0]))
+        self.assertIn('paiement', self._genres(r))
+        paiement = next(e for e in r.data['entrees'] if e['genre'] == 'paiement')
+        self.assertEqual(paiement['lien'], 'FAC-202612-0031')
+        self.assertIn('18600.00', paiement['titre'])
+        dates = [e['date_heure'] for e in r.data['entrees']]
+        self.assertEqual(dates, sorted(dates, reverse=True))  # plus récent d'abord
+
+    def test_technicien_sans_entree_paiement(self):
+        a, b = _avec_un_acompte()
+        with a, b:
+            r = self._fil(self.technicien)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), set(CONTRAT['exemple_technicien']))
+        self.assertNotIn('paiement', self._genres(r))
+        self.assertIn('note', self._genres(r))
+        self.assertNotIn('18600', json.dumps(r.data, default=str))
+
+    def test_aucun_message_client_sans_source(self):
+        r = self._fil(self.directeur)
+        self.assertNotIn('message_client', self._genres(r))
+
+    def test_compteurs_non_mesures(self):
+        r = self._fil(self.directeur)
+        self.assertEqual(r.data['compteurs'], CONTRAT['exemple_vide']['compteurs'])
+        self.assertEqual(r.data['page'], 1)
+        self.assertEqual(r.data['suite'], 0)
+
+    def test_nombre_de_requetes_constant(self):
+        client = _auth(self.directeur)
+        url = f'{BASE}{self.inst.id}/fil/'
+        client.get(url)
+        with CaptureQueriesContext(connection) as peu:
+            client.get(url)
+        for i in range(15):
+            self._noter(f'note {i}')
+        with CaptureQueriesContext(connection) as beaucoup:
+            client.get(url)
+        self.assertEqual(len(beaucoup), len(peu))
+
+    def test_pagination_et_suite(self):
+        for i in range(25):
+            self._noter(f'note {i}')
+        r = self._fil(self.directeur)
+        total = len(r.data['entrees']) + r.data['suite']
+        self.assertEqual(len(r.data['entrees']), 20)
+        r2 = self._fil(self.directeur, page=2)
+        self.assertEqual(r2.data['page'], 2)
+        self.assertEqual(len(r2.data['entrees']) + r2.data['suite'], total - 20)
+        self.assertEqual(self._fil(self.directeur, page='x').status_code, 400)
+
+    def test_autre_societe_404(self):
+        autre = _company()
+        call_command('init_roles', verbosity=0)
+        intrus = User.objects.create_user(
+            username=f'acht1003-x-{next(_seq)}', password='x', company=autre,
+            role=Role.objects.get(company=autre, nom='Directeur'))
+        self.assertEqual(self._fil(intrus).status_code, 404)
+
+    def test_technicien_affecte_par_intervention_lit_le_detail(self):
+        """CRITIQUE I3 — le technicien affecté par une intervention lit la fiche
+        (200) : il lit aussi son fil et son suivi client ; l'argent lui reste un
+        refus simple (403), pas un 404. Un technicien non affecté : 404."""
+        from apps.installations.models import Intervention
+        from apps.installations.argent_chantier import MESSAGE_REFUS
+        affecte = self._user('Technicien')
+        etranger = self._user('Technicien')
+        Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            date_prevue=date(2026, 12, 21), technicien=affecte)
+        api = _auth(affecte)
+        self.assertEqual(api.get(f'{BASE}{self.inst.id}/').status_code, 200)
+        r = self._fil(affecte)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertNotIn('paiement', self._genres(r))
+        self.assertEqual(api.get(f'{BASE}{self.inst.id}/suivi-client/').status_code, 200)
+        argent = api.get(f'{BASE}{self.inst.id}/argent/')
+        self.assertEqual(argent.status_code, 403)
+        self.assertEqual(str(argent.data['detail']), MESSAGE_REFUS)
+        self.assertEqual(self._fil(etranger).status_code, 404)
+
+    def test_page_non_ascii_refusee_en_clair(self):
+        """CRITIQUE (facultatif) — ``'²'.isdigit()`` est vrai mais ``int('²')``
+        lève : 400 en clair, jamais 500."""
+        for page in ('²', '٣', '0', '-1'):
+            self.assertEqual(self._fil(self.directeur, page=page).status_code, 400, page)

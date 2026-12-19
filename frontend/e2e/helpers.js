@@ -354,6 +354,36 @@ export const TITRE_ECRAN_ERREUR = 'Une erreur est survenue'
 // une route lue par `routesParModule()` fait échouer la garde d'union de la fumée
 // (`declarerGardeUnion`, groupe 1).
 export const ECRANS_PLEIN_ECRAN = {
+  '/chantiers': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'cadre plein écran du module Chantiers (liste / vue Par étape), maquette L5 approuvée le '
+      + '19/12/2026 : le module porte son rail et son en-tête, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/chantiers/aujourdhui': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'cadre plein écran du module Chantiers (Aujourd’hui), maquette L5 approuvée le '
+      + '19/12/2026 : le module porte son rail et son en-tête, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/chantiers/materiel': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'cadre plein écran du module Chantiers (Matériel), maquette L5 approuvée le '
+      + '19/12/2026 : le module porte son rail et son en-tête, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/parc': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'cadre plein écran du module Chantiers (Parc), maquette L5 approuvée le '
+      + '19/12/2026 : le module porte son rail et son en-tête, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/planification': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'cadre plein écran du module Chantiers (Planification), maquette L5 approuvée le '
+      + '19/12/2026 : le module porte son rail et son en-tête, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
   '/calepinage/reglages/demarrage-rapide': {
     marqueur: '[data-testid="cal-demarrage-rapide"]',
     raison: 'ACAL1826 — maquette v2 « Démarrage rapide » plein écran, sans coquille '
@@ -472,6 +502,8 @@ export async function nombrePagesPdf(octets) {
  *  défaut). */
 export async function ouvrirJalonsChantier(page, chantierId) {
   await page.goto(`/chantiers?id=${chantierId}`)
+  // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+  await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
   await page.getByRole('tab', { name: /Jalons/ }).click({ timeout: 30_000 })
   await expect(page.getByTestId('ch6-recette')).toBeVisible({ timeout: 30_000 })
 }

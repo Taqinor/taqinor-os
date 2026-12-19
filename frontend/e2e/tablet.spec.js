@@ -40,7 +40,8 @@ test('VX68: aucun débordement horizontal sur les écrans denses (iPad paysage)'
   const fiche = await urlFicheLead(page)
   for (const path of [...PAGES, ...(fiche ? [fiche] : [])]) {
     await page.goto(path)
-    await expect(page.locator('.header-title')).toBeVisible()
+    // L5 coque-cadre : /chantiers s'ouvre en plein cadre (en-tête du module, sans .header-title).
+    await expect(page.locator('.header-title, .ch-entete__titre').first()).toBeVisible()
     await page.waitForLoadState('networkidle').catch(() => {})
     await assertNoHorizontalOverflow(page, path)
   }

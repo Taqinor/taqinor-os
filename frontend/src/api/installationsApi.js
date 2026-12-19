@@ -29,6 +29,13 @@ const installationsApi = {
     api.post('/installations/chantiers/creer-depuis-devis/', { devis: devisId }),
   getHistorique: (id) => api.get(`/installations/chantiers/${id}/historique/`),
   noter: (id, body) => api.post(`/installations/chantiers/${id}/noter/`, { body }),
+  // ACHT1200 — fiche v2 : l'argent (403 pour le technicien, sans toast : le bloc
+  // n'est simplement pas rendu) et le fil paginé ; contrats chantier_argent / chantier_fil.
+  getChantierArgent: (id) => api.get(`/installations/chantiers/${id}/argent/`, { suppressErrorToast: true }),
+  getChantierFil: (id, page = 1) =>
+    api.get(`/installations/chantiers/${id}/fil/`, { params: { page }, suppressErrorToast: true }),
+  // « Ce que voit le client » (contrat chantier_suivi_client) : lecture seule, refus dit dans l'aperçu.
+  getSuiviClient: (id) => api.get(`/installations/chantiers/${id}/suivi-client/`, { suppressErrorToast: true }),
   miseEnService: (id, data) =>
     api.post(`/installations/chantiers/${id}/mise-en-service/`, data),
   annuler: (id, motif) => api.post(`/installations/chantiers/${id}/annuler/`, { motif }),
@@ -203,6 +210,10 @@ const installationsApi = {
   // d'auth) : le jeton EST l'autorisation.
   getInterventionPublique: (token) =>
     api.get(`/public/installations/intervention/${token}/`),
+  // fin-ecrans — même lecture, SANS le toast global « Erreur » : la page publique
+  // du client dit elle-même ce qui se passe (lien expiré / souci passager).
+  getInterventionPubliqueSilencieuse: (token) =>
+    api.get(`/public/installations/intervention/${token}/`, { suppressErrorToast: true }),
   getInterventionRapportPublic: (token) =>
     api.get(`/public/installations/intervention-rapport/${token}/`),
 
@@ -822,6 +833,27 @@ const installationsApi = {
       { params: date ? { date } : {} }),
   getPresenceIntervention: (id) =>
     api.get(`/installations/interventions/${id}/presence/`),
+  // ACHT1311 — vue « Aujourd'hui » (contrat chantiers_aujourdhui, ACHT1310).
+  getChantiersAujourdhui: () => api.get('/installations/chantiers/aujourdhui/'),
+
+  // ACHT1321 — vue « Matériel » de tous les chantiers (lecture seule, aucun
+  // prix). Contrat : contract_samples/chantiers_materiel.json.
+  getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
+  // ACHT1301 — compteurs serveur (par étape, filtres, à encaisser) sur TOUS les chantiers.
+  getChantiersSynthese: () => api.get('/installations/chantiers/synthese/'),
+
+  // ACHT1331 — vue « Planning » de la semaine (contrat
+  // chantiers_planning_semaine.json, lecture seule ; `debut` absent = lundi courant).
+  getPlanningSemaine: (debut) =>
+    api.get('/installations/chantiers/planning-semaine/', { params: debut ? { debut } : {} }),
+  // Planifier passe par la route EXISTANTE (chantier_planifier_pose.json, garde
+  // d'acompte serveur) ; l'écran dit lui-même le refus, le passe-outre reste
+  // celui de l'intercepteur commun.
+  // ACRM50 — lien WhatsApp du message, bâti par le serveur derrière la garde de contact (409).
+  getLienWhatsappChantier: (id, message) =>
+    api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
+  planifierPose: (id, corps) =>
+    api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
 }
 
 export default installationsApi

@@ -1,0 +1,133 @@
+{
+ "sha": "2b7cdb218d371e5e77fe1188a9b08e1e2bb6ae28",
+ "date": "2026-12-19",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "trace": "p1.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "Directeur 1440x900 : fiche v2 Signé étape 1/7 pose sam. 19 déc. ; note POST 201 relue après rechargement ; « Ce que voit le client » sans prix (P1_05) ; pastille Matériel ouvre l'onglet ; Notes PATCH 200 + « Enregistré. » relues (P1_08). 0 erreur, 0 4xx. Mineur connu : Échap ne ferme pas l'aperçu (N5-2)."
+  },
+  {
+   "id": "P2",
+   "verdict": "FAIL",
+   "trace": "n1.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "FAIL",
+    "3": "FAIL",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "demo_resp : aucun coût/marge sur fiche + 7 onglets (p2r.json). Technicien : 0 DH/MAD, onglet Contrats sans bouton (C-b ok), API actes 403 fr/ar (R2 ok). Mais /chantiers/reception?id=2 et ?id=3 en technicien -> GET chantiers/{2,3}/argent/ 403 + erreur console (R7 partiel, r7.json). 404 records/attachments ignorés comme demandé."
+  },
+  {
+   "id": "P3",
+   "verdict": "PASS",
+   "trace": "p3.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "0 erreur, 0 4xx/5xx ; R3 corrigé (plus de 26 déc. transitoire) ; F2 corrigé. Écart non couvert par un oracle mais constaté : F1 partiel, Aujourd'hui dit encore « Youssef · Pas de chantier aujourd'hui » pour la pose i1 du jour (pointée arrivée+retour, encore À préparer) — S3, voir constats. Connus R4/R6."
+  },
+  {
+   "id": "P4",
+   "verdict": "PASS",
+   "trace": "p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "Technicien 390x844 : Ma journée -> Continuer -> Sur le toit ; « Panneaux posés » cochée (POST), relue 3/8 après rechargement (P4_04) ; Terminer i1 refusé 409 et refus dit en clair « Confirmez « Tout est chargé »… » (P4_09) ; « Il me manque du matériel » sans prix, Annuler sans requête (P4_10). Les 2 x 409 sont la réponse attendue à un geste interdit."
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "trace": "p5.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "Page publique jeton i1 390x844 : « Votre pose est prévue samedi 19 décembre », étape 1/7, identique à l'aperçu Directeur, aucun montant ni dans la page ni dans le JSON (P5_01) ; jeton faux -> « Ce lien n'est plus valide » neutre (404 attendu)."
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "trace": "p67c.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "Réception c1 (Signé) et c3 (En cours) : bandeau rouge explicite, signature désactivée (P6_01). c2 Installé : réserve rejeu5 POST 201, relue après rechargement, « Lever » -> boîte applicative (P6_05) -> POST lever 200, 0 ouverte sur 4. Aucun acte émis/signé."
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "trace": "p67c.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "Kanban : glisser Signé->Planifié refusé, bandeau + aria-live assertive « non déplacée… reste dans la colonne Signé », aucune écriture ; sélecteur CHT-0003 n'offre que les voisins et ouvre une confirmation applicative (P7_04), non validée ; PATCH direct signe->installe 409 « un pas à la fois », relu signe. p7s : sélecteurs limités aux étapes voisines."
+  }
+ ]
+}

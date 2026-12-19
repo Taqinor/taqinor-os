@@ -1,0 +1,52 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/planning-semaine/?debut=",
+  "forme_serveur": "partielle",
+  "pourquoi": "Écran Planning (Planning.dc.html : « Semaine du 21 décembre », grille équipes x jours lun. 21 au sam. 26, bandeau bleu nuit « Un conflit lundi 21 / L'Équipe Hamza a deux chantiers le même jour » + remède + « Régler le conflit de lundi », bloc « À placer : prêts à poser, sans date », bloc « Charge de la semaine »). Route pas encore servie : tâche serveur ACHT1330 ; contrat écrit AVANT le code (PACT10) ; le front (ACHT1331) importe cet exemple, le test serveur affirme les clés. Valeurs fictives (faits de maquettes/CORRECTIONS-1.md §2), aucune donnée réelle. LECTURE SEULE : aucune écriture ; planifier reste `POST chantiers/{id}/planifier-pose/` avec sa garde d'acompte. `debut` (ISO, défaut = le lundi de la semaine en cours) ; `jours` = 6 jours consécutifs à partir de `debut` (lun. au sam.). `equipes` = les équipes terrain actives (`Equipe`, `actif`) de la société, plus une ligne `equipe_id: null` / `nom: \"Sans équipe\"` seulement si des interventions sans équipe canonique tombent dans la semaine ; `initiale` = première lettre du dernier mot du nom ; `nb_membres` = nombre de membres de l'équipe. `cartes` d'un jour = interventions non annulées de la semaine (`date_prevue`), portée de l'écran (société + visibilité du viewset) ; `statut` vaut toujours `confirmee` (plein) : l'état « à confirmer par le client » n'existe pas (ACHT1902 non tranchée) ; `jour_rang`/`jour_total` = rang et nombre des interventions de même type du chantier, ordonnées par date (« Jour 4 sur 4 »), jamais inventés ; `conflit` = vrai si la carte fait partie d'un conflit. `conflits` : calculé par le SERVEUR, une équipe avec au moins deux chantiers DIFFÉRENTS le même jour ; `cartes` = ids d'interventions ; `remede` = première proposition de `selectors.suggerer_creneau` (n=1, à partir du lendemain du conflit) pour la dernière carte non commencée du conflit, `null` si aucune : une proposition vise un technicien, pas une équipe (les cartes « proposé » dans la grille ne sont donc pas servies). `a_placer` : chantiers non annulés, avant « En cours », sans `date_pose_prevue` ; `prete` = matériel, acompte et dossier 82-21 tous en règle (les trois premiers points de `prochaine_action.preparation_chantier`, la date étant ce qui manque) ; `manques` = clés des points non en règle parmi acompte | materiel | dossier_82_21 (jamais un libellé) ; `puissance_kwc` = `puissance_installee_kwc` ou `null`. `charge` = par équipe : `nb_cartes`, `jours_occupes` (jours distincts), `jours_en_double` (dates avec plusieurs chantiers). Clés servies `null` faute de route source (tâches en attente de décision ACHT1900, ACHT1901, ACHT1902) : `indisponibilites` (congés, véhicule au garage : ACHT1900), `meteo` (ACHT1901), `a_confirmer_par_client` (ACHT1902) ; le front n'affiche alors ni hachures, ni météo, ni contour « à confirmer ». Droit : `installation_voir` (octroi de lecture du module) ; aucun prix, aucun prix d'achat, aucune marge.",
+  "exemple": {
+    "debut": "2026-12-21",
+    "jours": [
+      {"date": "2026-12-21"}, {"date": "2026-12-22"}, {"date": "2026-12-23"},
+      {"date": "2026-12-24"}, {"date": "2026-12-25"}, {"date": "2026-12-26"}
+    ],
+    "equipes": [
+      {
+        "equipe_id": 7,
+        "nom": "Équipe Hamza",
+        "initiale": "H",
+        "nb_membres": 3,
+        "jours": [
+          {"date": "2026-12-21", "cartes": [
+            {"intervention_id": 301, "installation_id": 105, "reference": "CHT-202612-0105", "client": "Usine Atlas Plast", "ville": "Mohammedia", "type": "pose", "type_libelle": "Pose", "puissance_kwc": null, "statut": "confirmee", "jour_rang": 4, "jour_total": 4, "conflit": true},
+            {"intervention_id": 302, "installation_id": 103, "reference": "CHT-202612-0103", "client": "Riad Fassi", "ville": "Fès", "type": "pose", "type_libelle": "Pose", "puissance_kwc": null, "statut": "confirmee", "jour_rang": 1, "jour_total": 1, "conflit": true}
+          ]},
+          {"date": "2026-12-22", "cartes": []},
+          {"date": "2026-12-23", "cartes": [
+            {"intervention_id": 303, "installation_id": 101, "reference": "CHT-202612-0101", "client": "Villa Bennani", "ville": "Casablanca", "type": "pose", "type_libelle": "Pose", "puissance_kwc": 6.96, "statut": "confirmee", "jour_rang": 1, "jour_total": 2, "conflit": false}
+          ]},
+          {"date": "2026-12-24", "cartes": []},
+          {"date": "2026-12-25", "cartes": []},
+          {"date": "2026-12-26", "cartes": []}
+        ]
+      }
+    ],
+    "conflits": [
+      {
+        "date": "2026-12-21",
+        "equipe_id": 7,
+        "equipe_nom": "Équipe Hamza",
+        "cartes": [301, 302],
+        "remede": {"installation_id": 103, "reference": "CHT-202612-0103", "technicien_nom": "Karim", "date": "2026-12-24"}
+      }
+    ],
+    "a_placer": [
+      {"installation_id": 102, "reference": "CHT-202612-0102", "client": "Villa Idrissi", "ville": "Mohammedia", "puissance_kwc": 5.8, "prete": true, "manques": []},
+      {"installation_id": 106, "reference": "CHT-202612-0106", "client": "Boulangerie Nour", "ville": "Salé", "puissance_kwc": 16.0, "prete": false, "manques": ["materiel"]}
+    ],
+    "charge": [
+      {"equipe_id": 7, "nom": "Équipe Hamza", "nb_cartes": 3, "jours_occupes": 2, "jours_en_double": ["2026-12-21"]}
+    ],
+    "indisponibilites": null,
+    "meteo": null,
+    "a_confirmer_par_client": null
+  }
+}

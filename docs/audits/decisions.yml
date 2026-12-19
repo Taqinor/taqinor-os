@@ -8487,3 +8487,231 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, audit PF16 (question interactive, option recommandée)"
     taches: [ADNV30, ADNV32, ADNV39]
+
+  - id: D-CHL5-1
+    question: "Indisponibilités d'équipe (congé, véhicule au garage) sur Planning et Aujourd'hui : quelle source ?"
+    options:
+      - cle: a
+        texte: "Une table neuve d'indisponibilités par équipe saisie par le responsable"
+      - cle: b
+        texte: "Réutiliser les absences RH existantes s'il en existe"
+      - cle: c
+        texte: "Ne rien afficher"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1900]
+
+  - id: D-CHL5-2
+    question: "Météo à risque sur Planning et Aujourd'hui : quel seuil rend une pose à risque (pluie, vent), pour quels gestes (pose, électricité), et le dit-on au client ?"
+    options:
+      - cle: a
+        texte: "Seuil et gestes à fixer par le fondateur (question ouverte, aucune option préparée)"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1901]
+
+  - id: D-CHL5-3
+    question: "Confirmation de la date de pose par le client : quel geste ?"
+    options:
+      - cle: a
+        texte: "Le client confirme sur le lien public et une proposition de date devient une tâche pour le responsable"
+      - cle: b
+        texte: "Le responsable coche la confirmation reçue par téléphone"
+      - cle: c
+        texte: "Les deux"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1902]
+
+  - id: D-CHL5-4
+    question: "Trois photos pour le client en fin de journée : qui choisit, qui relit, par quel canal ?"
+    options:
+      - cle: a
+        texte: "Le technicien choisit, le bureau relit avant envoi"
+      - cle: b
+        texte: "Le bureau choisit seul"
+      - cle: c
+        texte: "Rien n'est envoyé"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1903]
+
+  - id: D-CHL5-5
+    question: "Alerte « client sans nouvelle depuis N jours » : N = 7 ? Qu'est-ce qui compte comme une nouvelle (message, appel noté, visite, passage d'étape) ?"
+    options:
+      - cle: a
+        texte: "N = 7 jours (proposé par la maquette) ; comptent : un message au client, un appel noté, une visite, un passage d'étape"
+      - cle: b
+        texte: "Autre N ou autre définition, à dicter"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1904]
+
+  - id: D-CHL5-6
+    question: "Quand un chantier est-il « en retard » (liste, badge, Aujourd'hui, cockpit) ?"
+    options:
+      - cle: fin_sinon_pose
+        texte: "Une seule règle : la fin de pose prévue, sinon la date de pose prévue, est passée ; statut avant Installé ; chantier non annulé — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: pose_seule
+        texte: "La date de pose prévue seule (règle du cockpit CHT27 aujourd'hui)"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : une seule fonction (`installations/retard_chantier.py::retard_du_chantier`) à changer, rien de stocké ; les comptes « en retard » affichés changent"
+    taches: [ACHT1000, ACHT1992]
+
+  - id: D-CHL5-7
+    question: "Où vit la fiche d'un chantier ?"
+    options:
+      - cle: dialogue_plein_cadre
+        texte: "Elle reste le dialogue `/chantiers?id=` en plein cadre, le détail replié — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: route_propre
+        texte: "Une route propre `/chantiers/:id`"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : une route et le déplacement du composant ; aucun lien client touché"
+    taches: [ACHT1200]
+
+  - id: D-CHL5-8
+    question: "Le module Chantiers s'ouvre-t-il en plein cadre au bureau ?"
+    options:
+      - cle: plein_cadre
+        texte: "Oui, en plein cadre comme la maquette — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: coque_classique
+        texte: "Non, dans la coque habituelle avec le menu latéral"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un réglage de la coque ; rien de stocké"
+    taches: [ACHT1105]
+
+  - id: D-CHL5-9
+    question: "Vue par défaut de la liste des chantiers ?"
+    options:
+      - cle: par_etape
+        texte: "« Par étape » — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: liste
+        texte: "La liste à plat"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : la valeur par défaut d'un sélecteur de vue ; rien de stocké"
+    taches: [ACHT1301]
+
+  - id: D-CHL5-10
+    question: "Que voient dans « Matériel » le technicien et le commercial sans droit d'achat ?"
+    options:
+      - cle: a_charger_seul
+        texte: "Seulement « à charger » — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: tout_sans_prix
+        texte: "Toutes les colonnes, prix d'achat masqués"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un filtre de droits à élargir ; aucun prix d'achat n'est montré dans les deux cas"
+    taches: [ACHT1320, ACHT1321]
+
+  - id: D-CHL5-11
+    question: "Que compte « à encaisser » sur les chantiers ?"
+    options:
+      - cle: acompte_et_solde
+        texte: "Seulement les tranches dues d'acompte et de solde — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: toutes_tranches
+        texte: "Toutes les tranches dues, intermédiaires comprises"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un filtre sur le type de tranche ; le montant affiché change, aucune facture n'est touchée"
+    taches: [ACHT1391, ACHT1991]
+
+  - id: D-CHL5-12
+    question: "Bouton « Nouveau chantier » des maquettes Chantiers et Main ?"
+    options:
+      - cle: a
+        texte: "Ne pas l'afficher, un chantier naît toujours de la vente — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: b
+        texte: "L'afficher et ouvrir la vente à signer"
+      - cle: c
+        texte: "Créer un chantier sans vente"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un bouton à ajouter ; rien n'a été créé sans vente"
+    taches: [ACHT1905]
+
+  - id: D-CHL5-13
+    question: "Choix de photos pour le client et confirmation de date par le client : construits au lot 1 ?"
+    options:
+      - cle: non_construits
+        texte: "Non : ni sélecteur de photos pour le client ni confirmation de date ; D-CHL5-1 à 5 restent ouvertes — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: construire
+        texte: "Les construire tout de suite"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : deux écrans manquants à bâtir après la réponse à D-CHL5-3 et D-CHL5-4 ; rien n'est envoyé au client entre-temps"
+    taches: [ACHT1902, ACHT1903]
+
+  - id: D-CHL5-14
+    question: "Initiale d'une équipe sur les cartes, la synthèse, Aujourd'hui, le planning et Matériel ?"
+    options:
+      - cle: premier_mot
+        texte: "Première lettre du nom sans le mot « Équipe » (« Équipe Ben Ali » → « B », `installations/carte_chantier.py::initiale_equipe`) — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: dernier_mot
+        texte: "Première lettre du dernier mot"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : une fonction (`initiale_equipe`) ; affichage seul"
+    taches: [ACHT1391, ACHT1423]
+
+  - id: D-CHL5-15
+    question: "Droits du technicien de l'intervention sur « noter » et « lien-rapport » ?"
+    options:
+      - cle: a
+        texte: "Le technicien de l'intervention peut noter et demander le lien"
+      - cle: b
+        texte: "Noter seulement"
+      - cle: c
+        texte: "Ni l'un ni l'autre"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1906]
+
+  - id: D-CHL5-16
+    question: "Nom de la société sur la page publique d'un lien de suivi expiré ?"
+    options:
+      - cle: a
+        texte: "404 neutre, sans marque (aujourd'hui)"
+      - cle: b
+        texte: "Marque de la société sur tout 404 de suivi, jeton connu ou non"
+      - cle: c
+        texte: "Marque seulement pour un jeton expiré connu"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1907]
+
+  - id: D-CHL5-17
+    question: "« Matériel commandé » quand le bon de commande fournisseur n'est qu'un brouillon ?"
+    options:
+      - cle: a
+        texte: "Exiger un BCF envoyé"
+      - cle: b
+        texte: "Garder le brouillon suffisant (aujourd'hui)"
+      - cle: c
+        texte: "Exiger un BCF envoyé couvrant tout le besoin"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    taches: [ACHT1908]
+
+  - id: D-CHL5-18
+    question: "Un profil sans le droit de voir les prix de vente peut-il lire, modifier, émettre ou envoyer un acte du dossier contractuel (contrat, livraison, réception, quitus) ?"
+    options:
+      - cle: aucun_acte_sans_prix
+        texte: "Non : aucun acte du dossier contractuel (tous portent des montants) n'est lisible, modifiable, émissible ni envoyable par un profil sans le droit de voir les prix de vente ; le PDF rangé dans les Documents lui est caché (comportement figé n° 13, D-ACAL-165). Conséquence : un technicien ne peut plus faire signer un bon de livraison ou un PV depuis son compte, le bureau envoie le lien — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: version_sans_montant
+        texte: "Alternative à trancher par Reda : une version sans montant du bon de livraison et du PV pour le technicien"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers, rejeux directs 3 et 4 (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un garde de droits à relâcher ou une version d'acte sans montant à bâtir ; aucun prix n'est montré dans les deux cas"
+    taches: [ACHT1432]

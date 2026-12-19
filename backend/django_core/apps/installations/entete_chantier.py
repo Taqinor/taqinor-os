@@ -1,0 +1,215 @@
+"""Clés additives du DÉTAIL d'un chantier (contrat
+``contract_samples/chantier_pret_a_poser.json``) : ``entete``, ``frise``,
+``etape_rang``, ``etape_total``, ``equipe_pose`` et ``client_site``.
+
+Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
+``None`` (le front écrit « à renseigner »). Sources :
+
+- ``entete`` : nom du client, ``site_ville``, libellé de ``type_installation``
+  et ``resume_materiel`` dérivé de la nomenclature GELÉE à l'acceptation du
+  devis (``Installation.bom``) et de ``puissance_installee_kwc``. Un article
+  est classé par le RÔLE du produit (``_genre`` : rôle déclaré, puis famille
+  de catégorie, puis mots-clés — ``core.product_roles.role_effectif``, la
+  règle du devis ; rôle muet ⇒ ``stock.selectors.est_onduleur``), jamais par
+  la seule catégorie (rejeu C5 : « Batterie 5 kWh » rangée dans « Onduleurs »).
+  La puissance d'un onduleur n'est stockée nulle part : elle n'est jamais
+  écrite.
+- ``frise`` : les sept statuts de ``STATUT_ORDER`` ; date réelle d'un passage
+  = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
+  ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut la date
+  du changement de statut au journal (``InstallationActivity``) ; date PRÉVUE
+  des étapes à venir = la date de pose du chantier (``date_de_pose``, règle
+  unique) / ``date_pose_fin_prevue``.
+- ``equipe_pose`` : l'intervention de pose retenue par ``date_de_pose``
+  (préchargée).
+- ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
+  avec ``client_pii_voir`` ; ``suivi_par`` toujours ``None`` (aucun sélecteur
+  du CRM ne sert le commercial du lead). Aucun montant, aucun GPS.
+"""
+from django.utils import timezone
+from django.apps import apps as django_apps
+
+from .date_de_pose import date_de_pose, intervention_de_pose
+from .models import Installation
+
+_MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
+         'sept.', 'oct.', 'nov.', 'déc.')
+#: Statut canonique → champ jalon posé par ``services._stamp_statut_dates``
+#: (``date_pose_prevue`` n'y figure pas : c'est une date prévue, pas un passage).
+_DATE_PASSAGE = {
+    Installation.Statut.SIGNE: 'date_signature',
+    Installation.Statut.MATERIEL_COMMANDE: 'date_materiel_commande',
+    Installation.Statut.INSTALLE: 'date_pose_reelle',
+    Installation.Statut.RECEPTIONNE: 'date_reception',
+    Installation.Statut.CLOTURE: 'date_cloture',
+}
+
+
+def _iso(d):
+    return d.isoformat() if d else None
+
+
+def _jour(d):
+    return f'{d.day} {_MOIS[d.month - 1]}'
+
+
+def _texte(v):
+    return (v or '').strip() or None
+
+
+def _nom_client(inst):
+    c = inst.client
+    if c is not None:
+        nom = f"{c.prenom or ''} {c.nom or ''}".strip()
+        if nom:
+            return nom
+    return _texte(inst.contact_site_nom)
+
+
+def _nombre_fr(valeur):
+    texte = f'{float(valeur):.2f}'.rstrip('0').rstrip('.')
+    return texte.replace('.', ',')
+
+
+def _pluriel(n, singulier, pluriel):
+    return f'{_nombre_fr(n)} {pluriel if n > 1 else singulier}'
+
+
+def _genre(produit):
+    """``'panneau'`` / ``'onduleur'`` / ``None`` d'un produit du catalogue,
+    par son rôle (même règle que le devis), jamais par sa seule catégorie."""
+    from apps.stock.selectors import est_onduleur
+    from apps.ventes.selectors import classer_produit_nom
+    from core.product_roles import est_onduleur_devis, role_effectif
+    role, _source = role_effectif(
+        role_devis=produit.role_devis,
+        type_equipement=getattr(produit.categorie, 'type_equipement', None),
+        nom=produit.nom, classer_nom=classer_produit_nom)
+    if role == 'panneau':
+        return 'panneau'
+    if est_onduleur_devis(role) or (role is None and est_onduleur(produit)):
+        return 'onduleur'
+    return None
+
+
+def resume_materiel(inst):
+    """« 12 panneaux · 6,96 kWc · 1 onduleur » ou ``None`` si la nomenclature
+    est vide (jamais « 0 panneau ») ; chaque morceau sans source est omis."""
+    bom = [ligne for ligne in (inst.bom or []) if isinstance(ligne, dict)]
+    if not bom:
+        return None
+    ids = {ligne.get('produit_id') for ligne in bom if ligne.get('produit_id')}
+    types = {}
+    if ids:
+        produit = django_apps.get_model('stock', 'Produit')
+        types = {p.pk: _genre(p) for p in produit.objects.filter(
+            company_id=inst.company_id, id__in=ids,
+        ).select_related('categorie', 'fiche_technique')}
+    totaux = {'panneau': 0, 'onduleur': 0}
+    for ligne in bom:
+        genre = types.get(ligne.get('produit_id'))
+        if genre in totaux:
+            try:
+                totaux[genre] += float(ligne.get('quantite') or 0)
+            except (TypeError, ValueError):
+                continue
+    morceaux = []
+    if totaux['panneau'] > 0:
+        morceaux.append(_pluriel(totaux['panneau'], 'panneau', 'panneaux'))
+    if inst.puissance_installee_kwc:
+        morceaux.append(f'{_nombre_fr(inst.puissance_installee_kwc)} kWc')
+    if totaux['onduleur'] > 0:
+        morceaux.append(_pluriel(totaux['onduleur'], 'onduleur', 'onduleurs'))
+    return ' · '.join(morceaux) or None
+
+
+def entete(inst):
+    return {'client': _nom_client(inst), 'ville': _texte(inst.site_ville),
+            'type_libelle': inst.get_type_installation_display() or None,
+            'resume_materiel': resume_materiel(inst)}
+
+
+def _passages_au_journal(inst):
+    """``{statut canonique: date}`` du DERNIER passage noté au journal (une
+    requête). Le journal stocke le libellé du statut (``activity._display``)."""
+    from .models import InstallationActivity
+    par_libelle = {str(lib): code for code, lib in Installation.Statut.choices}
+    passages = {}
+    for valeur, quand in InstallationActivity.objects.filter(
+            installation=inst, company_id=inst.company_id, field='statut',
+    ).order_by('created_at').values_list('new_value', 'created_at'):
+        code = par_libelle.get(valeur)
+        if code and quand:
+            passages[Installation.canonical_statut(code)] = timezone.localtime(quand).date()
+    return passages
+
+
+def _date_prevue(inst, statut, pose):
+    if statut == Installation.Statut.EN_COURS:
+        return pose
+    if statut == Installation.Statut.INSTALLE:
+        return inst.date_pose_fin_prevue or pose
+    return None
+
+
+def frise(inst):
+    """``(frise, rang)`` : sept étapes ``{cle, libelle, etat, date, mention}``,
+    exactement une ``ici`` ; ``rang`` 1-indexé de l'étape ``ici``."""
+    ordre = list(Installation.STATUT_ORDER)
+    courant = Installation.canonical_statut(inst.statut)
+    ici = ordre.index(courant) if courant in ordre else 0
+    journal = _passages_au_journal(inst)
+    pose = date_de_pose(inst)
+    etapes = []
+    for i, statut in enumerate(ordre):
+        if i <= ici:
+            champ = _DATE_PASSAGE.get(statut)
+            date = (getattr(inst, champ) if champ else None) or journal.get(statut)
+            etat = 'ici' if i == ici else 'fait'
+            mention = 'Vous êtes ici' if i == ici else None
+        else:
+            date = _date_prevue(inst, statut, pose)
+            etat = 'a_venir'
+            mention = f'prévu {_jour(date)}' if date else None
+        etapes.append({'cle': str(statut), 'libelle': str(statut.label),
+                       'etat': etat, 'date': _iso(date), 'mention': mention})
+    return etapes, ici + 1
+
+
+def equipe_pose(inst):
+    """``{equipe_nom, date_debut, date_fin}`` de la pose planifiée, ``None``
+    tant que ni intervention de pose ni date de pose n'existe."""
+    pose = intervention_de_pose(inst)
+    debut = date_de_pose(inst)
+    nom = _texte(pose.equipe_ref.nom) if pose and pose.equipe_ref_id else None
+    if debut is None and nom is None:
+        return None
+    fin = inst.date_pose_fin_prevue
+    return {'equipe_nom': nom, 'date_debut': _iso(debut),
+            'date_fin': _iso(fin if fin and (debut is None or fin >= debut) else None)}
+
+
+def _adresse(inst):
+    rue, ville = _texte(inst.site_adresse), _texte(inst.site_ville)
+    if rue and ville and ville.lower() in [p.strip().lower() for p in rue.split(',')]:
+        return rue
+    return ', '.join(filter(None, [rue, ville])) or None
+
+
+def client_site(inst, user):
+    adresse = _adresse(inst)
+    acces = ' · '.join(filter(None, [_texte(inst.acces_instructions),
+                                     _texte(inst.horaires_acces)])) or None
+    pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
+    tel = _texte(inst.contact_site_telephone) or _texte(getattr(inst.client, 'telephone', None))
+    return {'nom': _nom_client(inst), 'suivi_par': None, 'adresse': adresse,
+            'acces': acces, 'telephone': tel if pii else None,
+            'itineraire_possible': bool(adresse or (
+                inst.gps_lat is not None and inst.gps_lng is not None))}
+
+
+def complements_detail(inst, user):
+    etapes, rang = frise(inst)
+    return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
+            'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst),
+            'client_site': client_site(inst, user)}

@@ -227,6 +227,8 @@ etape('PF4-ADRG150-ticket-fiche-chantier', ['ADRG150', 'ADRG155'], async ({ page
       await charger(s, `/chantiers?id=${o.chantier}`, passe)
       const fiche = s.p.getByRole('dialog')
       await expect(fiche.getByText(`Chantier — ${o.ref}`).first(), `${passe}${s.c.nomRole} : fiche ouverte`).toBeVisible(V)
+      // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+      await fiche.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
       await fiche.getByRole('tab', { name: 'Interventions' }).click()
       await expect(fiche.getByText('Tickets SAV', { exact: true }).first(), `${passe}${s.c.nomRole} : section « Tickets SAV » affichée`).toBeVisible(V)
       await expect(fiche.getByText('Aucun ticket SAV sur ce chantier.'), `${passe}${s.c.nomRole} : liste des tickets (aucun ticket)`).toBeVisible(V)
@@ -290,9 +292,17 @@ etape('PF4-ADRG151-planification-ma-journee', ['ADRG151'], async ({ page, suivi,
   const s = await ecranDe(page, suivi, testInfo, cr)
   for (const passe of PASSES) {
     await charger(s, '/chantiers', passe)
-    const nav = s.p.getByRole('navigation', { name: /^Navigation / })
+    // /chantiers s'ouvre en plein cadre (L5 coque-cadre) : le rail du module remplace la barre latérale ; ses vues
+    // (dont « Planning » → /planification) + « Plus » (déplié) portent toutes les entrées du menu.
+    const nav = s.p.getByRole('navigation', { name: 'Vues du module' })
     await expect(nav.getByRole('link', { name: 'Chantiers', exact: true }), `${passe}Commercial responsable : menu de l'app Chantiers rendu`).toBeVisible(V)
     await calme(s.p)
+    const plus = nav.getByRole('button', { name: 'Plus', exact: true })
+    if (await plus.count()) {
+      await plus.click()
+      await expect(nav.getByRole('list', { name: 'Autres écrans du module' }), `${passe}Commercial responsable : « Plus » déplié`).toBeVisible(V)
+    }
+    await expect(nav.getByRole('link', { name: 'Planning', exact: true }), `${passe}Commercial responsable : aucune vue « Planning »`).toHaveCount(0)
     await expect(nav.getByRole('link', { name: 'Planification', exact: true }), `${passe}Commercial responsable : aucune entrée « Planification »`).toHaveCount(0)
     await expect(nav.getByRole('link', { name: 'Ma journée', exact: true }), `${passe}Commercial responsable : aucune entrée « Ma journée »`).toHaveCount(0)
     await expect(s.p.locator('a[href="/planification"], a[href="/ma-journee"]'), `${passe}Commercial responsable : aucun lien /planification ni /ma-journee`).toHaveCount(0)
@@ -312,14 +322,21 @@ etape('PF4-ADRG151-planification-ma-journee', ['ADRG151'], async ({ page, suivi,
   const t = await ecranDe(page, suivi, testInfo, tr)
   for (const passe of PASSES) {
     await charger(t, '/chantiers', passe)
-    const nav = t.p.getByRole('navigation', { name: /^Navigation / })
+    // Rail du module (plein cadre L5) : « Planning » (→ /planification) est une vue du rail ; « Ma journée » est sous « Plus ».
+    const nav = t.p.getByRole('navigation', { name: 'Vues du module' })
     await expect(nav.getByRole('link', { name: 'Chantiers', exact: true }), `${passe}Technicien responsable : menu de l'app Chantiers rendu`).toBeVisible(V)
-    await expect(nav.getByRole('link', { name: 'Planification', exact: true }), `${passe}Technicien responsable : entrée « Planification »`).toBeVisible(V)
+    await expect(nav.getByRole('link', { name: 'Planning', exact: true }), `${passe}Technicien responsable : vue « Planning »`).toBeVisible(V)
+    await expect(nav.getByRole('link', { name: 'Planning', exact: true }), `${passe}Technicien responsable : « Planning » mène à /planification`).toHaveAttribute('href', '/planification')
+    await nav.getByRole('button', { name: 'Plus', exact: true }).click(V)
     await expect(nav.getByRole('link', { name: 'Ma journée', exact: true }), `${passe}Technicien responsable : entrée « Ma journée »`).toBeVisible(V)
+    await expect(nav.getByRole('link', { name: 'Ma journée', exact: true }), `${passe}Technicien responsable : « Ma journée » mène à /ma-journee`).toHaveAttribute('href', '/ma-journee')
   }
   for (const passe of PASSES) {
     const cal = reponse(t.p, CALENDRIER)
     await charger(t, '/planification', passe)
+    // Planning L5 : la vue par défaut est « Planning » ; le calendrier techniciens (cartes iv-*, lecture seule) est sous « Autres vues ».
+    await t.p.getByText('Autres vues', { exact: true }).click({ timeout: 60_000 })
+    await t.p.getByRole('list', { name: 'Vues de la planification' }).getByRole('button', { name: 'Calendrier techniciens' }).click()
     expect((await cal).status(), `${passe}Technicien responsable /planification : calendrier lu`).toBe(200)
     await expect(t.p.getByText('Accès refusé (403)'), `${passe}Technicien responsable /planification : pas d'écran de refus`).toHaveCount(0)
     expect(refus(t.reseau), `${passe}Technicien responsable /planification : aucune réponse refusée`).toEqual([])

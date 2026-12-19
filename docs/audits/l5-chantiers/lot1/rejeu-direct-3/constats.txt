@@ -1,0 +1,72 @@
+CONSTATS — rejeu direct 3 (acceptation), sha 4d4969a9bac8e12d3b42b1dc7bb90b590d669676, base erp_revue, 2026-12-19
+(gestes exacts · requête · capture/preuve · attendu · gravité · bloque la fusion)
+
+R1 — S1 — N1 non tenu côté serveur : le technicien reçoit tous les prix par les actes du dossier (JSON + PDF)
+  Gestes (session demo_tech, cookies via POST /api/django/token/) :
+    GET /api/django/documents/chantiers/1/contrats/ → 200, prix_ttc/regle_ttc/reste_ttc = null (corrigé à ce niveau)
+    GET /api/django/documents/actes/<1..10>/ → 200 pour les 10 actes (ch. 1 et ch. 2) : clé "prix" avec
+        total_ttc "110400.00", total_ht "92000.00", total_en_lettres, échéances 33120.00 / 66240.00 (ch. 1 ; 80400.00 ch. 2)
+    GET /api/django/documents/actes/<1..10>/pdf/ → 200 application/pdf pour les 10 : texte extrait (PyMuPDF) :
+        acte 1 « Le prix est ferme et définitif : 110 400,00 DH toutes taxes comprises… 30 %, soit 33 120,00 DH… »
+        acte 4 (PV réception) « Le Client reconnaît devoir … la somme de 110 400,00 DH … »
+  Preuves : act_tech_<n>.json, act_tech_<n>.pdf, act_tech_<n>.pdf.txt dans ce dossier.
+  Attendu (consigne N1) : le technicien ne voit aucun prix de vente nulle part, ni par l'écran ni par l'API.
+  Bloque la fusion : OUI — un prix de vente servi au technicien (règle de blocage explicite).
+  ÉCRAN (même défaut, chemin du technicien) : demo_tech 390x844 tactile, /chantiers?id=1 → « Tout le détail » → onglet « Contrats »
+    → « Aperçu (PDF) » du Contrat d'installation → la visionneuse s'ouvre (GET documents/actes/1/pdf/?langue=fr → 200) et affiche
+    « PRIX CONVENU 110 400,00 DH … 92 000,00 DH hors taxes », « Acompte 33 120,00 DH · 30 % », « 66 240,00 DH », « 11 040,00 DH ».
+    « Télécharger » enregistre CTR-202612-0001.pdf (texte : « 110 400,00 DH », « 33 120,00 DH · 30 % »). Idem ch. 2 (80 400,00 DH).
+    Captures : N1b_c1_apercu_pdf.png (prix lisible), N1b_c2_apercu_pdf.png ; fichiers dl_0_CTR-202612-0001.pdf, dl_1_CTR-202612-0002.pdf.
+    L'onglet lui-même n'affiche plus « Prix / Réglé / Reste » (N1_c1_04_onglet_6.png) : seule la liste est fermée, pas le contenu des actes.
+
+R2 — S2 — Technicien responsable du chantier 2 : « Émettre cet acte », « Émettre », « Modifier » et montants des échéances
+  Gestes : demo_tech 390x844, /chantiers?id=2 (demo_tech = technicien_responsable) → « Tout le détail » → « Contrats ».
+  Vu : bouton « Émettre cet acte », et par acte « Aperçu (PDF) · Modifier · Émettre · Télécharger » (N1_c2_04_onglet_6.png) ;
+    l'API le confirme : GET documents/chantiers/2/contrats/ en demo_tech → peut_emettre:true, peut_modifier:true (actes 6, 7, 9).
+    « Modifier » (ouvert puis fermé sans enregistrer) : formulaire qui affiche « 24 120,00 DH », « 48 240,00 DH », « 8 040,00 DH » (N1b_c2_modifier.png, texte relevé dans le DOM).
+    Pied de « Tout le détail » : « Mettre à jour », « Marquer réceptionné », « Annuler le chantier » visibles au technicien (N1_c2_04_onglet_6.png).
+  Rien émis ni enregistré (consigne).
+  Attendu (consigne N1) : aucun bouton « Émettre » ni montant pour un technicien.
+  Bloque la fusion : OUI — prix visible au technicien et geste d'émission d'un acte contractuel ouvert à ce rôle.
+
+R3 — S3 — N9 non fait : la fiche ouverte depuis le planning montre d'abord une fausse date et des « À renseigner »
+  Gestes : demo_admin 1440x900, /planification → clic sur la carte du chantier CHT-202612-0001 → captures à 300/900/1800/3500/6000 ms.
+  Vu : à ~916 ms la fiche dit « pose le samedi 26 décembre », « Prochaine action À renseigner », « Prêt à poser ? À renseigner »,
+    « Rien dans le fil » (P3_N9_900.png) ; vers 1,8 s, ça devient samedi 19 décembre / Demander l'acompte / 3 sur 4 / fil rempli (P3_N9_1800.png).
+  Attendu : un état de chargement neutre, pas une date fausse ni des « À renseigner » qu'on peut croire et noter.
+  Bloque la fusion : non — S3, c'est seulement un état transitoire (moins de 2 s) ; aucune donnée n'est perdue.
+
+R4 — S3 — N6 non fait : trois écrans, trois réponses à « prêt à poser ? » pour le même chantier, et un identifiant comme nom d'équipe
+  Gestes : demo_admin 1440x900. /chantiers?id=1 → « Prêt à poser ? 3 sur 4 » (P1_02*) ; /chantiers/aujourdhui → « Prêts à poser 0 » (P3_01*) ;
+    /chantiers/materiel → Omar Tazi « Complet, prêt à poser 10/10 », « équipe à choisir », en-tête « 1 jours de pose, 1 prêt » (P3_02*).
+    Fiche : « Date et équipe 19 déc. · demo_admin » (identifiant de connexion au lieu d'un nom) ; Tout le détail : champ Technicien « demo_admin » (C1_04_champ_date.png).
+  Attendu : un seul verdict « prêt à poser » partout, le nom de la personne, « 1 jour de pose ».
+  Bloque la fusion : non — S3 ; c'est incohérent et ça fait hésiter, mais aucun prix ni aucune perte de donnée.
+
+R5 — S3 — C1 partiel : le champ « Pose prévue le » contredit sa propre aide
+  Gestes : demo_admin 1440x900, /chantiers?id=1 → « Tout le détail » → section Chantier.
+  Vu : champ « Pose prévue le » = 12/26/2026 (valeur 2026-12-26), avec juste en dessous « Intervention de pose planifiée le 19/12/2026 :
+    c'est la date dite partout. » (C1_04_champ_date.png). La fiche, les Jalons, les Interventions, le Kanban, le Planning et le client disent tous 19/12.
+  Attendu : le champ montre 19/12, ou il est remplacé par la date de l'intervention ; il ne doit pas proposer 26/12 qu'un « Mettre à jour » renverrait.
+  Bloque la fusion : non — S3 ; deux dates à l'écran, mais la date dite au client est juste (19/12).
+
+R6 — S3 — Planning : les 3 poses du samedi 19 sont rangées sous « Sans équipe » alors que les interventions ont un technicien (Youssef)
+  Gestes : demo_admin 1440x900, /planification (semaine du 14 décembre) (P3_03*).
+  Attendu : la pose dans la ligne de l'équipe ou du technicien affecté, comme sur « Aujourd'hui » qui affiche bien Youssef.
+  Bloque la fusion : non — S3.
+
+R7 — S4 — Technicien : la fiche appelle des routes qu'il n'a pas le droit de lire (403/404 en console)
+  Gestes : demo_tech 390x844, /chantiers?id=1 puis ?id=2 (fiche + « Tout le détail ») — balayage n1.js.
+  Réseau : GET installations/chantiers/1/argent/ 403, GET installations/chantiers/2/argent/ 403 (×2), GET installations/chantiers/1/approvisionnement/ 404,
+    chacun avec « Failed to load resource » en console (n1.json → log). Rien d'affiché à l'écran : l'ancien bandeau anglais de N2 a disparu (N1_c1_04_onglet_2.png).
+  Aussi : GET installations/chantiers/1/ → 200 pour le technicien, mais PATCH du même chantier (notes inchangées) → 404 « No Installation matches the given query. » (patch_tech_c1.json).
+  Attendu : l'écran ne demande pas ce que le rôle ne peut pas lire ; lecture et écriture d'accord sur le périmètre.
+  Bloque la fusion : non — S4, invisible pour l'utilisateur (oracles 2/3 seulement).
+
+À VÉRIFIER (non vu à l'écran, donc pas des constats)
+  V1 — GET installations/chantiers/1/argent/ (demo_resp et demo_admin) rend prochaine_echeance {libelle "Acompte", montant_ttc "96.00"} alors que l'acompte
+       du contrat vaut 33 120,00 DH ; l'écran n'affiche pas ce montant (« Prochaine échéance : Acompte, à facturer. », P2_r01_fiche.png). argent_resp_c1.json.
+  V2 — Kanban, saut refusé : en plus du bandeau rouge « Mouvement impossible… », une zone role=status annonce « Carte CHT-202612-0001 déposée dans la colonne
+       Planifié. » (invisible, P7_03_lache.png) : un lecteur d'écran entendrait le contraire du refus. p67b.json → alertes_drag.
+  V3 — Technicien responsable du chantier 2 : PATCH installations/chantiers/2/ (notes inchangées) → 200 (patch_tech_c2.json) ; « Annuler le chantier » lui est montré.
+       Que le serveur accepte statut=annule de sa part n'a PAS été essayé (destructif).

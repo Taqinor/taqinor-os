@@ -25,7 +25,11 @@ export const kanbanScreenReaderInstructions = {
  * d'id → libellé. `labelFor` reçoit l'id d'un draggable ou d'un droppable et
  * renvoie une chaîne lisible (à défaut, l'id brut).
  */
-export function buildKanbanAnnouncements(labelFor = (id) => String(id)) {
+//
+// `refus(active, over)` (facultatif) : la phrase d'un dépôt que le kanban
+// refuse d'avance (rejeu 3, V2) — le lecteur d'écran l'annonce au lieu de
+// « déposée dans la colonne … ».
+export function buildKanbanAnnouncements(labelFor = (id) => String(id), { refus } = {}) {
   const label = (id) => (id == null ? '' : labelFor(id))
   return {
     onDragStart({ active }) {
@@ -39,6 +43,8 @@ export function buildKanbanAnnouncements(labelFor = (id) => String(id)) {
       return `Carte ${label(active.id)} n'est plus sur une colonne.`
     },
     onDragEnd({ active, over }) {
+      const refuse = over ? refus?.(active, over) : null
+      if (refuse) return refuse
       if (over) {
         return `Carte ${label(active.id)} déposée dans la colonne `
           + `${label(over.id)}.`

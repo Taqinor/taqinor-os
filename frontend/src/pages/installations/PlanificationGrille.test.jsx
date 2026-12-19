@@ -15,19 +15,24 @@ import userEvent from '@testing-library/user-event'
    (4) poser une intervention sur une case d'heure passe par une confirmation
    puis UN SEUL PATCH sur l'endpoint EXISTANT (zéro écriture serveur nouvelle). */
 
-const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification([]))
+const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getPlanningSemaine']))
+const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../../api/installationsApi', () => ({ default: api }))
+vi.mock('../../api/crmApi', () => ({ default: crm }))
 vi.mock('../../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import PlanificationPage from './PlanificationPage'
 import { blocGeometry, chevauchements, minutesDeHeure, heureEnTime, payloadDeplacement } from './PlanificationPage.helpers'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
-const renderPage = () => renderAvecAuth(<PlanificationPage />, { role: 'responsable', permissions: ['installation_voir', 'technicien_assign'] }, { routeur: false }) // ADRG21
+const renderPage = () => renderAvecAuth(<PlanificationPage />, { role: 'responsable', permissions: ['installation_voir', 'technicien_assign'] }) // ACHT1331 : la vue « Planning » (défaut) rend des liens, routeur requis
 
 beforeEach(() => {
-  api.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+  crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 5, username: 'karim.b', first_name: 'Karim' }] })
+  api.getPlanningSemaine.mockResolvedValue(reponseContrat('installations', 'chantiers_planning_semaine'))
+  api.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
   api.getPlanDeCharge.mockResolvedValue({ data: { techniciens: [] } })
   api.getConflitsAffectation.mockResolvedValue({ data: { conflits: [] } })
   api.getNivellementCharge.mockResolvedValue({ data: { propositions: [] } })

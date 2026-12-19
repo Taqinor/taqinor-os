@@ -73,6 +73,8 @@ etape('P.mise_en_service_future', ['ACSV114'], async ({ page, suivi }) => {
   }
   // Écran : fiche chantier → « Jalons & gates » → Mise en service à une date de l'an prochain ⇒ message d'erreur.
   await page.goto(`/chantiers?id=${x.chantier}`)
+  // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+  await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
   await page.getByRole('tab', { name: /Jalons/ }).click({ timeout: 60_000 })
   await expect(page.locator('#mes-date')).toBeVisible({ timeout: 60_000 })
   await page.locator('#mes-date').fill(futur)
@@ -88,6 +90,8 @@ etape('P.mise_en_service_future', ['ACSV114'], async ({ page, suivi }) => {
   await expect(page.getByText('Enregistrement de la mise en service impossible.').first(), 'message d’erreur affiché').toBeVisible({ timeout: 30_000 })
   // Persistance : rechargement de la fiche ⇒ toujours « Installé », aucune mise en service enregistrée.
   await page.reload()
+  // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+  await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
   await page.getByRole('tab', { name: /Jalons/ }).click({ timeout: 60_000 })
   await expect(page.getByRole('button', { name: 'Enregistrer la mise en service' })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText(/Mise en service enregistrée le/)).toHaveCount(0)

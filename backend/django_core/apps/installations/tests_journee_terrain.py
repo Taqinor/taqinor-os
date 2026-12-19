@@ -1,0 +1,232 @@
+"""ACHT1340 / ACHT1360 — « Ma journée » : compteurs par arrêt, ``bilan_du_jour``
+et ``demain`` de ``GET interventions/ma-tournee/``.
+
+Nouveau fichier car : module neuf ``journee_terrain.py``.
+
+Run :
+    python manage.py test apps.installations.tests_journee_terrain -v2
+"""
+import itertools
+import json
+from datetime import timedelta
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from django.utils.timezone import localdate
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.installations.models import (
+    ChantierChecklistItem, ComponentSerial, Installation, Intervention,
+    InterventionPreparation, PreparationMaterielLigne, ShotListSlot,
+)
+from apps.records.models import Attachment
+
+User = get_user_model()
+_seq = itertools.count(1)
+URL = '/api/django/installations/interventions/ma-tournee/'
+CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                      / 'ma_tournee_journee.json').read_text(encoding='utf-8'))
+MOTS_DE_PRIX = ('prix', 'tarif', 'montant', 'marge', 'cout', 'achat', 'ttc',
+                'budget', 'valeur')
+CLES_ARRET = ('photos_demandees', 'checklist', 'series', 'bilan_du_jour')
+
+
+def _cles(valeur):
+    """Toutes les clés d'une réponse, à toute profondeur."""
+    if isinstance(valeur, dict):
+        for cle, sous in valeur.items():
+            yield cle
+            yield from _cles(sous)
+    elif isinstance(valeur, list):
+        for sous in valeur:
+            yield from _cles(sous)
+
+
+class JourneeTerrainTests(TestCase):
+    def setUp(self):
+        from authentication.models import Company
+        n = next(_seq)
+        self.company = Company.objects.create(slug=f'jt-co-{n}', nom=f'JT {n}')
+        self.user = User.objects.create_user(
+            username=f'jt-{n}', password='x', company=self.company,
+            role_legacy='technicien')
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        self.jour = localdate()
+        ShotListSlot.objects.create(
+            company=self.company, cle='avant', libelle='Avant', phase='avant',
+            obligatoire=True, ordre=0)
+        ShotListSlot.objects.create(
+            company=self.company, cle='apres', libelle='Après', phase='apres',
+            obligatoire=True, ordre=1)
+        self.inst = self._chantier('JT-1')
+
+    def _chantier(self, ref):
+        return Installation.objects.create(
+            company=self.company, reference=ref,
+            statut=Installation.Statut.EN_COURS)
+
+    def _iv(self, inst=None, jour=None, **kw):
+        return Intervention.objects.create(
+            company=self.company, installation=inst or self.inst,
+            type_intervention=Intervention.Type.POSE,
+            statut=Intervention.Statut.PRETE, technicien=self.user,
+            date_prevue=jour or self.jour, **kw)
+
+    def _photo(self, cible, nom='x.jpg'):
+        Attachment.objects.create(
+            company=self.company,
+            content_type=ContentType.objects.get_for_model(type(cible)),
+            object_id=cible.pk, file_key=f'k/{next(_seq)}', filename=nom,
+            mime='image/jpeg')
+
+    def _lire(self, jour=None):
+        r = self.api.get(URL, {'date': str(jour or self.jour)})
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        return r.data
+
+    # ── contrat ──────────────────────────────────────────────────────────
+    def test_la_reponse_suit_le_contrat_sans_cle_retiree(self):
+        self._iv()
+        data = self._lire()
+        exemple = CONTRAT['exemple']
+        self.assertEqual(set(data), {'date', 'stops', 'demain'})
+        stop = data['stops'][0]
+        for cle in exemple['stops'][0]:  # clés du contrat, dont les 4 neuves
+            self.assertIn(cle, stop)
+        for cle in ('id', 'statut', 'installation', 'technicien', 'date_prevue',
+                    'itineraire_url', 'site_lat', 'site_lng', 'crew_time'):
+            self.assertIn(cle, stop)  # forme d'avant : aucune clé retirée
+        self.assertEqual(set(stop['bilan_du_jour']),
+                         set(exemple['stops'][0]['bilan_du_jour']))
+        self.assertEqual(set(stop['series']),
+                         set(exemple['stops'][0]['series']))
+
+    def test_aucune_cle_de_prix_dans_la_reponse_entiere(self):
+        iv = self._iv()
+        veille = self._iv(jour=self.jour + timedelta(days=1))
+        prep = InterventionPreparation.objects.create(
+            company=self.company, intervention=veille)
+        PreparationMaterielLigne.objects.create(
+            company=self.company, preparation=prep, designation='Rail',
+            quantite_requise=4)
+        self._photo(iv)
+        data = self._lire()
+        self.assertIsNotNone(data['demain'])
+        for cle in _cles(data):
+            for mot in MOTS_DE_PRIX:
+                self.assertNotIn(mot, cle.lower(), cle)
+
+    # ── compteurs ────────────────────────────────────────────────────────
+    def test_compteurs_justes_et_photos_d_un_autre_chantier_ignorees(self):
+        iv = self._iv()
+        autre = self._iv(inst=self._chantier('JT-2'))
+        self._photo(iv, 'slot:avant|a.jpg')
+        self._photo(iv, 'b.jpg')
+        for _ in range(5):  # le mutant : compter les photos d'ailleurs
+            self._photo(autre, 'slot:apres|c.jpg')
+        ChantierChecklistItem.objects.create(
+            company=self.company, installation=self.inst, cle='a',
+            libelle='A', fait=True)
+        ChantierChecklistItem.objects.create(
+            company=self.company, installation=self.inst, cle='b',
+            libelle='B', fait=False)
+        for n in ('S1', 's1', 'S2'):  # 's1' = doublon de 'S1'
+            ComponentSerial.objects.create(
+                company=self.company, intervention=iv, numero_serie=n)
+        ComponentSerial.objects.create(
+            company=self.company, intervention=iv, numero_serie='')
+        ComponentSerial.objects.create(
+            company=self.company, intervention=autre, numero_serie='Z9')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['photos_demandees'], {'faits': 1, 'total': 2})
+        self.assertEqual(stop['checklist'], {'faits': 1, 'total': 2})
+        self.assertEqual(stop['series']['faits'], 2)
+        self.assertEqual(stop['series']['jour'], 3)
+        self.assertIsNone(stop['series']['total'])
+        bilan = stop['bilan_du_jour']
+        self.assertEqual(bilan['photos'], 2)
+        self.assertEqual(bilan['checklist'], {'faits': 1, 'total': 2})
+        self.assertEqual((bilan['series_jour'], bilan['series_total']), (3, 2))
+        self.assertIsNone(bilan['panneaux_poses'])
+
+    def test_sans_source_le_compteur_est_null_jamais_zero(self):
+        ShotListSlot.objects.filter(company=self.company).delete()
+        self._iv()
+        stop = self._lire()['stops'][0]
+        self.assertIsNone(stop['photos_demandees'])
+        self.assertIsNone(stop['checklist'])
+        self.assertIsNone(stop['bilan_du_jour']['checklist'])
+        self.assertIsNone(stop['bilan_du_jour']['panneaux_poses'])
+
+    def test_duree_sur_site_null_sans_arrivee_declaree(self):
+        iv = self._iv(
+            depart_gps_lat='33.5', depart_gps_lng='-7.5',
+            arrivee_gps_lat='33.6', arrivee_gps_lng='-7.4')  # GPS seul
+        stop = self._lire()['stops'][0]
+        self.assertIsNone(stop['bilan_du_jour']['duree_sur_site_min'])
+        arrivee = timezone.now() - timedelta(hours=8, minutes=10)
+        Intervention.objects.filter(pk=iv.pk).update(
+            arrivee_site_le=arrivee, retour_depot_le=arrivee + timedelta(
+                hours=8, minutes=10))
+        stop = self._lire()['stops'][0]
+        self.assertEqual(stop['bilan_du_jour']['duree_sur_site_min'], 490)
+
+    def test_demain_chantier_et_a_charger(self):
+        self.assertIsNone(self._lire()['demain'])  # rien demain
+        veille = self._iv(jour=self.jour + timedelta(days=1))
+        self.assertIsNone(self._lire()['demain']['a_charger'])  # pas de prépa
+        prep = InterventionPreparation.objects.create(
+            company=self.company, intervention=veille)
+        for nom, qte, charge in (('Panneau', 60, False), ('Rail', 4, False),
+                                 ('Vis', 9, True)):
+            PreparationMaterielLigne.objects.create(
+                company=self.company, preparation=prep, designation=nom,
+                quantite_requise=qte, charge=charge)
+        demain = self._lire()['demain']
+        self.assertEqual(demain['installation'], self.inst.pk)
+        self.assertEqual(demain['date'], str(self.jour + timedelta(days=1)))
+        self.assertEqual(demain['a_charger'], [
+            {'designation': 'Panneau', 'quantite': 60},
+            {'designation': 'Rail', 'quantite': 4}])
+
+    def test_demain_d_un_autre_technicien_absent(self):
+        autre = User.objects.create_user(
+            username=f'jt-x-{next(_seq)}', password='x', company=self.company,
+            role_legacy='technicien')
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE,
+            statut=Intervention.Statut.PRETE, technicien=autre,
+            date_prevue=self.jour + timedelta(days=1))
+        self.assertIsNone(self._lire()['demain'])
+
+    def test_requetes_des_compteurs_independantes_du_nombre_d_arrets(self):
+        """Une requête par source (checklist, séries), quel que soit le nombre
+        d'arrêts. (Les pièces jointes par arrêt de la garde F8 existent déjà :
+        AUD324 ne mesure pas cette table, ce test non plus.)"""
+        tables = (ChantierChecklistItem._meta.db_table,
+                  ComponentSerial._meta.db_table)
+
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.api.get(URL, {'date': str(self.jour)}
+                                              ).status_code, 200)
+            sqls = [q['sql'] for q in ctx.captured_queries]
+            return [sum(1 for q in sqls if t in q) for t in tables]
+        self._iv()
+        mesurer()
+        avec_1 = mesurer()
+        for _ in range(6):
+            iv = self._iv(inst=self._chantier(f'JT-n{next(_seq)}'))
+            ComponentSerial.objects.create(
+                company=self.company, intervention=iv, numero_serie='Q')
+        self.assertEqual(mesurer(), avec_1)
+        self.assertEqual(avec_1, [1, 1])

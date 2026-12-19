@@ -144,24 +144,78 @@ class _RequeteEcriture:
         return getattr(self._requete, nom)
 
 
-def _droits(request):
+def ecrit_le_chantier(user, chantier):
+    """Rejeu N1 — le chantier est dans la portée d'ÉCRITURE de ``user`` : la
+    portée des écritures de la fiche (``scoper_chantiers``), sans l'ouverture
+    en LECTURE au technicien affecté (``views._scope_chantier``)."""
+    from apps.installations.selectors import scoper_chantiers
+    return scoper_chantiers(
+        type(chantier).objects.filter(pk=chantier.pk), user).exists()
+
+
+def voit_montants(user):
+    """D-ACAL-165 — les montants de vente : LA règle du lot,
+    ``installations.prochaine_action.voit_montants_vente`` (``ventes_voir``
+    ET ``prix_vente_voir`` ; compte hérité sans rôle fin : accès historique),
+    jamais une copie."""
+    from apps.installations.prochaine_action import voit_montants_vente
+    return voit_montants_vente(user)
+
+
+#: Le refus servi à qui ne voit pas les prix de vente, sur un acte à montants.
+MSG_MONTANTS = ("Ce document porte des montants : il n'est pas visible avec "
+                "votre profil.")
+
+
+class MontantsVisibles(BasePermission):
+    """D-ACAL-165 (comportement figé n° 13) — le RENDU d'un acte à montants
+    (contenu, éditeur, PDF, lien remis au client) n'est servi qu'à qui voit
+    les prix de vente : 403 en clair sinon. Les droits d'écriture du
+    registre ne changent pas ; la page publique du client n'est pas visée."""
+    message = MSG_MONTANTS
+
+    def has_permission(self, request, view):
+        acte = getattr(view, 'acte', None)
+        return acte is None or selectors.lisible(
+            acte, voit_montants(request.user))
+
+
+class PorteeEcritureDuChantier(BasePermission):
+    """Rejeu N1 — un geste d'écriture sur un acte exige que son chantier soit
+    dans la portée d'écriture de l'utilisateur : le technicien qui LIT la
+    fiche de son chantier n'en émet ni n'en signe les actes."""
+    message = ("Vous ne pouvez pas modifier les documents de ce chantier : "
+               "il n'est pas dans votre portée.")
+
+    def has_permission(self, request, view):
+        acte = getattr(view, 'acte', None)
+        return acte is None or ecrit_le_chantier(request.user, acte.chantier)
+
+
+def _droits(request, chantier):
     """Les droits d'écriture de l'utilisateur, évalués avec les MÊMES
-    permissions que les routes d'écriture (rôle + droit de la grille) et que
-    l'enregistrement du modèle (Directeur) : les ``peut_*`` servis disent la
-    vérité."""
+    permissions que les routes d'écriture (rôle + droit de la grille +
+    portée d'écriture du chantier) et que l'enregistrement du modèle
+    (Directeur) : les ``peut_*`` servis disent la vérité. ``voir_montants`` :
+    sans le droit des prix de vente, aucun montant n'est servi."""
     ecriture = _RequeteEcriture(request)
     vue = ActeEmettreView()
     ecrire = all(p.has_permission(ecriture, vue) for p in (
-        IsResponsableOrAdmin(), DroitDeLaGrille(CODE_ECRITURE)()))
+        IsResponsableOrAdmin(), DroitDeLaGrille(CODE_ECRITURE)())) \
+        and ecrit_le_chantier(request.user, chantier)
     return {'ecrire': ecrire,
             'enregistrer_modele': EstDirecteur().has_permission(
-                request, ActeModeleView())}
+                request, ActeModeleView()),
+            'voir_montants': voit_montants(request.user)}
 
 
 def _detail(acte, langue='fr', avertissements=None, request=None):
     donnees = selectors.detail_acte(
-        acte, langue, droits=_droits(request) if request is not None else None)
-    if avertissements:
+        acte, langue,
+        droits=(_droits(request, acte.chantier) if request is not None
+                else None))
+    # D-ACAL-165 : les avertissements du dépôt citent des montants.
+    if avertissements and donnees['lisible']:
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
     return Response(donnees)
@@ -185,12 +239,17 @@ class DossierContractuelView(APIView):
         if chantier.annule:
             raise _chantier_annule_409()
         return Response(selectors.dossier_du_chantier(
-            chantier, request.user, droits=_droits(request)))
+            chantier, request.user, droits=_droits(request, chantier)))
 
 
 class _ActeVue(_ActePortee, APIView):
+    # Rejeu direct 4 R2 : un geste d'écriture (émettre, régénérer, rouvrir,
+    # signer, marquer signé, remettre) sur un acte à montants est refusé à
+    # qui ne les lit pas, avec la phrase de la lecture ; droits du registre
+    # inchangés.
     permission_classes = [LectureChantiersOuVentes, IsResponsableOrAdmin,
-                          DroitDeLaGrille(CODE_ECRITURE)]
+                          DroitDeLaGrille(CODE_ECRITURE),
+                          PorteeEcritureDuChantier, MontantsVisibles]
 
 
 class ActeDetailView(_ActePortee, APIView):
@@ -199,9 +258,11 @@ class ActeDetailView(_ActePortee, APIView):
 
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
-            return [LectureChantiersOuVentes()]
+            # L'éditeur ne s'ouvre pas sur un acte qu'on ne peut pas lire.
+            return [LectureChantiersOuVentes(), MontantsVisibles()]
         return [LectureChantiersOuVentes(), IsResponsableOrAdmin(),
-                DroitDeLaGrille(CODE_ECRITURE)()]
+                DroitDeLaGrille(CODE_ECRITURE)(), PorteeEcritureDuChantier(),
+                MontantsVisibles()]
 
     @extend_schema(parameters=[PARAM_LANGUE],
                    responses={200: DetailActeSerializer, **_ERREURS})
@@ -211,8 +272,8 @@ class ActeDetailView(_ActePortee, APIView):
             return _refus(T.CODE_CONTENU_INVALIDE,
                           'Langue inconnue : fr ou ar attendu.')
         acte = self.acte
-        return Response(selectors.detail_acte(acte, langue,
-                                              droits=_droits(request)))
+        return Response(selectors.detail_acte(
+            acte, langue, droits=_droits(request, acte.chantier)))
 
     @extend_schema(request=CorpsPatchSerializer,
                    responses={200: DetailActeSerializer, **_ERREURS})
@@ -235,7 +296,7 @@ class ActeDetailView(_ActePortee, APIView):
 
 class ActePdfView(_ActePortee, APIView):
     """Le PDF d'un acte : vivant pour un brouillon, figé ensuite."""
-    permission_classes = [LectureChantiersOuVentes]
+    permission_classes = [LectureChantiersOuVentes, MontantsVisibles]
 
     @extend_schema(parameters=[PARAM_LANGUE],
                    responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
@@ -372,7 +433,8 @@ class ActeWhatsappView(_ActeVue):
     (``liens.DUREE_JOURS`` jours) : le client y lit le PDF et, si l'acte est
     émis et signable à distance, le signe (``public_views``).
     Mêmes droits que les autres gestes d'un acte (qui émet un acte le remet) :
-    le geste écrit une ligne à l'historique du chantier."""
+    le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
+    lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas."""
 
     @extend_schema(request=CorpsWhatsappSerializer,
                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})
