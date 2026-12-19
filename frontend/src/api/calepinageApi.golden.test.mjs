@@ -180,6 +180,21 @@ test('SPL291 — extraireCles(calepinageApi.js) rend exactement les NOMBRE_CLES_
   }
 })
 
+/* ACAL2075 — ce que la façade FAIT à l'ouverture d'Expert : les quatre lectures qui calculent sur la simulation partent avec
+   le délai lent (60 s au lieu des 20 s globaux) et sans toast d'expiration ; une écriture reste au délai par défaut (elle a
+   peut-être abouti : le message d'expiration est celui de l'intercepteur) ; les lectures légères restent au délai par défaut. */
+test('ACAL2075 — les lectures d\u2019ouverture d\u2019Expert partent à 60 s sans toast d\u2019expiration, les écritures non', () => {
+  const config = (id) => actuel[id][0].config ?? {}
+  for (const id of ['raccordement', 'troncons', 'productionMesuree', 'meteoFichier']) {
+    assert.equal(config(`calepinages.${id}`).timeout, 60000, `${id} : délai de lecture lent attendu`)
+    assert.equal(config(`calepinages.${id}`).silencieuxExpiration, true, `${id} : aucun toast d'expiration attendu`)
+  }
+  for (const id of ['enregistrerRaccordement', 'enregistrerProductionMesuree', 'explications', 'couverture', 'cibleFactures']) {
+    assert.equal(config(`calepinages.${id}`).timeout, undefined, `${id} : délai par défaut attendu`)
+    assert.notEqual(config(`calepinages.${id}`).silencieuxExpiration, true, `${id} : l'expiration doit rester dite`)
+  }
+})
+
 /* ── Test-du-test : le golden ROUGIT sur une façade mutée ─────────────────── */
 test('SPL291 — test-du-test : une URL mutée ou une clé retirée rougit', () => {
   const muteUrl = structuredClone(golden)
