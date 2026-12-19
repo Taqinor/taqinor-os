@@ -842,6 +842,35 @@ describe('Rejeu 18 — le seuil d’accès solaire ne retire jamais en silence u
     const { ctx } = ouvrir(0.95, null);
     expect(ctx.layoutPlan!.grid.panels.length).toBeLessThan(pose.length);
   });
+
+  // Rejeu 19 (lane 50-j) — les cartes de l'étape Panneaux se chiffrent sur `data-tiennent` (constructeur.js::lireBesoin) :
+  // « Le plus de panneaux » = ce compte, « Couvrir la facture » = min(cible, ce compte) (EtapePanneaux.jsx::ligneTaille).
+  // Le compte annoncé suivait le seuil (3) alors que le clic pose la pose gardée sans le seuil (4) : le même filtre, toujours.
+  it('rejeu 19 — cheminée 2 × 2 × 8 m, seuil 95 %, pose enregistrée : chaque carte annonce ce que son clic pose', () => {
+    const pose = poseDuDossier();
+    const a = ouvrir(0.95, pose);
+    const tiennent = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
+    const cliquer = (besoin: number) => { a.ctx.layoutState = null; a.ctx.neededPanels = besoin; a.opt.liveResolveFlat(); return a.poses(); };
+    const cible = pose.length; // la facture demande toute la pose enregistrée (constat : 4 cible)
+    const annonces = { facture: Math.min(cible, tiennent()), max: tiennent() };
+    expect(annonces.max).toBeGreaterThanOrEqual(annonces.facture); // « Le plus » n'est jamais en dessous d'une autre carte
+    expect(cliquer(cible)).toBe(annonces.facture); // « Couvrir la facture » : le clic pose ce que la carte annonçait
+    expect(Math.min(cible, tiennent())).toBe(a.poses()); // la carte choisie relit la pose posée (jamais « 1 de moins que la cible » faux)
+    expect(cliquer(400)).toBe(annonces.max); // « Le plus de panneaux » : le plafond du besoin pose ce que la carte annonçait
+    expect(tiennent()).toBe(a.poses());
+    expect(annonces.max).toBe(pose.length); // la pose gardée face au seuil : tout ce qui tient, comme le clic
+  });
+
+  it('rejeu 19 — pavage neuf sous le seuil puis « Enregistrer » : « Le plus de panneaux » se relit au filtre du prochain clic', () => {
+    const a = ouvrir(0.95, null);
+    const tiennent = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
+    expect(tiennent()).toBe(a.poses()); // pavage neuf : le seuil s'applique à l'annonce comme à la pose
+    (a.ctx.activeArea() as { geometrieEnregistree?: unknown }).geometrieEnregistree = { panels: a.ctx.layoutPlan!.grid.panels.slice(0, a.poses()) };
+    a.opt.majChiffrage(null); // après « Enregistrer » : la note relue avec le même pavage
+    const annonce = tiennent();
+    a.ctx.neededPanels = 400; a.opt.liveResolveFlat();
+    expect(a.poses()).toBe(annonce);
+  });
 });
 
 // Lane 50-i — « Accès solaire : non calculé (aucun module posé sur ce pan) » s'affichait alors que des modules étaient posés :
