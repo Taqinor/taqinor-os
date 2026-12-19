@@ -1,3 +1,4 @@
+import { formatNumber } from '../../../lib/format'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 
 /* ============================================================================
@@ -58,4 +59,25 @@ export function partDAutreTaille(resultat, chiffrage, tailleDifferente) {
   if (resultat?.autoconsommation?.taux_source === 'autre_installation' || !resultat?.conception) return false
   const kwc = kwcDeLaConception(chiffrage, resultat.conception)
   return kwc != null && tailleDifferente(kwc, resultat?.pose?.kwc)
+}
+
+/** ACAL1602 / ACAL1912 (revue lot 6, ACAL1623) — des panneaux posés mais raccordés à aucun onduleur : la phrase SERVIE sur
+    sa clé `panneaux_non_raccordes` et la phrase « Production comptée sur N des M panneaux posés » (celle de la synthèse du
+    rapport, `libelles_document.py::syn_production_comptee`) — jamais « 15 panneaux » à côté d'un P50 calculé sur 14.
+    `null` sans la clé servie ou quand `production.hors_chaine.modules` n'est pas un nombre > 0 ; `comptee` est `null` sans
+    `pose.total_modules` lisible. Rien n'est calculé : `posés − hors chaîne`. Lue par l'étape Résultats et « Montrer au client ». */
+export function productionComptee(resultat, { locale } = {}) {
+  const horsChaine = resultat?.production?.hors_chaine?.modules
+  const phrase = resultat?.panneaux_non_raccordes?.phrase
+  if (!(typeof horsChaine === 'number' && horsChaine > 0) || typeof phrase !== 'string' || !phrase) return null
+  const poses = resultat?.pose?.total_modules
+  const kwcPose = resultat?.pose?.kwc
+  const kwcCompte = resultat?.production?.total?.kwc
+  const comptes = typeof poses === 'number' ? poses - horsChaine : null
+  const nombre = (n, decimals) => formatNumber(n, { decimals, locale })
+  const kwc = typeof kwcPose === 'number' && typeof kwcCompte === 'number'
+    ? ` (${nombre(kwcCompte, 2)} kWc sur ${nombre(kwcPose, 2)} kWc)` : ''
+  const comptee = comptes !== null && comptes >= 0
+    ? `Production comptée sur ${nombre(comptes, 0)} des ${nombre(poses, 0)} panneaux posés${kwc}.` : null
+  return { phrase, comptee }
 }
