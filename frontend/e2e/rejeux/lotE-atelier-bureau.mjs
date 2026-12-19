@@ -7,7 +7,7 @@
 // Les rôles de 2013 et 2030 ne sont pas écrits dans le plan : à confirmer, ou à remplacer par la variable.
 // Rejoue : ACAL1800, ACAL1801, ACAL1802, ACAL1803, ACAL1821, ACAL1832, et les planches Main, Panneaux, Electrique,
 // Schema, Resultats, ResultatsIncomplet, Documents de ACAL1841 (capture ; verdict de fidélité au relecteur).
-// Ordre : lectures et captures d'abord ; le geste local (mode Expert, carte d'accès solaire) en dernier, remis à Guidé.
+// Ordre : lectures et captures d'abord ; la carte d'accès solaire (mode Expert imposé par l'adresse) en dernier, remise dans son état.
 // Aucun enregistrement : rien à retirer ensuite.
 import { rejeu, dossier } from './_commun.mjs'
 import {
@@ -61,16 +61,45 @@ await rejeu('lotE-atelier-bureau', { taille: 'bureau' }, async (o) => {
     jugerBoite(await boite(page, '[data-testid="cal-panneau-etape"]'), { x: 1040, y: 88, l: 384, h: 796, rayon: 20 }))
   await preuve('ACAL1801', 'carte #rp9-map plein cadre 1440×900 (Toit)', async () =>
     jugerBoite(await boite(page, '#rp9-map'), { x: 0, y: 0, l: 1440, h: 900 }))
-  await preuve('ACAL1801', 'pièces flottantes opaques (bandeau et rail, alpha 1)', async () => {
-    const f1 = (await boite(page, '[data-testid="cal-barre-projet"]'))?.fond
-    const f2 = (await boite(page, '[data-testid="cal-rail-etapes"]'))?.fond
-    if (!f1 || !f2) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'élément introuvable' }
-    const opaque = (f) => !/^rgba\(.*,\s*0(\.\d+)?\)$/.test(f) && !/rgba\(.*,\s*0\.\d+\)$/.test(f)
-    return { verdict: opaque(f1) && opaque(f2) ? 'PASS' : 'FAIL', texte_lu: `bandeau ${f1} ; rail ${f2}` }
+  // La définition de la tâche demande des pièces flottantes AVEC flou sur la carte (bandeau et rail de l'étape Toit :
+  // `--cal-flottante` translucide + `--cal-flou`), pas des pièces opaques. On lit l'alpha du fond et le filtre d'arrière-plan.
+  await preuve('ACAL1801', 'pièces flottantes sur la carte : fond translucide ET flou d\'arrière-plan (bandeau et rail, Toit)', async () => {
+    const lus = await page.evaluate(() => ['[data-testid="cal-barre-projet"]', '[data-testid="cal-rail-etapes"]'].map((sel) => {
+      const e = document.querySelector(sel)
+      if (!e) return null
+      const st = getComputedStyle(e)
+      const m = st.backgroundColor.match(/rgba?\(([^)]+)\)/)
+      const parts = m ? m[1].split(',').map((x) => parseFloat(x)) : []
+      return { fond: st.backgroundColor, alpha: parts.length > 3 ? parts[3] : 1, flou: st.backdropFilter || st.webkitBackdropFilter || 'none' }
+    }))
+    if (lus.some((x) => x === null)) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bandeau ou rail introuvable' }
+    const bon = lus.every((x) => x.alpha > 0 && x.alpha < 1 && /blur\(/.test(x.flou))
+    return { verdict: bon ? 'PASS' : 'FAIL', texte_lu: `bandeau ${lus[0].fond}, filtre ${lus[0].flou} ; rail ${lus[1].fond}, filtre ${lus[1].flou}` }
   })
 
-  await preuve('ACAL1802', 'tuile active du rail 60×64 rayon 14, fond bleu nuit #0c1335 (Toit)', async () =>
-    jugerBoite(await boite(page, '[data-testid^="cal-etape-"][aria-current="step"]'), { l: 60, h: 64, rayon: 14, fond: motifCouleur('#0c1335') }))
+  // Tuile active : 60×64 SANS la ligne « N à régler » (min-height 64 ; la ligne ajoute 18 px quand elle existe, le 82 px lu
+  // auparavant était la tuile avec « 2 à régler »). On masque la ligne le temps de la mesure, puis on la remet.
+  await preuve('ACAL1802', 'tuile active du rail 60×64 rayon 14, fond bleu nuit #0c1335 (Toit), ligne « à régler » écartée', async () => {
+    const m = await page.evaluate(() => {
+      const t = document.querySelector('[data-testid^="cal-etape-"][aria-current="step"]')
+      if (!t) return null
+      const mesurer = () => { const r = t.getBoundingClientRect(); return { l: Math.round(r.width), h: Math.round(r.height) } }
+      const avec = mesurer()
+      const lignes = [...t.querySelectorAll('.cal-rail-a-regler')]
+      const textes = lignes.map((x) => (x.textContent || '').trim())
+      const avant = lignes.map((x) => x.style.display)
+      lignes.forEach((x) => { x.style.display = 'none' })
+      const sans = mesurer()
+      const st = getComputedStyle(t)
+      const r = t.getBoundingClientRect()
+      const lu = { x: Math.round(r.x), y: Math.round(r.y), ...sans, rayon: parseFloat(st.borderTopLeftRadius) || 0, fond: st.backgroundColor, police: parseFloat(st.fontSize) || 0, poids: st.fontWeight, famille: '', ombre: st.boxShadow }
+      lignes.forEach((x, i) => { x.style.display = avant[i] })
+      return { lu, avec, textes }
+    })
+    if (!m) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'tuile active introuvable' }
+    const j = jugerBoite(m.lu, { l: 60, h: 64, rayon: 14, fond: motifCouleur('#0c1335') })
+    return { ...j, texte_lu: `${j.texte_lu} ; servie avec la ligne ${m.textes.length ? `« ${m.textes.join(' / ')} »` : '(aucune)'} : ${m.avec.l}×${m.avec.h} px` }
+  })
   await preuve('ACAL1802', '« Générer le devis » bleu nuit 140×40 rayon 11 (Toit)', async () =>
     jugerBoite(await boite(page, '[data-testid="cal-generer-devis-haut"], [data-testid="cal-bouton-devis"]'),
       { l: 140, h: 40, rayon: 11, fond: motifCouleur('#0c1335') }))
@@ -186,29 +215,26 @@ await rejeu('lotE-atelier-bureau', { taille: 'bureau' }, async (o) => {
     return { verdict: PAPIER.test(f) ? 'PASS' : 'FAIL', texte_lu: `fond de la coque ${f}`, note: 'repère incertain : l\'élément qui porte le papier' }
   })
 
-  // ===== 7. Geste local en dernier : mode Expert, carte d'accès solaire (ACAL1821) =====
-  await atelier(o, ATELIER, 'panneaux')
-  await page.getByTestId('cal-mode-expert').check({ force: true }).catch(() => {})
-  await page.waitForTimeout(900)
-  let bascule = page.locator('#rp9-heatmap-toggle')
-  if (!(await bascule.first().isVisible().catch(() => false))) {
-    await o.cliquer(page.getByTestId('cal-etape-toit')).catch(() => {})
-    await page.waitForTimeout(900)
-    bascule = page.locator('#rp9-heatmap-toggle')
-  }
-  const lireNote = async () => {
-    const note = await page.evaluate(() => {
-      const n = document.querySelector('#rp9-heatmap-note')
-      if (!n) return null
-      const bornes = [...n.querySelectorAll('*')].filter((e) => e.children.length === 0 && /ombre|plein soleil/i.test(e.textContent || ''))
-        .map((e) => ({ t: (e.textContent || '').trim(), x: Math.round(e.getBoundingClientRect().x) }))
-      return { texte: (n.textContent || '').replace(/\s+/g, ' ').trim(), bornes }
-    })
-    return note
-  }
+  // ===== 7. Carte d'accès solaire (ACAL1821), en dernier =====
+  // Le bouton et la note vivent dans l'étape Toit (masqués en vue Guidé hors de cette étape) : l'adresse impose le mode
+  // Expert (`?mode=expert`, sans écrire dans le navigateur). L'étape Panneaux allume la carte d'accès à l'entrée : on ne
+  // clique donc le bouton que s'il est éteint (aria-pressed=false), et on le remet dans l'état où on l'a trouvé.
+  await o.ouvrir(`/calepinage/${ATELIER}?mode=expert`)
+  await attendreEcran(page)
+  await o.cliquer(page.getByTestId('cal-etape-toit')).catch(() => {})
+  const bascule = page.locator('#rp9-heatmap-toggle')
+  const presente = await bascule.first().waitFor({ state: 'visible', timeout: 10_000 }).then(() => true).catch(() => false)
+  const lireNote = async () => page.evaluate(() => {
+    const n = document.querySelector('#rp9-heatmap-note')
+    if (!n) return null
+    const bornes = [...n.querySelectorAll('*')].filter((e) => e.children.length === 0 && /ombre|plein soleil/i.test(e.textContent || ''))
+      .map((e) => ({ t: (e.textContent || '').trim(), x: Math.round(e.getBoundingClientRect().x) }))
+    return { texte: (n.textContent || '').replace(/\s+/g, ' ').trim(), bornes }
+  })
+  const noteRemplie = (delai = 10_000) => page.waitForFunction(() => ((document.querySelector('#rp9-heatmap-note')?.textContent) || '').trim().length > 0, null, { timeout: delai })
   const verifierLegende = async (periode) => preuve('ACAL1821', `carte d'accès solaire (${periode}) : pas de « vert/rouge », deux bornes aux deux bouts`, async () => {
     const n = await lireNote()
-    if (!n || !n.texte) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'note de la carte d\'accès absente (repère incertain : onglet Expert qui porte #rp9-heatmap-toggle)' }
+    if (!n || !n.texte) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'note de la carte d\'accès absente (elle se remplit quand la carte est allumée)' }
     const ombre = n.bornes.find((b) => /ombre\s*\(0\s?%\)/i.test(b.t))
     const soleil = n.bornes.find((b) => /plein soleil\s*\(100\s?%\)/i.test(b.t))
     const sansCouleurs = !/\b(vert|rouge)\b/i.test(n.texte)
@@ -216,19 +242,25 @@ await rejeu('lotE-atelier-bureau', { taille: 'bureau' }, async (o) => {
     return { verdict: sansCouleurs && ombre && soleil && separees ? 'PASS' : 'FAIL',
       texte_lu: `${n.texte.slice(0, 380)} ; bornes ${n.bornes.map((b) => `« ${b.t} » x=${b.x}`).join(' | ')}` }
   })
-  if (await bascule.first().isVisible().catch(() => false)) {
-    await o.cliquer(bascule)
-    await page.waitForTimeout(1200)
+  if (presente) {
+    const allumeeAvant = (await bascule.first().getAttribute('aria-pressed')) === 'true'
+    if (!allumeeAvant) await o.cliquer(bascule)
+    const remplie = await noteRemplie().then(() => true).catch(() => false)
     await verifierLegende('année entière')
     const mois = page.locator('#rp9-heatmap-month')
-    if (await mois.first().isVisible().catch(() => false)) {
-      const indice = await mois.first().evaluate((s) => [...s.options].findIndex((x) => /d[ée]cembre/i.test(x.textContent || '')))
-      if (indice >= 0) { await mois.first().selectOption({ index: indice }); await page.waitForTimeout(1200) }
+    if (remplie && await mois.first().isVisible().catch(() => false)) {
+      const indice = await mois.first().evaluate((sel) => [...sel.options].findIndex((x) => /d[ée]cembre/i.test(x.textContent || '')))
+      if (indice >= 0) {
+        const avant = ((await lireNote())?.texte) || ''
+        await mois.first().selectOption({ index: indice })
+        // La note change avec le mois : on attend son nouveau texte, pas un délai.
+        await page.waitForFunction((t) => ((document.querySelector('#rp9-heatmap-note')?.textContent) || '').replace(/\s+/g, ' ').trim() !== t, avant, { timeout: 10_000 }).catch(() => {})
+      }
     }
     await verifierLegende('décembre')
-    await o.cliquer(bascule) // remet la carte d'accès à l'état d'avant
+    // Remet la carte d'accès dans l'état où elle était à l'arrivée.
+    if (!allumeeAvant && (await bascule.first().getAttribute('aria-pressed')) === 'true') await o.cliquer(bascule)
   } else {
-    await preuve('ACAL1821', 'carte d\'accès solaire : note et bornes', async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Carte d\'accès solaire » introuvable (repère incertain : onglet Expert)' }))
+    await preuve('ACAL1821', 'carte d\'accès solaire : note et bornes', async () => ({ verdict: 'NON_PROUVE', texte_lu: null, note: 'bouton « Carte d\'accès solaire » (#rp9-heatmap-toggle) introuvable dans l\'étape Toit en mode Expert' }))
   }
-  await page.getByTestId('cal-mode-expert').uncheck({ force: true }).catch(() => {})
 })
