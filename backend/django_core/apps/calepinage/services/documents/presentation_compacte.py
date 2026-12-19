@@ -282,8 +282,13 @@ def _production_du_devis_html(production_devis, totaux):
 
 def _page2_html(resultat, motif_perime='', production_devis=None, totaux=None):
     if production_devis:
+        # ACAL2023 — « 14 des 15 panneaux posés » : la pose ne compte que ses raccordés, la page 2
+        # le dit aussi sous la production du devis (la phrase de la synthèse, une seule source).
+        comptee = phrase_production_comptee(resultat, resultat.get('pose')) if resultat else ''
+        comptee = '<p class="production-comptee">%s</p>' % escape(comptee) if comptee else ''
         return ('<section class="page-2" data-section="production">'
-                '<h2>Production</h2><p>%s</p></section>' % _production_du_devis_html(production_devis, totaux))
+                '<h2>Production</h2><p>%s</p>%s</section>'
+                % (_production_du_devis_html(production_devis, totaux), comptee))
     if not resultat:
         return ('<section class="page-2" data-section="production">'
                 '<h2>Production</h2><p class="motif">%s</p></section>'
