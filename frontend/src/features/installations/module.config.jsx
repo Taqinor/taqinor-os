@@ -1,6 +1,7 @@
 import { createElement, lazy } from 'react'
 import { CalendarClock, HardHat, ClipboardList, Wrench, Boxes, BarChart3, MapPin } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
+import CoqueChantiers from './coque/CoqueChantiers'
 
 /* ============================================================================
    ARC54 — Migration des routes legacy Chantiers / Installations / Production
@@ -18,32 +19,44 @@ import { appGlyph } from '../../lib/apps/appGlyph'
 
 const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'aria-hidden': 'true' })
 
+// ACHT1101 — chaque écran routé du module est servi dans la coque (portée des
+// jetons v2, rail des vues et « Plus ») ; chemins, rôles et permissions inchangés.
+// `config` est lu au rendu, quand ce module est déjà évalué.
+const enCoque = (mod) => {
+  const Ecran = mod.default
+  return {
+    default: function EcranEnCoque(props) {
+      return <CoqueChantiers config={config}><Ecran {...props} /></CoqueChantiers>
+    },
+  }
+}
+
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
-const InstallationsPage = lazy(() => import('../../pages/installations/InstallationsPage'))
-const DemandesAchatList = lazy(() => import('../../pages/installations/DemandesAchatList'))
+const InstallationsPage = lazy(() => import('../../pages/installations/InstallationsPage').then(enCoque))
+const DemandesAchatList = lazy(() => import('../../pages/installations/DemandesAchatList').then(enCoque))
 // WIR110 — consultation approvisionnement avancé (6 familles FG310-318).
-const ApprovisionnementPage = lazy(() => import('../../pages/installations/ApprovisionnementPage'))
+const ApprovisionnementPage = lazy(() => import('../../pages/installations/ApprovisionnementPage').then(enCoque))
 // WIR113 — suivi GPS terrain web-first (XFSM23) : consentements + carte live.
-const SuiviGpsPage = lazy(() => import('../../pages/installations/SuiviGpsPage'))
-const InterventionsPage = lazy(() => import('../../pages/interventions/InterventionsPage'))
-const PlanificationPage = lazy(() => import('../../pages/installations/PlanificationPage'))
-const MaJourneePage = lazy(() => import('../../pages/interventions/MaJourneePage'))
-const ParcInstallePage = lazy(() => import('../../pages/installations/ParcInstallePage'))
-const AteliersPage = lazy(() => import('../../pages/installations/AteliersPage'))
+const SuiviGpsPage = lazy(() => import('../../pages/installations/SuiviGpsPage').then(enCoque))
+const InterventionsPage = lazy(() => import('../../pages/interventions/InterventionsPage').then(enCoque))
+const PlanificationPage = lazy(() => import('../../pages/installations/PlanificationPage').then(enCoque))
+const MaJourneePage = lazy(() => import('../../pages/interventions/MaJourneePage').then(enCoque))
+const ParcInstallePage = lazy(() => import('../../pages/installations/ParcInstallePage').then(enCoque))
+const AteliersPage = lazy(() => import('../../pages/installations/AteliersPage').then(enCoque))
 // PACT56 — import et douane : dossiers, frais, coût débarqué (FG315-316).
-const SuiviImport = lazy(() => import('./SuiviImport'))
+const SuiviImport = lazy(() => import('./SuiviImport').then(enCoque))
 // PACT61 — paramétrage des kits d'assemblage : le kit, sa nomenclature, sa
 // gamme d'étapes et son modèle de contrôle qualité (FG328, XMFG13/14).
-const ParametrageKits = lazy(() => import('./ParametrageKits'))
-const ProductionPage = lazy(() => import('../../pages/monitoring/ProductionPage'))
-const FleetPage = lazy(() => import('../../pages/monitoring/FleetPage'))
-const OmAnalyticsPage = lazy(() => import('../../pages/monitoring/OmAnalyticsPage'))
-const WarrantiesPage = lazy(() => import('../../pages/monitoring/WarrantiesPage'))
-const Co2Page = lazy(() => import('../../pages/monitoring/Co2Page'))
-const CleaningsPage = lazy(() => import('../../pages/monitoring/CleaningsPage'))
-const OmReportPage = lazy(() => import('../../pages/monitoring/OmReportPage'))
-const ClientPortalPage = lazy(() => import('../../pages/monitoring/ClientPortalPage'))
-const OutillagePage = lazy(() => import('../../pages/outillage/OutillagePage'))
+const ParametrageKits = lazy(() => import('./ParametrageKits').then(enCoque))
+const ProductionPage = lazy(() => import('../../pages/monitoring/ProductionPage').then(enCoque))
+const FleetPage = lazy(() => import('../../pages/monitoring/FleetPage').then(enCoque))
+const OmAnalyticsPage = lazy(() => import('../../pages/monitoring/OmAnalyticsPage').then(enCoque))
+const WarrantiesPage = lazy(() => import('../../pages/monitoring/WarrantiesPage').then(enCoque))
+const Co2Page = lazy(() => import('../../pages/monitoring/Co2Page').then(enCoque))
+const CleaningsPage = lazy(() => import('../../pages/monitoring/CleaningsPage').then(enCoque))
+const OmReportPage = lazy(() => import('../../pages/monitoring/OmReportPage').then(enCoque))
+const ClientPortalPage = lazy(() => import('../../pages/monitoring/ClientPortalPage').then(enCoque))
+const OutillagePage = lazy(() => import('../../pages/outillage/OutillagePage').then(enCoque))
 
 const config = {
   key: 'installations',
