@@ -901,6 +901,20 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     expect(calepinageApi.calepinages.telechargerSortie)
       .toHaveBeenCalledWith(sortieDe('plan_lestage_pdf').endpoint, undefined,
         { timeout: 120000, suppressErrorToast: true })
+    // Télécharger : même fonction d'API, même endpoint, le blob est
+    // téléchargé (downloadBlob), pas d'onglet de plus.
+    const endpointApercu = calepinageApi.calepinages.telechargerSortie.mock.calls[0][0]
+    calepinageApi.calepinages.telechargerSortie.mockClear()
+    downloadBlob.mockClear()
+    ouvrir.mockClear()
+    await utilisateur.click(screen.getByTestId('cal-doc-bouton-plan_lestage_pdf'))
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
+    expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(1)
+    expect(calepinageApi.calepinages.telechargerSortie.mock.calls[0][0])
+      .toBe(endpointApercu)
+    expect(calepinageApi.calepinages.telechargerSortie.mock.calls[0][0])
+      .toBe(sortieDe('plan_lestage_pdf').endpoint)
+    expect(ouvrir).not.toHaveBeenCalled()
     // une pièce qui n'est pas un PDF n'a pas d'Aperçu
     expect(screen.queryByTestId('cal-doc-sorties-apercu-dxf')).toBeNull()
     ouvrir.mockRestore()

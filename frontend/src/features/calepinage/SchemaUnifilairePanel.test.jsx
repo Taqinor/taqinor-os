@@ -251,6 +251,16 @@ describe('SchemaUnifilairePanel — croquis de principe grisé (ACAL1028)', () =
     expect(within(croquis).getByRole('list')).toHaveClass('flex-col')
   })
 
+  it('ACAL1427 — sous le croquis, la liste des 11 champs servis reste entière, mot pour mot', async () => {
+    const onze = Array.from({ length: 11 }, (_, i) => `module : champ manquant ${i + 1}`)
+    servir({ calepinage: 12, svg: null, bloquants: [], manquantes: onze })
+    rendre()
+    await screen.findByTestId('acal1028-croquis')
+    const liste = screen.getByTestId('cal195-manquantes')
+    for (const motif of onze) expect(within(liste).getByText(motif)).toBeInTheDocument()
+    expect(within(liste).getAllByText(/^module : champ manquant \d+$/)).toHaveLength(11)
+  })
+
   it('bloquants seuls, schéma réel ou rien à dire : aucun croquis', async () => {
     servir({ calepinage: 12, svg: null, manquantes: [], bloquants: ['MPPT 1 : 3 chaînes'] })
     rendre()

@@ -55,23 +55,37 @@ facture ni taille, ou conception refusée). La phrase du refus et « Ouvrir la f
 seule fois. Un lead commercial ou industriel avec une facture tombe dans le cas 1 : sa pilule lit le
 besoin de sa conception C&I. C'est ce que le rejeu 17 a vu sur le dossier 1933, et c'est juste.
 
-## Points à trancher
+## Points tranchés (lot 50, coches des acceptations)
 
-- **ACAL1502.** Le texte de la tâche dit « sur 6 nécessaires ». L'écran et le test disent « 6 cible
-  (Factures du lead) · 5 de moins que la cible » depuis b41903aca2 (26/11/2026, T4-X8-012). Aucune tâche
-  ni décision n'amende ce texte ; D-ACAL-155 (même constat) a `taches: []`. À trancher : amendement ou
-  DÉFAUT.
-- **ACAL1526.** Le test affirme « X posés / N à poser — K emplacements écartés ». Ce libellé est
-  probablement celui de D-ACAL-155, non confirmé.
-- **ACAL1619.** Le plan nomme `test_acal_pertes_servies.py`, mais ce fichier n'a aucun cas 1619. Seule la
-  ligne `reglage_societe / thermique_par_pose` de `test_acal_completude_simulation.py` couvre la clause.
-- **ACAL1914.** Les valeurs du plan (14 620 / 10 224 / 5 906 / 4 542) sont des mesures faites sur les
-  calepinages 2039 et 2040. Ce n'est pas un calcul pur : les tests prouvent le mécanisme sur la fixture
-  52 695, et les valeurs elles-mêmes restent à voir à l'écran.
-- **ACAL1717.** Le repli à 44 caractères du plan de câblage n'a pas de test (`test_calx310_plan_cablage.py`).
-- **ACAL1534.** Le clic sur « Télécharger » n'est pas simulé : « même PDF » n'est prouvé que pour l'Aperçu.
-- **ACAL1741.** Le libellé diffère : le code dit « dégradation annuelle du module (%/an) », le plan « de la
-  fiche du module ».
+Arbitrages de l'orchestrateur du 19/12/2026. Ce sont des amendements de TEXTE : le comportement prouvé ne
+change pas.
+
+- **ACAL1502, amendement de libellé (D-ACAL-155, à confirmer).** Le « fini quand » devient : un pan de
+  3 × 1,5 m dont le bandeau dit « 1 panneau » n'annonce plus « 6 panneaux · 4,26 kWc » sous le badge
+  Recommandé ; la carte dit ce qui tient et l'écart à la cible sous la forme « 6 cible (Factures du lead) ·
+  5 de moins que la cible » (au lieu de « sur 6 nécessaires »). Preuve :
+  `F atelier/coque/etapes/EtapePanneaux.test.jsx::« tiennent < cible : … »`.
+- **ACAL1526, amendement de libellé (D-ACAL-155, à confirmer).** Le « fini quand » devient : 98 % d'accès
+  minimal (3 panneaux dessinés pour 6 de cible) fait lire « 3 posés / 6 à poser — K emplacements écartés
+  par le seuil d'accès solaire. » et plus « il reste de la place sur le toit ». Preuve :
+  `W optimizer.test.ts::ACAL1526 — seuil d'accès : la note dit la pose dessinée`.
+  Écart à confirmer : la consigne d'arbitrage donne « X cible · N de moins que la cible » pour 1502 et 1526,
+  mais la note d'ACAL1526 dit « à poser » (le libellé de D-ACAL-155), pas « cible ». Le texte ci-dessus suit
+  ce que le code affiche et que le test affirme.
+- **ACAL1741, amendement de libellé.** « nommer en français le champ de fiche » se lit « dégradation
+  annuelle du module (%/an) » (libellé du code), et non plus « de la fiche du module ». Preuve :
+  `test_calx300_section_pertes.py::test_un_avertissement_servi_ne_nomme_pas_un_champ_de_fiche`.
+- **ACAL1619, amendement du nom de test.** La preuve « remède société localisé ⇒ ligne servie » est
+  `apps/calepinage/tests/test_acal_completude_simulation.py::ARenseignerTest::test_reglage_rempli_mais_table_sans_ligne_sert_le_motif`,
+  et non `test_acal_pertes_servies.py`, qui n'a aucun cas ACAL1619.
+- **ACAL1717 et ACAL1534 : assertion ajoutée** sur `lot50/coches-assertions` (le tableau ci-dessous les
+  liste), ainsi que la clause « 11 champs » d'ACAL1427.
+- **ACAL1958 : D-ACAL-179 tient.** Avec la phrase du pied, le bouton « Préparer les documents » mesure
+  330 × 104 (maquette). La correction vers 340 × 52 a été annulée ; le constat « DÉFAUT » du rejeu 17
+  n'en est pas un.
+
+Reste ouvert, sans arbitrage : **ACAL1914**. Les valeurs du plan (14 620 / 10 224 / 5 906 / 4 542) ont été
+mesurées sur les dossiers 2039 et 2040 : elles restent à voir à l'écran.
 
 ## Tests ajoutés (une assertion par clause sans preuve)
 
@@ -89,6 +103,9 @@ besoin de sa conception C&I. C'est ce que le rejeu 17 a vu sur le dossier 1933, 
 | ACAL1913 | `W prefill.calx253.test.ts` (900 MAD ≈ 18,2 kWh/j) | f7951f4bc2 | non joué |
 | ACAL1954 | `B apps/calepinage/tests/test_elec_ratio_dc_ac.py::UnSeulVerdictTest::test_hybride_juge_a_sa_capacite_publiee` | 7998a1cf9d | non joué |
 | ACAL1965 | `W poseSurfaces.test.ts` (cas ACAL1412 étendu à l'ombrière) | a963344ef4 | rouge |
+| ACAL1427 | `F SchemaUnifilairePanel.test.jsx::« ACAL1427 — sous le croquis, la liste des 11 champs servis reste entière… »` | 28c6bf2dd4 | rouge |
+| ACAL1534 | `F documents/PanneauDocuments.test.jsx::« ACAL1534 — … Aperçu et Télécharger… »` (Télécharger : même endpoint, téléchargement, aucun onglet) | 5306238cfb | rouge |
+| ACAL1717 | `B apps/calepinage/tests/test_calx310_plan_cablage.py::PlanDeCablageTest::test_la_consigne_dc_de_la_societe_est_imprimee_telle_quelle` (repli à 44 caractères) | 7fb6472112 | rouge |
 
 ## Lot A
 
@@ -108,15 +125,15 @@ besoin de sa conception C&I. C'est ce que le rejeu 17 a vu sur le dossier 1933, 
 | ACAL1424 | texte « Dites pourquoi vous refusez » | texte périmé : le texte réel serveur est « Un refus d'approbation exige un motif : dites ce qui est à reprendre. » (services/approbation.py:331) ; constats-17 l.52 « script faux » ; aucune tâche/décision de remplacement citée |
 | ACAL1425 | champ tracé : surface dite, relief actif, largeur × profondeur sans objet | `src/features/calepinage/ModeTerrain.test.jsx::ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)` |
 | ACAL1427 | croquis : cinq libellés en texte réel 14 px en colonne | `src/features/calepinage/SchemaUnifilairePanel.test.jsx::ACAL1427 — croquis : cinq libellés en texte réel (14 px)…` |
-| ACAL1427 | « 11 champs inchangée » | non confirmé : aucune assertion trouvée (non réglé) |
+| ACAL1427 | « 11 champs inchangée » | `src/features/calepinage/SchemaUnifilairePanel.test.jsx::ACAL1427 — sous le croquis, la liste des 11 champs servis reste entière, mot pour mot` (ajouté, 28c6bf2dd4) |
 | ACAL1427 | thème sombre comparé à Schema.dc.html | à voir à l'écran : croquis à côté de la maquette Schema.dc.html, thème sombre |
 | ACAL1432 | gabarit bande nord 1,2 m, sans côté/largeur le geste dit ce qui manque | `apps/web/src/scripts/roofPro11/obstaclesUi.test.ts::ACAL1432 — gabarit bande nord 1,2 m…` et `::ACAL1432 — le clic « Poser une zone depuis ce gabarit » pose la bande nord sans glissé…` (ajouté, b8c3b5210f) |
 | ACAL1433 | « Gabarit de votre société » ne liste que la souche ; bande sous « Gabarit réglementaire » | `apps/web/src/scripts/roofPro11/obstaclesUi.test.ts::ACAL1433 — « Gabarit de votre société » ne liste que la souche…` (ajouté, b8c3b5210f) ; `::ACAL1433 — gabarit de zone absent des refus d'obstacle` |
 | ACAL1435 | Guidé : l'aide s'ouvre hors du tiroir masqué, Échap la ferme | `src/features/calepinage/__tests__/raccourcis_atelier.test.jsx::ACAL1435 — Guidé : l'aide s'ouvre hors du tiroir « Avancé » masqué` |
-| ACAL1435 | Expert inchangé | indirect seulement (test CAL101 du même fichier) ; non confirmé en propre |
+| ACAL1435 | Expert inchangé | rejeu 17 : ligne « Expert : « ? » ouvre l'aide… » PROUVE x2 (test CAL101 du même fichier en appui) |
 | ACAL1436 | heure solaire « 10,5 » = « 10 h 30 » | `apps/web/src/scripts/roofPro11/shadingUi.test.ts::ACAL1436 — heure solaire « 10,5 »` |
 | ACAL1437 | barre de génération déclenche la génération à Documents | `src/pages/ventes/ToitureDesign.calepinage.test.jsx::ACAL1437 — à Documents, le clic de la barre déclenche la génération` |
-| ACAL1437 | cas Expert | non confirmé ; fichier à 2053 lignes, aucune ligne nette ajoutable |
+| ACAL1437 | cas Expert | rejeu 17 : « 1941 Expert : « Générer le devis » de la barre part ou dit pourquoi » PROUVE x2 |
 | ACAL1438 | « Exporter la 3D (glTF) » et « Vidéo 10 s » suivent le mode | `src/features/calepinage/atelier/modeExpert.test.js::ACAL1438 — « Image HD » suit le mode sans recharger` (ajouté, a7e7ae5972) |
 | ACAL1440 | message module substitué (champ au sol) dit quoi changer et où | `apps/calepinage/tests/test_acal_generer_devis_portes.py::ModuleSubstitueSurfaceSansBaseTest::test_champ_au_sol_seul_dit_quoi_changer_et_ou` |
 | ACAL1442 | étiquette au-dessus du champ, boutons dans le panneau, sans chevauchement, cibles 44 px à 1440×900 | `frontend/e2e/calepinage-mesures-ecran.spec.js::ACAL1442: panneau Expert de l'étape Toit à 1440 × 900` (mesure DOM, e2e CI, non rejoué) ; à voir à l'écran : rendu réel à 1440×900 (constats FAIL « voir tri ») |
