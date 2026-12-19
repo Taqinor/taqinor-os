@@ -475,6 +475,47 @@ describe('CALX104 — les gabarits d’obstacle viennent des réglages, jamais d
     expect(tour.ok && tour.bandes).toHaveLength(4);
   });
 
+  // ACAL1432 / ACAL1433 — l'écran réel : le geste « Poser une zone depuis ce gabarit » et les deux listes de gabarits.
+  function monterGabarits(reglagesAtelier: unknown, pan: [number, number][]) {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>'
+      + '<select id="rp9-zone-gabarit"></select><button id="rp9-zone-gabarit-poser"></button><span id="rp9-zone-gabarit-vide"></span><ul id="rp9-zone-list"></ul>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], activeAreaId: 'a1', areas: [{ id: 'a1', label: 'Pan 1', obstacles: [] }], closed: true, vertices: pan, opts: { reglagesAtelier } } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const statuts: string[] = [];
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: (m: string) => statuts.push(m), redrawTrace: () => {} });
+    return { ctx, statuts };
+  }
+  const PAN_1932: [number, number][] = [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001], [-7.6, 33.5001]];
+
+  it('ACAL1432 — le clic « Poser une zone depuis ce gabarit » pose la bande nord sans glissé ; sans côté, le geste dit ce qui manque', () => {
+    const bande = { libelle: 'Bande coupe-feu', genre: 'bande', nature: 'INTERDITE', largeur_m: 1.2, cote: 'nord', source: 'Règle SDIS' };
+    const { ctx, statuts } = monterGabarits({ zones_types: { bande_nord: bande } }, PAN_1932);
+    (document.getElementById('rp9-zone-gabarit-poser') as HTMLButtonElement).click();
+    expect(statuts.at(-1)).toBe('Zone « Bande coupe-feu » posée (Règle SDIS).');
+    expect(ctx.exclusionZones).toHaveLength(1);
+    const lats = ctx.exclusionZones![0].vertices.map((p) => p[1]);
+    expect(Math.max(...lats)).toBeCloseTo(33.5001, 9); // le bord nord du pan
+    expect(ctx.obstacleMode).toBe(false); // aucun rectangle à glisser
+    const sansCote = monterGabarits({ zones_types: { bande_nord: { ...bande, cote: undefined } } }, PAN_1932);
+    (document.getElementById('rp9-zone-gabarit-poser') as HTMLButtonElement).click();
+    expect(sansCote.statuts.at(-1)).toContain('côté');
+    expect(sansCote.ctx.exclusionZones ?? []).toHaveLength(0);
+  });
+
+  it('ACAL1433 — « Gabarit de votre société » ne liste que la souche ; la bande n\'apparaît que sous « Gabarit réglementaire »', () => {
+    const zones_types = {
+      souche: { libelle: 'Souche', type: 'cheminee', longueur_m: 0.9, largeur_m: 0.6 },
+      bande_nord: { libelle: 'Bande coupe-feu', genre: 'bande', nature: 'INTERDITE', largeur_m: 1.2, cote: 'nord', source: 'Règle SDIS' },
+    };
+    monterGabarits({ zones_types }, PAN_1932);
+    const options = (id: string) => Array.from(document.querySelectorAll(`#${id} option`)).map((o) => o.textContent ?? '');
+    expect(options('rp9-obs-gabarit')).toHaveLength(1);
+    expect(options('rp9-obs-gabarit')[0]).toContain('Souche');
+    expect(options('rp9-obs-gabarit').join(' ')).not.toContain('Bande');
+    expect(options('rp9-zone-gabarit')).toEqual(['Bande coupe-feu — Règle SDIS']);
+    expect(document.getElementById('rp9-obs-gabarit-vide')?.textContent ?? '').not.toMatch(/longueur_m|largeur_m/);
+  });
+
   it('poser un gabarit donne un obstacle AUX COTES DU GABARIT', () => {
     const { gabarits } = lireGabaritsObstacle(ZONES_TYPES);
     const souche = gabarits.find((g) => g.cle === 'souche') as GabaritObstacle;
