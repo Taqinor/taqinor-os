@@ -916,6 +916,13 @@
   .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte {
     left: 12px; right: 12px; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; transform: none; overflow-x: auto;
   }
+  /* R43-1 (rejeu 8, 390 × 664) — « Rétablir » (cal-outil-carte) restait à x 390-434, hors écran, sans indice : le bord droit
+     de la barre s'efface quand elle défile, et une marge de même largeur laisse le dernier outil entier en fin de défilement. */
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte {
+    padding-right: 28px;
+    -webkit-mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+  }
   .cal-coque .cal-coque-sur-carte .cal-toit-soleil { display: none; }
   .rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide {
     left: 12px !important; right: 12px !important; transform: none !important; max-width: none !important; text-align: center;

@@ -1199,3 +1199,24 @@ test('R43-4 — l’info-bulle de module a un fond opaque du thème, clair comme
     assert.ok(alpha == null || Number.parseFloat(alpha) >= (String(alpha).endsWith('%') ? 100 : 1), `${fond[1]} = ${v} n'est pas opaque`)
   }
 })
+
+/** Déclarations fusionnées (ordre de la feuille) d'un sélecteur dans TOUS les blocs d'un en-tête @media donné. */
+const valeursMedia = (src, entete, selecteur) => {
+  const out = {}
+  for (let debut = src.indexOf(entete); debut >= 0; debut = src.indexOf(entete, debut + 1)) {
+    const fin = src.indexOf('\n}\n', debut)
+    for (const r of regles(src.slice(src.indexOf('{', debut) + 1, fin))) if (r.sel === selecteur) Object.assign(out, declarations(r.corps))
+  }
+  return out
+}
+
+test('ACAL2120 (R43-1) : téléphone : la barre d’outils du Toit tient dans l’écran (elle défile et le montre)', () => {
+  const barre = valeursMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px) {',
+    '.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte')
+  assert.equal(barre['max-width'], 'calc(100% - 24px)', 'barre bornée à l’écran (12 px de chaque bord)')
+  assert.equal(barre['overflow-x'], 'auto', 'la barre défile')
+  const fondu = /calc\(100% - (\d+px)\), transparent\)$/.exec(barre['mask-image'] ?? '')?.[1]
+  assert.ok(fondu, `bord droit effacé (indice de défilement) : ${barre['mask-image']}`)
+  assert.equal(barre['-webkit-mask-image'], barre['mask-image'], 'WebKit (iPhone) lit le même indice')
+  assert.equal(barre['padding-right'], fondu, 'le dernier outil sort entier du fondu en fin de défilement')
+})
