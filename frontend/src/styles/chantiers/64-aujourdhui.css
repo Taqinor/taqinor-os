@@ -31,11 +31,12 @@
 
 /* Bloc navy : chantiers en cours et répartition par étape. */
 .chantiers-v2 .ch-auj__encours {
-  flex: 0 0 500px;
+  flex: 5.6 1 0;
+  min-width: 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 22px 26px;
+  padding: 22px clamp(18px, 2vw, 26px);
   border-radius: var(--ch-rayon-carte);
   background:
     radial-gradient(75% 75% at 90% 0%, color-mix(in srgb, var(--ch-or) 36%, transparent),
@@ -49,8 +50,8 @@
 .chantiers-v2 .ch-auj__encours-total strong { font: 700 52px/1 var(--ch-police-titre); letter-spacing: -0.025em; color: var(--ch-navy-texte); }
 .chantiers-v2 .ch-auj__encours-total b { font-weight: 600; color: var(--ch-navy-texte); }
 .chantiers-v2 .ch-auj__encours-total .ch-auj__retard { color: color-mix(in srgb, var(--ch-refus) 60%, var(--ch-navy-texte)); }
-.chantiers-v2 .ch-auj__repartition { display: flex; gap: 6px; margin-top: auto; white-space: nowrap; }
-.chantiers-v2 .ch-auj__etape { flex: 1 1 auto; display: flex; flex-direction: column; }
+.chantiers-v2 .ch-auj__repartition { display: flex; flex-wrap: wrap; gap: 10px 6px; margin-top: auto; }
+.chantiers-v2 .ch-auj__etape { flex: 1 1 0; min-width: min-content; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-auj__barre { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ch-navy-detail) 55%, var(--ch-navy)); }
 .chantiers-v2 .ch-auj__etape[data-etape='planifie'] .ch-auj__barre { background: color-mix(in srgb, var(--ch-navy-detail) 80%, var(--ch-navy)); }
 .chantiers-v2 .ch-auj__etape[data-etape='en_cours'] .ch-auj__barre { background: var(--ch-navy-detail); }
@@ -72,7 +73,7 @@
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
-.chantiers-v2 .ch-auj__chiffre { flex: 1 1 0; padding: 20px 22px; }
+.chantiers-v2 .ch-auj__chiffre { flex: 2 1 0; padding: 20px 22px; }
 .chantiers-v2 .ch-auj__valeur { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 0; font-size: 14px; color: var(--ch-texte-3); }
 .chantiers-v2 .ch-auj__valeur strong { font: 700 38px/1 var(--ch-police-titre); letter-spacing: -0.02em; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-auj__vide { font-size: 14px; color: var(--ch-texte-3); }
@@ -80,10 +81,11 @@
 
 /* Rangée basse. */
 .chantiers-v2 .ch-auj__panneau { padding: 22px; }
-.chantiers-v2 .ch-auj__regler { flex: 0 0 500px; padding-bottom: 16px; }
-.chantiers-v2 .ch-auj__terrain { flex: 1 1 auto; gap: 14px; }
-.chantiers-v2 .ch-auj__semaine { flex: 0 0 300px; }
-.chantiers-v2 .ch-auj__tete { display: flex; align-items: baseline; gap: 10px; }
+.chantiers-v2 .ch-auj__regler { flex: 5 1 0; padding-bottom: 16px; }
+.chantiers-v2 .ch-auj__terrain { flex: 4.2 1 0; gap: 14px; }
+.chantiers-v2 .ch-auj__semaine { flex: 3 1 0; }
+.chantiers-v2 .ch-auj__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.chantiers-v2 .ch-auj__tete > .ch-auj__titre { white-space: nowrap; }
 .chantiers-v2 .ch-auj__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-auj__sous { font-size: 13px; color: var(--ch-texte-3); }
 .chantiers-v2 .ch-auj__rien { margin: 14px 0 0; font-size: 13px; color: var(--ch-texte-2); }
@@ -130,7 +132,8 @@
 /* Sur le terrain. */
 .chantiers-v2 .ch-auj__equipe { padding: 16px; border-radius: 16px; background: var(--ch-fond); }
 .chantiers-v2 .ch-auj__equipe--libre { background: transparent; border: 1px dashed var(--ch-filet-fort); }
-.chantiers-v2 .ch-auj__equipe-tete { display: flex; align-items: center; gap: 10px; }
+.chantiers-v2 .ch-auj__equipe-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.chantiers-v2 .ch-auj__equipe-tete > .ch-auj__ligne-texte { flex: 1 1 160px; }
 .chantiers-v2 .ch-auj__initiale {
   flex: none;
   display: flex;
@@ -192,7 +195,7 @@
   .chantiers-v2 .ch-auj__bouton:hover { background: var(--ch-surface-2); }
   .chantiers-v2 .ch-auj__bouton--or:hover { background: color-mix(in srgb, var(--ch-or) 88%, var(--ch-texte-1)); }
 }
-@media (max-width: 1279px) {
+@media (max-width: 1099px) {
   .chantiers-v2 .ch-auj__rangee { flex-wrap: wrap; }
   .chantiers-v2 .ch-auj__encours,
   .chantiers-v2 .ch-auj__regler,
