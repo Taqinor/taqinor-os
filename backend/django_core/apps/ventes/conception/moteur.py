@@ -600,6 +600,9 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         structure_type=structure_type, imposition=imposition, entrees=entrees.moteur)
     avertissements = []
     _entrees, _cible, composition = composer_l_intention(None, intention, avertissements)
+    if juge_de_la_pose:  # R47-3 — la pose juge le couple : aucun câblage supposé, un seul compte
+        from apps.ventes.domain.composition_imposee import ecarter_couple_suppose
+        avertissements[:] = ecarter_couple_suppose(avertissements, composition)
     devis, contexte, resultat.lignes = _devis_neuf(intention, specs_de_composition(composition), avertissements)
     _base_de_la_pose(resultat, devis, company)
     _fusion(devis, es.CALEPINAGE, **cles_etude_de_composition(contexte, intention, composition))

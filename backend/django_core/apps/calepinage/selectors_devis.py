@@ -305,3 +305,24 @@ def phase_saisie_du_lead(company, lead_id):
     from .selectors import calepinage_ouvert_du_lead
 
     return phase_saisie_du_calepinage(calepinage_ouvert_du_lead(company, lead_id))
+
+
+def puissance_et_modules_du_servi(servi):
+    """ACAL275 — ``{'kwc', 'modules'}`` d'un résultat SERVI (corps de
+    ``selectors.puissance_et_modules``) : ``pose`` d'abord, repli
+    ``production.total.kwc`` ; un nombre RÉEL strictement positif, sinon
+    ``None`` — jamais 0 (0 module = rien de posé, pas une mesure)."""
+    servi = servi if isinstance(servi, dict) else {}
+    pose = servi.get('pose') if isinstance(servi.get('pose'), dict) else {}
+    production = servi.get('production')
+    total = production.get('total') if isinstance(production, dict) else None
+    total = total if isinstance(total, dict) else {}
+
+    def reel(valeur):
+        ok = isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+        return valeur if ok and valeur > 0 else None
+
+    kwc = reel(pose.get('kwc'))
+    kwc = kwc if kwc is not None else reel(total.get('kwc'))
+    return {'kwc': None if kwc is None else float(kwc),
+            'modules': reel(pose.get('total_modules'))}

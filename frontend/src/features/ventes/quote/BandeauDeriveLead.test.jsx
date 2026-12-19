@@ -79,6 +79,24 @@ describe('QJR589 — bannière de dérive lead → devis', () => {
     expect(screen.getByTestId('lead-valeurs-modifiees')).toBeTruthy()
   })
 
+  // R46-2 / ACAL2133 (rejeu 11) — la reprise répondait 200, puis l'alerte « La réponse n'est pas arrivée… » venait
+  // d'un APERÇU (POST sans écriture) resté en vol pendant que le serveur recalculait : il ne se dit plus écriture expirée.
+  it('R46-2 / ACAL2133 — un aperçu expiré pendant la reprise ne dit pas « La réponse n’est pas arrivée »', async () => {
+    const axios = (await vi.importActual('../../../api/axios')).default
+    const { toast } = await import('sonner')
+    const alerte = vi.spyOn(toast, 'error')
+    const adaptateur = axios.defaults.adapter
+    axios.defaults.adapter = (config) => Promise.reject(Object.assign(new Error('timeout of 20000ms exceeded'),
+      { code: 'ECONNABORTED', config, isAxiosError: true }))
+    const vrai = (await vi.importActual('../../../api/ventesApi')).default
+    for (const apercu of ['apercuConception', 'economieCiPreview', 'economiePompagePreview', 'etudeCiPreview']) {
+      await expect(vrai[apercu]({})).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    }
+    axios.defaults.adapter = adaptateur
+    expect(alerte.mock.calls.flat().join(' ')).not.toMatch(/La réponse n'est pas arrivée/)
+    alerte.mockRestore()
+  })
+
   // R45-5 / ACAL1228 (rejeu 10) — la reprise recalcule le devis : le timeout global de 20 s l'avortait (toast « la réponse
   // n'est pas arrivée », bandeau maintenu). Elle a le délai des recalculs de devis et montre son état pendant l'attente.
   it('R45-5 / ACAL1228 — « Reprendre » a le délai d’un recalcul de devis et se dit « en cours » pendant l’attente', async () => {

@@ -117,6 +117,7 @@ def relancer(lead, *, company, declencheur, auteur=None, forcer=False, toit=None
     from apps.ventes.conception.porte_calepinage import contexte_de_la_relance
     # Reste d'ACAL2020 (niveau 15) : la consommation imposée (``imposes.consommation`` ou le relevé
     # collé au calepinage) — une COPIE du lead la porte (jamais écrite), comptée dans l'empreinte.
+    imposes_recus = imposes
     lead, _conso = consommation_imposee(lead, company, calepinage_id, imposes)
     imposes = separer_consommation(imposes)[0]
     # Relecture E6 — jamais de simulation de pose dans une requête (la tâche et la commande
@@ -129,13 +130,24 @@ def relancer(lead, *, company, declencheur, auteur=None, forcer=False, toit=None
                                        imposes=imposes, **({'souple': True} if souple else {}))
     origine, champs = _pourquoi(courante, entrees, origine, champs)
     maintenant = timezone.now()
+
+    def fiche_inchangee():  # ACAL2127 : la fiche relue donne-t-elle encore les entrées de CE calcul ?
+        from apps.crm.selectors import get_company_lead
+        relu = get_company_lead(company, lead.pk) if porteur.get('lead') is not None else None
+        if relu is None:
+            return False
+        relu = consommation_imposee(relu, company, calepinage_id, imposes_recus)[0]
+        with reglages_lus_sans_creer(company), contexte_de_la_relance(auteur):
+            return (empreinte_conception(entrees_pour(relu, company, toit=toit), imposes)
+                    == empreinte_conception(entrees, imposes))
     version = ConceptionLead.ranger(
         lead=porteur.get('lead'), calepinage_id=calepinage_id, company=company,
         calcule_le=maintenant, calcule_par=auteur,
         declencheur={'raison': phrase_du_declencheur(porteur.get('lead'), champs, origine, maintenant, company),
                      'champs': champs, 'origine': origine},
         empreinte_pose=entrees.empreinte_pose, sauf_empreinte=None if forcer else resultat.empreinte,
-        garde=_garde_de_rangement(company, porteur.get('lead'), debut), **_champs_ranges(resultat))
+        garde=_garde_de_rangement(company, porteur.get('lead'), debut, entrees.empreinte_pose, fiche_inchangee),
+        **_champs_ranges(resultat))
     if version is None:  # lead effacé entre-temps, ou version plus récente déjà rangée : rien
         return Relance(None, False, resultat)
     if not version.ecrite:  # relance simultanée des mêmes entrées : déjà rangée (relecture m1)
@@ -196,7 +208,7 @@ def _materiel_designe(releves, ancienne, nouvelle):
     return autres + [{'champ': CHAMP_MATERIEL_DESIGNE, 'avant': _dite(paires[0]), 'apres': _dite(paires[1])}]
 
 
-def _garde_de_rangement(company, lead, debut):
+def _garde_de_rangement(company, lead, debut, empreinte_pose=None, fiche_inchangee=None):
     """La garde de ``ConceptionLead.ranger``, SOUS sa transaction :
 
     * relecture E3 B1(b) — la ligne du lead est VERROUILLÉE et relue : effacé
@@ -204,15 +216,22 @@ def _garde_de_rangement(company, lead, debut):
       même verrou : il passe avant ou après, jamais au milieu) ;
     * relecture E3 Q5 — une version courante calculée APRÈS le début de cette
       relance (une relance plus récente, d'autres entrées) n'est jamais
-      recouverte par des entrées plus anciennes."""
+      recouverte par des entrées plus anciennes ;
+    * ACAL2127 — sauf quand c'est ELLE qui porte les entrées anciennes : un recalcul
+      plus lent, parti avant, a rangé pendant ce calcul-ci. Même pose et fiche relue
+      identique à ce que ce calcul a lu (``fiche_inchangee``) ⇒ ce calcul est celui
+      du dernier état de la fiche, il est rangé (sinon l'ancienne note restait)."""
     from apps.crm.selectors import lead_efface_sous_verrou
 
     def garde(deja):
         if lead is not None and lead_efface_sous_verrou(company, lead.pk):
             logger.info('Conception du lead #%s non rangée : lead effacé pendant le calcul', lead.pk)
             return False
-        courante = deja.filter(courante=True).only('pk', 'calcule_le').first()
+        courante = deja.filter(courante=True).only('pk', 'calcule_le', 'empreinte_pose').first()
         if courante is not None and courante.calcule_le is not None and courante.calcule_le > debut:
+            if (fiche_inchangee is not None and (courante.empreinte_pose or '') == (empreinte_pose or '')
+                    and fiche_inchangee()):
+                return True
             logger.info('Conception non rangée : la version #%s, plus récente, est déjà courante', courante.pk)
             return False
         return True

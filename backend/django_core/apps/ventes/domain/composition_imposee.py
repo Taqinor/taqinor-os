@@ -483,6 +483,14 @@ def _aucun_onduleur_assez_puissant(role, repli):
             'la pose.' % (famille, phase, _fmt(repli['seuil']), _fmt(repli['kwc']), _fmt(repli['kw'])))
 
 
+def ecarter_couple_suppose(messages, composition):
+    """R47-3 (rejeu 12, D-ACAL-278) — ``messages`` sans les avertissements de couple que la
+    composition a jugés sur un câblage SUPPOSÉ (``.avertissements_couple_suppose``) : une pose
+    complète juge le couple sur SES chaînes et son compte, le devis ne dit qu'un nombre de panneaux."""
+    suppose = set(getattr(composition, 'avertissements_couple_suppose', ()) or ())
+    return [message for message in messages if message not in suppose]
+
+
 def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
                       alertes, juge_de_la_pose=None):
     """La composition À BLANC (sans écriture) de l'imposition : le couple
@@ -494,7 +502,7 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
     remplace alors le câblage supposé ; ``None`` (autre onduleur que celui de la
     pose) ⇒ le couple composé est jugé sur le compte RÉEL de la pose."""
     from apps.ventes.compatibilites import (
-        STATUT_INCOMPATIBLE, avertissement_panneau_onduleur, froid_du_lead,
+        STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_panneau_onduleur, froid_du_lead,
         verdict_panneau_onduleur)
     from apps.ventes.domain.catalogue import (
         _batterie_compatible, _plage_batterie_de_l_onduleur)
@@ -532,6 +540,9 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
             # pour lui, mais son compte de panneaux est réel — jamais un compte supposé.
             verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid,
                                                **({'nb_panneaux': nb} if juge_de_la_pose else {}))
+            if juge_de_la_pose and verdict['statut'] == STATUT_RESERVE:
+                # R47-3 — la réserve dite au compte RÉEL de la pose, à la place du câblage supposé.
+                _alerter(alertes, 'composition', avertissement_panneau_onduleur(panneau, onduleur, verdict))
         repli = (getattr(lignes, 'onduleurs_sous_seuil', None) or {}).get(role_onduleur)
         if verdict['statut'] == STATUT_INCOMPATIBLE and repli:
             raise AutoDevisError(_aucun_onduleur_assez_puissant(role_onduleur, repli),
@@ -549,7 +560,8 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
             'choisissez une batterie compatible.' % (batterie.nom, onduleur.nom),
             field='batterie_kwh')
     _refuser_marques_manquantes(lignes, imposition)
-    for message in getattr(lignes, 'avertissements_composition', ()) or ():
+    for message in (ecarter_couple_suppose(getattr(lignes, 'avertissements_composition', ()) or (), lignes)
+                    if juge_de_la_pose else getattr(lignes, 'avertissements_composition', ()) or ()):
         _alerter(alertes, 'composition', str(message))
     if onduleur is not None:
         from apps.ventes.domain.catalogue import _parse_kw

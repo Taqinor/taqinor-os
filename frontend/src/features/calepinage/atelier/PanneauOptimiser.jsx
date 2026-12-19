@@ -24,9 +24,18 @@ import useSuiviJob from '../production/useSuiviJob'
    avant « Enregistrer le calepinage ».
    ========================================================================== */
 const AXES = [
-  { nom: 'inclinaison_deg', libelle: 'Inclinaison (°)', defaut: { min: '10', max: '40', pas: '10' } },
+  { nom: 'inclinaison_deg', libelle: 'Inclinaison (°)', defaut: { min: '15', max: '35', pas: '20' } },
   { nom: 'azimut_deg', libelle: 'Azimut (°, 180 = Sud)', defaut: { min: '150', max: '210', pas: '30' } },
 ]
+/* ACAL2115 (R42-19) — 12 cases (10-40 pas 10 × 150-210 pas 30) ont dépassé la limite douce de 120 s
+   (CELERY_TASK_SOFT_TIME_LIMIT) : plus de 10 s par case. Marge × 1,5 ⇒ 15 s, soit 120 / 15 = 8 cases au plus ;
+   la grille par défaut en compte 2 × 3 = 6. */
+const CASES_DANS_LE_TEMPS = 8
+const BORNES_DEFAUT = Object.fromEntries(AXES.map((a) => [a.nom, a.defaut]))
+const casesDeLaGrille = (bornes) => AXES.reduce((n, a) => {
+  const [min, max, pas] = ['min', 'max', 'pas'].map((c) => Number(bornes[a.nom][c]))
+  return pas > 0 && max >= min ? n * (Math.floor((max - min) / pas + 1e-9) + 1) : n
+}, 1)
 
 /* ACAL1629 — un chemin de réglage société (« parametres.simulation.mode_meteo »,
    « meteo.gi_w_m2 ») n'est jamais montré : la phrase du serveur suffit. Un autre
@@ -102,7 +111,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const [panSaisi, setPan] = useState(null)
   // Le pan choisi par défaut est le premier optimisable servi ; sans la clé, le pan 1 d'avant.
   const pan = panSaisi ?? (pans ? String(premierOptimisable?.numero ?? '') : '1')
-  const [bornes, setBornes] = useState(() => Object.fromEntries(AXES.map((a) => [a.nom, a.defaut])))
+  const [bornes, setBornes] = useState(BORNES_DEFAUT)
   const [resultat, setResultat] = useState(null)
   const [refus, setRefus] = useState(null)
   const [message, setMessage] = useState(null)
@@ -231,6 +240,14 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
             ))}
           </fieldset>
         ))}
+        {casesDeLaGrille(bornes) > CASES_DANS_LE_TEMPS && (
+          <p className="text-sm text-warning" data-testid="acal2115-grille-longue">
+            Grille de {casesDeLaGrille(bornes)} cases : au-delà de {CASES_DANS_LE_TEMPS}, le balayage risque de dépasser le temps permis.{' '}
+            <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setBornes(BORNES_DEFAUT)}>
+              Reprendre la grille de {casesDeLaGrille(BORNES_DEFAUT)} cases
+            </Button>
+          </p>
+        )}
         {peutGerer && !lectureSeule && (
           <Button onClick={lancer} disabled={suivi.enCours || aucunOptimisable || !detailLu} data-testid="acal469-lancer">
             {suivi.enCours ? 'Balayage en cours…' : 'Lancer'}

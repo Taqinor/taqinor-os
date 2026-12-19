@@ -64,10 +64,10 @@ class AcalDryrunPdfLot10Tests(TestCase):
         return (list(Devis.objects.filter(company=self.co).order_by('pk').values()),
                 list(DevisSignature.objects.filter(company=self.co).order_by('pk').values()))
 
-    def _jouer(self, *args, builder=faux_builder):
+    def _jouer(self, *args, builder=faux_builder, une_page=faux_une_page):
         buf = StringIO()
         with mock.patch('apps.ventes.quote_engine.builder.build_quote_data', side_effect=builder) as faux, \
-                mock.patch(f'{MODULE}.html_une_page', side_effect=faux_une_page), \
+                mock.patch(f'{MODULE}.html_une_page', side_effect=une_page), \
                 mock.patch(f'{MODULE}.html_agricole', side_effect=faux_agricole):
             call_command('acal_dryrun_pdf_lot10', '--company', str(self.co.pk), *args, stdout=buf)
         return buf.getvalue(), faux
@@ -104,6 +104,7 @@ class AcalDryrunPdfLot10Tests(TestCase):
         self.assertNotIn('rue X', out)  # jamais la donnée personnelle
         self.assertNotIn('0600000000', out)
         self.assertNotIn('reçus', out)  # ni le contenu du document
+        self.assertNotIn('LNIV', out)  # ni le nom du client
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 2'))
 
     def test_ids(self):
@@ -118,3 +119,23 @@ class AcalDryrunPdfLot10Tests(TestCase):
         self.assertEqual(out, self._jouer()[0])
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 2'))
         self.assertEqual(self._instantane(), avant)
+
+    def test_identique_compte_jamais_liste(self):
+        """Clause « les devis inchangés sont COMPTÉS » : une-page identique avec ou
+        sans la marque ⇒ A compté « identique », absent de la liste (mutant : un
+        identique rangé avec ceux qui changent ⇒ rouge)."""
+        out, _ = self._jouer(une_page=lambda data: '<p>toujours le même</p>')
+        self.assertIn('rendus comparés : 3 ; identiques : 1 ; changent : 1 ; rendu impossible : 1', out)
+        self.assertNotIn(f'devis {self.a.pk} (réf.', out)
+        self.assertIn(f'devis {self.g.pk} (réf. DEV-ACAL2059-G', out)
+
+    def test_autre_societe_jamais_lue_avec_company(self):
+        """Multi-société : avec ``--company``, le devis marqué d'une autre société
+        n'est ni compté, ni rendu, ni listé (mutant : filtre société retiré ⇒ rouge)."""
+        autre = make_company('acal2059x')
+        x = make_devis(autre, make_user(autre), make_client(autre), 'DEV-ACAL2059-X')
+        Devis.objects.filter(pk=x.pk).update(etude_params=MARQUE)
+        out, faux = self._jouer()
+        self.assertIn('périmètre : 5 devis ; hors de la tâche : 1', out)
+        self.assertNotIn('DEV-ACAL2059-X', out)
+        self.assertNotIn(x.pk, {appel.args[0].pk for appel in faux.call_args_list})
