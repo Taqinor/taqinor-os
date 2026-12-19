@@ -1,0 +1,165 @@
+"""ACHT1310 — ``chantiers/synthese/`` et ``chantiers/aujourdhui/`` : les clés
+suivent les contrats, les compteurs portent sur TOUS les chantiers (pas une
+page), le retard est la règle unique, ``a_encaisser`` suit le droit sur les
+ventes, une autre société n'est jamais servie, requêtes en nombre constant."""
+import itertools
+import json
+from datetime import timedelta
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.installations.models import Installation
+from apps.stock.models import Produit
+from core.dates import aujourd_hui_local
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django/installations/chantiers/'
+DIR = Path(__file__).resolve().parent / 'contract_samples'
+SYNTHESE = json.loads((DIR / 'chantiers_synthese.json').read_text(encoding='utf-8'))
+AUJOURDHUI = json.loads((DIR / 'chantiers_aujourdhui.json').read_text(encoding='utf-8'))
+
+
+def _societe(prefixe):
+    from authentication.models import Company
+    n = next(_seq)
+    return Company.objects.create(slug=f'{prefixe}-{n}', nom=f'{prefixe} {n}')
+
+
+def _api(user):
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+class SyntheseChantiersTests(TestCase):
+    def setUp(self):
+        self.company = _societe('acht1310')
+        call_command('init_roles', verbosity=0)
+        self.user = User.objects.create_user(
+            username=f'acht1310-{next(_seq)}', password='x',
+            company=self.company, role_legacy='responsable')
+        self.api = _api(self.user)
+        self.produit = Produit.objects.create(
+            company=self.company, nom='Panneau', sku=f'P-1310-{next(_seq)}',
+            quantite_stock=100)
+        self.jour = aujourd_hui_local()
+
+    def _chantier(self, statut=Installation.Statut.PLANIFIE, company=None, **kw):
+        return Installation.objects.create(
+            company=company or self.company, reference=f'ACHT1310-{next(_seq)}',
+            statut=statut, **kw)
+
+    def _get(self, route, api=None):
+        r = (api or self.api).get(f'{BASE}{route}/')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        return r.data
+
+    def test_cles_de_la_synthese_suivent_le_contrat(self):
+        self._chantier()
+        data = self._get('synthese')
+        attendu = SYNTHESE['exemple']
+        self.assertEqual(set(data), set(attendu))
+        self.assertEqual([e['cle'] for e in data['par_etape']],
+                         [e['cle'] for e in attendu['par_etape']])
+        for e in data['par_etape']:
+            self.assertEqual(set(e), set(attendu['par_etape'][0]))
+        self.assertEqual(set(data['filtres']), set(attendu['filtres']))
+        self.assertEqual(set(data['a_encaisser']), set(attendu['a_encaisser']))
+
+    def test_vide_suit_exemple_vide(self):
+        data = self._get('synthese')
+        vide = SYNTHESE['exemple_vide']
+        self.assertEqual(data['en_cours'], 0)
+        self.assertEqual(data['retards'], vide['retards'])
+        self.assertEqual(data['prets_a_poser'], vide['prets_a_poser'])
+        self.assertEqual(data['a_encaisser'], vide['a_encaisser'])
+
+    def test_compteurs_sur_tous_les_chantiers_pas_une_page(self):
+        for _ in range(60):
+            self._chantier()
+        self._chantier(Installation.Statut.CLOTURE)
+        data = self._get('synthese')
+        par = {e['cle']: e['nombre'] for e in data['par_etape']}
+        self.assertEqual(par['planifie'], 60)
+        self.assertEqual(par['cloture'], 1)
+        self.assertEqual(data['en_cours'], 60)
+        self.assertEqual(data['en_cours'], data['a_l_heure'] + data['en_retard'])
+
+    def test_retard_est_la_regle_unique(self):
+        hier = self.jour - timedelta(days=1)
+        en_retard = self._chantier(date_pose_prevue=self.jour - timedelta(days=5),
+                                   date_pose_fin_prevue=self.jour - timedelta(days=2))
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=5),
+                       date_pose_fin_prevue=self.jour + timedelta(days=1))
+        self._chantier(Installation.Statut.INSTALLE, date_pose_prevue=hier)
+        self._chantier(date_pose_prevue=self.jour)
+        self._chantier(date_pose_prevue=hier, annule=True)
+        data = self._get('synthese')
+        self.assertEqual(data['en_retard'], 1)
+        self.assertEqual(data['retards'][0]['installation_id'], en_retard.pk)
+        self.assertEqual(data['retards'][0]['jours_retard'], 2)
+        self.assertEqual(data['retards'][0]['fin_prevue'],
+                         (self.jour - timedelta(days=2)).isoformat())
+        self.assertIsNone(data['retards'][0]['cause'])
+
+    def test_annules_exclus_et_autre_societe_jamais_servie(self):
+        self._chantier(annule=True)
+        autre = _societe('acht1310b')
+        self._chantier(company=autre)
+        data = self._get('synthese')
+        self.assertEqual(sum(e['nombre'] for e in data['par_etape']), 0)
+
+    def test_materiel_manquant_et_badge(self):
+        self._chantier(bom=[{'produit_id': self.produit.id, 'designation': 'P',
+                             'quantite': 500}])
+        self._chantier(bom=[{'produit_id': self.produit.id, 'designation': 'P',
+                             'quantite': 5}])
+        data = self._get('synthese')
+        self.assertEqual(data['filtres']['materiel_manquant'], 1)
+        self.assertEqual(data['badge_materiel'], 1)
+
+    def test_a_encaisser_absent_sans_ventes_voir(self):
+        from apps.roles.models import Role
+        technicien = User.objects.create_user(
+            username=f'acht1310-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        self._chantier()
+        data = self._get('synthese', _api(technicien))
+        self.assertNotIn('a_encaisser', data)
+        for e in data['par_etape']:
+            self.assertIsNone(e['a_encaisser_ttc'])
+
+    def test_aujourdhui_suit_le_contrat(self):
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=3))
+        data = self._get('aujourdhui')
+        attendu = AUJOURDHUI['exemple']
+        self.assertEqual(set(data), set(attendu))
+        self.assertEqual(set(data['synthese']), set(attendu['synthese']))
+        self.assertEqual(set(data['equipes_sorties']), set(attendu['equipes_sorties']))
+        self.assertEqual(data['meteo_a_risque'], [])
+        genres = {a['genre'] for a in data['a_regler']}
+        self.assertIn('retard', genres)
+        for a in data['a_regler']:
+            self.assertEqual(set(a), set(attendu['a_regler'][0]))
+
+    def test_nombre_de_requetes_constant(self):
+        def mesure(route):
+            with CaptureQueriesContext(connection) as ctx:
+                self._get(route)
+            return len(ctx)
+        self._chantier(bom=[{'produit_id': self.produit.id, 'designation': 'P', 'quantite': 1}])
+        base = {r: mesure(r) for r in ('synthese', 'aujourdhui')}
+        for _ in range(12):
+            self._chantier(bom=[{'produit_id': self.produit.id, 'designation': 'P',
+                                 'quantite': 1}],
+                           date_pose_prevue=self.jour - timedelta(days=2))
+        for r, n in base.items():
+            self.assertEqual(mesure(r), n, r)

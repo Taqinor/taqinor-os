@@ -25,6 +25,7 @@ from ..services import create_installation_from_devis, ensure_checklist_items
 from . import _openapi as oa
 from .assistant import ChantierAssistantMixin  # copilote vague 2 (CHTA)
 from .chantier_fiche import ChantierFicheMixin  # ACHT1002 — lectures de la fiche
+from .chantier_synthese import ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -122,7 +123,7 @@ def seed_types_intervention(company):
     p7=oa.qs('type_installation'),
     p8=oa.qi('technicien'),
 )
-class InstallationViewSet(ChantierFicheMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
+class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
                           CompanyScopedModelViewSet):
     """Chantiers + historique « chatter ». Tout est scopé à la société du
     user ; l'acteur et la société sont posés côté serveur, jamais lus du corps.
@@ -143,6 +144,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierAssistantMixin, oa.JsonOnl
         # préchargements des écrans de dispatch. Les photos se chargent d'un
         # coup dans `paginate_queryset`.
         'interventions__company',
+        'interventions__equipe_ref',  # ACHT1300 — équipe de la carte
         *dispatch_prefetches('interventions__'),
         # Parc — l'état de garantie agrégé (parc_garantie_etat) lit les
         # équipements posés du système : on précharge pour éviter un N+1.
@@ -174,7 +176,15 @@ class InstallationViewSet(ChantierFicheMixin, ChantierAssistantMixin, oa.JsonOnl
             precharger_photos(
                 interv for chantier in page
                 for interv in chantier.interventions.all())
+            # ACHT1300 — équipe + résumé matériel de la page, requêtes constantes.
+            from ..carte_chantier import cartes_de_la_page
+            self._cartes_chantier = cartes_de_la_page(page)
         return page
+
+    def get_serializer_context(self):
+        contexte = super().get_serializer_context()
+        contexte['cartes_chantier'] = getattr(self, '_cartes_chantier', None)
+        return contexte
 
     def get_queryset(self):
         qs = super().get_queryset()
