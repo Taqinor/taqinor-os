@@ -843,6 +843,7 @@ const PIECES_LOT48 = {
   'lecteur du soleil': '.cal-carte-soleil .cal-pan-lecteur',
   'barre d’outils': '.cal-coque-sur-carte .cal-barre-outils-carte',
   'légende des chaînes': '.cel-legende',
+  'barre de raccordement': '.cal-coque-sur-carte .cel-barre',
   'rangée d’adresse': '#rp9-search',
 }
 // 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau : la
@@ -913,29 +914,32 @@ async function mesurerScene(page, ecran, taille) {
   ]
 }
 
-test('Lot 48: scène courte — Panneaux à 390 × 844, 664 et 500, aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
-  test.setTimeout(900_000)
+test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664 et 500, aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
+  test.setTimeout(1_200_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
   await amorcerSession(page)
-  const trace = await calepinageParApi(page.request, 'Lot48 Panneaux', { layout: true, cadre: true })
+  const trace = await calepinageParApi(page.request, 'Lot48 Etapes', { layout: true, cadre: true })
   const fautes = []
   for (const taille of TAILLES_LOT48) {
     await ouvrirAtelier(page, trace, taille)
     await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
-    await page.getByTestId('cal-etape-panneaux').click()
-    await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
-    await expect(page.getByTestId('cal-carte-soleil')).toBeVisible()
-    if (taille.courte) await expect(page.locator('.cal-carte-soleil .cal-soleil-puce'), 'scène courte : la puce du soleil est posée').toBeVisible()
-    fautes.push(...await mesurerScene(page, 'Panneaux', taille))
-    // Scène courte : la carte du soleil est repliée en puce ; au toucher la légende et le lecteur s'ouvrent, puis se referment.
-    const puce = page.locator('.cal-carte-soleil .cal-soleil-puce')
-    if (await puce.isVisible()) {
-      await puce.click()
-      await expect(puce).toHaveAttribute('aria-expanded', 'true')
-      fautes.push(...await mesurerScene(page, 'Panneaux (puce ouverte)', taille))
-      await puce.click()
-      await expect(puce).toHaveAttribute('aria-expanded', 'false')
+    for (const etape of ['toit', 'panneaux', 'electrique']) {
+      await page.getByTestId(`cal-etape-${etape}`).click()
+      await expect(page.getByTestId(`cal-etape-${etape}`)).toHaveAttribute('aria-current', 'step')
+      if (etape === 'panneaux') await expect(page.getByTestId('cal-carte-soleil')).toBeVisible()
+      if (etape === 'panneaux' && taille.courte) await expect(page.locator('.cal-carte-soleil .cal-soleil-puce'), 'scène courte : la puce du soleil est posée').toBeVisible()
+      if (etape === 'toit') await expect(page.locator('.cal-coque-sur-carte .cal-barre-outils-carte')).toBeVisible()
+      fautes.push(...await mesurerScene(page, etape, taille))
+      // Scène courte : la carte du soleil est repliée en puce ; au toucher la légende et le lecteur s'ouvrent, puis se referment.
+      const puce = page.locator('.cal-carte-soleil .cal-soleil-puce')
+      if (etape === 'panneaux' && await puce.isVisible()) {
+        await puce.click()
+        await expect(puce).toHaveAttribute('aria-expanded', 'true')
+        fautes.push(...await mesurerScene(page, 'panneaux (puce ouverte)', taille))
+        await puce.click()
+        await expect(puce).toHaveAttribute('aria-expanded', 'false')
+      }
     }
   }
   expect(fautes, 'pièces posées sur la carte qui se recouvrent, ou toit à moitié caché').toEqual([])

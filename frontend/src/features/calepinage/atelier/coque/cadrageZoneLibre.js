@@ -51,6 +51,15 @@ export function sceneEstCourte(hauteur, deja = false, telephone = true) {
   if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
   return deja ? hauteur < SCENE_COURTE_RETOUR_PX : hauteur < SCENE_COURTE_PX
 }
+/* ACAL2114 — scène MINUSCULE (moins de ~110 px : la barre d'outils de 56 px, la pastille et leurs écarts ne tiennent plus
+   ensemble) : la pastille d'état cède sa bande ; le geste (barre d'outils, barre du soleil, « Raccorder automatiquement »)
+   passe avant l'information. Même hystérésis que la scène courte : la bande rendue (28 à 44 px) ne fait pas rebasculer. */
+export const SCENE_MINUSCULE_PX = 110
+export const SCENE_MINUSCULE_RETOUR_PX = 150
+export function sceneEstMinuscule(hauteur, deja = false, telephone = true) {
+  if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
+  return deja ? hauteur < SCENE_MINUSCULE_RETOUR_PX : hauteur < SCENE_MINUSCULE_PX
+}
 /** Hauteur (px entiers) de la scène de la coque ; 0 sans scène, scène masquée ou carte en plein écran. */
 export function hauteurSceneUtile(coque) {
   const scene = coque?.querySelector?.('#rp9-studio-scene')

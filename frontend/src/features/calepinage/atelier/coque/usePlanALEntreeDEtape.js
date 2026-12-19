@@ -53,7 +53,7 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       if (imageScene) return
       imageScene = window.requestAnimationFrame(() => { imageScene = 0; poser() })
     }) : null
-    veilleScene?.observe(coque, { attributes: true, attributeFilter: ['data-scene-courte'], attributeOldValue: false })
+    veilleScene?.observe(coque, { attributes: true, attributeFilter: ['data-scene-courte', 'data-scene-minuscule'], attributeOldValue: false })
     return () => {
       veilleScene?.disconnect()
       window.cancelAnimationFrame(imageScene)

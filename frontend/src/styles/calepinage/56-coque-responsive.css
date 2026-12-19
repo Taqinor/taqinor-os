@@ -1201,3 +1201,23 @@
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']) > p:first-child { flex: 0 1 auto; max-width: 40%; }
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes .cal-coque-alertes-plus { min-height: 32px; }
 }
+
+/* ACAL2114 — SCÈNE COURTE : la pastille d'état garde sa bande RÉSERVÉE dans le flux, mais sur UNE ligne de 28 px (44 px sur deux
+   lignes à 390 × 664 avec un bandeau : 128 px de scène, 56 + 44 + 28 de pièces, rien ne restait pour le toit). Le calque des
+   pièces part toujours du bas de la bande (`--cal-statut-bande`) : barre d'outils (Toit), barre du soleil (Panneaux) et
+   « Raccorder automatiquement » (Électrique) ne passent plus dessous. Règles sans média : le drapeau n'existe qu'au téléphone. */
+.cal-coque[data-scene-courte='1'] #rp9-studio-scene:has(> .cal-coque-statut[data-masque='0'] #rp9-status:not(:empty):not([data-contredit='1'])) {
+  --cal-statut-bande: 28px;
+}
+.cal-coque[data-scene-courte='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut #rp9-status {
+  padding: 4px 12px; -webkit-line-clamp: 1;
+}
+/* Scène MINUSCULE (moins de 110 px) : barre d'outils (56 px) + bande ne tiennent plus ensemble ; le geste passe avant
+   l'information, la pastille cède sa bande (son texte reste dans la région de statut de la page, lue par les lecteurs d'écran). */
+.cal-coque[data-scene-minuscule='1'] #rp9-studio-scene { --cal-statut-bande: 0px !important; }
+.cal-coque[data-scene-minuscule='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut { display: none !important; }
+/* Chiffres resserrés d'un cran, barre d'outils à 8 px du bas, légende des chaînes (Électrique) repliée : elle se posait à
+   148 px du haut, hors de la scène. Les couleurs des chaînes restent dans le tiroir. */
+.cal-coque[data-scene-courte='1'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille) { top: 8px; }
+.cal-coque[data-scene-courte='1'] .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 8px; }
+.cal-coque[data-scene-courte='1'][data-etape='electrique'] .cal-coque-sur-carte .cel-legende { display: none; }

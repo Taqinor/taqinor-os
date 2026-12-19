@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
-import { hauteurSceneUtile, sceneEstCourte } from './cadrageZoneLibre'
+import { hauteurSceneUtile, sceneEstCourte, sceneEstMinuscule } from './cadrageZoneLibre'
 
 /* ============================================================================
    COQUE — CE QUI CONCERNE LE CALEPINAGE ENTIER, HORS DU PANNEAU D'ÉTAPE.
@@ -37,7 +37,7 @@ function usePublierHauteurAlertes(ref) {
   }, [ref])
 }
 
-/* Lot 48 (ACAL1982 / ACAL2114 / ACAL2121) — la coque porte `data-scene-courte="1"` quand la scène utile est courte au téléphone
+/* Lot 48 (ACAL1982 / ACAL2114 / ACAL2121) — la coque porte `data-scene-courte="1"` (et `data-scene-minuscule="1"` sous SCENE_MINUSCULE_PX, ACAL2114) quand la scène utile est courte au téléphone
    (seuils et hystérésis : cadrageZoneLibre.js::sceneEstCourte) ; les feuilles replient alors les pièces posées sur la carte. La
    scène change avec un bandeau (alerte, brouillon, site non localisé), l'orientation, le clavier : redimensionnement de la
    scène, mutation de la coque (la scène se monte tard) et fenêtre. Le drapeau n'existe que scène courte (absent sinon : le DOM d'une scène normale ne change pas) et n'est réécrit que s'il change. */
@@ -51,10 +51,13 @@ function usePublierSceneCourte(ref) {
     const mesurer = () => {
       image = 0
       const telephone = typeof window.matchMedia === 'function' && window.matchMedia(TELEPHONE).matches
-      const deja = coque.getAttribute('data-scene-courte') === '1'
-      const courte = sceneEstCourte(hauteurSceneUtile(coque), deja, telephone)
-      if (courte && !deja) coque.setAttribute('data-scene-courte', '1')
-      else if (!courte && coque.hasAttribute('data-scene-courte')) coque.removeAttribute('data-scene-courte')
+      const hauteur = hauteurSceneUtile(coque)
+      const poser = (nom, vrai) => {
+        if (vrai && coque.getAttribute(nom) !== '1') coque.setAttribute(nom, '1')
+        else if (!vrai && coque.hasAttribute(nom)) coque.removeAttribute(nom)
+      }
+      poser('data-scene-courte', sceneEstCourte(hauteur, coque.getAttribute('data-scene-courte') === '1', telephone))
+      poser('data-scene-minuscule', sceneEstMinuscule(hauteur, coque.getAttribute('data-scene-minuscule') === '1', telephone))
     }
     const planifier = () => { if (!image) image = window.requestAnimationFrame(mesurer) }
     const sur = () => { mesurer() } // la fenêtre : mesure immédiate (le rejeu d'image suit les mutations)
@@ -76,6 +79,7 @@ function usePublierSceneCourte(ref) {
       mutation?.disconnect(); obs?.disconnect()
       window.cancelAnimationFrame(image)
       coque.removeAttribute('data-scene-courte')
+      coque.removeAttribute('data-scene-minuscule')
     }
   }, [ref])
 }

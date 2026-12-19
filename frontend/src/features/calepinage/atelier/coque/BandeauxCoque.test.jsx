@@ -5,7 +5,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { BandeauAlertes } from './BandeauxCoque'
-import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte } from './cadrageZoneLibre'
+import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, sceneEstMinuscule, SCENE_MINUSCULE_PX, SCENE_MINUSCULE_RETOUR_PX } from './cadrageZoneLibre'
 import { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
@@ -289,5 +289,64 @@ describe('Lot 48 — feuille 56 : la puce du soleil et la carte repliée', () =>
     const { puce, legende } = monter('0')
     expect(affiche(puce)).toBe('none')
     expect(affiche(legende)).not.toBe('none')
+  })
+})
+
+/* ACAL2114 — scène MINUSCULE (moins de 110 px) : la pastille d'état cède sa bande, le geste passe avant l'information. */
+describe('ACAL2114 — scène minuscule : seuil, drapeau, bande de la pastille', () => {
+  const avant = window.matchMedia
+  afterEach(() => { window.matchMedia = avant; cleanup() })
+  const telephone = (oui) => { window.matchMedia = vi.fn(() => ({ matches: oui, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) }
+
+  it('sous 110 px, minuscule ; entre 110 et 150 px, l’état précédent tient ; hors téléphone ou sans mesure, jamais', () => {
+    expect(sceneEstMinuscule(SCENE_MINUSCULE_PX - 1, false, true)).toBe(true)
+    expect(sceneEstMinuscule(SCENE_MINUSCULE_PX, false, true)).toBe(false)
+    expect(sceneEstMinuscule(SCENE_MINUSCULE_RETOUR_PX - 1, true, true)).toBe(true)
+    expect(sceneEstMinuscule(SCENE_MINUSCULE_RETOUR_PX, true, true)).toBe(false)
+    expect(sceneEstMinuscule(60, false, false)).toBe(false)
+    expect(sceneEstMinuscule(0, true, true)).toBe(false)
+  })
+
+  it('la coque porte `data-scene-minuscule` à 80 px, la garde jusqu’à 150 px, la perd au-delà ; `data-scene-courte` reste posé', () => {
+    telephone(true)
+    const r = render(<div className="cal-coque" data-etape="toit"><BandeauAlertes /><div id="rp9-studio-scene" /></div>)
+    const coque = r.container.querySelector('.cal-coque')
+    const scene = r.container.querySelector('#rp9-studio-scene')
+    const regler = (h) => { boite(scene, [0, 100, 390, 100 + h]); act(() => { window.dispatchEvent(new Event('resize')) }) }
+    regler(80)
+    expect(coque.getAttribute('data-scene-minuscule')).toBe('1')
+    expect(coque.getAttribute('data-scene-courte')).toBe('1')
+    regler(130)
+    expect(coque.getAttribute('data-scene-minuscule')).toBe('1')
+    regler(SCENE_MINUSCULE_RETOUR_PX + 10)
+    expect(coque.hasAttribute('data-scene-minuscule')).toBe(false)
+    expect(coque.getAttribute('data-scene-courte')).toBe('1')
+    r.unmount()
+    expect(coque.hasAttribute('data-scene-courte')).toBe(false)
+  })
+
+  it('feuille 56 : scène courte, la pastille reste dans sa bande sur une ligne ; minuscule, elle cède sa bande ; normale, rien ne change', () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const monter = (attrs) => {
+        document.body.innerHTML = `<div class="cal-coque" data-etape="toit" ${attrs}><div id="rp9-studio-scene">
+          <div class="cal-coque-statut" data-masque="0"><span id="rp9-status">Coin 2 placé</span></div>
+          <div class="cal-coque-sur-carte"><div class="cal-barre-outils-carte"></div></div></div></div>`
+        return { pastille: document.querySelector('.cal-coque-statut'), barre: document.querySelector('.cal-barre-outils-carte') }
+      }
+      let t = monter('')
+      expect(getComputedStyle(t.pastille).display).not.toBe('none')
+      t = monter('data-scene-courte="1"')
+      expect(getComputedStyle(t.pastille).display).not.toBe('none') // la bande est gardée
+      expect(getComputedStyle(t.barre).bottom).toBe('8px')
+      t = monter('data-scene-courte="1" data-scene-minuscule="1"')
+      expect(getComputedStyle(t.pastille).display).toBe('none')
+      t = monter('')
+      expect(getComputedStyle(t.barre).bottom).not.toBe('8px')
+    } finally {
+      style.remove(); document.body.innerHTML = ''
+    }
   })
 })
