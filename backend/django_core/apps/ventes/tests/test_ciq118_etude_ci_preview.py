@@ -699,7 +699,8 @@ class FroidDuSiteAdev122(_Base):
 
         froid, longueurs, nb_chaines = self._etude(douce)
         self.assertEqual([(h['valeur'], h['statut']) for h in froid], [(4.18, 'source')])
-        self.assertIn('D-ACAL-80', froid[0]['source'])
+        self.assertIn("minimum de l'année type du lieu", froid[0]['source'])  # la source dite en mots
+        self.assertNotIn('D-ACAL', froid[0]['source'])
         repli, longueurs_repli, nb_chaines_repli = self._etude(None)
         self.assertEqual([(h['valeur'], h['statut']) for h in repli], [(-5.0, 'estimation')])
         self.assertIn('supposé', repli[0]['source'])
