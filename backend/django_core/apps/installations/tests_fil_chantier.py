@@ -184,3 +184,9 @@ class FilChantierTests(TestCase):
         self.assertEqual(argent.status_code, 403)
         self.assertEqual(str(argent.data['detail']), MESSAGE_REFUS)
         self.assertEqual(self._fil(etranger).status_code, 404)
+
+    def test_page_non_ascii_refusee_en_clair(self):
+        """CRITIQUE (facultatif) — ``'²'.isdigit()`` est vrai mais ``int('²')``
+        lève : 400 en clair, jamais 500."""
+        for page in ('²', '٣', '0', '-1'):
+            self.assertEqual(self._fil(self.directeur, page=page).status_code, 400, page)

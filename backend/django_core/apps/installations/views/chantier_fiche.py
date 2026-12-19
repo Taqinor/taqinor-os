@@ -11,6 +11,8 @@ lecture du module (``LectureDuModule``) ; aucune écriture.
 * ``GET chantiers/planning-semaine/?debut=`` — ACHT1330, contrat
   ``contract_samples/chantiers_planning_semaine.json``.
 """
+import re
+
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -45,7 +47,8 @@ class ChantierFicheMixin:
     def fil(self, request, pk=None):
         installation = self.get_object()
         page = request.query_params.get('page') or '1'
-        if not page.isdigit() or int(page) < 1:
+        # CRITIQUE — chiffres ASCII seuls : « ² » passe ``isdigit`` mais pas ``int``.
+        if not re.fullmatch(r'[0-9]+', page) or int(page) < 1:
             raise ValidationError({'page': 'Numéro de page attendu (1, 2, …).'})
         return Response(fil_chantier.fil_du_chantier(installation, request.user, page=int(page)))
 
