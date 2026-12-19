@@ -51,38 +51,38 @@ titre « Détail des pertes et réglages » ; libellé « Module du pan » ; ét
 | ACAL1907 | carte | zoom et Localiser ≥ 44 px, pièces sombres en clair, panneau plein sur la carte | 1974, 1997, 2043 + calepinage neuf | capture à juger (aspect), mesures automatisées |
 | ACAL1908 | demarrage-rapide | défilement forcé du contenu relu à 0 | aucun (page de réglages) | automatisée |
 | ACAL1909 | ecritures | trois mois relus au rechargement, quatre au serveur | 2041 | automatisée |
-| ACAL1910 | resultats-lecture | pertes lues à l'écran et dans le PDF | 2039 | capture à juger (page 21 du PDF) |
-| ACAL1911 | resultats-lecture | batterie : stratégie et fenêtres relues | 2041 (état posé à la main) | automatisée |
-| ACAL1912 | resultats-lecture | simulation 13 modules | 2039 | automatisée |
+| ACAL1910 | resultats-lecture | onglet Pertes simulé : module nommé Canadian, jamais Jinko (PDF page 21 à juger) | 2039 | capture à juger (page 21 du PDF) |
+| ACAL1911 | resultats-lecture | stratégie autoconsommation ou secours avec fenêtres : avertissement « fenêtres … ignorées » | 2041 (état posé à la main) | automatisée |
+| ACAL1912 | resultats-lecture | 4 panneaux non raccordés à un onduleur : phrase servie visible et première des avertissements | 2039 | automatisée |
 | ACAL1913 | resultats-gestes | 900 MAD/mois : ≈ 18,2 kWh/j avant et après une voiture | 2040 | automatisée |
-| ACAL1914 | resultats-lecture | lecture des résultats sur deux dossiers | 2040 et 2039 | automatisée |
-| ACAL1915 | resultats-lecture | export des chiffres relu | 2040 | automatisée |
+| ACAL1914 | resultats-lecture | la carte Production cite la simulation (5 906 kWh sur 2040, 14 620 kWh sur 2039) | 2040 et 2039 | automatisée |
+| ACAL1915 | resultats-lecture | dossier lié à un devis : lecture de la mention de devis | 2040 | automatisée |
 | ACAL1916 | toit-gestes | confirmer la pente de deux pans, brouillon surveillé | 2062 | automatisée |
-| ACAL1918 | toit-lecture | lecture du toit plat | 2045 | automatisée |
-| ACAL1919 | toit-lecture | lecture visuelle du toit plat | 2045 | capture à juger |
-| ACAL1920 | toit-lecture | dossier rouvert, relu identique | 2050 | automatisée |
+| ACAL1918 | toit-lecture | Comparer les poses : aucune ligne en double | 2045 | automatisée |
+| ACAL1919 | toit-lecture | la ligne « Recommandé » porte le nombre de panneaux posé | 2045 | capture à juger |
+| ACAL1920 | toit-lecture | calepinage rouvert : la barre d'enregistrement ne dit rien à tort | 2050 | automatisée |
 | ACAL1922 | toit-gestes | toit plat à confirmer | 2051 | automatisée |
-| ACAL1924 | toit-lecture | cotes affichées | 2057 | capture à juger |
+| ACAL1924 | toit-lecture | outil Sélection sur le toit : quatre cotes lisibles | 2057 | capture à juger |
 | ACAL1925 | toit-lecture | pan et module, clair et sombre | 2063 | capture à juger (aspect), lecture automatisée |
 | ACAL1926 | toit-gestes | « Effacer » puis garder/effacer | 2036 | automatisée |
 | ACAL1927 | ecritures | POST layout/ : mois 13, unité inconnue, valeur négative -> 400 champ nommé | 2041 ; ECRITURE_API=1 | automatisée (opt-in, sinon NON_PROUVE) |
 | ACAL1929 | resultats-lecture | CSV horaire (requête brute en GET) | 2040 | automatisée |
 | ACAL1930 | resultats-lecture | lecture au bureau puis au téléphone | 2040 | automatisée (NON_PROUVE si le dossier est lié à un devis) |
-| ACAL1931 | resultats-lecture | onglet Documents après modification enregistrée | 2040 (état posé à la main) | automatisée |
-| ACAL1932 | resultats-lecture | lecture des résultats | 2040 | automatisée |
-| ACAL1933 | resultats-lecture | lecture des résultats | 2040 | automatisée |
+| ACAL1931 | resultats-lecture | Documents : cinq cartes, les indisponibles disent leur motif | 2040 (état posé à la main) | automatisée |
+| ACAL1932 | resultats-lecture | hors réseau : « le groupe ne démarre jamais : seuil de démarrage sous la veille » à côté de « 0 h » | 2040 | automatisée |
+| ACAL1933 | resultats-lecture | tuile « Écart avec PVGIS » : « sans la chaleur des panneaux, que PVGIS compte », pas « à pertes système égales » | 2040 | automatisée |
 | ACAL1934 | demarrage-rapide, resultats-lecture | « 3 vides sur 4 » du volet Démarrage rapide ; volet des résultats | société ; 2043 | automatisée (état à poser à la main) |
 | ACAL1936 | electrique | trois boutons « Régler » | 1969 | capture à juger |
 | ACAL1937 | electrique | même compte au rail, à la pastille, à la ligne et au verdict | 1969 | automatisée |
 | ACAL1938 | electrique | phrase « Cheminement & câbles » | 1969 (sans norme choisie) | automatisée |
-| ACAL1939 | resultats-lecture | lecture du résultat | 2043 | capture à juger |
-| ACAL1940 | resultats-lecture | lecture du résultat | 2043 | automatisée |
+| ACAL1939 | resultats-lecture | « Voir les étapes » du compte « N pertes » : le détail tient dans la fenêtre 1440 x 900 | 2043 | capture à juger |
+| ACAL1940 | resultats-lecture | sans onduleur : « Réglage de la puissance de l'onduleur … » | 2043 | automatisée |
 | ACAL1942 | carte | un seul aplat doré par écran (Toit, Expert > Pertes) | CAL_SANS_CONTOUR (calepinage sans toit tracé, sans défaut) | capture à juger (aspect), comptage automatisé |
 | ACAL1944 | electrique | carte de l'étape Électrique | 1969, machine à GPU | capture à juger |
 | ACAL1945 | toit-lecture | lecture visuelle du toit 10 x 7 | 2045 | capture à juger |
 | ACAL1946 | resultats-gestes | « Générer le devis » -> « Devis DEV-… créé », question de taille ou refus nommé | lead lié SANS devis envoyé ; GENERER_DEVIS=1 | automatisée (opt-in, sinon NON_PROUVE) |
 | ACAL1947 | — | survol d'un module en 3D | — | non automatisable : survol 3D, seul un test de rendu de l'infobulle existe |
-| ACAL1948 | resultats-lecture | pertes relues | 2039 | automatisée |
+| ACAL1948 | resultats-lecture | ligne « Reflet sur la vitre » dépliée : « Entrée » en phrase (modèle, table IAM) | 2039 | automatisée |
 | ACAL1949 | — | téléphone, mode avion, deux utilisateurs, retour réseau, idempotence | — | non automatisable : mode avion et deux utilisateurs absents du socle |
 | ACAL1975 | (groupe ci-dessus) | acceptation de la ligne 1916 : n'a pas de rejeu propre ; elle se prononce sur l'ensemble des tâches du lot | — | non automatisable : tâche d'acceptation, sans clause à rejouer |
 
