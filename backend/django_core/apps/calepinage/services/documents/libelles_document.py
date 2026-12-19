@@ -617,8 +617,8 @@ def libelle(code, langue='fr'):
         entree = LIBELLES[code]
     except KeyError:
         raise LibelleInconnu(
-            "Libellé de document inconnu : « %s » — ajoutez-le à "
-            "services/documents/libelles_document.py (fr ET en)." % code
+            "Libellé de document inconnu : « %s » — ajoutez-le à la table "
+            "des libellés de document, en français ET en anglais." % code
         ) from None
     return entree[langue_servie(langue)]
 
