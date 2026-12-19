@@ -728,6 +728,15 @@ test('ACAL1813 : le voile coopératif est invisible sans geste, même avant la f
   assert.deepEqual(regles(css).filter((r) => /\.maplibregl-show(?![\w-)])/.test(r.sel)).map((r) => r.sel), [], 'apparition laissée à MapLibre')
 })
 
+// ACAL1813 — « borné à la carte » : le voile MapLibre (z-index 99999) vit dans le conteneur du canvas ; sans contexte d'empilement
+// il passait par-dessus le tiroir et le bandeau. Le conteneur isolé l'enferme dans la carte (voile MapLibre réutilisé, aucun voile maison).
+test('ACAL1813 : le conteneur du canvas coopératif est isolé, le voile reste sous le tiroir et le bandeau', () => {
+  const isole = regles(css).find((r) => r.sel.split(',').some((s) => /^\.rp9-host #rp9-map \.maplibregl-canvas-container\.maplibregl-cooperative-gestures$/.test(s.trim())))
+  assert.ok(isole, 'règle qui isole le conteneur du canvas coopératif')
+  assert.equal(declarations(isole.corps).isolation, 'isolate')
+  assert.deepEqual(regles(css).filter((r) => /maplibregl-cooperative-gesture-screen/.test(r.sel) && /z-index/.test(r.corps)).map((r) => r.sel), [], 'aucun z-index maison sur le voile')
+})
+
 // ACAL1982 — 390 × 664, Guidé (mesures WebKit R97) : la pastille « Imagerie satellite indisponible » (y 208-251, 366 px de large)
 // couvrait le « + » de la pile de zoom (x 332-378, posée au même top: 88px) ; pendant le chargement elle couvrait aussi la consigne
 // « 1 · Localisez le toit… » (#rp9-etat-vide, top: 80px) ; la légende du soleil (196 px, titre sur deux lignes) mordait sur le toit.
