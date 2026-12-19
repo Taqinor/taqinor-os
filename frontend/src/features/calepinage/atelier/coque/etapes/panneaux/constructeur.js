@@ -148,9 +148,13 @@ function lireOmbre() {
     const saison = retrait && zone.dataset.ombreSaison ? zone.dataset.ombreSaison : null
     const heureBrute = zone?.dataset?.ombreHeure
     const heure = retrait && saison && heureBrute != null && heureBrute !== '' && Number.isInteger(Number(heureBrute)) ? Number(heureBrute) : null
+    // Rejeu 18 — le seuil de la proposition (% , `data-ombre-seuil`) PUBLIÉ par le script : l'alerte dit « passent sous le seuil de X % ».
+    const seuilBrut = zone?.dataset?.ombreSeuil
+    const seuil = seuilBrut != null && seuilBrut !== '' && Number(seuilBrut) > 0 && Number(seuilBrut) <= 100 ? Number(seuilBrut) : null
     return {
       n: Number(retirer[1]), origine: texte.includes('seuil de ce dossier') ? 'dossier' : 'societe', de, perte: null,
       ...(retrait ? { perteRetrait: retrait, ...(saison ? { saison } : {}), ...(heure != null ? { heure } : {}) } : {}),
+      ...(seuil != null ? { seuil } : {}),
     }
   }
   return perte ? { n: 0, origine: null, de, perte } : null

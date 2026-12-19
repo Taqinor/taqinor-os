@@ -118,7 +118,7 @@ import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -540,7 +540,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    */
   function poseSousSeuil(grid: PanelGrid, annoncer = true): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } {
     const plafond = placedFor(grid);
-    const f = filtrageSeuil(grid.panels);
+    const f = poseAGarder(ctx) ? null : filtrageSeuil(grid.panels); // rejeu 18 — pose enregistrée/tenue : proposée, jamais retirée d'office
     if (!f) return { placed: plafond, ecartes: 0 };
     if (annoncer && (f.refuse || f.ecartes.length)) { // ACAL1533 — le chiffrage des deux sens n'annonce rien
       if (f.motif !== dernierMotifSeuil) {

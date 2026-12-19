@@ -1578,3 +1578,20 @@ test('ACAL2143 — en guidé, à l’étape Toit, l’alerte « hors du toit » 
   assert.equal(masque(vue(0, false), 'rp9-obstacle'), true, 'guidé sans alerte : la rangée reste masquée')
   assert.equal(masque(vue(1, true), 'rp9-hors-toit'), false, 'avancé : l’alerte se lit')
 })
+
+/* Lot 50 h — « Aucun panneau ne tient sur ce toit… » se lit en entier : sur les cartes de taille, chaque morceau de la ligne est
+   en `nowrap` (les chiffres restent d'un bloc), mais le morceau sans chiffre (la phrase) se replie : aucun nowrap, aucune ellipse,
+   aucun overflow caché, et il peut rétrécir (`min-width: 0`). */
+test('la phrase « Aucun panneau ne tient… » d\'une carte de taille se replie, jamais coupée (52-etape-panneaux.css)', () => {
+  const feuille = readFileSync(new URL('../../styles/calepinage/52-etape-panneaux.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+  const de = (sel) => Object.assign({}, ...regles(feuille).filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
+  const phrase = de('.cal-coque .cal-pan-option-ligne > .cal-pan-seg-phrase')
+  assert.equal(phrase['white-space'], 'normal')
+  assert.equal(phrase['overflow-wrap'], 'anywhere')
+  assert.equal(phrase['min-width'], '0')
+  for (const interdit of ['text-overflow', '-webkit-line-clamp', 'line-clamp', 'height', 'max-height']) assert.equal(phrase[interdit], undefined, interdit)
+  assert.notEqual(phrase.overflow, 'hidden')
+  // La règle des chiffres (nowrap) doit rester MOINS spécifique que celle de la phrase : (0,2,1) contre (0,3,0).
+  assert.equal(de('.cal-coque .cal-pan-option-ligne > span')['white-space'], 'nowrap')
+})

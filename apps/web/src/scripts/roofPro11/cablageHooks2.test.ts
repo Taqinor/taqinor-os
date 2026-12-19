@@ -27,6 +27,8 @@ import { createShadingUi, matriceOmbrageDesSources } from './shadingUi'; // ACAL
 import * as shadingEngine from '../../lib/shadingEngine'; // ACAL2051 — l'accès par module rendu illisible
 import { hydrateFromDevis, serializeLayout } from './prefill'; // ACAL1532
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1532
+import { createOptimizer } from './optimizer'; import { montagePlat } from './montageOptimiseur.testutil'; import { rectRing } from './harnaisAtelier'; // rejeu 18
+import { remettreSurLePlan } from './panExistant'; import { createLayoutState } from '../../lib/layoutVariability'; // rejeu 18
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
 import { numeroterDocument, poserEtiquettesNumeros, registreAtelier } from './numerotation'; // ACAL1641 — pose à obstacle relue
@@ -755,5 +757,89 @@ describe('ACAL1532 — rouvrir deux fois un dossier enregistré : la même alert
     expect(premiere).toMatchObject({ n: null, de: 'de la cheminée', bouton: false });
     expect(rouvrir(doc)).toEqual(premiere);
     expect(JSON.stringify(doc)).toBe(figé);
+  });
+});
+
+// Rejeu 18 (lot 50, voie g) — une cheminée 2 × 2 × 8 m sur une pose ENREGISTRÉE, seuil d'accès solaire 95 % : le seuil ne
+// retire plus d'office les panneaux de la pose (11 → 3 sans alerte, même après rechargement). Chemin réel : l'optimiseur
+// (`liveResolveFlat` = close() au boot) pave le plan, la pose enregistrée y est re-snappée (`remettreSurLePlan`, le re-snap
+// de `hydrateLayout`), l'avis d'ombrage (`createShadingUi`) propose « retirer les K modules » et publie le seuil.
+describe('Rejeu 18 — le seuil d’accès solaire ne retire jamais en silence une pose enregistrée', () => {
+  const ERP = { chiffrage: null, rendementPvgis: null };
+  const ll = (x: number, y: number): [number, number] => [-7.6 + x / (111320 * Math.cos((33.5 * Math.PI) / 180)), 33.5 + y / 111320];
+  const [chLng, chLat] = ll(0, -1.5);
+  const CHEMINEE = { id: 'ch-1', centerLng: chLng, centerLat: chLat, lengthM: 2, widthM: 2, heightM: 8, type: 'cheminee' };
+  afterEach(() => { poserChoixOptimisation(null); document.body.innerHTML = ''; });
+
+  /** Le pan 12 × 8 m, sa cheminée ; `enregistree` = la pose du dossier (son pan la porte, comme `prefill` à l'hydratation). */
+  function ouvrir(seuil: number | null, enregistree: readonly { cx: number; cy: number }[] | null) {
+    document.body.innerHTML = '<div id="rp9-solar-access"></div><input id="rp9-seuil-acces" /><p id="rp9-need-note"></p>';
+    const { ctx, pan, deps } = montagePlat(rectRing(12, 8), ERP, 999);
+    ctx.obstacles.push({ ...CHEMINEE } as never);
+    if (enregistree) (pan as { geometrieEnregistree?: unknown }).geometrieEnregistree = { panels: enregistree.map((p) => ({ ...p })) };
+    poserChoixOptimisation(seuil == null ? null : { seuilAccesSolaire: seuil });
+    const opt = createOptimizer(ctx, deps);
+    opt.liveResolveFlat(); // close() au boot
+    if (enregistree) ctx.layoutState = remettreSurLePlan(createLayoutState([...enregistree], enregistree.length), ctx.layoutPlan!.grid.panels); // hydrateLayout
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, applyHeatmap: () => {},
+      recalcDisplays: () => opt.renderSelection(), renderPoseTenue: () => {},
+      removePanels: (rangs) => { rangs.forEach((r) => ctx.layoutState!.occupied.delete(r)); return rangs.length; },
+    });
+    ui.recomputeShading();
+    const bloc = document.getElementById('rp9-solar-access')!;
+    const poses = () => ctx.layoutState?.occupied.size ?? ctx.layoutOptimalCount;
+    const k = () => Number(/retirer les (\d+) module/.exec(bloc.textContent ?? '')?.[1] ?? 0); // le motif de constructeur.js::lireOmbre
+    return { ctx, opt, ui, bloc, poses, k };
+  }
+  /** La pose enregistrée SANS seuil : toutes les cellules du pavage. */
+  const poseDuDossier = () => { const { ctx } = ouvrir(null, null); return ctx.layoutPlan!.grid.panels.map((p) => ({ cx: p.cx, cy: p.cy })); };
+
+  it('pose enregistrée + seuil 95 % : aucun panneau retiré, l’alerte donne le compte et le seuil', () => {
+    const pose = poseDuDossier();
+    const { poses, k, bloc } = ouvrir(0.95, pose);
+    expect(poses()).toBe(pose.length);
+    expect(k()).toBeGreaterThan(0);
+    expect(k()).toBeLessThan(pose.length);
+    expect(bloc.dataset.ombreSeuil).toBe('95');
+    expect(bloc.querySelector('#rp9-solar-access-apply')).not.toBeNull();
+  });
+
+  it('« Retirer » retire les K panneaux sous le seuil ; « Garder » (aucun clic) les garde, rechargement compris', () => {
+    const pose = poseDuDossier();
+    const a = ouvrir(0.95, pose);
+    const k = a.k();
+    (a.bloc.querySelector('#rp9-solar-access-apply') as HTMLElement).click();
+    expect(a.poses()).toBe(pose.length - k);
+    const gardee = ouvrir(0.95, pose); // Garder : rien n'est cliqué, le dossier est enregistré tel quel puis rouvert
+    expect(gardee.poses()).toBe(pose.length);
+    const rouverte = ouvrir(0.95, gardee.ctx.layoutState!.cells.filter((_, i) => gardee.ctx.layoutState!.occupied.has(i)));
+    expect(rouverte.poses()).toBe(pose.length);
+    expect(rouverte.k()).toBe(k);
+  });
+
+  it('seuil saisi APRÈS la pose enregistrée : la pose est tenue, l’alerte propose', () => {
+    const pose = poseDuDossier();
+    const { poses, k, bloc } = ouvrir(null, pose);
+    const champ = document.getElementById('rp9-seuil-acces') as HTMLInputElement;
+    champ.value = '95';
+    champ.dispatchEvent(new Event('change'));
+    expect(poses()).toBe(pose.length);
+    expect(k()).toBeGreaterThan(0);
+    expect(bloc.dataset.ombreSeuil).toBe('95');
+  });
+
+  it('sans seuil : inchangé (pose entière, aucune proposition, aucun seuil publié)', () => {
+    const pose = poseDuDossier();
+    const { poses, k, bloc } = ouvrir(null, pose);
+    expect(poses()).toBe(pose.length);
+    expect(k()).toBe(0);
+    expect(bloc.dataset.ombreSeuil).toBeUndefined();
+  });
+
+  it('nouveau pavage (aucune pose enregistrée) : le seuil s’applique d’office, comme avant', () => {
+    const pose = poseDuDossier();
+    const { ctx } = ouvrir(0.95, null);
+    expect(ctx.layoutPlan!.grid.panels.length).toBeLessThan(pose.length);
   });
 });
