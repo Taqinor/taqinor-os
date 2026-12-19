@@ -8715,3 +8715,17 @@ decisions:
     date: "2026-12-19"
     source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers, rejeux directs 3 et 4 (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un garde de droits à relâcher ou une version d'acte sans montant à bâtir ; aucun prix n'est montré dans les deux cas"
     taches: [ACHT1432]
+
+  - id: D-CHL5-19
+    question: "Le Technicien (même technicien responsable) peut-il modifier, annuler ou faire avancer la fiche d'un chantier ?"
+    options:
+      - cle: remplir_les_cases
+        texte: "Non : il ne modifie, n'annule ni n'avance la fiche (champs, dates, équipe, statut, étape, réception, clôture) ; il remplit les cases de terrain (checklist, photos, n° de série, arrivée/départ, fin de journée, matériel manquant, réserves, notes)"
+      - cle: retirer_installation_gerer
+        texte: "Retirer `installation_gerer` du rôle Technicien du registre (ferme aussi les cases de terrain et les actes)"
+      - cle: statu_quo
+        texte: "Laisser le technicien responsable modifier et annuler"
+    reponse: remplir_les_cases
+    date: "2026-12-19"
+    source: "fondateur (Reda), 19/12/2026 : « non pas annuler ni modifier, juste remplir les cases » ; construit par garde serveur nommée (FicheReserveeAuBureau), registre des rôles inchangé"
+    taches: [ACHT1426, ACHT1432]
