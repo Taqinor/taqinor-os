@@ -5435,9 +5435,9 @@ decisions:
         texte: "Oui, gardée sur le devis (et la fiche du lead n'est pas touchée)"
       - cle: ecrire_lead
         texte: "Oui, écrite sur la fiche du lead à l'enregistrement du devis"
-    reponse: dire
-    date: "2026-12-15"
-    source: "comparaison écrans / maquettes du 22/11/2026 (0 écran fidèle sur 13) ; plan de construction de la fidélité aux maquettes ; recommandation : dire (rejeu V3-01 : 1 250,75 tapé, 1 000 relu, sans un mot) ; fondateur, 15/12/2026, question interactive, réponse : dire que la facture d'hiver tapée n'est pas conservée (elle vit sur la fiche du lead)"
+    reponse: garder_devis
+    date: "2026-12-19"
+    source: "comparaison écrans / maquettes du 22/11/2026 (0 écran fidèle sur 13) ; plan de construction de la fidélité aux maquettes ; recommandation : dire (rejeu V3-01 : 1 250,75 tapé, 1 000 relu, sans un mot) ; fondateur, 15/12/2026, question interactive, réponse : dire que la facture d'hiver tapée n'est pas conservée (elle vit sur la fiche du lead) ; RÉPONSE CHANGÉE, fondateur, 19/12/2026 : « yes to both » (phrase « non conservée » abandonnée : le devis garde la facture tapée et la relit, la phrase serait fausse)"
     taches: [ACAL1324]
 
   - id: D-ACAL-74
@@ -8000,9 +8000,9 @@ decisions:
         texte: "Non : le champ reste vide, le kW tiré des CV s'affiche dessous comme indication (« ≈ 5,5, dérivé des CV »), l'alerte « kW de plaque à relever » reste levée et aucun variateur n'est choisi sur ce chiffre (état du code) ; la ligne d'ACAL1260 est réécrite"
       - cle: ecrire_le_kw_des_cv
         texte: "Oui : le champ est rempli à 5,5 avec la provenance « tiré des CV du lead », comme l'écrit la ligne d'ACAL1260 ; le code est repris"
-    reponse: ouverte
-    date: "2026-12-18"
-    source: "couverture du lot 42 (18/12/2026, `docs/audits/l5-calepinage/couverture-lot42.md`) : la clause « Plaque : puissance (kW) vaut 5,5 » d'ACAL1260 n'est pas tenue par le code, et aucune décision ne le fonde (la plus proche, D-AGM-1, fixe le calcul du kW, pas le champ) ; le message du commit d0bfd5193c (ACAL1260, reprise B1) dit : avec les seuls CV du lead, le champ reste vide, le serveur dérive le kW des CV, garde l'alerte « kW de plaque à relever » et ne choisit aucun variateur dessus, l'écran montre le kW dérivé servi ; recommandation : champ_vide_kw_derive_affiche (un kW calculé n'est pas un kW lu sur la plaque)"
+    reponse: ecrire_le_kw_des_cv
+    date: "2026-12-19"
+    source: "couverture du lot 42 (18/12/2026, `docs/audits/l5-calepinage/couverture-lot42.md`) : la clause « Plaque : puissance (kW) vaut 5,5 » d'ACAL1260 n'est pas tenue par le code, et aucune décision ne le fonde (la plus proche, D-AGM-1, fixe le calcul du kW, pas le champ) ; le message du commit d0bfd5193c (ACAL1260, reprise B1) dit : avec les seuls CV du lead, le champ reste vide, le serveur dérive le kW des CV, garde l'alerte « kW de plaque à relever » et ne choisit aucun variateur dessus, l'écran montre le kW dérivé servi ; recommandation : champ_vide_kw_derive_affiche (un kW calculé n'est pas un kW lu sur la plaque) ; fondateur, 19/12/2026 : « yes to both » (écrire le kW tiré des CV)"
     taches: [ACAL1260]
   - id: D-ACAL-294
     question: "Un `@after` d'une tâche ACAL empêche-t-il de la cocher quand la tâche citée est encore ouverte, alors que le code et la preuve de la tâche n'en dépendent pas ?"
