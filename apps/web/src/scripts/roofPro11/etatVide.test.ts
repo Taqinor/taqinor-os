@@ -87,6 +87,32 @@ describe('ACAL2081 — « Plat » répond sur un pan fermé', () => {
   });
 });
 
+// ACAL2081 (R1, rejeu écran) — après « Terminer le tracé » (toit plat, 1 pan) et après un rechargement, la carte disait « Toit
+// plat » mais la tuile « Plat » restait éteinte : `existants` (la liste des pans) ne porte la géométrie du pan ACTIF qu'après un
+// instantané, donc la déduction de forme lisait un pan sans sommet. L'outil donne maintenant les pans VIVANTS (`pansVivants`).
+describe('ACAL2081 — la tuile « Plat » est allumée par l’état vivant du pan actif', () => {
+  const tuile = (doc: Document, forme: string) => doc.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement;
+  const monterAvec = (existants: Array<{ id: string; vertices: ReturnType<typeof rectRing>; roofType: string }>, vivants: typeof existants | undefined, actif?: string) => {
+    const doc = monter(false);
+    const f = monterFormesToit({
+      ancre: doc.getElementById('ancre'), contour: () => rectRing(9, 7), pente: () => 22, obstacles: () => 0,
+      existants: () => existants, ...(vivants ? { pansVivants: () => vivants } : {}), ...(actif ? { panActifId: () => actif } : {}),
+      appliquer: () => {}, setStatus: () => {},
+    });
+    f.rafraichir();
+    return doc;
+  };
+  it('pan plat dont l’entrée de la liste est périmée (aucun sommet) : la tuile « Plat » s’allume par le pan vivant', () => {
+    const doc = monterAvec([{ id: 'area-1', vertices: [], roofType: 'pitched' }], [{ id: 'area-1', vertices: rectRing(9, 7), roofType: 'flat' }]);
+    expect(tuile(doc, 'flat').getAttribute('aria-pressed')).toBe('true');
+  });
+  it('toit à 2 pans dont le pan actif est plat (rechargé) : « Plat » allumée comme avant l’enregistrement ; pan actif en pente : éteinte', () => {
+    const pans = [{ id: 'a', vertices: rectRing(9, 7), roofType: 'flat' }, { id: 'b', vertices: rectRing(9, 7), roofType: 'pitched' }];
+    expect(tuile(monterAvec(pans, pans, 'a'), 'flat').getAttribute('aria-pressed')).toBe('true');
+    expect(tuile(monterAvec(pans, pans, 'b'), 'flat').getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
 describe('monterFormesToit — la consigne du tracé libre lit le pointeur (ACAL1808)', () => {
   function cliquerTraceLibre(tactile: boolean): string {
     const doc = monter(tactile);

@@ -378,8 +378,9 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
           expect(t.x1, ctx).toBeLessThanOrEqual(t.libre.x1 + 0.5);
           expect(t.y0, ctx).toBeGreaterThanOrEqual(t.libre.y0 - 0.5);
           expect(t.y1, ctx).toBeLessThanOrEqual(t.libre.y1 + 0.5);
-          // La plus grande dimension prend PART_FERMETURE_ATELIER de la plus petite cote de la zone libre pas davantage.
-          expect(Math.max(t.x1 - t.x0, t.y1 - t.y0), ctx).toBeLessThanOrEqual(PART_FERMETURE_ATELIER * Math.min(W - m.gauche - m.droite, H - m.haut - m.bas) + 1);
+          // ACAL2068 — chaque axe du toit prend au plus PART_FERMETURE_ATELIER de SON axe de la zone libre, pas davantage.
+          expect(t.x1 - t.x0, ctx).toBeLessThanOrEqual(PART_FERMETURE_ATELIER * (W - m.gauche - m.droite) + 1);
+          expect(t.y1 - t.y0, ctx).toBeLessThanOrEqual(PART_FERMETURE_ATELIER * (H - m.haut - m.bas) + 1);
         }
       }
     });
@@ -408,6 +409,47 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
       const t = apresFermeture(rect(-8.0, 31.63, 9, 7), reelles);
       expect(t.zoom).toBeGreaterThan(22);
       expect(t.zoom).toBeLessThanOrEqual(ZOOM_MAX_CARTE_ATELIER);
+    });
+
+    // ACAL2068 (R1, 1 440 × 900, Marrakech 31,63° N, rejeu ERP) — ÉCHEC mesuré : 541,5 px sur 1 440 = 37,6 %, zoom 21,935 sous le
+    // plafond 24. Deux causes : (1) la fermeture cadrait avec les marges du DERNIER cadrage de l'hôte (bandeau 72 + barre 84,
+    // prises à l'ouverture, avant la bande « Surface du toit » et la pastille d'état) : zone libre de 677 px de haut au lieu de
+    // 489 ; (2) la part (0,8) s'appliquait à la plus PETITE dimension de la zone seule, donc un toit de 9 × 7 m dans une zone
+    // de 948 × 677 px était borné par la hauteur sur ses 9 m. Corrigé : l'hôte fournit sa mesure du jour (`fournirMesureMarges`),
+    // lue au moment de poser, et la fermeture cadre chaque axe à sa part (`parAxe`).
+    describe('ACAL2068 — pièces posées sur la carte à la fermeture (1 440 × 900, Marrakech)', () => {
+      const vieilles = { haut: 72, gauche: 92, droite: 400, bas: 84 }; // mesurées à l'ouverture, bande et pastille absentes
+      const du_jour = { haut: 257, gauche: 92, droite: 400, bas: 154 }; // bulle (bas 249 + 8), rail, panneau, pastille d'état (754 + 8 de jeu)
+      const posee = (mesure: boolean) => {
+        const { map } = creerCarte({ W, H });
+        const api = apiCamera(map as never, sources([rect(-8.0, 31.63, 9, 7)]), true);
+        api.cadrerToit({ zoomMax: 22, basPx: vieilles.bas, margesPx: vieilles });
+        if (mesure) api.fournirMesureMarges(() => du_jour);
+        map.jumpTo.mockClear();
+        expect(api.cadrerALaFermeture()).toBe(true);
+        const pose = map.jumpTo.mock.calls[0][0] as { center: LngLat; zoom: number };
+        const anneau = rect(-8.0, 31.63, 9, 7);
+        const cos = Math.cos((pose.center[1] * Math.PI) / 180);
+        const mParPx = (2 * Math.PI * R * cos) / (512 * 2 ** pose.zoom);
+        const pts = anneau.map(([lng, lat]) => [W / 2 + ((lng - pose.center[0]) * DEG2M * cos) / mParPx, H / 2 - ((lat - pose.center[1]) * DEG2M) / mParPx]);
+        const xs = pts.map((p) => p[0]);
+        const ys = pts.map((p) => p[1]);
+        return { zoom: pose.zoom, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+      };
+      it('la mesure du jour de l’hôte remplace les marges de l’ouverture : toit ≥ 40 % de la carte, entier dans la zone libre réelle (hors bulle et pastille)', () => {
+        const t = posee(true);
+        expect((t.x1 - t.x0) / W).toBeGreaterThanOrEqual(0.4);
+        expect(t.zoom).toBeLessThanOrEqual(ZOOM_MAX_CARTE_ATELIER);
+        expect(t.x0).toBeGreaterThanOrEqual(du_jour.gauche);
+        expect(t.x1).toBeLessThanOrEqual(W - du_jour.droite);
+        expect(t.y0).toBeGreaterThanOrEqual(du_jour.haut);
+        expect(t.y1).toBeLessThanOrEqual(H - du_jour.bas);
+      });
+      it('sans mesure du jour, les marges de l’ouverture restent celles du cadrage (repli inchangé)', () => {
+        const t = posee(false);
+        expect(t.y0).toBeGreaterThanOrEqual(vieilles.haut);
+        expect(t.y1).toBeLessThanOrEqual(H - vieilles.bas);
+      });
     });
 
     it('sans cadrage préalable de l’hôte : toute la carte, au plafond de la carte de l’atelier (le toit remplit, il ne reste pas à ~8 %)', () => {
