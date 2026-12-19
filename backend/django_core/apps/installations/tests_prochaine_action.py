@@ -374,5 +374,11 @@ class ComplementsDetailTests(TestCase):
         self.assertIs(self._detail()['peut_remplir'], True)
         rows = self.api.get(BASE).data
         rows = rows['results'] if isinstance(rows, dict) else rows
-        self.assertNotIn('peut_modifier', rows[0])
+        # ACHT1426 — la LISTE sert `peut_modifier` (garde du compte seule),
+        # jamais `peut_remplir` (calcul par chantier).
+        self.assertIs(rows[0]['peut_modifier'], True)
         self.assertNotIn('peut_remplir', rows[0])
+        rows = _auth(tech).get(BASE).data
+        rows = rows['results'] if isinstance(rows, dict) else rows
+        self.assertTrue(rows)
+        self.assertEqual({r['peut_modifier'] for r in rows}, {False})

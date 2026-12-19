@@ -62,6 +62,16 @@ ACTIONS_FICHE_DU_BUREAU = frozenset({
 })
 
 
+def peut_modifier_la_fiche(user):
+    """LA règle unique (garde de l'écriture ET drapeau servi ``peut_modifier``
+    des cartes de liste / planning) : ne dépend que du compte, jamais d'un
+    chantier — aucune requête par ligne. Faux pour le seul rôle Technicien."""
+    if getattr(user, 'is_superuser', False):
+        return True
+    role = getattr(user, 'role', None) if getattr(user, 'role_id', None) else None
+    return getattr(role, 'nom', None) != ROLE_TECHNICIEN
+
+
 class FicheReserveeAuBureau(BasePermission):
     """Refuse au rôle Technicien les écritures de la fiche du chantier.
 
@@ -72,8 +82,4 @@ class FicheReserveeAuBureau(BasePermission):
     message = 'Seul le bureau modifie la fiche du chantier.'
 
     def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if getattr(user, 'is_superuser', False):
-            return True
-        role = getattr(user, 'role', None) if getattr(user, 'role_id', None) else None
-        return getattr(role, 'nom', None) != ROLE_TECHNICIEN
+        return peut_modifier_la_fiche(getattr(request, 'user', None))

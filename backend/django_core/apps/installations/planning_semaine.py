@@ -13,6 +13,7 @@ from . import selectors
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe
+from .permissions import peut_modifier_la_fiche
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
@@ -37,7 +38,7 @@ def _statuts_avant_pose():
     return [v for v in valeurs if Installation.canonical_statut(v) in avant]
 
 
-def _a_placer(installations, user):
+def _a_placer(installations, user, peut=True):
     """Chantiers avant « En cours », non annulés, sans date de pose au sens
     de ``date_de_pose`` (règle unique, rejeu C1) : ni ``date_pose_prevue`` ni
     intervention de pose non annulée datée.
@@ -63,7 +64,7 @@ def _a_placer(installations, user):
         res.append({'installation_id': inst.id, 'reference': inst.reference,
                     'client': _client(inst), 'ville': inst.site_ville,
                     'puissance_kwc': _kwc(inst), 'prete': not manques,
-                    'manques': manques})
+                    'manques': manques, 'peut_modifier': peut})
     return res
 
 
@@ -83,7 +84,7 @@ def _remede(company, conflit_ivs, jour):
             'technicien_nom': props[0]['nom'], 'date': props[0]['date']}
 
 
-def _carte(iv, rang, total, en_conflit):
+def _carte(iv, rang, total, en_conflit, peut_modifier):
     inst = iv.installation
     return {'intervention_id': iv.id, 'installation_id': inst.id,
             'reference': inst.reference, 'client': _client(inst),
@@ -92,11 +93,14 @@ def _carte(iv, rang, total, en_conflit):
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': rang.get(iv.id),
             'jour_total': total[(iv.installation_id, iv.type_intervention)],
-            'conflit': iv.id in en_conflit}
+            'conflit': iv.id in en_conflit,
+            'peut_modifier': peut_modifier}
 
 
 def planning_semaine(company, installations, user, debut):
     """``installations`` = queryset de portée de l'écran (société + visibilité)."""
+    # ACHT1426 — même garde que l'écriture (``planifier-pose``), une fois.
+    peut = peut_modifier_la_fiche(user)
     fin = debut + datetime.timedelta(days=NB_JOURS - 1)
     jours = [debut + datetime.timedelta(days=i) for i in range(NB_JOURS)]
     ivs = list(selectors.interventions_actives(company, debut, fin)
@@ -142,7 +146,7 @@ def planning_semaine(company, installations, user, debut):
         rows.append({'equipe_id': eid, 'nom': nom,
                      'initiale': initiale_equipe(nom), 'nb_membres': nb,
                      'jours': [{'date': j.isoformat(),
-                                'cartes': [_carte(iv, rang, total, en_conflit) for iv in par_jour.get(j, [])]}
+                                'cartes': [_carte(iv, rang, total, en_conflit, peut) for iv in par_jour.get(j, [])]}
                                for j in jours]})
         charge.append({'equipe_id': eid, 'nom': nom,
                        'nb_cartes': sum(len(v) for v in par_jour.values()),
@@ -152,5 +156,5 @@ def planning_semaine(company, installations, user, debut):
                                            and len({iv.installation_id for iv in v}) >= 2]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
-            'a_placer': _a_placer(installations, user), 'charge': charge,
+            'a_placer': _a_placer(installations, user, peut), 'charge': charge,
             'indisponibilites': None, 'meteo': None, 'a_confirmer_par_client': None}

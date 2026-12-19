@@ -577,7 +577,7 @@ _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
                          'livraison_prevue', 'etat_carte', 'action', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          'peut_modifier', 'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
+                          'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
@@ -752,6 +752,9 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
                 'retrieve', 'create', 'update', 'partial_update'):
             for cle in _CLES_DETAIL_SEULEMENT:  # détail seulement
                 fields.pop(cle, None)
+        if view is not None and getattr(view, 'action', None) not in (
+                'retrieve', 'create', 'update', 'partial_update', 'list'):
+            fields.pop('peut_modifier', None)  # détail ET liste (ACHT1426)
         if view is not None and getattr(view, 'action', None) != 'list':
             for cle in _CLES_LISTE_SEULEMENT:  # ACHT1300 — liste seulement
                 fields.pop(cle, None)
@@ -844,6 +847,10 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
 
     @extend_schema_field(serializers.BooleanField())
     def get_peut_modifier(self, obj):
+        if getattr(self.context.get('view'), 'action', None) == 'list':
+            # Liste : la garde seule (ne dépend que du compte, 0 requête/ligne).
+            from .permissions import peut_modifier_la_fiche
+            return bool(peut_modifier_la_fiche(self.context['request'].user))
         regle = getattr(self.context.get('view'), 'peut_modifier_le_chantier',
                         None)
         return bool(regle(obj)) if regle is not None else False
@@ -975,7 +982,8 @@ class _InstallationClesSelonAction(OpenApiSerializerExtension):
         schema = auto_schema._map_serializer(self.target, direction, bypass_extensions=True)
         if direction == 'request' or 'required' not in schema:
             return schema
-        conditionnelles = set(_CLES_LISTE_SEULEMENT) | set(_CLES_DETAIL_SEULEMENT)
+        conditionnelles = (set(_CLES_LISTE_SEULEMENT) | set(_CLES_DETAIL_SEULEMENT)
+                           | {'peut_modifier'})
         return {**schema, 'required': [
             cle for cle in schema['required'] if cle not in conditionnelles]}
 

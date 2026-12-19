@@ -62,6 +62,28 @@ class PlanningSemaineTests(TestCase):
     def _get(self, api=None, debut=LUNDI):
         return (api or self.api).get(URL, {'debut': debut.isoformat()})
 
+    def test_peut_modifier_servi_sur_cartes_et_a_placer_selon_le_compte(self):
+        """ACHT1426 — le Technicien reçoit `peut_modifier: false` (cartes et
+        « À placer »), le Directeur `true` ; même garde que l'écriture."""
+        a, b = self._chantier('Usine'), self._chantier('Riad')
+        tech = User.objects.create_user(
+            username=f'acht1426-t-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        a.technicien_responsable = tech
+        a.save(update_fields=['technicien_responsable'])
+        self._interv(a, LUNDI)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
+        for compte, attendu in ((self.api, True), (api, False)):
+            r = self._get(compte)
+            self.assertEqual(r.status_code, 200, r.data)
+            cartes = [c for e in r.data['equipes'] for j in e['jours'] for c in j['cartes']]
+            self.assertTrue(cartes)
+            self.assertEqual({c['peut_modifier'] for c in cartes}, {attendu})
+            for item in r.data['a_placer']:
+                self.assertIs(item['peut_modifier'], attendu)
+            self.assertEqual(set(cartes[0]), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
+
     def test_conflit_d_une_equipe_sur_deux_chantiers_le_meme_jour_servi(self):
         a, b = self._chantier('Usine'), self._chantier('Riad')
         ia, ib = self._interv(a, LUNDI), self._interv(b, LUNDI)
