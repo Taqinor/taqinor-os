@@ -755,6 +755,25 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     await userEvent.click(await screen.findByTestId('cal-pret-regler-un_seul_chiffre'))
     expect(screen.getByTestId('ou')).toHaveTextContent(/^\/calepinage\/reglages$/)
   })
+
+  it('ACAL1709 — « Un seul chiffre » d’un devis récent à règles anciennes : le bouton dit « Resynchroniser le devis » et mène aux Documents', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...aRegler('un_seul_chiffre', { etape: 'documents', onglet: 'documents', champ: '' }),
+      libelle: 'Un seul chiffre de production', geste: 'Resynchroniser le devis',
+    }]))
+    render(
+      <MemoryRouter initialEntries={['/calepinage/205']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={205} groupes /><Ou /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const bouton = await screen.findByTestId('cal-pret-regler-un_seul_chiffre')
+    expect(bouton).toHaveTextContent('Resynchroniser le devis')
+    expect(bouton).not.toHaveTextContent(/Régler dans/)
+    await userEvent.click(bouton)
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/205?onglet=documents')
+  })
 })
 
 /* T4-U4-014 — un calepinage SANS lead (créé depuis un client) : le « ? » de « Facture ou taille souhaitée renseignée »
@@ -1005,7 +1024,8 @@ describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL
     const pastille = li.querySelector('svg.cdoc-ico[data-etat="a_regler"]')
     expect(pastille).not.toBeNull()
     expect(pastille.querySelector('path').getAttribute('fill')).toContain('--cal-production')
-    expect(li).toHaveTextContent('Régler') // le geste « Resynchroniser le devis » est derrière le « ? » de la ligne
+    // le bouton dit le geste servi (la tâche : « Resynchroniser le devis »), pas « Régler dans … »
+    expect(within(li).getByTestId('cal-pret-regler-un_seul_chiffre')).toHaveTextContent('Resynchroniser le devis')
   })
 
   it('état ok : la pastille verte (coche)', async () => {
