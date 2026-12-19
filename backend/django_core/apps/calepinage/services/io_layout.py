@@ -28,7 +28,7 @@ from pathlib import Path
 __all__ = [
     'ImportLayoutRefuse', 'ImportEffaceraitLeToit', 'VERSION_SCHEMA',
     'exporter_layout', 'document_du_corps', 'valider_document',
-    'importer_layout', 'module_du_pan',
+    'importer_layout', 'module_du_pan', 'phrase_erreur_schema',
 ]
 
 #: Numéro de version du schéma v2 publié (CAL232) — celui que ``exporter_
@@ -216,6 +216,109 @@ def _refuser_numero_de_module_double(document):
             vus[numero] = place
 
 
+#: Le mot de métier de chaque clé de document que l'ouvrier peut voir nommée (singulier pour une liste :
+#: « zones.0 » devient « toit 1 »). Une clé absente est dite en mots (« azimuth Deg » → « azimuth deg »).
+_MOTS_DU_DOCUMENT = {
+    'zones': 'toit', 'obstacles': 'obstacle', 'panels': 'module', 'vertices': 'sommet', 'edges': 'arête',
+    'buildings': 'bâtiment', 'tables': 'table', 'equipements': 'équipement', 'cheminements': 'cheminement',
+    'points': 'point', 'factures_mois': 'facture mensuelle', 'geometry': 'géométrie', 'parcelle': 'parcelle',
+    'provenance': 'provenance', 'pitchDeg': 'pente', 'azimuthDeg': 'azimut', 'facingAzimuthDeg': "azimut de la face",
+    'heightM': 'hauteur', 'hauteurM': 'hauteur', 'kwc': 'puissance (kWc)', 'label': 'nom', 'id': 'identifiant',
+    'source': 'source', 'nature': 'nature', 'forme': 'forme', 'roofType': 'type de toit', 'battery': 'batterie',
+    'consumption': 'consommation', 'result': 'résultat', 'pin': 'épingle', 'mode': 'mode', 'unite': 'unité',
+    'mois': 'mois', 'valeur': 'valeur', 'lat': 'latitude', 'lng': 'longitude',
+}
+_TYPES_DU_DOCUMENT = {
+    'array': 'une liste', 'object': 'un objet', 'string': 'un texte', 'integer': 'un nombre entier',
+    'number': 'un nombre', 'boolean': 'vrai ou faux', 'null': 'une valeur vide',
+}
+
+
+def _mot_de_cle(cle):
+    import re
+    return _MOTS_DU_DOCUMENT.get(cle) or re.sub(r'(?<=[a-z])(?=[A-Z])|_', ' ', cle).lower()
+
+
+def _endroit_en_mots(chemin):
+    """``['zones', 0, 'obstacles', 0, 'provenance']`` → « toit 1, obstacle 1, provenance »."""
+    morceaux, i = [], 0
+    while i < len(chemin):
+        segment = chemin[i]
+        if isinstance(segment, int):
+            morceaux.append('élément %d' % (segment + 1))
+        elif i + 1 < len(chemin) and isinstance(chemin[i + 1], int):
+            morceaux.append('%s %d' % (_mot_de_cle(segment), chemin[i + 1] + 1))
+            i += 1
+        else:
+            morceaux.append(_mot_de_cle(segment) if segment not in ('zones', 'obstacles', 'panels', 'vertices')
+                            else _mot_de_cle(segment) + 's')
+        i += 1
+    return ', '.join(morceaux) or 'le document'
+
+
+def _type_recu(valeur):
+    if valeur is None:
+        return 'une valeur vide'
+    if isinstance(valeur, bool):
+        return 'vrai ou faux'
+    for classe, nom in ((int, 'integer'), (float, 'number'), (str, 'string'), (list, 'array'), (dict, 'object')):
+        if isinstance(valeur, classe):
+            return _TYPES_DU_DOCUMENT[nom]
+    return 'une valeur inattendue'
+
+
+def _nombre(valeur):
+    return ('%g' % valeur).replace('.', ',') if isinstance(valeur, (int, float)) else str(valeur)
+
+
+def phrase_erreur_schema(erreur):
+    """D-ACAL-228 — une erreur du schéma JSON (``jsonschema``) en français, PAR TYPE d'erreur, l'endroit en mots
+    de métier (« toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : … ) ») : jamais le texte anglais
+    de la bibliothèque ni un chemin pointé. UNE seule fonction, partagée par l'import de conception et par
+    l'import de projet. Repli : « valeur refusée par le format du fichier »."""
+    chemin = list(erreur.absolute_path)
+    endroit = _endroit_en_mots(chemin)
+    attendu, instance, genre = erreur.validator_value, erreur.instance, erreur.validator
+    if genre == 'enum':
+        explication = 'valeur inconnue (valeurs admises : %s)' % ', '.join(str(v) for v in attendu)
+    elif genre == 'const':
+        explication = 'valeur attendue : %s' % attendu
+    elif genre == 'type':
+        types = [attendu] if isinstance(attendu, str) else list(attendu)
+        explication = 'valeur attendue : %s (reçu : %s)' % (
+            ' ou '.join(_TYPES_DU_DOCUMENT.get(t, t) for t in types), _type_recu(instance))
+    elif genre == 'required':
+        manquants = [m for m in attendu if not isinstance(instance, dict) or m not in instance]
+        explication = 'il manque %s' % ', '.join(_mot_de_cle(m) for m in manquants)
+    elif genre == 'minimum':
+        explication = 'valeur trop basse (minimum : %s)' % _nombre(attendu)
+    elif genre == 'maximum':
+        explication = 'valeur trop haute (maximum : %s)' % _nombre(attendu)
+    elif genre == 'exclusiveMinimum':
+        explication = 'la valeur doit être strictement supérieure à %s' % _nombre(attendu)
+    elif genre == 'exclusiveMaximum':
+        explication = 'la valeur doit être strictement inférieure à %s' % _nombre(attendu)
+    elif genre == 'minItems':
+        explication = 'au moins %s éléments attendus (reçu : %d)' % (attendu, len(instance))
+    elif genre == 'maxItems':
+        explication = 'au plus %s éléments admis (reçu : %d)' % (attendu, len(instance))
+    elif genre == 'minLength':
+        explication = 'texte trop court (au moins %s caractères)' % attendu
+    elif genre == 'maxLength':
+        explication = 'texte trop long (au plus %s caractères)' % attendu
+    elif genre == 'additionalProperties':
+        prevus = set((erreur.schema or {}).get('properties') or {})
+        en_trop = sorted(str(c) for c in instance if c not in prevus) if isinstance(instance, dict) else []
+        explication = 'champ non prévu : %s' % ', '.join('« %s »' % c for c in en_trop)
+    elif genre == 'pattern':
+        explication = 'format non reconnu'
+    elif genre in ('oneOf', 'anyOf'):
+        explication = 'la valeur ne correspond à aucune forme admise'
+    else:
+        explication = 'valeur refusée par le format du fichier'
+    return '%s : %s' % (endroit, explication)
+
+
 def _refuser_parcelle_trop_courte(document):
     """ACAL232 - une parcelle de moins de 3 sommets est refusee a l'import.
 
@@ -303,7 +406,7 @@ def valider_document(document):
         chemin = '.'.join(str(segment) for segment in erreur.absolute_path)
         chemin = chemin or '<racine>'
         raise ImportLayoutRefuse(
-            f'Document refusé au champ « {chemin} » : {erreur.message}.',
+            f'Document refusé : {phrase_erreur_schema(erreur)}.',
             champ=chemin) from erreur
     _controles_croises(document)
 

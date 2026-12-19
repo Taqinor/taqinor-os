@@ -79,7 +79,7 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
     if (fieldErrors) {
       // AERR52 — le message NOMME le champ (« Nom : Ce champ est requis »).
       const firstKey = Object.keys(fieldErrors)[0]
-      return { message: messageDeChamp(firstKey, fieldErrors[firstKey]), fieldErrors }
+      return { message: messageDeChamp(firstKey, fieldErrors[firstKey], error?.config), fieldErrors }
     }
   }
 
@@ -107,9 +107,18 @@ function libelleChamp(cle) {
   return connu || (cle.charAt(0).toUpperCase() + cle.slice(1)).replace(/_/g, ' ')
 }
 
+// ACAL2062 (D-ACAL-228) — une requête du calepinage (`/calepinage/…`) ne fabrique JAMAIS de préfixe depuis la clé
+// (« Plages plafond injection[0] : ») : le libellé de métier que l'écran fournit par requête (`config.libelleDeChamp`,
+// ex. `Raccordement.helpers.js::libelleDuRefus`), sinon la phrase servie seule. Hors calepinage : inchangé.
+const URL_CALEPINAGE = /(^|\/)calepinage\//
+
 // « Champ : message » — sauf quand le serveur a déjà écrit la phrase en nommant le champ
 // comme l'écran (« Le dispositif qui limite l’injection doit être un texte… ») : on la rend telle quelle.
-function messageDeChamp(cle, message) {
+function messageDeChamp(cle, message, config) {
+  if (URL_CALEPINAGE.test(String(config?.url ?? ''))) {
+    const metier = typeof config.libelleDeChamp === 'function' ? config.libelleDeChamp(cle) : null
+    return metier && !String(message).startsWith(metier) ? `${metier} : ${message}` : String(message)
+  }
   const libelle = libelleChamp(cle)
   const nommeDeja = Object.hasOwn(LIBELLES_ECRAN, cle) && String(message).startsWith(libelle)
   return nommeDeja ? String(message) : `${libelle} : ${message}`
@@ -194,5 +203,5 @@ export async function apiErrorMessageServi(error, fallback) {
   }
   const erreurs = data && typeof data === 'object' && !data.detail ? premierMessage(data.erreurs) : null
   return erreurs || apiErrorMessage(
-    { code: error?.code, message: error?.message, response: { ...error?.response, data } }, fallback)
+    { code: error?.code, message: error?.message, config: error?.config, response: { ...error?.response, data } }, fallback)
 }

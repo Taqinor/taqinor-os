@@ -323,7 +323,7 @@ export default function PlanImporteCalage({
       </button>
       {refusImport?.champ === 'fichier' && (
         <span role="alert" data-testid="cal-calage-erreur-fichier"
-          className="mt-1 block text-xs text-red-300">{refusImport.message}</span>
+          className="mt-1 block text-xs text-[color:var(--cal-refus)]">{refusImport.message}</span>
       )}
 
       {analyse && (

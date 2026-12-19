@@ -107,6 +107,6 @@
     "format_version": "Fichier de projet refusé : sa version de format vaut 7, une version que ce serveur ne sait pas relire (versions lues : 1, 2, 3). Réexportez le projet depuis une version à jour."
   },
   "exemple_refus_champ": {
-    "roof_layout.zones.0.vertices": "Fichier de projet refusé au champ « roof_layout.zones.0.vertices » : Document refusé au champ « zones.0.vertices » : 'x' is not of type 'array'."
+    "roof_layout.zones.0.vertices": "Fichier de projet refusé, dans la conception : toit 1, sommets : valeur attendue : une liste (reçu : un texte)."
   }
 }

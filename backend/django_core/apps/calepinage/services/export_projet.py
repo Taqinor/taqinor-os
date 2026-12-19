@@ -180,6 +180,24 @@ def _cle_de_montant(cle):
             or any(texte.startswith(p) for p in PREFIXES_DE_MONTANT))
 
 
+_MONTANTS_EN_MOTS = {'prix': 'prix', 'prix_achat': "prix d'achat", 'cout': 'coût', 'cout_unitaire': 'coût unitaire'}
+_PARENTS_EN_MOTS = {'onduleur_repris': "l'onduleur repris"}
+
+
+def _montant_en_mots(chemin):
+    """``saisies.onduleur_repris.prix`` → « le prix de l'onduleur repris » (D-ACAL-228) : le champ en mots, jamais
+    le chemin pointé ; le chemin machine reste dans ``champ``."""
+    import re
+
+    segments = [m for m in re.split(r'\[\d+\]|\.', chemin) if m]
+    mot = _MONTANTS_EN_MOTS.get(segments[-1], segments[-1].replace('_', ' '))
+    parents = [p for p in segments[:-1] if p != 'saisies']
+    if not parents:
+        return 'le %s' % mot
+    parent = _PARENTS_EN_MOTS.get(parents[-1], 'la rubrique « %s »' % parents[-1].replace('_', ' '))
+    return 'le %s de %s' % (mot, parent)
+
+
 def _chemins(noeud, chemin, predicat):
     """Les chemins des clés (ou feuilles) qui satisfont ``predicat``."""
     trouves = []
@@ -588,8 +606,8 @@ def _valider_layout(document, prefixe):
     except ImportLayoutRefuse as refus:
         chemin = _chemin_layout(prefixe, refus.champ)
         raise ImportProjetRefuse(
-            'Fichier de projet refusé au champ « %s » : %s'
-            % (chemin, refus), champ=chemin) from refus
+            'Fichier de projet refusé, dans la conception : %s'
+            % str(refus).removeprefix('Document refusé : '), champ=chemin) from refus
     return copy.deepcopy(document)
 
 
@@ -839,12 +857,14 @@ def _analyser_projet(document):
             % type(document).__name__, champ='projet', statut=400)
     version = document.get('format_version')
     if isinstance(version, bool) or version not in FORMATS_IMPORTABLES:
+        # D-ACAL-228 — « vaut null » n'est pas une phrase : un fichier sans version se dit tel quel.
+        constat = ("ce fichier n'indique pas sa version de format" if version is None
+                   else 'sa version de format vaut %s, une version que ce serveur ne sait pas relire'
+                   % _json_court(version))
         raise ImportProjetRefuse(
-            'Fichier de projet refusé : sa version de format vaut %s, une '
-            'version que ce serveur ne sait pas relire (versions lues : %s). '
+            'Fichier de projet refusé : %s (versions lues : %s). '
             'Réexportez le projet depuis une version à jour.'
-            % (_json_court(version),
-               ', '.join(str(v) for v in FORMATS_IMPORTABLES)),
+            % (constat, ', '.join(str(v) for v in FORMATS_IMPORTABLES)),
             champ='format_version', statut=400)
 
     montants = sorted(_chemins(document, '',
@@ -853,7 +873,7 @@ def _analyser_projet(document):
         raise ImportProjetRefuse(
             'Fichier de projet refusé : il porte des grandeurs de coût — %s. '
             "Aucun montant n'entre dans un calepinage."
-            % ', '.join(montants), champ=montants[0])
+            % ', '.join(_montant_en_mots(m) for m in montants), champ=montants[0])
 
     avertissements = []
     if version == 1:

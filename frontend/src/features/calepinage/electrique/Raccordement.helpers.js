@@ -141,6 +141,15 @@ export const CHAMPS = [
   },
 ]
 
+/** Le libellé d'écran d'un champ refusé (« plages_plafond_injection[0] » → « Plage horaire 1 du plafond d’injection »),
+ *  `null` hors de la saisie. Lu par le bandeau ET, par requête, par l'alerte flottante (ACAL2062, `lib/apiError.js`). */
+export function libelleDuRefus(cle) {
+  const champ = String(cle).startsWith(PREFIXE_CHAMP) ? String(cle).slice(PREFIXE_CHAMP.length) : String(cle)
+  const plage = /^plages_plafond_injection\[(\d+)\]$/.exec(champ)
+  return CHAMPS.find((c) => c.cle === champ)?.libelle
+    ?? (plage ? `Plage horaire ${+plage[1] + 1} du plafond d’injection` : null)
+}
+
 /** ACAL830 — au plus trois plages horaires (la limite du serveur). */
 export const PLAGES_MAXIMUM = 3
 
