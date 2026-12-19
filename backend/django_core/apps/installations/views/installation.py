@@ -91,7 +91,17 @@ def raison_blocage_suppression_chantier(inst):
 
 
 #: CRITIQUE I3 — lectures d'UNE fiche ouvertes au technicien d'une intervention.
-_LECTURES_D_UNE_FICHE = ('retrieve', 'fil', 'suivi_client', 'argent')
+#: Rejeu C7 — + les onglets que lit l'écran du technicien et qui ne portent ni
+#: prix ni donnée d'achat : check-list, historique (même journal que ``fil``),
+#: étapes (gates), recette, pack de remise (GET seul ; leurs POST restent
+#: bornés). ``approvisionnement`` reste FERMÉ : fournisseurs, bons de commande
+#: et demandes d'achat sont des données d'achat.
+_LECTURES_D_UNE_FICHE = ('retrieve', 'fil', 'suivi_client', 'argent',
+                         'checklist', 'historique', 'etapes', 'recette',
+                         'pack_remise')
+#: Rejeu C7 — seul geste ouvert au technicien affecté (intervention non
+#: annulée) : cocher la check-list de SON chantier, comme la synchro terrain.
+_GESTES_DU_TECHNICIEN_AFFECTE = ('cocher_checklist',)
 
 
 def _lecteur_sans_code_installations(user):
@@ -222,6 +232,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 company_id=user.company_id)
             portee = qs.filter(
                 Q(pk__in=portee.values('pk')) | Q(Exists(assignee)))
+        elif getattr(self, 'action', None) in _GESTES_DU_TECHNICIEN_AFFECTE:
+            from ..selectors import scoper_chantiers_du_technicien
+            portee = scoper_chantiers_du_technicien(qs, user)
         qs = portee
         params = self.request.query_params
         statut = params.get('statut')
