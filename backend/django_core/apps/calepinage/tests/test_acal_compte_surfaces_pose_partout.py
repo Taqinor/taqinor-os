@@ -392,3 +392,56 @@ class CommandeAzimutSurfacesTest(TestCase):
         self.assertIn('1 surface(s) sur 1 calepinage(s) concernés.', lignes)
         self.assertIn('Devis liés par statut : %s 1.' % self.devis.statut,
                       lignes)
+
+    def _fixture(self, n):
+        from apps.calepinage.models import Calepinage
+        client = self.oriente.client
+        for i in range(n):
+            Calepinage.objects.create(
+                company=self.company, client=client, titre='Champ %d' % i,
+                roof_layout=_surface('sol', 90, 'champ-%d' % i))
+
+    def _lancer(self):
+        sortie = io.StringIO()
+        with CaptureQueriesContext(connection) as requetes:
+            call_command('acal_dryrun_azimut_surfaces', '--dry-run',
+                         '--company', 'azimut-co-1194', stdout=sortie)
+        return sortie.getvalue().splitlines(), requetes
+
+    def test_lecture_par_lots_courts_sans_curseur_tenu(self):
+        """Aucun ``iterator()`` (curseur serveur tenu pendant le calcul) :
+        les ids puis des tranches, chacune lue en entier avant le calcul."""
+        from django.db.models import QuerySet
+        from apps.calepinage.management.commands import (
+            acal_dryrun_azimut_surfaces as commande)
+        self._fixture(4)  # 5 calepinages orientés + 1 toit
+        with mock.patch.object(QuerySet, 'iterator',
+                               side_effect=AssertionError('curseur tenu')):
+            with mock.patch.object(commande, 'TAILLE_LOT', 2):
+                lignes, requetes = self._lancer()
+        lectures = [r['sql'] for r in requetes.captured_queries
+                    if 'calepinage_calepinage' in r['sql']
+                    and r['sql'].lstrip().upper().startswith('SELECT')]
+        # 1 requête d'ids + ceil(6 / 2) tranches
+        self.assertEqual(len(lectures), 1 + 3)
+        self.assertIn('5 surface(s) sur 5 calepinage(s) concernés.', lignes)
+
+    def test_un_calepinage_qui_leve_est_ecarte_et_la_suite_continue(self):
+        from apps.calepinage.management.commands import (
+            acal_dryrun_azimut_surfaces as commande)
+        self._fixture(2)
+        vrai = commande.ecarts_azimut_surfaces
+
+        def faux(layout):
+            if (layout.get('poseSurfaces') or [{}])[0].get('id') == 'champ-0':
+                raise ValueError('mise en page illisible')
+            return vrai(layout)
+
+        with mock.patch.object(commande, 'ecarts_azimut_surfaces', faux):
+            lignes, _ = self._lancer()
+        ecarte = [ligne for ligne in lignes if ligne.startswith('écarté')]
+        self.assertEqual(len(ecarte), 1)
+        self.assertIn('calepinage ', ecarte[0])
+        self.assertIn('mise en page illisible', ecarte[0])
+        self.assertIn('2 surface(s) sur 2 calepinage(s) concernés.', lignes)
+        self.assertIn('1 calepinage(s) écarté(s).', lignes)
