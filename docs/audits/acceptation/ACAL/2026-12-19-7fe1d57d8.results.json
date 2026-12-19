@@ -4,7 +4,6 @@
   "groupe": "ACAL",
   "verdict": "PASS",
   "couvre": [
-    "ACAL275",
     "ACAL1217",
     "ACAL1228",
     "ACAL1245",
@@ -21,7 +20,6 @@
     {
       "id": "L46.TESTS",
       "taches": [
-        "ACAL275",
         "ACAL1217",
         "ACAL1228",
         "ACAL1245",
