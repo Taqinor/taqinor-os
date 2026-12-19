@@ -149,7 +149,7 @@ class TableTest(unittest.TestCase):
                           self.html).group(0)
         self.assertIn('<td>omis</td>', ligne)
         self.assertNotIn('CALX', ligne)  # R3-19 : jamais un code de tâche
-        self.assertIn('Le spectral figure dans la cascade', ligne)
+        self.assertIn('Effet spectral non modélisé', ligne)
         self.assertNotIn('<td>0</td>', ligne)
 
     def test_r69_la_reserve_de_couverture_est_imprimee_sur_la_ligne_de_l_etape(
