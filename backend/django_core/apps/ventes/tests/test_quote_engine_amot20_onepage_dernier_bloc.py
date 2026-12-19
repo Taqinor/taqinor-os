@@ -453,7 +453,8 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         etude = dict(F.donnees_legacy('deux').get('etude') or {'kwc': 5.5})
         if marque:
             etude[MARQUE_PDF_LOT10] = True
-        devis = NS(mode_installation='residentiel', signature=object() if signe else None)
+        signature = NS(signed_at=signe) if hasattr(signe, 'tzinfo') else (object() if signe else None)
+        devis = NS(mode_installation='residentiel', signature=signature)
         drapeau = drapeau_pdf_lot10_rendu(devis, {'etude': etude, 'pdf_mode': 'onepage'})
         with G._RENDER_LOCK:
             return _plat(F.html_onepage(client_addr=adresse, client_city='Agadir', client_ville_libelle=None,
@@ -473,6 +474,24 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         signe = self._html_par_le_builder('Agadir, Agadir', signe=True)
         self.assertEqual(signe, self._html('Agadir, Agadir', historique=True))
         self.assertIn('margin-top:1px;">0612345678</div>', signe)
+
+    def test_acal2059_signe_en_ligne_apres_la_mise_en_service_copie_signee_au_texte_lu(self):
+        """Relecture lot 51, point 1 — marqué, envoyé, rendu après le déploiement (texte actuel), puis
+        signé en ligne : la copie signée (``cycle_vie._store_signed_pdf``, même builder) garde le texte
+        LU, jamais l'ancien. Seule une signature antérieure à l'instant RÉEL de mise en service
+        (clé propre ``CLE_PDF_LOT10``) garde l'ancien texte ; instant non posé : toute signature
+        compte comme antérieure. Mutant : signature sans date ⇒ le signé après reprend l'ancien, rouge."""
+        from datetime import datetime, timedelta, timezone
+        from unittest import mock
+        from apps.ventes.domain import regles_calcul as rc
+        instant = datetime(2026, 12, 21, 7, 0, tzinfo=timezone.utc)
+        lu = self._html_par_le_builder('Agadir, Agadir', signe=False)
+        ancien = self._html('Agadir, Agadir', historique=True)
+        with mock.patch.object(rc, 'instant_pdf_lot10', return_value=instant):
+            self.assertEqual(self._html_par_le_builder('Agadir, Agadir', signe=instant + timedelta(hours=2)), lu)
+            self.assertEqual(self._html_par_le_builder('Agadir, Agadir', signe=instant - timedelta(days=3)), ancien)
+        with mock.patch.object(rc, 'instant_pdf_lot10', return_value=None):
+            self.assertEqual(self._html_par_le_builder('Agadir, Agadir', signe=instant + timedelta(hours=2)), ancien)
 
     def test_acal2059_non_marque_inchange_et_signature_jamais_lue(self):
         """ACAL2059 — non marqué, signé ou non : charge utile inchangée (aucun drapeau) et rendu

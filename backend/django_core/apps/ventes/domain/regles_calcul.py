@@ -340,17 +340,26 @@ def marque_pdf_lot10(etude, signe):
     ``None`` : étude sans marque ; ``True`` : marque lue, le devis garde le texte d'avant le lot 10,
     à l'octet (devis SIGNÉ électroniquement : sa signature a vu ce texte) ; ``False`` : marque
     ignorée, mise en page actuelle (devis sans signature électronique). ``signe`` : un booléen ou
-    une fonction (:func:`signe_electroniquement`), appelée pour un devis marqué seulement."""
+    une fonction (:func:`signe_avant_pdf_lot10`), appelée pour un devis marqué seulement."""
     if not (isinstance(etude, dict) and etude.get(MARQUE_PDF_LOT10)):
         return None
     return bool(signe() if callable(signe) else signe)
 
 
-def signe_electroniquement(devis) -> bool:
-    """Le devis porte-t-il une ``DevisSignature`` (``related_name='signature'``), SANS date ?
-    Faux pour ``None``, une doublure sans champ ou un devis sans signature (l'accès inverse
-    absent lève une ``AttributeError``)."""
-    return getattr(devis, 'signature', None) is not None
+def instant_pdf_lot10():
+    """ACAL2059 — l'instant RÉEL de mise en service de :func:`marque_pdf_lot10`
+    (``apps.ventes.selectors_deploiement``, clé propre) ; ``None`` : pas encore en
+    service. Import local : ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_pdf_lot10 as lire
+    return lire()
+
+
+def signe_avant_pdf_lot10(devis) -> bool:
+    """Le devis porte-t-il une signature électronique posée AVANT :func:`instant_pdf_lot10` ?
+    Il a alors signé l'ancien texte. Signé après : il a lu la mise en page actuelle, sa copie
+    signée (``cycle_vie._store_signed_pdf``) la garde. Instant non posé ou signature sans date :
+    antérieure (rendu inchangé). Faux sans signature."""
+    return _signe_electroniquement_avant_retrait(devis, instant_pdf_lot10)
 
 
 def signe_avant_retrait_reel(devis) -> bool:
