@@ -541,7 +541,7 @@ export default function MaJourneePage() {
   // fin-tel — la visite guidée ne s'impose plus : un lien la propose.
   const [visite, setVisite] = useState(0)
   const revoirVisite = () => {
-    try { window.localStorage.removeItem(cleOnboarding()) } catch { /* stockage indisponible */ }
+    try { window.localStorage.removeItem(cleOnboarding()) } catch { console.warn('MaJourneePage (revoirVisite) : stockage indisponible') }
     setVisite((n) => n + 1)
   }
   // fin-tel — sur téléphone l'écran est plein (ni barre du haut ni barre
