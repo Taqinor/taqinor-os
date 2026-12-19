@@ -166,7 +166,10 @@ class CarteChantierTests(TestCase):
             for cle in CONTRAT[exemple]:
                 self.assertIn(ALIAS.get(cle, cle), ligne, (exemple, cle))
         self.assertEqual(set(ligne['etat_carte']), set(CONTRAT['exemple']['etat_carte']))
-        self.assertEqual(set(self._liste()[self._chantier(requis=8).pk]['action']),
+        # Le chantier en manque est créé AVANT de relire la liste (l'indice
+        # s'évaluait après l'appel : KeyError).
+        manque = self._chantier(requis=8)
+        self.assertEqual(set(self._liste()[manque.pk]['action']),
                          set(CONTRAT['exemple_manque']['action']))
 
     def test_etat_carte_et_action_depuis_les_faits(self):
