@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useParams, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage from './MaJourneePage'
@@ -36,6 +36,10 @@ vi.mock('../../api/installationsApi', async () => ({
     getInstallation: vi.fn(() => Promise.reject(new Error('non mocké'))),
     // ACHT1341 — l'arrêt du contrat porte site_lat/site_lng : la carte météo appelle.
     getMeteoTerrain: vi.fn(() => Promise.reject(new Error('non mocké'))),
+    // fin-tel — « Il me manque du matériel » : même route de création qu'au bureau.
+    createDemandeAchat: vi.fn(),
+    createDemandeAchatLigne: vi.fn(),
+    soumettreDemandeAchat: vi.fn(),
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
   },
 }))
@@ -521,21 +525,55 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(screen.getByText('À faire sur ce chantier')).toBeInTheDocument()
   })
 
-  it('fix-tel S2 — « Il me manque du matériel » ouvre la demande d’achat pré-remplie', async () => {
+  it('fin-tel — « Il me manque du matériel » : feuille SUR l’écran, aucun prix, même route de création', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
-    const Recherche = () => {
-      const q = new URLSearchParams(useLocation().search)
-      return <>{`chantier ${q.get('chantier')} intervention ${q.get('intervention')}`}</>
-    }
-    render(routes(<Recherche />))
+    installationsApi.getPreparation.mockResolvedValueOnce({
+      data: { materiel: [{ id: 7, designation: 'Rail de fixation', quantite_requise: 8, quantite_manquante: 2 }] },
+    })
+    installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
+    installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
+    installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
+    render(routes(<Lieu />))
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
-    expect(await screen.findByText(
-      `Demande d’achat chantier 12 intervention ${data.stops[0].id}`)).toBeInTheDocument()
+    const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+    // Comportement gelé : aucun champ ni mot de prix dans la feuille.
+    expect(feuille.textContent).not.toMatch(/prix|montant|co[uû]t|MAD|DH\b|€/i)
+    for (const champ of within(feuille).queryAllByRole('spinbutton')) {
+      expect(champ).toHaveAccessibleName('Quantité')
+    }
+    // Chantier et intervention déjà renseignés ; jamais la page bureau.
+    expect(within(feuille).getByText('Chantier')).toBeInTheDocument()
+    expect(screen.queryByText(/Demande d’achat/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(
+      await within(feuille).findByRole('combobox', { name: 'Choisir dans le matériel du chantier' }), '7')
+    expect(within(feuille).getByRole('textbox', { name: 'Désignation' })).toHaveValue('Rail de fixation')
+    expect(within(feuille).getByRole('spinbutton', { name: 'Quantité' })).toHaveValue(2)
+    await userEvent.click(within(feuille).getByRole('button', { name: /Envoyer la demande/ }))
+    await waitFor(() => expect(installationsApi.soumettreDemandeAchat).toHaveBeenCalledWith(41))
+    expect(installationsApi.createDemandeAchat).toHaveBeenCalledWith(expect.objectContaining({
+      chantier: 12, objet: `Besoin non prévu — intervention #${data.stops[0].id}` }))
+    const ligne = installationsApi.createDemandeAchatLigne.mock.calls[0][0]
+    expect(ligne).toEqual({ demande: 41, designation: 'Rail de fixation', quantite: 2 })
+    expect(ligne).not.toHaveProperty('prix_estime')
+    expect(await screen.findByText(/Demande de matériel envoyée/)).toBeInTheDocument()
   })
 
-  it('fix-tel S2 — hors ligne, « Il me manque du matériel » le dit au lieu d’ouvrir une page vide', async () => {
+  it('fin-tel — « Annuler » referme la feuille et laisse sur Ma journée', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+    const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+    await userEvent.click(within(feuille).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText('À faire sur ce chantier')).toBeInTheDocument()
+    expect(installationsApi.createDemandeAchat).not.toHaveBeenCalled()
+  })
+
+  it('fin-tel — hors ligne, la feuille le dit et n’envoie rien', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
     const enLigne = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
@@ -543,8 +581,10 @@ describe('MaJourneePage (ACHT1341)', () => {
       render(routes(<Lieu />))
       await screen.findByRole('region', { name: 'À faire sur ce chantier' })
       await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
-      expect(screen.getByText(/demande du réseau/)).toBeInTheDocument()
-      expect(screen.queryByText(/Demande d’achat/)).not.toBeInTheDocument()
+      const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+      expect(within(feuille).getByText(/demande du réseau/)).toBeInTheDocument()
+      expect(within(feuille).getByRole('button', { name: /Envoyer la demande/ })).toBeDisabled()
+      expect(installationsApi.createDemandeAchat).not.toHaveBeenCalled()
     } finally { enLigne.mockRestore() }
   })
 

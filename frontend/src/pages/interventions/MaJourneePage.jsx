@@ -58,6 +58,7 @@ import {
   ToolReturnPanel, SafetyPanel, FichePanel, CompteRenduButton, CodePanel,
 } from '../../features/installations/InterventionCapturePanels'
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
+import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 // APX29 — carte des arrêts, partagée avec l'onglet « Ma tournée » (planification).
 import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
@@ -539,9 +540,10 @@ export default function MaJourneePage() {
   // « Photos du jour » → l'écran photo du chantier (« Sur le toit ») ;
   // « Numéros de série » → le panneau des séries en feuille basse (mêmes
   // opérations hors ligne que l'ancien volet) ; « Il me manque du matériel »
-  // → la demande d'achat existante, chantier et intervention pré-remplis (VX227).
+  // → une feuille basse sans aucun prix, chantier et intervention pré-remplis.
   const [voletSeries, setVoletSeries] = useState(null)
   const [manqueInfo, setManqueInfo] = useState(null)
+  const [manque, setManque] = useState(null)
   const ouvrirLigne = (stop, tab) => {
     if (tab === 'photos') navigate(`/ma-journee/sur-le-toit/${stop.id}`)
     else setVoletSeries(stop)
@@ -551,12 +553,10 @@ export default function MaJourneePage() {
       setManqueInfo("Cette intervention n'est rattachée à aucun chantier : la demande de matériel se fait depuis un chantier. Prévenez votre responsable.")
       return
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setManqueInfo('La demande de matériel demande du réseau : réessayez dès qu’il revient.')
-      return
-    }
+    // fin-tel — feuille basse SUR l'écran (jamais la page bureau et ses
+    // champs de prix) ; hors ligne, la feuille le dit et n'envoie rien.
     setManqueInfo(null)
-    navigate(`/chantiers/demandes-achat?chantier=${stop.installation}&intervention=${stop.id}`)
+    setManque(stop)
   }
 
   if (consentementBloquant(consentementGps)) {
@@ -609,6 +609,10 @@ export default function MaJourneePage() {
           <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
         </button>
       )}
+      <ManqueMateriel stop={manque} ouvert={!!manque} onFermer={() => setManque(null)}
+        onEnvoyee={setManqueInfo}
+        libelleIntervention={manque ? [typeLabel(manque.type_intervention),
+          manque.date_prevue && `du ${jourLong(manque.date_prevue)}`].filter(Boolean).join(' ') : null} />
       <VoletSurPlace titre="Numéros de série" ouvert={!!voletSeries}
         description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau."
         onFermer={() => setVoletSeries(null)}>

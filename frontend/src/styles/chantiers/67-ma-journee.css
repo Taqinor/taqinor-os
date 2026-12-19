@@ -120,6 +120,35 @@
   background: var(--ch-surface); border: 1px solid var(--ch-filet);
   color: var(--ch-texte-1); font-size: 14px;
 }
+/* fin-tel — feuille « Il me manque du matériel » : désignation, quantité,
+   note ; aucun champ de prix. Chantier et intervention déjà renseignés. */
+.chantiers-v2 .ch-manque { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+.chantiers-v2 .ch-manque__contexte {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 14px;
+  border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); font-size: 14px;
+}
+.chantiers-v2 .ch-manque__contexte div { display: flex; gap: 8px; }
+.chantiers-v2 .ch-manque__contexte dt { color: var(--ch-texte-2); min-width: 88px; }
+.chantiers-v2 .ch-manque__contexte dd { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__champ { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__champ :is(input, select, textarea) {
+  min-height: 48px; padding: 8px 12px; border-radius: 12px;
+  background: var(--ch-surface); border: 1px solid var(--ch-filet-fort);
+  color: var(--ch-texte-1); font-size: 16px; font-weight: 400;
+}
+.chantiers-v2 .ch-manque__champ :is(input, textarea)::placeholder { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-manque__refus {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px; font-weight: 600;
+  color: var(--ch-texte-1); background: var(--ch-surface); border: 2px solid var(--ch-refus);
+}
+.chantiers-v2 .ch-manque__actions { display: flex; gap: 10px; }
+.chantiers-v2 .ch-manque__actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 56px; border-radius: var(--ch-rayon-tuile); font-size: 16px; font-weight: 700;
+}
+.chantiers-v2 .ch-manque__annuler { flex: 1; background: var(--ch-surface-2); border: 1px solid var(--ch-filet); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__envoyer { flex: 2; background: var(--ch-navy); color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-manque__envoyer:disabled { opacity: 0.6; }
 .chantiers-v2 .ch-journee__jour { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 /* fix-tel S1 — l'ancienne « seconde page » (carte, liste, aide, météo, photo
    rapide, mes positions) rangée derrière UN accès, cible ≥ 48 px. */
