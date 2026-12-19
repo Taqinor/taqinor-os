@@ -177,6 +177,31 @@ describe('Onglet Contrats', () => {
     expect(screen.queryByRole('button', { name: /Émettre cet acte|Faire signer sur place/ })).toBeNull()
   })
 
+  it('rejeu 3 R2 — technicien responsable (écrit, sans le droit des prix) : ni aperçu, ni Modifier, ni Émettre, ni montant ; la liste et l’état restent', async () => {
+    const d = dossier()
+    d.prix_ttc = null
+    d.regle_ttc = null
+    d.reste_ttc = null
+    for (const a of d.actes) {
+      a.lisible = false
+      a.avertissements = []
+      a.document_ged_id = null
+    }
+    expect(d.actes.some((a) => a.peut_modifier || a.peut_emettre)).toBe(true)
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByText("Contrat d'installation")
+    expect(screen.getByText('Réception des travaux')).toBeInTheDocument()
+    for (const nom of [...GESTES_ECRITURE, 'Aperçu (PDF)', 'Envoyer par WhatsApp', /Émettre cet acte|Faire signer sur place/, /Télécharger/]) {
+      expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    }
+    expect(screen.queryByRole('group', { name: 'Langue des documents' })).toBeNull()
+    expect(screen.queryByText(/DH|à préciser/)).toBeNull()
+    expect(screen.getAllByText(/Ce document porte des montants/)).toHaveLength(d.actes.length)
+    expect(documentsApiMock.acte).not.toHaveBeenCalled()
+    expect(documentsApiMock.pdfActe).not.toHaveBeenCalled()
+  })
+
   it('F8 — les gestes suivent les peut_* du serveur, jamais un drapeau local', async () => {
     monter()
     await screen.findByText("Contrat d'installation")
