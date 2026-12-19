@@ -388,11 +388,11 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
     ``theme.join_meta`` de ``ci_onepage.adresse`` ⇒ « Agadir, Agadir », échec."""
 
     def _html(self, adresse, historique=False):
-        from apps.ventes.quote_engine.ci.onepage import DRAPEAU_PDF_HISTORIQUE_LOT10
+        from apps.ventes.domain.regles_calcul import MARQUE_PDF_LOT10
         from apps.ventes.tests import _moteur_fixtures as F
         etude = dict(F.donnees_legacy('deux').get('etude') or {'kwc': 5.5})
         if historique:
-            etude[DRAPEAU_PDF_HISTORIQUE_LOT10] = True
+            etude[MARQUE_PDF_LOT10] = True
         with G._RENDER_LOCK:
             return _plat(F.html_onepage(client_addr=adresse, client_city='Agadir', client_ville_libelle=None,
                                         client_phone='0612345678', etude=etude))
@@ -447,11 +447,12 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         """ACAL2059 — la charge utile reçoit le drapeau du builder (``drapeau_pdf_lot10_rendu``) d'un
         devis avec ou sans signature électronique, puis le une-page est rendu."""
         from types import SimpleNamespace as NS
-        from apps.ventes.quote_engine.ci.onepage import DRAPEAU_PDF_HISTORIQUE_LOT10, drapeau_pdf_lot10_rendu
+        from apps.ventes.domain.regles_calcul import MARQUE_PDF_LOT10
+        from apps.ventes.quote_engine.ci.onepage import drapeau_pdf_lot10_rendu
         from apps.ventes.tests import _moteur_fixtures as F
         etude = dict(F.donnees_legacy('deux').get('etude') or {'kwc': 5.5})
         if marque:
-            etude[DRAPEAU_PDF_HISTORIQUE_LOT10] = True
+            etude[MARQUE_PDF_LOT10] = True
         devis = NS(mode_installation='residentiel', signature=object() if signe else None)
         drapeau = drapeau_pdf_lot10_rendu(devis, {'etude': etude, 'pdf_mode': 'onepage'})
         with G._RENDER_LOCK:

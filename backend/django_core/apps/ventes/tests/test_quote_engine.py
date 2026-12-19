@@ -424,11 +424,11 @@ class Page1UneLigneAcal1266Test(SimpleTestCase):
 
     def _page1(self, historique):
         from apps.ventes.quote_engine.agricole import pages, renderer
-        from apps.ventes.quote_engine.ci.onepage import DRAPEAU_PDF_HISTORIQUE_LOT10
+        from apps.ventes.domain.regles_calcul import MARQUE_PDF_LOT10
         from apps.ventes.tests.test_agr310_renderer_agricole import data_complete
         d = renderer._augment(data_complete())
         if historique:
-            d['etude'] = {**d['etude'], DRAPEAU_PDF_HISTORIQUE_LOT10: True}
+            d['etude'] = {**d['etude'], MARQUE_PDF_LOT10: True}
         d['synthese'] = {**d['synthese'], **ProvenanceUneLigneAcal1266Test.SYNTHESE}
         return pages.page1(pages.build_ctx(d))
 
@@ -454,11 +454,12 @@ class Page1MarqueLot10SignatureAcal2059Test(SimpleTestCase):
     def _page1(self, signe, marque=True):
         from types import SimpleNamespace as NS
         from apps.ventes.quote_engine.agricole import pages, renderer
-        from apps.ventes.quote_engine.ci.onepage import DRAPEAU_PDF_HISTORIQUE_LOT10, drapeau_pdf_lot10_rendu
+        from apps.ventes.domain.regles_calcul import MARQUE_PDF_LOT10
+        from apps.ventes.quote_engine.ci.onepage import drapeau_pdf_lot10_rendu
         from apps.ventes.tests.test_agr310_renderer_agricole import data_complete
         d = renderer._augment(data_complete())
         if marque:
-            d['etude'] = {**d['etude'], DRAPEAU_PDF_HISTORIQUE_LOT10: True}
+            d['etude'] = {**d['etude'], MARQUE_PDF_LOT10: True}
         d.update(drapeau_pdf_lot10_rendu(NS(mode_installation='agricole', signature=object() if signe else None), d))
         d['synthese'] = {**d['synthese'], **ProvenanceUneLigneAcal1266Test.SYNTHESE}
         return pages.page1(pages.build_ctx(d))

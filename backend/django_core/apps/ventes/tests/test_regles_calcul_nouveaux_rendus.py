@@ -422,9 +422,8 @@ class ReglesCalculTests(SimpleTestCase):
         signe_avant, signe_apres = devis(instant - timedelta(days=10)), devis(instant + timedelta(hours=1))
         non_signes = (devis(), devis(statut='accepte', date_envoi=None), devis(statut='refuse'), devis(
             date_envoi=apres), devis(statut='brouillon', date_envoi=None), None, SimpleNamespace())
-        for pose in (instant, None):
-            self.assertEqual(angles(pose, *non_signes), [20] * 7)
-            self.assertEqual(angles(pose, signe_avant, devis(None), devis(None, date_envoi=apres)), [30, 30, 20])
+        self.assertEqual([angles(pose, *non_signes, signe_avant, devis(None), devis(None, date_envoi=apres))
+                          for pose in (instant, None)], [[20] * 7 + [30, 30, 20]] * 2)
         self.assertEqual(angles(instant, signe_apres) + angles(None, signe_apres), [20, 30])  # signé après ; non posé
         with pp.plan_suppose(angles(instant, signe_avant)[0]):
             recu = pp.productible_mensuel(ville='Casablanca')

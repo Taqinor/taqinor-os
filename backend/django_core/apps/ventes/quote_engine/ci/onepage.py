@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import logging
 
-from apps.ventes.domain.regles_calcul import MARQUE_PDF_LOT10 as DRAPEAU_PDF_HISTORIQUE_LOT10  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
