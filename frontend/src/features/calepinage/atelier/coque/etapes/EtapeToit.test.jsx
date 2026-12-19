@@ -1753,6 +1753,34 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     expect(m.haut + m.bas).toBeLessThanOrEqual(309 - 64)
   })
 
+  // ACAL1982 (rejeu E, 390 × 664, grand toit sur le calepinage 348, en-tête de 207 px : carte de 393 px) — la légende (y 368-428)
+  // a son milieu (398) juste au-dessus de celui de la carte (403) : comptée en HAUT, la marge du haut montait à 229 px (jusque sous
+  // la légende) et la réduction proportionnelle posait la bande libre de 64 px en y 394-459, ENTIÈRE sous la légende et le lecteur :
+  // le toit (y 412-440) et la cote de l'obstacle y étaient cachés. L'espace vraiment libre est le trou entre la pastille (y 344)
+  // et la légende (y 368) ; la bande restante se centre dessus.
+  const CARTE_COURTE = {
+    '#rp9-map': [0, 207, 390, 600], '#rp9-studio-inspecteur': [0, 504, 390, 600], '.cal-pan-puce': [12, 219, 378, 295],
+    '.cal-coque-statut': [12, 295, 322, 344], '.cal-pan-legende': [12, 368, 322, 428], '.cal-pan-lecteur': [12, 436, 378, 492],
+    '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664],
+  }
+  it('téléphone court : la zone libre ne se réduit pas à une bande couverte (elle se centre sur le trou entre les pièces)', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(DOM, CARTE_COURTE)
+    const m = margesCouvertes(document)
+    expect(m.haut + m.bas).toBe(393 - 64)
+    const [bandeHaut, bandeBas] = [207 + m.haut, 600 - m.bas]
+    expect(Math.abs((bandeHaut + bandeBas) / 2 - (344 + 368) / 2)).toBeLessThanOrEqual(1)
+    expect(bandeHaut).toBeLessThanOrEqual(344)
+    expect(bandeBas).toBeGreaterThanOrEqual(368)
+  })
+
+  it('la légende du soleil est posée en bas (comme son lecteur) même quand son milieu passe dans la moitié haute d’une carte courte', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(DOM, { ...CARTE_COURTE, '#rp9-map': [0, 0, 390, 1000], '.cal-pan-puce': [0, 0, 0, 0], '.cal-coque-statut': [0, 0, 0, 0],
+      '.cal-pan-legende': [12, 420, 322, 480], '.cal-pan-lecteur': [12, 490, 378, 546], '#rp9-studio-inspecteur': [0, 900, 390, 1000] })
+    expect(margesCouvertes(document)).toMatchObject({ haut: 0, bas: 1000 - 420 + 8 })
+  })
+
   // ACAL1824 (garde K-COUCHE-FIXE) — au bureau aussi la puce, la pastille et les pièces du soleil couvrent la carte : le toit
   // cadré passait dessous (1 440 × 900 : sommets en y 188 sous la puce, y 784 sous la pastille). Elles comptent comme au téléphone.
   it('ACAL1824 — bureau (rail vertical) : les pièces posées sur la carte comptent dans les marges, comme au téléphone', async () => {
