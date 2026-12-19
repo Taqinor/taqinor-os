@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import { apiErrorMessage } from '../../../lib/apiError'
+import { useEnLigne } from '../../taches/lib/enLigne'
 import { VoletSurPlace } from '../InterventionFieldExecution'
 
 /* fin-tel (TelJournee A, comportement gelé n° 12/13 : le technicien ne voit
@@ -12,17 +13,6 @@ import { VoletSurPlace } from '../InterventionFieldExecution'
    (le serveur garde son défaut) ; « Annuler » referme la feuille. La demande a
    besoin du réseau : hors ligne, c'est dit et rien ne part. */
 const HORS_LIGNE = 'Pas de réseau : la demande de matériel demande du réseau. Rien n’est envoyé ; réessayez dès qu’il revient.'
-
-function useEnLigne() {
-  const [enLigne, setEnLigne] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
-  useEffect(() => {
-    const maj = () => setEnLigne(navigator.onLine !== false)
-    window.addEventListener('online', maj)
-    window.addEventListener('offline', maj)
-    return () => { window.removeEventListener('online', maj); window.removeEventListener('offline', maj) }
-  }, [])
-  return enLigne
-}
 
 function refusEnClair(err) {
   const statut = err?.response?.status
