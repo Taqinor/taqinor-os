@@ -47,7 +47,7 @@ from core.electrique.schema import PALETTE_CHAINES
 from core.electrique.schema_electrique import couleur_de_chaine
 from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
-    SpecOnduleur, fr, fr_v,
+    SpecOnduleur, fr, fr_v, onduleur_et_entree,
 )
 from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
 from .libelle_materiel import libelle_marque_nom
@@ -1026,7 +1026,7 @@ def concevoir_par_pan(layout, *, module_specs, onduleur_specs, temperatures,
     if nombre_onduleurs and onduleur is not None:
         # ACAL633 — N onduleurs acceptés : N × les entrées MPPT du modèle.
         onduleur = replace(
-            onduleur, n_mppt=int(onduleur.n_mppt) * int(nombre_onduleurs))
+            onduleur, n_mppt=int(onduleur.n_mppt) * int(nombre_onduleurs), mppt_par_onduleur=int(onduleur.n_mppt))
     # ACAL162 — AUCUN onduleur de chaîne désigné (fiche vide, pas une fiche
     # incomplète) mais un MICRO-onduleur en emplacement optimiseur : le champ
     # est câblé en branches AC. Aucun onduleur fictif n'est construit.
@@ -1214,9 +1214,9 @@ def affectation(conception, *, imposee=None):
                         'pan': sien.label,
                         'chaine': _numero_chaine(chaine),
                         'onduleur': (numero_onduleur if not par_onduleur else
-                                     (chaine.mppt - 1) // par_onduleur + 1),
+                                     onduleur_et_entree(chaine.mppt, par_onduleur)[0]),
                         'mppt': (chaine.mppt if not par_onduleur else
-                                 (chaine.mppt - 1) % par_onduleur + 1),
+                                 onduleur_et_entree(chaine.mppt, par_onduleur)[1]),
                         'source': SOURCE_AUTO,
                     }
     lignes = []

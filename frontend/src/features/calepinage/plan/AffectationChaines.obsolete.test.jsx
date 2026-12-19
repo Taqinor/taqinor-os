@@ -131,6 +131,25 @@ describe('AffectationChaines — numéros hors du matériel (lot 50, rejeu 18)',
     expect(screen.queryByTestId('lot50-non-verifie')).toBeNull()
   })
 
+  it('rejeu 19 — 99 / 99 / 9 rangée : l’écran ne cite que les numéros saisis ou existants, jamais 115', async () => {
+    const reponse = avecControle({ a_revoir: [
+      "Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
+      "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."], non_verifie: [] })
+    reponse.data.electrique.affectation = reponse.data.electrique.affectation.map((ligne) => (
+      { ...ligne, chaine: 99, mppt: 99, onduleur: 9, source: 'affectation manuelle' }))
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    expect(screen.getByTestId('lot50-a-revoir')).toHaveTextContent('Affectation à revoir')
+    fireEvent.click(screen.getByText('Teinter par MPPT'))
+    const texte = document.body.textContent
+    const cites = [...texte.matchAll(/(?:entrées? MPPT|MPPT|[Oo]nduleur|[Cc]haînes?) (\d+)(?![\d,]| ?kW| ?V\b)/g)]
+      .map((m) => Number(m[1]))
+    expect(texte).toContain('Onduleur 9 — MPPT 99')
+    expect(texte).not.toContain('115')
+    expect(cites.filter((n) => ![99, 9, 1, 2].includes(n))).toEqual([])
+  })
+
   it('fiche muette sur ses entrées MPPT : « non vérifié » est dit, rien « à revoir »', async () => {
     const phrase = "Numéros d'onduleur et d'entrée MPPT non vérifiés : la fiche de l'onduleur ne donne pas son "
       + "nombre d'entrées MPPT."

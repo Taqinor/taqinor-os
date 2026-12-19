@@ -2204,7 +2204,7 @@ def bloquants_nommes(conception):
     « chaîne CHn (pan …) » que le noyau ne peut pas donner, puisqu'il ne sait
     pas ce que l'utilisateur a dessiné.
     """
-    from core.electrique.types import fr_a, fr_v
+    from core.electrique.types import fr_a, fr_v, libelle_entree_mppt
 
     if conception.fiche_incomplete or conception.resultat is None:
         return ()
@@ -2224,16 +2224,16 @@ def bloquants_nommes(conception):
     isc_publie = getattr(onduleur, 'isc_max_mppt_a', None)
     if isc_publie is not None:
         cumul = {}
-        for chaine in conception.chaines:
+        for chaine in (c for c in conception.chaines if c.mppt is not None):  # Lot 50 : hors entrée, rien à cumuler
             cumul.setdefault(chaine.mppt, []).append(chaine)
         for mppt, chaines in sorted(cumul.items()):
             total = sum(c.isc_a for c in chaines)
             if total > float(isc_publie) + 1e-9:
                 messages.append(
-                    "Isc : entrée MPPT %d — %s cumulés par les chaînes %s "
+                    "Isc : %s — %s cumulés par les chaînes %s "
                     "(pan(s) « %s ») au-dessus du courant de court-circuit "
                     "admissible %s publié par la fiche de %s."
-                    % (mppt, fr_a(total),
+                    % (libelle_entree_mppt(mppt, onduleur), fr_a(total),
                        ', '.join(c.repere for c in chaines),
                        ', '.join(sorted({c.pan for c in chaines})),
                        fr_a(float(isc_publie)),

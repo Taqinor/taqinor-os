@@ -331,6 +331,10 @@ class SpecOnduleur:
     #: hybride. Ne participe à aucun autre calcul du noyau.
     bat_max_charge_kw: Optional[float] = None
     bat_max_decharge_kw: Optional[float] = None
+    #: ACAL633 / lot 50 — N onduleurs acceptés, ``n_mppt`` vaut N × les entrées du modèle : ``mppt_par_onduleur``
+    #: est le nombre d'entrées d'UN exemplaire, pour qu'une phrase dise l'entrée SAISIE (« entrée MPPT 1 de
+    #: l'onduleur 2 ») et jamais le numéro global (« 3 ») qui ne sert que de clé. ``None`` = un seul onduleur.
+    mppt_par_onduleur: Optional[int] = None
 
     @property
     def tension_demarrage_v(self):
@@ -352,7 +356,24 @@ class SpecOnduleur:
 #: chaque ``electrical_design`` rangé — devis envoyés compris — changerait
 #: d'empreinte et serait recalculé à sa prochaine lecture (« un devis envoyé garde
 #: ce que le client a reçu »).
-CHAMPS_SPEC_ONDULEUR_HORS_EMPREINTE = ("role", "famille_par_nom", "bat_max_charge_kw", "bat_max_decharge_kw")
+CHAMPS_SPEC_ONDULEUR_HORS_EMPREINTE = ("role", "famille_par_nom", "bat_max_charge_kw", "bat_max_decharge_kw",
+                                       "mppt_par_onduleur")
+
+
+def onduleur_et_entree(mppt, par_onduleur):
+    """``(n° d'onduleur, n° d'entrée sur cet onduleur)`` de l'entrée MPPT GLOBALE ``mppt`` (1-indexée),
+    ``par_onduleur`` entrées par exemplaire — LA décomposition (ACAL633), lue par l'affectation et les phrases."""
+    return (mppt - 1) // par_onduleur + 1, (mppt - 1) % par_onduleur + 1
+
+
+def libelle_entree_mppt(mppt, onduleur):
+    """« entrée MPPT m de l'onduleur o » (plusieurs onduleurs) ou « entrée MPPT m » : le numéro SAISI,
+    jamais le numéro global, clé interne du regroupement des chaînes en parallèle."""
+    par = getattr(onduleur, 'mppt_par_onduleur', None)
+    if not par or int(onduleur.n_mppt) <= par:
+        return "entrée MPPT %d" % mppt
+    numero, entree = onduleur_et_entree(mppt, par)
+    return "entrée MPPT %d de l'onduleur %d" % (entree, numero)
 
 
 def spec_onduleur_pour_empreinte(onduleur):

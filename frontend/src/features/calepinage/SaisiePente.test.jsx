@@ -263,3 +263,48 @@ describe('Lot 50 — pente hors bornes refusée en clair', () => {
     expect(screen.queryByTestId('cal-pente-refus')).toBeNull()
   })
 })
+
+// Lot 50 (rejeu 19) — sur un TOIT PLAT il n'y a aucun « Enregistrer » : une pente hors bornes tapée s'y
+// affichait « 200.0° PENTE RETENUE · 36.4 % » (tan 200°). Une pente refusée n'est JAMAIS dite retenue :
+// dès que la saisie se lit, la phrase de refus (`refusPenteHorsBornes`, la même qu'à l'enregistrement) prend
+// sa place, sans pourcentage ; la frappe reste telle quelle. Mutant : afficher `retenue` sans ce contrôle ⇒ rouge.
+describe('Lot 50 — rejeu 19 : pente hors bornes jamais affichée « retenue »', () => {
+  const PLAT = { id: 'zP', label: 'Terrasse', roofType: 'flat', pitchDeg: 0 }
+  const surToitPlat = async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [PLAT], activeAreaId: 'zP' }, empreinte_document: 'jeton-1' } })
+    rendre()
+    await screen.findByTestId('cal-pente-plat')
+  }
+
+  it('toit plat, 200° : refus en clair, ni « retenue » ni 36,4 %', async () => {
+    await surToitPlat()
+    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '200' } })
+    expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue('200') // jamais rabattu
+    expect(screen.queryByText(/Pente retenue/i)).toBeNull()
+    expect(screen.queryByTestId('cal-pente-valeur')).toBeNull()
+    expect(screen.queryByTestId('cal-pente-equivalent')).toBeNull()
+    expect(screen.getByTestId('cal-pente').textContent).not.toMatch(/36[.,]4/)
+    const alerte = screen.getByTestId('cal-pente-refus')
+    expect(alerte).toHaveAttribute('role', 'alert')
+    expect(alerte).toHaveTextContent('La pente du pan « Terrasse » (champ « Pente (°) ») doit être comprise entre 0 et 90° (90° exclu) : 200° n’est pas possible.')
+    expect(enregistrerSectionLayout).not.toHaveBeenCalled()
+  })
+
+  it('toit plat, -5 % : refus en clair, aucune conversion affichée', async () => {
+    await surToitPlat()
+    fireEvent.click(screen.getByTestId('cal-pente-mode-pourcentage'))
+    fireEvent.change(screen.getByLabelText(/Pente \(%\)/), { target: { value: '-5' } })
+    expect(screen.queryByText(/Pente retenue/i)).toBeNull()
+    expect(screen.getByTestId('cal-pente-refus'))
+      .toHaveTextContent('La pente du pan « Terrasse » (champ « Pente (%) ») ne peut pas être négative : -5 % n’est pas possible.')
+  })
+
+  it('toit plat, 89,9° : retenue normale, sans refus', async () => {
+    await surToitPlat()
+    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '89.9' } })
+    expect(screen.getByTestId('cal-pente-valeur')).toHaveTextContent('89.9 °')
+    expect(screen.getByTestId('cal-pente-valeur')).toHaveTextContent(/Pente retenue/i)
+    expect(screen.getByTestId('cal-pente-equivalent')).toHaveTextContent('%')
+    expect(screen.queryByTestId('cal-pente-refus')).toBeNull()
+  })
+})
