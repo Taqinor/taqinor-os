@@ -36,8 +36,14 @@ __all__ = [
     "Rives", "PolitiquePas", "Parametres", "Rangee", "Table", "Plan",
     "Preuve", "Marges", "Sensibilite", "Marche", "Recommandation", "Resultat",
     "KIT_AO_PORTRAIT", "KIT_AO_PAYSAGE", "KIT_VILLA_720", "KIT_VILLA_EW",
-    "INCLINAISON_CHEVRON_EW_DEG", "remplacer",
+    "INCLINAISON_CHEVRON_EW_DEG", "INCLINAISON_MAX_DEG", "remplacer",
 ]
+
+
+#: Borne haute (EXCLUE) de toute inclinaison que le moteur accepte : un pan, un
+#: module, un châssis vont de 0° inclus à 90° exclu. SOURCE UNIQUE — le service
+#: de bornes de saisie, les gabarits et la copie écran (pincée par un test) la lisent ici.
+INCLINAISON_MAX_DEG = 90.0
 
 
 # ==================================================================== énumérés
@@ -198,7 +204,7 @@ class Kit:
             raise ValueError("dimensions de module strictement positives")
         if self.module_long_m < self.module_court_m:
             raise ValueError("module_long_m doit être le GRAND côté")
-        if not (0.0 <= self.inclinaison_deg < 90.0):
+        if not (0.0 <= self.inclinaison_deg < INCLINAISON_MAX_DEG):
             raise ValueError("inclinaison hors bornes")
 
     # ---------------------------------------------------------- géométrie

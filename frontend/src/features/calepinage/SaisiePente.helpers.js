@@ -2,6 +2,11 @@
 
 const DEG = 180 / Math.PI
 
+/* Replay 18 — borne haute (EXCLUE) d'une pente de pan : celle de
+   `core/calepinage/types.py::INCLINAISON_MAX_DEG` (le moteur) ; chaque côté l'éprouve :
+   `test_acal_layout_section::test_borne_de_pente_90_exclu` et `SaisiePente.test.jsx`. */
+export const PENTE_MAX_DEG = 90
+
 function nombre(brut) {
   if (brut === null || brut === undefined || brut === '') return null
   const v = Number(brut)
@@ -15,8 +20,9 @@ export function penteDepuisDegres(degres) {
 
 /**
  * CAL58 — pente en degrés depuis un POURCENTAGE de pente (hauteur/portée).
- * 100 % = 45°, 57,735 % = 30°. Un pourcentage négatif est accepté tel quel
- * (un plan peut décrire une contre-pente) : on ne refuse pas une saisie.
+ * 100 % = 45°, 57,735 % = 30°. Un pourcentage négatif est converti tel quel
+ * (jamais rabattu) ; c'est l'ENREGISTREMENT qui le refuse en clair
+ * (`refusPenteHorsBornes`, borne du moteur).
  */
 export function penteDepuisPourcentage(pourcentage) {
   const p = nombre(pourcentage)
@@ -34,6 +40,33 @@ export function penteDepuisCotes(porteeM, hauteurFaitageM) {
   const hauteur = nombre(hauteurFaitageM)
   if (portee === null || hauteur === null || portee === 0) return null
   return Math.atan(hauteur / portee) * DEG
+}
+
+const CHAMP_DE_LA_SOURCE = {
+  degres: 'champ « Pente (°) »',
+  pourcentage: 'champ « Pente (%) »',
+  cotes: 'champs « Portée (m) » et « Hauteur de faîtage (m) »',
+  telephone: 'mesure au téléphone',
+}
+const ecrit = (v) => String(Number.isInteger(v) ? v : Number(v.toPrecision(4))).replace('.', ',')
+
+/**
+ * Lot 50 (rejeu 18) — le refus EN CLAIR d'une pente hors des bornes du moteur
+ * (0° inclus à `PENTE_MAX_DEG` exclu ; en pourcentage : jamais négatif), ou `null`.
+ * Même phrase que le serveur (`services/bornes_saisie.py`), le champ en plus.
+ * Jamais un rabattement : la saisie reste telle quelle, seul l'envoi est retenu.
+ */
+export function refusPenteHorsBornes(retenue, saisie, pan) {
+  if (!retenue || !Number.isFinite(retenue.degres)) return null
+  const champ = CHAMP_DE_LA_SOURCE[retenue.source] ?? CHAMP_DE_LA_SOURCE.degres
+  const pourcentage = retenue.source === 'pourcentage' ? nombre(saisie?.pourcentage) : null
+  if (pourcentage !== null && pourcentage < 0) {
+    return `La pente du pan « ${pan} » (${champ}) ne peut pas être négative : `
+      + `${ecrit(pourcentage)} % n’est pas possible.`
+  }
+  if (retenue.degres >= 0 && retenue.degres < PENTE_MAX_DEG) return null
+  return `La pente du pan « ${pan} » (${champ}) doit être comprise entre 0 et ${PENTE_MAX_DEG}° `
+    + `(${PENTE_MAX_DEG}° exclu) : ${ecrit(retenue.degres)}° n’est pas possible.`
 }
 
 /** CAL58 — la réciproque, pour afficher la pente retenue en pourcentage. */

@@ -530,7 +530,7 @@
       "region_agricole": "besoin.region",
       "pompe_actuelle_debit_m3h": "besoin.debit_actuel_m3h (compte seulement avec pompage_heures_jour : volume déclaré, D-AGR-3)",
       "pompage_heures_jour": "besoin.heures_actuelles_jour (heures de la pompe ACTUELLE)",
-      "pompe_actuelle_cv": "plaque.cv (lu seulement en mode existante, D-AGR-7)",
+      "pompe_actuelle_cv": "plaque.cv (lu seulement en mode existante, D-AGR-7) ; ACAL1260 (D-ACAL-293) : sans kW de plaque sur le lead, l'entrée porte `kw_derive` (kW du moteur normalisé tiré des CV, D-AGM-1), écrit par le générateur dans « Plaque : puissance (kW) »",
       "pompe_actuelle_type": "type_pompe (lu seulement en mode existante ; ne_sait_pas ⇒ non transmis)",
       "autorisation_debit_l_s": "source.debit_autorise_m3h (× 3,6 : conversion physique L/s → m³/h)",
       "autorisation_volume_m3_an": "source.volume_annuel_autorise_m3",

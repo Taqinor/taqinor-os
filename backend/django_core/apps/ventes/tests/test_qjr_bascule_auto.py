@@ -482,6 +482,38 @@ class LeDevisAutoDitSesSuppositions(_BaseAuto):
                                           occupation_jour='present')
         self.assertEqual(set(par_champ), {'inclinaison_deg'})
 
+    def test_kwh_declare_facture_ete_differente_dite(self):
+        """ADNV4 — kWh du mois répété ×12 : la facture d'été déclarée n'est pas
+        utilisée, c'est dit ; sans facture d'été (ou été = hiver sans « Été
+        différent ») aucune phrase ; aucun chiffre ne bouge."""
+        kwh = dict(conso_mensuelle_kwh=Decimal('500'), occupation_jour='present')
+        journal = {}
+        devis = build_devis_auto(
+            lead=self._lead(facture_hiver=Decimal('600'), facture_ete=Decimal('1500'),
+                            ete_differente=True, **kwh),
+            user=self.user, company=self.company, journal_auto=journal)
+        dites = [a for a in journal['alertes'] if a['code'] == 'suppose_kwh_identique_chaque_mois']
+        self.assertEqual(dites, [{
+            'code': 'suppose_kwh_identique_chaque_mois', 'champ_lead': 'facture_ete',
+            'message': "Même consommation supposée chaque mois (« Consommation mensuelle (kWh) » "
+                       "de la fiche × 12) : la facture d'été déclarée n'est pas prise en compte."}])
+        temoin = build_devis_auto(
+            lead=self._lead(facture_hiver=Decimal('600'), facture_ete=Decimal('1500'),
+                            ete_differente=True, email='temoin-adnv4@example.com', **kwh),
+            user=self.user, company=self.company)
+        self.assertEqual(self._par_designation(devis), self._par_designation(temoin))
+        devis.refresh_from_db()
+        self.assertEqual([a for a in devis.etude_params['journal_auto']['alertes']
+                          if a['code'] == 'suppose_kwh_identique_chaque_mois'], dites)
+        for i, champs in enumerate((
+                dict(facture_hiver=Decimal('600')),
+                dict(facture_hiver=Decimal('600'), facture_ete=Decimal('600')))):
+            autre = {}
+            build_devis_auto(lead=self._lead(email='sans-adnv4-%d@example.com' % i, **champs, **kwh),
+                             user=self.user, company=self.company, journal_auto=autre)
+            self.assertNotIn('suppose_kwh_identique_chaque_mois',
+                             [a['code'] for a in autre.get('alertes', [])])
+
     def test_suppositions_rangees_avec_le_devis_et_relues(self):
         # Clause « Persistance » (vu en direct T3-VAGUED : rouvrir le devis ne
         # remontrait rien, etude_params sans journal_auto) — relire ⇒ identique.

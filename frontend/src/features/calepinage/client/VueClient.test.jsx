@@ -836,6 +836,28 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     expect(screen.queryByTestId('client-tuile-couverture')).toBeNull()
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/\d\s?%/)
   })
+
+  /* Lot 50 (rejeu 19) — ACAL1602 / ACAL1912 : un panneau posé n'est raccordé à aucune chaîne, le P50 ne le compte pas.
+     L'écran disait « 15 panneaux » à côté d'une production de 14 sans le dire ; il dit maintenant la phrase de l'étape
+     Résultats (`productionComptee`, clé servie `panneaux_non_raccordes`), et rien sans la clé. */
+  it('ACAL1602 — une production comptée sur une partie des panneaux posés le dit, comme l’étape Résultats', async () => {
+    const NON_RACCORDES = exempleContrat('calepinage', 'calepinage_resultat', 'acal1623_non_raccordes')
+    const RACCORDE_EN_PARTIE = { ...SIMULE, panneaux_non_raccordes: NON_RACCORDES.panneaux_non_raccordes,
+      production: { ...SIMULE.production, hors_chaine: NON_RACCORDES.production.hors_chaine,
+        total: { ...SIMULE.production.total, kwc: 5.76 } } }
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE_POSE] }, empreinte_document: 'e' } })
+    api.designContext.mockResolvedValue(contexteAvec(CONCEPTION))
+    for (const [resultat, attendu] of [[RACCORDE_EN_PARTIE, 'Production comptée sur 8 des 12 panneaux posés (5,76 kWc sur 8,64 kWc).'], [SIMULE, null]]) {
+      cleanup(); oublierLecturesServies()
+      api.resultat.mockResolvedValue({ data: resultat })
+      rendre()
+      await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument())
+      expect(chiffreDe(screen.getByTestId('client-tuile-kwh').querySelector('.cal-client-marine-gros').textContent)).toBe(P50)
+      expect(screen.getByTestId('client-tuile-panneaux')).toHaveTextContent('12')
+      if (attendu) expect(screen.getByTestId('client-mention-comptee')).toHaveTextContent(attendu)
+      else expect(screen.queryByTestId('client-mention-comptee')).toBeNull()
+    }
+  })
 })
 
 /* ACAL1837 — « Montrer au client » au téléphone sur sa maquette v2 : l'attente présentable, la carte bleu nuit,

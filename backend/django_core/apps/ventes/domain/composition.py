@@ -904,8 +904,28 @@ def _options_a_reparer(devis, lignes, *, kwc, watt, nb_panneaux,
     return vues or commune
 
 
-def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux,
-                               avec_batterie, avertissements, modules_affleurants=0):
+def _materiel_du_devis(lignes_vue, vue, phase):
+    """Lot 50 (rejeu 15) — le kit de contrôle de :func:`_completer_kit_residentiel` compose sur le matériel
+    DU DEVIS : ses panneaux (``modeles`` : la règle de ``_juger_panneau_au_wattage`` tait alors le panneau
+    au wattage, jamais vendu ici) et son onduleur (forme désignée D-ACAL-148), sans quoi ses phrases
+    (« … a été composé à la place », couple) décrivaient un panneau et un onduleur que le devis ne vend pas.
+    Un onduleur que le raccordement déclaré écarterait n'est PAS imposé : le kit choisit, la phrase de
+    phase (QJR81) reste dite."""
+    categorie = 'onduleur_hybride' if vue['scenario'] == COMPOSITION_AVEC else 'onduleur_reseau'
+    # Vue commune d'un devis « Les deux » non divergent : le matériel d'UNE option, jamais la somme des deux.
+    lignes_vue = lignes_de_variante(lignes_vue, VARIANTE_AVEC if categorie == 'onduleur_hybride' else VARIANTE_SANS)
+    modeles = [{'produit_id': li.produit_id, 'watt': vue['watt'], 'count': int(li.quantite or 0)}
+               for li in lignes_vue if li.produit_id and _classe_kit_de_ligne(li) == 'panneau']
+    onduleurs = [li for li in lignes_vue if li.produit_id and _classe_kit_de_ligne(li) == categorie]
+    vivier, replie = _vivier_onduleurs_par_phase([o.produit for o in onduleurs[:1]], phase)
+    impose = ({'produit_id': onduleurs[0].produit_id, 'categorie': categorie,
+               'nombre': max(1, int(onduleurs[0].quantite or 1))}
+              if len(onduleurs) == 1 and vivier and not replie else None)
+    return {'modeles': modeles or None, 'onduleur_impose': impose}
+
+
+def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux, avec_batterie, avertissements,
+                               modules_affleurants=0, layout=None):
     """Ajoute les lignes du kit résidentiel ABSENTES du devis. N'écrit RIEN
     d'autre : aucune ligne existante n'est touchée (voir le bloc PVHEAL).
 
@@ -977,6 +997,9 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux,
     from apps.ventes.domain.regles_calcul import (
         REGLES_CORRIGEES_2710, regles_au_moins)
     retirees = set(classes_kit_retirees(devis))
+    # Lot 49 (ACAL2136) — le couple se juge sur la pose du calepinage lié, par la porte de la génération.
+    from apps.ventes.conception import porte_calepinage as porte
+    pose = porte.cablage_de_la_pose_du_devis(devis, layout)
 
     for vue in _options_a_reparer(devis, lignes, kwc=kwc, watt=watt,
                                   nb_panneaux=nb_panneaux,
@@ -1020,6 +1043,8 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux,
             regles_2710=regles_au_moins(
                 devis, REGLES_CORRIGEES_2710),
             modules_affleurants=modules_affleurants,  # ACAL927
+            pose_cablee=pose if pose and pose.get('nb_panneaux') == vue['nb_panneaux'] else None,
+            **_materiel_du_devis(lignes_vue, vue, phase),  # lot 50 — le panneau et l'onduleur VENDUS
         ))
         # ACAL927 — une classe attendue à 0 (pose affleurante) n'est ni ajoutée ni dite « absente ».
         nulles = {c for c, n in quantites_derivees_du_compte(

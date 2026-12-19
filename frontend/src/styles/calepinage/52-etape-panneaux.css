@@ -63,6 +63,8 @@
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 0.8125rem; font-weight: 400; color: var(--cal-texte-2);
 }
 .cal-coque .cal-pan-option-ligne > span { white-space: nowrap; }
+/* Une phrase sans chiffre (« Aucun panneau ne tient sur ce toit… ») se replie à la largeur de la carte : jamais coupée. */
+.cal-coque .cal-pan-option-ligne > .cal-pan-seg-phrase { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 .cal-coque .cal-pan-option-ligne b { font-family: var(--font-display); font-size: 0.9375rem; font-weight: 700; color: var(--cal-texte-1); }
 /* T4-X8-011 — la phrase de la conception sous la ligne des chiffres : elle se replie, jamais coupée (aucun nowrap, aucune ellipse). */
 .cal-coque .cal-pan-option-phrase {

@@ -96,17 +96,21 @@ class CleDePanStableTest(SimpleTestCase):
         bloc, avertissements = bloc_electrique(conception, imposee=IMPOSEE)
 
         self.assertEqual(bloc['affectation_obsolete'],
-                         [{'module': 'zA#10', 'motif': 'module introuvable'}])
+                         [{'module': 'zA#10', 'motif': 'module introuvable',  # Lot 50 : libellé en clair
+                           'libelle': 'le panneau n°10 du pan « Pan 1 »'}])
         self.assertNotIn('zA#10', [ligne['module'] for ligne in bloc['affectation']])
-        self.assertTrue(any('zA#10' in texte for texte in avertissements))
+        # Lot 50 (D-ACAL-228) — nommée EN CLAIR, jamais par son repère zA#10.
+        self.assertTrue(any('le panneau n°10 du pan « Pan 1 »' in texte for texte in avertissements))
         # Le verdict (et donc verdict_publiable) la refuse en la nommant.
         refus = verdict_affectation(conception, IMPOSEE)
-        self.assertTrue(any('zA#10' in texte for texte in refus))
+        self.assertTrue(any('le panneau n°10 du pan « Pan 1 »' in texte for texte in refus))
+        self.assertNotRegex(' '.join(list(avertissements) + list(refus)), r'\bz\w*#\d+\b')
         # Un pan SUPPRIMÉ : « pan inconnu ».
         bloc, _a = bloc_electrique(conception, imposee=(
             {'module': 'zZ#1', 'chaine': 1, 'mppt': 1, 'onduleur': 1},))
         self.assertEqual(bloc['affectation_obsolete'],
-                         [{'module': 'zZ#1', 'motif': 'pan inconnu'}])
+                         [{'module': 'zZ#1', 'motif': 'pan inconnu',
+                           'libelle': "le panneau n°1 d'un pan qui n'existe plus"}])
 
     def test_meme_cle_sur_les_lecteurs(self):
         # Panneaux NUMÉROTÉS avec un trou (n = 1, 2, 4) : la clé suit n.
@@ -209,6 +213,9 @@ class ChainesManuellesComportementTest(SimpleTestCase):
         self.assertEqual(bloc['affectation_obsolete'], [])
         self.assertTrue(any('ont changé de chaîne, voir Affectation' in a
                             for a in avertissements), avertissements)
+        # Lot 50 (D-ACAL-228) — le panneau en clair, jamais le repère zA#n.
+        self.assertIn('voir Affectation : pan « Toit Sud »', ' '.join(avertissements))
+        self.assertNotRegex(' '.join(avertissements), r'\bz\w*#\d+\b')
 
     def test_cx_sans_cy_est_refuse_en_nommant_le_champ(self):
         from apps.calepinage.services.chaines import (
@@ -284,9 +291,13 @@ class ChainesManuellesComportementTest(SimpleTestCase):
         self.assertEqual(_manuels(retenue, stockee), [])  # jamais sur Y (zA#11 à x = 20)
         bloc, _a = bloc_electrique(_conception(retenue), imposee=stockee)
         self.assertEqual(bloc['affectation_obsolete'],
-                         [{'module': 'zA#11', 'motif': 'module introuvable'}])
+                         [{'module': 'zA#11', 'motif': 'module introuvable',
+                           'libelle': 'le panneau n°11 du pan « Toit Sud »'}])
         refus = verdict_affectation(_conception(retenue), stockee)
-        self.assertTrue(any('zA#11' in r and 'obsolète' in r for r in refus), refus)
+        self.assertTrue(any('le panneau n°11 du pan « Toit Sud »' in r and 'obsolète' in r
+                            for r in refus), refus)
+        # Lot 50 (D-ACAL-228) — refus et avertissements servis : jamais le repère zA#n.
+        self.assertNotRegex(' '.join(list(refus) + list(_a)), r'\bz\w*#\d+\b')
 
     def test_module_a_moins_d_un_demi_pas_garde_sa_ligne(self):
         _pivot, retenue, _ligne = self._pose_retenue()

@@ -536,6 +536,28 @@ def _avec_consigne_batterie(resultat):
     return dict(resultat, batterie=dict(batterie, motif_absence=motif))
 
 
+#: Un nom de champ de fiche cité dans une phrase : « FicheTechnique.opt_rendement_pct ».
+_NOM_DE_FICHE = re.compile(r'FicheTechnique\.(\w+)')
+#: Les clés qui portent un champ comme CLÉ DE LIEN (jamais affichée) : rendues telles quelles.
+_CLES_DE_LIEN = frozenset(('champ', 'cle'))
+
+
+def _sans_nom_de_fiche(noeud):
+    """``noeud`` dont chaque texte dit le champ de fiche en clair (dictionnaire unique, ``_intitule_champ``) ; le
+    MÊME objet si rien ne change. Filet du point de sortie : une phrase de l'électrique (micro-onduleurs,
+    optimiseurs) cite « FicheTechnique.xxx » sous une clé que ni les motifs ni les avertissements ne couvrent."""
+    if isinstance(noeud, str):
+        return _NOM_DE_FICHE.sub(
+            lambda c: _intitule_champ(c.group(1)) or UNE_DONNEE, noeud) if 'FicheTechnique.' in noeud else noeud
+    if isinstance(noeud, list):
+        lus = [_sans_nom_de_fiche(v) for v in noeud]
+        return lus if any(a is not b for a, b in zip(lus, noeud)) else noeud
+    if isinstance(noeud, dict):
+        lus = {c: (v if c in _CLES_DE_LIEN else _sans_nom_de_fiche(v)) for c, v in noeud.items()}
+        return lus if any(lus[c] is not noeud[c] for c in noeud) else noeud
+    return noeud
+
+
 def avec_motifs_lisibles(resultat):
     """Le ``resultat`` servi à l'écran : chaque étape OMISE de la cascade porte
     ``motif_lisible`` (R3-19) et, ACAL1323, chaque ``motif_omission`` /
@@ -556,4 +578,4 @@ def avec_motifs_lisibles(resultat):
         cascade = dict(cascade, etapes=lues, **(
             {'a_renseigner': ailleurs} if 'a_renseigner' in cascade else {}))
         resultat = dict(resultat, cascade=cascade)
-    return _servis_lisibles(resultat)
+    return _sans_nom_de_fiche(_servis_lisibles(resultat))

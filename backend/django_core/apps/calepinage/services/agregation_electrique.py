@@ -223,6 +223,41 @@ def _motif_de_la_simulation(production):
     return production.get('motif') or MOTIF_SANS_PAR_MODULE
 
 
+def _panneaux(nombre):
+    return '1 panneau' if nombre == 1 else '%d panneaux' % nombre
+
+
+def _du_pan(pan):
+    """`` du pan « X »`` — le libellé que l'écran montre, rien sans lui."""
+    libelle = '' if pan is None else str(pan).strip()
+    return ' du pan « %s »' % libelle if libelle and libelle != 'None' else ''
+
+
+def _phrase_absents_de_la_simulation(absents):
+    """Lot 50 (rejeu 18, point 2217 ; D-ACAL-228) — UNE phrase en clair pour
+    tous les panneaux câblés absents de la simulation module par module :
+    le compte, le pan (tel que l'écran le nomme) et le geste. Jamais un
+    repère technique ``<zone.id>#<n>`` (ils restent dans le champ machine
+    ``modules_sans_energie``). ``absents`` : ``[(module, pan)]``."""
+    par_pan = {}
+    for _module, pan in absents:
+        par_pan[_du_pan(pan)] = par_pan.get(_du_pan(pan), 0) + 1
+    nombre = len(absents)
+    geste = ("Vérifiez %s affectation dans l'onglet Affectation, puis "
+             "relancez la simulation." % ('son' if nombre == 1 else 'leur'))
+    if len(par_pan) == 1:
+        sujet = _panneaux(nombre) + next(iter(par_pan))
+    else:
+        sujet = '%s (%s)' % (_panneaux(nombre), ', '.join(
+            '%s : %d' % (pan.replace(' du pan', 'pan', 1).strip() or 'pan non nommé', compte)
+            for pan, compte in par_pan.items()))
+    if nombre == 1:
+        return ("%s est câblé mais absent de la simulation : sa production "
+                "n'est pas connue. %s" % (sujet, geste))
+    return ("%s sont câblés mais absents de la simulation : leur production "
+            "n'est pas connue. %s" % (sujet, geste))
+
+
 def _cumuler(groupe, ligne):
     """Ajoute un module à un groupe d'agrégation (énergie + accès)."""
     groupe['modules'] += 1
@@ -287,7 +322,7 @@ def agregation_production(production, affectation, *, cascades=None,
     total = (production or {}).get('total') or {}
     vide = {'par_chaine': [], 'par_mppt': [], 'par_onduleur': [],
             'hors_chaine': {'modules': 0, 'p50_kwh': None}, 'total': total,
-            'omissions': []}
+            'omissions': [], 'modules_sans_energie': []}
     if not affectation:
         return dict(vide, motif=MOTIF_SANS_AFFECTATION)
     energies = _energies(production)
@@ -298,6 +333,7 @@ def agregation_production(production, affectation, *, cascades=None,
     ordre_chaines, ordre_mppts, ordre_onduleurs = [], [], []
     hors = _groupe_neuf()
     omissions = []
+    absents = []
     affectes = set()
 
     for ligne in affectation:
@@ -306,9 +342,7 @@ def agregation_production(production, affectation, *, cascades=None,
         module = str(ligne.get('module') or '')
         energie = energies.get(module)
         if energie is None:
-            omissions.append(
-                "%s est affecté mais absent de la simulation module par "
-                "module : son énergie n'est pas connue." % module)
+            absents.append((module, ligne.get('pan')))
             continue
         affectes.add(module)
         numero = ligne.get('chaine')
@@ -338,6 +372,8 @@ def agregation_production(production, affectation, *, cascades=None,
             ordre_onduleurs.append(cle_onduleur)
         _cumuler(onduleurs[cle_onduleur], energie)
 
+    if absents:
+        omissions.insert(0, _phrase_absents_de_la_simulation(absents))
     for module in energies:
         if module not in affectes:
             _cumuler(hors, energies[module])
@@ -357,11 +393,13 @@ def agregation_production(production, affectation, *, cascades=None,
         publie['motif_mismatch'] = motif_mismatch
         publie['motif_ecretage'] = motif_ecretage
         par_chaine.append(publie)
-        for module in groupe['modules_sans_energie']:
+        illisibles = len(groupe['modules_sans_energie'])
+        if illisibles:
             omissions.append(
-                "chaîne %s : l'énergie de %s n'est pas lisible — la chaîne "
+                "chaîne %s%s : l'énergie de %s n'est pas lisible — la chaîne "
                 "ne publie aucune somme partielle."
-                % (groupe['chaine'], module))
+                % (groupe['chaine'], _du_pan(groupe['pan']),
+                   _panneaux(illisibles)))
 
     par_onduleur = []
     for cle in ordre_onduleurs:
@@ -388,4 +426,7 @@ def agregation_production(production, affectation, *, cascades=None,
         'total': total,
         'motif': '',
         'omissions': omissions,
+        # Lot 50 (D-ACAL-228) — les repères ``<zone.id>#<n>`` des panneaux
+        # câblés absents de la simulation : champ MACHINE, jamais affiché.
+        'modules_sans_energie': [module for module, _pan in absents],
     }

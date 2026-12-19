@@ -131,6 +131,25 @@ class ImporterLayoutTest(TestCase):
         self.assertEqual(self._hash_importe(_DOCUMENT_VALIDE),
                          layout_hash(_DOCUMENT_VALIDE))
 
+    def test_pente_hors_bornes_refusee_en_clair_a_l_import(self):
+        """Lot 50 (rejeu 18) — mutant : retirer la borne de ``_controles_croises`` ⇒ import accepté, rouge."""
+        document = copy.deepcopy(_DOCUMENT_VALIDE)
+        document['zones'][0]['pitchDeg'] = 200
+        with self.assertRaises(ImportLayoutRefuse) as ctx:
+            importer_layout(self.calepinage, document)
+        self.assertEqual(ctx.exception.champ, 'zones.0.pitchDeg')
+        self.assertIn('« Pan Sud »', str(ctx.exception))
+        self.assertIn('200° n’est pas possible', str(ctx.exception))
+
+    def test_retrait_negatif_refuse_en_clair_a_l_import_par_le_schema(self):
+        """Lot 50 (suite) — l'import valide déjà le schéma v2 : même borne, dite en mots (aucun chemin pointé)."""
+        document = copy.deepcopy(_DOCUMENT_VALIDE)
+        document['zones'][0]['edges'] = [{'index': 0, 'type': 'rive', 'retraitM': -1}]
+        with self.assertRaises(ImportLayoutRefuse) as ctx:
+            importer_layout(self.calepinage, document)
+        self.assertIn('valeur trop basse : -1 (minimum : 0)', str(ctx.exception))
+        self.assertNotIn('zones.0', str(ctx.exception))
+
     def test_pan_existant_accepte(self):
         # ACAL573
         document = copy.deepcopy(_DOCUMENT_VALIDE)

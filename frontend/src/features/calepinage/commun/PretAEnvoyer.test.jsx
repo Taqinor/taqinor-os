@@ -1009,6 +1009,27 @@ describe('PretAEnvoyer — carte de l’étape Électrique sans liste à défile
   })
 })
 
+/* Lot 50 (rejeu 18) — la relecture d'après l'enregistrement part au CLIC de « Générer le devis », avant que le devis
+   existe : seule la fin réelle de la génération (le 201, `annoncerDevisGenere`) relit la liste sur le devis créé. */
+describe('PretAEnvoyer — relue à la fin de la génération du devis (lot 50)', () => {
+  it('le 201 relit la liste : « Vérifié à la création du devis » devient « À jour », sans rechargement', async () => {
+    const { annoncerDevisGenere } = await import('../atelier/contexteAtelier')
+    const conception = (etat, valeur_texte) => ({
+      ...ligne(modeleInfo, 'conception_perimee'), etat, valeur_texte, libelle: 'Devis à jour de la conception',
+    })
+    calepinageApi.calepinages.pretAEnvoyer
+      .mockResolvedValueOnce(servi([conception('info', 'Vérifié à la création du devis')]))
+      .mockResolvedValueOnce(servi([conception('ok', 'À jour')]))
+    monter({ calepinageId: 250 })
+    expect(await screen.findByTestId('cal-pret-ligne-conception_perimee')).toHaveTextContent('Vérifié à la création du devis')
+    act(() => { annoncerDevisGenere(251) }) // un autre calepinage : rien n'est relu
+    expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalledTimes(1)
+    act(() => { annoncerDevisGenere(250) })
+    await waitFor(() => expect(screen.getByTestId('cal-pret-ligne-conception_perimee')).toHaveTextContent('À jour'))
+    expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL1709)', () => {
   const unSeul = (etat) => ({
     ...ligne(modeleARegler, 'un_seul_chiffre'), etat, libelle: 'Un seul chiffre de production',

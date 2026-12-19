@@ -241,6 +241,13 @@ class SimulationPerimeeTest(SimpleTestCase):
         self.assertEqual(self.resultat['avertissements'][0],
                          self.resultat['motif'])
 
+    def test_une_simulation_perimee_ne_se_dit_pas_non_calculee(self):
+        # Lot 50 (rejeu 19) — une simulation périmée A été calculée : elle se
+        # dit périmée et datée, jamais « pas encore calculée » en plus.
+        for message in (self.resultat['avertissements']
+                        + CONTRAT['exemple_perime']['avertissements']):
+            self.assertNotIn("production n'est pas encore calculée", message)
+
     def test_le_resultat_n_est_pas_declare_simule(self):
         self.assertFalse(self.resultat['simule'])
         self.assertIsNone(self.resultat['calcule_le'])

@@ -6,6 +6,7 @@ import { areaLabel } from '../../lib/roofAreas';
 import { $, esc } from './dom';
 import type { Ctx } from './context';
 import { OBSTACLE_TYPES } from './types';
+import { obstacleHorsDesPans, pansDuToit, phraseObstacleHorsToit } from './obstacleHorsToit'; // ACAL2143
 
 export interface LigneObjet {
   id: string;
@@ -68,6 +69,14 @@ export function lignesObjetsSite(
   return [...gardees.filter((l) => l.nonMesure), ...gardees.filter((l) => !l.nonMesure)];
 }
 
+/** ACAL2143 — les obstacles posés hors de TOUT pan, nommés comme dans « Objets du site » (type et cotes). */
+export function obstaclesHorsToit(ctx: Pick<Ctx, 'obstacles' | 'areas' | 'activeAreaId' | 'closed' | 'vertices'>): Array<{ id: string; panId: string; nom: string }> {
+  const pans = pansDuToit(ctx);
+  return (ctx.areas ?? []).flatMap((a) => ((a.id === ctx.activeAreaId ? ctx.obstacles : a.obstacles) ?? [])
+    .filter((o) => obstacleHorsDesPans(o, pans))
+    .map((o) => ({ id: o.id, panId: a.id, nom: `${OBSTACLE_TYPES.find((t) => t.id === o.type)?.label ?? 'Obstacle'} ${fr1(o.lengthM)} × ${fr1(o.widthM)} m` })));
+}
+
 /** Clic sur une ligne : le pan de l'obstacle devient actif d'abord (geste existant), puis l'obstacle est
  *  sélectionné — `selectObstacle` ne sait choisir que dans les obstacles du pan actif. */
 export function ouvrirObjet(
@@ -91,11 +100,24 @@ export function monterObjetsSite(
   bloc.className = 'rp9-objets-site mt-2 text-xs';
   bloc.hidden = true;
   ancre.insertAdjacentElement('afterend', bloc);
+  // ACAL2143 — « À régler » HORS du bloc replié (toujours lisible) ; jamais une suppression silencieuse : le bouton sélectionne.
+  const alerte = document.createElement('div');
+  alerte.id = 'rp9-hors-toit';
+  alerte.className = 'rp9-hors-toit mt-2 text-xs';
+  alerte.hidden = true;
+  bloc.insertAdjacentElement('beforebegin', alerte);
   const filtres: FiltresObjets = {};
   const options = (valeurs: Array<[string, string]>, choisi: string | undefined, tous: string): string =>
     [`<option value="">${tous}</option>`, ...valeurs.map(([v, l]) => `<option value="${esc(v)}"${v === choisi ? ' selected' : ''}>${esc(l)}</option>`)].join('');
 
   function redessiner(): void {
+    const dehors = obstaclesHorsToit(ctx);
+    alerte.hidden = dehors.length === 0;
+    alerte.innerHTML = dehors.map((d) => {
+      const { titre, geste } = phraseObstacleHorsToit(d.nom);
+      return `<p role="alert" data-hors-toit="${esc(d.id)}"><strong>${esc(titre)}</strong> ` +
+        `<button type="button" class="rp9-btn" data-regler="${esc(d.id)}" data-pan="${esc(d.panId)}">Sélectionner</button><br>${esc(geste)}</p>`;
+    }).join('');
     const toutes = lignesObjetsSite(ctx);
     bloc.hidden = toutes.length === 0;
     if (toutes.length === 0) { bloc.innerHTML = ''; return; } // ACAL1901 — masqué ET vidé : jamais d'ancienne ligne relue
@@ -117,6 +139,10 @@ export function monterObjetsSite(
   bloc.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-objet]');
     if (b?.dataset.objet && b.dataset.pan) ouvrirObjet({ id: b.dataset.objet, panId: b.dataset.pan }, ctx.activeAreaId, deps);
+  });
+  alerte.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-regler]');
+    if (b?.dataset.regler && b.dataset.pan) ouvrirObjet({ id: b.dataset.regler, panId: b.dataset.pan }, ctx.activeAreaId, deps);
   });
   bloc.addEventListener('change', (e) => {
     const t = e.target as HTMLSelectElement;

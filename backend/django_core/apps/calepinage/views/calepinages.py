@@ -92,12 +92,11 @@ from ..services.devis_retenu import memoriser_option_dessinee
 from ..services.devis import (
     DevisRefuse, generer_devis, reponses_du_corps, resynchroniser_devis,
 )
-from ..services import lecture_liste
+from ..services import bornes_saisie, lecture_liste
 from ..services.approbation import LIBELLES_STATUT, statut_derive
 from ..services.layout import (
     MESSAGE_JETON_VERSION_MANQUANT,
-    DocumentModifie, LayoutRefuse, empreinte_document, enregistrer_layout,
-    enregistrer_section, layout_decrit_une_geometrie,
+    DocumentModifie, LayoutRefuse, empreinte_document, layout_decrit_une_geometrie,
 )
 # ACAL196 — référence et aperçu : UNE définition, lue aussi par la liste.
 from ..services.presentation import image_apercu, reference_calepinage
@@ -705,22 +704,16 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
                 {'roof_layout': "Conception manquante ou invalide : le corps "
                                 "attendu est le document de conception."},
                 status=status.HTTP_400_BAD_REQUEST)
-        # ACAL316 (C-ACAL-044) — If-Match OBLIGATOIRE : tous les écrivains HTTP
-        # du document envoient l'empreinte « document » qu'ils ont lue. Sans
-        # jeton, rien n'est écrit (428). Un document encore vide a pour jeton
-        # l'ETag vide ``""`` (« rien » n'a pas d'empreinte). Le jeton est
-        # comparé sous verrou de ligne à l'empreinte stockée (jamais
-        # layout_hash). Les écrivains serveur internes appellent
-        # ``enregistrer_layout`` directement : non concernés.
+        # ACAL316 (C-ACAL-044) — If-Match OBLIGATOIRE (sans jeton : 428, rien n'est écrit) ; document
+        # vide ⇒ ETag vide ``""``. Comparé sous verrou à l'empreinte stockée (jamais layout_hash) ;
+        # les écrivains serveur internes appellent ``enregistrer_layout`` directement.
         base = _jeton_if_match(request)
         if base is None:
             return Response({'detail': MESSAGE_JETON_VERSION_MANQUANT},
                             status=status.HTTP_428_PRECONDITION_REQUIRED)
         try:
-            resultat = enregistrer_layout(calepinage, payload,
-                                          user=request.user,
-                                          base_empreinte=base,
-                                          valider_factures=True)  # ACAL1927
+            resultat = bornes_saisie.enregistrer_layout_borne(  # lot 50 (rejeu 18) : bornes de saisie d'abord
+                calepinage, payload, user=request.user, base_empreinte=base, valider_factures=True)  # ACAL1927
         except DocumentModifie as conflit:
             return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
         except LayoutRefuse as refus:
@@ -761,7 +754,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         cle = corps.get('cle')
         valeur = corps.get('champs') if cle == 'zones' else corps.get('valeur')
         try:
-            resultat = enregistrer_section(
+            resultat = bornes_saisie.enregistrer_section_bornee(  # lot 50 (rejeu 18) : bornes de saisie d'abord
                 calepinage, cle, valeur,
                 base_empreinte=corps.get('base_empreinte'),
                 zone_id=corps.get('zone_id'), user=request.user)
@@ -1448,15 +1441,15 @@ def _revision_possible(devis):
 def _devis_lie_resume(contexte_devis, devis=None, user=None, calepinage=None):
     """ACAL36 — ``{id, reference, statut, client_nom}`` du devis lié, ou ``None`` — repris du contexte ventes, jamais
     recomposé ici. Passe-outre (vague 2) : ``conception_franchissable``, LU sur ventes pour ce compte.
-    R41-8 — ``a_jour`` : LE prédicat des deux empreintes (``ventes._conception_a_jour``, ACAL46, le même que
+    R41-8 — ``a_jour`` : LA règle de ventes (``devis_a_jour`` : empreintes puis câblage, rejeu 16), la même que
     ``resultat.conception.devis_lie.a_jour``) ; ``None`` (inconnu) dès qu'une empreinte manque."""
-    from apps.ventes.selectors_calepinage import _conception_a_jour, conception_franchissable
+    from apps.ventes.selectors_calepinage import conception_franchissable, devis_a_jour
     bloc = (contexte_devis or {}).get('devis') if contexte_devis else None
     if not isinstance(bloc, dict):
         return None
     return {**{cle: bloc.get(cle) for cle in ('id', 'reference', 'statut', 'client_nom')},
             'conception_franchissable': conception_franchissable(devis, user),
-            'a_jour': _conception_a_jour(devis, calepinage)}
+            'a_jour': devis_a_jour(devis, calepinage)}
 
 
 #: ACAL250 — ``geometrie.source_repere`` (contrat) depuis la source de

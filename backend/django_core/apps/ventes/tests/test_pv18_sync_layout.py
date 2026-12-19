@@ -631,6 +631,53 @@ class TestCompletionDuKit(TestCase):
     def _par_designation(self, devis):
         return {ligne.designation: ligne for ligne in devis.lignes.all()}
 
+    # ── Lot 49 (ACAL2136) — le couple du kit complété se juge sur la pose du calepinage lié ──
+    def _couples_a_la_resynchro(self, lie):
+        """Les phrases « Couple … » de sync-layout (12 → 15 panneaux) : le couple 710 Wc / réseau
+        10 kW se juge sur les fiches de ``test_pvcompat_verdicts`` ; ``lie`` : un calepinage lié
+        dont la pose ENREGISTRÉE compte 15 panneaux."""
+        from dataclasses import replace
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception import porte_calepinage as porte
+        from apps.ventes.domain import composition as C, etape_composer as ec
+        from apps.ventes.tests.test_pvcompat_verdicts import (
+            COURANT_DE_LA_POSE, _onduleur_reseau_13a5, _panneau_710, _pose_cablee)
+
+        self._catalogue()
+        devis = self._squelette(panneaux=12)
+        reel = ec.composer
+        fiches = SimpleNamespace(catalogue=[_panneau_710(), _onduleur_reseau_13a5()], marques=None,
+                                 ordre_lignes=None)
+
+        def composer(intention):
+            reel(replace(intention, company=None, reglages=fiches, panel_watt=710, phase='triphase',
+                         scenario=ec.COMPOSITION_SANS, gamme_nom_devis=None, structure_produit_id=None,
+                         modeles=[{'produit_id': 3, 'watt': 710, 'count': intention.nb_panneaux}],
+                         onduleur_impose=None))  # lot 50 — l'onduleur du devis n'est pas dans ces fiches
+            return reel(replace(intention, avertissements=[]))
+
+        with mock.patch.object(C, 'composer', side_effect=composer), \
+                mock.patch.object(porte, 'calepinage_lie_au_devis',
+                                  return_value=SimpleNamespace(pk=7) if lie else None), \
+                mock.patch.object(porte, 'cablage_de_la_pose',
+                                  return_value=_pose_cablee(15, 3, 21, reserves=[COURANT_DE_LA_POSE])):
+            resp = self._post(devis, layout(panels=15, kwc=8.25))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        couples = [a for a in resp.data['avertissements'] if a.startswith('Couple ')]
+        self.assertEqual(len(couples), 1, resp.data['avertissements'])
+        return couples[0]
+
+    def test_sync_layout_relit_la_pose_du_calepinage(self):
+        phrase = self._couples_a_la_resynchro(lie=True)
+        self.assertIn('pose relue (15 panneaux en 1 chaîne de 15 panneaux)', phrase)
+        self.assertNotIn('configuration supposée', phrase)
+
+    def test_sync_layout_sans_calepinage_lie_garde_la_configuration_supposee(self):
+        self.assertIn('configuration supposée, aucune pose relue (16 panneaux',
+                      self._couples_a_la_resynchro(lie=False))
+
     # ── (a) Le kit COMPLET est ajouté, l'existant n'est pas touché ──────────
     def test_le_kit_manquant_est_ajoute_avec_les_bonnes_quantites(self):
         self._catalogue()

@@ -199,6 +199,15 @@ describe('PanneauOptimiser (ACAL469)', () => {
     for (const cle of ['meteo.', 'gi_w_m2', 'gh_w_m2']) expect(refus.textContent).not.toContain(cle)
   })
 
+  /* Rejeu 18 — PVGIS injoignable : le serveur publie `champ: 'production'` (défaut de
+     `PvgisIndisponible`) ; l'écran montre la phrase seule, jamais « production : ». */
+  it('Rejeu 18 — job refusé par PVGIS injoignable : la phrase seule, sans « production : »', async () => {
+    const phrase = 'PVGIS est injoignable ou trop lent à répondre : relancez le balayage dans un instant.'
+    echecDuJob('production', phrase)
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).toBe(phrase)
+  })
+
   it('ACAL1629 (revue) — un champ pointé utile (axes.*) reste nommé', async () => {
     calepinageApi.calepinages.balayer.mockRejectedValue({ response: { data: {
       'axes.inclinaison_deg': ['Le minimum dépasse le maximum.'],

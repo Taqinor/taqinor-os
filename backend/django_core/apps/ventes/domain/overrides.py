@@ -181,7 +181,7 @@ _MSG_POSITION = (
 MSG_CONFLIT_QUANTITE = (
     'Quantité de panneaux déclarée deux fois sur « %s » : la ligne est '
     'verrouillée à %s (saisie du vendeur, elle fait foi pour cette ligne) '
-    'tandis que la surcharge de devis « taille.nb_panneaux » vaut %s (elle '
+    'tandis que le nombre de panneaux demandé pour le devis vaut %s (il '
     'alimente le dimensionnement). Alignez les deux si le document doit '
     'annoncer un seul nombre de panneaux.'
 )

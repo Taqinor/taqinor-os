@@ -225,11 +225,11 @@ describe('PanneauProduction (CAL236)', () => {
     expect(serveur.p50_kwh).toBe(13000)
     unmount()
 
-    servir('exemple_perime')
+    servir('exemple_perime') // lot 50 (rejeu 19) — périmé : la bannière datée SEULE, jamais « non calculée » à côté
     rendre()
-    await screen.findByTestId('cal236-panneau')
+    expect(await screen.findByTestId('calx48-perime')).toHaveTextContent('depuis le calcul du 19/09/2026')
     expect(screen.queryByTestId('cal236-total')).toBeNull()
-    expect(screen.getByTestId('acal443-non-calcule')).toHaveTextContent('Production non calculée')
+    expect(screen.getByTestId('cal236-panneau')).not.toHaveTextContent(/non calculée|encore été calculée/)
   })
 
   it('ACAL453 — le graphique mensuel se trace depuis par_mois ; mois null sans valeur ; bloc absent = motif nommé', async () => {

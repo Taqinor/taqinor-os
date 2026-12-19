@@ -18,7 +18,7 @@
  * appelées d'ici ; l'état partagé (obstacles/zones/disposition) passe par `ctx`.
  */
 import * as maplibregl from 'maplibre-gl';
-import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { installerCroche, retirerCroche } from './etiquettesEcran'; import { creerLiberationDifferee } from './liberationDifferee'; // ACAL1185, ACAL2121, ACAL1347
+import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { installerCroche, retirerCroche, declarerEtiquettesPosees } from './etiquettesEcran'; import { creerLiberationDifferee } from './liberationDifferee'; // ACAL1185, ACAL2121, ACAL1347
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
@@ -53,10 +53,10 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle, selonLaVue, NOM_DALLE } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
+import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
-import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
+import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; // ACAL1839
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
@@ -1608,13 +1608,13 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       // W89 — branche les gestionnaires de perte/restauration de contexte sur le canvas
       // MapLibre (un seul et même canvas WebGL partagé). preventDefault à la perte, rebuild
       // à la restauration.
-      glCanvas = map.getCanvas(); installerCroche(() => ({ map, boites: ctx.obstacleMeshes, obstacles: ctx.obstacles, toit: ctx.vertices, m: matriceEcran, dims: dimsLabel }));
+      glCanvas = map.getCanvas(); installerCroche(() => ({ map, boites: ctx.obstacleMeshes, obstacles: ctx.obstacles, toit: ctx.vertices, m: matriceEcran, dims: dimsLabel })); declarerEtiquettesPosees(map, () => pastillesEcran([groupeChaines, groupeElectrique], matriceEcran, glCanvas)); // Lot 50 (b)
       glCanvas.addEventListener('webglcontextlost', onContextLost as EventListener, false);
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },
     render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: maplibregl.CustomRenderMethodInput) {
       if (glLost) return; // W89 — contexte perdu : rien
-      selonLaVue(sceneRoot, ctx.obstacleMeshes.values(), map.getPitch()); // ACAL2069 — en Plan, porteurs d'ombre muets ; obstacle 3D — une cote par vue
+      selonLaVue(sceneRoot, ctx.obstacleMeshes.values(), map.getPitch(), { map, boites: ctx.obstacleMeshes }); // ACAL2069 — en Plan, porteurs d'ombre muets ; obstacle 3D — une cote par vue
       if (!renderer || !scene || !threeCamera || !modelMatrix) return;
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
@@ -2261,7 +2261,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // client voit tous ses pans avec le même rendu.
     if (isOtherZone && plan.obstacles.length) {
       const cosLat = Math.cos(pack.origin[1] * DEG2RAD);
-      for (const o of plan.obstacles) {
+      for (const o of obstaclesSurLeToit(plan.obstacles, pansDuToit(ctx))) { // ACAL2143 — hors du toit : aucune boîte flottante
         const ox = (o.centerLng - pack.origin[0]) * DEG2M * cosLat + offX;
         const oy = (o.centerLat - pack.origin[1]) * DEG2M + offY;
         const tint = dim ? 0xc06464 : 0xff6b6b;
@@ -2540,7 +2540,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // uniquement : étiquette de taille + enregistrement pour le glissé en direct.
     if (ctx.obstacles.length) {
       const cosLat = Math.cos(pack.origin[1] * DEG2RAD);
-      for (const o of ctx.obstacles) {
+      for (const o of obstaclesSurLeToit(ctx.obstacles, pansDuToit(ctx))) { // ACAL2143 — hors du toit : aucune boîte flottante
         const ox = (o.centerLng - pack.origin[0]) * DEG2M * cosLat;
         const oy = (o.centerLat - pack.origin[1]) * DEG2M;
         const selected = o.id === ctx.selectedObsId;

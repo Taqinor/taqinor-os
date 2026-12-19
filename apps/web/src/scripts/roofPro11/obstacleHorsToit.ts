@@ -1,0 +1,79 @@
+/**
+ * ACAL2143 — un obstacle et SON toit : la règle « hors du toit » (T4-U1-024 / ACAL1749, sortie
+ * d'`obstaclesUi.ts` qui dépassait 2 000 lignes) et la place d'une COPIE d'obstacle sur le pan.
+ *
+ * Cause établie (replay 18, « 1,3 × 1,3 m » à ~5 m à l'est du contour) : la duplication CAL73
+ * posait la copie `widthM + 1` m À L'EST, sans regarder le pan — deux duplications d'un obstacle
+ * de 1,3 m le portent à 4,6 m. La copie est désormais posée là où elle tient dans le pan actif.
+ */
+import { pointInPolygon, type LngLat } from '../../lib/roof';
+import { DEG2RAD, DEG2M } from './constants';
+import { anneauObstacle, type ObstacleEtendu } from './types';
+
+type ObstaclePose = { centerLng: number; centerLat: number; lengthM?: number; widthM?: number };
+type PanTrace = { vertices?: LngLat[] | null };
+
+/** T4-U1-024 — vrai quand l'obstacle (centre et emprise) ne touche AUCUN pan tracé (au moins trois sommets) : il n'a alors aucun
+ *  effet sur le calepinage, et l'atelier doit le dire. Aucun pan tracé : rien n'est signalé (rien à éviter de toute façon). */
+export function obstacleHorsDesPans(o: ObstaclePose, pans: PanTrace[]): boolean {
+  const anneaux = pans.map((p) => p?.vertices ?? []).filter((v) => Array.isArray(v) && v.length >= 3);
+  if (!anneaux.length || !Number.isFinite(o.centerLng) || !Number.isFinite(o.centerLat)) return false;
+  // ACAL1749 (D13) — l'EMPRISE compte, pas seulement le centre : posé à cheval sur le bord, l'obstacle agit sur le pan.
+  const emprise = (o.lengthM ?? 0) > 0 && (o.widthM ?? 0) > 0 ? anneauObstacle(o as ObstacleEtendu) : null;
+  return !anneaux.some((anneau) => pointInPolygon([o.centerLng, o.centerLat], anneau as [number, number][])
+    || (emprise != null && anneauxSeChevauchent(emprise, anneau as LngLat[])));
+}
+/** Deux anneaux se chevauchent : un sommet de l'un dans l'autre, ou deux côtés qui se coupent. */
+function anneauxSeChevauchent(a: LngLat[], b: LngLat[]): boolean {
+  if (a.some((p) => pointInPolygon(p, b as [number, number][])) || b.some((p) => pointInPolygon(p, a as [number, number][]))) return true;
+  const croise = (p: LngLat, q: LngLat, r: LngLat, s: LngLat) => {
+    const x = (u: LngLat, v: LngLat, w: LngLat) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));
+    return x(p, q, r) * x(p, q, s) < 0 && x(r, s, p) * x(r, s, q) < 0;
+  };
+  return a.some((p, i) => b.some((r, j) => croise(p, a[(i + 1) % a.length], r, b[(j + 1) % b.length])));
+}
+/** T4-U1-024 — la phrase dite à la pose (ou au déplacement) d'un obstacle hors de tout pan. Lane 50-i : il garde son ombre
+ *  (un objet haut à côté du toit ombre réellement la pose), mais ne retire aucun panneau. */
+export const MOTIF_OBSTACLE_HORS_PAN = 'Obstacle posé hors du toit : son ombre est comptée, mais il ne retire aucun panneau. Déplacez-le sur un pan, ou supprimez-le.';
+
+/** ACAL2143 — l'obstacle tient ENTIER dans le contour `vertices` (chaque point de son emprise réelle). */
+export function obstacleDansLePan(o: ObstaclePose, vertices: readonly LngLat[] | null | undefined): boolean {
+  if (!vertices || vertices.length < 3) return false;
+  return anneauObstacle(o as ObstacleEtendu).every((p) => pointInPolygon(p, vertices as [number, number][]));
+}
+
+/** ACAL2143 — le centre d'une COPIE de `o` : à côté (est, ouest, nord puis sud, à un pas de sa cote + 1 m), à la
+ *  première place où elle tient ENTIÈRE dans le pan actif. Aucun pan fermé : à l'est, comme avant (rien à quitter).
+ *  Aucune place sur le pan : `null` — l'appelant le DIT, il ne pose jamais la copie hors du toit. */
+export function positionDeCopie(o: ObstaclePose, vertices: readonly LngLat[] | null | undefined): LngLat | null {
+  const cosLat = Math.max(1e-6, Math.cos(o.centerLat * DEG2RAD));
+  const dLng = ((o.widthM ?? 0) + 1) / (DEG2M * cosLat);
+  const dLat = ((o.lengthM ?? 0) + 1) / DEG2M;
+  const candidats: LngLat[] = [
+    [o.centerLng + dLng, o.centerLat], [o.centerLng - dLng, o.centerLat],
+    [o.centerLng, o.centerLat + dLat], [o.centerLng, o.centerLat - dLat],
+  ];
+  if (!vertices || vertices.length < 3) return candidats[0];
+  return candidats.find(([lng, lat]) => obstacleDansLePan({ ...o, centerLng: lng, centerLat: lat }, vertices)) ?? null;
+}
+
+/** ACAL2143 — la phrase de l'écran pour un obstacle hors du toit, et le geste (même tournure que le contrôle serveur
+ *  « Obstacles dans leur pan » : « Sélectionnez l'obstacle « X » et ramenez-le dans le pan »). */
+export function phraseObstacleHorsToit(nom: string): { titre: string; geste: string } {
+  return {
+    titre: `À régler : l'obstacle « ${nom} » est hors du toit`,
+    geste: `Sélectionnez l'obstacle « ${nom} » et ramenez-le dans le pan, ou supprimez-le. D'ici là, son ombre est comptée, mais il ne retire aucun panneau.`,
+  };
+}
+
+/** ACAL2143 — les pans tracés (mêmes que `pansTraces` de l'atelier) : ceux enregistrés, plus le contour vivant fermé. */
+export function pansDuToit(ctx: { areas?: readonly PanTrace[] | null; closed?: boolean; vertices?: readonly LngLat[] | null }): PanTrace[] {
+  const vivant = ctx.closed && (ctx.vertices?.length ?? 0) >= 3 ? [{ vertices: ctx.vertices as LngLat[] }] : [];
+  return [...(ctx.areas ?? []), ...vivant];
+}
+
+/** ACAL2143 — les obstacles qui RETIRENT des panneaux (zones d'exclusion) et ont un volume 3D : tous sauf ceux hors de tout pan.
+ *  Lane 50-i — l'ombre, elle, compte TOUS les obstacles hauts, hors du toit compris. */
+export function obstaclesSurLeToit<T extends ObstaclePose>(obstacles: readonly T[], pans: PanTrace[]): T[] {
+  return obstacles.filter((o) => !obstacleHorsDesPans(o, pans));
+}

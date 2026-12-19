@@ -198,6 +198,28 @@ class BranchementApplicatifTest(SimpleTestCase):
         self.assertEqual(ecart['ecart_pct'], 0.0)
         self.assertEqual(ecart['verdict']['statut'], STATUT_OMIS)
 
+    def test_deux_onduleurs_la_phrase_dit_l_entree_de_l_onduleur_jamais_le_numero_global(self):
+        """Lot 50 — 2 onduleurs × 2 entrées : un groupe sur l'entrée globale 3 est dit « entrée MPPT 1 de
+        l'onduleur 2 », jamais « entrée MPPT 3 »."""
+        from apps.calepinage.services.chaines import concevoir_par_pan
+        from apps.calepinage.services.electrique import _polystring_du_calepinage, temperatures_site
+
+        layout = {'version': 2, 'zones': [
+            {'label': 'PAN-EST', 'geometry': {'count': 8, 'azimuthDeg': 90.0, 'tiltDeg': 20.0}},
+            {'label': 'PAN-OUEST', 'geometry': {'count': 6, 'azimuthDeg': 270.0, 'tiltDeg': 20.0}}]}
+        materiel = _materiel()
+        conception = concevoir_par_pan(
+            layout, module_specs=materiel['module'], onduleur_specs=materiel['onduleur'],
+            temperatures=temperatures_site(saisie={'temperature_min_c': -5.0, 'temperature_max_c': 70.0}),
+            onduleur_designation='Onduleur d essai', nombre_onduleurs=2)
+        rendu = _polystring_du_calepinage(conception, saisie=[{'mppt': 3, 'pans': ['PAN-EST', 'PAN-OUEST']}],
+                                          reglages=_seuils(4.0, 10.0))
+        messages = [m for m in rendu['bloquants'] + rendu['alertes'] if m.startswith('Polystring')]
+        self.assertTrue(messages, rendu)
+        self.assertTrue(all(m.startswith("Polystring, entrée MPPT 1 de l'onduleur 2 (PAN-EST, PAN-OUEST) : ")
+                            for m in messages), messages)
+        self.assertEqual([m for m in rendu['bloquants'] + rendu['alertes'] if 'MPPT 3' in m], [])
+
     def test_aucune_alerte_de_tolerance_sans_seuil_saisi(self):
         evaluation = evaluation_electrique(
             _Calepinage({CLE_POLYSTRING: GROUPE_EST_OUEST}),

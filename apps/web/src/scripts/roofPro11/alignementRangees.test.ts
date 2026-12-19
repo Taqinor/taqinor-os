@@ -541,6 +541,18 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     expect(xs(ctx)).toEqual(alignee);
   });
 
+  it('ACAL2062 (rejeu 20) — un retrait négatif : la phrase nomme lequel des quatre retraits est refusé, la frappe reste', async () => {
+    await monterOutil();
+    const refus = (id: string) => {
+      const el = document.getElementById(id) as HTMLInputElement;
+      el.value = '-2'; el.dispatchEvent(new Event('change'));
+      expect(el.value).toBe('-2');
+      return document.getElementById('rp9-setback-note')!.textContent;
+    };
+    expect(refus('rp9-setback-extremity')).toBe('Retrait d’extrémité : Un retrait négatif n’existe pas : 0 m (pleine rive) est appliqué.');
+    expect(refus('rp9-setback-parapet')).toMatch(/^Retrait d’acrotère : /);
+  });
+
   // ACAL2072 (persistance) — la pose alignée est celle que le document enregistre, et celle qu'il rend au rechargement.
   it('ACAL2072 — Pleine rive puis Centre : le document écrit les abscisses alignées en pose libre, relues telles quelles', async () => {
     const ctx = await monterOutil();

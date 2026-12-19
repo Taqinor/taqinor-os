@@ -7,6 +7,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { Badge } from '../../../ui'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
+import { ecouterDevisGenere } from '../atelier/contexteAtelier'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { libelleEtat } from '../electrique/etatVerdict'
@@ -133,6 +134,10 @@ export default function PretAEnvoyer({
   // Lot 22 (compte-pose-vivante) — relue UNE fois après chaque enregistrement de la pose (jamais par geste) ; tant que le
   // compte est périmé (pose changée, relecture en cours), la carte ne dit aucun nombre.
   useEffect(() => inscrireRelecteur(calepinageId, refetch), [calepinageId, refetch])
+  // Lot 50 (rejeu 18) — la relecture d'après l'enregistrement part AU CLIC de « Générer le devis », avant que le devis
+  // existe : « Devis à jour de la conception » et « Un seul chiffre de production » restaient « Vérifié à la création du
+  // devis ». Le 201 (`annoncerDevisGenere`) relit la liste une fois de plus : elle lit alors le devis créé.
+  useEffect(() => ecouterDevisGenere(calepinageId, () => { refetch() }), [calepinageId, refetch])
   const compte = useEtatLecturePret(calepinageId)
   const cle = `${calepinageId}|${filtre ?? ''}`
   if (typeof lue?.pret === 'boolean' && !loading && DERNIERES_LECTURES.get(cle)?.data !== lue) {

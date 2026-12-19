@@ -27,7 +27,7 @@ import {
   type ObstacleType,
   type ObstacleProvenance,
 } from '../../lib/obstacles';
-import { isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof'; // ACAL77 ; T4-U1-024
+import { isSimplePolygon, type LngLat } from '../../lib/roof'; // ACAL77
 import { OBSTACLE_TAP_PX, VERTEX_GRAB_PX, DEG2RAD, DEG2M } from './constants';
 import { coinLePlusProche, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
 import { montreALEtape } from './presentationCarte'; // ACAL2080
@@ -93,6 +93,7 @@ import { suivreAlt } from './altTracker';
 import { viderObstaclesAnnulable } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
+import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -332,30 +333,8 @@ export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>, suppr?: Su
 export const MOTIF_SOMMET_CROISE = 'Déplacement refusé : le contour se croiserait (nœud papillon) — rapprochez le sommet de ses voisins.';
 
 
-/** T4-U1-024 — vrai quand l'obstacle (centre et emprise) ne touche AUCUN pan tracé (au moins trois sommets) : il n'a alors aucun
- *  effet sur le calepinage, et l'atelier doit le dire. Aucun pan tracé : rien n'est signalé (rien à éviter de toute façon). */
-export function obstacleHorsDesPans(
-  o: { centerLng: number; centerLat: number; lengthM?: number; widthM?: number },
-  pans: Array<{ vertices?: LngLat[] | null }>,
-): boolean {
-  const anneaux = pans.map((p) => p?.vertices ?? []).filter((v) => Array.isArray(v) && v.length >= 3);
-  if (!anneaux.length || !Number.isFinite(o.centerLng) || !Number.isFinite(o.centerLat)) return false;
-  // ACAL1749 (D13) — l'EMPRISE compte, pas seulement le centre : posé à cheval sur le bord, l'obstacle agit sur le pan.
-  const emprise = (o.lengthM ?? 0) > 0 && (o.widthM ?? 0) > 0 ? anneauObstacle(o as ObstacleEtendu) : null;
-  return !anneaux.some((anneau) => pointInPolygon([o.centerLng, o.centerLat], anneau as [number, number][])
-    || (emprise != null && anneauxSeChevauchent(emprise, anneau as LngLat[])));
-}
-/** Deux anneaux se chevauchent : un sommet de l'un dans l'autre, ou deux côtés qui se coupent. */
-function anneauxSeChevauchent(a: LngLat[], b: LngLat[]): boolean {
-  if (a.some((p) => pointInPolygon(p, b as [number, number][])) || b.some((p) => pointInPolygon(p, a as [number, number][]))) return true;
-  const croise = (p: LngLat, q: LngLat, r: LngLat, s: LngLat) => {
-    const x = (u: LngLat, v: LngLat, w: LngLat) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));
-    return x(p, q, r) * x(p, q, s) < 0 && x(r, s, p) * x(r, s, q) < 0;
-  };
-  return a.some((p, i) => b.some((r, j) => croise(p, a[(i + 1) % a.length], r, b[(j + 1) % b.length])));
-}
-/** T4-U1-024 — la phrase dite à la pose (ou au déplacement) d'un obstacle hors de tout pan. */
-export const MOTIF_OBSTACLE_HORS_PAN = 'Obstacle posé hors du toit : il n’a aucun effet ici. Déplacez-le sur un pan, ou supprimez-le.';
+// ACAL2143 — la règle « hors du toit » vit dans `obstacleHorsToit.ts` (fichier > 2 000 lignes) ; ré-exportée telle quelle.
+export { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, obstaclesSurLeToit, pansDuToit };
 
 /** ACAL77 — le sommet `idx` d'un contour FERMÉ peut-il aller en `cible` sans que le contour
  *  se croise ? PURE : la garde unique `isSimplePolygon` (lib/roof.ts) sur le candidat. */
@@ -1974,10 +1953,14 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       setStatus('Sélectionnez d’abord un obstacle à dupliquer.');
       return;
     }
+    // ACAL2143 — la copie tient dans le pan actif (est, ouest, nord, sud) ; sans place, rien n'est posé et c'est DIT.
+    const place = positionDeCopie(o, ctx.closed ? ctx.vertices : null);
+    if (!place) {
+      setStatus('Copie non posée : aucune place à côté de cet obstacle sur ce pan. Posez-la à la main, ou agrandissez le pan.');
+      return;
+    }
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
-    const cosLat = Math.max(1e-6, Math.cos(o.centerLat * DEG2RAD));
-    const dLng = (o.widthM + 1) / (DEG2M * cosLat);
-    const dup = duplicatedObstacle(o, prochainId('obs', tousLesObstacles(ctx)), [o.centerLng + dLng, o.centerLat]);
+    const dup = duplicatedObstacle(o, prochainId('obs', tousLesObstacles(ctx)), place);
     ctx.obstacles.push(dup);
     ctx.selectedObsId = dup.id;
     redrawObstacles();
@@ -2017,7 +2000,9 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     redrawObstacles();
     syncObsEdit();
     recalcWithShading();
-    setStatus(`${positions.length} obstacles posés en trame (${cols} × ${rows}, pas ${fmt1(spacing)} m).`);
+    // ACAL2143 — une trame qui déborde du pan est DITE (les copies dehors n'agissent pas, « À régler » les nomme).
+    const dehors = ctx.closed ? positions.filter(([lng, lat]) => !obstacleDansLePan({ ...o, centerLng: lng, centerLat: lat }, ctx.vertices)).length : 0;
+    setStatus(`${positions.length} obstacles posés en trame (${cols} × ${rows}, pas ${fmt1(spacing)} m).${dehors ? ` ${dehors} dépasse${dehors > 1 ? 'nt' : ''} du pan : à régler.` : ''}`);
   });
 
   syncEngageBanner(); // CAL72 — état initial (dossier rechargé avec des obstacles PLAN/DEVINE)

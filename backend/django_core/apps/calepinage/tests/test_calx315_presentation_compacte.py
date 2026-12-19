@@ -166,6 +166,20 @@ class MiseEnPagePage2Test(unittest.TestCase):
         self.assertIn('Ratio de performance', html)
         self.assertIn("Taux d'autoconsommation", html)
 
+    def test_lot50_production_comptee_sur_les_panneaux_raccordes(self):
+        """Lot 50 (rejeu 19) — ACAL1602 / ACAL1912 : la page 1 imprime les
+        panneaux POSÉS ; un P50 compté sans les panneaux raccordés à aucun
+        onduleur le dit en page 2, la phrase de la synthèse ; rien sinon."""
+        donnees = resultat()
+        donnees['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': None}
+        donnees['production']['total']['kwc'] = 5.76
+        for servi, attendu in ((donnees, True), (resultat(), False)):
+            with self.subTest(attendu=attendu):
+                html = _html_de_presentation(presentation(resultat=servi))
+                self.assertEqual(
+                    'Production comptée sur 8 des 12 panneaux posés '
+                    '(5,76 kWc sur 8,64 kWc).' in html, attendu)
+
     def test_devis_lie_production_du_devis_sans_p50(self):
         """ACON42 (D-ACAL-6) — un calepinage lié à un devis n'imprime pas
         SON P50 : la page 2 renvoie à la production du devis."""

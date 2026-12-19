@@ -106,6 +106,17 @@ describe('PanneauBatterie (CALX14)', () => {
     expect(within(banque).getByText('2 j')).toBeInTheDocument() // jours_autonomie
   })
 
+  it('ACAL1604 — la tuile « Heures sans import réseau » dit les heures servies (une année), pas un compte doublé', async () => {
+    const donnees = donneesSimulees()
+    donnees.batterie.total.heures_sans_import = 3650
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+    rendre()
+
+    const total = await screen.findByTestId('calx14-batterie-total')
+    expect(within(total).getByText(/3.650 h/)).toBeInTheDocument()
+    expect(within(total).queryByText(/7.300 h/)).not.toBeInTheDocument()
+  })
+
   it('ACAL970 — chaque cellule du tableau des groupes a son espacement ; la capacité utile garde la précision de la bulle', async () => {
     const donnees = donneesSimulees()
     donnees.batterie.total.capacite_utile_kwh = 9.22

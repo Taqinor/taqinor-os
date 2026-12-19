@@ -86,6 +86,17 @@ describe('AffectationChaines — affectations obsolètes (ACAL266)', () => {
     ]))
   })
 
+  it('nomme le panneau en clair (libelle servi), jamais par sa clé (Lot 50)', async () => {
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    const ligne = screen.getByTestId(`acal266-obsolete-${OBSOLETE.module}`)
+    expect(OBSOLETE.libelle).toBe('le panneau n°9 du pan « PAN-B »')
+    expect(ligne).toHaveTextContent('Le panneau n°9 du pan « PAN-B » — module introuvable')
+    expect(screen.getByTestId(`acal266-retirer-${OBSOLETE.module}`))
+      .toHaveTextContent('Retirer l’affectation obsolète (le panneau n°9 du pan « PAN-B »)')
+    expect(ligne.textContent).not.toContain(OBSOLETE.module)
+  })
+
   it('le geste « Retirer » la retire du POST suivant', async () => {
     rendre()
     await screen.findByTestId('cal234-ecran')
@@ -100,5 +111,67 @@ describe('AffectationChaines — affectations obsolètes (ACAL266)', () => {
     const [, corps] = calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0]
     expect(corps.affectation_manuelle.map((l) => l.module))
       .not.toContain(OBSOLETE.module)
+  })
+})
+
+describe('AffectationChaines — numéros hors du matériel (lot 50, rejeu 18)', () => {
+  const avecControle = (controle) => {
+    const reponse = JSON.parse(JSON.stringify(perime()))
+    reponse.data.electrique.controle_affectation = controle
+    return reponse
+  }
+
+  it("une affectation fausse déjà rangée s'ouvre et montre « à revoir » avec sa raison", async () => {
+    const raison = "Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1."
+    calepinageApi.calepinages.resultat.mockResolvedValue(avecControle({ a_revoir: [raison], non_verifie: [] }))
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    expect(screen.getByTestId('lot50-a-revoir')).toHaveTextContent('Affectation à revoir')
+    expect(screen.getByTestId('lot50-a-revoir-raison')).toHaveTextContent(raison)
+    expect(screen.queryByTestId('lot50-non-verifie')).toBeNull()
+  })
+
+  it('rejeu 19 — 99 / 99 / 9 rangée : l’écran ne cite que les numéros saisis ou existants, jamais 115', async () => {
+    const reponse = avecControle({ a_revoir: [
+      "Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
+      "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."], non_verifie: [] })
+    reponse.data.electrique.affectation = reponse.data.electrique.affectation.map((ligne) => (
+      { ...ligne, chaine: 99, mppt: 99, onduleur: 9, source: 'affectation manuelle' }))
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    expect(screen.getByTestId('lot50-a-revoir')).toHaveTextContent('Affectation à revoir')
+    fireEvent.click(screen.getByText('Teinter par MPPT'))
+    const texte = document.body.textContent
+    const cites = [...texte.matchAll(/(?:entrées? MPPT|MPPT|[Oo]nduleur|[Cc]haînes?) (\d+)(?![\d,]| ?kW| ?V\b)/g)]
+      .map((m) => Number(m[1]))
+    expect(texte).toContain('Onduleur 9 — MPPT 99')
+    expect(texte).not.toContain('115')
+    expect(cites.filter((n) => ![99, 9, 1, 2].includes(n))).toEqual([])
+  })
+
+  it('fiche muette sur ses entrées MPPT : « non vérifié » est dit, rien « à revoir »', async () => {
+    const phrase = "Numéros d'onduleur et d'entrée MPPT non vérifiés : la fiche de l'onduleur ne donne pas son "
+      + "nombre d'entrées MPPT."
+    calepinageApi.calepinages.resultat.mockResolvedValue(avecControle({ a_revoir: [], non_verifie: [phrase] }))
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    expect(screen.getByTestId('lot50-non-verifie')).toHaveTextContent(phrase)
+    expect(screen.queryByTestId('lot50-a-revoir')).toBeNull()
+  })
+
+  it('un refus serveur est montré sous le champ onduleur et sous le champ MPPT', async () => {
+    const onduleur = "Chaîne 1 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1."
+    const mppt = "Chaîne 1 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(
+      { response: { status: 400, data: { onduleur, mppt } } })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    affecterA1()
+    await waitFor(() => expect(screen.getByTestId('cal234-enregistrer')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal234-enregistrer'))
+    expect(await screen.findByTestId('cal234-erreur-onduleur')).toHaveTextContent(onduleur)
+    expect(screen.getByTestId('cal234-erreur-mppt')).toHaveTextContent(mppt)
+    expect(screen.queryByText('Affectation manuelle enregistrée.')).toBeNull()
   })
 })

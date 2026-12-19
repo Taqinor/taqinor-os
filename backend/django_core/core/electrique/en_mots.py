@@ -15,8 +15,9 @@ import re
 #: La phrase du noyau pour un courant de court-circuit cumulé au-dessus de l'entrée, où qu'elle soit
 #: dans le texte et quelle que soit sa casse rangée ; sa fin (conseil de l'électricien) est facultative.
 _ISC_DEPASSE = re.compile(
-    r"entrée MPPT (?P<entree>\d+) : \d+ chaîne\(s\) en parallèle → Isc cumulé (?P<valeur>[^>]+?) > "
-    r"(?P<borne>.+?) maxi admissible(?: en court-circuit sur l'entrée MPPT \d+)?(?: \(fiche constructeur\))?"
+    r"entrée MPPT (?P<entree>\d+)(?: de l'onduleur (?P<onduleur>\d+))? : \d+ chaîne\(s\) en parallèle → Isc cumulé "
+    r"(?P<valeur>[^>]+?) > (?P<borne>.+?) maxi admissible"
+    r"(?: en court-circuit sur l'entrée MPPT \d+(?: de l'onduleur \d+)?)?(?: \(fiche constructeur\))?"
     r"(?: — configuration hors spécification)?"
     r"(?:, réduire le nombre de chaînes sur cette entrée ou prendre un onduleur à entrées plus larges)?",
     re.IGNORECASE)
@@ -24,6 +25,8 @@ _ISC_DEPASSE = re.compile(
 #: Ce qui dépasse, et de combien — sans sigle, à mettre au milieu d'une phrase.
 COURANT_DEPASSE = ("le courant de court-circuit des panneaux (%(valeur)s) dépasse ce qu'accepte "
                    "l'entrée n° %(entree)s de cet onduleur (%(borne)s)")
+#: Lot 50 — plusieurs onduleurs : l'entrée et l'onduleur SAISIS, jamais un numéro global.
+COURANT_DEPASSE_ONDULEUR = COURANT_DEPASSE.replace("de cet onduleur", "de l'onduleur n° %(onduleur)s")
 
 #: Les mots que d'anciens textes rangés crient en capitales.
 _CAPITALES = (('INCOMPATIBLE', 'incompatible'), ('HORS SPÉCIFICATION', 'hors spécification'))
@@ -35,4 +38,5 @@ def redire(texte):
         return texte
     for crie, dit in _CAPITALES:
         texte = texte.replace(crie, dit)
-    return _ISC_DEPASSE.sub(lambda lu: COURANT_DEPASSE % lu.groupdict(), texte)
+    return _ISC_DEPASSE.sub(lambda lu: (COURANT_DEPASSE_ONDULEUR if lu.group('onduleur') else COURANT_DEPASSE)
+                            % lu.groupdict(), texte)

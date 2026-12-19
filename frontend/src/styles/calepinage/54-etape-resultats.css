@@ -120,10 +120,12 @@
 /* ACAL2077 (R87 D9) — Guidé, 1440 × 900 : l'écran mesurait ~1127 px pour 661 visibles et l'axe des mois était coupé. La colonne
    du milieu part de 300 px et grandit jusqu'à 448 px avec la place libre (elle ne dépasse plus la zone visible) ; ses deux cartes ne la
    dépassent jamais (le graphe garde son axe, la liste des postes défile dans sa carte) ; les rangées de postes se resserrent.
-   Le reste (ce que le résultat suppose, le détail des pertes) vient dessous, au défilement. Expert garde sa mise en page. */
+   Le reste (ce que le résultat suppose, le détail des pertes) vient dessous, au défilement. Expert garde sa mise en page.
+   ACAL1832 (rejeu 17, 1440 × 900) — la colonne tombait à 300 px (aucune place libre : `.cal-res` ne grandit qu'à son contenu) et
+   « Du soleil au réseau » était coupée à « Autres pertes » : le milieu a la hauteur de la maquette, 448 px, fixe ; l'écran défile. */
 .cal-coque[data-expert='0'] .cal-coque-plein > .cal-coque-ecran-hote > .cal-res { flex: 1 0 auto; }
 @container (min-width: 861px) {  /* deux colonnes seulement : étroit, les cartes s'empilent et l'écran défile */
-  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 1 1 300px; min-height: 300px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 448px; min-height: 448px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
   .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }

@@ -54,7 +54,9 @@ const BANDEAU_RETENIR = 'Retenir rend cette variante conception courante : c’e
 /* R6-N2 — « Retenir » sur une variante JAMAIS simulée reste permis (le vendeur décide), mais l'écran le DIT, avant le geste et
    après : la production affichée n'est alors qu'une estimation de l'atelier, la simulation est à refaire. Mots déjà ceux de
    l'atelier : « Non simulée » (badge), « estimation », « Simulation à refaire » (T4-X2-002), étape « Les résultats ». */
-const AVANT_RETENIR_SANS_SIMULATION = 'Non simulée : une fois retenue, sa production peut n’être qu’une estimation de l’atelier. Simulation à refaire à l’étape Les résultats.'
+const SUITE_AVANT_RETENIR = ' : une fois retenue, sa production peut n’être qu’une estimation de l’atelier. Simulation à refaire à l’étape Les résultats.'
+const AVANT_RETENIR_SANS_SIMULATION = `Non simulée${SUITE_AVANT_RETENIR}`
+const AVANT_RETENIR_PERIMEE = `Simulation périmée${SUITE_AVANT_RETENIR}` // lot 50 (rejeu 19) — simulée, mais calcul à refaire
 /* Dite d'après les lignes RELUES : la phrase n'affirme « la simulation de la conception précédente ne s'applique plus » que si
    le serveur la sert périmée (ligne `courante` : `simulation_perimee`) ; une variante dupliquée de la conception courante
    garde la simulation en vigueur, et sans retenue antérieure il n'y a pas de « précédente » — rien n'est alors affirmé. */
@@ -117,6 +119,10 @@ function ombragePublie(ligne) {
 /* ACAL978 — la conception COURANTE est une colonne servie (`courante: true`,
    `id: null`) : sa clé d'affichage ne vient donc jamais de `id`. */
 const cle = (ligne) => (ligne.courante ? 'courante' : String(ligne.id))
+// lot 50 (rejeu 19) — une variante PÉRIMÉE est servie `simulee: false` ET `simulation_perimee: true` (selectors::
+// _ligne_variante) : elle a été simulée, le calcul est à refaire — jamais « non simulée » à côté de « simulation périmée ».
+const perimee = (ligne) => ligne.simulation_perimee === true
+const sansProduction = (ligne) => (perimee(ligne) ? 'à relancer' : 'non simulée')
 
 const LIGNES_TABLEAU = [
   { id: 'role', libelle: 'Rôle', rendu: (l) => l.role || '—' },
@@ -160,7 +166,7 @@ function EtiquetteVariante({ ligne }) {
     <div className="space-y-1">
       <div className="font-medium">{ligne.nom}</div>
       {ligne.est_retenue ? <Badge>Retenue</Badge> : null}
-      {!ligne.simulee ? <Badge variant="outline">Non simulée</Badge> : null}
+      {!ligne.simulee && !perimee(ligne) ? <Badge variant="outline">Non simulée</Badge> : null}
       {/* ACAL113 — la fraîcheur et la SOURCE des mesures, servies (contrat
           variantes_comparer.json) : jamais déduites à l'écran. */}
       {ligne.simulation_perimee === true ? (
@@ -267,17 +273,17 @@ function CoteACote({ lignes }) {
                   libelle="Ombrage (poste de perte)"
                   valeur={ligne.simulee
                     ? ou(ombragePublie(ligne), (p) => `${nombre(p.pct, 1)} % — ${p.source}`)
-                    : 'non simulée'}
+                    : sansProduction(ligne)}
                 />
                 <Ligne
                   libelle="Production P50 (kWh)"
-                  valeur={ligne.simulee ? nombre(ligne.production?.p50_kwh) : 'non simulée'}
+                  valeur={ligne.simulee ? nombre(ligne.production?.p50_kwh) : sansProduction(ligne)}
                 />
                 <Ligne libelle="Écart modules / retenue" valeur={ecart(ligne.ecart_modules)} />
                 <Ligne libelle="Écart kWc / retenue" valeur={ecart(ligne.ecart_kwc, 2)} />
                 <Ligne
                   libelle="Écart P50 / retenue"
-                  valeur={ligne.simulee ? ecart(ligne.ecart_p50_kwh) : 'non simulée'}
+                  valeur={ligne.simulee ? ecart(ligne.ecart_p50_kwh) : sansProduction(ligne)}
                 />
               </>
             ) : <span className="text-muted-foreground">Choisissez une variante.</span>}
@@ -293,7 +299,8 @@ function CoteACote({ lignes }) {
 function HypothesesComparees({ hypotheses, lignes }) {
   if (!hypotheses || typeof hypotheses.identiques !== 'boolean') return null
   const nomDe = (id) => lignes.find((l) => String(l.id) === String(id))?.nom ?? `variante ${id}`
-  const nonSimulees = lignes.filter((l) => !l.simulee).length
+  const nonSimulees = lignes.filter((l) => !l.simulee && !perimee(l)).length
+  const aRelancer = lignes.filter((l) => !l.simulee && perimee(l)).length
   const differences = Array.isArray(hypotheses.differences) ? hypotheses.differences : []
   return (
     <div className="space-y-1 text-sm" data-testid="cal-variantes-hypotheses">
@@ -315,6 +322,11 @@ function HypothesesComparees({ hypotheses, lignes }) {
       {nonSimulees > 0 && (
         <p className="text-muted-foreground" data-testid="acal884-non-simulees">
           {`${nonSimulees} variante(s) non comparée(s) : pas encore simulée(s)`}
+        </p>
+      )}
+      {aRelancer > 0 && (
+        <p className="text-muted-foreground" data-testid="acal884-perimees">
+          {`${aRelancer} variante(s) non comparée(s) : simulation périmée, à relancer`}
         </p>
       )}
     </div>
@@ -565,7 +577,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
               </th>
               {lignes.map((ligne) => (
                 <td key={cle(ligne)} className="p-3" data-testid={`cal-p50-${cle(ligne)}`}>
-                  {ligne.simulee ? nombre(ligne.production?.p50_kwh) : 'non simulée'}
+                  {ligne.simulee ? nombre(ligne.production?.p50_kwh) : sansProduction(ligne)}
                 </td>
               ))}
             </tr>
@@ -575,7 +587,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
               </th>
               {lignes.map((ligne) => (
                 <td key={cle(ligne)} className="p-3" data-testid={`cal-pr-${cle(ligne)}`}>
-                  {ligne.simulee ? pourcentage(ligne.production?.performance_ratio) : 'non simulée'}
+                  {ligne.simulee ? pourcentage(ligne.production?.performance_ratio) : sansProduction(ligne)}
                 </td>
               ))}
             </tr>
@@ -616,7 +628,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                   {!ligne.est_retenue && !ligne.simulee ? (
                     <p className="mt-1 max-w-xs text-xs text-muted-foreground"
                       data-testid={`cal-variante-sans-simulation-${ligne.id}`}>
-                      {AVANT_RETENIR_SANS_SIMULATION}
+                      {perimee(ligne) ? AVANT_RETENIR_PERIMEE : AVANT_RETENIR_SANS_SIMULATION}
                     </p>
                   ) : null}
                   {refusRetenir?.id === ligne.id ? (

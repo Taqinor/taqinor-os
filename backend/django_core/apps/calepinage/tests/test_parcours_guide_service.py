@@ -73,6 +73,16 @@ class ManqueSansNomTechniqueTest(unittest.TestCase):
                 self.assertIn('« %s »' % libelle, ligne['message'])
                 self.assertNotIn(champ, ligne['message'])
 
+    def test_un_controle_electrique_ne_nomme_pas_un_champ_de_fiche(self):
+        # Rejeu 17 (lane d) — la phrase d'un CONTRÔLE (pastille « Électrique ») sortait telle quelle.
+        controle = {'code': 'optimiseur', 'etat': 'a_regler', 'libelle': 'Optimiseur',
+                    'cible': {'onglet': 'electrique', 'champ': ''}, 'valeur_texte': 'à régler',
+                    'cause': 'Non renseigné(s) : « FicheTechnique.opt_v_out_nominal_v », '
+                             '« FicheTechnique.opt_modules_max_par_chaine ».'}
+        ligne, = regrouper_manque([], controles_electriques=[controle])
+        self.assertNotIn('FicheTechnique', ligne['message'])
+        self.assertIn('tension de sortie nominale', ligne['message'])
+
     def test_champ_inconnu_tombe_sur_un_libelle_generique(self):
         ligne, = regrouper_manque(['Non renseigné : « FicheTechnique.champ_inconnu_pct ».'])
         self.assertNotIn('FicheTechnique', ligne['message'])

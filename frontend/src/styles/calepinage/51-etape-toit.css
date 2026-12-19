@@ -33,7 +33,9 @@
 /* Ce que la maquette ne montre pas en guidé (Effacer, Parcelle, surface, « Créer le toit » du script — repris
    par les champs Dimensions —, réglages du pan, ombres, soleil…) : masqué ici, visible en Avancé. */
 .cal-coque[data-avance='0'][data-etape='toit'] .cal-coque-groupe[data-groupe='toit'] > div:has(> #rp9-add-area) > :not(#rp9-formes-toit),
-.cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > :not(#rp9-obs-edit):not(#rp9-obs-engage):not(div:has(> #rp9-mesure-finish:not([hidden]))):not(#rp9-mesure-note),
+.cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > :not(#rp9-obs-edit):not(#rp9-obs-engage):not(div:has(> #rp9-mesure-finish:not([hidden]))):not(#rp9-mesure-note):not(div:has(> #rp9-hors-toit:not([hidden]))),
+/* ACAL2143 — l'alerte « hors du toit » se lit en guidé ; le reste de sa rangée Obstacles reste rangé. */
+.cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > div:has(> #rp9-hors-toit:not([hidden])) > :not(#rp9-hors-toit),
 .cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > #rp9-mesure-note:empty,
 .cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > [data-forme='shed'] {
   display: none !important;
@@ -307,6 +309,19 @@
 .cal-coque #rp9-areas-window dl > div { min-width: 0; overflow-wrap: anywhere; }
 .cal-coque #rp9-areas-list [data-area-row] > .ml-auto { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .cal-coque #rp9-areas-list [data-area-row] button { min-height: 44px; min-width: 44px; }
+/* ACAL1442 (rejeu 19, 1440 × 900) — fenêtre Expert : « Débord » et « Accès solaire minimal » au-dessus de leur champ (v2), champs de
+   44 px, surfaces de pose et numérotation en cibles de 44 px, un « Pan existant » replié ne laisse pas ses cases sous les blocs suivants. */
+.cal-coque div:has(> #rp9-overhang-input),
+.cal-coque div:has(> #rp9-seuil-acces) { flex-direction: column; align-items: flex-start; gap: 6px; }
+.cal-coque #rp9-overhang-input,
+.cal-coque #rp9-seuil-acces { min-height: 44px; }
+.cal-coque #rp9-areas-window details:not([open]) > :not(summary) { display: none; }
+.cal-coque #rp9-areas-window [data-pose-enregistrer],
+.cal-coque #rp9-areas-window [data-pose-annuler],
+.cal-coque #rp9-areas-window #rp11-surfaces-pose input,
+.cal-coque #rp9-areas-window #rp11-numerotation input:not([type='checkbox']) { min-height: 44px; }
+.cal-coque #rp9-areas-window #rp11-numerotation > label { display: flex; flex-direction: column; gap: 4px; }
+.cal-coque #rp9-areas-window #rp11-numerotation > label:first-child { flex-direction: row; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 
 /* ── Sur la carte : puce, bulle, barre d'outils ─────────────────────────── */
 .cal-coque .cal-sur-carte-resume {

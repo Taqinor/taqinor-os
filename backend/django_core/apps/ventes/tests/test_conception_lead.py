@@ -1464,9 +1464,10 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
     def test_suppositions_residentiel_renseigne_seule_la_production_reste_supposee(self):
         """Présence, été et kWh déclarés : plus rien de supposé sur la fiche ;
         la production à 30° plein sud reste dite, et le plan par défaut refusé (bascule 15,
-        aucun mode météo choisi) est dit non simulé."""
+        aucun mode météo choisi) est dit non simulé ; ADNV4 : le kWh déclaré, répété ×12, est dit."""
         dites = self._suppositions(self._calculer(*self._cas('res_kwh_declare_ete_different')))
-        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'froid_suppose', 'plan_par_defaut_non_simule'})
+        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'froid_suppose', 'plan_par_defaut_non_simule',
+                                      'suppose_kwh_identique_chaque_mois'})
 
     def test_cles_d_achat_retirees_de_tout_ce_que_le_resultat_expose(self):
         """Relecture ADEV134, point 5 : le retrait récursif (liste

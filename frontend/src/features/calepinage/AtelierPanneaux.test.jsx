@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -73,7 +73,10 @@ import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
 import BuilderCarte from './atelier/BuilderCarte'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
-import BoutonDevis, { MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MOTIF_FICHE_NON_LUE } from './BoutonDevis'
+import BoutonDevis, {
+  MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
+} from './BoutonDevis'
+import { publierLecturePret } from './commun/lecturePretAEnvoyer'
 import { oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 
@@ -777,5 +780,27 @@ describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () =>
     fireEvent.click(await screen.findByTestId('cal-generer-devis'))
     expect(await screen.findByText(PHRASE, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByText(MESSAGE_DEVIS_ERREUR_SERVEUR)).toBeNull()
+  })
+})
+
+/* Lot 50 (rejeu 18) — « Resynchroniser le devis » sur un devis à jour : rien ne s'ouvrait en 90 s (l'aperçu du serveur rejoue
+   toute la resynchronisation). La liste lue ne demande aucune resynchronisation : « Rien à changer » TOUT DE SUITE, sans
+   requête ; elle la demande (ACAL1709) : l'aperçu du serveur, comme avant. (Hébergé ici : BoutonDevis.test.jsx au plafond.) */
+describe('Lot 50 — « Resynchroniser le devis » sur un devis à jour', () => {
+  it('liste lue sans point de resynchronisation : la réponse tout de suite ; « Un seul chiffre » à régler : l’aperçu', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const brouillon = { ...DETAIL, id: 5050, devis: { ...DETAIL.devis, statut: 'brouillon', signe: false } }
+    render(<MemoryRouter><BoutonDevis calepinageId={brouillon.id} detail={brouillon} devisAJourId={brouillon.devis.id} /></MemoryRouter>)
+    act(() => { publierLecturePret(brouillon.id, null, [{ code: 'un_seul_chiffre', etat: 'ok', valeur_texte: 'À jour' }]) })
+    fireEvent.click(within(screen.getByTestId('cal-devis-a-jour')).getByTestId('cal-resynchroniser-devis'))
+    expect(await screen.findByText(MESSAGE_RIEN_A_CHANGER)).toBeInTheDocument()
+    expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled()
+
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({
+      data: exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_inchange') })
+    act(() => { publierLecturePret(brouillon.id, null, [{ code: 'un_seul_chiffre', etat: 'a_regler', valeur_texte: '' }]) })
+    fireEvent.click(within(screen.getByTestId('cal-devis-a-jour')).getByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
   })
 })

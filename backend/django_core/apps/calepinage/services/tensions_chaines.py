@@ -135,6 +135,10 @@ def _chaines_du_cablage(conception, imposee):
     accepte = getattr(conception, 'nombre_onduleurs', None)
     par_onduleur = (max(1, conception.entree.onduleur.n_mppt // accepte)
                     if accepte else None)
+    # Lot 50 (rejeu 19) — une ligne dont l'onduleur ou l'entrée n'existe pas (« à revoir ») n'est sur AUCUNE entrée :
+    # composée, 99 / onduleur 9 devenait l'« entrée MPPT 115 » (99 + (9 − 1) × 2) que personne n'a saisie.
+    from .bornes_affectation import _bornes
+    nombre, n_mppt = _bornes(conception)
     par_chaine = {}
     for ligne in table:
         if ligne['chaine'] is not None:
@@ -145,7 +149,10 @@ def _chaines_du_cablage(conception, imposee):
         if any(pan not in unitaires for pan in pans):
             continue  # tension d'un module inconnue : ``tensions_par_chaine`` le dit
         mppt, onduleur = modules[0]['mppt'], modules[0]['onduleur']
-        if mppt is not None and par_onduleur and onduleur:
+        if (nombre and onduleur is not None and not 1 <= onduleur <= nombre) or (
+                n_mppt and mppt is not None and not 1 <= mppt <= n_mppt):
+            mppt = None
+        elif mppt is not None and par_onduleur and onduleur:
             mppt += (onduleur - 1) * par_onduleur
         somme = [sum(unitaires[m['pan']][i] for m in modules) for i in range(5)]
         chaines.append(Chaine(

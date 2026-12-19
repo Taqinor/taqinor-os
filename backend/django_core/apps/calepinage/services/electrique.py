@@ -46,7 +46,7 @@ from typing import Optional
 
 from core.electrique.types import (
     NATURE_FONCTIONNELLE, NATURE_MATERIELLE, STATUT_ALERTE, STATUT_BLOQUANT,
-    TEMP_CHAUD_DEFAUT_C, VerdictElectrique, froid_de_dimensionnement,
+    TEMP_CHAUD_DEFAUT_C, VerdictElectrique, froid_de_dimensionnement, libelle_entree_mppt,
 )
 from .chaine_la_plus_faible import _chaine_la_plus_faible  # ACAL646 — extraite
 # REP-alias — appelées par leur MODULE (un alias masque l'appelant à la garde
@@ -827,12 +827,10 @@ def _valider_entree(calepinage, fusionnee, postee):
     if 'affectation_manuelle' in postee:
         # ACAL1627 — refusée à l'ÉCRITURE (la lecture l'avalait et repartait
         # de l'automatique) : même normalisation que la lecture, champ nommé.
-        from .chaines import AffectationInvalide, normaliser_affectation_imposee
+        # Lot 50 (rejeu 18) — puis onduleur n° N et entrée MPPT bornés sur le matériel désigné.
+        from .bornes_affectation import valider_affectation_ecrite
 
-        try:
-            normaliser_affectation_imposee(postee.get('affectation_manuelle'))
-        except AffectationInvalide as refus:
-            raise EntreeInvalide(str(refus), champ=refus.champ)
+        valider_affectation_ecrite(calepinage, fusionnee, postee.get('affectation_manuelle'))
     poly = postee.get(CLE_POLYSTRING)
     if poly not in (None, '') and not isinstance(poly, (list, tuple)):
         raise EntreeInvalide(
@@ -1954,7 +1952,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
             # le P50 annuel reste absent (jamais comparé au devis).
             periode_kwh = total_servi.get('periode_kwh')
     simule = _est_un_nombre(p50) or _est_un_nombre(periode_kwh)
-    if not simule:
+    if not simule and not perimee:
         messages.append("La production n'est pas encore calculée : lancez la "
                         "simulation à l'étape Résultats pour connaître ce que "
                         "l'installation produira.")
@@ -2226,16 +2224,16 @@ def bloquants_nommes(conception):
     isc_publie = getattr(onduleur, 'isc_max_mppt_a', None)
     if isc_publie is not None:
         cumul = {}
-        for chaine in conception.chaines:
+        for chaine in (c for c in conception.chaines if c.mppt is not None):  # Lot 50 : hors entrée, rien à cumuler
             cumul.setdefault(chaine.mppt, []).append(chaine)
         for mppt, chaines in sorted(cumul.items()):
             total = sum(c.isc_a for c in chaines)
             if total > float(isc_publie) + 1e-9:
                 messages.append(
-                    "Isc : entrée MPPT %d — %s cumulés par les chaînes %s "
+                    "Isc : %s — %s cumulés par les chaînes %s "
                     "(pan(s) « %s ») au-dessus du courant de court-circuit "
                     "admissible %s publié par la fiche de %s."
-                    % (mppt, fr_a(total),
+                    % (libelle_entree_mppt(mppt, onduleur), fr_a(total),
                        ', '.join(c.repere for c in chaines),
                        ', '.join(sorted({c.pan for c in chaines})),
                        fr_a(float(isc_publie)),
@@ -3203,8 +3201,9 @@ def _polystring_du_calepinage(conception, *, saisie=None, reglages=None):
     alertes = list(rendu['alertes'])
     for groupe in rendu['groupes']:
         verdict = groupe['ecart']['verdict']
-        message = ("Polystring, entrée MPPT %d (%s) : %s"
-                   % (groupe['mppt'], ', '.join(groupe['pans']),
+        message = ("Polystring, %s (%s) : %s"
+                   % (libelle_entree_mppt(groupe['mppt'], getattr(conception.entree, 'onduleur', None)),
+                      ', '.join(groupe['pans']),
                       verdict['detail']))
         if verdict['statut'] == STATUT_BLOQUANT:
             bloquants.append(message)

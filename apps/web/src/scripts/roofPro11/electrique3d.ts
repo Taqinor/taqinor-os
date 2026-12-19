@@ -41,6 +41,7 @@
    ========================================================================== */
 
 import * as THREE from 'three';
+import { projeterEtiquette3d, type BoiteEcran } from './etiquettesEcran'; // Lot 50 (b)
 import { createValueHistory, type ValueHistory } from './layoutHistory';
 import { type LngLat } from '../../lib/roof';
 import { proposerPointsCheminement, type Pt } from './cheminementAuto'; // ACAL472
@@ -1414,4 +1415,24 @@ export function creerCoucheElectrique(ctx: ContexteCoucheElectrique): CoucheElec
       return { ...doc, electrical: couche };
     },
   };
+}
+
+/** Lot 50 (b) — les boîtes écran (px du conteneur) des pastilles « Chaîne n » et « Onduleur » posées : le registre que lisent
+ *  les cotes d'arête pour ne pas les couvrir (`declarerEtiquettesPosees`). */
+export function pastillesEcran(groupes: Array<THREE.Object3D | null>, m: ArrayLike<number> | null, canvas: HTMLCanvasElement | null): BoiteEcran[] {
+  if (!m || !canvas) return [];
+  const sortie: BoiteEcran[] = [];
+  const p = new THREE.Vector3();
+  for (const g of groupes) {
+    if (!g || !g.visible) continue;
+    g.updateWorldMatrix(true, false);
+    g.traverse((o) => {
+      const sp = o as THREE.Sprite;
+      if (!sp.isSprite || !sp.visible || sp.userData.role !== 'etiquette' || typeof sp.userData.pastille !== 'string') return;
+      sp.getWorldPosition(p);
+      const b = projeterEtiquette3d(String(sp.userData.texte), p, sp.scale.x, sp.scale.y, m, canvas.clientWidth, canvas.clientHeight);
+      if (b) sortie.push(b);
+    });
+  }
+  return sortie;
 }
