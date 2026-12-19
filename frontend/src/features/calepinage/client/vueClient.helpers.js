@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { formatNumber } from '../../../lib/format'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
-import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie } from '../production/chiffresServis'
+import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee } from '../production/chiffresServis'
 
 /** T4-X8-007 — l'état d'adresse posé par le relevé (« Voir en 3D ») : la vue client sait qu'on vient de lui. */
 export const DEPUIS_RELEVE = { depuis: 'releve' }
@@ -194,6 +194,9 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
     tuiles.push({
       cle: 'kwh', valeur: formatNumber(Math.round(total.p50_kwh), { locale: 'fr' }), libelle: 'kWh la première année',
       etiquette: ETIQUETTE_SIMULATION, marine: true, nature: 'simulation', anneeMoyenne: total.portee === 'annee_moyenne',
+      // ACAL1602 / ACAL1912 — un P50 compté sur les seuls panneaux raccordés se dit avec SON compte, la phrase de l'étape
+      // Résultats (`productionComptee`, clé servie `panneaux_non_raccordes`) : jamais « 15 panneaux » muet à côté d'un P50 de 14.
+      comptee: productionComptee(resultat, { locale: 'fr' })?.comptee ?? null,
     })
     return tuileCouverture(partSimulee())
   }
