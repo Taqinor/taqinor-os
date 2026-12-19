@@ -404,7 +404,7 @@ export interface Optimizer {
   clampNeeded: (n: number) => number;
   /** ACAL470 — énergie annuelle par panneau de la carte affichée et nombre qui tient ; null sans carte. */
   peindreCartePosee: (n: number) => void; // ACAL1900 — l'ERP : la carte au nombre de la pose TENUE rendue (renderCustomLayout)
-  etatCarte: () => { kwhParPanneau: number; tiennent: number; maxSens: MaxDuToit | null; estimation?: boolean } | null; // ACAL1618, ACAL1903
+  etatCarte: () => { kwhParPanneau: number; tiennent: number; maxSens: MaxDuToit | null; estimation?: boolean; sens?: string } | null; // ACAL1618, ACAL1903
 }
 
 /** ACAL975 — la phrase « gain bifacial » d'une carte : VIDE pour une pose affleurante (la face arrière n'y est
@@ -731,7 +731,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     });
     paintCard(
       {
-        title: o.title,
+        title: o.title, sens: o.grid === o.pack.portrait ? 'portrait' : o.grid === o.pack.landscape ? 'landscape' : undefined, // lot 51 (ACAL1618)
         isReco: o.isReco,
         count: placed,
         kwc,
@@ -908,7 +908,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
           : `Vos choix sont tenus, le reste a été re-résolu : ${placedCount} panneaux${couverture(target, cov)}. Les badges « Recommandé » montrent l'option optimale de chaque groupe.`;
     paintCard(
       {
-        title: `${liveOrientationLabel(w)} ${w.tiltDeg}° · ${w.layoutLabel}`,
+        title: `${liveOrientationLabel(w)} ${w.tiltDeg}° · ${w.layoutLabel}`, sens: w.layout, // lot 51 (ACAL1618)
         isReco,
         count: placedCount,
         kwc,
@@ -1494,7 +1494,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
             : `Vos choix sont tenus, le reste re-résolu : ${w.placedCount} panneaux${couverture(cible, cov)}. Les badges « Recommandé » montrent la pose/marge optimale.`;
     paintCard(
       {
-        title: `Toit en pente ~${tiltTxt} · face ${facingLabel(ctx.facingAzimuthDeg)} · ${w.layoutLabel}`,
+        title: `Toit en pente ~${tiltTxt} · face ${facingLabel(ctx.facingAzimuthDeg)} · ${w.layoutLabel}`, sens: w.layout, // lot 51 (ACAL1618)
         isReco,
         count: w.placedCount,
         kwc: w.kwc,
@@ -1788,7 +1788,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     computeMatrixPvgis,
     clampNeeded,
     majChiffrage, peindreCartePosee, repeindreCarte, // ACAL1900, ACAL1914
-    etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage, kwc); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
+    etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage, kwc); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, sens: d.sens, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
   };
 }
 

@@ -11,8 +11,11 @@ import { PARAM_MODE, useModeExpert } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape' // T4-X5-017 — cadrage sorti tel quel (partagé avec le plein écran)
 import {
-  CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, useParcours, vueParcours,
+  CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, totalARegler, useParcours,
+  vueParcours,
 } from '../parcoursGuide'
+import { useAReglerPret, useEtatLecturePret, useLecturePretInitiale } from '../../commun/lecturePretAEnvoyer'
+import { useRefusPublie } from '../../production/refusPublie'
 import { BandeauAlertes } from './BandeauxCoque'
 import BarreProjet from './BarreProjet'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
@@ -236,6 +239,14 @@ export default function CoqueAtelier({
   const [parametres, setParametres] = useSearchParams()
   const [expert, basculerExpert] = useModeExpert(parametres.get(PARAM_MODE) === 'expert')
   const parcours = useParcours(calepinageId, enregistreLe) // T4-U1-023 — relu à chaque enregistrement
+  // ACAL2143 (lot 51) — au téléphone, le rail ne montre plus ses « N à régler » (pictogrammes seuls) et l'alerte vit dans le
+  // tiroir fermé : la poignée du tiroir porte le TOTAL du rail, par son calcul (`totalARegler`, celui de BoutonDevis). Compte en
+  // relecture : aucun nombre (le rail dit « lecture… »).
+  const lecturePret = useAReglerPret(calepinageId)
+  const refusPublie = useRefusPublie(calepinageId)
+  const chargementPret = useLecturePretInitiale(calepinageId)
+  const aReglerTiroir = useEtatLecturePret(calepinageId) ? 0
+    : totalARegler({ pret: lecturePret, refus: refusPublie, manque: parcours.manque, chargement: chargementPret })
   const cleActive = resoudreOnglet(parametres.get(PARAM_ONGLET))?.cle ?? null
   const { cleEtape } = vueParcours(cleActive, parcours.etats, expert, parcours.memorisee)
   const ecran = ecranCoque(cleActive, resoudreOnglet(cleActive), parcours.etats, expert, parcours.memorisee)
@@ -455,7 +466,7 @@ export default function CoqueAtelier({
           </main>
           <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={ecran?.titre ?? null}
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
-            pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle}
+            pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle} aRegler={aReglerTiroir}
             etats={parcours.etats} replie={replie} onReplier={presentation ? null : setReplie}>
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}

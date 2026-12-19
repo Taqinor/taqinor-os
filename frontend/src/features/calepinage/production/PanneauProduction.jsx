@@ -161,14 +161,20 @@ export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', don
   )
 }
 
+/* Lot 51 (point 2) — ces deux lignes de `parcours.manque` disent « lancez/relancez le calcul » (N6 de
+   `parcours_guide.py` les réduit déjà à une) : ce bouton porte CE geste et le bandeau dit la péremption datée. Sa liste
+   « Ce qui manque encore » ne les redit pas — la règle du Guidé (`ResultatAvantSimulation.jsx`, « Calcul à refaire »). */
+const DOUBLON_DU_BOUTON = ['production_non_simulee', 'simulation_perimee']
+
 export const MOTIF_POSE_NON_ENREGISTREE = (
   'Les modifications du calepinage ne sont pas enregistrées : la simulation lit la version enregistrée. '
   + 'Cliquez sur « Enregistrer le calepinage », puis relancez la simulation.')
 
 export function BoutonCalculer({
-  calepinageId, data = null, avertissements = [], manque = [], intervalleMs = 2000, onTermine,
+  calepinageId, data = null, avertissements = [], manque: manqueServi = [], intervalleMs = 2000, onTermine,
   declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false, relectureArretee = false,
 }) {
+  const manque = manqueServi.filter((m) => !DOUBLON_DU_BOUTON.includes(m?.code))
   const peutGerer = useHasPermission('calepinage_gerer')
   const [refus, setRefus] = useState(null)
   const [rangement, setRangement] = useState(false) // la pose à l'écran est en cours d'enregistrement
@@ -656,10 +662,11 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         `geometriePresente` est faux (ERR-QAH-CALEPINAGE-EXPORT-CSV-400-
         PRODUCTION) : la porte d'export refuserait de toute façon, pour un
         geste que personne n'a demandé en ouvrant simplement l'onglet. */}
-    <TapisHoraire calepinageId={id} serie={data?.serie_horaire}
-      geometriePresente={geometriePresente}
-      perime={perime} cascade={data?.cascade}
-      motifConsommation={data?.autoconsommation?.motif_absence} />
+    {/* Lot 51 (point 2) — périmé : le bandeau daté et le bouton disent tout ; le tapis n'est pas monté (ni porte
+        d'export, ni second « Simulation périmée : relancez-la »). */}
+    {!perime && <TapisHoraire calepinageId={id} serie={data?.serie_horaire}
+      geometriePresente={geometriePresente} cascade={data?.cascade}
+      motifConsommation={data?.autoconsommation?.motif_absence} />}
     {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
     <ChargesAjoutees consommation={data?.consommation} />
     </>

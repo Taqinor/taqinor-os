@@ -411,7 +411,10 @@
     justify-content: center;
   }
   .cal-coque .cal-tiroir-poignee::after { content: ''; position: absolute; inset: -12px 0; } /* cible de 44 px */
-  .cal-coque .cal-tiroir-poignee > span {
+  /* ACAL2143 — « N à régler » dans la poignée, à droite du trait : la poignée s'élargit, garde ses 20 px de haut. */
+  .cal-coque .cal-tiroir-poignee:has(.cal-tiroir-a-regler) { width: auto; min-width: 96px; gap: 8px; }
+  .cal-coque .cal-tiroir-a-regler { font-size: 0.75rem; line-height: 16px; font-weight: 600; color: var(--cal-or-texte); white-space: nowrap; }
+  .cal-coque .cal-tiroir-poignee > span:not(.cal-tiroir-a-regler) {
     width: 44px;
     height: 5px;
     border-radius: 3px;

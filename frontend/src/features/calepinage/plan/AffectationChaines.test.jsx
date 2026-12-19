@@ -456,6 +456,26 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     expect(screen.getByTestId('cal234-enregistrer')).toBeDisabled()
   })
 
+  it('lot 51 — onduleur 2 sur un dossier à UN onduleur : dit AVANT le clic avec la phrase serveur, enregistrement bloqué', async () => {
+    // L'évaluation à chaud d'un dossier « à compléter » répond sans borner les numéros (`bloquants: []`).
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: {
+      ...VERDICT_CONFORME, verdict: 'indetermine', publiable: false, manquantes: ['Onduleur : non désigné.'] } })
+    expect(contratResultat().data.electrique.onduleurs.map((o) => o.nombre)).toEqual([1])
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1, B2])
+    saisir('chaine', '2')
+    saisir('mppt', '1')
+    saisir('onduleur', '2')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+
+    expect(await screen.findByTestId('cal234-bloquant')).toHaveTextContent(
+      "Chaîne 2 : l'onduleur 2 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.")
+    expect(screen.getByTestId('cal234-enregistrer')).toBeDisabled()
+    expect(screen.getByTestId('cal234-champ-onduleur')).toHaveValue('2')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+  })
+
   it('ACAL935 : le résumé dit « À compléter : N points », jamais « indetermine »', async () => {
     // Le compte servi (`publication.points`, lu au montage par l'appel au corps vide) fait foi.
     calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
