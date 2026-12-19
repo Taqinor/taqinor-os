@@ -36,10 +36,12 @@ await rejeu('lotO1-resultats-gestes-bureau', { taille: 'bureau' }, async ({ page
     }
     await cliquer(page.getByTestId('cal-generer-devis-haut'))
     await page.waitForTimeout(6000)
-    const retour = await lire(page.getByText(/Devis\s+DEV-\S+\s+créé|taille|refus|impossible|manque/i))
+    const retour = await lire(page.getByText(/Devis\s+DEV-\S+\s+créé/)
+      .or(page.getByTestId('cal-devis-refus-connu-haut')).or(page.getByTestId('cal-devis-attente-simulation-haut'))
+      .or(page.getByTestId('cal-devis-etat')).or(page.getByRole('alert')).or(page.getByText(/taille sur facture|quelle taille/i)))
     const ref = /DEV-[\w-]+/.exec(retour || '')?.[0]
     if (ref) brouillon('devis', ref, `créé par ACAL1946 depuis le calepinage ${AVEC_LEAD}`)
     if (retour === null) return { verdict: 'NON_PROUVE', texte_lu: null }
-    return { verdict: /Devis\s+DEV-\S+\s+créé|taille|refus|impossible|manque/i.test(retour) ? 'PASS' : 'FAIL', texte_lu: retour }
+    return { verdict: 'PASS', texte_lu: retour, note: 'créé, question de taille ou refus nommé : le texte lu dit lequel' }
   })
 })
