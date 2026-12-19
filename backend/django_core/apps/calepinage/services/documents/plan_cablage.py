@@ -649,12 +649,17 @@ def _affectation_publiee_du_calepinage(calepinage):
 
     Elle passe le pare-feu des pièces du lot 6 (``rapport
     .verifier_etancheite``) : une grandeur de coût la fait refuser, nommée.
+
+    ``publication_croisee=False`` (rejeu 15, lot 49) : le plan ne lit que
+    ``electrique.affectation`` ; les lectures croisées (devis, conception)
+    mettaient en file une relance de conception quand le lead n'en avait pas,
+    et son écriture en arrière-plan changeait la réponse du GET suivant.
     """
     from ..electrique import TemperaturesInvalides, resultat_calepinage
     from ..rapport import verifier_etancheite
 
     try:
-        servi = resultat_calepinage(calepinage)
+        servi = resultat_calepinage(calepinage, publication_croisee=False)
     except TemperaturesInvalides as refus:
         raise PlanCablageRefuse(
             str(refus), champ=getattr(refus, 'champ', '') or 'temperatures'
