@@ -118,11 +118,40 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     ouvrir({
       servi: { ...detail, devis: 77, prochaine_action: acompte },
       auth: { role: 'technicien', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer'] },
-      argent: Promise.reject({ response: { status: 403 } }),
+      argent: { then: (_ok, ko) => ko({ response: { status: 403 } }) }, // refus servi, lu seulement si l'écran appelle
     })
     const bloc = await screen.findByRole('region', { name: 'Prochaine action' })
     expect(within(bloc).queryByRole('button')).toBeNull()
     expect(within(bloc).getByText(/À faire depuis la vente/)).toBeInTheDocument()
+  })
+
+  it('rejeu 4 R3 — carte du planning : chargement, jamais la date de la carte ni « À renseigner »', async () => {
+    let rendre
+    ouvrir({ servi: detail })
+    api.getInstallation = vi.fn(() => new Promise((r) => { rendre = r }))
+    cleanup()
+    render(
+      <Provider store={configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s, stock: (s = { produits: [{ id: 1, nom: 'Panneau' }] }) => s } })}><MemoryRouter><ConfirmProvider>
+        <InstallationDetail installation={{ ...LIGNE, date_pose_prevue: '2026-12-26' }} onClose={() => {}} onSaved={() => {}}
+          fiche={(contexte) => <FicheChantier {...contexte} />} />
+      </ConfirmProvider></MemoryRouter></Provider>,
+    )
+    const dialogue = screen.getByRole('dialog')
+    expect(within(dialogue).getByText('Chargement de la fiche…')).toBeInTheDocument()
+    expect(dialogue.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
+    await vi.waitFor(() => expect(rendre).toBeTypeOf('function'))
+    rendre({ data: { ...LIGNE, ...detail } })
+    await vi.waitFor(() => expect(within(dialogue).queryByText('Chargement de la fiche…')).toBeNull())
+    expect(dialogue.querySelector('.ch-frise__sous strong')?.textContent).toBe('mercredi 23 décembre')
+  })
+
+  it('rejeu 4 R7 — sans le droit des ventes : aucun appel à argent ; chantier en lecture seule : aucun appel à approvisionnement', async () => {
+    ouvrir({ servi: { ...detail, peut_modifier: false }, auth: { role: 'technicien', role_nom: 'Technicien', permissions: ['installation_voir'] } })
+    api.getApprovisionnement = vi.fn(() => Promise.resolve({ data: {} }))
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(within(dialogue).queryByText('Chargement de la fiche…')).toBeNull())
+    expect(api.getChantierArgent).not.toHaveBeenCalled()
+    expect(api.getApprovisionnement).not.toHaveBeenCalled()
   })
 
   it('fiche minimale (sans equipe_pose) : la date de pose vient du champ existant date_pose_prevue', async () => {

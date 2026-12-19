@@ -69,28 +69,31 @@ const ONGLET_DE_LA_PASTILLE = {
   materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
-export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [] }) {
+export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [], chargement = false }) {
   const navigate = useNavigate()
   const peutLireVentes = usePeutLireVentes()
   const coque = useCoqueChantiers()
   const id = installation.id
   const [argent, setArgent] = useState({ etat: 'chargement', data: null })
   const [fil, setFil] = useState(null)
+  const [filCharge, setFilCharge] = useState(false)
   const [apercu, setApercu] = useState(false)
 
   const chargerFil = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantierFil(id, 1))
     .then((r) => setFil(r?.data ?? null))
-    .catch(() => setFil(null)), [id])
+    .catch(() => setFil(null))
+    .finally(() => setFilCharge(true)), [id])
 
   useEffect(() => {
     let vivant = true
-    Promise.resolve().then(() => installationsApi.getChantierArgent(id))
+    // Rejeu 4 R7 — sans le droit de lire les ventes, le serveur répond 403 : on n'appelle pas.
+    if (peutLireVentes) Promise.resolve().then(() => installationsApi.getChantierArgent(id))
       .then((r) => { if (vivant) setArgent({ etat: 'pret', data: r?.data ?? null }) })
       .catch((e) => { if (vivant) setArgent({ etat: e?.response?.status === 403 ? 'refus' : 'pret', data: null }) })
     chargerFil()
     return () => { vivant = false }
-  }, [id, chargerFil])
+  }, [id, chargerFil, peutLireVentes])
 
   // « Voir les N entrées plus anciennes » : page suivante du fil (clé `suite`),
   // ajoutée sous les entrées déjà là (une entrée déjà reçue n'est pas doublée).
@@ -125,7 +128,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   // Sans `equipe_pose` (fiche minimale), la date vient du champ existant
   // `date_pose_prevue` (« Pose prévue le » du détail).
   const pose = installation.equipe_pose
-  const jourPose = dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue)
+  const jourPose = chargement ? null : (dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue))
   const equipe = pose?.equipe_nom || null
   const complement = jourPose || equipe ? (
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
@@ -151,6 +154,10 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
       <div className="ch-coque ch-fiche__corps">
         {coque?.config ? <RailChantiers config={coque.config} badgeMateriel={coque.badgeMateriel} /> : null}
         <div className="ch-coque__ecran ch-fiche__principal">
+          {chargement || !filCharge ? (
+            <div className="ch-fiche__squelette" role="status" aria-busy="true"
+              style={{ padding: 16, color: 'var(--ch-texte-3)' }}>Chargement de la fiche…</div>
+          ) : (<>
           <div className="ch-fiche__haut">
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
@@ -162,10 +169,11 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
-              {argent.etat === 'pret' && <ArgentChantier argent={argent.data} />}
+              {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} />}
               <ClientChantier installation={installation} />
             </div>
           </div>
+          </>)}
         </div>
       </div>
     </div>
