@@ -99,6 +99,34 @@ test('au téléphone, étape Raccordement : pastille, note d’état, légende e
   assert.ok(libre >= 60, `il ne reste que ${libre} px de carte visible`)
 })
 
+// R45-2 (rejeu 10, 390 × 664, bandeau « Site non localisé » de cinq lignes) — la note d'état coupée (461 px dans 308) et posée
+// sur « Raccorder automatiquement ». Zone = 664 − bandeau du projet 184 − bandeau d'alertes − rail 64 − tiroir réduit 96.
+test('R45-2 — à 390 × 664, étape Électrique, la note passe à la ligne et chaque pièce garde sa bande malgré le bandeau d’alertes', () => {
+  const regles = reglesTelephoneElectrique()
+  const statut = regle(regles, '.cal-coque-statut')
+  const texte = regle(regles, '#rp9-status p')
+  assert.equal(texte['white-space'], 'normal')
+  assert.equal(texte['-webkit-line-clamp'], '2')
+  assert.ok(2 * px(texte['line-height']) <= px(statut.height), 'deux lignes ne tiennent pas dans la bande de la note')
+  const alerte = regle(regles, '.cal-coque-alertes-contenu > * > p:first-child')
+  const lignes = Number(alerte['-webkit-line-clamp'])
+  assert.ok(lignes > 0 && lignes <= 2, 'le bandeau d’alertes n’est pas borné à l’étape Électrique')
+  const zone = 664 - 184 - (lignes * px(alerte['line-height']) + 16) - 64 - 96
+  const legende = regle(regles, '.cel-legende')
+  const barre = regle(regles, '.cel-barre')
+  const outils = regle(regles, '.cel-barre-outils')
+  const bandes = [
+    ['pastille', px(regle(regles, '.cel-pastille').top), px(regle(regles, '.cel-pastille').height)],
+    ['note d’état', px(statut.top), px(statut.height)],
+    ['légende', px(legende.top), px(legende['max-height'])],
+    ['barre', zone - px(barre.bottom) - px(outils.height), px(outils.height)],
+  ].sort((a, b) => a[1] - b[1])
+  for (let i = 1; i < bandes.length; i += 1) {
+    const [avant, haut, h] = bandes[i - 1]
+    assert.ok(haut + h <= bandes[i][1], `${avant} (fin ${haut + h}) recouvre ${bandes[i][0]} (début ${bandes[i][1]})`)
+  }
+})
+
 test('au téléphone, la barre d’actions tient sur une rangée qui défile et le montre', () => {
   const outils = regle(reglesTelephoneElectrique(), '.cel-barre-outils')
   assert.equal(outils['flex-wrap'], 'nowrap')

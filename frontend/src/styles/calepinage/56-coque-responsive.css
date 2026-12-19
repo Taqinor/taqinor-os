@@ -1028,15 +1028,25 @@
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case:last-child > .cal-indicateur { flex: 1 0 100%; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case:last-child > .cel-pastille-filet { display: none; }
   .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
-    top: 96px; bottom: auto; left: 12px; right: auto; height: 32px; max-width: calc(100% - 80px); flex-wrap: nowrap; overflow: hidden;
+    top: 96px; bottom: auto; left: 12px; right: auto; height: 44px; max-width: calc(100% - 80px); flex-wrap: nowrap; overflow: hidden;
+    border-radius: 16px;
   }
+  /* R45-2 (rejeu 10, 390 × 664) — « Imagerie satellite indisponible — fond neutre : trac… » : 461 px de texte coupés dans 308.
+     La note passe sur DEUX lignes (bande de 44 px), entière dans l'infobulle (StatutCarte) ; la légende descend d'autant. */
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status,
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status p {
-    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    min-width: 0; white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere;
+    font-size: 0.8125rem; line-height: 16px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   }
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-jeu-reglages { display: none; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende {
-    top: 136px; bottom: auto; left: 12px; max-width: calc(100% - 80px); max-height: 48px; padding: 6px 12px;
+    top: 148px; bottom: auto; left: 12px; max-width: calc(100% - 80px); max-height: 40px; padding: 4px 12px;
+  }
+  /* R45-2 — le bandeau d'alertes (« Site non localisé… », ~150 px sur cinq lignes) laissait ~170 px à la carte : pastille, note,
+     légende et barre se posaient les unes sur les autres. À cette étape il tient en deux lignes de 20 px ; « En savoir plus »
+     le déplie en entier. */
+  .cal-coque[data-etape='electrique'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 20px;
   }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { left: 12px; right: 12px; bottom: 12px; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-message { max-height: 5rem; }
