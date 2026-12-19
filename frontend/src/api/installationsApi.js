@@ -34,6 +34,8 @@ const installationsApi = {
   getChantierArgent: (id) => api.get(`/installations/chantiers/${id}/argent/`, { suppressErrorToast: true }),
   getChantierFil: (id, page = 1) =>
     api.get(`/installations/chantiers/${id}/fil/`, { params: { page }, suppressErrorToast: true }),
+  // « Ce que voit le client » (contrat chantier_suivi_client) : lecture seule, refus dit dans l'aperçu.
+  getSuiviClient: (id) => api.get(`/installations/chantiers/${id}/suivi-client/`, { suppressErrorToast: true }),
   miseEnService: (id, data) =>
     api.post(`/installations/chantiers/${id}/mise-en-service/`, data),
   annuler: (id, motif) => api.post(`/installations/chantiers/${id}/annuler/`, { motif }),

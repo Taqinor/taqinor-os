@@ -13,19 +13,8 @@
   background: var(--ch-fond);
   color: var(--ch-texte-1);
 }
-/* La croix « Fermer » du dialogue prend la place du « … » de la maquette. */
-.chantiers-v2.ch-fiche-dialogue > button[aria-label='Fermer'] {
-  top: 22px;
-  right: 26px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--ch-cible);
-  height: var(--ch-cible);
-  border-radius: var(--ch-rayon-bouton);
-  background: var(--ch-fond);
-  color: var(--ch-texte-1);
-}
+/* Pas de croix dans la fiche v2 (showClose) : le retour du bandeau, Échap et
+   « Fermer » (barre de « Tout le détail ») ferment, garde comprise. */
 .chantiers-v2 .ch-fiche { display: flex; flex-direction: column; gap: 16px; }
 /* Corps : le rail de la coque (76 px) puis la colonne principale (maquette :
    rail à 16 px du bord, contenu à 108 px). */
@@ -74,4 +63,40 @@
   .chantiers-v2 .ch-fiche__bas { flex-direction: column; align-items: stretch; }
   .chantiers-v2 .ch-fiche__haut > .ch-prochaine,
   .chantiers-v2 .ch-fiche__colonne { flex-basis: auto; }
+}
+
+/* « Ce que voit le client » — aperçu en lecture seule (dialogue au-dessus de
+   la fiche ; jetons --ch- posés par la classe chantiers-v2 du contenu). */
+.chantiers-v2.ch-apercu {
+  max-width: 480px;
+  border-color: var(--ch-filet);
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-apercu__entete { font: 600 18px/1.25 var(--ch-police-titre); }
+.chantiers-v2 .ch-apercu__aide { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-apercu__corps { display: flex; flex-direction: column; gap: 10px; }
+.chantiers-v2 .ch-apercu__corps > section { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.chantiers-v2 .ch-apercu__bonjour { font: 600 20px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-apercu__texte { font-size: 14px; line-height: 1.45; }
+.chantiers-v2 .ch-apercu__titre { font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-apercu__etapes { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-apercu__etapes > li {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 6px 0; border-bottom: 1px solid var(--ch-filet); font-size: 14px;
+}
+.chantiers-v2 .ch-apercu__etapes > li[data-etat='en_cours'] { font-weight: 600; }
+.chantiers-v2 .ch-apercu__etapes > li[data-etat='a_venir'] { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-apercu__etat { font-size: 13px; color: var(--ch-texte-2); text-align: right; }
+.chantiers-v2 .ch-apercu__documents a { text-decoration: underline; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-apercu__pied { display: flex; justify-content: flex-end; }
+.chantiers-v2 .ch-apercu__fermer {
+  min-height: var(--ch-cible); padding: 0 16px; border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond); color: var(--ch-texte-1); font-size: 14px; font-weight: 600;
+}
+.chantiers-v2 .ch-apercu__fermer:focus-visible,
+.chantiers-v2 .ch-apercu__documents a:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-apercu__fermer:hover { background: var(--ch-surface-2); }
 }

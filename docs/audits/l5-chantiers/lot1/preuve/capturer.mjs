@@ -85,6 +85,7 @@ function routeur(profil, vides) {
     if (/^\/installations\/chantiers\/101\/argent\/?$/.test(p)) {
       return P.argent ? [200, contrat('chantier_argent', P.argent)] : [403, { detail: 'Vous n’avez pas accès aux montants de ce chantier.' }];
     }
+    if (/^\/installations\/chantiers\/101\/suivi-client\/?$/.test(p)) return [200, contrat('chantier_suivi_client')];
     if (/^\/installations\/chantiers\/101\/fil\/?$/.test(p)) return [200, contrat('chantier_fil', P.fil)];
     if (/^\/installations\/chantiers\/101\/historique\/?$/.test(p)) { vides.add(`GET ${p}`); return [200, []]; }
     if (/^\/installations\/chantiers\/101\/(approvisionnement|checklist|historique|etapes|cout|besoin-materiel|reserves|plan-pose)\/?$/.test(p)) {

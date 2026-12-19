@@ -11,6 +11,7 @@ import FilChantier from './FilChantier'
 import PretAPoser from './PretAPoser'
 import ArgentChantier from './ArgentChantier'
 import ClientChantier from './ClientChantier'
+import ApercuClient from './ApercuClient'
 
 /* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
    InstallationDetail, au-dessus de « Tout le détail » (les 7 onglets) : rien
@@ -44,12 +45,13 @@ const ONGLET_DE_LA_PASTILLE = {
   materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'apercu', detail: 'apercu',
 }
 
-export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet }) {
+export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [] }) {
   const navigate = useNavigate()
   const coque = useCoqueChantiers()
   const id = installation.id
   const [argent, setArgent] = useState({ etat: 'chargement', data: null })
   const [fil, setFil] = useState(null)
+  const [apercu, setApercu] = useState(false)
 
   const chargerFil = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantierFil(id, 1))
@@ -80,7 +82,9 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   return (
     <div className="ch-fiche" onClickCapture={retour}>
       <BandeauChantier entete={entete} reference={installation.reference ?? null}
-        retard={installation.retard ?? null} annule={Boolean(installation.annule)} />
+        retard={installation.retard ?? null} annule={Boolean(installation.annule)}
+        onApercuClient={() => setApercu(true)} gestes={gestesRares} />
+      {apercu && <ApercuClient id={id} onFermer={() => setApercu(false)} />}
       {alertes}
       {/* Même rail que la coque (vues + « Plus »), lu dans son contexte. */}
       <div className="ch-coque ch-fiche__corps">
