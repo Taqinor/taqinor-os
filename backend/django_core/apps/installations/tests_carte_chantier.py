@@ -50,7 +50,7 @@ class CarteChantierTests(TestCase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
         self.produit = Produit.objects.create(
             company=self.company, nom='Panneau', sku=f'P-1300-{next(_seq)}',
-            quantite_stock=5)
+            prix_vente=1500, quantite_stock=5)  # prix_vente : NOT NULL en base
 
     def _chantier(self, requis=3, statut=Installation.Statut.PLANIFIE,
                   company=None, bom=True):
