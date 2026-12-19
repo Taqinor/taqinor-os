@@ -168,6 +168,11 @@
   .cdoc-ecran .cdoc-groupe { gap: 3px; }
   .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
   .cdoc-ecran .cdoc-pied { margin-top: 0; padding-top: 8px; }
+  /* Rejeu 19 — « Tout voir » (24 px de haut, une rangée par détail long) et les plis des groupes sans point (36 px) restaient les
+     dernières hauteurs à rogner : le lien se resserre sur sa ligne, le pli sur sa ligne de titre. Aucun texte n'est coupé de plus : le détail garde ses deux lignes, « Tout voir » le déplie. */
+  .cdoc-ecran .cdoc-ligne-plus { min-height: 0; line-height: 1.2; }
+  .cdoc-ecran .cdoc-ligne-texte { gap: 0; }
+  .cdoc-ecran .cdoc-groupe-replie > summary { min-height: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

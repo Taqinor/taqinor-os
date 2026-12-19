@@ -477,6 +477,10 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.ok(aRegler, 'règle des lignes à régler')
   assert.equal(declarations(aRegler.corps)['min-height'], '0')
   assert.equal(decl('.cdoc-ecran .cdoc-pied')['padding-top'], '8px')
+  // Rejeu 19 : « Tout voir » et les plis des groupes sans point se resserrent, sans rien couper de plus
+  assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus')['min-height'], '0')
+  assert.equal(decl('.cdoc-ecran .cdoc-ligne-texte').gap, '0')
+  assert.equal(decl('.cdoc-ecran .cdoc-groupe-replie > summary')['min-height'], '30px')
   // aucune hauteur fixe ni défilement ajouté : le cadre reste le contenu
   for (const r of dense) {
     const d = declarations(r.corps)
