@@ -23,7 +23,7 @@ vi.mock('./exportImage', () => ({
 
 import calepinageApi from '../../api/calepinageApi'
 import SchemaUnifilairePanel, {
-  LARGEUR_CARACTERE, MotifsSchema, PlancheSchema, SchemaEnBlocs, X_ETIQUETTE_RESEAU, largeurEtiquetteReseau,
+  LARGEUR_CARACTERE, MotifsSchema, PAS_LIGNE_ETIQUETTE, PlancheSchema, SchemaEnBlocs, placeEtiquetteReseau, X_ETIQUETTE_RESEAU, largeurEtiquetteReseau,
 } from './SchemaUnifilairePanel'
 import {
   motifDuRefusDxf, corpsEdition, couperTexte, designationAffichee, ECHELLE_LISIBLE_MIN, echelleAjustee, echelleDeDepart, estHorsReseau, lignesCartouche, lignesLegende, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
@@ -1118,11 +1118,38 @@ describe('ACAL1301 — la phrase du côté réseau tient dans le dessin, entièr
     const lignes = [...texte.querySelectorAll('tspan')].map((n) => n.textContent.trim())
     expect(lignes.length).toBeGreaterThan(1)
     expect(lignes.join(' ')).toBe(phrase) // la phrase ENTIÈRE, rien de coupé
-    const y = plan.bandes.find((b) => b.cle === 'ac').y + 22
-    const dispo = largeurEtiquetteReseau(plan, y)
-    expect(plan.onduleur.x - X_ETIQUETTE_RESEAU).toBeGreaterThan(dispo) // la carte Onduleur borne bien la largeur
+    const { x, y } = placeEtiquetteReseau(plan, plan.bandes.find((b) => b.cle === 'ac').y + 22)
+    const dispo = largeurEtiquetteReseau(plan, y, x)
+    const coffret = plan.blocsAc.find((c) => c.cle === 'coffret_ac')
+    expect(coffret.x - x).toBeGreaterThan(dispo) // la carte du coffret borne bien la largeur
     for (const l of lignes) expect(l.length * LARGEUR_CARACTERE).toBeLessThanOrEqual(dispo)
-    expect(X_ETIQUETTE_RESEAU + dispo).toBeLessThanOrEqual(plan.onduleur.x)
+    expect(x + dispo).toBeLessThanOrEqual(coffret.x)
     expect(container.querySelectorAll('tspan[x]').length).toBe(lignes.length)
+  })
+
+  it('ACAL1301 la phrase du côté réseau tient dans la boîte Réseau du distributeur ou sous elle, sans la recouvrir', () => {
+    const schema = structuredClone(exempleContrat('calepinage', 'calepinage_sld'))
+    const resultat = structuredClone(exempleContrat('calepinage', 'calepinage_resultat'))
+    schema.blocs = schema.blocs.filter((b) => !['disjoncteur_ac', 'parafoudre_ac', 'ddr', 'compteur_production', 'tgbt', 'reseau'].includes(b.clef))
+    resultat.simule = false
+    resultat.hors_reseau = null
+    resultat.troncons = null
+    const plan = planSchemaEnBlocs(schema, resultat)
+    const phrase = 'Le côté réseau n’est pas encore dimensionné : choisissez la norme électrique dans les réglages du calepinage de votre société.'
+    render(<SchemaEnBlocs plan={plan} coteReseau={{ texte: phrase, onOuvrir: null }} />)
+    const boite = plan.blocsAc.find((b) => b.aCalculer && /distributeur/.test((b.titre ?? []).join(' ')))
+    expect(boite).toBeDefined()
+    const lignes = [...screen.getByTestId('csch-a-calculer').querySelectorAll('tspan')]
+    const y0 = Number(screen.getByTestId('csch-a-calculer').getAttribute('y'))
+    const bas = y0 + (lignes.length - 1) * PAS_LIGNE_ETIQUETTE + 4
+    const haut = y0 - 12
+    const gauche = Number(lignes[0].getAttribute('x'))
+    const droite = gauche + Math.max(...lignes.map((n) => n.textContent.trim().length)) * LARGEUR_CARACTERE
+    const recouvre = gauche < boite.x + boite.l && droite > boite.x && haut < boite.y + boite.h && bas > boite.y
+    const dedans = gauche >= boite.x && droite <= boite.x + boite.l && haut >= boite.y && bas <= boite.y + boite.h
+    const dessous = haut >= boite.y + boite.h
+    expect(dedans || dessous || !recouvre).toBe(true)
+    expect(recouvre ? dedans || dessous : true).toBe(true)
+    expect(lignes.map((n) => n.textContent.trim()).join(' ')).toBe(phrase)
   })
 })
