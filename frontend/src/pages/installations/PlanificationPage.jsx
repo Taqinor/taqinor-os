@@ -22,13 +22,13 @@ import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import {
   CalendarRange, Navigation, Users, AlertTriangle, Scale, Truck,
-  Wrench, Gauge, GripVertical,
+  Wrench, Gauge, GripVertical, ChevronDown,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
   CardHeader, CardTitle, CardDescription, Badge, Spinner, EmptyState, Select, SelectTrigger, SelectValue,
-  SelectContent, SelectItem, Tabs, TabsList, TabsTrigger, TabsContent,
+  SelectContent, SelectItem,
   Input, Button, toast,
   // APX28 — confirmation avant d'écrire un créneau (fenêtre de RDV client).
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
@@ -47,7 +47,8 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
-import { waHref } from '../../lib/contactLinks'
+import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
+import { DansEnteteModule } from '../../features/installations/coque/EnteteModule'
 
 function todayISO() {
   return todayLocalIso()
@@ -938,7 +939,10 @@ const abrege = (iso) => `${jourFr(iso).slice(0, 3)}.`
 const quantieme = (iso) => { const n = Number(iso.slice(8, 10)); return n === 1 ? '1er' : String(n) }
 const moisFr = (iso) => MOIS_FR[Number(iso.slice(5, 7)) - 1]
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-const decaler = (iso, n) => { const d = utc(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const decaler = (iso, n) => {
+  const d = utc(iso); d.setUTCDate(d.getUTCDate() + n)
+  return `${d.getUTCFullYear()}-${deuxChiffres(d.getUTCMonth() + 1)}-${deuxChiffres(d.getUTCDate())}`
+}
 const dateLongue = (iso) => `${jourFr(iso)} ${quantieme(iso)} ${moisFr(iso)}`
 const kwc = (p) => (p == null ? null : `${String(p).replace('.', ',')} kWc`)
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`
@@ -976,7 +980,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   useEffect(() => {
     if (!peutLister) return
     crmApi.getAssignableUsers({ permission: 'intervention_gerer' }).then(({ data }) => {
-      const liste = (Array.isArray(data) ? data : (data?.results ?? [])).filter((u) => u.first_name)
+      const liste = (Array.isArray(data) ? data : []).filter((u) => u.first_name)
       setComptes(liste)
       const nom = propose?.toLowerCase()
       const trouves = liste.filter((u) => nom && u.first_name.trim().toLowerCase() === nom)
@@ -993,11 +997,12 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
       await installationsApi.planifierPose(cible.installation_id,
         { date_pose_prevue: date, ...(tech ? { technicien: Number(tech) } : {}) })
       toast.success(`Pose planifiée le ${dateLongue(date)}.`)
-      // Numéro du contact du chantier, lu sur la fiche ; absent = WhatsApp sans destinataire.
-      const tel = await installationsApi.getInstallation(cible.installation_id)
-        .then((r) => r?.data?.contact_site_telephone ?? null).catch(() => null)
+      // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
       const message = messagePose(date)
-      setApercu({ reference: cible.reference, message, url: null, tel: Boolean(waHref(tel, message)), wa_url: waHref(tel, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}` })
+      const lien = await installationsApi.getLienWhatsappChantier(cible.installation_id, message)
+        .then((r) => r?.data?.wa_url ?? null).catch(() => null)
+      if (!lien) { onFait(); return }
+      setApercu({ reference: cible.reference, message, url: null, tel: Boolean(lien && !lien.includes('wa.me/?')), wa_url: lien ?? '' })
     } catch (err) {
       const d = err?.response?.data
       setRefus({ champ: CHAMPS_REFUS[d?.field], texte: typeof d?.detail === 'string' ? d.detail : 'la planification n’a pas abouti, réessayez.' })
@@ -1231,36 +1236,67 @@ const TABS = [
   { value: 'outils', label: 'Outils chantier', icon: Wrench },
 ]
 
+/* fin-ecrans (Planning-N1) — les vues d'avant restent joignables, mais par UN accès
+   discret de l'en-tête (« Autres vues ») et non par une bande d'onglets au-dessus de la
+   grille : la semaine tient dans l'écran. Le menu se referme au choix. */
+function AutresVues({ vue, choisir }) {
+  const [ouvert, setOuvert] = useState(false)
+  const courante = TABS.find((t) => t.value === vue)
+  return (
+    <details className="pl-autres" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)}>
+      <summary className="pl-autres__bouton">
+        {vue === 'planning' ? 'Autres vues' : `Vue : ${courante?.label}`}
+        <ChevronDown className="size-4" aria-hidden="true" />
+      </summary>
+      <ul className="pl-autres__menu" aria-label="Vues de la planification">
+        {TABS.map((tab) => {
+          const Icon = tab.icon
+          return (
+            <li key={tab.value}>
+              <button type="button" className="pl-autres__choix" aria-current={tab.value === vue ? 'true' : undefined}
+                onClick={() => { choisir(tab.value); setOuvert(false) }}>
+                <Icon className="size-4" aria-hidden="true" />
+                {tab.label}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
 export default function PlanificationPage() {
   // ADRG151 — calendrier, tournée et plan de charge : lecture du module (LectureDuModule), sinon 403.
   const peutLire = useDroitMetier('installation_voir')
+  const plein = useCadrePlein()
   // ACHT1331 — « Planning » de la semaine d'abord ; les vues d'aujourd'hui restent
-  // joignables par le même sélecteur d'onglets.
+  // joignables par « Autres vues » (fin-ecrans, Planning-N1).
+  const [vue, setVue] = useState('planning')
+  const acces = <AutresVues vue={vue} choisir={setVue} />
   return (
-    <div className="page lp-page pl-page">
-      <Tabs defaultValue="planning">
-        <header className="pl-entete">
-          <h1 className="pl-entete__titre">Planning</h1>
-          <span className="pl-entete__date">{majuscule(dateLongue(todayISO()))}</span>
-          <TabsList className="pl-vues" aria-label="Vues de la planification">
-            {TABS.map((tab) => {
-              const Icon = tab.icon
-              return (
-                <TabsTrigger key={tab.value} value={tab.value} className="pl-vues__onglet">
-                  <Icon className="size-4" aria-hidden="true" />
-                  {tab.label}
-                </TabsTrigger>
-              )
-            })}
-          </TabsList>
-        </header>
-        <TabsContent value="planning">{peutLire && <PlanningSemaine />}</TabsContent>
-        <TabsContent value="calendrier">{peutLire && <CalendrierTab />}</TabsContent>
-        <TabsContent value="ma-tournee">{peutLire && <MaTourneeTab />}</TabsContent>
-        <TabsContent value="charge">{peutLire && <ChargeTab />}</TabsContent>
-        <TabsContent value="camionnettes"><CamionnettesTab /></TabsContent>
-        <TabsContent value="outils"><OutilsChantierTab /></TabsContent>
-      </Tabs>
+    <div className="page lp-page">
+      {/* La racine reste « page lp-page », sans attribut de vue (scoping APX3) ; la mise en
+          page du Planning (ACHT1331) vit sur l'enveloppe intérieure. */}
+      <div className="pl-page">
+        {plein ? (
+          /* L5 coque-cadre — en plein cadre, l'en-tête du module dit le titre et la date ;
+             l'accès aux autres vues s'y range, rien ne repousse la grille. */
+          <><h1 className="sr-only">Planning</h1><DansEnteteModule>{acces}</DansEnteteModule></>
+        ) : (
+          <header className="pl-entete">
+            <h1 className="pl-entete__titre">Planning</h1>
+            <span className="pl-entete__date">{majuscule(dateLongue(todayISO()))}</span>
+            {acces}
+          </header>
+        )}
+        {vue === 'planning' && peutLire && <PlanningSemaine />}
+        {vue === 'calendrier' && peutLire && <CalendrierTab />}
+        {vue === 'ma-tournee' && peutLire && <MaTourneeTab />}
+        {vue === 'charge' && peutLire && <ChargeTab />}
+        {vue === 'camionnettes' && <CamionnettesTab />}
+        {vue === 'outils' && <OutilsChantierTab />}
+      </div>
     </div>
   )
 }

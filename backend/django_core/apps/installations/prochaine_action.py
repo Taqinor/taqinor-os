@@ -64,7 +64,9 @@ def preparations_chantiers(installations, user):
     out = {}
     for installation in installations:
         etat = etats.get(installation.devis_id) if installation.devis_id else None
-        acompte = acompte_paye_pour_devis(installation.devis_id, installation.company)
+        # ``company_id`` (pas ``company``) : lire la FK chargeait la société
+        # une fois PAR chantier (N+1 de ``chantiers/synthese/``).
+        acompte = acompte_paye_pour_devis(installation.devis_id, installation.company_id)
         # besoins=[] : le matériel est déjà lu en lot ; la lecture ne sert ici
         # qu'au dossier 82-21 (verdict et détail).
         lecture = compute_chantier_readiness(installation, besoins=[])

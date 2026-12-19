@@ -173,7 +173,9 @@ class LecturesGreffeesParRoleTests(TestCase):
 
     def test_garde_chaque_lecture_greffee_a_lecture_du_module(self):
         """Toute ``@action`` des mixins de lecture est dans la liste unique ;
-        un mixin ne porte plus son propre ``get_permissions`` (code mort)."""
+        un mixin ne porte plus son propre ``get_permissions`` (code mort) ; la
+        garde explicite de chaque ``@action`` (cliquet YRBAC4) est la MÊME
+        ``LectureDuModule`` — aucun second octroi qui divergerait."""
         from types import SimpleNamespace
 
         from authentication.permissions import LectureDuModule
@@ -187,7 +189,8 @@ class LecturesGreffeesParRoleTests(TestCase):
             self.assertNotIn('get_permissions', vars(mixin))
             for nom, f in vars(mixin).items():
                 if hasattr(f, 'mapping'):
-                    self.assertNotIn('permission_classes', f.kwargs, nom)
+                    self.assertEqual(f.kwargs.get('permission_classes'),
+                                     [LectureDuModule], nom)
         for action in sorted(greffees):
             vue = InstallationViewSet()
             vue.action = action

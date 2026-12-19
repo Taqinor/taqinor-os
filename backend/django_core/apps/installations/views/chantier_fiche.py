@@ -17,6 +17,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from authentication.permissions import LectureDuModule
+
 from core.champs_stricts import date_ou_400
 
 import datetime
@@ -26,13 +28,18 @@ from ..prochaine_action import voit_montants_vente
 from . import _openapi as oa
 
 #: Lectures de la fiche : l'octroi de lecture du module, rien de plus. LUES
-#: par ``InstallationViewSet.get_permissions`` (liste unique ``LectureDuModule``).
+#: par ``InstallationViewSet.get_permissions`` (liste unique ``LectureDuModule``) ;
+#: chaque ``@action`` déclare AUSSI ``permission_classes=[LectureDuModule]``
+#: (garde explicite exigée par le cliquet YRBAC4, ``core.action_permission_scan``,
+#: qui ne lit pas le ``get_permissions`` du viewset hôte d'un mixin) — même garde,
+#: le test ``tests_argent_chantier`` vérifie que les deux concordent.
 ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'suivi_client')
 
 
 class ChantierFicheMixin:
     @oa.extend_schema(responses=oa.OBJ)
-    @action(detail=True, methods=['get'], url_path='argent')
+    @action(detail=True, methods=['get'], url_path='argent',
+            permission_classes=[LectureDuModule])
     def argent(self, request, pk=None):
         """Vendu / encaissé / reste / prochaine échéance (``ventes_voir`` et
         ``prix_vente_voir``, sinon 403 en clair) ; ``cout`` au seul Directeur
@@ -42,8 +49,12 @@ class ChantierFicheMixin:
             raise PermissionDenied(argent_chantier.MESSAGE_REFUS)
         return Response(argent_chantier.argent_du_chantier(installation, request.user))
 
-    @oa.extend_schema(parameters=[oa.qi('page')], responses={200: oa.OBJ, 400: oa.OBJ})
-    @action(detail=True, methods=['get'], url_path='fil')
+    # api-fuzz-pr : le contrat publie la borne RÉELLE (``page >= 1``) ; un
+    # ``page=0`` reste un 400 documenté, plus une requête « conforme » rejetée.
+    @oa.extend_schema(parameters=[oa.q('page', {'type': 'integer', 'minimum': 1})],
+                      responses={200: oa.OBJ, 400: oa.OBJ})
+    @action(detail=True, methods=['get'], url_path='fil',
+            permission_classes=[LectureDuModule])
     def fil(self, request, pk=None):
         installation = self.get_object()
         page = request.query_params.get('page') or '1'
@@ -53,7 +64,8 @@ class ChantierFicheMixin:
         return Response(fil_chantier.fil_du_chantier(installation, request.user, page=int(page)))
 
     @oa.extend_schema(responses=oa.OBJ)
-    @action(detail=False, methods=['get'], url_path='materiel')
+    @action(detail=False, methods=['get'], url_path='materiel',
+            permission_classes=[LectureDuModule])
     def materiel(self, request):
         """ACHT1320 — Matériel de tous les chantiers (contrat
         ``contract_samples/chantiers_materiel.json``). Société + portée du
@@ -63,6 +75,7 @@ class ChantierFicheMixin:
 
     @oa.extend_schema(parameters=[oa.qdv('debut')], responses={200: oa.OBJ, 400: oa.OBJ})
     @action(detail=False, methods=['get'], url_path='planning-semaine',
+            permission_classes=[LectureDuModule],
             pagination_class=None)
     def planning_semaine(self, request):
         """ACHT1330 — équipes x jours, conflits, « À placer », charge. Lecture
@@ -75,7 +88,8 @@ class ChantierFicheMixin:
             request.user.company, self.get_queryset(), request.user, debut))
 
     @oa.extend_schema(responses=oa.OBJ)
-    @action(detail=True, methods=['get'], url_path='suivi-client')
+    @action(detail=True, methods=['get'], url_path='suivi-client',
+            permission_classes=[LectureDuModule])
     def suivi_client(self, request, pk=None):
         """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
         IDENTIQUE à la clé ``suivi_client`` du lien public ; autre société ou

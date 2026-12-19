@@ -386,6 +386,8 @@ sortie({str(f): list(BonCommandeFournisseur.objects.filter(fournisseur_id=f).val
     expect(ids.moins_cher, 'cheapest_prix_fournisseur : F2 (1 350), jamais F1 archivé').toEqual([ids.f2, '1350.00'])
     // À l'écran : chantier, onglet « Matériel & BC » — le fournisseur proposé de la ligne en manque est F2.
     await page.goto(`/chantiers?id=${ids.inst}`)
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await page.getByRole('tab', { name: /Matériel/ }).click({ timeout: 60_000 })
     const ligne = page.locator('tr', { hasText: ids.nom }).first()
     await expect(ligne, 'ligne du besoin matériel').toBeVisible({ timeout: 60_000 })
@@ -417,6 +419,8 @@ sortie({str(f): list(BonCommandeFournisseur.objects.filter(fournisseur_id=f).val
     // si le dialogue revient malgré tout, l'oracle 4 le compte (aucun champ n'a été saisi).
     await page.waitForLoadState('networkidle', T)
     await page.reload()
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await page.getByRole('tab', { name: /Matériel/ }).click({ timeout: 60_000 })
     const blocBcf = page.locator('tr', { hasText: corps.bons_commande[0].reference })
     await expect(blocBcf.first(), 'BCF du chantier listé chez F2').toContainText(ids.f2nom, { timeout: 60_000 })

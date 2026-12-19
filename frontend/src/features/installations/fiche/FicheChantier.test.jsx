@@ -104,6 +104,13 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(zone.contains(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))).toBe(true)
   })
 
+  it('fiche minimale (sans equipe_pose) : la date de pose vient du champ existant date_pose_prevue', async () => {
+    ouvrir({ servi: { ...detail, equipe_pose: undefined, date_pose_prevue: '2026-12-23' } })
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(dialogue.querySelector('.ch-frise__sous strong')?.textContent).toBe('mercredi 23 décembre'))
+    expect(dialogue.querySelector('.ch-frise__sous').textContent).toMatch(/pose le mercredi 23 décembre$/)
+  })
+
   it('« … » du bandeau : « Annuler ce chantier… » ouvre la même confirmation ; « Ce que voit le client » ouvre l’aperçu', async () => {
     api.getSuiviClient = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_suivi_client')))
     ouvrir()
@@ -213,6 +220,42 @@ describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
       expect(within(dialogue).getByRole('tab', { name: onglet })).toHaveAttribute('aria-selected', 'true')
       expect(within(dialogue).getAllByRole('tab')).toHaveLength(7)
     }
+  })
+
+  it('N1 — la pastille défile jusqu’à l’onglet demandé et y pose le focus ; « Plan de pose » mène au plan', async () => {
+    const defile = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defile
+    try {
+      ouvrir()
+      const dialogue = screen.getByRole('dialog')
+      await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+      act(() => vus.fil.onPastille('photos'))
+      await vi.waitFor(() => expect(document.activeElement).toBe(within(dialogue).getByRole('tab', { name: /^Photos$/ })))
+      expect(defile).toHaveBeenCalled()
+      act(() => vus.fil.onPastille('plan'))
+      const plan = dialogue.querySelector('#ch-detail-plan-pose')
+      await vi.waitFor(() => expect(document.activeElement).toBe(plan))
+      expect(within(dialogue).getByRole('tab', { name: /Aperçu/ })).toHaveAttribute('aria-selected', 'true')
+      expect(defile.mock.contexts.at(-1)).toBe(plan)
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+})
+
+describe('T1-2 — un seul bouton or : le pied de « Tout le détail »', () => {
+  it('« Mettre à jour » n’est or qu’avec des modifications ; « Annuler le chantier » est un contour discret', async () => {
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    const maj = within(dialogue).getByRole('button', { name: 'Mettre à jour' })
+    const annuler = within(dialogue).getByRole('button', { name: 'Annuler le chantier' })
+    expect(maj).not.toHaveAttribute('data-modifie')
+    expect(annuler).toHaveClass('ch-fiche__annuler')
+    expect(annuler.className).not.toMatch(/bg-destructive/)
+    await userEvent.type(within(dialogue).getByLabelText('Ville'), ' Anfa')
+    expect(within(dialogue).getByRole('button', { name: 'Mettre à jour' })).toHaveAttribute('data-modifie', 'oui')
   })
 })
 

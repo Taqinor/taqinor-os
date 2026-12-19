@@ -42,6 +42,33 @@
 /* « Tout le détail » : replié par défaut sous la fiche (titre + bouton), le
    contenu d'aujourd'hui (onglets, formulaire, barre de commandes) se déplie. */
 .chantiers-v2 .ch-fiche__detail { display: flex; flex-direction: column; gap: 16px; }
+/* T1-2 — l'intérieur du détail passe sur les jetons --ch-* sans réécrire les
+   7 onglets : le thème Tailwind lit ces variables (tokens.css, @theme inline),
+   on les redéfinit ici seulement. `--primary` devient le navy : le seul bouton
+   or de l'écran reste celui de la prochaine action (et « Mettre à jour »
+   quand il y a des modifications non enregistrées, ci-dessous). */
+.chantiers-v2 .ch-fiche__detail {
+  --background: var(--ch-fond);
+  --foreground: var(--ch-texte-1);
+  --card: var(--ch-surface);
+  --card-foreground: var(--ch-texte-1);
+  --muted: var(--ch-surface-2);
+  --muted-foreground: var(--ch-texte-2);
+  --secondary: var(--ch-surface-2);
+  --secondary-foreground: var(--ch-texte-1);
+  --accent: var(--ch-surface-2);
+  --accent-foreground: var(--ch-texte-1);
+  --border: var(--ch-filet);
+  --input: var(--ch-filet-fort);
+  --primary: var(--ch-navy);
+  --primary-foreground: var(--ch-navy-texte);
+  --radius: var(--ch-rayon-puce);
+  --font-display: var(--ch-police-titre);
+}
+.chantiers-v2 .ch-fiche__detail .ch-fiche__enregistrer[data-modifie='oui'] {
+  background: var(--ch-or); color: var(--ch-action-texte); box-shadow: var(--ch-action-ombre);
+}
+.chantiers-v2 .ch-fiche__detail .ch-fiche__annuler { color: var(--ch-refus); border-color: var(--ch-filet-fort); }
 .chantiers-v2 .ch-fiche__detail-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .chantiers-v2 .ch-fiche__detail-titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
 .chantiers-v2 .ch-fiche__detail-bascule {
@@ -58,6 +85,9 @@
    texte ≥ 12 px (lettre d'avatar de la chaîne de responsabilité). */
 .chantiers-v2 .ch-fiche__detail :is(input:not([type='checkbox']):not([type='radio']), select, button, [role='combobox'], a[href]) { min-height: var(--ch-cible); }
 .chantiers-v2 .ch-fiche__detail [aria-label='Chaîne de responsabilité'] * { font-size: 12px; }
+/* N1 — ancre de la pastille « Plan de pose » : un peu d'air au-dessus après le défilement. */
+.chantiers-v2 .ch-fiche__plan-pose { scroll-margin-top: 16px; border-radius: var(--ch-rayon-tuile); }
+.chantiers-v2 .ch-fiche__plan-pose:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 /* Pastilles du fil (34 px, comme la maquette) et bouton « Noter » : la cible
    tactile de 44 px déborde de 5 px en haut et en bas, sans changer le dessin. */
 .chantiers-v2 .ch-fil__puce::after,
@@ -78,7 +108,11 @@
   .chantiers-v2 .ch-fiche__bas { flex: 1 1 auto; min-height: 0; align-items: stretch; }
   .chantiers-v2 .ch-fiche__bas > .ch-fil { overflow-y: auto; }
   .chantiers-v2 .ch-fiche__colonne { min-height: 0; overflow-y: auto; }
-  .chantiers-v2 .ch-fiche__colonne > .ch-client { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .chantiers-v2 .ch-fiche__colonne > .ch-client { display: flex; flex-direction: column; }
+  /* La carte client ne s'étire jusqu'au bas (boutons en pied, maquette) que si
+     la colonne porte ses trois blocs ; sans « L'argent » (technicien), elle
+     garde sa hauteur et la colonne se referme sous elle. */
+  .chantiers-v2 .ch-fiche__colonne:has(> .ch-argent) > .ch-client { flex: 1 0 auto; }
 }
 @media (max-width: 1023px) {
   .chantiers-v2 .ch-fiche__haut,

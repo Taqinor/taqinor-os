@@ -4,6 +4,10 @@
 .chantiers-v2.ch-reception {
   box-sizing: border-box;
   min-height: 100vh;
+  /* fin-ecrans T2-3 — le parent flex (en ligne, 820 px) l'étirait à sa hauteur :
+     le fond crème s'arrêtait à 820 sous la colonne droite. Sans étirement, la
+     page prend sa hauteur réelle, fond compris (largeur inchangée). */
+  align-self: flex-start;
   padding: 16px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
@@ -143,10 +147,24 @@
   background: var(--ch-or); color: var(--ch-action-texte); box-shadow: var(--ch-action-ombre);
   font: 700 16px/1 var(--ch-police-titre); cursor: pointer;
 }
+/* fin-ecrans T2-1 — réception signée : un état lisible à la place de la zone. */
+.chantiers-v2 .ch-reception__signee {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;
+  border-radius: var(--ch-rayon-tuile); background: var(--ch-surface-2);
+}
+.chantiers-v2 .ch-reception__signee .ch-reception__puce { border-color: var(--ch-ok); background: var(--ch-ok); color: var(--ch-surface); }
+.chantiers-v2 .ch-reception__signee strong { display: block; font: 600 16px/1.3 var(--ch-police-titre); color: var(--ch-ok); }
+.chantiers-v2 .ch-reception__signee-qui { display: block; margin-top: 2px; font-size: 14px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-reception__signee small { display: block; margin-top: 4px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-reception__lien {
   min-height: var(--ch-cible); display: flex; align-items: center; justify-content: center;
   color: var(--ch-texte-1); font-weight: 600; font-size: 13px; text-decoration: underline;
 }
+/* fin-ecrans — fenêtres ouvertes depuis la réception (émettre, lever, signer) :
+   le `.safe-top` global écrase leur marge haute (titre collé au bord) ; la
+   marge de la maquette revient, l'encoche reste respectée. */
+body:has(.chantiers-v2.ch-reception) [role='alertdialog'].safe-top,
+body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
 @media (hover: hover) {
   .chantiers-v2 .ch-reception__etapes a:hover,
   .chantiers-v2 .ch-reception__bouton:not(:disabled):hover { background: var(--ch-surface-2); }

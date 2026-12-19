@@ -2190,7 +2190,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return resp
 
     # ── ZFSM2 — lien public tokenisé du compte-rendu signé ──────────────────
-    @oa.extend_schema(responses=oa.OBJ)
+    @oa.extend_schema(responses={200: oa.OBJ, 409: oa.OBJ})
     @action(detail=True, methods=['get'], url_path='lien-rapport',
             permission_classes=[IsResponsableOrAdmin])
     def lien_rapport(self, request, pk=None):
@@ -2203,14 +2203,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         pointe désormais vers la PAGE publique
         `/intervention-rapport/<token>`."""
         interv = self.get_object()
-        from apps.ventes.services import public_url
-        token = interv.ensure_lien_rapport_token()
-        path = f'/intervention-rapport/{token}'
-        return Response({
-            'token': token,
-            'path': path,
-            'url': public_url(path, request),  # AMSG69 — base publique
-        })
+        from apps.installations.whatsapp_client import corps_lien_rapport
+        return Response(corps_lien_rapport(interv, request))
 
     # ── ZFSM4 — facturation directe d'une intervention hors contrat ─────────
     @oa.extend_schema(request=None, responses={200: oa.OBJ, 201: oa.OBJ})

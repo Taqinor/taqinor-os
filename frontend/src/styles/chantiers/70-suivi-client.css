@@ -7,6 +7,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* toute la largeur du téléphone même quand le contenu est court (page de panne) */
+  width: 100%;
   max-width: 430px;
   min-height: 100dvh;
   margin: 0 auto;
@@ -182,12 +184,12 @@
   align-items: flex-start;
   gap: 8px;
   box-sizing: border-box;
-  /* suit le contenu (plus de ~150 px de fond vide au-dessus) ; sur une page
-     courte la bande prend le reste de l'écran, sur une page longue elle
-     garde 68 px et reste collée en bas */
-  flex: 1 0 auto;
+  /* fin-ecrans T2-1 — la bande garde sa hauteur (68 px) et se pose EN BAS de
+     l'écran (margin-top: auto) : plus de bande blanche étirée sous le contenu
+     sur une page courte ; sur une page longue elle reste collée en bas */
+  flex: none;
   min-height: 68px;
-  margin: 4px -16px 0;
+  margin: auto -16px 0;
   padding: 10px 16px;
   background: var(--ch-surface);
   box-shadow: 0 -1px 0 var(--ch-filet), 0 -8px 24px color-mix(in srgb, var(--ch-navy) 6%, transparent);
@@ -209,7 +211,25 @@
   font-weight: 600;
   text-decoration: none;
 }
+/* fin-ecrans T2-2 — « Réessayer » après une panne : action principale, 56 px. */
+.chantiers-v2 .ch-suivi__reessayer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--ch-navy);
+  color: var(--ch-surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
 @media (hover: hover) {
+  .chantiers-v2 .ch-suivi__reessayer:hover { background: color-mix(in srgb, var(--ch-navy) 88%, var(--ch-surface)); }
   .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration-thickness: 2px; }
   .chantiers-v2 .ch-suivi__appel:hover { background: var(--ch-surface-2); }
 }

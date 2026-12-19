@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
-import { formatNumber, toNumber } from '../../../lib/format'
+import { formatDate, formatNumber, toNumber } from '../../../lib/format'
 import BandeauChantier from '../coque/BandeauChantier'
 import Carte from '../coque/Carte'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
@@ -39,6 +39,7 @@ export default function ReceptionChantier() {
   const [aSigner, setASigner] = useState(false)
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
+  const [aLever, setALever] = useState(null)
 
   const charger = useCallback(() => Promise.allSettled([
     installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
@@ -106,8 +107,12 @@ export default function ReceptionChantier() {
     } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
   }
   const peutSigner = (action === 'emettre' || action === 'signer') && !occupe
+  // fin-ecrans T2-1 — une fois signée, la réception le DIT (date, signataire
+  // servis par l'acte) à la place de la zone et du bouton doré.
+  const signee = !annule && acte?.statut === 'signe'
+  const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
   const explication = action === 'emettre'
-    ? "Un seul geste : l'acte de réception est d'abord émis (texte et PDF figés), puis la signature du client s'ouvre ici."
+    ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
     : action === 'signer' ? "La signature du client s'ouvre ici ; une fois signé, l'acte est figé." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   const etapes = [
@@ -177,7 +182,7 @@ export default function ReceptionChantier() {
                   <small className="ch-reception__statut">{r.statut === 'ouverte' ? `Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}` : 'Levée'}</small></span>
                 {r.statut === 'ouverte' && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
-                    onClick={() => geste('reserves', () => installationsApi.leverReserveChantier(id, r.id))}>Lever</button>
+                    onClick={() => setALever(r)}>Lever</button>
                 )}
               </li>
             ))}
@@ -244,11 +249,24 @@ export default function ReceptionChantier() {
           <h2 id="reception-signature-titre" className="ch-reception__titre">Signature de la réception</h2>
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {!annule && !acte ? <p className="ch-reception__note" role="status">{d.erreurDossier ?? "L'acte de réception n'est pas encore préparé : ouvrez l'onglet Contrats du chantier."}</p> : null}
-          {acte && !annule && !action ? <p className="ch-reception__note" role="status">{acte.titre} · {libelleStatut(acte)}</p> : null}
-          <button type="button" className="ch-reception__zone" disabled={!peutSigner} onClick={faireSigner}>
-            <strong>{dossier?.client || 'Le client'}</strong><small>le client</small><span>Signer ici</span>
-          </button>
-          <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
+          {acte && !annule && !action && !signee ? <p className="ch-reception__note" role="status">{acte.titre} · {libelleStatut(acte)}</p> : null}
+          {signee ? (
+            <div className="ch-reception__signee" role="status">
+              <span className="ch-reception__puce" aria-hidden="true">✓</span>
+              <span><strong>Réception signée</strong>
+                {signeeLe || acte.signataire_nom
+                  ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
+                  : null}
+                <small>Le procès-verbal signé est rangé dans l'onglet Contrats du chantier.</small></span>
+            </div>
+          ) : (
+            <>
+              <button type="button" className="ch-reception__zone" disabled={!peutSigner} onClick={faireSigner}>
+                <strong>{dossier?.client || 'Le client'}</strong><small>le client</small><span>Signer ici</span>
+              </button>
+              <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
+            </>
+          )}
           {explication ? <p className="ch-reception__note">{explication}</p> : null}
           {suite ? <p className="ch-reception__note" role="status">{suite}</p> : null}
           {refusDe('acte')}
@@ -259,14 +277,24 @@ export default function ReceptionChantier() {
           <a className="ch-reception__lien" href={`/chantiers?id=${id}`}>Tout le détail du chantier</a>
         </section>
       </aside>
-      <Confirmation open={aEmettre} titre={`Émettre « ${acte?.titre} » ?`}
-        description="Émettre fige le texte et le PDF. Tant que l’acte n’est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante."
-        enfants={<>
-          {acte?.avertissements?.length > 0 && <ul>{acte.avertissements.map((a) => <li key={a}>{a}</li>)}</ul>}
-          <p className="ch-reception__note">Ensuite, la signature du client s'ouvre aussitôt sur cet écran.</p>
-        </>}
-        libelleConfirmer="Émettre l’acte" destructif={false} onRester={() => setAEmettre(false)}
+      {/* fin-ecrans T2-2 — lue devant le client : une phrase simple, le même
+          appel (émettre puis signer) ; deux fenêtres, donc « 1 sur 2 ». */}
+      <Confirmation open={aEmettre} titre="Faire signer la réception · 1 sur 2"
+        description="Nous préparons le procès-verbal de réception ; juste après, le client le signe sur cet écran."
+        enfants={acte?.avertissements?.length > 0 ? <ul>{acte.avertissements.map((a) => <li key={a}>{a}</li>)}</ul> : null}
+        libelleConfirmer="Continuer" destructif={false} onRester={() => setAEmettre(false)}
         onConfirmer={emettrePuisSigner} />
+      {/* fin-ecrans T2-4 — lever une réserve se confirme (ou s'annule) ; le
+          message d'ajout ne reste pas sous une réserve levée. */}
+      <Confirmation open={!!aLever} titre="Lever cette réserve ?"
+        description={aLever ? `« ${aLever.description} » passera à « Levée » : faites-le une fois le point réglé avec le client.` : ''}
+        libelleConfirmer="Lever la réserve" destructif={false} onRester={() => setALever(null)}
+        onConfirmer={() => {
+          const r = aLever
+          setALever(null)
+          setNotee(null)
+          if (r) geste('reserves', () => installationsApi.leverReserveChantier(id, r.id))
+        }} />
       {aSigner && acte && (
         <SignatureActeDialog open acte={acte} onOpenChange={(o) => { if (!o) setASigner(false) }}
           onSigned={() => { setASigner(false); charger() }} />

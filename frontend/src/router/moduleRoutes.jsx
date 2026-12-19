@@ -33,6 +33,9 @@
    qui sort du périmètre sort PHYSIQUEMENT du dépôt (son dossier
    `features/<x>/` disparaît), donc le glob ne le voit plus — il n'y a rien à
    filtrer. */
+// L5 coque-cadre — `plein: 'bureau'` : `WithAtelier` sur bureau, `WithLayout` sur téléphone.
+import CadreBureau from './CadreBureau'
+
 const configModules = import.meta.glob(
   '../features/*/module.config.jsx', { eager: true })
 
@@ -99,7 +102,11 @@ export function buildModuleRoutes(deps) {
       return {
         path: r.path,
         loader,
-        element: (
+        element: r.plein === 'bureau' ? (
+          <CadreBureau Atelier={WithAtelier} Cadre={WithLayout}>
+            <Comp />
+          </CadreBureau>
+        ) : (
           <Enveloppe>
             <Comp />
           </Enveloppe>

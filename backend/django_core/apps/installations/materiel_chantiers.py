@@ -47,7 +47,10 @@ def _client(inst):
 
 
 def _ville(inst):
-    return inst.site_ville or (inst.client.ville if inst.client else None)
+    # ``crm.Client`` n'a PAS de ville (``AttributeError`` → 500 dès qu'un
+    # chantier sans ``site_ville`` avait un client) : la ville du chantier est
+    # celle du site, comme l'en-tête de la fiche (``entete_chantier``).
+    return (inst.site_ville or '').strip() or None
 
 
 def _unites():

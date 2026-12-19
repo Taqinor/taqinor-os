@@ -40,10 +40,11 @@ function tableGestes({ installation, ouvrirOnglet, navigate }) {
   }).filter(([, g]) => g))
 }
 
-// ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail
-// (CalepinageRetenuCard, le plan de pose, est dans l'Aperçu).
+// ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail.
+// « plan » est transmis tel quel : le détail ouvre l'Aperçu ET défile jusqu'à
+// l'encart du plan de pose (CalepinageRetenuCard), focus posé dessus.
 const ONGLET_DE_LA_PASTILLE = {
-  materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'apercu', detail: 'apercu',
+  materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
 export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [] }) {
@@ -98,8 +99,10 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
 
   // « pose le mercredi 23 décembre, Équipe Hamza » : date et équipe SERVIES
   // (equipe_pose) ; une donnée absente n'est simplement pas dite.
+  // Sans `equipe_pose` (fiche minimale), la date vient du champ existant
+  // `date_pose_prevue` (« Pose prévue le » du détail).
   const pose = installation.equipe_pose
-  const jourPose = dateLongue(pose?.date_debut)
+  const jourPose = dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue)
   const equipe = pose?.equipe_nom || null
   const complement = jourPose || equipe ? (
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>

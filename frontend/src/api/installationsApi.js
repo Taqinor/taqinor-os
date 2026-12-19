@@ -210,6 +210,10 @@ const installationsApi = {
   // d'auth) : le jeton EST l'autorisation.
   getInterventionPublique: (token) =>
     api.get(`/public/installations/intervention/${token}/`),
+  // fin-ecrans — même lecture, SANS le toast global « Erreur » : la page publique
+  // du client dit elle-même ce qui se passe (lien expiré / souci passager).
+  getInterventionPubliqueSilencieuse: (token) =>
+    api.get(`/public/installations/intervention/${token}/`, { suppressErrorToast: true }),
   getInterventionRapportPublic: (token) =>
     api.get(`/public/installations/intervention-rapport/${token}/`),
 
@@ -845,6 +849,9 @@ const installationsApi = {
   // Planifier passe par la route EXISTANTE (chantier_planifier_pose.json, garde
   // d'acompte serveur) ; l'écran dit lui-même le refus, le passe-outre reste
   // celui de l'intercepteur commun.
+  // ACRM50 — lien WhatsApp du message, bâti par le serveur derrière la garde de contact (409).
+  getLienWhatsappChantier: (id, message) =>
+    api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
 }

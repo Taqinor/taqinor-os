@@ -2,6 +2,8 @@ import { createElement, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Anchor, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
+import { useCadrePlein } from '../coque/contexteCoque'
+import { DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../ui'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
@@ -195,6 +197,51 @@ export function GesteCommander({ installationId, client, libelle = 'Commander le
   </>)
 }
 
+/* L5 coque-cadre — en plein cadre, l'en-tête du module porte titre et date ; la
+   recherche de l'écran et son « à jour » y passent (portail), une seule fois. */
+function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
+  const plein = useCadrePlein()
+  // Réponse réduite (`{date, a_charger}`) : la recherche ne filtrerait rien, elle n'est pas posée.
+  const recherche = !sansRecherche && <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+  const ajour = a && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+  if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
+  return (
+    <header className="mat-entete">
+      <h1>Matériel</h1>
+      {date && <span>{maj(jour(date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>}
+      {recherche}
+      {ajour}
+    </header>
+  )
+}
+
+/* « À charger demain matin » : seule partie servie à un lecteur sans droit
+   d'approvisionnement (technicien, commercial : `{date, a_charger}`). */
+function SectionCharger({ a_charger }) {
+  if (!a_charger) return null
+  return (
+    <section className="mat-carte mat-charger" aria-label="À charger demain matin">
+      <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
+      {a_charger.equipes.length === 0 ? <p className="mat-vide">Aucun chargement prévu.</p> : a_charger.equipes.map((e) => (
+        <div key={`${e.equipe_id}-${e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
+          <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {minus(l.designation)}</span>)}</span></div></div>
+      ))}
+      {a_charger.equipes.length > 0 && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+    </section>
+  )
+}
+
+/* CRITIQUE I6 — le serveur plafonne les chantiers évalués : on le dit, les
+   comptes ci-dessous portent alors sur les chantiers servis seulement. */
+function phraseTronque(tr) {
+  if (!tr) return null
+  const morceaux = []
+  if (tr.a_venir_total > tr.a_venir_servis) morceaux.push(`${tr.a_venir_servis} chantiers à venir sur ${tr.a_venir_total}`)
+  if (tr.en_pose_total > tr.en_pose_servis) morceaux.push(`${tr.en_pose_servis} chantiers en pose sur ${tr.en_pose_total}`)
+  if (!morceaux.length) return null
+  return `Liste limitée à ${morceaux.join(' et ')} (les poses les plus proches) : les comptes portent sur ces chantiers.`
+}
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   const peutAcheter = usePermissionAchats('achats_commander')
@@ -220,15 +267,15 @@ export default function MaterielChantiers(props) {
   return (
     <Coque badgeMateriel={d?.manques_a_commander?.chantiers ?? null}>
       <div className="mat">
-        <header className="mat-entete">
-          <h1>Matériel</h1>
-          {d?.date && <span>{maj(jour(d.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>}
-          <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          {etat.a && !etat.erreur && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {etat.a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>}
-        </header>
+        <EnteteMateriel date={d?.date} q={q} setQ={setQ} a={etat.erreur ? null : etat.a} sansRecherche={Boolean(d && !d.poses_7_jours)} />
         {etat.erreur && <p role="alert" className="mat-erreur">{etat.erreur} <button type="button" className="mat-geste" onClick={charger}>Réessayer</button></p>}
         {!d && !etat.erreur && <p role="status" className="mat-carte">Chargement du matériel des chantiers…</p>}
-        {d && (<>
+        {d && !d.poses_7_jours && (<>
+          <p role="note" className="mat-note">Vous voyez le chargement du lendemain ; le reste du matériel est réservé aux personnes qui gèrent l’approvisionnement.</p>
+          <SectionCharger a_charger={d.a_charger} />
+        </>)}
+        {d && d.poses_7_jours && (<>
+          {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
           <div className="mat-rangee">
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
@@ -268,14 +315,7 @@ export default function MaterielChantiers(props) {
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
                 </>) : <span className="mat-note">Commander est réservé aux personnes qui ont le droit d’acheter.</span>)}
               </section>
-              <section className="mat-carte mat-charger" aria-label="À charger demain matin">
-                <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(d.a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
-                {d.a_charger.equipes.length === 0 ? <p className="mat-vide">Aucun chargement prévu.</p> : d.a_charger.equipes.map((e) => (
-                  <div key={`${e.equipe_id}-${e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
-                    <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {minus(l.designation)}</span>)}</span></div></div>
-                ))}
-                {d.a_charger.equipes.length > 0 && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
-              </section>
+              <SectionCharger a_charger={d.a_charger} />
             </div>
           </div>
         </>)}
