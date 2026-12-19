@@ -350,8 +350,12 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
             'obstacles', [{'id': 'o', 'provenance': 'devine'}]))
         self.assertEqual(refus.champ, 'zones.0.obstacles.0.provenance')
         self.assertTrue(str(refus).startswith(
-            'Document refusé : toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : RELEVE, '),
+            'Document refusé : toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : '
+            'Relevé sur place, Relevé douteux, Plan, Deviné, Déclaré par le client, Écarté)'),
             str(refus))
+        # ACAL2062 (rejeu 15, restes) : jamais les codes de la base, les mots de l'écran.
+        for code in ('RELEVE', 'MESURE', 'DEVINE', 'DECLARE_CLIENT', 'ECARTE'):
+            self.assertNotIn(code, str(refus))
         self.assertNotIn(' is not ', str(refus))
         self.assertNotIn('zones.0', str(refus))
 

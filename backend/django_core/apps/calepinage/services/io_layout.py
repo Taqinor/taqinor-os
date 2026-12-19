@@ -228,6 +228,13 @@ _MOTS_DU_DOCUMENT = {
     'consumption': 'consommation', 'result': 'résultat', 'pin': 'épingle', 'mode': 'mode', 'unite': 'unité',
     'mois': 'mois', 'valeur': 'valeur', 'lat': 'latitude', 'lng': 'longitude',
 }
+#: Les provenances, EN MOTS DE L'ÉCRAN (mêmes libellés que ``apps/web/src/scripts/roofPro11/objetsSite.ts``) :
+#: un refus ne sort jamais le code de la base. Un code sans libellé connu garde son code.
+LIBELLES_PROVENANCE = {
+    'RELEVE': 'Relevé sur place', 'MESURE': 'Relevé sur place',
+    'RELEVE_DOUTEUX': 'Relevé douteux', 'MESURE_DOUTEUX': 'Relevé douteux',
+    'DECLARE_CLIENT': 'Déclaré par le client', 'PLAN': 'Plan', 'DEVINE': 'Deviné', 'ECARTE': 'Écarté',
+}
 _TYPES_DU_DOCUMENT = {
     'array': 'une liste', 'object': 'un objet', 'string': 'un texte', 'integer': 'un nombre entier',
     'number': 'un nombre', 'boolean': 'vrai ou faux', 'null': 'une valeur vide',
@@ -280,7 +287,8 @@ def phrase_erreur_schema(erreur):
     endroit = _endroit_en_mots(chemin)
     attendu, instance, genre = erreur.validator_value, erreur.instance, erreur.validator
     if genre == 'enum':
-        explication = 'valeur inconnue (valeurs admises : %s)' % ', '.join(str(v) for v in attendu)
+        admises = list(dict.fromkeys(LIBELLES_PROVENANCE.get(v, str(v)) for v in attendu))
+        explication = 'valeur inconnue (valeurs admises : %s)' % ', '.join(admises)
     elif genre == 'const':
         explication = 'valeur attendue : %s' % attendu
     elif genre == 'type':
