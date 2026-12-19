@@ -865,6 +865,15 @@ const csch = (sel) => Object.assign({}, ...regles(feuille('calepinage/53-etape-e
   .filter((r) => r.sel.split(',').map((s) => s.trim()).includes(sel)).map((r) => declarations(r.corps)))
 const texte1A = (pct) => `color-mix(in srgb, var(--cal-texte-1) ${pct}%, transparent)`
 
+/* Lot 49 — mesuré en Chromium 1440 × 900 : « Légende » et « Cartouche » rendus en Archivo SemiBold 13 px sur 20 px de haut
+   (la règle n'a ni police ni interligne : elle hérite `--font-display`, Noto en tête, interligne 1,5) ; la maquette dit
+   `font: 600 13px 'Hanken Grotesk'` (hauteur normale). Mutant : la règle sans `font-family`. */
+test('ACAL1831 : intitulés des sections du panneau Schéma en Hanken Grotesk, interligne normal (Légende, Câbles, Cartouche)', () => {
+  const h2 = csch('.cel-section h2')
+  assert.deepEqual([h2['font-family'], h2['line-height'], h2['font-size'], h2['font-weight']],
+    ['var(--cal-police-texte)', 'normal', '0.8125rem', '600'])
+})
+
 test('ACAL1831 : tête de la carte — titre à 28 / 22 px, zoom à 24 px du bord droit, 3 px sous le titre (l. 75-79)', () => {
   assert.equal(csch('.csch-tete').padding, '20px 24px 0 28px')
   assert.equal(csch('.csch-titres').gap, '3px')
