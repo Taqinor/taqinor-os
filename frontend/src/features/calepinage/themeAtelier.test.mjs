@@ -1548,3 +1548,33 @@ test('Rejeu 17 : la boussole N / S se lit (≥ 4,5:1, lettres sur fond) en thèm
     assert.ok(pire >= 4.5, `${theme} : lettres N / S sur le fond de la boussole = ${pire.toFixed(2)}:1`)
   }
 })
+
+/* ACAL2143 (rejeu 18) — l'alerte « À régler : l'obstacle … est hors du toit » (`#rp9-hors-toit`, posée par objetsSite.ts dans la
+   rangée Obstacles de `#rp9-config`) reste visible en GUIDÉ à l'étape Toit, où la maquette masque le reste de cette rangée.
+   Cascade jouée (jsdom, `matches`) : un élément est masqué si une règle `display: none` de 51-etape-toit.css le vise, lui ou un parent. */
+test('ACAL2143 — en guidé, à l’étape Toit, l’alerte « hors du toit » se lit ; la rangée Obstacles reste rangée', async () => {
+  const { JSDOM } = await import('jsdom')
+  const caches = regles(feuille('calepinage/51-etape-toit.css')).filter((r) => declarations(r.corps).display?.startsWith('none'))
+  const selecteurs = caches.flatMap((r) => {
+    const morceaux = []; let prof = 0; let debut = 0
+    for (let i = 0; i < r.sel.length; i++) {
+      if (r.sel[i] === '(') prof++; else if (r.sel[i] === ')') prof--
+      else if (r.sel[i] === ',' && prof === 0) { morceaux.push(r.sel.slice(debut, i)); debut = i + 1 }
+    }
+    return [...morceaux, r.sel.slice(debut)].map((s) => s.trim()).filter(Boolean)
+  })
+  const vue = (avance, alerte) => new JSDOM(`<div class="cal-coque" data-avance="${avance}" data-etape="toit"><div id="rp9-config">` +
+    '<div><span>Obstacles</span><button id="rp9-obstacle"></button><div id="rp9-env-panel"></div>' +
+    `<div id="rp9-hors-toit"${alerte ? '' : ' hidden'}><p role="alert">À régler</p></div><details id="rp9-objets-site"></details></div>` +
+    '<div id="rp9-obs-edit"></div></div></div>').window.document
+  const masque = (doc, id) => {
+    for (let el = doc.getElementById(id); el; el = el.parentElement) if (selecteurs.some((s) => el.matches(s))) return true
+    return false
+  }
+  const guide = vue(0, true)
+  assert.equal(masque(guide, 'rp9-hors-toit'), false, 'guidé : l’alerte doit se lire')
+  assert.equal(masque(guide, 'rp9-obstacle'), true, 'guidé : le bouton de la rangée Obstacles reste rangé (maquette)')
+  assert.equal(masque(guide, 'rp9-env-panel'), true, 'guidé : les objets du site restent rangés (maquette)')
+  assert.equal(masque(vue(0, false), 'rp9-obstacle'), true, 'guidé sans alerte : la rangée reste masquée')
+  assert.equal(masque(vue(1, true), 'rp9-hors-toit'), false, 'avancé : l’alerte se lit')
+})

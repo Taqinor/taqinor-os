@@ -21,7 +21,8 @@ import {
 } from './obstaclesUi';
 import { createClavier } from './clavier'; // Lot 15
 import * as THREE from 'three'; // obstacle 3D
-import { boiteObstacle, cotesObstaclesSelonVue, NOM_DALLE } from './obstacle3d'; // obstacle 3D ; ACAL2069 (dalles nommées)
+import { boiteObstacle, cotesObstaclesSelonVue, NOM_DALLE, selonLaVue } from './obstacle3d'; // obstacle 3D ; ACAL2069 (dalles nommées) ; ACAL2143
+import { featureFilter, type FilterSpecification } from '@maplibre/maplibre-gl-style-spec'; // ACAL2143 — le filtre réel de la couche, évalué
 import {
   newEnvironmentObject,
   environmentShadeEntries,
@@ -74,6 +75,8 @@ import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143
+import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 
 const ETAT = {
   sommet: 2 as number | null,
@@ -1132,6 +1135,26 @@ describe('obstacle 3D — la boîte s’assoit sur la pente, une seule cote par 
     cotesObstaclesSelonVue([b], 58); // vue 3D
     expect(etiquette.visible).toBe(true);
   });
+  // ACAL2143 (2046) — « deux étiquettes » : en vue inclinée, l'étiquette de la boîte s'allumait ET la cote de la carte
+  // (couche rp9-obs-label, posée au sol) restait affichée : deux « 1,3 × 1,3 m » pour un obstacle. On compte, par obstacle et par
+  // vue, les étiquettes réellement montrées : la cote de la carte si le filtre de SA couche la laisse passer, plus le sprite visible.
+  it('ACAL2143 — une seule étiquette par obstacle et par vue (Plan et 3D), comptée sur la carte ET sur la boîte', () => {
+    let filtre: unknown = null;
+    const carte = { getLayer: (id: string) => (id === 'rp9-obs-label' ? {} : undefined), setFilter: (id: string, f: unknown) => { if (id === 'rp9-obs-label') filtre = f; } };
+    const boites = new Map<string, THREE.Object3D>();
+    for (const id of ['a', 'b']) { const b = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true }); b.add(new THREE.Sprite()); boites.set(id, b); }
+    const sansSprite = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true }); // lecture seule / client
+    boites.set('c', sansSprite);
+    const compte = (id: string) => {
+      const surCarte = featureFilter((filtre ?? undefined) as FilterSpecification | undefined, 'filter').filter({ zoom: 20 }, { type: 1, properties: { id }, geometry: [] } as never) ? 1 : 0;
+      const surBoite = boites.get(id)!.children.filter((c) => (c as THREE.Sprite).isSprite && c.visible).length;
+      return surCarte + surBoite;
+    };
+    for (const pente of [0, 60, 0]) {
+      selonLaVue(null, boites.values(), pente, { map: carte, boites });
+      expect(['a', 'b', 'c'].map(compte)).toEqual([1, 1, 1]);
+    }
+  });
 });
 
 // ACAL2143 — « l'obstacle qui paraît flotter en 3D » (2046, rejeu 13), établi PAR LE CALCUL sur le chemin renderScene : pour chaque
@@ -1242,10 +1265,83 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
       for (const d of dalles) expect(d.receiveShadow).toBe(true);
     });
   }
-  it('ACAL2143 — hors de toute dalle (position hors contour), la boîte garde l’assise de son pan : rien à toucher', () => {
-    const { ctx, racine } = monter({ ring: S, az: 180, tilt: 0, obstacles: [obs('h', 12, 4)] }, null, { productionAtelier: {} });
-    const boite = ctx.obstacleMeshes.get('h') as THREE.Mesh;
-    expect(ecarts(racine, boite)).toEqual([]);
-    expect(boite.position.z - 0.4).toBeCloseTo(dessus(racine, 4, 4) + 0.05, 6); // au niveau du toit, à côté du bâtiment
+  // ACAL2143 (replay 18, décision de la mission) — un obstacle hors de TOUT pan n'a plus de boîte (elle flottait à côté du
+  // bâtiment) : l'atelier le nomme « À régler » à la place. L'ancien test attendait une boîte « à côté du bâtiment ».
+  it('ACAL2143 — hors de toute dalle (position hors contour), aucune boîte : rien ne flotte à côté du bâtiment', () => {
+    const { ctx, racine } = monter({ ring: S, az: 180, tilt: 0, obstacles: [obs('h', 12, 4), obs('d', 4, 4)] }, null, { productionAtelier: {} });
+    expect(ctx.obstacleMeshes.has('h')).toBe(false);
+    expect(ctx.obstacleMeshes.has('d')).toBe(true); // l'obstacle sur le pan garde sa boîte
+    expect(boites(racine)).toHaveLength(1);
+  });
+});
+
+// ACAL2143 (replay 18) — CAUSE : la duplication CAL73 posait la copie `widthM + 1` m À L'EST sans regarder le pan.
+describe('ACAL2143 — dupliquer un obstacle le garde sur son pan', () => {
+  const cos = Math.cos(33.5 * DEG2RAD);
+  const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
+  const carre = (c: number): LngLat[] => [pt(-c, -c), pt(c, -c), pt(c, c), pt(-c, c)];
+  const monterDup = (demiCote: number, x = 1.5) => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button><button id="rp9-obs-duplicate"></button></div>';
+    const [lng, lat] = pt(x, 0);
+    const o = { id: 'obs-1', centerLng: lng, centerLat: lat, lengthM: 1.3, widthM: 1.3, heightM: 1, type: 'cheminee' };
+    const ctx = { obstacles: [o], selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: true, vertices: carre(demiCote), activeAreaId: 'a1', areas: [] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const statuts: string[] = [];
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: (m: string) => statuts.push(m), redrawTrace: () => {} });
+    const dupliquer = () => { ctx.selectedObsId = 'obs-1'; document.getElementById('rp9-obs-duplicate')!.click(); };
+    return { ctx, statuts, dupliquer };
+  };
+  it('deux duplications près du bord est : chaque copie tient ENTIÈRE dans le pan (aucune hors du toit)', () => {
+    const { ctx, dupliquer } = monterDup(3);
+    dupliquer();
+    dupliquer();
+    expect(ctx.obstacles).toHaveLength(3);
+    for (const o of ctx.obstacles) expect(obstacleDansLePan(o, ctx.vertices)).toBe(true);
+  });
+  it('aucune place sur le pan : la copie n’est PAS posée, et c’est dit', () => {
+    const { ctx, statuts, dupliquer } = monterDup(1.5, 0); // 1,3 m au centre d'un pan de 3 m : aucune copie ne tient
+    dupliquer();
+    expect(ctx.obstacles).toHaveLength(1);
+    expect(statuts.at(-1)).toContain('Copie non posée');
+  });
+  it('sans pan fermé, la copie reste posée à l’est comme avant', () => {
+    const o = { centerLng: -7.6, centerLat: 33.5, lengthM: 1.3, widthM: 1.3 };
+    expect(positionDeCopie(o, null)?.[0]).toBeGreaterThan(-7.6);
+  });
+});
+
+// ACAL2143 — un obstacle déjà hors du contour : nommé « À régler », sélectionnable, sans effet sur l'ombre.
+describe('ACAL2143 — un obstacle hors du toit est dit et n’agit plus', () => {
+  const cos = Math.cos(33.5 * DEG2RAD);
+  const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
+  const pan: LngLat[] = [pt(-4, -4), pt(4, -4), pt(4, 4), pt(-4, 4)];
+  const hors = { id: 'obs-9', centerLng: pt(9, 0)[0], centerLat: pt(9, 0)[1], lengthM: 1.3, widthM: 1.3, heightM: 2, type: 'cheminee' as const };
+  it('la phrase « À régler : l’obstacle « … » est hors du toit » et un bouton qui SÉLECTIONNE (jamais ne supprime)', () => {
+    document.body.innerHTML = '<div id="rp9-env-panel"></div>';
+    const ctx = { obstacles: [hors], selectedObsId: null, closed: true, vertices: pan, activeAreaId: 'a1', areas: [{ id: 'a1', vertices: pan, obstacles: [] }] } as unknown as Ctx;
+    const choisis: string[] = [];
+    monterObjetsSite(ctx, { selectArea: () => {}, selectObstacle: (id) => choisis.push(id) });
+    const alerte = document.getElementById('rp9-hors-toit')!;
+    expect(alerte.hidden).toBe(false);
+    expect(alerte.textContent).toContain('À régler : l\'obstacle « Cheminée 1,3 × 1,3 m » est hors du toit');
+    alerte.querySelector<HTMLButtonElement>('[data-regler]')!.click();
+    expect(choisis).toEqual(['obs-9']);
+    expect(ctx.obstacles).toHaveLength(1); // rien n'est supprimé
+    expect(document.querySelectorAll('#rp9-objets-site [data-objet]')).toHaveLength(1); // la liste lue par l'ERP reste une ligne par obstacle
+  });
+  it('sur le pan, aucune alerte', () => {
+    document.body.innerHTML = '<div id="rp9-env-panel"></div>';
+    const dedans = { ...hors, centerLng: pt(0, 0)[0], centerLat: pt(0, 0)[1] };
+    const ctx = { obstacles: [dedans], closed: true, vertices: pan, activeAreaId: 'a1', areas: [{ id: 'a1', vertices: pan, obstacles: [] }] } as unknown as Ctx;
+    monterObjetsSite(ctx, { selectArea: () => {}, selectObstacle: () => {} });
+    expect(document.getElementById('rp9-hors-toit')!.hidden).toBe(true);
+  });
+  it('hors du toit, il n’ombre aucun panneau et ne retire rien ; ramené sur le pan, il ombre de nouveau', () => {
+    const base = { shadeObstructions: [], environment: [], centroid: pt(0, 0), centroidLat: 33.5, vertices: pan, closed: true, areas: [{ id: 'a1', vertices: pan }] };
+    expect(matriceOmbrageDesSources({ ...base, obstacles: [hors] } as never, 6).factors).toBeNull();
+    expect(obstaclesSurLeToit([hors], pansDuToit(base as never))).toEqual([]);
+    const pres = { ...hors, centerLng: pt(3, 0)[0] };
+    expect(matriceOmbrageDesSources({ ...base, obstacles: [pres] } as never, 6).factors).not.toBeNull();
+    expect(obstaclesSurLeToit([pres], pansDuToit(base as never))).toEqual([pres]);
   });
 });
