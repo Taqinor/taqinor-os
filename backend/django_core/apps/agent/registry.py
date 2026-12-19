@@ -15,7 +15,7 @@ caller.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 
 # Niveaux de risque d'une action — utilisés par l'UI/l'agent pour décider
@@ -213,6 +213,10 @@ class AgentAction:
     lot: Optional[str] = None
     objets: Dict[str, str] = field(default_factory=dict)
     lecture: bool = False
+    #: ACHT1426 — garde COMPTE facultative ``f(user) -> bool`` : faux = l'action
+    #: n'est pas proposée à ce compte (la même fonction que la garde serveur de
+    #: la route). Jamais sérialisée.
+    garde_compte: Optional[Callable[[Any], bool]] = None
 
     def __post_init__(self) -> None:
         if self.risk not in RISK_CHOICES:
@@ -304,6 +308,8 @@ def _user_may_run(user, action: AgentAction) -> bool:
         return False
     if getattr(user, 'is_superuser', False):
         return True
+    if action.garde_compte is not None and not action.garde_compte(user):
+        return False
     if action.required_permission is None:
         return True
     has_perm = getattr(user, 'has_erp_permission', None)
