@@ -134,6 +134,12 @@ if (ECRANS.Reception) {
   };
 }
 
+// fin-ecrans — Matériel en technicien : le serveur sert la réponse réduite `{date, a_charger}` (variante
+// exemple_technicien du contrat) ; l'écran s'attend sur la liste à charger, commune aux deux réponses.
+ECRANS.Materiel.attend = (pg) => pg.getByRole('heading', { name: 'À charger demain matin' }).first().waitFor({ timeout: 15000 });
+ECRANS.Materiel.routes = (p, P) => (P.role === 'technicien' && /^\/installations\/chantiers\/materiel\/?$/.test(p)
+  ? [200, contrat('chantiers_materiel', 'exemple_technicien')] : null);
+
 // ------------------------------------------------------------------ profils
 const PERMS_BASE = ['chantiers_voir', 'installation_voir', 'installations_voir'];
 const PROFIL = {

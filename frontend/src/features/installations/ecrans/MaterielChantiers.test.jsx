@@ -140,6 +140,9 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
     expect(screen.queryByText('À commander maintenant')).toBeNull()
     expect(screen.queryByText(/Poses des 7 prochains jours/)).toBeNull()
     expect(container.textContent).not.toMatch(/\b(DH|MAD)\b/)
+    expect(container.textContent).not.toMatch(/prix|marge/i)
+    expect(screen.queryByRole('button', { name: /commande|commander/i })).toBeNull()
+    expect(screen.queryByRole('searchbox')).toBeNull()
   })
 
   it('`tronque` servi : une ligne claire « liste limitée à 60 chantiers à venir sur 64 »', async () => {
