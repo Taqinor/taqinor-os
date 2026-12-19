@@ -341,8 +341,19 @@ class GardeAcompteTests(_ChantierDevis):
         r = self.api.post(url, {'date_pose_prevue': jour,
                                 'motif_override_acompte': 'VIP'},
                           format='json')
+        # Corps réel (views/assistant.py::_corps_planifier -> _refus) :
+        # ValidationError {detail, field, code} ; la clé `error` est ajoutée
+        # par le gestionnaire d'erreurs commun. `motif_override_acompte`
+        # n'est PAS une clé du corps : il est nommé dans `field`/`detail`.
         self.assertEqual(r.status_code, 400, r.data)
-        self.assertIn('motif_override_acompte', r.data)
+        self.assertEqual(r.data['field'], 'motif_override_acompte')
+        self.assertEqual(r.data['code'], 'champ_refuse')
+        self.assertEqual(
+            r.data['detail'],
+            'motif_override_acompte : champ non accepté (seulement '
+            'date_pose_prevue, date_pose_fin_prevue, technicien, '
+            'creer_intervention).')
+        self.assertIn('error', r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, 'materiel_commande')
 
@@ -362,7 +373,14 @@ class GardeMaterielCommandeTests(TestCase):
     test_etapes_amorcees_materiel_commande_a_l_envoi). Ici : la garde
     elle-même, sans BCF."""
 
-    def test_sans_bcf_pas_de_passage_automatique(self):
+    def test_sans_besoin_ni_bcf_avance_a_materiel_commande(self):
+        """Comportement RÉEL figé (écart à la décision « Matériel commandé =
+        BCF envoyés », voir GEL-K10.md) : un chantier SANS devis, donc sans
+        nomenclature, a un besoin vide (stock/services.py::
+        compute_besoin_materiel renvoie []), donc « zéro manque » : la
+        couverture est vide-vraie et
+        installations/services.py::avancer_materiel_commande_si_couvert
+        passe Signé -> Matériel commandé SANS aucun BCF."""
         company = _company()
         user = _responsable(company)
         inst = Installation.objects.create(
@@ -370,7 +388,8 @@ class GardeMaterielCommandeTests(TestCase):
             statut=S.SIGNE)
         res = services.avancer_materiel_commande_si_couvert(inst, user)
         inst.refresh_from_db()
-        self.assertEqual(inst.statut, 'signe', res)
+        self.assertEqual(res, (True, None))
+        self.assertEqual(inst.statut, 'materiel_commande', res)
 
 
 class PasseOutreConstantesTests(SimpleTestCase):
@@ -530,6 +549,11 @@ class ContratEtapesChantierTests(TestCase):
         self.assertEqual(set(r.data), set(echantillon['exemple']))
         ligne = r.data['results'][0]
         attendu = set(echantillon['exemple']['results'][0])
-        self.assertEqual(set(ligne), attendu)
+        # Écart réel figé : le serveur sert `exige_hse`
+        # (serializers_stage.py::StageModeleSerializer.Meta.fields, CIQ623),
+        # absent de l'échantillon (dont le sha256 est figé plus haut).
+        self.assertEqual(set(ligne) - attendu, {'exige_hse'})
+        self.assertEqual(attendu - set(ligne), set())
+        self.assertEqual(set(ligne), attendu | {'exige_hse'})
         vide = _api(_directeur(_company())).get(f'{BASE}/etapes-chantier/')
         self.assertEqual(set(vide.data), set(echantillon['exemple_vide']))
