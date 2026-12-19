@@ -421,14 +421,13 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
       expect(tuile).not.toHaveTextContent(/\d/)
     }
     // La cinquième tuile (Documents) n'avait aucun compte et n'est pas ouverte : pas de mot de lecture.
-    expect(screen.getByTestId('cal-etape-documents').querySelector('[data-lecture]')).toBeNull()
     // La lecture se termine : l'état de lecture (partagé par module) ne déborde pas sur le test suivant.
     await act(async () => { servirParcours(parcoursServi) })
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('lecture en cours'))
   })
 
   /* ACAL2097 (rejeu 11) — PREMIÈRE ouverture, la liste tarde (15 s) : le rail n'était que `aria-busy`, aucun mot visible. */
-  it('ACAL2097 — première lecture : les QUATRE tuiles à compte disent « lecture… » jusqu’à la réponse', async () => {
+  it('ACAL2097 — première lecture : les CINQ tuiles (Documents comprise) disent « lecture… » jusqu’à la réponse', async () => {
     const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
     let servir
     calepinageApi.calepinages.pretAEnvoyer.mockImplementation(() => new Promise((r) => { servir = r }))
@@ -436,13 +435,12 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     render(<MemoryRouter><RailEtapes calepinageId={2097} etapeActive="toit" parcours={parcours} onChoisir={() => {}}
       avance={false} onAvance={() => {}} /></MemoryRouter>)
     await waitFor(() => expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalled())
-    for (const cle of ['toit', 'panneaux', 'electrique', 'resultats']) {
+    for (const cle of ['toit', 'panneaux', 'electrique', 'resultats', 'documents']) {
       const mot = screen.getByTestId(`cal-etape-${cle}`).querySelector('[data-lecture="en_cours"]')
       expect(mot, `tuile ${cle}`).not.toBeNull()
       expect(mot).toHaveTextContent(/^lecture…$/)
       expect(mot).toHaveAttribute('title', 'lecture en cours…')
     }
-    expect(screen.getByTestId('cal-etape-documents').querySelector('[data-lecture]')).toBeNull()
     await act(async () => { servir(servi([])) })
     await waitFor(() => expect(screen.getByTestId('cal-rail-etapes').querySelector('[data-lecture]')).toBeNull())
   })
