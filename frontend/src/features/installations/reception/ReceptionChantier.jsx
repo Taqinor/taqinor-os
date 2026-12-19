@@ -1,5 +1,4 @@
-import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
-import { ReactReduxContext } from 'react-redux'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
@@ -32,18 +31,6 @@ const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
 
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
-const sansAbonnement = () => () => {}
-// Directeur (même règle que `useEstDirecteur`), lu sans exiger de store :
-// un écran monté sans Provider (bancs de test, capture) lit « pas Directeur ».
-function useEstDirecteurSansStore() {
-  const store = useContext(ReactReduxContext)?.store
-  const auth = useSyncExternalStore(store?.subscribe ?? sansAbonnement,
-    () => (store ? store.getState().auth ?? null : null))
-  if (!auth) return false
-  if (auth.role_nom) return (auth.permissions || []).includes('journal_activite_voir')
-  return auth.role === 'admin'
-}
-
 export default function ReceptionChantier() {
   const [params] = useSearchParams()
   const id = Number(params.get('id')) || null
@@ -56,7 +43,6 @@ export default function ReceptionChantier() {
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
   const [aLever, setALever] = useState(null)
-  const estDirecteur = useEstDirecteurSansStore()
 
   const charger = useCallback(() => Promise.allSettled([
     installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
@@ -133,9 +119,9 @@ export default function ReceptionChantier() {
   const libelleEtape = STATUS_LABELS[inst.statut] ?? STATUS_LABELS[canonicalStatus(inst.statut)] ?? inst.statut
   const gesteOuvert = (action === 'emettre' || action === 'signer') && !occupe
   const peutSigner = gesteOuvert && !tropTot
-  // Le Directeur n'est jamais bloqué : un geste NON doré, la requête part et le
-  // serveur tranche (son refus, ou le dialogue commun « Passer outre »).
-  const quandMeme = tropTot && estDirecteur && gesteOuvert
+  // rejeu N7 — pas de « Faire signer quand même » : le serveur n'a aucune garde
+  // « pas avant Installé » sur l'acte de réception (tâche ouverte ACHT1428), donc
+  // pas de refus à « Passer outre » ; le geste aurait ouvert la signature tel quel.
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
   const explication = tropTot ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
@@ -296,9 +282,6 @@ export default function ReceptionChantier() {
                 <strong>{dossier?.client || 'Le client'}</strong><small>le client</small><span>Signer ici</span>
               </button>
               <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
-              {quandMeme ? (
-                <button type="button" className="ch-reception__bouton" onClick={faireSigner}>Faire signer quand même</button>
-              ) : null}
             </>
           )}
           {explication ? <p className="ch-reception__note">{explication}</p> : null}

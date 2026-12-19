@@ -242,6 +242,10 @@ export default function ContratsChantier({
     ? dossier.actes.find((a) => a.id === prochaine.acte_id)
     : null
   const gestePrincipal = acteProchain ? actionPrincipale(acteProchain) : null
+  // Rejeu N1 : sans le droit des prix de vente (technicien), le serveur sert
+  // les montants à null alors qu'un devis existe — aucun chiffre affiché,
+  // pas même « à préciser ».
+  const montantsServis = sansDevis || dossier.prix_ttc != null
 
   return (
     <div className="contrats-chantier">
@@ -258,6 +262,7 @@ export default function ContratsChantier({
       )}
 
       <section className="contrats-chantier__resume" aria-label="Situation du prix">
+        {montantsServis && (
         <dl className="contrats-chantier__chiffres">
           <div>
             <dt>Prix</dt>
@@ -272,6 +277,7 @@ export default function ContratsChantier({
             <dd>{formaterDh(dossier.reste_ttc)}</dd>
           </div>
         </dl>
+        )}
         <p className="contrats-chantier__client">{dossier.client}</p>
         <div className="contrats-chantier__langue" role="group" aria-label="Langue des documents">
           <span>Documents :</span>

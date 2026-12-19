@@ -49,6 +49,15 @@ describe('KanbanView chantiers · StatusMover (VX192 clavier)', () => {
   })
 })
 
+describe('KanbanView chantiers · rejeu C1 date de pose servie', () => {
+  it('la carte dit LA date de pose servie (`date_pose`), pas `date_pose_prevue`', () => {
+    render(<KanbanView items={[{ ...inst, date_pose_prevue: '2026-12-26', date_pose: '2026-12-19' }]}
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(screen.getByText(/19\/12\/2026/)).toBeTruthy()
+    expect(screen.queryByText(/26\/12\/2026/)).toBeNull()
+  })
+})
+
 describe('KanbanView chantiers · carte ouvrable au clavier + pas de window.alert', () => {
   it('la carte est un <button> focalisable qui appelle onOpen', () => {
     const onOpen = vi.fn()

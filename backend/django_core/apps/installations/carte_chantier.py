@@ -233,6 +233,9 @@ def cartes_de_la_page(chantiers):
         carte = cartes[chantier.pk]
         livraison = livraisons.get(chantier.pk)
         carte['livraison_prevue'] = livraison.isoformat() if livraison else None
+        # Rejeu C1 — LA date de pose (règle unique ``date_de_pose``) pour la carte.
+        pose = dates.get(chantier.pk)
+        carte['date_pose'] = pose.isoformat() if pose else None
         carte['etat_carte'], carte['action'] = etat_et_action(
             chantier, carte['materiel_resume'],
             retard_du_chantier(chantier, aujourd_hui), livraison, dates.get(chantier.pk))

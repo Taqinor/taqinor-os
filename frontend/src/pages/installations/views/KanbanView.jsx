@@ -99,6 +99,9 @@ const libelleRetard = (retard) => {
 }
 
 function ChantierCard({ inst, isNew }) {
+  // rejeu C1 — la date de pose servie par la liste (date_de_pose.py) ; repli
+  // sur la date saisie pour un appelant qui ne la sert pas.
+  const datePose = inst.date_pose !== undefined ? inst.date_pose : inst.date_pose_prevue
   return (
     <div className="kb-card kc-card" style={{ '--kb-accent': STATUS_COLORS[canonicalStatus(inst.statut)] }}>
       <div className="kc-card-top">
@@ -115,8 +118,8 @@ function ChantierCard({ inst, isNew }) {
         {inst.puissance_installee_kwc && (
           <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{inst.puissance_installee_kwc} kWc</span>
         )}
-        {formatDate(inst.date_pose_prevue) !== '—' && (
-          <span className="kc-chip"><CalendarDays className="kc-chip-icon" aria-hidden="true" />{formatDate(inst.date_pose_prevue)}</span>
+        {formatDate(datePose) !== '—' && (
+          <span className="kc-chip"><CalendarDays className="kc-chip-icon" aria-hidden="true" />{formatDate(datePose)}</span>
         )}
         {/* ACHT1301 — retard SERVI (`retard`, règle unique serveur), jamais recalculé ici. */}
         {libelleRetard(inst.retard) && (

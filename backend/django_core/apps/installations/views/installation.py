@@ -104,6 +104,18 @@ _LECTURES_D_UNE_FICHE = ('retrieve', 'fil', 'suivi_client', 'argent',
 _GESTES_DU_TECHNICIEN_AFFECTE = ('cocher_checklist',)
 
 
+class _RequeteEcriture:
+    """La requête vue comme un PATCH : évalue les permissions d'écriture
+    pendant une lecture (``peut_modifier``)."""
+    method = 'PATCH'
+
+    def __init__(self, request):
+        self._requete = request
+
+    def __getattr__(self, nom):
+        return getattr(self._requete, nom)
+
+
 def _lecteur_sans_code_installations(user):
     """APFS105 — rôle fin non administrateur sans aucun code ``installations``
     (jumeau de ``ventes/views/ligne_devis.py::_lecteur_sans_code_ventes``)."""
@@ -366,6 +378,22 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         elif self.action == 'destroy':
             return [IsAdminRole()]
         return [IsAdminRole()]
+
+    def peut_modifier_le_chantier(self, chantier):
+        """Rejeu N2 — ``peut_modifier`` du détail : les permissions du PATCH
+        (rôle + grille « Gérer ») ET la portée d'écriture (``scoper_chantiers``,
+        sans l'ouverture en lecture au technicien affecté) — l'écran ne
+        propose jamais une écriture que le serveur refusera."""
+        from ..selectors import scoper_chantiers
+        user = self.request.user
+        requete = _RequeteEcriture(self.request)
+        if not all(p.has_permission(requete, self) for p in (
+                IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')())):
+            return False
+        if _lecteur_sans_code_installations(user):
+            return False
+        return scoper_chantiers(Installation.objects.filter(
+            pk=chantier.pk, company_id=chantier.company_id), user).exists()
 
     def destroy(self, request, *args, **kwargs):
         """AUD304 — garde de statut sur la suppression d'un chantier.

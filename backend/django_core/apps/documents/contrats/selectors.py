@@ -20,7 +20,12 @@ def _iso_dt(valeur):
 
 #: Droits de l'utilisateur sur les gestes d'écriture (calculés par la vue
 #: avec les MÊMES permissions que ses routes d'écriture) ; sans vue : tout.
-DROITS_COMPLETS = {'ecrire': True, 'enregistrer_modele': True}
+DROITS_COMPLETS = {'ecrire': True, 'enregistrer_modele': True,
+                   'voir_montants': True}
+
+
+def _voit_montants(droits):
+    return bool((droits or DROITS_COMPLETS).get('voir_montants', True))
 
 
 def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
@@ -72,7 +77,10 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         'signe_le': _iso_dt(acte.signe_le),
         'signataire_nom': acte.signataire_nom or '',
         'mode_signature': acte.mode_signature or '',
-        'avertissements': K.avertissements(acte, contenu_fr, lecture),
+        # Rejeu N1 : les avertissements chiffrent la vente (« … DH restent à
+        # encaisser ») — aucun pour qui ne voit pas les prix de vente.
+        'avertissements': (K.avertissements(acte, contenu_fr, lecture)
+                           if _voit_montants(droits) else []),
         'peut_modifier': drapeaux['peut_modifier'],
         'peut_emettre': drapeaux['peut_emettre'],
         'peut_signer': drapeaux['peut_signer'],
@@ -135,6 +143,7 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
     vente = lecture.vente()
     client = K._bloc_client(chantier)
     devis = getattr(chantier, 'devis', None)
+    chiffre = vente is not None and _voit_montants(droits)
     return {
         'chantier': {
             'id': chantier.pk,
@@ -144,9 +153,11 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
             'devis_reference': getattr(devis, 'reference', '') or '',
         },
         'client': client['nom_complet'],
-        'prix_ttc': K._s(vente['prix_ttc']) if vente else None,
-        'regle_ttc': K._s(vente['paye']) if vente else None,
-        'reste_ttc': K._s(K.reste_du(vente)) if vente else None,
+        # Rejeu N1 : sans le droit des prix de vente (technicien), aucun
+        # montant — les clés restent, à null (lecteurs : « — »).
+        'prix_ttc': K._s(vente['prix_ttc']) if chiffre else None,
+        'regle_ttc': K._s(vente['paye']) if chiffre else None,
+        'reste_ttc': K._s(K.reste_du(vente)) if chiffre else None,
         'prochaine_action': _prochaine_action(chantier, actes, vente),
         'actes': [resume_acte(a, lecture, actes, droits=droits)
                   for a in actes],
