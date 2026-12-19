@@ -14,7 +14,9 @@ DEV-202608-0016 :
 Run :
     python manage.py test apps.calepinage.tests.test_elec_bloquants_onduleur -v2
 """
-from django.test import SimpleTestCase
+from decimal import Decimal as D
+
+from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.services.electrique import (
     PublicationBloquee, evaluation_electrique, garde_publication,
@@ -262,6 +264,61 @@ class ControleChaineSansDessinTest(SimpleTestCase):
         self.assertEqual(reponse['controles'], [])
         self.assertTrue(any('tension DC maximale absolue' in m
                             for m in reponse['manquantes']))
+
+
+class ControleChaineApiFroidSeulTest(TestCase):
+    """ACAL1545 — la ROUTE, sans mock : fiches du catalogue (``seed_catalogue``
+    PAN-CS-710 et OND-R-HUA-10T), 22 modules, −5 °C, AUCUNE température chaude.
+    22 × 48,3 × (1 + 0,0025 × 30) = 1 142,295 ⇒ 1 142,3 V sur 1 100 V."""
+
+    def test_froid_seul_200_bloquant_et_repli_70_annonce(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from apps.stock.models import FicheTechnique, Produit
+        from authentication.models import Company
+
+        societe = Company.objects.create(nom='ACAL1545', slug='acal1545')
+        role = Role.objects.create(company=societe, nom='Directeur',
+                                   permissions=list(DIRECTEUR_PERMISSIONS))
+        api = APIClient()
+        api.force_authenticate(get_user_model().objects.create_user(
+            username='acal1545', password='x', company=societe, role=role))
+        fiches = {
+            'module_produit': {
+                'type_fiche': 'module', 'pmax_wc': D('710'),
+                'voc_v': D('48.30'), 'isc_a': D('18.59'), 'vmp_v': D('40.40'),
+                'imp_a': D('17.59'), 'temp_coeff_voc_pct_c': D('-0.250'),
+                'temp_coeff_pmax_pct_c': D('-0.290')},
+            'onduleur_produit': {
+                'type_fiche': 'onduleur', 'ond_n_mppt': 2,
+                'ond_mppt_v_min': D('140'), 'ond_mppt_v_max': D('980'),
+                'ond_v_max_abs': D('1100'), 'ond_i_max_mppt_a': D('13.5'),
+                'ond_ac_kw': D('10'), 'ond_phases': 3},
+        }
+        corps = {'nombre_modules': 22, 'temperature_min_c': -5.0}
+        for champ, fiche in fiches.items():
+            produit = Produit.objects.create(
+                company=societe, nom=champ, sku='ACAL1545-%s' % champ,
+                prix_achat=D('1'), prix_vente=D('2'), quantite_stock=1)
+            FicheTechnique.objects.create(company=societe, produit=produit,
+                                          **fiche)
+            corps[champ] = produit.pk
+        r = api.post('/api/django/calepinage/calepinages/controle-chaine/',
+                     corps, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['verdict'], 'bloquant')
+        voc = next(c for c in r.data['controles'] if c['code'] == 'voc_froid')
+        self.assertEqual((voc['valeur'], voc['conforme'], voc['borne']), (
+            1142.3, False, "tension maximale absolue de l'onduleur (1 100 V)"))
+        for code in ('mppt_bas', 'demarrage'):
+            source = next(c['source'] for c in r.data['controles']
+                          if c['code'] == code)
+            self.assertEqual(source, 'fiches module et onduleur ; température '
+                             'chaude : 70 °C par défaut (valeur de repli du '
+                             'noyau)')
 
 
 class ControleChaineSaisiesRefuseesTest(SimpleTestCase):
