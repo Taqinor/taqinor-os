@@ -1,0 +1,88 @@
+{
+  "R": {
+    "obs": {
+      "board_txt": "Chantiers\nSamedi 19 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n3 chantiers en cours\nTous\n3\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nKanban\nCalendrier\nSigné\n1\nAcompte, puis commande\nTazi Omar\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 19 déc.\nMatériel 10 / 10\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nAlaoui Karim\nMarrakech\nCHT-202612-0003\ntout va bien :\nPose prévue le 19 déc.\nMatériel 3 / 3\nInstallé\n1\nBennani Salma\nRabat\nCHT-202612-0002\ntout va bien :\nInstallé\nMatériel posé\nRéceptionné\n0\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien",
+      "pressed": [
+        "Tous\n3",
+        "Par étape"
+      ],
+      "layout": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "url_fiche": "http://127.0.0.1:5173/chantiers?id=1",
+      "fiche_txt": "Chantiers\nSamedi 19 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n3 chantiers en cours\nTous\n3\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nKanban\nCalendrier\nSigné\n1\nAcompte, puis commande\nTazi Omar\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 19 déc.\nMatériel 10 / 10\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nAlaoui Karim\nMarrakech\nCHT-202612-0003\ntout va bien :\nPose prévue le 19 déc.\nMatériel 3 / 3\nInstallé\n1\nBennani Salma\nRabat\nCHT-202612-0002\ntout va bien :\nInstallé\nMatériel posé\nRéceptionné\n0\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0001\nOmar Tazi — Casablanca\nCHT-202612-0001 · 14 panneaux · 2 onduleurs\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nSigné\nétape 1 sur 7 · pose le samedi 19 décembre\nSigné\n— étape en cours\nVous êtes ici\nMatériel commandé\n— étape à venir\nPlanifié\n— étape à venir\nEn cours\n— étape à venir\nprévu 19 déc.\nInstallé\n— étape à venir\nprévu 19 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nDemander l'acompte\n\nOuvrir la vente\nLe fil du chantier\nMatériel\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nSam. 19\n09:02\nChecklist : « Structure posée » cochée\npar Youssef\nSam. 19\n08:59\nNote rejeu4 08:59:42\npar demo_admin\nSam. 19\n08:03\nNote rejeu3 08:03:19\npar demo_admin\nSam. 19\n06:52\nStatut : Matériel commandé → Signé\npar demo_admin\nSam. 19\n06:49\nStatut : Signé → Matériel commandé\npar demo_admin\nSam. 19\n06:41\nChecklist : « Matériel reçu » cochée\npar Youssef\nSam. 19\n06:37\nNote rejeu2 06:37:14\npar demo_admin\nSam. 19\n05:59\nStatut : Matériel commandé → Signé\npar demo_admin\nSam. 19\n05:59\nStatut : Signé → Matériel commandé\npar demo_admin\nSam. 19\n05:58\nRéserve levée : Réserve de rejeu\npar demo_admin\nSam. 19\n05:58\nRéserve ajoutée (Recette) : Réserve de rejeu\npar demo_admin\nSam. 19\n05:46\nNote de rejeu 05:46:58\npar demo_admin\nSam. 19\n05:16\nChantier créé\nChantier créé à l'acceptation du devis DEV-DEMO-0003 par demo_admin · par demo_admin\nPrêt à poser ?\n3 sur 4\nAcompte reçu\nen attente\nMatériel complet\n10 / 10\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n19 déc. · demo_admin\nL'argent\nVendu\n110 400 DH\nEncaissé\n0 DH\nReste\n110 400 DH\n\nProchaine échéance : Acompte, à facturer.\n\nCoût prévu 69 890 DH · dépensé à ce jour à renseigner (vous seul le voyez)\n\nOmar Tazi\n\n12 Boulevard Zerktouni, Casablanca\n\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nOuvrir tout le détail",
+      "prochaine_action": {
+        "txt": "PROCHAINE ACTION\n\nDemander l'acompte\n\nOuvrir la vente",
+        "cliquables": [
+          "Ouvrir la vente"
+        ]
+      },
+      "note": "Note rejeu5 10:38:43",
+      "note_post": "POST http://127.0.0.1:5173/api/django/installations/chantiers/1/noter/ 201",
+      "note_visible": 1,
+      "url_apres_reload": "http://127.0.0.1:5173/chantiers?id=1",
+      "fiche_ouverte_apres_reload": 1,
+      "note_apres_reload": 1,
+      "client_dialog": "Ce que voit le client\n\nLecture seule : la page de suivi telle que le client la lit. Aucun prix n'y figure.\n\nTAQINOR DÉMO\nVotre installation solaire\nBonjour\nVotre pose est prévue samedi 19 décembre\n\nL'équipe de Youssef s'occupe de votre pose.\nUne personne.\n\nLes étapes\nétape 1 sur 7\nDevis signé\nVous êtes ici\nMatériel commandé\nPose planifiée\nPose\nMise en service\nRéception avec vous\nDossier complet et garanties\nVos documents\n\nAucun document à consulter pour le moment.\n\nTAQINOR Démo\nvotre installateur\nWhatsApp\nAppeler\nFermer l'aperçu",
+      "client_prix": [
+        "e que le client la lit. Aucun prix n'y figure."
+      ],
+      "dialog_apres_escape": 1,
+      "pastilles_materiel": [
+        "Matériel"
+      ],
+      "materiel_txt": "Chantier — CHT-202612-0001\nOmar Tazi — Casablanca\nCHT-202612-0001 · 14 panneaux · 2 onduleurs\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nSigné\nétape 1 sur 7 · pose le samedi 19 décembre\nSigné\n— étape en cours\nVous êtes ici\nMatériel commandé\n— étape à venir\nPlanifié\n— étape à venir\nEn cours\n— étape à venir\nprévu 19 déc.\nInstallé\n— étape à venir\nprévu 19 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nDemander l'acompte\n\nOuvrir la vente\nLe fil du chantier\nMatériel\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nSam. 19\n10:38\nNote rejeu5 10:38:43\npar demo_admin\nSam. 19\n09:02\nChecklist : « Structure posée » cochée\npar Youssef\nSam. 19\n08:59\nNote rejeu4 08:59:42\npar demo_admin\nSam. 19\n08:03\nNote rejeu3 08:03:19\npar demo_admin\nSam. 19\n06:52\nStatut : Matériel commandé → Signé\npar demo_admin\nSam. 19\n06:49\nStatut : Signé → Matériel commandé\npar demo_admin\nSam. 19\n06:41\nChecklist : « Matériel reçu » cochée\npar Youssef\nSam. 19\n06:37\nNote rejeu2 06:37:14\npar demo_admin\nSam. 19\n05:59\nStatut : Matériel commandé → Signé\npar demo_admin\nSam. 19\n05:59\nStatut : Signé → Matériel commandé\npar demo_admin\nSam. 19\n05:58\nRéserve levée : Réserve de rejeu\npar demo_admin\nSam. 19\n05:58\nRéserve ajoutée (Recette) : Réserve de rejeu\npar demo_admin\nSam. 19\n05:46\nNote de rejeu 05:46:58\npar demo_admin\nSam. 19\n05:16\nChantier créé\nChantier créé à l'acceptation du devis DEV-DEMO-0003 par demo_admin · par demo_admin\nPrêt à poser ?\n3 sur 4\nAcompte reçu\nen attente\nMatériel complet\n10 / 10\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n19 déc. · demo_admin\nL'argent\nVendu\n110 400 DH\nEncaissé\n0 DH\nReste\n110 400 DH\n\nProchaine échéance : Acompte, à facturer.\n\nCoût prévu 69 890 DH · dépensé à ce jour à renseigner (vous seul le voyez)\n\nOmar Tazi\n\n12 Boulevard Zerktouni, Casablanca\n\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nReplier le détail\nAperçu\nJalons & gates\nMatériel & BC\nPhotos\nInterventions\nDocuments & historique\nContrats\nAucun manque\n0 article en commande\n0 article reçu\nMatériel complet\nBesoin matériel\n\tARTICLE\tREQUIS\tRÉSERVÉ (CE CHANTIER)\tDISPO\tEN COMMANDE\tREÇU\tMANQUE\tFOURNISSEUR\n\tAccessoires\t1\t1\t60\t—\t—\t—\tElectra Distribution\n\tBatterie 5 kWh\t1\t1\t20\t—\t—\t—\tElectra Distribution\n\tInstallation\t1\t1\t999\t—\t—\t—\tSunPro Maroc\n\tOnduleur hybride 5kW\t1\t1\t25\t—\t—\t—\tElectra Distribution\n\tOnduleur réseau 10kW\t1\t1\t12\t—\t—\t—\tElectra Distribution\n\tPanneau mono 550W\t14\t14\t85\t—\t—\t—\tSunPro Maroc\n\tSocles\t30\t30\t400\t—\t—\t—\tSunPro Maroc\n\tS",
+      "onglet_actif": [
+        "Matériel & BC"
+      ],
+      "materiel_visible": [
+        {
+          "top": 123,
+          "h": 1440,
+          "txt": "Aucun manque\n0 article en commande\n0 article reçu\nMatériel complet\nBesoin matériel\n\tARTICLE\tREQUIS\tRÉSERVÉ (CE CHANTIER)\tDISPO\tEN COMMANDE\tREÇU\tMANQUE\tFOURNISSEUR\n\tAccessoires\t1\t1\t60\t—\t—\t—\tElectra Dis"
+        }
+      ],
+      "url_detail": "http://127.0.0.1:5173/chantiers?id=1",
+      "notes_val": "Notes rejeu5 10:39:08",
+      "notes_avant": "Notes rejeu4 09:00:06",
+      "maj_req": "PATCH http://127.0.0.1:5173/api/django/installations/chantiers/1/ 200",
+      "toasts": [
+        "Enregistré."
+      ],
+      "url_apres_maj": "http://127.0.0.1:5173/chantiers?id=1",
+      "fiche_reste": 1,
+      "txt_apres_maj": "Chantiers\nSamedi 19 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n3 chantiers en cours\nTous\n3\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nKanban\nCalendrier\nSigné\n1\nAcompte, puis commande\nTazi Omar\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 19 déc.\nMatériel 10 / 10\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nAlaoui Karim\nMarrakech\nCHT-202612-0003\ntout va bien :\nPose prévue le 19 déc.\nMatériel 3 / 3\nInstallé\n1\nBennani Salma\nRabat\nCHT-202612-0002\ntout va bien :\nInstallé\nMatériel posé\nRéceptionné\n0\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0001\nOmar Tazi — ",
+      "url_reload2": "http://127.0.0.1:5173/chantiers?id=1",
+      "notes_relues": "Notes rejeu5 10:39:08"
+    },
+    "captures": [
+      "P1_01_par_etape.png",
+      "P1_02_fiche.png",
+      "P1_02b_fiche_full.png",
+      "P1_03_note_ecrite.png",
+      "P1_04_apres_reload.png",
+      "P1_05_ce_que_voit_le_client.png",
+      "P1_06_pastille_materiel.png",
+      "P1_07_tout_le_detail.png",
+      "P1_08_apres_maj.png",
+      "P1_09_notes_relues.png"
+    ],
+    "erreurs": []
+  },
+  "ecritures": [
+    "POST /api/django/installations/chantiers/1/noter/",
+    "PATCH /api/django/installations/chantiers/1/"
+  ],
+  "log": {
+    "console": [
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration"
+    ],
+    "reseau": [],
+    "pageerror": []
+  }
+}

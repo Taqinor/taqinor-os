@@ -73,11 +73,24 @@ comportement réel du code intact (commit 95625d1924, fusionné par a2162de68b) 
    (`_avancer_materiel_commande` avec `exiger_couverture=False`) : GATED ACHT1908 / D-CHL5-17.
 7. Tours de relecteurs sur le produit réel en WebKit, semaine simulée, puis l'étape de vraie vie avec Reda.
 
+## Rejeux en direct sur la pile réelle (19/12/2026, un dossier par rejeu dans `lot1/`)
+Chaque rejeu : un agent neuf sur la pile locale (base `erp_revue`), étapes P1 à P7, captures et constats chiffrés.
+- Rejeu 1 (`rejeu-direct/`, tête 9b1afa99d2) : P3 et P4 FAIL (C7 check-list en 404 du technicien, C8 faux succès, C9) ; corrigé par ACHT1392.
+- Rejeu 2 (`rejeu-direct-2/`, ae6ccde775) : P1, P3, P4, P6, P7 PASS ; P2 FAIL (le technicien lit 110 400 DH dans Contrats) ; P5 FAIL (page client « 4/7 » contre fiche « 1/7 »).
+- Rejeu 3 (`rejeu-direct-3/`, 4d4969a9ba) : NE PAS FUSIONNER ; P1, P4, P5, P6, P7 PASS ; P2 FAIL (prix de vente servi au technicien par l'API, le PDF et l'aperçu ; Émettre et Modifier offerts) ; P3 FAIL (équipe et « prêt à poser » différents, fausse date transitoire).
+- Rejeu 4 (`rejeu-direct-4/`, c62a5d1) : aucun défaut bloquant prouvé ; P1, P4, P5, P6, P7 PASS ; P2 FAIL (console 403/404 du technicien) ; P3 FAIL (Aujourd'hui « Pas de chantier » pour un technicien qui a une pose, flash de date fausse). GED du PDF figé et `/acte/<jeton>` non essayés (aucun acte émis).
+- Rejeu 5 (`2b7cdb218d`) : P1, P3, P4, P5, P6, P7 PASS ; P2 FAIL (un seul appel refusé en console : l'écran Réception du technicien demandait `argent/`). Aucun prix visible sans le droit, aucun défaut bloquant. Enregistrement : `docs/audits/acceptation/ACHT/2026-12-19-2b7cdb218.md`.
+- Rejeu 6 (`d86a56fb1b`, ciblé P2 après correction de la Réception) : P2 PASS (aucun appel refusé, aucun montant ; à 390 px le bouton « Ajouter » d'une réserve sort de l'écran sur la Réception, ouvert pour le lot 2) ; détail dans `docs/audits/acceptation/ACHT/` (second enregistrement du 19/12) et `lot1/rejeu-direct-6/`.
+- Reste vu au rejeu 5, non corrigé (lot 2) : Aujourd'hui dit encore « Pas de chantier aujourd'hui » pour un technicien dont l'intervention du jour est arrivée puis rentrée au dépôt sans changer de statut ; recherche de l'en-tête coupée à 390 px ; Échap ne ferme pas « Ce que voit le client » ; nom du client écrit « Omar Tazi » ou « Tazi Omar » selon l'écran.
+Corrections faites après chaque rejeu : la fuite de prix des actes fermée par tous les chemins, GED comprise (D-CHL5-18) ; les refus dits à l'écran en mots clairs ; Aujourd'hui dit « pas encore parti » ; le chargement de la fiche sans fausse valeur ; les appels refusés du technicien supprimés.
+Constats restés ouverts après le rejeu 4, en tâches : ACHT1425 (verdict « prêt à poser » unique), ACHT1430 (nom de personne, Planning « Sans équipe »), ACHT1431 (date de pose stockée deux fois), ACHT1432 (pied offert au technicien, GATED avec ACHT1426), ACHT1433 (documents GED nés de devis ou factures, à vérifier, plan Documents), ACHT1434 (facture de démo hors échéancier, plan Sécurité).
+
 ## Décisions : ouvertes, et défauts pris par l'orchestrateur À CONFIRMER
 Toutes dans `docs/audits/decisions.yml`, `reponse: ouverte`. Ce ne sont PAS des décisions de Reda.
 - Questions sans défaut (GATED, rien construit) : D-CHL5-1 à 5 (indisponibilités, météo, confirmation de date,
   trois photos, client sans nouvelle), D-CHL5-15 (droits du technicien sur noter / lien-rapport), D-CHL5-16 (marque
   sur un lien expiré), D-CHL5-17 (BCF brouillon).
+- Défaut de plus : D-CHL5-18 aucun acte du dossier contractuel ne se lit ni ne s'émet sans le droit de voir les prix de vente ; le technicien ne fait plus signer un bon de livraison ou un PV, le bureau envoie le lien (alternative : une version sans montant).
 - Défauts appliqués, réversibles, avec leur coût si faux : D-CHL5-6 règle unique du retard ; 7 fiche = dialogue
   `/chantiers?id=` plein cadre, détail replié ; 8 module plein cadre au bureau ; 9 « Par étape » par défaut ;
   10 technicien et commercial sans droit d'achat ne voient que « à charger » ; 11 « à encaisser » = acompte et
@@ -92,11 +105,13 @@ Toutes dans `docs/audits/decisions.yml`, `reponse: ouverte`. Ce ne sont PAS des 
 - (d) L'outil de capture qui sert l'exemple complet cache les clés non servies : toujours une variante « serveur réel ».
 - (e) Des lanes écrites sans base donnent une première CI rouge prévisible (fabriques, droits, N+1).
 - (f) La critique adverse a trouvé 2 bloquants qu'aucun test ni relecteur n'avait vus : la garder.
+- (h) Un rejeu sur maquette d'API masque les clés non servies : le rejeu sur la pile réelle a trouvé 3 séries de défauts que la CI verte et les captures n'avaient pas vues.
+- (i) L'agent de rejeu ne peut pas émettre un acte (garde-fou de session) : les chemins qui exigent un acte émis se prouvent par des tests serveur.
 - (g) Une machine de 4 cœurs sature à 8 agents avec un navigateur.
 
 ## Coût du lot 1
 Session cloud ; quota hebdomadaire illisible. 38 fusions « Pli de la lane » ; 10 relecteurs au tour 1, 10 au tour 2,
-1 critique adverse ; environ 59 agents en tout. 154 commits hors fusions ; 234 fichiers, +19 014 / −363 contre
+1 critique adverse ; 6 rejeux en direct sur la pile et leurs lanes de correction ; environ 75 agents en tout. 154 commits hors fusions ; 234 fichiers, +19 014 / −363 contre
 `7887b47cb`.
 
 ## Où est quoi

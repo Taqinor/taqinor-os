@@ -1,0 +1,150 @@
+{
+  "p6a": {
+    "obs": {
+      "txt": "Réception avec le client\nRéception — Omar Tazi — Casablanca\nCHT-202612-0001 · 14 panneaux · 2 onduleurs\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\nFait · Aucune réserve ouverte\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\n\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\n\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n\n0 réserve ouverte sur 1 notée.\n\nRéserve de rejeu\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\n!\nDossier as-built / schéma unifilaire\nManquant\n!\nFiches techniques des équipements\nManquant · facultatif\n!\nGaranties matériel & production\nGarantie non renseignée : Onduleur réseau 10kW, Onduleur hybride 5kW, Panneau mono 550W, Batterie 5 kWh\nManquant\n!\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\n!\nAccès monitoring / application\nManquant · facultatif\n\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\n\nGénérer le pack de remise\nSignature de la réception\n\nLa réception n'est pas encore possible : le chantier est à l'étape « Signé ». Elle se fait avec le client une fois la pose terminée (étape « Installé »).\n\nOmar Tazi\nle client\nSigner ici\nFaire signer la réception\n\nReste à régler sur la vente : 110 400 DH · à facturer : Acompte.\n\nTout le dét",
+      "boutons": [
+        "Retour aux chantiers",
+        "1 Vérifier ensemble\nEn cours · Aucun essai saisi",
+        "2 Réserves\nFait · Aucune réserve ouverte",
+        "3 Documents remis\n1 sur 6 prêts · 5 manquent",
+        "4 Signature\nÀ émettre",
+        "Saisir les essais (fiche du chantier, onglet Jalon",
+        "Ajouter [off]",
+        "Aucune autre réserve",
+        "Générer le pack de remise",
+        "Omar Tazi\nle client\nSigner ici [off]",
+        "Faire signer la réception [off]",
+        "Tout le détail du chantier"
+      ],
+      "statut": "signe",
+      "txt3": "Réception avec le client\nRéception — Karim Alaoui — Marrakech\nCHT-202612-0003 · 12 panneaux · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\nFait · Aucune réserve ouverte\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\n\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\n\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n\nAucune réserve notée.\n\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\n!\nDossier as-built / schéma unifilaire\nManquant\n!\nFiches techniques des équipements\nManquant · facultatif\n!\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 450W, Onduleur hybride 5kW\nManquant\n!\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\n!\nAccès monitoring / application\nManquant · facultatif\n\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\n\nGénérer le pack de remise\nSignature de la réception\n\nLa réception n'est pas encore possible : le chantier est à l'étape « En cours ». Elle se fait avec le client une fois la pose terminée (étape « Installé »).\n\nKarim Alaoui\nle client\nSigner ici\nFaire signer la réception\n\nReste à régler sur la vente : 42 600 DH · à facturer : Acompte.\n\nTout le détail du chantier",
+      "boutons3": [
+        "Retour aux chantiers",
+        "1 Vérifier ensemble\nEn cours · Aucun essai saisi",
+        "2 Réserves\nFait · Aucune réserve ouverte",
+        "3 Documents remis\n1 sur 6 prêts · 5 manquent",
+        "4 Signature\nÀ émettre",
+        "Saisir les essais (fiche du chantier, onglet Jalon",
+        "Ajouter [off]",
+        "Aucune autre réserve",
+        "Générer le pack de remise",
+        "Karim Alaoui\nle client\nSigner ici [off]",
+        "Faire signer la réception [off]",
+        "Tout le détail du chantier"
+      ]
+    },
+    "ecr": []
+  },
+  "p6": {
+    "obs": {
+      "txt0": "Réception avec le client\nRéception — Salma Bennani — Rabat\nCHT-202612-0002 · 20 panneaux · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\nFait · Aucune réserve ouverte\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\n\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\n\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n\n0 réserve ouverte sur 3 notées.\n\nRéserve rejeu2 — joint de goulotte à reprendre\nLevée\nRéserve rejeu3 08:13:52 — joint de goulotte\nLevée\nRéserve rejeu4 09:04:50 — joint de goulotte\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\n!\nDossier as-built / schéma unifilaire\nManquant\n!\nFiches techniques des équipements\nManquant · facultatif\n!\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur réseau 10kW\nManquant\n!\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\n!\nAccès monitoring / application\nManquant · facultatif\n\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\n\nGénérer le pack de remise\nSignature de la réception\nSalma Bennani\nle client\nSigner ici\nFaire signer la réception\n\nDeux temps : le procès-verbal de réception est préparé, puis le client le signe ici.\n\nReste à régler sur la vente : 80 400 DH · à facturer : Acompte.\n\nTout le détail du chantier",
+      "libelle": "Réserve rejeu5 10:43:34 — joint de goulotte",
+      "apres_ajout": [
+        "1 réserve ouverte sur 4 notées."
+      ],
+      "present_apres_reload": true,
+      "lever_n": 1,
+      "dialog": [
+        "Lever cette réserve ?\n\n« Réserve rejeu5 10:43:34 — joint de goulotte » passera à « Levée » : faites-le une fois le point réglé avec le client.\n\nAnnuler\nLever la réserve"
+      ],
+      "ecr_avant_confirm": 2,
+      "final_ctx": ":52 — joint de goulotte\nLevée\nRéserve rejeu4 09:04:50 — joint de goulotte\nLevée\nRéserve rejeu5 10:43:34 — joint de goulotte\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux document",
+      "final_compte": [
+        "0 réserve ouverte sur 4 notées."
+      ]
+    },
+    "ecr": [
+      "POST /api/django/installations/chantiers/2/reserves/ {\"description\":\"Réserve rejeu5 10:43:34 — joint de goulotte\",\"origine\":\"recette\",\"bloquante\":false,\"date_echeance\":null,\"responsable\":\"\"}",
+      "  -> 201 /api/django/installations/chantiers/2/reserves/",
+      "POST /api/django/installations/chantiers/2/reserves/5/lever/ {}",
+      "  -> 200 /api/django/installations/chantiers/2/reserves/5/lever/"
+    ]
+  },
+  "p7": {
+    "obs": {
+      "avant": "signe",
+      "boxes": {
+        "cb": {
+          "x": 153.984375,
+          "y": 408.78125,
+          "width": 102.875,
+          "height": 32.8125
+        },
+        "tb": {
+          "x": 709.796875,
+          "y": 399.78125,
+          "w": 252.40625,
+          "h": 58.375
+        },
+        "cols": [
+          {
+            "x": 425.796875,
+            "y": 399.78125,
+            "w": 252.40625,
+            "h": 58.375
+          },
+          {
+            "x": 709.796875,
+            "y": 399.78125,
+            "w": 252.40625,
+            "h": 58.375
+          },
+          {
+            "x": 1561.796875,
+            "y": 399.78125,
+            "w": 252.40625,
+            "h": 58.375
+          },
+          {
+            "x": 1845.796875,
+            "y": 399.78125,
+            "w": 252.40625,
+            "h": 58.375
+          }
+        ]
+      },
+      "live_drag": [
+        "status/: Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir.",
+        "status/assertive: Carte CHT-202612-0001 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+      ],
+      "alertes_drag": [
+        "Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir.",
+        "Carte CHT-202612-0001 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+      ],
+      "apres_drag": "signe",
+      "options": [
+        "Planifié",
+        "En cours",
+        "Installé"
+      ],
+      "sel_valeur_avant": "En cours",
+      "select_geste": true,
+      "live_select": [
+        "status/assertive: Carte CHT-202612-0001 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+      ],
+      "alertes_select": [
+        "Carte CHT-202612-0001 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+      ],
+      "sel_valeur_apres": "En cours",
+      "apres_select": "signe",
+      "patch_direct": {
+        "status": 409,
+        "body": "{\"detail\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"statut\":[\"Passage de Signé à Installé refusé : un pas à la fois.\"],\"error\":{\"code\":\"state_conflict\",\"message\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"fields\":null,\"request_id\":\"7b2acd44e8ad4b8ebb6473d349951a4f\"}}"
+      },
+      "apres_api": "signe"
+    },
+    "ecr": []
+  },
+  "log": {
+    "console": [
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration"
+    ],
+    "reseau": [],
+    "pageerror": []
+  }
+}

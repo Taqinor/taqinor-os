@@ -1,0 +1,162 @@
+{
+  "obs": {
+    "auj": "Chantiers\nSamedi 19 décembre\nChantier, équipe, ville ou référence\nCtrl K\nTout est à jour · 10:28\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\nChantiers en cours\n\n3\ndont 3 à l'heure et 0 en retard\n\n1\nSigné\n0\nMatériel commandé\n0\nPlanifié\n1\nEn cours\n1\nInstallé\n0\nRéceptionné\n0\nClôturé\nÉquipes sorties\n\n0\néquipe sur 1\n\nPrêts à poser\n\n0\nchantier\n\nÀ encaisser\n\nà renseigner\n\nÀ régler maintenant\nSalma Bennani — Rabat\nInstallé depuis 0 jour, réception pas encore faite.\nFixer la réception\n\nUne ligne disparaît dès qu'elle est réglée. Rien d'autre ne demande votre attention.\n\nSur le terrain aujourd'hui\nY\nYoussef Technicien\nPas de chantier aujourd'hui\nVoir le planning\nLes 7 prochains jours\nSam. 19\nOmar Tazi, Pose · Salma Bennani, Pose · Karim Alaoui, Pose\nOuvrir le planning",
+    "mat": "Matériel\nSamedi 19 décembre\nTout est à jour · 10:28\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nMatériel\nPoses des 7 prochains jours\n1\njour de pose, 1 prêt et 0 avec un manque\nSam. 19\nprêt\nComplets\n1\nchantier\n\nOmar Tazi\n\nEn attente de livraison\n0\nchantier\nManques à commander\n0\narticle\nPar chantier, dans l'ordre des poses\n1 à venir, 1 sur le chantier\nSam.\n19\nOmar Tazi — Casablanca\néquipe à choisir\n\nComplet, prêt à poser\n\n10 / 10\narticles\nComplet\nOuvrir la fiche\nDéjà sur le chantier\njour\nà dater\nKarim Alaoui — Marrakech\néquipe à choisir\n0 / 13\nposés · 0 %\n\nLa liste de chaque chantier vient du devis signé. Rien n'est à ressaisir.\n\nÀ commander maintenant\nTous les manques réunis, tous chantiers confondus\nAucun manque : rien à commander.\nÀ charger demain matin\ndim. 20\n\nAucun chargement prévu.",
+    "planif": "Planning\nSamedi 19 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 14 décembre\nlun. 14 au sam. 19 · 1 équipe\nÉquipes\nLun.\n14\nMar.\n15\nMer.\n16\nJeu.\n17\nVen.\n18\nSam.\n19\nS\nSans équipe\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nOmar Tazi\nCasablanca\n· Pose\nSalma Bennani\nRabat\n· Pose\nKarim Alaoui\nMarrakech\n· Pose\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nÀ placer sans date de pose\n\nAucun chantier sans date.\n\nCharge de la semaine\nSans équipe\n1\njour · 3 interventions",
+    "btn_suivante": [
+      "Semaine suivante"
+    ],
+    "planif_suiv": "Planning\nSamedi 19 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 21 décembre\nlun. 21 au sam. 26 · 0 équipe\nÉquipes\nLun.\n21\nMar.\n22\nMer.\n23\nJeu.\n24\nVen.\n25\nSam.\n26\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nÀ placer sans date de pose\n\nAucun chantier sans date.\n\nCharge de la semaine",
+    "url_suiv": "http://127.0.0.1:5173/planification",
+    "planif_retour": "Planning\nSamedi 19 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 14 décembre\nlun. 14 au sam. 19 · 1 équipe\nÉquipes\nLun.\n14\nMar.\n15\nMer.\n16\nJeu.\n17\nVen.\n18\nSam.\n19\nS\nSans équipe\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nOmar Tazi\nCasablanca\n· Pose\nSalma Bennani\nRabat\n· Pose\nKarim Alaoui\nMarrakech\n· Pose\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nÀ placer sans date de pose\n\nAucun chantier sans date.\n\nCharge de la semaine\nSans équipe\n1\njour · 3 interventions",
+    "n9_cards": [
+      "A:Omar Tazi\nCasablanca\n· Pose"
+    ],
+    "n9": [
+      {
+        "ms": 305,
+        "url": "/chantiers?id=1",
+        "d26": false,
+        "arens": 0,
+        "filvide": false,
+        "chargement": true
+      },
+      {
+        "ms": 924,
+        "url": "/chantiers?id=1",
+        "d26": false,
+        "arens": 0,
+        "filvide": false,
+        "chargement": true
+      },
+      {
+        "ms": 1803,
+        "url": "/chantiers?id=1",
+        "d26": false,
+        "arens": 0,
+        "filvide": false,
+        "chargement": false,
+        "prochaine": "Demander l'acompte",
+        "pose": "pose le samedi 19 décembre"
+      },
+      {
+        "ms": 3505,
+        "url": "/chantiers?id=1",
+        "d26": false,
+        "arens": 0,
+        "filvide": false,
+        "chargement": false,
+        "prochaine": "Demander l'acompte",
+        "pose": "pose le samedi 19 décembre"
+      },
+      {
+        "ms": 6006,
+        "url": "/chantiers?id=1",
+        "d26": false,
+        "arens": 0,
+        "filvide": false,
+        "chargement": false,
+        "prochaine": "Demander l'acompte",
+        "pose": "pose le samedi 19 décembre"
+      }
+    ],
+    "c1_inputs": [
+      "Référence = 2026-12-26 ",
+      "Référence =  ",
+      "Régime =  ",
+      "Régime =  "
+    ],
+    "c1_detail_dates": [
+      "19 déc",
+      "19 déc.",
+      "26/12",
+      "19/12"
+    ],
+    "c1_Jalons & gates": {
+      "dates": [
+        "19/12/2026"
+      ],
+      "d26": []
+    },
+    "c1_Interventions": {
+      "dates": [
+        "19/12/2026"
+      ],
+      "d26": []
+    },
+    "kanban_dates": [
+      "19 déc",
+      "19/12/2026"
+    ],
+    "kanban_26": false,
+    "kanban_refs": [
+      {
+        "t": "CHT-202612-0001",
+        "w": 175,
+        "h": 16
+      },
+      {
+        "t": "Changer le statut du chantier CHT-202612",
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": "CHT-202612-0003",
+        "w": 157,
+        "h": 16
+      },
+      {
+        "t": "Changer le statut du chantier CHT-202612",
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": "CHT-202612-0002",
+        "w": 165,
+        "h": 16
+      },
+      {
+        "t": "Changer le statut du chantier CHT-202612",
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "cal_txt": [
+      "Tazi Omar",
+      "Alaoui Karim",
+      "Bennani Salma"
+    ]
+  },
+  "captures": [
+    "P3_01_aujourdhui.png",
+    "P3_01b_aujourdhui_full.png",
+    "P3_02_materiel.png",
+    "P3_02b_materiel_full.png",
+    "P3_03_planification.png",
+    "P3_03b_planification_full.png",
+    "P3_04_semaine_suivante.png",
+    "P3_N9_300.png",
+    "P3_N9_900.png",
+    "P3_N9_1800.png",
+    "P3_N9_3500.png",
+    "P3_N9_6000.png",
+    "C1_01_detail_date.png",
+    "C1_02_jalons.png",
+    "C1_02_interventions.png",
+    "N8_01_kanban.png",
+    "C1_03_calendrier.png"
+  ],
+  "erreurs": [],
+  "log": {
+    "console": [
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration"
+    ],
+    "reseau": [],
+    "pageerror": []
+  }
+}

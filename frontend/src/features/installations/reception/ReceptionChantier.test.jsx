@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -56,6 +56,14 @@ const monter = (auth = null) => {
 
 describe('ACHT1380 — Réception avec le client', () => {
   beforeEach(() => { vi.clearAllMocks() })
+
+  it('rejeu 5 — profil sans droit de lire les ventes : argent jamais demandé', async () => {
+    preparer()
+    monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
+    await waitFor(() => expect(installationsApi.getInstallation).toHaveBeenCalled())
+    await waitFor(() => expect(documentsApi.dossierContrats).toHaveBeenCalled())
+    expect(installationsApi.getChantierArgent).not.toHaveBeenCalled()
+  })
 
   it('affiche le reste à régler SERVI par argent, tel quel', async () => {
     preparer()

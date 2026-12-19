@@ -8703,3 +8703,15 @@ decisions:
     date: "2026-12-19"
     source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
     taches: [ACHT1908]
+
+  - id: D-CHL5-18
+    question: "Un profil sans le droit de voir les prix de vente peut-il lire, modifier, émettre ou envoyer un acte du dossier contractuel (contrat, livraison, réception, quitus) ?"
+    options:
+      - cle: aucun_acte_sans_prix
+        texte: "Non : aucun acte du dossier contractuel (tous portent des montants) n'est lisible, modifiable, émissible ni envoyable par un profil sans le droit de voir les prix de vente ; le PDF rangé dans les Documents lui est caché (comportement figé n° 13, D-ACAL-165). Conséquence : un technicien ne peut plus faire signer un bon de livraison ou un PV depuis son compte, le bureau envoie le lien — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
+      - cle: version_sans_montant
+        texte: "Alternative à trancher par Reda : une version sans montant du bon de livraison et du PV pour le technicien"
+    reponse: ouverte
+    date: "2026-12-19"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers, rejeux directs 3 et 4 (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un garde de droits à relâcher ou une version d'acte sans montant à bâtir ; aucun prix n'est montré dans les deux cas"
+    taches: [ACHT1432]

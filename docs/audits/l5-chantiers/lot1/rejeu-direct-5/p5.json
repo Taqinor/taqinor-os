@@ -1,0 +1,31 @@
+{
+  "apercu": "Ce que voit le client\n\nLecture seule : la page de suivi telle que le client la lit. Aucun prix n'y figure.\n\nTAQINOR DÉMO\nVotre installation solaire\nBonjour\nVotre pose est prévue samedi 19 décembre\n\nL'équipe de Youssef s'occupe de votre pose.\nUne personne.\n\nLes étapes\nétape 1 sur 7\nDevis signé\nVous êtes ici\nMatériel commandé\nPose planifiée\nPose\nMise en service\nRéception avec vous\nDossier complet et garanties\nVos documents\n\nAucun document à consulter pour le moment.\n\nTAQINOR Démo\nvotre installateur\nWhatsApp\nAppeler\nFermer l'aperçu",
+  "log_admin": {
+    "console": [
+      "[warning] No `HydrateFallback` element provided to render during initial hydration"
+    ],
+    "reseau": [],
+    "pageerror": []
+  },
+  "public": "TAQINOR DÉMO\nVotre installation solaire\nBonjour\nVotre pose est prévue samedi 19 décembre\n\nL'équipe de Youssef s'occupe de votre pose.\nUne personne.\n\nLes étapes\nétape 1 sur 7\nDevis signé\nVous êtes ici\nMatériel commandé\nPose planifiée\nPose\nMise en service\nRéception avec vous\nDossier complet et garanties\nVos documents\n\nAucun document à consulter pour le moment.\n\nTAQINOR Démo\nvotre installateur\nWhatsApp\nAppeler",
+  "public_money": null,
+  "json_money": [
+    {
+      "u": "/api/django/public/installations/intervention/wpl2NtvwiRzf9IAXn-ki9ZKwlfq5M9c2yXAsG2FiVm0/",
+      "m": []
+    }
+  ],
+  "bodies": [
+    "/api/django/public/installations/intervention/wpl2NtvwiRzf9IAXn-ki9ZKwlfq5M9c2yXAsG2FiVm0/"
+  ],
+  "faux": "Suivi de votre intervention\nCe lien n'est plus valide\n\nCe lien de suivi est introuvable ou a expiré.\n\nPour en recevoir un nouveau, répondez simplement au message qui vous a transmis ce lien : votre installateur vous renverra un lien à jour.",
+  "log": {
+    "console": [
+      "[error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "reseau": [
+      "GET /api/django/public/installations/intervention/faux-jeton-0000000000000000000000000000/ 404"
+    ],
+    "pageerror": []
+  }
+}

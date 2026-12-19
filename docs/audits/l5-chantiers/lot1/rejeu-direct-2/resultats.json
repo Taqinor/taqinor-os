@@ -1,0 +1,230 @@
+{
+ "sha": "ae6ccde775e25ba6fbffed24d46e334bc72c0e83",
+ "date": "2026-12-19",
+ "base": "erp_revue",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "raison": "Directeur 1440x900 : plateau plein cadre, fiche ?id=1 gardée au rechargement, note 201 relue, aperçu client sans prix, pastille Matériel → onglet visible, Mettre à jour « Enregistré. » fiche restée ; réserve : dates 26/12 dans Tout le détail/Jalons (C1 partiel)",
+   "captures": [
+    "P1_01_par_etape.png",
+    "P1_02_fiche.png",
+    "P1_04_apres_reload.png",
+    "P1_05_ce_que_voit_le_client.png",
+    "P1_07_tout_le_detail.png",
+    "P1_08_apres_maj.png",
+    "P1_09_notes_relues.png",
+    "C1_detail_date_form.png",
+    "C1_detail_jalons.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": []
+  },
+  {
+   "id": "P2",
+   "verdict": "FAIL",
+   "raison": "demo_tech voit « Prix 110 400,00 DH · Réglé · Reste » et « Émettre cet acte » dans l'onglet Contrats (N1) ; onglet Matériel & BC en erreur anglaise et Mettre à jour/Annuler le chantier visibles mais refusés (N2). OK : argent 403, /chantiers/materiel = seulement « À charger demain matin », demo_resp sans coût ni marge (écran et API argent)",
+   "captures": [
+    "P2_t04_onglet_6.png",
+    "P2_t04_onglet_2.png",
+    "P2_t06_maj_tech.png",
+    "P2_t05_materiel.png",
+    "P2_t03_fiche.png",
+    "P2_r01_fiche.png",
+    "P2_r02_argent.png"
+   ],
+   "console": [
+    "[error] 403 argent (attendu)",
+    "[error] 404 approvisionnement",
+    "[error] 404 PATCH chantiers/1 (Mettre à jour technicien)"
+   ],
+   "reseau": [
+    "GET installations/chantiers/1/argent/ 403",
+    "GET installations/chantiers/1/approvisionnement/ 404",
+    "PATCH installations/chantiers/1/ 404"
+   ]
+  },
+  {
+   "id": "P3",
+   "verdict": "PASS",
+   "raison": "Aujourd'hui, Matériel (bandeau = liste), Planning, semaine suivante OK, 0 erreur ; le planning n'a pas de dialogue : la carte est un lien vers la fiche (rien à annuler) ; à l'ouverture la fiche montre un état provisoire faux (N9)",
+   "captures": [
+    "P3_01_aujourdhui.png",
+    "P3_02_materiel.png",
+    "P3_03_planification.png",
+    "P3_04_semaine_suivante.png",
+    "P3_05_planif.png",
+    "P3_06_planif_dialog.png",
+    "C1_b01_fiche_depuis_planning.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": []
+  },
+  {
+   "id": "P4",
+   "verdict": "PASS",
+   "raison": "390x844 tactile : Ma journée → Continuer → Sur le toit, checklist cochée gardée au rechargement et relue par l'API ; Terminer la journée : 1 seul envoi, « Statut : Terminée » + « Journée terminée, envoyée » ; feuille « Il me manque du matériel » sans prix, Annuler ferme ; 4 cases sécurité tapées vite gardées. Réserve : sur le chemin refusé, le double tap envoie 2 PATCH 409 (N4)",
+   "captures": [
+    "P4_01_ma_journee.png",
+    "P4_02_continuer.png",
+    "P4_03_checklist_cochee.png",
+    "P4_04b_checklist_apres_reload_full.png",
+    "P4_05_manque_materiel.png",
+    "P4_06_manque_annule.png",
+    "P4_08b_fin_i1_apres_full.png",
+    "P4_10b_fin_i2_apres_full.png",
+    "P4_13_secu_reload.png"
+   ],
+   "console": [
+    "[error] 409 x2 PATCH interventions/1 (refus attendu, doublé)"
+   ],
+   "reseau": [
+    "PATCH installations/interventions/1/ 409",
+    "PATCH installations/interventions/1/ 409"
+   ]
+  },
+  {
+   "id": "P5",
+   "verdict": "FAIL",
+   "raison": "Aucun prix, faux jeton = page neutre « Ce lien n'est plus valide » ; MAIS la page n'affiche aucune date de pose et dit « Votre pose est en cours · étape 4 sur 7 » quand la fiche dit Signé étape 1 sur 7 (N3) ; « Bonjour, Tazi » (C12)",
+   "captures": [
+    "P5_01_public.png",
+    "P5_02_faux_jeton.png"
+   ],
+   "console": [
+    "[error] 404 sur le faux jeton (attendu)"
+   ],
+   "reseau": [
+    "GET public/installations/intervention/<faux>/ 404 (attendu)"
+   ]
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "raison": "1180x820 /chantiers/reception?id=2 (Installé) : réserve ajoutée (POST reserves 201), présente au rechargement, « Lever » → confirmation « Lever cette réserve ? » → POST lever 200, « Levée » après rechargement ; aucun acte émis ni signé",
+   "captures": [
+    "P6b_01_reception.png",
+    "P6b_03_reserve_ajoutee.png",
+    "P6b_04_confirmation_levee.png",
+    "P6b_06_apres_reload.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": []
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "raison": "Glisser Matériel commandé → En cours : « Mouvement impossible : … une étape à la fois », aucune requête envoyée, statut relu materiel_commande ; serveur : PATCH installe et en_cours → 409 « un pas à la fois », base inchangée. (Un premier glisser mal visé a fait Signé → Matériel commandé, accepté car légitime, puis remis à Signé par PATCH 200)",
+   "captures": [
+    "P7b_01_kanban.png",
+    "P7b_03_lache.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [
+    "PATCH chantiers/1 {installe} 409 (curl)",
+    "PATCH chantiers/1 {en_cours} 409 (curl)"
+   ]
+  }
+ ],
+ "contre_verification": [
+  {
+   "id": "C1",
+   "verdict": "partiel",
+   "preuve": "19 déc. dans en-tête, frise, prêt à poser, aperçu client, plateau, matériel, planning ; mais 26/12/2026 dans Tout le détail (champ « Pose prévue le », C1_detail_date_form.png), Jalons (C1_detail_jalons.png), carte Kanban (P7b_03_lache.png), état provisoire (P3_06) ; page publique sans aucune date (P5_01)"
+  },
+  {
+   "id": "C2",
+   "verdict": "ok",
+   "preuve": "« Demander l'acompte » + « Ouvrir la vente » → /ventes/devis?devis=3 ligne surlignée, « Facturer… » (C2_ouvrir_la_vente.png)"
+  },
+  {
+   "id": "C3",
+   "verdict": "ok",
+   "preuve": "rechargement garde ?id=1 et la fiche (P1_04_apres_reload.png)"
+  },
+  {
+   "id": "C4",
+   "verdict": "ok",
+   "preuve": "PATCH 200, « Enregistré. », fiche restée, notes relues (P1_08, P1_09)"
+  },
+  {
+   "id": "C5",
+   "verdict": "ok",
+   "preuve": "« 14 panneaux · 2 onduleurs » (P1_02_fiche.png, P2_t03_fiche.png)"
+  },
+  {
+   "id": "C6",
+   "verdict": "ok",
+   "preuve": "pastilles « Aucun manque / Matériel complet » cohérentes avec la fiche (P1_06) ; reste N6 sur la page Matériel"
+  },
+  {
+   "id": "C7",
+   "verdict": "ok",
+   "preuve": "« Matériel reçu » tapé sur Sur le toit, 1/8 après rechargement, API checklist materiel_recu=true par demo_tech (P4_03, P4_04b)"
+  },
+  {
+   "id": "C8",
+   "verdict": "ok",
+   "preuve": "refus : texte serveur « Confirmez « Tout est chargé »… », pas de succès, statut a_preparer (P4_08b) ; valide : « Statut : Terminée » + « Journée terminée, envoyée », API terminee (P4_10b)"
+  },
+  {
+   "id": "C9",
+   "verdict": "ok",
+   "preuve": "Aujourd'hui montre la pose du jour du technicien ; bandeau Matériel « 1 jours de pose, 1 prêt » = liste « Sam. 19 » (P3_01, P3_02)"
+  },
+  {
+   "id": "C10",
+   "verdict": "ok",
+   "preuve": "en-tête lisible à 390 px, pas de débordement (scrollWidth 390) (P2_t03_fiche.png)"
+  },
+  {
+   "id": "C11",
+   "verdict": "ok",
+   "preuve": "nouvelle session technicien, première fiche : une seule fenêtre visible (C11_fiche_premiere_visite.png) ; « Bienvenue » présent dans le DOM sous la fiche (à vérifier)"
+  },
+  {
+   "id": "C12",
+   "verdict": "non-fait",
+   "preuve": "« Bonjour, Tazi » sur l'aperçu (P1_05) et la page publique (P5_01)"
+  },
+  {
+   "id": "Réception sur Signé",
+   "verdict": "partiel",
+   "preuve": "refus dit, doré éteint, mais « Faire signer quand même » actif → « Continuer » doré (N7 ; C_reception_signe_full.png, C_signe_02_apres_clic.png)"
+  },
+  {
+   "id": "AV checklist technicien 404",
+   "verdict": "ok",
+   "preuve": "GET chantiers/1/checklist/ 200 en demo_tech ; coche relue"
+  },
+  {
+   "id": "AV 4e case sécurité tapée vite",
+   "verdict": "ok",
+   "preuve": "4 taps rapides → 4 POST cocher-safety 200, 4/4 après rechargement (P4_13_secu_reload.png)"
+  },
+  {
+   "id": "AV technicien « 0 chantier »",
+   "verdict": "ok",
+   "preuve": "/chantiers en technicien : 1 chantier (CHT-202612-0002) (P2_t01_chantiers_liste.png)"
+  },
+  {
+   "id": "AV technicien voit « Annuler le chantier »",
+   "verdict": "non-fait",
+   "preuve": "toujours visible dans Tout le détail, avec « Mettre à jour » qui finit en 404 anglais (N2)"
+  },
+  {
+   "id": "AV onglet Contrats sans fin (technicien)",
+   "verdict": "régression",
+   "preuve": "l'onglet charge désormais, mais montre Prix/Réglé/Reste et « Émettre cet acte » au technicien (N1, P2_t04_onglet_6.png)"
+  }
+ ]
+}

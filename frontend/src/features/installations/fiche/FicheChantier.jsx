@@ -1,5 +1,4 @@
-import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
-import { ReactReduxContext } from 'react-redux'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import { waHref } from '../../../lib/contactLinks'
@@ -14,6 +13,7 @@ import ArgentChantier from './ArgentChantier'
 import ClientChantier from './ClientChantier'
 import ApercuClient from './ApercuClient'
 import { dateLongue } from './dates'
+import usePeutLireVentes from '../usePeutLireVentes'
 
 /* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
    InstallationDetail, au-dessus de « Tout le détail » (les 7 onglets) : rien
@@ -45,21 +45,6 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes }) {
     demander_acompte: vente,
     facturer_etape: vente,
   }).filter(([, g]) => g))
-}
-
-// C2 — la règle de `useCanLireVentes` (hooks/useHasPermission.js), lue par le
-// CONTEXTE du store (comme `useDroitMetier`) : un rendu isolé sans <Provider>
-// ne lève pas ; le serveur ne sert déjà le geste de vente qu'avec les montants.
-const sansAbonnement = () => () => {}
-function usePeutLireVentes() {
-  const store = useContext(ReactReduxContext)?.store
-  const auth = useSyncExternalStore(store?.subscribe ?? sansAbonnement,
-    () => (store ? store.getState().auth ?? null : undefined))
-  if (auth === undefined) return true
-  const permissions = auth?.permissions || []
-  if (auth?.role === 'admin') return true
-  if (!auth?.role_nom && permissions.length === 0) return true
-  return permissions.some((c) => typeof c === 'string' && (c.startsWith('ventes_') || c === 'encaisser'))
 }
 
 // ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail.
