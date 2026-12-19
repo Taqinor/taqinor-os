@@ -8640,6 +8640,7 @@ query_params:
   get /api/django/installations/chantiers/{id}/cout/: tarif_jour
   get /api/django/installations/chantiers/{id}/fil/: page
   get /api/django/installations/chantiers/{id}/historique/: ordering search
+  get /api/django/installations/chantiers/{id}/lien-whatsapp/: message
   get /api/django/installations/chantiers/{id}/rapport-energie/: co2 date_debut date_fin nb_mois production_annuelle_kwh rendement tarif
   get /api/django/installations/chantiers/{id}/releves/: ordering search
   get /api/django/installations/chantiers/{id}/reserves/: ordering search
@@ -9501,6 +9502,7 @@ query_params:
   get /api/v1/installations/chantiers/{id}/cout/: tarif_jour
   get /api/v1/installations/chantiers/{id}/fil/: page
   get /api/v1/installations/chantiers/{id}/historique/: ordering search
+  get /api/v1/installations/chantiers/{id}/lien-whatsapp/: message
   get /api/v1/installations/chantiers/{id}/rapport-energie/: co2 date_debut date_fin nb_mois production_annuelle_kwh rendement tarif
   get /api/v1/installations/chantiers/{id}/releves/: ordering search
   get /api/v1/installations/chantiers/{id}/reserves/: ordering search
