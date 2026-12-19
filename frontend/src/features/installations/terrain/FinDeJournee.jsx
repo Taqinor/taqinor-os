@@ -163,7 +163,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         <section aria-label="Un mot pour demain" className="ch-fin__carte ch-fin__mot">
           <h2 className="ch-fin__h2">Un mot pour demain</h2>
           {motGarde ? (
-            <p className="ch-fin__echo">Votre mot pour demain : « {motGarde} »</p>
+            <p className="ch-fin__echo">Votre mot pour demain&nbsp;: «&nbsp;{motGarde}&nbsp;»</p>
           ) : (
             <div className="ch-fin__saisie">
               <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
