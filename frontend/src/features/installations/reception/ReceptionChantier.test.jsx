@@ -58,9 +58,24 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     const ligne = await screen.findByText(/Reste à régler sur la vente/)
     expect(ligne.textContent).toMatch(/43\s?400 DH/)
-    expect(screen.getByText(/Conforme avec réserves/, { selector: 'small' })).toBeInTheDocument()
+    // Les essais se lisent en grille, mesure et verdict EN MOTS (jamais la seule couleur).
+    const grille = screen.getByRole('heading', { name: /Ce que nous avons vérifié ensemble/ }).closest('section') ?? document.body
+    expect(grille.textContent).toMatch(/Terre de l'installation/)
+    expect(grille.textContent).toMatch(/8,4 Ω mesurés/)
+    expect(grille.textContent).toMatch(/Relevé, sans verdict/)
+    // Une seule source pour les réserves : jamais « avec réserves » à côté de « Aucune réserve ouverte ».
+    expect(document.body.textContent).not.toMatch(/Conforme avec réserves/)
     expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
     expect(screen.getByRole('button', { name: "Émettre l'acte de réception" })).toBeEnabled()
+  })
+
+  it("sans essai saisi : le dit en clair et mène à la saisie existante", async () => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci', 'exemple_vide'))
+    monter()
+    expect(await screen.findByText(/Aucune fiche de recette : aucun essai n'est encore saisi/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Saisir les essais/ })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(screen.queryByRole('list', { name: /essais/i })).toBeNull()
   })
 
   it("n'invente aucun solde quand argent ne sert rien (sans devis) ni pour un rôle refusé", async () => {

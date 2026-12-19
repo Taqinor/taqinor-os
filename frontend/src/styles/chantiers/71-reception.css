@@ -49,9 +49,21 @@
 .chantiers-v2 .ch-reception__grille li[data-etat='non'] .ch-reception__puce,
 .chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__puce { border-color: var(--ch-refus); background: var(--ch-refus); color: var(--ch-refus-texte); }
 .chantiers-v2 .ch-reception__grille {
-  margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px;
 }
-.chantiers-v2 .ch-reception__grille li,
+/* Grille de la maquette : cellules séparées d'un filet, sans fond. */
+.chantiers-v2 .ch-reception__grille li {
+  min-height: 57px; box-sizing: border-box; padding: 8px 0;
+  display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-reception__grille li > span:not(.ch-reception__puce) { flex: 1 1 auto; min-width: 0; }
+.chantiers-v2 .ch-reception__grille strong { font-weight: 600; }
+.chantiers-v2 .ch-reception__grille .ch-reception__mesure { color: var(--ch-texte-1); }
+.chantiers-v2 .ch-reception__grille li[data-etat='non'] .ch-reception__mot { color: var(--ch-refus); font-weight: 600; }
+.chantiers-v2 .ch-reception__grille li[data-etat='vide'] .ch-reception__puce { border-style: dashed; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__grille li[data-etat='info'] .ch-reception__puce { border-color: var(--ch-navy); color: var(--ch-navy); font-style: italic; }
+.chantiers-v2 .ch-reception__vide { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.chantiers-v2 .ch-reception__bouton--lien { display: inline-flex; align-items: center; text-decoration: none; }
 .chantiers-v2 .ch-reception__liste li {
   min-height: 56px; box-sizing: border-box; padding: 8px 12px;
   display: flex; align-items: center; gap: 12px;

@@ -8,6 +8,7 @@ import Carte from '../coque/Carte'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
+import pointsRecette from './pointsRecette'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -17,24 +18,15 @@ import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/in
    montant calculé : le reste à régler est celui servi par `argent`, rien sinon.
    Le détail complet reste dans la fiche (onglets Jalons, Documents, Contrats). */
 
-const VERIFS = [
-  ['Les documents du dossier', ['doc_dossier_ok', 'doc_schema_ok', 'doc_datasheets_ok']],
-  ["L'inspection visuelle", ['visuel_structure_ok', 'visuel_cablage_ok', 'visuel_terre_ok']],
-  ['Les essais électriques', ['continuite_terre_ok', 'polarite_ok', 'isolement_ok']],
-  ['La performance et la sécurité', ['performance_ok', 'securite_coupure_ok', 'securite_signalisation_ok']],
-]
-const RESULTAT = { en_cours: 'Recette en cours', conforme: 'Conforme', reserves: 'Conforme avec réserves', non_conforme: 'Non conforme' }
+// Le résultat de la recette dit les ESSAIS ; les réserves ont leur propre
+// temps, lu de la seule liste des réserves (jamais deux sources).
+const RESULTAT = { en_cours: 'Essais en cours', conforme: 'Essais conformes', reserves: 'Essais conformes', non_conforme: 'Essais non conformes' }
 const ETAT_ACTE = { brouillon: 'À émettre', emis: 'À faire signer', signe: 'Signée', annule: 'Annulée' }
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 const dateFr = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null)
 const lire = (r) => (r.status === 'fulfilled' ? r.value?.data ?? null : null)
 
-function etatVerif(fiche, cles) {
-  const vals = cles.map((c) => fiche[c])
-  if (vals.some((v) => v === false)) return { cle: 'non', texte: 'Non conforme' }
-  if (vals.every((v) => v === true)) return { cle: 'oui', texte: 'Conforme' }
-  return { cle: 'vide', texte: 'À renseigner' }
-}
+const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
 
 export default function ReceptionChantier() {
   const [params] = useSearchParams()
@@ -79,10 +71,11 @@ export default function ReceptionChantier() {
 
   const { inst, reserves, pack, dossier, argent } = d
   const annule = !!(inst.annule || dossier?.chantier?.annule)
-  const fiche = d.recette && Object.prototype.hasOwnProperty.call(d.recette, 'record') ? d.recette.record : (d.recette?.id ? d.recette : null)
-  const iec = !!fiche && inst.type_installation !== 'agricole' && VERIFS.some(([, cles]) => cles.some((c) => c in fiche))
-  const resultat = fiche ? (fiche.resultat_display ?? RESULTAT[fiche.resultat] ?? 'Fiche de recette ouverte') : null
-  const verifs = iec ? VERIFS.map(([titre, cles]) => ({ titre, cles, ...etatVerif(fiche, cles) })) : []
+  const { fiche, points } = pointsRecette(d.recette, { agricole: inst.type_installation === 'agricole' })
+  const resultat = fiche ? (RESULTAT[fiche.resultat] ?? 'Fiche de recette ouverte') : null
+  const juges = points.filter((p) => p.etat !== 'info')
+  const conformes = juges.filter((p) => p.etat === 'oui').length
+  const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
   const ouvertes = reserves.filter((r) => r.statut === 'ouverte')
   const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
   const remises = pieces.filter((p) => p.present).length
@@ -91,7 +84,7 @@ export default function ReceptionChantier() {
   const reste = toNumber(argent?.reste_ttc)
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   const etapes = [
-    ['verifier', 'Vérifier ensemble', resultat ?? 'Aucune fiche de recette', fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
+    ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
     ['reserves', 'Réserves', ouvertes.length ? `${pluriel(ouvertes.length, 'ouverte')}` : 'Aucune réserve ouverte', ouvertes.length === 0],
     ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length}${remises < pieces.length ? ` · ${pieces.length - remises} manque${pieces.length - remises > 1 ? 'nt' : ''}` : ''}` : 'Pack à préparer', pieces.length > 0 && remises === pieces.length],
     ['signature', 'Signature', annule ? 'Chantier annulé' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
@@ -116,16 +109,28 @@ export default function ReceptionChantier() {
           </ol>
         </nav>
         <div id="reception-verifier"><Carte titre="Ce que nous avons vérifié ensemble" className="ch-reception__verifs"
-          compteur={iec ? { fait: verifs.filter((v) => v.cle === 'oui').length, total: verifs.length } : null}>
-          {iec ? (
+          compteur={juges.length ? { fait: conformes, total: juges.length } : null}>
+          {fiche && (resultat || dateEssai) ? (
+            <p className="ch-reception__note">{[resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}</p>
+          ) : null}
+          {points.length ? (
             <ul className="ch-reception__grille">
-              {verifs.map((v) => (
-                <li key={v.titre} data-etat={v.cle}><span className="ch-reception__puce" aria-hidden="true">{v.cle === 'oui' ? '✓' : v.cle === 'non' ? '!' : '·'}</span>
-                  <span><strong>{v.titre}</strong><small>{v.texte} · {v.cles.filter((c) => fiche[c] === true).length} essai(s) sur {v.cles.length}</small></span></li>
+              {points.map((p) => (
+                <li key={p.cle} data-etat={p.etat}>
+                  <span className="ch-reception__puce" aria-hidden="true">{PUCE[p.etat]}</span>
+                  <span><strong>{p.titre}</strong>
+                    {p.mesure || p.attendu ? <small className="ch-reception__mesure">{[p.mesure, p.attendu].filter(Boolean).join(' · ')}</small> : null}
+                    <small className="ch-reception__mot">{p.mot}</small></span>
+                </li>
               ))}
             </ul>
           ) : (
-            <p className="ch-reception__note">{fiche ? `Recette : ${resultat}. Le détail des essais est dans l'onglet Jalons du chantier.` : "Aucune fiche de recette : elle se remplit dans l'onglet Jalons du chantier."}</p>
+            <div className="ch-reception__vide" role="status">
+              <p className="ch-reception__note">{fiche
+                ? "La fiche de recette est ouverte, mais aucun résultat d'essai n'y est encore saisi."
+                : "Aucune fiche de recette : aucun essai n'est encore saisi pour ce chantier."}</p>
+              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Saisir les essais (fiche du chantier, onglet Jalons)</a>
+            </div>
           )}
         </Carte></div>
         <div id="reception-reserves"><Carte titre="Réserves" className="ch-reception__reserves">
