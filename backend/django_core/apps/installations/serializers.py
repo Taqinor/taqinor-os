@@ -646,6 +646,10 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     equipe_nom = serializers.SerializerMethodField()
     equipe_initiale = serializers.SerializerMethodField()
     materiel_resume = serializers.SerializerMethodField()
+    # srv-complements — clés de la carte (liste seulement), même contexte.
+    livraison_prevue = serializers.SerializerMethodField()
+    etat_carte = serializers.SerializerMethodField()
+    action = serializers.SerializerMethodField()
     # Compléments du DÉTAIL (``entete_chantier.py``, contrat
     # ``chantier_pret_a_poser.json``) : sources réelles, ``null`` sinon.
     entete = serializers.SerializerMethodField()
@@ -738,6 +742,8 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         if view is not None and getattr(view, 'action', None) != 'list':
             for cle in ('equipe_nom', 'equipe_initiale', 'materiel_resume'):
                 fields.pop(cle, None)  # ACHT1300 — clés de la liste seulement
+            for cle in ('livraison_prevue', 'etat_carte', 'action'):  # liste seulement
+                fields.pop(cle, None)
         return fields
 
     def _carte(self, obj):
@@ -754,6 +760,18 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_materiel_resume(self, obj):
         return self._carte(obj).get('materiel_resume')
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_livraison_prevue(self, obj):
+        return self._carte(obj).get('livraison_prevue')
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {niveau, libelle}
+    def get_etat_carte(self, obj):
+        return self._carte(obj).get('etat_carte')
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {libelle, geste}
+    def get_action(self, obj):
+        return self._carte(obj).get('action')
 
     @extend_schema_field(serializers.DictField())
     def get_divergence_devis(self, obj):

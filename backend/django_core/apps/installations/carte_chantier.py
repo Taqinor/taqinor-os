@@ -158,6 +158,52 @@ def resumes_materiel(chantiers):
     return out
 
 
+def _livraisons_prevues(chantiers):
+    """``{pk: date}`` : plus proche date de livraison prévue des BCF ENVOYÉS
+    dont le chantier est l'origine du besoin (une requête groupée)."""
+    from django.db.models import Min
+    if not chantiers:
+        return {}
+    bcf = django_apps.get_model('achats', 'BonCommandeFournisseur')
+    return dict(bcf.objects.filter(
+        company_id__in={c.company_id for c in chantiers},
+        statut=bcf.Statut.ENVOYE,
+        chantier_origine_id__in=[c.pk for c in chantiers],
+        date_livraison_prevue__isnull=False,
+    ).values('chantier_origine_id').annotate(
+        d=Min('date_livraison_prevue')).values_list('chantier_origine_id', 'd'))
+
+
+def _pluriel(n, singulier, pluriel):
+    return f'{n} {singulier if n == 1 else pluriel}'
+
+
+def etat_et_action(chantier, materiel, retard, livraison):
+    """``(etat_carte, action)`` d'une carte, construits UNIQUEMENT depuis des
+    faits mesurés (retard serveur, manques du matériel, BCF en route, date de
+    pose). Chantier annulé : ``(None, None)``. Aucun chiffre sans source."""
+    from .entete_chantier import _jour
+    if chantier.annule:
+        return None, None
+    manques = (materiel or {}).get('manques') or 0
+    action = ({'libelle': 'Matériel à commander', 'geste': 'commander_manques'}
+              if manques else None)
+    if retard and retard.get('en_retard'):
+        jours = _pluriel(retard['jours'], 'jour', 'jours')
+        return {'niveau': 'a_regler', 'libelle': f'En retard de {jours}'}, action
+    pose = chantier.date_pose_prevue
+    if manques:
+        libelle = (_pluriel(manques, 'article manque', 'articles manquent')
+                   + (f' pour la pose du {_jour(pose)}' if pose else ''))
+        return {'niveau': 'a_regler', 'libelle': libelle}, action
+    if (materiel or {}).get('etat') == 'en_route':
+        libelle = 'Matériel en route' + (f', livraison {_jour(livraison)}' if livraison else '')
+        return {'niveau': 'a_surveiller', 'libelle': libelle}, action
+    if pose and Installation.canonical_statut(chantier.statut) in _statuts_avant_installe():
+        return {'niveau': 'tout_va_bien', 'libelle': f'Pose prévue le {_jour(pose)}'}, action
+    return {'niveau': 'tout_va_bien', 'libelle': chantier.get_statut_display()}, action
+
+
 def cartes_de_la_page(chantiers):
     """``{pk: {equipe_nom, equipe_initiale, materiel_resume}}`` pour une page
     de chantiers (instances), en nombre constant de requêtes."""
@@ -168,4 +214,17 @@ def cartes_de_la_page(chantiers):
         nom, initiale = _equipe_du_chantier(chantier)
         cartes[chantier.pk] = {'equipe_nom': nom, 'equipe_initiale': initiale,
                                'materiel_resume': materiel[chantier.pk]}
+    # srv-complements — livraison, état et petit bouton de la carte (une
+    # requête groupée de plus, aucune par chantier).
+    from core.dates import aujourd_hui_local
+    from .retard_chantier import retard_du_chantier
+    livraisons = _livraisons_prevues(chantiers)
+    aujourd_hui = aujourd_hui_local()
+    for chantier in chantiers:
+        carte = cartes[chantier.pk]
+        livraison = livraisons.get(chantier.pk)
+        carte['livraison_prevue'] = livraison.isoformat() if livraison else None
+        carte['etat_carte'], carte['action'] = etat_et_action(
+            chantier, carte['materiel_resume'],
+            retard_du_chantier(chantier, aujourd_hui), livraison)
     return cartes
