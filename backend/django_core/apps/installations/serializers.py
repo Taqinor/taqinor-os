@@ -624,6 +624,10 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # ``installation_divergence_devis.json``), calculé par le serveur ; clé du
     # DÉTAIL seulement (la liste ne la calcule pas : aucune requête par ligne).
     divergence_devis = serializers.SerializerMethodField()
+    # ACHT1001 — « Prêt à poser ? » et « Prochaine action » (contrat
+    # ``chantier_pret_a_poser.json``) : DÉTAIL seulement, calculés au serveur.
+    pret_a_poser = serializers.SerializerMethodField()
+    prochaine_action = serializers.SerializerMethodField()
     # G14 (revue chantier 26/10/2026) — phrases CONSULTATIVES à lire avant de
     # clôturer (solde non facturé / non encaissé, réception définitive, séries
     # manquantes au parc, pack incomplet). Liste de textes, ``null`` en liste
@@ -710,13 +714,30 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         # ni la liste ni les actions agrégées ne la calculent.
         if view is not None and getattr(view, 'action', None) not in (
                 'retrieve', 'create', 'update', 'partial_update'):
-            fields.pop('divergence_devis', None)
+            for cle in ('divergence_devis', 'pret_a_poser', 'prochaine_action'):
+                fields.pop(cle, None)
         return fields
 
     @extend_schema_field(serializers.DictField())
     def get_divergence_devis(self, obj):
         from .services import divergence_devis_chantier
         return divergence_devis_chantier(obj)
+
+    def _preparation(self, obj):
+        from .prochaine_action import preparation_chantier
+        cache = self.__dict__.setdefault('_preparations', {})
+        if obj.pk not in cache:
+            request = self.context.get('request')
+            cache[obj.pk] = preparation_chantier(obj, getattr(request, 'user', None))
+        return cache[obj.pk]
+
+    @extend_schema_field(serializers.DictField())  # {ok, nombre_ok, total, points}
+    def get_pret_a_poser(self, obj):
+        return self._preparation(obj)['pret_a_poser']
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {cle, libelle, detail, geste}
+    def get_prochaine_action(self, obj):
+        return self._preparation(obj)['prochaine_action']
 
     @extend_schema_field(serializers.DictField())  # {en_retard, jours|null}
     def get_retard(self, obj):
