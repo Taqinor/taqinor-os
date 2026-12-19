@@ -81,3 +81,5 @@
 @import "./styles/chantiers/61-coque.css";
 /* ACHT1200 — fiche chantier v2 dans le dialogue plein écran. */
 @import "./styles/chantiers/62-fiche.css";
+/* ACHT1311 — vue « Aujourd'hui » (l'écran du matin du gérant). */
+@import "./styles/chantiers/64-aujourdhui.css";

@@ -827,6 +827,8 @@ const installationsApi = {
       { params: date ? { date } : {} }),
   getPresenceIntervention: (id) =>
     api.get(`/installations/interventions/${id}/presence/`),
+  // ACHT1311 — vue « Aujourd'hui » (contrat chantiers_aujourdhui, ACHT1310).
+  getChantiersAujourdhui: () => api.get('/installations/chantiers/aujourdhui/'),
 }
 
 export default installationsApi

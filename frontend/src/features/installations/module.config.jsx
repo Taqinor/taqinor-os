@@ -57,6 +57,12 @@ const CleaningsPage = lazy(() => import('../../pages/monitoring/CleaningsPage').
 const OmReportPage = lazy(() => import('../../pages/monitoring/OmReportPage').then(enCoque))
 const ClientPortalPage = lazy(() => import('../../pages/monitoring/ClientPortalPage').then(enCoque))
 const OutillagePage = lazy(() => import('../../pages/outillage/OutillagePage').then(enCoque))
+// ACHT1311 — vue « Aujourd'hui » : elle pose SA coque (pour lui passer le badge
+// Matériel servi par la synthèse), d'où `config` transmis au lieu d'`enCoque`.
+const AujourdhuiChantiers = lazy(() => import('./ecrans/AujourdhuiChantiers').then((mod) => {
+  const Ecran = mod.default
+  return { default: function AujourdhuiAvecConfig(props) { return <Ecran {...props} config={config} /> } }
+}))
 
 const config = {
   key: 'installations',
@@ -104,6 +110,8 @@ const config = {
       { to: '/atelier/kits',         label: 'Paramétrage des kits', icon: navIcon(Wrench), roles: ['responsable','admin'] },
       { to: '/production',           label: 'Production',       k: 'nav.production', icon: navIcon(BarChart3),   roles: ['normal','responsable','admin'] },
       { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  roles: ['normal','responsable','admin'] },
+      // ACHT1311 — l'écran du matin du gérant (entrée « Aujourd'hui » du rail).
+      { to: '/chantiers/aujourdhui', label: "Aujourd'hui", icon: navIcon(CalendarClock), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
     ],
   },
   routes: [
@@ -127,6 +135,7 @@ const config = {
     { path: '/production/rapports', component: OmReportPage },
     { path: '/production/portail-client', component: ClientPortalPage },
     { path: '/outillage', component: OutillagePage },
+    { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
   ],
 }
 

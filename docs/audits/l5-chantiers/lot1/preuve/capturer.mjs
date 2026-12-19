@@ -25,6 +25,8 @@ const PROFILS = (process.env.PROFILS || 'directeur,commercial,technicien').split
 const ECRANS = {
   Fiche: { url: '/chantiers?id=101', w: 1440, h: 900, attend: (pg) => pg.getByRole('dialog').first().waitFor({ timeout: 15000 }) },
   Chantiers: { url: '/chantiers', w: 1440, h: 900, attend: (pg) => pg.getByText('CHT-202612-0101').first().waitFor({ timeout: 15000 }) },
+  // ACHT1311 — vue « Aujourd'hui » (maquette Main).
+  Main: { url: '/chantiers/aujourdhui', w: 1440, h: 900, attend: (pg) => pg.getByRole('heading', { name: 'À régler maintenant' }).first().waitFor({ timeout: 15000 }) },
 };
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
@@ -82,6 +84,12 @@ function routeur(profil, vides) {
     }
     if (/maintenance-windows|\/onboarding\/tours|impersonation|messages-accueil|mes-entites/.test(p)) return [200, []];
     if (/^\/installations\/chantiers\/synthese\/?$/.test(p)) return [200, contrat('chantiers_synthese', P.synthese)];
+    if (/^\/installations\/chantiers\/aujourdhui\/?$/.test(p)) {
+      // ACHT1311 — même exemple ; sans droit ventes, la clé a_encaisser n'est pas servie (ACHT1310).
+      const d = contrat('chantiers_aujourdhui', 'exemple');
+      if (P.synthese !== 'exemple') delete d.synthese.a_encaisser;
+      return [200, d];
+    }
     if (/^\/installations\/chantiers\/101\/argent\/?$/.test(p)) {
       return P.argent ? [200, contrat('chantier_argent', P.argent)] : [403, { detail: 'Vous n’avez pas accès aux montants de ce chantier.' }];
     }
