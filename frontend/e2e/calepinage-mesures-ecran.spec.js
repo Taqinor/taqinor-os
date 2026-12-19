@@ -1731,6 +1731,63 @@ for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '39
     expect(fautes, 'barre des étapes hors de la fenêtre ou posée sur le tiroir ouvert').toEqual([])
   })
 }
+// Rejeu 20 (ACAL1825) — la pastille « N points à régler » (24 px de haut dans la maquette v2) tenait sur DEUX lignes (30 px de texte)
+// dans la carte de 354 px : le texte débordait de la pastille. Elle ne se coupe plus (une ligne) et grandit avec son texte au besoin.
+// Un calepinage neuf n'a aucun point servi : la pastille de la carte est alors posée avec le même balisage et la même classe
+// (`.cliste-signal`) que `CalepinageList.jsx`, pour mesurer la FEUILLE DE STYLE sur la vraie carte.
+test('Rejeu 20: pastille « N points à régler » — le texte tient dans sa pastille (1440 × 900)', async ({ page }) => {
+  test.setTimeout(300_000)
+  await amorcerSession(page)
+  await calepinageParApi(page.request, 'Rejeu 20 Pastille')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/calepinage')
+  await expect(page.locator('.cliste-carte').first()).toBeVisible({ timeout: 120_000 })
+  const m = await page.evaluate(() => {
+    const pied = document.querySelector('.cliste-carte .cliste-pied')
+    let pastille = pied.querySelector('.cliste-signal[data-ton="regler"]')
+    if (!pastille) {
+      pastille = document.createElement('span')
+      pastille.className = 'cliste-signal'
+      pastille.dataset.ton = 'regler'
+      pastille.textContent = '6 points à régler'
+      pied.insertBefore(pastille, pied.children[1] || null)
+    }
+    const r = pastille.getBoundingClientRect()
+    const interne = document.createRange()
+    interne.selectNodeContents(pastille)
+    const t = interne.getBoundingClientRect()
+    const cs = getComputedStyle(pastille)
+    return { l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height, tl: t.left, tt: t.top, tr: t.right, tb: t.bottom, th: t.height, ligne: parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2, barre: document.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0 }
+  })
+  test.info().annotations.push({ type: 'mesure', description: `pastille ${(m.r - m.l).toFixed(1)} × ${m.h.toFixed(1)} ; texte ${(m.tr - m.tl).toFixed(1)} × ${m.th.toFixed(1)}` })
+  expect(m.barre, 'la barre latérale de l’ERP est là (240 px)').toBeGreaterThan(200)
+  expect(m.th, 'le texte tient sur une ligne').toBeLessThan(m.ligne * 1.6)
+  for (const [nom, dedans] of [['haut', m.tt >= m.t - 0.5], ['bas', m.tb <= m.b + 0.5], ['gauche', m.tl >= m.l - 0.5], ['droite', m.tr <= m.r + 0.5]]) {
+    expect(dedans, `le texte ne déborde pas de la pastille par le ${nom}`).toBe(true)
+  }
+})
+})
+
+// Rejeu 20 (ACAL1958) — le bouton « Préparer les documents » valait 340 × 52 sans phrase de durée voisine et 330 × 104 avec elle
+// (dossiers à durée omise : `.cal-res-pied-ligne` non vide). Un seul gabarit. La pile ne sert pas ici de résultat à durée omise :
+// l'état « avec phrase » est posé en écrivant un motif dans la carte voisine VRAIE du pied (`.cal-res-pied-ligne`, vide avant simulation).
+test('Rejeu 20: « Préparer les documents » 340 × 52 dans tous les états de résultat', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu 20 Pied', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-etape-resultats').click()
+  const pied = page.getByTestId('cal-resultats-pied')
+  await expect(pied).toBeVisible({ timeout: 60_000 })
+  const bouton = pied.getByRole('button', { name: /Préparer les documents/ })
+  const taille = async () => { const b = await bouton.boundingBox(); return [Math.round(b.width), Math.round(b.height)] }
+  expect(await taille(), 'sans phrase de durée (avant simulation / incomplet)').toEqual([340, 52])
+  await pied.evaluate((el) => {
+    el.querySelector('.cal-res-pied-ligne').textContent = 'La durée de vie n’est pas calculée : la fiche du module ne porte pas sa dégradation annuelle.'
+  })
+  expect(await taille(), 'avec la phrase de durée voisine (dossiers à durée omise)').toEqual([340, 52])
+  await expect(pied.locator('.cal-res-pied-ligne')).toBeVisible()
 })
 
 test.describe('plafond de la maquette (sans pile, hors série)', () => {
