@@ -94,6 +94,7 @@ from ..services.devis import (
 )
 from ..services import lecture_liste
 from ..services.approbation import LIBELLES_STATUT, statut_derive
+from ..services.bornes_saisie import pente_hors_bornes, pente_hors_bornes_section
 from ..services.layout import (
     MESSAGE_JETON_VERSION_MANQUANT,
     DocumentModifie, LayoutRefuse, empreinte_document, enregistrer_layout,
@@ -705,18 +706,15 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
                 {'roof_layout': "Conception manquante ou invalide : le corps "
                                 "attendu est le document de conception."},
                 status=status.HTTP_400_BAD_REQUEST)
-        # ACAL316 (C-ACAL-044) — If-Match OBLIGATOIRE : tous les écrivains HTTP
-        # du document envoient l'empreinte « document » qu'ils ont lue. Sans
-        # jeton, rien n'est écrit (428). Un document encore vide a pour jeton
-        # l'ETag vide ``""`` (« rien » n'a pas d'empreinte). Le jeton est
-        # comparé sous verrou de ligne à l'empreinte stockée (jamais
-        # layout_hash). Les écrivains serveur internes appellent
-        # ``enregistrer_layout`` directement : non concernés.
+        # ACAL316 (C-ACAL-044) — If-Match OBLIGATOIRE (sans jeton : 428, rien n'est écrit) ; document
+        # vide ⇒ ETag vide ``""``. Comparé sous verrou à l'empreinte stockée (jamais layout_hash) ;
+        # les écrivains serveur internes appellent ``enregistrer_layout`` directement.
         base = _jeton_if_match(request)
         if base is None:
             return Response({'detail': MESSAGE_JETON_VERSION_MANQUANT},
                             status=status.HTTP_428_PRECONDITION_REQUIRED)
         try:
+            pente_hors_bornes(payload, calepinage.roof_layout, refus=LayoutRefuse)  # lot 50 (rejeu 18)
             resultat = enregistrer_layout(calepinage, payload,
                                           user=request.user,
                                           base_empreinte=base,
@@ -761,6 +759,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         cle = corps.get('cle')
         valeur = corps.get('champs') if cle == 'zones' else corps.get('valeur')
         try:
+            pente_hors_bornes_section(calepinage.roof_layout, cle, corps.get('zone_id'), valeur, refus=LayoutRefuse)
             resultat = enregistrer_section(
                 calepinage, cle, valeur,
                 base_empreinte=corps.get('base_empreinte'),

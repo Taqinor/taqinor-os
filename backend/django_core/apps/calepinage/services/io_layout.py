@@ -446,6 +446,16 @@ def _controles_croises(document):
     _refuser_module_inconnu(document)
     _refuser_numero_de_module_double(document)
     _refuser_contour_croise(document)
+    _refuser_pente_hors_bornes(document)
+
+
+def _refuser_pente_hors_bornes(document):
+    """Lot 50 (rejeu 18) — un document IMPORTÉ ne porte aucune pente de pan hors
+    des bornes du moteur (``services.bornes_saisie``, contrôle strict : rien n'est
+    « déjà stocké » dans un fichier qu'on importe)."""
+    from .bornes_saisie import pente_hors_bornes
+
+    pente_hors_bornes(document, refus=ImportLayoutRefuse)
 
 
 def _refuser_contour_croise(document):
