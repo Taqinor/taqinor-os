@@ -12,6 +12,10 @@
 //   SORTIE         dossier des relevés et captures (défaut ./rejeux-sortie)
 //   NAVIGATEUR     chromium | webkit | firefox   (défaut chromium)
 //   AVEC_TETE=1    navigateur visible
+//   SANS_ECRITURE=1  rien n'est écrit : toute requête autre que GET est coupée, sauf la
+//                    connexion et les calculs déclarés par `autoriserPostDeLecture()` ;
+//                    `ecriture()` rend alors NON_PROUVE sans jouer le geste
+//   DOSSIERS_JSON  fichier clé -> id écrit par fabrique-dossiers.mjs (défaut SORTIE/dossiers-rejeu.json)
 //   CHEMIN_NAVIGATEUR  exécutable du navigateur, si ce n'est pas celui de Playwright
 //
 // Règles tenues par le socle (pas par la bonne volonté de chaque script) :
@@ -21,13 +25,57 @@
 //     réglage de société : `cliquer()` refuse ces libellés et la page refuse
 //     toute écriture vers les routes de réglages ;
 //   - tout brouillon créé est déclaré par `brouillon()` et listé à la fin.
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { chromium, firefox, webkit } from '@playwright/test'
 
 export const BASE_FRONT = (process.env.BASE_FRONT || 'http://localhost').replace(/\/$/, '')
 export const BASE_API = (process.env.BASE_API || BASE_FRONT).replace(/\/$/, '')
 export const SORTIE = resolve(process.env.SORTIE || 'rejeux-sortie')
+
+export const SANS_ECRITURE = process.env.SANS_ECRITURE === '1'
+export const DOSSIERS_JSON = resolve(process.env.DOSSIERS_JSON || join(SORTIE, 'dossiers-rejeu.json'))
+
+/** Aucun secret ne sort dans un journal : le mot de passe (et le compte) sont masqués partout. */
+export function masquer(texte) {
+  let propre = String(texte ?? '')
+  for (const [nom, remplace] of [['MOT_DE_PASSE', '«mot de passe masqué»'], ['COMPTE', '«compte»']]) {
+    const secret = process.env[nom]
+    if (secret && secret.length >= 3) propre = propre.split(secret).join(remplace)
+  }
+  return propre
+}
+
+/** POST qui ne sont que des calculs ou la connexion : laissés passer sous SANS_ECRITURE=1. */
+const POSTS_DE_LECTURE = [/\/token\//, /\/auth\//, /\/evaluer-electrique\/?$/, /\/controle-chaine\/?$/]
+
+/** Un script déclare ici, en tête, chaque POST de calcul pur que son écran envoie (lu dans le code). */
+export function autoriserPostDeLecture(motif) {
+  POSTS_DE_LECTURE.push(motif)
+}
+
+let dossiersFabriques = null
+/**
+ * Dossier créé par `fabrique-dossiers.mjs` : variable d'environnement d'abord, puis le JSON
+ * clé -> id de la fabrique, puis le défaut ; `null` si rien (la preuve dit alors NON_PROUVE,
+ * le script ne s'arrête pas).
+ */
+export function dossierFabrique(cle, { variable, defaut = null } = {}) {
+  if (variable && process.env[variable]) return process.env[variable]
+  if (dossiersFabriques === null) {
+    dossiersFabriques = existsSync(DOSSIERS_JSON) ? JSON.parse(readFileSync(DOSSIERS_JSON, 'utf8')) : {}
+  }
+  const trouve = dossiersFabriques[cle]
+  const id = trouve && typeof trouve === 'object' ? trouve.calepinage ?? trouve.id : trouve
+  return id !== undefined && id !== null ? String(id) : defaut === null ? null : String(defaut)
+}
+
+/** Fiche entière d'une clé de la fabrique ({ calepinage, lead, ... }) ou `null`. */
+export function ficheFabrique(cle) {
+  dossierFabrique(cle)
+  const trouve = dossiersFabriques[cle]
+  return trouve && typeof trouve === 'object' ? trouve : trouve ? { calepinage: trouve } : null
+}
 
 export const TAILLES = {
   bureau: { width: 1440, height: 900 },
@@ -101,9 +149,14 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
   await contexte.route('**/*', async (route) => {
     const requete = route.request()
     const methode = requete.method()
-    if (methode !== 'GET' && methode !== 'HEAD' && methode !== 'OPTIONS'
-        && ECRITURES_INTERDITES.some((motif) => motif.test(new URL(requete.url()).pathname))) {
+    const chemin = new URL(requete.url()).pathname
+    const ecrit = methode !== 'GET' && methode !== 'HEAD' && methode !== 'OPTIONS'
+    if (ecrit && ECRITURES_INTERDITES.some((motif) => motif.test(chemin))) {
       incidents.push({ type: 'ecriture_refusee', methode, url: requete.url() })
+      return route.abort('blockedbyclient')
+    }
+    if (ecrit && SANS_ECRITURE && !(methode === 'POST' && POSTS_DE_LECTURE.some((motif) => motif.test(chemin)))) {
+      incidents.push({ type: 'ecriture_coupee_sans_ecriture', methode, url: requete.url() })
       return route.abort('blockedbyclient')
     }
     return route.continue()
@@ -111,28 +164,41 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
   page.on('response', (reponse) => {
     if (reponse.status() >= 500) incidents.push({ type: 'http', statut: reponse.status(), url: reponse.url() })
   })
-  page.on('pageerror', (erreur) => incidents.push({ type: 'pageerror', texte: String(erreur).slice(0, 300) }))
+  page.on('pageerror', (erreur) => incidents.push({ type: 'pageerror', texte: masquer(String(erreur).slice(0, 300)) }))
   page.on('dialog', async (dialogue) => {
+    // « Quitter la page ? » : le navigateur demande, on accepte (sinon toute navigation
+    // suivante reste bloquée sur l'écran qui a des changements non enregistrés).
+    if (dialogue.type() === 'beforeunload') {
+      await dialogue.accept().catch(() => {})
+      return
+    }
     incidents.push({ type: 'dialogue', texte: dialogue.message().slice(0, 200) })
     await dialogue.dismiss().catch(() => {})
   })
 
   // Connexion par l'écran, comme une personne (même formulaire que auth.setup.js).
-  await page.goto('/login')
-  await page.getByPlaceholder('Entrez votre identifiant').fill(compte)
-  await page.locator('input[type="password"]').fill(motDePasse)
-  await page.getByRole('button', { name: 'Se connecter →' }).click()
-  await page.waitForURL(/\/(apps|dashboard|calepinage|onboarding)/, { timeout: 60_000 })
+  try {
+    await page.goto('/login')
+    await page.getByPlaceholder('Entrez votre identifiant').fill(compte)
+    await page.locator('input[type="password"]').fill(motDePasse)
+    await page.getByRole('button', { name: 'Se connecter →' }).click()
+    await page.waitForURL(/\/(apps|dashboard|calepinage|onboarding)/, { timeout: 60_000 })
+  } catch (erreur) {
+    // Le journal d'appel de Playwright peut citer la valeur saisie : on ne relaie que la première ligne, masquée.
+    await navigateur.close().catch(() => {})
+    console.error(masquer(`Connexion impossible : ${String(erreur.message || erreur).split('\n')[0]}`))
+    process.exit(3)
+  }
   await page.evaluate(() => {
     try { localStorage.setItem('taqinor-pwa-install-dismissed', '1') } catch { /* mode privé */ }
     try { localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* mode privé */ }
   })
 
   function ecrire(ligne) {
-    appendFileSync(fichier, `${JSON.stringify(ligne)}\n`)
+    appendFileSync(fichier, `${masquer(JSON.stringify(ligne))}\n`)
     total += 1
     if (ligne.verdict === 'PASS') pass += 1
-    console.log(`${ligne.verdict.padEnd(10)} ${ligne.tache} — ${ligne.clause}`)
+    console.log(masquer(`${ligne.verdict.padEnd(10)} ${ligne.tache} — ${ligne.clause}`))
   }
 
   /** Capture pleine fenêtre ; rend le chemin relatif à SORTIE. */
@@ -178,7 +244,7 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
         note = 'PASS sans texte lu : refusé par le socle'
       }
     } catch (erreur) {
-      note = `exception : ${String(erreur.message || erreur).split('\n')[0].slice(0, 240)}`
+      note = masquer(`exception : ${String(erreur.message || erreur).split('\n')[0].slice(0, 240)}`)
     }
     const image = await capture(`${tache}`)
     ecrire({ tache, clause, verdict, texte_lu: texteLu, capture: image, ...(note ? { note } : {}),
@@ -204,6 +270,50 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
     await cible.click(options.clic || {})
   }
 
+  /**
+   * Geste qui ÉCRIT (enregistrer, créer, POST direct). Sous SANS_ECRITURE=1 il n'est pas joué
+   * et rend NON_PROUVE ; sinon il joue `geste`. Toute écriture d'un script passe par ici.
+   */
+  async function ecriture(nom, geste) {
+    if (SANS_ECRITURE) {
+      return { verdict: 'NON_PROUVE', texte_lu: null, note: `SANS_ECRITURE=1 : « ${nom} » n'est pas joué` }
+    }
+    return geste()
+  }
+
+  /** Écriture directe à l'API (hors de la page) : refusée sous SANS_ECRITURE=1 et sur les routes interdites. */
+  async function ecrireApi(methode, chemin, corps) {
+    const verbe = String(methode).toLowerCase()
+    if (!['post', 'put', 'patch'].includes(verbe)) throw new Error(`ecrireApi : méthode ${methode} refusée`)
+    if (ECRITURES_INTERDITES.some((motif) => motif.test(chemin))) throw new Error(`ecrireApi : route interdite ${chemin}`)
+    if (SANS_ECRITURE && !(verbe === 'post' && POSTS_DE_LECTURE.some((motif) => motif.test(chemin)))) {
+      throw new Error(`SANS_ECRITURE=1 : ${methode} ${chemin} non envoyé`)
+    }
+    const reponse = await page.request[verbe](`${BASE_API}${chemin}`, { data: corps })
+    return { statut: reponse.status(), corps: await reponse.json().catch(() => null) }
+  }
+
+  /**
+   * Clic dont on VÉRIFIE qu'il est parti : attend la réponse réseau `motifUrl` (ou l'état
+   * `apres`) déclenchée par le clic. Rend `{ parti, statut }` ; jamais de délai aveugle.
+   */
+  async function cliquerEtAttendre(repere, { motifUrl, methode, apres, delai = 20_000 } = {}) {
+    const attente = motifUrl
+      ? page.waitForResponse((r) => motifUrl.test(r.url()) && (!methode || r.request().method() === methode),
+        { timeout: delai }).catch(() => null)
+      : null
+    await cliquer(repere)
+    if (attente) {
+      const reponse = await attente
+      return { parti: reponse !== null, statut: reponse ? reponse.status() : null }
+    }
+    if (apres) {
+      const vu = await apres().then(() => true).catch(() => false)
+      return { parti: vu, statut: null }
+    }
+    return { parti: true, statut: null }
+  }
+
   /** Déclare un brouillon créé par le rejeu (listé à la fin, jamais supprimé ici). */
   function brouillon(nature, identifiant, detail = '') {
     brouillons.push({ nature, identifiant, detail })
@@ -227,7 +337,7 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
 
   async function fin() {
     const resume = { rejeu: nom, preuves: total, pass, autres: total - pass, incidents, brouillons }
-    writeFileSync(join(SORTIE, `${nom}.resume.json`), `${JSON.stringify(resume, null, 2)}\n`)
+    writeFileSync(join(SORTIE, `${nom}.resume.json`), `${masquer(JSON.stringify(resume, null, 2))}\n`)
     console.log(`\n${nom} : ${pass} PASS sur ${total} preuves ; ${incidents.length} incident(s).`)
     if (brouillons.length) {
       console.log('Brouillons créés par ce rejeu (à retirer à la main si besoin) :')
@@ -238,7 +348,10 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
     await navigateur.close()
   }
 
-  return { page, contexte, preuve, juger, lire, cliquer, capture, brouillon, ouvrir, api, changerTaille, fin }
+  return {
+    page, contexte, preuve, juger, lire, cliquer, cliquerEtAttendre, capture, brouillon, ouvrir, api,
+    ecriture, ecrireApi, changerTaille, fin,
+  }
 }
 
 /** Enveloppe d'un script : ouvre, joue, ferme toujours, code de sortie 0 (les verdicts sont dans le relevé). */
@@ -247,7 +360,7 @@ export async function rejeu(nom, options, corps) {
   try {
     await corps(outils)
   } catch (erreur) {
-    console.error(`Rejeu ${nom} interrompu : ${String(erreur.message || erreur).split('\n')[0]}`)
+    console.error(masquer(`Rejeu ${nom} interrompu : ${String(erreur.message || erreur).split('\n')[0]}`))
     process.exitCode = 1
   } finally {
     await outils.fin()
