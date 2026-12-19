@@ -32,6 +32,7 @@ import crmApi from '../../api/crmApi'
 import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import ToitureDesign from './ToitureDesign'
+import { MESSAGE_DEVIS_ERREUR_SERVEUR } from '../../features/calepinage/BoutonDevis' // ACAL2078
 
 /* ACAL37 (D-ACAL-1) — `/ventes/devis/:id/design` ouvre le CALEPINAGE lié :
    `POST calepinages/depuis-modele/ {devis_id}` puis le design-context DU
@@ -1517,5 +1518,34 @@ describe('ACAL1661 — visite des onglets sans geste', () => {
     expect(within(barre).queryByRole('button')).toBeNull() // D-ACAL-180 : aucun bouton tant que rien n'a changé
     expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).not.toHaveBeenCalled()
     expect(calepinageApi.calepinages.envoyerBrouillon).not.toHaveBeenCalled()
+  }, 60000)
+})
+
+/* ACAL2078 — le bouton « Générer le devis » du HAUT : le refus du serveur se dit en français depuis LUI (rendu réel de la page,
+   clic réel), pas seulement depuis le bouton du bas (AtelierPanneaux.test.jsx / BoutonDevis). Un 500 dont le corps est une page
+   HTML : la phrase du serveur en panne, jamais le corps brut ; le clic de la barre hors Documents ouvre Documents puis lance. */
+describe('ACAL2078 — erreur de génération en français depuis le bouton du haut', () => {
+  it.each([
+    ['depuis Documents', '?onglet=documents'],
+    ['depuis une autre étape (Panneaux)', '?onglet=panneaux'],
+  ])('ACAL2078 — 500 à la génération, clic réel sur « Générer le devis » du haut %s : la phrase en français, aucun corps brut', async (_nom, recherche) => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null } })
+    calepinageApi.calepinages.genererDevis.mockRejectedValue(
+      { response: { status: 500, data: '<html><body>Internal Server Error</body></html>' } })
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+
+    rendreCalepinage(CTX_CAL.calepinage.id, recherche)
+    const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
+    await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
+    await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled(), { timeout: 15_000 })
+    await userEvent.click(haut)
+
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1), { timeout: 15_000 })
+    expect(await screen.findByText(MESSAGE_DEVIS_ERREUR_SERVEUR, {}, { timeout: 10_000 })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Internal Server Error|<html/)
+    expect(screen.queryByTestId('cal-devis-cree')).toBeNull()
   }, 60000)
 })
