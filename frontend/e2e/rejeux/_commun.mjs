@@ -282,14 +282,14 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
   }
 
   /** Écriture directe à l'API (hors de la page) : refusée sous SANS_ECRITURE=1 et sur les routes interdites. */
-  async function ecrireApi(methode, chemin, corps) {
+  async function ecrireApi(methode, chemin, corps, { entetes } = {}) {
     const verbe = String(methode).toLowerCase()
     if (!['post', 'put', 'patch'].includes(verbe)) throw new Error(`ecrireApi : méthode ${methode} refusée`)
     if (ECRITURES_INTERDITES.some((motif) => motif.test(chemin))) throw new Error(`ecrireApi : route interdite ${chemin}`)
     if (SANS_ECRITURE && !(verbe === 'post' && POSTS_DE_LECTURE.some((motif) => motif.test(chemin)))) {
       throw new Error(`SANS_ECRITURE=1 : ${methode} ${chemin} non envoyé`)
     }
-    const reponse = await page.request[verbe](`${BASE_API}${chemin}`, { data: corps })
+    const reponse = await page.request[verbe](`${BASE_API}${chemin}`, { data: corps, ...(entetes ? { headers: entetes } : {}) })
     return { statut: reponse.status(), corps: await reponse.json().catch(() => null) }
   }
 

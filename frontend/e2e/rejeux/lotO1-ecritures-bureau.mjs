@@ -110,8 +110,7 @@ await rejeu('lotO1-ecritures-bureau', { taille: 'bureau' }, async ({ page, preuv
   }
 
   // ACAL1927 — POST layout/ refuse mois 13, unité inconnue, valeur négative (400, champ nommé), rien d'écrit.
-  // La route exige l'en-tête If-Match (428 sans lui) : `ecrireApi` n'a pas de paramètre d'en-têtes, on le pose
-  // sur le contexte le temps des trois POST (page immobile), puis on le retire.
+  // La route exige l'en-tête If-Match (428 sans lui) : il est passé à `ecrireApi` pour ces trois POST seulement.
   await preuve('ACAL1927', 'POST layout/ : mois 13, unité inconnue, valeur négative -> 400 avec le champ nommé, document inchangé', async () => ecriture('POST direct de documents invalides', async () => {
     if (!API) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'geste d\'écriture directe non joué : poser ECRITURE_API=1 (les trois documents doivent être refusés, rien n\'est écrit)' }
     if (!HORS_RESEAU) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'aucun dossier (clé hors_reseau_sans_facture ou CAL_HORS_RESEAU)' }
@@ -124,18 +123,15 @@ await rejeu('lotO1-ecritures-bureau', { taille: 'bureau' }, async ({ page, preuv
     ]
     const lus = []
     let tous = true
-    await page.context().setExtraHTTPHeaders({ 'If-Match': `"${base.empreinte_document}"` })
-    try {
+    {
       for (const [champ, mauvais] of cas) {
         const r = await ecrireApi('post', cheminApi(HORS_RESEAU), {
           roof_layout: { ...base.roof_layout, consumption: { ...(base.roof_layout.consumption || {}), factures_mois: [mauvais] } },
-        })
+        }, { entetes: { 'If-Match': `"${base.empreinte_document}"` } })
         const nomme = JSON.stringify(r.corps || {}).includes(`consumption.factures_mois.0.${champ}`)
         lus.push(`${champ} : HTTP ${r.statut}, champ nommé ${nomme ? 'oui' : 'non'}`)
         if (r.statut !== 400 || !nomme) tous = false
       }
-    } finally {
-      await page.context().setExtraHTTPHeaders({})
     }
     const apres = await lireLayout(page, HORS_RESEAU)
     const inchange = !!apres && apres.empreinte_document === base.empreinte_document
