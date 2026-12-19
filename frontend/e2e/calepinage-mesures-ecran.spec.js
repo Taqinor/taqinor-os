@@ -831,6 +831,110 @@ test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande,
   expect(fautes, 'pièce fixe ou flottante qui recouvre une réponse, une consigne ou une commande').toEqual([])
 })
 
+// Lot 48 — SCÈNE COURTE au téléphone (390 × 664 avec bandeau : 40 à 128 px de scène utile). Les pièces posées sur la carte
+// (pastille d'état, chiffres, puce du soleil, légende, lecteur, barre d'outils, légende des chaînes, « Raccorder
+// automatiquement », rangée d'adresse) ne se recouvrent JAMAIS deux à deux (0 px²) et au moins la moitié du toit reste
+// visible. Mesure DOM des boîtes et du toit projeté par la carte : jamais un pixel. `PIECES_LOT48` est la liste fermée.
+const PIECES_LOT48 = {
+  'état de la carte': '.cal-coque-statut',
+  chiffres: '[data-testid="cal-sur-carte-resume"]',
+  'puce du soleil': '.cal-carte-soleil .cal-soleil-puce',
+  'légende du soleil': '.cal-carte-soleil .cal-pan-legende',
+  'lecteur du soleil': '.cal-carte-soleil .cal-pan-lecteur',
+  'barre d’outils': '.cal-coque-sur-carte .cal-barre-outils-carte',
+  'légende des chaînes': '.cel-legende',
+  'rangée d’adresse': '#rp9-search',
+}
+const TAILLES_LOT48 = TAILLES_COUCHE.filter((t) => t.largeur === 390).concat({ cle: '390x844', largeur: 390, hauteur: 844 })
+  .filter((t, i, tout) => tout.findIndex((u) => u.cle === t.cle) === i)
+async function piecesQuiSeRecouvrent(page) {
+  const lues = await page.evaluate((pieces) => {
+    const boites = []
+    for (const [nom, css] of Object.entries(pieces)) {
+      for (const el of document.querySelectorAll(css)) {
+        if (el.closest('[hidden]')) continue
+        const r = el.getBoundingClientRect()
+        const vu = getComputedStyle(el)
+        if (!(r.width > 0 && r.height > 0) || vu.visibility === 'hidden' || vu.display === 'none') continue
+        boites.push({ nom, x: r.left, y: r.top, r: r.right, b: r.bottom })
+      }
+    }
+    return boites
+  }, PIECES_LOT48)
+  const fautes = []
+  for (let i = 0; i < lues.length; i += 1) {
+    for (let j = i + 1; j < lues.length; j += 1) {
+      const a = lues[i]
+      const c = lues[j]
+      const aire = Math.max(0, Math.min(a.r, c.r) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.y, c.y))
+      if (aire > 0) fautes.push(`« ${a.nom} » et « ${c.nom} » se recouvrent sur ${Math.round(aire)} px²`)
+    }
+  }
+  return { fautes, mesures: lues.length }
+}
+// Le toit cadré (contour de l'API) échantillonné sur une grille 7 × 7 : la part des points dont l'élément au-dessus est la
+// carte elle-même (ni pièce posée dessus, ni hors fenêtre). Rend `{ visibles, total }`.
+async function partDuToitVisible(page) {
+  const contour = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple.outline
+  await expect.poll(() => page.evaluate(() => { const m = window.__carte440?.(); return Boolean(m) && !m.isMoving() }),
+    { timeout: 60_000, intervals: [250] }).toBe(true)
+  return page.evaluate((points) => {
+    const m = window.__carte440()
+    const zone = m.getContainer()
+    const cadre = zone.getBoundingClientRect()
+    const lats = points.map((p) => p[0])
+    const lngs = points.map((p) => p[1])
+    const n = 7
+    let visibles = 0
+    for (let i = 0; i < n; i += 1) {
+      for (let j = 0; j < n; j += 1) {
+        const lat = Math.min(...lats) + ((Math.max(...lats) - Math.min(...lats)) * (i + 0.5)) / n
+        const lng = Math.min(...lngs) + ((Math.max(...lngs) - Math.min(...lngs)) * (j + 0.5)) / n
+        const p = m.project([lng, lat])
+        const dessus = document.elementFromPoint(cadre.left + p.x, cadre.top + p.y)
+        if (dessus && zone.contains(dessus)) visibles += 1
+      }
+    }
+    return { visibles, total: n * n }
+  }, contour)
+}
+async function mesurerScene(page, ecran, taille) {
+  const { fautes, mesures } = await piecesQuiSeRecouvrent(page)
+  const toit = await partDuToitVisible(page)
+  return [
+    ...(mesures < 1 ? [`${ecran} à ${taille.cle} : aucune pièce mesurée, la garde n’a rien vérifié`] : []),
+    ...fautes.map((f) => `${ecran} à ${taille.cle} : ${f}`),
+    ...(toit.visibles * 2 < toit.total ? [`${ecran} à ${taille.cle} : ${toit.visibles}/${toit.total} points du toit visibles (moins de la moitié)`] : []),
+  ]
+}
+
+test('Lot 48: scène courte — Panneaux à 390 × 664 et 390 × 844, aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
+  test.setTimeout(900_000)
+  await carteRefusee(page.context())
+  await page.context().addInitScript(sondeCarte)
+  await amorcerSession(page)
+  const trace = await calepinageParApi(page.request, 'Lot48 Panneaux', { layout: true, cadre: true })
+  const fautes = []
+  for (const taille of TAILLES_LOT48) {
+    await ouvrirAtelier(page, trace, taille)
+    await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
+    await page.getByTestId('cal-etape-panneaux').click()
+    await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
+    await expect(page.getByTestId('cal-carte-soleil')).toBeVisible()
+    fautes.push(...await mesurerScene(page, 'Panneaux', taille))
+    // Scène courte : la carte du soleil est repliée en puce ; au toucher la légende et le lecteur s'ouvrent, puis se referment.
+    const puce = page.locator('.cal-carte-soleil .cal-soleil-puce')
+    if (await puce.isVisible()) {
+      await puce.tap()
+      await expect(puce).toHaveAttribute('aria-expanded', 'true')
+      fautes.push(...await mesurerScene(page, 'Panneaux (puce ouverte)', taille))
+      await puce.tap()
+      await expect(puce).toHaveAttribute('aria-expanded', 'false')
+    }
+  }
+  expect(fautes, 'pièces posées sur la carte qui se recouvrent, ou toit à moitié caché').toEqual([])
+})
+
 // ACAL1819 — liste des calepinages au téléphone (390 × 664) : titre + « + » 44 × 44 sur une ligne, pastilles d'état derrière
 // « Filtres », le nom de la première carte dans le premier écran. Mesure DOM des boîtes, jamais un pixel. Écrit pour la CI.
 test('ACAL1819: liste à 390 × 664 — le nom de la première carte est dans le premier écran', async ({ page }) => {
