@@ -43,6 +43,15 @@ describe('installations — module.config (ODY18)', () => {
     expect(orphelines).toEqual([])
   })
 
+  it('ACHT1311 — « Aujourd\'hui » : route /chantiers/aujourdhui ET son entrée de nav', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    const route = config.routes.find((r) => r.path === '/chantiers/aujourdhui')
+    const entree = config.nav.items.find((i) => i.to === '/chantiers/aujourdhui')
+    expect(route?.component).toBeTruthy()
+    expect(entree?.label).toBe("Aujourd'hui")
+    expect(entree.perm).toBe(route.perm)
+  })
+
   it('nav ≤ 2 niveaux : les items sont une liste plate (aucun sous-menu imbriqué)', async () => {
     const { default: config } = await import('./module.config.jsx')
     for (const item of config.nav.items) {
