@@ -472,6 +472,8 @@ export async function nombrePagesPdf(octets) {
  *  défaut). */
 export async function ouvrirJalonsChantier(page, chantierId) {
   await page.goto(`/chantiers?id=${chantierId}`)
+  // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+  await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
   await page.getByRole('tab', { name: /Jalons/ }).click({ timeout: 30_000 })
   await expect(page.getByTestId('ch6-recette')).toBeVisible({ timeout: 30_000 })
 }

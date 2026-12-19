@@ -343,6 +343,8 @@ sortie([[k, str(v['schedule'])] for k, v in app.conf.beat_schedule.items() if v.
     await page.goto(`/chantiers?id=${x.a}`)
     const fiche = page.getByRole('dialog').filter({ hasText: x.ref }).first()
     await expect(fiche, 'fiche du chantier ouverte').toBeVisible({ timeout: 60_000 })
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await fiche.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await page.getByRole('tab', { name: /Interventions/ }).first().click()
     await expect(page.getByText('Interventions récurrentes').first(), 'section « Interventions récurrentes »').toBeVisible({ timeout: 30_000 })
     return fiche

@@ -14,7 +14,8 @@ import { test, expect } from '@playwright/test'
 const STOPS = [
   { path: '/crm/leads', app: 'crm', foreign: '/ventes' },
   { path: '/ventes/devis', app: 'ventes', foreign: '/crm' },
-  { path: '/chantiers', app: 'installations', foreign: '/ventes' },
+  // L5 coque-cadre : sur écran large, /chantiers s'ouvre en PLEIN CADRE (rail du module, pas de sidebar).
+  { path: '/chantiers', app: 'installations', foreign: '/ventes', plein: true },
   { path: '/sav', app: 'sav', foreign: '/crm' },
   { path: '/stock', app: 'stock', foreign: '/sav' },
 ]
@@ -22,6 +23,23 @@ const STOPS = [
 test('ODY7: chaque bascule inter-apps reconstruit la coquille sur l’app cible', async ({ page }) => {
   for (const stop of STOPS) {
     await page.goto(stop.path)
+    if (stop.plein && (page.viewportSize()?.width ?? 0) >= 768) {
+      // Plein cadre : la coque du module EST celle de l'app cible, sans barre latérale ERP.
+      await expect(page.locator('.ch-coque[data-cadre="plein"]')).toBeVisible()
+      await expect(page.locator('aside.sidebar')).toHaveCount(0)
+      const rail = page.getByRole('navigation', { name: 'Vues du module' })
+      await expect(rail.getByRole('link', { name: 'Chantiers', exact: true })).toBeVisible()
+      const plus = rail.getByRole('button', { name: 'Plus', exact: true })
+      if (await plus.count()) await plus.click()
+      await expect(
+        rail.locator(`a[href^="${stop.foreign}"]`),
+        `fuite d'une autre app dans le rail de ${stop.app}`,
+      ).toHaveCount(0)
+      // La sortie vers le Menu d'accueil est offerte par l'en-tête du module.
+      await expect(page.getByRole('link', { name: 'Toutes les applications' })).toHaveCount(1)
+      await expect(page.getByRole('link', { name: 'Toutes les applications' })).toHaveAttribute('href', '/apps')
+      continue
+    }
     // La coquille authentifiée est bien rendue (ancre e2e historique).
     await expect(page.locator('.header-title')).toBeVisible()
     // 1. l'identité de la coquille EST celle de l'app de la route…

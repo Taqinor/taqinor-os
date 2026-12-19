@@ -1011,6 +1011,8 @@ etape('PF12.2-AERR38', ['AERR38'], async ({ page, suivi, testInfo }) => {
   // 43539824114, l'Échap qui ferme la recette ferme aussi la fiche chantier qui la porte).
   const ouvrir = async () => {
     await p.goto(`/chantiers?id=${ids.inst}`)
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await p.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await p.getByRole('tab', { name: /Jalons/ }).click({ timeout: 60_000 })
     await expect(p.getByTestId('ch6-recette')).toBeVisible({ timeout: 30_000 })
     await p.getByRole('button', { name: /fiche de recette/ }).first().click()
