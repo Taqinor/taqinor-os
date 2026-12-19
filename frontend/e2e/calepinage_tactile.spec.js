@@ -762,7 +762,12 @@ test.describe('ACAL1982 — pièces posées sur la carte au téléphone (390×84
       const carte = await page.locator('#rp9-map').boundingBox()
       expect(carte, 'la carte est affichée').toBeTruthy()
       const pieces = {}
-      const noter = async (nom, loc) => { const b = await boite(loc); if (b && b.width > 0 && b.height > 0) pieces[nom] = b }
+      // Lot 48 (ACAL2114) : la pastille « état de la carte » a sa bande au-dessus de la carte ; hors de la carte (bas ≤ haut de
+      // la carte), elle ne la couvre pas et n'est pas une pièce posée SUR la carte.
+      const noter = async (nom, loc) => {
+        const b = await boite(loc)
+        if (b && b.width > 0 && b.height > 0 && b.y + b.height > carte.y + 1) pieces[nom] = b
+      }
       await noter('chiffres', page.getByTestId('cal-sur-carte-resume'))
       await noter('état de la carte', page.locator('.cal-coque-statut'))
       await noter('légende', page.locator('[data-testid="cal-carte-soleil"] .cal-pan-legende'))

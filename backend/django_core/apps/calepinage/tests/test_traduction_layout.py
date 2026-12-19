@@ -241,6 +241,9 @@ class LeRegimeDePreuveRemonteTelQuel(SimpleTestCase):
         with self.assertRaises(TraductionRefusee) as refus:
             entree_depuis_layout(document)
         self.assertIn('provenance', refus.exception.champ)
+        self.assertIn('les anciens termes de mesure restent acceptés',
+                      str(refus.exception))
+        self.assertNotIn('MESURE_DOUTEUX', str(refus.exception))
 
     def test_le_degagement_respecte_le_plancher_de_provenance(self):
         """Une provenance qui EXIGE plus que l'atelier gagne (jamais l'inverse)."""

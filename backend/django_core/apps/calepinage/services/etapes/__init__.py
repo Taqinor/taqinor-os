@@ -447,8 +447,8 @@ def reglage(contexte, cle):
     if cle not in connues:
         raise KeyError(
             f'La clé de réglage « {cle} » ne figure pas au registre de la '
-            f'section « {SECTION_SIMULATION} » (CALX145) : ajoutez-la EN FIN '
-            f'de CLES_SIMULATION avant de la lire.')
+            f'section « {SECTION_SIMULATION} » : ajoutez-la en fin de la '
+            f'liste des réglages de simulation avant de la lire.')
     prime = poste_qui_prime(contexte, cle)
     if prime is not None:
         return prime

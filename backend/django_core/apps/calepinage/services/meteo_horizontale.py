@@ -130,7 +130,7 @@ def _points_csv(lignes, rang_entete, separateur, titres):
         if colonne not in titres and not (seul and colonne != 'ghi_w_m2'):
             raise MeteoFichierRefuse(
                 'Aucune colonne « {0} » dans ce fichier horizontal : donnez '
-                'dni_w_m2 ET dhi_w_m2, ou ni l\'un ni l\'autre (le global seul '
+                'le rayonnement normal direct ET le rayonnement diffus, ou ni l\'un ni l\'autre (le global seul '
                 'est décomposé par le modèle saisi) — aucune composante n\'est '
                 'supposée à sa place.'.format(colonne),
                 champ=colonne, ligne=rang_entete)
