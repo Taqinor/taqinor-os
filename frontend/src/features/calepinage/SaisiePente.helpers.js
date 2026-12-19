@@ -2,6 +2,11 @@
 
 const DEG = 180 / Math.PI
 
+/* Replay 18 — borne haute (EXCLUE) d'une pente de pan : COPIE de
+   `core/calepinage/types.py::INCLINAISON_MAX_DEG` (le moteur), pincée par
+   `test_acal_layout_section::test_borne_de_l_ecran_egale_a_celle_du_moteur`. */
+export const PENTE_MAX_DEG = 90
+
 function nombre(brut) {
   if (brut === null || brut === undefined || brut === '') return null
   const v = Number(brut)

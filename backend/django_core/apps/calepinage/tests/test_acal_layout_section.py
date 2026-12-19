@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import threading
 import time
 import uuid
@@ -321,6 +322,17 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(reponse.data['geometrie']['empreinte_document'],
                          empreinte_document(D0))
+
+    # ── Lot 50 (rejeu 18) — la pente d'un pan reste dans les bornes du moteur ──
+    def test_borne_de_l_ecran_egale_a_celle_du_moteur(self):
+        """La borne recopiée côté écran (``SaisiePente.helpers.js``) est celle du moteur."""
+        from core.calepinage.types import INCLINAISON_MAX_DEG
+
+        helpers = (Path(__file__).resolve().parents[5] / 'frontend' / 'src' / 'features'
+                   / 'calepinage' / 'SaisiePente.helpers.js').read_text(encoding='utf-8')
+        lu = re.search(r'export const PENTE_MAX_DEG = ([0-9.]+)', helpers)
+        self.assertIsNotNone(lu, 'PENTE_MAX_DEG absent de SaisiePente.helpers.js')
+        self.assertEqual(float(lu.group(1)), INCLINAISON_MAX_DEG)
 
 
 class CourseDeuxConnexionsTest(TransactionTestCase):
