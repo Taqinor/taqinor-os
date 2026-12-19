@@ -1260,3 +1260,18 @@ test('ACAL2131 (R45-3) : tablette 820, le titre du bandeau se lit entier (passe 
   assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
   assert.equal(titre['overflow-wrap'], 'anywhere')
 })
+
+// ACAL2141 — après « Régler », la case de justification de la terre a le focus (posé par programme) : la coque lui donne
+// l'anneau de ses boutons et liens, à `:focus` (`:focus-visible` ne s'allume pas après un clic), couleur par jeton.
+test('ACAL2141 — une case focalisée de la coque porte l’anneau, même focus posé par programme', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const anneau = feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes(".cal-coque input[type='checkbox']:focus"))
+    .map((r) => declarations(r.corps))
+  assert.ok(anneau.length > 0, 'aucune règle pour une case focalisée')
+  const d = Object.assign({}, ...anneau)
+  assert.equal(d.outline, '2px solid var(--ring)')
+  const bouton = Object.assign({}, ...feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes('.cal-coque button:focus-visible'))
+    .map((r) => declarations(r.corps)))
+  assert.deepEqual([d.outline, d['outline-offset']], [bouton.outline, bouton['outline-offset']])
+})

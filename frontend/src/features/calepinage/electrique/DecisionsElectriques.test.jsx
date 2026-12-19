@@ -125,14 +125,14 @@ describe('DecisionsElectriques (ACAL154)', () => {
     expect(poste().terre).toEqual({ justification_continuite: true, point_mesure_prise: 'Piquet nord' })
   })
 
-  it('la case de justification de la terre porte l’anneau de focus (clavier et focus posé par programme)', async () => {
+  // ACAL2141 — l'anneau vient de la règle de la coque sur `input[type='checkbox']:focus` (themeAtelier.test.mjs) :
+  // ici, la cible de « Régler » est bien une case native qui prend le focus posé par programme.
+  it('la case de justification de la terre est une case native qui prend le focus posé par programme', async () => {
     servir(VIDE.entree)
     rendre()
     await screen.findByTestId('acal154-formulaire')
     const case_ = champ('justification_continuite')
     expect(case_.type).toBe('checkbox')
-    expect(case_.className).toContain('focus:ring-2')
-    expect(case_.className).toContain('focus:ring-ring')
     case_.focus()
     expect(document.activeElement).toBe(case_)
   })
