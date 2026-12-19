@@ -18,8 +18,8 @@ et échoue, en nommant fichier et message, dès qu'un message porte :
   - un code en majuscules (« E_PLAGE ») ;
   - un identifiant en snake_case (« plafond_kw », « soc_arret_pct ») ;
   - le texte brut d'une bibliothèque inséré tel quel (`{erreur.message}` d'une erreur jsonschema,
-    `str(exc)` d'une exception tierce ou builtin, `{e}` d'un `except Exception as e`) : il sort en anglais, avec un chemin pointé. On traduit
-    l'erreur (une phrase française par type d'erreur), on ne la recopie pas.
+    `str(exc)` d'une exception tierce ou builtin, `{e}` d'un `except Exception as e`) : il sort en
+    anglais, avec un chemin pointé. On traduit l'erreur (une phrase française par type d'erreur), on ne la recopie pas.
 
 Ne sont pas des messages : les clés d'un dictionnaire (noms de champ lus par le
 code), les valeurs des clés machine (`code`, `champ`, `champs`, `field`,
