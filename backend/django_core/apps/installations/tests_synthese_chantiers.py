@@ -193,6 +193,27 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(terrain['statut'], 'sur_site')
         self.assertEqual(terrain['installation_id'], inst.pk)
 
+    def test_initiale_d_equipe_premiere_lettre_du_dernier_mot(self):
+        """CRITIQUE I2 — « Équipe Hamza » → « H » (contrat
+        ``chantiers_aujourdhui.json``), pas « É » ; nom blanc → ``None``."""
+        from apps.installations.models import Equipe, Intervention
+        from apps.installations.synthese_chantiers import initiale_equipe
+        self.assertEqual(
+            AUJOURDHUI['exemple']['equipes_sorties']['detail'][0]['initiale'],
+            initiale_equipe(AUJOURDHUI['exemple']['equipes_sorties']['detail'][0]['nom']))
+        self.assertEqual([initiale_equipe(n) for n in ('Équipe Hamza', 'karim', '', '  ', None)],
+                         ['H', 'K', None, None, None])
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        Equipe.objects.create(company=self.company, nom='   ')
+        Intervention.objects.create(
+            company=self.company, installation=self._chantier(), type_intervention='pose',
+            date_prevue=self.jour, equipe_ref=equipe, statut='sur_site')
+        data = self._get('aujourdhui')
+        initiales = {d['nom']: d['initiale'] for d in data['equipes_sorties']['detail']}
+        self.assertEqual(initiales['Équipe Hamza'], 'H')
+        self.assertIsNone(initiales.get('   '))
+        self.assertEqual(data['sur_le_terrain'][0]['initiale'], 'H')
+
 
 class AEncaisserParTrancheTests(TestCase):
     """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance

@@ -12,6 +12,7 @@ from django.db.models import Q
 from . import selectors
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import preparation_chantier
+from .synthese_chantiers import initiale_equipe
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
@@ -130,7 +131,7 @@ def planning_semaine(company, installations, user, debut):
     for eid, nom, nb in lignes:
         par_jour = par_equipe.get(eid, {})
         rows.append({'equipe_id': eid, 'nom': nom,
-                     'initiale': nom.split()[-1][0].upper(), 'nb_membres': nb,
+                     'initiale': initiale_equipe(nom), 'nb_membres': nb,
                      'jours': [{'date': j.isoformat(),
                                 'cartes': [_carte(iv, rang, total, en_conflit) for iv in par_jour.get(j, [])]}
                                for j in jours]})

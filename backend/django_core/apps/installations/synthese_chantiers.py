@@ -42,6 +42,14 @@ def a_le_droit(user, code):
     return code in (user.role.permissions or [])
 
 
+def initiale_equipe(nom):
+    """CRITIQUE I2 — LA règle d'initiale d'équipe du lot : première lettre du
+    DERNIER mot (« Équipe Hamza » → « H »), ``None`` pour un nom vide ou
+    blanc. Planning, Matériel, Synthèse et Aujourd'hui l'appellent."""
+    mots = (nom or '').split()
+    return mots[-1][:1].upper() if mots else None
+
+
 def _client(chantier):
     c = getattr(chantier, 'client', None)
     return f"{c.nom} {c.prenom or ''}".strip() if c else None
@@ -225,7 +233,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         equipes = [e for e in equipes if e.pk in visibles or e.membres.filter(pk=user.pk).exists()]
     else:
         equipes = list(equipes)
-    detail = [{'equipe_id': e.pk, 'nom': e.nom, 'initiale': (e.nom or '')[:1].upper() or None,
+    detail = [{'equipe_id': e.pk, 'nom': e.nom, 'initiale': initiale_equipe(e.nom),
                'statut': statut_equipe.get(e.pk, 'dispo'), 'motif': None, 'jusquau': None}
               for e in equipes]
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
@@ -268,7 +276,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         nom = (e.nom if e else None)
         pose = i.type_intervention == 'pose' and i.installation.duree_pose_jours
         terrain.append({
-            'equipe': nom, 'initiale': nom[:1].upper() if nom else None,
+            'equipe': nom, 'initiale': initiale_equipe(nom),
             'nb_poseurs': len(e.membres.all()) if e else None,
             'installation_id': i.installation_id, 'chantier': _titre(i.installation),
             'libelle': i.get_type_intervention_display(),

@@ -147,3 +147,12 @@ class PlanningSemaineTests(TestCase):
         self.assertEqual((sans['nb_cartes'], sans['jours_en_double']), (2, []))
         ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None)
         self.assertFalse(any(c['conflit'] for c in ligne['jours'][0]['cartes']))
+
+    def test_equipe_au_nom_blanc_sans_initiale(self):
+        """CRITIQUE (facultatif) — un nom d'équipe blanc ne lève plus
+        d'IndexError (500) : ``initiale`` = ``None``."""
+        Equipe.objects.create(company=self.company, nom='  ')
+        r = self._get()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual({e['nom']: e['initiale'] for e in r.data['equipes']},
+                         {'  ': None, 'Équipe Hamza': 'H'})

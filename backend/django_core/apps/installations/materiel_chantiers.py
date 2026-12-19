@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from .models import Installation, Intervention, PreparationMaterielLigne
 from .prochaine_action import _jour
+from .synthese_chantiers import initiale_equipe
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )
@@ -134,7 +135,7 @@ def _a_charger(company, jour, qs_ids):
             ville = _ville(inst)
             groupes[cle] = {
                 'equipe_id': eq.pk if eq else None, 'equipe': eq.nom if eq else None,
-                'initiale': (eq.nom.split()[-1][:1].upper() if eq and eq.nom.split() else None),
+                'initiale': initiale_equipe(eq.nom if eq else None),
                 'chantier': ' — '.join(p for p in (nom_c, ville) if p) or inst.reference,
                 'lignes': defaultdict(lambda: [0, 'u'])}
         agg = groupes[cle]['lignes'][lp.designation]
