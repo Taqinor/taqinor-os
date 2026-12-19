@@ -44,7 +44,8 @@ def a_le_droit(user, code):
 
 def _client(chantier):
     c = getattr(chantier, 'client', None)
-    return f"{c.nom} {c.prenom or ''}".strip() if c else None
+    # Même ordre « prénom nom » que la fiche, le planning et le matériel.
+    return f"{c.prenom or ''} {c.nom or ''}".strip() or None if c else None
 
 
 def _montant(valeur):
