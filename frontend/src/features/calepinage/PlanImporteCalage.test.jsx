@@ -17,8 +17,6 @@
    5. l'import n'enregistre RIEN : `enregistrerLayoutCalepinage` n'est pas
       appelé. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -232,9 +230,9 @@ describe('PlanImporteCalage (CALX39) — les refus nomment leur champ', () => {
   })
 
   /* ACAL2062 (défaut 6) — « Ce fichier dépasse 5 Mo » était en rose très pâle sur blanc (text-red-300, contraste 1,9).
-     Le jeton que l'élément LIT est relu dans `49-jetons-v2.css` (vraies valeurs, clair ET sombre) et son contraste
-     calculé (WCAG) sur les fonds du module ; une couleur hors jeton (l'ancienne) n'a pas de valeur : rouge. */
-  it('ACAL2062 — le refus « Ce fichier dépasse 5 Mo » se lit : contraste ≥ 4,5 en clair et en sombre', async () => {
+     Le refus rendu porte le jeton de refus du module ; le contraste de ce jeton (valeurs réelles, clair ET sombre)
+     est gardé par `themeAtelier.test.mjs` (« ACAL2062 : --cal-refus se lit… »). */
+  it('ACAL2062 — le refus « Ce fichier dépasse 5 Mo » prend le jeton de refus lisible, jamais text-red-300', async () => {
     const utilisateur = userEvent.setup()
     const trop = 'Ce fichier dépasse 5 Mo : simplifiez-le (purge des calques inutiles) puis réessayez.'
     calepinageApi.calepinages.importerPlan.mockRejectedValue({ response: { status: 400, data: { fichier: [trop] } } })
@@ -243,25 +241,8 @@ describe('PlanImporteCalage (CALX39) — les refus nomment leur champ', () => {
     await deposer(utilisateur)
     const refus = await screen.findByTestId('cal-calage-erreur-fichier')
     expect(refus).toHaveTextContent(trop)
-
-    const jeton = [...refus.classList].map((c) => /^text-\[color:var\((--cal-[\w-]+)\)\]$/.exec(c)?.[1]).find(Boolean)
-    expect(jeton, `couleur hors jeton : ${refus.className}`).toBeTruthy()
-    const source = readFileSync(resolve(globalThis.process.cwd(), 'src/styles/calepinage/49-jetons-v2.css'), 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-    const bloc = (dark) => Object.fromEntries([...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter(([, sel]) => sel.split(',').some((x) => x.trim() === (dark ? '.dark .cal-coque' : '.cal-coque')))
-      .flatMap(([, , corps]) => corps.split(';').map((d) => d.split(':').map((x) => x.trim())).filter(([k, v]) => k && v)))
-    const rgb = (v) => String(v).match(/\d+/g).slice(0, 3).map(Number)
-    const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0)
-    const contraste = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
-    for (const dark of [false, true]) {
-      const t = bloc(dark)
-      for (const fond of ['--cal-surface', '--cal-papier']) {
-        const c = contraste(rgb(t[jeton]), rgb(t[fond]))
-        expect(c, `${dark ? 'sombre' : 'clair'} : ${jeton} sur ${fond} = ${c.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
-      }
-    }
+    expect(refus).toHaveClass('text-[color:var(--cal-refus)]')
+    expect(refus).not.toHaveClass('text-red-300')
   })
 
   it('lot 22 — un refus sous une clé technique du serveur : le motif seul, ni la clé ni l’enveloppe `error`', async () => {
