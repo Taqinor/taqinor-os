@@ -65,6 +65,18 @@ def _remede(company, conflit_ivs, jour):
             'technicien_nom': props[0]['nom'], 'date': props[0]['date']}
 
 
+def _carte(iv, rang, total, en_conflit):
+    inst = iv.installation
+    return {'intervention_id': iv.id, 'installation_id': inst.id,
+            'reference': inst.reference, 'client': _client(inst),
+            'ville': inst.site_ville, 'type': iv.type_intervention,
+            'type_libelle': iv.get_type_intervention_display(),
+            'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
+            'jour_rang': rang.get(iv.id),
+            'jour_total': total[(iv.installation_id, iv.type_intervention)],
+            'conflit': iv.id in en_conflit}
+
+
 def planning_semaine(company, installations, user, debut):
     """``installations`` = queryset de portée de l'écran (société + visibilité)."""
     fin = debut + datetime.timedelta(days=NB_JOURS - 1)
@@ -101,17 +113,6 @@ def planning_semaine(company, installations, user, debut):
                     'cartes': [iv.id for iv in cartes],
                     'remede': _remede(company, cartes, jour)})
 
-    def carte(iv):
-        inst = iv.installation
-        return {'intervention_id': iv.id, 'installation_id': inst.id,
-                'reference': inst.reference, 'client': _client(inst),
-                'ville': inst.site_ville, 'type': iv.type_intervention,
-                'type_libelle': iv.get_type_intervention_display(),
-                'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
-                'jour_rang': rang.get(iv.id),
-                'jour_total': total[(iv.installation_id, iv.type_intervention)],
-                'conflit': iv.id in en_conflit}
-
     lignes = [(e.id, e.nom, len(e.membres.all())) for e in sorted(set(equipes), key=lambda e: e.nom)]
     if None in par_equipe:
         lignes.append((None, 'Sans équipe', None))
@@ -121,7 +122,7 @@ def planning_semaine(company, installations, user, debut):
         rows.append({'equipe_id': eid, 'nom': nom,
                      'initiale': nom.split()[-1][0].upper(), 'nb_membres': nb,
                      'jours': [{'date': j.isoformat(),
-                                'cartes': [carte(iv) for iv in par_jour.get(j, [])]}
+                                'cartes': [_carte(iv, rang, total, en_conflit) for iv in par_jour.get(j, [])]}
                                for j in jours]})
         charge.append({'equipe_id': eid, 'nom': nom,
                        'nb_cartes': sum(len(v) for v in par_jour.values()),
