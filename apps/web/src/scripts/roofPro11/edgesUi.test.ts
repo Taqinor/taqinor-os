@@ -652,3 +652,28 @@ describe('ACAL1753 — close() de l’outil : la table de la société avant le 
     expect(statut).not.toContain('0,00 m sur 0,00 m');
   });
 });
+
+// ACAL1739 — l'onglet Avancé ne montre qu'UN chiffre d'inclinaison : sur un toit en pente, le bloc propre au plat
+// (`rp9-flat-only` : « Inclinaison — Recommandé 29° », curseur, azimut) est masqué et le bloc pente (inclinaison
+// appliquée = pente) est seul visible ; sur un toit plat, le bloc plat revient. L'OUTIL monté, vrai clic sur les puces.
+describe('ACAL1739 — un seul chiffre d’inclinaison : le bloc « recommandé » du plat est masqué sur un toit en pente', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; outilPris.ctx = null;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+  it('ACAL1739 — toit en pente : bloc plat (inclinaison recommandée, curseur) masqué, bloc pente visible ; retour au plat : l’inverse', async () => {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document) });
+    const plat = document.getElementById('rp9-flat-only')!;
+    const pente = document.getElementById('rp9-pitched-controls')!;
+    (document.querySelector('[data-rooftype="pitched"]') as HTMLButtonElement).click();
+    expect(plat.hidden).toBe(true);
+    expect(pente.hidden).toBe(false);
+    (document.querySelector('[data-rooftype="flat"]') as HTMLButtonElement).click();
+    expect(plat.hidden).toBe(false);
+    expect(pente.hidden).toBe(true);
+  });
+});
