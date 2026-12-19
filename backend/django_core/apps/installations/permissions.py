@@ -105,6 +105,9 @@ ACTIONS_DE_L_ETAT = frozenset({'list', 'retrieve'})
 #: la forme de l'état. Aucune autre écriture.
 ECRITURES_DE_L_ETAT = frozenset({'creer_depuis_devis'})
 
+#: Outil de facturation des ventes, servi avant ACHT1427 : même réponse, même portée.
+LECTURES_VENTES_CONSERVEES = frozenset({'a_facturer'})
+
 
 def lit_seulement_l_etat(user):
     """Vrai pour un rôle fin non administrateur qui ne porte AUCUN code du
@@ -117,7 +120,14 @@ def lit_seulement_l_etat(user):
             or not getattr(user, 'role_id', None)):
         return False
     from authentication.permissions import codes_du_module
-    from apps.roles.permissions_registre import OCTROIS_LECTURE
+    from apps.roles.permissions_registre import (
+        OCTROIS_LECTURE, PERIMETRE_VENTES, perimetre_de)
+    # Décision fondateur 19/12/2026 : « Admin Ventes garde tous ses accès ».
+    # Il se distingue du Commercial par le PÉRIMÈTRE de son rôle (``ventes``,
+    # NTADM20), clé du registre plus sûre que le nom : il retrouve la lecture
+    # complète du module qu'il avait avant ACHT1427.
+    if perimetre_de(user) == PERIMETRE_VENTES:
+        return False
     perms = set(getattr(user.role, 'permissions', None) or [])
     if codes_du_module('installations') & perms:
         return False
@@ -141,4 +151,5 @@ class LectureDeLEtatSeulement(BasePermission):
         if request.method == 'POST':
             return action in getattr(view, 'ecritures_de_l_etat', ())
         return (request.method in ('GET', 'HEAD', 'OPTIONS')
-                and action in getattr(view, 'actions_de_l_etat', ()))
+                and action in (tuple(getattr(view, 'actions_de_l_etat', ()))
+                               + tuple(getattr(view, 'lectures_ventes_conservees', ()))))

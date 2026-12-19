@@ -401,6 +401,8 @@ class LectureDeLEtatBalaiTests(SimpleTestCase):
         perms = dict(CANONICAL_SYSTEM_ROLES)
         ouvertes = {('InstallationViewSet', 'list', 'GET'),
                     ('InstallationViewSet', 'retrieve', 'GET'),
+                    # Outil de facturation des ventes, servi avant ACHT1427.
+                    ('InstallationViewSet', 'a_facturer', 'GET'),
                     # ASEC11 gardée : lancer le chantier depuis SON devis accepté.
                     ('InstallationViewSet', 'creer_depuis_devis', 'POST')}
         for nom in ('Commercial', 'Commercial responsable'):
@@ -560,3 +562,59 @@ class LectureDeLEtatCommercialTests(TestCase):
                 self.assertNotIn('vue', r.data)
                 self.assertIn('interventions', r.data)
                 self.assertIn('peut_modifier', r.data)
+
+
+class AdminVentesGardeTousSesAccesTests(TestCase):
+    """Décision fondateur 19/12/2026 : « Admin Ventes garde tous ses accès ».
+    Distingué du Commercial par le périmètre de son rôle (``ventes``)."""
+
+    BASE = '/api/django/installations/'
+
+    def setUp(self):
+        from apps.roles.permissions_registre import ROLE_ADMIN_VENTES, PERIMETRE_VENTES
+        perms = dict(CANONICAL_SYSTEM_ROLES)
+        self.company = Company.objects.create(nom='ADV', slug='adv-acht1427')
+
+        def compte(nom_role, username, perimetre=None):
+            role = Role.objects.create(company=self.company, nom=nom_role,
+                                       permissions=list(perms[nom_role]),
+                                       perimetre=perimetre)
+            return User.objects.create_user(username=username, password='x',
+                                            company=self.company, role=role)
+        self.adv = compte(ROLE_ADMIN_VENTES, 'adv-acht1427', PERIMETRE_VENTES)
+        self.com = compte('Commercial', 'com-adv-acht1427')
+        from apps.crm.models import Client
+        client = Client.objects.create(company=self.company, nom='Idrissi', prenom='Samira',
+                                       email='adv@example.invalid')
+        self.k = Installation.objects.create(company=self.company, reference='CH-ADV',
+                                             client=client, site_ville='Rabat')
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def test_admin_ventes_n_est_pas_lecteur_de_l_etat(self):
+        from apps.installations.permissions import lit_seulement_l_etat
+        self.assertFalse(lit_seulement_l_etat(self.adv))
+        self.assertTrue(lit_seulement_l_etat(self.com))
+
+    def test_admin_ventes_lit_liste_complete_argent_et_fil(self):
+        api = self._api(self.adv)
+        r = api.get(self.BASE + 'chantiers/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotEqual(r.data.get('vue') if isinstance(r.data, dict) else None, 'etat')
+        lignes = r.data['results'] if isinstance(r.data, dict) else r.data
+        self.assertNotIn('vue', lignes[0])
+        for suffixe in ('argent/', 'fil/', 'historique/'):
+            with self.subTest(route=suffixe):
+                r = api.get(f'{self.BASE}chantiers/{self.k.id}/{suffixe}')
+                self.assertEqual(r.status_code, 200, (suffixe, getattr(r, 'data', None)))
+        self.assertEqual(api.get(self.BASE + 'chantiers/a-facturer/').status_code, 200)
+
+    def test_commercial_reste_etat_seulement(self):
+        api = self._api(self.com)
+        for suffixe in ('argent/', 'fil/'):
+            with self.subTest(route=suffixe):
+                r = api.get(f'{self.BASE}chantiers/{self.k.id}/{suffixe}')
+                self.assertEqual(r.status_code, 403)

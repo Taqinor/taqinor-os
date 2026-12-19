@@ -70,15 +70,23 @@ class ChantierDepuisDevisRolesVentesTests(TestCase):
                 inst = Installation.objects.get(pk=resp.data['id'])
                 self.assertEqual(inst.company_id, self.company.id)
 
-    def test_chaque_role_ventes_refuse_a_facturer(self):
-        # ACHT1427 — Décision fondateur 19/12/2026 : la lecture des chantiers
-        # par les rôles ventes est restreinte à l'état ; « à facturer » porte
-        # des montants → 403. La création depuis le devis reste (ci-dessus).
+    def test_chaque_role_ventes_lit_a_facturer(self):
+        # Outil de facturation des ventes, servi avant ACHT1427 : inchangé.
         for nom_role in ROLES_VENTES:
             with self.subTest(role=nom_role):
                 resp = self._api(nom_role).get(URL_A_FACTURER)
-                self.assertEqual(resp.status_code, 403,
+                self.assertEqual(resp.status_code, 200,
                                  getattr(resp, 'data', None))
+
+    def test_les_autres_routes_restent_fermees_au_commercial(self):
+        # ACHT1427 — seule « à facturer » est rouverte ; le reste du module → 403
+        # pour le lecteur de l'état (Admin Ventes garde tous ses accès).
+        base = '/api/django/installations/chantiers/'
+        for nom_role in ('Commercial', 'Commercial responsable'):
+            api = self._api(nom_role)
+            for suffixe in ('synthese/', 'gantt/', 'materiel/', 'aujourdhui/'):
+                with self.subTest(role=nom_role, route=suffixe):
+                    self.assertEqual(api.get(base + suffixe).status_code, 403)
 
     def test_roles_sans_ventes_toujours_refuses(self):
         # Commercial terrain / Viewer : ni code installations d'écriture ni

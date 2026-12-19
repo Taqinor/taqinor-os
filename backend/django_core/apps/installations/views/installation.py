@@ -15,7 +15,7 @@ from .. import activity
 from ..models import Installation, Intervention, TypeIntervention, Reserve
 from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau  # ACHT1426
 from ..permissions import (  # ACHT1427
-    ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LectureDeLEtatSeulement, lit_seulement_l_etat)
+    ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LECTURES_VENTES_CONSERVEES, LectureDeLEtatSeulement, lit_seulement_l_etat)
 from ..serializers import (
     InstallationSerializer,
     InterventionSerializer,
@@ -197,6 +197,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     #: ACHT1427 — seules lectures du lecteur de l'état (``LectureDeLEtatSeulement``).
     actions_de_l_etat = ACTIONS_DE_L_ETAT
     ecritures_de_l_etat = ECRITURES_DE_L_ETAT
+    lectures_ventes_conservees = LECTURES_VENTES_CONSERVEES  # outil de facturation des ventes, servi avant ACHT1427
 
     def get_serializer_class(self):
         # ACHT1427 — le lecteur de l'état reçoit la forme réduite DÉDIÉE.
