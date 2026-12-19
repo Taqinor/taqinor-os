@@ -3,6 +3,7 @@ import { Check, ChevronLeft, Circle, CloudUpload, FileText } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
+import { isDictationSupported } from '../../../ui/DictationButton'
 import { waHref } from '../../../lib/contactLinks'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { withOfflineFallback, FIELD_OPS } from '../offline/fieldOutbox'
@@ -47,9 +48,12 @@ function EtatEnvoi() {
     : flushing ? 'Envoi en cours…'
       : n > 0 && !online ? `${pluriel(n, 'envoi')} partiront dès qu'il y a du réseau.`
         : n > 0 ? `${pluriel(n, 'envoi')} en attente.` : online ? 'Tout est envoyé.' : 'Hors ligne : rien en attente.'
+  // fin-tel — « Tout est envoyé » se lit en couleur neutre/ok, jamais en alerte.
+  const etat = failed.length > 0 ? 'echec' : n > 0 || flushing ? 'attente' : 'ok'
+  const Icone = etat === 'ok' ? Check : CloudUpload
   return (
-    <section role="status" className="ch-fin__etat" data-echec={failed.length > 0 || undefined}>
-      <CloudUpload className="size-[22px] shrink-0" aria-hidden="true" />
+    <section role="status" className="ch-fin__etat" data-etat={etat} data-echec={failed.length > 0 || undefined}>
+      <Icone className="size-[22px] shrink-0" aria-hidden="true" />
       <span><strong>{texte}</strong>{n > 0 && ' Rien n’est perdu.'}</span>
     </section>
   )
@@ -57,6 +61,8 @@ function EtatEnvoi() {
 
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee }) {
   const [note, setNote] = useState('')
+  // fin-tel — le mot parti reste lu en écho (« Votre mot pour demain : … »).
+  const [motGarde, setMotGarde] = useState(null)
   const [busy, setBusy] = useState(false)
   const [refus, setRefus] = useState(null)
   const [enFile, setEnFile] = useState(false)
@@ -82,6 +88,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         const corps = `Un mot pour demain : ${texte}`
         try {
           await (stop.installation ? installationsApi.noter(stop.installation, corps) : installationsApi.noterIntervention(stop.id, corps))
+          setMotGarde(texte)
           setNote('')
         } catch (err) {
           setRefus(`Un mot pour demain : note non enregistrée (${apiErrorMessage(err, 'réseau indisponible')}). Le texte reste ici.`)
@@ -156,11 +163,19 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
 
         <section aria-label="Un mot pour demain" className="ch-fin__carte ch-fin__mot">
           <h2 className="ch-fin__h2">Un mot pour demain</h2>
-          <div className="ch-fin__saisie">
-            <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
-              placeholder="Ce qui reste à faire, ce qu'il faut prévoir…" onChange={(e) => setNote(e.target.value)} />
-            <MicDicteeButton className="ch-fin__dicter" onTexte={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
-          </div>
+          {motGarde ? (
+            <p className="ch-fin__echo">Votre mot pour demain : « {motGarde} »</p>
+          ) : (
+            <div className="ch-fin__saisie">
+              <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
+                placeholder="Ce qui reste à faire, ce qu'il faut prévoir…" onChange={(e) => setNote(e.target.value)} />
+              {/* fin-tel — « Dicter » a un libellé visible sous le micro. */}
+              {isDictationSupported() && (
+                <span className="ch-fin__dictee">
+                  <MicDicteeButton className="ch-fin__dicter" onTexte={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
+                  <span className="ch-fin__dictee-libelle" aria-hidden="true">Dicter</span>
+                </span>)}
+            </div>)}
         </section>
 
         {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
@@ -177,6 +192,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         {/* fix-tel S2 — confirmation visible après l'appui (envoyée ou en file). */}
         {termine ? (
           <p role="status" className="ch-fin__confirme" data-en-file={enFile || undefined}>
+            {/* fin-tel — un constat, pas un bouton : icône + texte, sans cadre. */}
+            {enFile ? <CloudUpload className="size-5 shrink-0" aria-hidden="true" />
+              : <Check className="size-5 shrink-0" aria-hidden="true" />}
             {enFile ? 'Journée terminée, en attente d’envoi : elle part dès qu’il y a du réseau.'
               : 'Journée terminée, envoyée.'}
           </p>

@@ -16,8 +16,10 @@ vi.mock('../offline/fieldOutbox', () => ({
   FIELD_OPS: { RETOUR: 'intervention.retour' },
   withOfflineFallback: vi.fn((appel) => appel().then((data) => ({ queued: false, data }))),
 }))
+const fileHorsLigne = { online: false, pending: 2, pendingPhotos: 1, failed: [], flushing: false }
+const etatFile = vi.hoisted(() => ({ courant: null }))
 vi.mock('../offline/useFieldOutbox', () => ({
-  useFieldOutbox: () => ({ online: false, pending: 2, pendingPhotos: 1, failed: [], flushing: false, flush: vi.fn() }),
+  useFieldOutbox: () => ({ ...etatFile.courant, flush: vi.fn() }),
 }))
 
 import installationsApi from '../../../api/installationsApi'
@@ -30,7 +32,11 @@ const arret = (variante) => ({
 })
 const DATE = reponseContrat('installations', 'ma_tournee_journee').data.date
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => {
+  vi.clearAllMocks()
+  etatFile.courant = fileHorsLigne
+  delete window.SpeechRecognition
+})
 
 describe('FinDeJournee (ACHT1361)', () => {
   it('le bilan servi se remplit seul ; null se lit « à renseigner » ; un seul bouton or', () => {
@@ -72,10 +78,40 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(installationsApi.noter).toHaveBeenCalledWith(12, 'Un mot pour demain : Reste la rangée nord.')
     expect(withOfflineFallback).toHaveBeenCalledWith(expect.any(Function), 'intervention.retour', { intervention: stop.id })
     expect(installationsApi.retourDepot).toHaveBeenCalledWith(stop.id)
-    // fix-tel S2 — confirmation visible ; la note, partie, est effacée.
-    expect(await screen.findByText('Journée terminée, envoyée.')).toBeInTheDocument()
-    expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('')
+    // fin-tel — confirmation visible, qui n'a pas l'air d'un bouton ; le mot parti reste en écho.
+    const confirme = await screen.findByText('Journée terminée, envoyée.')
+    expect(confirme.closest('button')).toBeNull()
+    expect(confirme.closest('.ch-fin__confirme').querySelector('svg')).not.toBeNull()
+    expect(screen.getByText('Votre mot pour demain : « Reste la rangée nord. »')).toBeInTheDocument()
+    expect(screen.queryByLabelText("Note pour l'équipe de demain")).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
+    // Un second appui n'envoie rien : UN noter, UN retour.
+    await userEvent.click(screen.getByRole('button', { name: /Journée terminée/ }))
+    expect(installationsApi.noter).toHaveBeenCalledTimes(1)
+    expect(installationsApi.retourDepot).toHaveBeenCalledTimes(1)
+  })
+
+  it('fin-tel — « Tout est envoyé » se lit en état ok, jamais en couleur d’alerte', () => {
+    etatFile.courant = { online: true, pending: 0, pendingPhotos: 0, failed: [], flushing: false }
+    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    const etat = screen.getByRole('status')
+    expect(etat).toHaveTextContent('Tout est envoyé.')
+    expect(etat).toHaveAttribute('data-etat', 'ok')
+    expect(etat).not.toHaveAttribute('data-echec')
+  })
+
+  it('fin-tel — envois en attente : état « attente », pas « ok »', () => {
+    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    expect(screen.getByRole('status')).toHaveAttribute('data-etat', 'attente')
+  })
+
+  it('fin-tel — « Dicter » porte un libellé visible quand la dictée existe', () => {
+    window.SpeechRecognition = function SpeechRecognition() {}
+    const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    const libelle = container.querySelector('.ch-fin__dictee-libelle')
+    expect(libelle).not.toBeNull()
+    expect(libelle).toHaveTextContent('Dicter')
+    expect(within(container.querySelector('.ch-fin__dictee')).getByRole('button', { name: /Dicter/ })).toBeInTheDocument()
   })
 
   it('fix-tel S2 — un double appui n’envoie qu’UN retour ; hors ligne : « en attente d’envoi »', async () => {
