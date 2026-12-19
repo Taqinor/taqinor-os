@@ -5,6 +5,8 @@ import installationsApi from '../../../api/installationsApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
 import { formatNumber, toNumber } from '../../../lib/format'
 import { estAutoriseEntree } from '../../../router/moduleGating'
+import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
+import { GesteCommander } from './MaterielChantiers'
 
 /* ACHT1311 — vue « Aujourd'hui » (maquette Main.dc.html), l'écran du matin du
    gérant. Rend la réponse de `chantiers/aujourdhui/` (contrat
@@ -13,7 +15,12 @@ import { estAutoriseEntree } from '../../../router/moduleGating'
    inventé ; « À encaisser » n'existe que si la clé est servie (droit ventes).
    Chaque bouton mène à un écran EXISTANT (fiche, demande d'achat, planning) et
    n'est rendu que si la route cible est permise ; une clé de geste inconnue
-   n'affiche aucun bouton. Un seul bouton doré : le premier de « À régler ». */
+   n'affiche aucun bouton. Un seul bouton doré : le premier de « À régler ».
+   Un bouton fait ce que dit son libellé : « Replanifier et prévenir » / « Fixer
+   la date » ouvrent « Planifier la pose » de CE chantier puis proposent le
+   message WhatsApp prêt (rien ne part seul) ; sans le droit de planifier, le
+   bouton devient « Ouvrir le planning ». « Commander les manques » ouvre le MÊME
+   dialogue « Préparer la commande » que la vue Matériel. */
 
 const A_RENSEIGNER = 'à renseigner'
 const PLANNING = '/planification'
@@ -23,7 +30,7 @@ const GESTES = {
   replanifier_prevenir: () => PLANNING,
   fixer_date_pose: () => PLANNING,
   ouvrir_planning: () => PLANNING,
-  commander_manques: (id) => `/chantiers/demandes-achat?chantier=${id}`,
+  commander_manques: () => '/chantiers/materiel',
   voir_demande: () => '/chantiers/demandes-achat',
   preparer_commande: fiche,
   imprimer_chargement: fiche,
@@ -34,6 +41,8 @@ const GESTES = {
   demander_acompte: fiche,
 }
 const PERM_GESTE = { facturer_etape: 'ventes_voir', demander_acompte: 'ventes_voir' }
+const PLANIFIER = new Set(['replanifier_prevenir', 'fixer_date_pose'])
+const clientDe = (l) => (l.titre ? l.titre.split(' — ')[0] : l.reference)
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 function jourDe(iso) {
@@ -88,7 +97,16 @@ function EnCours({ s }) {
   )
 }
 
-function ARegler({ lignes, cible }) {
+function BoutonRegler({ l, vers, or, onFait }) {
+  const classe = or ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'
+  if (PLANIFIER.has(l.geste)) {
+    return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l) }} libelle={l.bouton} className={classe} onFait={onFait} />
+  }
+  if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
+  return <Link to={vers} className={classe}>{l.bouton}</Link>
+}
+
+function ARegler({ lignes, cible, onFait }) {
   const avecBouton = lignes.map((l) => (l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
@@ -107,11 +125,7 @@ function ARegler({ lignes, cible }) {
                 <Link to={fiche(l.installation_id)} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
-              {avecBouton[i] ? (
-                <Link to={avecBouton[i]} className={i === premier ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'}>
-                  {l.bouton}
-                </Link>
-              ) : null}
+              {avecBouton[i] ? <BoutonRegler l={l} vers={avecBouton[i]} or={i === premier} onFait={onFait} /> : null}
             </li>
           ))}
         </ul>
@@ -223,7 +237,7 @@ function Semaine({ jours, voirPlanning }) {
   )
 }
 
-export function VueAujourdhui({ donnees, routes = [] }) {
+export function VueAujourdhui({ donnees, routes = [], onRecharger }) {
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
   const permis = (chemin) => {
@@ -268,7 +282,7 @@ export function VueAujourdhui({ donnees, routes = [] }) {
         ) : null}
       </div>
       <div className="ch-auj__rangee ch-auj__rangee--bas">
-        <ARegler lignes={donnees.a_regler || []} cible={cible} />
+        <ARegler lignes={donnees.a_regler || []} cible={cible} onFait={onRecharger} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
           voirPlanning={voirPlanning} />
         <Semaine jours={donnees.jours || []} voirPlanning={voirPlanning} />
@@ -288,7 +302,7 @@ export default function AujourdhuiChantiers({ config = null }) {
 
   return (
     <CoqueChantiers config={config} badgeMateriel={Number.isInteger(badge) ? badge : null}>
-      {etat.etape === 'pret' && etat.donnees ? <VueAujourdhui donnees={etat.donnees} routes={config?.routes ?? []} /> : (
+      {etat.etape === 'pret' && etat.donnees ? <VueAujourdhui donnees={etat.donnees} routes={config?.routes ?? []} onRecharger={charger} /> : (
         <div className="ch-auj">
           <p className="ch-auj__etat-page" role={etat.etape === 'erreur' ? 'alert' : 'status'}>
             {etat.etape === 'chargement' ? 'Chargement de la journée…' : 'La journée n\'a pas pu être chargée. Vérifiez la connexion puis réessayez.'}

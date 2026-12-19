@@ -1,6 +1,7 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
@@ -13,7 +14,7 @@ import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn() } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
 const routesExistantes = new Set(config.routes.map((r) => r.path))
@@ -112,5 +113,26 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(await screen.findByRole('heading', { name: 'À régler maintenant' })).toBeInTheDocument()
     const rail = screen.getByRole('navigation', { name: 'Vues du module' })
     expect(within(rail).getByRole('link', { name: /Aujourd'hui/ })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('« Replanifier et prévenir » ouvre le geste du planning, pas un simple lien ; « Commander les manques » ouvre « Préparer la commande »', async () => {
+    installationsApi.getChantiersMateriel.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel'))
+    rendre(exemple())
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    const replan = within(regler).getByRole('button', { name: 'Replanifier et prévenir' })
+    expect(replan.className).toContain('ch-auj__bouton--or')
+    expect(within(regler).queryByRole('link', { name: 'Replanifier et prévenir' })).toBeNull()
+    await userEvent.setup().click(within(regler).getByRole('button', { name: 'Commander les manques' }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByText('Préparer la commande')).toBeTruthy()
+    expect(within(dialogue).getByText(/Coffret AC/)).toBeTruthy()
+    expect(installationsApi.commanderBesoin).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit de planifier, le bouton dit ce qu’il fait : « Ouvrir le planning »', () => {
+    rendre(exemple(), { role: 'normal', permissions: ['installation_voir'] })
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    expect(within(regler).queryByText('Replanifier et prévenir')).toBeNull()
+    expect(within(regler).getByRole('link', { name: 'Ouvrir le planning' }).getAttribute('href')).toBe('/planification')
   })
 })

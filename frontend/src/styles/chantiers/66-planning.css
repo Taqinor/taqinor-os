@@ -57,13 +57,20 @@
 .chantiers-v2 .pl-case__alerte { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .pl-case__vide { padding: 4px; font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-carte {
-  display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow-wrap: break-word; hyphens: auto; padding: 6px 7px 7px 9px;
+  display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 9px;
   border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy);
   background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
 }
 .chantiers-v2 .pl-carte[data-conflit='oui'] { border-left-color: var(--ch-refus); }
 .chantiers-v2 .pl-carte__client { font-size: 13px; font-weight: 600; }
 .chantiers-v2 .pl-carte__detail { font-size: 12px; color: var(--ch-texte-2); }
+/* Jamais de césure au milieu d'un mot (« Casa-blanca ») : le nom tient sur une
+   ligne avec une ellipse propre ; le détail passe à la ligne entre ses morceaux
+   (ville · type · puissance), chacun entier ou fini par une ellipse. Le texte
+   entier reste dans le title de la carte. */
+.chantiers-v2 .pl-carte__client,
+.chantiers-v2 .pl-carte__morceau { min-width: 0; max-width: 100%; hyphens: manual; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .pl-carte__detail { display: flex; flex-wrap: wrap; column-gap: 0.3em; min-width: 0; }
 .chantiers-v2 .pl-legende {
   display: flex; align-items: center; gap: 22px; min-height: 48px; margin-top: auto;
   border-top: 1px solid var(--ch-filet); font-size: 12px; color: var(--ch-texte-2);
@@ -124,6 +131,7 @@
   min-height: var(--ch-cible); padding: 0 12px; border-radius: var(--ch-rayon-bouton);
   border: 1px solid var(--ch-filet-fort); background: var(--ch-surface); color: var(--ch-texte-1); font-weight: 400; font-size: 14px; font-family: inherit;
 }
+.chantiers-v2 .pl-dialogue__note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-dialogue__pied { display: flex; justify-content: flex-end; gap: 10px; }
 
 @media (hover: hover) {

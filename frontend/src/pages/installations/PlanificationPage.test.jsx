@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
    data-testid) ; (2) la synthèse coût/marge (admin-only) n'apparaît PAS pour
    un rôle non-admin. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose']))
+const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -166,7 +166,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       expect(entete.parentElement).toHaveTextContent(abr[i])
     })
     expect(screen.getByText('Usine Atlas Plast')).toBeInTheDocument()
-    expect(screen.getByText('Casablanca · Pose · 6,96 kWc')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca · Pose · 6,96 kWc')
     expect(screen.getByText('Deux chantiers le même jour')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Régler le conflit/ })).toHaveLength(1)
     expect(document.querySelectorAll('.pl-conflit__action')).toHaveLength(1)
@@ -186,5 +186,31 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await waitFor(() => expect(api.planifierPose).toHaveBeenCalledWith(103, { date_pose_prevue: '2026-12-24', technicien: 5 }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Date de pose : L'acompte n'est pas encaissé.")
     expect(screen.queryByText('karim.b')).toBeNull()
+  })
+
+  it('le technicien proposé est dit « à confirmer » et le client n’est pas prévenu seul', async () => {
+    crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 7, username: 'hamza.i', first_name: 'Hamza' }] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
+    expect(await screen.findByText('Technicien proposé : Karim — technicien à confirmer : choisissez-le dans la liste.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Technicien')).toHaveValue('')
+    expect(screen.getByText(/Le client n’est pas prévenu automatiquement/)).toBeInTheDocument()
+  })
+
+  it('après la planification, le message WhatsApp est prêt ; rien ne part seul', async () => {
+    api.planifierPose.mockResolvedValue({ data: {} })
+    api.getInstallation.mockResolvedValue({ data: { id: 103, contact_site_telephone: '06 61 22 33 44' } })
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
+    await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue('5'))
+    expect(screen.getByText('Technicien proposé : Karim, présélectionné — technicien à confirmer.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
+    expect(await screen.findByText(/la pose de votre installation solaire est planifiée le jeudi 24 décembre/)).toBeInTheDocument()
+    expect(api.getInstallation).toHaveBeenCalledWith(103)
+    expect(ouvrir).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(ouvrir).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/212661223344\?text=/), '_blank', 'noopener')
+    ouvrir.mockRestore()
   })
 })
