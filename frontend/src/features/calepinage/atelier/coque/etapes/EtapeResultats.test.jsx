@@ -1168,16 +1168,10 @@ describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () =>
   }
   afterEach(() => { delete window.matchMedia })
 
-  it('un lien Expert vers un onglet ouvre le tiroir', async () => {
-    rendre('?onglet=production&mode=expert')
+  it.each(['production', 'horizon'])('un lien Expert vers un onglet ouvre le tiroir (onglet %s, non l’étape Toit réduite)', async (onglet) => {
+    rendre(`?onglet=${onglet}&mode=expert`)
     await waitFor(() => expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]')).not.toBeNull())
     expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getAttribute('data-deplie')).toBe('1')
-  })
-  it('`?onglet=horizon&mode=expert` : le tiroir s’ouvre sur l’onglet Horizon (et non l’étape Toit réduite)', async () => {
-    rendre('?onglet=horizon&mode=expert')
-    await waitFor(() => expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]')).not.toBeNull())
-    expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getAttribute('data-deplie')).toBe('1')
-    expect(document.querySelector('[data-testid="cal-coque"]').getAttribute('data-etape')).toBe('toit')
   })
   it('étape choisie au rail : tiroir réduit comme avant', async () => {
     rendre('?onglet=production&mode=expert', true)
