@@ -15,7 +15,7 @@ import {
   useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react'
 import { ReactReduxContext } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CalendarDays, MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
   Tag, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
@@ -83,6 +83,8 @@ import IndicateurTirerPourActualiser from '../../ui/IndicateurTirerPourActualise
 // ACHT1341 — état d'envoi de la file hors ligne (MÊME crochet que le badge d'en-tête).
 import { useFieldOutbox } from '../../features/installations/offline/useFieldOutbox'
 import FinDeJournee from '../../features/installations/terrain/FinDeJournee'
+// fix-tel S2 — écran plein (sans la mise en page de l'ERP) : le verrou d'écran local reste monté.
+import AppLockGate from '../../features/pwa/AppLockGate'
 
 // VX105 — clés de persistance de session (survit à un backgrounding suivi d'un
 // rechargement — appel entrant en chantier) : fiche ouverte + onglet visité.
@@ -319,6 +321,52 @@ function Ensuite({ demain }) {
   )
 }
 
+// fix-tel S2 — partagé par « Ma journée » et la route plein écran « Fin de journée ».
+function useStatutAuto(load) {
+  // ── EZ6 — les HORODATAGES font le statut ──────────────────────────────────
+  // Le technicien faisait jusqu'à 5 changements manuels de Select que l'app peut
+  // déduire : départ dépôt → En route, check-in → Sur site, retour dépôt →
+  // Terminée. La transition est appliquée AUTOMATIQUEMENT après l'horodatage,
+  // avec un toast-undo 6 s (le recul est explicitement autorisé côté serveur).
+  // Si le serveur refuse (photos obligatoires manquantes, « Tout est chargé »
+  // non confirmé…), c'est un NO-OP SILENCIEUX + un indice inline — JAMAIS un
+  // toast rouge : le technicien n'a rien demandé, il a juste horodaté.
+  // La garde `transition_block_reason` reste la SEULE autorité (VX105) : on ne
+  // duplique aucune règle ici, on affiche le message renvoyé.
+  const [indiceStatut, setIndiceStatut] = useState(null)
+
+  const onFieldChanged = useCallback(async (avant) => {
+    const stops = await load()
+    if (!avant) return
+    const apres = (stops ?? []).find((s) => String(s.id) === String(avant.id))
+    const cible = statutDerive(avant, apres)
+    if (!cible) return
+    const ancien = apres.statut
+    try {
+      await installationsApi.updateIntervention(
+        apres.id, { statut: cible }, { suppressErrorToast: true })
+      setIndiceStatut(null)
+      load()
+      toastWithUndo({
+        message: `Statut : ${interventionStatusLabel(cible)}.`,
+        onUndo: () => {
+          installationsApi.updateIntervention(apres.id, { statut: ancien })
+            .then(() => load())
+            .catch(() => setIndiceStatut(
+              "Annulation impossible — changez le statut à la main ci-dessus."))
+        },
+      })
+    } catch (err) {
+      // NO-OP silencieux : le statut reste ce qu'il est, l'horodatage est gardé.
+      // ACHT61 — la raison est lue dans sa forme réelle (liste sous « statut »).
+      setIndiceStatut(
+        raisonRefusStatut(err)
+        ?? `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`)
+    }
+  }, [load])
+  return { indiceStatut, setIndiceStatut, onFieldChanged }
+}
+
 export default function MaJourneePage() {
   // ADRG151 — `ma-tournee/` : lecture du module (LectureDuModule), sinon 403 : aucune lecture sans le droit.
   const peutLire = useDroitMetier('installation_voir')
@@ -414,47 +462,8 @@ export default function MaJourneePage() {
     .finally(() => setLoading(false))), [today, peutLire])
   useEffect(() => { load() }, [load])
 
-  // ── EZ6 — les HORODATAGES font le statut ──────────────────────────────────
-  // Le technicien faisait jusqu'à 5 changements manuels de Select que l'app peut
-  // déduire : départ dépôt → En route, check-in → Sur site, retour dépôt →
-  // Terminée. La transition est appliquée AUTOMATIQUEMENT après l'horodatage,
-  // avec un toast-undo 6 s (le recul est explicitement autorisé côté serveur).
-  // Si le serveur refuse (photos obligatoires manquantes, « Tout est chargé »
-  // non confirmé…), c'est un NO-OP SILENCIEUX + un indice inline — JAMAIS un
-  // toast rouge : le technicien n'a rien demandé, il a juste horodaté.
-  // La garde `transition_block_reason` reste la SEULE autorité (VX105) : on ne
-  // duplique aucune règle ici, on affiche le message renvoyé.
-  const [indiceStatut, setIndiceStatut] = useState(null)
-
-  const onFieldChanged = useCallback(async (avant) => {
-    const stops = await load()
-    if (!avant) return
-    const apres = (stops ?? []).find((s) => String(s.id) === String(avant.id))
-    const cible = statutDerive(avant, apres)
-    if (!cible) return
-    const ancien = apres.statut
-    try {
-      await installationsApi.updateIntervention(
-        apres.id, { statut: cible }, { suppressErrorToast: true })
-      setIndiceStatut(null)
-      load()
-      toastWithUndo({
-        message: `Statut : ${interventionStatusLabel(cible)}.`,
-        onUndo: () => {
-          installationsApi.updateIntervention(apres.id, { statut: ancien })
-            .then(() => load())
-            .catch(() => setIndiceStatut(
-              "Annulation impossible — changez le statut à la main ci-dessus."))
-        },
-      })
-    } catch (err) {
-      // NO-OP silencieux : le statut reste ce qu'il est, l'horodatage est gardé.
-      // ACHT61 — la raison est lue dans sa forme réelle (liste sous « statut »).
-      setIndiceStatut(
-        raisonRefusStatut(err)
-        ?? `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`)
-    }
-  }, [load])
+  // EZ6 — les HORODATAGES font le statut (crochet partagé avec la route Fin de journée).
+  const { indiceStatut, setIndiceStatut, onFieldChanged } = useStatutAuto(load)
 
   // VX226(b) — `load()` n'était appelé qu'au montage : une réaffectation
   // dispatchée à 10 h restait invisible jusqu'au rechargement manuel de
@@ -524,8 +533,6 @@ export default function MaJourneePage() {
       .catch(() => {})
     return () => { vivant = false }
   }, [])
-  // ACHT1361 — « Fin de journée » : vue téléphone du chantier en cours.
-  const [finJournee, setFinJournee] = useState(null)
   // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
   const [jourOuvert, setJourOuvert] = useState(false)
 
@@ -537,11 +544,6 @@ export default function MaJourneePage() {
           load() // les interventions relisent `gps_consentement: 'actif'`
         }} />
     )
-  }
-
-  const stopFin = finJournee && rows.find((r) => r.id === finJournee)
-  if (stopFin) {
-    return <FinDeJournee stop={stopFin} date={today} onRetour={() => setFinJournee(null)} onTerminee={onFieldChanged} />
   }
 
   return (
@@ -578,7 +580,8 @@ export default function MaJourneePage() {
         </button>
       )}
       {courant && (
-        <button type="button" className="ch-journee__manque" onClick={() => setFinJournee(courant.id)}>
+        <button type="button" className="ch-journee__manque" 
+          onClick={() => navigate(`/ma-journee/fin-de-journee/${courant.id}`)}>
           <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
         </button>
       )}
@@ -979,5 +982,53 @@ function InterventionFlowSheet({
         </Tabs>
       </SheetContent>
     </Sheet>
+  )
+}
+
+// ACHT1361 / fix-tel S2 — route `/ma-journee/fin-de-journee/:id` : « Fin de
+// journée » en PLEIN ÉCRAN (route `plein`, sans barre du haut ni barre
+// d'onglets), avec son propre bouton retour. Même tournée, même consentement GPS
+// et même dérivation de statut (EZ6) que « Ma journée » ; la tournée en cache
+// (lecture seule, NTMOB27) sert hors ligne.
+export function FinDeJourneePage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const peutLire = useDroitMetier('installation_voir')
+  const today = useMemo(() => todayISO(), [])
+  const [rows, setRows] = useState(null)
+  const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
+    : installationsApi.getMaTournee(today)
+      .then((r) => { const stops = r.data?.stops ?? []; setRows(stops); return stops })
+      .catch(() => readCache.get('tournee', today)
+        .then((entree) => { const stops = entree?.data ?? []; setRows(stops); return stops })
+        .catch(() => { setRows([]); return [] }))), [today, peutLire])
+  useEffect(() => { load() }, [load])
+  const { indiceStatut, onFieldChanged } = useStatutAuto(load)
+  const [consentement, setConsentement] = useState(null)
+  useEffect(() => {
+    let vivant = true
+    installationsApi.getMonConsentementGps?.()
+      ?.then((r) => { if (vivant) setConsentement(r?.data ?? null) })
+      .catch(() => {})
+    return () => { vivant = false }
+  }, [])
+  if (consentementBloquant(consentement)) {
+    return <ConsentementGpsBloquant consentement={consentement}
+      onAccepte={(data) => { setConsentement(data ?? { ...consentement, statut: 'actif' }); load() }} />
+  }
+  const stop = rows?.find((r) => String(r.id) === String(id))
+  return (
+    <>
+      <AppLockGate />
+      {rows === null ? (
+        <p className="flex items-center gap-2 p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+      ) : !stop ? (
+        <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
+          <Link to="/ma-journee" className="underline">Ma journée</Link></p>
+      ) : (
+        <FinDeJournee stop={stop} date={today} indiceStatut={indiceStatut}
+          onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged} />
+      )}
+    </>
   )
 }

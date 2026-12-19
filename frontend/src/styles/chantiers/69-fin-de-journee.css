@@ -73,6 +73,10 @@
 }
 .chantiers-v2 .ch-fin__etat[data-echec] { border: 2px solid var(--ch-refus); }
 .chantiers-v2 .ch-fin__etat[data-echec] svg { color: var(--ch-refus); }
+.chantiers-v2 .ch-fin__indice {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px;
+  color: var(--ch-texte-1); background: var(--ch-surface); border: 1px solid var(--ch-filet);
+}
 .chantiers-v2 .ch-fin__refus {
   padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px; font-weight: 600;
   color: var(--ch-texte-1); background: var(--ch-surface); border: 2px solid var(--ch-refus);

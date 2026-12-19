@@ -55,7 +55,7 @@ function EtatEnvoi() {
   )
 }
 
-export default function FinDeJournee({ stop, date, onRetour, onTerminee }) {
+export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [refus, setRefus] = useState(null)
@@ -153,6 +153,9 @@ export default function FinDeJournee({ stop, date, onRetour, onTerminee }) {
         </section>
 
         {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
+        {/* fix-tel S2 — écran plein : le statut non appliqué automatiquement
+            (EZ6, no-op silencieux) reste dit ici, jamais en toast rouge. */}
+        {indiceStatut && <p role="status" className="ch-fin__indice">{indiceStatut}</p>}
         <EtatEnvoi />
       </main>
 

@@ -34,6 +34,8 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import OfflineSyncIndicator from './offline/OfflineSyncIndicator'
 import { useSuppressionAvecMotif, SafetyPanel } from './InterventionCapturePanels'
 import CameraCapture from '../pwa/CameraCapture'
+// fix-tel S2 — « Sur le toit » est une route plein écran : le verrou d'écran local reste monté.
+import AppLockGate from '../pwa/AppLockGate'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import {
   makeCapturedPage, rotatePageInList, removePageFromList, rotateImageBlob,
@@ -1010,5 +1012,5 @@ export function SurLeToitPage() {
   }
   if (stop === null) return <p className="p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
   if (!stop) return <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée. <Link to="/ma-journee" className="underline">Ma journée</Link></p>
-  return <SurLeToit intervention={stop} onChanged={charger} onTab={onTab} retour="/ma-journee" />
+  return <><AppLockGate /><SurLeToit intervention={stop} onChanged={charger} onTab={onTab} retour="/ma-journee" /></>
 }
