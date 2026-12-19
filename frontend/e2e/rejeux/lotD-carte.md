@@ -40,7 +40,7 @@ ACAL1706 : enregistrement `docs/audits/acceptation/ACAL/2026-12-18-7e84c1b46.md`
 
 | Tâche | Script | Clause rejouée | Dossier (défaut ou forme) | Statut |
 |---|---|---|---|---|
-| ACAL1700 | 1 | POST generer-devis refusé en 409 `module_substitue`, clés = contrat | forme : champ au sol 50 x 720 W, catalogue 710 W | automatisée |
+| ACAL1700 | 1 | POST generer-devis refusé en 409 `module_substitue`, clés = contrat | forme : champ au sol dont le module dessiné diffère du catalogue | automatisée |
 | ACAL1701 | 1 | rapport PDF : « Productible spécifique » en « borne haute — N pertes non renseignées », >= 9 pt | 1945 | automatisée |
 | ACAL1702 | 1 + 2 | carte du rapport grisée avec motif, ou PDF page 3 sans « Production non simulée » | 1952 | automatisée |
 | ACAL1703 | 2 | trois clics « Régler » (obstacles, matériel, pertes) et leur destination | 1945 | automatisée |
