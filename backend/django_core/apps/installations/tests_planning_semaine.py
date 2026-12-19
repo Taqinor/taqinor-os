@@ -133,3 +133,17 @@ class PlanningSemaineTests(TestCase):
         self.assertTrue(sql, 'requête « À placer » introuvable')
         self.assertIn(f'LIMIT {module.MAX_A_PLACER}', sql[0])
         self.assertIn('"statut" IN', sql[0])
+
+    def test_deux_interventions_sans_equipe_pas_de_faux_conflit(self):
+        """CRITIQUE I7 — « Sans équipe » n'est pas une équipe : deux chantiers
+        sans équipe le même jour ne font ni conflit ni jour en double."""
+        a, b = self._chantier('Usine'), self._chantier('Riad')
+        self._interv(a, LUNDI, equipe=False)
+        self._interv(b, LUNDI, equipe=False)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['conflits'], [])
+        sans = next(x for x in r.data['charge'] if x['equipe_id'] is None)
+        self.assertEqual((sans['nb_cartes'], sans['jours_en_double']), (2, []))
+        ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None)
+        self.assertFalse(any(c['conflit'] for c in ligne['jours'][0]['cartes']))

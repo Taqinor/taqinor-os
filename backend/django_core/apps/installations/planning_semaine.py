@@ -112,6 +112,8 @@ def planning_semaine(company, installations, user, debut):
         Q(actif=True) | Q(id__in=[k for k in par_equipe if k])).prefetch_related('membres'))
     noms = {e.id: e.nom for e in equipes}
     for eid, par_jour in par_equipe.items():
+        if eid is None:   # CRITIQUE I7 — « Sans équipe » n'est pas une équipe
+            continue
         for jour, cartes in sorted(par_jour.items()):
             if len({iv.installation_id for iv in cartes}) >= 2:
                 en_conflit.update(iv.id for iv in cartes)
@@ -136,7 +138,8 @@ def planning_semaine(company, installations, user, debut):
                        'nb_cartes': sum(len(v) for v in par_jour.values()),
                        'jours_occupes': len(par_jour),
                        'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
-                                           if len({iv.installation_id for iv in v}) >= 2]})
+                                           if eid is not None
+                                           and len({iv.installation_id for iv in v}) >= 2]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user), 'charge': charge,
