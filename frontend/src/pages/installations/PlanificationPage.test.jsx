@@ -29,7 +29,7 @@ const renderOutils = (role = 'responsable') => renderAvecAuth(<OutilsChantierTab
 
 beforeEach(() => {
   api.getCalendrierInterventions.mockResolvedValue({ data: [] })
-  api.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+  api.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
   api.getPlanDeCharge.mockResolvedValue({ data: { techniciens: [], jours_ouvres: 5, capacite_heures: 40 } })
   api.getConflitsAffectation.mockResolvedValue({ data: { conflits: [] } })
   api.getNivellementCharge.mockResolvedValue({ data: { propositions: [] } })

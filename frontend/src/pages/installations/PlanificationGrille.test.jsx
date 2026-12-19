@@ -23,11 +23,12 @@ vi.mock('../../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() }
 import PlanificationPage from './PlanificationPage'
 import { blocGeometry, chevauchements, minutesDeHeure, heureEnTime, payloadDeplacement } from './PlanificationPage.helpers'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 const renderPage = () => renderAvecAuth(<PlanificationPage />, { role: 'responsable', permissions: ['installation_voir', 'technicien_assign'] }, { routeur: false }) // ADRG21
 
 beforeEach(() => {
-  api.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+  api.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
   api.getPlanDeCharge.mockResolvedValue({ data: { techniciens: [] } })
   api.getConflitsAffectation.mockResolvedValue({ data: { conflits: [] } })
   api.getNivellementCharge.mockResolvedValue({ data: { propositions: [] } })
