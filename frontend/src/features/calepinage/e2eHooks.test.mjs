@@ -357,6 +357,7 @@ export const ALL_HOOKS = [
   'cal-pente',
   'cal-pente-champ',
   'cal-pente-enregistrer',
+  'cal-pente-refus',
   'cal-pente-equivalent',
   'cal-pente-lidar',
   'cal-pente-lidar-accepter',

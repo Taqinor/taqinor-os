@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 import threading
 import time
 import uuid
@@ -369,15 +368,15 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         reponse = self._poster_layout(modifie, if_match=self._lire()['empreinte_document'])
         self.assertEqual(reponse.status_code, 200, reponse.data)
 
-    def test_borne_de_l_ecran_egale_a_celle_du_moteur(self):
-        """La borne recopiée côté écran (``SaisiePente.helpers.js``) est celle du moteur."""
+    def test_borne_de_pente_90_exclu(self):
+        """89,9° s'enregistre, 90° est refusé : la même paire que l'écran (``SaisiePente.test.jsx``)."""
         from core.calepinage.types import INCLINAISON_MAX_DEG
 
-        helpers = (Path(__file__).resolve().parents[5] / 'frontend' / 'src' / 'features'
-                   / 'calepinage' / 'SaisiePente.helpers.js').read_text(encoding='utf-8')
-        lu = re.search(r'export const PENTE_MAX_DEG = ([0-9.]+)', helpers)
-        self.assertIsNotNone(lu, 'PENTE_MAX_DEG absent de SaisiePente.helpers.js')
-        self.assertEqual(float(lu.group(1)), INCLINAISON_MAX_DEG)
+        from apps.calepinage.services.bornes_saisie import pente_hors_bornes
+        self.assertEqual(INCLINAISON_MAX_DEG, 90.0)
+
+        refuse = lambda p: pente_hors_bornes({'zones': [{'id': 'z1', 'label': 'A', 'pitchDeg': p}]}) is not None  # noqa: E731
+        self.assertEqual([refuse(p) for p in (0, 89.9, 90, 200)], [False, False, True, True])
 
 
 class CourseDeuxConnexionsTest(TransactionTestCase):

@@ -418,6 +418,7 @@ retiré plus un hook ajouté.
 | `cal-pente` | pente. |
 | `cal-pente-champ` | pente champ. |
 | `cal-pente-enregistrer` | pente enregistrer. |
+| `cal-pente-refus` | pente hors bornes refusée en clair, pan et champ nommés. |
 | `cal-pente-equivalent` | pente équivalent. |
 | `cal-pente-lidar` | pente LiDAR. |
 | `cal-pente-lidar-accepter` | pente LiDAR accepter. |
