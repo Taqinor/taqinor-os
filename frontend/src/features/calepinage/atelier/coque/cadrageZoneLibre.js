@@ -127,8 +127,9 @@ export function cadrerDansZoneLibre(builder) {
      libre est ce qui reste, le toit s'y cadre (margesCouvertes lit `data-pl-libre`).
    Sans ZONE_TOIT_MIN_PX de zone libre (de quoi cadrer TOIT_MIN_PX de toit), les pièces se replient dans l'ordre ORDRE_DE_REPLI — le geste passe avant
    l'information : d'abord ce qu'on lit (bulle, légende, carte du soleil en puce, pastille resserrée puis masquée, chiffres),
-   puis le lecteur de l'heure en puce, la rangée d'adresse en dernier ; la barre d'outils et « Raccorder automatiquement »
-   ne se replient jamais, la puce seulement si la scène déborde encore (boîte de 40 px). Tout replié, c'est seulement alors le toit qui rétrécit (`toitMinimal` faux).
+   puis le lecteur de l'heure en puce, la rangée d'adresse en dernier (jamais sans toit : c'est alors le geste de l'étape) ;
+   « Raccorder automatiquement » ne se replie jamais, la barre d'outils seulement sans toit quand l'adresse et elle ne
+   tiennent pas ensemble, la puce seulement si la scène déborde encore (boîte de 40 px). Tout replié, c'est seulement alors le toit qui rétrécit (`toitMinimal` faux).
    TOIT_MIN_PX = 96 : deux cibles de toucher de 44 px et leur écart de 8 px (un sommet à saisir, un pan à toucher à côté) ;
    c'est aussi la hauteur du tiroir guidé, la plus petite pièce « lisible » de l'atelier. 1980 avait 18 × 6.
    ZONE_TOIT_MIN_PX — le cadrage (cadrageToit.ts::cadrerToit, marges mesurées) ne donne au toit que PART_VOLUME_ATELIER
@@ -183,7 +184,9 @@ function disposer(H, pieces, etats) {
   return { pieces: sortie, libre }
 }
 
-function placer(H, pieces, toit, verrous) {
+function placer(H, pieces, toit, verrousDonnes) {
+  // Sans toit, la rangée d'adresse EST le geste de l'étape (localiser le site) : elle ne se replie pas (CI 50498196658).
+  const verrous = toit ? verrousDonnes : new Set([...verrousDonnes, 'adresse'])
   const etats = {}
   for (const nom of [...PIECES_HAUT, ...PIECES_BAS]) etats[nom] = pieces[nom]?.present ? 'posee' : 'absente'
   const puceUtile = () => etats.soleil === 'puce' || etats.lecteur === 'puce' || verrous.has('puce')
@@ -198,6 +201,12 @@ function placer(H, pieces, toit, verrous) {
     etats[nom] = cible
     majPuce()
     replis.push(`${nom}:${cible}`)
+    d = disposer(H, pieces, etats)
+  }
+  // Sans toit et sans place pour l'adresse ET la barre d'outils : la barre cède (avec un toit, jamais).
+  if (!toit && d.libre.hauteur < 0 && etats.outils === 'posee' && etats.adresse === 'posee') {
+    etats.outils = 'masquee'
+    replis.push('outils:masquee')
     d = disposer(H, pieces, etats)
   }
   // Tout replié et la scène déborde encore (boîte de 40 px) : la puce cède en tout dernier, plutôt que de sortir de la scène.

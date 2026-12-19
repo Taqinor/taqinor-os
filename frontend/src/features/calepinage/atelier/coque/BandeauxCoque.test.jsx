@@ -383,9 +383,15 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     expect(courte.pieces.adresse.etat).toBe('posee') // la pastille cède d'abord
     expect(courte.pieces.statut.etat).not.toBe('posee')
     expect(sansRecouvrement(courte, 160)).toBe('')
+    // CI 50498196658 (Lot 48 brouillon) — sans toit, l'adresse EST le geste de l'étape : elle ne se replie jamais ; faute de
+    // place pour les deux, c'est la barre d'outils qui cède (avant : l'adresse masquée, la barre gardée).
     const etroite = placementTelephone({ hauteur: 128, pieces, toit: false })
-    expect(etroite.pieces.outils.etat).toBe('posee')
+    expect(etroite.pieces.adresse.etat).toBe('posee')
+    expect(etroite.pieces.outils.etat).toBe('masquee')
+    expect(etroite.deborde).toBe(false)
     expect(sansRecouvrement(etroite, 128)).toBe('')
+    const avecToit = placementTelephone({ hauteur: 128, pieces, toit: true })
+    expect(avecToit.pieces.outils.etat).toBe('posee') // avec un toit, la barre d'outils ne cède jamais
   })
 
   it('scène de 40 px : seuls les gestes restent, le placement dit qu’il déborde et que le toit minimal n’est pas tenu', () => {
@@ -627,12 +633,12 @@ describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces re
   it('repliées : pastille masquée (display none), chiffres et adresse masqués (plus peints ni touchables)', () => {
     style()
     document.body.innerHTML = `<div class="cal-coque" data-etape="toit" data-pl="1" data-pl-statut="masquee" data-pl-resume="masquee"
-      data-pl-adresse="masquee" data-pl-legende="masquee"><div id="rp9-studio-scene"><div class="cal-coque-statut" data-masque="0">
+      data-pl-adresse="masquee" data-pl-legende="masquee" data-pl-outils="masquee"><div id="rp9-studio-scene"><div class="cal-coque-statut" data-masque="0">
       <span id="rp9-status">Toit tracé.</span></div><form id="rp9-search"></form><div class="cal-coque-sur-carte">
-      <div class="cal-sur-carte-resume"></div><div class="cel-legende"></div></div></div></div>`
+      <div class="cal-sur-carte-resume"></div><div class="cel-legende"></div><div class="cal-barre-outils-carte"></div></div></div></div>`
     const vu = (s) => getComputedStyle(document.querySelector(s))
     expect(vu('.cal-coque-statut').display).toBe('none')
-    for (const s of ['.cal-sur-carte-resume', '#rp9-search', '.cel-legende']) {
+    for (const s of ['.cal-sur-carte-resume', '#rp9-search', '.cel-legende', '.cal-barre-outils-carte']) {
       expect(vu(s).visibility, s).toBe('hidden')
       expect(vu(s).pointerEvents, s).toBe('none')
     }
