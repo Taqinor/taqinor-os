@@ -128,7 +128,7 @@ test('besoin::test_une_saisie_du_vendeur_n_est_jamais_ecrasee', () => {
   assert.equal(suivant.besoin.mode, 'volume_declare')
 })
 
-test('ACAL1260 — CV seuls : rien n\'est écrit dans le kW de plaque (le serveur dérive, l\'alerte reste levée)', () => {
+test('ACAL1260 — CV seuls sans kW servi : rien n\'est écrit dans le kW de plaque (aucune conversion côté écran)', () => {
   const res = entreesPompageDuLead(lead([entree('pompe_actuelle_cv', 7.5), entree('mode_pompe', 'existante')]))
   // Le kW tiré des CV est celui que SERT l'étude (`pompe.kw_derive`) : le
   // champ de plaque reste vide, aucune conversion côté écran.
@@ -139,6 +139,32 @@ test('ACAL1260 — CV seuls : rien n\'est écrit dans le kW de plaque (le serveu
   const releve = entreesPompageDuLead(lead([entree('pompe_actuelle_cv', 7.5), entree('pompe_actuelle_kw', 5.5)]))
   assert.equal(releve.saisie['plaque.kw'], '5.5')
   assert.equal(releve.provenances.filter((p) => p.colonne === 'pompe_actuelle_kw').length, 1)
+})
+
+test('ACAL1260 (D-ACAL-293) — lead 151 (7,5 CV, 380 V, 8 h) : kW servi tiré des CV écrit dans la plaque, dit ; tri ; heures actuelles 8', () => {
+  const cv = { ...entree('pompe_actuelle_cv', 7.5), kw_derive: 5.5 }
+  const res = entreesPompageDuLead(lead([
+    cv, entree('pompe_actuelle_tension_v', 380), entree('mode_pompe', 'existante'),
+    entree('pompe_hmt_m', 60), entree('pompe_actuelle_debit_m3h', 12), entree('pompage_heures_jour', 8),
+  ]))
+  assert.equal(res.saisie['plaque.kw'], '5.5')
+  assert.equal(res.saisie['plaque.phases'], 'tri')
+  assert.equal(res.saisie['besoin.heures_actuelles_jour'], '8')
+  const dit = res.provenances.filter((p) => p.colonne === 'pompe_actuelle_kw')
+  assert.deepEqual(dit.map((p) => [p.libelle, p.valeur]),
+    [['Plaque : puissance (kW)', '5,5 (tiré des CV du lead)']])
+  const saisie = appliquerSaisiePompageLead(res.saisie, () => true, {}, poserSaisie)(POMPAGE_SAISIE_VIDE)
+  const corps = construireCorpsPompage(etatPompageEcran(saisie, res.ecran))
+  assert.equal(corps.plaque.kw, 5.5)
+  assert.equal(corps.plaque.cv, 7.5)
+  // Un kW relevé sur la plaque prime sur le kW tiré des CV.
+  const releve = entreesPompageDuLead(lead([cv, entree('pompe_actuelle_kw', 5)]))
+  assert.equal(releve.saisie['plaque.kw'], '5')
+  assert.equal(releve.provenances.filter((p) => p.colonne === 'pompe_actuelle_kw').length, 1)
+  // Une saisie du vendeur n'est jamais écrasée.
+  const vendeur = poserSaisie(POMPAGE_SAISIE_VIDE, 'plaque.kw', '4')
+  const libre = (_cle, courant) => courant === '' || courant == null
+  assert.equal(appliquerSaisiePompageLead(res.saisie, libre, {}, poserSaisie)(vendeur).plaque.kw, '4')
 })
 
 test('ACAL1260 — tension seule : les phases de plaque suivent la règle de l\'alimentation ; ambiguë ⇒ rien ; phases relevées prioritaires', () => {

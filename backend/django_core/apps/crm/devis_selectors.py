@@ -352,6 +352,15 @@ def entrees_pompage_du_lead(lead):
             # Conversion de vocabulaire (mono → 1, tri → 3), jamais un défaut.
             entree['valeur'] = _PHASES_PLAQUE.get(brute)
             entree['conversion'] = 'mono → 1, tri → 3'
+        if colonne == 'pompe_actuelle_cv' \
+                and _entree_vide(getattr(lead, 'pompe_actuelle_kw', None)):
+            # ACAL1260 (D-ACAL-293, Reda 19/12/2026) — CV seuls : le kW du
+            # moteur normalisé (D-AGM-1) SERVI à côté des CV, jamais écrit sur
+            # le lead ; le générateur l'écrit dans « Plaque : puissance (kW) ».
+            from core.pompage.selection import kw_normalise_depuis_cv
+            kw_cv = kw_normalise_depuis_cv(brute)[0]
+            if kw_cv:
+                entree['kw_derive'] = round(kw_cv, 2)
         if colonne == 'debit_forage_m3h' and lead.debit_forage_source:
             entree['origine'] = lead.debit_forage_source
         if colonne in _ENTREES_POMPAGE_INFORMATION:

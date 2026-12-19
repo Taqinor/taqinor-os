@@ -199,11 +199,19 @@ export function entreesPompageDuLead(lead) {
       provenance: provenance(e),
     })
   }
-  // ACAL1260 — CV seul (aucune plaque kW) : RIEN n'est écrit dans
-  // « Plaque : puissance (kW) ». Les CV partent dans le corps (`plaque.cv`) ;
-  // le serveur en dérive le kW (`pompe.kw_derive`, affiché sous le champ par
-  // PanneauAgricole) et garde l'alerte « kW de plaque à relever ». Aucune
+  // ACAL1260 (D-ACAL-293, Reda 19/12/2026) — CV seuls : le kW que le SERVEUR
+  // tire des CV (`kw_derive`, moteur normalisé) est écrit dans « Plaque :
+  // puissance (kW) », dit « tiré des CV du lead » ; un kW relevé prime. Aucune
   // conversion CV → kW ici : un seul calcul, celui du serveur.
+  const cvServi = entrees.find((e) => e?.colonne === 'pompe_actuelle_cv' && e.kw_derive != null)
+  if (cvServi && !saisie['plaque.kw']) {
+    saisie['plaque.kw'] = String(cvServi.kw_derive)
+    provenances.push({
+      colonne: 'pompe_actuelle_kw', libelle: LIBELLES_ENTREES_LEAD.pompe_actuelle_kw,
+      valeur: `${String(cvServi.kw_derive).replace('.', ',')} (tiré des CV du lead)`,
+      provenance: provenance(cvServi),
+    })
+  }
   // ACAL1260 — tension seule relevée sur la plaque : `plaque.phases` (la clé
   // que lit le serveur) suit la même règle que l'alimentation du générateur
   // (`tensionPlaque`) ; ambiguë ⇒ rien ; des phases relevées priment.

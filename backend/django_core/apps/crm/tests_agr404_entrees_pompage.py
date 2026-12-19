@@ -228,6 +228,23 @@ class EntreesPompage(TestCase):
         vide = selectors.entrees_pompage_du_lead(self._lead())
         self.assertIn('mode_pompe', vide['manquants'])
 
+    def test_acal1260_cv_seuls_kw_derive_servi_a_cote_des_cv(self):
+        """ACAL1260 (D-ACAL-293, Reda 19/12/2026 : écrire le kW) — CV seuls :
+        l'entrée des CV porte ``kw_derive`` (moteur normalisé, D-AGM-1) ; un kW
+        relevé sur la plaque prime (aucun ``kw_derive``) ; le lead n'est pas écrit."""
+        lead = self._lead(pompe_actuelle_cv=Decimal('7.5'))
+        cv = _par_colonne(selectors.entrees_pompage_du_lead(lead))['pompe_actuelle_cv']
+        self.assertEqual(cv['kw_derive'], 5.5)
+        self.assertEqual(cv['chemin'], 'plaque.cv')
+        lead.refresh_from_db()
+        self.assertIsNone(lead.pompe_actuelle_kw)
+        hors_bande = self._lead(pompe_actuelle_cv=Decimal('12.5'))
+        self.assertEqual(_par_colonne(selectors.entrees_pompage_du_lead(hors_bande))
+                         ['pompe_actuelle_cv']['kw_derive'], 9.19)
+        releve = self._lead(pompe_actuelle_cv=Decimal('7.5'), pompe_actuelle_kw=Decimal('5'))
+        self.assertNotIn('kw_derive', _par_colonne(
+            selectors.entrees_pompage_du_lead(releve))['pompe_actuelle_cv'])
+
     def test_facture_electricite_pompage_servie_seulement_si_electrique(self):
         """AGV8 — la facture d'électricité du pompage et sa part fixe visent
         ``facture_reseau.*`` ; servies seulement pour une pompe actuelle
