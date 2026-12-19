@@ -76,8 +76,9 @@ function lirePieces(coque, cache) {
     const r = el.getBoundingClientRect()
     const vue = window.getComputedStyle(el).display !== 'none' && r.height > 0
     if (vue) cache[nom] = Math.round(r.height)
-    // La carte et le lecteur du soleil repliés en puce sont `display: none` : ils restent présents (la puce les rend).
-    const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && coque.getAttribute(`data-pl-${nom}`) === 'puce'
+    // La carte et le lecteur du soleil repliés (puce, ou masqués faute de place une fois ouverts) sont `display: none` :
+    // ils restent présents (la puce les rend).
+    const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && ['puce', 'masquee'].includes(coque.getAttribute(`data-pl-${nom}`))
     if (vue || replieeParNous) pieces[nom] = { present: true, hauteur: cache[nom] ?? HAUTEURS_PAR_DEFAUT[nom] }
   }
   return pieces

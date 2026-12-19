@@ -1234,6 +1234,10 @@
 }
 .cal-coque[data-pl-soleil='puce'] .cal-carte-soleil[data-ouvert='0'] > .cal-pan-legende,
 .cal-coque[data-pl-lecteur='puce'] .cal-carte-soleil[data-ouvert='0'] > .cal-pan-lecteur { display: none; }
+/* Ouverte sans place pour une BANDE (`masquee`, placementTelephone) : la carte reste repliée plutôt que de couvrir le toit ;
+   la puce reste pour la refermer. Puce masquée (scène de 40 px) : rien du soleil n'est peint. */
+.cal-coque[data-pl-soleil='masquee'] .cal-carte-soleil > .cal-pan-legende,
+.cal-coque[data-pl-lecteur='masquee'] .cal-carte-soleil > .cal-pan-lecteur { display: none !important; }
 
 /* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
    bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;
