@@ -1143,6 +1143,50 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
   await expect(puce).toHaveAttribute('aria-expanded', 'true')
 })
 
+// ACAL2139 — à 820 × 1180 le bandeau du projet doit se lire. Le nom (`cal-projet-titre`) tient ENTIER (aucun texte coupé : pas de
+// débordement, boîte dans l'en-tête et dans la fenêtre) et porte son texte entier en `title` ; le sous-titre peut s'abréger (« … »)
+// mais alors son texte entier reste lu en `title`. Mesure DOM des boîtes, jamais un pixel. Le bandeau fixe du tri quotidien des
+// problèmes (donnée de la base de démonstration) n'est pas mesuré : il ne dépend pas du bandeau du projet.
+test('ACAL2139 : à 820 × 1180 le nom du calepinage se lit entier', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'ACAL2139 Villa familiale', { layout: true, cadre: true })
+  await ouvrirAtelier(page, id, { cle: '820x1180', largeur: 820, hauteur: 1180 })
+  await expect(page.getByTestId('cal-projet-titre')).toBeVisible()
+  const lu = await page.evaluate(() => {
+    const boite = (el) => {
+      const r = el.getBoundingClientRect()
+      return { haut: r.top, bas: r.bottom, gauche: r.left, droite: r.right }
+    }
+    const titre = document.querySelector('[data-testid="cal-projet-titre"]')
+    const sous = document.querySelector('[data-testid="cal-projet-sous-titre"]')
+    const entete = titre.closest('header') || titre.closest('h1').parentElement
+    const mesure = (el) => ({
+      texte: (el.textContent || '').trim(), title: el.getAttribute('title'),
+      scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
+      boite: boite(el),
+    })
+    return {
+      titre: mesure(titre), sous: sous ? mesure(sous) : null, entete: boite(entete),
+      fenetre: { largeur: window.innerWidth, hauteur: window.innerHeight },
+    }
+  })
+  const t = lu.titre
+  expect(t.texte, 'le nom du calepinage est écrit').not.toBe('')
+  expect(t.scrollWidth, 'nom : aucun débordement horizontal (texte coupé)').toBeLessThanOrEqual(t.clientWidth)
+  expect(t.scrollHeight, 'nom : aucun débordement vertical (texte coupé)').toBeLessThanOrEqual(t.clientHeight)
+  expect(t.boite.gauche, 'nom : dans la fenêtre à gauche').toBeGreaterThanOrEqual(0)
+  expect(t.boite.droite, 'nom : dans la fenêtre à droite').toBeLessThanOrEqual(lu.fenetre.largeur)
+  expect(t.boite.haut, 'nom : dans l’en-tête (haut)').toBeGreaterThanOrEqual(lu.entete.haut - 1)
+  expect(t.boite.bas, 'nom : dans l’en-tête (bas)').toBeLessThanOrEqual(lu.entete.bas + 1)
+  expect(t.title, 'nom : le texte entier est en title').toBe(t.texte)
+  if (lu.sous) {
+    const entier = lu.sous.scrollWidth <= lu.sous.clientWidth
+    expect(entier || lu.sous.title === lu.sous.texte, 'sous-titre : entier, ou abrégé avec son texte entier en title').toBe(true)
+  }
+})
+
 // ACAL1819 — liste des calepinages au téléphone (390 × 664) : titre + « + » 44 × 44 sur une ligne, pastilles d'état derrière
 // « Filtres », le nom de la première carte dans le premier écran. Mesure DOM des boîtes, jamais un pixel. Écrit pour la CI.
 test('ACAL1819: liste à 390 × 664 — le nom de la première carte est dans le premier écran', async ({ page }) => {
