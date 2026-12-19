@@ -349,19 +349,6 @@ function useVuePlanALEntree(builderApi) {
 function BarreOutils({ outils, builderApi, relire, ajout, onAjout }) {
   const [vueChoisie, setVueChoisie] = useState('plan')
   const vueToucheeRef = useVuePlanALEntree(builderApi)
-  const barreRef = useRef(null)
-  // ACAL2120 — la barre ne défile qu'en horizontal : la molette verticale (WebKit) la fait défiler, sans zoomer la carte dessous.
-  useEffect(() => {
-    const barre = barreRef.current
-    if (!barre) return undefined
-    const molette = (e) => {
-      if (barre.scrollWidth <= barre.clientWidth) return
-      barre.scrollLeft += e.deltaX || e.deltaY
-      e.preventDefault()
-    }
-    barre.addEventListener('wheel', molette, { passive: false })
-    return () => barre.removeEventListener('wheel', molette)
-  }, [])
   const geste = (nom) => () => { GESTES[nom](document); relire() }
   const modeLibre = !outils.obstacle && !outils.mesure
   const changerVue = (v) => {
@@ -371,7 +358,7 @@ function BarreOutils({ outils, builderApi, relire, ajout, onAjout }) {
   }
   const avecToit = outils.ferme || Boolean(ajout)
   return (
-    <CarteFlottante ref={barreRef} role="toolbar" aria-label="Outils du plan" className="cal-barre-outils-carte"
+    <CarteFlottante role="toolbar" aria-label="Outils du plan" className="cal-barre-outils-carte"
       data-testid="cal-barre-outils-carte">
       <Outil nom="selection" libelle="Sélectionner" presse={modeLibre && outils.ferme} onClick={geste('selection')} />
       {avecToit ? (
