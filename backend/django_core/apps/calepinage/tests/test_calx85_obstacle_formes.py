@@ -212,7 +212,8 @@ class RefusNommeLeChampTest(SimpleTestCase):
         del document['zones'][0]['obstacles'][3]['rayonM']
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'zones.0.obstacles.3')
-        self.assertIn('rayonM', str(refus),
+        # ACAL2062 (rejeu 15, restes) : la clé manquante dite en mots, jamais son nom technique.
+        self.assertIn('il manque rayon (m)', str(refus),
                       "Aucun rayon n'est arrondi depuis le rectangle : le "
                       'message doit nommer la clé manquante.')
 

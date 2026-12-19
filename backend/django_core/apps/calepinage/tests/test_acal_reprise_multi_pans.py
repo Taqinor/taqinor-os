@@ -125,7 +125,9 @@ class RepriseMultiPansTest(BaseApiCalepinage):
         notes = [n for n in self._notes(calepinage)
                  if n.startswith('Tracé multi-pans ignoré : ')]
         self.assertEqual(len(notes), 1, self._notes(calepinage))
-        self.assertIn('zones.0.roofType', notes[0])
+        # ACAL2062 (rejeu 15, restes) : l'endroit en mots de métier, jamais le chemin pointé.
+        self.assertIn('toit 1, type de toit : valeur inconnue « dome » (valeurs admises : toit plat, toit en '
+                      'pente)', notes[0])
 
     def test_contour_croise_ecarte_et_nomme(self):
         """ACON7 (C-ACON-131) — un ``roof_outline`` en « 8 » (repère dans un

@@ -350,7 +350,7 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
             'obstacles', [{'id': 'o', 'provenance': 'devine'}]))
         self.assertEqual(refus.champ, 'zones.0.obstacles.0.provenance')
         self.assertTrue(str(refus).startswith(
-            'Document refusé : toit 1, obstacle 1, provenance : valeur inconnue (valeurs admises : '
+            'Document refusé : toit 1, obstacle 1, provenance : valeur inconnue « devine » (valeurs admises : '
             'Relevé sur place, Relevé douteux, Plan, Deviné, Déclaré par le client, Écarté)'),
             str(refus))
         # ACAL2062 (rejeu 15, restes) : jamais les codes de la base, les mots de l'écran.
@@ -373,10 +373,42 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
                 for anglais in (' is not ', 'required property', 'is too', 'Additional properties'):
                     self.assertNotIn(anglais, str(refus))
 
+    def test_l_endroit_et_les_valeurs_admises_en_mots_de_metier(self):
+        """ACAL2062 (rejeu 15, restes) — unité collée dite « (m) », zone d'exclusion dite comme l'écran,
+        l'enveloppe « electrical » tue, les valeurs admises en mots de l'écran, une clé inconnue lisible."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.io_layout import _phrase_erreur_schema
+
+        def phrase(validateur, valeur, instance, chemin):
+            return _phrase_erreur_schema(SimpleNamespace(
+                validator=validateur, validator_value=valeur, instance=instance, absolute_path=list(chemin),
+                schema={}))
+
+        cas = [
+            (phrase('required', ['largeurM'], {}, ('exclusionZones', 1)), 'zone interdite 2 : il manque largeur (m)'),
+            (phrase('minimum', 0, -1, ('zones', 0, 'edges', 1, 'retraitM')),
+             'toit 1, arête 2, retrait (m) : valeur trop basse : -1 (minimum : 0)'),
+            (phrase('required', ['rayonM'], {}, ('zones', 0, 'obstacles', 3)),
+             'toit 1, obstacle 4 : il manque rayon (m)'),
+            (phrase('enum', ['flat', 'pitched'], 'dome', ('zones', 0, 'roofType')),
+             'toit 1, type de toit : valeur inconnue « dome » (valeurs admises : toit plat, toit en pente)'),
+            (phrase('enum', ['onduleur', 'coffret_dc'], 'x', ('electrical', 'equipements', 0, 'type')),
+             'équipement 1, type : valeur inconnue « x » (valeurs admises : Onduleur, Coffret DC)'),
+            (phrase('type', 'number', 'a', ('zones', 0, 'hauteurFaitageMm')), 'toit 1, hauteur faitage (mm) :'),
+            (phrase('type', 'array', 'a', ('exclusionZones',)), 'zones interdites : valeur attendue'),
+        ]
+        for obtenu, attendu in cas:
+            with self.subTest(attendu=attendu):
+                self.assertIn(attendu, obtenu)
+                for jargon in ('largeurM', 'retraitM', 'rayonM', 'exclusion zones', 'electrical', 'flat',
+                               'pitched', 'coffret_dc', 'Faitage'):
+                    self.assertNotIn(jargon, obtenu)
+
     def test_la_phrase_partagee_traduit_chaque_validateur_sans_texte_de_bibliotheque(self):
         from types import SimpleNamespace
 
-        from apps.calepinage.services.io_layout import phrase_erreur_schema
+        from apps.calepinage.services.io_layout import _phrase_erreur_schema
 
         def erreur(validateur, valeur, instance, chemin=('zones', 0, 'pitchDeg'), schema=None):
             return SimpleNamespace(validator=validateur, validator_value=valeur, instance=instance,
@@ -384,19 +416,19 @@ class RefusSchemaEnFrancaisTest(SimpleTestCase):
                                    message="ANGLAIS DE LA BIBLIOTHEQUE")
 
         cas = [
-            (erreur('minimum', 0, -5), 'valeur trop basse (minimum : 0)'),
-            (erreur('maximum', 90, 120), 'valeur trop haute (maximum : 90)'),
+            (erreur('minimum', 0, -5), 'valeur trop basse : -5 (minimum : 0)'),
+            (erreur('maximum', 90, 120), 'valeur trop haute : 120 (maximum : 90)'),
             (erreur('exclusiveMinimum', 0, 0), 'doit être strictement supérieure à 0'),
             (erreur('minItems', 3, [1], ('parcelle', 'vertices')), 'au moins 3 éléments attendus (reçu : 1)'),
             (erreur('additionalProperties', False, {'a': 1, 'zzz': 2}, schema={'properties': {'a': {}}}),
              'champ non prévu : « zzz »'),
             (erreur('required', ['id'], {'label': 'x'}, ('zones', 1)), 'toit 2 : il manque id'),
-            (erreur('pattern', '^x$', 'y'), 'format non reconnu'),
+            (erreur('pattern', '^x$', 'y'), 'format non reconnu : « y »'),
             (erreur('oneOf', [], 1), 'ne correspond à aucune forme admise'),
             (erreur('inconnu_de_la_bibliotheque', None, 1), 'valeur refusée par le format du fichier'),
         ]
         for brut, attendu in cas:
             with self.subTest(validateur=brut.validator):
-                phrase = phrase_erreur_schema(brut)
+                phrase = _phrase_erreur_schema(brut)
                 self.assertIn(attendu, phrase)
                 self.assertNotIn('ANGLAIS', phrase)
