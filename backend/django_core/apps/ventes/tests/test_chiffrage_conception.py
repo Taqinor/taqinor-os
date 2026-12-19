@@ -192,7 +192,9 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
 
     KWH_KWC = [110.0, 120.0, 150.0, 165.0, 180.0, 185.0, 190.0, 180.0, 155.0, 135.0, 115.0, 105.0]
 
-    def test_acal1239_atelier_puis_devis_genere_meme_economie_annee_1(self):
+    def _atelier_puis_devis(self, relire=False):
+        """Le parcours : (chiffrage de l'atelier sans devis, devis généré, données de son PDF) ;
+        ``relire`` ajoute les secondes lectures (atelier avec devis lié deux fois, PDF une seconde fois)."""
         from apps.calepinage.models import Calepinage
         from apps.calepinage.services.devis import generer_devis
         from apps.ventes.coherence.contexte import rendu_sans_reseau
@@ -222,9 +224,33 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
                 devis, cree = generer_devis(calepinage, user=user, confirmer_taille=True)
             with rendu_sans_reseau():
                 rendu = build_quote_data(devis, {})
+                relus = []
+                if relire:
+                    calepinage.refresh_from_db()
+                    relus = [services.chiffrer_conception(calepinage=calepinage, company=company) for _ in range(2)]
+                    relus.append(build_quote_data(type(devis).objects.get(pk=devis.pk), {}))
+        self.assertTrue(cree)
+        return atelier, devis, rendu, relus
+
+    def test_acal1239_relire_le_devis_genere_meme_chiffrage_d_economie(self):
+        """ACAL1239 — persistance « relire ⇒ même chiffrage » : une fois le devis généré, l'atelier relu
+        DEUX fois (devis lié, calepinage relu en base) sert la même économie année 1 et la même production
+        qu'avant la génération, et le PDF relu depuis la base porte le même ``eco_s_ann``."""
+        atelier, devis, rendu, (relu_1, relu_2, pdf_relu) = self._atelier_puis_devis(relire=True)
+        self.assertEqual(relu_1, relu_2)
+        self.assertEqual(relu_1['economie_annee1_mad']['etat'], 'servi', relu_1)
+        self.assertIsNotNone(rendu.get('eco_s_ann'))
+        self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']), rendu['eco_s_ann'])
+        self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']),
+                         round(atelier['economie_annee1_mad']['valeur']))
+        self.assertEqual(round(relu_1['production_annuelle_kwh']['valeur']),
+                         round(atelier['production_annuelle_kwh']['valeur']))
+        self.assertEqual((pdf_relu['eco_s_ann'], pdf_relu['prod_kwh']), (rendu['eco_s_ann'], rendu['prod_kwh']))
+
+    def test_acal1239_atelier_puis_devis_genere_meme_economie_annee_1(self):
+        atelier, devis, rendu, _relus = self._atelier_puis_devis()
         quote = rendu.get('quote') if isinstance(rendu.get('quote'), dict) else rendu
         economie = atelier['economie_annee1_mad']
-        self.assertTrue(cree)
         self.assertEqual(devis.lignes.get(designation='Panneau Jinko 550W').quantite, 8)
         self.assertEqual(atelier['production_annuelle_kwh']['source'], 'calepinage_enregistre', atelier)
         self.assertEqual(economie['etat'], 'servi', atelier)
