@@ -586,7 +586,11 @@ def toit_plat_ouvert(devis) -> bool:
     """D-ACAL-149 — ce devis lit-il la pente d'un toit plat comme 0 (et non la
     valeur du curseur) ? Voir :data:`COUPURE_TOIT_PLAT`.
     D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
-    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`.
+    D-ACAL-62 (fondateur 15/12/2026) : un devis ACCEPTÉ, même sans signature
+    électronique, garde son calcul (pente du pan)."""
+    if getattr(devis, 'statut', None) == 'accepte':
+        return False
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
                                              COUPURE_TOIT_PLAT)
 

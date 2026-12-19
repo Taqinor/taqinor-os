@@ -856,11 +856,24 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
         # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé / accepté avant, non
         # signé électroniquement : ouvert ; signé électroniquement avant : fermé.
         self.assertTrue(toit_plat_ouvert(self._devis(envoi=veille)))
-        self.assertTrue(toit_plat_ouvert(self._devis(statut='accepte', creation=veille)))
+        # D-ACAL-62 (fondateur 15/12/2026) : accepté (même non signé) ou signé : fermé.
+        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', creation=veille)))
         self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=veille, signe=True)))
         self.assertFalse(toit_plat_ouvert(
             self._devis(statut='accepte', creation=veille, signe=True)))
-        self.assertTrue(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour, signe=True)))
+        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour, signe=True)))
+
+    def test_devis_accepte_non_signe_garde_son_calcul(self):
+        """ACAL1250 (D-ACAL-62) : accepté non signé ⇒ garde la pente du pan ;
+        brouillon / envoyé ⇒ pose plate ; signé (avant le retrait) ⇒ garde."""
+        from apps.ventes.domain.regles_calcul import toit_plat_ouvert
+        jour, veille = self._instants()
+        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte')))
+        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour)))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='brouillon')))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='envoye', envoi=veille)))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='envoye', envoi=jour)))
+        self.assertFalse(toit_plat_ouvert(self._devis(statut='envoye', envoi=veille, signe=True)))
 
     def test_la_planche_du_pdf_suit_la_coupure(self):
         """La planche du PDF /proposal d'un devis SIGNÉ électroniquement avant la
