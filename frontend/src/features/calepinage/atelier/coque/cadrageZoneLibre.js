@@ -74,6 +74,7 @@ function piecesSurCarte(racine, carte, marges) {
     `margesPx` pour centrer dans la zone libre (demande croisée au moteur de dessin, `cadrageToit.ts`). */
 export function cadrerDansZoneLibre(builder) {
   if (typeof builder?.cadrerToit !== 'function') return false
+  builder.fournirMesureMarges?.(() => margesCouvertes()) // ACAL2068 — la fermeture du contour re-mesure les pièces posées sur la carte à CET instant
   const marges = margesCouvertes()
   const couvre = marges.haut + marges.gauche + marges.droite + marges.bas > 0
   return builder.cadrerToit({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: marges.bas, ...(couvre ? { margesPx: marges } : {}) })
