@@ -27,14 +27,10 @@ import math
 
 from core.calepinage.types import INCLINAISON_MAX_DEG
 
-<<<<<<< HEAD
 from .valeurs import nombre
 
-__all__ = ['pente_hors_bornes', 'pente_hors_bornes_section']
-=======
 __all__ = ['enregistrer_layout_borne', 'enregistrer_section_bornee', 'pente_hors_bornes',
            'saisie_hors_bornes']
->>>>>>> origin/lot50/bornes-saisie
 
 
 def _ecrit(valeur):
@@ -225,7 +221,7 @@ def saisie_hors_bornes(nouveau, ancien=None, *, refus=None):
     anciennes = ({cle: brute for cle, _, brute, _, _ in _valeurs_bornees(ancien)}
                  if isinstance(ancien, dict) else None)
     for cle, chemin, brute, sorte, mots in _valeurs_bornees(nouveau):
-        valeur = _nombre(brute)
+        valeur = nombre(brute)
         if valeur is None or (anciennes is not None and anciennes.get(cle) == brute):
             continue
         borne = _borne_de(sorte, mots)

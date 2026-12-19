@@ -368,10 +368,6 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         reponse = self._poster_layout(modifie, if_match=self._lire()['empreinte_document'])
         self.assertEqual(reponse.status_code, 200, reponse.data)
 
-<<<<<<< HEAD
-    def test_borne_de_pente_90_exclu(self):
-        """89,9° s'enregistre, 90° est refusé : la même paire que l'écran (``SaisiePente.test.jsx``)."""
-=======
     # ── Lot 50 (suite) — les bornes du schéma v2 sur les voies qui ne le valident pas ──
     def _hors_borne(self, reponse, champ, *morceaux):
         self.assertEqual(reponse.status_code, 400, reponse.data)
@@ -442,9 +438,8 @@ class LayoutSectionApiTest(BaseApiCalepinage):
                                 self._lire()['empreinte_document'])
         self.assertEqual(reponse.status_code, 200, reponse.data)
 
-    def test_borne_de_l_ecran_egale_a_celle_du_moteur(self):
-        """La borne recopiée côté écran (``SaisiePente.helpers.js``) est celle du moteur."""
->>>>>>> origin/lot50/bornes-saisie
+    def test_borne_de_pente_90_exclu(self):
+        """89,9° s'enregistre, 90° est refusé : la même paire que l'écran (``SaisiePente.test.jsx``)."""
         from core.calepinage.types import INCLINAISON_MAX_DEG
 
         from apps.calepinage.services.bornes_saisie import pente_hors_bornes
