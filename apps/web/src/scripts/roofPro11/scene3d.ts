@@ -18,7 +18,7 @@
  * appelées d'ici ; l'état partagé (obstacles/zones/disposition) passe par `ctx`.
  */
 import * as maplibregl from 'maplibre-gl';
-import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
+import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import { creerLiberationDifferee } from './liberationDifferee'; // ACAL1185 ; ACAL1347
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
@@ -1340,7 +1340,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   const atelierErp = opts?.productionAtelier !== undefined; // ACAL1984 — `productionAtelier` : ERP seul (types.ts) ; site public : rendu inchangé
   const fmt1 = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dimsLabel = (o: Obstacle) => `${fmt1(o.lengthM)} × ${fmt1(o.widthM)} m`;
-
+  const liberation = creerLiberationDifferee(disposeObject); // ACAL1347 — matériaux purgés libérés APRÈS le rendu suivant (programmes GPU repris, pas recompilés)
   let renderer: THREE.WebGLRenderer | null = null;
   let scene: THREE.Scene | null = null;
   let sceneRoot: THREE.Group | null = null;
@@ -1622,7 +1622,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       poignees3d.suivre(m.elements);
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
       renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
-      renderer.render(scene, threeCamera);
+      renderer.render(scene, threeCamera); liberation.apresRendu(); // ACAL1347
     },
     // W70 — libère TOUTES les ressources GPU quand la couche est retirée (navigation
     // client Astro, démontage de la carte) : meshes/matériaux de scène (disposeScene),
@@ -1631,7 +1631,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     onRemove(_m: maplibregl.Map, _gl: WebGLRenderingContext | WebGL2RenderingContext) {
       debrancherTheme(); // ACAL1828
       debrancherTheme = () => {};
-      disposeScene();
+      disposeScene(); liberation.apresRendu(); // ACAL1347 — rien ne reste en attente
       disposeSharedCache(); // W71 — cache matériaux/géométries partagés (jamais dans disposeScene)
       panelTex.dispose();
       galvaTex?.dispose(); // texture procédurale du profilé perforé (absente en lowEnd)
@@ -1702,7 +1702,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   }
 
   function disposeScene() {
-    if (!sceneRoot) return;
+    if (!sceneRoot) return; liberation.rotation(); // ACAL1347
     teintesDalle.vider(); // ACAL1828 — les dalles purgées ne sont plus repeintes
     // CALX219 câblage — la couche électrique n'appartient PAS à la scène : on la DÉTACHE
     // avant la purge pour que ses géométries/matériaux survivent au re-rendu (elle est
@@ -1710,7 +1710,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // scène libérerait des ressources GPU dont `electrique3d.ts` se croit propriétaire.
     if (groupeElectrique && groupeElectrique.parent === sceneRoot) sceneRoot.remove(groupeElectrique);
     for (const child of [...sceneRoot.children]) {
-      child.traverse(disposeObject); // inclut les arêtes/étiquettes enfants
+      liberation.differer(child); // ACAL1347 — libéré (arêtes/étiquettes enfants incluses) après le rendu suivant
       sceneRoot.remove(child);
     }
   }
