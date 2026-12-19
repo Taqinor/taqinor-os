@@ -114,6 +114,12 @@
   background: var(--ch-surface-2); border: 1px solid var(--ch-filet);
   color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
 }
+/* fix-tel S2 — refus dit en clair (hors ligne, sans chantier), jamais un code. */
+.chantiers-v2 .ch-journee__info {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 14px;
+}
 .chantiers-v2 .ch-journee__jour { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 /* fix-tel S1 — l'ancienne « seconde page » (carte, liste, aide, météo, photo
    rapide, mes positions) rangée derrière UN accès, cible ≥ 48 px. */

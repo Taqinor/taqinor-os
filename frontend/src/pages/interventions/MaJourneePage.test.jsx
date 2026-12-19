@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useParams, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage from './MaJourneePage'
@@ -488,6 +488,64 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(acces).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByTestId('mes-positions-du-jour')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
+  })
+
+  const routes = (cible) => (
+    <MemoryRouter initialEntries={['/ma-journee']}>
+      <Routes>
+        <Route path="/ma-journee" element={<MaJourneePage />} />
+        <Route path="/ma-journee/sur-le-toit/:id" element={<p>Sur le toit n° {cible}</p>} />
+        <Route path="/chantiers/demandes-achat" element={<p>Demande d’achat {cible}</p>} />
+      </Routes>
+    </MemoryRouter>)
+  const Lieu = () => { const p = useParams(); return <>{p.id ?? window.location.search}</> }
+
+  it('fix-tel S2 — « Photos du jour » ouvre l’écran photo du chantier courant', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
+    expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('fix-tel S2 — « Numéros de série » ouvre la saisie des séries SUR l’écran', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Numéros de série/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Numéros de série' })
+    expect(within(volet).getByText(/même sans réseau/)).toBeInTheDocument()
+    // Toujours sur Ma journée (sous la feuille modale) : aucune navigation.
+    expect(screen.getByText('À faire sur ce chantier')).toBeInTheDocument()
+  })
+
+  it('fix-tel S2 — « Il me manque du matériel » ouvre la demande d’achat pré-remplie', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    const Recherche = () => {
+      const q = new URLSearchParams(useLocation().search)
+      return <>{`chantier ${q.get('chantier')} intervention ${q.get('intervention')}`}</>
+    }
+    render(routes(<Recherche />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+    expect(await screen.findByText(
+      `Demande d’achat chantier 12 intervention ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('fix-tel S2 — hors ligne, « Il me manque du matériel » le dit au lieu d’ouvrir une page vide', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    const enLigne = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      render(routes(<Lieu />))
+      await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+      await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+      expect(screen.getByText(/demande du réseau/)).toBeInTheDocument()
+      expect(screen.queryByText(/Demande d’achat/)).not.toBeInTheDocument()
+    } finally { enLigne.mockRestore() }
   })
 
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {

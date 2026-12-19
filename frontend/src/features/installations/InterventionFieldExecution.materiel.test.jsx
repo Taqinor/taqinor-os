@@ -55,6 +55,9 @@ const api = vi.hoisted(() => ({
   getSafety: vi.fn(),
   getChecklist: vi.fn(),
   cocherChecklist: vi.fn(),
+  getSerials: vi.fn(() => Promise.resolve({ data: [] })),
+  getSerialsAttendus: vi.fn(() => Promise.resolve({ data: [] })),
+  getMemos: vi.fn(() => Promise.resolve({ data: [] })),
 }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 
@@ -202,5 +205,25 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('checkbox', { name: 'Câbles attachés' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Terre raccordée' })).toBeInTheDocument()
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
+  })
+
+  it('fix-tel S2 — « Scanner » ouvre la saisie des séries SUR l’écran', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    await user.click(screen.getByRole('button', { name: /Scanner/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Numéros de série' })
+    expect(volet).toHaveTextContent(/même sans réseau/)
+    await waitFor(() => expect(api.getSerials).toHaveBeenCalled())
+  })
+
+  it('fix-tel S2 — le micro ouvre la note vocale SUR l’écran et dit qu’elle demande du réseau', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    await user.click(screen.getByRole('button', { name: 'Note vocale' }))
+    const volet = await screen.findByRole('dialog', { name: 'Note vocale' })
+    expect(volet).toHaveTextContent('La note vocale demande du réseau')
+    await waitFor(() => expect(api.getMemos).toHaveBeenCalled())
   })
 })

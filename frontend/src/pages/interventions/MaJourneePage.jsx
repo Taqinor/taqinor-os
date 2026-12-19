@@ -51,7 +51,7 @@ import ConsentementGpsBloquant, {
   consentementBloquant,
 } from '../../features/installations/ConsentementGpsBloquant'
 import {
-  PreparationPanel, TrajetPanel, PhotosPanel,
+  PreparationPanel, TrajetPanel, PhotosPanel, VoletSurPlace,
 } from '../../features/installations/InterventionFieldExecution'
 import {
   SerialsPanel, ConsommationPanel, MemosPanel, ReservesPanel,
@@ -218,7 +218,7 @@ function PuceEnvoi() {
   )
 }
 
-function ChantierEnCours({ stop, onOpen }) {
+function ChantierEnCours({ stop, onOpen, onLigne }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
   const tel = telHref(stop.contact_site_telephone)
   const maps = stop.itineraire_url || mapsHref(stop)
@@ -279,7 +279,7 @@ function ChantierEnCours({ stop, onOpen }) {
               <span className="ch-journee__valeur" data-vide={l.valeur === A_RENSEIGNER || undefined}>{l.valeur}</span>
             </>)
             return l.tab ? (
-              <button key={l.label} type="button" className="ch-journee__ligne" onClick={() => onOpen(stop, l.tab)}>
+              <button key={l.label} type="button" className="ch-journee__ligne" onClick={() => onLigne(stop, l.tab)}>
                 {contenu}<ChevronRight className="size-5 shrink-0" aria-hidden="true" />
               </button>
             ) : <div key={l.label} className="ch-journee__ligne">{contenu}</div>
@@ -535,6 +535,29 @@ export default function MaJourneePage() {
   }, [])
   // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
   const [jourOuvert, setJourOuvert] = useState(false)
+  // fix-tel S2 — chaque geste fait ce que dit son libellé, SUR cet écran :
+  // « Photos du jour » → l'écran photo du chantier (« Sur le toit ») ;
+  // « Numéros de série » → le panneau des séries en feuille basse (mêmes
+  // opérations hors ligne que l'ancien volet) ; « Il me manque du matériel »
+  // → la demande d'achat existante, chantier et intervention pré-remplis (VX227).
+  const [voletSeries, setVoletSeries] = useState(null)
+  const [manqueInfo, setManqueInfo] = useState(null)
+  const ouvrirLigne = (stop, tab) => {
+    if (tab === 'photos') navigate(`/ma-journee/sur-le-toit/${stop.id}`)
+    else setVoletSeries(stop)
+  }
+  const demanderMateriel = (stop) => {
+    if (!stop.installation) {
+      setManqueInfo("Cette intervention n'est rattachée à aucun chantier : la demande de matériel se fait depuis un chantier. Prévenez votre responsable.")
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setManqueInfo('La demande de matériel demande du réseau : réessayez dès qu’il revient.')
+      return
+    }
+    setManqueInfo(null)
+    navigate(`/chantiers/demandes-achat?chantier=${stop.installation}&intervention=${stop.id}`)
+  }
 
   if (consentementBloquant(consentementGps)) {
     return (
@@ -572,19 +595,25 @@ export default function MaJourneePage() {
           ci-dessus). Rien hors session. */}
       {sessionGps && <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />}
 
-      {courant && <ChantierEnCours stop={courant} onOpen={openInterv} />}
+      {courant && <ChantierEnCours stop={courant} onOpen={openInterv} onLigne={ouvrirLigne} />}
       {!loading && <Ensuite demain={demain} />}
       {courant && (
-        <button type="button" className="ch-journee__manque" onClick={() => openInterv(courant, 'prep')}>
+        <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
           <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
         </button>
       )}
+      {courant && manqueInfo && <p role="status" className="ch-journee__info">{manqueInfo}</p>}
       {courant && (
         <button type="button" className="ch-journee__manque" 
           onClick={() => navigate(`/ma-journee/fin-de-journee/${courant.id}`)}>
           <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
         </button>
       )}
+      <VoletSurPlace titre="Numéros de série" ouvert={!!voletSeries}
+        description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau."
+        onFermer={() => setVoletSeries(null)}>
+        {voletSeries && <SerialsPanel intervention={voletSeries} onChanged={load} />}
+      </VoletSurPlace>
 
       {/* Chargement / tournée illisible / journée vide : toujours visibles
           (jamais rangés derrière l'accès « Carte et liste du jour »). */}

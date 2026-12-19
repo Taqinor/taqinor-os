@@ -20,6 +20,7 @@ import savApi from '../../api/savApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
   Button, Badge, Spinner, Checkbox, Progress, toast,
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '../../ui'
 import { formatDateTime, formatDate } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
@@ -32,7 +33,9 @@ import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGps
 import { todayLocalIso } from '../../lib/dateLocale'
 // EZ8 — le badge de synchro est monté LÀ où les photos partent en file.
 import OfflineSyncIndicator from './offline/OfflineSyncIndicator'
-import { useSuppressionAvecMotif, SafetyPanel } from './InterventionCapturePanels'
+import {
+  useSuppressionAvecMotif, SafetyPanel, SerialsPanel, MemosPanel,
+} from './InterventionCapturePanels'
 import CameraCapture from '../pwa/CameraCapture'
 // fix-tel S2 — « Sur le toit » est une route plein écran : le verrou d'écran local reste monté.
 import AppLockGate from '../pwa/AppLockGate'
@@ -833,6 +836,24 @@ const ETAPES_TOIT = [
   ['Fin de journée', 'Chantier nettoyé, photo, note pour demain'],
   ['Signature du client', 'Le dernier jour seulement'],
 ]
+// fix-tel S2 — un geste terrain (scanner un numéro de série, dicter une note
+// vocale…) s'ouvre SUR l'écran courant, en feuille basse, avec les MÊMES
+// panneaux (mêmes opérations hors ligne, mêmes charges utiles) que l'ancien
+// volet : jamais un renvoi vers un autre écran.
+export function VoletSurPlace({ titre, description, ouvert, onFermer, children }) {
+  return (
+    <Sheet open={ouvert} onOpenChange={(o) => { if (!o) onFermer() }}>
+      <SheetContent side="bottom" className="chantiers-v2 ch-volet max-h-[85vh] w-full overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>{titre}</SheetTitle>
+          <SheetDescription>{description}</SheetDescription>
+        </SheetHeader>
+        {children}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 const heureDe = (iso) => (iso
   ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null)
 
@@ -845,7 +866,9 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
   const [enFile, setEnFile] = useState([])
   const [items, setItems] = useState([])
   const [busy, setBusy] = useState(false)
-  const { pending, pendingPhotos } = useFieldOutbox()
+  // fix-tel S2 — « Scanner » et la note vocale s'ouvrent ICI (feuille basse).
+  const [volet, setVolet] = useState(null)
+  const { online, pending, pendingPhotos } = useFieldOutbox()
 
   const load = useCallback(() => Promise.all([
     installationsApi.getSafety(id).then((r) => setSafety(r.data)).catch(() => setSafety(null)),
@@ -942,7 +965,7 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
         <span><span>Numéros de série</span>
           <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span>
           <small>{se?.jour ?? 0} aujourd'hui</small></span>
-        <button type="button" onClick={() => onTab?.('serials')}><ScanLine aria-hidden="true" /> Scanner</button>
+        <button type="button" onClick={() => setVolet('serials')}><ScanLine aria-hidden="true" /> Scanner</button>
       </div>
     </>
   )
@@ -977,13 +1000,23 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
       <footer className="ch-toit__pied">
         <p>Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).</p>
         <div>
-          <button type="button" className="ch-toit__micro" aria-label="Note vocale" onClick={() => onTab?.('memos')}>
+          <button type="button" className="ch-toit__micro" aria-label="Note vocale" onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
           <button type="button" className="ch-toit__or" disabled={busy} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>
         </div>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
       </footer>
+      <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
+        titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
+        <SerialsPanel intervention={stop} onChanged={recharger} />
+      </VoletSurPlace>
+      <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}
+        titre="Note vocale" description={online
+          ? 'La note vocale demande du réseau : elle part dès la fin de l’enregistrement.'
+          : 'La note vocale demande du réseau : vous êtes hors ligne, elle ne peut pas partir maintenant.'}>
+        <MemosPanel intervention={stop} onChanged={recharger} />
+      </VoletSurPlace>
     </div>
   )
 }
