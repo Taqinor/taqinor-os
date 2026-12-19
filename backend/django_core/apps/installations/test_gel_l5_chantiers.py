@@ -1,4 +1,5 @@
-# GEL K10 — une lane de correction ne modifie jamais ce fichier ; un changement voulu est nommé au journal de docs/audits/l5-chantiers/contrat-de-sortie.md §4
+# GEL K10 — une lane de correction ne modifie jamais ce fichier ; un changement voulu est
+# nommé au journal de docs/audits/l5-chantiers/contrat-de-sortie.md §4
 """Gel K10 du module Chantiers : tests de caractérisation, écrits AVANT tout
 code de la campagne L5. Ils décrivent ce que le serveur fait AUJOURD'HUI ; un
 comportement surprenant est figé tel quel (voir docs/audits/l5-chantiers/lot1/
