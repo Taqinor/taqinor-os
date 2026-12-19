@@ -2224,7 +2224,7 @@ def bloquants_nommes(conception):
     isc_publie = getattr(onduleur, 'isc_max_mppt_a', None)
     if isc_publie is not None:
         cumul = {}
-        for chaine in conception.chaines:
+        for chaine in (c for c in conception.chaines if c.mppt is not None):  # Lot 50 : hors entrée, rien à cumuler
             cumul.setdefault(chaine.mppt, []).append(chaine)
         for mppt, chaines in sorted(cumul.items()):
             total = sum(c.isc_a for c in chaines)

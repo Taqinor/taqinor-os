@@ -380,6 +380,48 @@ class Lecture(BaseValidation):
         for phrase in phrases:
             self.assertIn(phrase, evaluation.data['bloquants'])
 
+    def test_affectation_99_99_9_rangee_aucune_phrase_ne_cite_un_numero_non_saisi(self):
+        """Lot 50 (rejeu 19) — 8 modules RANGÉS en chaîne 99 / MPPT 99 / onduleur 9 sur UN onduleur à 2 entrées
+        dont la fiche borne le courant d'entrée : aucune phrase servie ne cite « entrée MPPT 115 »
+        (= 99 + (9 − 1) × 2, numérotation globale) ni un numéro qui n'est ni saisi ni existant."""
+        import re
+
+        FicheTechnique.objects.filter(company=self.company, type_fiche='onduleur').update(
+            ond_i_max_mppt_a=Decimal('15'), ond_isc_max_mppt_a=Decimal('15'))
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: dict(
+            self.entree_initiale, nombre_onduleurs=1, affectation_manuelle=[
+                {'module': 'z1#%d' % rang, 'chaine': 99, 'mppt': 99, 'onduleur': 9} for rang in range(1, 9)])})
+        lecture = self.api.get(url_resultat(self.calepinage.pk))
+        evaluation = self.api.post(f'{url_detail(self.calepinage.pk)}evaluer-electrique/', {}, format='json')
+        self.assertEqual((lecture.status_code, evaluation.status_code), (200, 200))
+        textes = []
+
+        def phrases(objet):
+            if isinstance(objet, dict):
+                for valeur in objet.values():
+                    phrases(valeur)
+            elif isinstance(objet, (list, tuple)):
+                for valeur in objet:
+                    phrases(valeur)
+            elif isinstance(objet, str):
+                textes.append(objet)
+        phrases([lecture.data, evaluation.data])
+        # Saisis (99, 9) ou existants : l'onduleur 1, ses entrées 1 et 2, les chaînes de la table servie.
+        permis = {99, 9, 1, 2} | {ligne['chaine'] for ligne in lecture.data['electrique']['affectation']
+                                  if ligne['chaine'] is not None}
+        cites = [(int(numero), texte) for texte in textes for motif in (
+            r'entrées? MPPT (\d+)', r'[Oo]nduleur (\d+)', r'[Cc]haînes? (\d+)', r'\bCH(\d+)')
+            for numero in re.findall(motif + r'(?![\d,]| ?kW| ?V\b)', texte)]
+        self.assertTrue(any('MPPT' in texte and 'Imp' in texte or 'Isc' in texte for texte in textes))
+        self.assertEqual([texte for texte in textes if '115' in texte], [])
+        self.assertEqual([(n, texte) for n, texte in cites if n not in permis], [])
+        # Les points du dossier : les 3 motifs bloquants, chacun dit en clair.
+        bloquants = [m['libelle'] for m in evaluation.data['publication']['motifs'] if m['statut'] == 'bloquant']
+        self.assertEqual(evaluation.data['points'], len(bloquants))
+        self.assertIn("Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
+                      bloquants)
+        self.assertIn("Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2.", bloquants)
+
     def test_resultat_reste_200_apres_saisie_ancienne(self):
         entree = dict(self.entree_initiale, protections='oops',
                       terre={'continuite_structure_barrette_ohm': 0.2})
