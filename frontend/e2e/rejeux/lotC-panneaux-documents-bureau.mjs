@@ -6,17 +6,18 @@
  *
  * Compte : le compte de revue de la copie de revue (celui qui possède les calepinages cités par le plan, ligne 1912).
  * Dossiers : CALEPINAGE_FACTURE_A (défaut 1988) et CALEPINAGE_FACTURE_B (défaut 1898) : calepinages liés au devis DEV-202611-0002 ;
- *            CALEPINAGE_SERIES (défaut 1898 : simulé) ; CALEPINAGE_OMBRAGE (défaut 1936 : avec accès solaire).
+ *            CALEPINAGE_SERIES (défaut 1898 : simulé) ; clé de fabrique `acces_solaire` (ou CALEPINAGE_OMBRAGE ; défaut 1936 : avec accès solaire).
  * État attendu de la société : ETAT_METEO=pluriannuel (puis annee_type au second lancer). Le script LIT l'état, ne le change jamais.
  * Ordre : tout est en lecture ; le PDF est téléchargé en GET (pas de clic sur « Rapport d'ombrage »).
  */
-import { rejeu, dossier } from './_commun.mjs'
+import { rejeu, dossier, dossierFabrique } from './_commun.mjs'
 import { RACINE, lireResultat, jugerEtatMeteo, etatServi, lirePdf, lireTexte, trouverParCode, aplatir } from './lotC-outils.mjs'
 
 const FACTURE_A = dossier('CALEPINAGE_FACTURE_A', 1988)
 const FACTURE_B = dossier('CALEPINAGE_FACTURE_B', 1898)
 const SERIES = dossier('CALEPINAGE_SERIES', 1898)
-const OMBRAGE = dossier('CALEPINAGE_OMBRAGE', 1936)
+// Clé de la fabrique : calepinage simulé AVEC accès solaire saisi (le rapport d'ombrage n'existe que dans ce cas).
+const OMBRAGE = dossierFabrique('acces_solaire', { variable: 'CALEPINAGE_OMBRAGE', defaut: 1936 })
 
 await rejeu('lotC-panneaux-documents-bureau', { taille: 'bureau' }, async ({ page, preuve, juger, lire, ouvrir, api }) => {
   const resS = await lireResultat(api, SERIES)
@@ -49,15 +50,15 @@ await rejeu('lotC-panneaux-documents-bureau', { taille: 'bureau' }, async ({ pag
     return juger(texte, /au pas du jour en météo pluriannuelle/)
   })
   const etat = etatServi(resS).etat
-  await preuve('ACAL1614', 'CSV horaire : ligne « Pas de temps : jour » en pluriannuel, absente en année type', async () => {
+  await preuve('ACAL1614', 'CSV horaire : ligne « Pas de temps;jour (série agrégée au jour…) » en pluriannuel, absente en année type', async () => {
     const { statut, texte } = await lireTexte(page, `${RACINE}/${SERIES}/export-csv/?quoi=horaire&pas=horaire`)
     if (statut !== 200) return { verdict: 'NON_PROUVE', texte_lu: `statut ${statut}`, note: 'export-csv non servi (calepinage non simulé ?)' }
     const entete = aplatir(texte.split('\n').slice(0, 12).join(' | ')).slice(0, 400)
     const lignes = texte.split('\n').filter((l) => l.trim() && !l.startsWith('#')).length
-    const dit = /Pas de temps\s*:\s*jour/.test(texte)
+    const dit = /Pas de temps\s*[;:]\s*jour/.test(texte) // le CSV sépare par « ; » (export_csv.py : 'Pas de temps;jour (série agrégée au jour, fenêtre …)')
     if (etat === null) return { verdict: 'NON_PROUVE', texte_lu: entete, note: 'état de la météo non lu' }
     const attendu = etat === 'pluriannuel'
-    return { verdict: dit === attendu ? 'PASS' : 'FAIL', texte_lu: `état ${etat} ; ligne « Pas de temps : jour » ${dit ? 'présente' : 'absente'} ; ${lignes} lignes de données ; en-tête : ${entete}`,
+    return { verdict: dit === attendu ? 'PASS' : 'FAIL', texte_lu: `état ${etat} ; ligne « Pas de temps;jour » ${dit ? 'présente' : 'absente'} ; ${lignes} lignes de données ; en-tête : ${entete}`,
       note: 'pas=horaire : valeur de la liste « Pas » de l’écran ; en année type le fichier doit rester horaire (≈ 8 760 lignes)' }
   })
 
