@@ -1,0 +1,20 @@
+# Base de reference de check_calepinage_refus_clairs.py (ACAL2062).
+# `fichier::classe::message` = message de refus du calepinage qui porte un
+# numero d'erreur, un code en majuscules ou un identifiant technique.
+# DETTE : ne peut que RETRECIR (--write-baseline refuse d'ajouter).
+champs_entree.py::service::champs_entree_:_champ(s)_sans_forme_publiée_:_%s  # ACAL2062 dette du jour
+management/commands/enregistrer_banc_validation.py::service::Aucune_coordonnée_pour_«_%s_»_dans_villes_maroc.  # ACAL2062 dette du jour
+services/asbuilt.py::service::Le_corps_attendu_est_la_saisie_d'un_pan_:_{pan,_modules_poses,_ecarts_position,_releve_le}.  # ACAL2062 dette du jour
+services/balayage.py::service::L'objectif_est_{critere:_'couverture',_cible_pct}.  # ACAL2062 dette du jour
+services/degagements.py::service::contraintes_site_doit_être_un_objet.  # ACAL2062 dette du jour
+services/degagements.py::service::degagements_m_et_ilot_max_m_sont_des_objets.  # ACAL2062 dette du jour
+services/degagements.py::service::«_»_doit_être_un_objet_{pays,_largeur_m,_source,_reference}_(reçu_:_).  # ACAL2062 dette du jour
+services/degagements.py::service::«_»_doit_être_une_liste_{pays,_largeur_m,_source,_reference}_(reçu_:_).  # ACAL2062 dette du jour
+services/degagements.py::service::«_»_ne_porte_que_pays,_largeur_m,_source_et_reference_(reçu_en_plus_:_).  # ACAL2062 dette du jour
+services/documents/libelles_document.py::service::Libellé_de_document_inconnu_:_«_%s_»_—_ajoutez-le_à_services/documents/libelles_document.py_(fr_ET_en).  # ACAL2062 dette du jour
+services/etapes/__init__.py::service::La_clé_de_réglage_«_»_ne_figure_pas_au_registre_de_la_section_«_»_(CALX145)_:_ajoutez-la_EN_FIN_de_CLES_SIMULATION_avant_de_la_lire.  # ACAL2062 dette du jour
+services/export_projet.py::service::clé_inconnue_(clés_:_calepinage,_onduleur_produit).  # ACAL2062 dette du jour
+services/export_tableur.py::service::Export_refusé_:_une_sortie_technique_ne_porte_aucun_prix_(`prix_achat`_alimente_un_indicateur_réservé_au_générateur)._Trouvé_—_%s.  # ACAL2062 dette du jour
+services/lidar_ign.py::service::depuis_fichier_exige_l'altimètre_du_fichier.  # ACAL2062 dette du jour
+services/meteo_horizontale.py::service::Aucune_colonne_«_{0}_»_dans_ce_fichier_horizontal_:_donnez_dni_w_m2_ET_dhi_w_m2,_ou_ni_l'un_ni_l'autre_(le_global_seul_est_décomposé_par_le_modèle_saisi)_—_aucu  # ACAL2062 dette du jour
+services/traduction.py::service::Provenance_d'obstacle_inconnue_:_«_»._Valeurs_admises_:_,_MESURE,_MESURE_DOUTEUX.  # ACAL2062 dette du jour
