@@ -144,7 +144,7 @@ import {
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
-import { monterCotesAretes, monterStyleCoteObstacle } from './roofPro11/cotesAretes'; // ACAL1328
+import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
 // et le module posé sur chaque pan (`AreaRecord.moduleId`) : c'est ce couple qui part dans le
@@ -1793,9 +1793,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       type: 'symbol',
       source: 'rp9-obs',
       layout: { ...REGLAGE_ECART_TEXTE, 'text-field': ['get', 'dims'], 'text-size': 13, 'text-font': ['Open Sans Bold', 'Noto Sans Bold'], 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-anchor': ['get', 'coteAncre'] as never, 'text-radial-offset': DECALAGE_COTE_OBSTACLE as never },
-      paint: { 'text-color': '#0c1335', 'text-halo-color': '#ffffff', 'text-halo-width': 1 }, // ACAL2121 — repli ; le thème repeint (monterStyleCoteObstacle)
+      paint: { 'text-color': '#0c1335', 'text-halo-color': '#ffffff', 'text-halo-width': 1 }, // ACAL2121 — repli ; l'atelier repeint aux jetons (monterCotesAretes)
     });
-    monterStyleCoteObstacle(map as never); // ACAL2121 — texte et halo aux jetons du thème, clair comme sombre
     // CAL69 — calque des ZONES (interdite/réservée/préférée), code couleur DISTINCT des
     // obstacles : la couleur vient de la nature, portée par la feature.
     map.addSource('rp9-zones', { type: 'geojson', data: empty as never });

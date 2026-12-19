@@ -145,6 +145,7 @@ export function monterStyleCoteObstacle(map: Pick<CarteCotes, 'on' | 'getLayer' 
 /** Monte le calque (si `demande`) : re-pose des sommets (`rp9-pts`) ⇒ cotes recalculées ; pente ⇒ visibilité. */
 export function monterCotesAretes(map: CarteCotes, contours: () => Array<{ sommets: readonly LngLat[]; ferme: boolean; actif?: boolean }>, demande: boolean): void {
   if (!demande) return;
+  monterStyleCoteObstacle(map); // ACAL2121 — la cote d'un obstacle aux jetons du thème de l'atelier
   // ACAL1924 — une arête PARTAGÉE par deux pans (faîtage) n'est cotée qu'une fois.
   const unique = (c: CoteArete, i: number, toutes: CoteArete[]) => toutes.findIndex((d) => Math.abs(d.milieu[0] - c.milieu[0]) < 1e-7 && Math.abs(d.milieu[1] - c.milieu[1]) < 1e-7) === i;
   const donnees = () => ({
