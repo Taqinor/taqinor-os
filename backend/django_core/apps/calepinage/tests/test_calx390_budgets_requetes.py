@@ -1138,3 +1138,65 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         with mock.patch.object(electrique, 'production_servie_seule', electrique.resultat_calepinage):
             _mutant, mises_en_file_mutant = page()
         self.assertGreaterEqual(mises_en_file_mutant, len(frais))
+
+    #: ACAL2085 — le budget de TEMPS d'une page de liste de 25 lignes conçues à deux options
+    #: (cible du plan : « sous 2 s par page »). Mesuré ici (conteneur de test, pas la production) :
+    #: 0,53 à 0,59 s, dont ``display_totals`` 0,26 s (10,5 ms par ligne, productible 6,6 ms,
+    #: péremption 3,6 ms). Ce temps ne prouve pas les 2 s en production.
+    BUDGET_SECONDES_PAGE = 2.0
+
+    def test_t_une_page_de_25_lignes_concues_tient_ses_plafonds_et_un_seul_calcul_par_ligne(self):
+        """ACAL2085 (budget de la page) — ``GET /ventes/devis/``, 25 lignes conçues à DEUX
+        options (poses fraîches servies, une périmée, une jamais simulée) : requêtes sous le
+        plafond du manifeste ``docs/query-budgets.yml`` (lu, jamais recopié), temps sous
+        ``BUDGET_SECONDES_PAGE`` ; par ligne, UN passage ``display_totals``, UN
+        ``chiffrer_etude``, UN ``_productible_canonique``, UNE production servie seule
+        (péremption comprise), AUCUNE publication complète ; la réponse JSON est, à l'octet
+        (``sort_keys``), celle du chemin complet du détail.
+
+        Test-du-test (mutants joués à la main : le productible recalculé par ligne sur la
+        publication complète ; une lecture de calepinage par ligne) ⇒ rouge."""
+        import contextlib
+        import time
+
+        from apps.calepinage import selectors_devis
+        from apps.calepinage.services import electrique
+        from apps.ventes.quote_engine import builder, etude_chiffrage
+
+        def page():
+            debut = time.perf_counter()
+            with CaptureQueriesContext(connection) as capture:
+                reponse = self.api.get('/api/django/ventes/devis/', {'page_size': 100})
+            duree = time.perf_counter() - debut
+            self.assertEqual(reponse.status_code, 200)
+            return json.dumps(json.loads(reponse.content), sort_keys=True), len(capture.captured_queries), duree
+
+        self._simulation_rejouee()
+        simule = self._poses_servies()
+        self._semer_page_concue(25, simule)
+        self.assertGreaterEqual(len(self._calepinages_frais()), 10)  # des poses réellement servies
+        page()  # à blanc : caches de processus
+        espions = {nom: mock.patch.object(module, nom, wraps=getattr(module, nom)) for module, nom in (
+            (builder, 'display_totals'), (builder, 'chiffrer_etude'), (etude_chiffrage, '_productible_canonique'),
+            (electrique, 'production_servie_seule'), (electrique, 'resultat_calepinage'))}
+        appels = {nom: patch.start() for nom, patch in espions.items()}
+        for patch in espions.values():
+            self.addCleanup(patch.stop)
+        octets, requetes, _duree = page()
+        for patch in espions.values():
+            patch.stop()
+        lignes = json.loads(octets)['results']
+        self.assertEqual(len(lignes), 25)
+        self.assertTrue(all((ligne.get('comparaison_options') or {}).get('roi') for ligne in lignes))
+        budget, _gardee = budget_du_manifeste('/api/django/ventes/devis/')
+        self.assertLessEqual(requetes, budget, 'requêtes de la page (22 mesurées)')
+        for nom in ('display_totals', 'chiffrer_etude', '_productible_canonique', 'production_servie_seule'):
+            self.assertEqual(appels[nom].call_count, 25, nom)
+        self.assertEqual(appels['resultat_calepinage'].call_count, 25)  # sous la production servie seule
+        self.assertFalse(any(appel.kwargs.get('publication_croisee', True)
+                             for appel in appels['resultat_calepinage'].call_args_list))
+        with mock.patch.object(selectors_devis, 'productible_seul', contextlib.nullcontext):
+            complet, _requetes, _duree = page()
+        self.assertEqual(octets, complet)  # à l'octet : aucun chiffre servi ne change
+        durees = [page()[2] for _ in range(3)]
+        self.assertLess(min(durees), self.BUDGET_SECONDES_PAGE, durees)
