@@ -7,6 +7,7 @@
   color: var(--ch-texte-1);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  container: mat / inline-size;
 }
 .chantiers-v2 .mat h1,
 .chantiers-v2 .mat h2 { margin: 0; font-family: var(--ch-police-titre); font-weight: 600; letter-spacing: -0.01em; }
@@ -258,10 +259,23 @@
   .chantiers-v2 .mat-bouton-or:hover { filter: brightness(1.04); }
 }
 
-/* Bureau étroit et téléphone : les colonnes s'empilent. */
-@media (max-width: 1199px) {
+/* Place réelle de l'écran (menu de l'application ouvert ou non) : quand la
+   ligne d'un chantier n'a plus la place, jauge, état et geste passent sous le
+   nom ; la colonne de droite reste visible. Plus étroit encore, tout s'empile. */
+@container mat (max-width: 1239px) {
+  .chantiers-v2 .mat-sept { flex-basis: 440px; padding: 20px 22px; }
+  .chantiers-v2 .mat-compte { padding: 18px; }
+  .chantiers-v2 .mat-colonne { flex-basis: 340px; }
+  .chantiers-v2 .mat-commande { flex: none; }
+  .chantiers-v2 .mat-bouton-or { margin-top: 16px; }
+  .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 72px); }
+  .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
+  .chantiers-v2 .mat-ligne > .mat-geste { margin-left: auto; }
+}
+@container mat (max-width: 899px) {
   .chantiers-v2 .mat-rangee { flex-wrap: wrap; }
-  .chantiers-v2 .mat-sept { flex-basis: 100%; }
+  .chantiers-v2 .mat-sept,
   .chantiers-v2 .mat-colonne { flex-basis: 100%; }
 }
 @media (max-width: 767px) {

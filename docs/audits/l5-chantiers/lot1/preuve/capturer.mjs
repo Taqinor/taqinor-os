@@ -25,6 +25,7 @@ const PROFILS = (process.env.PROFILS || 'directeur,commercial,technicien').split
 const ECRANS = {
   Fiche: { url: '/chantiers?id=101', w: 1440, h: 900, attend: (pg) => pg.getByRole('dialog').first().waitFor({ timeout: 15000 }) },
   Chantiers: { url: '/chantiers', w: 1440, h: 900, attend: (pg) => pg.getByText('CHT-202612-0101').first().waitFor({ timeout: 15000 }) },
+  Materiel: { url: '/chantiers/materiel', w: 1440, h: 900, attend: (pg) => pg.getByText('À commander maintenant').first().waitFor({ timeout: 15000 }) },
 };
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
@@ -51,6 +52,8 @@ const PROFIL = {
     detail: 'exemple_technicien_sans_ventes', argent: null, fil: 'exemple_technicien', synthese: 'exemple_sans_droit_ventes',
   },
 };
+// Matériel : le directeur de la maquette a le droit d'acheter (bouton « Préparer la commande »).
+if (ECRAN === 'Materiel') PROFIL.directeur.permissions.push('achats_commander');
 
 const BASE_CHANTIER = {
   id: 101, reference: 'CHT-202612-0101', client_nom: 'Villa Bennani — Casablanca', client: 301, lead_nom: 'Villa Bennani — Casablanca',
@@ -82,6 +85,7 @@ function routeur(profil, vides) {
     }
     if (/maintenance-windows|\/onboarding\/tours|impersonation|messages-accueil|mes-entites/.test(p)) return [200, []];
     if (/^\/installations\/chantiers\/synthese\/?$/.test(p)) return [200, contrat('chantiers_synthese', P.synthese)];
+    if (/^\/installations\/chantiers\/materiel\/?$/.test(p)) return [200, contrat('chantiers_materiel')];
     if (/^\/installations\/chantiers\/101\/argent\/?$/.test(p)) {
       return P.argent ? [200, contrat('chantier_argent', P.argent)] : [403, { detail: 'Vous n’avez pas accès aux montants de ce chantier.' }];
     }
