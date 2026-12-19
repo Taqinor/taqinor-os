@@ -34,7 +34,8 @@ import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
 import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
-import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
+import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
+import VueEtatChantiers from './views/VueEtatChantiers'
 
 const VIEW_KEY = 'taqinor.chantiers.view'
 const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
@@ -266,7 +267,13 @@ export default function InstallationsPage() {
   // change à l'arrivée du réglage et recalcule les libellés mémorisés.
   useStatutConfig('chantier')
   const dispatch = useDispatch()
-  const { items, loading, error } = useSelector(s => s.installations)
+  const { items, loading, error, vue, vueLue } = useSelector(s => s.installations)
+  // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
+  // lit ce drapeau, jamais le rôle ; la coque retire alors le rail des vues.
+  const vueEtat = vue === 'etat'
+  const coqueChantiers = useCoqueChantiers()
+  const signalerVueEtat = coqueChantiers?.signalerVueEtat
+  useEffect(() => { signalerVueEtat?.(vueEtat) }, [signalerVueEtat, vueEtat])
   const currentUser = useSelector(s => s.auth?.user)
 
   // L5 coque-cadre (S2) — dans le cadre plein (bureau), « Par étape » est la vue
@@ -321,9 +328,11 @@ export default function InstallationsPage() {
   const peutExporter = useHasPermission('installation_export')
   // ADRG99 — (ré)affecter l'installateur : `technicien_assign` (route PATCH).
   const peutAffecter = useHasPermission('technicien_assign')
+  // ACHT1427 — attendre la vue servie : la vue « etat » n'affecte personne.
+  const vueComplete = vueLue && !vueEtat
   useEffect(() => {
-    if (peutListerUsers) crmApi.getAssignableUsers().then(r => setUsers(r.data?.results ?? r.data ?? [])).catch(() => {})
-  }, [peutListerUsers])
+    if (peutListerUsers && vueComplete) crmApi.getAssignableUsers().then(r => setUsers(r.data?.results ?? r.data ?? [])).catch(() => {})
+  }, [peutListerUsers, vueComplete])
   const setView = (v) => {
     setVueChoisie(v)
     // « Par étape » n'a pas de filtre de statut visible (ses colonnes SONT les
@@ -426,12 +435,14 @@ export default function InstallationsPage() {
   // chargée, Par étape « Clôturé 23 » servi).
   const [syntheseServeur, setSyntheseServeur] = useState(null)
   useEffect(() => {
+    // ACHT1427 — la synthèse n'est pas servie à la vue « etat » (403) : on attend la vue.
+    if (!vueComplete) return undefined
     let vivant = true
     Promise.resolve(installationsApi.getChantiersSynthese?.())
       .then((r) => { if (vivant) setSyntheseServeur(r?.data ?? null) })
       .catch(() => { if (vivant) setSyntheseServeur(null) })
     return () => { vivant = false }
-  }, [items])
+  }, [items, vueComplete])
 
   // C3 — ouvrir une fiche POSE ?id=<pk> (entrée d'historique : « Précédent »
   // la ferme) ; fermer le retire. La fiche ouverte suit l'URL.
@@ -493,6 +504,12 @@ export default function InstallationsPage() {
   // modales ouvertes ni la position de défilement.
   if (error && items.length === 0) {
     return <PageErreurChargement title="Impossible de charger les chantiers" error={error} onRetry={refetch} />
+  }
+
+  // ACHT1427 — Décision fondateur 19/12/2026 : lecture ouverte au commercial,
+  // restreinte à l'état. Cartes + frise seulement, ni glisser ni action.
+  if (vueEtat) {
+    return <VueEtatChantiers items={items} wantedId={wantedId} onOpen={onOpen} onClose={onClose} />
   }
 
   return (
