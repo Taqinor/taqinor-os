@@ -22,6 +22,7 @@ BASE_FRONT=http://localhost COMPTE=<compte de revue> MOT_DE_PASSE=<…> SORTIE=.
 | `SORTIE` | dossier des relevés et des captures | `./rejeux-sortie` |
 | `NAVIGATEUR` | `chromium`, `webkit` ou `firefox` | `chromium` |
 | `AVEC_TETE` | `1` = navigateur visible | éteint |
+| `CHEMIN_NAVIGATEUR` | exécutable du navigateur, si ce n'est pas celui de Playwright | celui de Playwright |
 | `CALEPINAGE_*`, `LEAD_*`, `DEVIS_*` | dossier de la copie de revue visé par un script | écrit en tête du script |
 
 Le compte attendu et les dossiers par défaut sont dits en tête de chaque script.

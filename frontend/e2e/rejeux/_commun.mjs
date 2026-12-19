@@ -12,6 +12,7 @@
 //   SORTIE         dossier des relevés et captures (défaut ./rejeux-sortie)
 //   NAVIGATEUR     chromium | webkit | firefox   (défaut chromium)
 //   AVEC_TETE=1    navigateur visible
+//   CHEMIN_NAVIGATEUR  exécutable du navigateur, si ce n'est pas celui de Playwright
 //
 // Règles tenues par le socle (pas par la bonne volonté de chaque script) :
 //   - un verdict n'est JAMAIS « PASS » par défaut : élément introuvable ou
@@ -80,7 +81,10 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
   writeFileSync(fichier, '')
 
   const moteur = { chromium, firefox, webkit }[process.env.NAVIGATEUR || 'chromium'] || chromium
-  const navigateur = await moteur.launch({ headless: process.env.AVEC_TETE !== '1' })
+  const navigateur = await moteur.launch({
+    headless: process.env.AVEC_TETE !== '1',
+    ...(process.env.CHEMIN_NAVIGATEUR ? { executablePath: process.env.CHEMIN_NAVIGATEUR } : {}),
+  })
   const contexte = await navigateur.newContext({
     baseURL: BASE_FRONT, viewport: TAILLES[taille] || taille, hasTouch: tactile,
     locale: 'fr-FR', timezoneId: 'Africa/Casablanca',
