@@ -1597,6 +1597,70 @@ test('Rejeu 19: liste des calepinages — carte à la mesure équivalente de la 
   expect(Math.abs(r.largeur - equivalente), `largeur de carte ${r.largeur} contre l’équivalente ${equivalente}`).toBeLessThanOrEqual(4)
   expect(r.hauteur, 'une carte n’est pas plus haute que celle de la maquette').toBeLessThanOrEqual(m.hauteur + 4)
 })
+
+// Rejeu 20 — la barre des étapes (le rail du bas) reste ENTIÈRE dans la fenêtre à 390 × 664 et 390 × 844, tiroir OUVERT, avec et sans le
+// bandeau « Site non localisé » ou celui du brouillon : bas du rail ≤ innerHeight, le rail ne recouvre ni le tiroir ni ses boutons.
+// La lecture porte aussi les boîtes qui expliquent un écart (barre du projet, bandeaux, corps, scène, tiroir, défilement de la coque).
+async function mesurerRailRejeu20(page, nom) {
+  return page.evaluate((nom) => {
+    const boite = (css) => { const r = document.querySelector(css)?.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom)] : null }
+    const rail = document.querySelector('[data-testid="cal-rail-etapes"]')?.getBoundingClientRect()
+    const tiroir = document.querySelector('.cal-panneau-etape[data-tiroir="1"]')
+    const coque = document.querySelector('.cal-coque')
+    if (!rail || !tiroir) return [`${nom} : rail ou tiroir introuvable`]
+    const fautes = []
+    const diagnostic = `fenêtre ${window.innerHeight}, rail ${Math.round(rail.top)}-${Math.round(rail.bottom)}, tiroir ${JSON.stringify(boite('.cal-panneau-etape[data-tiroir="1"]'))}, `
+      + `barre ${JSON.stringify(boite('.cal-barre-projet'))}, bandeaux ${JSON.stringify(boite('.cal-coque-alertes'))}, corps ${JSON.stringify(boite('.cal-coque-corps'))}, `
+      + `scène ${JSON.stringify(boite('#rp9-studio-scene'))}, coque défilée de ${coque?.scrollTop} (${coque?.scrollHeight}/${coque?.clientHeight}), libre ${coque?.getAttribute('data-pl-libre')}`
+    if (tiroir.getAttribute('data-deplie') !== '1') fautes.push(`${nom} : le tiroir n’est pas ouvert`)
+    if (rail.bottom > window.innerHeight + 0.5) fautes.push(`${nom} : la barre des étapes sort de la fenêtre (bas ${Math.round(rail.bottom)} > ${window.innerHeight}) — ${diagnostic}`)
+    if (rail.top < 0) fautes.push(`${nom} : la barre des étapes sort par le haut (${Math.round(rail.top)}) — ${diagnostic}`)
+    const t = tiroir.getBoundingClientRect()
+    const recouvre = (r) => Math.min(r.bottom, rail.bottom) - Math.max(r.top, rail.top) > 0.5 && Math.min(r.right, rail.right) - Math.max(r.left, rail.left) > 0.5
+    if (recouvre(t)) fautes.push(`${nom} : la barre des étapes recouvre le tiroir (tiroir bas ${Math.round(t.bottom)}, rail haut ${Math.round(rail.top)}) — ${diagnostic}`)
+    for (const b of tiroir.querySelectorAll('button, a[href], input, select, textarea, summary')) {
+      if (b.closest('[hidden]')) continue
+      const r = b.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && recouvre(r)) fautes.push(`${nom} : la barre des étapes recouvre « ${(b.getAttribute('aria-label') || b.textContent || b.id || b.tagName).trim().slice(0, 40)} » du tiroir`)
+    }
+    return fautes
+  }, nom)
+}
+
+async function jouerRejeu20(page, taille, ids) {
+  const fautes = []
+  for (const [cas, id] of [['sans bandeau', ids.libre], ['bandeau « Site non localisé »', ids.sansSite], ['bandeau du brouillon', ids.brouillon]]) {
+    await ouvrirAtelier(page, id, taille)
+    if (cas.includes('Site non localisé')) await expect(page.getByText(/Site non localisé/i).first(), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
+    if (cas.includes('brouillon')) await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau du brouillon est posé').toBeVisible({ timeout: 60_000 })
+    const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+    if ((await poignee.getAttribute('aria-expanded')) !== 'true') await poignee.click()
+    await expect(page.locator('.cal-panneau-etape[data-tiroir="1"]')).toHaveAttribute('data-deplie', '1')
+    let derniere = []
+    try {
+      await expect.poll(async () => { derniere = await mesurerRailRejeu20(page, `${taille.cle}, ${cas}`); return derniere },
+        { timeout: 30_000, intervals: [250, 500, 1000] }).toEqual([])
+    } catch { /* la dernière lecture porte les fautes */ }
+    fautes.push(...derniere)
+  }
+  return fautes
+}
+
+for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '390x844', largeur: 390, hauteur: 844 }]) {
+  test(`Rejeu 20: barre des étapes dans la fenêtre à ${taille.largeur} × ${taille.hauteur}, tiroir ouvert, bandeau « Site non localisé » ou du brouillon`, async ({ page }) => {
+    test.setTimeout(1_800_000)
+    await amorcerSession(page)
+    const ids = {
+      libre: await calepinageParApi(page.request, 'Rejeu20 Libre', { layout: true, cadre: true }),
+      sansSite: await calepinageParApi(page.request, 'Rejeu20 Sans site', { layout: true, sansSite: true }),
+      brouillon: await calepinageParApi(page.request, 'Rejeu20 Brouillon', { layout: true, cadre: true }),
+    }
+    await brouillonDunAutrePoste(page.request, ids.brouillon)
+    await carteRefusee(page.context())
+    const fautes = await jouerRejeu20(page, taille, ids)
+    expect(fautes, 'barre des étapes hors de la fenêtre ou posée sur le tiroir ouvert').toEqual([])
+  })
+}
 })
 
 test.describe('plafond de la maquette (sans pile, hors série)', () => {
