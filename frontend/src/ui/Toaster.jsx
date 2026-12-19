@@ -24,9 +24,17 @@ import { useIsMobile } from './ResponsiveDialog'
    `subscribeAssertiveAnnouncer` ; on le relaie ici dans une région dédiée
    `role="alert"`/`aria-live="assertive"`, visuellement masquée — le toast
    sonner reste inchangé à l'écran, seule l'annonce devient prioritaire. */
+// R44-4 — l'annonce s'efface après la durée d'un toast : sinon une erreur corrigée depuis longtemps
+// (« plage de 0 h ») restait lue comme une alerte présente dans la page.
+export const ANNONCE_ASSERTIVE_MS = 8000
 function AssertiveAnnouncer() {
   const [message, setMessage] = useState('')
   useEffect(() => subscribeAssertiveAnnouncer(setMessage), [])
+  useEffect(() => {
+    if (!message) return undefined
+    const t = setTimeout(() => setMessage(''), ANNONCE_ASSERTIVE_MS)
+    return () => clearTimeout(t)
+  }, [message])
   return (
     <div role="alert" aria-live="assertive" aria-atomic="true" className="sr-only">
       {message}

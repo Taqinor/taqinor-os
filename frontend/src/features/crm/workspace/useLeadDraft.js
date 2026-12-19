@@ -415,6 +415,18 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     return () => clearTimeout(t)
   }, [state.mode, state.draft, draftDirty, state.inflight, chargeRefusee, state.restored, state.touched, flush])
 
+  // R44-4 — plage refusée (8 → 8) puis heure remise à la valeur enregistrée (22) : aucun PATCH ne part (rien de sale),
+  // donc aucun succès n'effaçait l'alerte « plage de 0 h ». Dès qu'aucun champ refusé n'est plus sale, l'alerte tombe.
+  useEffect(() => {
+    const st = stateRef.current
+    if (st.mode !== 'edit' || st.inflight || !refusesRef.current.length) return
+    const sales = dirtyKeys(st)
+    if (refusesRef.current.some((k) => sales.includes(k))) return
+    onFieldsSavedRef.current?.([...refusesRef.current])
+    refusesRef.current = []
+    dispatch({ type: 'REFUS_RESOLU' })
+  }, [state.draft, state.inflight])
+
   // ── AERR108 — démontage / changement de lead : le brouillon part ───────────
   // Une frappe de < 1,5 s suivie d'un démontage (raccourci, clic de menu,
   // `?new=1`) n'envoyait jamais son PATCH : seul le miroir sessionStorage la
