@@ -181,6 +181,22 @@ class TacheDeFondTest(BaseApiCalepinage):
         reponse = self.api_sans.get(url_resultat(job.pk))
         self.assertEqual(reponse.status_code, 403)
 
+    def test_acal2115_le_suivi_d_un_job_en_cours_est_note_pas_celui_d_un_job_fini(self):
+        # Le balayage s'arrête quand l'écran ne l'interroge plus : la lecture d'un job en file
+        # ou en cours note son passage ; un job fini, non. Mutant : la note retirée ⇒ échec.
+        from apps.calepinage import tasks
+
+        en_cours = BackgroundJob.objects.create(
+            company=self.company, user=self.user, kind='calepinage',
+            statut=BackgroundJob.STATUT_RUNNING)
+        fini = BackgroundJob.objects.create(
+            company=self.company, user=self.user, kind='calepinage',
+            statut=BackgroundJob.STATUT_DONE)
+        for job in (en_cours, fini):
+            self.assertEqual(self.api.get(url_resultat(job.pk)).status_code, 200)
+        self.assertIsInstance(tasks._dernier_suivi(en_cours), float)
+        self.assertIsNone(tasks._dernier_suivi(fini))
+
 
 class LivraisonSansBaseTest(SimpleTestCase):
     """Revue lot 6 (ACAL1963) — une erreur de base pendant le compte des

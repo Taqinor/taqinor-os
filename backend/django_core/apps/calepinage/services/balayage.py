@@ -330,14 +330,46 @@ def _simuler_point(cal, *, variante, client, **extra):
                            comparer=False, **extra)
 
 
+_LIBELLES_AXE = {'inclinaison_deg': 'inclinaison {}°', 'azimut_deg': 'azimut {}°',
+                 'ratio_dc_ac': 'rapport DC/AC {}'}
+#: ACAL2115 — pourquoi un balayage s'arrête avant la fin (``arret()`` de :func:`balayer`).
+ARRET_TEMPS, ARRET_SUIVI = 'temps', 'suivi'
+
+
+def _libelle_point(point):
+    """« inclinaison 35°, azimut 180° » : la case dite en clair (virgule décimale)."""
+    return ', '.join(_LIBELLES_AXE.get(nom, nom + ' {}').format(
+        ('%g' % valeur).replace('.', ',')) for nom, valeur in point.items())
+
+
+def _manque(points, faits, raison):
+    """ACAL2115 — ``None`` si toutes les cases sont calculées, sinon les cases
+    manquantes et LA phrase qui les dit (jamais « interrompu » sans rien)."""
+    restes = points[faits:]
+    if not restes:
+        return None
+    cause = ("l'écran ne suivait plus le balayage, il a été arrêté" if raison == ARRET_SUIVI
+             else 'le temps permis est atteint')
+    motif = ('%d case%s sur %d calculée%s : %s avant %s. L’optimum affiché est celui '
+             'des cases calculées ; réduisez la grille puis relancez pour les autres.') % (
+        faits, 's' if faits > 1 else '', len(points), 's' if faits > 1 else '', cause,
+        ' ; '.join(_libelle_point(p) for p in restes))
+    return {'cases': restes, 'raison': raison or ARRET_TEMPS, 'motif': motif}
+
+
 def balayer(calepinage, corps, *, client=None, simuler=None,
-            progression=None, materiel=None):
+            progression=None, materiel=None, arret=None, interruptions=()):
     """Le résultat au contrat : ``{grille, optimum, appels_pvgis, complete,
     socle_manquant, etat}``. Aucune écriture.
 
     ``simuler(calepinage, variante=…, client=…)`` est injectable (tests) ;
     par défaut :func:`_simuler_point` (R42-19). ``complete`` n'est vrai que si TOUS
     les points sont complets ; ``socle_manquant`` en est l'union (D-ACAL-7).
+
+    ACAL2115 — ``arret()`` est lu AVANT chaque case : une raison (``ARRET_TEMPS``,
+    ``ARRET_SUIVI``) arrête la grille, plus aucun calcul ni appel PVGIS ; une
+    exception de ``interruptions`` levée PENDANT une case l'arrête aussi (temps).
+    Les cases faites sont rendues (``etat: 'partiel'``) et ``manque`` dit le reste.
     """
     from .pvgis_serie import ClientPvgis
 
@@ -355,7 +387,11 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
         base, kwc, nombre = _onduleur_au_ratio(calepinage, layout, materiel)
     from .layout import face_saisie_du_calepinage
     face_saisie = face_saisie_du_calepinage(calepinage)  # ACAL921 (point C)
+    raison = None
     for index, point in enumerate(points):
+        raison = arret() if arret is not None else None
+        if raison:
+            break
         fantome = types.SimpleNamespace(
             roof_layout=_appliquer_point(layout, pan, point,
                                          face_saisie=face_saisie),
@@ -365,7 +401,11 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
             ratio = point['ratio_dc_ac']
             extra['materiel'] = dict(base, onduleur=dict(
                 base.get('onduleur') or {}, ac_kw=kwc / ratio / nombre))
-        sortie = simuler(calepinage, variante=fantome, client=client, **extra)
+        try:
+            sortie = simuler(calepinage, variante=fantome, client=client, **extra)
+        except tuple(interruptions):
+            raison = ARRET_TEMPS
+            break
         total = sortie['blocs']['production']['total']
         ligne = dict(point, p50_kwh=total.get('p50_kwh'),
                      rendement_specifique_kwh_kwc=total.get(
@@ -391,7 +431,8 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     resultat = {'grille': grille, 'optimum': optimum,
                 'appels_pvgis': _appels_irradiance(client),
                 'complete': complete, 'socle_manquant': socle,
-                'etat': 'done'}
+                'etat': 'partiel' if len(grille) < len(points) else 'done',
+                'manque': _manque(points, len(grille), raison)}
     if mois is not None:
         resultat.update(_optimum_du_mois(grille, optimum))
     return resultat
