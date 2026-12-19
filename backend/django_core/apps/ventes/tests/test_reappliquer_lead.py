@@ -241,6 +241,22 @@ class ACAL1228CiReprisRelu(TestCase):
         self.assertEqual(relu[:2], (equipes, plages))
         self.assertEqual(relu[2].get('rythme'), params.get('rythme'))
 
+    def test_acal1228_un_ci_envoye_garde_ses_horaires_et_son_statut(self):
+        """ACAL1228 — C&I ENVOYÉ (réel, avec base) : statut et horaires du devis inchangés,
+        phrase de taille dite ; « corrigé après envoi » n'est annoncé qu'avec sa trace."""
+        from apps.ventes.domain.pipeline import PHRASE_TAILLE_CI
+        Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.ENVOYE)
+        self.lead.regime_equipes, self.lead.heure_fin = '3x8', 23
+        self.lead.save(update_fields=['regime_equipes', 'heure_fin'])
+        r = self._poster()
+        devis = Devis.objects.get(pk=self.devis.pk)
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        self.assertEqual(devis.etude_params['rythme'], {
+            'equipes': '1x8', 'plages': {'ouvre': [[8, 17]]}, 'categorie_commerciale': 'bureau'})
+        self.assertIn(PHRASE_TAILLE_CI, r.json()['avertissements'])
+        self.assertEqual(r.json()['corrige_apres_envoi'], DevisActivity.objects.filter(
+            devis=devis, field='correction_apres_envoi').exists())
+
 
 class ACAL1228CiHorairesReprisPhraseDeTaille(SimpleTestCase):
     """ACAL1228 — C&I : horaires repris, phrase de taille. La copie « devis » de

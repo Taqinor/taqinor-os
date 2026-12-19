@@ -184,12 +184,20 @@ def _absorber(c, message, valeurs, sans_fiche):
     et ce qui lui reste à dire : ``(role, message, valeurs)``. « Non désigné » qui ne dit QUE l'absence de fiche, ou
     les valeurs d'un matériel sans fiche (le ratio : toujours celui de la conception), rejoignent sa ligne."""
     if c['code'] == 'materiel_designe' and not valeurs:
+        from .electrique import GESTE_DESIGNATION, LIBELLES_ROLES  # import tardif : electrique.py est lourd
         phrases = {d['avertissement']: role for role, d in sans_fiche.items()}
+        # R44-8 (rejeu 9) — le repli du matériel ajoute « module PV non désigné — désignez-le… » à la phrase sans
+        # fiche : cette partie dit la MÊME absence et rejoint la ligne de la fiche (sinon 2e ligne « À compléter »).
+        absences = {'%s non désigné — %s' % (LIBELLES_ROLES[role], GESTE_DESIGNATION): role
+                    for role in sans_fiche if role in LIBELLES_ROLES}
         parties = str(message).split(' ; ')
-        restes = [p for p in parties if p not in phrases]
+        restes = [p for p in parties if p not in phrases and p not in absences]
         if restes:
             return None, ' ; '.join(restes), valeurs
-        return phrases[parties[0]], message, valeurs
+        dites = [p for p in parties if p in phrases]
+        if not dites:
+            return absences[parties[0]], message, valeurs
+        return phrases[dites[0]], ' ; '.join(dites), valeurs
     role, gardees = None, []
     for fiche, nom in valeurs:
         d = sans_fiche.get(_ROLE_DE_LA_FICHE[fiche])

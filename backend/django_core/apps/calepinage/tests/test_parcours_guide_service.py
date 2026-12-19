@@ -591,6 +591,24 @@ class MaterielSansFicheTest(unittest.TestCase):
                     self.assertEqual(sum(m['nombre'] for m in manque
                                          if m['etape'] == 'electrique' and m['gravite'] != 'info'), 3)
 
+    def test_R44_8_non_designe_du_repli_rejoint_la_ligne_de_la_fiche(self):
+        """R44-8 (rejeu 9)—le contrôle ``materiel_designe`` servi dit la phrase sans fiche ET « module PV non désigné —
+        désignez-le dans l'onglet Matériel électrique » : UNE ligne, celle de la fiche du produit."""
+        from apps.calepinage.services.electrique import GESTE_DESIGNATION, LIBELLES_ROLES
+        for role, code in (('module', 'fiche_panneau'), ('onduleur', 'fiche_onduleur')):
+            with self.subTest(role=role):
+                avertissements, controles, materiel = self._entrees(role, None)
+                absence = '%s non désigné — %s' % (LIBELLES_ROLES[role], GESTE_DESIGNATION)
+                controles[1]['cause'] = '%s ; %s' % (controles[1]['cause'], absence)
+                manque = regrouper_manque(avertissements, controles_electriques=controles, materiel=materiel)
+                textes = ' | '.join(m['message'] for m in manque)
+                self.assertEqual([m['code'] for m in manque if m['code'] == 'materiel_designe'], [], textes)
+                self.assertNotIn('non désigné', textes)
+                ligne, = [m for m in manque if m['code'] == code]
+                self.assertEqual(ligne['cible']['produit_id'], self._CAS[role][2])
+                self.assertEqual(sum(m['nombre'] for m in manque
+                                     if m['etape'] == 'electrique' and m['gravite'] != 'info'), 3)
+
     def test_R42_11_un_autre_module_pose_garde_sa_fiche_la_conception_la_sienne(self):
         """Le module posé (un AUTRE produit, sa fiche à lui) sert le calcul : ses valeurs restent SES lignes, vers SA
         fiche ; la ligne du panneau sans fiche mène au produit de la conception, jamais au posé."""

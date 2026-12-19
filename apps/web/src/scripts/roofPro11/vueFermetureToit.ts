@@ -19,7 +19,9 @@ export const ZOOM_MAX_CARTE_ATELIER = 24;
  *  `useAtelierBoot.js::ZOOM_MAX_CADRAGE_ATELIER` = 22 pour les cadrages d'étape). */
 export const ZOOM_MAX_FERMETURE_ATELIER = ZOOM_MAX_CARTE_ATELIER;
 
-/** ACAL1422 (reprise 2) — à la fermeture du contour, la plus grande dimension du toit occupe 80 % de la plus petite cote de
+/** ACAL2068 — 0,95 PAR AXE (`parAxe`) : à la fermeture, la zone libre réelle (bulle, bande « Surface », pastille d'état comprises)
+ *  fait 948 × 489 px à 1 440 × 900 ; 0,95 × 489 = 465 px de haut = 597 px de large pour 9 × 7 m (41,5 % de la carte ; à 0,92 l'écran mesurait 573,9 px = 39,9 %, zone réelle de 485 px). Avant : 0,80
+ *  de la plus petite cote seule. Texte ci-dessous = l'histoire d'ACAL1422 (reprise 2), à 0,80 de la plus petite cote de
  *  la zone LIBRE (jamais plus : le toit reste entièrement dans la zone libre, quelle que soit sa forme). Marges de l'étape
  *  Toit à 1440 × 900 (lues dans le CSS, pas mesurées au navigateur) : les boîtes que l'hôte mesure (`cadrageZoneLibre.js`) sont
  *  bandeau 72 / rail 92 / panneau 400 (les variables CSS `--cal-libre-*` y ajoutent l'écart de 16 : 88 / 108 / 416), et la barre
@@ -27,7 +29,7 @@ export const ZOOM_MAX_FERMETURE_ATELIER = ZOOM_MAX_CARTE_ATELIER;
  *  `56-coque-responsive.css:107`, `50-coque-atelier.css:551`). Zone libre : 948 × 744 px (916 × 728 avec les variables).
  *  Pour qu'un toit de 9 m fasse ≥ 40 % de la largeur de la CARTE (576 px) il faut une part ≥ 0,79 de 728 px ; à 0,72 il n'en
  *  faisait que 524 (36,4 %). À 0,80 le cadrage demande 582 px : le plafond de zoom 22 (le défaut de MapLibre) le ramenait à 579 à Casablanca et à 39,3 % à Marrakech : la carte monte maintenant à ZOOM_MAX_CARTE_ATELIER. */
-export const PART_FERMETURE_ATELIER = 0.8;
+export const PART_FERMETURE_ATELIER = 0.95;
 
 export interface EntreeFermeture {
   anneau: readonly LngLat[];
@@ -44,7 +46,7 @@ export interface EntreeFermeture {
 export function cibleFermetureToit(e: EntreeFermeture): { center: LngLat; zoom: number; pitch: number } {
   if (e.erp) {
     const { clientWidth, clientHeight } = e.carte.getContainer();
-    const cadre = cadrageZoneLibre([[...e.anneau]], clientWidth, clientHeight, e.margesPx, { zoomMax: ZOOM_MAX_FERMETURE_ATELIER, part: PART_FERMETURE_ATELIER });
+    const cadre = cadrageZoneLibre([[...e.anneau]], clientWidth, clientHeight, e.margesPx, { zoomMax: ZOOM_MAX_FERMETURE_ATELIER, part: PART_FERMETURE_ATELIER, parAxe: true });
     if (cadre) return { ...cadre, pitch: e.carte.getPitch() };
   }
   return { center: e.centre, zoom: e.anneau.length >= 3 ? zoomToFitRing([...e.anneau]) : e.carte.getZoom(), pitch: PITCH_VIEW };

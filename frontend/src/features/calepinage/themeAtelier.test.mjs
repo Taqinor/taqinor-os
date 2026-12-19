@@ -223,6 +223,15 @@ test('ACAL1941 : aucune feuille du calepinage ne lit un jeton --cal-police-* qui
   assert.deepEqual(inconnus, [], `jetons de police lus mais définis nulle part : ${inconnus.join(' | ')}`)
 })
 
+/* Lot 43 — ACAL1828 (écart « ordre des polices ») : ToitSombre.dc.html (l. 13) met le texte en Hanken Grotesk D'ABORD ; la pile globale
+   --font-brand met Noto Sans Arabic en tête. Le corps de la coque lit donc --cal-police-texte (repli : --font-brand). Mutant : var(--font-brand) seul. */
+test('ACAL1828 : le corps de la coque prend la pile de texte de la maquette (Hanken d\'abord), --font-brand en repli', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const corps = Object.assign({}, ...feuille.filter((r) => r.sel === '.rp9-host.cal-coque').map((r) => declarations(r.corps)))
+  assert.equal(corps['font-family'], 'var(--cal-police-texte, var(--font-brand))')
+})
+
 /* ACAL1941 — les CHIFFRES (pilule, grands nombres, vue client) lisent la même pile qu'un titre : Archivo en tête, jamais
    la pile globale --font-display (Noto Sans Arabic d'abord). Mutant : remettre `var(--font-display)` ⇒ échec. */
 test('ACAL1941 : le jeton de police des chiffres lit la pile Archivo-en-tête, pas la pile globale', () => {
@@ -1173,4 +1182,20 @@ test('ACAL2105 : au téléphone, les boutons du tracé ne recouvrent pas la cart
   const bande = tel.find((r) => /> div:has\(> :is\(#rp9-finish/.test(r.sel))
   assert.ok(bande, 'règle de la bande du tracé absente de 42-trace-toit.css')
   assert.equal(declarations(bande.corps).bottom, 'calc(var(--cal-tiroir) + var(--cal-rail-bas))')
+})
+
+// R43-4 (rejeu 8) — l'info-bulle d'un module a un fond OPAQUE tiré d'un jeton du thème : la règle de la coque lui donne
+// `--cal-papier`, et ce jeton est sans transparence en clair comme en sombre (calculé depuis 49-jetons-v2.css).
+test('R43-4 — l’info-bulle de module a un fond opaque du thème, clair comme sombre', () => {
+  const sansCommentaires = (f) => readFileSync(new URL(`../../styles/calepinage/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const bulle = regles(sansCommentaires('50-coque-atelier.css')).find((r) => r.sel === '.cal-coque .rp11-ombrage-bulle')
+  assert.ok(bulle, 'aucune règle de fond pour .rp11-ombrage-bulle dans la coque')
+  const fond = /(?:^|;)\s*background\s*:\s*var\((--[\w-]+)\)\s*(?:;|$)/.exec(bulle.corps)
+  assert.ok(fond, `fond non tiré d'un jeton : ${bulle.corps.trim()}`)
+  const valeurs = [...sansCommentaires(FEUILLE_JETONS).matchAll(new RegExp(`${fond[1]}\\s*:\\s*([^;]+);`, 'g'))].map((m) => m[1].trim())
+  assert.ok(valeurs.length >= 2, `le jeton ${fond[1]} n'a pas ses deux thèmes`)
+  for (const v of valeurs) {
+    const alpha = /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(v)?.[1] ?? /\/\s*([\d.]+%?)\s*\)$/.exec(v)?.[1]
+    assert.ok(alpha == null || Number.parseFloat(alpha) >= (String(alpha).endsWith('%') ? 100 : 1), `${fond[1]} = ${v} n'est pas opaque`)
+  }
 })

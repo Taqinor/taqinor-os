@@ -1665,13 +1665,13 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
 
   /** ACAL2069 — la JUPE d'un pan en pente (faces verticales double face, sommet AU bord de la dalle) : même règle que les
    *  murs (ACAL2042). Elle ne projette plus elle-même ; un volume invisible, la même jupe descendue de `RETRAIT_OMBRE_MURS_M`
-   *  (son sommet reste partout à 0,10 m sous la dalle, sa base rejoint le sommet du volume des murs), porte l'ombre des
-   *  pignons. `hauteurDalle` = hauteur du dessous de la dalle au-dessus du mur (repère de la jupe).
+   *  (sommet à 0,10 m sous la dalle, base au sommet des murs : -0,10), porte l'ombre des pignons ; à l'égout (dalle à 0,02 m),
+   *  rien au-dessus de -0,10 (sinon liseré en vue Plan, lot 43). `hauteurDalle` : dessous de la dalle, repère de la jupe.
    *  Le porteur est une bande OUVERTE (ni dessus ni dessous) et le sens de l'anneau n'est normalisé nulle part : comme
    *  l'ancienne jupe double face, ses DEUX faces entrent dans la carte d'ombre (`shadowSide`), sinon l'ombre au sol des
    *  pignons dépend du sens du tracé (un contour horaire, soleil au sud, la perdait entière). */
   function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number) {
-    porterOmbreSousDalle(jupe, geometrieJupe(ring, hauteurDalle).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
+    porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > RETRAIT_OMBRE_MURS_M ? hauteurDalle(x, y) : 0)).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
   }
 
   /** ACAL2042 / ACAL2069 — `visible` ne projette plus ; `porteur` (invisible : seule la carte d'ombre le voit) projette à sa place. */

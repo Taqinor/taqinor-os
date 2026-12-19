@@ -147,3 +147,24 @@ test('thème clair : --warning-text sur warning/15 composé sur carte, fond et m
     assert.ok(r >= AA_TEXT, `warning-text sur warning/15 sur ${nom} : ${r.toFixed(2)}:1`)
   }
 })
+
+// ACAL2113 — l'alerte « conception refusée » de la carte « Calcul à refaire » (variante « carte » de
+// `AlerteConceptionRefusee`) pose `bg-card text-card-foreground` ; son lien n'a pas de couleur propre et hérite de
+// ce même texte. Le fond (`--card`) et le texte (`--card-foreground`) sont lus dans tokens.css, clair puis sombre :
+// ≥ 4.5:1 chacun. (Que l'alerte porte bien ces deux classes : production/lectureUnique.test.jsx, R42-18.)
+test('ACAL2113 — alerte de conception refusée (variante carte) : --card-foreground sur --card ≥ 4.5:1, clair ET sombre', () => {
+  const css = readFileSync(new URL('./../design/tokens.css', import.meta.url), 'utf8')
+  const iDark = css.indexOf('\n.dark {')
+  assert.ok(iDark > 0, 'bloc .dark')
+  const lire = (bloc, nom) => {
+    const m = new RegExp(`\\n\\s*--${nom}:\\s*(#[0-9a-fA-F]{6}|oklch\\(\\s*([\\d.]+)%\\s+([\\d.]+)\\s+([\\d.]+)\\s*\\))`).exec(bloc)
+    assert.ok(m, `--${nom}`)
+    return m[1].startsWith('#') ? hexToRgb(m[1]) : oklchToSrgb(Number(m[2]) / 100, Number(m[3]), Number(m[4]))
+  }
+  for (const [theme, bloc] of [['clair', css.slice(0, iDark)], ['sombre', css.slice(iDark)]]) {
+    const r = contrastRatio(lire(bloc, 'card-foreground'), lire(bloc, 'card'))
+    assert.ok(r >= AA_TEXT, `${theme} : --card-foreground sur --card = ${r.toFixed(2)}:1`)
+  }
+  // Le défaut que la correction a retiré : le texte pâle de la carte sombre (oklch 0.922 0.027 267) sur le fond de carte clair.
+  assert.ok(contrastRatio(oklchToSrgb(0.922, 0.027, 267), hexToRgb('#ffffff')) < AA_TEXT, 'le texte hérité de la carte sombre sur blanc échoue')
+})

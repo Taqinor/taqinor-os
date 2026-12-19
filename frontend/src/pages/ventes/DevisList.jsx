@@ -1119,6 +1119,7 @@ export default function DevisList({ ficheId = null } = {}) {
         nombreTotal={nombreTotal}
         summary={summary}
         syntheseChargement={!!devisSyntheseChargement && !devisSynthese}
+        totauxEnAttente={devisSynthese?.totaux_a_jour === false ? (devisSynthese?.totaux_en_attente ?? 0) : 0}
         batteryInsight={batteryInsight}
         expiringSoon={expiringSoon}
         statutFilter={statutFilter}

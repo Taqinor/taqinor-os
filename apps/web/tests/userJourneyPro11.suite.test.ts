@@ -196,6 +196,7 @@ function el(tag: string, id?: string): HTMLElement {
 }
 
 /** Construit un DOM minimal mais COMPLET (tous les ids/attributs que le script interroge). */
+let dansCoque = false; // ACAL2081 — monte la page dans `.cal-coque` (la rangée des formes y porte `aria-pressed`)
 function setupDom() {
   const grad = { addColorStop() {} };
   const ctx2d = new Proxy(
@@ -287,6 +288,7 @@ function setupDom() {
   diag.appendChild(el('input', 'lf-kwc-est'));
   root.appendChild(diag);
   root.appendChild(el('div', 'simulateur'));
+  if (dansCoque) root.classList.add('cal-coque');
   document.body.appendChild(root);
 }
 
@@ -1049,5 +1051,19 @@ describe('suite pro-11 — ACAL2081 : la tuile « Plat » répond sur un pan fer
     expect(document.querySelector('[data-rooftype="flat"]')!.getAttribute('aria-pressed'), 'la puce du type de toit suit').toBe('true');
     expect(document.getElementById('rp9-flat-only')?.hidden ?? false, 'le rendu suit : réglages du toit plat affichés').toBe(false);
     expect(document.getElementById('rp9-pitched-controls')?.hidden ?? true, 'ceux de la pente masqués').toBe(true);
+  }, 300000);
+
+  // R1 (rejeu écran) — un toit plat rouvert : la carte dit « Toit plat », la tuile « Plat » doit être allumée (la liste des pans ne
+  // porte la géométrie du pan actif qu'après un instantané). Mutant : retirer `pansVivants` du montage ⇒ rouge.
+  it('ACAL2081 — toit plat rouvert : la tuile « Plat » est allumée, les autres éteintes', async () => {
+    dansCoque = true; // l'atelier plein écran : la rangée des formes y est montée
+    const base = await documentToitPlat();
+    const api = await rouvrirSuite(base, 62);
+    await flush();
+    expect((api().serializeLayout() as unknown as { zones: Array<{ roofType: string }> }).zones.map((z) => z.roofType)).toEqual(['flat']);
+    const pressed = (f: string) => document.querySelector<HTMLButtonElement>(`#rp9-formes-toit [data-forme="${f}"]`)!.getAttribute('aria-pressed');
+    expect(pressed('flat')).toBe('true');
+    expect(pressed('gable')).toBe('false');
+    dansCoque = false;
   }, 300000);
 });

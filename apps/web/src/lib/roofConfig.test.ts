@@ -28,6 +28,7 @@ import {
   resolutionSourceRefus,
   styleSansImagerie,
   brancherRepliImagerie,
+  STATUT_IMAGERIE_INDISPONIBLE,
   themeSombreActif,
   FOND_SANS_IMAGERIE_CLAIR,
   FOND_SANS_IMAGERIE_SOMBRE,
@@ -347,5 +348,51 @@ describe('ACAL2004 — le fond neutre de la carte suit le thème', () => {
       observe!();
       expect(peints.at(-1)).toEqual(['fond-sans-imagerie', 'background-color', FOND_SANS_IMAGERIE_CLAIR]);
     } finally { vi.unstubAllGlobals(); }
+  });
+  // ACAL2107 — clé de tuiles refusée (401 / 403) : la source est retirée au PREMIER refus (plus aucune tuile redemandée
+  // aux vues suivantes), le fond neutre la remplace sans `setStyle` (le tracé reste), l'état est dit une seule fois.
+  describe('ACAL2107 — une source de tuiles refusée est retirée une fois', () => {
+    const carte = () => {
+      let erreur: (e: unknown) => void = () => undefined;
+      const j = { retraits: [] as string[], sources: [] as string[], ajouts: [] as [object, string | undefined][], styles: 0, statuts: [] as string[] };
+      brancherRepliImagerie<object>({
+        on: (_ev, h) => { erreur = h; },
+        once: () => undefined,
+        isStyleLoaded: () => true,
+        setStyle: () => { j.styles += 1; },
+        getLayer: (id: string) => (j.ajouts.some(([c]) => (c as { id: string }).id === id) ? {} : undefined),
+        getStyle: () => ({ layers: [{ id: 'sat', source: 'mapbox' }, { id: 'trace', source: 'toit' }] }),
+        removeLayer: (id: string) => { j.retraits.push(id); },
+        removeSource: (id: string) => { j.sources.push(id); },
+        addLayer: (c: object, avant?: string) => { j.ajouts.push([c, avant]); },
+      }, (m) => { j.statuts.push(m); }, 'K');
+      return { j, erreur: (e: unknown) => erreur(e) };
+    };
+    it('trois tuiles en 403 ⇒ un seul retrait, un seul message, le tracé intact, le jeton jamais écrit', () => {
+      const { j, erreur } = carte();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        for (let i = 0; i < 3; i += 1) erreur({ sourceId: 'mapbox', error: { status: 403, message: 'Forbidden (403): https://x/1.jpg?access_token=SECRET' } });
+        expect(j.sources).toEqual(['mapbox']);
+        expect(j.retraits).toEqual(['sat']);
+        expect(j.statuts).toEqual([STATUT_IMAGERIE_INDISPONIBLE]);
+        expect(j.styles).toBe(0);
+        expect(j.ajouts).toHaveLength(1);
+        expect((j.ajouts[0][0] as { id: string }).id).toBe('fond-sans-imagerie');
+        expect(j.ajouts[0][1]).toBe('trace');
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('SECRET');
+      } finally { warn.mockRestore(); }
+    });
+    it('une tuile en 404 ou en 500 ne retire rien et ne dit rien', () => {
+      const { j, erreur } = carte();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        erreur({ sourceId: 'mapbox', error: { status: 404, message: 'x' } });
+        erreur({ sourceId: 'mapbox', error: { status: 500, message: 'x' } });
+      } finally { warn.mockRestore(); }
+      expect(j.sources).toEqual([]);
+      expect(j.statuts).toEqual([]);
+    });
   });
 });

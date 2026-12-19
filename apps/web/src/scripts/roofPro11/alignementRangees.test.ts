@@ -427,6 +427,42 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     const r = alignerRangees(geom(), rangee(9, W / 2, 2.5), 'droite', 0);
     expect(r.panels[8].cx + W / 2).toBeLessThanOrEqual(10.3 + 1e-9);
   });
+  // ACAL2072 (relecture lot 43, R1 O2/O3) — toit 9 × 7 m, retrait latéral GARDÉ de 1,2 m : la place libre vaut 6,60 m.
+  // Un centrage ne laisse JAMAIS deux retraits inégaux sur une rangée qui tient (le retrait gardé vaut des deux côtés) ;
+  // une rangée qui ne tient pas reste en place et la note le dit : aucun « aligné » faux.
+  const geom9x7 = (pas: number): FreeGeom => ({ u: [1, 0], s: [0, 1], widthM: pas, depthM: 1, ringENU: [[-4.5, -3.5], [4.5, -3.5], [4.5, 3.5], [-4.5, 3.5]], obstacles: [] });
+  const ligne = (n: number, x0: number, y: number, pas: number) => Array.from({ length: n }, (_, k) => ({ cx: x0 + k * pas, cy: y }));
+  const retraits = (p: { cx: number }[], pas: number) => ({ g: p[0].cx - pas / 2 + 4.5, d: 4.5 - (p[p.length - 1].cx + pas / 2) });
+
+  it('rangée qui tient entre les retraits gardés (4 modules de 1,323 m, 5,29 m dans 6,60 m) : Centre ⇒ retraits égaux des deux côtés, ≥ 1,2 m', () => {
+    const pas = 1.323;
+    const r = alignerRangees(geom9x7(pas), ligne(4, -4.5 + pas / 2 + 1.2, 0, pas), 'centre', 1.2);
+    expect(r.immobiles).toEqual([]);
+    const b = retraits(r.panels, pas);
+    expect(Math.abs(b.g - b.d)).toBeLessThan(0.01);
+    expect(b.g).toBeGreaterThanOrEqual(1.2 - 1e-6);
+  });
+  it('pose de 6 + 5 modules (pas 1,323 m) avec 1,2 m gardé : aucune des deux rangées ne tient, Centre ne dit jamais « aligné » et nomme le retrait', () => {
+    const pas = 1.323;
+    const pose = [...ligne(6, -3.829, 2.376, pas), ...ligne(5, -3.829, -0.973, pas)];
+    const r = alignerRangees(geom9x7(pas), pose, 'centre', 1.2);
+    expect(r.panels).toEqual(pose);
+    expect(r.immobiles.map((i) => i.rangee)).toEqual([1, 2]);
+    for (const i of r.immobiles) expect(i.motif).toContain('retrait latéral de 1,20 m de chaque côté compris');
+    expect(r.immobiles[1].motif).toContain('6 modules (7,94 m) ne tiennent pas dans la place libre de 6,60 m');
+    expect(r.immobiles[0].motif).toContain('5 modules (6,62 m) ne tiennent pas dans la place libre de 6,60 m');
+  });
+  it('pose re-pavée 3 × 2,383 m (7,15 m, retrait 1,22 m à gauche, 0,59 m à droite) : Centre refuse (0,92 m de chaque côté violerait le 1,2 m gardé), la pose reste telle que pavée', () => {
+    const pas = 2.404;
+    const pose = ligne(3, -2.089, 0, pas).map((p) => ({ ...p }));
+    const g = { ...geom9x7(2.383), widthM: 2.383 };
+    const r = alignerRangees(g, pose, 'centre', 1.2);
+    expect(r.panels).toEqual(pose);
+    expect(r.immobiles[0].motif).toContain('3 modules (7,15 m) ne tiennent pas dans la place libre de 6,60 m');
+    const b = retraits(pose, 2.383);
+    expect(b.g).toBeCloseTo(1.22, 2);
+    expect(b.d).toBeCloseTo(0.59, 2);
+  });
   it('à 2 mm en dehors du contour (au-delà de la tolérance de 1 mm), la pose actuelle reste refusée « contour »', () => {
     const r = alignerRangees(geom(), rangee(9, W / 2 - 0.002), 'centre', 0);
     expect(r.immobiles[0]?.motif).toContain('contour');

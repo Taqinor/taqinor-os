@@ -11,6 +11,7 @@ import {
 import crmApi from '../../../../api/crmApi'
 import { Spinner, Badge } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
+import { jourEcheanceSociete } from '../../../../lib/dateLocale'
 import { toastError } from '../../../../lib/toast'
 import RelanceEtapeRow from '../../relances/RelanceEtapeRow'
 import ToucheMessageDialog from '../../relances/ToucheMessageDialog'
@@ -397,7 +398,7 @@ export default function CadenceFrise({
                 <span aria-hidden="true">·</span>
                 <span>{etape.libelle}</span>
                 <span aria-hidden="true">·</span>
-                <span>{formatDate(etape.due_date)}{heureAt ? ` ${heureAt}` : ''}</span>
+                <span>{jourEcheanceSociete(etape.due_date, etape.due_at)}{heureAt ? ` ${heureAt}` : ''}</span>
                 {/* CKP1/CKP4 — « vérité des sautées » : SAUTEE = action
                     humaine (qui/quand), ANNULEE = arrêt MOTEUR (motif seul,
                     jamais un auteur) — jamais confondues, ici comme dans le

@@ -21,6 +21,9 @@ export interface OptionsCadrage extends OptionsCadrageToit {
    *  gauche, inspecteur à droite, outils en bas) : le toit est cadré et centré dans la zone LIBRE ; `bas` remplace alors
    *  `basPx`. Absent (site public) : comportement d'avant. */
   margesPx?: { haut: number; gauche: number; droite: number; bas: number };
+  /** ACAL2068 — la mesure DU JOUR des pièces posées sur la carte, lue au moment de poser (et de re-poser à `idle`) : à la
+   *  fermeture du contour la bande « Surface du toit » et la pastille d'état sont là, pas à l'ouverture. Absent : `margesPx`. */
+  mesurerMarges?: () => { haut: number; gauche: number; droite: number; bas: number } | undefined;
 }
 
 export { appliquerVue };
@@ -106,7 +109,7 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
     if (touche || sources.trace()) return false;
     map.resize();
     const { clientWidth, clientHeight } = map.getContainer();
-    const m = options.margesPx;
+    const m = options.mesurerMarges?.() ?? options.margesPx;
     const [haut, gauche, droite] = m ? [borneMarge(m.haut, clientHeight), borneMarge(m.gauche, clientWidth), borneMarge(m.droite, clientWidth)] : [0, 0, 0];
     const bas = borneMarge(m ? m.bas : options.basPx, clientHeight);
     // ACAL2068 — l'atelier (marges mesurées) ne passe aucune `part` à l'entrée d'une étape : en vue de DESSUS le contour était
@@ -166,6 +169,7 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
   // ACAL1839 — changer de vue (Plan ↔ 3D) recadre le VOLUME avec le dernier cadrage demandé par l'hôte : en 3D la maison
   // entière (murs compris) reste visible, jamais coupée sous les pièces flottantes de l'atelier.
   let dernier: OptionsCadrage | null = null;
+  let mesure: OptionsCadrage['mesurerMarges']; // ACAL2068 — la mesure du jour fournie par l'hôte (cadrageZoneLibre.js)
   return {
     appliquerVue: (nom: NomVue) => { appliquerVue(map, nom, sources.azimut(), reducedMotion); if (dernier) cadrerToit(map, sources, dernier); },
     cadrerToit: (options?: OptionsCadrage) => {
@@ -176,7 +180,9 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
     /** ACAL1422 — la caméra à la FERMETURE du contour (double-clic, double-tap, « Terminer le tracé » : un seul chemin). Le
      *  toit est posé (jumpTo, re-posé à `idle`) au centre de la zone LIBRE avec les marges que l'hôte a demandées en dernier
      *  (rail, panneau de droite…), au plafond de la carte de l'atelier (le `zoomMax` du dernier cadrage d'étape, 22, n'y est PAS repris : il plafonnait la fermeture sous 40 % au sud de 33° N) sinon : une animation que le geste suivant coupe laissait le toit à ~8 %. */
-    cadrerALaFermeture: () => cadrerToit(map, sources, { ...dernier, zoomMax: ZOOM_MAX_FERMETURE_ATELIER, part: PART_FERMETURE_ATELIER }),
+    cadrerALaFermeture: () => cadrerToit(map, sources, { ...dernier, ...(mesure ? { mesurerMarges: mesure } : {}), zoomMax: ZOOM_MAX_FERMETURE_ATELIER, part: PART_FERMETURE_ATELIER, parAxe: true }),
+    /** ACAL2068 — l'hôte fournit comment mesurer, À CET INSTANT, les pixels couverts : `cadrerALaFermeture` s'en sert. */
+    fournirMesureMarges: (f: OptionsCadrage['mesurerMarges']) => { mesure = f; },
     /** ACAL1422 (reprise) — les pixels couverts que l'hôte a MESURÉS en dernier (`cadrageZoneLibre.js::margesCouvertes`) :
      *  le repli de la fermeture (`cibleFermetureToit`) et la bulle de cause du glissé se bornent à la même zone libre. */
     margesZoneLibre: () => dernier?.margesPx,

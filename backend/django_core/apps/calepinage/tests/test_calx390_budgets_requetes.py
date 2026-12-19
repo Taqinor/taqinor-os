@@ -1048,52 +1048,66 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertGreaterEqual(len(capture_mutant.captured_queries) - len(capture_25.captured_queries), 25)
 
     def test_s_les_totaux_perimes_se_recalculent_par_paquets(self):
-        """ACAL2085 (cartes de totaux) — ``GET devis/synthese/`` recalcule par ``display_totals`` chaque
-        devis dont le total rangé est périmé (tous, après un changement du code du moteur) : ce second
-        passage lisait une quinzaine de requêtes PAR devis (95 requêtes à 5 devis, 391 à 25 — les cartes
-        restaient sur « Calcul des totaux… »). Il lit désormais par paquets, comme une page de liste :
-        autant de requêtes à 5 qu'à 25 devis conçus, mêmes totaux que la colonne « Total TTC » de la
-        liste ; l'écrivain du total rangé (``ranger_totaux_affiches``) passe par le même chemin.
+        """ACAL2085 (cartes de totaux) — le rangement des totaux (``ranger_totaux_affiches``, tâche de
+        fond) recalcule par paquets lus comme une page de liste : autant de requêtes par devis à 5
+        qu'à 25 devis conçus (une quinzaine PAR devis avant). Lot 42 (S3-4) : ``GET devis/synthese/``
+        ne recalcule plus rien — mêmes requêtes à 5 et à 25 devis, périmés ou non — et, une fois les
+        totaux rangés, ses cartes disent la colonne « Total TTC » de la liste.
 
         Test-du-test (mutant « un devis relu sans le bloc de page ») ⇒ au moins dix requêtes de plus par devis."""
         import contextlib
         from decimal import Decimal
 
+        from apps.ventes import scheduled
         from apps.ventes.domain.etudes import ranger_totaux_affiches
         from apps.ventes.horaire import productible_pose
 
         def synthese():
-            with CaptureQueriesContext(connection) as capture:
+            with CaptureQueriesContext(connection) as capture, \
+                    mock.patch.object(scheduled.ranger_totaux_affiches_planifie, 'apply_async'):
                 reponse = self.api.get('/api/django/ventes/devis/synthese/')
             self.assertEqual(reponse.status_code, 200, getattr(reponse, 'data', None))
             return reponse.data, len(capture.captured_queries)
+
+        def ranger():
+            with CaptureQueriesContext(connection) as capture:
+                ranges = ranger_totaux_affiches(Devis.objects.filter(company=self.company))
+            return ranges, len(capture.captured_queries)
+
+        def perimer():
+            Devis.objects.filter(company=self.company).update(total_affiche_empreinte='')
 
         self._simulation_rejouee()
         simule = self._poses_servies()
         self._semer_page_concue(5, simule)
         synthese()  # à blanc : caches de processus
-        _donnees, a_5 = synthese()
+        ranger()
+        perimer()
+        _donnees, lecture_a_5 = synthese()
+        _ranges, rangement_a_5 = ranger()
         self._semer_page_concue(20, simule)
-        donnees, a_25 = synthese()
-        self.assertEqual(a_25, a_5, 'synthèse : %d requêtes à 5 devis conçus, %d à 25.' % (a_5, a_25))
+        perimer()
+        perimees, lecture_a_25 = synthese()
+        self.assertEqual(lecture_a_25, lecture_a_5)  # la lecture ne grandit pas avec les périmés
+        self.assertFalse(perimees['totaux_a_jour'])
+        with mock.patch.object(productible_pose, 'lignes_de_la_page', contextlib.nullcontext), \
+                mock.patch.object(productible_pose, 'productible_de_liste',
+                                  lambda *a, **k: contextlib.nullcontext()):
+            _mutant, sans_bloc = ranger()
+        perimer()
+        ranges, rangement_a_25 = ranger()
+        self.assertGreaterEqual(ranges, 25)
+        self.assertLessEqual(rangement_a_25 - rangement_a_5, 3 * 20)  # l'écriture seule grandit (≤ 3 par devis)
+        self.assertGreaterEqual(sans_bloc - rangement_a_25, 10 * 25)
+
+        donnees, _lecture = synthese()
+        self.assertTrue(donnees['totaux_a_jour'])
         lignes, _capture = self._page_des_devis()
         self.assertGreaterEqual(len(lignes), 25)
         colonne = sum(Decimal(str(ligne['total_affiche'] or 0)) for ligne in lignes)
         cartes = sum(Decimal(str(cellule['total'])) for cellule in donnees['par_statut'].values())
         self.assertGreater(cartes, 0)
         self.assertEqual(cartes, colonne)  # les cartes disent la colonne de la liste
-
-        with mock.patch.object(productible_pose, 'lignes_de_la_page', contextlib.nullcontext), \
-                mock.patch.object(productible_pose, 'productible_de_liste',
-                                  lambda *a, **k: contextlib.nullcontext()):
-            mutant, sans_bloc = synthese()
-        self.assertEqual(mutant, donnees)
-        self.assertGreaterEqual(sans_bloc - a_25, 10 * 25)
-
-        self.assertGreaterEqual(ranger_totaux_affiches(Devis.objects.filter(company=self.company)), 25)
-        ranges, a_jour = synthese()
-        self.assertEqual(ranges, donnees)  # le total rangé par le même chemin : mêmes cartes
-        self.assertLess(a_jour, a_25)
 
     def test_r_la_page_de_liste_ne_met_aucun_calcul_en_file(self):
         """S6 (ACAL2085) — la LISTE des devis relisait les taux de la conception du lead

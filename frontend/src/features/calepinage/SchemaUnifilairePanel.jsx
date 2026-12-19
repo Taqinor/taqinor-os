@@ -220,6 +220,24 @@ function Element({ cible, libelle, onOuvrir, children, testId }) {
   )
 }
 
+/* Lot 43 — une étiquette de câble de la maquette (`Schema.dc.html` l. 126-130) : la tête en 600 (« entrée 1 », « 6 mm² »),
+   la suite après « · » et toute ligne suivante (la longueur) en 500 couleur texte-2. Seuls les textes servis s'écrivent. */
+function EtiquetteCable({ x, y, lignes }) {
+  return lignes.map((t, i) => {
+    if (i > 0) return <text key={`${i}-${t}`} x={x} y={y + i * 16} className="csch-t12 csch-etiquette csch-etiquette-suite">{t}</text>
+    const coupe = t.indexOf(' · ')
+    return (
+      <text key={`${i}-${t}`} x={x} y={y} className="csch-t12 csch-gras csch-etiquette">
+        {coupe < 0 ? t : t.slice(0, coupe)}
+        {coupe >= 0 && <tspan className="csch-etiquette-suite">{t.slice(coupe)}</tspan>}
+      </text>
+    )
+  })
+}
+
+/* Largeur du signe « = » / « ~ » et de son écart avant le libellé de bande (12 px Archivo 700 : 8 px + 6 px). */
+const LARGEUR_SIGNE = 14
+
 function Lignes({ x, y, lignes, pas, className, ancre = 'start' }) {
   return lignes.map((t, i) => <text key={`${i}-${t}`} x={x} y={y + i * pas} className={className} textAnchor={ancre}>{t}</text>)
 }
@@ -230,8 +248,8 @@ function Coffret({ titre, boite, onOuvrir, cleCible }) {
   return (
     <Element cible={cleCible} libelle={contenu ? `${titre} : ${contenu}` : titre} onOuvrir={onOuvrir}
       testId={`csch-bloc-${boite.cle ?? 'coffret_dc'}`}>
-      <rect x={x} y={y} width={l} height={h} rx="10" className="csch-boite" />
-      <text x={x + 12} y={y + 28} className="csch-t14">{titre}</text>
+      <rect x={x} y={y} width={l} height={h} rx="16" className="csch-boite" />
+      <text x={x + 12} y={y + 28} className="csch-t14 csch-titre-boite">{titre}</text>
       {detail && <Lignes x={x + 12} y={y + 50} lignes={detail} pas={16} className="csch-t12 csch-attenue" />}
       {organes.map((o, i) => {
         const oy = y + 42 + i * 66
@@ -242,7 +260,7 @@ function Coffret({ titre, boite, onOuvrir, cleCible }) {
         const decal = (nom.length - 1) * 14
         return (
           <g key={o.clef}>
-            <rect x={x + 12} y={oy} width={l - 24} height="56" rx="8" className="csch-organe" />
+            <rect x={x + 12} y={oy} width={l - 24} height="56" rx="11" className="csch-organe" />
             <g transform={`translate(${x + 20} ${oy + 16})`} className="csch-picto">{PICTOS[o.picto]}</g>
             <text x={x + 54} y={oy + 20} className="csch-t14">
               {nom.map((ligne, k) => (
@@ -259,26 +277,32 @@ function Coffret({ titre, boite, onOuvrir, cleCible }) {
 
 function Onduleur({ o, onOuvrir }) {
   const lignes = [...o.designation, ...(o.entrees ? [o.entrees] : [])]
-  // Pile verticale centrée : pictogramme 64, « Onduleur » 16, puissance 20, lignes 12, pastille 22.
-  const total = 88 + (o.puissance ? 28 : 0) + 22 + Math.max(0, lignes.length - 1) * 16 + 10 + 22
+  // Pile verticale centrée : pictogramme 64, « Onduleur » 15, puissance 30 (`Schema.dc.html` l. 162-165), lignes 12, pastille 26.
+  const total = 88 + (o.puissance ? 38 : 0) + 22 + Math.max(0, lignes.length - 1) * 16 + 10 + 26
   const icone = o.y + Math.max(16, (o.h - total) / 2)
   const cx = o.x + o.l / 2
   const titre = icone + 88
-  const puissance = o.puissance ? titre + 28 : null
+  const puissance = o.puissance ? titre + 38 : null
+  // Le chiffre servi en grand, son unité « kW » à part (500 14 px, texte-2) : le texte lu reste « 10 kW ».
+  const [, chiffre, unite] = /^(.*?)( kW)?$/.exec(o.puissance ?? '')
   const designation = (puissance ?? titre) + 22
   const pilule = designation + Math.max(0, lignes.length - 1) * 16 + 10
   return (
     <Element cible={CIBLE_DU_BLOC.onduleur} onOuvrir={onOuvrir} testId="csch-bloc-onduleur"
       libelle={['Onduleur', o.puissance, ...o.designation, o.entrees].filter(Boolean).join(', ')}>
-      <rect x={o.x} y={o.y} width={o.l} height={o.h} rx="10" className="csch-boite" />
+      <rect x={o.x} y={o.y} width={o.l} height={o.h} rx="18" className="csch-boite csch-boite-onduleur" />
       <g transform={`translate(${cx - 32} ${icone})`} className="csch-picto csch-picto-fin">
         <rect x="4" y="4" width="56" height="56" rx="4" /><path d="M8 56L56 8" /><path d="M14 18h16M14 24h16" /><path d="M36 46c3-5 6-5 9 0s6 5 9 0" />
       </g>
-      <text x={cx} y={titre} textAnchor="middle" className="csch-t16">Onduleur</text>
-      {puissance !== null && <text x={cx} y={puissance} textAnchor="middle" className="csch-t20">{o.puissance}</text>}
+      <text x={cx} y={titre} textAnchor="middle" className="csch-t16 csch-onduleur-titre">Onduleur</text>
+      {puissance !== null && (
+        <text x={cx} y={puissance} textAnchor="middle" className="csch-t20 csch-onduleur-puissance">
+          {chiffre}{unite && <tspan className="csch-onduleur-unite">{unite}</tspan>}
+        </text>
+      )}
       <Lignes x={cx} y={designation} lignes={lignes} pas={16} className="csch-t12 csch-attenue" ancre="middle" />
-      <rect x={cx - 64} y={pilule} width="128" height="22" rx="11" className="csch-pilule" />
-      <text x={cx} y={pilule + 15} textAnchor="middle" className="csch-t12 csch-pilule-texte">continu → alternatif</text>
+      <rect x={cx - 64} y={pilule} width="128" height="26" rx="13" className="csch-pilule" />
+      <text x={cx} y={pilule + 17} textAnchor="middle" className="csch-t12 csch-pilule-texte">continu → alternatif</text>
     </Element>
   )
 }
@@ -293,7 +317,7 @@ function Batterie({ b, onOuvrir, idFleche }) {
       <polyline points={b.lien.map((p) => p.join(',')).join(' ')} className="csch-liaison csch-liaison-batterie"
         markerStart={`url(#${idFleche})`} markerEnd={`url(#${idFleche})`} data-testid="csch-lien-batterie" />
       <Element cible={CIBLE_DU_BLOC.batterie} onOuvrir={onOuvrir} testId="csch-bloc-batterie" libelle={lib}>
-        <rect x={b.x} y={b.y} width={b.l} height={b.h} rx="10" className="csch-boite" />
+        <rect x={b.x} y={b.y} width={b.l} height={b.h} rx="16" className="csch-boite" />
         <g transform={`translate(${b.x + 12} ${b.y + 10})`} className="csch-picto">
           <rect x="1" y="4" width="20" height="11" rx="2" /><path d="M23 7v5M5 8v3M9 8v3M13 8v3" />
         </g>
@@ -313,7 +337,7 @@ function BlocACalculer({ b }) {
   return (
     <g data-testid={`csch-bloc-${b.cle}`} data-a-calculer="true"
       aria-label={`${titre.join(' ')} : à calculer`}>
-      <rect x={b.x} y={b.y} width={b.l} height={b.h} rx="10" className="csch-boite csch-boite-creux" />
+      <rect x={b.x} y={b.y} width={b.l} height={b.h} rx="16" className="csch-boite csch-boite-creux" />
       <Lignes x={cx} y={y0 + 14} lignes={titre} pas={17} className="csch-t14 csch-attenue" ancre="middle" />
       <text x={cx} y={y0 + titre.length * 17 + 14} textAnchor="middle" className="csch-t12 csch-attenue">à calculer</text>
     </g>
@@ -332,7 +356,7 @@ function BlocAc({ b, onOuvrir }) {
   return (
     <Element cible={CIBLE_DU_BLOC.reseau} onOuvrir={onOuvrir} testId={`csch-bloc-${b.cle}`}
       libelle={[...titre, ...detail].join(' ')}>
-      <rect x={b.x} y={b.y} width={b.l} height={b.h} rx="10" className="csch-boite" />
+      <rect x={b.x} y={b.y} width={b.l} height={b.h} rx="16" className="csch-boite" />
       {b.cle === 'compteur' && (
         <g transform={`translate(${cx - 18} ${y0 + 2})`} className="csch-picto csch-picto-fin">
           <circle cx="18" cy="18" r="15" /><path d="M11 21l3-6 3 6M20 15v6M20 18h5" />
@@ -418,8 +442,10 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
           <rect x="0.5" y={b.y + 0.5} width={largeur - 1} height={b.h - 1} rx="16" className="csch-bande-quadrillage" fill={`url(#${idQuadrillage})`} />
           {/* Lot 40 (fidélité Schéma, point 8) — le libellé de la bande sur sa pastille blanche (`Schema.dc.html` : h 24, rayon 12) ;
               largeur estimée à 7 px par signe en 12 px gras, plus 12 px de marge de chaque côté. */}
-          <rect x="4" y={b.y + 6} width={b.libelle.length * 7 + 24} height="24" rx="12" className="csch-bande-pastille" data-testid={`csch-bande-pastille-${b.cle}`} />
-          <text x="16" y={b.y + 22} className="csch-t12 csch-gras csch-attenue">{b.libelle}</text>
+          {/* Lot 43 — le signe du courant devant le libellé (`Schema.dc.html` l. 122-123 : Archivo 700, 6 px avant le texte). */}
+          <rect x="4" y={b.y + 6} width={b.libelle.length * 7 + 24 + LARGEUR_SIGNE} height="24" rx="12" className="csch-bande-pastille" data-testid={`csch-bande-pastille-${b.cle}`} />
+          <text x="14" y={b.y + 22} className="csch-t12 csch-bande-signe" aria-hidden="true">{b.cle === 'ac' ? '~' : '='}</text>
+          <text x={14 + LARGEUR_SIGNE} y={b.y + 22} className="csch-t12 csch-gras csch-attenue">{b.libelle}</text>
           {/* Côté réseau pas encore calculé : UNE ligne, sur la ligne du titre de la bande, et le geste qui le dimensionne. */}
           {b.cle === 'ac' && plan.coteReseauACalculer && coteReseau && (
             coteReseau.onOuvrir
@@ -447,14 +473,14 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
       ))}
       {liaisons.filter((l) => l.etiquette).map((l) => (
         <Element key={`e-${l.cle}`} cible={CIBLE_DU_BLOC.cable} onOuvrir={onOuvrir} libelle={`Câble : ${l.etiquette.lignes.join(', ')}`}>
-          <Lignes x={l.etiquette.x} y={l.etiquette.y} lignes={l.etiquette.lignes} pas={16} className="csch-t12 csch-gras csch-etiquette" />
+          <EtiquetteCable x={l.etiquette.x} y={l.etiquette.y} lignes={l.etiquette.lignes} />
         </Element>
       ))}
       {chaines.map((c) => (
         <Element key={c.chaine} cible={CIBLE_DU_BLOC.chaine} onOuvrir={onOuvrir} testId={`csch-chaine-${c.chaine}`}
           libelle={`${c.libelle}${c.mppt == null ? '' : `, entrée ${c.mppt} de l'onduleur`}`}>
           <rect x={c.x} y={c.y} width="214" height={c.h} rx="14" className="csch-zone" />
-          <rect x={c.x + 8} y={c.y + 11} width="12" height="12" rx="3" className="csch-couleur" style={c.couleur ? { fill: c.couleur } : undefined} />
+          <rect x={c.x + 9} y={c.y + 12} width="10" height="10" rx="5" className="csch-couleur" style={c.couleur ? { fill: c.couleur } : undefined} />
           <text x={c.x + 26} y={c.y + 22} className="csch-t14">{c.libelle}</text>
           {Array.from({ length: c.glyphes.n }, (_, i) => (
             <rect key={i} x={c.x + 8 + i * (c.glyphes.l + c.glyphes.gap)} y={c.y + 32} width={c.glyphes.l} height={c.hGlyphe} rx="2"

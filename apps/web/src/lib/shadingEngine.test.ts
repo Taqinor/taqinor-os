@@ -337,6 +337,16 @@ describe('CAL235 — proposeShadedRemoval : une proposition chiffrée, jamais un
     expect(proposeShadedRemoval([0, 0.3, 0], PANEL_KWC, 0.5)).toBeNull(); // tous sous le seuil : proposition inchangée
   });
 
+  it('ACAL2051 — accès par module manquant : la proposition reste, la part perdue vaut null (jamais NaN, jamais 2/4)', () => {
+    const manquant = proposeShadedRemoval([0.98, 0.4, Number.NaN, 0.9], PANEL_KWC, 0.75)!;
+    expect(manquant.indices).toEqual([1]); // le module sans accès n'est pas « sous le seuil » : il n'est pas retiré à l'aveugle
+    expect(manquant.lostProductionShare).toBeNull();
+    const absent = proposeShadedRemoval([0.98, 0.4, undefined as unknown as number, 0.9], PANEL_KWC, 0.75)!;
+    expect(absent.lostProductionShare).toBeNull();
+    const infini = proposeShadedRemoval([0.98, 0.4, Number.POSITIVE_INFINITY], PANEL_KWC, 0.75)!;
+    expect(infini.lostProductionShare).toBeNull();
+  });
+
   it('la proposition ne MUTE rien : la liste d’entrée est intacte (refuser ne change rien)', () => {
     const perModule = [0.98, 0.4, 0.9, 0.5];
     const copie = [...perModule];

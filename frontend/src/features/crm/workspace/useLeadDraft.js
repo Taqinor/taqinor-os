@@ -139,6 +139,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
 
   // ── flush : le PATCH partiel (blueprint D2#3) ────────────────────────────
   const flightRef = useRef(null)
+  // R43-7 — champs du dernier refus (400/409) : le succès SUIVANT efface aussi leur alerte, même si le champ n'est plus
+  // envoyé (valeur remise à celle du serveur) — sinon « … plage de 0 h » survivait à l'enregistrement réussi.
+  const refusesRef = useRef([])
   const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
     let st = stateRef.current
     if (st.mode !== 'edit') return true          // création = pas d'autosave
@@ -188,7 +191,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       dispatch({ type: 'FLUSH_SUCCESS', res })
       // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
       // champs qu'il vient d'écrire (jamais celle d'un champ non envoyé).
-      onFieldsSavedRef.current?.(keys)
+      onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])])
+      refusesRef.current = []
       // Écho serveur pour NOTRE lead uniquement (une réponse d'un autre lead
       // est jetée par le réducteur, on ne touche alors ni le miroir ni onSaved).
       if (res && res.id === st.leadId) {
@@ -216,6 +220,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
       dispatch({ type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
+      if (refuse400) refusesRef.current = keys
       toast.error(message)
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
@@ -409,6 +414,18 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const t = setTimeout(() => { flush({}) }, AUTOSAVE_DEBOUNCE_MS)
     return () => clearTimeout(t)
   }, [state.mode, state.draft, draftDirty, state.inflight, chargeRefusee, state.restored, state.touched, flush])
+
+  // R44-4 — plage refusée (8 → 8) puis heure remise à la valeur enregistrée (22) : aucun PATCH ne part (rien de sale),
+  // donc aucun succès n'effaçait l'alerte « plage de 0 h ». Dès qu'aucun champ refusé n'est plus sale, l'alerte tombe.
+  useEffect(() => {
+    const st = stateRef.current
+    if (st.mode !== 'edit' || st.inflight || !refusesRef.current.length) return
+    const sales = dirtyKeys(st)
+    if (refusesRef.current.some((k) => sales.includes(k))) return
+    onFieldsSavedRef.current?.([...refusesRef.current])
+    refusesRef.current = []
+    dispatch({ type: 'REFUS_RESOLU' })
+  }, [state.draft, state.inflight])
 
   // ── AERR108 — démontage / changement de lead : le brouillon part ───────────
   // Une frappe de < 1,5 s suivie d'un démontage (raccourci, clic de menu,

@@ -33,3 +33,22 @@ export function dateHeureSociete(instant, timeZone = FUSEAU_MAROC) {
   const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
   return `${jour} à ${heure}`
 }
+
+/**
+ * R44-6 / ACAL1233 - « JJ/MM/AAAA » d'une echeance de tache, identique sur tous les postes.
+ * `dueAt` (instant) est rendu dans le fuseau de la SOCIETE ; une date seule `AAAA-MM-JJ` est un jour
+ * calendaire : elle n'est jamais lue en UTC puis rendue en heure locale (a New York, elle reculait d'un jour).
+ * @param {string|null} dueDate date seule `AAAA-MM-JJ`
+ * @param {string|Date|null} [dueAt] instant ISO, prioritaire quand il existe
+ * @param {string} [timeZone] fuseau IANA de la societe, defaut Africa/Casablanca.
+ */
+export function jourEcheanceSociete(dueDate, dueAt = null, timeZone = FUSEAU_MAROC) {
+  if (dueAt) {
+    const d = new Date(dueAt)
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone })
+    }
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dueDate ?? ''))
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'
+}

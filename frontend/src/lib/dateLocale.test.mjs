@@ -34,3 +34,18 @@ test('00:30 UTC (01:30 à Casablanca) : même jour UTC et local', () => {
 test('sans argument : une date AAAA-MM-JJ', () => {
   assert.match(todayLocalIso(), /^\d{4}-\d{2}-\d{2}$/)
 })
+
+test('R44-6 / ACAL1233 — l’échéance d’une tâche ne recule pas d’un jour quand le poste est à New York', async () => {
+  const { jourEcheanceSociete } = await import('./dateLocale.js')
+  const ancien = process.env.TZ
+  try {
+    process.env.TZ = 'America/New_York'
+    assert.equal(jourEcheanceSociete('2026-11-27'), '27/11/2026')
+    assert.equal(jourEcheanceSociete('2026-11-27', '2026-11-27T15:00:00Z'), '27/11/2026')
+    assert.equal(jourEcheanceSociete('2026-12-02', '2026-12-02T14:29:00Z'), '02/12/2026')
+    assert.equal(jourEcheanceSociete(null), '—')
+  } finally {
+    if (ancien === undefined) delete process.env.TZ
+    else process.env.TZ = ancien
+  }
+})

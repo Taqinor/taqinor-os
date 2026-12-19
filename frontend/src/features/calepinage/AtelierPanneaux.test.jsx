@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
@@ -70,6 +70,7 @@ import AtelierPanneaux from './AtelierPanneaux'
 import { conceptionAuto, contourLngLat } from './atelier/conceptionAuto'
 import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
+import BuilderCarte from './atelier/BuilderCarte'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
 import BoutonDevis, { MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE } from './BoutonDevis'
 import { oublierIssuesDevis } from './atelier/contexteAtelier'
@@ -446,10 +447,15 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
   // (« Angles droits » et son pas, mapDraw.ts) ; dans le groupe Toit du panneau, la rangée « Effacer · + Ajouter une zone
   // (toit fermé) · tuiles de forme (formesToit.ts, 7 dont « 1 pan ») · Parcelle · Surface » et le bloc #rp9-config.
   const FORMES = [['flat', 'Plat'], ['shed', '1 pan'], ['gable', '2 pans'], ['hip', '4 pans'], ['l_gable', 'En L'], ['t_gable', 'En T'], ['libre', 'Tracé libre']]
-  const rendreCoque = ({ toitFerme = true } = {}) => render(
-    <MemoryRouter initialEntries={['/calepinage/1']}>
+  const rendreCoque = ({ toitFerme = true, onglet = '', scene = null, atelier = false } = {}) => render(
+    <MemoryRouter initialEntries={[`/calepinage/1${onglet ? `?onglet=${onglet}` : ''}`]}>
       <Routes><Route path="/calepinage/:id" element={(
-        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={(
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          // Le câblage d'AtelierCoque : l'inspecteur (ses onglets, dont Pente) vit dans la feuille « Avancé ».
+          renderAtelierPanneaux={atelier ? (coque) => (
+            <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={CTX} dansCoque expert={coque.expert}
+              onBasculerExpert={coque.onBasculerExpert} parcours={coque.parcours} portailDevis={coque.portailDevis} />
+          ) : undefined} carte={scene ?? (
           <>
             <form id="rp9-search"><input id="rp9-address" placeholder="Adresse du client" /><button type="submit">Localiser</button></form>
             <div className="rp9-map-wrap">
@@ -571,6 +577,96 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     for (const id of ['rp9-snap-angle', 'rp9-snap-angle-pas']) expect(estVisible(document.getElementById(id)), id).toBe(true)
     expect(estVisible(document.querySelector('[data-rooftype="pitched"]'))).toBe(true)
   }, 30_000)
+
+  /* ACAL1293 (lot 43) — le COMPTE des contrôles visibles de la page entière en Guidé (barre, rail, carte, barre d'outils,
+     soleil, panneau), au sens de `mesurerPremierEcran` (e2e) : `SEL`, visible, hors bandeau d'alerte, une boîte non nulle
+     (la case miroir `cal-mode-expert` mesure 0 × 0). Plafonds FIGÉS depuis les maquettes v2 (jamais relus à l'écran) :
+     Main.dc.html 35, Panneaux.dc.html 26 (relevés le 18/12 avec le même sélecteur). Les contrôles sont nommés par le
+     produit ; trois noms de la maquette diffèrent : « Retour aux calepinages » (Calepinages), « Tracer un pan » (Ajouter un
+     pan) et le bouton du module (sa ligne de produit). jsdom n'a ni MapLibre ni mise en page : les deux boutons de zoom
+     sont posés dans #rp9-map comme le script les crée (BuilderCarte les renomme), le reste est le VRAI rendu. */
+  const PLAFOND_MAQUETTE = { toit: 35, panneaux: 26 }
+  const BARRE_RAIL_CARTE = ['Calepinages', 'Guidé', 'Expert', 'Générer le devis', 'Toit', 'Panneaux', 'Électrique', 'Résultats',
+    'Documents', 'Avancé', 'Zoomer', 'Dézoomer', 'Plein écran', 'Remettre le nord en haut']
+  const MAQUETTE_TOIT = [...BARRE_RAIL_CARTE, 'Sélectionner', 'Ajouter un pan', 'Ajouter un obstacle', 'Mesurer', 'Annuler',
+    'Rétablir', 'Plan', '3D', "Soleil : 21 juin, 14 h 30. Changer l'heure", ...PANNEAU_MAQUETTE]
+  const MAQUETTE_PANNEAUX = [...BARRE_RAIL_CARTE, 'Lire la journée', 'Hiver', 'Été', 'Module', 'Couvrir la facture',
+    'Le plus de panneaux', 'Portrait', 'Paysage', 'Au mieux', 'Retirer ces 2 panneaux', 'Garder', 'Raccorder les panneaux']
+  // Visibles sans pendant v2, chacun par une décision tracée (rien d'autre ne passe).
+  const SANS_PENDANT = {
+    toit: { 'Montrer au client': 'ACAL1809' },
+    panneaux: {
+      'Montrer au client': 'ACAL1809',
+      'Heure du soleil': 'ACAL1818', // la maquette dessine la piste du curseur (div décorative) ; le produit la rend touchable
+      'Ensoleillement de chaque panneau': 'ACAL1981', // titre de la légende, bouton pour rallumer sans « Avancé »
+      'Personnaliser la disposition': 'T4-X7-012', // <summary> (hors SEL) : « Retirer un panneau » y vit
+    },
+  }
+  const CLE_PAR_TESTID = { 'cal-panneaux-module': 'Module', 'cal-panneaux-option-facture': 'Couvrir la facture',
+    'cal-panneaux-option-max': 'Le plus de panneaux' }
+  const cleDe = (el) => CLE_PAR_TESTID[el.closest('[data-testid]')?.dataset.testid] ?? nomDe(el)
+  const aUneBoite = (el) => !(getComputedStyle(el).width === '0px' && getComputedStyle(el).height === '0px')
+  const affiches = (sel) => [...document.querySelectorAll(sel)].filter((el) => estVisible(el) && aUneBoite(el)
+    && !el.closest('.cal-coque-alertes'))
+
+  const monterPage = async (onglet) => {
+    const ref = { current: null }
+    rendreCoque({ onglet, atelier: true, scene: <BuilderCarte basculerPleinEcran3d={() => {}} chipClass="rp9-chip" inputClass="" mapWrapRef={ref} pleinEcran3d={false} /> })
+    // Les deux boutons de zoom que MapLibre crée dans #rp9-map (noms anglais, renommés par BuilderCarte).
+    document.getElementById('rp9-map').insertAdjacentHTML('beforeend', '<div class="maplibregl-ctrl-group">'
+      + '<button type="button" class="maplibregl-ctrl-zoom-in" aria-label="Zoom in"></button>'
+      + '<button type="button" class="maplibregl-ctrl-zoom-out" aria-label="Zoom out"></button></div>')
+    if (onglet === 'fiches') {
+      // L'avis d'ombrage du constructeur (shadingUi.ts) : sa proposition de retrait, l'état de la maquette Panneaux.
+      document.body.insertAdjacentHTML('beforeend', '<div id="faux-ombrage" hidden><p id="rp9-solar-access">Vous pouvez retirer '
+        + 'les 2 modules à l’ombre.</p><button type="button" id="rp9-solar-access-apply">Appliquer</button></div>')
+      await screen.findByRole('button', { name: 'Garder' }, { timeout: 15_000 })
+    } else {
+      await screen.findByTestId('cal-barre-outils-carte', {}, { timeout: 15_000 })
+      // L'état de la maquette Main : un toit EN PENTE fermé, pente lue par le script et « à confirmer ».
+      for (const b of document.querySelectorAll('[data-rooftype]')) b.setAttribute('aria-pressed', String(b.dataset.rooftype === 'pitched'))
+      document.getElementById('rp9-config').hidden = false
+      document.getElementById('rp9-pitch-value').textContent = '30°'
+      document.getElementById('rp9-config').insertAdjacentHTML('beforeend', '<p id="rp9-pitch-note">Pente supposée : à confirmer</p>')
+      await screen.findByRole('button', { name: 'Je ne la connais pas' }, { timeout: 15_000 })
+      await waitFor(() => expect(document.querySelector('.cal-toit-pente-modifier')).not.toBeNull())
+    }
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Zoomer' })).toBeInTheDocument())
+  }
+  // Chaque contrôle visible (SEL, plus les <summary> que SEL ne compte pas) a son pendant v2 ou une décision tracée.
+  const sansPendant = (maquette, exceptions) => affiches(`${SEL}, summary`).map(cleDe)
+    .filter((n) => !maquette.includes(n) && !(n in exceptions))
+
+  it('ACAL1293 — étape Toit guidée : au plus 35 contrôles (Main.dc.html), aucun sans pendant v2 ; « Modifier la pente » repliée, sa saisie dans « Avancé » (Expert) › Pente', async () => {
+    await monterPage('')
+    expect(MAQUETTE_TOIT).toHaveLength(PLAFOND_MAQUETTE.toit)
+    expect(sansPendant(MAQUETTE_TOIT, SANS_PENDANT.toit)).toEqual([])
+    expect(affiches(SEL).length).toBeLessThanOrEqual(PLAFOND_MAQUETTE.toit)
+    // Repliée, pas supprimée : montée (Guidé la cache), et la MÊME saisie (SaisiePente) s'ouvre par « Avancé » en Expert,
+    // onglet Pente. En Guidé, la feuille « Avancé » ne monte aucun panneau d'onglet (Rail.jsx, `dansCoque && !expert`).
+    const modifier = document.querySelector('.cal-toit-pente-modifier')
+    expect(modifier).toBeInTheDocument()
+    expect(estVisible(modifier)).toBe(false)
+    fireEvent.click(within(screen.getByTestId('cal-barre-projet')).getByRole('button', { name: 'Expert' }))
+    const feuille = document.querySelector('.cal-coque-avance')
+    await waitFor(() => expect(estVisible(feuille)).toBe(true))
+    const onglet = await within(feuille).findByRole('tab', { name: 'Pente' }, { timeout: 15_000 })
+    fireEvent.mouseDown(onglet, { button: 0 }) // Radix ouvre l'onglet à l'appui (Rail.jsx, Tabs)
+    const formulaire = await within(feuille).findByTestId('cal-pente', {}, { timeout: 15_000 })
+    expect(estVisible(formulaire)).toBe(true)
+  }, 60_000)
+
+  it('ACAL1293 — étape Panneaux guidée : au plus 26 contrôles de la maquette (Panneaux.dc.html), les autres nommés par leur décision', async () => {
+    const feuille52 = chargerFeuilles('52-etape-panneaux.css') // la boussole et la carte soleil de l'étape Panneaux
+    onTestFinished(() => feuille52.remove())
+    await monterPage('fiches')
+    expect(MAQUETTE_PANNEAUX).toHaveLength(PLAFOND_MAQUETTE.panneaux)
+    expect(sansPendant(MAQUETTE_PANNEAUX, SANS_PENDANT.panneaux)).toEqual([])
+    const comptes = affiches(SEL).map(cleDe)
+    // Hors décisions tracées, au plus la maquette. Le compte BRUT (avec « Heure du soleil » et la légende) la dépasse :
+    // le figer ici cacherait l'écart — il est rapporté au fondateur (ACAL1293, lot 43) et se mesure à l'écran (1440 × 900).
+    expect(comptes.filter((n) => !(n in SANS_PENDANT.panneaux)).length).toBeLessThanOrEqual(PLAFOND_MAQUETTE.panneaux)
+  }, 60_000)
 
   it('ACAL1410 — sans toit, l’adresse reste à l’écran en Guidé (pour localiser le toit)', async () => {
     rendreCoque({ toitFerme: false })

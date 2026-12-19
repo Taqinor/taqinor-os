@@ -1181,6 +1181,22 @@ class EteDeLaFicheDciq28(_Base):
                                       if h.get('cle') != 'base_production']
             self.assertEqual(apres, rangee, ete)
 
+    def test_acal1230_tout_statut_sorti_du_brouillon_garde_la_regle_de_son_etude(self):
+        # ACAL1230 — accepté, refusé, expiré comme envoyé : sans étude rangée sous
+        # D-CIQ-28 l'été n'est pas lu ; avec la trace, il l'est ; un brouillon toujours.
+        from types import SimpleNamespace
+        tracee = {'etude_ci': {'hypotheses': [
+            {'cle': 'consommation', 'source': 'facture ; ' + etude_ci.SOURCE_ETE_LUE}]}}
+        self.assertTrue(etude_ci._trace_ete(tracee['etude_ci']))
+        for statut in ('envoye', 'accepte', 'refuse', 'expire'):
+            for params in ({}, {'etude_ci': {'hypotheses': []}}):
+                self.assertFalse(etude_ci.ete_de_la_fiche_lu(
+                    SimpleNamespace(statut=statut, etude_params=params)), (statut, params))
+            self.assertTrue(etude_ci.ete_de_la_fiche_lu(
+                SimpleNamespace(statut=statut, etude_params=tracee)), statut)
+        self.assertTrue(etude_ci.ete_de_la_fiche_lu(
+            SimpleNamespace(statut='brouillon', etude_params={})))
+
     def test_envoye_revise_la_v_plus_1_brouillon_prend_l_ete(self):
         # Révision d'un envoyé rangé sur l'hiver : la V+1 est un nouveau
         # brouillon ⇒ elle lit l'été ; la V1 envoyée ne bouge pas.

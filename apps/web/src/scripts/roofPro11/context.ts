@@ -397,4 +397,6 @@ export interface Ctx {
   alleeTechnique?: { largeurM: number; source: string; [cle: string]: unknown } | null;
   /** ACAL286 — la table d'affectation SERVIE (couleurs de chaîne / MPPT), ou null : teinte la zone active. */
   affectationColoration?: import('./scene3d').AffectationColoring | null;
+  /** ACAL1641 (rejeu 8) — la table d'affectation a été SERVIE (un tableau, même vide) : vide, aucun module n'est raccordé. */
+  affectationServie?: boolean;
 }

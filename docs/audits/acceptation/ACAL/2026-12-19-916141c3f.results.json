@@ -1,0 +1,102 @@
+{
+  "sha": "916141c3f22a048ec6082e842a66fda1115a40e5",
+  "date": "2026-12-19",
+  "groupe": "ACAL",
+  "verdict": "PASS",
+  "couvre": [
+    "ACAL1241",
+    "ACAL1263",
+    "ACAL1271",
+    "ACAL1620",
+    "ACAL2093",
+    "ACAL2098",
+    "ACAL2104",
+    "ACAL2108",
+    "ACAL2113",
+    "ACAL2116",
+    "ACAL2117"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L44.TESTS",
+      "taches": [
+        "ACAL1241",
+        "ACAL1263",
+        "ACAL1271",
+        "ACAL1620",
+        "ACAL2093",
+        "ACAL2098",
+        "ACAL2113",
+        "ACAL2117"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-916141c3f.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L44.REJEU9",
+      "taches": [
+        "ACAL2093",
+        "ACAL2104",
+        "ACAL2108",
+        "ACAL2113",
+        "ACAL2116",
+        "ACAL2117"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-916141c3f.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L44.REJEU8",
+      "taches": [
+        "ACAL1271",
+        "ACAL1620",
+        "ACAL2098"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-916141c3f.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

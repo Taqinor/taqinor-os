@@ -472,6 +472,17 @@ def _refuser_marques_manquantes(lignes, imposition):
                 for m in manquantes), field='marques')
 
 
+def _aucun_onduleur_assez_puissant(role, repli):
+    """Lot 43 — la VRAIE cause d'un couple refusé quand le vivier n'a aucun onduleur à 80 % de la
+    puissance posée : le moteur a pris le plus gros (``onduleurs_sous_seuil`` de la composition)."""
+    famille = {'onduleur_reseau': 'réseau', 'onduleur_hybride': 'hybride',
+               'onduleur_offgrid': 'hors réseau'}.get(role, '')
+    phase = {'monophase': ' monophasé', 'triphase': ' triphasé'}.get(repli.get('phase') or '', '')
+    return ("Aucun onduleur %s%s du catalogue n'atteint %s kW (80 %% de la puissance posée, %s kWc) ; "
+            'le plus gros fait %s kW. Ajoutez au catalogue un onduleur de cette puissance, ou réduisez '
+            'la pose.' % (famille, phase, _fmt(repli['seuil']), _fmt(repli['kwc']), _fmt(repli['kw'])))
+
+
 def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
                       alertes, juge_de_la_pose=None):
     """La composition À BLANC (sans écriture) de l'imposition : le couple
@@ -507,9 +518,10 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
         role = roles[index] if index < len(roles) else ''
         par_role.setdefault(role, ligne.produit)
     panneau = par_role.get('panneau')
-    onduleur = next((par_role[r] for r in (
+    role_onduleur = next((r for r in (
         'onduleur_offgrid', 'onduleur_hybride', 'onduleur_reseau')
         if r in par_role), None)
+    onduleur = par_role.get(role_onduleur)
     batterie = par_role.get('batterie')
     if panneau is not None and onduleur is not None:
         refus = juge_de_la_pose(panneau.pk, onduleur.pk) if juge_de_la_pose else None
@@ -520,6 +532,10 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
             # pour lui, mais son compte de panneaux est réel — jamais un compte supposé.
             verdict = verdict_panneau_onduleur(panneau, onduleur, froid=froid,
                                                **({'nb_panneaux': nb} if juge_de_la_pose else {}))
+        repli = (getattr(lignes, 'onduleurs_sous_seuil', None) or {}).get(role_onduleur)
+        if verdict['statut'] == STATUT_INCOMPATIBLE and repli:
+            raise AutoDevisError(_aucun_onduleur_assez_puissant(role_onduleur, repli),
+                                 field='panneau_produit_id')
         if verdict['statut'] == STATUT_INCOMPATIBLE:
             raise AutoDevisError(
                 avertissement_panneau_onduleur(panneau, onduleur, verdict)

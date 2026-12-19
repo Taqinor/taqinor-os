@@ -24,6 +24,7 @@ import { ID_INFO_BULLE_OMBRAGE, creerInfoBulleOmbrage } from './infoBulleOmbrage
 import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './fondDocument';
 import { type Ctx } from './context';
 import { createShadingUi, matriceOmbrageDesSources } from './shadingUi'; // ACAL1641, ACAL1532
+import * as shadingEngine from '../../lib/shadingEngine'; // ACAL2051 — l'accès par module rendu illisible
 import { hydrateFromDevis, serializeLayout } from './prefill'; // ACAL1532
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1532
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
@@ -427,7 +428,11 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     survoler(0);
     expect(bulle.texte()).toBe('');
     ctx.layoutMode = true;
-    poserAffectationChaines(ctx, []); // table vide : ni chaîne ni « non raccordé » (rien d'inventé)
+    poserAffectationChaines(ctx, []); // ACAL1641 (rejeu 8) — table SERVIE vide : aucun module raccordé, la bulle le dit
+    survoler(0);
+    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).not.toContain('chaîne');
+    poserAffectationChaines(ctx, null); // résultat absent ou illisible : ni chaîne ni « non raccordé » (rien d'inventé)
     survoler(0);
     expect(bulle.texte()).not.toMatch(/chaîne|raccordé/);
     expect(bulle.texte()).not.toBe('');
@@ -560,6 +565,29 @@ describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saiso
     bloc.dataset.ombreRetrait = '42'; bloc.dataset.ombreSaison = 'été'; bloc.dataset.ombreHeure = '15'; // reliquat d'un rendu précédent
     ui.recomputeShading();
     expect(lire(bloc)).toEqual({ retrait: undefined, saison: undefined, heure: undefined });
+  });
+
+  // ACAL2051 — clause « accès par module manquant » : si le moteur rend un accès illisible pour un module (NaN), la somme
+  // des accès est illisible ; la part perdue n'est alors PAS estimée : aucune des trois clés n'est publiée, aucun « NaN »
+  // ni chiffre de remplacement dans l'avis. L'accès d'un module est rendu illisible en lieu et place du moteur (la
+  // position non finie est déjà assainie par lui), le reste du chemin réel (recomputeShading → publication) est inchangé.
+  it('ACAL2051 — accès par module manquant : ni perte, ni saison, ni heure publiées, et aucun « NaN » à l’écran', () => {
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    const vrai = shadingEngine.solarAccessSummary;
+    const espion = vi.spyOn(shadingEngine, 'solarAccessSummary').mockImplementation((...args) => {
+      const r = vrai(...args);
+      return { ...r, perModule: r.perModule.map((v, i) => (i === 4 ? Number.NaN : v)) };
+    });
+    try {
+      const { ui, bloc } = ouvrir(hiverLeMatin());
+      const parModule = ui.solarAccess()!.perModule;
+      expect(parModule).toHaveLength(10);
+      expect(parModule.some((v) => !Number.isFinite(v))).toBe(true); // sinon le test ne distingue rien du cas lisible
+      expect(bloc.dataset.ombreRetrait).toBeUndefined();
+      expect(bloc.dataset.ombreSaison).toBeUndefined();
+      expect(bloc.dataset.ombreHeure).toBeUndefined();
+      expect(bloc.textContent).not.toMatch(/Infinity/);
+    } finally { espion.mockRestore(); }
   });
 });
 
