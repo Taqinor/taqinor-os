@@ -14,6 +14,8 @@ from django.utils import timezone
 from .. import activity
 from ..models import Installation, Intervention, TypeIntervention, Reserve
 from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau  # ACHT1426
+from ..permissions import (  # ACHT1427
+    ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LectureDeLEtatSeulement, lit_seulement_l_etat)
 from ..serializers import (
     InstallationSerializer,
     InterventionSerializer,
@@ -192,10 +194,24 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     ]
     ordering_fields = ['reference', 'date_creation', 'date_pose_prevue', 'statut']
     ordering = ['-date_creation']
+    #: ACHT1427 — seules lectures du lecteur de l'état (``LectureDeLEtatSeulement``).
+    actions_de_l_etat = ACTIONS_DE_L_ETAT
+    ecritures_de_l_etat = ECRITURES_DE_L_ETAT
+
+    def get_serializer_class(self):
+        # ACHT1427 — le lecteur de l'état reçoit la forme réduite DÉDIÉE.
+        if lit_seulement_l_etat(self.request.user):
+            from ..serializers_etat import InstallationEtatSerializer
+            return InstallationEtatSerializer
+        return super().get_serializer_class()
 
     def paginate_queryset(self, queryset):
         page = super().paginate_queryset(queryset)
-        if page is not None and self.action == 'list':
+        if page is not None and self.action == 'list' and lit_seulement_l_etat(self.request.user):
+            # ACHT1427 — la date de pose de la page en une requête, rien d'autre.
+            from ..date_de_pose import dates_de_pose
+            self._dates_pose_etat = dates_de_pose(page)
+        elif page is not None and self.action == 'list':
             # ERR-APRF37-INTERVENTIONS-IMBRIQUEES — pièces jointes de TOUTES
             # les interventions de la page en une requête (la shot-list lit
             # les photos de chacune) ; `page` est déjà une liste évaluée.
@@ -208,9 +224,19 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             self._cartes_chantier = cartes_de_la_page(page)
         return page
 
+    def get_paginated_response(self, data):
+        reponse = super().get_paginated_response(data)
+        if lit_seulement_l_etat(self.request.user):
+            # ACHT1427 — la vue servie aussi en tête de liste : l'écran la lit
+            # même quand la liste est vide (jamais le rôle côté écran).
+            from ..serializers_etat import VUE_ETAT
+            reponse.data['vue'] = VUE_ETAT
+        return reponse
+
     def get_serializer_context(self):
         contexte = super().get_serializer_context()
         contexte['cartes_chantier'] = getattr(self, '_cartes_chantier', None)
+        contexte['dates_pose_etat'] = getattr(self, '_dates_pose_etat', None)
         return contexte
 
     def get_queryset(self):
@@ -234,9 +260,11 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         portee = scoper_chantiers(qs, user)
         if _lecteur_sans_code_installations(user):
             # APFS105 (D-APFS-4) — entré par l'octroi ``ventes_voir`` : les
-            # chantiers des devis de SA portée seulement.
-            from core.scoping import scope_queryset
-            portee = scope_queryset(qs, user, ['devis__created_by'])
+            # chantiers des devis de SA portée seulement. ACHT1427 — même
+            # règle que ses devis (auteur dans sa portée OU lead dont il est
+            # responsable) ; sans les préchargements de la forme complète.
+            from ..selectors import scoper_chantiers_etat
+            portee = scoper_chantiers_etat(qs.prefetch_related(None), user)
         elif (self.request.method in SAFE_METHODS
                 and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE
                 and visible_user_ids(user) is not None):
@@ -290,6 +318,11 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         return qs
 
     def get_permissions(self):
+        # ACHT1427 — en tête de TOUTE action : le lecteur de l'état ne passe
+        # que list / retrieve ; sans effet pour tout autre compte.
+        return [LectureDeLEtatSeulement()] + self._permissions_de_l_action()
+
+    def _permissions_de_l_action(self):
         # ASEC11-revue — passage devis → chantier : « Créer le chantier »
         # (DevisList, onglet Devis du CRM) et la liste « à facturer » relèvent
         # du geste COMMERCIAL. Depuis ASEC11, IsResponsableOrAdmin est résolu
@@ -578,7 +611,11 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # `log_creation` ici : ce serait une seconde ligne « Chantier créé ».
         inst, created = create_installation_from_devis(
             devis, request.user, company)
-        data = InstallationSerializer(inst, context={'request': request}).data
+        # ACHT1427 — le lecteur de l'état reçoit la forme de l'état (id, référence…).
+        if lit_seulement_l_etat(request.user):
+            data = self.get_serializer(inst).data
+        else:
+            data = InstallationSerializer(inst, context={'request': request}).data
         data['created'] = created
         return Response(
             data,

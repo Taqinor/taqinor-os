@@ -83,3 +83,62 @@ class FicheReserveeAuBureau(BasePermission):
 
     def has_permission(self, request, view):
         return peut_modifier_la_fiche(getattr(request, 'user', None))
+
+
+# ── ACHT1427 — décision fondateur du 19/12/2026 ────────────────────────────
+# « Oui, ouvre la lecture des chantiers au commercial, mais restreinte juste
+# l'état. » Le Commercial (et le Commercial responsable) entrent dans
+# ``InstallationViewSet`` par l'octroi de lecture ``ventes_voir``
+# (``roles.permissions_registre.OCTROIS_LECTURE``, APFS28) — aucun code
+# ``installations`` ne leur est donné. Ce lecteur ne lit que l'ÉTAT du
+# chantier : liste et détail, forme réduite (``serializers_etat``) ; toute
+# autre route du module et toute écriture lui répondent 403.
+
+#: La phrase de l'écran et du refus : une seule source.
+PHRASE_VUE_ETAT = "Vous voyez l'état du chantier. Le détail est suivi par le bureau."
+
+#: Seules lectures ouvertes au lecteur de l'état (actions de ``InstallationViewSet``).
+ACTIONS_DE_L_ETAT = frozenset({'list', 'retrieve'})
+
+#: Seule écriture GARDÉE (décision ASEC11) : le commercial lance le chantier
+#: depuis SON devis accepté (DevisList / DevisTab) ; la réponse est servie dans
+#: la forme de l'état. Aucune autre écriture.
+ECRITURES_DE_L_ETAT = frozenset({'creer_depuis_devis'})
+
+
+def lit_seulement_l_etat(user):
+    """Vrai pour un rôle fin non administrateur qui ne porte AUCUN code du
+    module ``installations`` mais un code d'octroi de lecture des chantiers
+    (``ventes_voir``). Ne dépend que du compte : aucune requête par ligne.
+    Technicien, Responsable, Directeur, comptes hérités et superutilisateur :
+    faux (comportement inchangé)."""
+    if (user is None or getattr(user, 'is_superuser', False)
+            or getattr(user, 'is_admin_role', False)
+            or not getattr(user, 'role_id', None)):
+        return False
+    from authentication.permissions import codes_du_module
+    from apps.roles.permissions_registre import OCTROIS_LECTURE
+    perms = set(getattr(user.role, 'permissions', None) or [])
+    if codes_du_module('installations') & perms:
+        return False
+    octroi = OCTROIS_LECTURE.get(('installations', 'InstallationViewSet'), ())
+    return bool(set(octroi) & perms)
+
+
+class LectureDeLEtatSeulement(BasePermission):
+    """Ne fait que RESTREINDRE (jamais n'ouvre) : pour le lecteur de l'état,
+    seules les lectures ``list`` / ``retrieve`` de la vue qui les déclare
+    (``actions_de_l_etat``) et la création depuis un devis (ASEC11,
+    ``ecritures_de_l_etat``) passent ; tout le reste (autres lectures,
+    écritures, autres routes du module) → 403. Tout autre compte : sans effet."""
+
+    message = PHRASE_VUE_ETAT
+
+    def has_permission(self, request, view):
+        if not lit_seulement_l_etat(getattr(request, 'user', None)):
+            return True
+        action = getattr(view, 'action', None)
+        if request.method == 'POST':
+            return action in getattr(view, 'ecritures_de_l_etat', ())
+        return (request.method in ('GET', 'HEAD', 'OPTIONS')
+                and action in getattr(view, 'actions_de_l_etat', ()))

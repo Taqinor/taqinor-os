@@ -373,3 +373,190 @@ class FicheReserveeAuBureauTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         r = api.post(self._url('noter/'), {'body': 'Fin de journée : RAS'}, format='json')
         self.assertEqual(r.status_code, 201, r.data)
+
+
+def _actions_toutes(viewset):
+    """(action, méthode) de TOUTES les routes d'un viewset (lectures comprises)."""
+    sorties = [(nom, 'GET') for nom in ('list', 'retrieve') if hasattr(viewset, nom)]
+    sorties += [(nom, methode) for nom, methode in STD.items() if hasattr(viewset, nom)]
+    for extra in viewset.get_extra_actions():
+        sorties += [(extra.__name__, methode.upper()) for methode in extra.mapping]
+    return sorties
+
+
+class LectureDeLEtatBalaiTests(SimpleTestCase):
+    """ACHT1427 — décision fondateur 19/12/2026 : le Commercial et le
+    Commercial responsable ne passent, de TOUT le module, que `list` /
+    `retrieve` de `InstallationViewSet` (les écritures « propres » du passif
+    gelé — sa position GPS, son accusé GPS — ne lisent aucun chantier)."""
+
+    #: Routes du COMPTE lui-même (sa position GPS, son consentement GPS — loi
+    #: 09-08), ouvertes à tout employé interne : aucune donnée de chantier.
+    PROPRES_AU_COMPTE = set(PASSIF_ECRITURES) | {
+        ('GpsConsentRecordViewSet', 'mon_consentement', 'GET'),
+        ('PositionTechnicienViewSet', 'mes_positions', 'GET'),
+    }
+
+    def test_seules_liste_et_detail_des_chantiers_passent(self):
+        perms = dict(CANONICAL_SYSTEM_ROLES)
+        ouvertes = {('InstallationViewSet', 'list', 'GET'),
+                    ('InstallationViewSet', 'retrieve', 'GET'),
+                    # ASEC11 gardée : lancer le chantier depuis SON devis accepté.
+                    ('InstallationViewSet', 'creer_depuis_devis', 'POST')}
+        for nom in ('Commercial', 'Commercial responsable'):
+            user = _utilisateur(nom, perms[nom])
+            passees = {(viewset.__name__, action, methode)
+                       for _p, viewset, _b in router_installations.registry
+                       for action, methode in _actions_toutes(viewset)
+                       if _autorise(viewset, action, methode, user)}
+            with self.subTest(role=nom):
+                self.assertEqual(sorted(passees - self.PROPRES_AU_COMPTE), sorted(ouvertes))
+
+    def test_technicien_et_directeur_ne_sont_pas_lecteurs_de_l_etat(self):
+        from apps.installations.permissions import lit_seulement_l_etat
+        perms = dict(CANONICAL_SYSTEM_ROLES)
+        self.assertTrue(lit_seulement_l_etat(_utilisateur('Commercial', perms['Commercial'])))
+        self.assertTrue(lit_seulement_l_etat(
+            _utilisateur('Commercial responsable', perms['Commercial responsable'])))
+        for nom in ('Technicien', 'Directeur', 'Administrateur'):
+            self.assertFalse(lit_seulement_l_etat(_utilisateur(nom, perms[nom])), nom)
+        self.assertFalse(lit_seulement_l_etat(_utilisateur('Admin RH', ADMIN_RH_PERMISSIONS)))
+        self.assertFalse(lit_seulement_l_etat(_utilisateur('Technicien resp', TECHNICIEN_RESP_PERMISSIONS)))
+
+
+class LectureDeLEtatCommercialTests(TestCase):
+    """ACHT1427 — le Commercial lit l'ÉTAT de SES chantiers (devis créé par
+    lui, ou devis / lead dont il est responsable), forme réduite dédiée
+    (`contract_samples/chantier_vue_etat.json`) ; rien d'autre."""
+
+    BASE = '/api/django/installations/'
+
+    def setUp(self):
+        import json
+        from pathlib import Path
+        from apps.crm.models import Client, Lead
+        from apps.ventes.models import Devis
+        echantillon = Path(__file__).parent / 'contract_samples' / 'chantier_vue_etat.json'
+        self.cles = set(json.loads(echantillon.read_text(encoding='utf-8'))['exemple'])
+        perms = dict(CANONICAL_SYSTEM_ROLES)
+        self.company = Company.objects.create(nom='ACHT1427', slug='acht1427-co')
+        autre = Company.objects.create(nom='ACHT1427 B', slug='acht1427-b')
+
+        def compte(nom_role, username, societe=None):
+            societe = societe or self.company
+            role = Role.objects.create(company=societe, nom=nom_role,
+                                       permissions=list(perms[nom_role]))
+            return User.objects.create_user(username=username, password='x',
+                                            company=societe, role=role)
+        self.c1 = compte('Commercial', 'c1-acht1427')
+        self.c2 = User.objects.create_user(username='c2-acht1427', password='x',
+                                           company=self.company, role=self.c1.role)
+        self.cr = compte('Commercial responsable', 'cr-acht1427')
+        self.dir = compte('Directeur', 'd-acht1427')
+        self.tech = compte('Technicien', 't-acht1427')
+        cb = compte('Commercial', 'cb-acht1427', autre)
+
+        def chantier(societe, auteur, ref, lead=None, ville='Rabat'):
+            client = Client.objects.create(company=societe, nom='Idrissi', prenom='Samira',
+                                           email=f'{ref.lower()}@example.invalid')
+            devis = Devis.objects.create(company=societe, reference=f'DEV-{ref}', client=client,
+                                         created_by=auteur, lead=lead, mode_installation='residentiel')
+            return Installation.objects.create(
+                company=societe, reference=f'CH-{ref}', devis=devis, client=client,
+                site_ville=ville, date_pose_prevue=datetime.date(2026, 1, 5))
+        lead_c1 = Lead.objects.create(company=self.company, nom='Site', prenom='Client',
+                                      stage='SIGNED', type_installation='residentiel', owner=self.c1)
+        self.k1 = chantier(self.company, self.c1, 'ACHT1427-1')
+        self.k2 = chantier(self.company, self.c2, 'ACHT1427-2')
+        self.k3 = chantier(self.company, self.c2, 'ACHT1427-3', lead=lead_c1)
+        self.kb = chantier(autre, cb, 'ACHT1427-B')
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _lignes(self, r):
+        return r.data['results'] if isinstance(r.data, dict) else r.data
+
+    def test_commercial_lit_l_etat_de_ses_chantiers(self):
+        api = self._api(self.c1)
+        r = api.get(self.BASE + 'chantiers/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['vue'], 'etat')  # servie aussi en tête de liste
+        lignes = self._lignes(r)
+        self.assertEqual(sorted(row['id'] for row in lignes), sorted([self.k1.id, self.k3.id]))
+        for row in lignes:
+            self.assertEqual(set(row), self.cles)
+            self.assertEqual(row['vue'], 'etat')
+            self.assertIsNone(row['frise'])
+        ligne = next(row for row in lignes if row['id'] == self.k1.id)
+        self.assertEqual(ligne['client_nom'], 'Samira Idrissi')
+        self.assertEqual(ligne['ville'], 'Rabat')
+        self.assertEqual(str(ligne['date_pose']), '2026-01-05')
+        self.assertIs(ligne['retard']['en_retard'], True)
+        self.assertEqual(ligne['devis_reference'], 'DEV-ACHT1427-1')
+        r = api.get(f'{self.BASE}chantiers/{self.k1.id}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), self.cles)
+        self.assertEqual(len(r.data['frise']), r.data['etape_total'])
+        self.assertEqual(r.data['etape_rang'], 1)
+        for interdite in ('interventions', 'checklist', 'telephone_site', 'site_gps_lat',
+                          'equipe_noms', 'materiel_resume', 'peut_modifier', 'entete', 'notes'):
+            self.assertNotIn(interdite, r.data)
+
+    def test_chantier_d_un_collegue_ou_d_une_autre_societe_404(self):
+        api = self._api(self.c1)
+        for k in (self.k2, self.kb):
+            self.assertEqual(api.get(f'{self.BASE}chantiers/{k.id}/').status_code, 404)
+
+    def test_toute_autre_route_et_toute_ecriture_403(self):
+        api = self._api(self.c1)
+        k = f'{self.BASE}chantiers/{self.k1.id}/'
+        lectures = [k + s for s in ('argent/', 'fil/', 'suivi-client/', 'historique/', 'checklist/',
+                                    'etapes/', 'reserves/', 'lien-whatsapp/', 'etat-assistant/')]
+        lectures += [self.BASE + s for s in (
+            'chantiers/synthese/', 'chantiers/aujourdhui/', 'chantiers/materiel/',
+            'chantiers/planning-semaine/', 'chantiers/gantt/', 'interventions/',
+            'tournee-livraison/?jour=2026-12-19', 'meteo/?lat=33.5&lon=-7.6')]
+        for url in lectures:
+            with self.subTest(url=url):
+                self.assertEqual(api.get(url).status_code, 403)
+        ecritures = [('post', self.BASE + 'chantiers/'), ('patch', k), ('put', k), ('delete', k),
+                     ('post', k + 'annuler/'), ('post', k + 'noter/'), ('post', k + 'avancer-etape/')]
+        for methode, url in ecritures:
+            with self.subTest(methode=methode, url=url):
+                self.assertEqual(getattr(api, methode)(url, {}, format='json').status_code, 403)
+        self.k1.refresh_from_db()
+        self.assertFalse(self.k1.annule)
+
+    def test_creer_depuis_devis_garde_et_repond_dans_la_forme_de_l_etat(self):
+        from apps.ventes.models import Devis
+        devis = Devis.objects.create(
+            company=self.k1.company, reference='DEV-ACHT1427-ACC', client=self.k1.client,
+            created_by=self.c1, statut=Devis.Statut.ACCEPTE, mode_installation='residentiel')
+        r = self._api(self.c1).post(self.BASE + 'chantiers/creer-depuis-devis/',
+                                    {'devis': devis.id}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(set(r.data), self.cles | {'created'})
+        self.assertEqual(r.data['vue'], 'etat')
+
+    def test_commercial_responsable_voit_tous_les_chantiers_de_la_societe(self):
+        r = self._api(self.cr).get(self.BASE + 'chantiers/')
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = self._lignes(r)
+        self.assertEqual(sorted(row['id'] for row in lignes),
+                         sorted([self.k1.id, self.k2.id, self.k3.id]))
+        for row in lignes:
+            self.assertEqual(set(row), self.cles)
+
+    def test_directeur_et_technicien_gardent_la_forme_complete(self):
+        self.k1.technicien_responsable = self.tech
+        self.k1.save(update_fields=['technicien_responsable'])
+        for user in (self.dir, self.tech):
+            with self.subTest(user=user.username):
+                r = self._api(user).get(f'{self.BASE}chantiers/{self.k1.id}/')
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertNotIn('vue', r.data)
+                self.assertIn('interventions', r.data)
+                self.assertIn('peut_modifier', r.data)

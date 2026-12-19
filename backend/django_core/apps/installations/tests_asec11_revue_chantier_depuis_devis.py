@@ -70,11 +70,14 @@ class ChantierDepuisDevisRolesVentesTests(TestCase):
                 inst = Installation.objects.get(pk=resp.data['id'])
                 self.assertEqual(inst.company_id, self.company.id)
 
-    def test_chaque_role_ventes_lit_a_facturer(self):
+    def test_chaque_role_ventes_refuse_a_facturer(self):
+        # ACHT1427 — Décision fondateur 19/12/2026 : la lecture des chantiers
+        # par les rôles ventes est restreinte à l'état ; « à facturer » porte
+        # des montants → 403. La création depuis le devis reste (ci-dessus).
         for nom_role in ROLES_VENTES:
             with self.subTest(role=nom_role):
                 resp = self._api(nom_role).get(URL_A_FACTURER)
-                self.assertEqual(resp.status_code, 200,
+                self.assertEqual(resp.status_code, 403,
                                  getattr(resp, 'data', None))
 
     def test_roles_sans_ventes_toujours_refuses(self):
