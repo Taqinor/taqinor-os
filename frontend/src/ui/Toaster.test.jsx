@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { ThemeProvider } from '../design/ThemeProvider'
-import { Toaster, toast, TOASTER_ETROIT } from './Toaster'
+import { Toaster, toast, TOASTER_ETROIT, ANNONCE_ASSERTIVE_MS } from './Toaster'
 import { toastError, toastSuccess, toastInfo, toastWarning } from '../lib/toast'
 
 describe('Toaster (VX196 — announceur assertif des erreurs)', () => {
@@ -17,6 +17,22 @@ describe('Toaster (VX196 — announceur assertif des erreurs)', () => {
       toastError('Le changement d’étape n’a pas pu être enregistré')
     })
     expect(region).toHaveTextContent('Le changement d’étape n’a pas pu être enregistré')
+  })
+
+  it('R44-4 — l’annonce d’une erreur ne reste pas dans la région assertive après le toast', async () => {
+    vi.useFakeTimers()
+    try {
+      const { unmount } = render(<ThemeProvider><Toaster /></ThemeProvider>)
+      const region = screen.getByRole('alert')
+      await act(async () => { toastError('« Heure de fin » : une plage de 0 h n’existe pas') })
+      expect(region).toHaveTextContent('plage de 0 h')
+      await act(async () => { vi.advanceTimersByTime(ANNONCE_ASSERTIVE_MS + 10) })
+      expect(region).toHaveTextContent('')
+      unmount()
+      await act(async () => { toast.dismiss() })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('toastSuccess ne touche pas la région assertive', async () => {

@@ -516,6 +516,8 @@ def _morceau(lead, c):
     if c['champ'] == CHAMP_PHASE_SAISIE:
         return 'Raccordement %s, lu dans les Saisies électriques du calepinage' % PHASES_DITES.get(
             c['apres'], c['apres'])
+    if c['champ'] == 'plages':  # R44-5 : {'ouvre': [[8, 22]]} se lit « 8 h–22 h », jamais en dictionnaire brut
+        return "Heures d'ouverture : %s → %s" % (_plages_lisibles(c['avant']), _plages_lisibles(c['apres']))
     if c['champ'] in MOTIFS:  # relecture E4 B1 : un réglage société, dit en mots
         if c['avant'] is None or c['apres'] is None:
             return MOTIFS[c['champ']]
@@ -524,6 +526,17 @@ def _morceau(lead, c):
     return ('%s %s → %s' % (libelle_champ(lead, c['champ']), _lisible(lead, c['champ'], c['avant']),
                             _lisible(lead, c['champ'], c['apres']))
             + (' ' + UNITES[c['champ']] if c['champ'] in UNITES else ''))
+
+
+def _plages_lisibles(plages):
+    """R44-5 — ``{'ouvre': [[8, 22], [14, 18]]}`` → « 8 h–22 h, 14 h–18 h » ; « — » si rien de lisible."""
+    intervalles = (plages or {}).get('ouvre') if isinstance(plages, dict) else None
+    morceaux = []
+    for intervalle in intervalles or []:
+        if isinstance(intervalle, (list, tuple)) and len(intervalle) == 2:
+            morceaux.append('%s h–%s h' % tuple(_nombre_francais(_nombre(v)) if _nombre(v) is not None else '?'
+                                                for v in intervalle))
+    return ', '.join(morceaux) or '—'
 
 
 def _champ_du_modele(lead, champ):
