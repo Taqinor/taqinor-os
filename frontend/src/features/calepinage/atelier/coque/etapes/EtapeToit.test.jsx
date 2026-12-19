@@ -1798,6 +1798,14 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 600 - 379 + 8, gauche: 0, droite: 0 })
   })
 
+  // ACAL2114 — au téléphone la pastille a sa bande réservée AU-DESSUS de la carte (56-coque-responsive.css) : elle ne la couvre
+  // plus, le toit se cadre au-dessus de la barre seule (comptée en bas comme sur la carte, elle prenait toute la carte).
+  it('ACAL2114 — téléphone, étape Toit : la pastille dans sa bande au-dessus de la carte ne compte dans aucune marge', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(TOIT_TEL, { ...TOIT_BOITES, '.cal-coque-statut': [0, 256, 390, 300], '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664] })
+    expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 600 - 428, gauche: 0, droite: 0 })
+  })
+
   it('ACAL1824 — bureau / tablette (rail vertical) : la pastille garde la règle du milieu (1 440 et 1 180 inchangés)', async () => {
     const { margesCouvertes } = await import('../cadrageZoneLibre')
     poser(TOIT_TEL, { ...TOIT_BOITES, '[data-testid="cal-rail-etapes"]': [0, 300, 72, 600] })

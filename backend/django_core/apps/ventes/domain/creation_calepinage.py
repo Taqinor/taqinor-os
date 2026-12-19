@@ -147,7 +147,7 @@ def _marche_du_lead(lead):
 
 
 def composer_a_blanc_depuis_layout(*, layout, company, lead=None, onduleur_designe=None, journal=None,
-                                   batterie_designee=None):
+                                   batterie_designee=None, pose_cablee=None):
     """Lane E9b — LE dry-run de « Générer le devis » (``build_devis_from_layout(a_blanc=True)``)
     sous ``conception.moteur.reglages_lus_sans_creer`` : la TVA et le tarif de la société sont
     lus sur la ligne existante, sinon sur une instance NON enregistrée — un ``GET`` ne crée
@@ -160,7 +160,7 @@ def composer_a_blanc_depuis_layout(*, layout, company, lead=None, onduleur_desig
     with reglages_lus_sans_creer(company):
         return build_devis_from_layout(layout=layout, user=None, company=company, lead=lead, a_blanc=True,
                                        onduleur_designe=onduleur_designe, journal=journal,
-                                       batterie_designee=batterie_designee)
+                                       batterie_designee=batterie_designee, pose_cablee=pose_cablee)
 
 
 # ── D-ACAL-148 — L'ONDULEUR DÉSIGNÉ À L'ÉTAPE ÉLECTRIQUE ─────────────────────
@@ -1122,7 +1122,8 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
                             dimensionnement_avec=None,
                             mppt_paires=1, structure_type=None,
                             structure_produit_id=None, hors_reseau=None, a_blanc=False,
-                            onduleur_designe=None, batterie_designee=None, marquer_designations=False):
+                            onduleur_designe=None, batterie_designee=None, marquer_designations=False,
+                            pose_cablee=None):
     """Q3 — turn a FINALISED roof layout into a coherent, company-scoped Devis.
 
     ``onduleur_designe`` (D-ACAL-148, fondateur 26/11/2026) — l'onduleur DÉSIGNÉ à l'étape
@@ -1130,7 +1131,7 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     catalogue avec un prix et que la forme du devis peut le porter
     (:func:`decision_onduleur_designe`), sinon il garde l'onduleur de la composition et le DIT
     (``journal['avertissements']``). ``journal['onduleur_designe']`` reçoit la décision (aussi
-    à blanc : l'aperçu la lit). ``None`` (LE DÉFAUT) ⇒ composition inchangée.
+    à blanc : l'aperçu la lit). ``None`` (LE DÉFAUT) ⇒ composition inchangée. ``pose_cablee`` : D-ACAL-278.
 
     ``batterie_designee`` (D-ACAL-164) — la batterie DÉSIGNÉE à l'étape Électrique,
     ``{'produit_id', 'packs', 'packs_illisible'}`` : vendue au nombre de packs quand elle a un prix et
@@ -1344,10 +1345,8 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
             kwc=kwc_composition,
             source='calepinage',
             dimensionnement_avec=dimensionnement_avec,
-            # ACAL63 — le devis vend le(s) module(s) DÉSIGNÉ(S) par le
-            # calepinage : une ligne panneau par modèle (``None`` sans fiche
-            # désignée ⇒ composition au wattage, inchangée).
-            modeles=modeles_designes(layout) or None,
+            # ACAL63 — une ligne panneau par modèle DÉSIGNÉ (``None`` ⇒ au wattage). D-ACAL-278 : le compte posé.
+            modeles=modeles_designes(layout) or None, pose_cablee=pose_cablee or {'nb_panneaux': nb_panneaux},
             onduleur_impose=designe['impose'] if designe is not None else None),
         # QJR165 — le scénario vient du MÊME lecteur que la pré-vérification
         # qui précède cette création (``validate_composition_for_layout`` lit

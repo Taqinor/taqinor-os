@@ -124,6 +124,14 @@ def pose_du_calepinage(company, calepinage_id):
     return pose_servie(company, calepinage_id) if calepinage_id else None
 
 
+def cablage_de_la_pose(company, calepinage_id):
+    """R47-3 / R48-1 — le compte et les chaînes de la pose, avec ce qu'ils disent du couple (façade du
+    calepinage) : ce que lit ``compatibilites.verdict_du_couple``. ``None`` sans calepinage posé."""
+    from apps.calepinage.services.pose_pour_moteur import cablage_de_la_pose as lire
+
+    return lire(company, calepinage_id) if calepinage_id else None
+
+
 def refus_du_couple_sur_la_pose(company, calepinage_id, panneau_id, onduleur_id):
     """ACAL2095 — les refus bloquants du couple sur les chaînes RÉELLES de la pose (façade du
     calepinage), ``None`` quand la pose ne peut pas le juger."""

@@ -346,6 +346,7 @@ def _apercu_complet(calepinage, surfaces):
     from .equipements import composition_a_blanc
 
     from .devis import _batterie_designee, _onduleur_designe
+    from .pose_pour_moteur import cablage_de_la_pose
 
     composer, AutoDevisError = composition_a_blanc()
     source, reference, libre, issue = 'composition', None, None, None
@@ -366,7 +367,8 @@ def _apercu_complet(calepinage, surfaces):
         else:
             specs = composer(layout=layout, company=company, lead=lead,
                              onduleur_designe=_onduleur_designe(calepinage), journal=journal,
-                             batterie_designee=_batterie_designee(calepinage))
+                             batterie_designee=_batterie_designee(calepinage),
+                             pose_cablee=cablage_de_la_pose(company, calepinage.pk, layout))
             if issue == ISSUE_BROUILLON_LIBRE:
                 libre = _ecart_brouillon_libre(retenu[0])
     except (AutoDevisError, DevisRefuse) as refus:

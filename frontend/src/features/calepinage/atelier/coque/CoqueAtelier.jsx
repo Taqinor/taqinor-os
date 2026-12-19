@@ -151,7 +151,7 @@ function useResultatServi(calepinageId, actif, relecture) {
     bandeau ne lit plus le nom du lead ici (il remplaçait le nom du calepinage APRÈS le chargement, puis à chaque
     relecture) — un seul nom, celui du calepinage. */
 function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
-  const [detail, setDetail] = useState({ le: null, panneaux: null, lu: false, relecture: undefined })
+  const [detail, setDetail] = useState({ le: null, panneaux: null, refusDevis: null, lu: false, relecture: undefined })
   // Lot 41 — la lecture servie APRÈS laquelle la scène a été modifiée (« état d'après une lecture », posé au rendu) :
   // tant que la scène n'a pas bougé depuis la dernière lecture, cette lecture reste l'état connu.
   const [modifieeApres, setModifieeApres] = useState(false) // `false` : jamais modifiée (une relecture vaut une chaîne ou null)
@@ -164,10 +164,11 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
       .then((rep) => {
         const n = rep?.data?.layout_nb_panneaux
         if (vivant) {
-          setDetail({ le: rep?.data?.versions?.derniere_le ?? null, panneaux: Number.isInteger(n) ? n : null, lu: Boolean(rep?.data), relecture })
+          setDetail({ le: rep?.data?.versions?.derniere_le ?? null, panneaux: Number.isInteger(n) ? n : null,
+            refusDevis: rep?.data?.devis_refus_connu || null, lu: Boolean(rep?.data), relecture })
         }
       })
-      .catch(() => { if (vivant) setDetail({ le: null, panneaux: null, lu: false, relecture }) })
+      .catch(() => { if (vivant) setDetail({ le: null, panneaux: null, refusDevis: null, lu: false, relecture }) })
     return () => { vivant = false }
   }, [calepinageId, relecture])
   // T4-U4-015 — l'heure lue AVANT le dernier enregistrement n'est jamais servie pour lui (aucun « 16:10 » le temps
@@ -180,8 +181,9 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
   // qu'elle revienne, au lieu de reproposer « Enregistrer le calepinage ». Une scène modifiée puis enregistrée attend, elle,
   // la relecture (T4-U4-015, lot 23 / O-1).
   const garde = !courant && detail.lu && !sceneModifiee && modifieeApres !== detail.relecture
-  if (garde) return { le: detail.le, panneaux: detail.panneaux, lu: true }
-  return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null, lu: courant && detail.lu }
+  if (garde) return { le: detail.le, panneaux: detail.panneaux, refusDevis: detail.refusDevis, lu: true }
+  return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null,
+    refusDevis: courant ? detail.refusDevis : null, lu: courant && detail.lu }
 }
 
 /** Le vrai bouton de devis du bloc, quand il est monté et à l'écran (hors `hidden`). */
@@ -419,7 +421,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
-          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} onDevis={devisPossible ? onDevis : null}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>{alertes}</BandeauAlertes>

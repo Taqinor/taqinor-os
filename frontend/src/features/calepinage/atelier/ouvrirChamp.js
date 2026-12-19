@@ -17,6 +17,15 @@ export function amenerDansLaVue(el, block = 'center') {
   el?.scrollIntoView?.({ block })
 }
 
+/** R48-3 — le focus posé par « Régler » se VOIT : après un clic de souris, `:focus-visible` ne s'applique pas à une case
+    focalisée par le code. La marque (anneau : `50-coque-atelier.css`) tombe dès que le focus s'en va. */
+function donnerLeFocus(el) {
+  el.focus?.()
+  if (document.activeElement !== el) return
+  el.dataset.champVise = ''
+  el.addEventListener('blur', () => { delete el.dataset.champVise }, { once: true })
+}
+
 export function useOuvrirChamp(champ, cleOnglet) {
   useEffect(() => {
     if (!champ) return undefined
@@ -33,7 +42,7 @@ export function useOuvrirChamp(champ, cleOnglet) {
       if (el) {
         abandonner()
         amenerDansLaVue(el)
-        el.focus?.()
+        donnerLeFocus(el)
         return
       }
       essai += 1

@@ -1253,8 +1253,8 @@ class TestSyncRefuseUneCompositionImpossible(TestCase):
         self.assertIn('25 panneaux', detail)
         self.assertIn('Panneau Canadien Solar 710W', detail)
         self.assertIn('Onduleur hybride Deye 5kW Monophasé', detail)
-        # Les ampères viennent des DEUX fiches, jamais d'un seuil ajouté.
-        self.assertIn('18,6 A', detail)
+        # D-ACAL-278 : au compte de la pose, 3 chaînes de 18,6 A (fiche panneau) contre 17,0 A (fiche onduleur).
+        self.assertIn('55,8 A', detail)
         self.assertIn('17,0 A', detail)
         # Le message dit quoi FAIRE, pas seulement ce qui ne va pas — et seulement un
         # geste qui lève le refus (T4-X7-007 : le couple est en cause, pas le compte).

@@ -256,6 +256,24 @@ export function useAttenteDiteEnHaut() {
 const phasesDevis = new Map() // calepinageId → 'enregistrement' | 'envoi'
 let phaseDevisCourante = null // la dernière posée : le bandeau ne connaît pas toujours l'id (mode devis)
 const lirePhaseDevis = (calepinageId) => phasesDevis.get(String(calepinageId)) ?? null
+/* ACAL2137 / R47-5 — après le 201, la relecture de l'agrégat (`onRelire`) ne rend pas de promesse : la phase tombait au
+   `finally` et « Générer le devis » redevenait cliquable 1 à 1,4 s avant « Devis à jour ». Le devis créé est retenu (par
+   calepinage, hors de l'instance) ; la phase reste posée jusqu'à ce qu'un agrégat NEUF porte ce devis, 10 s au plus. */
+const ATTENTE_RELECTURE_MAX_MS = 10_000
+const devisAttendus = new Map() // calepinageId → { id, detail (l'agrégat d'avant), minuterie }
+const instancesDevis = new Map() // calepinageId → instances montées (le portail se remonte pendant la relecture)
+function lacherAttenteRelecture(calepinageId) {
+  const attente = devisAttendus.get(String(calepinageId))
+  if (!attente) return
+  clearTimeout(attente.minuterie)
+  devisAttendus.delete(String(calepinageId))
+  poserPhaseDevis(calepinageId, null)
+}
+function attendreRelecture(calepinageId, id, detail) {
+  clearTimeout(devisAttendus.get(String(calepinageId))?.minuterie)
+  const minuterie = setTimeout(() => lacherAttenteRelecture(calepinageId), ATTENTE_RELECTURE_MAX_MS)
+  devisAttendus.set(String(calepinageId), { id, detail, minuterie })
+}
 function poserPhaseDevis(calepinageId, phase) {
   if (phase) phasesDevis.set(String(calepinageId), phase)
   else phasesDevis.delete(String(calepinageId))
@@ -532,7 +550,10 @@ function BoutonDevisCalepinageRendu({
   // R41-10 — du clic au 201 (ou à l'échec final), le bouton reste occupé : la relance automatique n'est pas un nouveau clic.
   // R41-11 — et DÈS le clic (phase posée avant l'enregistrement préalable), même dans une instance remontée entre-temps.
   const occupe = enCours || attendSimulation || phaseDevis != null
-  const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee
+  // ACAL2112 — refus connu du document ENREGISTRÉ (tout est déjà en place) : dit d'emblée, jamais après un envoi. Une scène
+  // retouchée (« Modules déjà en place » décoché) rend le bouton : le geste enregistre d'abord.
+  const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
+  const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null
 
   const executer = async (appel, { messageServeur } = {}) => {
     if (enCours) return
@@ -687,6 +708,7 @@ function BoutonDevisCalepinageRendu({
     annoncerDevisGenere(calepinageId) // ACAL1957 — l'atelier relit son contexte : la cible lit ce devis
     // R41-13 — et l'agrégat (CAL17) que CE bouton lit : sans lui, `detail.devis` restait vide et le bas redisait
     // « Générer le devis » sous « Devis … créé » quand le haut disait déjà l'état du devis lié.
+    if (onRelire) attendreRelecture(calepinageId, nouveau, detail) // ACAL2137 — sans relecture (tests) : rien n'est attendu
     onRelire?.()
     setBloquage(null)
     setMotif('')
@@ -728,8 +750,23 @@ function BoutonDevisCalepinageRendu({
   // (pendant l'attente de la simulation, `attente-simulation` prend le relais sans trou : posée avant ce `finally`).
   const generer = unSeulGeste(async (corps = {}, options = {}) => {
     poserPhaseDevis(calepinageId, 'enregistrement')
-    try { return await genererTenu(corps, options) } finally { poserPhaseDevis(calepinageId, null) }
+    try { return await genererTenu(corps, options) } finally {
+      if (!devisAttendus.has(String(calepinageId))) poserPhaseDevis(calepinageId, null)
+    }
   })
+  // ACAL2137 — l'agrégat relu porte le devis créé : la phase tombe, « Devis à jour » prend la place au même rendu.
+  useEffect(() => {
+    const attente = devisAttendus.get(String(calepinageId))
+    if (attente && detail !== attente.detail && detail?.devis?.id === attente.id) lacherAttenteRelecture(calepinageId)
+  }, [calepinageId, detail])
+  useEffect(() => { // l'atelier quitté (aucune instance remontée au même tour) : plus rien n'attend
+    const cle = String(calepinageId)
+    instancesDevis.set(cle, (instancesDevis.get(cle) ?? 0) + 1)
+    return () => {
+      instancesDevis.set(cle, instancesDevis.get(cle) - 1)
+      setTimeout(() => { if (!instancesDevis.get(cle)) lacherAttenteRelecture(calepinageId) }, 0)
+    }
+  }, [calepinageId])
   // R41-6 — la relance de CETTE instance montée (dernier rendu : jeton If-Match à jour), appelée par la minuterie du calepinage.
   const relancerIci = useEffectEvent((corps) => generer(corps, { relance: true }))
   useEffect(() => {
@@ -1014,6 +1051,10 @@ function BoutonDevisCalepinageRendu({
           data-testid="cal-devis-variante-manquante">
           Choisissez d’abord une variante retenue.
         </p>
+      )}
+
+      {refusConnu && !occupe && (
+        <p className="text-sm text-destructive" role="status" data-testid="cal-devis-refus-connu">{refusConnu}</p>
       )}
 
       {/* REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du
