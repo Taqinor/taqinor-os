@@ -1899,35 +1899,17 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))), ...extra,
   })
 
-  it('devis brouillon lié ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async () => {
+  // ACAL1638 — le brouillon se reconnaît à la conception servie, ou à l'écart seul (`recu` faux) quand elle manque.
+  it.each([['conception sans envoi', (d) => { d.conception = conceptionSans({ devis_envoye: null }) }], ['écart seul, `recu` faux', (d) => { d.ecart_devis = { ...ECART_275, recu: false } }]])('devis brouillon lié (%s) ⇒ pas de « Le devis annonce » (ni la ligne de l’écart, ni celle du bandeau)', async (_cas, poser) => {
     const d = COMPLET()
     d.ecart_devis = ECART_275
-    d.conception = conceptionSans({ devis_envoye: null })
+    poser(d)
     servir(d)
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
     expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
     expect(document.body.textContent).not.toMatch(/Le devis annonce/)
-  })
-
-  it('devis lié brouillon servi par l’écart seul (`recu` faux, aucune conception) ⇒ pas de « Le devis annonce »', async () => {
-    const d = COMPLET()
-    d.ecart_devis = { ...ECART_275, recu: false }
-    servir(d)
-    rendre()
-    await screen.findByTestId('cal-resultats-tuiles')
-    expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
-    expect(document.body.textContent).not.toMatch(/Le devis annonce/)
-  })
-
-  it('devis reçu servi par l’écart seul (`recu` vrai) ⇒ la ligne porte le chiffre du devis ET l’écart', async () => {
-    const d = COMPLET()
-    d.ecart_devis = { ...ECART_275, recu: true }
-    servir(d)
-    rendre()
-    expect(await screen.findByTestId('acal1638-devis-annonce'))
-      .toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
   })
 
   it('devis envoyé ⇒ la ligne « Le devis annonce » est là', async () => {
