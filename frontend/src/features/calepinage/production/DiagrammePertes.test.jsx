@@ -192,8 +192,7 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     const ligneSpectrale = within(table).getByText('Correction spectrale').closest('tr')
     expect(within(ligneSpectrale).getByText(
       // ACAL1323 : le motif servi ne porte plus le code interne « D-CALX 16 » (texte client).
-      'Le spectral figure dans la cascade et reste TOUJOURS omis avec '
-      + 'son motif, jamais forfaitisé.',
+      "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place.",
     )).toBeInTheDocument()
     // « perte_pct vide » (Done CALX48) : jamais un 0 % qui prétendrait que
     // l'étape omise n'a rien coûté. NB : `toHaveTextContent('')` serait
@@ -232,7 +231,7 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     const omise = within(lignes).getByTestId('acal444-ligne-spectral')
     expect(omise).toHaveAttribute('data-omise', 'true')
     expect(within(omise).getByText('omise')).toBeInTheDocument()
-    expect(omise.textContent).toContain('reste TOUJOURS omis avec son motif')
+    expect(omise.textContent).toContain("aucun modèle spectral n'est disponible")
     expect(omise.textContent).not.toContain('D-CALX')
     expect(within(omise).queryByTestId('acal444-barre-spectral')).toBeNull()
 
