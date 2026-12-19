@@ -2184,8 +2184,8 @@ describe('ACAL1905 — lecture lente du résultat', () => {
 })
 
 /* ACAL1958 (T3-VAGUEC2, point 12) — le bouton de pied de l'étape Résultats : 340 × 52 comme les autres étapes quand il est
-   SEUL (résultat incomplet ou avant simulation : aucune phrase de durée) ; la maquette Resultats.dc.html garde son
-   330 × 104 à côté de la phrase quand le résultat est complet. Le CSS réel du module est posé dans le DOM de test. */
+   aux trois états (rejeu 17 : 330 × 104 étiré par la phrase de durée voisine ; le texte de la tâche prime sur la carte 330 × 104 de la
+   maquette). Le CSS réel du module est posé dans le DOM de test. */
 describe('ACAL1958 — gabarit du bouton de pied de l’étape Résultats', () => {
   const mesures = (production) => {
     render(<MemoryRouter><PiedResultats production={production} /></MemoryRouter>)
@@ -2205,12 +2205,12 @@ describe('ACAL1958 — gabarit du bouton de pied de l’étape Résultats', () =
     expect(mesures(null)).toEqual({ phrase: '', largeur: '340px', hauteur: '52px' })
   })
 
-  it('résultat complet, motif de durée servi : la maquette Resultats garde son 330 × 104 (la phrase est dans la tuile de tête)', () => {
+  it('résultat complet, motif de durée servi : 340 × 52 aussi, jamais étiré par la phrase voisine', () => {
     const production = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat').production))
     production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
     const m = mesures(production)
     expect(m.phrase).toMatch(/dégradation/)
-    expect([m.largeur, m.hauteur]).toEqual(['330px', '104px'])
+    expect([m.largeur, m.hauteur]).toEqual(['340px', '52px'])
   })
 })
 

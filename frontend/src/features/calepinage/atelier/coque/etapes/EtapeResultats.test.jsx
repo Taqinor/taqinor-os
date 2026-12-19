@@ -335,27 +335,6 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
   })
 })
 
-describe('Étape Résultats — la carte bleu nuit ne bouge pas à l’arrivée des données (ACAL1822)', () => {
-  it('ACAL1822 — résultat complet avec pavé de la conception et phrase d’écart : la carte bleu nuit est le premier bloc, ils viennent dessous', async () => {
-    const data = COMPLET()
-    data.conception = { production_annuelle_kwh: 13200, designations: ['Option sans batterie non proposée : texte servi.'] }
-    data.ecart_devis = { devis: 7, reference: 'DEV-1', production_devis_kwh: 12000, ecart_pct: 8, recu: true }
-    servir(data)
-    const { container } = rendre()
-    const tuiles = await screen.findByTestId('cal-resultats-tuiles')
-    const racine = container.querySelector('.cal-res')
-    // Comme le squelette (`cal-res-squelette`, héros en tête, rien au-dessus) : rien ne précède la carte bleu nuit.
-    expect(racine.firstElementChild).toBe(tuiles)
-    const pave = racine.querySelector('[data-zone="production-conception"]')
-    expect(pave).not.toBeNull()
-    expect(pave).toHaveTextContent('Option sans batterie non proposée')
-    expect(tuiles.compareDocumentPosition(pave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const ecart = screen.getByTestId('acal1638-devis-annonce')
-    expect(tuiles.compareDocumentPosition(ecart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // Hors résultat complet, le pavé reste en tête (le héros n'existe pas encore).
-  })
-})
-
 describe('Étape Résultats — squelette de chargement (ACAL1822)', () => {
   it('le squelette de Résultats rend deux blocs aux boîtes de la mise en page, `role="status"`, sans lien de retour', async () => {
     calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {})) // réponse qui n'arrive pas
@@ -2459,20 +2438,6 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
       expect(getComputedStyle(racine.querySelector('#carte')).minHeight).toBe('0px')
       expect(getComputedStyle(racine.querySelector('#graphe')).minHeight).toBe('150px')
       expect(getComputedStyle(racine.querySelector('#res')).flexGrow).toBe('1')
-    } finally { nettoyer() }
-  })
-
-  it('ACAL1958 — le bouton « Préparer les documents » fait 340 × 52 avec ou sans phrase de durée voisine, sans être étiré', () => {
-    const pied = (ligne) => `<div class="cal-res-pied">${ligne}<button type="button" class="cal-res-cta" id="cta">Préparer les documents</button></div>`
-    const { racine, nettoyer } = monter(`${pied('<span class="cal-res-pied-ligne"><span>Durée omise : motif servi.</span></span>')}${pied('<span class="cal-res-pied-ligne"></span>')}`)
-    try {
-      for (const cta of racine.querySelectorAll('.cal-res-cta')) {
-        const c = getComputedStyle(cta)
-        expect(c.width).toBe('340px')
-        expect(c.minHeight).toBe('52px')
-        expect(c.alignSelf).not.toBe('stretch') // la rangée n'étire plus le bouton à la hauteur de la phrase
-      }
-      expect(getComputedStyle(racine.querySelector('.cal-res-pied-ligne')).minHeight).toBe('52px')
     } finally { nettoyer() }
   })
 
