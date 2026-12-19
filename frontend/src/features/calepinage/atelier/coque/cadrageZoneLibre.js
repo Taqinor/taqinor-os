@@ -128,6 +128,7 @@ export function cadrerDansZoneLibre(builder) {
    Sans ZONE_TOIT_MIN_PX de zone libre (de quoi cadrer TOIT_MIN_PX de toit), les pièces se replient dans l'ordre ORDRE_DE_REPLI — le geste passe avant
    l'information : d'abord ce qu'on lit (bulle, légende, carte du soleil en puce, pastille resserrée puis masquée, chiffres),
    puis le lecteur de l'heure en puce, la rangée d'adresse en dernier (jamais sans toit : c'est alors le geste de l'étape) ;
+   la consigne du tracé ne se replie jamais (CI 50508888148 : c'est l'instruction de l'étape, ACAL1824 la veut lisible) ;
    « Raccorder automatiquement » ne se replie jamais, la barre d'outils seulement sans toit quand l'adresse et elle ne
    tiennent pas ensemble, la puce seulement si la scène déborde encore (boîte de 40 px). Tout replié, c'est seulement alors le toit qui rétrécit (`toitMinimal` faux).
    TOIT_MIN_PX = 96 : deux cibles de toucher de 44 px et leur écart de 8 px (un sommet à saisir, un pan à toucher à côté) ;
@@ -151,7 +152,7 @@ export const PIECES_HAUT = ['statut', 'adresse', 'consigne', 'bulle', 'resume', 
 export const PIECES_BAS = ['outils', 'raccorder', 'puce', 'lecteur', 'soleil']
 export const ORDRE_DE_REPLI = Object.freeze([
   ['bulle', 'masquee'], ['legende', 'masquee'], ['soleil', 'puce'], ['statut', 'compacte'],
-  ['resume', 'masquee'], ['consigne', 'masquee'], ['statut', 'masquee'], ['lecteur', 'puce'], ['adresse', 'masquee'],
+  ['resume', 'masquee'], ['statut', 'masquee'], ['lecteur', 'puce'], ['adresse', 'masquee'],
 ].map((r) => Object.freeze(r)))
 
 const ZONE_LIBRE_MIN_PLACEMENT_PX = 24

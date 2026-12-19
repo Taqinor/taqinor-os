@@ -481,14 +481,15 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     const large = placementTelephone({ hauteur: 390, pieces, toit: false })
     expect(large.pieces.consigne).toMatchObject({ etat: 'posee', bande: 'haut', haut: 52 + 56 + 8, hauteur: 48 })
     expect(sansRecouvrement(large, 390)).toBe('')
+    // CI 50508888148 (ACAL1824, 390 × 664 sans bandeau) — la consigne repliée laissait l'atelier sans son geste (« 1 · Localisez
+    // le toit… » masqué). C'est l'instruction de l'étape : elle ne se replie JAMAIS, l'information cède autour d'elle.
     const avecToit = { ...TOIT, consigne: { present: true, hauteur: 48 } }
     const pl = placementTelephone({ hauteur: 250, pieces: avecToit, toit: true })
-    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee', 'consigne:masquee'])
-    expect(pl.toitMinimal).toBe(true)
+    expect(pl.pieces.consigne.etat).toBe('posee')
+    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee', 'statut:masquee'])
     expect(sansRecouvrement(pl, 250)).toBe('')
-    const rang = (cle) => ORDRE_DE_REPLI.findIndex(([n, e]) => `${n}:${e}` === cle)
-    expect(rang('consigne:masquee')).toBeGreaterThan(rang('resume:masquee'))
-    expect(rang('consigne:masquee')).toBeLessThan(rang('lecteur:puce'))
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('consigne')
+    for (const H of [128, 200, 304]) expect(placementTelephone({ hauteur: H, pieces: avecToit, toit: true }).pieces.consigne.etat, `H ${H}`).toBe('posee')
   })
 
   it('zone libre d’au moins TOIT_MIN_PX / 0,72 = 134 px : entre 96 et 134 px, l’information se replie encore', () => {
