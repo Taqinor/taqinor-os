@@ -65,6 +65,12 @@ export function phraseObstacleHorsToit(nom: string): { titre: string; geste: str
   };
 }
 
+/** ACAL2143 — les pans tracés (mêmes que `pansTraces` de l'atelier) : ceux enregistrés, plus le contour vivant fermé. */
+export function pansDuToit(ctx: { areas?: readonly PanTrace[] | null; closed?: boolean; vertices?: readonly LngLat[] | null }): PanTrace[] {
+  const vivant = ctx.closed && (ctx.vertices?.length ?? 0) >= 3 ? [{ vertices: ctx.vertices as LngLat[] }] : [];
+  return [...(ctx.areas ?? []), ...vivant];
+}
+
 /** ACAL2143 — les obstacles qui AGISSENT (ombre, zones d'exclusion, volume 3D) : tous sauf ceux hors de tout pan. */
 export function obstaclesSurLeToit<T extends ObstaclePose>(obstacles: readonly T[], pans: PanTrace[]): T[] {
   return obstacles.filter((o) => !obstacleHorsDesPans(o, pans));

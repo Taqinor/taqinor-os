@@ -53,7 +53,7 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle, selonLaVue, NOM_DALLE } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
+import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
@@ -2261,7 +2261,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // client voit tous ses pans avec le même rendu.
     if (isOtherZone && plan.obstacles.length) {
       const cosLat = Math.cos(pack.origin[1] * DEG2RAD);
-      for (const o of plan.obstacles) {
+      for (const o of obstaclesSurLeToit(plan.obstacles, pansDuToit(ctx))) { // ACAL2143 — hors du toit : aucune boîte flottante
         const ox = (o.centerLng - pack.origin[0]) * DEG2M * cosLat + offX;
         const oy = (o.centerLat - pack.origin[1]) * DEG2M + offY;
         const tint = dim ? 0xc06464 : 0xff6b6b;
@@ -2540,7 +2540,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // uniquement : étiquette de taille + enregistrement pour le glissé en direct.
     if (ctx.obstacles.length) {
       const cosLat = Math.cos(pack.origin[1] * DEG2RAD);
-      for (const o of ctx.obstacles) {
+      for (const o of obstaclesSurLeToit(ctx.obstacles, pansDuToit(ctx))) { // ACAL2143 — hors du toit : aucune boîte flottante
         const ox = (o.centerLng - pack.origin[0]) * DEG2M * cosLat;
         const oy = (o.centerLat - pack.origin[1]) * DEG2M;
         const selected = o.id === ctx.selectedObsId;

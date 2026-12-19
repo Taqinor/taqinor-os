@@ -193,7 +193,7 @@ import {
   type KitScene,
   type DocumentMoteur,
 } from './roofPro11/entreeMoteur';
-import { createObstaclesUi, gestesObstacle } from './roofPro11/obstaclesUi';
+import { createObstaclesUi, gestesObstacle, obstaclesSurLeToit, pansDuToit } from './roofPro11/obstaclesUi'; // ACAL2143
 import {
   createMesureUi,
   formatMeasure,
@@ -514,7 +514,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // `anneauxObstruction` retombe sur `obstacleRing` pour un rectangle (et pour un contour
   // manquant/bancal) : un dossier sans forme saisie repave à l'identique.
   const obstructionRings = (): LngLat[][] => [
-    ...anneauxObstruction(obstacles), // CALX103/104 câblage
+    ...anneauxObstruction(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // CALX103/104 câblage ; ACAL2143 — hors du toit : ne retire rien
     ...exclusionObstructionRings(ctx.exclusionZones),
     ...anneauxCoupuresDuPanActif(ctx, setbacks), // ACAL576 — bandes INTERDITES « tous les N modules » (EN DERNIER)
   ];
@@ -524,7 +524,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // dégagement NUL par zone bloquante (le retrait de la zone est déjà dans son anneau —
   // l'ajouter deux fois inventerait une marge).
   const obstructionClearances = (): number[] => [
-    ...obstructionClearancesFor(obstacles),
+    ...obstructionClearancesFor(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // ACAL2143 — même filtre : listes parallèles
     ...exclusionObstructionRings(ctx.exclusionZones).map(() => 0),
     ...anneauxCoupuresDuPanActif(ctx, setbacks).map(() => 0), // ACAL576 — même ordre, dégagement NUL (la bande est la coupure)
   ];

@@ -93,7 +93,7 @@ import { suivreAlt } from './altTracker';
 import { viderObstaclesAnnulable } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan } from './obstacleHorsToit'; // ACAL2143
+import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -334,7 +334,7 @@ export const MOTIF_SOMMET_CROISE = 'Déplacement refusé : le contour se croiser
 
 
 // ACAL2143 — la règle « hors du toit » vit dans `obstacleHorsToit.ts` (fichier > 2 000 lignes) ; ré-exportée telle quelle.
-export { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN };
+export { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, obstaclesSurLeToit, pansDuToit };
 
 /** ACAL77 — le sommet `idx` d'un contour FERMÉ peut-il aller en `cible` sans que le contour
  *  se croise ? PURE : la garde unique `isSimplePolygon` (lib/roof.ts) sur le candidat. */

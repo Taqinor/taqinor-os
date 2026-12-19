@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { OBSTACLE_BOX_H_M } from './constants';
 import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
+export { obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143 — hors du toit : aucun volume
 
 export interface PoseObstacle {
   /** Centre de l'obstacle dans le repère de la scène (m). */
