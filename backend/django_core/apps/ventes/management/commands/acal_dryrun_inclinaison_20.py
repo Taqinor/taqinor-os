@@ -23,33 +23,18 @@ LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
     python manage.py acal_dryrun_inclinaison_20 [--company ID] [--ids 1,2] [--limit N] [--reseau] [--detail]
 """
 import contextlib
-import logging
 from numbers import Number
 
 from django.core.management.base import BaseCommand
 
 from apps.ventes.management.acal_dryrun_commun import (
-    Bilan, _entete, ajouter_options, construire, devis_du_perimetre, ecart_pourcentage, figures_qui_changent,
-    lecture_seule,
+    Bilan, _entete, ajouter_options, construire_ou_ecarter, devis_du_perimetre, ecart_pourcentage, ecartes_sans_trace,
+    figures_qui_changent, lecture_seule, ligne_ecartes, nommer_ecartes,
 )
 from core import request_cache
 
-#: Le refus du moteur pour un devis sans onduleur (``quote_engine.builder``).
-REFUS_SANS_ONDULEUR = "aucune option ne contient d'onduleur"
-LIBELLE_ECARTE = "écarté : aucune option ne contient d'onduleur, le document à options ne se rend pas"
 #: D-ACAL-298 : la coupure se plie tant que l'écart de la liste ne dépasse pas 2 %.
 SEUIL_ECART_PCT = 2
-
-
-class DevisSansOnduleur(Exception):
-    """Le moteur refuse le document à options : aucune option ne contient d'onduleur."""
-
-
-class _SansTraceSansOnduleur(logging.Filter):
-    """Un devis écarté est dit dans le bilan : pas de trace d'erreur dans le journal."""
-
-    def filter(self, record):
-        return not (record.exc_info and isinstance(record.exc_info[1], DevisSansOnduleur))
 
 
 @contextlib.contextmanager
@@ -72,12 +57,7 @@ def coupure_11(ouverte, lectures=None):
 
 def _rendre(devis, ouverte, lectures=None):
     with coupure_11(ouverte, lectures), request_cache.request_scope():
-        try:
-            return construire(devis)
-        except ValueError as exc:
-            if REFUS_SANS_ONDULEUR in str(exc):
-                raise DevisSansOnduleur(str(exc)) from exc
-            raise
+        return construire_ou_ecarter(devis)
 
 
 def comparer(devis):
@@ -140,18 +120,9 @@ class Command(BaseCommand):
         from apps.ventes.domain.regles_calcul import inclinaison_20_ouverte_avant_retrait
 
         bilan = Bilan('ACAL2061 — coupure n° 11 pliée (angle supposé 30° -> 20°)')
-        journal = logging.getLogger('apps.ventes.management.acal_dryrun_commun')
-        filtre = _SansTraceSansOnduleur()
-        journal.addFilter(filtre)
-        try:
-            with lecture_seule() as etat:
-                for devis in devis_du_perimetre(opts).iterator():
-                    bilan.trier(devis, concerne=not inclinaison_20_ouverte_avant_retrait(devis))
-                bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
-        finally:
-            journal.removeFilter(filtre)
-        nom = DevisSansOnduleur.__name__
-        ecartes = sum(1 for _, erreur in bilan.impossibles if erreur == nom)
-        bilan.impossibles = [(d, LIBELLE_ECARTE if erreur == nom else erreur) for d, erreur in bilan.impossibles]
-        pied = [f"devis écartés (aucune option ne contient d'onduleur) : {ecartes}"] + lignes_ecart(bilan.changent)
+        with ecartes_sans_trace(), lecture_seule() as etat:
+            for devis in devis_du_perimetre(opts).iterator():
+                bilan.trier(devis, concerne=not inclinaison_20_ouverte_avant_retrait(devis))
+            bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
+        pied = [ligne_ecartes(len(nommer_ecartes(bilan)))] + lignes_ecart(bilan.changent)
         bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), pied=pied)

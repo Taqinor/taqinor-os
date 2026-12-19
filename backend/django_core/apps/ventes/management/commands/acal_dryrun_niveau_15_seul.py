@@ -25,7 +25,11 @@ devis est rangé à part, « même rendu », compté et nommé. La LISTE porte
 chaque candidat (« niveau N » actuel → 15) et les figures qui changeraient,
 avec la sortie quand elles ne changent pas dans les trois. Un devis « même
 rendu » reste dans la LISTE relue : ``--appliquer --ids`` le monte comme les
-autres.
+autres. Un devis dont aucune option ne contient d'onduleur (le moteur refuse
+son document à options, souvent un devis de démonstration) est « écarté » : dit
+en clair, compté à la fin, hors de la LISTE et jamais proposé à ``--appliquer`` ;
+les suivants sont rendus. ``--appliquer`` refuse, sans rien écrire, un devis
+de ``--ids`` dont aucune ligne ne porte d'onduleur.
 LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 
 ``--appliquer`` (``--company`` et ``--sauvegarde`` obligatoires ; en
@@ -88,8 +92,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.ventes.management.acal_dryrun_commun import (
-    Bilan, ajouter_options, construire, devis_du_perimetre, est_drapeau_regles, etat_en_memoire,
-    figures_qui_changent, lecture_seule,
+    LIBELLE_ECARTE, Bilan, ajouter_options, construire_ou_ecarter, devis_du_perimetre, ecartes_sans_trace,
+    est_drapeau_regles, etat_en_memoire, figures_qui_changent, lecture_seule, ligne_ecartes, nommer_ecartes,
 )
 
 #: Décision du fondateur du 15/12/2026 : les seuls statuts qui montent.
@@ -242,7 +246,7 @@ def rendre_sortie(devis, libelle, options):
     en valeurs (pour nommer un « même rendu ») ; ce qui est lu est le texte
     du document."""
     def tout():
-        data = construire(devis, options)
+        data = construire_ou_ecarter(devis, options)
         if libelle == SORTIES[2]:
             return valeurs_publiques(devis, data), None
         drapeaux = {k: v for k, v in (data or {}).items() if est_drapeau_regles(k)}
@@ -558,6 +562,17 @@ def exiger_liste_relue(opts):
     return list(dict.fromkeys(ids))
 
 
+def sans_onduleur(devis):
+    """Vrai si aucune ligne du devis ne porte d'onduleur (réseau, hybride ou
+    autonome), hors pompage agricole : le moteur refuse alors toujours son
+    document à options (familles lues par les briques qu'il importe)."""
+    from apps.ventes.utils.options import familles_des_lignes, lignes_avec_produit
+    if str(devis.mode_installation or '').strip().lower() == 'agricole':
+        return False
+    familles = familles_des_lignes(lignes_avec_produit(devis))
+    return not (familles['has_reseau'] or familles['has_hybride'] or familles['has_offgrid'])
+
+
 def controler_liste_relue(ids, trouves, traces, statuts, cible, societe, autrement=()):
     """F1 : relit chaque devis de la liste AVANT toute écriture. Rend les devis
     déjà montés par cette commande (reprise : rien à faire) ; refuse TOUT le lot,
@@ -584,6 +599,8 @@ def controler_liste_relue(ids, trouves, traces, statuts, cible, societe, autreme
         elif devis.statut not in statuts:
             refus.append(f'devis {pk} : statut « {devis.statut} » : hors des statuts demandés '
                          f'(--statuts {",".join(statuts)})')
+        elif sans_onduleur(devis):
+            refus.append(f'devis {pk} : {LIBELLE_ECARTE}')
     if refus:
         nombre = (f'{len(refus)} devis ne peut pas monter' if len(refus) == 1
                   else f'{len(refus)} devis ne peuvent pas monter')
@@ -649,7 +666,7 @@ class Command(BaseCommand):
                           f'chaque devis de la LISTE passerait de son niveau au niveau {cible}')
         self.stdout.write(f'sorties comparées (valeurs rendues au client) : {", ".join(SORTIES)}')
         autres = []
-        with lecture_seule() as etat:
+        with ecartes_sans_trace(), lecture_seule() as etat:
             autrement = signes_autrement(devis_du_perimetre(opts))
             for devis in devis_du_perimetre(opts).iterator():
                 if (devis.pk in autrement and devis.regles_calcul < cible and devis.statut in statuts
@@ -660,19 +677,22 @@ class Command(BaseCommand):
                 bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
             refuser_au_dela_du_plafond(len(bilan.candidats), opts['max'])
             bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
+        ecartes = nommer_ecartes(bilan)  # jamais dans la LISTE relue ni proposés à l'écriture
+        liste = [d for d in bilan.candidats if d.pk not in ecartes]
         # F1 : l'écriture ne prend que la liste relue ; elle est donnée prête à copier.
         pied = [f'{SIGNES_AUTREMENT}, jamais candidats (intouchés) : {len(autres)}'
                 + (f' (identifiants internes : {", ".join(str(pk) for pk in sorted(autres))})' if autres else '')]
-        if bilan.candidats:
-            pied.append('pour monter toute la LISTE relue : --appliquer --ids '
-                        + ','.join(str(d.pk) for d in bilan.candidats))
+        if liste:
+            pied.append('pour monter toute la LISTE relue : --appliquer --ids ' + ','.join(str(d.pk) for d in liste))
         if bilan.changent:
             pied.append('pour ne monter que les devis qui changent : --appliquer --ids '
                         + ','.join(str(d.pk) for d, _ in bilan.changent))
         if bilan.meme_rendu:
             pied.append('devis au même rendu (dans la LISTE relue, montés avec elle) : '
                         + ','.join(str(d.pk) for d, _ in bilan.meme_rendu))
-        bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=bilan.candidats,
+        if ecartes:  # sans écarté, la sortie reste celle d'avant (D-ACAL-243 : aucun mot « écart »)
+            pied.append(ligne_ecartes(len(ecartes)))
+        bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=liste,
                        montants=False, pied=pied)  # D-ACAL-243 : liste sans montant
 
     def _ecrire(self, statuts, opts):

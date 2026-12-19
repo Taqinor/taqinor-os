@@ -1206,3 +1206,56 @@ class AcalDryrunEcartsNiveau15Tests(TestCase):
         self.assertNotIn('prod_kwh,', out)
         self.assertIn('TOTAL nb_panneaux : -1.0', out)
         self.assertIn('TOTAL totaux_all.ttc : -5000.0', out)
+
+
+class AcalNiveau15SansOnduleurTests(TestCase):
+    """Un devis envoyé sans onduleur (le VRAI moteur refuse son document à
+    options) au milieu de deux autres : à blanc, il est nommé « écarté », les
+    deux autres sont rendus, il est compté et jamais proposé à --appliquer ;
+    passé dans --ids, --appliquer le refuse en clair sans rien écrire. Mutant :
+    l'exception relancée ⇒ la liste s'arrête ⇒ rouge."""
+
+    def setUp(self):
+        import tempfile
+        from apps.parametres.models_tariff import TariffSettings
+        from apps.ventes.models import LigneDevis
+        self.co = make_company('acal2065o')
+        TariffSettings.get(self.co)  # réglages présents : le rendu n'a rien à créer
+        user, client = make_user(self.co), make_client(self.co)
+        self.e, self.x, self.y = (make_devis(self.co, user, client, f'DEV-ACAL2065O-{n}') for n in 'EXY')
+        Devis.objects.filter(pk__in=[self.e.pk, self.x.pk, self.y.pk]).update(regles_calcul=12)
+        LigneDevis.objects.filter(devis=self.x, designation__startswith='Onduleur').delete()
+        self.dossier = tempfile.mkdtemp()
+        self.addCleanup(__import__('shutil').rmtree, self.dossier, True)
+
+    def test_a_blanc_ecarte_nomme_compte_et_jamais_propose(self):
+        buf = StringIO()
+        call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), stdout=buf)
+        out = buf.getvalue()
+        self.assertIn(f"  devis {self.x.pk} (réf. DEV-ACAL2065O-X, envoye, niveau 12) : écarté : aucune option ne "
+                      "contient d'onduleur, le document à options ne se rend pas\n", out)
+        self.assertIn('rendus comparés : 3 ;', out)
+        self.assertIn('rendu impossible : 1 ;', out)
+        self.assertIn("devis écartés (aucune option ne contient d'onduleur) : 1\n", out)
+        self.assertNotIn('ValueError', out)
+        self.assertNotIn('Client', out)  # aucun nom de client
+        for ligne in out.splitlines():
+            if '--appliquer --ids' in ligne:
+                ids = ligne.rsplit(' ', 1)[1].split(',')
+                self.assertNotIn(str(self.x.pk), ids)
+        self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.e.pk},{self.y.pk}\n', out)
+
+    def test_appliquer_refuse_un_ecarte_sans_rien_ecrire(self):
+        from django.core.management.base import CommandError
+        avant = list(Devis.objects.filter(company=self.co).order_by('pk').values())
+        sauvegarde = f'{self.dossier}/sauvegarde.json'
+        with self.assertRaises(CommandError) as refus:
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--appliquer',
+                         '--sauvegarde', sauvegarde, '--ids', f'{self.e.pk},{self.x.pk},{self.y.pk}',
+                         stdout=StringIO())
+        texte = str(refus.exception)
+        self.assertIn(f"devis {self.x.pk} : écarté : aucune option ne contient d'onduleur", texte)
+        self.assertIn("Rien n'a été écrit.", texte)
+        self.assertNotIn('ValueError', texte)
+        self.assertEqual(list(Devis.objects.filter(company=self.co).order_by('pk').values()), avant)
+        self.assertFalse(__import__('os').path.exists(sauvegarde))
