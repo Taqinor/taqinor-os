@@ -92,7 +92,7 @@ export const CLICS_INTERDITS = [
 ]
 
 /** Routes dont aucune écriture ne doit partir (réglages de société). */
-const ECRITURES_INTERDITES = [
+export const ECRITURES_INTERDITES = [
   /\/parametres\//, /\/calepinage\/reglages/, /\/calepinage\/parametres/,
   /\/envoyer\/?(\?|$)/, /\/accepter\/?(\?|$)/, /\/signer\/?(\?|$)/, /\/marquer[-_]envoye/,
 ]
