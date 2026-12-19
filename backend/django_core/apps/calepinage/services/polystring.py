@@ -233,8 +233,8 @@ def _refuser_couplage_non_parallele(couplage, chemin, pans):
     if valeur in COUPLAGES_ADMIS:
         return
     raise PolystringRefuse(
-        "Couplage « %s » REFUSÉ pour les pans %s : %s. CALX206 n'ouvre que "
-        "la mise en parallèle sur une entrée MPPT — chaque pan garde ses "
+        "Couplage « %s » REFUSÉ pour les pans %s : %s. Seule la mise en "
+        "parallèle sur une entrée MPPT est ouverte — chaque pan garde ses "
         "propres chaînes, calculées à sa propre orientation."
         % (couplage, ', '.join(pans), REGLE_UNE_ORIENTATION_PAR_CHAINE),
         champ='%s.couplage' % chemin)

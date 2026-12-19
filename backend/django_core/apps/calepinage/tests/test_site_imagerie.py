@@ -171,7 +171,7 @@ class RefusTest(SimpleTestCase):
         """CAL51 : le refus le NOMME plutôt que de le noyer dans « inconnu »."""
         erreur = _refus(self, {'fournisseur_imagerie': 'google_solar'},
                         'fournisseur_imagerie')
-        self.assertIn('CAL51', str(erreur))
+        self.assertIn('Google Solar', str(erreur))
         self.assertNotIn('google_solar', FOURNISSEURS)
 
     def test_google_solar_refuse_aussi_dans_la_liste(self):

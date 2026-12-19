@@ -95,7 +95,7 @@ class FicheSansPoidsTest(unittest.TestCase):
         manquant = next(m for m in resultat['manquants']
                         if m['quoi'] == 'poids_module')
         self.assertEqual(manquant['libelle'], 'Module sans poids')
-        self.assertIn('poids_kg', manquant['message'])
+        self.assertIn('poids du module', manquant['message'])
 
     def test_structure_non_saisie_listee_manquante(self):
         resultat = _masse_du_layout(LAYOUT, poids_module_kg=22.0, section={})

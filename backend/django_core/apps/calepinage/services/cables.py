@@ -442,7 +442,7 @@ def _longueur_de_branche(branche, cable):
     nom = str(branche.get('repere') or cable.repere)
     return Longueur(
         valeur_m=float(cable.longueur_m or 0.0), origine=origine,
-        detail="longueur de la branche « %s » (« longueur_m ») : aucun plan "
+        detail="longueur de la branche « %s » (longueur saisie) : aucun plan "
                "de toiture ne porte le chemin du départ AC" % nom,
         composantes=((('branche « %s »' % nom),
                       float(cable.longueur_m or 0.0), origine),))
