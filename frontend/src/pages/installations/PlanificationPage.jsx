@@ -47,7 +47,6 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
-import { waHref } from '../../lib/contactLinks'
 import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 
 function todayISO() {
@@ -997,14 +996,12 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
       await installationsApi.planifierPose(cible.installation_id,
         { date_pose_prevue: date, ...(tech ? { technicien: Number(tech) } : {}) })
       toast.success(`Pose planifiée le ${dateLongue(date)}.`)
-      // Numéro du contact du chantier, lu sur la fiche ; absent = WhatsApp sans destinataire.
-      // ACRM50 : client opposé (peut_contacter faux) = aucun message proposé.
-      const fiche = await installationsApi.getInstallation(cible.installation_id)
-        .then((r) => r?.data ?? null).catch(() => null)
-      if (fiche?.peut_contacter === false) { onFait(); return }
-      const tel = fiche?.contact_site_telephone ?? null
+      // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
       const message = messagePose(date)
-      setApercu({ reference: cible.reference, message, url: null, tel: Boolean(waHref(tel, message)), wa_url: waHref(tel, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}` })
+      const lien = await installationsApi.getLienWhatsappChantier(cible.installation_id, message)
+        .then((r) => r?.data?.wa_url ?? null).catch(() => null)
+      if (!lien) { onFait(); return }
+      setApercu({ reference: cible.reference, message, url: null, tel: Boolean(lien && !lien.includes('wa.me/?')), wa_url: lien ?? '' })
     } catch (err) {
       const d = err?.response?.data
       setRefus({ champ: CHAMPS_REFUS[d?.field], texte: typeof d?.detail === 'string' ? d.detail : 'la planification n’a pas abouti, réessayez.' })

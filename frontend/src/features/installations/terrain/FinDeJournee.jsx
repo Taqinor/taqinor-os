@@ -99,11 +99,6 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
 
   const envoyerCompteRendu = async () => {
     setRefus(null)
-    // ACRM50 : un client qui a demandé à ne plus être contacté ne reçoit aucun lien.
-    if (stop.peut_contacter === false) {
-      setRefus('Ce client a demandé à ne plus être contacté : le compte rendu ne lui est pas envoyé.')
-      return
-    }
     try {
       const r = await installationsApi.getLienRapportIntervention(stop.id)
       const url = r?.data?.url ?? r?.data?.path
@@ -112,9 +107,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         return
       }
       const message = `Bonjour, voici le compte rendu de notre intervention : ${url}`
-      setApercu({ message, url, wa_url: waHref(stop.contact_site_telephone, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}` })
+      // ACRM50 : le lien WhatsApp vient du serveur, qui refuse (409) un client opposé.
+      setApercu({ message, url, wa_url: r?.data?.wa_url ?? '' })
     } catch (err) {
-      setRefus(err?.response?.status === 403
+      setRefus(err?.response?.status === 409
+        ? apiErrorMessage(err, 'Ce client a demandé à ne plus être contacté.')
+        : err?.response?.status === 403
         ? 'Vous n’avez pas le droit d’envoyer ce compte rendu au client : demandez à votre responsable.'
         : `Compte rendu : lien non disponible (${apiErrorMessage(err, 'réseau indisponible')}).`)
     }

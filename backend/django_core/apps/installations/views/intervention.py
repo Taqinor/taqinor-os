@@ -2206,10 +2206,16 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         from apps.ventes.services import public_url
         token = interv.ensure_lien_rapport_token()
         path = f'/intervention-rapport/{token}'
+        url = public_url(path, request)  # AMSG69 — base publique
+        from apps.installations.whatsapp_client import lien_whatsapp_client
         return Response({
             'token': token,
             'path': path,
-            'url': public_url(path, request),  # AMSG69 — base publique
+            'url': url,
+            # ACRM50 — lien WhatsApp bâti ICI, derrière la garde de contact (409).
+            'wa_url': lien_whatsapp_client(
+                interv.installation,
+                f'Bonjour, voici le compte rendu de notre intervention : {url}'),
         })
 
     # ── ZFSM4 — facturation directe d'une intervention hors contrat ─────────

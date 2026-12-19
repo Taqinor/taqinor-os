@@ -293,15 +293,6 @@ class InstallationActivitySerializer(serializers.ModelSerializer):
         return getattr(obj.user, 'username', None)
 
 
-def _contact_permis(installation):
-    """ACRM50 — faux quand le client du chantier a demandé à ne plus être contacté
-    (garde ``peut_contacter`` du CRM) : l'écran ne fabrique alors aucun lien WhatsApp."""
-    if installation is None or not installation.lead_id:
-        return True
-    from apps.crm.selectors import peut_contacter
-    return peut_contacter(installation)
-
-
 class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
                              InterventionGpsChampsMixin, IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                              ChampsTexteStrictsMixin,  # api-fuzz-full 26/10 : NUL
@@ -346,7 +337,6 @@ class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
         source='installation.contact_site_nom', read_only=True, default=None, allow_null=True)
     contact_site_telephone = TexteLie(
         source='installation.contact_site_telephone', read_only=True, default=None, allow_null=True)
-    peut_contacter = serializers.SerializerMethodField()  # ACRM50
     acces_instructions = TexteLie(
         source='installation.acces_instructions', read_only=True, default=None, allow_null=True)
     horaires_acces = TexteLie(
@@ -418,10 +408,6 @@ class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
         if not c:
             return None
         return f"{c.nom} {c.prenom or ''}".strip()
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_peut_contacter(self, obj):
-        return _contact_permis(obj.installation)
 
     @extend_schema_field(serializers.FloatField(allow_null=True))
     def get_distance_site_km(self, obj):
@@ -618,7 +604,6 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # N4 — avancement de la checklist d'exécution (0–100, ou null si vide).
     checklist_completion = serializers.SerializerMethodField()
     client_nom = serializers.SerializerMethodField()
-    peut_contacter = serializers.SerializerMethodField()  # ACRM50
     technicien_nom = serializers.SerializerMethodField()
     devis_reference = TexteLie(
         source='devis.reference', read_only=True, default=None, allow_null=True)
@@ -931,10 +916,6 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         if not c:
             return None
         return f"{c.nom} {c.prenom or ''}".strip()
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_peut_contacter(self, obj):
-        return _contact_permis(obj)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_technicien_nom(self, obj):
