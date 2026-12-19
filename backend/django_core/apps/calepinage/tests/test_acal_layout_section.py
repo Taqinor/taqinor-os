@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import threading
 import time
 import uuid
@@ -321,6 +322,62 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(reponse.data['geometrie']['empreinte_document'],
                          empreinte_document(D0))
+
+    # ── Lot 50 (rejeu 18) — la pente d'un pan reste dans les bornes du moteur ──
+    def _pente_refusee(self, reponse, champ, *morceaux):
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn(champ, reponse.data)
+        for morceau in ('« Pan sud »',) + morceaux:
+            self.assertIn(morceau, reponse.data[champ])
+        self.assertEqual(self._lire()['roof_layout']['zones'][0]['pitchDeg'], 15)
+
+    def test_pente_200_refusee_en_clair_par_post_layout(self):
+        """Mutant : retirer l'appel de ``bornes_saisie`` dans ``layout`` ⇒ 200, rouge."""
+        document = copy.deepcopy(D0)
+        document['zones'][0]['pitchDeg'] = 200
+        reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', 'entre 0 et 90°', '200° n’est pas possible')
+
+    def test_pente_200_refusee_en_clair_par_section(self):
+        """Mutant : retirer l'appel de ``bornes_saisie`` dans ``layout_section`` ⇒ 200, rouge."""
+        base = self._lire()['empreinte_document']
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+            'champs': {'pitchDeg': 200, 'pitchSource': {'mode': 'degres', 'degres': 200}}}, format='json')
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', '200° n’est pas possible')
+
+    def test_pourcentage_negatif_et_borne_90_refuses_par_section(self):
+        base = self._lire()['empreinte_document']
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+            'champs': {'pitchSource': {'mode': 'pourcentage', 'pourcentage': -5}}}, format='json')
+        self._pente_refusee(reponse, 'zones.0.pitchSource.pourcentage', '-5 % n’est pas possible')
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base, 'champs': {'pitchDeg': 90}}, format='json')
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', '90° n’est pas possible')
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base, 'champs': {'pitchDeg': 89.9}}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+
+    def test_pente_deja_stockee_hors_bornes_ne_bloque_pas_un_autre_geste(self):
+        """Un document déjà stocké n'est jamais rendu illisible : seule une pente NOUVELLE est refusée."""
+        ancien = copy.deepcopy(D0)
+        ancien['zones'][0]['pitchDeg'] = 200
+        enregistrer_layout(self.calepinage, ancien, user=self.user)
+        modifie = copy.deepcopy(ancien)
+        modifie['panelWatt'] = 580
+        reponse = self._poster_layout(modifie, if_match=self._lire()['empreinte_document'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+
+    def test_borne_de_l_ecran_egale_a_celle_du_moteur(self):
+        """La borne recopiée côté écran (``SaisiePente.helpers.js``) est celle du moteur."""
+        from core.calepinage.types import INCLINAISON_MAX_DEG
+
+        helpers = (Path(__file__).resolve().parents[5] / 'frontend' / 'src' / 'features'
+                   / 'calepinage' / 'SaisiePente.helpers.js').read_text(encoding='utf-8')
+        lu = re.search(r'export const PENTE_MAX_DEG = ([0-9.]+)', helpers)
+        self.assertIsNotNone(lu, 'PENTE_MAX_DEG absent de SaisiePente.helpers.js')
+        self.assertEqual(float(lu.group(1)), INCLINAISON_MAX_DEG)
 
 
 class CourseDeuxConnexionsTest(TransactionTestCase):

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from django.db import transaction
 
+from .bornes_saisie import pente_hors_bornes
 from .layout import empreinte_document
 from .parametres import _chemin_caractere_interdit
 
@@ -97,6 +98,10 @@ def _ecrire(calepinage, user, entree):
 def enregistrer_brouillon(calepinage, user, corps):
     """Range le brouillon de ``user`` et le rend (forme du contrat)."""
     entree = _valider(corps)
+    # Lot 50 (rejeu 18) — même borne de pente que ``POST layout/``, au chemin ``layout.<…>``.
+    hors_bornes = pente_hors_bornes(entree['layout'], calepinage.roof_layout)
+    if hors_bornes:
+        raise BrouillonRefuse(hors_bornes[1], 'layout.' + hors_bornes[0])
     _ecrire(calepinage, user, entree)
     return dict(entree)
 

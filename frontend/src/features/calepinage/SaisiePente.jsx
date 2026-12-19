@@ -9,7 +9,7 @@ import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteur
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » lu 225).
 import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
-import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, saisieDuPan, sourceDePente, suggestionsEnAttente, zonesDuDocument } from './SaisiePente.helpers'
+import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, refusPenteHorsBornes, saisieDuPan, sourceDePente, suggestionsEnAttente, zonesDuDocument } from './SaisiePente.helpers'
 
 /* ============================================================================
    CAL58 — LA PENTE : en degrés, en pourcentage, OU PAR COTES.
@@ -28,6 +28,9 @@ import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentag
    `step` autre que `any`, aucun arrondi : la valeur STOCKÉE est la pente
    exacte issue de la conversion, et seul l'AFFICHAGE est arrondi au dixième.
    Une saisie hors des puces historiques (2°, 62,4°) est acceptée telle quelle.
+   Lot 50 (rejeu 18) : SEULE une pente que le MOTEUR refuse (hors 0° à 90° exclu,
+   ou pourcentage négatif) est retenue à l'ENREGISTREMENT, en clair (pan + champ),
+   comme le serveur — la frappe, elle, n'est jamais ni bornée ni rabattue.
 
    ZÉRO CHIFFRE INVENTÉ : une saisie absente ou inexploitable (portée nulle)
    rend `null` — jamais 0°, qui se lirait « toiture plate » alors que rien n'a
@@ -86,6 +89,7 @@ export default function SaisiePente({
   const doc = useDocumentCalepinage(calepinageId, { actif: persister })
   const layout = doc.document
   const [message, setMessage] = useState(null)
+  const [refus, setRefus] = useState(null) // Lot 50 — pente hors des bornes du moteur
   const [zoneChoisie, setZoneChoisie] = useState(String(zoneInitiale ?? ''))
   // ACAL208 — la visite reprise (lecture seule) et ce que l'utilisateur en a retenu.
   const [visite, setVisite] = useState(null)
@@ -281,6 +285,9 @@ export default function SaisiePente({
         + 'et surtout pas un 0° qui se lirait « toiture plate ».')
       return
     }
+    const horsBornes = refusPenteHorsBornes(retenue, saisie, zone.label || zone.id)
+    setRefus(horsBornes)
+    if (horsBornes) return
     const champs = {
       // La valeur EXACTE, jamais l'arrondi d'affichage.
       pitchDeg: retenue.degres,
@@ -322,6 +329,8 @@ export default function SaisiePente({
   }
   const confirmerMesureTel = async () => {
     if (lectureSeule || !mesureTel || !zone || doc.etat !== 'ok') return
+    const horsBornes = refusPenteHorsBornes({ degres: mesureTel.penteDeg, source: 'telephone' }, {}, zone.label || zone.id)
+    if (horsBornes) { setRefusTel({ champ: 'pente', motif: horsBornes }); return }
     const precision = Number(String(precisionTel).replace(',', '.'))
     const champs = {
       pitchDeg: mesureTel.penteDeg,
@@ -474,6 +483,10 @@ export default function SaisiePente({
           className="mt-4 rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text disabled:opacity-50">
           Enregistrer la pente
         </button>
+      )}
+      {refus && (
+        <p className="mt-3 text-sm text-[color:var(--cal-refus)]" role="alert"
+          data-testid="cal-pente-refus">{refus}</p>
       )}
       {message && (
         <p className="mt-3 text-sm text-foreground" role="status"

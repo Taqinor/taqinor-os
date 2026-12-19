@@ -827,12 +827,10 @@ def _valider_entree(calepinage, fusionnee, postee):
     if 'affectation_manuelle' in postee:
         # ACAL1627 — refusée à l'ÉCRITURE (la lecture l'avalait et repartait
         # de l'automatique) : même normalisation que la lecture, champ nommé.
-        from .chaines import AffectationInvalide, normaliser_affectation_imposee
+        # Lot 50 (rejeu 18) — puis onduleur n° N et entrée MPPT bornés sur le matériel désigné.
+        from .bornes_affectation import valider_affectation_ecrite
 
-        try:
-            normaliser_affectation_imposee(postee.get('affectation_manuelle'))
-        except AffectationInvalide as refus:
-            raise EntreeInvalide(str(refus), champ=refus.champ)
+        valider_affectation_ecrite(calepinage, fusionnee, postee.get('affectation_manuelle'))
     poly = postee.get(CLE_POLYSTRING)
     if poly not in (None, '') and not isinstance(poly, (list, tuple)):
         raise EntreeInvalide(

@@ -305,6 +305,31 @@ class VerdictTest(unittest.TestCase):
     def test_aucune_proposition_aucun_verdict(self):
         self.assertEqual(verdict_affectation(_conception(), ()), ())
 
+    def test_onduleur_et_entree_mppt_inexistants_refuses_en_disant_ce_qui_existe(self):
+        """Lot 50 (rejeu 18) — chaîne 99 / MPPT 99 / onduleur 9 sur UN onduleur à 2 entrées MPPT : refusée, et la
+        phrase dit ce qui existe (le verdict sert l'évaluation à chaud, l'import CSV et la publication)."""
+        refus = self._verdict([{'module': 'PAN-A#1', 'chaine': 99, 'mppt': 99, 'onduleur': 9}])
+        self.assertIn("Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : "
+                      "choisissez 1.", refus)
+        self.assertIn("Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2.", refus)
+        refus = self._verdict([{'module': 'PAN-A#1', 'chaine': 1, 'mppt': 3, 'onduleur': 1}])
+        self.assertIn("Chaîne 1 : l'onduleur 1 n'a que 2 entrées MPPT : choisissez 1 ou 2.", refus)
+        self.assertEqual([m for m in self._verdict([{'module': 'PAN-A#1', 'chaine': 1, 'mppt': 2, 'onduleur': 1}])
+                          if "n'existe pas" in m or "n'a que" in m], [])
+
+    def test_fiche_sans_nombre_d_entrees_mppt_ne_refuse_rien_et_le_dit(self):
+        """Lot 50 — fiche muette sur le nombre d'entrées MPPT : rien n'est refusé, « non vérifié » est dit."""
+        from apps.calepinage.services.bornes_affectation import controle_numeros
+
+        conception = _conception()
+        conception.entree = None
+        conception.manquantes = ("onduleur : nombre d'entrées MPPT",)
+        imposee = normaliser_affectation_imposee([{'module': 'PAN-A#1', 'chaine': 99, 'mppt': 99, 'onduleur': 9}])
+        self.assertEqual(controle_numeros(conception, imposee), {'a_revoir': [], 'non_verifie': [
+            "Numéros d'onduleur et d'entrée MPPT non vérifiés : la fiche de l'onduleur ne donne pas son nombre "
+            "d'entrées MPPT."]})
+        self.assertEqual([m for m in verdict_affectation(conception, imposee) if "n'a que" in m], [])
+
 
 class ImportCsvTest(unittest.TestCase):
     """ACAL630 — chaque refus nomme SA ligne de fichier (en-tête = 1)."""
@@ -345,6 +370,24 @@ class ImportCsvTest(unittest.TestCase):
                 lignes, refus = self._lire(texte)
                 self.assertEqual(lignes, [])
                 self.assertEqual([r['ligne'] for r in refus], [1])
+
+    def test_entete_refuse_dit_quoi_ecrire_en_clair(self):
+        """Lot 50 (D-ACAL-228) — le refus d'en-tête dit quoi faire, en
+        mots de l'écran, sans renvoyer à un modèle (aucun n'est
+        téléchargeable). Mutant : « En-tête attendu : … » ⇒ échec."""
+        for texte, debut in (
+                ('PAN-A#1;1;1;1', 'La colonne « pan-a#1 » n'),
+                ('module;chaine;mppt;inverter\nx;1;1;1',
+                 'La colonne « inverter » n'),
+                ('module;chaine;mppt\nx;1;1', 'La première ligne'),
+                ('', 'La première ligne')):
+            with self.subTest(texte=texte):
+                message = self._lire(texte)[1][0]['message']
+                self.assertTrue(message.startswith(debut), message)
+                self.assertIn('« module;chaine;mppt;onduleur »', message)
+                self.assertIn('une ligne par module', message)
+                self.assertNotIn('En-tête attendu', message)
+                self.assertNotIn('modèle', message)
 
     def test_un_module_inconnu_d_un_csv_nomme_sa_ligne(self):
         """ACAL1542 — le refus « module absent » nomme SA ligne du fichier et

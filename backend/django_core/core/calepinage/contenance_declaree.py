@@ -25,7 +25,8 @@ import math
 from core.calepinage.optimum import calculer
 from core.calepinage.politique_pas import Affleurant, AntiOmbrage
 from core.calepinage.surfaces.rectangle import SurfaceRectangle
-from core.calepinage.types import Kit, OrientationModule, Parametres, Rives
+from core.calepinage.types import (
+    INCLINAISON_MAX_DEG, Kit, OrientationModule, Parametres, Rives)
 
 __all__ = [
     "contenance_surface_declaree", "MODES_AFFLEURANTS", "MODES_ANTI_OMBRAGE",
@@ -98,7 +99,7 @@ def contenance_surface_declaree(surface_m2, *, mode_pose, cotes_module_m,
         return _resultat(None, None, hypotheses,
                          "dimensions du module absentes de la fiche technique")
     inclinaison = _nombre(inclinaison_deg)
-    if inclinaison is None or not (0.0 <= inclinaison < 90.0):
+    if inclinaison is None or not (0.0 <= inclinaison < INCLINAISON_MAX_DEG):
         return _resultat(None, None, hypotheses,
                          "inclinaison des modules non fournie")
     latitude = _nombre(latitude_deg)

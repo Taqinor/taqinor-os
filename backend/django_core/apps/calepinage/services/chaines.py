@@ -49,6 +49,7 @@ from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
     SpecOnduleur, fr, fr_v,
 )
+from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
 from .libelle_materiel import libelle_marque_nom
 from .production import cle_de_module, pan_en_clair, panneau_en_clair
 from .valeurs import nombre as _nombre
@@ -1622,6 +1623,8 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
         'verdicts': list(verdicts),
         # ACAL265 — les lignes manuelles dont le module n'existe plus.
         'affectation_obsolete': obsoletes,
+        # Lot 50 (rejeu 18) — numéros d'onduleur / d'entrée MPPT hors du matériel : « à revoir », en clair.
+        'controle_affectation': controle_numeros(conception, imposee),
     }, tuple(avertissements))
 
 
@@ -1703,9 +1706,10 @@ def memoriser_centres(reglages, layout, entree_stockee=None):
 
 
 def _affectation_obsolete(conception, imposee, *, table=None):
-    """ACAL265 — ``[{module, motif}]`` : les lignes MANUELLES dont le module
-    n'est plus posé (pan réduit : ``module introuvable`` ; pan supprimé :
-    ``pan inconnu``). Publiées, jamais effacées en silence."""
+    """ACAL265 — ``[{module, libelle, motif}]`` : les lignes MANUELLES dont le
+    module n'est plus posé (pan réduit : ``module introuvable`` ; pan
+    supprimé : ``pan inconnu``). Publiées, jamais effacées en silence. Lot 50 :
+    ``libelle`` nomme le panneau en clair pour l'écran (jamais la clé)."""
     imposee = tuple(imposee or ())
     if not imposee:
         return []
@@ -1720,6 +1724,7 @@ def _affectation_obsolete(conception, imposee, *, table=None):
         pan = module.rsplit('#', 1)[0] if '#' in module else module
         obsoletes.append({
             'module': module,
+            'libelle': panneau_en_clair(module, conception.pans),
             'motif': (MOTIF_MODULE_INTROUVABLE if pan in pans
                       else MOTIF_PAN_INCONNU),
         })
@@ -1884,9 +1889,7 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
     if not imposee:
         return ()
 
-    auto = affectation(conception)
-    pan_par_module = {ligne['module']: ligne['pan'] for ligne in auto}
-    refus = []
+    refus, pan_par_module = [], {ligne['module']: ligne['pan'] for ligne in affectation(conception)}
 
     modules_par_chaine, pans_par_chaine, chaines_par_mppt = {}, {}, {}
     # Revue lot 8 (suite ACAL1720) — ligne ORPHELINE (centre sans module) : obsolète, même si son numéro est porté.
@@ -1939,6 +1942,7 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
                          % (numero, ', '.join(pans), nombre, motif))
 
     refus.extend(_refus_paralleles_inegales(conception, imposee))
+    refus.extend(phrase for _champ, phrase in refus_numeros(conception, imposee))  # Lot 50 (rejeu 18)
     maximum = _chaines_max_par_mppt(specs_onduleur)
     if maximum:
         for (onduleur, mppt), chaines in sorted(

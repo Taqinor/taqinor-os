@@ -225,3 +225,41 @@ describe('ACAL1341 — pan plat : aucune pente écrite', () => {
     expect(doc.appliquerSection.mock.calls[0][1][0]).toMatchObject({ roofType: 'flat', pitchDeg: 0 })
   })
 })
+
+// Lot 50 (rejeu 18) — une pente hors des bornes du moteur (0° inclus à 90° exclu, en degrés comme en %)
+// est refusée EN CLAIR à l'enregistrement : le pan et le champ nommés, rien n'est envoyé.
+// Mutant : retirer le contrôle `refusPenteHorsBornes` d'`enregistrer` ⇒ 200° part au serveur, rouge.
+describe('Lot 50 — pente hors bornes refusée en clair', () => {
+  it('200° : le pan et le champ nommés, aucun envoi', async () => {
+    render(<MemoryRouter><SaisiePente calepinageId={7} zoneInitiale="zA" /></MemoryRouter>)
+    await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zA'))
+    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '200' } })
+    expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue('200') // jamais rabattu à la frappe
+    fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
+    const alerte = await screen.findByTestId('cal-pente-refus')
+    expect(alerte).toHaveAttribute('role', 'alert')
+    expect(alerte).toHaveTextContent('La pente du pan « Pan A » (champ « Pente (°) ») doit être comprise entre 0 et 90°')
+    expect(alerte).toHaveTextContent('200° n’est pas possible')
+    expect(enregistrerSectionLayout).not.toHaveBeenCalled()
+  })
+
+  it('-5 % : refusé dans le champ « Pente (%) », aucun envoi', async () => {
+    render(<MemoryRouter><SaisiePente calepinageId={7} zoneInitiale="zA" /></MemoryRouter>)
+    await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zA'))
+    fireEvent.click(screen.getByTestId('cal-pente-mode-pourcentage'))
+    fireEvent.change(screen.getByLabelText(/Pente \(%\)/), { target: { value: '-5' } })
+    fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
+    expect(await screen.findByTestId('cal-pente-refus'))
+      .toHaveTextContent('La pente du pan « Pan A » (champ « Pente (%) ») ne peut pas être négative : -5 % n’est pas possible.')
+    expect(enregistrerSectionLayout).not.toHaveBeenCalled()
+  })
+
+  it('89,9° reste enregistrable', async () => {
+    render(<MemoryRouter><SaisiePente calepinageId={7} zoneInitiale="zA" /></MemoryRouter>)
+    await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zA'))
+    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '89.9' } })
+    fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
+    await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('cal-pente-refus')).toBeNull()
+  })
+})

@@ -231,6 +231,40 @@ class AffectationManuelleEcrite(BaseValidation):
                     format='json')
                 self.assertEqual(reponse.status_code, 200, reponse.data)
 
+    def test_chaine_99_mppt_99_onduleur_9_refusee_et_rien_n_est_stocke(self):
+        """Lot 50 (rejeu 18) — l'onduleur désigné est UN onduleur à 2 entrées MPPT : onduleur 9 et entrée 99
+        sont refusés à l'écriture, chaque refus sous SON champ et disant ce qui existe ; rien n'est stocké."""
+        avant = dict(self.calepinage.resultat[CLE_ENTREE])
+        reponse = self.api.post(url_entree(self.calepinage.pk), {
+            'affectation_manuelle': [self._ligne(chaine=99, mppt=99, onduleur=9)]}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertEqual(reponse.data['onduleur'], "Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné "
+                                                   "n'en compte qu'un : choisissez 1.")
+        self.assertEqual(reponse.data['mppt'], "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : "
+                                               "choisissez 1 ou 2.")
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_ENTREE], avant)
+        reponse = self.api.post(url_entree(self.calepinage.pk), {
+            'affectation_manuelle': [self._ligne(mppt=3)]}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertEqual(reponse.data, {'mppt': "Chaîne 1 : l'onduleur 1 n'a que 2 entrées MPPT : "
+                                                "choisissez 1 ou 2."})
+
+    def test_fiche_sans_nombre_d_entrees_mppt_enregistre_et_dit_non_verifie(self):
+        """Lot 50 — la fiche ne publie pas son nombre d'entrées MPPT : l'affectation est ENREGISTRÉE (rien ne
+        prouve le défaut) et le résultat servi le dit « non vérifié »."""
+        muet = self._produit(nom='Onduleur muet', type_fiche='onduleur', ond_mppt_v_min=160.0,
+                             ond_mppt_v_max=950.0, ond_v_max_abs=1100.0, ond_i_max_mppt_a=26.0,
+                             ond_ac_kw=10.0, ond_phases=3)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            resultat={CLE_ENTREE: dict(self.entree_initiale, onduleur_produit=muet.pk)})
+        reponse = self.api.post(url_entree(self.calepinage.pk), {
+            'affectation_manuelle': [self._ligne(mppt=5)]}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data['electrique']['controle_affectation'], {'a_revoir': [], 'non_verifie': [
+            "Numéros d'onduleur et d'entrée MPPT non vérifiés : la fiche de l'onduleur ne donne pas son nombre "
+            "d'entrées MPPT."]})
+
 
 class AffectationManuelleEcriteSansBase(SimpleTestCase):
     """ACAL1627 — la même règle, jugée par ``_valider_entree`` seul."""
@@ -327,6 +361,24 @@ class Lecture(BaseValidation):
         self.assertEqual(
             self.calepinage.resultat[CLE_ENTREE]['protections']['ecartes'][0]
             ['repere'], 'ZZ9')
+
+    def test_affectation_fausse_deja_rangee_s_ouvre_a_revoir_jamais_500(self):
+        """Lot 50 — une affectation 99/99/9 RANGÉE avant la garde : le résultat, l'entrée et l'évaluation
+        s'ouvrent (200), et la raison « à revoir » est servie en clair."""
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: dict(
+            self.entree_initiale, affectation_manuelle=[
+                {'module': 'z1#1', 'chaine': 99, 'mppt': 99, 'onduleur': 9}])})
+        phrases = ["Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
+                   "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."]
+        lecture = self.api.get(url_resultat(self.calepinage.pk))
+        self.assertEqual(lecture.status_code, 200, lecture.data)
+        self.assertEqual(lecture.data['electrique']['controle_affectation'],
+                         {'a_revoir': phrases, 'non_verifie': []})
+        self.assertEqual(self.api.get(url_entree(self.calepinage.pk)).status_code, 200)
+        evaluation = self.api.post(f'{url_detail(self.calepinage.pk)}evaluer-electrique/', {}, format='json')
+        self.assertEqual(evaluation.status_code, 200, evaluation.data)
+        for phrase in phrases:
+            self.assertIn(phrase, evaluation.data['bloquants'])
 
     def test_resultat_reste_200_apres_saisie_ancienne(self):
         entree = dict(self.entree_initiale, protections='oops',

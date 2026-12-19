@@ -232,6 +232,15 @@ class BrouillonServeurTest(BaseApiCalepinage):
         self.assertEqual(self.api.delete(url).status_code, 200)
         self.assertIsNone(self.api.get(url).data)
 
+    def test_brouillon_pente_hors_bornes_refusee_en_clair(self):
+        """Lot 50 (rejeu 18) — mutant : retirer la borne d'``enregistrer_brouillon`` ⇒ 200, rouge."""
+        layout = {'schema_version': 2, 'zones': [{'id': 1, 'label': 'Zone 1', 'pitchDeg': 200}]}
+        reponse = self.api.put(url_brouillon(self.calepinage.pk),
+                               self._corps(self._base(), layout=layout), format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('« Zone 1 »', reponse.data['layout.zones.0.pitchDeg'])
+        self.assertIsNone(self.api.get(url_brouillon(self.calepinage.pk)).data)
+
     def test_base_perimee_get_null(self):
         url = url_brouillon(self.calepinage.pk)
         self.api.put(url, self._corps(self._base()), format='json')
