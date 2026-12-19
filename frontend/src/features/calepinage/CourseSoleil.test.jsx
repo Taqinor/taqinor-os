@@ -81,10 +81,15 @@ describe('CourseSoleil — onglet monté', () => {
   // la hauteur saisie est employée et dite ; « supposée » seulement sans hauteur saisie.
   it('pan sans buildingId + hauteur saisie : hauteur du bâtiment, pas supposée', async () => {
     const buildings = [{ id: 'bat-sans-id', hauteurM: 6, source: 'mesurée au télémètre' }]
-    espions.layout.mockResolvedValue({ data: { roof_layout: { pin: { lat: 33.6, lng: -7.6 }, zones: [ZONE], buildings } } })
+    const environment = [{ kind: 'poteau', centerLng: -7.598, centerLat: 33.6, heightM: 30 }]
+    espions.layout.mockResolvedValue({ data: { roof_layout: { pin: { lat: 33.6, lng: -7.6 }, zones: [{ ...ZONE }], buildings, environment } } })
     rendre()
     await screen.findByTestId('cal-course-soleil')
     expect(screen.getByTestId('cal-course-soleil-hauteur-toit-provenance'))
+      .toHaveTextContent('hauteur du bâtiment : 6 m (mesurée au télémètre)')
+    // …pour chaque obstruction aussi (le pan n'a pas de buildingId).
+    expect(ZONE.buildingId).toBeUndefined()
+    expect(screen.getByTestId('cal-course-soleil-obstruction-hauteur-0'))
       .toHaveTextContent('hauteur du bâtiment : 6 m (mesurée au télémètre)')
     cleanup()
     espions.layout.mockResolvedValue({ data: { roof_layout: { pin: { lat: 33.6, lng: -7.6 }, zones: [ZONE] } } })
