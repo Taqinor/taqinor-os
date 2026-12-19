@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
-import { hauteurSceneUtile, sceneEstCourte, sceneEstMinuscule } from './cadrageZoneLibre'
+import {
+  HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, placementTelephone, sceneEstCourte,
+} from './cadrageZoneLibre'
 
 /* ============================================================================
    COQUE — CE QUI CONCERNE LE CALEPINAGE ENTIER, HORS DU PANNEAU D'ÉTAPE.
@@ -37,49 +39,126 @@ function usePublierHauteurAlertes(ref) {
   }, [ref])
 }
 
-/* Lot 48 (ACAL1982 / ACAL2114 / ACAL2121) — la coque porte `data-scene-courte="1"` (et `data-scene-minuscule="1"` sous SCENE_MINUSCULE_PX, ACAL2114) quand la scène utile est courte au téléphone
-   (seuils et hystérésis : cadrageZoneLibre.js::sceneEstCourte) ; les feuilles replient alors les pièces posées sur la carte. La
-   scène change avec un bandeau (alerte, brouillon, site non localisé), l'orientation, le clavier : redimensionnement de la
-   scène, mutation de la coque (la scène se monte tard) et fenêtre. Le drapeau n'existe que scène courte (absent sinon : le DOM d'une scène normale ne change pas) et n'est réécrit que s'il change. */
+/* Lot 49 « téléphone » — la coque applique LE placement (cadrageZoneLibre.js::placementTelephone) : elle mesure la boîte utile
+   (haut de la scène → haut du tiroir) et la hauteur de chaque pièce posée sur la scène, puis publie le résultat :
+   `data-pl="1"`, `data-pl-<pièce>="posee|compacte|puce|masquee"` et `data-pl-libre="haut,bas"` sur la coque (la feuille 56
+   replie ; margesCouvertes cadre le toit dans la zone libre ; usePlanALEntreeDEtape recadre quand elle change),
+   `--cal-pl-<pièce>` (px depuis le haut de la scène, ou depuis le bas de la boîte), `--cal-statut-bande` et
+   `--cal-pl-dessous` (hauteur du tiroir sur la scène) sur la scène. Au téléphone seulement, hors plein écran et présentation ;
+   rien n'est réécrit qui n'a pas changé. Lot 48 (ACAL1982) : `data-scene-courte` reste, pour le seul bandeau d'alertes. */
 const TELEPHONE = '(max-width: 639px)'
-function usePublierSceneCourte(ref) {
+const SELECTEURS_PIECES = {
+  statut: '#rp9-studio-scene > .cal-coque-statut',
+  adresse: '#rp9-studio-scene > #rp9-search',
+  bulle: '.cal-coque-sur-carte .cal-toit-bulle',
+  resume: '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille)',
+  legende: '.cal-coque-sur-carte .cel-legende',
+  outils: '.cal-coque-sur-carte .cal-barre-outils-carte',
+  raccorder: '.cal-coque-sur-carte .cel-barre',
+  lecteur: '.cal-carte-soleil > .cal-pan-lecteur',
+  soleil: '.cal-carte-soleil > .cal-pan-legende',
+}
+// Hauteurs de repli (px) d'une pièce que le placement a repliée (display: none) et qu'on n'a pas encore vue posée.
+const HAUTEURS_PAR_DEFAUT = { adresse: 56, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
+const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
+
+function lirePieces(coque, cache) {
+  const pieces = {}
+  for (const [nom, sel] of Object.entries(SELECTEURS_PIECES)) {
+    const el = [...coque.querySelectorAll(sel)].find((e) => !e.closest('[hidden]'))
+    if (!el) continue
+    if (nom === 'statut') {
+      const texte = el.querySelector('#rp9-status')
+      const present = el.getAttribute('data-masque') === '0' && Boolean(texte?.textContent?.trim()) && texte.getAttribute('data-contredit') !== '1'
+      if (present) pieces.statut = { present, hauteur: HAUTEUR_STATUT_PX }
+      continue
+    }
+    const r = el.getBoundingClientRect()
+    const vue = window.getComputedStyle(el).display !== 'none' && r.height > 0
+    if (vue) cache[nom] = Math.round(r.height)
+    // La carte et le lecteur du soleil repliés en puce sont `display: none` : ils restent présents (la puce les rend).
+    const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && coque.getAttribute(`data-pl-${nom}`) === 'puce'
+    if (vue || replieeParNous) pieces[nom] = { present: true, hauteur: cache[nom] ?? HAUTEURS_PAR_DEFAUT[nom] }
+  }
+  return pieces
+}
+
+function usePlacementTelephone(ref) {
   useEffect(() => {
     const coque = ref.current?.closest?.('.cal-coque')
     if (!coque) return undefined
     let image = 0
     let scene = null
+    const cache = {}
+    const observees = new Set()
+    const attribut = (nom, valeur) => {
+      if (valeur == null) { if (coque.hasAttribute(nom)) coque.removeAttribute(nom) } else if (coque.getAttribute(nom) !== valeur) coque.setAttribute(nom, valeur)
+    }
+    const variable = (el, nom, valeur) => {
+      if (valeur == null) el?.style.removeProperty(nom)
+      else if (el && el.style.getPropertyValue(nom) !== valeur) el.style.setProperty(nom, valeur)
+    }
+    const effacer = (el) => {
+      attribut('data-pl', null); attribut('data-pl-libre', null); attribut('data-pl-toit-min', null)
+      for (const nom of NOMS_PIECES) { attribut(`data-pl-${nom}`, null); variable(el, `--cal-pl-${nom}`, null) }
+      variable(el, '--cal-statut-bande', null); variable(el, '--cal-pl-dessous', null)
+    }
     const mesurer = () => {
       image = 0
       const telephone = typeof window.matchMedia === 'function' && window.matchMedia(TELEPHONE).matches
       const hauteur = hauteurSceneUtile(coque)
-      const poser = (nom, vrai) => {
-        if (vrai && coque.getAttribute(nom) !== '1') coque.setAttribute(nom, '1')
-        else if (!vrai && coque.hasAttribute(nom)) coque.removeAttribute(nom)
+      const courte = sceneEstCourte(hauteur, coque.getAttribute('data-scene-courte') === '1', telephone)
+      attribut('data-scene-courte', courte ? '1' : null)
+      const actif = telephone && hauteur > 0 && scene && coque.getAttribute('data-presentation') !== '1'
+        && !coque.querySelector('[data-plein-ecran="1"]')
+      if (!actif) { effacer(scene); return }
+      const rs = scene.getBoundingClientRect()
+      const tiroir = [...coque.querySelectorAll('.cal-panneau-etape[data-tiroir="1"]')].find((e) => !e.closest('[hidden]'))?.getBoundingClientRect()
+      const fin = tiroir && tiroir.height > 0 && tiroir.top > rs.top ? Math.min(rs.bottom, tiroir.top) : rs.bottom
+      const pl = placementTelephone({
+        hauteur: fin - rs.top,
+        pieces: lirePieces(coque, cache),
+        toit: coque.getAttribute('data-sans-toit') !== '1',
+        soleilOuvert: Boolean(coque.querySelector('.cal-carte-soleil[data-ouvert="1"]')),
+      })
+      for (const nom of NOMS_PIECES) {
+        const p = pl.pieces[nom]
+        attribut(`data-pl-${nom}`, p.etat === 'absente' ? null : p.etat)
+        const px = p.bande === 'haut' ? p.haut : p.bande === 'bas' ? p.bas : null
+        variable(scene, `--cal-pl-${nom}`, px == null ? null : `${px}px`)
       }
-      poser('data-scene-courte', sceneEstCourte(hauteur, coque.getAttribute('data-scene-courte') === '1', telephone))
-      poser('data-scene-minuscule', sceneEstMinuscule(hauteur, coque.getAttribute('data-scene-minuscule') === '1', telephone))
+      const statut = pl.pieces.statut
+      variable(scene, '--cal-statut-bande', `${statut.bande ? statut.hauteur : 0}px`)
+      variable(scene, '--cal-pl-dessous', `${Math.max(0, Math.round(rs.bottom - fin))}px`)
+      attribut('data-pl-libre', `${pl.libre.haut},${pl.libre.bas}`)
+      attribut('data-pl-toit-min', pl.toitMinimal ? '1' : '0')
+      attribut('data-pl', '1')
     }
     const planifier = () => { if (!image) image = window.requestAnimationFrame(mesurer) }
     const sur = () => { mesurer() } // la fenêtre : mesure immédiate (le rejeu d'image suit les mutations)
     const obs = typeof ResizeObserver === 'function' ? new ResizeObserver(planifier) : null
     const regarder = () => {
       const courante = coque.querySelector('#rp9-studio-scene')
-      if (courante === scene) return
-      if (scene) obs?.unobserve(scene)
+      if (courante !== scene && scene) effacer(scene)
       scene = courante
-      if (scene) obs?.observe(scene)
+      const voulues = new Set([scene, ...coque.querySelectorAll(`${Object.values(SELECTEURS_PIECES).join(', ')}, .cal-panneau-etape[data-tiroir="1"]`)].filter(Boolean))
+      for (const el of observees) if (!voulues.has(el)) { obs?.unobserve(el); observees.delete(el) }
+      for (const el of voulues) if (!observees.has(el)) { obs?.observe(el); observees.add(el) }
     }
     regarder()
     mesurer()
     const mutation = typeof MutationObserver === 'function' ? new MutationObserver(() => { regarder(); planifier() }) : null
-    mutation?.observe(coque, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-plein-ecran', 'data-etape'] })
+    mutation?.observe(coque, {
+      childList: true, subtree: true, characterData: true, attributes: true,
+      attributeFilter: ['hidden', 'data-plein-ecran', 'data-etape', 'data-ouvert', 'data-masque', 'data-avance', 'data-sans-toit', 'data-contredit', 'data-presentation', 'data-deplie'],
+    })
     window.addEventListener('resize', sur)
     return () => {
       window.removeEventListener('resize', sur)
       mutation?.disconnect(); obs?.disconnect()
       window.cancelAnimationFrame(image)
       coque.removeAttribute('data-scene-courte')
-      coque.removeAttribute('data-scene-minuscule')
+      effacer(scene)
     }
   }, [ref])
 }
@@ -167,7 +246,7 @@ export function BandeauAlertes({ children, cache = false }) {
   const [deplie, setDeplie] = useState(false)
   const bande = useRef(null)
   usePublierHauteurAlertes(bande)
-  usePublierSceneCourte(bande)
+  usePlacementTelephone(bande)
   const aDeplier = useADeplier(bande)
   const motifARegler = useMotifARegler(bande)
   return (

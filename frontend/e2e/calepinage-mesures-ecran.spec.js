@@ -225,11 +225,11 @@ function ecartsVisibilite(mesure, base) {
 // rangée »), or cette garde juge la visibilité des éléments de l'atelier, pas le geste de tracé.
 const CAL = `${API_DJANGO}/calepinage`
 const SCHEMA_LAYOUT = join(here, '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json')
-async function calepinageParApi(request, prefixe, { layout = false, cadre = false, sansSite = false } = {}) {
+async function calepinageParApi(request, prefixe, { layout = false, cadre = false, sansSite = false, adresse = null } = {}) {
   const T = { timeout: 120_000 }
   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
     ...T,
-    data: { nom: uniq(prefixe), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' },
+    data: { nom: uniq(prefixe), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800', ...(adresse ? { adresse } : {}) },
   }), 'lead')
   const cal = await lireJson(await request.post(`${CAL}/calepinages/`, { ...T, data: { lead: lead.id, titre: uniq(prefixe) } }), 'calepinage')
   await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/design-context/`, T), 'design-context (amorce)')
@@ -894,8 +894,8 @@ const PIECES_LOT48 = {
   'barre de raccordement': '.cal-coque-sur-carte .cel-barre',
   'rangée d’adresse': '#rp9-search',
 }
-// 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau : la
-// puce du soleil y est toujours posée, la garde n'est jamais vide de la scène courte).
+// 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau). Lot 49 :
+// la puce du soleil n'y est plus imposée, le placement (cadrageZoneLibre.js::placementTelephone) la pose s'il manque de place.
 const TAILLES_LOT48 = [
   { cle: '390x844', largeur: 390, hauteur: 844 },
   { cle: '390x664', largeur: 390, hauteur: 664 },
@@ -976,7 +976,6 @@ test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664
       await page.getByTestId(`cal-etape-${etape}`).click()
       await expect(page.getByTestId(`cal-etape-${etape}`)).toHaveAttribute('aria-current', 'step')
       if (etape === 'panneaux') await expect(page.getByTestId('cal-carte-soleil')).toBeVisible()
-      if (etape === 'panneaux' && taille.courte) await expect(page.locator('.cal-carte-soleil .cal-soleil-puce'), 'scène courte : la puce du soleil est posée').toBeVisible()
       if (etape === 'toit') await expect(page.locator('.cal-coque-sur-carte .cal-barre-outils-carte')).toBeVisible()
       fautes.push(...await mesurerScene(page, etape, taille))
       // Scène courte : la carte du soleil est repliée en puce ; au toucher la légende et le lecteur s'ouvrent, puis se referment.
@@ -1121,14 +1120,19 @@ test('ACAL2118: poignée du tiroir à 390 × 664 — aucun toucher capté au-des
 // Lot 48 / ACAL2121 — la cote d'un obstacle (étiquette « L × l m », dessinée par la scène 3D : aucun nœud du DOM) passait sous la
 // carte du soleil. Repliée en puce, la carte du soleil ne tient plus qu'un coin de 44 px : ni la légende ni le lecteur ne sont
 // peints sur la scène (0 px²), l'étiquette n'a plus rien au-dessus d'elle que la puce. Mesure DOM des boîtes de la carte du soleil.
+// Lot 49 — la puce n'est plus liée à une hauteur d'écran mais au placement : la scène est rendue courte par le bandeau du
+// brouillon à 390 × 664 (128 px de boîte), où le placement replie la carte du soleil (`data-pl-soleil="puce"`).
 test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient qu’un coin de 44 px de la carte', async ({ page }) => {
   test.setTimeout(600_000)
   await carteRefusee(page.context())
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Lot48 Cote', { layout: true, cadre: true })
-  await ouvrirAtelier(page, id, { cle: '390x500', largeur: 390, hauteur: 500 })
+  await brouillonDunAutrePoste(page.request, id)
+  await ouvrirAtelier(page, id, { cle: '390x664', largeur: 390, hauteur: 664 })
+  await expect(page.getByTestId('cal-brouillon-bandeau')).toBeVisible({ timeout: 60_000 })
   await page.getByTestId('cal-etape-panneaux').click()
   await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
+  await expect(page.locator('.cal-coque'), 'le placement replie la carte du soleil').toHaveAttribute('data-pl-soleil', 'puce')
   const puce = page.locator('.cal-carte-soleil .cal-soleil-puce')
   await expect(puce, 'scène courte : la puce du soleil est posée').toBeVisible()
   await expect(page.locator('.cal-carte-soleil .cal-pan-legende'), 'carte repliée : la légende n’est pas peinte').toBeHidden()
@@ -1142,6 +1146,213 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
   await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur')).toBeVisible()
   await expect(puce).toHaveAttribute('aria-expanded', 'true')
 })
+
+// ════════════════════════════════════════════════════════════════════════════
+// Lot 49 « téléphone » — UN placement (cadrageZoneLibre.js::placementTelephone, publié par BandeauxCoque.jsx) : à 390 × 664 et
+// 390 × 844, étapes Toit / Panneaux / Électrique, simulation fraîche, périmée, en cours et absente, avec le bandeau
+// « Brouillon d'un autre poste », et une adresse longue sans toit (étape Toit) : 0 px² entre deux pièces de l'atelier,
+// entre une pièce et le toit cadré, entre une pièce et une étiquette de la scène (`window.__rp9EtiquettesEcran()`, rouge si
+// elle manque) ; le toit cadré fait au moins TOIT_MIN_PX sur son plus grand côté, sinon le placement a tout replié
+// (`data-pl-toit-min="0"` et aucune pièce repliable encore posée). Chromium, puis WebKit lancé dans la spec s'il est installé.
+// ════════════════════════════════════════════════════════════════════════════
+const TOIT_MIN_LOT49 = 96 // cadrageZoneLibre.js::TOIT_MIN_PX
+const PIECES_LOT49 = {
+  'état de la carte': '#rp9-studio-scene > .cal-coque-statut',
+  'rangée d’adresse': '#rp9-search',
+  'bulle de consigne': '.cal-coque-sur-carte .cal-toit-bulle',
+  chiffres: '.cal-coque-sur-carte :is([data-testid="cal-sur-carte-resume"], .cal-sur-carte-resume, .cal-pan-puce, .cel-pastille)',
+  'légende des chaînes': '.cal-coque-sur-carte .cel-legende',
+  'barre d’outils': '.cal-coque-sur-carte .cal-barre-outils-carte',
+  'barre de raccordement': '.cal-coque-sur-carte .cel-barre',
+  'lecteur du soleil': '.cal-carte-soleil .cal-pan-lecteur',
+  'carte du soleil': '.cal-carte-soleil .cal-pan-legende',
+  'puce du soleil': '.cal-carte-soleil .cal-soleil-puce',
+}
+const REPLIABLES_LOT49 = ['bulle', 'legende', 'soleil', 'statut', 'resume', 'lecteur', 'adresse']
+const ADRESSE_LONGUE = 'Lotissement des Jardins de la Corniche, immeuble 12, entrée B, appartement 47, boulevard de la Corniche, quartier Aïn Diab, 20180 Casablanca'
+const SIMULATIONS_LOT49 = ['fraiche', 'perimee', 'en_cours', 'absente']
+
+// La simulation est fabriquée par la route `resultat/` (comme carteRefusee pour la carte) : fraîche (`simulation_perimee`
+// faux, rien en file), périmée (`simulation_perimee` vrai : le résumé gagne « Simulation à refaire… »), en cours
+// (`simulation_automatique.en_cours`), absente (404, aucun résultat). `etat.simulation` est lu à chaque requête.
+async function simulationParRoute(context, etat) {
+  await context.route(/\/calepinages\/\d+\/resultat\/(\?.*)?$/, async (route) => {
+    if (etat.simulation === 'absente') {
+      await route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Aucun résultat."}' })
+      return
+    }
+    const reelle = await route.fetch()
+    let corps = {}
+    try { corps = await reelle.json() } catch { corps = {} }
+    const auto = corps?.simulation_automatique || {}
+    if (etat.simulation === 'perimee') Object.assign(corps, { simulation_perimee: true, simulation_automatique: { ...auto, en_cours: false } })
+    if (etat.simulation === 'fraiche') Object.assign(corps, { simulation_perimee: false, simulation_automatique: { ...auto, en_cours: false } })
+    if (etat.simulation === 'en_cours') Object.assign(corps, { simulation_perimee: false, simulation_automatique: { ...auto, en_cours: true } })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(corps) })
+  })
+}
+
+async function mesurerLot49(page, nom, { toit }) {
+  const contour = toit ? JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple.outline : null
+  return page.evaluate(({ pieces, nom, contour, minimum, repliables }) => {
+    const fautes = []
+    const coque = document.querySelector('.cal-coque')
+    if (coque?.getAttribute('data-pl') !== '1') return [`${nom} : le placement du téléphone n’est pas publié (data-pl)`]
+    const vues = []
+    for (const [n, css] of Object.entries(pieces)) {
+      for (const el of document.querySelectorAll(css)) {
+        if (el.closest('[hidden]') || vues.some((v) => v.el === el)) continue
+        const r = el.getBoundingClientRect()
+        const vu = getComputedStyle(el)
+        if (!(r.width > 0 && r.height > 0) || vu.visibility === 'hidden' || vu.display === 'none') continue
+        vues.push({ n, el, x: r.left, y: r.top, r: r.right, b: r.bottom })
+      }
+    }
+    if (!vues.length) fautes.push(`${nom} : aucune pièce mesurée, la garde n’a rien vérifié`)
+    const aire = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.y, c.y))
+    for (let i = 0; i < vues.length; i += 1) {
+      for (let j = i + 1; j < vues.length; j += 1) {
+        const a = vues[i]
+        const c = vues[j]
+        if (a.el.contains(c.el) || c.el.contains(a.el)) continue
+        const s = aire(a, c)
+        if (s > 0) fautes.push(`${nom} : « ${a.n} » et « ${c.n} » se recouvrent sur ${Math.round(s)} px²`)
+      }
+    }
+    if (typeof window.__rp9EtiquettesEcran !== 'function') fautes.push(`${nom} : window.__rp9EtiquettesEcran n’existe pas, les étiquettes de la scène ne sont pas mesurées`)
+    else {
+      for (const e of window.__rp9EtiquettesEcran() || []) {
+        const b = { x: e.x, y: e.y, r: e.x + e.largeur, b: e.y + e.hauteur }
+        for (const p of vues) {
+          const s = aire(p, b)
+          if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre l’étiquette « ${e.texte} » sur ${Math.round(s)} px²`)
+        }
+      }
+    }
+    if (contour) {
+      const m = window.__carte440?.()
+      if (!m) return [...fautes, `${nom} : carte introuvable (__carte440)`]
+      if (m.isMoving()) return [...fautes, `${nom} : carte encore en mouvement`]
+      const cadre = m.getContainer().getBoundingClientRect()
+      const pts = contour.map(([lat, lng]) => m.project([lng, lat]))
+      const t = {
+        x: cadre.left + Math.min(...pts.map((p) => p.x)), r: cadre.left + Math.max(...pts.map((p) => p.x)),
+        y: cadre.top + Math.min(...pts.map((p) => p.y)), b: cadre.top + Math.max(...pts.map((p) => p.y)),
+      }
+      for (const p of vues) {
+        const s = aire(p, t)
+        if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre le toit cadré sur ${Math.round(s)} px²`)
+      }
+      const cote = Math.max(t.r - t.x, t.b - t.y)
+      if (cote < minimum) {
+        if (coque.getAttribute('data-pl-toit-min') !== '0') fautes.push(`${nom} : toit cadré de ${Math.round(t.r - t.x)} × ${Math.round(t.b - t.y)} px (minimum ${minimum} px), le placement dit qu’il tient`)
+        for (const r of repliables) {
+          const etat = coque.getAttribute(`data-pl-${r}`)
+          if (etat === 'posee' || etat === 'compacte') fautes.push(`${nom} : toit de ${Math.round(cote)} px alors que « ${r} » reste ${etat}`)
+        }
+      }
+    }
+    return fautes
+  }, { pieces: PIECES_LOT49, nom, contour, minimum: TOIT_MIN_LOT49, repliables: REPLIABLES_LOT49 })
+}
+
+// Mesure rejouée jusqu'à ce que la scène soit posée (le recadrage suit le placement d'une image) ; garde la dernière lecture.
+async function fautesLot49(page, nom, options) {
+  let derniere = []
+  try {
+    await expect.poll(async () => { derniere = await mesurerLot49(page, nom, options); return derniere },
+      { timeout: 30_000, intervals: [250, 500, 1000] }).toEqual([])
+  } catch { /* la dernière lecture porte les fautes */ }
+  return derniere
+}
+
+async function parcourirLot49(page, nom, { toit, etapes }) {
+  const fautes = []
+  if (toit) await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/, { timeout: 120_000 })
+  for (const etape of etapes) {
+    await page.getByTestId(`cal-etape-${etape}`).click()
+    await expect(page.getByTestId(`cal-etape-${etape}`)).toHaveAttribute('aria-current', 'step')
+    fautes.push(...await fautesLot49(page, `${nom}, ${etape}`, { toit }))
+    const puce = page.locator('.cal-carte-soleil .cal-soleil-puce')
+    if (etape === 'panneaux' && await puce.isVisible()) {
+      await puce.click()
+      await expect(puce).toHaveAttribute('aria-expanded', 'true')
+      fautes.push(...await fautesLot49(page, `${nom}, panneaux (carte du soleil ouverte)`, { toit }))
+      await puce.click()
+      await expect(puce).toHaveAttribute('aria-expanded', 'false')
+    }
+  }
+  return fautes
+}
+
+// Le bandeau du brouillon à 390 px : titre entier (jamais tronqué), boutons dans l'écran et à 44 px.
+async function bandeauBrouillonLot49(page, nom) {
+  return page.evaluate((nom) => {
+    const fautes = []
+    const bandeau = document.querySelector('[data-testid="cal-brouillon-bandeau"]')
+    if (!bandeau) return [`${nom} : bandeau du brouillon absent`]
+    const titre = bandeau.querySelector('.cal-brouillon-titre')
+    if (!titre) fautes.push(`${nom} : titre du bandeau introuvable`)
+    else if (titre.scrollWidth > titre.clientWidth + 1 || getComputedStyle(titre).textOverflow === 'ellipsis') fautes.push(`${nom} : titre du bandeau tronqué (${titre.scrollWidth} > ${titre.clientWidth} px)`)
+    for (const id of ['cal-brouillon-reprendre', 'cal-brouillon-ignorer']) {
+      const b = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect()
+      if (!b) { fautes.push(`${nom} : « ${id} » absent`); continue }
+      if (b.left < 0 || b.right > window.innerWidth) fautes.push(`${nom} : « ${id} » sort de l’écran (${Math.round(b.left)} → ${Math.round(b.right)} sur ${window.innerWidth})`)
+      if (b.height < 44) fautes.push(`${nom} : « ${id} » ${Math.round(b.height)} px de haut (minimum 44)`)
+    }
+    return fautes
+  }, nom)
+}
+
+async function jouerLot49(page, taille, ids) {
+  const context = page.context()
+  const etat = { simulation: 'fraiche' }
+  await carteRefusee(context)
+  await simulationParRoute(context, etat)
+  await context.addInitScript(sondeCarte)
+  const fautes = []
+  for (const simulation of SIMULATIONS_LOT49) {
+    etat.simulation = simulation
+    await ouvrirAtelier(page, ids.toit, taille)
+    fautes.push(...await parcourirLot49(page, `${taille.cle}, simulation ${simulation}`, { toit: true, etapes: ['toit', 'panneaux', 'electrique'] }))
+  }
+  etat.simulation = 'fraiche'
+  await ouvrirAtelier(page, ids.brouillon, taille)
+  await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau « Brouillon d’un autre poste » est posé').toBeVisible({ timeout: 60_000 })
+  fautes.push(...await bandeauBrouillonLot49(page, `${taille.cle}, brouillon`))
+  fautes.push(...await parcourirLot49(page, `${taille.cle}, brouillon`, { toit: true, etapes: ['toit', 'panneaux', 'electrique'] }))
+  await ouvrirAtelier(page, ids.adresse, taille)
+  await expect(page.locator('#rp9-search'), 'étape Toit sans toit : la rangée d’adresse est posée').toBeVisible()
+  fautes.push(...await parcourirLot49(page, `${taille.cle}, adresse longue sans toit`, { toit: false, etapes: ['toit'] }))
+  return fautes
+}
+
+for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '390x844', largeur: 390, hauteur: 844 }]) {
+  test(`Lot 49: placement du téléphone à ${taille.largeur} × ${taille.hauteur} — Toit, Panneaux, Électrique, quatre états de simulation, brouillon, adresse longue : 0 px² entre pièces, toit et étiquettes, toit d’au moins 96 px (Chromium puis WebKit)`, async ({ page, playwright, browserName }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'le cas lance WebKit lui-même après Chromium')
+    test.setTimeout(3_600_000)
+    await amorcerSession(page)
+    const ids = {
+      toit: await calepinageParApi(page.request, 'Lot49 Toit', { layout: true, cadre: true }),
+      brouillon: await calepinageParApi(page.request, 'Lot49 Brouillon', { layout: true, cadre: true }),
+      adresse: await calepinageParApi(page.request, 'Lot49 Adresse', { adresse: ADRESSE_LONGUE }),
+    }
+    await brouillonDunAutrePoste(page.request, ids.brouillon)
+    const fautes = (await jouerLot49(page, taille, ids)).map((f) => `Chromium ${f}`)
+    let webkit = null
+    try { webkit = await playwright.webkit.launch() } catch { webkit = null }
+    if (!webkit) testInfo.annotations.push({ type: 'webkit', description: 'navigateur WebKit non installé : seul Chromium a été mesuré' })
+    else {
+      const contexte = await webkit.newContext({ ...playwright.devices['iPhone 13'], baseURL: testInfo.project.use.baseURL, storageState: testInfo.project.use.storageState })
+      try {
+        const pageWebkit = await contexte.newPage()
+        await amorcerSession(pageWebkit)
+        fautes.push(...(await jouerLot49(pageWebkit, taille, ids)).map((f) => `WebKit ${f}`))
+      } finally { await contexte.close(); await webkit.close() }
+    }
+    expect(fautes, 'pièces de l’atelier qui se recouvrent, recouvrent le toit ou une étiquette, toit sous le minimum, bandeau du brouillon tronqué').toEqual([])
+  })
+}
 
 // ACAL1819 — liste des calepinages au téléphone (390 × 664) : titre + « + » 44 × 44 sur une ligne, pastilles d'état derrière
 // « Filtres », le nom de la première carte dans le premier écran. Mesure DOM des boîtes, jamais un pixel. Écrit pour la CI.
