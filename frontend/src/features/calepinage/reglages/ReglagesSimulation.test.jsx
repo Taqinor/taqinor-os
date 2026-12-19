@@ -1645,3 +1645,14 @@ describe('ACAL1311 — « Démarrage rapide » est atteignable depuis les régla
     expect(lien).toHaveAttribute('href', '/calepinage/reglages/demarrage-rapide')
   })
 })
+
+describe('R44-8 / ACAL2103 — la ligne « fiche du panneau à compléter »', () => {
+  it('R44-8 — son lien ouvre la fiche du produit au catalogue, pas l’onglet Matériel électrique', async () => {
+    const { destinationManque } = await import('../production/lienManque')
+    const m = { code: 'fiche_panneau', message: 'Le panneau « X » n’a pas encore de fiche technique', etape: 'electrique',
+      cible: { onglet: 'materiel-electrique', champ: '', produit_id: 7, produit_nom: 'X' }, gravite: 'a_regler', nombre: 2 }
+    expect(destinationManque(2206, m).to).toBe('/stock?produit=7')
+    expect(destinationManque(2206, { ...m, cible: { onglet: 'materiel-electrique', champ: '' } }).to)
+      .toBe('/calepinage/2206?onglet=materiel-electrique')
+  })
+})

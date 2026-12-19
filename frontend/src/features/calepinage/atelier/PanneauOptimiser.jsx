@@ -78,12 +78,23 @@ function fondDeCase(valeur, bas, haut) {
 const pansServis = (detail) => (Array.isArray(detail?.pans_optimisables) ? detail.pans_optimisables : null)
 const nomDuPan = (p) => `${p.libelle} (pan n° ${p.numero})`
 
+/* R42-12 (2028) — tant que le détail n'est pas LU, l'écran ne sait pas si le serveur publie les pans : jamais le champ
+   libre ni « Lancer » pendant la lecture ou après son échec (un pan deviné finissait en 409). L'échec est dit en clair. */
+const motifLectureDesPans = (err) => {
+  const statut = err?.response?.status
+  if (statut >= 500) return 'Les pans de ce calepinage n’ont pas pu être lus : le serveur a rencontré une erreur ; réessayez dans un instant.'
+  if (!err?.response) return 'Les pans de ce calepinage n’ont pas pu être lus : vérifiez la connexion puis réessayez.'
+  return 'Les pans de ce calepinage n’ont pas pu être lus : rechargez la page puis réessayez.'
+}
+
 export default function PanneauOptimiser({ calepinageId, builderApi = null, lectureSeule = false }) {
   const peutGerer = useHasPermission('calepinage_gerer')
   // Même lecture du détail que les autres panneaux de l'atelier (`useResource`, cf. EtapeSchema, PanneauEconomie).
-  const { data: detail } = useResource((id) => calepinageApi.calepinages.get(id), calepinageId ?? null, {
-    select: (r) => r?.data ?? null, enabled: calepinageId != null,
-  })
+  const { data: detail, loading: lectureEnCours, error: lectureEchouee, refetch: relire } = useResource(
+    (id) => calepinageApi.calepinages.get(id), calepinageId ?? null, {
+      select: (r) => r?.data ?? null, enabled: calepinageId != null, errorMessage: motifLectureDesPans,
+    })
+  const detailLu = !lectureEnCours && !lectureEchouee
   const pans = pansServis(detail)
   const premierOptimisable = pans?.find((p) => p.optimisable) ?? null
   const aucunOptimisable = pans !== null && !premierOptimisable
@@ -109,7 +120,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const modifier = (axe, cle, valeur) => setBornes((b) => ({ ...b, [axe]: { ...b[axe], [cle]: valeur } }))
 
   const lancer = () => {
-    if (aucunOptimisable) return
+    if (aucunOptimisable || !detailLu) return
     setRefus(null)
     setMessage(null)
     setResultat(null)
@@ -161,6 +172,17 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
             : 'Ce calepinage n’a encore aucun pan : rien à optimiser.'}
         </p>
       )}
+      {lectureEnCours && (
+        <p className="text-sm text-muted-foreground" role="status" data-testid="acal469-pans-lecture">
+          Lecture des pans du calepinage…
+        </p>
+      )}
+      {lectureEchouee && (
+        <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="acal469-pans-echec">
+          <p className="text-sm text-danger">{lectureEchouee}</p>
+          <Button variant="outline" onClick={() => relire()} data-testid="acal469-pans-reessayer">Réessayer</Button>
+        </div>
+      )}
       {nonOptimisables.length > 0 && (
         <ul className="space-y-1 text-sm text-muted-foreground">
           {nonOptimisables.map((p) => (
@@ -171,7 +193,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         </ul>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <div>
+        {detailLu && <div>
           <Label htmlFor="acal469-pan">Pan n°</Label>
           {pans ? (
             <select id="acal469-pan" value={pan} onChange={(e) => setPan(e.target.value)} data-testid="acal469-pan-choix"
@@ -186,7 +208,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
           ) : (
             <Input id="acal469-pan" type="number" step="any" value={pan} onChange={(e) => setPan(e.target.value)} />
           )}
-        </div>
+        </div>}
         <div>
           <Label htmlFor="acal813-critere">Optimiser pour le mois de</Label>
           <select id="acal813-critere" value={mois} onChange={(e) => setMois(e.target.value)}
@@ -210,7 +232,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
           </fieldset>
         ))}
         {peutGerer && !lectureSeule && (
-          <Button onClick={lancer} disabled={suivi.enCours || aucunOptimisable} data-testid="acal469-lancer">
+          <Button onClick={lancer} disabled={suivi.enCours || aucunOptimisable || !detailLu} data-testid="acal469-lancer">
             {suivi.enCours ? 'Balayage en cours…' : 'Lancer'}
           </Button>
         )}

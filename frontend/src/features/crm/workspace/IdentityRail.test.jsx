@@ -223,6 +223,59 @@ describe('LW14 — IdentityRail identité + actions', () => {
     ouvrir.mockRestore()
   })
 
+  it('ACAL1271 — le serveur ne rend aucun calepinage : l’onglet pré-ouvert est refermé et c’est dit', async () => {
+    const { toast } = await import('../../../ui/confirm')
+    toast.error.mockClear()
+    calepinageApi.calepinages.depuisLead.mockResolvedValueOnce({ data: {} })
+    const onglet = { location: { href: '' }, close: vi.fn(), opener: {} }
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => onglet)
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
+    await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
+    expect(onglet.location.href).toBe('')
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Module Calepinage : .*rien n’a été ouvert/))
+    ouvrir.mockRestore()
+  })
+
+  // ACAL1271 — l'ordre se lit par l'ORDRE DES APPELS des faux : l'onglet est ouvert AVANT la requête du serveur (jamais après).
+  it('ACAL1271 — ordre des appels : window.open (onglet vide) PUIS la requête depuisLead, jamais l’inverse', async () => {
+    const appels = []
+    calepinageApi.calepinages.depuisLead.mockImplementationOnce(() => {
+      appels.push('depuisLead')
+      return Promise.resolve({ data: { calepinage: 77 } })
+    })
+    const onglet = { location: { href: '' }, close: vi.fn(), opener: {} }
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation((...args) => { appels.push(['open', ...args]); return onglet })
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
+    await waitFor(() => expect(onglet.location.href).toBe('/calepinage/77'))
+    expect(appels).toEqual([['open', '', '_blank'], 'depuisLead'])
+    ouvrir.mockRestore()
+  })
+
+  // ACAL1271 — un refus 4xx comme une panne 5xx : l'onglet pré-ouvert est refermé, rien n'y est chargé, et c'est dit.
+  it.each([
+    ['4xx avec motif (403)', { response: { status: 403, data: { detail: 'Accès refusé.' } } }, 'Module Calepinage : Accès refusé.'],
+    ['4xx sur le lead (400)', { response: { status: 400, data: { lead: ['Lead introuvable.'] } } }, 'Module Calepinage : Lead introuvable.'],
+    ['5xx sans motif lisible (502, page HTML vide)', { response: { status: 502, data: '' } }, 'Module Calepinage : le calepinage n’a pas pu être ouvert.'],
+    ['5xx (500, corps vide)', { response: { status: 500, data: {} } }, 'Module Calepinage : le calepinage n’a pas pu être ouvert.'],
+  ])('ACAL1271 — refus du serveur %s : l’onglet pré-ouvert est refermé et le motif est dit', async (_nom, erreur, phrase) => {
+    const { toast } = await import('../../../ui/confirm')
+    toast.error.mockClear()
+    const appels = []
+    calepinageApi.calepinages.depuisLead.mockImplementationOnce(() => { appels.push('depuisLead'); return Promise.reject(erreur) })
+    const onglet = { location: { href: '' }, close: vi.fn(() => appels.push('close')), opener: {} }
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => { appels.push('open'); return onglet })
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
+    await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
+    expect(appels).toEqual(['open', 'depuisLead', 'close']) // ouvert avant la requête, refermé après le refus
+    expect(onglet.location.href).toBe('')
+    expect(ouvrir).toHaveBeenCalledTimes(1) // aucune seconde fenêtre « de secours »
+    expect(toast.error).toHaveBeenCalledWith(phrase)
+    ouvrir.mockRestore()
+  })
+
   it('Convertir route par onAction depuis le menu « ⋯ »', async () => {
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
     ouvrirPlus()

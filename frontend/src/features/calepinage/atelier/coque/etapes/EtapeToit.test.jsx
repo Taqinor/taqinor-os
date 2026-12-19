@@ -1745,6 +1745,41 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     })
     expect(margesCouvertes(document)).toMatchObject({ haut: 264 + 8, gauche: 92 })
   })
+
+  // R42-16 / ACAL1824 (rejeu P14, 390 × 664, carte raccourcie par un bandeau d'alerte) — la pastille, empilée sur la barre d'outils
+  // (bas 420 = haut de la barre 428 − 8), a son milieu (y 400) dans la moitié HAUTE de la carte (milieu 450) : elle compte en bas.
+  const TOIT_TEL = `<div class="cal-coque" data-etape="toit" data-expert="0" data-cadre="carte"><nav data-testid="cal-rail-etapes"></nav>
+    <div id="rp9-map"></div><div class="cal-coque-sur-carte"><div data-testid="cal-barre-outils-carte"></div></div>
+    <div class="cal-coque-statut"><p id="rp9-status">Imagerie satellite indisponible</p></div>
+    <aside id="rp9-studio-inspecteur" data-tiroir="1"></aside></div>`
+  const TOIT_BOITES = {
+    '#rp9-map': [0, 300, 390, 600], '#rp9-studio-inspecteur': [0, 504, 390, 600],
+    '[data-testid="cal-barre-outils-carte"]': [12, 428, 378, 484], '.cal-coque-statut': [13, 379, 321, 420],
+  }
+  it('ACAL1824 — téléphone, étape Toit : marge basse = tiroir + barre + pastille + écarts, rien en haut', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(TOIT_TEL, { ...TOIT_BOITES, '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664] })
+    expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 600 - 379 + 8, gauche: 0, droite: 0 })
+  })
+
+  it('ACAL1824 — bureau / tablette (rail vertical) : la pastille garde la règle du milieu (1 440 et 1 180 inchangés)', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(TOIT_TEL, { ...TOIT_BOITES, '[data-testid="cal-rail-etapes"]': [0, 300, 72, 600] })
+    expect(margesCouvertes(document).haut).toBeGreaterThan(0)
+  })
+
+  it('R42-16 — l’état qui empile la pastille sur la barre : Toit, Guidé, carte ; ni Panneaux, ni Expert, ni présentation', () => {
+    const ETAT = ".cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut"
+    document.body.innerHTML = TOIT_TEL
+    const coque = document.querySelector('.cal-coque')
+    expect(document.querySelector(ETAT)).toBe(document.querySelector('.cal-coque-statut'))
+    for (const [attr, val] of [['data-etape', 'panneaux'], ['data-expert', '1'], ['data-presentation', '1']]) {
+      const avant = coque.getAttribute(attr)
+      coque.setAttribute(attr, val)
+      expect(document.querySelector(ETAT), `${attr}=${val}`).toBeNull()
+      if (avant === null) coque.removeAttribute(attr); else coque.setAttribute(attr, avant)
+    }
+  })
 })
 
 /* Lot 26 — défauts d'écran lus dans la VRAIE feuille 51-etape-toit.css (corps de règle par sélecteur exact). */
@@ -1829,6 +1864,39 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
 
   it('ACAL1441 — la parenthèse de dégagement est une note à part, sur sa ligne sous la mesure', () => {
     expect(corps('.cal-coque #rp9-obs-edit #rp9-obs-dims .rp9-obs-dims-note')).toMatch(/display:\s*block/)
+  })
+})
+
+/* R42-15 / R42-8 (ACAL2105) — téléphone, tracé en cours : la bande « Terminer le tracé » / « Annuler le dernier point » est
+   posée AU-DESSUS du tiroir réduit par une règle qui ne vaut QUE dans un état précis du DOM : coque guidée, carte hors plein
+   écran, la bande enfant direct de l'enveloppe de la carte et parent direct des deux boutons, un des deux montré par le
+   constructeur. jsdom ne mesure pas la mise en page : on vérifie que le VRAI bandeau de `BuilderCarte` entre dans cet état
+   pendant le tracé et en sort hors tracé (un bandeau déplacé, emballé ou renommé laisserait les boutons sous le tiroir). */
+describe('R42-15 — la bande du tracé entre dans l’état qui la pose au-dessus du tiroir', () => {
+  const ETAT_TRACE = ".cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1'])"
+    + ' > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden])))'
+  it('hors tracé la bande est hors de l’état ; un coin posé (Annuler montré) ou Terminer actif l’y fait entrer', async () => {
+    const { default: BuilderCarte } = await import('../../BuilderCarte')
+    const { container } = render(
+      <div className="cal-coque" data-expert="0">
+        <ContexteCoque.Provider value={{}}>
+          <BuilderCarte chipClass="" inputClass="" mapWrapRef={{ current: null }} basculerPleinEcran3d={() => {}}
+            pleinEcran3d={false} contourClientBrut={null} toitClientVisible={false} photoToit={null} photoToitVisible={false} />
+        </ContexteCoque.Provider>
+      </div>)
+    const finish = container.querySelector('#rp9-finish')
+    const annuler = container.querySelector('#rp9-undo-point')
+    const bande = finish.parentElement
+    expect(bande).toBe(annuler.parentElement)
+    expect(bande.parentElement).toBe(screen.getByTestId('rp9-map-wrap'))
+    expect(container.querySelector(ETAT_TRACE)).toBeNull()
+    annuler.hidden = false
+    expect(container.querySelector(ETAT_TRACE)).toBe(bande)
+    finish.disabled = false
+    annuler.hidden = true
+    expect(container.querySelector(ETAT_TRACE)).toBe(bande)
+    finish.disabled = true
+    expect(container.querySelector(ETAT_TRACE)).toBeNull()
   })
 })
 

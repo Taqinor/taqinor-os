@@ -290,6 +290,8 @@ def totaux_du_moteur(qs, cles):
     nombre de devis à recalculer (mesuré : 15 requêtes par devis sans le bloc). Mêmes valeurs que
     la colonne « Total TTC » de la liste. ``calculé`` est faux pour un total de REPLI (moteur en
     échec). Rien n'est écrit ; la mémoire du bloc ne survit pas au paquet."""
+    from core import request_cache
+
     from .horaire.productible_pose import lignes_de_la_page, productible_de_liste
     from .quote_engine.builder import display_totals
     cles, totaux = list(cles), {}
@@ -297,52 +299,80 @@ def totaux_du_moteur(qs, cles):
         paquet = list(devis_pour_les_totaux(qs.filter(pk__in=cles[debut:debut + PAQUET_DE_TOTAUX])))
         for company_id in sorted({devis.company_id for devis in paquet}):
             de_la_societe = [devis for devis in paquet if devis.company_id == company_id]
-            with lignes_de_la_page(), productible_de_liste(de_la_societe, de_la_societe[0].company):
+            # Lot 42 (S3-4) — hors requête (le balayage est une tâche), les réglages de société étaient
+            # relus pour CHAQUE devis (14 requêtes par devis mesurées) : un mémo par paquet et par société.
+            with request_cache.request_scope(), lignes_de_la_page(), \
+                    productible_de_liste(de_la_societe, de_la_societe[0].company):
                 for devis in de_la_societe:
                     donnees = {}
                     totaux[devis.pk] = (total_du_moteur(devis, display_totals, donnees), bool(donnees))
     return totaux
 
 
+#: Lot 42 (S3-4) — préfixe de l'empreinte d'un total de REPLI (moteur en échec au rangement) : le
+#: total est lu tel quel par la synthèse (c'est celui de la colonne) et le balayage le retente.
+REPLI = 'repli:'
+
+#: Lot 42 (S3-4) — une seule demande de rangement en tâche de fond par société et par fenêtre.
+DELAI_DEMANDE_DE_RANGEMENT_S = 300
+
+
 def total_range_valide(devis, profil):
-    """Le total rangé si son empreinte concorde avec la relecture, sinon None."""
-    if (devis.total_affiche_range is not None
-            and devis.total_affiche_empreinte == empreinte_total_affiche(devis, profil)):
+    """Le total rangé si son empreinte concorde avec la relecture (total du moteur ou total de
+    repli rangé pour CETTE empreinte), sinon None."""
+    if devis.total_affiche_range is None:
+        return None
+    empreinte = empreinte_total_affiche(devis, profil)
+    if devis.total_affiche_empreinte in (empreinte, REPLI + empreinte):
         return devis.total_affiche_range
     return None
 
 
+def _demander_le_rangement(company):
+    """Lot 42 (S3-4) — des totaux rangés sont périmés : le balayage part en tâche de fond (file
+    ``scheduled``), une fois par fenêtre et par société. La lecture n'écrit rien en base."""
+    from django.core.cache import cache
+
+    from .scheduled import ranger_totaux_affiches_planifie
+    if not cache.add('ventes:totaux_a_ranger:%s' % getattr(company, 'pk', ''), 1, DELAI_DEMANDE_DE_RANGEMENT_S):
+        return
+    try:
+        ranger_totaux_affiches_planifie.apply_async()
+    except Exception:  # noqa: BLE001 — file injoignable : le balayage planifié passera (D-ENF22-BLE001)
+        logger.warning('S3-4 : rangement des totaux non demandé', exc_info=True)
+
+
 def _totaux_par_statut(qs, company, jour):
-    """Nombre et total affiché par statut effectif des devis en jeu : le total
-    rangé quand il concorde, sinon ``display_totals`` sur le devis relu en
-    entier (un second passage par paquets, :func:`totaux_du_moteur`)."""
+    """``(par_statut, en_attente)`` — nombre et total affiché par statut effectif des devis en jeu,
+    lus des totaux RANGÉS, sans jamais rappeler le moteur (lot 42, S3-4 : 25 à 70 s mesurées quand
+    la lecture recalculait les totaux périmés). Un total rangé périmé est lu tel quel ; un devis sans
+    total rangé n'est pas additionné ; ``en_attente`` compte les deux et le rangement est demandé
+    en tâche de fond."""
     from decimal import Decimal
 
     from .utils.expiry import is_expired
     profil = profil_pour_les_totaux(company)
     par_statut = {s: {'count': 0, 'total': Decimal('0')} for s in STATUTS_EFFECTIFS}
-    a_calculer = {}
+    en_attente = 0
     for devis in devis_pour_les_totaux(qs.filter(is_active=True), leger=True).iterator(chunk_size=100):
         cle = 'expire' if is_expired(devis, today=jour) else devis.statut
         cellule = par_statut.setdefault(cle, {'count': 0, 'total': Decimal('0')})
         cellule['count'] += 1
-        total = total_range_valide(devis, profil)
-        if total is None:
-            a_calculer[devis.pk] = cle
-        else:
-            cellule['total'] += total
-    for pk, (total, _calcule) in totaux_du_moteur(qs, a_calculer).items():
-        par_statut[a_calculer[pk]]['total'] += total
-    return par_statut
+        if total_range_valide(devis, profil) is None:
+            en_attente += 1
+        cellule['total'] += devis.total_affiche_range or Decimal('0')
+    if en_attente:
+        _demander_le_rangement(company)
+    return par_statut, en_attente
 
 
 def synthese_liste_devis(qs, company):
     """L'en-tête de la liste sur TOUTE la portée (pas sur la page) : nombre et
     total affiché par statut effectif des devis en jeu, devis à relancer
     (envoyés, validité ≤ 7 jours), option batterie des acceptés, versions
-    remplacées. Le total d'argent est ``display_totals`` — le MÊME que la
-    colonne « Total TTC » de chaque ligne (``total_affiche``), jamais un
-    second calcul ; les devis sont lus par paquets (mémoire bornée)."""
+    remplacées. Le total d'argent est celui que ``display_totals`` a RANGÉ sur
+    chaque devis — le MÊME que la colonne « Total TTC » (``total_affiche``) dès
+    qu'il est à jour ; la lecture ne recalcule jamais (``totaux_a_jour``)."""
     from datetime import timedelta
 
     from django.utils import timezone
@@ -351,7 +381,7 @@ def synthese_liste_devis(qs, company):
 
     from .utils.expiry import q_expiration
     jour = timezone.localdate()
-    par_statut = _totaux_par_statut(qs, company, jour)
+    par_statut, en_attente = _totaux_par_statut(qs, company, jour)
     for cellule in par_statut.values():  # une seule règle d'arrondi de l'argent (core.money)
         cellule['total'] = float(quantize_mad(cellule['total']))
     a_relancer = (qs.filter(is_active=True, statut='envoye')
@@ -363,6 +393,8 @@ def synthese_liste_devis(qs, company):
         'total': qs.count(),
         'remplaces': qs.filter(is_active=False).count(),
         'par_statut': par_statut,
+        # Lot 42 (S3-4) — faux : des totaux sont en cours de mise à jour (``totaux_en_attente`` devis).
+        'totaux_a_jour': not en_attente, 'totaux_en_attente': en_attente,
         'a_relancer': [{'id': d['id'], 'reference': d['reference']}
                        for d in a_relancer],
         'batterie': {

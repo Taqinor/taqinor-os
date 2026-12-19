@@ -9,6 +9,9 @@ import { manqueClair } from './nomsPertes'
 export function lienManque(calepinageId, cible) {
   // Critique O (A3) — la facture du lead se renseigne sur SA fiche (`suppositions.py::cible_fiche_du_lead`).
   if (cible?.lead) return `/crm/leads/${encodeURIComponent(cible.lead)}`
+  // R44-8 (rejeu 9) — la fiche technique d'un produit sans fiche s'ouvre sur SA fiche du catalogue (`StockList` lit
+  // `?produit=`), comme « Pour un résultat complet » des Résultats ; pas sur l'onglet Matériel électrique.
+  if (cible?.produit_id != null) return `/stock?produit=${encodeURIComponent(cible.produit_id)}`
   const onglet = cible?.onglet || ''
   const champ = cible?.champ || ''
   if (onglet === 'reglages') {

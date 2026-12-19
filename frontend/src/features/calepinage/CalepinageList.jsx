@@ -148,6 +148,15 @@ const ICONE_STATUT = {
 
 /* L'aperçu d'une carte : l'image servie, ou « Aucun aperçu » quand il n'y en a pas, qu'elle ne se charge
    pas (`onError`, fichier vide) ou qu'elle est TOUTE blanche (rendu sans rien dessiné, carte 293). */
+/* ACAL2098 — le cadre d'un tracé : la boîte englobante de tous les sommets servis, plus une marge. */
+const MARGE_TOIT = 4
+function cadreDuToit(contours) {
+  const pts = contours.flatMap((c) => c.split(' ').map((p) => p.split(',').map(Number)))
+  const xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y)
+  const [x0, y0] = [Math.min(...xs) - MARGE_TOIT, Math.min(...ys) - MARGE_TOIT]
+  return `${x0} ${y0} ${Math.max(...xs) + MARGE_TOIT - x0} ${Math.max(...ys) + MARGE_TOIT - y0}`
+}
+
 function ApercuCarte({ url, alt, trace = null }) {
   const [echec, setEchec] = useState(false)
   const img = useRef(null)
@@ -178,7 +187,7 @@ function ApercuCarte({ url, alt, trace = null }) {
   if (trace) {
     return (
       <div className="cliste-toit" data-testid="cal-vignette-toit">
-        <svg viewBox={trace.viewBox} role="img" aria-label={alt} preserveAspectRatio="xMidYMid meet">
+        <svg viewBox={cadreDuToit(trace.contours)} role="img" aria-label={alt} preserveAspectRatio="xMidYMid meet">
           {trace.contours.map((points, rang) => <polygon key={rang} points={points} />)}
         </svg>
       </div>

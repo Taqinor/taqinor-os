@@ -228,8 +228,8 @@ def _refuser_parcelle_trop_courte(document):
     sommets = parcelle.get('vertices') if isinstance(parcelle, dict) else None
     if isinstance(sommets, list) and len(sommets) < 3:
         raise ImportLayoutRefuse(
-            "Document refusé au champ « roof_layout.parcelle » : une "
-            "parcelle exige au moins 3 sommets [lng, lat] "
+            "Document refusé : la parcelle exige au moins 3 sommets "
+            "(longitude, latitude) "
             f"(reçu : {len(sommets)}).", champ='roof_layout.parcelle')
 
 

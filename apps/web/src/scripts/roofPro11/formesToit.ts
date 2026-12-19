@@ -166,6 +166,11 @@ export interface FormesToitDeps {
   pente: () => number;
   /** Les pans de l'atelier (ids pour la découpe ; contour, type et face pour la tuile d'un toit rouvert). */
   existants: () => readonly PanForme[];
+  /** ACAL2081 — les mêmes pans avec la géométrie et le type VIVANTS du pan actif (la liste ne les reçoit qu'à l'instantané) : la
+   *  tuile d'un toit fermé ou rouvert se déduit de là. Absent : `existants`. */
+  pansVivants?: () => readonly PanForme[];
+  /** ACAL2081 — l'id du pan actif : sur un toit mixte (un pan à plat, l'autre en pente) la tuile « Plat » suit le pan actif, comme son geste. */
+  panActifId?: () => string | undefined;
   /** Nombre d'obstacles du pan actif (la découpe les perdrait : refus). */
   obstacles: () => number;
   /** Remplace le pan actif par les pans découpés (charge le premier, rafraîchit la liste). */
@@ -268,7 +273,9 @@ export function monterFormesToit(deps: FormesToitDeps): {
       if (!enCoque) return;
       if (etaitFerme && !ferme) choisie = null; // contour effacé ou nouveau pan : plus de forme appliquée
       etaitFerme = ferme;
-      deduite = ferme ? formeDuToit(deps.existants()) : null;
+      const pans = deps.pansVivants?.() ?? deps.existants();
+      const actif = pans.find((p) => p.id === deps.panActifId?.());
+      deduite = ferme ? (formeDuToit(pans) ?? (actif?.roofType === 'flat' ? 'flat' : null)) : null;
       // T4-U2-005 — les tuiles restent choisissables avant le contour ; la bulle dit l'ordre.
       for (const b of tuiles) {
         if (b.dataset.forme === 'libre') continue;

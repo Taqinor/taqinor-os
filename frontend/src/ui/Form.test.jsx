@@ -48,6 +48,18 @@ describe('G127 — FormField : indice + erreur', () => {
     expect(screen.getByRole('alert')).toHaveAttribute('data-error-kind', 'format')
   })
 
+  it('R43-7 — une plage horaire vide se dit « refusée », jamais « Format invalide »', () => {
+    render(
+      <FormField label="Heure de fin" error="« Heure de fin » : une plage de 0 h n’existe pas" errorKind="plage">
+        <input />
+      </FormField>,
+    )
+    const alerte = screen.getByRole('alert')
+    expect(alerte).toHaveAttribute('data-error-kind', 'plage')
+    expect(alerte).toHaveTextContent('Plage horaire vide refusée :')
+    expect(alerte).not.toHaveTextContent('Format invalide')
+  })
+
   it('réserve l’espace bas sur mobile pour la barre d’actions collante', () => {
     const { container } = render(
       <Form>

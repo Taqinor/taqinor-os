@@ -120,6 +120,14 @@ class ProprieteMonotoneTest(unittest.TestCase):
 
 class CritereNommeTest(unittest.TestCase):
 
+    def test_r42_4_le_seuil_et_le_libelle_ont_la_virgule(self):
+        resultat = capacites_candidates(
+            CONSO, PROD, motivation='pointe',
+            capacites_kwh=[7.5], seuil_effacement_kw=0.5, **COMMUNS)
+        self.assertIn('seuil SAISI de 0,5 kW', resultat['critere'])
+        self.assertNotIn('0.5', resultat['critere'])
+        self.assertEqual(resultat['candidates'][0]['libelle'], '7,5 kWh')
+
     def test_le_critere_est_ecrit_en_toutes_lettres(self):
         for motivation in ('autoconso', 'couverture'):
             with self.subTest(motivation=motivation):

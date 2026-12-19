@@ -333,6 +333,36 @@ class PlagesPlafondInjectionTest(SimpleTestCase):
         self.assertEqual(len(limites.plages_saisies(
             [plage, {'debut_h': 10, 'fin_h': 24, 'plafond_kw': 0}])), 2)
 
+    def test_acal2062_aucun_refus_de_plage_ne_cite_un_nom_technique(self):
+        # D-ACAL-228 — le message lu à l'écran dit quoi corriger en mots de
+        # métier : ni « debut_h », ni « plafond_kw », ni numéro d'erreur.
+        import re
+
+        from apps.calepinage.services import limites_livraison as limites
+
+        plage = {'debut_h': 8, 'fin_h': 10, 'plafond_kw': 1.0}
+        saisies = {
+            'pas une liste': {'debut_h': 8},
+            'plage qui n\'est pas un objet': ['8-10'],
+            'plus de 3 plages': [plage] * 4,
+            'fin avant début': [{'debut_h': 10, 'fin_h': 9, 'plafond_kw': 1}],
+            'plafond illisible': [{'debut_h': 1, 'fin_h': 2, 'plafond_kw': 'x'}],
+            'plafond négatif': [{'debut_h': 1, 'fin_h': 2, 'plafond_kw': -1}],
+            'chevauchement': [plage, {'debut_h': 9, 'fin_h': 12, 'plafond_kw': 1}],
+        }
+        for nom, saisie in saisies.items():
+            with self.subTest(nom):
+                with self.assertRaises(limites.PlageInvalide) as refus:
+                    limites.plages_saisies(saisie)
+                message = str(refus.exception)
+                self.assertNotRegex(message, r'[a-z]+_[a-z]+|\b40[09]\b')
+                self.assertRegex(message, r'plage|plafond')
+        with self.assertRaises(limites.PlageInvalide) as refus:
+            limites.plages_saisies(['8-10'])
+        self.assertIn('une heure de début, une heure de fin et un plafond en kW',
+                      str(refus.exception))
+        self.assertIsNone(re.search(r'_', str(refus.exception)))
+
     def test_le_refus_d_une_plage_publie_son_champ_et_son_rang(self):
         # ACAL1675 — une règle liant DEUX plages (chevauchement) ne s'écrit
         # pas dans le schéma : le service la refuse en 409 (ENF11) et le corps

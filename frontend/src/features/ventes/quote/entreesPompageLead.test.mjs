@@ -166,3 +166,12 @@ test('ACAL1260 — corps envoyé (7,5 CV, 380 V, pompe existante) : CV et phases
   assert.equal(corps.plaque.tension_v, 380)
   assert.equal(corps.plaque.phases, 'tri')
 })
+
+test('ACAL1260 — heures du lead : seules les heures ACTUELLES sont remplies, aucune heure de pompage solaire', () => {
+  const res = entreesPompageDuLead(lead([entree('pompage_heures_jour', 8)]))
+  const heures = (o) => Object.keys(o || {}).filter((k) => /heure/i.test(k))
+  assert.deepEqual(heures(res.ecran), [])
+  assert.deepEqual(heures(res.eco), [])
+  assert.deepEqual(heures(res.saisie), ['besoin.heures_actuelles_jour'])
+  assert.equal(res.saisie['besoin.heures_actuelles_jour'], '8')
+})

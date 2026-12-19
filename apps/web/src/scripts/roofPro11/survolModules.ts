@@ -7,8 +7,11 @@ import { type Ctx } from './context';
 import { type InfoBulleOmbrage } from './infoBulleOmbrage';
 
 /** ACAL286 — la table d'affectation SERVIE teinte les modules (et nomme leur chaîne au survol) ; vide ou non servie ⇒ rien. */
-export function poserAffectationChaines(ctx: Pick<Ctx, 'affectationColoration'>, rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine'): void {
+export function poserAffectationChaines(ctx: Pick<Ctx, 'affectationColoration' | 'affectationServie'>, rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine'): void {
   const coloring = buildAffectationColoring(rows, mode);
+  // ACAL1641 (rejeu 8) — une table SERVIE vide (`electrique.affectation: []`) dit qu'aucun module n'est raccordé ; `null`
+  // (résultat absent ou illisible) ne dit rien. La teinte, elle, reste éteinte dans les deux cas.
+  ctx.affectationServie = Array.isArray(rows);
   ctx.affectationColoration = coloring.colorByModule.size > 0 ? coloring : null;
 }
 

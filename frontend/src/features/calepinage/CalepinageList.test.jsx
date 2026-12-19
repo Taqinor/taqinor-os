@@ -645,6 +645,20 @@ describe('CalepinageList — maquette Liste', () => {
     expect(within(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).getByTestId('cal-vignette-image')).toBeInTheDocument()
   })
 
+  it('ACAL2098 — la vignette cadre le toit sur sa boîte englobante', async () => {
+    const etroit = { ...SANS_IMAGE, id: 353, apercu_toit: { viewBox: '0 0 100 100',
+      contours: [[[10, 40], [90, 40], [90, 60], [10, 60]]] } }
+    mocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [etroit] } })
+    rendre()
+    const carte = await screen.findByTestId('cal-vignette-353')
+    const [x, y, l, h] = carte.querySelector('[data-testid="cal-vignette-toit"] svg')
+      .getAttribute('viewBox').split(' ').map(Number)
+    // Chaque sommet est dans le cadre, et le cadre colle au toit (marge bornée) : pas un 0 0 100 100 fixe.
+    expect(x).toBeLessThanOrEqual(10); expect(x + l).toBeGreaterThanOrEqual(90)
+    expect(y).toBeLessThanOrEqual(40); expect(y + h).toBeGreaterThanOrEqual(60)
+    expect(l).toBeLessThan(100); expect(h).toBeLessThan(40)
+  })
+
   it('une image qui ne se charge pas retombe sur « Aucun aperçu »', async () => {
     const sansTrace = { ...AVEC_IMAGE, apercu_toit: null }
     mocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [sansTrace] } })

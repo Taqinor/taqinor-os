@@ -102,7 +102,7 @@
   background: color-mix(in oklch, var(--muted) 70%, var(--card));
   color: var(--primary-text);
 }
-.cliste-toit svg { width: 78%; height: 82%; }
+.cliste-toit svg { width: 92%; height: 92%; }
 .cliste-toit polygon {
   fill: color-mix(in oklch, currentColor 14%, transparent);
   stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round;

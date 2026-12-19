@@ -516,7 +516,8 @@ def _refus_du_moteur(relance):
     if refus is None and getattr(getattr(relance, 'conception', None), 'etat', None) == 'refus':
         refus = getattr(relance.conception, 'refus', None)
     if isinstance(refus, dict) and refus.get('message'):
-        return refus.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % refus['message']
+        from core.electrique.en_mots import redire  # lot 42 (S3-3) : même phrase que la lecture
+        return refus.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % redire(refus['message'])
     return None
 
 
@@ -525,17 +526,36 @@ def _simulee_avant_la_conception(calepinage, relance, etat):
     la relance range une conception complète qui change ce que la simulation en lit (consommation,
     matériel — une conception jusque-là refusée, par exemple), la simulation rangée est périmée dès
     son écriture. Vrai alors : la tâche relance UNE seconde fois, la pose est simulée avec la
-    conception qu'elle vient de ranger (un seul appui sur « Simuler » suffit)."""
+    conception qu'elle vient de ranger (un seul appui sur « Simuler » suffit). ACAL2109 — que CETTE
+    relance ait écrit ou non : la version rangée pendant elle par la relance qu'une désignation a
+    mise en file change la lecture tout autant ; seule la simulation périmée en décide."""
     from .services.comparaison import simulation_perimee_du_calepinage
     from .services.devis_retenu import lecture_de_liste
 
-    if (getattr(relance, 'refus', None) or not getattr(relance, 'ecrite', False)
+    if (getattr(relance, 'refus', None)
             or etat.get('refus_pose') is not None or etat.get('manquants_pose')
             or _refus_du_moteur(relance) is not None):
         return False
     calepinage.refresh_from_db(fields=['resultat'])
     with lecture_de_liste():
         return simulation_perimee_du_calepinage(calepinage)
+
+
+def _echec_passager(etat):
+    """Lot 42 (S3-1) — la simulation de la pose a échoué pour une cause PASSAGÈRE : délai dépassé,
+    erreur inattendue, source météo injoignable. Un refus NOMMÉ (une saisie manque, une pose
+    incomplète) n'en est pas un : lui se corrige à l'écran."""
+    from .services.layout import porte_de_la_tache_qui_simule
+    from .services.nasa_power import NasaPowerIndisponible
+    from .services.pvgis_serie import PvgisIndisponible
+    from .services.simulation import SimulationRefusee
+
+    refus = etat.get('refus_pose')
+    if refus is None or isinstance(refus, porte_de_la_tache_qui_simule().SimulationEnCours):
+        return False
+    if isinstance(refus, SimulationRefusee):
+        return isinstance(refus.__cause__, (PvgisIndisponible, NasaPowerIndisponible))
+    return True
 
 
 def _refus_de_la_pose(calepinage, relance, etat, entete):
@@ -593,6 +613,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     UNE relance FORCÉE du moteur unique (``services.layout.relancer_le_moteur``), qui
     exécute la simulation de la pose (ADEV149) et écrit ``Calepinage.resultat`` ; le job
     publie la même charge que ``simuler_calepinage`` (``elements[0]`` + ``resultat``)."""
+    from django.db import transaction
+
     from core.models import BackgroundJob
 
     from .models import Calepinage
@@ -620,10 +642,16 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # Lot 22 (simulation 534) — comme son jumeau ``receivers.executer_relance`` : la tâche
         # SIMULE la pose (porte de la vente) ; sans ce contexte la porte de la pose levait
         # ``SimulationEnCours`` et le bouton finissait sur « erreur inattendue ».
-        with porte.contexte() as etat:
+        with transaction.atomic(), porte.contexte() as etat:
             relance = relancer_le_moteur(calepinage, user=job.user)
             if _simulee_avant_la_conception(calepinage, relance, etat):
                 relance = relancer_le_moteur(calepinage, user=job.user)
+            if entete_avant.get('hash_entree') and _echec_passager(etat):
+                # Lot 42 (S3-1) — le moteur rangeait quand même une conception calculée sur la
+                # production de la ville : elle périmait la simulation rangée, que ``GET resultat/``
+                # ne servait plus. Un échec passager n'écrit RIEN : la conception d'avant reste, son
+                # résultat reste servi, et le job dit l'échec.
+                transaction.set_rollback(True)
     except porte.SimulationEnCours:
         # Lot 22 (simulation 534) — un refus PRÉVU dit sa phrase (sans clé de champ), jamais
         # « erreur inattendue ».

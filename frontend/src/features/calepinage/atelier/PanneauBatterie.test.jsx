@@ -1288,6 +1288,23 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(trop).toEqual([])
   })
 
+  it('ACAL1644 — « De », « À » et « Jusqu’à » montrent « 10 », « 14 », « 80 » entiers : un champ par ligne, aucune largeur fixe', async () => {
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'decalage' } })
+    fireEvent.click(screen.getByTestId('acal792-ajouter-charge'))
+    regler('acal792-charge-0-debut', 10)
+    regler('acal792-charge-0-fin', 14)
+    regler('acal792-charge-0-soc', 80)
+    const champs = ['debut', 'fin', 'soc'].map((c) => document.getElementById(`acal792-charge-0-${c}`))
+    expect(champs.map((c) => c.value)).toEqual(['10', '14', '80'])
+    champs.forEach((c) => expect(c.className).not.toMatch(/(^|\s)(w|max-w)-(?!full)\S+/))
+    const ligne = champs[0].closest('.grid')
+    expect(ligne).toContainElement(champs[2])
+    expect(ligne.className).toContain('grid-cols-1')
+    expect(ligne.className).not.toMatch(/(sm|md|lg):grid-cols/)
+  })
+
   it('ACAL1666 — stratégie changée : appareils, durée et fenêtres masqués ne sont plus postés, mais restent à l’écran', async () => {
     const SECOURS = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_secours').batterie
     const stocke = { ...VIDE.entree, batterie: { ...SECOURS, strategie: 'backup', fenetres: { charge: [{ heures: [10, 11], soc_cible_pct: 80 }], decharge: [] } } }

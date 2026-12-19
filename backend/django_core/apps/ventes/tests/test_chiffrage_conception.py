@@ -14,10 +14,12 @@ from pathlib import Path
 from types import SimpleNamespace as N
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.ventes import services
 from apps.ventes.domain import chiffrage_conception as cc
+# Module (jamais ses classes) : le chargeur ne rejoue pas ses tests ici.
+from apps.ventes.tests import test_conception_lead as _tcl
 
 CONTRAT = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples'
                       / 'chiffrage_conception.json').read_text(encoding='utf-8'))
@@ -177,3 +179,81 @@ class ChiffrerConceptionTest(SimpleTestCase):
             echec = services.chiffrer_conception(calepinage=_calepinage(), company=SOCIETE)
         self.assertEqual({echec[c]['etat'] for c in cc.UNITES}, {'indisponible'})
         self.assertEqual(echec['omissions'][0]['motif'], cc.MOTIF_ECHEC)
+
+
+class ACAL1239AtelierPuisDevisEnBaseTest(
+        _tcl._emprunt(_tcl.RelanceConceptionTests, '_relancer'),
+        _tcl._emprunt(_tcl.FigeageDevisAutoTests, *_tcl._FABRIQUES), TestCase):
+    """ACAL1239 — en base : lead résidentiel avec factures, calepinage de 8 panneaux SANS devis ⇒
+    l'économie année 1 de ``chiffrer_conception`` ; puis « Générer le devis »
+    (``calepinage.services.devis.generer_devis``) ⇒ ``eco_s_ann`` de ``build_quote_data`` : égales à
+    l'arrondi du PDF. Seul le productible SERVI de la pose est doublé, le même des deux côtés
+    (``selectors_devis``) ; conception, devis et rendu sont réels."""
+
+    KWH_KWC = [110.0, 120.0, 150.0, 165.0, 180.0, 185.0, 190.0, 180.0, 155.0, 135.0, 115.0, 105.0]
+
+    def _atelier_puis_devis(self, relire=False):
+        """Le parcours : (chiffrage de l'atelier sans devis, devis généré, données de son PDF) ;
+        ``relire`` ajoute les secondes lectures (atelier avec devis lié deux fois, PDF une seconde fois)."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.devis import generer_devis
+        from apps.ventes.coherence.contexte import rendu_sans_reseau
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.domain.geometrie import layout_hash
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+
+        company, lead = self._cas('res_facture_dirhams')
+        _reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        layout = {'scenario': 'reseau', 'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}}
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit ACAL1239',
+                                               roof_layout=layout, layout_hash=layout_hash(layout))
+        servi = {'perime': False, 'motif': '', 'source': 'calepinage_enregistre', 'kwc_simule': None,
+                 'kwh_kwc_annuel': sum(self.KWH_KWC), 'kwh_kwc_mensuel': list(self.KWH_KWC), 'complete': True,
+                 'pertes_et_ombrage_inclus': True}
+        pose = {'nb_panneaux': 8, 'kwc': None, 'complete': True, 'a_la_main': False,
+                'empreinte_pose': 'e' * 64, 'manquants': [], 'module_produit': None}
+        with ExitStack() as pile:
+            pile.enter_context(mock.patch.object(P, 'pose_du_calepinage', return_value=pose))
+            for nom in ('productible_pose_du_calepinage', 'productible_pose_servi'):
+                pile.enter_context(mock.patch('apps.calepinage.selectors_devis.' + nom, return_value=servi))
+            self._relancer(lead, company, _tcl._declencheur('pose_enregistree'), calepinage_id=calepinage.pk)
+            atelier = services.chiffrer_conception(calepinage=calepinage, company=company)
+            with self.captureOnCommitCallbacks(execute=True):
+                devis, cree = generer_devis(calepinage, user=user, confirmer_taille=True)
+            with rendu_sans_reseau():
+                rendu = build_quote_data(devis, {})
+                relus = []
+                if relire:
+                    calepinage.refresh_from_db()
+                    relus = [services.chiffrer_conception(calepinage=calepinage, company=company) for _ in range(2)]
+                    relus.append(build_quote_data(type(devis).objects.get(pk=devis.pk), {}))
+        self.assertTrue(cree)
+        return atelier, devis, rendu, relus
+
+    def test_acal1239_relire_le_devis_genere_meme_chiffrage_d_economie(self):
+        """ACAL1239 — persistance « relire ⇒ même chiffrage » : une fois le devis généré, l'atelier relu
+        DEUX fois (devis lié, calepinage relu en base) sert la même économie année 1 et la même production
+        qu'avant la génération, et le PDF relu depuis la base porte le même ``eco_s_ann``."""
+        atelier, devis, rendu, (relu_1, relu_2, pdf_relu) = self._atelier_puis_devis(relire=True)
+        self.assertEqual(relu_1, relu_2)
+        self.assertEqual(relu_1['economie_annee1_mad']['etat'], 'servi', relu_1)
+        self.assertIsNotNone(rendu.get('eco_s_ann'))
+        self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']), rendu['eco_s_ann'])
+        self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']),
+                         round(atelier['economie_annee1_mad']['valeur']))
+        self.assertEqual(round(relu_1['production_annuelle_kwh']['valeur']),
+                         round(atelier['production_annuelle_kwh']['valeur']))
+        self.assertEqual((pdf_relu['eco_s_ann'], pdf_relu['prod_kwh']), (rendu['eco_s_ann'], rendu['prod_kwh']))
+
+    def test_acal1239_atelier_puis_devis_genere_meme_economie_annee_1(self):
+        atelier, devis, rendu, _relus = self._atelier_puis_devis()
+        quote = rendu.get('quote') if isinstance(rendu.get('quote'), dict) else rendu
+        economie = atelier['economie_annee1_mad']
+        self.assertEqual(devis.lignes.get(designation='Panneau Jinko 550W').quantite, 8)
+        self.assertEqual(atelier['production_annuelle_kwh']['source'], 'calepinage_enregistre', atelier)
+        self.assertEqual(economie['etat'], 'servi', atelier)
+        self.assertIsNotNone(quote.get('eco_s_ann'))
+        self.assertEqual(round(economie['valeur']), quote['eco_s_ann'])
+        self.assertEqual(round(atelier['production_annuelle_kwh']['valeur']), quote['prod_kwh'])

@@ -320,6 +320,33 @@ def _ajouter_structure_socle_et_kit(ajouter, premier, avertir, role_structure_du
         ajouter(role_structure_du_produit(kit, structure_type), kit, min(int(modules_affleurants), nb))
 
 
+def _plus_petit_au_seuil(candidats, seuil, phase_client):
+    """Le candidat ``(kw, id, produit)`` retenu parmi des candidats TRIÉS, et ``True`` quand aucun
+    n'atteint le seuil (le plus gros est alors un repli — lot 43)."""
+    from apps.ventes.compatibilites import PHASE_MONO, PHASE_TRI
+
+    # Le plus petit modèle ≥ 80 % du kWc : sur un vivier déjà réduit au
+    # raccordement du client, ce PLANCHER ne peut plus faire changer de
+    # phase — un petit kWc prend simplement le plus petit triphasé.
+    valides = [c for c in candidats if c[0] >= seuil] or [candidats[-1]]
+    meilleure = valides[0][0]
+    memes = [c for c in valides if c[0] == meilleure]
+    # PVCOMPAT — un raccordement DÉCLARÉ passe devant l'heuristique
+    # « ≥ 10 kW ⇒ triphasé » : le client sait de quel abonnement il dispose,
+    # la puissance n'en est qu'un indice. Sans déclaration, l'heuristique
+    # historique décide seule, à l'identique.
+    if phase_client == PHASE_TRI:
+        prefere_tri = True
+    elif phase_client == PHASE_MONO:
+        prefere_tri = False
+    else:
+        prefere_tri = meilleure >= 10
+    assortis = [c for c in memes
+                if _est_triphase(getattr(c[2], 'nom', '')) == prefere_tri]
+    retenu = (assortis or memes)[0]
+    return retenu, meilleure < seuil
+
+
 def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                               avec_batterie=False, structure_type='acier',
                               structure_produit_id=None,
@@ -652,6 +679,9 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # discipline que ``replis_phase`` — on ne prononce le message que pour les
     # catégories réellement VENDUES.
     refus_tri = {}
+    # Lot 43 — catégories dont AUCUN modèle du vivier n'atteint 80 % du kWc : le plus gros est un
+    # repli, et un refus de son couple doit dire cette vraie cause (``composition_imposee``).
+    sous_seuil = {}
 
     def choisir_onduleur(categorie):
         if imposes['categorie'] == categorie:
@@ -687,25 +717,10 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                 phase_client == PHASE_TRI and complets)
             return None, None
         candidats.sort(key=lambda c: (c[0], c[1]))
-        # Le plus petit modèle ≥ 80 % du kWc : sur un vivier déjà réduit au
-        # raccordement du client, ce PLANCHER ne peut plus faire changer de
-        # phase — un petit kWc prend simplement le plus petit triphasé.
-        valides = [c for c in candidats if c[0] >= seuil] or [candidats[-1]]
-        meilleure = valides[0][0]
-        memes = [c for c in valides if c[0] == meilleure]
-        # PVCOMPAT — un raccordement DÉCLARÉ passe devant l'heuristique
-        # « ≥ 10 kW ⇒ triphasé » : le client sait de quel abonnement il dispose,
-        # la puissance n'en est qu'un indice. Sans déclaration, l'heuristique
-        # historique décide seule, à l'identique.
-        if phase_client == PHASE_TRI:
-            prefere_tri = True
-        elif phase_client == PHASE_MONO:
-            prefere_tri = False
-        else:
-            prefere_tri = meilleure >= 10
-        assortis = [c for c in memes
-                    if _est_triphase(getattr(c[2], 'nom', '')) == prefere_tri]
-        retenu = (assortis or memes)[0]
+        retenu, repli = _plus_petit_au_seuil(candidats, seuil, phase_client)
+        if repli:
+            sous_seuil[categorie] = {'kw': retenu[0], 'seuil': seuil, 'kwc': kwp,
+                                     'phase': None if replie else phase_client}
         return retenu[2], retenu[0]
 
     def quantite_onduleur(kw):
@@ -1250,6 +1265,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     lignes.blocs = blocs
     lignes.marques_manquantes = marques_manquantes
     lignes.avertissements_composition = list(recueil)
+    lignes.onduleurs_sous_seuil = sous_seuil
     # DIM2 — LES CAPACITÉS RÉELLEMENT DISPONIBLES, en kWh nominaux, telles que
     # le vivier batterie les a retenues (compatibilité de tension avec
     # l'onduleur hybride comprise). Le balayage du stockage lit CETTE liste

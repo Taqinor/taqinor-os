@@ -352,6 +352,71 @@ class T4X4001PanneauxRetouchesALEcran(_Base):
         self.assertIn('« Socle béton » : quantité saisie à la main (12) gardée pour 7 panneaux.',
                       avertissements)
 
+    def test_acal1238_retouche_8_vers_10_tout_affleurant_le_kit_suit_jamais_0(self):
+        """ACAL1238 — second appelant (``_soeurs_suivent_panneaux_retouches``) : devis
+        niveau 15, toit tout affleurant, 8 panneaux et 8 kits ; le vendeur passe à 10
+        à l'écran ⇒ le kit de fixation suit à 10, jamais 0 ni l'ancien 8. Mutant :
+        affleurants passés à 0 par cet appelant ⇒ le kit reste à 8 ⇒ rouge."""
+        from apps.ventes.domain.pipeline import ecrire_lignes
+        from apps.ventes.models import Devis
+
+        kit = 'Kit de fixation toit en pente'
+        self._seq += 1
+        devis = make_devis(
+            self.company, self.user, self.client_obj,
+            [('Panneau Canadian Solar 710W', '8', '1166.67'), (kit, '8', '90')],
+            reference='DEV-ACAL1238-%04d' % self._seq)
+        Devis.objects.filter(pk=devis.pk).update(
+            regles_calcul=15,
+            roof_layout={'zones': [{'id': 'A', 'geometry': {'count': 10, 'flush': True}}]})
+        devis.refresh_from_db()
+        specs = [{'produit': li.produit_id, 'designation': li.designation,
+                  'quantite': str(li.quantite), 'prix_unitaire': str(li.prix_unitaire),
+                  'ordre': k} for k, li in enumerate(devis.lignes.order_by('id'))]
+        specs[0].update(quantite='10', quantite_manuelle=True)
+        ecrire_lignes(devis, specs, company=self.company)
+        q = self._quantites(devis)
+        self.assertEqual((q['Panneau Canadian Solar 710W'], q[kit]), (Decimal('10'), Decimal('10')))
+
+    def test_acal1238_retouche_8_vers_10_reecrite_deux_fois_et_niveau_14_inchange(self):
+        """ACAL1238 — les deux clauses restantes, en base : « réécrire deux fois ⇒ mêmes
+        quantités » (8 → 10 au niveau 15, tout affleurant, puis le même enregistrement
+        relu : panneaux 10, kit 10, jamais 0) et « au niveau 14, rien ne change » (la
+        même retouche laisse le kit à 8)."""
+        from apps.ventes.domain.pipeline import ecrire_lignes
+        from apps.ventes.models import Devis
+
+        kit, panneau = 'Kit de fixation toit en pente', 'Panneau Canadian Solar 710W'
+
+        def retoucher(niveau):
+            self._seq += 1
+            devis = make_devis(self.company, self.user, self.client_obj,
+                               [(panneau, '8', '1166.67'), (kit, '8', '90')],
+                               reference='DEV-ACAL1238B-%04d' % self._seq)
+            Devis.objects.filter(pk=devis.pk).update(
+                regles_calcul=niveau,
+                roof_layout={'zones': [{'id': 'A', 'geometry': {'count': 10, 'flush': True}}]})
+            devis.refresh_from_db()
+
+            def specs():
+                return [{'produit': li.produit_id, 'designation': li.designation,
+                         'quantite': str(li.quantite), 'prix_unitaire': str(li.prix_unitaire),
+                         'ordre': k} for k, li in enumerate(devis.lignes.order_by('id'))]
+            premier = specs()
+            premier[0].update(quantite='10', quantite_manuelle=True)
+            ecrire_lignes(devis, premier, company=self.company)
+            une_fois = self._quantites(devis)
+            ecrire_lignes(devis, specs(), company=self.company)  # relu puis réécrit tel quel
+            return une_fois, self._quantites(devis)
+
+        une_fois, deux_fois = retoucher(15)
+        self.assertEqual((une_fois[panneau], une_fois[kit]), (Decimal('10'), Decimal('10')))
+        self.assertEqual(deux_fois, une_fois)
+        self.assertNotEqual(deux_fois[kit], Decimal('0'))
+        une_fois, deux_fois = retoucher(14)
+        self.assertEqual((une_fois[panneau], une_fois[kit]), (Decimal('10'), Decimal('8')))
+        self.assertEqual(deux_fois, une_fois)
+
     def test_reenregistrer_a_l_identique_ne_reecrit_rien(self):
         from apps.ventes.domain.pipeline import ecrire_lignes
         devis, par, specs = self._devis_et_specs()

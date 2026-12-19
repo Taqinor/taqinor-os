@@ -1907,4 +1907,5 @@ DevisSyntheseResponse = _ser('DevisSyntheseResponse', {
         'id': s.IntegerField(), 'reference': s.CharField()}, many=True),
     'batterie': _ser('DevisSyntheseBatterie', {
         'avec': s.IntegerField(), 'sans': s.IntegerField()}),
+    'totaux_a_jour': s.BooleanField(), 'totaux_en_attente': s.IntegerField(),
 })

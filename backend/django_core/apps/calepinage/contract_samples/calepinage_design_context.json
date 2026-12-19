@@ -91,6 +91,7 @@
       "option": "sans",
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -235,6 +236,7 @@
       "option": "sans",
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -552,6 +554,7 @@
       "option": "sans",
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -670,6 +673,7 @@
       "option": null,
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -788,6 +792,7 @@
       "option": null,
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": null,
       "raison": null
@@ -919,6 +924,7 @@
       "option": "sans",
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -1048,6 +1054,7 @@
       "option": "sans",
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -1177,6 +1184,7 @@
       "option": "sans",
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -1306,6 +1314,7 @@
       "option": "sans",
       "calcul_en_cours": false,
       "motif_code": null,
+      "destination": null,
       "devis_agricole": null,
       "version": 2,
       "raison": "Recalculé le 25/11 à 10 h 05 : matériel désigné à l’atelier : Module 720 Wc / Onduleur 8 kW"
@@ -1347,6 +1356,7 @@
     "variante": null
   },
   "lot42_motif_code_note": "Lot 42 (R42-2, 18/12/2026) — `cible.motif_code` (toujours présent dans une cible non nulle) : le CODE du refus de la conception (`couple_incompatible`, `facture_absente`, `conception_absente`, `conception_en_cours`…), `null` quand la cible n'est pas refusée. Clé machine : le bandeau de la fiche s'en sert pour mener au bon écran (matériel électrique ou fiche du lead) ; la phrase à afficher reste `cible.refus`.",
+  "lot43_destination_note": "Lot 43 — `cible.destination` (toujours présent dans une cible non nulle) : clé machine ADDITIVE, `materiel_electrique` quand le refus de la conception nomme le panneau ou l'onduleur (l'écran mène à l'étape Électrique de l'atelier, où l'on change le matériel), `null` dans tous les autres cas ; `motif_code` ne change pas.",
   "e5_b1_note": "Relecture E5 B1 (25/11) — `cible.calcul_en_cours` (bool, toujours présent dans une cible non nulle) : le lead n'a encore AUCUNE conception rangée et son premier calcul vient d'être mis en file par la porte de lecture (`apps.ventes.services.conception_ou_calcul`, même file dédupliquée que le filet ADEV140). La cible est alors `{panneaux: null, kwc: null, panel_watt: null, refus: \"Conception du lead en cours de calcul : elle s'affichera dans quelques secondes.\", calcul_en_cours: true}` — jamais zéro panneau ; l'atelier relit le contexte un nombre borné de fois et offre « Actualiser ». `false` partout ailleurs (conception rangée, refus du moteur, conception absente sans calcul en file). Relecture E5 m2 : `cible.source` vaut `conception` pour un calepinage SANS lead dont la propre conception donne la taille (jamais `factures` : il n'y a pas de facture de lead) ; m5 : sans conception complète, `cible.batterie` reflète le souhait du lead (`batterie_souhaitee`).",
   "acal312_note": "ACAL312 (D-ACAL-20) — clé racine ADDITIVE `natures_zones` (liste, toujours présente) : les natures de zone d'exclusion ADMISES, servies depuis `services.zones.natures_admises` (le noyau `core.calepinage.types.NatureZone`) — l'atelier lit ICI son sélecteur de nature, jamais une constante recopiée ; POST layout/ et import-layout/ refusent toute autre nature au chemin `exclusionZones.<i>.nature`.",
   "acon80_note": "ACON80 (D-ACON-2) — `variante` : `null` hors variante ; avec `?devis=<id>` d'un devis porté par une VARIANTE de ce calepinage (second devis actif du lead, ACON6), `{id, nom, devis}` de la variante, et `geometrie` décrit le document de LA VARIANTE (`roof_layout`, `empreinte_document`), `devis_lie` / `modifiable` ceux du devis porté (`exemple_variante`). L'atelier enregistre alors la variante (PATCH variantes/<id>/, puis sync-devis avec `devis`), jamais le calepinage. Le document est lu par `selectors.conception_du_devis` (contrat calepinage_conception_du_devis.json).",

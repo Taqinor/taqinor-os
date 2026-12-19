@@ -196,7 +196,9 @@ class AppliquerCotePanTest(BaseApiCalepinage):
             {'zone_id': 'z1', 'cote_index': 1, 'longueur_m': 5.0})
         self.assertEqual(reponse.status_code, 400, reponse.data)
         self.assertIn('cote_index', reponse.data)
-        self.assertIn('A_CONFIRMER', reponse.data['cote_index'])
+        # ACAL2062 : le refus dit l'état en mots, jamais le code du relevé.
+        self.assertIn('à confirmer (déduite par fermeture)', reponse.data['cote_index'])
+        self.assertNotIn('A_CONFIRMER', reponse.data['cote_index'])
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.roof_layout, self.layout)
 

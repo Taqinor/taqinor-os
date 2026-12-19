@@ -58,3 +58,10 @@ test('chaque ligne du contrat porte les clés que la timeline consomme', () => {
     assert.match(ligne.kind, /^devis_/)
   }
 })
+
+test("ACAL1233 — le jalon « devis signé » du contrat porte une HEURE, pas une date nue", () => {
+  const signe = CONTRAT.exemple.results.find((ligne) => ligne.kind === 'devis_signed')
+  const instant = new Date(signe.created_at)
+  assert.ok(signe.created_at.includes('T'), signe.created_at)
+  assert.notEqual(instant.getUTCHours() * 60 + instant.getUTCMinutes(), 0)
+})

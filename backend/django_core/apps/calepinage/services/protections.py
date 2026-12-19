@@ -188,8 +188,8 @@ def _arret_rapide(decisions, rang):
                             else brut)
     if reponse is None:
         raise DecisionInvalide(
-            "« arret_rapide » : répondez « oui » ou « non » (reçu : « %s »)."
-            % brut, champ='protections.exigences.arret_rapide')
+            "%s Répondez « oui » ou « non » (reçu : « %s »)."
+            % (LIBELLE_ARRET_RAPIDE, brut), champ='protections.exigences.arret_rapide')
     if not reponse:
         return None, _question(
             'ARRET_RAPIDE_NON_EXIGE',

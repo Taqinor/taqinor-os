@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { todayLocalIso } from '../../../lib/dateLocale'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -429,7 +430,19 @@ describe('ACAL518 — « Relever au téléphone » (faux capteur)', () => {
     expect(screen.getByTestId('horizon-tel-sans-precision')).toHaveTextContent('Déclarez la précision')
   })
 
-  it('10 visées : 10 points, relevé téléphone avec la précision déclarée, écrit à l’enregistrement', async () => {
+  // La date du relevé est celle du jour au fuseau de la société (Africa/Casablanca, UTC+1 en décembre), pas la date
+  // UTC : horloge figée à 23:30 UTC (déjà le lendemain à Casablanca) et à midi UTC. Seul `Date` est figé, les
+  // minuteries de testing-library restent réelles.
+  it.each([
+    ['23:30 UTC', '2026-12-18T23:30:00Z', null],
+    ['midi UTC', '2026-12-18T12:00:00Z', '2026-12-18'],
+  ])('10 visées (%s) : 10 points, relevé téléphone avec la précision déclarée, écrit à l’enregistrement', async (_n, instant, jourFige) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    // À 23:30 UTC le jour de Casablanca dépend des données de fuseau de la machine (UTC+1 ici, UTC+0 sur la CI) :
+    // l'attendu est alors le jour que rend la fonction de la maison, jamais un jour écrit en dur.
+    const jour = jourFige ?? todayLocalIso()
+    onTestFinished(() => { vi.useRealTimers() })
     await ouvrir()
     fireEvent.change(screen.getByTestId('horizon-tel-precision'), { target: { value: '10' } })
     for (let i = 0; i < 10; i += 1) {
@@ -442,7 +455,7 @@ describe('ACAL518 — « Relever au téléphone » (faux capteur)', () => {
     await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(1))
     const valeur = enregistrerSectionLayout.mock.calls[0][1].valeur
     expect(valeur.points).toHaveLength(10)
-    expect(valeur.releve).toEqual({ mode: 'telephone', date: new Date().toISOString().slice(0, 10), precisionDeg: 10 })
+    expect(valeur.releve).toEqual({ mode: 'telephone', date: jour, precisionDeg: 10 })
   })
 
   it('un trou dans le tour est nommé avant l’enregistrement', async () => {

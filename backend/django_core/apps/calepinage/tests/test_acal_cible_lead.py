@@ -329,6 +329,31 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
                          CODE_FACTURES_NON_DIMENSIONNEES)
         self.assertIsNone(taille_non_dimensionnee(avec_facture))
 
+    def test_lot43_destination_du_refus_de_materiel(self):
+        """Lot 43 — un refus nommant le panneau ou l'onduleur mène à l'étape Électrique ; tout autre cas, ``None``."""
+        from unittest import mock
+
+        from apps.calepinage.services.devis_retenu import cible_de_la_conception
+
+        lead = self._lead(facture_hiver=Decimal('2400'))
+        calepinage = self._calepinage(lead)
+
+        def refuse(champ):
+            refus = {'message': 'Refus.', 'code': 'refus_moteur'}
+            if champ:
+                refus['champ'] = champ
+            with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                            return_value={'etat': 'refuse', 'refus': refus}):
+                return cible_de_la_conception(calepinage)
+
+        for champ in ('panneau_produit_id', 'onduleur_produit_id', 'module_produit', 'onduleur_produit'):
+            cible = refuse(champ)
+            self.assertEqual((cible['destination'], cible['motif_code']), ('materiel_electrique', 'refus_moteur'))
+        self.assertIsNone(refuse('facture_hiver')['destination'])
+        self.assertIsNone(refuse(None)['destination'])
+        ranger_conception(lead=lead, nb=12)
+        self.assertIsNone(cible_de_la_conception(Calepinage.objects.get(pk=calepinage.pk))['destination'])
+
     def test_sans_devis_la_conception_du_lead(self):
         lead = self._lead(facture_hiver=Decimal('2400'))
         ranger_conception(lead=lead, nb=20, avec=24, option='avec')
