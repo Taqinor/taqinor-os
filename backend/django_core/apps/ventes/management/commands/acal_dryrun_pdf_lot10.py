@@ -37,7 +37,7 @@ from html import unescape
 from django.core.management.base import BaseCommand
 
 from apps.ventes.management.acal_dryrun_commun import (
-    Bilan, _entete, ajouter_options, construire, devis_du_perimetre, lecture_seule,
+    Bilan, _entete, ajouter_options, construire, devis_du_perimetre, lecture_seule, reserve_du_verdict,
 )
 
 UNE_PAGE = 'document une-page'
@@ -169,7 +169,8 @@ def comparer(devis, verdicts=None):
 
 
 def pied_verdicts(bilan, verdicts):
-    """Verdict par devis listé, au total, puis la conclusion en clair."""
+    """Verdict par devis listé, au total, puis la conclusion en clair, sous réserve
+    (:func:`reserve_du_verdict`) quand des devis n'ont pas été évalués."""
     lignes = ['verdict par devis (texte seul : aucun nombre lu ne bouge ; chiffre changé : '
               'nombres qui disparaissent -> nombres qui apparaissent) :']
     chiffres = 0
@@ -180,7 +181,8 @@ def pied_verdicts(bilan, verdicts):
     lignes.append(f'au total : texte seul {len(bilan.changent) - chiffres} devis ; chiffre changé {chiffres} devis')
     lignes.append(f'CHIFFRE CHANGÉ dans {chiffres} devis : la liste est à montrer avant tout retrait de la marque'
                   if chiffres else
-                  'TEXTE SEUL : aucun chiffre ne bouge, seuls le texte et la mise en page changent')
+                  'TEXTE SEUL : aucun chiffre ne bouge, seuls le texte et la mise en page changent'
+                  + reserve_du_verdict(bilan))
     return lignes
 
 

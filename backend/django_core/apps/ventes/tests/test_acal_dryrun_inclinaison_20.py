@@ -222,6 +222,23 @@ class AcalDryrunInclinaison20Tests(TestCase):
         self.assertIn('  prod_kwh : 1030 -> 1020 (écart -1,0 %)\n', out)
         self.assertIn('plus grand écart d\'un devis : 1,0 % ; il ne dépasse pas 2 %', out)
 
+    def test_verdict_sous_reserve_si_un_devis_n_est_pas_evalue(self):
+        """Relecture lot 51, point 3 — « ne dépasse pas 2 % » ne se conclut jamais sans réserve quand
+        un devis est impossible ou coupé par --limit : le verdict le dit et compte ces devis.
+        Mutant : verdict sur les seuls « changent » ⇒ rouge."""
+        def faible(devis, opts):
+            if devis.reference.endswith('-B'):
+                raise ValueError('illisible')
+            return {'prod_kwh': 1000 + angle_lu(devis)}
+        out, _ = self._jouer(builder=faible)  # B : rendu impossible
+        self.assertIn("plus grand écart d'un devis : 1,0 % ; il ne dépasse pas 2 % parmi les devis comparés — "
+                      'SOUS RÉSERVE : 1 devis non évalué(s) (rendu impossible : 1) ; aucune conclusion pour eux\n',
+                      out)
+        out, _ = self._jouer('--limit', '1', builder=faible)  # B coupé par --limit
+        self.assertIn('SOUS RÉSERVE : 1 devis non évalué(s) (non rendus (--limit) : 1)', out)
+        out, _ = self._jouer('--ids', str(self.a.pk), builder=faible)  # tout évalué : verdict net
+        self.assertIn("plus grand écart d'un devis : 1,0 % ; il ne dépasse pas 2 %\n", out)
+
     def test_devis_sans_onduleur_dit_ecarte_puis_continue(self):
         """Le VRAI moteur refuse le document à options d'un devis sans onduleur : la commande le dit
         en clair pour ce devis, continue avec les suivants et compte les écartés à la fin."""

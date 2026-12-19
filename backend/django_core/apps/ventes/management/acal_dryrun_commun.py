@@ -219,6 +219,21 @@ def ligne_ecartes(nombre):
     return f"devis écartés (aucune option ne contient d'onduleur) : {nombre}"
 
 
+def reserve_du_verdict(bilan):
+    """La réserve d'un verdict final tiré des seuls devis comparés : vide si tous les candidats ont
+    été évalués, sinon le nombre de devis non évalués et pourquoi (impossible sans PVGIS, rendu
+    impossible, rendu incomplet, coupés par --limit). Un devis écarté (sans onduleur, déjà nommé et
+    compté à part) n'a pas de document à comparer : il ne fait pas réserve."""
+    causes = (('impossible sans PVGIS', len(bilan.sans_pvgis)),
+              ('rendu impossible', sum(1 for _, erreur in bilan.impossibles if erreur != LIBELLE_ECARTE)),
+              ('rendu incomplet', len(bilan.incomplets)), ('non rendus (--limit)', len(bilan.non_rendus)))
+    nombre = sum(n for _, n in causes)
+    if not nombre:
+        return ''
+    detail = ', '.join(f'{libelle} : {n}' for libelle, n in causes if n)
+    return f' — SOUS RÉSERVE : {nombre} devis non évalué(s) ({detail}) ; aucune conclusion pour eux'
+
+
 def _aplatir(data):
     out = {}
     for cle, valeur in (data or {}).items():

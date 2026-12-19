@@ -136,6 +136,18 @@ class AcalDryrunPdfLot10Tests(TestCase):
                       'CHIFFRE CHANGÉ dans 1 devis : la liste est à montrer avant tout retrait de la marque', out)
         self.assertNotIn('0600000000', out)
 
+    def test_texte_seul_sous_reserve_si_un_devis_n_est_pas_evalue(self):
+        """Relecture lot 51, point 3 — « texte seul » ne se conclut jamais sans réserve quand un devis
+        est impossible, incomplet ou coupé par --limit. Mutant : verdict sur les seuls « changent » ⇒ rouge."""
+        sans_reserve = 'TEXTE SEUL : aucun chiffre ne bouge, seuls le texte et la mise en page changent'
+        out, _ = self._jouer()  # B : rendu impossible
+        self.assertIn(sans_reserve + ' — SOUS RÉSERVE : 1 devis non évalué(s) (rendu impossible : 1) ; '
+                      'aucune conclusion pour eux\n', out)
+        out, _ = self._jouer('--limit', '1')
+        self.assertIn('SOUS RÉSERVE : 2 devis non évalué(s) (non rendus (--limit) : 2)', out)
+        out, _ = self._jouer('--ids', str(self.a.pk))  # tout évalué : verdict net
+        self.assertIn(sans_reserve + '\n', out)
+
     def test_ids(self):
         out, _ = self._jouer('--ids', f'{self.c.pk},{self.s.pk}')
         self.assertIn('candidats non signés : 0', out)
