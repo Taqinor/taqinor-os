@@ -939,7 +939,10 @@ const abrege = (iso) => `${jourFr(iso).slice(0, 3)}.`
 const quantieme = (iso) => { const n = Number(iso.slice(8, 10)); return n === 1 ? '1er' : String(n) }
 const moisFr = (iso) => MOIS_FR[Number(iso.slice(5, 7)) - 1]
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-const decaler = (iso, n) => { const d = utc(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const decaler = (iso, n) => {
+  const d = utc(iso); d.setUTCDate(d.getUTCDate() + n)
+  return `${d.getUTCFullYear()}-${deuxChiffres(d.getUTCMonth() + 1)}-${deuxChiffres(d.getUTCDate())}`
+}
 const dateLongue = (iso) => `${jourFr(iso)} ${quantieme(iso)} ${moisFr(iso)}`
 const kwc = (p) => (p == null ? null : `${String(p).replace('.', ',')} kWc`)
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`
