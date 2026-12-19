@@ -240,6 +240,45 @@ export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOu
   return { ...premier, pieces: sorties }
 }
 
+/* Rejeu 18 (code 619773feb, Chromium et WebKit) — la pile de zoom (+, −, puis la puce « plein écran » collée dessous) et la
+   boussole étaient HORS du placement : au téléphone, posée à 88 px fixes du haut de la carte, elle couvrait la barre d'outils
+   (1980, 390 × 664, simulation périmée : 44 × 25 et 44 × 31 px) et le tiroir la coupait (44 × 5 px) ; à la tablette
+   (820 × 1180), posée à « libre-haut + 74 px » pour un résumé de 62 px, le résumé de la simulation périmée couvrait + et −
+   (44 × 44 chacun) et la boussole (44 × 29), la consigne du Toit mordait la pile (13 × 12). UNE décision pure, pour les deux :
+   la pile se pose dans sa colonne au premier endroit libre à partir de `haut` (au téléphone : le haut de la zone libre du
+   placement, au-dessus du tiroir ; à la tablette : sous la plus basse des pièces du haut qui croisent sa colonne), sans
+   toucher un obstacle de la colonne à ECART_PX près et sans dépasser `bas`. Faute de place, elle se replie — le geste passe
+   avant l'information : la boussole d'abord (« Plan » remet le nord), puis la puce plein écran (`compacte` : + et − seuls),
+   puis toute la pile (`masquee` : le pincement zoome encore). Coordonnées en px depuis le haut du conteneur des commandes. */
+export const PILE_ZOOM_PX = 89 // deux boutons de 44 px et leur filet
+export const PILE_PLEIN_ECRAN_PX = 44 // la puce plein écran, collée sous le −
+export const PILE_BOUSSOLE_PX = 44 // la boussole, ECART_PX sous la puce
+export const PILE_BOUSSOLE_DECALAGE_PX = PILE_ZOOM_PX + PILE_PLEIN_ECRAN_PX + ECART_PX
+
+function croise(a, b) { return !b || (a.gauche < b.droite && a.droite > b.gauche) }
+
+export function placementPile({ haut = 0, bas = Infinity, obstacles = [], colonne = null, boussole = false, milieu } = {}) {
+  const dans = obstacles.filter((o) => o && Number.isFinite(o.haut) && Number.isFinite(o.bas) && o.bas > o.haut && croise(o, colonne))
+  const moitie = Number.isFinite(milieu) ? milieu : (haut + bas) / 2
+  // Jamais AU-DESSUS d'une pièce du haut de la colonne (résumé, consigne, bulle) : sous la plus basse d'entre elles.
+  let depart = Math.round(haut)
+  for (const o of dans) if ((o.haut + o.bas) / 2 < moitie) depart = Math.max(depart, Math.round(o.bas + ECART_PX))
+  const variantes = [
+    ...(boussole ? [['posee', true, PILE_BOUSSOLE_DECALAGE_PX + PILE_BOUSSOLE_PX]] : []),
+    ['posee', false, PILE_ZOOM_PX + PILE_PLEIN_ECRAN_PX],
+    ['compacte', false, PILE_ZOOM_PX],
+  ]
+  const candidats = [depart, ...dans.map((o) => Math.round(o.bas + ECART_PX)).filter((c) => c > depart)].sort((a, b) => a - b)
+  for (const [etat, avecBoussole, h] of variantes) {
+    for (const c of candidats) {
+      if (c + h > bas) break
+      if (dans.some((o) => o.haut - ECART_PX < c + h && o.bas + ECART_PX > c)) continue
+      return { etat, boussole: avecBoussole, haut: c, hauteur: h }
+    }
+  }
+  return { etat: 'masquee', boussole: false, haut: null, hauteur: 0 }
+}
+
 /* La zone libre publiée par le placement (BandeauxCoque.jsx, `data-pl-libre="haut,bas"` en px depuis le haut de la scène),
    rapportée à la carte : le toit se cadre ENTRE les deux bandes. Rien sans placement (bureau, tablette, plein écran). */
 function margesDuPlacement(racine, carte) {
