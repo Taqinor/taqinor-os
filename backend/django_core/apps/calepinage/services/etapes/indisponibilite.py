@@ -63,10 +63,12 @@ CLE_FORFAIT = 'indisponibilite_forfait_pct'
 COLONNES_DATE = ('annee', 'mois', 'jour', 'heure')
 
 AVERTISSEMENT = (
-    "Le pourcentage de TEMPS d'arrêt et le pourcentage d'ÉNERGIE perdue ne "
-    "sont pas le même chiffre et ne se remplacent pas : un arrêt d'été coûte "
-    "plus qu'un arrêt d'hiver de même durée. Seul le pourcentage d'énergie "
-    'entre dans la cascade.')
+    "Le pourcentage de temps d'arrêt n'est pas celui d'énergie perdue (un arrêt d'été coûte plus "
+    "qu'un d'hiver) : seul le second est compté.")
+
+MOTIF_SANS_FENETRE = (
+    "Aucune fenêtre d'arrêt ni forfait de départ n'est saisi pour cette "
+    "installation : l'indisponibilité n'est pas calculée.")
 
 REFERENCE = (
     "PVsyst — Unavailability loss : l'indisponibilité se définit par une "
@@ -99,7 +101,7 @@ def appliquer(serie, contexte):
             return repli
         return serie, _etapes.etape_omise(
             LIBELLE,
-            motif + " Aucun forfait de départ n'est réglé non plus.",
+            MOTIF_SANS_FENETRE,
             champ=f'simulation.{CLE_REGLAGE}')
 
     repere = _repere(contexte)
@@ -107,9 +109,9 @@ def appliquer(serie, contexte):
     if colonne_absente:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            'La série horaire ne porte pas la date complète de chacune de ses '
-            f'heures ({", ".join(COLONNES_DATE)}) : une fenêtre d\'arrêt ne '
-            'peut être rapportée à aucune heure.',
+            "La série horaire n'a pas la date complète de chaque heure "
+            "(année, mois, jour, heure) : aucune fenêtre d'arrêt ne s'y "
+            "rapporte.",
             champ=f'serie_horaire.{colonne_absente}')
 
     fenetres, motif = _fenetres(brutes, horodatages, repere)
@@ -201,15 +203,15 @@ def _fenetres(brutes, horodatages, repere):
     fenetres = []
     for rang, brute in enumerate(brutes, start=1):
         if not isinstance(brute, dict):
-            return None, (f'La fenêtre d\'arrêt n° {rang} n\'est pas un objet '
-                          '{debut, fin, motif}.')
+            return None, (f"La fenêtre d'arrêt n° {rang} n'est pas lisible : "
+                          "il lui faut un début, une fin et un motif.")
         debut = _instant(brute.get('debut'), repere)
         fin = _instant(brute.get('fin'), repere)
         if debut is None or fin is None:
             return None, (
-                f'La fenêtre d\'arrêt n° {rang} porte des dates illisibles '
-                f'(début : {brute.get("debut")!r}, fin : {brute.get("fin")!r})'
-                ' : une date se saisit en ISO, par exemple « 2026-06-01 ».')
+                f"La fenêtre d'arrêt n° {rang} a des dates illisibles "
+                f'(début : {brute.get("debut") or "vide"}, fin : {brute.get("fin") or "vide"}) : '
+                'écrivez-les comme « 2026-06-01 ».')
         if fin <= debut:
             return None, (
                 f'La fenêtre d\'arrêt « {_texte(debut)} → {_texte(fin)} » est '
@@ -217,9 +219,7 @@ def _fenetres(brutes, horodatages, repere):
         if fin.year < premiere or debut.year > derniere:
             return None, (
                 f'La fenêtre d\'arrêt « {_texte(debut)} → {_texte(fin)} » est '
-                f'refusée : elle tombe hors de la plage simulée '
-                f'({premiere}-{derniere}). La retenir retrancherait une '
-                "énergie d'une autre année.")
+                f'refusée : elle tombe hors de la plage simulée ({premiere}-{derniere}).')
         fenetres.append({'debut': debut, 'fin': fin,
                          'motif': (brute.get('motif') or '').strip()})
     return fenetres, ''

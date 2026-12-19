@@ -25,7 +25,7 @@ CE QU'ELLE LIT, ET RIEN D'AUTRE
 CE QU'ELLE NE FAIT PAS : EXTRAPOLER
 -------------------------------------
 La courbe n'est interpolée qu'ENTRE les points publiés. Une irradiance
-au-delà du dernier point retient la DERNIÈRE valeur publiée ; une irradiance
+au-delà du dernier point retient la dernière valeur publiée ; une irradiance
 en deçà du premier retient la PREMIÈRE. Prolonger la pente au-delà des
 bornes reviendrait à inventer un chiffre que le constructeur n'a pas publié —
 la ``reference`` de l'étape DIT combien de points ont été retenus ainsi, et à
@@ -83,26 +83,19 @@ MOTIF_COURBE_ABSENTE = (
     "éclairement : complétez la fiche du module.")
 
 MOTIF_POINT_ILLISIBLE = (
-    'La courbe de rendement à éclairement partiel de {produit} porte un '
-    'point illisible au rang {index} : un point doit publier « {abscisse} » '
-    "(W/m²) et « {ordonnee} » (% du rendement STC). L'étape est omise plutôt "
-    "que calculée sur une courbe qu'on ne sait pas lire.")
+    "La courbe de rendement de {produit} a un point illisible au rang {index} : l'étape est omise.")
 
 MOTIF_ORDRE_ROMPU = (
-    "La courbe de rendement à éclairement partiel de {produit} n'est pas "
-    "strictement croissante en abscisse au rang {index} : l'interpolation "
-    "serait ambiguë. L'étape est omise plutôt que calculée sur une courbe "
-    'remise en ordre à la volée.')
+    "La courbe de rendement de {produit} n'est pas croissante au rang {index} : l'étape est omise "
+    'plutôt que remise en ordre.')
 
 MOTIF_IRRADIANCE_ABSENTE = (
-    "La série horaire ne porte aucune irradiance lisible : sans elle, le "
-    'niveau auquel lire la courbe de {produit} est inconnu. '
-    "L'étape est omise.")
+    'La série horaire ne porte aucune irradiance lisible : le niveau où lire la courbe de {produit} '
+    "est inconnu, l'étape est omise.")
 
 MOTIF_ENERGIE_ILLISIBLE = (
-    "Aucune colonne d'énergie lisible dans la série ({colonnes}) : il n'y a "
-    'rien à quoi appliquer le rendement relatif de {produit}. '
-    "L'étape est omise.")
+    "La série ne porte aucune colonne d'énergie lisible : le rendement relatif de {produit} n'a rien "
+    "à corriger, l'étape est omise.")
 
 __all__ = ['CHAMP_COURBE', 'CHAMP_AFFICHE', 'COLONNE_IRRADIANCE',
            'CLE_ABSCISSE', 'CLE_ORDONNEE', 'REFERENCE', 'appliquer']
@@ -269,12 +262,12 @@ def _reference(produit, courbe, compte):
     if compte['sous']:
         hors.append(
             f"{compte['sous']} heure(s) sous {_texte(courbe[0][0])} W/m² : "
-            f'la PREMIÈRE valeur publiée ({_texte(courbe[0][1])} %) est '
+            f'la première valeur publiée ({_texte(courbe[0][1])} %) est '
             'retenue')
     if compte['au_dessus']:
         hors.append(
             f"{compte['au_dessus']} heure(s) au-delà de "
-            f'{_texte(courbe[-1][0])} W/m² : la DERNIÈRE valeur publiée '
+            f'{_texte(courbe[-1][0])} W/m² : la dernière valeur publiée '
             f'({_texte(courbe[-1][1])} %) est retenue')
     if compte['sans_irradiance']:
         hors.append(

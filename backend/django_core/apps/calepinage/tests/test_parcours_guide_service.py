@@ -152,9 +152,8 @@ class ManqueRegroupeTest(unittest.TestCase):
         self.assertEqual(ligne['etape'], 'resultats')
         self.assertEqual(ligne['message'],
                          'Ce toit porte 1 obstacle et 1 objet voisin qui font de '
-                         'l’ombre, mais cette ombre n’est pas encore comptée sur les '
-                         'panneaux posés : ouvrez le calcul des ombres du toit, puis '
-                         'enregistrez et relancez la simulation.')
+                         'l’ombre, non comptée ici : ouvrez le calcul des ombres du '
+                         'toit, puis relancez la simulation.')
         self.assertNotIn('Aucune ombre', ligne['message'])
         plat = {'version': 2, 'zones': [{'id': 'sud', 'obstacles': [
             {'id': 'o2', 'type': 'antenne'}]}]}

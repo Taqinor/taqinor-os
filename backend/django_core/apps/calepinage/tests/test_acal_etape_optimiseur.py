@@ -164,7 +164,7 @@ class ServiParLaSimulation(SimpleTestCase):
     def test_fiche_sans_rendement_servie_omise_avec_motif_et_champ(self):
         etape = self._etape_servie({'modules_par_optimiseur': 2})
         # Texte français LITTÉRAL : retirer le motif ou le champ rougit.
-        self.assertIn('sa fiche ne publie pas son rendement',
+        self.assertIn("sa fiche n'a pas son rendement",
                       etape['motif_omission'])
         self.assertIn('Champ manquant : « FicheTechnique.opt_rendement_pct »',
                       etape['motif_omission'])

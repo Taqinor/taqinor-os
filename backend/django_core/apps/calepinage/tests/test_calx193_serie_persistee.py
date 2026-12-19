@@ -197,10 +197,8 @@ class BorneDeVolumeTest(unittest.TestCase):
         # peut pas annoncer « moyenne de chaque colonne ».
         motif = self.bloc['motif_troncature']
         self.assertNotIn('moyenne de chaque colonne', motif)
-        self.assertIn('somme', motif)
-        self.assertIn('moyenne', motif)
-        for colonne in ('charge', 'import', 'export'):
-            self.assertIn(colonne, motif)
+        self.assertIn('agrégée au jour', motif)
+        self.assertIn('énergie conservée', motif)
 
     def test_elle_est_agregee_au_jour_et_non_coupee(self):
         self.assertEqual(self.bloc['pas_minutes'], PAS_JOURNALIER_MINUTES)

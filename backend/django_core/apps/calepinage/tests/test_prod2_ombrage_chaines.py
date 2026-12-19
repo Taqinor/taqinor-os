@@ -77,7 +77,7 @@ class SignalementTest(unittest.TestCase):
         # L'écart est CHIFFRÉ, relatif au module le mieux exposé du toit.
         self.assertAlmostEqual(signal['ecart'], 0.45, places=4)
         # ACAL1660 — texte d'un document client : virgule décimale française, jamais un point.
-        self.assertIn('55,0 % contre 100,0 %', signal['raison'])
+        self.assertIn('55,0 % d’accès solaire contre 100,0 %', signal['raison'])
         self.assertNotRegex(signal['raison'], r'\d\.\d')
 
     def test_chaque_chaine_publie_ses_modules_et_ses_extremes(self):

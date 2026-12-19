@@ -134,10 +134,8 @@ REFERENCE = (
 #: L'hypothèse AJOUTÉE à la référence quand un châssis est-ouest ne dit pas
 #: combien de modules regardent à l'est et combien à l'ouest.
 HYPOTHESE_EST_OUEST = (
-    " Châssis est-ouest sans face déclarée sur les modules "
-    ": les deux pans du chevron portent la "
-    "même table, ils sont donc comptés à parts égales — l'hypothèse est "
-    'ANNONCÉE, jamais silencieuse.')
+    'Châssis est-ouest sans face déclarée sur les modules : les deux pans du chevron sont comptés à '
+    'parts égales, par hypothèse.')
 
 
 def appliquer(serie, contexte):
@@ -207,10 +205,8 @@ def appliquer(serie, contexte):
 # ── les motifs d'omission, chacun nommant ce qui manque ─────────────────
 
 _MOTIF_GEOMETRIE = (
-    "L'auto-ombrage entre rangées se calcule sur la géométrie des rangées "
-    'posées (pas, inclinaison, côté de table dans la pente) : elle est '
-    "incomplète dans le document, et aucune ombre n'est supposée à sa "
-    'place.')
+    'La géométrie des rangées posées (pas, inclinaison, côté de table) est incomplète : '
+    "l'auto-ombrage entre rangées n'est pas calculé.")
 
 _MOTIF_SERIE_VIDE = (
     "La série horaire ne porte aucun point : il n'y a aucune heure à "
@@ -222,11 +218,8 @@ _MOTIF_SITE = (
     'projetée.')
 
 _MOTIF_HEURE = (
-    "L'heure de la série n'est pas datable en UTC : PVGIS sert l'UTC par "
-    "défaut et l'heure locale standard sous « localtime=1 », et la base "
-    'horaire ou le décalage réellement appliqué manque ici. Dater le soleil '
-    "à une heure fausse vaudrait jusqu'à 15° d'angle horaire par heure "
-    "d'écart — aucune ombre n'est projetée tant que le champ manque.")
+    "L'heure des points de la série est inconnue : sans base horaire ni décalage dans la météo, "
+    "aucune ombre n'est projetée.")
 
 
 # ── la géométrie des pans ───────────────────────────────────────────────

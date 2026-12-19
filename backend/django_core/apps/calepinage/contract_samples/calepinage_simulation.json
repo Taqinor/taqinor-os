@@ -403,7 +403,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -472,7 +472,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }
@@ -1939,7 +1939,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -2008,7 +2008,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }
@@ -3183,7 +3183,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         }
       ],
       "ordre": [
@@ -3252,7 +3252,7 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "D-CALX 16 — le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               }
             ]
           }

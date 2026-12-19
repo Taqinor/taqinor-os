@@ -59,34 +59,25 @@ POSTE = 'acces_module'
 #: l'absence de chacune empêche de trancher.
 CLES_METHODE = {
     'horizon': (
-        "la méthode ne dit pas si l'accès solaire inclut le masque lointain "
-        "(« horizon »). L'horizon est un poste séparé : sans cette "
-        'réponse, il serait compté une fois ici et une fois là.'),
+        "La méthode d'accès solaire ne dit pas si elle inclut l'horizon lointain : recalculez "
+        "l'accès solaire dans l'atelier."),
     'rangees': (
-        "la méthode ne dit pas si l'auto-ombrage entre rangées est déjà "
-        "compté (« rangees ») : sans cette réponse, l'ombre des rangées "
-        "serait comptée deux fois avec l'étape « inter_rangees »."),
+        "La méthode d'accès solaire ne dit pas si l'ombre entre rangées est déjà comptée : "
+        "recalculez-la dans l'atelier."),
 }
 
 #: Le motif publié quand la méthode déclare inclure l'horizon lointain.
 MOTIF_HORIZON_INCLUS = (
-    "La méthode d'accès solaire déclare inclure le masque lointain "
-    '(« horizon: true ») : l\'horizon a son propre poste dans la cascade '
-    "et l'appliquer aussi ici le compterait deux fois. Reprenez la "
-    "lecture d'accès solaire sans l'horizon, ou laissez l'horizon seul.")
+    "L'accès solaire inclut déjà l'horizon lointain, compté à part : recalculez-le sans l'horizon dans l'atelier.")
 
 #: Le motif publié quand aucun module du plan n'a d'accès calculé.
 MOTIF_AUCUN_MODULE_CALCULE = (
-    "Le document porte bien une lecture d'accès solaire, mais aucun module "
-    "n'y est calculé (toutes les entrées valent « null »). Un module sans "
-    "accès calculé n'est pas un module non ombré : rien n'est supposé.")
+    "L'accès solaire est lu mais aucun module n'y est calculé : un module sans accès calculé n'est "
+    'pas supposé non ombré.')
 
 #: L'avertissement publié quand la lecture n'est pas horaire.
 AVERTISSEMENT_ANNUEL = (
-    "Le document ne porte qu'UN facteur d'accès par module, pas une courbe "
-    'horaire : le facteur est appliqué CONSTANT à toutes les heures. La '
-    'perte publiée est donc une perte de résolution ANNUELLE, pas une '
-    "lecture heure par heure.")
+    "L'accès solaire est un facteur annuel par module : il est appliqué à toutes les heures, sans courbe horaire.")
 
 #: La référence publiée dans ``cascade[].reference``.
 REFERENCE = (
@@ -98,16 +89,11 @@ REFERENCE = (
 
 #: ACAL137 — le motif publié quand la méthode est l'ancienne CHAÎNE libre.
 MOTIF_METHODE_TEXTE = (
-    "L'accès solaire est lu, mais sa méthode est un texte libre (ancienne "
-    "forme) : elle ne dit ni si l'horizon lointain ni si l'ombre des rangées "
-    "y sont comptés. Recalculez l'accès solaire dans l'atelier (méthode "
-    "{horizon, rangees, resolution}) pour qu'il s'applique.")
+    "La méthode d'accès solaire est un texte libre : recalculez l'accès solaire dans l'atelier pour qu'il s'applique.")
 
 #: ACAL137 — le motif publié quand l'accès n'est pas une lecture ANNUELLE.
 MOTIF_PERIODE = (
-    "L'accès solaire est lu sur la période « {periode} » et non sur l'année "
-    "(« annee ») : appliqué comme facteur annuel, il fausserait la "
-    "production. Recalculez l'accès solaire sur l'année dans l'atelier.")
+    "L'accès solaire est lu sur la période « {periode} », pas sur l'année : recalculez-le sur l'année dans l'atelier.")
 
 #: ACAL137 — la clé INTERNE où la simulation module par module (CALX182)
 #: pose l'accès du SEUL module simulé. Jamais une clé du document.
@@ -231,7 +217,7 @@ def refus_de_methode(acces):
     methode = _methode(acces)
     for cle, motif in CLES_METHODE.items():
         if not isinstance(methode.get(cle), bool):
-            return (f"L'accès solaire est lu, mais {motif}",
+            return (motif,
                     f'ombrage.solarAccess.method.{cle}')
     if methode['horizon']:
         return MOTIF_HORIZON_INCLUS, ''

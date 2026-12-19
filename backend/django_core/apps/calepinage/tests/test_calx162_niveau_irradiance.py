@@ -212,7 +212,7 @@ class IrradianceIllisibleTest(unittest.TestCase):
         serie = {'pas_minutes': 60, 'points': [{'gi_w_m2': 900.0}]}
         _, bloc = appliquer_chaine(serie, contexte_avec(COURBE_REELLE))
         etape = next(e for e in bloc['etapes'] if e['etape'] == ETAPE)
-        self.assertIn('p_w', etape['motif_omission'])
+        self.assertIn('aucune colonne d\'énergie lisible', etape['motif_omission'])
 
 
 class CourbeIllisibleTest(unittest.TestCase):
@@ -223,7 +223,7 @@ class CourbeIllisibleTest(unittest.TestCase):
                   {'w_m2': 600}]
         etape = cascade(contexte_avec(courbe))
         self.assertIn('rang 1', etape['motif_omission'])
-        self.assertIn('rendement_relatif_pct', etape['motif_omission'])
+        self.assertIn('point illisible', etape['motif_omission'])
 
     def test_une_abscisse_non_croissante_nomme_son_rang(self):
         courbe = [{'w_m2': 600, 'rendement_relatif_pct': 99.0},

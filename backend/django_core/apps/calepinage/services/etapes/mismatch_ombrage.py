@@ -104,59 +104,44 @@ CHAMPS_SANS_CONTRAINTE = ('micro_onduleur', 'microonduleur', 'optimiseur',
                           'optimiseur_produit')
 
 MOTIF_SANS_AFFECTATION = (
-    "Le contexte ne porte pas la table d'affectation des modules aux chaînes "
-    '(« affectation », services/chaines.py) : sans elle, on ne sait pas '
-    'quels modules sont en série, donc aucune contrainte de chaîne ne peut '
-    "être mesurée. Rien n'est supposé.")
+    "La table d'affectation des modules aux chaînes manque : aucune contrainte de chaîne n'est "
+    "mesurée, rien n'est supposé.")
 
 MOTIF_SANS_LAYOUT = (
-    "Le contexte ne porte pas le document de toiture : l'accès solaire par "
-    'module y est lu (roof_layout v2, zones[].geometry.solarAccess), et sans '
-    "lui aucune dispersion I-V n'est mesurable.")
+    "Le document de toiture manque : l'accès solaire par module y est lu, sans lui aucune dispersion n'est mesurable.")
 
 MOTIF_AUCUNE_CHAINE_MESURABLE = (
-    "La table d'affectation et le document sont bien là, mais aucune chaîne "
-    "n'a d'accès solaire calculé sur ses modules : un module sans accès "
-    "calculé n'est pas un module non ombré, et rien n'est complété.")
+    "Aucune chaîne n'a d'accès solaire calculé sur ses modules : un module sans accès calculé n'est "
+    'pas un module non ombré.')
 
 MOTIF_CHAINES_A_VIDE = (
-    "Les chaînes mesurées ne portent aucune énergie de référence (tous les "
-    "accès solaires calculés valent zéro) : l'excédent électrique au-delà de "
-    'la perte linéaire ne se définit pas, il reste donc non publié.')
+    "Les chaînes mesurées n'ont aucune énergie de référence (accès solaires tous nuls) : l'excédent "
+    'de dispersion reste non publié.')
 
 MOTIF_SEUIL_ABSENT = (
-    "Aucun seuil d'accès solaire de dérivation n'est saisi pour cette "
-    'société : la borne « module dérivé » ne se calcule pas sans lui, et '
-    "aucune valeur n'est supposée à sa place.")
+    "Aucun seuil d'accès solaire de dérivation n'est saisi pour cette société : la borne « module "
+    "dérivé » n'est pas calculée.")
 
 #: Ce qui est publié quand la granularité reste le module entier.
 HYPOTHESE_MODULE = (
-    'Le nombre de brins protégés par une diode de dérivation ne figure sur '
-    'aucune fiche : la contrainte est appliquée au MODULE ENTIER, hypothèse '
-    'la plus pessimiste pour la borne haute. La fourchette encadre la '
-    "vérité, elle ne prétend pas la trancher.")
+    'Aucune fiche ne donne le nombre de brins protégés par diode : la contrainte porte sur le module '
+    'entier, cas le plus pessimiste.')
 
 #: Ce qui est publié quand une fiche publie ce nombre.
 HYPOTHESE_BRIN = (
-    'La fiche module publie {brins} brin(s) protégé(s) par diode de '
-    'dérivation : la contrainte porte sur le BRIN et non sur le module '
-    "entier. L'accès solaire, lui, est lu PAR MODULE : le document ne "
-    "localise pas l'ombre à l'intérieur du module, et aucune répartition "
-    "entre brins n'est inventée ici.")
+    'La fiche module donne {brins} brin(s) par diode de dérivation : la contrainte porte sur le '
+    "brin, sans répartition d'ombre inventée.")
 
 #: ACAL713 — le sens de pose, HYPOTHÈSE NOMMÉE (jamais une mesure, aucun
 #: chiffre) : l'atelier pose en paysage le long de la rangée
 #: (``roofPro2.ts::PANEL2_LONG_M``) ; un panneau à angle propre
 #: (``panels[].angleDeg``, placement libre) ne dit pas son sens.
 HYPOTHESE_PAYSAGE = (
-    'Hypothèse de lecture, non mesurée : les modules sont posés en paysage '
-    "(grand côté le long de la rangée, convention de l'atelier). L'ombre qui "
-    "monte du bas d'un module n'y coupe alors qu'une sous-chaîne ; en "
-    'portrait, la même ombre les couperait toutes.')
+    'Hypothèse non mesurée : modules posés en paysage, grand côté le long de la rangée ; une ombre '
+    "venue du bas n'y coupe qu'une sous-chaîne.")
 HYPOTHESE_LIBRE = (
-    'Certains modules sont posés en placement libre, avec leur propre '
-    "angle : le document ne dit pas s'ils sont en portrait ou en paysage, "
-    "l'hypothèse n'est pas énoncée.")
+    'Certains modules sont en placement libre, à angle propre : leur sens, portrait ou paysage, '
+    "n'est pas connu, aucune hypothèse n'est posée.")
 
 
 def _hypothese_orientation(layout, repere):
@@ -174,11 +159,8 @@ def _hypothese_orientation(layout, repere):
 
 #: La raison publiée pour une chaîne qui n'impose plus son courant.
 RAISON_SANS_CONTRAINTE = (
-    'Un micro-onduleur ou un optimiseur est déclaré sur cette chaîne : '
-    "chaque module y travaille à son propre point de puissance, la chaîne "
-    "ne lui impose plus son courant. L'excédent de dispersion est donc nul "
-    '— ce qui ne veut pas dire que le module n\'est pas ombré : sa perte '
-    "linéaire reste comptée par l'étape « accès module ».")
+    'Micro-onduleur ou optimiseur sur cette chaîne : chaque module a son propre point de puissance, '
+    'donc aucun excédent de dispersion.')
 
 #: Les deux pages citées dans ``cascade[].reference``.
 REFERENCE = (

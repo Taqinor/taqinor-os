@@ -96,32 +96,23 @@ REFERENCE_PVSYST = (
     'ohmic-losses/array-ohmic-wiring-loss.html)')
 
 MOTIF_SANS_CABLE = (
-    "Aucun câble DC de repère « {repere} » n'est publié par le métré du "
-    "plan : sans section ni longueur retenues, la perte ohmique n'est pas "
-    "calculable et l'étape est omise. {detail}")
+    "Aucun câble DC de repère « {repere} » n'est publié par le métré du plan : la perte ohmique n'est pas calculée.")
 
 MOTIF_SANS_TENSION = (
-    "La tension continue de la liaison n'est pas connue : il y faut le "
-    "nombre de modules par chaîne (bloc « electrique.chainage ») et le Vmp "
-    "de la fiche module. L'étape est omise plutôt que de supposer une "
-    "tension.")
+    'La tension continue de la liaison est inconnue : il faut le nombre de modules par chaîne et le '
+    'Vmp de la fiche module.')
 
 MOTIF_SANS_PUISSANCE_STC = (
-    "La puissance STC du champ n'est pas connue (bloc « electrique.chainage "
-    "» : modules et puissance_module_wc) : la fraction au STC, qui sert de "
-    "repère au calcul horaire, n'est pas publiable. Étape omise.")
+    "La puissance STC du champ est inconnue (nombre de modules ou puissance d'un module manquant) : "
+    "l'étape est omise.")
 
 MOTIF_MICRO_SANS_SAISIE = (
-    "Groupe déclaré sous micro-onduleur : il n'existe aucune liaison DC de "
-    "chaîne, et la seule perte continue porte sur le câble module → "
-    "micro-onduleur, dont la longueur et la section sont saisies. Elles ne "
-    "le sont pas : l'étape est omise, et aucun forfait n'est appliqué à "
-    "leur place.")
+    'Groupe sous micro-onduleur : longueur et section du câble module → micro-onduleur non saisies, '
+    "l'étape est omise sans forfait.")
 
 MOTIF_SERIE_ILLISIBLE = (
-    "Aucune colonne d'énergie lisible sur la série : la perte ohmique se "
-    "calcule sur le courant de chaque heure, elle n'a rien à quoi "
-    "s'appliquer. Étape omise.")
+    "La série n'a aucune colonne d'énergie lisible : la perte ohmique n'a rien sur quoi s'appliquer, "
+    "l'étape est omise.")
 
 __all__ = ['appliquer', 'LIBELLE', 'REPERE_DC', 'CHAMP_MICRO_LONGUEUR',
            'CHAMP_MICRO_SECTION', 'CLE_SUIVI_MPP', 'SUIVI_MICRO_ONDULEUR']
@@ -184,8 +175,7 @@ def _liaison_de_chaine(contexte):
     if cable is None:
         return etapes.etape_omise(
             LIBELLE,
-            MOTIF_SANS_CABLE.format(repere=REPERE_DC,
-                                    detail=_detail_omissions(contexte)),
+            MOTIF_SANS_CABLE.format(repere=REPERE_DC),
             champ='cables[%s]' % REPERE_DC)
 
     section = _nombre(cable.get('section_mm2'))
@@ -193,8 +183,7 @@ def _liaison_de_chaine(contexte):
     if not section or longueur is None:
         return etapes.etape_omise(
             LIBELLE,
-            MOTIF_SANS_CABLE.format(repere=REPERE_DC,
-                                    detail=_detail_omissions(contexte)),
+            MOTIF_SANS_CABLE.format(repere=REPERE_DC),
             champ='cables[%s].section_mm2' % REPERE_DC)
 
     conducteurs = _nombre(cable.get('nb_conducteurs')) or 2.0
@@ -355,15 +344,6 @@ def _cable(contexte, repere):
         if isinstance(cable, dict) and cable.get('repere') == repere:
             return cable
     return None
-
-
-def _detail_omissions(contexte):
-    """Ce que le métré dit lui-même, pour ne pas le redire autrement."""
-    bloc = contexte.get('cables')
-    if not isinstance(bloc, dict):
-        return "Le bloc « cables » n'est pas fourni au contexte."
-    omissions = [str(motif) for motif in (bloc.get('omissions') or ())]
-    return ' '.join(omissions) if omissions else ''
 
 
 def _chainage(contexte):

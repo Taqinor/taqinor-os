@@ -31,7 +31,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+          "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
         },
         {
           "rang": 3,
@@ -107,7 +107,7 @@
           "source": null,
           "entree": null,
           "reference": null,
-          "motif_omission": "Aucun taux d'indisponibilité saisi pour cette société : l'étape est OMISE et la série ressort inchangée. Champ manquant : réglages de simulation, « Indisponibilité (%) »."
+          "motif_omission": "Aucune fenêtre d'arrêt ni forfait de départ n'est saisi pour cette installation : l'indisponibilité n'est pas calculée. Champ manquant : réglages de simulation, « Indisponibilité (%) »."
         }
       ],
       "ordre": [
@@ -183,12 +183,12 @@
               {
                 "etape": "spectral",
                 "libelle": "Correction spectrale",
-                "motif_omission": "Le spectral figure dans la cascade et reste TOUJOURS omis avec son motif, jamais forfaitisé."
+                "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
               },
               {
                 "etape": "indisponibilite",
                 "libelle": "Indisponibilité réseau et maintenance",
-                "motif_omission": "Aucun taux d'indisponibilité saisi pour cette société : l'étape est OMISE et la série ressort inchangée. Champ manquant : réglages de simulation, « Indisponibilité (%) »."
+                "motif_omission": "Aucune fenêtre d'arrêt ni forfait de départ n'est saisi pour cette installation : l'indisponibilité n'est pas calculée. Champ manquant : réglages de simulation, « Indisponibilité (%) »."
               }
             ]
           }

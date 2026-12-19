@@ -12,16 +12,12 @@ MOTIF_FUSEAU_ABSENT = (
 #: Le motif publié quand la série ne DIT PAS dans quelle base elle est
 #: indexée : la ré-indexer reviendrait à deviner de quoi on part.
 MOTIF_BASE_HORAIRE_INCONNUE = (
-    "la base horaire de la série météo n'est pas déclarée "
-    '(« meteo.heure.base ») : sans elle, ré-indexer reviendrait à deviner '
-    'de quelle heure on part')
+    "la base horaire de la série météo n'est pas déclarée : sans elle, impossible de ré-indexer les heures")
 
 #: Le pas MESURÉ de la série fait foi face au réglage (CALX192).
 MOTIF_RESOLUTION_DIVERGENTE = (
-    'Le réglage « parametres.simulation.resolution_minutes » annonce {reglage} '
-    'min, mais la série météo servie est au pas de {mesure} min : c\'est le '
-    'pas mesuré qui fait foi, et aucune interpolation n\'est faite pour '
-    'atteindre le pas réglé.')
+    'Le réglage annonce un pas de {reglage} min, mais la série météo est au pas de {mesure} min : le '
+    'pas mesuré fait foi.')
 
 __all__ = ['MOTIF_FUSEAU_ABSENT', 'MOTIF_BASE_HORAIRE_INCONNUE',
            'MOTIF_RESOLUTION_DIVERGENTE']

@@ -153,7 +153,7 @@ class StatutTest(SimpleTestCase):
         self.assertTrue(statuts['vieillissement']['raison'])
         self.assertEqual(statuts['indisponibilite']['statut'],
                          STATUT_NON_SOURCE)
-        self.assertTrue(any('vieillissement' in texte and 'HORS CHAÎNE'
+        self.assertTrue(any('vieillissement' in texte and 'hors chaîne'
                             in texte for texte in blocs['avertissements']))
         # Sans cascade fraîche : non simulé (sauf hors chaîne / sans source).
         sans = statuts_des_postes(postes, None)

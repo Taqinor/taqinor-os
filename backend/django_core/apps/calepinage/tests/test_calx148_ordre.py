@@ -151,10 +151,10 @@ class ExclusiviteTest(unittest.TestCase):
         # l'étape suit son propre sort (depuis CALX159, elle omet faute de
         # géométrie de rangées dans ce contexte d'essai).
         sans = cascade(_avec_acces({'horizon': False}))
-        self.assertNotIn('rangées entre elles',
+        self.assertNotIn('ombre entre rangées',
                          sans['inter_rangees']['motif_omission'])
         avec = cascade(_avec_acces({'horizon': False, 'rangees': True}))
-        self.assertIn('rangées entre elles',
+        self.assertIn('ombre entre rangées',
                       avec['inter_rangees']['motif_omission'])
 
     def test_l_horizon_est_ecarte_quand_pvgis_l_a_deja_retranche(self):
@@ -207,7 +207,7 @@ class ToujoursOmisesTest(unittest.TestCase):
     def test_leur_motif_ne_forfaitise_jamais_le_chiffre_du_concurrent(self):
         self.assertNotIn('diodes', TOUJOURS_OMISES)
         self.assertNotIn('0,5 %', EXCLUSIVITES['diodes'][1])  # ACAL1655
-        self.assertIn('aucun forfait', EXCLUSIVITES['diodes'][1])
+        self.assertIn('sans forfait', EXCLUSIVITES['diodes'][1])
 
     def test_un_module_livre_ne_les_reveille_pas_tout_seul(self):
         appelle = []
