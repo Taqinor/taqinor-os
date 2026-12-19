@@ -433,9 +433,20 @@ export default function InstallationsPage() {
     return () => { vivant = false }
   }, [items])
 
-  const onOpen = (it) => setSelected(it)
+  // C3 — ouvrir une fiche POSE ?id=<pk> (entrée d'historique : « Précédent »
+  // la ferme) ; fermer le retire. La fiche ouverte suit l'URL.
+  const onOpen = (it) => {
+    setSelected(it)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('id', String(it.id))
+      return next
+    })
+  }
   const onClose = () => { setSelected(null); clearDeepLink() }
   const onSaved = () => { refetch(); setSelected(null); clearDeepLink() }
+  // C4 — « Mettre à jour » garde la fiche ouverte : on relit seulement la liste.
+  const onEnregistre = () => { refetch() }
 
   // VX79 — « Copier le lien » : URL INTERNE de l'ERP (jamais un lien public) que
   // l'on peut envoyer à un collègue — /chantiers?id=<pk> rouvre le même chantier.
@@ -446,7 +457,10 @@ export default function InstallationsPage() {
   }
 
   // Panneau ouvert : sélection manuelle OU chantier ciblé par le lien profond.
-  const detailItem = selected ?? deepItem
+  // C3 — sans ?id= (Précédent, Fermer), aucune fiche : l'URL fait foi.
+  const detailItem = wantedId
+    ? ((selected && String(selected.id) === String(wantedId)) ? selected : deepItem)
+    : null
 
   // J143 — chargement différé anti-scintillement (foundation useDelayedLoading) :
   // rien sous 300 ms, spinner discret jusqu'à 500 ms, puis squelette calqué sur
@@ -665,7 +679,7 @@ export default function InstallationsPage() {
       </div>
 
       {detailItem && (
-        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved}
+        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved} onEnregistre={onEnregistre}
           fiche={(contexte) => <FicheChantier {...contexte} />} />
       )}
     </div>
