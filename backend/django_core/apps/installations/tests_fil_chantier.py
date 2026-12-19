@@ -162,3 +162,31 @@ class FilChantierTests(TestCase):
             username=f'acht1003-x-{next(_seq)}', password='x', company=autre,
             role=Role.objects.get(company=autre, nom='Directeur'))
         self.assertEqual(self._fil(intrus).status_code, 404)
+
+    def test_technicien_affecte_par_intervention_lit_le_detail(self):
+        """CRITIQUE I3 — le technicien affecté par une intervention lit la fiche
+        (200) : il lit aussi son fil et son suivi client ; l'argent lui reste un
+        refus simple (403), pas un 404. Un technicien non affecté : 404."""
+        from apps.installations.models import Intervention
+        from apps.installations.argent_chantier import MESSAGE_REFUS
+        affecte = self._user('Technicien')
+        etranger = self._user('Technicien')
+        Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            date_prevue=date(2026, 12, 21), technicien=affecte)
+        api = _auth(affecte)
+        self.assertEqual(api.get(f'{BASE}{self.inst.id}/').status_code, 200)
+        r = self._fil(affecte)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertNotIn('paiement', self._genres(r))
+        self.assertEqual(api.get(f'{BASE}{self.inst.id}/suivi-client/').status_code, 200)
+        argent = api.get(f'{BASE}{self.inst.id}/argent/')
+        self.assertEqual(argent.status_code, 403)
+        self.assertEqual(str(argent.data['detail']), MESSAGE_REFUS)
+        self.assertEqual(self._fil(etranger).status_code, 404)
+
+    def test_page_non_ascii_refusee_en_clair(self):
+        """CRITIQUE (facultatif) — ``'²'.isdigit()`` est vrai mais ``int('²')``
+        lève : 400 en clair, jamais 500."""
+        for page in ('²', '٣', '0', '-1'):
+            self.assertEqual(self._fil(self.directeur, page=page).status_code, 400, page)

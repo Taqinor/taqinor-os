@@ -6,7 +6,10 @@ recopié) sur une fenêtre BORNÉE : chantiers non annulés ni clôturés, en
 « à venir » (signé → planifié) plafonnés à ``PLAFOND_A_VENIR``, en pose
 plafonnés à ``PLAFOND_EN_POSE``. AUCUN prix, ni d'achat ni de vente :
 seules les clés nommées ci-dessous sortent des lignes d'approvisionnement.
-« Matériel commandé » = bons de commande ENVOYÉS (``en_commande_envoye``)."""
+« Matériel commandé » = bons de commande ENVOYÉS (``en_commande_envoye``).
+
+Le technicien (ni ``stock_modifier`` ni ``achats_commander``) ne lit que
+``{date, a_charger}`` (ACHT1320 : « le technicien ⇒ ``a_charger`` seulement »)."""
 from collections import OrderedDict
 from datetime import date, timedelta
 
@@ -14,6 +17,7 @@ from django.utils import timezone
 
 from .models import Installation, Intervention, PreparationMaterielLigne
 from .prochaine_action import _jour
+from .synthese_chantiers import initiale_equipe
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )
@@ -25,6 +29,14 @@ S = Installation.Statut
 STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
 STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
 BCF_ENVOYE = 'envoye'
+#: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
+#: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
+CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
+
+
+def voit_l_approvisionnement(user):
+    from .synthese_chantiers import a_le_droit
+    return any(a_le_droit(user, code) for code in CODES_VUE_APPRO)
 
 
 def _client(inst):
@@ -123,7 +135,7 @@ def _a_charger(company, jour, qs_ids):
             ville = _ville(inst)
             groupes[cle] = {
                 'equipe_id': eq.pk if eq else None, 'equipe': eq.nom if eq else None,
-                'initiale': (eq.nom.split()[-1][:1].upper() if eq and eq.nom.split() else None),
+                'initiale': initiale_equipe(eq.nom if eq else None),
                 'chantier': ' — '.join(p for p in (nom_c, ville) if p) or inst.reference,
                 'lignes': defaultdict(lambda: [0, 'u'])}
         agg = groupes[cle]['lignes'][lp.designation]
@@ -155,16 +167,32 @@ def _en_pose(inst, interv, today, equipe):
             'pourcentage': pct, 'demande': None}
 
 
+def _borne(qs, plafond):
+    """CRITIQUE I6 — ``(lignes plafonnées, total)`` : le plafond s'applique en
+    base AVANT tout calcul par chantier ; le total n'est compté (une requête)
+    que si le plafond coupe vraiment."""
+    lignes = list(qs.order_by('date_pose_prevue', 'pk')[:plafond + 1])
+    if len(lignes) <= plafond:
+        return lignes, len(lignes)
+    return lignes[:plafond], qs.count()
+
+
 def materiel_tous_chantiers(chantiers_qs, user, today=None):
     """``chantiers_qs`` = chantiers visibles de l'appelant (société + portée)."""
     today = today or timezone.localdate()
     company = user.company
     base = (scoper_chantiers(chantiers_qs.filter(company=company, annule=False), user)
             .select_related('client', 'company'))
-    a_venir = list(base.filter(statut__in=STATUTS_A_VENIR)
-                   .order_by('date_pose_prevue', 'pk')[:PLAFOND_A_VENIR])
-    en_pose = list(base.filter(statut__in=STATUTS_EN_POSE)
-                   .order_by('date_pose_prevue', 'pk')[:PLAFOND_EN_POSE])
+    demain = today + timedelta(days=1)
+    if not voit_l_approvisionnement(user):
+        return {'date': today.isoformat(),
+                'a_charger': _a_charger(company, demain, base.values('pk'))}
+    a_venir, total_a_venir = _borne(base.filter(statut__in=STATUTS_A_VENIR), PLAFOND_A_VENIR)
+    en_pose, total_en_pose = _borne(base.filter(statut__in=STATUTS_EN_POSE), PLAFOND_EN_POSE)
+    tronque = None
+    if total_a_venir > len(a_venir) or total_en_pose > len(en_pose):
+        tronque = {'a_venir_servis': len(a_venir), 'a_venir_total': total_a_venir,
+                   'en_pose_servis': len(en_pose), 'en_pose_total': total_en_pose}
     ids = [i.pk for i in a_venir + en_pose]
     equipes, interventions = {}, {}
     for it in (Intervention.objects.filter(company=company, installation_id__in=ids)
@@ -217,5 +245,6 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), today, equipes.get(i.pk))
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
-        'a_charger': _a_charger(company, today + timedelta(days=1), ids),
+        'tronque': tronque,
+        'a_charger': _a_charger(company, demain, base.values('pk')),
     }

@@ -151,3 +151,20 @@ class MaterielChantiersTests(TestCase):
         par_chantier = (len(plein) - len(borne)) / 3
         self.assertLessEqual(par_chantier, 25)
         self.assertLess(len(borne), len(plein))
+
+    def test_plafond_dit_par_tronque_et_a_charger_hors_plafond(self):
+        """CRITIQUE I6 — quand un plafond coupe, ``tronque`` dit combien de
+        chantiers sont servis sur combien (les compteurs portent sur les servis) ;
+        sans coupure ``tronque`` = ``None``. Contrat : clé présente dans les
+        exemples."""
+        self.assertIn('tronque', CONTRAT['exemple'])
+        self.assertIsNone(CONTRAT['exemple_vide']['tronque'])
+        for i in range(3):
+            self._chantier(f'CH-T-{i}', self._bom(), pose=self.demain)
+        self.assertIsNone(self._get()['tronque'])
+        with mock.patch.object(materiel_chantiers, 'PLAFOND_A_VENIR', 2):
+            data = self._get()
+        self.assertEqual(len(data['chantiers']), 2)
+        self.assertEqual(data['tronque'], {'a_venir_servis': 2, 'a_venir_total': 3,
+                                           'en_pose_servis': 0, 'en_pose_total': 0})
+        self.assertEqual(set(data['tronque']), set(CONTRAT['exemple']['tronque']))

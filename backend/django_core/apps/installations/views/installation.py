@@ -24,8 +24,8 @@ from .. import energy_report
 from ..services import create_installation_from_devis, ensure_checklist_items
 from . import _openapi as oa
 from .assistant import ChantierAssistantMixin  # copilote vague 2 (CHTA)
-from .chantier_fiche import ChantierFicheMixin  # ACHT1002 — lectures de la fiche
-from .chantier_synthese import ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
+from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — lectures de la fiche
+from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -88,6 +88,10 @@ def raison_blocage_suppression_chantier(inst):
         "recette, le pack de remise, les jalons, les documents et les "
         "interventions du chantier. Annulez le chantier (motif obligatoire) "
         "plutôt que de le supprimer.")
+
+
+#: CRITIQUE I3 — lectures d'UNE fiche ouvertes au technicien d'une intervention.
+_LECTURES_D_UNE_FICHE = ('retrieve', 'fil', 'suivi_client', 'argent')
 
 
 def _lecteur_sans_code_installations(user):
@@ -196,6 +200,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # technicien d'une intervention voit aussi son chantier ; listes,
         # calendrier et Gantt et l'écriture restent bornés (ACHT50/ACHT79).
         # Société bornée (Intervention de SA société), Exists sans doublon.
+        # CRITIQUE I3 — les lectures d'UNE fiche greffées (fil, suivi client,
+        # argent) suivent la même portée que la fiche : 200 sur la fiche, pas
+        # 404 sur son fil ; ``argent`` garde son 403 en clair (droit vente).
         from django.db.models import Exists, OuterRef, Q
         from rest_framework.permissions import SAFE_METHODS
         from core.scoping import visible_user_ids
@@ -208,7 +215,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             from core.scoping import scope_queryset
             portee = scope_queryset(qs, user, ['devis__created_by'])
         elif (self.request.method in SAFE_METHODS
-                and getattr(self, 'action', None) == 'retrieve'
+                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE
                 and visible_user_ids(user) is not None):
             assignee = Intervention.objects.filter(
                 installation=OuterRef('pk'), technicien=user,
@@ -311,6 +318,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             'etat_assistant', 'liste_assistant',  # copilote vague 2 (CHTA2/3) — lectures de l'assistant.
             # ACAL589 — plan de pose du calepinage retenu (lecture terrain, « Ma journée »).
             'plan_pose',
+            # ACHT1002 / 1310 / 1320 / 1330 / 1370 — lectures greffées par les
+            # mixins (argent, fil, materiel, planning_semaine, suivi_client,
+            # synthese, aujourdhui) : CETTE liste est leur seul octroi.
+            *ACTIONS_FICHE, *ACTIONS_SYNTHESE,
         ]:
             return [LectureDuModule()]
         elif self.action in WRITE_ACTIONS + [

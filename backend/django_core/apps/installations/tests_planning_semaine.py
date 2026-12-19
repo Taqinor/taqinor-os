@@ -116,3 +116,43 @@ class PlanningSemaineTests(TestCase):
 
     def test_debut_invalide_refuse_en_clair(self):
         self.assertEqual(self.api.get(URL, {'debut': 'demain'}).status_code, 400)
+
+    def test_a_placer_borne_en_base_avant_la_boucle(self):
+        """CRITIQUE I5 — « À placer » filtre le statut en base (anciens statuts
+        rabattus compris) et tronque à MAX_A_PLACER AVANT le calcul par ligne."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.installations import planning_semaine as module
+        herite = self._chantier('Ancien', statut='a_planifier')
+        self._chantier('EnPose', statut='en_cours')
+        with CaptureQueriesContext(connection) as q:
+            res = module._a_placer(Installation.objects.filter(company=self.company), self.user)
+        self.assertEqual([x['installation_id'] for x in res], [herite.id])
+        sql = [x['sql'] for x in q.captured_queries
+               if 'date_pose_prevue' in x['sql'] and 'IS NULL' in x['sql']]
+        self.assertTrue(sql, 'requête « À placer » introuvable')
+        self.assertIn(f'LIMIT {module.MAX_A_PLACER}', sql[0])
+        self.assertIn('"statut" IN', sql[0])
+
+    def test_deux_interventions_sans_equipe_pas_de_faux_conflit(self):
+        """CRITIQUE I7 — « Sans équipe » n'est pas une équipe : deux chantiers
+        sans équipe le même jour ne font ni conflit ni jour en double."""
+        a, b = self._chantier('Usine'), self._chantier('Riad')
+        self._interv(a, LUNDI, equipe=False)
+        self._interv(b, LUNDI, equipe=False)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['conflits'], [])
+        sans = next(x for x in r.data['charge'] if x['equipe_id'] is None)
+        self.assertEqual((sans['nb_cartes'], sans['jours_en_double']), (2, []))
+        ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None)
+        self.assertFalse(any(c['conflit'] for c in ligne['jours'][0]['cartes']))
+
+    def test_equipe_au_nom_blanc_sans_initiale(self):
+        """CRITIQUE (facultatif) — un nom d'équipe blanc ne lève plus
+        d'IndexError (500) : ``initiale`` = ``None``."""
+        Equipe.objects.create(company=self.company, nom='  ')
+        r = self._get()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual({e['nom']: e['initiale'] for e in r.data['equipes']},
+                         {'  ': None, 'Équipe Hamza': 'H'})

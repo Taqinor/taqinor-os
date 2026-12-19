@@ -4,20 +4,16 @@ portée). Lecture seule ; calcul dans ``synthese_chantiers``."""
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from authentication.permissions import HasPermissionOrLegacy, LectureDuModule
+from authentication.permissions import HasPermissionOrLegacy
 
 from .. import synthese_chantiers
 from . import _openapi as oa
 
+#: Lues par ``InstallationViewSet.get_permissions`` (liste unique ``LectureDuModule``).
 ACTIONS_SYNTHESE = ('synthese', 'aujourdhui')
 
 
 class ChantierSyntheseMixin:
-    def get_permissions(self):
-        if getattr(self, 'action', None) in ACTIONS_SYNTHESE:
-            return [LectureDuModule()]
-        return super().get_permissions()
-
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=False, methods=['get'], url_path='synthese')
     def synthese(self, request):

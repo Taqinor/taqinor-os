@@ -12,6 +12,7 @@ from django.db.models import Q
 from . import selectors
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import preparation_chantier
+from .synthese_chantiers import initiale_equipe
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
@@ -27,16 +28,26 @@ def _kwc(inst):
     return float(inst.puissance_installee_kwc) if inst.puissance_installee_kwc is not None else None
 
 
-def _a_placer(installations, user):
-    """Chantiers avant « En cours », non annulés, sans date de pose."""
+def _statuts_avant_pose():
+    """Valeurs STOCKÉES (anciens statuts rabattus compris) dont la colonne
+    canonique précède « En cours »."""
     ordre = list(Installation.STATUT_ORDER)
-    avant = ordre.index(Installation.Statut.EN_COURS)
+    avant = set(ordre[:ordre.index(Installation.Statut.EN_COURS)])
+    valeurs = [s.value for s in ordre] + list(Installation.LEGACY_STATUT_MAP)
+    return [v for v in valeurs if Installation.canonical_statut(v) in avant]
+
+
+def _a_placer(installations, user):
+    """Chantiers avant « En cours », non annulés, sans date de pose.
+
+    CRITIQUE I5 — filtre du statut EN BASE, préchargements du viewset
+    retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne."""
+    lignes = (installations.prefetch_related(None)
+              .filter(annule=False, date_pose_prevue__isnull=True,
+                      statut__in=_statuts_avant_pose())
+              .select_related('client').order_by('date_creation', 'pk')[:MAX_A_PLACER])
     res = []
-    for inst in installations.filter(annule=False, date_pose_prevue__isnull=True) \
-            .select_related('client').order_by('date_creation'):
-        statut = Installation.canonical_statut(inst.statut)
-        if statut not in ordre or ordre.index(statut) >= avant:
-            continue
+    for inst in lignes:
         points = {p['cle']: p['ok'] for p in
                   preparation_chantier(inst, user)['pret_a_poser']['points']}
         manques = [c for c in _MANQUES if not points[c]]
@@ -44,8 +55,6 @@ def _a_placer(installations, user):
                     'client': _client(inst), 'ville': inst.site_ville,
                     'puissance_kwc': _kwc(inst), 'prete': not manques,
                     'manques': manques})
-        if len(res) >= MAX_A_PLACER:
-            break
     return res
 
 
@@ -104,6 +113,8 @@ def planning_semaine(company, installations, user, debut):
         Q(actif=True) | Q(id__in=[k for k in par_equipe if k])).prefetch_related('membres'))
     noms = {e.id: e.nom for e in equipes}
     for eid, par_jour in par_equipe.items():
+        if eid is None:   # CRITIQUE I7 — « Sans équipe » n'est pas une équipe
+            continue
         for jour, cartes in sorted(par_jour.items()):
             if len({iv.installation_id for iv in cartes}) >= 2:
                 en_conflit.update(iv.id for iv in cartes)
@@ -120,7 +131,7 @@ def planning_semaine(company, installations, user, debut):
     for eid, nom, nb in lignes:
         par_jour = par_equipe.get(eid, {})
         rows.append({'equipe_id': eid, 'nom': nom,
-                     'initiale': nom.split()[-1][0].upper(), 'nb_membres': nb,
+                     'initiale': initiale_equipe(nom), 'nb_membres': nb,
                      'jours': [{'date': j.isoformat(),
                                 'cartes': [_carte(iv, rang, total, en_conflit) for iv in par_jour.get(j, [])]}
                                for j in jours]})
@@ -128,7 +139,8 @@ def planning_semaine(company, installations, user, debut):
                        'nb_cartes': sum(len(v) for v in par_jour.values()),
                        'jours_occupes': len(par_jour),
                        'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
-                                           if len({iv.installation_id for iv in v}) >= 2]})
+                                           if eid is not None
+                                           and len({iv.installation_id for iv in v}) >= 2]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user), 'charge': charge,

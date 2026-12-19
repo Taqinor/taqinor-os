@@ -5,6 +5,7 @@ ventes, une autre société n'est jamais servie, requêtes en nombre constant.""
 import itertools
 import json
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -163,3 +164,96 @@ class SyntheseChantiersTests(TestCase):
                            date_pose_prevue=self.jour - timedelta(days=2))
         for r, n in base.items():
             self.assertEqual(mesure(r), n, r)
+
+    def test_aujourdhui_pose_a_j1_et_intervention_sur_site(self):
+        """CRITIQUE B2 — ``Intervention`` n'a pas de ``type`` : la vue lisait
+        ``i.type`` / ``get_type_display`` (500 dès une intervention servie)."""
+        from apps.installations.models import Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        demain = self.jour + timedelta(days=1)
+        inst = self._chantier(duree_pose_jours=3, site_ville='Fès',
+                              date_pose_prevue=self.jour - timedelta(days=1))
+        autre = self._chantier(site_ville='Fès')
+        for chantier in (inst, autre):  # deux poses de la même équipe à J+1
+            Intervention.objects.create(
+                company=self.company, installation=chantier, type_intervention='pose',
+                date_prevue=demain, equipe_ref=equipe)
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=self.jour, equipe_ref=equipe, statut='sur_site')
+        data = self._get('aujourdhui')
+        self.assertEqual(data['jours'][0]['date'], demain.isoformat())
+        lignes = data['jours'][0]['lignes']
+        self.assertEqual([li['libelle'] for li in lignes],
+                         [f'{inst.reference}, Pose', f'{autre.reference}, Pose'])
+        self.assertEqual([li['a_deplacer'] for li in lignes], [True, True])
+        terrain = data['sur_le_terrain'][0]
+        self.assertEqual(terrain['libelle'], 'Pose')
+        self.assertEqual((terrain['jour'], terrain['jours_total']), (2, 3))
+        self.assertEqual(terrain['statut'], 'sur_site')
+        self.assertEqual(terrain['installation_id'], inst.pk)
+
+    def test_initiale_d_equipe_premiere_lettre_du_dernier_mot(self):
+        """CRITIQUE I2 — « Équipe Hamza » → « H » (contrat
+        ``chantiers_aujourdhui.json``), pas « É » ; nom blanc → ``None``."""
+        from apps.installations.models import Equipe, Intervention
+        from apps.installations.synthese_chantiers import initiale_equipe
+        self.assertEqual(
+            AUJOURDHUI['exemple']['equipes_sorties']['detail'][0]['initiale'],
+            initiale_equipe(AUJOURDHUI['exemple']['equipes_sorties']['detail'][0]['nom']))
+        self.assertEqual([initiale_equipe(n) for n in ('Équipe Hamza', 'karim', '', '  ', None)],
+                         ['H', 'K', None, None, None])
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        Equipe.objects.create(company=self.company, nom='   ')
+        Intervention.objects.create(
+            company=self.company, installation=self._chantier(), type_intervention='pose',
+            date_prevue=self.jour, equipe_ref=equipe, statut='sur_site')
+        data = self._get('aujourdhui')
+        initiales = {d['nom']: d['initiale'] for d in data['equipes_sorties']['detail']}
+        self.assertEqual(initiales['Équipe Hamza'], 'H')
+        self.assertIsNone(initiales.get('   '))
+        self.assertEqual(data['sur_le_terrain'][0]['initiale'], 'H')
+
+
+class AEncaisserParTrancheTests(TestCase):
+    """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance
+    (même tranche), jamais celui de l'échéance de même rang ; une tranche due
+    dont le montant n'est pas lisible n'entre ni dans le montant ni dans
+    ``nb_etapes`` (le compte et la somme couvrent les mêmes étapes)."""
+
+    def _calcul(self, dues, echeances_par_devis):
+        from types import SimpleNamespace
+        from unittest import mock
+        from apps.installations.synthese_chantiers import _a_encaisser
+        devis = {pk: SimpleNamespace(pk=100 + pk) for pk in (1, 2, 3)}
+        etats = {100 + pk: {'prochaines_echeances': e} for pk, e in echeances_par_devis.items()}
+        with mock.patch('apps.installations.services.chantiers_a_facturer', return_value=dues), \
+                mock.patch('apps.ventes.selectors.etat_vente_map', return_value=etats):
+            return _a_encaisser(None, None, {1, 2, 3},
+                                {1: 'planifie', 2: 'planifie', 3: 'installe'}, devis.get)
+
+    def test_le_solde_du_prend_le_montant_du_solde_pas_du_premier_rang(self):
+        dues = [{'installation_id': 1, 'tranche': 'solde'}]
+        par_etape, total, nb = self._calcul(dues, {1: [
+            {'cle': 'materiel', 'libelle': 'Matériel', 'montant_ttc': '40000.00'},
+            {'cle': 'solde', 'libelle': 'Solde', 'montant_ttc': '10000.00'}]})
+        self.assertEqual(total, Decimal('10000.00'))
+        self.assertEqual(par_etape, {'planifie': Decimal('10000.00')})
+        self.assertEqual(nb, 1)
+
+    def test_tranche_sans_montant_lisible_hors_du_compte(self):
+        dues = [{'installation_id': 1, 'tranche': 'acompte'},
+                {'installation_id': 2, 'tranche': 'acompte'},     # devis hors tête : []
+                {'installation_id': 3, 'tranche': 'solde'}]       # aucune échéance « solde »
+        par_etape, total, nb = self._calcul(dues, {
+            1: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '30000.00'}],
+            2: [],
+            3: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '5000.00'}]})
+        self.assertEqual(total, Decimal('30000.00'))
+        self.assertEqual(par_etape, {'planifie': Decimal('30000.00')})
+        self.assertEqual(nb, 1)
+
+    def test_rien_de_lisible_total_nul(self):
+        _p, total, nb = self._calcul([{'installation_id': 2, 'tranche': 'acompte'}], {2: []})
+        self.assertIsNone(total)
+        self.assertEqual(nb, 0)
