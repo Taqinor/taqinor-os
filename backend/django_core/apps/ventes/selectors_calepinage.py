@@ -163,7 +163,8 @@ def calepinage_du_devis(devis, company=None):
 
     ``a_jour`` est une COMPARAISON DES DEUX EMPREINTES, jamais un recalcul de
     géométrie : le devis et son calepinage portent la même empreinte tant que
-    la conception n'a pas divergé. Empreinte manquante d'un côté ⇒ ``None``
+    la conception n'a pas divergé ; rejeu 16 : puis le câblage (:func:`devis_a_jour`, LA règle de
+    tous les lecteurs de ``a_jour``). Empreinte manquante d'un côté ⇒ ``None``
     (inconnu), jamais ``False`` — on ne déclare pas « périmé » ce qu'on n'a pas
     mesuré.
     """
@@ -182,7 +183,7 @@ def calepinage_du_devis(devis, company=None):
         # R2-12 — la référence dérivée, pour nommer un calepinage sans titre.
         'reference': reference_calepinage(calepinage),
         'layout_hash': (calepinage.layout_hash or '') or None,
-        'a_jour': _conception_a_jour(devis, calepinage),
+        'a_jour': devis_a_jour(devis, calepinage),
     }
 
 
@@ -217,6 +218,33 @@ def _conception_a_jour(devis, calepinage):
 
         empreinte_cal = empreinte_de_la_selection(calepinage, selection)
     return empreinte_devis == empreinte_cal
+
+
+def devis_a_jour(devis, calepinage):
+    """Rejeu 16 — LE ``a_jour`` servi (badge de la fiche, ``devis_lie`` du contexte de conception
+    et du résultat) : :func:`_conception_a_jour` (la pose), PUIS le câblage. L'empreinte imprimée
+    ignore le câblage ; or un module décâblé sort de la simulation (``hors_chaine``) et la
+    production de la conception baisse. Un devis dont la base rangée vient de la POSE a été
+    chiffré quand les modules posés étaient raccordés (sinon la base n'aurait pas pu se ranger,
+    même tolérance) : si la simulation rangée en exclut maintenant au-delà de cette tolérance, le
+    câblage a changé APRÈS le devis ⇒ ``False``. Base absente ou d'une autre source : l'ordre
+    n'est pas prouvé, le verdict de la pose reste. Lecture seule : rien n'est écrit."""
+    verdict = _conception_a_jour(devis, calepinage)
+    if verdict is not True:
+        return verdict
+    from apps.ventes.coherence.registre import TOLERANCES
+    from apps.ventes.horaire.productible_pose import SOURCE_POSE, _base_rangee
+    from apps.ventes.quote_engine.builder import _compte_du_layout
+
+    base = _base_rangee(devis)[0]
+    resultat = getattr(calepinage, 'resultat', None)
+    production = resultat.get('production') if isinstance(resultat, dict) else None
+    hors = production.get('hors_chaine') if isinstance(production, dict) else None
+    retires = hors.get('modules') if isinstance(hors, dict) else None
+    poses = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
+    if not (base and base.get('source') == SOURCE_POSE and isinstance(retires, int) and poses):
+        return verdict
+    return retires / poses <= TOLERANCES['kwc_calepinage_ratio']
 
 
 def surfaces_chiffrees_du_devis(devis):
