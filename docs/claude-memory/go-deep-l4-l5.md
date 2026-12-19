@@ -37,3 +37,5 @@ l'on construit du neuf ou si l'on améliore l'existant.
   écrit depuis le gabarit ; les promouvoir ensuite est une suite listée dans `conception.md`.
 - Notes de conception complètes (rétro, six rapports de recherche, trois vérifications, tri) : branche
   `claude/erp-task-manager-ai-f8db1b`, dossier `docs/taches/travail/r2/` (`RETRO-METHODE.md`, `L4-L5/`).
+
+**18/12/2026 — méthode par écran = façon par défaut d'un L5 (Reda : « change the l5 right now »).** Tout nouveau « go L5 » la suit sans qu'il faille la nommer : une session neuve par écran, tri des tâches ouvertes avant de construire (mesuré : huit sur neuf déjà construites), rejeu en deux passes sur la pile de revue, coche stricte clause par clause, une seule PR ouverte à la fois, le poste prouve à l'écran et les sessions cloud construisent ; nourrir une session cloud existante avant d'en ouvrir une autre. Procédure : `.claude/skills/go-deep/L5.md`, section « Per-screen method ». Mesuré sur le calepinage : ≈ 1,1 $ par tâche cochée au lieu de 5,4 $.

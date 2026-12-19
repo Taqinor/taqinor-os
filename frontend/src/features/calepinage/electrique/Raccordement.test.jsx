@@ -199,6 +199,18 @@ describe('Raccordement (CALX244)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(calepinageApi.calepinages.raccordement).toHaveBeenCalledTimes(2))
   })
+
+  // R42-20 — une réponse 5xx n'est pas une connexion coupée : la phrase partagée accuse le serveur, jamais la connexion.
+  it('une lecture refusée en 5xx dit l’erreur du serveur, pas la connexion, et garde « Réessayer »', async () => {
+    calepinageApi.calepinages.raccordement.mockRejectedValue({ response: { status: 502, data: {} } })
+
+    rendre()
+
+    expect((await screen.findByTestId('calx244-erreur')).textContent)
+      .toBe('La simulation n’a pas pu être lue : le serveur a rencontré une erreur ; réessayez dans un instant.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.raccordement).toHaveBeenCalledTimes(2))
+  })
 })
 
 describe('Raccordement — plafond d’injection (ACAL156)', () => {

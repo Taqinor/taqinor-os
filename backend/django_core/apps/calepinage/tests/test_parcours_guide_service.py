@@ -101,7 +101,8 @@ class ManqueRegroupeTest(unittest.TestCase):
         régler de « Prêt à envoyer ? » (mutant : compter les motifs ⇒ échec)."""
         def controle(code, etat, onglet='schema'):
             return {'code': code, 'libelle': code, 'etat': etat,
-                    'valeur_texte': 'v', 'cause': 'c', 'geste': '',
+                    # R42-11 (reste a) — une phrase PAR contrôle : deux phrases identiques font une ligne.
+                    'valeur_texte': 'v', 'cause': 'cause de %s' % code, 'geste': '',
                     'cible': {'etape': 'electrique', 'onglet': onglet,
                               'champ': ''}, 'seuil_source': None}
         controles = [controle('verdict_electrique', 'a_regler',
@@ -347,6 +348,9 @@ class AvertissementsServisNonFusionnesTest(unittest.TestCase):
                          [('premier texte inconnu', 2), ('second texte inconnu', 1)])
 
 
+_CIBLE_MATERIEL = {'onglet': 'materiel-electrique', 'champ': ''}
+
+
 class FicheIncompleteNommeeTest(unittest.TestCase):
     """R41-24 (rejeu 4) — « Pour un résultat complet » déplié répétait une même phrase, donnait deux chemins pour
     une même correction et dix liens vers l'onglet Production : chaque valeur absente d'une fiche technique est UNE
@@ -448,6 +452,73 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
             'Coefficient de température Pmax (%/°C) du panneau'])
         self.assertNotIn('Stock →', ' '.join(m['message'] for m in manque))
 
+    def test_R42_11_la_phrase_de_norme_de_deux_controles_une_ligne_vers_le_choix_de_la_norme(self):
+        """R42-11 (reste a) — le Dossier électrique et la Terre servaient LA MÊME phrase (``norme.MOTIF_SANS_NORME``)
+        vers deux onglets dont aucun ne porte la norme (réglage société, ``ReglagesNorme.jsx`` ``id="norme"``) : UNE
+        ligne, la destination que nomme la phrase (``MOTIFS`` : réglages, champ ``norme``), ``nombre`` = contrôles
+        fondus (le compte de la pastille), la pire gravité, l'étape Électrique."""
+        from apps.calepinage.services.norme import MOTIF_SANS_NORME
+
+        norme = MOTIF_SANS_NORME % ''
+        cible = lambda onglet: {'etape': 'electrique', 'onglet': onglet, 'champ': ''}  # noqa: E731
+        controles = [
+            dict(self._controle('verdict_electrique', 'À compléter', cause=norme), cible=cible('verdict-electrique')),
+            dict(self._controle('chutes_tension', '1 point', cause='Tracez'), cible=cible('cheminement-cables')),
+            dict(self._controle('terre_protections', '1 point', cause=norme), cible=cible('decisions-electriques'),
+                 etat='bloquant')]
+        manque = regrouper_manque([norme], controles_electriques=controles)
+        ligne, = [m for m in manque if m['message'] == norme]
+        self.assertEqual(ligne, {'code': 'norme_absente', 'message': norme, 'etape': 'electrique',
+                                 'cible': {'onglet': 'reglages', 'champ': 'norme'}, 'gravite': 'bloquant',
+                                 'nombre': 2})
+        self.assertEqual(sum(m['nombre'] for m in manque if m['etape'] == 'electrique'), 3)
+        seul, = regrouper_manque([], controles_electriques=controles[2:])
+        self.assertEqual((seul['code'], seul['cible'], seul['nombre']),
+                         ('norme_absente', {'onglet': 'reglages', 'champ': 'norme'}, 1))
+
+    def test_R42_11_les_noms_du_catalogue_ne_derivent_pas_de_ceux_du_controle_du_ratio(self):
+        """R42-11 (reste b) — le nom d'une valeur est, clé pour clé, celui que sert la vente (alignée sur la fiche
+        produit du catalogue) : un libellé changé d'un côté seulement fait lire deux noms pour un même trou."""
+        from apps.calepinage.services.parcours_guide import _NOM_AU_CATALOGUE
+        from apps.ventes.electrical_service import VARIABLES_MODULE_REQUISES, VARIABLES_ONDULEUR_REQUISES
+
+        source = dict(VARIABLES_MODULE_REQUISES + VARIABLES_ONDULEUR_REQUISES)
+        self.assertEqual(_NOM_AU_CATALOGUE, {cle: source.get(cle) for cle in _NOM_AU_CATALOGUE})
+        self.assertEqual(set(_NOM_AU_CATALOGUE), set(source) - {'phases'})
+
+    def test_R42_11_la_fiche_mene_a_la_fiche_du_produit_designe_jamais_a_celle_d_un_autre_modele(self):
+        """R42-11 (reste c) — le produit DÉSIGNÉ (``resoudre_materiel`` : de la société du calepinage) est servi dans
+        la cible des lignes de SA fiche ; inconnu, ou la ligne nomme un autre modèle : la cible reste sans produit."""
+        materiel = {'produits': {'module': 7, 'onduleur': None}, 'designations': {'module': 'Marque P550'}}
+        avertissements = ['module : tension à vide (Voc)', 'onduleur : haut de plage MPPT',
+                          'module « Marque P550 » : puissance crête (Pmax)',
+                          'module « Autre » : puissance crête (Pmax)']
+        lignes = regrouper_manque(avertissements, controles_electriques=[], materiel=materiel)
+        vers_la_fiche = {'onglet': 'materiel-electrique', 'champ': '', 'produit_id': 7, 'produit_nom': 'Marque P550'}
+        self.assertEqual([m['cible'] for m in lignes], [vers_la_fiche, _CIBLE_MATERIEL, vers_la_fiche, _CIBLE_MATERIEL])
+        self.assertEqual([m['cible'] for m in regrouper_manque(avertissements[:1])], [_CIBLE_MATERIEL])
+
+    def test_R42_11_le_parcours_sert_le_materiel_du_rapport_des_controles(self):
+        from unittest import mock
+
+        from apps.calepinage.services import parcours_guide
+
+        servi = {'pose': {'total_modules': 12}, 'avertissements': ['onduleur : haut de plage MPPT']}
+        materiel = {'produits': {'module': 7, 'onduleur': 9}, 'designations': {'onduleur': 'Marque O5'}}
+        a = 'apps.calepinage.services.'
+        patches = [mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi),
+                   mock.patch(a + 'electrique.evaluation_electrique', return_value={'verdict': 'conforme'}),
+                   mock.patch(a + 'layout.layout_decrit_une_geometrie', return_value=True),
+                   mock.patch(a + 'pret_a_envoyer._pompage', return_value=False),
+                   mock.patch(a + 'pret_a_envoyer.controles_electriques', return_value=[]),
+                   mock.patch(a + 'pret_a_envoyer.controle_compatibilite', return_value=[]),
+                   mock.patch(a + 'pret_a_envoyer._rapport', return_value=({}, None, materiel))]
+        with contextlib.ExitStack() as pile:
+            for patch in patches:
+                pile.enter_context(patch)
+            ligne, = parcours_guide.etat_du_parcours(mock.Mock(roof_layout={}, devis_id=None, pk=1))['manque']
+        self.assertEqual(ligne['cible'], {**_CIBLE_MATERIEL, 'produit_id': 9, 'produit_nom': 'Marque O5'})
+
     def test_fiche_incomplete_du_controle_rejoint_la_fiche_et_nomme_ses_valeurs(self):
         controle = self._controle('materiel_designe', 'Fiche incomplète : tension à vide (Voc) du module',
                                   cause='module : tension à vide (Voc) ; module : courant de court-circuit (Isc)')
@@ -457,3 +528,101 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
             'Isc (A)', 'a_regler', 'electrique'))
         non_designe = self._controle('materiel_designe', 'Non désigné', cause='Module non désigné — choisissez-le')
         self.assertEqual(regrouper_manque([], controles_electriques=[non_designe])[0]['code'], 'materiel_designe')
+
+
+_PHRASE_SANS_FICHE = ("%s de la conception (%s) n'a pas encore de fiche technique — complétez-la dans le catalogue, "
+                      "sur la fiche du produit, ou désignez-en un autre dans l’onglet Matériel électrique%s")
+_DE_LA_VENTE = {'module': 'du panneau', 'onduleur': "de l'onduleur"}
+
+
+class MaterielSansFicheTest(unittest.TestCase):
+    """R42-11 (rejeu 7) — entrées de la chaîne serveur exécutée hors base (conception : un panneau, ou un onduleur, SANS
+    fiche technique). Sa fiche était demandée par trois lignes : ``materiel_designe`` (« … dans Paramètres > Données
+    … »), ``fiche_panneau`` (le ratio, « 7 valeurs ») et ``divers`` (la même phrase, « valeurs supposées ») ; le lien
+    menait à la fiche du module POSÉ, ou au catalogue. UNE ligne, chaque valeur une fois, vers LA fiche du produit de
+    la conception ; le rail compte toujours les lignes de la pastille."""
+
+    _CAS = {'module': ('Le module', 'Marque Panneau 500', 7, ' (le module posé sert en attendant)',
+                       ['module : tension à vide (Voc)', 'module : puissance crête (Pmax)'],
+                       ('puissance crête (Wc)', 'tension circuit ouvert — Voc (V)',
+                        'coefficient de température Voc (%/°C)')),
+            'onduleur': ("L'onduleur", 'Marque Onduleur 10K', 9, '', ['onduleur : haut de plage MPPT'],
+                         ('puissance AC (kW)', 'plage MPPT — tension maxi (V)'))}
+
+    def _entrees(self, role, pose):
+        sujet, nom, produit, en_attendant, valeurs, du_ratio = self._CAS[role]
+        phrase = _PHRASE_SANS_FICHE % (sujet, nom, en_attendant)
+        controle = FicheIncompleteNommeeTest._controle
+        vente = ("« %s » non renseigné(e) sur la fiche technique %s — complétez la fiche technique du produit "
+                 "(Stock → Catalogue).")
+        ratio = 'Non calculé : ' + ' ; '.join(vente % (v, _DE_LA_VENTE[role]) for v in du_ratio)
+        controles = [
+            dict(controle(self, 'verdict_electrique', 'À compléter', cause=NORME),
+                 cible={'etape': 'electrique', 'onglet': 'verdict-electrique', 'champ': ''}),
+            controle(self, 'materiel_designe', 'Non désigné', cause=phrase),
+            controle(self, 'ratio_dc_ac', ratio)]
+        materiel = {'produits': {role: pose}, 'designations': {role: 'Autre Modèle' if pose else ''},
+                    'absents': (phrase,),
+                    'sans_fiche': {role: {'produit_id': produit, 'designation': nom, 'avertissement': phrase}}}
+        return [NORME, phrase] + valeurs, controles, materiel
+
+    def test_R42_11_materiel_sans_fiche_une_seule_ligne_vers_sa_fiche(self):
+        attendu = {
+            'module': ('fiche_panneau', "Le panneau « Marque Panneau 500 » n'a pas encore de fiche technique — à "
+                                        "compléter dans le catalogue : tension circuit ouvert — Voc (V), puissance "
+                                        "crête (Wc), coefficient de température Voc (%/°C)", 7, 'Marque Panneau 500'),
+            'onduleur': ('fiche_onduleur', "L’onduleur « Marque Onduleur 10K » n'a pas encore de fiche technique — à "
+                                           "compléter dans le catalogue : plage MPPT — tension maxi (V), puissance AC "
+                                           "(kW)", 9, 'Marque Onduleur 10K')}
+        for role, (code, message, produit, nom) in attendu.items():
+            for pose in (None, produit):
+                with self.subTest(role=role, pose=pose):
+                    avertissements, controles, materiel = self._entrees(role, pose)
+                    manque = regrouper_manque(avertissements, controles_electriques=controles, materiel=materiel)
+                    ligne, = [m for m in manque if m['code'] in ('fiche_panneau', 'fiche_onduleur')]
+                    self.assertEqual(ligne, {'code': code, 'message': message, 'etape': 'electrique',
+                                             'cible': {'onglet': 'materiel-electrique', 'champ': '',
+                                                       'produit_id': produit, 'produit_nom': nom},
+                                             'gravite': 'a_regler', 'nombre': 2})
+                    textes = ' | '.join(m['message'] for m in manque)
+                    self.assertNotIn('Paramètres', textes)
+                    self.assertEqual(textes.count('fiche technique'), 1, textes)
+                    # 3 contrôles à régler (la pastille) : la norme, le matériel et le ratio fondus dans la fiche.
+                    self.assertEqual(sum(m['nombre'] for m in manque
+                                         if m['etape'] == 'electrique' and m['gravite'] != 'info'), 3)
+
+    def test_R42_11_un_autre_module_pose_garde_sa_fiche_la_conception_la_sienne(self):
+        """Le module posé (un AUTRE produit, sa fiche à lui) sert le calcul : ses valeurs restent SES lignes, vers SA
+        fiche ; la ligne du panneau sans fiche mène au produit de la conception, jamais au posé."""
+        avertissements, controles, materiel = self._entrees('module', 11)
+        manque = regrouper_manque(avertissements, controles_electriques=controles, materiel=materiel)
+        ids = [(m['message'].split(' ')[:2], m['cible'].get('produit_id')) for m in manque
+               if m['code'] == 'fiche_panneau']
+        self.assertEqual(ids, [(['Le', 'panneau'], 7), (['Tension', 'circuit'], 11), (['Puissance', 'crête'], 11)])
+
+    def test_R42_11_le_parcours_lit_le_produit_sans_fiche_de_la_conception(self):
+        import sys
+        import types
+        from unittest import mock
+
+        from apps.calepinage.services import parcours_guide
+
+        avertissements, controles, materiel = self._entrees('module', None)
+        conception = {'sans_fiche': materiel.pop('sans_fiche')}
+        equipements = types.SimpleNamespace(materiel_de_la_conception=lambda calepinage: conception)
+        a = 'apps.calepinage.services.'
+        patches = [mock.patch.dict(sys.modules, {a + 'equipements': equipements}),
+                   mock.patch('apps.calepinage.selectors.resultat_servi',
+                              return_value={'pose': {'total_modules': 12}, 'avertissements': avertissements}),
+                   mock.patch(a + 'electrique.evaluation_electrique', return_value={'verdict': 'indetermine'}),
+                   mock.patch(a + 'layout.layout_decrit_une_geometrie', return_value=True),
+                   mock.patch(a + 'pret_a_envoyer._pompage', return_value=False),
+                   mock.patch(a + 'pret_a_envoyer.controles_electriques', return_value=controles),
+                   mock.patch(a + 'pret_a_envoyer.controle_compatibilite', return_value=[]),
+                   mock.patch(a + 'pret_a_envoyer._rapport', return_value=({}, None, materiel))]
+        with contextlib.ExitStack() as pile:
+            for patch in patches:
+                pile.enter_context(patch)
+            manque = parcours_guide.etat_du_parcours(mock.Mock(roof_layout={}, devis_id=None, pk=1))['manque']
+        ligne, = [m for m in manque if m['code'] == 'fiche_panneau']
+        self.assertEqual((ligne['cible']['produit_id'], ligne['nombre']), (7, 2))

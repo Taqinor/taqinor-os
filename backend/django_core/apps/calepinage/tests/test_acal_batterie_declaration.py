@@ -450,6 +450,21 @@ class SecoursEtCommandeAdmisTest(SimpleTestCase):
                 self.assertIs(refus.exception.etat, etat)
 
 
+class RefusSecoursEnFrancaisTest(SimpleTestCase):
+    """R42-4 — la phrase du refus du secours écrit ses kW à la française."""
+
+    def test_la_pointe_sous_la_puissance_en_marche_a_la_virgule(self):
+        from apps.calepinage.services.batterie_declaration import (
+            refus_secours)
+        refus = refus_secours([dict(
+            APPAREIL, puissance_continue_kw=0.5, puissance_pointe_kw=0.2)], 4)
+        phrase = refus[0].args[0]
+        self.assertIn('la puissance au démarrage (0,2 kW)', phrase)
+        self.assertIn('la puissance en marche (0,5 kW)', phrase)
+        self.assertNotIn('0.2', phrase)
+        self.assertNotIn('0.5', phrase)
+
+
 class CoupuresDeclareesTest(SimpleTestCase):
     """ACAL796 — sans base : la forme des coupures, refus nommé."""
 

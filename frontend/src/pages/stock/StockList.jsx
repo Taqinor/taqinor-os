@@ -1063,6 +1063,15 @@ export default function StockList() {
     dispatch(fetchProduits())
     if (showArchived) dispatch(fetchProduitsArchived())
   }
+  // R42-11 — `/stock?produit=<id>` (« Compléter la fiche … » du calepinage) ouvre LA fiche de ce produit, une fois,
+  // dès qu'il est chargé : l'édition si le rôle écrit, la fiche en lecture sinon. Un id inconnu laisse la liste.
+  // (Mise à jour pendant le rendu, gardée par `ficheDemandee` : une seule fois, sans effet en cascade.)
+  const [ficheDemandee, setFicheDemandee] = useState(() => Number(searchParams.get('produit')) || null)
+  const produitDemande = ficheDemandee ? produits.find((x) => x.id === ficheDemandee) : null
+  if (produitDemande) {
+    setFicheDemandee(null)
+    if (canWrite) { setEditProduit(produitDemande); setChampInitial(null); setShowForm(true) } else setDetailProduit(produitDemande)
+  }
 
   const handleDelete = async (p) => {
     if (!(await confirmer({ title: `Supprimer le produit « ${p.nom} » ?`, confirmLabel: 'Supprimer' }))) return

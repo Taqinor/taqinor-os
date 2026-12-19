@@ -100,8 +100,8 @@ def etiquettes(self, request, pk=None):
         # parametres de requete, « l'un OU l'autre » ne s'y exprime pas) :
         # n'en designer aucun est un refus de la situation, 409 nomme.
         raise ConflitEtat(
-            "Indiquez l'étiquette à retirer : « tag_id » (identifiant) ou "
-            "« nom » (nom exact).")
+            "Indiquez l'étiquette à retirer, par son identifiant ou par son "
+            "nom exact.")
     try:
         return Response(geste(calepinage, corps, user=request.user))
     except EtiquetteRefusee as refus:

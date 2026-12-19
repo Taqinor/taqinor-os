@@ -136,4 +136,16 @@ describe('AlerteConceptionRefusee lit la clé servie conception_refusee (R42-1, 
     rendre({ production: null })
     expect(screen.getByTestId('cal-conception-refusee')).toHaveTextContent(enMemoire.motif)
   })
+
+  /* R42-18 — dans la carte sombre « Calcul à refaire », la variante « carte » pose un fond de carte (blanc en clair) : son
+     texte doit suivre le MÊME jeton (texte de carte), jamais hériter du texte pâle de la carte sombre qui l'entoure. */
+  it('variante carte : le fond de carte vient avec le texte de carte (R42-18)', () => {
+    render(<MemoryRouter><div className="dark bg-foreground text-background">
+      <AlerteConceptionRefusee calepinageId={77} variante="carte"
+        donnees={{ conception_refusee: { champ: 'onduleur_produit_id', motif: 'Refus servi.' } }} />
+    </div></MemoryRouter>)
+    const alerte = screen.getByTestId('cal-conception-refusee')
+    expect(alerte).toHaveClass('bg-card')
+    expect(alerte).toHaveClass('text-card-foreground')
+  })
 })

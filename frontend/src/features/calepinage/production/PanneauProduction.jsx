@@ -151,7 +151,7 @@ export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', don
   const champLien = champOuRegler(refus.champ)
   return (
     <div role="status" data-testid="cal-conception-refusee"
-      className={`flex items-start gap-2 rounded-md border border-warning/40 p-3 text-sm ${variante === 'carte' ? 'bg-card' : 'bg-warning/10'}`}>
+      className={`flex items-start gap-2 rounded-md border border-warning/40 p-3 text-sm ${variante === 'carte' ? 'bg-card text-card-foreground' : 'bg-warning/10'}`}>
       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
       <span>
         {refus.motif}

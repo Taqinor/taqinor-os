@@ -997,6 +997,18 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     expect(bloc.textContent).not.toMatch(/Paramètres > Données|Stock → Catalogue|fiche_|Renseigner/)
   })
 
+  it('R42-11 : le produit désigné servi, le lien ouvre SA fiche et dit son nom ; inconnu, le catalogue', () => {
+    // Le serveur sert le produit dans la cible des lignes de sa fiche (`produit_id`, `produit_nom` si connu).
+    const avec = (m, cible) => ({ ...m, cible: { ...m.cible, ...cible } })
+    const [ctrl, voc, mppt, ...reste] = MANQUE_FICHES()
+    rendreAvant41([ctrl, avec(voc, { produit_id: 7, produit_nom: 'Marque P550' }), avec(mppt, { produit_id: 9 }), ...reste])
+    fireEvent.click(within(screen.getByTestId('cal-avant-liste')).getByRole('button', { name: 'Voir les valeurs' }))
+    const liens = screen.getAllByTestId('cal-avant-ligne').filter((l) => l.getAttribute('data-code')?.startsWith('fiche'))
+      .map((l) => within(l).getByRole('link')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)
+    expect(liens).toEqual(['Compléter la fiche du panneau Marque P550 dans le catalogue → /stock?produit=7',
+      'Compléter la fiche de l’onduleur dans le catalogue → /stock?produit=9'])
+  })
+
   it('R41-24 : la fiche incomplète du seul contrôle électrique garde sa phrase et mène au catalogue', () => {
     rendreAvant41([{ ...ligne41('fiche_onduleur', 'a_regler', 'Fiche de l’onduleur incomplète : tension max MPPT', 'materiel-electrique'), etape: 'electrique' }])
     const bloc = screen.getByTestId('cal-avant-liste')
@@ -1013,11 +1025,12 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
      hors base : panneau sans Voc, sans coefficients de température ni tolérance, onduleur sans rendement. */
   const NORME_42 = "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
   const ELEC_42 = (code, message, onglet) => ({ ...ligne41(code, 'a_regler', message, onglet), etape: 'electrique' })
+  // R42-11 (reste a) — le Dossier électrique et la Terre servaient la phrase de norme vers deux onglets sans norme : UNE
+  // ligne `norme_absente` (`nombre` 2 = les deux contrôles), vers le choix de la norme des réglages de la société.
   const SERVI_42 = [
-    ELEC_42('verdict_electrique', NORME_42, 'verdict-electrique'),
+    { ...ELEC_42('norme_absente', NORME_42, 'reglages'), cible: { onglet: 'reglages', champ: 'norme' }, nombre: 2 },
     ELEC_42('fiche_panneau', 'Fiche du panneau incomplète : tension circuit ouvert — Voc (V)', 'materiel-electrique'),
     ELEC_42('fiche_panneau', 'Fiche du panneau incomplète : tension circuit ouvert — Voc (V), coefficient de température Voc (%/°C), coefficient de température Pmax (%/°C)', 'materiel-electrique'),
-    ELEC_42('terre_protections', NORME_42, 'decisions-electriques'),
     ligne41('acces_solaire_absent', 'info', "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).", 'production'),
     ligne41('fiche_panneau', 'info', 'Tension circuit ouvert — Voc (V) du panneau', 'materiel-electrique'),
     ligne41('coefficients_non_sources', 'info', 'températures habituelles supposées : celles du site ne sont pas connues', 'reglages'),
@@ -1049,5 +1062,8 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     expect(within(panneau[0]).getAllByRole('link').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
       .toEqual(['Compléter la fiche du panneau dans le catalogue → /stock'])
     expect(/Paramètres/.test(bloc.textContent) && /Catalogue/i.test(bloc.textContent)).toBe(false)
+    const norme = lignes.filter((l) => l.textContent.includes('Choisir la norme électrique'))
+    expect(norme).toHaveLength(1)
+    expect(within(norme[0]).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/calepinage/reglages#norme'])
   })
 })

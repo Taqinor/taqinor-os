@@ -78,6 +78,7 @@ from __future__ import annotations
 
 import copy
 import math
+from .rapport import nombre_entier_si_rond as _fr
 from .valeurs import nombre as _nombre
 
 __all__ = ['CHAMP_CYCLES_FICHE', 'CHAMP_EOL_FICHE', 'CHAMP_TOU_HEURES',
@@ -420,8 +421,8 @@ def _rendement(rendement_ar_pct):
     if rendement is None:
         raise StrategieInvalide(
             'Le rendement aller-retour de la batterie est inconnu : complétez '
-            'la fiche produit de la batterie (« rendement aller-retour », '
-            'bat_rendement_ar_pct) ou saisissez-le. Aucun rendement de 100 % '
+            'la fiche produit de la batterie (« rendement aller-retour ») '
+            'ou saisissez-le. Aucun rendement de 100 % '
             'n’est supposé — une batterie sans pertes n’existe pas.',
             champ='rendement_ar_pct')
     if not 0 < rendement <= 100:
@@ -1088,15 +1089,15 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
         'autoconso': 'Maximiser l’énergie autoconsommée (stocker le surplus '
                      'du jour pour le restituer le soir).',
         'peak_shaving': 'Effacer le soutirage au-dessus du seuil SAISI de '
-                        f'{seuil} kW.',
+                        f'{_fr(seuil)} kW.',
         'backup': 'Tenir une coupure : la réserve SAISIE de '
-                  f'{reserve} kWh n’est jamais entamée en fonctionnement '
+                  f'{_fr(reserve)} kWh n’est jamais entamée en fonctionnement '
                   'normal.',
         'decalage': 'Décaler la charge et la décharge sur les heures SAISIES '
                     'par l’utilisateur.',
         'plafond_injection': (
             'Stocker le surplus AU-DESSUS du plafond d’injection SAISI de '
-            f'{plafond} kW avant qu’il ne soit écrêté, puis le restituer à la '
+            f'{_fr(plafond)} kW avant qu’il ne soit écrêté, puis le restituer à la '
             'consommation.'),
         'heures_tarif': (
             'Charger sur les heures CREUSES et décharger sur les heures de '
@@ -1557,8 +1558,7 @@ def simuler_groupes(charge_horaire, production_horaire, groupes, *,
                     for conso, prod in zip(charge, production)]
     conso_restante = charge_horaire
     prod_restante = production_horaire
-    resultats = []
-    traces = []
+    resultats, traces = [], []
     for rang, ligne in enumerate(lus):
         parametres = {nom: valeur
                       for nom, valeur in ligne['declaration'].items()
@@ -1705,7 +1705,7 @@ def _candidate_saisie(brute, rang, communs):
             if brute.get(cle) is not None:
                 candidate[cle] = brute[cle]
         candidate.update({
-            'libelle': _texte(brute.get('libelle')) or f'{capacite:g} kWh',
+            'libelle': _texte(brute.get('libelle')) or f'{_fr(capacite)} kWh',
             'source': _texte(brute.get('source')) or 'saisie',
             'capacite_utile_kwh': capacite,
         })
@@ -1717,7 +1717,7 @@ def _candidate_saisie(brute, rang, communs):
             f'{brute!r}) : une capacité SAISIE est un nombre de kWh utiles '
             'strictement positif.', champ=champ)
     candidate = dict(communs)
-    candidate.update({'libelle': f'{capacite:g} kWh', 'source': 'saisie',
+    candidate.update({'libelle': f'{_fr(capacite)} kWh', 'source': 'saisie',
                       'capacite_utile_kwh': capacite})
     return candidate
 
@@ -1801,7 +1801,7 @@ def capacites_candidates(charge_horaire, production_horaire, *, motivation,
                 'Classer des capacités par la pointe exige un seuil '
                 'd’effacement SAISI (kW) : aucun seuil n’est deviné.',
                 champ='seuil_effacement_kw')
-        critere = critere.format(seuil=f'{seuil:g}')
+        critere = critere.format(seuil=_fr(seuil))
 
     communs = {'puissance_charge_kw': puissance_charge_kw,
                'puissance_decharge_kw': puissance_decharge_kw,

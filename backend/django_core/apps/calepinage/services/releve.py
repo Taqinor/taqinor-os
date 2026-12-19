@@ -608,7 +608,7 @@ def appliquer_cote_au_pan(calepinage, *, zone_id, cote_index, longueur_m,
         if correspondances:
             raise ReleveRefuse(
                 f"La cote « {correspondances[0]['libelle']} » est "
-                "A_CONFIRMER (déduite par fermeture) : confirmez-la avant "
+                "à confirmer (déduite par fermeture) : confirmez-la avant "
                 "de l'appliquer.", 'cote_index')
         raise ReleveRefuse(
             f"La longueur {longueur:.2f} m ne correspond à aucune cote "

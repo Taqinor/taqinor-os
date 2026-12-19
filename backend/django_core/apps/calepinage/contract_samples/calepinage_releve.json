@@ -281,7 +281,7 @@
       "empreinte_document": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
     },
     "refus_cote_a_confirmer_400": {
-      "cote_index": "La cote « b » est A_CONFIRMER (déduite par fermeture) : confirmez-la avant de l'appliquer."
+      "cote_index": "La cote « b » est à confirmer (déduite par fermeture) : confirmez-la avant de l'appliquer."
     },
     "refus_pan_croise_400": {
       "zone_id": "Le pan « z1 » est croisé : corrigez son contour avant d'appliquer une cote."

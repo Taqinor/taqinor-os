@@ -198,6 +198,8 @@ class MaterielDeLaConception(BaseMateriel):
         # ``_produit_actif`` est « Type de fiche » de Paramètres > Données > « Fiches techniques »,
         # pas un « type de fiche » de la fiche produit du Stock (qui n'en a pas). Trois causes ×
         # deux rôles ; la référence à l'onglet Matériel électrique reste.
+        # R42-11 (rejeu 7) — SANS fiche, elle se crée sur la fiche du produit au catalogue (typée
+        # d'après son rôle de devis) : un seul chemin, et le produit est noté dans ``sans_fiche``.
         from apps.calepinage.services.equipements import _pourquoi_non_servi
 
         roles = ((self.module_devis, 'module', 'le module', 'Module (panneau)',
@@ -206,8 +208,8 @@ class MaterielDeLaConception(BaseMateriel):
         for produit, role, libelle, attendu, en_attendant in roles:
             causes = (
                 ('sans fiche', lambda: FicheTechnique.objects.filter(produit=produit).delete(),
-                 "n'a pas de fiche technique — dans Paramètres > Données, section « Fiches "
-                 "techniques », ajoutez-lui une « Nouvelle fiche » avec le type de fiche « %s »" % attendu),
+                 "n'a pas encore de fiche technique — complétez-la dans le catalogue, sur la fiche "
+                 "du produit"),
                 ('sans type', lambda: FicheTechnique.objects.filter(produit=produit).update(type_fiche=''),
                  "a une fiche technique dont le type n'est pas renseigné — dans Paramètres > Données, "
                  "section « Fiches techniques », modifiez sa fiche et choisissez le type de fiche « %s »"
@@ -222,13 +224,18 @@ class MaterielDeLaConception(BaseMateriel):
                     FicheTechnique.objects.filter(produit=produit).delete()
                     FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche=role)
                     abimer()
-                    texte = _pourquoi_non_servi(self.company, produit.pk, role, role, libelle, produit.nom)
+                    sans_fiche = {}
+                    texte = _pourquoi_non_servi(self.company, produit.pk, role, role, libelle, produit.nom,
+                                                sans_fiche)
                     self.assertIn('%s de la conception (%s) %s' % (
                         libelle[0].upper() + libelle[1:], produit.nom, attendue), texte)
                     self.assertIn('onglet Matériel électrique', texte)
                     self.assertTrue(texte.endswith(en_attendant))
                     self.assertNotIn('catalogue (Stock)', texte)
                     self.assertNotIn('introuvable ou archivé', texte)
+                    self.assertEqual('Paramètres' in texte, cas != 'sans fiche')
+                    self.assertEqual(sans_fiche, {role: {'produit_id': produit.pk, 'designation': produit.nom,
+                                                         'avertissement': texte}} if cas == 'sans fiche' else {})
 
     def test_la_provenance_moteur_n_est_pas_persistee(self):
         self._conception()

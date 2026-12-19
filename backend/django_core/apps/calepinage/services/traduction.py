@@ -294,8 +294,8 @@ def _kit(roof_layout, produit, cotes_module, inclinaison_deg, orientation,
         raise TraductionRefusee(
             "Ce document ne dit pas quelles sont les COTES du panneau : "
             "rattachez le produit du catalogue (sa fiche technique porte "
-            "« longueur_mm » et « largeur_mm ») ou transmettez "
-            "« panelLengthM » et « panelWidthM ». Les cotes d'un autre "
+            "la longueur et la largeur) ou transmettez les cotes du "
+            "panneau. Les cotes d'un autre "
             "module ne sont jamais reprises à la place.",
             'panelLengthM')
 
@@ -304,8 +304,8 @@ def _kit(roof_layout, produit, cotes_module, inclinaison_deg, orientation,
     if puissance is None or puissance <= 0:
         raise TraductionRefusee(
             "Ce document ne dit pas quelle est la PUISSANCE du panneau : "
-            "renseignez « panelWatt » (ou « pmax_wc » sur la fiche technique "
-            "du produit) avant de calepiner.", 'panelWatt')
+            "renseignez-la, ou complétez la fiche technique du produit, "
+            "avant de calepiner.", 'panelWatt')
 
     long_m, court_m = max(longueur_m, largeur_m), min(longueur_m, largeur_m)
     rangs, par_rang, jeu = _chassis_commun(pans)

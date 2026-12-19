@@ -212,12 +212,15 @@ def _produit_actif(company, identifiant, type_fiche):
 _TYPE_DIT = {'module': 'Module (panneau)', 'onduleur': 'Onduleur'}
 
 
-def _pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation):
+def _pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation, sans_fiche=None):
     """Critique lot 24 (constat 3, D-ACAL-228) — POURQUOI le produit retenu par la conception
     n'est pas servi, dit en clair. Le moteur choisit l'onduleur par son NOM
     (``ventes/domain/resolution_catalogue.py::vivier``) ; ``_produit_actif`` exige en plus une
     fiche du bon type, vide par défaut : un produit ACTIF à fiche non typée n'est ni
-    « introuvable » ni « archivé ». Seul le diagnostic change, jamais le produit servi."""
+    « introuvable » ni « archivé ». Seul le diagnostic change, jamais le produit servi.
+
+    R42-11 (rejeu 7) — ``sans_fiche`` donné : un produit de la société SANS fiche y est noté
+    (``{role: {produit_id, designation, avertissement}}``) pour que « ce qui manque » mène à SA fiche."""
     from apps.stock.selectors import get_produit_scoped
 
     sujet = '%s de la conception%s' % (libelle[0].upper() + libelle[1:],
@@ -234,9 +237,14 @@ def _pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designa
         attendu = _TYPE_DIT.get(type_fiche, type_fiche)
         autre = ', ou désignez-en un autre dans l’onglet Matériel électrique'
         if getattr(produit, 'fiche_technique', None) is None:
-            return ("%s n'a pas de fiche technique — dans Paramètres > Données, section « Fiches "
-                    "techniques », ajoutez-lui une « Nouvelle fiche » avec le type de fiche « %s »%s%s"
-                    % (sujet, attendu, autre, en_attendant))
+            # R42-11 (rejeu 7) — UN chemin, celui où les valeurs se saisissent : la fiche du produit
+            # au catalogue la crée, typée d'après son rôle de devis (jamais Paramètres > Données).
+            phrase = ("%s n'a pas encore de fiche technique — complétez-la dans le catalogue, sur la "
+                      "fiche du produit%s%s" % (sujet, autre, en_attendant))
+            if sans_fiche is not None:
+                sans_fiche[role] = {'produit_id': identifiant, 'designation': designation,
+                                    'avertissement': phrase}
+            return phrase
         lu = type_fiche_produit(produit)
         return ("%s a une fiche technique dont le type %s — dans Paramètres > Données, section "
                 "« Fiches techniques », modifiez sa fiche et choisissez le type de fiche « %s »%s%s" % (
@@ -268,7 +276,9 @@ def materiel_de_la_conception(calepinage):
 
     Relecture E5 m4 — le produit est relu par son IDENTIFIANT, borné à la société et
     jamais archivé ; un produit disparu ou archivé n'est pas servi et
-    ``avertissements`` le DIT en français (le calcul retombe alors sur le module posé)."""
+    ``avertissements`` le DIT en français (le calcul retombe alors sur le module posé).
+    R42-11 (rejeu 7) — ``sans_fiche`` : le produit refusé faute de fiche, par rôle (lu par
+    ``parcours_guide`` pour mener à SA fiche ; jamais servi tel quel)."""
     from .devis_retenu import conception_du_calepinage
 
     conception = conception_du_calepinage(calepinage) if calepinage is not None else None
@@ -276,19 +286,21 @@ def materiel_de_la_conception(calepinage):
         return {}
     valeurs = (conception.get('valeurs') or {}).get(conception.get('option_retenue')) or {}
     company = getattr(calepinage, 'company', None)
-    produits, avertissements = {}, []
+    produits, avertissements, sans_fiche = {}, [], {}
     for role, cle, type_fiche, libelle in _PRODUITS_DE_LA_CONCEPTION:
         identifiant = (valeurs.get(cle) or {}).get('valeur')
         if identifiant in (None, ''):
             continue
         if _produit_actif(company, identifiant, type_fiche) is None:
             designation = _designation_gardee(valeurs, role, identifiant)
-            avertissements.append(_pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation))
+            avertissements.append(_pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation,
+                                                      sans_fiche))
             continue
         produits[role] = identifiant
     chaines = (valeurs.get('chaines') or {}).get('valeur') or {}
     return {'produits': produits, 'nombre_onduleurs': (valeurs.get('nombre_onduleurs') or {}).get('valeur') or None,
-            'longueur': chaines.get('longueur') or None, 'avertissements': avertissements}
+            'longueur': chaines.get('longueur') or None, 'avertissements': avertissements,
+            'sans_fiche': sans_fiche}
 
 
 def _panneaux_de_la_conception(calepinage):

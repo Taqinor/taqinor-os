@@ -117,6 +117,10 @@ numbers, caps and steps are in `L4.md` / `L5.md`.
   proved red on the original defect, proven journeys turned into acceptance specs, iPhone journeys
   replayed under WebKit, a simulated week for rhythm modules, a real-life stage with Reda, and a
   read-only look at prod after Reda's deploy. Estimates of what remains are experiments only.
+- **How (default since 18/12/2026)**: the per-screen method of `L5.md` — one fresh session per
+  screen, sort the open tasks before building (most are already built), replay on the review
+  stack in two passes, strict ticking, one PR open at a time, desk proves on screen while cloud
+  sessions build.
 - **When**: only when Reda names it. It spans several sessions BY NATURE (days of real use,
   weekly quota windows); each session ends at a merge; the state file is the resume point.
 - **Cost**: not measured. Known extras: a freeze lane, extra reviewers, Reda's time on a real
