@@ -117,6 +117,31 @@ function pilule(fond: Rgba = [255, 255, 255, 255], filet: Rgba | null = null): {
   return { width: w, height: h, data };
 }
 
+/** ACAL2121 — la cote « L × l m » d'un obstacle (calque `rp9-obs-label`) était blanche cernée de bleu nuit à 1,6 px quel que
+ *  soit le thème : empâtée sur fond clair. Texte et halo viennent des jetons du thème (`--cal-texte-1` sur `--cal-surface`),
+ *  halo fin de 1 px ; reposés seulement s'ils changent (pas de boucle de rendu). Même lecture que les cotes d'arêtes. */
+export const CALQUE_COTE_OBSTACLE = 'rp9-obs-label';
+export const HALO_COTE_OBSTACLE_PX = 1;
+export function styleCoteObstacle(el: Element | undefined): Array<[string, unknown]> {
+  const jeton = (nom: string, repli: string) => (el && typeof getComputedStyle === 'function' ? rgb(getComputedStyle(el).getPropertyValue(nom)) : null) ?? repli;
+  return [
+    ['text-color', jeton('--cal-texte-1', 'rgb(12, 19, 53)')],
+    ['text-halo-color', jeton('--cal-surface', 'rgb(255, 255, 255)')],
+    ['text-halo-width', HALO_COTE_OBSTACLE_PX],
+  ];
+}
+export function monterStyleCoteObstacle(map: Pick<CarteCotes, 'on' | 'getLayer' | 'setPaintProperty' | 'getContainer'>): void {
+  const pose = new Map<string, unknown>();
+  map.on('idle', () => {
+    if (!map.getLayer?.(CALQUE_COTE_OBSTACLE)) return;
+    for (const [nom, v] of styleCoteObstacle(map.getContainer?.())) {
+      if (pose.get(nom) === v) continue;
+      map.setPaintProperty?.(CALQUE_COTE_OBSTACLE, nom, v);
+      pose.set(nom, v);
+    }
+  });
+}
+
 /** Monte le calque (si `demande`) : re-pose des sommets (`rp9-pts`) ⇒ cotes recalculées ; pente ⇒ visibilité. */
 export function monterCotesAretes(map: CarteCotes, contours: () => Array<{ sommets: readonly LngLat[]; ferme: boolean; actif?: boolean }>, demande: boolean): void {
   if (!demande) return;

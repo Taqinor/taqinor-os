@@ -770,3 +770,39 @@ describe('ACAL2121 — les cotes d’obstacle à l’écran (window.__rp9Etiquet
     expect(REGLAGE_ECART_TEXTE['text-padding']).toBe(ECART_ETIQUETTES_PX);
   });
 });
+
+// ACAL2121 — style de la cote d'obstacle : texte et halo pris du thème, halo fin (empâtée en clair : blanc cerné de bleu nuit 1,6 px).
+describe('ACAL2121 — la cote d’un obstacle est nette en thème clair et sombre', () => {
+  const lum = (c: string) => {
+    const [r, g, b] = (c.match(/\d+/g) ?? []).map(Number).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contraste = (a: string, b: string) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return (h + 0.05) / (l + 0.05); };
+  it('ACAL2121 — style de la cote servi par thème : texte et halo des jetons, halo fin, contraste lisible', async () => {
+    const { monterStyleCoteObstacle, HALO_COTE_OBSTACLE_PX } = await import('./cotesAretes');
+    const conteneur = {} as Element;
+    let theme: Record<string, string> = { '--cal-texte-1': 'rgb(12 19 53)', '--cal-surface': 'rgb(255 255 255)' };
+    const avant = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = ((el: Element) => ({ getPropertyValue: (n: string) => (el === conteneur ? theme[n] ?? '' : '') })) as never;
+    const peint: Record<string, unknown> = {};
+    let idle = () => {};
+    try {
+      monterStyleCoteObstacle({
+        on: (_t: string, fn: () => void) => { idle = fn; },
+        getLayer: (id: string) => (id === 'rp9-obs-label' ? {} : undefined),
+        setPaintProperty: (id: string, nom: string, v: unknown) => { if (id === 'rp9-obs-label') peint[nom] = v; },
+        getContainer: () => conteneur,
+      } as never);
+      idle();
+      expect([peint['text-color'], peint['text-halo-color'], peint['text-halo-width']]).toEqual(['rgb(12, 19, 53)', 'rgb(255, 255, 255)', HALO_COTE_OBSTACLE_PX]);
+      expect(contraste(peint['text-color'] as string, peint['text-halo-color'] as string)).toBeGreaterThan(7);
+      expect(HALO_COTE_OBSTACLE_PX).toBeLessThanOrEqual(1);
+      theme = { '--cal-texte-1': '#f3f5fb', '--cal-surface': '#121a3f' }; // thème sombre (jetons en hexadécimal)
+      idle();
+      expect([peint['text-color'], peint['text-halo-color']]).toEqual(['rgb(243, 245, 251)', 'rgb(18, 26, 63)']);
+      expect(contraste(peint['text-color'] as string, peint['text-halo-color'] as string)).toBeGreaterThan(7);
+    } finally {
+      globalThis.getComputedStyle = avant;
+    }
+  });
+});
