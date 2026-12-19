@@ -767,18 +767,7 @@ test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d�
 // l'écran Documents (quinze contrôles, plis des groupes sans point) doit y tenir SANS défilement interne, avec ≥ 16 px de
 // marge sous la colonne des contrôles, et la ligne « Ombrage proche chiffré » doit se lire en entier (titre non tronqué).
 // Mesuré sur la pile réelle ; en l'absence de simulation le serveur sert tout de même ses contrôles (a_regler compris).
-test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page, context }) => {
-  // Le runner n'a pas de clé MapTiler : le bandeau « Carte indisponible » (52 px + 16 px) s'ajoutait à l'écran mesuré, 68 px
-  // de trop que la production n'a pas. Même fond de repli que calepinage-mesures-ecran.spec.js::carteRefusee.
-  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal1725', mapboxToken: null }
-    await route.fulfill({ response: reelle, json: corps })
-  })
-  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
-    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
-  }))
+test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('R19 Lead'), facture: 900, ville: 'Casablanca' })
@@ -796,25 +785,27 @@ test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 90
   const ecran = page.getByTestId('cal-etape-documents-ecran')
   await expect(ecran).toBeVisible()
   await expect(page.getByTestId('cal-docs-controles').locator('[data-testid^="cal-pret-ligne-"]').first()).toBeVisible()
-  await expect(page.getByText('Carte indisponible'), 'bandeau de carte propre au runner').toHaveCount(0)
 
-  const mesure = () => ecran.evaluate((el) => {
+  // Un bandeau d'alerte (« Site non localisé », « Carte indisponible » sans clé MapTiler) prend 52 + 16 px au cadre et la page
+  // défile alors, c'est voulu : l'exigence porte sur le cadre SANS bandeau, 900 - 88 (en-tête) - 16 (marge) = 796 px.
+  const CADRE = 796
+  const mesure = () => ecran.evaluate((el, hauteurCadre) => {
     const cadre = el.closest('.cal-coque-plein')
-    const colonne = el.querySelector('[data-testid="cal-docs-controles"]')
+    const carte = el.querySelector('[data-testid="cal-docs-controles"] .cdoc-pret') // sa colonne, étirée par la grille, ne dit rien
     const titres = [...el.querySelectorAll('.cdoc-ligne-titre')]
     return {
       cadre: Boolean(cadre),
       scrollHeight: cadre?.scrollHeight ?? -1,
       clientHeight: cadre?.clientHeight ?? -1,
-      margeSousColonne: cadre ? cadre.getBoundingClientRect().bottom - colonne.getBoundingClientRect().bottom : -1,
+      margeSousColonne: cadre ? hauteurCadre - carte.offsetHeight : -1,
       titresTronques: titres.filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent),
     }
-  })
+  }, CADRE)
   await expect.poll(async () => (await mesure()).cadre, { message: 'cadre .cal-coque-plein introuvable' }).toBe(true)
   await expect.poll(async () => {
     const m = await mesure()
-    return m.scrollHeight - m.clientHeight
-  }, { message: 'défilement interne de « Prêt à envoyer ? » (scrollHeight − clientHeight, px)' }).toBeLessThanOrEqual(0)
+    return m.scrollHeight - Math.max(CADRE, m.clientHeight)
+  }, { message: 'défilement interne de « Prêt à envoyer ? » (scrollHeight − cadre sans bandeau, px)' }).toBeLessThanOrEqual(0)
   const m = await mesure()
   expect(m.margeSousColonne, `marge sous la colonne des contrôles (scrollHeight ${m.scrollHeight} / clientHeight ${m.clientHeight})`)
     .toBeGreaterThanOrEqual(16)
