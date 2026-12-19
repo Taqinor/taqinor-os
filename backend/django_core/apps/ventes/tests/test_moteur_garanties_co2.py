@@ -190,6 +190,37 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         html = render.build_html(renderer._augment(dict(base, **{theme.CLE_OPTION_RENDUE: True})))
         self.assertNotIn("— Onduleur", html)
 
+    def test_acal2063_une_ligne_par_option_duree_de_sa_fiche_y_compris_devis_envoye(self):
+        """ACAL2063 (D-ACAL-236, D-ACAL-181) — deux options, onduleur réseau 120 mois et hybride 60 mois :
+        « 10 ans — Onduleur (option 1) » et « 5 ans — Onduleur (option 2) », aussi sur un devis ENVOYÉ
+        (données passées par ``_avec_regles_pose_reelle``) ; une option dont la fiche ne porte aucune durée
+        est omise, jamais la durée de l'autre ; rangé à « Avec batterie » seul et envoyé : « 5 ans — Onduleur »."""
+        from types import SimpleNamespace
+
+        from apps.ventes.quote_engine.builder import _avec_regles_pose_reelle
+        envoye = SimpleNamespace(statut='envoye', date_envoi=datetime.datetime(2026, 12, 1, 9, 0),
+                                 mode_installation='residentiel')
+        deux = self._mono_donnees()
+        deux.update(scenario="Les deux", deux_options=True, sans_ok=True, avec_ok=True)
+
+        def rendu(donnees):
+            return render.build_html(renderer._augment(_avec_regles_pose_reelle(dict(donnees), False, envoye)))
+
+        for html in (render.build_html(renderer._augment(dict(deux))), rendu(deux)):
+            self.assertIn("10 ans</b> — Onduleur (option 1)", html)
+            self.assertIn("5 ans</b> — Onduleur (option 2)", html)
+            self.assertEqual(len(re.findall(r"ans</b> — Onduleur", html)), 2)
+        sans_duree = dict(deux, avec_items=[dict(r, garantie_mois=None) if "hybride" in r["designation"] else r
+                                            for r in deux["avec_items"]])
+        html = rendu(sans_duree)
+        self.assertIn("10 ans</b> — Onduleur (option 1)", html)
+        self.assertNotIn("Onduleur (option 2)", html)
+        self.assertEqual(len(re.findall(r"ans</b> — Onduleur", html)), 1)
+        mono = rendu(self._mono_donnees())
+        self.assertIn("5 ans</b> — Onduleur", mono)
+        self.assertNotIn("10 ans</b> — Onduleur", mono)
+        self.assertNotIn("Onduleur (option", mono)
+
     def test_document_mono_sans_batterie_n_imprime_aucune_garantie_batterie(self):
         # Lot 22 (critique 0612, n. 3) : rétréci à « sans batterie », le
         # document n'imprime jamais la garantie de la batterie du panier non

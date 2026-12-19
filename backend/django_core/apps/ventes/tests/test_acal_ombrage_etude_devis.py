@@ -442,6 +442,46 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             self.assertEqual(base_pose, avant)
             self.assertEqual(kwh, kwh_avant)
 
+    def test_acal1237_meme_pdf_rendu_deux_fois_apres_envoi_meme_base_de_production(self, *_m):
+        """ACAL1237 — « re-rendre deux fois ⇒ même PDF » : sans consommation, niveau 15, les données du PDF
+        (``build_quote_data``) d'un devis envoyé sont identiques d'un rendu à l'autre, même empreinte, et
+        portent la production de la pose réelle (``avant`` non nul), jamais le productible de la ville."""
+        from apps.ventes.coherence.contexte import rendu_sans_reseau
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI, base_de_production
+        from apps.ventes.quote_engine.builder import build_quote_data, empreinte_donnees_pdf
+
+        def donnees():
+            with rendu_sans_reseau():
+                return build_quote_data(self.devis, {})
+
+        from decimal import Decimal
+
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.tests._quote_engine_common import make_produit
+        for rang, (nom, qte, pu) in enumerate((('Panneau Canadian Solar 710W', '24', '1166.67'),
+                                               ('Onduleur réseau Huawei 15kW Triphasé', '1', '20000'))):
+            LigneDevis.objects.create(
+                devis=self.devis, produit=make_produit(self.company, nom, 'ACAL1237-%d' % rang, pu),
+                designation=nom, quantite=Decimal(qte), prix_unitaire=Decimal(pu), remise=Decimal('0'))
+        self._niveau(15, etude_params={})
+        self._simulation_complete()
+        with self._materiel_complet():
+            avant = base_de_production(self.devis)
+            self.assertIsNotNone(avant)  # sinon tout ce qui suit passe à vide
+            self.assertGreater(avant['kwh_kwc_annuel'], 0)
+            brouillon = donnees()
+            geler_document_engage(self.devis, self.user, statut=Devis.Statut.ENVOYE)
+            self.devis.refresh_from_db()
+            self.assertEqual(self.devis.etude_params.get(CLE_BASE_ENVOI), avant)
+            premier, second = donnees(), donnees()
+        self.assertEqual(premier, second)
+        self.assertIsNotNone(empreinte_donnees_pdf(premier))
+        self.assertEqual(empreinte_donnees_pdf(premier), empreinte_donnees_pdf(second))
+        self.assertGreater(premier['prod_kwh'], 0)
+        self.assertEqual(premier['prod_kwh'], brouillon['prod_kwh'])  # même kWh/an avant et après l'envoi
+        self.assertEqual(premier['prod_kwh'], round(avant['kwh_kwc_annuel'] * premier['puissance_kwc']))
+
 
 _SERVI_POSE = {
     'perime': False, 'motif': '', 'kwc_simule': 71.0,

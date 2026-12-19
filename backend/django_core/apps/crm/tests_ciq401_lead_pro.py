@@ -326,6 +326,18 @@ class SaisieParLApi(TestCase):
         self.assertEqual(resp.status_code, 409)
         self.assertIn('heure_fin', resp.data)
 
+    def test_acal1244_refus_plage_vide_dit_une_plage_de_0_h_jamais_format_invalide(self):
+        # ACAL1244 — le texte SERVI du refus d'une plage vide : la phrase
+        # nommée de la ligne, entière, sans le préfixe « Format invalide ».
+        for corps in ({'heure_debut': 8, 'heure_fin': 8}, {'heure_debut': 0, 'heure_fin': 0}):
+            resp = self._patch(corps)
+            self.assertEqual(resp.status_code, 409, resp.data)
+            texte = ' '.join(str(m) for m in resp.data['heure_fin'])
+            self.assertIn("une plage de 0 h n'existe pas ; pour 24 h sur 24, choisissez 0 → 24", texte)
+            self.assertNotIn('Format invalide', str(resp.data))
+        self.lead.refresh_from_db()
+        self.assertEqual((self.lead.heure_debut, self.lead.heure_fin), (None, None))  # rien d'écrit
+
     def test_reponses_hors_categorie_refusees(self):
         resp = self._patch({'categorie_commerciale': 'bureau',
                             'reponses_categorie': {'chambres': 3}})

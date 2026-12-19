@@ -93,6 +93,20 @@ test('T4-U3-006 — modèle agricole : pompe, variateur, panneaux… sans ondule
     defaultProductLines(CATALOGUE).map((l) => l.designation))
 })
 
+// ACAL1263 — « en Résidentiel le modèle d'aujourd'hui reste, à l'octet » : hors
+// agricole, la table du marché EST le modèle historique, ligne pour ligne et
+// champ pour champ (onduleurs, batterie et Smart Meter compris).
+test('ACAL1263 — résidentiel, commercial, industriel et marché absent : le modèle historique à l’identique', () => {
+  const historique = defaultProductLines(CATALOGUE, undefined, 14)
+  assert.ok(historique.some((l) => /onduleur/i.test(l.designation)), 'le modèle historique porte un onduleur')
+  for (const marche of ['residentiel', 'commercial', 'industriel', undefined]) {
+    const table = lignesParDefautDuMarche(CATALOGUE, marche, undefined, 14)
+    assert.deepEqual(table, historique, String(marche))
+    assert.equal(JSON.stringify(table), JSON.stringify(historique), String(marche))
+  }
+  assert.notDeepEqual(lignesParDefautDuMarche(CATALOGUE, 'agricole', undefined, 14), historique)
+})
+
 test('T4-U3-006 — changer de marché remplace une table INTACTE, jamais une table éditée', () => {
   const avec = (ls) => ls.map((l, i) => ({ ...l, _key: `k${i}`, compose: true }))
   const residentiel = avec(lignesParDefautDuMarche(CATALOGUE, 'residentiel'))
