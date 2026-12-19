@@ -74,6 +74,7 @@ import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
+import { obstacleDansLePan, positionDeCopie } from './obstacleHorsToit'; // ACAL2143
 
 const ETAT = {
   sommet: 2 as number | null,
@@ -1247,5 +1248,40 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     const boite = ctx.obstacleMeshes.get('h') as THREE.Mesh;
     expect(ecarts(racine, boite)).toEqual([]);
     expect(boite.position.z - 0.4).toBeCloseTo(dessus(racine, 4, 4) + 0.05, 6); // au niveau du toit, à côté du bâtiment
+  });
+});
+
+// ACAL2143 (replay 18) — CAUSE : la duplication CAL73 posait la copie `widthM + 1` m À L'EST sans regarder le pan.
+describe('ACAL2143 — dupliquer un obstacle le garde sur son pan', () => {
+  const cos = Math.cos(33.5 * DEG2RAD);
+  const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
+  const carre = (c: number): LngLat[] => [pt(-c, -c), pt(c, -c), pt(c, c), pt(-c, c)];
+  const monterDup = (demiCote: number, x = 1.5) => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button><button id="rp9-obs-duplicate"></button></div>';
+    const [lng, lat] = pt(x, 0);
+    const o = { id: 'obs-1', centerLng: lng, centerLat: lat, lengthM: 1.3, widthM: 1.3, heightM: 1, type: 'cheminee' };
+    const ctx = { obstacles: [o], selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: true, vertices: carre(demiCote), activeAreaId: 'a1', areas: [] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const statuts: string[] = [];
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: (m: string) => statuts.push(m), redrawTrace: () => {} });
+    const dupliquer = () => { ctx.selectedObsId = 'obs-1'; document.getElementById('rp9-obs-duplicate')!.click(); };
+    return { ctx, statuts, dupliquer };
+  };
+  it('deux duplications près du bord est : chaque copie tient ENTIÈRE dans le pan (aucune hors du toit)', () => {
+    const { ctx, dupliquer } = monterDup(3);
+    dupliquer();
+    dupliquer();
+    expect(ctx.obstacles).toHaveLength(3);
+    for (const o of ctx.obstacles) expect(obstacleDansLePan(o, ctx.vertices)).toBe(true);
+  });
+  it('aucune place sur le pan : la copie n’est PAS posée, et c’est dit', () => {
+    const { ctx, statuts, dupliquer } = monterDup(1.5, 0); // 1,3 m au centre d'un pan de 3 m : aucune copie ne tient
+    dupliquer();
+    expect(ctx.obstacles).toHaveLength(1);
+    expect(statuts.at(-1)).toContain('Copie non posée');
+  });
+  it('sans pan fermé, la copie reste posée à l’est comme avant', () => {
+    const o = { centerLng: -7.6, centerLat: 33.5, lengthM: 1.3, widthM: 1.3 };
+    expect(positionDeCopie(o, null)?.[0]).toBeGreaterThan(-7.6);
   });
 });
