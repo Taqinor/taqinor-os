@@ -325,6 +325,9 @@ class LaLatitudeDuSiteEstDeclaree(SimpleTestCase):
         self.assertEqual(premiere.document, seconde.document)
         self.assertEqual([(r, p.code) for r, p in premiere.politiques],
                          [(r, p.code) for r, p in seconde.politiques])
+        for declare in ('bac_acier', 'toiture_inclinee'):   # « avec ou sans mode déclaré »
+            avec_mode = entree_depuis_layout({**document, 'modePoseDeclare': declare})
+            self.assertEqual({p.code for _, p in avec_mode.politiques}, {'ANTI_OMBRAGE'}, declare)
         for pan in document['zones']:
             pan['roofType'] = 'pitched'
         en_pente = entree_depuis_layout(document)
