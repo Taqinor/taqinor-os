@@ -233,7 +233,7 @@ def _du_pan(pan):
     return ' du pan « %s »' % libelle if libelle and libelle != 'None' else ''
 
 
-def phrase_absents_de_la_simulation(absents):
+def _phrase_absents_de_la_simulation(absents):
     """Lot 50 (rejeu 18, point 2217 ; D-ACAL-228) — UNE phrase en clair pour
     tous les panneaux câblés absents de la simulation module par module :
     le compte, le pan (tel que l'écran le nomme) et le geste. Jamais un
@@ -373,7 +373,7 @@ def agregation_production(production, affectation, *, cascades=None,
         _cumuler(onduleurs[cle_onduleur], energie)
 
     if absents:
-        omissions.insert(0, phrase_absents_de_la_simulation(absents))
+        omissions.insert(0, _phrase_absents_de_la_simulation(absents))
     for module in energies:
         if module not in affectes:
             _cumuler(hors, energies[module])

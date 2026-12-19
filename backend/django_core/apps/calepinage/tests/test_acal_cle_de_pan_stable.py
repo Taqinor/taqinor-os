@@ -98,10 +98,12 @@ class CleDePanStableTest(SimpleTestCase):
         self.assertEqual(bloc['affectation_obsolete'],
                          [{'module': 'zA#10', 'motif': 'module introuvable'}])
         self.assertNotIn('zA#10', [ligne['module'] for ligne in bloc['affectation']])
-        self.assertTrue(any('zA#10' in texte for texte in avertissements))
+        # Lot 50 (D-ACAL-228) — nommée EN CLAIR, jamais par son repère zA#10.
+        self.assertTrue(any('le panneau n°10 du pan « Pan 1 »' in texte for texte in avertissements))
         # Le verdict (et donc verdict_publiable) la refuse en la nommant.
         refus = verdict_affectation(conception, IMPOSEE)
-        self.assertTrue(any('zA#10' in texte for texte in refus))
+        self.assertTrue(any('le panneau n°10 du pan « Pan 1 »' in texte for texte in refus))
+        self.assertNotRegex(' '.join(list(avertissements) + list(refus)), r'\bz\w*#\d+\b')
         # Un pan SUPPRIMÉ : « pan inconnu ».
         bloc, _a = bloc_electrique(conception, imposee=(
             {'module': 'zZ#1', 'chaine': 1, 'mppt': 1, 'onduleur': 1},))
@@ -209,6 +211,9 @@ class ChainesManuellesComportementTest(SimpleTestCase):
         self.assertEqual(bloc['affectation_obsolete'], [])
         self.assertTrue(any('ont changé de chaîne, voir Affectation' in a
                             for a in avertissements), avertissements)
+        # Lot 50 (D-ACAL-228) — le panneau en clair, jamais le repère zA#n.
+        self.assertIn('voir Affectation : pan « Toit Sud »', ' '.join(avertissements))
+        self.assertNotRegex(' '.join(avertissements), r'\bz\w*#\d+\b')
 
     def test_cx_sans_cy_est_refuse_en_nommant_le_champ(self):
         from apps.calepinage.services.chaines import (
@@ -286,7 +291,10 @@ class ChainesManuellesComportementTest(SimpleTestCase):
         self.assertEqual(bloc['affectation_obsolete'],
                          [{'module': 'zA#11', 'motif': 'module introuvable'}])
         refus = verdict_affectation(_conception(retenue), stockee)
-        self.assertTrue(any('zA#11' in r and 'obsolète' in r for r in refus), refus)
+        self.assertTrue(any('le panneau n°11 du pan « Toit Sud »' in r and 'obsolète' in r
+                            for r in refus), refus)
+        # Lot 50 (D-ACAL-228) — refus et avertissements servis : jamais le repère zA#n.
+        self.assertNotRegex(' '.join(list(refus) + list(_a)), r'\bz\w*#\d+\b')
 
     def test_module_a_moins_d_un_demi_pas_garde_sa_ligne(self):
         _pivot, retenue, _ligne = self._pose_retenue()
