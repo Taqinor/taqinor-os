@@ -54,6 +54,10 @@
 @media (hover: hover) {
   .chantiers-v2 .ch-fiche__detail-bascule:hover { background: var(--ch-surface-2); }
 }
+/* Déplié, l'ancien détail tient les mesures du bureau : cibles ≥ 44 px,
+   texte ≥ 12 px (lettre d'avatar de la chaîne de responsabilité). */
+.chantiers-v2 .ch-fiche__detail :is(input:not([type='checkbox']):not([type='radio']), select, button, [role='combobox'], a[href]) { min-height: var(--ch-cible); }
+.chantiers-v2 .ch-fiche__detail [aria-label='Chaîne de responsabilité'] * { font-size: 12px; }
 /* Pastilles du fil (34 px, comme la maquette) et bouton « Noter » : la cible
    tactile de 44 px déborde de 5 px en haut et en bas, sans changer le dessin. */
 .chantiers-v2 .ch-fil__puce::after,
