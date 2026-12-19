@@ -15,7 +15,7 @@ import ReglagesRetraitsAretes from './ReglagesRetraitsAretes'
 import { useOuvrirChamp } from '../atelier/ouvrirChamp'
 import { refusServeur } from '../commun/refusServeur'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
-import { usePeutReglerSociete } from '../commun/useReglagesSociete'
+import { PHRASE_RECALCUL_RESERVE, usePeutReglerSociete } from '../commun/useReglagesSociete'
 
 /* ============================================================================
    CALX69 / ACAL133 — LES RÉGLAGES DE SIMULATION ET D'ÉLECTRIQUE, AVEC
@@ -539,7 +539,6 @@ function CarteRapport({ documents, peutGerer }) {
 export default function ReglagesSimulation() {
   const peutGerer = usePeutReglerSociete()
   const peutApprouver = useHasPermission('calepinage_approuver')
-  const peutRecalculer = useHasPermission('calepinage_gerer') // le droit de la route recalculer-simulations
   // ACAL405 — les sections TELLES QUE SERVIES (état « à appliquer » / « déjà
   // saisie ») et le compteur qui relit les réglages après un geste.
   const [servis, setServis] = useState(null)
@@ -772,34 +771,35 @@ export default function ReglagesSimulation() {
         </Card>
       ))}
 
-      {/* « Enregistrer » change les réglages de la société (`calepinage_approuver`) ; « Tout recalculer » relance
-          les simulations (`calepinage_gerer`, le droit de SA route) : chaque bouton suit le droit de son geste. */}
-      {(peutGerer || peutRecalculer) && (
+      {/* D-ACAL-61 (= b) — « Enregistrer » ET « Tout recalculer » sont des gestes de la SOCIÉTÉ : tous deux
+          exigent `calepinage_approuver` (serveur : `exiger_droit_reglages_societe`, 403 nommé). Sans lui, aucun
+          bouton n'est proposé et la phrase dit pourquoi (D-ACAL-228). */}
+      {peutGerer ? (
         <div className="mt-4 flex flex-wrap items-center gap-4">
-          {peutGerer && (
-            <button
-              type="button"
-              disabled={enregistrement}
-              data-testid="calx69-enregistrer"
-              className="text-sm font-semibold underline"
-              onClick={enregistrer}
-            >
-              {enregistrement ? 'Enregistrement…' : 'Enregistrer les réglages'}
-            </button>
-          )}
-          {peutRecalculer && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={recalcul || enregistrement}
-              data-testid="acal133-tout-recalculer"
-              onClick={toutRecalculer}
-            >
-              {recalcul ? 'Recalcul en cours…' : 'Tout recalculer'}
-            </Button>
-          )}
+          <button
+            type="button"
+            disabled={enregistrement}
+            data-testid="calx69-enregistrer"
+            className="text-sm font-semibold underline"
+            onClick={enregistrer}
+          >
+            {enregistrement ? 'Enregistrement…' : 'Enregistrer les réglages'}
+          </button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={recalcul || enregistrement}
+            data-testid="acal133-tout-recalculer"
+            onClick={toutRecalculer}
+          >
+            {recalcul ? 'Recalcul en cours…' : 'Tout recalculer'}
+          </Button>
         </div>
+      ) : (
+        <p className="mt-4 text-sm text-muted-foreground" role="note" data-testid="dacal61-recalcul-reserve">
+          {PHRASE_RECALCUL_RESERVE}
+        </p>
       )}
 
       {/* ACAL947 — TOUTES les erreurs d'un coup, sous le bouton : chaque ligne

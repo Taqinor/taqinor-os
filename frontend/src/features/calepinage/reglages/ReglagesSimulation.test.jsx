@@ -605,8 +605,43 @@ describe('D-ACAL-104 — « gérer » sans « approuver » : les réglages de la
       'Ces réglages de la société se lisent ici : seules les personnes qui peuvent approuver un calepinage peuvent les changer.')
     expect(champValeur('mode_meteo')).toBeDisabled()
     expect(screen.queryByTestId('calx69-enregistrer')).not.toBeInTheDocument()
-    // « Tout recalculer » suit le droit DE SA ROUTE (`calepinage_gerer`), pas la lecture seule des champs.
-    expect(screen.getByTestId('acal133-tout-recalculer')).toBeInTheDocument()
+  })
+
+  it('D-ACAL-61 — le Commercial (gérer sans approuver) lit pertes et météo, sans « Tout recalculer », et la phrase dit pourquoi', async () => {
+    mocks.hasPermission.mockImplementation((code) => code === 'calepinage_gerer' || code === 'calepinage_voir')
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    rendre()
+    await screen.findByTestId('calx69-ligne-mode_meteo')
+
+    // Les valeurs servies se lisent, en lecture seule (aucun champ saisissable d'une clé de pertes ou de météo).
+    expect(champValeur('mode_meteo')).toBeDisabled()
+    expect(champValeur('mode_meteo')).toHaveValue(REGLAGES.simulation.mode_meteo.valeur)
+    expect(champSource('mode_meteo')).toBeDisabled()
+    expect(champReference('mode_meteo')).toBeDisabled()
+    expect(within(screen.getByTestId('calx69-section-simulation')).getAllByRole('textbox')
+      .every((champ) => champ.disabled)).toBe(true)
+    // Aucun bouton de la société n'est proposé : ni enregistrer, ni le recalcul en masse.
+    expect(screen.queryByTestId('calx69-enregistrer')).toBeNull()
+    expect(screen.queryByTestId('acal133-tout-recalculer')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Tout recalculer/ })).toBeNull()
+    expect(screen.getByTestId('dacal61-recalcul-reserve')).toHaveTextContent(
+      'Relancer le calcul de toutes les simulations de la société est réservé aux personnes qui peuvent approuver un calepinage.')
+    expect(mocks.recalculer).not.toHaveBeenCalled()
+  })
+
+  it('D-ACAL-61 — un responsable (approuver) édite, enregistre et lance « Tout recalculer », sans phrase de refus', async () => {
+    mocks.hasPermission.mockImplementation((code) => ['calepinage_voir', 'calepinage_gerer', 'calepinage_approuver'].includes(code))
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    mocks.recalculer.mockResolvedValue({ data: { soumis: 1, jobs: [], reste: 0, suivant: null } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-mode_meteo')
+
+    expect(champValeur('mode_meteo')).toBeEnabled()
+    expect(screen.queryByTestId('dacal61-recalcul-reserve')).toBeNull()
+    expect(screen.getByTestId('calx69-enregistrer')).toBeEnabled()
+    expect(screen.getByTestId('acal133-tout-recalculer')).toBeEnabled()
+    fireEvent.click(screen.getByTestId('acal133-tout-recalculer'))
+    await waitFor(() => expect(mocks.recalculer).toHaveBeenCalledTimes(1))
   })
 
   it('sans « gérer » ni « approuver » : ni enregistrer, ni tout recalculer', async () => {
