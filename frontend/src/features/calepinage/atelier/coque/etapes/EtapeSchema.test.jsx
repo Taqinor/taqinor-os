@@ -247,6 +247,40 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     }
   })
 
+  // Lot 47 — écart (3) de la ligne : plus de trait noir de 2 px. `Schema.dc.html` mesuré en Chromium à 1440 × 900 :
+  // coffrets, compteur et réseau filet 1 px rgba(12,19,53,.14), ombre 0 8 24 .08 + 0 1 2 .06 ; onduleur 0 12 30 .10 + 0 1 2 .06.
+  it('ACAL1831 — boîtes du schéma : filet de 1 px à 14 % et ombres douces de la maquette, plus de trait noir de 2 px', async () => {
+    servir({ document: false })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('csch-blocs')).toHaveTextContent('Coffret côté réseau'))
+    const coffret = screen.getByTestId('csch-bloc-coffret_ac').querySelector('rect.csch-boite')
+    const onduleur = screen.getByTestId('csch-bloc-onduleur').querySelector('rect.csch-boite')
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '53-etape-electrique.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    const racine = document.createElement('div')
+    racine.className = 'cal-coque'
+    document.body.appendChild(racine)
+    const jeton = (valeur) => {
+      const m = /^var\((--[\w-]+)\)$/.exec(valeur)
+      return m ? getComputedStyle(racine).getPropertyValue(m[1]).trim() : valeur
+    }
+    const ombre = (y, flou, part) => `drop-shadow(0 ${y}px ${flou}px color-mix(in oklch, var(--cal-texte-1) ${part}%, transparent))`
+    try {
+      for (const boite of [coffret, onduleur]) {
+        expect(jeton(getComputedStyle(boite).stroke).replace(/\s+/g, '')).toBe('rgba(12,19,53,0.14)')
+        expect(getComputedStyle(boite).strokeWidth).toBe('1')
+      }
+      expect(getComputedStyle(coffret).filter.replace(/\s+/g, ' ')).toBe(`${ombre(8, 24, 8)} ${ombre(1, 2, 6)}`)
+      expect(getComputedStyle(onduleur).filter.replace(/\s+/g, ' ')).toBe(`${ombre(12, 30, 10)} ${ombre(1, 2, 6)}`)
+    } finally {
+      style.remove()
+      racine.remove()
+    }
+  })
+
   // Lot 41 — cotes restantes de `Schema.dc.html` (l. 85-92 : bandes quadrillées ; l. 197-199 : coche du pied ; l. 244 : « i »).
   it('ACAL1831 — chaque bande porte le quadrillage de la maquette (motif de 16 px), sous ses blocs', async () => {
     servir()
