@@ -669,6 +669,31 @@ describe('Lot 49 — margesCouvertes lit la zone libre publiée par le placement
   })
 })
 
+/* Lot 50 (CI 50534152399, ACAL1824 à 820 × 1180) — la pile publiée à la tablette (zoom, plein écran, boussole) couvrait un
+   sommet du toit cadré : le toit se cadre désormais à gauche de sa colonne. */
+describe('Lot 50 — margesCouvertes : le toit se cadre hors de la colonne de la pile publiée (tablette)', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const poser = (pile) => {
+    document.body.innerHTML = `<div class="cal-coque"${pile ? ` data-pile="${pile}" data-pile-boussole="1"` : ''}>
+      <nav data-testid="cal-rail-etapes"></nav><div id="rp9-map" class="maplibregl-map"><div class="maplibregl-ctrl-top-right"></div>
+      <div id="rp9-compass"></div></div></div>`
+    boite(document.querySelector('[data-testid="cal-rail-etapes"]'), [0, 1116, 820, 1180])
+    boite(document.getElementById('rp9-map'), [0, 100, 820, 1100])
+    boite(document.querySelector('.maplibregl-ctrl-top-right'), [782, 300, 811, 389])
+    boite(document.getElementById('rp9-compass'), [760, 441, 804, 485])
+  }
+  it('pile posée avec sa boussole : marge droite = colonne la plus à gauche (boussole) + écart', () => {
+    poser('posee')
+    expect(margesCouvertes(document).droite).toBe(820 - 760 + 8)
+  })
+  it('pile masquée ou non publiée : la marge droite ne change pas', () => {
+    poser('masquee')
+    expect(margesCouvertes(document).droite).toBe(0)
+    poser(null)
+    expect(margesCouvertes(document).droite).toBe(0)
+  })
+})
+
 /* Lot 49 — la VRAIE feuille 56 sous le placement (règles sans média : `data-pl` n'existe qu'au téléphone). */
 describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces repliées ne sont plus peintes', () => {
   const style = () => {
