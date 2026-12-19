@@ -371,11 +371,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // Rejeu N2 — la grille ne suffit pas : le serveur sert `peut_modifier` (même règle que
   // la vue d'écriture, portée comprise). Faux → aucun geste d'écriture proposé (un
   // technicien affecté lit la fiche mais son PATCH répondrait 404).
-  const peutGerer = grilleGerer && current?.peut_modifier !== false
   // ACHT1432 — décision fondateur 19/12/2026 (« pas annuler ni modifier, juste
   // remplir les cases ») : le serveur sert `peut_modifier` faux au Technicien,
   // mais `peut_remplir` vrai — signature de réception, note, actes sans montant.
-  const peutRemplir = grilleGerer && current?.peut_remplir !== false
+  const [peutGerer, peutRemplir] = [grilleGerer && current?.peut_modifier !== false, grilleGerer && current?.peut_remplir !== false]
   const { confirm: confirmerMes } = useConfirmDialog()
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
@@ -1586,8 +1585,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 fiche n'empile plus deux timelines redondantes. ── */}
             <Section icon={Milestone} title="Parcours & jalons">
               <ChantierGateTimeline installationId={id} installation={current}
-                                    onAdvanced={refreshInstallation} estDirecteur={estDirecteur}
-                                    peutAvancer={peutGerer} />
+                                    onAdvanced={refreshInstallation} estDirecteur={estDirecteur} peutAvancer={peutGerer} />
             </Section>
             {/* ── Checklist d'exécution (N4/N9) ── */}
             <Section icon={ClipboardList} title="Checklist d'exécution">
