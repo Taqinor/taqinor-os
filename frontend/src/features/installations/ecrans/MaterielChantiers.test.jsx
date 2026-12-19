@@ -129,6 +129,21 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
   })
 })
 
+describe('MaterielChantiers — rejeu 4 F2', () => {
+  it('pastille sans jour : « à dater » en une ligne ; « 1 jour de pose » au singulier, « 2 jours » au pluriel', async () => {
+    const { container } = await rendre(reponse((d) => {
+      d.deja_sur_chantier[0].jour = null
+      d.poses_7_jours.jours = 1
+    }))
+    expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
+    expect(container.textContent).not.toMatch(/jour à renseigner/)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose/)
+    cleanup()
+    const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose/)
+  })
+})
+
 describe('MaterielChantiers — réponse réduite et plafond (variantes du contrat)', () => {
   it('technicien / commercial sans droit : `{date, a_charger}` seul, rendu sans planter', async () => {
     mocks.peutAcheter = false
