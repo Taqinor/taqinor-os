@@ -33,9 +33,27 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   // ACAL1824 / R42-16 — au téléphone (rail en barre du bas) la pastille s'empile sur la barre d'outils (56-coque-responsive.css).
   const pastilleSurBarre = Boolean(rail && rail.width > rail.height && barreOutils?.height > 0)
   if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre)
+  marges.droite = Math.max(marges.droite, colonneDeLaPile(racine, carte))
   garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
+}
+
+/* Lot 50 (CI 50534152399, ACAL1824 à 820 × 1180) — à la tablette, la pile publiée (`data-pile`, BandeauxCoque.jsx) descend
+   sous les pièces et sa boussole couvrait un sommet du toit cadré. Le toit se cadre à GAUCHE de la colonne de la pile (zoom,
+   plein écran et, publiée, la boussole) : la colonne ne dépend pas de la hauteur où la pile se pose. 0 sans pile publiée. */
+function colonneDeLaPile(racine, carte) {
+  const coque = racine.querySelector('.cal-coque[data-pile]')
+  if (!coque || coque.getAttribute('data-pile') === 'masquee') return 0
+  const pieces = ['.maplibregl-ctrl-top-right']
+  if (coque.getAttribute('data-pile-boussole') === '1') pieces.push('#rp9-compass')
+  let gauche = Infinity
+  for (const sel of pieces) {
+    const el = coque.querySelector(sel)
+    const r = el && !el.closest('[hidden]') ? el.getBoundingClientRect() : null
+    if (r && r.width > 0 && r.height > 0 && r.left < carte.right && r.right > carte.left) gauche = Math.min(gauche, r.left)
+  }
+  return Number.isFinite(gauche) ? pixels(carte.right - gauche + ECART_PX) : 0
 }
 
 /* Lot 48 (ACAL1982) — SCÈNE COURTE : au téléphone (390 × 664) un bandeau (alerte, « Brouillon d'un autre poste », site non
