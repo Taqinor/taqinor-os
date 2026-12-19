@@ -460,7 +460,8 @@ class Page1MarqueLot10SignatureAcal2059Test(SimpleTestCase):
         d = renderer._augment(data_complete())
         if marque:
             d['etude'] = {**d['etude'], MARQUE_PDF_LOT10: True}
-        d.update(drapeau_pdf_lot10_rendu(NS(mode_installation='agricole', signature=object() if signe else None), d))
+        signature = NS(signed_at=signe) if hasattr(signe, 'tzinfo') else (object() if signe else None)
+        d.update(drapeau_pdf_lot10_rendu(NS(mode_installation='agricole', signature=signature), d))
         d['synthese'] = {**d['synthese'], **ProvenanceUneLigneAcal1266Test.SYNTHESE}
         return pages.page1(pages.build_ctx(d))
 
@@ -474,6 +475,17 @@ class Page1MarqueLot10SignatureAcal2059Test(SimpleTestCase):
 
     def test_non_marque_inchange(self):
         self.assertEqual(self._page1(signe=True, marque=False), Page1UneLigneAcal1266Test()._page1(False))
+
+    def test_signe_en_ligne_apres_la_mise_en_service_copie_signee_au_texte_lu(self):
+        """Relecture lot 51, point 1 (agricole) — signé en ligne APRÈS l'instant réel de mise en
+        service : la copie signée garde la mise en page lue ; signé avant : l'ancien texte."""
+        from datetime import datetime, timedelta, timezone
+        from unittest import mock
+        from apps.ventes.domain import regles_calcul as rc
+        instant = datetime(2026, 12, 21, 7, 0, tzinfo=timezone.utc)
+        with mock.patch.object(rc, 'instant_pdf_lot10', return_value=instant):
+            self.assertEqual(self._page1(signe=instant + timedelta(hours=2)), self._page1(signe=False))
+            self.assertEqual(self._page1(signe=instant - timedelta(days=3)), Page1UneLigneAcal1266Test()._page1(True))
 
 
 class FicheRemisePremiumMultivilla(TestCase):

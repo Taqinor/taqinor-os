@@ -903,6 +903,48 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertEqual(self._activites(), journal)
         self.assertIn("devis revenus à leur niveau d'avant : 2", self._ramener('--max', '2'))
 
+    def test_max_au_dela_de_147_refuse_meme_demande(self):
+        """Relecture lot 51, point 2 — D-ACAL-297 autorise 147 devis en tout : ``--max 500`` est
+        refusé (à blanc comme à l'écriture), code non nul, rien d'écrit. Mutant : ``--max`` libre ⇒ rouge."""
+        import os
+        from django.core.management.base import CommandError
+        avant, journal = self._devis(), self._activites()
+        for args in (('--max', '500'), ('--appliquer', '--sauvegarde', self.sauvegarde, '--ids',
+                                        self._liste_relue(), '--max', '148')):
+            with self.subTest(args=args), self.assertRaises(CommandError) as refus:
+                self._jouer(*args)
+            self.assertIn('147', str(refus.exception))
+            self.assertIn("Rien n'a été écrit.", str(refus.exception))
+        self.assertEqual((self._devis(), self._activites()), (avant, journal))
+        self.assertFalse(os.path.exists(self.sauvegarde))
+
+    def test_plafond_compte_les_devis_deja_montes_toutes_societes(self):
+        """Relecture lot 51, point 2 — plusieurs passages ne dépassent pas 147 au total : les devis
+        déjà montés par la commande (toutes sociétés) comptent dans le plafond ; un devis de la liste
+        déjà monté ne compte qu'une fois. Mutant : plafond sur la seule sélection ⇒ rouge."""
+        from django.core.management.base import CommandError
+        self.assertIn('devis montés au niveau 15 : 1', self._jouer(
+            '--appliquer', '--sauvegarde', f'{self.dossier}/autre.json', '--ids', str(self.etranger.pk),
+            '--max', '1', company=self.autre.pk))
+        avant, journal = self._devis(), self._activites()
+        for args in (('--max', '2'), ('--appliquer', '--sauvegarde', self.sauvegarde, '--ids',
+                                      self._liste_relue(), '--max', '2')):
+            with self.subTest(args=args), self.assertRaises(CommandError) as refus:
+                self._jouer(*args)
+            self.assertIn('déjà montés par cette commande : 1', str(refus.exception))
+        self.assertEqual((self._devis(), self._activites()), (avant, journal))
+        self.assertIn('devis montés au niveau 15 : 2', self._appliquer('--max', '3'))
+        self.assertIn('rien à faire', self._appliquer('--max', '3'))  # E et X déjà montés : comptés une fois
+
+    def test_trace_cite_la_decision_du_19_12(self):
+        """Relecture lot 51, point 4 — la ligne d'historique de la montée cite la décision du
+        fondateur du 19/12/2026 (147 devis au plus), en clair, sans numéro de décision."""
+        from apps.ventes.models import DevisActivity
+        self._appliquer()
+        textes = set(DevisActivity.objects.filter(company=self.co).values_list('body', flat=True))
+        self.assertEqual(len(textes), 1)
+        self.assertIn('19/12/2026', textes.pop())
+
     def test_chatter_sans_code_interne_ni_nom_technique(self):
         """F3 : le commercial lit le chatter ; ni code interne (« ACAL2065 »), ni
         nom technique (``regles_calcul``, option ``--…``) dans le texte, à la

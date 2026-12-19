@@ -6,10 +6,10 @@ les drapeaux de rendu du une-page lus par ``rib_devis_final.drapeaux_rendu``.
 Rendu SEUL — aucun calcul d'argent, aucun statut touché (règle #4). Seule
 exceptions à « aucun accès base » : :func:`drapeau_une_page_sans_economie` lit
 la signature du devis et l'instant de mise en service de sa règle,
-:func:`drapeau_pdf_lot10_rendu` la signature d'un devis marqué (lectures
-seules, une requête au plus chacune). ``chiffres`` est ``chiffres_cles(synthese_ci)`` (``None`` hors
-C&I : chaque fonction rend alors la valeur résidentielle d'hier, octet pour
-octet).
+:func:`drapeau_pdf_lot10_rendu` la signature d'un devis marqué et l'instant
+de mise en service de sa règle (lectures seules, une requête au plus chacune).
+``chiffres`` est ``chiffres_cles(synthese_ci)`` (``None`` hors C&I : chaque
+fonction rend alors la valeur résidentielle d'hier, octet pour octet).
 """
 from __future__ import annotations
 
@@ -23,17 +23,19 @@ def drapeau_pdf_lot10_rendu(devis, data):
     """ACAL1217 (reprise) + D-ACAL-181 (plus aucune coupure datée) + ACAL2059 (D-ACAL-221) —
     ``{'pdf_lot10_neuf': True}`` posé dans la charge utile SEULEMENT là où il change le rendu,
     une-page ou agricole (ses deux lecteurs : ``legacy_onepage``, ``agricole.pages``) : étude vide
-    (tout devis, sans lire de date) ou étude marquée par la migration 0164 d'un devis SANS
-    signature électronique (``regles_calcul.marque_pdf_lot10`` : marque ignorée). Ailleurs, ``{}`` :
-    la charge utile et son empreinte ne bougent pas d'un octet (étude saisie non marquée, devis
-    marqué ET signé, document complet). La signature n'est lue que pour un devis marqué. Sa
-    présence change l'empreinte des données : le PDF stocké est re-rendu à la régénération."""
-    from apps.ventes.domain.regles_calcul import marque_pdf_lot10, signe_electroniquement
+    (tout devis, sans lire de date) ou étude marquée par la migration 0164 d'un devis sans
+    signature électronique ANTÉRIEURE à la mise en service de la règle (``regles_calcul.
+    marque_pdf_lot10`` : marque ignorée ; signé après, il a lu ce texte et sa copie signée le garde).
+    Ailleurs, ``{}`` : la charge utile et son empreinte ne bougent pas d'un octet (étude saisie non
+    marquée, devis marqué ET signé avant l'instant, document complet). La signature n'est lue que
+    pour un devis marqué. Sa présence change l'empreinte des données : le PDF stocké est re-rendu à
+    la régénération."""
+    from apps.ventes.domain.regles_calcul import marque_pdf_lot10, signe_avant_pdf_lot10
     d = data if isinstance(data, dict) else {}
     marche = str(getattr(devis, "mode_installation", None) or d.get("mode_installation") or "").strip().lower()
     if d.get("pdf_mode") != "onepage" and marche != "agricole":
         return {}
-    if d.get("etude") and marque_pdf_lot10(d.get("etude"), lambda: signe_electroniquement(devis)) is not False:
+    if d.get("etude") and marque_pdf_lot10(d.get("etude"), lambda: signe_avant_pdf_lot10(devis)) is not False:
         return {}
     return {"pdf_lot10_neuf": True}
 

@@ -69,7 +69,8 @@ fichier doit dire le même ancien niveau que la base (sinon le devis n'est pas
 touché), et son entrée est marquée ``retour_le``.
 
     python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--reseau]
-        [--statuts envoye,expire] [--max 147 : au-delà, refus, rien écrit (toutes les formes)]
+        [--statuts envoye,expire] [--max 147 : au-delà, refus, rien écrit (toutes les formes) ;
+         jamais plus de 147 en tout, devis déjà montés compris, toutes sociétés]
     python manage.py acal_dryrun_niveau_15_seul --company ID --appliquer --ids 1,2 --sauvegarde CHEMIN.json
         [--confirmer-production]
     python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere [--ids 1,2] [--sauvegarde CHEMIN.json]
@@ -401,8 +402,15 @@ class Sauvegarde:
 def texte_montee(cible):
     """F3 : texte du chatter lu par le commercial, sans code interne ni nom
     technique (l'ancien et le nouveau niveau sont dans la ligne elle-même)."""
-    return (f'Niveau des règles de calcul monté à {cible} (décision du fondateur du 15/12/2026), '
-            "sans recalcul de l'étude ; aucun envoi, statut inchangé.")
+    return (f'Niveau des règles de calcul monté à {cible} (décisions du fondateur du 15/12/2026 et du '
+            "19/12/2026, 147 devis au plus), sans recalcul de l'étude ; aucun envoi, statut inchangé.")
+
+
+def textes_montee(cible):
+    """Les textes de montée relus en base : l'actuel et celui d'avant la décision du 19/12/2026
+    (une montée déjà tracée reste lisible au retour arrière et au compte du plafond)."""
+    return (texte_montee(cible), f'Niveau des règles de calcul monté à {cible} (décision du fondateur du '
+            "15/12/2026), sans recalcul de l'étude ; aucun envoi, statut inchangé.")
 
 
 #: F3 : texte du chatter au retour arrière (mêmes règles que ``texte_montee``).
@@ -422,11 +430,27 @@ def signes_autrement(qs):
     return set(qs.filter(q_signe_autrement()).values_list('pk', flat=True))
 
 
-def refuser_au_dela_du_plafond(nombre, plafond):
-    """Refus (code de sortie non nul) d'une sélection plus grande que ``--max``."""
-    if nombre > plafond:
-        raise CommandError(f'Sélection de {nombre} devis au-delà du plafond de {plafond} (--max) : la commande '
-                           f'refuse.{RIEN_ECRIT} Au-delà de {PLAFOND} devis, reposez la question au fondateur.')
+def refuser_au_dela_du_plafond(nombre, plafond, deja=0):
+    """Refus (code de sortie non nul) d'une sélection qui, avec les ``deja`` devis déjà montés par
+    la commande ailleurs que dans elle, dépasse ``--max`` (147 au plus, D-ACAL-297)."""
+    if plafond > PLAFOND:
+        raise CommandError(f'Plafond de {plafond} devis demandé : la décision du fondateur du 19/12/2026 '
+                           f'autorise {PLAFOND} devis au plus, en tout.{RIEN_ECRIT}')
+    if nombre + deja > plafond:
+        raise CommandError(f'Sélection de {nombre} devis (déjà montés par cette commande : {deja}) au-delà du '
+                           f'plafond de {plafond} (--max) : la commande refuse.{RIEN_ECRIT} Au-delà de '
+                           f'{PLAFOND} devis en tout, reposez la question au fondateur.')
+
+
+def montes_par_la_commande(cible):
+    """Devis de TOUTES les sociétés dont la dernière trace de cette commande est une montée vers
+    ``cible`` (pas encore revenus) : ils comptent dans le plafond de 147 en tout."""
+    from apps.ventes.models import DevisActivity
+    montees = textes_montee(cible)
+    dernieres = dict(DevisActivity.objects.filter(
+        kind=DevisActivity.Kind.MODIFICATION, field='regles_calcul', user__isnull=True,
+        body__in=(*montees, TEXTE_RETOUR)).order_by('devis_id', 'pk').values_list('devis_id', 'body'))
+    return {pk for pk, corps in dernieres.items() if corps in montees}
 
 
 def _journaliser(devis, ancien, nouveau, texte):
@@ -470,10 +494,9 @@ def traces_en_base(societe, cible, ids=None):
     l'ancien niveau (ancienne valeur, entier sous ``cible``, nouvelle valeur
     ``cible``) ; ``REVENU`` : déjà revenu ; ``ILLISIBLE`` : jamais utilisé."""
     from apps.ventes.models import DevisActivity
-    montee = texte_montee(cible)
     qs = DevisActivity.objects.filter(
         company_id=societe, devis__company_id=societe, kind=DevisActivity.Kind.MODIFICATION,
-        field='regles_calcul', user__isnull=True, body__in=(montee, TEXTE_RETOUR))
+        field='regles_calcul', user__isnull=True, body__in=(*textes_montee(cible), TEXTE_RETOUR))
     if ids is not None:
         qs = qs.filter(devis_id__in=ids)
     dernieres = {}
@@ -675,7 +698,7 @@ class Command(BaseCommand):
                     autres.append(devis.pk)
                     continue
                 bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
-            refuser_au_dela_du_plafond(len(bilan.candidats), opts['max'])
+            refuser_au_dela_du_plafond(len(bilan.candidats), opts['max'], len(montes_par_la_commande(cible)))
             bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
         ecartes = nommer_ecartes(bilan)  # jamais dans la LISTE relue ni proposés à l'écriture
         liste = [d for d in bilan.candidats if d.pk not in ecartes]
@@ -702,7 +725,7 @@ class Command(BaseCommand):
                                'valeurs (obligatoire pour monter).' + RIEN_ECRIT)
         exiger_societe(opts)
         ids = exiger_liste_relue(opts)
-        refuser_au_dela_du_plafond(len(ids), opts['max'])
+        refuser_au_dela_du_plafond(len(ids), opts['max'], len(montes_par_la_commande(niveau_cible()) - set(ids)))
         if checks.environnement_de_production() and not opts.get('confirmer_production'):
             raise CommandError('Environnement de production : ajoutez --confirmer-production pour écrire.'
                                + RIEN_ECRIT)

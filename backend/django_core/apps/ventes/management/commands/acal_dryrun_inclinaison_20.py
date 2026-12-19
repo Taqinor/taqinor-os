@@ -29,7 +29,7 @@ from django.core.management.base import BaseCommand
 
 from apps.ventes.management.acal_dryrun_commun import (
     Bilan, _entete, ajouter_options, construire_ou_ecarter, devis_du_perimetre, ecart_pourcentage, ecartes_sans_trace,
-    figures_qui_changent, lecture_seule, ligne_ecartes, nommer_ecartes,
+    figures_qui_changent, lecture_seule, ligne_ecartes, nommer_ecartes, reserve_du_verdict,
 )
 from core import request_cache
 
@@ -79,9 +79,10 @@ def _pct(v):
     return f'{v:.1f}'.replace('.', ',')
 
 
-def lignes_ecart(changent):
+def lignes_ecart(changent, reserve=''):
     """L'écart en % par devis (le plus grand de ses figures), au total de la liste
-    (somme avant -> somme après, par figure), puis le seuil de 2 %."""
+    (somme avant -> somme après, par figure), puis le seuil de 2 %, avec ``reserve``
+    (:func:`reserve_du_verdict`) quand des devis n'ont pas été évalués."""
     lignes = ['ÉCART EN % PAR DEVIS (le plus grand écart de ses figures) :']
     totaux, plus_grand = {}, 0.0
     for devis, change in changent:
@@ -104,7 +105,8 @@ def lignes_ecart(changent):
     for figure, (avant, apres) in sorted(totaux.items()):
         lignes.append(f'  {figure} : {round(avant, 2)} -> {round(apres, 2)}{ecart_pourcentage(avant, apres)}')
     verdict = (f'il dépasse {SEUIL_ECART_PCT} % : la liste est à montrer au fondateur avant de plier la coupure'
-               if plus_grand > SEUIL_ECART_PCT else f'il ne dépasse pas {SEUIL_ECART_PCT} %')
+               if plus_grand > SEUIL_ECART_PCT else f'il ne dépasse pas {SEUIL_ECART_PCT} %'
+               + (' parmi les devis comparés' + reserve if reserve else ''))
     lignes.append(f"plus grand écart d'un devis : {_pct(plus_grand)} % ; {verdict}")
     return lignes
 
@@ -124,5 +126,6 @@ class Command(BaseCommand):
             for devis in devis_du_perimetre(opts).iterator():
                 bilan.trier(devis, concerne=not inclinaison_20_ouverte_avant_retrait(devis))
             bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
-        pied = [ligne_ecartes(len(nommer_ecartes(bilan)))] + lignes_ecart(bilan.changent)
+        pied = [ligne_ecartes(len(nommer_ecartes(bilan)))]
+        pied += lignes_ecart(bilan.changent, reserve_du_verdict(bilan))
         bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), pied=pied)
