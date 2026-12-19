@@ -51,7 +51,7 @@ export function numerosStablesDuPan(panels: readonly unknown[] | null | undefine
  * PAR CELLULE (la forme que `affectationColorFn` attend). Les cellules occupées du pan, triées,
  * suivent l'ordre de `geometry.panels` que `serializeLayout` écrit ; le serveur nomme le module de
  * rang r par le `n` du r-ième panneau (`production.py::cle_de_module`).
- * R3 (visuel lot 7) — `n` vient du document absorbé par l'atelier (`registreAtelier.modules`, LECTURE
+ * R3 (visuel lot 7) — `n` vient du document absorbé par l'atelier (`registreAtelier.modulesServis`, LECTURE
  * seule) : nommer par le rang ne retrouvait plus aucune ligne servie dès que le compteur avait grandi
  * (`area-2#2236…` servis, `area-2#1…` cherchés : aucun module teinté). `rendus` = les modules rendus du
  * pan (`numerotation.ts::modulesRendus`, ordre des instances = ordre de `cellules`). Repli sur le rang,
@@ -63,7 +63,9 @@ export function identifiantsModulesParCellule(
   rendus: readonly { cx: number; cy: number }[] | null = modulesRendus(libelle),
 ): (string | undefined)[] {
   const ids: (string | undefined)[] = [];
-  const stockes = registreAtelier.modules(libelle);
+  // ACAL1641 — le document tel que le SERVEUR le nomme, jamais `modules()` : un sondage de lecture y range des numéros
+  // PROVISOIRES (pose re-snappée « pavée dans la session ») qu'aucune ligne servie ne porte — bulle muette, gris.
+  const stockes = registreAtelier.modulesServis(libelle);
   // R3 point 2 — appariement par EMPLACEMENT (`cleEmplacement`, la règle de `reecrireNumerosAbsorbes`) : la
   // cellule k est le module rendu k ; elle prend la clé SERVEUR du panneau stocké au même endroit (son `n`,
   // sinon son rang au document — `production.py::cle_de_module`). Aucun panneau stocké à cet endroit ⇒ aucune

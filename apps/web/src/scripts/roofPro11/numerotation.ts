@@ -401,6 +401,9 @@ export interface RegistreNumerotation {
   modules(panId: string): ModuleNumerote[];
   /** Suite ACAL1720 — les modules ENGAGÉS du pan (document absorbé ou enregistré) : seuls réécrits par ACAL31. */
   modulesEngages(panId: string): ModuleNumerote[];
+  /** ACAL1641 — les modules du pan tels que le SERVEUR les nomme (document absorbé ou enregistré, dans son ordre) : jamais
+   *  un numéro provisoire d'un sondage de lecture (`retenirLecture` ne touche que `modules`). */
+  modulesServis(panId: string): ModuleNumerote[];
   /** Suite ACAL1720 — emplacement → numéro AFFICHÉ (engagé, ou provisoire du dernier passage). */
   numerosAffiches(panId: string): ReadonlyMap<string, number>;
   /** Suite ACAL1720 — emplacement → numéro PROVISOIRE (montré, rien de stocké ne le désigne). */
@@ -429,6 +432,7 @@ interface EtatRegistre {
   derniers: Map<string, ModuleNumerote[]>;
   engages: Map<string, ReadonlyMap<string, ModuleNumerote>>;
   provisoires: Map<string, ReadonlyMap<string, number>>;
+  servis: Map<string, ModuleNumerote[]>;
 }
 
 export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
@@ -437,6 +441,7 @@ export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
   const derniers = new Map(depuis?.derniers);
   const engages = new Map(depuis?.engages);
   const provisoires = new Map(depuis?.provisoires);
+  const servis = new Map(depuis?.servis); // ACAL1641
 
   const memoriser = (panId: string, modules: readonly ModuleNumerote[], plafondLu = 0) => {
     const courant = historiques.get(panId) ?? HISTORIQUE_VIDE;
@@ -480,6 +485,7 @@ export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
           memoriser(panId, numerotes);
           const copie = geometrie.panels.map((module) => ({ ...module }));
           derniers.set(panId, copie);
+          servis.set(panId, copie);
           engager(panId, copie);
         }
         if (geometrie.numerotation && typeof geometrie.numerotation === 'object') {
@@ -498,6 +504,9 @@ export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
     },
     modulesEngages(panId: string) {
       return [...(engages.get(panId)?.values() ?? [])];
+    },
+    modulesServis(panId: string) {
+      return servis.get(panId) ?? [];
     },
     numerosAffiches(panId: string) {
       const affiches = new Map((historiques.get(panId) ?? HISTORIQUE_VIDE).numeros);
@@ -521,13 +530,14 @@ export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
       if (resultat.refus) return resultat;
       historiques.set(panId, resultat.historique);
       derniers.set(panId, resultat.modules);
+      servis.set(panId, resultat.modules); // ACAL1641 — appliqué au registre de l'atelier = enregistré (une lecture travaille sur une copie)
       engager(panId, resultat.modules);
       if (resultat.numerotation) conventions.set(panId, resultat.numerotation);
       return resultat;
     },
     cloner() {
       // Les valeurs (historiques, listes) ne sont jamais modifiées en place : copier les cartes suffit.
-      return creerRegistre({ historiques, conventions, derniers, engages, provisoires });
+      return creerRegistre({ historiques, conventions, derniers, engages, provisoires, servis });
     },
     retenirLecture(copie: RegistreNumerotation) {
       for (const panId of copie.pans()) {
@@ -547,6 +557,7 @@ export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
       derniers.clear();
       engages.clear();
       provisoires.clear();
+      servis.clear();
     },
   };
   return registre;
