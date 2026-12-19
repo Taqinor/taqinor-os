@@ -254,6 +254,34 @@ class MotifServiLisibleTest(unittest.TestCase):
         for texte in textes(servi):
             self.assertIsNone(chemin.search(texte), texte)
 
+    def test_acal1655_chemin_inconnu_servi_dit_une_donnee_manque_et_garde_le_champ(self):
+        # ACAL1655 (affichage) — l'écran ne lit que le servi : un chemin hors registre n'y
+        # paraît jamais (ni dans le motif, ni dans son texte lisible, ni dans la ligne
+        # « à renseigner »), mais le champ du bouton « Renseigner » reste le chemin.
+        # Mutant : ne plus réécrire `motif_omission` ⇒ échec.
+        import copy
+
+        from apps.calepinage.services import a_renseigner
+        from apps.calepinage.services.etapes import etape_omise
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        chemin = 'fiche_module.x_inconnu'
+        etape = dict(etape_omise('Ombrage proche', 'Aucune matrice.', champ=chemin), etape='ombrage_proche')
+        cascade = {'etapes': [etape]}
+        cascade['a_renseigner'] = a_renseigner.construire(cascade, ['ombrage_proche'])
+        stocke = {'cascade': cascade}
+        avant = copy.deepcopy(stocke)
+        servi = avec_motifs_lisibles(stocke)
+        servie = servi['cascade']['etapes'][0]
+        self.assertIn(chemin, etape['motif_omission'], 'le stocké garde le contrat (a_renseigner le relit)')
+        self.assertEqual(servie['motif_omission'], 'Aucune matrice. Une donnée manque.')
+        self.assertEqual(servie['motif_lisible'], servie['motif_omission'])
+        self.assertNotIn('fiche_module', str(servi['cascade']['etapes']))
+        # le bouton « Renseigner » lit la cible de la ligne : une donnée, pas un texte affiché
+        self.assertEqual(servi['cascade']['a_renseigner']['lignes'][0]['cible'],
+                         {'onglet': 'fiches', 'champ': 'x_inconnu'})
+        self.assertEqual(stocke, avant, 'le résultat stocké ne bouge pas')
+
     def test_acal1654_aucun_code_servi_source_lisible_motif_unique(self):
         # Ni « (CALX170) » ni « core.calepinage.soleil (CALX146) », la source
         # « texte » se lit « page publiée », une phrase n'est servie qu'une
