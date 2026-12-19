@@ -616,7 +616,9 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         serveurEnCours={serveurEnCours} relectureArretee={relectureArretee}
       />
       <BlocBase base={production?.base} />
-      <ResultatHeros total={production?.total} simule={data?.simule === true && !perime}
+      {/* Lot 50 (rejeu 19) — `perime` passé : un calcul périmé EXISTE, la bannière datée le dit seule (ni « Production
+          non calculée » ni « Production mensuelle non calculée » à côté) ; « non calculée » = jamais simulé. */}
+      <ResultatHeros total={production?.total} simule={data?.simule === true && !perime} perime={perime}
         plages={data?.cascade?.plages}
         autoconsommation={data?.autoconsommation} />
       {data?.simule === true && !perime && <PartiesProduction parties={production?.parties} />}
@@ -629,7 +631,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {/* ENF15 — `meteo` / `incertitude` servis par `GET resultat/` (CALX143/144). */}
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
       {data?.simule && <IncertitudeSigma incertitude={data?.incertitude} />}
-      <div className="grid gap-4 grid-cols-1" data-testid="acal1617-grille-production">
+      {!perime && <div className="grid gap-4 grid-cols-1" data-testid="acal1617-grille-production">
         <div className="min-w-0">
           <p className="mb-1 text-xs font-medium text-muted-foreground">Production mensuelle</p>
           <TableauMensuel mensuel={production?.mensuel} production={production} />
@@ -638,7 +640,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
           <p className="mb-1 text-xs font-medium text-muted-foreground">Par pan</p>
           <TableauParPan parPan={production?.par_pan} total={production?.total} />
         </div>
-      </div>
+      </div>}
       {/* ACAL1630 — les replis cachés du moteur (`suppose[]`), sous la production, un lien par champ ; vide ⇒ rien.
           Critique O (A2) — EXPERT seulement : en guidé, la feuille « Avancé » s'ouvre PAR-DESSUS l'écran Résultats, qui
           montre déjà le bloc unique « Ce que ce résultat suppose » (décision du 15/12 : un seul bloc à l'écran). */}
