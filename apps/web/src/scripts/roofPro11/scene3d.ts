@@ -1629,14 +1629,12 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // textures partagées (panneau + photo de toit) et le WebGLRenderer lui-même. Sans
     // cela le renderer + ses textures fuient à chaque départ de la page.
     onRemove(_m: maplibregl.Map, _gl: WebGLRenderingContext | WebGL2RenderingContext) {
-      debrancherTheme(); // ACAL1828
-      debrancherTheme = () => {}; retirerCroche();
-      disposeScene(); liberation.apresRendu(); // ACAL1347 — rien ne reste en attente
+      debrancherTheme(); debrancherTheme = () => {}; // ACAL1828
+      disposeScene();
       disposeSharedCache(); // W71 — cache matériaux/géométries partagés (jamais dans disposeScene)
       panelTex.dispose();
       galvaTex?.dispose(); // texture procédurale du profilé perforé (absente en lowEnd)
-      roofTex?.dispose();
-      roofTex = null;
+      roofTex?.dispose(); roofTex = null; retirerCroche(); liberation.apresRendu(); // ACAL2121 ; ACAL1347 : rien ne reste en attente
       renderer?.dispose();
       renderer = null;
       // W89 — détache les gestionnaires de perte/restauration de contexte (pas de fuite
