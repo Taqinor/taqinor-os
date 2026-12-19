@@ -1,0 +1,31 @@
+---
+name: chantiers-decisions-l5
+description: Campagne L5 du module Chantiers — la maquette de dix écrans fait foi (Reda, 19/12/2026) ; où vit le travail et ce qui reste à confirmer
+metadata:
+  type: project
+---
+
+Le 19/12/2026, Reda a approuvé la maquette du module Chantiers (« Maquette approved ») : les dix écrans de
+`docs/audits/l5-chantiers/maquettes/` font foi pour ce module, comme la maquette v2 pour le calepinage. Même langage
+visuel que le calepinage v2 (bleu nuit pour l'actif, un seul bouton doré par écran, papier chaud).
+
+**Why:** Reda a demandé un L5 « modifié » : beaucoup plus de recherche sur ce que disent les utilisateurs d'outils
+comparables, puis une maquette d'abord, avant tout code. La recherche (429 pages, 21 468 avis App Store comptés) dit
+trois choses : la fiabilité passe avant les fonctions, « simple » est le mot des gens contents, le silence envers le
+client est la plainte n° 1 des clients d'installateurs solaires.
+
+**How to apply:**
+- Avant de toucher un écran des chantiers, lire `docs/audits/l5-chantiers/ETAT.md` (point de reprise) et comparer à la
+  maquette ; preuve d'un écran = capture à la même taille posée à côté, jugée par un relecteur neuf
+  (`maquettes-comparer-avant-de-dire-construit.md`). La coque d'abord.
+- Ce que la maquette fixe : cinq vues (Aujourd'hui, Chantiers, Planning, Matériel, Parc posé) et le reste sous
+  « Plus », sans rien supprimer ; les sept étapes réelles avec les mêmes mots partout ; une seule « prochaine action »
+  par chantier ; messages au client prêts à partir par WhatsApp à chaque changement ; trois photos choisies par le chef
+  d'équipe et relues par le bureau ; l'argent sur la fiche (coût pour le Directeur seul, rien pour le technicien).
+- Pris par défaut, À CONFIRMER par Reda : alerte « client sans nouvelle » à 7 jours ; suivi GPS continu éteint par
+  défaut (une seule prise à l'arrivée) ; « Nouveau chantier » sans devis réservé au Directeur.
+- Les 48 comportements figés listés dans `docs/audits/l5-chantiers/inventaire/I3-parcours-et-decisions.md` §2 tiennent
+  toujours ; la maquette ne les lève pas.
+- Leçon de méthode : Capterra, G2 et Reddit sont fermés aux outils de recherche ; le flux public des avis de l'App
+  Store répond sans limite. Vérifier par une commande les dates et les comptes des données d'exemple avant de lancer
+  des lanes de maquette.

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Chantiers — tous les chantiers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1f4fd8}a:hover{color:#0c1335}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; background: #f5f4f0; color: #0c1335; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums">
+
+  <!-- Bandeau du module -->
+  <header style="position: absolute; left: 16px; right: 16px; top: 16px; height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 18px; border-radius: 16px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+    <span style="font: 600 16px/1.2 'Archivo', sans-serif; letter-spacing: -0.01em">Chantiers</span>
+    <span style="font-size: 13px; color: #4a5072">Vendredi 18 décembre</span>
+    <div style="flex: 1"></div>
+    <label style="width: 380px; height: 40px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 11px; background: #f5f4f0; color: #656b8c">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input aria-label="Rechercher un chantier" placeholder="Client, ville, référence ou numéro de série" style="flex: 1; border: 0; outline: 0; background: transparent; font: 400 14px 'Hanken Grotesk', sans-serif; color: #0c1335">
+      <span style="height: 22px; padding: 0 7px; display: flex; align-items: center; border-radius: 6px; background: #ffffff; font-size: 12px; font-weight: 600; color: #656b8c">Ctrl K</span>
+    </label>
+    <span style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #1e7a57">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+      Tout est à jour · 08:41
+    </span>
+    <button type="button" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 11px; background: #0c1335; color: #ffffff; font: 600 14px 'Hanken Grotesk', sans-serif; box-shadow: 0 2px 6px rgba(12,19,53,0.24)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e2b54a" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Nouveau chantier
+    </button>
+  </header>
+
+  <!-- Rail -->
+  <nav aria-label="Vues du module" style="position: absolute; left: 16px; top: 88px; bottom: 16px; width: 76px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 20px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+    <a href="Main.dc.html" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+      Aujourd'hui
+    </a>
+    <a href="Chantiers.dc.html" aria-current="page" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; background: #0c1335; color: #ffffff; text-decoration: none; font: 600 12px 'Hanken Grotesk', sans-serif; box-shadow: 0 6px 14px rgba(12,19,53,0.28)">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e2b54a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="10" y="4.5" width="5" height="10" rx="1.5"/><rect x="16.5" y="4.5" width="4" height="7" rx="1.5"/></svg>
+      Chantiers
+    </a>
+    <a href="Planning.dc.html" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      Planning
+    </a>
+    <a href="Materiel.dc.html" style="position: relative; width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></svg>
+      Matériel
+      <span aria-label="2 chantiers avec un manque" style="position: absolute; right: 7px; top: 6px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: #c2410c; color: #ffffff; font: 700 12px/18px 'Hanken Grotesk', sans-serif; text-align: center; box-shadow: 0 0 0 2px #ffffff">2</span>
+    </a>
+    <a href="#" style="width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M9 14h6"/></svg>
+      Parc posé
+    </a>
+    <div style="flex: 1"></div>
+    <a href="#" style="width: 64px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; color: #4a5072; text-decoration: none; font: 500 12px 'Hanken Grotesk', sans-serif">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      Plus
+    </a>
+  </nav>
+
+  <main style="position: absolute; left: 108px; right: 16px; top: 88px; bottom: 16px; display: flex; flex-direction: column; gap: 14px">
+
+    <!-- Rangée courte : titre, filtres, vue -->
+    <div style="height: 44px; flex: none; display: flex; align-items: center; gap: 8px">
+      <h1 style="margin: 0 14px 0 4px; font: 600 22px/1.15 'Archivo', sans-serif; letter-spacing: -0.02em">12 chantiers en cours</h1>
+      <div role="group" aria-label="Filtrer les chantiers" style="display: flex; gap: 6px">
+        <button type="button" aria-pressed="true" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 22px; background: #0c1335; color: #ffffff; font: 600 13px 'Hanken Grotesk', sans-serif">Tous <span style="font: 700 13px 'Archivo', sans-serif; color: #e2b54a">12</span></button>
+        <button type="button" aria-pressed="false" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 22px; background: #ffffff; color: #0c1335; font: 600 13px 'Hanken Grotesk', sans-serif; box-shadow: 0 1px 2px rgba(12,19,53,0.08)">
+          <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 9.5H1z" fill="#c2410c"/></svg>
+          En retard <span style="font: 700 13px 'Archivo', sans-serif; color: #c2410c">1</span></button>
+        <button type="button" aria-pressed="false" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 22px; background: #ffffff; color: #0c1335; font: 600 13px 'Hanken Grotesk', sans-serif; box-shadow: 0 1px 2px rgba(12,19,53,0.08)">
+          <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 9.5H1z" fill="#c2410c"/></svg>
+          Matériel manquant <span style="font: 700 13px 'Archivo', sans-serif; color: #c2410c">1</span></button>
+        <button type="button" aria-pressed="false" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 22px; background: #ffffff; color: #0c1335; font: 600 13px 'Hanken Grotesk', sans-serif; box-shadow: 0 1px 2px rgba(12,19,53,0.08)">
+          <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#1e7a57"/></svg>
+          Prêts à poser <span style="font: 700 13px 'Archivo', sans-serif; color: #1e7a57">1</span></button>
+        <button type="button" aria-pressed="false" style="height: 44px; display: flex; align-items: center; padding: 0 16px; border: 0; border-radius: 22px; background: #ffffff; color: #0c1335; font: 600 13px 'Hanken Grotesk', sans-serif; box-shadow: 0 1px 2px rgba(12,19,53,0.08)">Mes chantiers</button>
+      </div>
+      <div style="flex: 1"></div>
+      <div role="group" aria-label="Choisir la vue" style="height: 44px; box-sizing: border-box; display: flex; padding: 3px; gap: 2px; border-radius: 13px; background: #ebe9e2">
+        <button type="button" aria-pressed="true" style="height: 38px; display: flex; align-items: center; gap: 7px; padding: 0 14px; border: 0; border-radius: 10px; background: #0c1335; color: #ffffff; font: 600 13px 'Hanken Grotesk', sans-serif; box-shadow: 0 2px 6px rgba(12,19,53,0.2)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e2b54a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="10" y="4.5" width="5" height="10" rx="1.5"/><rect x="16.5" y="4.5" width="4" height="7" rx="1.5"/></svg>
+          Par étape</button>
+        <button type="button" aria-pressed="false" style="height: 38px; display: flex; align-items: center; gap: 7px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #4a5072; font: 600 13px 'Hanken Grotesk', sans-serif">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          Liste</button>
+        <button type="button" aria-pressed="false" style="height: 38px; display: flex; align-items: center; gap: 7px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #4a5072; font: 600 13px 'Hanken Grotesk', sans-serif">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0113 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>
+          Carte</button>
+      </div>
+    </div>
+
+    <!-- Le tableau par étape : les sept étapes réelles -->
+    <div style="flex: 1; min-height: 0; display: flex; gap: 10px">
+
+      <!-- Signé -->
+      <section aria-label="Signé, 2 chantiers" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 8px; border-radius: 20px; background: #ebe9e2; display: flex; flex-direction: column; gap: 8px">
+        <div style="height: 52px; box-sizing: border-box; padding: 9px 8px 0">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 14px/1.2 'Archivo', sans-serif">Signé</h2><span style="font: 700 14px 'Archivo', sans-serif; color: #4a5072">2</span></div>
+          <span style="display: block; margin-top: 4px; font-size: 12px; color: #4a5072">Acompte, puis commande</span>
+        </div>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Villa El Amrani</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Témara</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Résidentiel · 4,6 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #5b4a12"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>Acompte attendu</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel à commander</span><span aria-label="Pas encore d'équipe" style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 12px; border: 1.5px dashed #656b8c"></span></span>
+        </a>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Boulangerie Nour</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Salé</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Commerce · 16 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #1e7a57"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="5" fill="#1e7a57"/></svg>Visite faite, prête à commander</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel à commander</span><span aria-label="Pas encore d'équipe" style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 12px; border: 1.5px dashed #656b8c"></span></span>
+        </a>
+      </section>
+
+      <!-- Matériel commandé -->
+      <section aria-label="Matériel commandé, 1 chantier" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 8px; border-radius: 20px; background: #ebe9e2; display: flex; flex-direction: column; gap: 8px">
+        <div style="height: 52px; box-sizing: border-box; padding: 9px 8px 0">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 14px/1.2 'Archivo', sans-serif">Matériel commandé</h2><span style="font: 700 14px 'Archivo', sans-serif; color: #4a5072">1</span></div>
+          <span style="display: block; margin-top: 4px; font-size: 12px; color: #4a5072">En attente de livraison</span>
+        </div>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Ferme Aït Lahcen</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Berrechid</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Pompage agricole · 7,5 CV</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #5b4a12"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>Client sans nouvelle depuis 9 jours</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Livraison <strong style="color: #0c1335">mar. 22</strong></span><span aria-label="Pas encore d'équipe" style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 12px; border: 1.5px dashed #656b8c"></span></span>
+        </a>
+      </section>
+
+      <!-- Planifié -->
+      <section aria-label="Planifié, 3 chantiers" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 8px; border-radius: 20px; background: #ebe9e2; display: flex; flex-direction: column; gap: 8px">
+        <div style="height: 52px; box-sizing: border-box; padding: 9px 8px 0">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 14px/1.2 'Archivo', sans-serif">Planifié</h2><span style="font: 700 14px 'Archivo', sans-serif; color: #4a5072">3</span></div>
+          <span style="display: block; margin-top: 4px; font-size: 12px; color: #4a5072"><strong style="font: 600 12px 'Archivo', sans-serif; color: #0c1335">24 800</strong> DH à encaisser</span>
+        </div>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Villa Bennani</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Casablanca</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Résidentiel · 6,96 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #5b4a12"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>Pose mer. 23, client à confirmer</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel <strong style="color: #1e7a57">14 / 14</strong></span><span aria-label="Équipe Hamza" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">H</span></span>
+        </a>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Villa Idrissi</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Mohammedia</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Résidentiel · 5,8 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #5b4a12"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>Prêt à poser, date à fixer</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel <strong style="color: #1e7a57">complet</strong></span><span aria-label="Pas encore d'équipe" style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 12px; border: 1.5px dashed #656b8c"></span></span>
+        </a>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Riad Fassi</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Fès</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Résidentiel · 5,8 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #c2410c"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><path d="M6 1l5 9.5H1z" fill="#c2410c"/></svg>2 articles manquent pour lundi 21</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span style="font-weight: 600; color: #c2410c">Manque 2</span><span aria-label="Équipe Hamza" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">H</span></span>
+        </a>
+      </section>
+
+      <!-- En cours -->
+      <section aria-label="En cours, 2 chantiers" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 8px; border-radius: 20px; background: #ebe9e2; display: flex; flex-direction: column; gap: 8px">
+        <div style="height: 52px; box-sizing: border-box; padding: 9px 8px 0">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 14px/1.2 'Archivo', sans-serif">En cours</h2><span style="font: 700 14px 'Archivo', sans-serif; color: #4a5072">2</span></div>
+          <span style="display: block; margin-top: 4px; font-size: 12px; color: #4a5072">Sur le toit cette semaine</span>
+        </div>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Hôtel Al Kasbah</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Marrakech</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Commerce · 37 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #c2410c"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><path d="M6 1l5 9.5H1z" fill="#c2410c"/></svg>En retard de 2 jours, reprise mar. 22</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel <strong style="color: #1e7a57">complet</strong></span><span aria-label="Équipe Karim" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">K</span></span>
+        </a>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Usine Atlas Plast</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Mohammedia</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Industrie · 120 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #1e7a57"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="5" fill="#1e7a57"/></svg>Pose jour 2 sur 4 · Équipe Hamza</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Crochets <strong style="color: #8a6a12">3 demandés</strong></span><span aria-label="Équipe Hamza" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">H</span></span>
+        </a>
+      </section>
+
+      <!-- Installé -->
+      <section aria-label="Installé, 2 chantiers" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 8px; border-radius: 20px; background: #ebe9e2; display: flex; flex-direction: column; gap: 8px">
+        <div style="height: 52px; box-sizing: border-box; padding: 9px 8px 0">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 14px/1.2 'Archivo', sans-serif">Installé</h2><span style="font: 700 14px 'Archivo', sans-serif; color: #4a5072">2</span></div>
+          <span style="display: block; margin-top: 4px; font-size: 12px; color: #4a5072"><strong style="font: 600 12px 'Archivo', sans-serif; color: #0c1335">36 800</strong> DH à encaisser</span>
+        </div>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Villa Chraibi</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Rabat</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Résidentiel · 8,1 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #5b4a12"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>Réception à faire, posé il y a 8 jours</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel <strong style="color: #1e7a57">posé</strong></span><span aria-label="Équipe Hamza" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">H</span></span>
+        </a>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Coopérative Agdal</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Meknès</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Pompage agricole · 10 CV</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #1e7a57"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="5" fill="#1e7a57"/></svg>Mise en service aujourd'hui</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel <strong style="color: #1e7a57">posé</strong></span><span aria-label="Équipe Youssef" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">Y</span></span>
+        </a>
+      </section>
+
+      <!-- Réceptionné -->
+      <section aria-label="Réceptionné, 2 chantiers" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 8px; border-radius: 20px; background: #ebe9e2; display: flex; flex-direction: column; gap: 8px">
+        <div style="height: 52px; box-sizing: border-box; padding: 9px 8px 0">
+          <div style="display: flex; align-items: baseline; gap: 8px"><h2 style="margin: 0; font: 600 14px/1.2 'Archivo', sans-serif">Réceptionné</h2><span style="font: 700 14px 'Archivo', sans-serif; color: #4a5072">2</span></div>
+          <span style="display: block; margin-top: 4px; font-size: 12px; color: #4a5072"><strong style="font: 600 12px 'Archivo', sans-serif; color: #0c1335">24 800</strong> DH à encaisser</span>
+        </div>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">Villa Tazi</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Casablanca</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Résidentiel · 6,96 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #5b4a12"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>Solde à encaisser</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel <strong style="color: #1e7a57">posé</strong></span><span aria-label="Équipe Hamza" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">H</span></span>
+        </a>
+        <a href="Fiche.dc.html" style="display: block; padding: 12px 12px 10px; border-radius: 14px; background: #fff; color: #0c1335; text-decoration: none; box-shadow: 0 4px 12px rgba(12,19,53,0.07)">
+          <span style="display: block; font: 600 14px/18px 'Hanken Grotesk'">École Al Manar</span>
+          <span style="display: block; font: 13px/17px 'Hanken Grotesk'; color: #4a5072">Kénitra</span>
+          <span style="display: block; margin-top: 2px; font: 12px/16px 'Hanken Grotesk'; color: #656b8c">Commerce · 23 kWc</span>
+          <span style="margin-top: 10px; display: flex; gap: 7px; font: 600 13px/17px 'Hanken Grotesk'; color: #5b4a12"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; margin-top: 3px"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>1 réserve ouverte</span>
+          <span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(12,19,53,0.08); display: flex; justify-content: space-between; font: 12px/24px 'Hanken Grotesk'; color: #4a5072"><span>Matériel <strong style="color: #1e7a57">posé</strong></span><span aria-label="Équipe Youssef" style="width: 24px; height: 24px; border-radius: 12px; background: #0c1335; color: #e2b54a; font: 700 12px/24px 'Archivo', sans-serif; text-align: center">Y</span></span>
+        </a>
+      </section>
+
+      <!-- Clôturé : repliée, seulement son compte -->
+      <section aria-label="Clôturé, colonne repliée" style="flex: none; width: 96px; box-sizing: border-box; padding: 8px; border-radius: 20px; background: rgba(235,233,226,0.6); border: 1px dashed rgba(12,19,53,0.14); display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="height: 52px; box-sizing: border-box; padding-top: 9px; text-align: center">
+          <h2 style="margin: 0; font: 600 14px/1.2 'Archivo', sans-serif; color: #4a5072">Clôturé</h2>
+          <span style="display: block; margin-top: 4px; font: 700 14px 'Archivo', sans-serif; color: #4a5072">23</span>
+        </div>
+        <button type="button" aria-label="Déplier la colonne Clôturé" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #ffffff; color: #4a5072; box-shadow: 0 1px 2px rgba(12,19,53,0.08)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </section>
+    </div>
+
+    <!-- Pied : comment avancer, et ce que disent les formes -->
+    <div style="height: 20px; flex: none; display: flex; align-items: center; gap: 18px; padding: 0 4px; font-size: 13px; color: #656b8c">
+      <span style="flex: 1">Glisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.</span>
+      <span style="display: flex; align-items: center; gap: 6px"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 9.5H1z" fill="#c2410c"/></svg>à régler</span>
+      <span style="display: flex; align-items: center; gap: 6px"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#c99a2b" stroke-width="2.2"/></svg>à surveiller</span>
+      <span style="display: flex; align-items: center; gap: 6px"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#1e7a57"/></svg>tout va bien</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
