@@ -277,6 +277,14 @@
   .chantiers-v2 .ch-bandeau__geste:hover { background: var(--ch-surface-2); }
   .chantiers-v2 .ch-bandeau__bouton:hover { background: var(--ch-surface-2); }
 }
+/* C10 (rejeu direct, 390 px) — au téléphone, deux lignes : retour + titre sur
+   toute la largeur, puis délai et actions dessous (l'espaceur force le
+   passage à la ligne). Avant : le titre s'écrasait dans une colonne de 90 px. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-bandeau { flex-wrap: wrap; row-gap: 8px; column-gap: 10px; }
+  .chantiers-v2 .ch-bandeau__titres { flex: 1 1 0; }
+  .chantiers-v2 .ch-bandeau__espace { flex-basis: 100%; height: 0; }
+}
 
 /* ACHT1103 — frise des sept étapes (maquette Fiche). État dit par le texte
    (« Vous êtes ici », coche, libellé masqué), jamais par la seule couleur. */
