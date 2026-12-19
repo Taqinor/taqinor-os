@@ -793,3 +793,21 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-barre-projet .cal-devis-a-jour > .cal-etat-ok { flex: 0 1 auto; min-width: 0; }
 .cal-coque .cal-barre-projet .cal-devis-a-jour > :is(a, button) { flex: none; white-space: nowrap; }
 .cal-coque .cal-etat-texte { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ACAL2099 + R44-9 (rejeu 9, 1 440 × 900 : segmenté à x 880 au lieu de 1125 ; 390 : « Devis à jour · D… ») — borné à 24rem, le
+   bloc prenait encore 384 px là où « Générer le devis » en prend ~134 : il occupe maintenant EXACTEMENT la case du bouton qu'il
+   remplace (gabarit caché du même bouton, `BoutonDevis.jsx::EtatDevisAJour`), l'état sur une ligne, les deux liens dessous.
+   « Devis à jour · » cède (points de suspension), le numéro reste entier ; texte complet dans `title`. */
+.cal-coque .cal-barre-projet .cal-devis-a-jour-borne { display: grid; flex: none; max-width: none; min-width: 0; }
+.cal-coque .cal-barre-projet .cal-devis-a-jour-borne > * { grid-area: 1 / 1; min-width: 0; }
+.cal-coque .cal-barre-projet .cal-devis-gabarit { visibility: hidden; pointer-events: none; margin: 0; }
+.cal-coque .cal-devis-a-jour-corps {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; font-size: 0.75rem; line-height: 1.25;
+}
+.cal-coque .cal-devis-a-jour-corps > .cal-etat-ok { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.cal-coque .cal-etat-reference { flex: none; white-space: nowrap; }
+.cal-coque .cal-devis-a-jour-liens { display: flex; gap: 8px; min-width: 0; }
+.cal-coque .cal-devis-a-jour-liens > :is(a, button) {
+  display: block; min-height: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.cal-coque .cal-devis-a-jour-liens > a { flex: none; }

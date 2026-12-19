@@ -104,5 +104,66 @@ test('au téléphone, la barre d’actions tient sur une rangée qui défile et 
   assert.equal(outils['flex-wrap'], 'nowrap')
   assert.equal(outils['overflow-x'], 'auto')
   assert.ok((outils['mask-image'] ?? '').endsWith('transparent)'), 'mask-image doit finir par transparent)')
-  assert.equal(regle(reglesTelephoneElectrique(), '.cel-pastille')['flex-wrap'], 'nowrap')
+})
+
+test('R44-1 / ACAL2118 — au téléphone, les valeurs de la pastille passent à la ligne et le câble prend sa rangée', () => {
+  const regles = reglesTelephoneElectrique()
+  const valeur = regle(regles, '.cal-indicateur-valeur')
+  assert.equal(valeur['white-space'], 'normal')
+  assert.equal(valeur['text-overflow'], undefined)
+  assert.equal(regle(regles, '.cel-pastille')['flex-wrap'], 'wrap')
+  assert.equal(regle(regles, ':last-child > .cal-indicateur').flex, '1 0 100%')
+})
+
+function reglesTabletteElectrique() {
+  const media = lireBlocs(css).find((b) => b.selecteur === '@media (min-width: 640px) and (max-width: 1279px)'
+    && b.enfants.some((r) => r.selecteur.includes("[data-etape='electrique']") && r.selecteur.endsWith('.cel-legende')))
+  return media ? media.enfants : []
+}
+
+test('R44-1 / ACAL2118 — à 820, la valeur du câble passe à la ligne et barre, légende, note d’état ont chacune leur bande', () => {
+  const regles = reglesTabletteElectrique()
+  assert.ok(regles.length > 0, 'aucune règle tablette pour l’étape Raccordement')
+  assert.equal(regle(regles, '.cal-indicateur-valeur')['white-space'], 'normal')
+  const outils = regle(regles, '.cel-barre-outils')
+  assert.equal(outils['flex-wrap'], 'nowrap')
+  assert.equal(outils['overflow-x'], 'auto')
+  const barre = px(regle(regles, '.cel-barre').bottom)
+  const legende = regle(regles, '.cel-legende')
+  const statut = px(regle(regles, '.cal-coque-statut').bottom)
+  const finBarre = barre + px(outils.height)
+  assert.ok(px(legende.bottom) >= finBarre, `la légende (bas ${legende.bottom}) recouvre la barre (haut ${finBarre})`)
+  const finLegende = px(legende.bottom) + px(legende['max-height'])
+  assert.ok(statut >= finLegende, `la note d’état (bas ${statut}) recouvre la légende (haut ${finLegende})`)
+})
+
+// R44-2 (rejeu 9, 390 × 664, tracé du toit) — la pastille d'état restait à 84 px au-dessus du tiroir pendant que la barre
+// d'outils remonte au-dessus de la bande « Terminer / Annuler le dernier point » (R41-26) : « Coin 2 placé » cachait les outils.
+// Les bandes se calculent à partir des valeurs déclarées (décalages au-dessus du tiroir, en px).
+const sommePx = (v) => (v ?? '').replace(/^calc\(|\)$/g, '').split('+').map((t) => t.trim())
+  .filter((t) => t !== 'var(--cal-tiroir)').reduce((s, t) => s + (px(t) ?? Number.NaN), 0)
+const reglesTelephone = () => lireBlocs(css).filter((b) => b.selecteur === '@media (max-width: 639px)').flatMap((b) => b.enfants)
+
+test('R44-2 — au téléphone, pendant le tracé du toit, la pastille d’état se pose au-dessus de la barre d’outils remontée', () => {
+  const regles = reglesTelephone()
+  const barre = regles.find((r) => r.selecteur.includes('#rp9-undo-point') && r.selecteur.endsWith('.cal-barre-outils-carte'))
+  const statut = regles.find((r) => r.selecteur.includes("[data-etape='toit']") && r.selecteur.includes('#rp9-undo-point')
+    && r.selecteur.endsWith('.cal-coque-statut:has(#rp9-status)'))
+  assert.ok(barre, 'aucune règle ne remonte la barre pendant le tracé')
+  assert.ok(statut, 'aucune règle ne place la pastille pendant le tracé')
+  const hautBarre = sommePx(barre.declarations.bottom) + 56
+  const basPastille = sommePx(statut.declarations.bottom)
+  assert.ok(basPastille >= hautBarre, `la pastille (bas ${basPastille}) recouvre la barre (haut ${hautBarre})`)
+})
+
+// R44-3 (rejeu 9, 390 × 664, carte raccourcie à ~172 px) — la pastille d'état couvrait la phrase de la bulle « Contour tracé ».
+test('R44-3 — sur un téléphone court, la bulle de l’étape Toit garde son titre seul, la phrase reste aux lecteurs d’écran', () => {
+  const media = lireBlocs(css).find((b) => b.selecteur === '@media (max-width: 639px) and (max-height: 720px)'
+    && b.enfants.some((r) => r.selecteur.endsWith('.cal-toit-bulle-texte')))
+  assert.ok(media, 'aucune règle pour la bulle sur un téléphone court')
+  const texte = media.enfants.find((r) => r.selecteur.endsWith('.cal-toit-bulle-texte')).declarations
+  assert.equal(texte.position, 'absolute')
+  assert.equal(texte['clip-path'], 'inset(50%)')
+  assert.notEqual(texte.display, 'none')
+  assert.equal(media.enfants.find((r) => r.selecteur.endsWith('.cal-toit-bulle')).declarations.top, '8px')
 })
