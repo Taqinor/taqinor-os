@@ -232,9 +232,9 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(detail[tech.pk]['nom'], 'Hamza Alaoui')
         self.assertIsNone(detail[tech.pk]['equipe_id'])
         self.assertEqual(data['equipes_sorties']['total'], 1)
-        self.assertEqual(data['jours'][0]['date'], self.jour.isoformat())
-        ligne = data['jours'][0]['lignes'][0]
-        self.assertEqual((ligne['installation_id'], ligne['equipe']), (inst.pk, 'Hamza Alaoui'))
+        terrain = data['sur_le_terrain'][0]
+        self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
+                         (inst.pk, 'Hamza Alaoui', 'pas_parti'))
 
         Intervention.objects.filter(pk=interv.pk).update(arrivee_site_le=timezone.now())
         data = self._get('aujourdhui')
@@ -253,6 +253,48 @@ class SyntheseChantiersTests(TestCase):
         data = self._get('aujourdhui')
         self.assertEqual(data['equipes_sorties']['sorties'], 0)
         self.assertEqual(data['sur_le_terrain'], [])
+        self.assertEqual(data['jours'][0]['date'], self.jour.isoformat())
+        ligne = data['jours'][0]['lignes'][0]
+        self.assertEqual((ligne['installation_id'], ligne['equipe']), (inst.pk, 'Hamza Alaoui'))
+
+    def test_intervention_du_jour_pas_encore_partie_montree_avec_son_chantier(self):
+        """Rejeu direct 4 F1 — un technicien avec une pose du jour à préparer
+        (ou prête) n'est pas « sans chantier » : ligne sur le terrain avec son
+        chantier et l'état ``pas_parti`` ; il ne compte pas dans les équipes
+        sorties ; une équipe pas encore partie non plus."""
+        from apps.installations.models import Equipe, Intervention
+        tech = User.objects.create_user(
+            username=f'acht1310-t-{next(_seq)}', password='x', company=self.company,
+            first_name='Youssef', last_name='Technicien', role_legacy='technicien')
+        inst = self._chantier(site_ville='Casablanca', date_pose_prevue=self.jour)
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=self.jour, technicien=tech, statut='a_preparer')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        autre = self._chantier(site_ville='Rabat', date_pose_prevue=self.jour)
+        Intervention.objects.create(
+            company=self.company, installation=autre, type_intervention='pose',
+            date_prevue=self.jour, equipe_ref=equipe, statut='prete')
+        data = self._get('aujourdhui')
+        terrain = {t['equipe']: t for t in data['sur_le_terrain']}
+        self.assertEqual(set(terrain), {'Youssef Technicien', 'Équipe Karim'})
+        self.assertEqual((terrain['Youssef Technicien']['installation_id'],
+                          terrain['Youssef Technicien']['statut']), (inst.pk, 'pas_parti'))
+        self.assertEqual(terrain['Youssef Technicien']['chantier'], 'Casablanca')
+        self.assertEqual((terrain['Équipe Karim']['installation_id'],
+                          terrain['Équipe Karim']['statut']), (autre.pk, 'pas_parti'))
+        self.assertIsNone(terrain['Équipe Karim']['depuis'])
+        for t in data['sur_le_terrain']:
+            self.assertEqual(set(t), set(AUJOURDHUI['exemple']['sur_le_terrain'][0]))
+        self.assertEqual(data['equipes_sorties']['sorties'], 0)
+        self.assertEqual(data['equipes_sorties']['total'], 2)
+        self.assertEqual([j for j in data['jours'] if j['date'] == self.jour.isoformat()], [])
+
+        Intervention.objects.filter(installation=inst).update(statut='en_route')
+        data = self._get('aujourdhui')
+        self.assertEqual(data['equipes_sorties']['sorties'], 1)
+        terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
+        self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
 
 class AEncaisserParTrancheTests(TestCase):

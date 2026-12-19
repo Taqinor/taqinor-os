@@ -297,7 +297,7 @@ def _sur_le_terrain(du_jour, jour):
     """Lignes « sur le terrain » du jour et ids des interventions concernées."""
     terrain, sur_le_terrain_ids = [], set()
     for i in du_jour:
-        statut = _statut_terrain(i)
+        statut = _statut_terrain(i) or _pas_parti(i)
         if statut is None:
             continue
         sur_le_terrain_ids.add(i.pk)
@@ -362,6 +362,16 @@ def _statut_terrain(intervention):
     if intervention.depart_depot_le:
         return 'en_route'
     return None
+
+
+def _pas_parti(intervention):
+    """Rejeu direct 4 F1 — ``pas_parti`` : intervention du jour ni partie,
+    ni terminée, ni close par un retour au dépôt (a_preparer / prete). Elle
+    est montrée « sur le terrain aujourd'hui » avec son chantier, sans
+    compter dans les équipes sorties ; ``None`` sinon."""
+    if intervention.statut in _TERMINEES or intervention.retour_depot_le:
+        return None
+    return 'pas_parti'
 
 
 def _nom_technicien(user):
