@@ -194,6 +194,7 @@ describe('R100 F3 — le repli d’affichage de la facture du lead n’est pas u
     const ctx = makeCtx([zone('z1')], { opts: { factureMensuelleMad: 900 } } as Partial<Ctx>);
     consommationDeLAtelier(ctx, 0).rebuildConsCurve();
     expect(ctx.consDailyTarget).toBeGreaterThan(0); // l'affichage garde la facture du lead (ACAL1913)
+    expect(ctx.consDailyTarget).toBeCloseTo(18.2, 1); // ACAL1913 — 900 MAD/mois ≈ 18,2 kWh/j, jamais « 0,0 kWh »
     expect(serializeConsumption(ctx)).toEqual({});
     expect('consumption' in serializeLayout(ctx)).toBe(false);
   });

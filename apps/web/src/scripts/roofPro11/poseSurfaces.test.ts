@@ -1302,7 +1302,7 @@ describe('ACAL1412 — « Enregistrer le contour tracé » remplace le pan de tr
 // Demande croisée (ACAL1412, critique de la vague A) — le champ au sol tracé sur le SEUL pan du site : la liste n'a pas
 // de « × » (un seul pan), le pan restait à côté de la surface et le site comptait le champ deux fois.
 describe('ACAL1412 — champ au sol tracé sur le seul pan : il reste UNE surface, Annuler rétablit le pan', () => {
-  it('pan unique : un pan vierge le remplace (aucun panneau), la surface est seule à compter ; Annuler rend le pan tracé', () => {
+  it.each(['sol', 'ombriere'] as const)('pan unique : un pan vierge le remplace (aucun panneau), la surface est seule à compter ; Annuler rend le pan tracé (%s, ACAL1965)', (genre) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     const doc: Document = new JSDOM('<!doctype html><body><div id="zones"></div><ul id="pans"></ul><button id="ajout"></button></body>').window.document;
@@ -1329,7 +1329,7 @@ describe('ACAL1412 — champ au sol tracé sur le seul pan : il reste UNE surfac
       });
       rendrePans();
       const pose = monterAtelierPose(ctx, { setStatus: vi.fn() })!;
-      pose.enregistrerContour('sol');
+      pose.enregistrerContour(genre);
       expect(areas.map((a) => a.vertices.length)).toEqual([0]); // un seul pan, vierge : aucun panneau chiffré deux fois
       expect(pose.surfaces()).toHaveLength(1);
       const annuler = doc.querySelector<HTMLButtonElement>('[data-pose-annuler]')!;
