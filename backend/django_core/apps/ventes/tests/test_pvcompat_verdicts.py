@@ -439,8 +439,8 @@ class VerdictPanneauOnduleurTest(SimpleTestCase):
         self.assertNotIn('D-ACAL-80', catalogue['detail'])
         self.assertEqual((site['statut'], site['longueur_chaine']),
                          (cp.STATUT_COMPATIBLE, 6))
-        self.assertIn("froid : minimum de l'année type du lieu (règle "
-                      "D-ACAL-80)", site['detail'])
+        self.assertIn("froid : minimum de l'année type du lieu", site['detail'])
+        self.assertNotIn('D-ACAL-80', site['detail'])
         self.assertEqual(
             {k: suppose[k] for k in ('statut', 'longueur_chaine', 'raisons')},
             {k: catalogue[k] for k in ('statut', 'longueur_chaine', 'raisons')})

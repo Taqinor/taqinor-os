@@ -79,17 +79,17 @@ MOTIF_SANS_MATRICE = (
 #: troisième devinée. Utilisé pour le motif de refus ET l'en-tête de chaque
 #: bloc (« méthode qui a produit ce chiffre »).
 LIBELLE_METHODE_ACCES = {
-    'mesure': 'accès solaire par module MESURÉ (solarAccess.values)',
-    'calcule': 'accès solaire moyen CALCULÉ (résultat de simulation, CALX58)',
+    'mesure': 'accès solaire par module MESURÉ (valeurs mesurées de chaque module)',
+    'calcule': 'accès solaire moyen CALCULÉ (résultat de simulation)',
 }
-LIBELLE_METHODE_MATRICE = 'matrice d’ombrage horaire SAISIE (shading12x24)'
-LIBELLE_METHODE_HORIZON = 'profil d’horizon PVGIS ENREGISTRÉ (horizonProfile)'
+LIBELLE_METHODE_MATRICE = 'matrice d’ombrage horaire SAISIE (12 mois × 24 heures)'
+LIBELLE_METHODE_HORIZON = 'profil d’horizon PVGIS ENREGISTRÉ'
 
-#: CALX118 n'est pas encore livré dans ce dépôt — omis EN LE DISANT, jamais
-#: une image inventée.
+#: Le diagramme de course du soleil n'est pas encore livré — omis EN LE
+#: DISANT, jamais une image inventée.
 AVERTISSEMENT_SANS_COURSE_SOLEIL = (
-    'Diagramme de course du soleil non disponible : la pièce qui le produit '
-    '(CALX118) n’est pas encore livrée dans ce module.')
+    'Diagramme de course du soleil non disponible : il '
+    'n’est pas encore produit par ce rapport.')
 
 
 class RapportOmbrageRefuse(ValueError):

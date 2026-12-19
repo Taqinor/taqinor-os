@@ -1939,6 +1939,30 @@ def reglages_economie_ci(company):
     }
 
 
+def reglages_au_niveau_du_devis(reglages, devis):
+    """Les réglages de ``reglages_economie_ci`` posés au niveau de règles du
+    devis (modifiés en place) ; rend ``calcul_corrige(devis)``. La lecture du
+    devis ET l'aperçu d'un devis existant (ACAL1213) : un seul chiffre par
+    valeur, l'écran ne sert jamais les règles courantes à un devis envoyé."""
+    from apps.ventes.domain.regles_calcul import (
+        REGLES_CORRIGEES_2710, REGLES_SENSIBILITES_1911, REGLES_SENSIBILITES_3010, calcul_corrige,
+        regles_au_moins)
+    reglages['regles_origine'] = not regles_au_moins(devis, REGLES_CORRIGEES_2710)  # CEC (27/10)
+    # D-CI-SENSIB-ENVOYES (30/10) — un devis envoyé garde son tableau de sensibilités.
+    reglages.update(sensibilites_origine=not regles_au_moins(devis, REGLES_SENSIBILITES_3010),
+                    sensibilites_dixieme=regles_au_moins(devis, REGLES_SENSIBILITES_1911))  # D-SENS-1
+    if calcul_corrige(devis):
+        return True
+    # AMOT96/97 — un devis envoyé garde ce que le client a reçu : ni entretien
+    # minimum, ni scénarios seedés, ni sensibilités commerciales, ni courbe.
+    from apps.parametres.tariff import SENSIBILITES_CI_DEFAUT
+    reglages.pop('entretien_minimum', None)
+    reglages.pop('degradation_module', None)
+    reglages['sensibilites_ci'] = [] if getattr(devis, 'mode_installation', None) == 'commercial' else [
+        sc for sc in reglages.get('sensibilites_ci') or [] if sc not in SENSIBILITES_CI_DEFAUT]
+    return False
+
+
 def economie_ci_pour_devis(devis, company):
     """Le bloc ``economie_ci`` INTERNE d'un devis commercial / industriel
     (calculé à la lecture, jamais stocké ; aucune écriture, règle #4).
@@ -1955,25 +1979,10 @@ def economie_ci_pour_devis(devis, company):
     if not isinstance(tarif_declare, dict):
         tarif_declare = params.get('tarif') if isinstance(
             params.get('tarif'), dict) else None
-    from apps.ventes.domain.regles_calcul import (
-        REGLES_CORRIGEES_2710, REGLES_SENSIBILITES_1911, REGLES_SENSIBILITES_3010, calcul_corrige,
-        regles_au_moins)
     totaux = option_totaux(devis)
     reglages = reglages_economie_ci(company)
-    reglages['regles_origine'] = not regles_au_moins(devis, REGLES_CORRIGEES_2710)  # CEC (27/10)
-    # D-CI-SENSIB-ENVOYES (30/10) — un devis envoyé garde son tableau de sensibilités.
-    reglages.update(sensibilites_origine=not regles_au_moins(devis, REGLES_SENSIBILITES_3010),
-                    sensibilites_dixieme=regles_au_moins(devis, REGLES_SENSIBILITES_1911))  # D-SENS-1
-    if not calcul_corrige(devis):
-        # AMOT96/97 — un devis envoyé garde ce que le client a reçu : ni
-        # entretien minimum, ni scénarios seedés, ni sensibilités commerciales.
-        from apps.parametres.tariff import SENSIBILITES_CI_DEFAUT
-        reglages.pop('entretien_minimum', None)
-        reglages['sensibilites_ci'] = [] if getattr(
-            devis, 'mode_installation', None) == 'commercial' else [
-            sc for sc in reglages.get('sensibilites_ci') or []
-            if sc not in SENSIBILITES_CI_DEFAUT]
-    else:  # AMOT99 — la courbe de garantie de la fiche module du devis.
+    corrige = reglages_au_niveau_du_devis(reglages, devis)
+    if corrige:  # AMOT99 — la courbe de garantie de la fiche module du devis.
         from apps.ventes.domain.etude_ci import courbe_degradation_du_devis
         reglages['degradation_module'] = courbe_degradation_du_devis(devis)
     return _options.sans_saisie_invalide(  # CEC14
@@ -1986,4 +1995,4 @@ def economie_ci_pour_devis(devis, company):
         reglages=reglages,
         # ADEV81 — nouveaux rendus seulement (``regles_calcul``) : un devis
         # envoyé sous les règles d'origine garde ce que le client a reçu.
-        controle_lignes=calcul_corrige(devis))
+        controle_lignes=corrige)

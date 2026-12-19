@@ -1475,6 +1475,34 @@ class EcranEditionSurLesLignesTests(TestCase):
         self.assertEqual(apercu['feuille_consommation_retenue'], 'factures_mad')
         self.assertIsNone((apercu['entrees_resolues'].get('kwh_mensuels') or {}).get('valeur'))
 
+    def test_acal1213_apercu_d_un_devis_existant_sous_ses_regles(self):
+        """ACAL1213 — un devis industriel rangé sous les règles d'origine (niveau 2) : l'écran
+        envoie ``devis`` avec ses lignes ; l'aperçu sert le retour que l'API et le PDF servent
+        pour CE devis, jamais celui des règles courantes (4 contre 3,6 avant)."""
+        from apps.ventes import tarif_ci
+        from apps.ventes.domain.regles_calcul import REGLES_CORRIGEES
+        from apps.ventes.economie_ci import economie_ci_pour_devis
+        from apps.ventes.models import Devis
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.ci.synthese import chiffres_cles, synthese_ci
+        lead = self._lead(conso_mensuelle_kwh=Decimal('6000'), type_installation='industriel',
+                          categorie_commerciale=None, jours_ouverture=list(range(1, 8)), heure_debut=7,
+                          heure_fin=21, surface_toiture_m2=Decimal('200'))
+        devis = self._ci120()._Base._auto(self, lead)
+        Devis.objects.filter(pk=devis.pk).update(regles_calcul=REGLES_CORRIGEES, statut='envoye')
+        devis = Devis.objects.get(pk=devis.pk)
+        apercu, _eco = self._servi_a_l_ecran(devis)
+        lignes = [{'produit': li.produit_id, 'quantite': float(li.quantite), 'taux_tva': float(li.taux_tva),
+                   'optionnelle': li.optionnelle,
+                   'totaux': {'ht': float(li.total_ht), 'ttc': float(li.total_ht * (1 + li.taux_tva / 100))}}
+                  for li in devis.lignes.all()]
+        eco = self._ecran({'sortie_etude_ci': apercu, 'saisies': {}, 'lignes': lignes,
+                           'remise_globale': 0, 'devis': devis.pk}, 'economie-ci')
+        with mock.patch.object(tarif_ci, 'tarif_applicable', side_effect=self._ci120()._tarif_grille):
+            servi = economie_ci_pour_devis(devis, devis.company)['indicateurs']['retour_dixieme_ans']
+            imprime = chiffres_cles(synthese_ci(build_quote_data(devis)))['payback_ans']
+        self.assertEqual((eco['indicateurs']['retour_dixieme_ans'], servi), (imprime, imprime))
+
 
 class ModuleRetenuPanneauParDefautTests(SimpleTestCase):
     """D-ACAL-169 — le module de l'étude C&I : le panneau par défaut d'abord s'il passe

@@ -564,7 +564,7 @@ def _masse_du_layout(layout, *, poids_module_kg=None,
             'quoi': 'poids_module',
             'libelle': designation_module or 'Module posé',
             'message': ("La fiche de ce produit ne publie aucun poids "
-                        "(« poids_kg ») : la masse posée n'est pas publiée "
+                        "(poids du module, en kg) : la masse posée n'est pas publiée "
                         "pour ce module."),
         })
     if structure is None:

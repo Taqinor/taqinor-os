@@ -101,9 +101,8 @@ PLAFOND_DECIDE = 5000
 SOURCE_PLAFOND_DECIDE = 'decision'
 SOURCE_PLAFOND_SAISI = 'reglage_societe'
 REFERENCE_PLAFOND = (
-    'Décision fondateur du 21/09/2026 (en-tête du groupe CALX, '
-    'docs/PLAN2.md) : plafond de simulation module par module à 5 000 '
-    'modules, mesuré par CALX389.')
+    'Décision fondateur du 21/09/2026 : plafond de simulation module par '
+    'module à 5 000 modules.')
 
 #: La référence de méthode publiée avec le bloc.
 REFERENCE = (
@@ -125,9 +124,8 @@ MOTIF_SANS_PLAN = (
     'rien »).')
 
 MOTIF_SANS_METEO = (
-    'Aucune série horaire n’est accessible : ni l’accès partagé de '
-    '« serie_du_pan » (CALX155), ni le fournisseur « obtenir_serie » que '
-    'services/simulation.py pose (CALX5). Aucune production module par '
+    'Aucune série horaire n’est accessible : ni celle du pan, '
+    'ni celle du fournisseur météo de la simulation. Aucune production module par '
     'module n’est calculable.')
 
 MOTIF_TRONCATURE = (

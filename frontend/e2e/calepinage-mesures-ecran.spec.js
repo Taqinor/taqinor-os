@@ -312,8 +312,17 @@ async function attendreToitFerme(page) {
 const TAILLES_COUCHE = [
   { cle: '1440x900', largeur: 1440, hauteur: 900 },
   { cle: '1180x820', largeur: 1180, hauteur: 820 },
+  { cle: '820x1180', largeur: 820, hauteur: 1180 },
+  { cle: '390x844', largeur: 390, hauteur: 844 },
   { cle: '390x664', largeur: 390, hauteur: 664 },
 ]
+// Les commandes de l'atelier mesurées à chaque taille : barre d'enregistrement, « Générer le devis », bouton de pied d'étape.
+const COMMANDES_ATELIER = '[data-testid="cal-enregistrer-calepinage"] button, [data-testid="cal-generer-devis-haut"], [data-testid="cal-action-etape-suivante"]'
+// Range les lectures d'un écran dans `fautes` ; un écran où rien n'a été mesuré est lui-même une faute.
+const noteur = (fautes) => (ecran, taille, { fautes: liste, mesures }) => {
+  if (mesures < 1) fautes.push(`${ecran} à ${taille.cle} — aucun élément mesuré : la garde n'a rien vérifié`)
+  fautes.push(...liste.map((f) => `${ecran} à ${taille.cle} — ${f}`))
+}
 // Les éléments visibles de `css` dont le centre est recouvert (ou hors fenêtre) : une ligne par élément, qui le NOMME,
 // et le nombre d'éléments réellement mesurés (une garde qui ne mesure rien ne prouve rien : le test exige au moins un).
 async function recouverts(page, css, { defiler = false } = {}) {
@@ -337,14 +346,23 @@ async function recouverts(page, css, { defiler = false } = {}) {
       node.style.pointerEvents = 'auto'
       const dessus = document.elementFromPoint(x, y)
       node.style.pointerEvents = avant
+      // Un nœud se nomme par son testid, sinon son id, sinon sa première classe, et par le testid de la pièce qui le porte.
+      const nom = (n) => {
+        const propre = n.dataset?.testid ? `[${n.dataset.testid}]` : n.id ? `#${n.id}` : (typeof n.className === 'string' && n.className ? `.${n.className.split(' ')[0]}` : '')
+        const piece = n.parentElement?.closest('[data-testid]')?.dataset.testid
+        return `${n.tagName.toLowerCase()}${propre}${piece ? ` dans [${piece}]` : ''}`
+      }
       return {
         ok: Boolean(dessus) && (dessus === node || node.contains(dessus)),
+        x: Math.round(x),
         y: Math.round(y),
+        vw: window.innerWidth,
         vh: window.innerHeight,
-        dessus: dessus ? `${dessus.tagName.toLowerCase()}${dessus.dataset?.testid ? `[${dessus.dataset.testid}]` : ''}` : 'hors fenêtre',
+        cible: nom(node),
+        dessus: dessus ? nom(dessus) : 'hors fenêtre',
       }
     })
-    if (!lecture.ok) fautes.push(`${css} #${i + 1} : centre à y ${lecture.y} sur ${lecture.vh}, recouvert par ${lecture.dessus}`)
+    if (!lecture.ok) fautes.push(`${lecture.cible} : centre en (${lecture.x}, ${lecture.y}) sur ${lecture.vw} × ${lecture.vh}, recouvert par ${lecture.dessus}`)
   }
   return { fautes, mesures }
 }
@@ -365,10 +383,11 @@ async function sommetsDuToitRecouverts(page) {
       const x = cadre.left + p.x
       const y = cadre.top + p.y
       const dessus = document.elementFromPoint(x, y)
+      const piece = dessus?.parentElement?.closest('[data-testid], [class]')
       return {
         i: i + 1, x: Math.round(x), y: Math.round(y),
         ok: Boolean(dessus) && zone.contains(dessus),
-        dessus: dessus ? `${dessus.tagName.toLowerCase()}${dessus.dataset?.testid ? `[${dessus.dataset.testid}]` : (dessus.className && typeof dessus.className === 'string' ? `.${dessus.className.split(' ')[0]}` : '')}` : 'hors fenêtre',
+        dessus: dessus ? `${dessus.tagName.toLowerCase()}${dessus.dataset?.testid ? `[${dessus.dataset.testid}]` : (dessus.className && typeof dessus.className === 'string' ? `.${dessus.className.split(' ')[0]}` : '')}${piece ? ` dans ${piece.dataset.testid ? `[${piece.dataset.testid}]` : `.${String(piece.className).split(' ')[0]}`}` : ''}` : 'hors fenêtre',
       }
     })
   }, contour)
@@ -771,7 +790,10 @@ test('ACAL1817: relevé à 1180 × 820 — deux colonnes, barre du bas pleine la
   }
 })
 
-test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande, à 1440 × 900, 1180 × 820 et 390 × 664', async ({ page }) => {
+// Une case par taille (rejeu 14 : 1440 × 900, 1180 × 820, 820 × 1180, 390 × 844 et 390 × 664) : un rouge à une taille n'éteint
+// pas les autres, et chaque taille a son propre budget de temps.
+for (const taille of TAILLES_COUCHE) {
+test(`ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande, à ${taille.cle}`, async ({ page }) => {
   test.setTimeout(900_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte) // la carte de l'atelier, pour projeter les sommets du toit
@@ -779,59 +801,82 @@ test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande,
   const vide = await calepinageParApi(page.request, 'ACAL1824 Vide')
   const trace = await calepinageParApi(page.request, 'ACAL1824 Toit', { layout: true, cadre: true })
   const fautes = []
-  const noter = (ecran, taille, { fautes: liste, mesures }) => {
-    if (mesures < 1) fautes.push(`${ecran} à ${taille.cle} — aucun élément mesuré : la garde n'a rien vérifié`)
-    fautes.push(...liste.map((f) => `${ecran} à ${taille.cle} — ${f}`))
+  const noter = noteur(fautes)
+  // Atelier, étape Toit, avant le tracé : la consigne et « Terminer le tracé ».
+  await ouvrirAtelier(page, vide, taille)
+  await expect(page.locator('#rp9-etat-vide')).toBeVisible()
+  noter('atelier Toit (avant le tracé)', taille, await recouverts(page, '#rp9-etat-vide, #rp9-finish'))
+
+  // Atelier, toit posé : résumé, barre d'enregistrement, « Générer le devis », bouton de pied de l'étape.
+  await ouvrirAtelier(page, trace, taille)
+  await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
+  noter('atelier Toit (toit posé)', taille, await recouverts(page, `[data-testid="cal-resume-atelier"], ${COMMANDES_ATELIER}`, { defiler: true }))
+  noter('atelier Toit (toit cadré)', taille, await sommetsDuToitRecouverts(page))
+  await page.getByTestId('cal-etape-panneaux').click()
+  await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
+  noter('atelier Panneaux', taille, await recouverts(page, COMMANDES_ATELIER, { defiler: true }))
+  noter('atelier Panneaux (toit cadré)', taille, await sommetsDuToitRecouverts(page))
+
+  // Horizon (Expert) : le message d'enregistrement ne recouvre pas la commande.
+  await page.goto(`/calepinage/${trace}?onglet=horizon&mode=expert`)
+  await expect(page.getByTestId('cal-horizon')).toBeVisible({ timeout: 120_000 })
+  noter('Horizon', taille, await recouverts(page, '[data-testid="cal-horizon"] button, [data-testid="cal-horizon"] [role="status"]', { defiler: true }))
+
+  // Relevé de visite : « Terminer le relevé » puis sa réponse, qui doit rester au-dessus de la barre du bas.
+  await page.goto(`/calepinage/${trace}/releve`)
+  await expect(page.getByTestId('releve-mesures')).toBeVisible({ timeout: 120_000 })
+  const terminer = page.getByTestId('releve-terminer')
+  await expect(terminer, 'le bouton « Terminer le relevé » est toujours dans le pied du relevé').toBeVisible()
+  // ACAL1319 / D-ACAL-68 : en ligne et sans réserve, « Terminer » enregistre puis QUITTE le relevé (aucune réponse
+  // à couvrir) ; la réponse qui reste en vue est celle du relevé gardé sur le téléphone, hors réseau.
+  await page.context().setOffline(true)
+  try {
+    await terminer.click()
+    await expect(page.getByTestId('releve-message')).toHaveText(/Relevé gardé/, { timeout: 60_000 })
+    noter('relevé après Terminer', taille, await recouverts(page, '[data-testid="releve-message"], [data-testid="releve-terminer"]'))
+  } finally {
+    await page.context().setOffline(false)
   }
-  for (const taille of TAILLES_COUCHE) {
-    // Atelier, étape Toit, avant le tracé : la consigne et « Terminer le tracé ».
-    await ouvrirAtelier(page, vide, taille)
-    await expect(page.locator('#rp9-etat-vide')).toBeVisible()
-    noter('atelier Toit (avant le tracé)', taille, await recouverts(page, '#rp9-etat-vide, #rp9-finish'))
+  // ACAL1810 : au retour du réseau le relevé gardé part seul. L'attendre ici vide la file : sans cela, le rejeu tombait
+  // pendant le tour suivant et « Relevé envoyé. » remplaçait la réponse hors ligne de ce tour-là.
+  await expect(page.getByTestId('releve-message')).toHaveText(/Relevé envoyé/, { timeout: 60_000 })
 
-    // Atelier, toit posé : résumé, barre d'enregistrement, « Générer le devis », bouton de pied de l'étape.
-    await ouvrirAtelier(page, trace, taille)
-    await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
-    const commandes = '[data-testid="cal-enregistrer-calepinage"] button, [data-testid="cal-generer-devis-haut"], [data-testid="cal-action-etape-suivante"]'
-    noter('atelier Toit (toit posé)', taille, await recouverts(page, `[data-testid="cal-resume-atelier"], ${commandes}`, { defiler: true }))
-    noter('atelier Toit (toit cadré)', taille, await sommetsDuToitRecouverts(page))
-    await page.getByTestId('cal-etape-panneaux').click()
-    await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
-    noter('atelier Panneaux', taille, await recouverts(page, commandes, { defiler: true }))
-    noter('atelier Panneaux (toit cadré)', taille, await sommetsDuToitRecouverts(page))
-
-    // Horizon (Expert) : le message d'enregistrement ne recouvre pas la commande.
-    await page.goto(`/calepinage/${trace}?onglet=horizon&mode=expert`)
-    await expect(page.getByTestId('cal-horizon')).toBeVisible({ timeout: 120_000 })
-    noter('Horizon', taille, await recouverts(page, '[data-testid="cal-horizon"] button, [data-testid="cal-horizon"] [role="status"]', { defiler: true }))
-
-    // Relevé de visite : « Terminer le relevé » puis sa réponse, qui doit rester au-dessus de la barre du bas.
-    await page.goto(`/calepinage/${trace}/releve`)
-    await expect(page.getByTestId('releve-mesures')).toBeVisible({ timeout: 120_000 })
-    const terminer = page.getByTestId('releve-terminer')
-    await expect(terminer, 'le bouton « Terminer le relevé » est toujours dans le pied du relevé').toBeVisible()
-    // ACAL1319 / D-ACAL-68 : en ligne et sans réserve, « Terminer » enregistre puis QUITTE le relevé (aucune réponse
-    // à couvrir) ; la réponse qui reste en vue est celle du relevé gardé sur le téléphone, hors réseau.
-    await page.context().setOffline(true)
-    try {
-      await terminer.click()
-      await expect(page.getByTestId('releve-message')).toHaveText(/Relevé gardé/, { timeout: 60_000 })
-      noter('relevé après Terminer', taille, await recouverts(page, '[data-testid="releve-message"], [data-testid="releve-terminer"]'))
-    } finally {
-      await page.context().setOffline(false)
-    }
-    // ACAL1810 : au retour du réseau le relevé gardé part seul. L'attendre ici vide la file : sans cela, le rejeu tombait
-    // pendant le tour suivant et « Relevé envoyé. » remplaçait la réponse hors ligne de ce tour-là.
-    await expect(page.getByTestId('releve-message')).toHaveText(/Relevé envoyé/, { timeout: 60_000 })
-
-    // Vue client : messages et commandes de la page.
-    await page.goto(`/calepinage/${trace}/client`)
-    await expect(page.locator('[data-testid^="client-"]').first()).toBeVisible({ timeout: 120_000 })
-    // La vue client se redessine à l'arrivée de ses données : mesurer une page au repos, pas un nœud en train d'être remplacé.
-    await page.waitForLoadState('networkidle')
-    noter('vue client', taille, await recouverts(page, '[data-testid^="client-"] button, [data-testid^="client-"][role="status"], [data-testid="client-lien-raison"]', { defiler: true }))
-  }
+  // Vue client : messages et commandes de la page.
+  await page.goto(`/calepinage/${trace}/client`)
+  await expect(page.locator('[data-testid^="client-"]').first()).toBeVisible({ timeout: 120_000 })
+  // La vue client se redessine à l'arrivée de ses données : mesurer une page au repos, pas un nœud en train d'être remplacé.
+  await page.waitForLoadState('networkidle')
+  noter('vue client', taille, await recouverts(page, '[data-testid^="client-"] button, [data-testid^="client-"][role="status"], [data-testid="client-lien-raison"]', { defiler: true }))
   expect(fautes, 'pièce fixe ou flottante qui recouvre une réponse, une consigne ou une commande').toEqual([])
+})
+}
+
+// ACAL1824 (rejeu 14) — 390 × 664 AVEC un bandeau au-dessus de la carte, toit cadré posé par l'API : « Brouillon d'un autre
+// poste » (≈ 40 px de carte) et « Site non localisé » (≈ 128 px). Même lecture `elementFromPoint` : le bandeau (ses
+// commandes, son message), les commandes de l'atelier et chaque sommet du toit cadré.
+test('ACAL1824: K-COUCHE-FIXE — 390 × 664 avec bandeau (carte de 40 et de 128 px), rien ne recouvre consigne, commande ni toit cadré', async ({ page }) => {
+  test.setTimeout(900_000)
+  await carteRefusee(page.context())
+  await page.context().addInitScript(sondeCarte)
+  await amorcerSession(page)
+  const brouillon = await calepinageParApi(page.request, 'ACAL1824 Brouillon', { layout: true, cadre: true })
+  await brouillonDunAutrePoste(page.request, brouillon)
+  const sansSite = await calepinageParApi(page.request, 'ACAL1824 SansSite', { layout: true, cadre: true, sansSite: true })
+  const taille = { cle: '390x664', largeur: 390, hauteur: 664 }
+  const fautes = []
+  const noter = noteur(fautes)
+  for (const { ecran, id, bandeau } of [
+    { ecran: 'bandeau « Brouillon d’un autre poste » (carte de 40 px)', id: brouillon, bandeau: '[data-testid="cal-brouillon-reprendre"], [data-testid="cal-brouillon-ignorer"]' },
+    { ecran: 'bandeau « Site non localisé » (carte de 128 px)', id: sansSite, bandeau: '[data-testid="pv-sans-gps"]' },
+  ]) {
+    await ouvrirAtelier(page, id, taille)
+    await expect(page.locator(bandeau).first(), `${ecran} : le bandeau est posé`).toBeVisible({ timeout: 60_000 })
+    await page.getByTestId('cal-etape-toit').click()
+    await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+    noter(ecran, taille, await recouverts(page, `${bandeau}, ${COMMANDES_ATELIER}`, { defiler: true }))
+    noter(`${ecran}, toit cadré`, taille, await sommetsDuToitRecouverts(page))
+  }
+  expect(fautes, 'pièce fixe ou flottante qui recouvre le bandeau, une commande ou le toit cadré').toEqual([])
 })
 
 // Lot 48 — SCÈNE COURTE au téléphone (390 × 664 avec bandeau : 40 à 128 px de scène utile). Les pièces posées sur la carte

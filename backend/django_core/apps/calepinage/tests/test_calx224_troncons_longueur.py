@@ -133,7 +133,7 @@ class AucuneLongueurParDefautTest(SimpleTestCase):
         self.assertEqual(omission['champ'], 'longueur_m')
         self.assertIn('chX', omission['motif'])
         self.assertIn('points', omission['motif'])
-        self.assertIn('longueurSaisieM', omission['motif'])
+        self.assertIn('longueur saisie', omission['motif'])
 
     def test_un_seul_point_ne_fait_pas_un_trace(self):
         paquet = service._troncons_du_document(document(

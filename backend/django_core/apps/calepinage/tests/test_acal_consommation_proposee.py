@@ -132,7 +132,7 @@ class ProposerTest(_Base):
         self.assertAlmostEqual(sum(courbe), jour_moyen, delta=0.05)
         avis = ' '.join(reponse.data['avertissements'])
         self.assertIn('présence en journée', avis)
-        self.assertIn('« occupation_jour »', avis)
+        self.assertIn('présence en journée indiquée sur le lead', avis)
         self.assertIn('présence supposée', avis)
         self.assertNotIn(AVIS_FORME_UNIFORME, reponse.data['avertissements'])
         self.assertEqual(reponse.data['consumption']['courbe24'], courbe)

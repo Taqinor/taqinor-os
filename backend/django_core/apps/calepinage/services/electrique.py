@@ -337,8 +337,8 @@ def temperatures_site(*, pin=None, saisie=None, fournisseur=None,
             froid_c=froid, chaud_c=TEMP_CHAUD_DEFAUT_C, source=SOURCE_TMY,
             mention=_temperatures_tmy.MENTION_CHAUD_SUPPOSE,
             detail="%s ; chaud : repli du noyau électrique (%.1f °C de "
-                   "cellule) — la fiche module ne publie pas « noct_c », la "
-                   "T2m ambiante (%.2f °C) n'est pas une température de "
+                   "cellule) — la fiche module ne publie pas la température "
+                   "nominale de cellule (NOCT), la T2m ambiante (%.2f °C) n'est pas une température de "
                    "cellule" % (detail, TEMP_CHAUD_DEFAUT_C, ambiante))
 
     repli = froid_de_dimensionnement(None)
@@ -3024,7 +3024,7 @@ def _longueur_chaine_retenue(conception, longueur_devis=None):
     return {
         'longueur': longueur,
         'origine': ORIGINE_LONGUEUR_FICHE,
-        'detail': "longueur CALCULÉE sur les fiches par core.electrique "
+        'detail': "longueur CALCULÉE sur les fiches par le noyau de calcul électrique "
                   "(Voc à froid, plage MPPT, démarrage)",
         'longueur_dossier': longueur_devis or None,
         'ecart': ecart,
@@ -3282,7 +3282,7 @@ GRANDEURS_RECOUPEMENT = (
 
 MOTIF_RATIO_NON_PUBLIE = (
     "ratio module/optimiseur non publié : la fiche « %s » ne renseigne pas "
-    "« FicheTechnique.opt_modules_par_optimiseur ». La quantité "
+    "le nombre de modules par optimiseur. La quantité "
     "d'optimiseurs n'est PAS déduite — aucun 1:1 n'est supposé.")
 
 MENTION_RATIO_NON_RECOUPE = 'ratio publié par la fiche, non recoupé'

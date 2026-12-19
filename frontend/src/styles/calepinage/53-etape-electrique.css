@@ -532,7 +532,8 @@
 .csch-panneau { display: flex; flex-direction: column; gap: 18px; }
 /* ACAL1831 (lot 41, l. 218, 233) — 10 px entre le titre d'une section et son contenu. */
 .csch-panneau .cel-section { gap: 10px; }
-.cel-section h2 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
+/* Lot 49 — `Schema.dc.html` : `font: 600 13px 'Hanken Grotesk'` (hauteur normale), pas la police de titre héritée. */
+.cel-section h2 { margin: 0; font-family: var(--cal-police-texte); font-size: 0.8125rem; font-weight: 600; line-height: normal; color: var(--cal-texte-2); }
 /* ACAL1831 (lot 41, l. 220-229) — filet à 10 %, rayon 12, lignes de 42 px, « mm² » en 700. */
 .csch-legende { margin: 0; padding: 0; list-style: none; border: 1px solid color-mix(in srgb, var(--cal-texte-1) 10%, transparent); border-radius: var(--cal-rayon-tuile); overflow: hidden; }
 .csch-legende li {

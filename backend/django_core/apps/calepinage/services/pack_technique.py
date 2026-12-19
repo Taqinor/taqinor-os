@@ -502,7 +502,7 @@ DOSSIER_FIN_CHANTIER = (
 #: croire à un dossier complet.
 MENTION_RECETTE_GARANTIES = (
     "Recette IEC 62446-1 et garanties : produites par le chantier "
-    "(apps.installations, assemblage de remise), non fabriquées par ce "
+    "(assemblage de remise), non fabriquées par ce "
     "dossier — voir le pack de remise du chantier.")
 
 

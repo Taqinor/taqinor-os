@@ -210,7 +210,7 @@ class LePlafond(SimpleTestCase):
                          simulation_modules.PLAFOND_DECIDE)
         self.assertEqual(plafond['source'],
                          simulation_modules.SOURCE_PLAFOND_DECIDE)
-        self.assertIn('CALX389', plafond['reference'])
+        self.assertIn('5 000 modules', plafond['reference'])
         self.assertFalse(bloc['entree']['par_module_tronque'])
 
 

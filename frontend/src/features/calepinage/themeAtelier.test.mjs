@@ -728,6 +728,15 @@ test('ACAL1813 : le voile coopératif est invisible sans geste, même avant la f
   assert.deepEqual(regles(css).filter((r) => /\.maplibregl-show(?![\w-)])/.test(r.sel)).map((r) => r.sel), [], 'apparition laissée à MapLibre')
 })
 
+// ACAL1813 — « borné à la carte » : le voile MapLibre (z-index 99999) vit dans le conteneur du canvas ; sans contexte d'empilement
+// il passait par-dessus le tiroir et le bandeau. Le conteneur isolé l'enferme dans la carte (voile MapLibre réutilisé, aucun voile maison).
+test('ACAL1813 : le conteneur du canvas coopératif est isolé, le voile reste sous le tiroir et le bandeau', () => {
+  const isole = regles(css).find((r) => r.sel.split(',').some((s) => /^\.rp9-host #rp9-map \.maplibregl-canvas-container\.maplibregl-cooperative-gestures$/.test(s.trim())))
+  assert.ok(isole, 'règle qui isole le conteneur du canvas coopératif')
+  assert.equal(declarations(isole.corps).isolation, 'isolate')
+  assert.deepEqual(regles(css).filter((r) => /maplibregl-cooperative-gesture-screen/.test(r.sel) && /z-index/.test(r.corps)).map((r) => r.sel), [], 'aucun z-index maison sur le voile')
+})
+
 // ACAL1982 — 390 × 664, Guidé (mesures WebKit R97) : la pastille « Imagerie satellite indisponible » (y 208-251, 366 px de large)
 // couvrait le « + » de la pile de zoom (x 332-378, posée au même top: 88px) ; pendant le chargement elle couvrait aussi la consigne
 // « 1 · Localisez le toit… » (#rp9-etat-vide, top: 80px) ; la légende du soleil (196 px, titre sur deux lignes) mordait sur le toit.
@@ -855,6 +864,15 @@ test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n
 const csch = (sel) => Object.assign({}, ...regles(feuille('calepinage/53-etape-electrique.css'))
   .filter((r) => r.sel.split(',').map((s) => s.trim()).includes(sel)).map((r) => declarations(r.corps)))
 const texte1A = (pct) => `color-mix(in srgb, var(--cal-texte-1) ${pct}%, transparent)`
+
+/* Lot 49 — mesuré en Chromium 1440 × 900 : « Légende » et « Cartouche » rendus en Archivo SemiBold 13 px sur 20 px de haut
+   (la règle n'a ni police ni interligne : elle hérite `--font-display`, Noto en tête, interligne 1,5) ; la maquette dit
+   `font: 600 13px 'Hanken Grotesk'` (hauteur normale). Mutant : la règle sans `font-family`. */
+test('ACAL1831 : intitulés des sections du panneau Schéma en Hanken Grotesk, interligne normal (Légende, Câbles, Cartouche)', () => {
+  const h2 = csch('.cel-section h2')
+  assert.deepEqual([h2['font-family'], h2['line-height'], h2['font-size'], h2['font-weight']],
+    ['var(--cal-police-texte)', 'normal', '0.8125rem', '600'])
+})
 
 test('ACAL1831 : tête de la carte — titre à 28 / 22 px, zoom à 24 px du bord droit, 3 px sous le titre (l. 75-79)', () => {
   assert.equal(csch('.csch-tete').padding, '20px 24px 0 28px')
@@ -1027,6 +1045,39 @@ test('ACAL1828 : en sombre, l’en-tête du projet à carte est sur le fond flot
     .filter((r) => r.sel.split(',').map((s) => s.trim()).includes(bandeau)).map((r) => declarations(r.corps)))
   assert.equal(decl.background, 'var(--cal-flottante)')
   assert.equal(decl['backdrop-filter'], 'var(--cal-flou)')
+})
+
+/* Lot 49 — ACAL1828, écarts RESTANTS mesurés en Chromium 1440 × 900 (ToitSombre.dc.html contre /calepinage/<id> en sombre) :
+   intitulés « Forme / Obstacles » rendus en Archivo SemiBold 13 px sur 20 px de haut (v2 : Hanken Grotesk, hauteur normale) ;
+   « Tracé libre » sur rgb(26,35,80) filet 12 % (v2 : sans fond, pointillés blancs 28 % ; clair : #fff, pointillés 28 %) ;
+   liste des obstacles sans fond, filet 8 % (v2 : fond blanc 2 %, filet 10 % ; clair : filet 10 %) ; Plan | 3D à 14 px de
+   marge (v2 : 16 px, comme Hiver | Été) ; titre de la bulle « Contour tracé » sur 21 px avec Noto en tête (v2 : Archivo, 16).
+   Mutant : `--cal-tuile-libre-fond` sombre = `var(--cal-surface-2)` (la tuile reprend le fond des autres). */
+test('ACAL1828 : panneau Toit sombre — intitulés en Hanken, « Tracé libre » sans fond en pointillés 28 %, liste des obstacles v2, Plan | 3D à 16 px', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  const attendu = {
+    '--cal-tuile-libre-fond': ['var(--cal-surface)', 'transparent'],
+    '--cal-tuile-libre-filet': ['rgba(12,19,53,0.28)', 'rgba(255,255,255,0.28)'],
+    '--cal-liste-fond': ['transparent', 'rgba(255,255,255,0.02)'],
+    '--cal-liste-filet': ['rgba(12,19,53,0.1)', 'rgba(255,255,255,0.1)'],
+  }
+  for (const [nom, [c, s]] of Object.entries(attendu)) {
+    assert.equal(normaliser(clair[nom]), normaliser(c), `${nom} (clair)`)
+    assert.equal(normaliser(sombre[nom]), normaliser(s), `${nom} (sombre)`)
+  }
+  const toit = feuille('calepinage/51-etape-toit.css')
+  const libre = valeursFeuille(toit, ".cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > .rp9-tuile-forme[data-forme='libre']")
+  assert.deepEqual([libre.background, libre['border-color'], libre['border-style']],
+    ['var(--cal-tuile-libre-fond)', 'var(--cal-tuile-libre-filet)', 'dashed'])
+  const liste = valeursFeuille(toit, '.cal-coque .cal-toit-obstacles')
+  assert.deepEqual([liste.background, liste.border], ['var(--cal-liste-fond)', '1px solid var(--cal-liste-filet)'])
+  const intitule = valeursFeuille(toit, '.cal-coque .cal-etape-toit .cal-section-etape-tete h2')
+  assert.deepEqual([intitule['font-family'], intitule['line-height']], ['var(--cal-police-texte)', 'normal'])
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  const bulle = valeursFeuille(coque, '.cal-coque .cal-coque-sur-carte .cal-toit-bulle-titre')
+  assert.deepEqual([bulle['font-family'], bulle['line-height']], ['var(--cal-police-titre)', 'normal'])
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-segmente-grand > button').padding, '0 16px')
 })
 
 // ACAL1808 — téléphone, tracé au doigt (mesuré en Chromium, 390 × 844, 3 coins posés) : la consigne garde la ligne de la pastille
