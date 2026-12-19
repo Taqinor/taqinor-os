@@ -4,8 +4,9 @@ Quand ``date_pose_prevue`` et l'intervention de pose divergent, l'en-tête
 (``equipe_pose``), la frise, « prêt à poser », la prochaine action, la carte
 de la liste, « Matériel », « Aujourd'hui », le planning et le suivi client
 (personnel ET page publique) servent tous la même date : celle de
-l'intervention de pose non annulée la plus proche. Après l'arrivée de
-l'équipe, la page publique dit « Pose » (étape existante), plus « Devis signé ».
+l'intervention de pose non annulée la plus proche. Rejeu N3 — l'arrivée de
+l'équipe ne change pas l'étape (celle du statut) : elle ajoute seulement
+« Votre équipe est sur place aujourd'hui » (``pose.equipe_sur_place``).
 
 Nouveau fichier car : ``date_de_pose.py`` est un module neuf.
 
@@ -118,18 +119,29 @@ class DateDePoseUniqueTests(TestCase):
         Intervention.objects.filter(installation=self.inst).update(annulee=True)
         self.assertEqual(date_de_pose(self.inst), self.jour + timedelta(days=10))
 
-    def test_page_publique_dit_pose_apres_l_arrivee_de_l_equipe(self):
-        """Check-in fait, chantier resté « Planifié » : l'étape servie est
-        « Pose » (4), datée du jour de l'arrivée — aucune étape inventée."""
+    def test_arrivee_de_l_equipe_ne_change_pas_l_etape_du_client(self):
+        """Rejeu N3 — check-in fait, chantier resté « Planifié » : l'étape
+        servie reste celle du STATUT (3), la date de pose reste servie ; seul
+        ``pose.equipe_sur_place`` passe à vrai (arrivée du jour, pas encore
+        rentrée au dépôt). Aperçu personnel et page publique : même réponse."""
         token = self.interv.ensure_lien_client_token()
         avant = APIClient().get(f'{PUBLIC}{token}/').json()['suivi_client']
         self.assertEqual(avant['etape_courante'], 3)
+        self.assertIs(avant['pose']['equipe_sur_place'], False)
         Intervention.objects.filter(pk=self.interv.pk).update(
             date_prevue=self.jour, arrivee_site_le=timezone.now())
         apres = APIClient().get(f'{PUBLIC}{token}/').json()['suivi_client']
-        self.assertEqual(apres['etape_courante'], 4)
-        pose = apres['etapes'][3]
-        self.assertEqual((pose['cle'], pose['libelle'], pose['etat']),
-                         ('en_cours', 'Pose', 'en_cours'))
-        self.assertEqual(pose['date'], self.jour.isoformat())
-        self.assertEqual([e['etat'] for e in apres['etapes'][:3]], ['fait'] * 3)
+        self.assertEqual(apres['etape_courante'], 3)
+        self.assertEqual([e['etat'] for e in apres['etapes'][:4]],
+                         ['fait', 'fait', 'en_cours', 'a_venir'])
+        self.assertIsNone(apres['etapes'][3]['date'])
+        self.assertEqual(apres['pose']['date_debut'], self.jour.isoformat())
+        self.assertIs(apres['pose']['equipe_sur_place'], True)
+        perso = self._get(f'{BASE}{self.inst.id}/suivi-client/')
+        self.assertEqual(perso, apres)
+        # Retour au dépôt : l'équipe n'est plus sur place.
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            retour_depot_le=timezone.now() + timedelta(minutes=1))
+        rentre = APIClient().get(f'{PUBLIC}{token}/').json()['suivi_client']
+        self.assertIs(rentre['pose']['equipe_sur_place'], False)
+        self.assertEqual(rentre['etape_courante'], 3)

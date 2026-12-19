@@ -107,7 +107,14 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   else if (avantPose) titre = <>Date de votre pose : <span className="ch-suivi__date">à fixer</span></>
   else if (courante?.libelle) titre = <>Votre installation : <span className="ch-suivi__date">{courante.libelle}</span></>
   else titre = 'Votre installation solaire'
-  const lignes = avantPose ? lignesEquipe(s.pose, s.equipe) : []
+  // Rejeu N3 — l'étape est celle du statut ; une arrivée du jour ajoute seulement
+  // cette ligne, et la date de pose reste dite jusqu'à la fin de la pose.
+  const surPlace = !arrivee && s.pose?.equipe_sur_place === true
+  const lignes = [
+    surPlace ? "Votre équipe est sur place aujourd'hui." : null,
+    rang === 4 && datePose ? `Date de votre pose : ${datePose}.` : null,
+    ...(avantPose ? lignesEquipe(s.pose, s.equipe) : []),
+  ].filter(Boolean)
 
   const e164 = normalizePhoneE164(s.societe?.telephone)
   const prenom = s.conseiller?.prenom

@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({}))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
 import ApercuClient from './ApercuClient'
+import SuiviClient from '../client/SuiviClient'
 import { dateLongue, heureParlee } from './dates'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -21,17 +22,25 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
     expect(await within(boite).findByText('Bonjour, Bennani')).toBeInTheDocument()
     expect(api.getSuiviClient).toHaveBeenCalledWith(101)
-    expect(within(boite).getByText('Votre pose est prévue mercredi 23 décembre.')).toBeInTheDocument()
+    expect(within(boite).getByRole('heading', { level: 3 })).toHaveTextContent('Votre pose est prévue mercredi 23 décembre')
     expect(within(boite).getByText(/^L'équipe de Hamza arrive entre 8\sh et 9\sh\.$/)).toBeInTheDocument()
-    expect(within(boite).getByText('3 personnes, pendant 2 jours.')).toBeInTheDocument()
-    expect(within(boite).getByRole('heading', { name: 'Les étapes · étape 3 sur 7' })).toBeInTheDocument()
-    const etapes = within(boite).getAllByRole('listitem')
-    expect(etapes.map((li) => li.firstChild.textContent)).toEqual(suivi.data.etapes.map((e) => e.libelle))
-    expect(etapes[0]).toHaveTextContent('fait le mardi 1er décembre')
-    expect(etapes[2]).toHaveTextContent('en cours')
-    expect(within(boite).getByText("Aucun document pour l'instant.")).toBeInTheDocument()
-    expect(boite.querySelector('.ch-apercu__corps').textContent).not.toMatch(/DH|MAD|€|prix|marge|\d[\d\s\u00a0\u202f]*[.,]\d{2}\b/i)
+    expect(within(boite).getByText('Trois personnes, pendant deux jours.')).toBeInTheDocument()
+    expect(within(boite).getByText('étape 3 sur 7')).toBeInTheDocument()
+    expect(within(boite).getByText('Aucun document à consulter pour le moment.')).toBeInTheDocument()
+    expect(boite.querySelector('.ch-suivi').textContent).not.toMatch(/DH|MAD|€|prix|marge|\d[\d\s\u00a0\u202f]*[.,]\d{2}\b/i)
     expect(within(boite).queryByRole('textbox')).toBeNull()
+  })
+
+  it('rejeu P5 — l\'aperçu rend EXACTEMENT ce que rend la page publique pour la même réponse', async () => {
+    const enPose = { ...suivi.data, pose: { ...suivi.data.pose, equipe_sur_place: true } }
+    api.getSuiviClient = vi.fn(() => Promise.resolve({ data: enPose }))
+    render(<ApercuClient id={101} ouvert onFermer={() => {}} />)
+    const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
+    await within(boite).findByText("Votre équipe est sur place aujourd'hui.")
+    const apercu = boite.querySelector('.ch-suivi').textContent
+    cleanup()
+    const { container } = render(<SuiviClient suivi={enPose} />)
+    expect(apercu).toBe(container.querySelector('.ch-suivi').textContent)
   })
 
   it('refus (403) dit en clair pourquoi ; « Fermer l’aperçu » remonte la fermeture', async () => {
