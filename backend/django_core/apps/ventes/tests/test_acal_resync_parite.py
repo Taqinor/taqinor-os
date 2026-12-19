@@ -394,6 +394,14 @@ class ResyncParite(TestCase):
         self.assertEqual(brouillon.regles_calcul, REGLES_COURANTES)
         self.assertTrue(production_annoncee_du_devis(
             brouillon.pk, self.company)['regles_a_jour'])
+        # ACAL2054 / D-ACAL-262 — aucun chiffre ne change et la ligne « Un seul chiffre de
+        # production » passe au VERT (contrôle réel ; seul le productible servi de la pose est doublé).
+        from apps.calepinage.services.pret_a_envoyer import controle_un_seul_chiffre
+        servi = {'pertes_et_ombrage_inclus': True, 'kwh_kwc_annuel': 1650, 'kwh_kwc_mensuel': [137.5] * 12}
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi', return_value=servi):
+            ligne = controle_un_seul_chiffre(Calepinage.objects.get(devis=brouillon))
+        self.assertEqual((ligne['etat'], ligne['valeur_texte']),
+                         ('ok', 'Le devis imprimera la production de cette pose'), ligne)
 
         envoye = self._devis()
         resynchroniser_conception(envoye, _layout(16), self.user, emettre=False)
