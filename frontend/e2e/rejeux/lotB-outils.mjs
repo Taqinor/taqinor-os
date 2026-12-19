@@ -133,3 +133,16 @@ export async function seRecouvrent(page, reperes) {
   }
   return { recouvrement: false, cadres }
 }
+
+/**
+ * Dernière réponse du serveur (méthode donnée) dont l'adresse correspond : l'OBJET réponse est rangé tout de suite
+ * (sans attendre son corps), le corps se lit ensuite avec `await suivi.reponse.json()` — plus de course entre le
+ * gestionnaire asynchrone d'`espionReponses` et la lecture. Lecture seule.
+ */
+export function suivreReponse(page, motif, methode = 'POST') {
+  const suivi = { reponse: null }
+  page.on('response', (reponse) => {
+    if (reponse.request().method() === methode && motif.test(reponse.url())) suivi.reponse = reponse
+  })
+  return suivi
+}
