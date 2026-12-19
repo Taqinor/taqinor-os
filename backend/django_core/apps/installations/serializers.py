@@ -637,6 +637,10 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # ACHT1000 — retard calculé par le SERVEUR seul (règle unique,
     # ``retard_chantier.py``) ; liste et détail, aucune requête.
     retard = serializers.SerializerMethodField()
+    # ACHT1300 — carte de la LISTE (``carte_chantier.py``, calcul par page).
+    equipe_nom = serializers.SerializerMethodField()
+    equipe_initiale = serializers.SerializerMethodField()
+    materiel_resume = serializers.SerializerMethodField()
 
     class Meta:
         model = Installation
@@ -716,7 +720,25 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
                 'retrieve', 'create', 'update', 'partial_update'):
             for cle in ('divergence_devis', 'pret_a_poser', 'prochaine_action'):
                 fields.pop(cle, None)
+        if view is not None and getattr(view, 'action', None) != 'list':
+            for cle in ('equipe_nom', 'equipe_initiale', 'materiel_resume'):
+                fields.pop(cle, None)  # ACHT1300 — clés de la liste seulement
         return fields
+
+    def _carte(self, obj):
+        return (self.context.get('cartes_chantier') or {}).get(obj.pk) or {}
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_equipe_nom(self, obj):
+        return self._carte(obj).get('equipe_nom')
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_equipe_initiale(self, obj):
+        return self._carte(obj).get('equipe_initiale')
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_materiel_resume(self, obj):
+        return self._carte(obj).get('materiel_resume')
 
     @extend_schema_field(serializers.DictField())
     def get_divergence_devis(self, obj):
