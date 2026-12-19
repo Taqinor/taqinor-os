@@ -22,3 +22,17 @@ def lien_whatsapp_client(installation, message):
     message = (message or '')[:LONGUEUR_MAX_MESSAGE]
     return (build_wa_url(installation.contact_site_telephone, message)
             or f'https://wa.me/?text={quote(message)}')
+
+
+def corps_lien_rapport(interv, request):
+    """Réponse de ``lien-rapport`` : jeton, chemin, URL publique de la PAGE
+    ``/intervention-rapport/<jeton>`` (WIR264) et lien WhatsApp du client (409
+    si opposé, ACRM50)."""
+    from apps.ventes.services import public_url
+
+    token = interv.ensure_lien_rapport_token()
+    path = f'/intervention-rapport/{token}'
+    url = public_url(path, request)  # AMSG69 — base publique
+    message = f'Bonjour, voici le compte rendu de notre intervention : {url}'
+    return {'token': token, 'path': path, 'url': url,
+            'wa_url': lien_whatsapp_client(interv.installation, message)}
