@@ -45,8 +45,11 @@ const styles = {
   champ: { flex: 1, minWidth: 0, minHeight: 'var(--ch-cible)', border: 0, outline: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 14, color: 'var(--ch-texte-1)' },
   noter: { position: 'relative', height: 34, padding: '0 14px', border: 0, borderRadius: 9, background: 'var(--ch-navy)', color: 'var(--ch-navy-texte)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   liste: { listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column' },
-  entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', lineHeight: 'normal', borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
-  date: { flex: 'none', width: 64, fontSize: 12, color: 'var(--ch-texte-3)', paddingTop: 2 },
+  // Interligne explicite (1.3) : la valeur « normal » de la pile de polices
+  // (Noto Sans Arabic en tête) donne ~2 × 12 px par ligne, d'où 86 px au lieu
+  // des 64 px de la maquette. Jour et heure restent sur deux lignes.
+  entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', lineHeight: 1.3, borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
+  date: { flex: 'none', width: 64, fontSize: 12, lineHeight: 1.3, color: 'var(--ch-texte-3)', paddingTop: 2 },
   detail: (genre) => ({ display: 'block', marginTop: 2, fontSize: 13, color: genre === 'message_client' ? 'var(--ch-or-texte)' : 'var(--ch-texte-2)' }),
   vide: { margin: '16px 0', fontSize: 14, color: 'var(--ch-texte-2)' },
   erreur: { margin: '0 0 16px', fontSize: 13, color: 'var(--ch-refus-texte)' },
