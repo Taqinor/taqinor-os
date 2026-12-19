@@ -16,15 +16,21 @@ const INCOMPLET = dossier('CALEPINAGE_INCOMPLET', 2004)
 await rejeu('lotE-liste-reglages-client', { taille: 'bureau' }, async (o) => {
   const { page, preuve, lire } = o
 
-  /** Fond de la page = `--cal-papier` : le premier fond non transparent en remontant depuis `depart`, contre la sonde. */
+  /**
+   * Fond de la page = `--cal-papier` : le premier fond peint en remontant depuis `depart`, contre le jeton résolu DANS `depart`.
+   * Le jeton n'existe que sous un porteur (`.cliste`, `.cal-reglages`, `.cal-coque`...) : une sonde posée sur `body` rend
+   * « transparent » et tous les fonds paraissent faux. `depart` est ici le porteur lui-même ou un de ses descendants.
+   */
   async function fondPapier(depart) {
     return page.evaluate((sel) => {
-      const sonde = document.createElement('div')
-      sonde.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;background:var(--cal-papier)'
-      document.body.appendChild(sonde)
+      const depart = document.querySelector(sel)
+      if (!depart) return { fond: null, papier: null, bon: false }
+      const sonde = document.createElement('i')
+      sonde.style.cssText = 'position:absolute;width:0;height:0;visibility:hidden;background-color:var(--cal-papier, transparent)'
+      depart.appendChild(sonde)
       const papier = getComputedStyle(sonde).backgroundColor
       sonde.remove()
-      let e = document.querySelector(sel)
+      let e = depart
       while (e) {
         const f = getComputedStyle(e).backgroundColor
         if (f && f !== 'rgba(0, 0, 0, 0)' && f !== 'transparent') return { fond: f, papier, bon: f === papier }
@@ -39,8 +45,10 @@ await rejeu('lotE-liste-reglages-client', { taille: 'bureau' }, async (o) => {
     await attendreEcran(page, { repere: '.cliste-carte' })
     await preuve('ACAL1825', `${theme} · fond de la page = --cal-papier`, async () => {
       const r = await fondPapier('.cliste-page')
-      return r.fond ? { verdict: r.bon ? 'PASS' : 'FAIL', texte_lu: `fond ${r.fond}, --cal-papier ${r.papier}` } : { verdict: 'NON_PROUVE', texte_lu: null }
+      return r.fond ? { verdict: r.bon ? 'PASS' : 'FAIL', texte_lu: `fond ${r.fond}, --cal-papier lu dans la page ${r.papier}` } : { verdict: 'NON_PROUVE', texte_lu: null }
     })
+    // Défaut de produit connu (constats-17) : dans l'ERP, la barre latérale prend 240 px et la carte sert 365×305 au lieu de
+    // 435×334. La mesure n'est pas retouchée : la preuve reste FAIL tant que la mise en page n'est pas corrigée.
     await preuve('ACAL1825', `${theme} · carte de calepinage 435×334 rayon 20`, async () =>
       jugerBoite(await boite(page, '.cliste-carte'), { l: 435, h: 334, rayon: 20 }))
     await preuve('ACAL1825', `${theme} · « Nouveau calepinage » 190×46 rayon 13, poids 700`, async () =>
@@ -69,12 +77,28 @@ await rejeu('lotE-liste-reglages-client', { taille: 'bureau' }, async (o) => {
   await o.ouvrir('/calepinage/reglages/demarrage-rapide')
   await attendreEcran(page, { repere: '[data-testid="acal405-demarrage"]' })
   await planche(o, 'DemarrageRapide', { blocs: {} })
-  await preuve('ACAL1826', 'carte du tableau 1408×579 rayon 22', async () =>
-    jugerBoite(await boite(page, '[data-testid="acal405-demarrage"]'), { l: 1408, h: 579, rayon: 22 }))
+  // Le bouton du pied dit « Remplir les N réglages vides » quand la copie a des réglages à remplir, « Aucun réglage à remplir »
+  // sinon : 264 px et la carte de 579 px (5 lignes) ne valent que dans le premier cas. Les réglages sont ceux de la société :
+  // le script n'en pose aucun (donnée non fabricable), il dit alors NON_PROUVE avec la raison.
+  const texteBouton = await lire('[data-testid="acal405-appliquer"]')
+  const bouton5 = /^Remplir les 5 réglages vides/.test(texteBouton || '')
+  const boutonAvecVides = /^Remplir les \d+ réglages? (vides?|cochés?)/.test(texteBouton || '')
+  const raisonVide = `donnée absente : le bouton dit « ${texteBouton ?? 'introuvable'} » (aucun réglage vide dans la copie ; non fabricable, c'est un réglage de société)`
+  await preuve('ACAL1826', 'carte du tableau 1408×579 rayon 22 (579 = cinq lignes de réglages vides)', async () => {
+    const j = jugerBoite(await boite(page, '[data-testid="acal405-demarrage"]'), { l: 1408, h: 579, rayon: 22 })
+    if (j.verdict === 'PASS' || bouton5) return { ...j, texte_lu: `${j.texte_lu} ; bouton « ${texteBouton} »` }
+    if (j.verdict === 'NON_PROUVE') return j
+    const largeurEtRayon = jugerBoite(await boite(page, '[data-testid="acal405-demarrage"]'), { l: 1408, rayon: 22 })
+    if (largeurEtRayon.verdict === 'FAIL') return { ...largeurEtRayon, texte_lu: `${largeurEtRayon.texte_lu}` }
+    return { verdict: 'NON_PROUVE', texte_lu: `${j.texte_lu} ; bouton « ${texteBouton} »`, note: `largeur et rayon conformes ; la hauteur dépend du nombre de lignes : ${raisonVide}` }
+  })
   await preuve('ACAL1826', 'barre du pied 1408×76 rayon 20', async () =>
     jugerBoite(await boite(page, '[data-testid="acal405-pied"]'), { l: 1408, h: 76, rayon: 20 }))
-  await preuve('ACAL1826', 'bouton « Remplir… » 264×52 rayon 14, poids 700', async () =>
-    jugerBoite(await boite(page, '[data-testid="acal405-appliquer"]'), { l: 264, h: 52, rayon: 14, poids: 700 }))
+  await preuve('ACAL1826', 'bouton « Remplir… » 264×52 rayon 14, poids 700', async () => {
+    const b = await boite(page, '[data-testid="acal405-appliquer"]')
+    if (!boutonAvecVides) return { verdict: 'NON_PROUVE', texte_lu: b ? dire(b) : null, note: raisonVide }
+    return { ...jugerBoite(b, { l: 264, h: 52, rayon: 14, poids: 700 }), }
+  })
   await preuve('ACAL1826', 'en-tête 1408×56 rayon 16 et fil « Réglages / Calepinage / Démarrage rapide »', async () => {
     const b = await boite(page, 'nav[aria-label="Fil d’Ariane"]')
     const texte = await lire('nav[aria-label="Fil d’Ariane"]')
@@ -123,10 +147,25 @@ await rejeu('lotE-liste-reglages-client', { taille: 'bureau' }, async (o) => {
     const distincts = [...new Set(r.valeurs)]
     return { verdict: distincts.length <= 1 ? 'PASS' : 'FAIL', texte_lu: `chiffres en kWh lus : ${r.valeurs.join(' | ') || 'aucun'} ; tuiles : ${r.tuiles.join(' | ')}`, note: 'le libellé de la tuile (nature du chiffre) est à confirmer sur la capture, selon la réponse D-ACAL-88' }
   })
+  // La tuile de production dit la nature du chiffre : la pastille « Simulation à jour » (résultat complet) ou « Estimation de la
+  // pose » (D-ACAL-88, résultat incomplet) ; sans tuile kWh, la page dit « Production : calculée à la mise à jour de la
+  // conception. ». Textes servis par `vueClient.helpers.js` (ETIQUETTE_SIMULATION, ETIQUETTE_ESTIMATION, PRODUCTION_A_LA_MISE_A_JOUR).
   await preuve('ACAL1840', 'tuile de production nommée par la nature du chiffre (texte lu)', async () => {
-    const t = await lire('[data-testid="client-tuile-kwh"]')
-    return t === null ? { verdict: 'NON_PROUVE', texte_lu: null, note: 'tuile kWh absente (peut être le comportement voulu : voir la capture)' }
-      : { verdict: 'NON_PROUVE', texte_lu: t, note: 'à juger par un relecteur : le libellé doit dire la nature du chiffre (borne haute)' }
+    const r = await page.evaluate(() => {
+      const tuile = document.querySelector('[data-testid="client-tuile-kwh"]')
+      const page = (document.querySelector('[data-testid="cal-vue-client"]') || document.body).innerText.replace(/\s+/g, ' ')
+      return {
+        tuile: tuile ? (tuile.innerText || '').replace(/\s+/g, ' ').trim() : null,
+        pilule: tuile ? (tuile.querySelector('.cal-client-pilule')?.textContent || '').trim() : null,
+        miseAJour: /Production : calculée à la mise à jour de la conception\./.test(page),
+      }
+    })
+    if (r.tuile !== null) {
+      const nommee = /^(Simulation à jour|Estimation de la pose)$/.test(r.pilule || '')
+      return { verdict: nommee ? 'PASS' : 'FAIL', texte_lu: `tuile « ${r.tuile} » ; pastille « ${r.pilule || 'absente'} »` }
+    }
+    if (r.miseAJour) return { verdict: 'PASS', texte_lu: 'aucune tuile kWh ; la page dit « Production : calculée à la mise à jour de la conception. »' }
+    return { verdict: 'NON_PROUVE', texte_lu: null, note: 'ni tuile kWh ni phrase « calculée à la mise à jour » : calcul en cours ou résultat sans production' }
   })
 
   // ===== Liste, sombre =====
