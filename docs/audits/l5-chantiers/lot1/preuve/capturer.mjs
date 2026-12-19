@@ -84,6 +84,12 @@ ECRANS.Fiche.geste = async (pg) => {
   await devis.waitFor({ timeout: 10000 });
   await devis.scrollIntoViewIfNeeded();
 };
+// Fiche telle que le serveur d'aujourd'hui la sert : le détail SANS les clés pas encore servies
+// (entete, frise, etape_rang, etape_total, equipe_pose, client_site, resume_materiel). Paire avec la maquette Fiche.
+ECRANS.FicheMinimale = {
+  ...ECRANS.Fiche, maquette: 'Fiche',
+  sansCles: ['entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose', 'client_site', 'resume_materiel'],
+};
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
 
@@ -220,7 +226,11 @@ function routeur(profil, vides) {
     if (/^\/installations\/chantiers\/101\/(approvisionnement|checklist|historique|etapes|cout|besoin-materiel|reserves|plan-pose)\/?$/.test(p)) {
       vides.add(`GET ${p}`); return [200, { lignes: [], items: [], results: [], reserves: [] }];
     }
-    if (/^\/installations\/chantiers\/101\/?$/.test(p)) return [200, { ...BASE_CHANTIER, ...contrat('chantier_pret_a_poser', P.detail) }];
+    if (/^\/installations\/chantiers\/101\/?$/.test(p)) {
+      const d = { ...BASE_CHANTIER, ...contrat('chantier_pret_a_poser', P.detail) };
+      (ecran.sansCles || []).forEach((k) => delete d[k]);
+      return [200, d];
+    }
     if (ECRAN === 'Chantiers' && /^\/installations\/chantiers\/?$/.test(p)) return [200, page(CARTES_MAQUETTE)];
     if (/^\/installations\/chantiers\/?$/.test(p)) return [200, page([BASE_CHANTIER])];
     // ACHT1350 — arrêt du jour (contrat ma_tournee_journee + champs de l'intervention existante) et ses gestes.
@@ -259,7 +269,15 @@ for (const profil of PROFILS) {
   if (ecran.avant) await ecran.avant(pg);
   const erreurs = [];
   const vides = new Set();
-  pg.on('console', (m) => { if (m.type() === 'error') erreurs.push(`console: ${m.text().slice(0, 200)}`); });
+  // Le seul refus attendu : `argent` en 403 pour un profil sans droit ventes
+  // (contrat chantier_argent). Le navigateur le journalise comme ressource en
+  // échec ; ce n'est pas une erreur de l'écran. Tout autre échec reste compté.
+  const refusAttendu = (url) => !PROFIL[profil]?.argent && /\/installations\/chantiers\/\d+\/argent\/?(\?|$)/.test(url || '');
+  pg.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (/Failed to load resource/.test(m.text()) && refusAttendu(m.location()?.url)) return;
+    erreurs.push(`console: ${m.text().slice(0, 200)} ${m.location()?.url || ''}`);
+  });
   pg.on('pageerror', (e) => erreurs.push(`pageerror: ${String(e).slice(0, 200)}`));
   const rep = routeur(profil, vides);
   await pg.route((u) => /^\/api\//.test(u.pathname), (route) => {
@@ -276,10 +294,38 @@ for (const profil of PROFILS) {
   const mp = await ctx.newPage();
   await mp.setViewportSize({ width: ecran.w * 2 + 30, height: ecran.h + 50 });
   await mp.setContent(`<body style="margin:0;background:#888;font:600 16px sans-serif;color:#fff"><div style="display:flex;gap:30px">`
-    + `<div>Maquette<br><img src="${b64(path.join(MAQ, `${ECRAN}.png`))}"></div>`
+    + `<div>Maquette<br><img src="${b64(path.join(MAQ, `${ecran.maquette || ECRAN}.png`))}"></div>`
     + `<div>Réel (${profil})<br><img src="${b64(reel)}"></div></div></body>`);
   await mp.screenshot({ path: path.join(HERE, `${ECRAN}-paire${suffixe}.png`) });
 
+  // MESURE=1 : mesures DOM du premier plan (dialogue s'il y en a un) — cibles < 44 px (zone cliquable réelle,
+  // pseudo-élément compris, sondée par elementFromPoint), plus petit texte visible, boutons dorés visibles.
+  if (process.env.MESURE) {
+    // MESURE=deplie : « Tout le détail » ouvert d'abord (l'ancien détail mesuré aussi).
+    if (process.env.MESURE === 'deplie') {
+      await pg.getByRole('button', { name: 'Ouvrir tout le détail' }).click();
+      await pg.getByRole('tablist').first().waitFor({ timeout: 5000 });
+    }
+    const m = await pg.evaluate(() => {
+      const racine = document.querySelector('[role="dialog"]') || document.body;
+      const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !el.closest('[hidden]'); };
+      const cibles = [...racine.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=tab], [role=combobox]')].filter(vis);
+      const petites = cibles.map((el) => {
+        const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; let h = r.height;
+        if (h < 44) { let haut = r.top; let bas = r.bottom; for (let y = r.top - 1; y > r.top - 12; y -= 1) { const t = document.elementFromPoint(cx, y); if (t && (t === el || el.contains(t))) haut = y; else break; } for (let y = r.bottom; y < r.bottom + 12; y += 1) { const t = document.elementFromPoint(cx, y); if (t && (t === el || el.contains(t))) bas = y + 1; else break; } h = Math.round(bas - haut); }
+        return { l: (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40), boite: Math.round(r.height), zone: h };
+      }).filter((c) => c.zone < 44);
+      const tailles = new Map();
+      const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) { const n = w.currentNode; const el = n.parentElement; if (!n.textContent.trim() || !el || !vis(el)) continue; const fs = parseFloat(getComputedStyle(el).fontSize); if (!tailles.has(fs)) tailles.set(fs, n.textContent.trim().slice(0, 30)); }
+      const or = getComputedStyle(document.querySelector('.chantiers-v2') || document.body).getPropertyValue('--ch-or').trim();
+      const sonde = document.createElement('i'); sonde.style.color = or; document.body.appendChild(sonde); const rgbOr = getComputedStyle(sonde).color; sonde.remove();
+      const dores = cibles.filter((el) => getComputedStyle(el).backgroundColor === rgbOr).map((el) => el.textContent.trim().slice(0, 30));
+      const brut = /undefined|null|NaN|\[object/.test(racine.innerText);
+      return { petites, minTexte: Math.min(...tailles.keys()), sous12: [...tailles].filter(([k]) => k < 12), dores, brut };
+    });
+    console.log(`  mesures : ${JSON.stringify(m)}`);
+  }
   // Geste propre à l'écran (facultatif) : capturé APRÈS la vue d'ouverture, dans <Ecran>-geste[-profil].png.
   if (ecran.geste) {
     try { await ecran.geste(pg); await pg.screenshot({ path: path.join(HERE, `${ECRAN}-geste${suffixe}.png`) }); } catch (e) { erreurs.push(`geste : ${String(e).slice(0, 160)}`); }

@@ -105,8 +105,14 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
   ) : null
 
-  const entete = installation.entete
-    ?? { client: installation.client_nom || null, ville: installation.site_ville || null }
+  // Sans `entete` servi : le nom du client et la ville du site, la ville
+  // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
+  const nomClient = installation.client_nom || null
+  const ville = installation.site_ville || null
+  const entete = installation.entete ?? {
+    client: nomClient,
+    ville: ville && !(nomClient || '').toLowerCase().includes(ville.toLowerCase()) ? ville : null,
+  }
 
   return (
     <div className="ch-fiche" onClickCapture={retour}>
