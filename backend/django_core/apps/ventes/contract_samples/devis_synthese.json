@@ -12,8 +12,12 @@
       "expire": {"count": 1, "total": 42000.0}
     },
     "a_relancer": [{"id": 102, "reference": "DEV-202611-0042"}],
-    "batterie": {"avec": 1, "sans": 0}
+    "batterie": {"avec": 1, "sans": 0},
+    "totaux_a_jour": true,
+    "totaux_en_attente": 0
   },
+  "lot42_totaux_note": "Lot 42 (S3-4) — la lecture ne recalcule JAMAIS un total : `par_statut.*.total` additionne les totaux RANGÉS sur les devis. `totaux_a_jour` faux = `totaux_en_attente` devis ont un total rangé périmé (lu tel quel) ou pas encore de total rangé (non additionné) ; l'écran dit « totaux en cours de mise à jour » et le rangement part en tâche de fond.",
+  "exemple_en_cours": {"totaux_a_jour": false, "totaux_en_attente": 12},
   "exemple_vide": {
     "total": 0,
     "remplaces": 0,
@@ -25,6 +29,8 @@
       "expire": {"count": 0, "total": 0.0}
     },
     "a_relancer": [],
-    "batterie": {"avec": 0, "sans": 0}
+    "batterie": {"avec": 0, "sans": 0},
+    "totaux_a_jour": true,
+    "totaux_en_attente": 0
   }
 }

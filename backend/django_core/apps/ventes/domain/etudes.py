@@ -796,10 +796,10 @@ def ranger_totaux_affiches(qs):
     Idempotent ; rend le nombre de devis rangés. Jamais appelé par un GET.
     Lecture légère d'abord (gros JSON laissés en base), relecture complète
     des seuls devis à recalculer ; un total de REPLI (moteur en échec :
-    ``donnees`` resté vide) n'est jamais rangé."""
+    ``donnees`` resté vide) est rangé sous sa marque, jamais compté."""
     from apps.ventes.models import Devis
     from apps.ventes.selectors_listes import (
-        devis_pour_les_totaux, empreinte_total_affiche, profil_pour_les_totaux,
+        REPLI, devis_pour_les_totaux, empreinte_total_affiche, profil_pour_les_totaux,
         totaux_du_moteur)
     profils, a_ranger, ranges = {}, {}, 0
     for devis in devis_pour_les_totaux(qs, leger=True).iterator(chunk_size=100):
@@ -807,16 +807,23 @@ def ranger_totaux_affiches(qs):
             profils[devis.company_id] = profil_pour_les_totaux(devis.company)
         empreinte = empreinte_total_affiche(devis, profils[devis.company_id])
         if devis.total_affiche_range is None or devis.total_affiche_empreinte != empreinte:
-            a_ranger[devis.pk] = empreinte
+            a_ranger[devis.pk] = (empreinte, devis.total_affiche_empreinte)
     if not a_ranger:
         return 0
     # Relecture DANS le jeu reçu (sa société, ses filtres) : jamais un
     # ``Devis.objects`` global qui sortirait du périmètre de l'appelant.
     for pk, (total, calcule) in totaux_du_moteur(qs, a_ranger).items():  # ACAL2085 : par paquets
+        empreinte, rangee = a_ranger[pk]
         if not calcule:
+            # Lot 42 (S3-4) — le total de REPLI est rangé SOUS SA MARQUE : la synthèse le lit (c'est
+            # celui de la colonne) au lieu de rappeler le moteur à chaque lecture ; il n'est jamais
+            # compté comme rangé et chaque balayage le retente.
+            if rangee != REPLI + empreinte:
+                Devis.objects.filter(pk=pk).update(
+                    total_affiche_range=total, total_affiche_empreinte=REPLI + empreinte)
             continue
         Devis.objects.filter(pk=pk).update(
-            total_affiche_range=total, total_affiche_empreinte=a_ranger[pk])
+            total_affiche_range=total, total_affiche_empreinte=empreinte)
         ranges += 1
     return ranges
 
