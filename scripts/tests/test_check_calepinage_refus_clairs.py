@@ -103,6 +103,24 @@ class RefusClairsTests(unittest.TestCase):
         self.assertTrue(any("services/io.py" in e and "erreur.message" in e and "bibliothèque" in e
                             for e in erreurs), erreurs)
 
+    def test_un_refus_qui_insere_l_erreur_d_un_except_exception_echoue(self):
+        # ACAL2062 (rejeu 15, restes) : `except Exception as e` puis `{e}` dans le refus recopie le texte brut
+        # d'une bibliothèque à l'écran ; une variable qui en dérive directement (`str(e)`) compte aussi.
+        root = _repo({
+            "services/relief.py": ("def f(o):\n    try:\n        ouvrir(o)\n"
+                                   "    except Exception as erreur:\n"
+                                   "        raise ReliefIllisible(f'Relief illisible : {erreur}.') from erreur\n"),
+            "services/pieces.py": ("def g(o):\n    try:\n        rendre(o)\n"
+                                   "    except Exception as e:\n"
+                                   "        motif = str(e)\n"
+                                   "        raise PackRefuse('Pièce : %s' % motif)\n"),
+        })
+        dettes, _n, _lus = guard.analyser(root)
+        self.assertEqual(dettes, {
+            "services/relief.py::service::insere_tel_quel:erreur",
+            "services/pieces.py::service::insere_tel_quel:motif",
+        })
+
     def test_une_exception_de_l_app_ou_une_phrase_traduite_ne_sont_pas_des_insertions_brutes(self):
         root = _repo({
             "services/pertes.py": "class PertesInvalides(ValueError):\n    pass\n",

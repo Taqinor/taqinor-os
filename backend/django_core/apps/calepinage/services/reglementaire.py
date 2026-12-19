@@ -33,7 +33,10 @@ couche qui lit l'ORM et l'appelle.
 """
 from __future__ import annotations
 
+import logging
 from http import HTTPStatus
+
+logger = logging.getLogger(__name__)
 
 #: Les états d'une pièce, tels que le contrat CAL247 les nomme.
 ETAT_FOURNIE = 'fournie'
@@ -698,13 +701,15 @@ def _rendre_pieces_produites(rendus):
         rendu = rendus.get(code)
         try:
             octets = rendu() if rendu is not None else None
-        except Exception as erreur:  # motif reporté
+        except Exception as erreur:  # le détail va au journal, pas à l'écran
+            logger.warning("Pièce « %s » non rendue : %s", libelle, erreur)
             if obligatoire:
                 raise DossierRefuse(
-                    "Dossier réglementaire : la pièce « %s » ne se rend pas "
-                    "— %s. Un dossier amputé ne se dépose pas."
-                    % (libelle, erreur), piece=code)
-            signalements.append('« %s » : %s' % (libelle, erreur))
+                    "Dossier réglementaire : la pièce « %s » n'a pas pu "
+                    "être produite. Un dossier amputé ne se dépose pas."
+                    % libelle, piece=code)
+            signalements.append(
+                "« %s » : la pièce n'a pas pu être produite." % libelle)
             continue
         if not octets:
             if obligatoire:
