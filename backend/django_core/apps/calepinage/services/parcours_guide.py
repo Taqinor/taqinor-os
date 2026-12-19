@@ -222,6 +222,8 @@ def _lignes_des_controles(controles, sans_fiche=None):
     porte (``VerdictElectrique.jsx``).
 
     R42-11 (rejeu 7) — un contrôle absorbé par la ligne d'un matériel SANS fiche (``_absorber``) y compte."""
+    from .rapport.champs_lisibles import motif_lisible
+
     lignes, demandees = {}, []
     for c in controles:
         if c['etat'] not in ('bloquant', 'a_regler'):
@@ -251,7 +253,8 @@ def _lignes_des_controles(controles, sans_fiche=None):
         motif, _etape, onglet, champ, _gravite = _classer(str(message))
         if motif == 'norme_absente':
             code, cible = motif, {'onglet': onglet, 'champ': champ}
-        lignes[message] = {'code': code, 'message': message, 'etape': 'electrique', 'cible': cible,
+        # Aucun nom de champ à l'écran : la phrase d'un contrôle passe par le dictionnaire unique (``motif_lisible``).
+        lignes[message] = {'code': code, 'message': motif_lisible(message), 'etape': 'electrique', 'cible': cible,
                            'gravite': c['etat'], 'nombre': 1}
     return list(lignes.values()), demandees
 
