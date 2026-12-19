@@ -90,6 +90,24 @@ def cle_de_module(cle_pan, rang, numeros=()):
     return '%s#%d' % (cle_pan, numero)
 
 
+def pan_en_clair(module, pans):
+    """Lot 50 (D-ACAL-228) — ``pan « <libellé> »`` du module ``'<clé>#<n>'``,
+    le libellé que l'écran montre (``pans`` : objets à ``cle_stable`` et
+    ``label``) ; jamais la clé technique."""
+    cle = str(module).rpartition('#')[0]
+    libelle = next((str(p.label) for p in pans or () if p.cle_stable == cle), '')
+    return 'pan « %s »' % libelle if libelle and libelle != 'None' else "un pan qui n'existe plus"
+
+
+def panneau_en_clair(module, pans):
+    """Lot 50 (D-ACAL-228) — ``le panneau n°3 du pan « Sud »`` au lieu du
+    repère ``'<clé>#<n>'``, dans un message servi à l'écran."""
+    numero = str(module).rpartition('#')[2]
+    pan = pan_en_clair(module, pans)
+    return 'le panneau%s %s%s' % (' n°' + numero if numero.isdigit() else '',
+                                  'du ' if pan.startswith('pan ') else "d'", pan)
+
+
 def _zones(layout):
     zones = ((layout.get('zones') or layout.get('areas')
               or layout.get('pans') or []) if isinstance(layout, dict)

@@ -50,6 +50,7 @@ from core.electrique.types import (
     SpecOnduleur, fr, fr_v,
 )
 from .libelle_materiel import libelle_marque_nom
+from .production import cle_de_module, pan_en_clair, panneau_en_clair
 from .valeurs import nombre as _nombre
 
 __all__ = [
@@ -151,8 +152,6 @@ class PanPose:
 
     def cle_module(self, rang):
         """``'<clé du pan>#<n>'`` du ``rang``-ième module (1…N)."""
-        from .production import cle_de_module
-
         return cle_de_module(self.cle_stable, rang, self.numeros)
 
 
@@ -1600,8 +1599,8 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
     imposee, reancrees = _reancrer_par_position(conception, imposee)
     if reancrees:
         avertissements.append(
-            "%d module(s) ont changé de chaîne, voir Affectation : %s"
-            % (len(reancrees), ', '.join('%s → %s' % c for c in reancrees)))
+            "%d module(s) ont changé de chaîne, voir Affectation : %s" % (len(reancrees), ', '.join(
+                dict.fromkeys(pan_en_clair(neuve, conception.pans) for _ancienne, neuve in reancrees))))
     table = list(affectation(conception, imposee=imposee))
     # ACAL1912 — les panneaux posés mais raccordés à rien sont DITS (le P50
     # ne les compte pas) ; tous non raccordés (micro-onduleurs…) : aucun dit.
@@ -1613,9 +1612,9 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
     obsoletes = _affectation_obsolete(conception, imposee, table=table)
     for ligne in obsoletes:
         avertissements.append(
-            "Affectation manuelle obsolète : module « %s » — %s. Elle est "
-            "GARDÉE (jamais effacée en silence) : retirez-la dans l'onglet "
-            "Affectation." % (ligne['module'], ligne['motif']))
+            "Affectation manuelle obsolète : %s — %s. Elle est GARDÉE (jamais effacée en silence) : "
+            "retirez-la dans l'onglet Affectation."
+            % (panneau_en_clair(ligne['module'], conception.pans), ligne['motif']))
     return ({
         'chainage': _chainage(conception),
         'onduleurs': onduleurs,
@@ -1910,9 +1909,8 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
                              "corrigez le fichier." % (ligne_csv, module))
                 continue
             refus.append(
-                "Module inconnu du document : « %s » n'est pas posé sur cette "
-                "conception — affectation obsolète, retirez-la dans l'onglet "
-                "Affectation." % module)
+                "Module inconnu du document : %s n'est pas posé sur cette conception — affectation "
+                "obsolète, retirez-la dans l'onglet Affectation." % panneau_en_clair(module, conception.pans))
             continue
         numero = ligne['chaine']
         if numero is None:

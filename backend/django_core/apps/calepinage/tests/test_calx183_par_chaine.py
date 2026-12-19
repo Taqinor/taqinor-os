@@ -281,13 +281,39 @@ class OmissionsTest(SimpleTestCase):
         self.assertEqual(bloc['motif'], 'aucun pan')
 
     def test_un_module_affecte_sans_energie_est_nomme(self):
+        """Lot 50 (rejeu 18, point 2217 ; D-ACAL-228) — dix panneaux câblés
+        absents de la simulation : UNE phrase en clair (le compte, le pan tel
+        que l'écran le nomme, le geste), jamais dix repères ``zX#Y``. Les
+        repères restent dans le champ machine ``modules_sans_energie``."""
         table = _affectation('PAN-A', 4)
-        table.append({'module': 'PAN-A#99', 'pan': 'PAN-A', 'chaine': 1,
-                      'onduleur': 1, 'mppt': 1, 'source': 'automatique'})
-        bloc = agregation_production(_production(4, table), table)
+        absents = ['PAN-A#%d' % n for n in range(90, 100)]
+        table += [{'module': cle, 'pan': 'PAN-A', 'chaine': 1, 'onduleur': 1,
+                   'mppt': 1, 'source': 'automatique'} for cle in absents]
+        production = _production(4, table)
+        production['par_module'][0] = dict(production['par_module'][0],
+                                           p50_kwh=None)
+        bloc = agregation_production(production, table)
 
-        self.assertTrue(any('PAN-A#99' in motif
-                            for motif in bloc['omissions']))
+        for motif in bloc['omissions']:
+            self.assertNotRegex(motif, r'\b\w+#\d+\b')
+        phrases = [m for m in bloc['omissions'] if 'absents' in m]
+        self.assertEqual(phrases, [
+            "10 panneaux du pan « PAN-A » sont câblés mais absents de la "
+            "simulation : leur production n'est pas connue. Vérifiez leur "
+            "affectation dans l'onglet Affectation, puis relancez la "
+            "simulation."])
+        self.assertIn("chaîne 1 du pan « PAN-A » : l'énergie de 1 panneau "
+                      "n'est pas lisible", ' '.join(bloc['omissions']))
+        self.assertEqual(bloc['modules_sans_energie'], absents)
+        blocs = {'production': {'par_chaine': []}}
+        simulation._agregation_electrique(
+            blocs, production, {'affectation': table},
+            {'affectation': table, 'motif': '', 'avertissements': ()})
+        servis = [a for a in blocs.get('avertissements') or ()
+                  if 'absents' in str(a)]
+        self.assertEqual(len(servis), 1)
+        self.assertNotRegex(' '.join(map(str, blocs['avertissements'])),
+                            r'\bz?\w+#\d+\b')
 
 
 class PertesDeLaChaineTest(SimpleTestCase):
