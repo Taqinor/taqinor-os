@@ -41,6 +41,8 @@ const SuiviGpsPage = lazy(() => import('../../pages/installations/SuiviGpsPage')
 const InterventionsPage = lazy(() => import('../../pages/interventions/InterventionsPage').then(enCoque))
 const PlanificationPage = lazy(() => import('../../pages/installations/PlanificationPage').then(enCoque))
 const MaJourneePage = lazy(() => import('../../pages/interventions/MaJourneePage').then(enCoque))
+// ACHT1350 — téléphone « Sur le toit » : l'arrêt du jour en cinq étapes.
+const SurLeToitPage = lazy(() => import('./InterventionFieldExecution').then((m) => enCoque({ default: m.SurLeToitPage })))
 const ParcInstallePage = lazy(() => import('../../pages/installations/ParcInstallePage').then(enCoque))
 const AteliersPage = lazy(() => import('../../pages/installations/AteliersPage').then(enCoque))
 // PACT56 — import et douane : dossiers, frais, coût débarqué (FG315-316).
@@ -131,6 +133,7 @@ const config = {
     { path: '/planification', component: PlanificationPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
     { path: '/planification/suivi-gps', component: SuiviGpsPage, roles: ['responsable', 'admin'] },
     { path: '/ma-journee', component: MaJourneePage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
+    { path: '/ma-journee/sur-le-toit/:id', component: SurLeToitPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
     { path: '/parc', component: ParcInstallePage },
     { path: '/atelier', component: AteliersPage },
     { path: '/atelier/kits', component: ParametrageKits, roles: ['responsable', 'admin'] },

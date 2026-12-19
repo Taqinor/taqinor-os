@@ -9,11 +9,11 @@
 //     checklist des photos obligatoires manquantes (garde « Terminée »).
 // Tout le texte est en français ; les identifiants techniques restent en anglais.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
   PackageCheck, ShoppingCart, Images, RotateCw, Upload, X, Phone, UserPlus,
-  ShieldCheck, Wrench, Clock,
+  ShieldCheck, Wrench, Clock, ChevronLeft, Mic, ScanLine, Check,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
@@ -25,11 +25,14 @@ import { formatDateTime, formatDate } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
-  withOfflineFallback, FIELD_OPS, queuePhoto, OutboxQuotaError,
+  withOfflineFallback, FIELD_OPS, queuePhoto, OutboxQuotaError, binaryOutbox,
 } from './offline/fieldOutbox'
+import { useFieldOutbox } from './offline/useFieldOutbox'
+import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
+import { todayLocalIso } from '../../lib/dateLocale'
 // EZ8 — le badge de synchro est monté LÀ où les photos partent en file.
 import OfflineSyncIndicator from './offline/OfflineSyncIndicator'
-import { useSuppressionAvecMotif } from './InterventionCapturePanels'
+import { useSuppressionAvecMotif, SafetyPanel } from './InterventionCapturePanels'
 import CameraCapture from '../pwa/CameraCapture'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import {
@@ -94,6 +97,26 @@ async function filerPhoto(blob, { intervention, slot }) {
         { duration: Infinity })
     }
     return false
+  }
+}
+
+// Envoi d'UNE photo (PhotosPanel et « Sur le toit » : le même geste).
+async function envoyerPhoto(id, file, slot) {
+  // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
+  // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G
+  // rurale. Les PDF/SVG passent intouchés (compressImage() no-op).
+  // NTMOB12 — respecte la préférence « Qualité photo » (Mes préférences).
+  const [toSend, geo] = await Promise.all([
+    compressPhotoForUpload(file), positionPhoto()])
+  try {
+    await installationsApi.ajouterPhoto(id, toSend, slot, undefined, geo)
+    toast.success('Photo ajoutée.')
+  } catch (err) {
+    if (!isNetworkFailure(err)) throw err
+    // EZ8 — coupure réseau : la photo part en FILE, elle n'est pas perdue.
+    if (await filerPhoto(toSend, { intervention: id, slot })) {
+      toast.success('Photo en file — envoi automatique au retour du réseau.')
+    }
   }
 }
 
@@ -593,22 +616,7 @@ export function PhotosPanel({ intervention, onChanged }) {
     if (!file) return
     setBusy(true)
     try {
-      // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
-      // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G
-      // rurale. Les PDF/SVG passent intouchés (compressImage() no-op).
-      // NTMOB12 — respecte la préférence « Qualité photo » (Mes préférences).
-      const [toSend, geo] = await Promise.all([
-        compressPhotoForUpload(file), positionPhoto()])
-      try {
-        await installationsApi.ajouterPhoto(id, toSend, slot, undefined, geo)
-        toast.success('Photo ajoutée.')
-      } catch (err) {
-        if (!isNetworkFailure(err)) throw err
-        // EZ8 — coupure réseau : la photo part en FILE, elle n'est pas perdue.
-        if (await filerPhoto(toSend, { intervention: id, slot })) {
-          toast.success('Photo en file — envoi automatique au retour du réseau.')
-        }
-      }
+      await envoyerPhoto(id, file, slot)
       await load(); onChanged?.()
     } catch (err) {
       photoUploadError(err)
@@ -808,4 +816,199 @@ function PhotoThumb({ photo, onRemove, busy }) {
       </div>
     </div>
   )
+}
+
+// ── ACHT1350 — « Sur le toit » (téléphone, maquette TelIntervention) ─────────
+// Nouvelle mise en page des gestes EXISTANTS, sans nouvelle route serveur :
+// arrivée (TrajetPanel : un seul relevé GPS, à l'arrivée), sécurité
+// (SafetyPanel), photos (envoyerPhoto + file binaire), check-list du chantier
+// (op `chantier.cocher_checklist`) ; séries, mémos et les 12 onglets restent
+// dans le volet (`onTab`). Compteurs lus de `ma_tournee_journee` ; aucun prix.
+const ETAPES_TOIT = [
+  ['Arrivée sur le chantier', 'Arrivée déclarée par le bouton « Check-in »'],
+  ['Sécurité', 'Consignes à cocher puis signer'],
+  ['Pose et photos', 'Photos demandées, check-list, numéros de série'],
+  ['Fin de journée', 'Chantier nettoyé, photo, note pour demain'],
+  ['Signature du client', 'Le dernier jour seulement'],
+]
+const heureDe = (iso) => (iso
+  ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null)
+
+export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
+  const id = stop.id
+  const fileRef = useRef(null)
+  const cible = useRef(null)
+  const [safety, setSafety] = useState(null)
+  const [slots, setSlots] = useState([])
+  const [enFile, setEnFile] = useState([])
+  const [items, setItems] = useState([])
+  const [busy, setBusy] = useState(false)
+  const { pending, pendingPhotos } = useFieldOutbox()
+
+  const load = useCallback(() => Promise.all([
+    installationsApi.getSafety(id).then((r) => setSafety(r.data)).catch(() => setSafety(null)),
+    installationsApi.getPhotos(id)
+      .then((r) => setSlots(Object.values(r.data?.groupes ?? {}).flat().filter((s) => s.obligatoire)))
+      .catch(() => setSlots([])),
+    binaryOutbox.pending()
+      .then((ops) => setEnFile(ops.filter((o) => o.meta?.intervention === id).map((o) => o.meta.slot)))
+      .catch(() => setEnFile([])),
+    stop.installation && installationsApi.getChecklist(stop.installation)
+      .then((r) => setItems(r.data?.items ?? [])).catch(() => setItems([])),
+  ]), [id, stop.installation])
+  useEffect(() => { load() }, [load])
+  const recharger = () => { load(); onChanged?.() }
+
+  const prendre = (slot) => { cible.current = slot?.cle; fileRef.current?.click() }
+  const onFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    try { await envoyerPhoto(id, file, cible.current) } catch (err) { photoUploadError(err) }
+    finally { setBusy(false); recharger() }
+  }
+  // Même op que ChantierChecklist (N91/ACHT71) ; série jamais exigée ici.
+  const cocher = async (item) => {
+    setBusy(true)
+    try {
+      const r = await withOfflineFallback(
+        () => installationsApi.cocherChecklist(stop.installation, { cle: item.cle, fait: true }),
+        FIELD_OPS.COCHER_CHECKLIST,
+        { chantier: stop.installation, cle: item.cle, fait: true, equipements: [] })
+      if (!r.queued) { recharger(); return }
+      setItems((p) => p.map((it) => (it.cle === item.cle ? { ...it, fait: true } : it)))
+      toast.success(QUEUED_MSG)
+    } catch (err) { toast.error(err?.response?.data?.detail ?? 'Mise à jour impossible.') }
+    finally { setBusy(false) }
+  }
+
+  const arrivee = heureDe(stop.arrivee_site_le)
+  const consignes = safety?.items ?? []
+  const courant = !arrivee ? 0 : !safety?.signe ? 1 : 2
+  const suivante = slots.find((s) => !s.photos?.length && !enFile.includes(s.cle))
+  const attente = pending + pendingPhotos
+  const pd = stop.photos_demandees
+  const cl = stop.checklist
+  const se = stop.series
+  const valeurs = [
+    [arrivee, stop.arrivee_gps_lat != null
+      ? 'Position enregistrée une fois, à l\'arrivée' : 'Arrivée déclarée, sans position'],
+    [`${consignes.filter((c) => c.coche).length} sur ${consignes.length}`,
+      consignes.map((c) => c.libelle).join(', ')],
+  ]
+  const ligne = (i) => (
+    <li key={i} className="ch-toit__ligne" data-etape={ETAPES_TOIT[i][0]}
+      data-etat={i < courant ? 'fait' : 'a-venir'}>
+      <span className="ch-toit__puce">{i < courant ? <Check aria-label="Fait" /> : i + 1}</span>
+      <span className="ch-toit__ligne-texte">
+        <strong>{ETAPES_TOIT[i][0]}</strong>
+        <small>{valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
+      </span>
+      <em>{i < courant ? valeurs[i]?.[0] : 'à venir'}</em>
+    </li>
+  )
+  const pose = (
+    <>
+      <p className="ch-toit__rang" data-compteur="photos"><span>Photos demandées</span>
+        {enFile.length > 0 && <small>{enFile.length} à envoyer</small>}
+        <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
+      <div className="ch-toit__grille">
+        {slots.map((s) => (s.photos?.length ? (
+          <span key={s.cle} className="ch-toit__tuile" data-etat="prise">
+            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span><Check aria-label="Prise" />
+          </span>
+        ) : (
+          <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy}
+            data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
+            onClick={() => prendre(s)}>
+            <span>{s.libelle}</span>
+            {enFile.includes(s.cle) ? <small>à envoyer</small> : s === suivante && <small>suivante</small>}
+          </button>
+        )))}
+      </div>
+      <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
+        {cl && cl.faits < cl.total && <small>les deux suivants</small>}
+        <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></p>
+      {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
+        <label key={it.cle} className="ch-toit__case">
+          <Checkbox aria-label={it.libelle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
+          {it.libelle}
+        </label>
+      ))}
+      <div className="ch-toit__series" data-compteur="series">
+        <span><span>Numéros de série</span>
+          <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span>
+          <small>{se?.jour ?? 0} aujourd'hui</small></span>
+        <button type="button" onClick={() => onTab?.('serials')}><ScanLine aria-hidden="true" /> Scanner</button>
+      </div>
+    </>
+  )
+
+  return (
+    <div className="chantiers-v2 ch-toit">
+      <header className="ch-toit__tete">
+        {retour && <Link to={retour} className="ch-toit__retour" aria-label="Retour à Ma journée"><ChevronLeft aria-hidden="true" /></Link>}
+        <span className="ch-toit__titre">
+          <strong>{stop.client_nom || stop.installation_reference || `Intervention ${id}`}</strong>
+          <small>{stop.type_intervention_display || 'Intervention'}</small>
+        </span>
+        <span className="ch-toit__envoi" role="status">{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>
+      </header>
+      <main className="ch-toit__corps">
+        <OfflineSyncIndicator />
+        <div className="ch-toit__barres" aria-hidden="true">
+          {ETAPES_TOIT.map(([nom], i) => (
+            <span key={nom} data-etat={i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
+        </div>
+        <p className="ch-toit__compte"><b>{courant + 1}</b> sur 5 aujourd'hui</p>
+        {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}
+        <section className="ch-toit__courante" data-etape={ETAPES_TOIT[courant][0]}>
+          <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}<small>En cours</small></h1>
+          {courant === 0 && <TrajetPanel intervention={stop} onChanged={recharger} />}
+          {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} />}
+          {courant === 2 && pose}
+        </section>
+        <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
+        {onTab && <button type="button" className="ch-toit__detail" onClick={() => onTab('prep')}>Tout le détail</button>}
+      </main>
+      <footer className="ch-toit__pied">
+        <p>Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).</p>
+        <div>
+          <button type="button" className="ch-toit__micro" aria-label="Note vocale" onClick={() => onTab?.('memos')}>
+            <Mic aria-hidden="true" /></button>
+          <button type="button" className="ch-toit__or" disabled={busy} onClick={() => prendre(suivante)}>
+            <Camera aria-hidden="true" /> Prendre la photo suivante</button>
+        </div>
+        <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+      </footer>
+    </div>
+  )
+}
+
+// Route `/ma-journee/sur-le-toit/:id` : l'arrêt du jour, derrière le MÊME
+// consentement GPS que « Ma journée » ; « Tout le détail » rouvre son volet.
+export function SurLeToitPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [stop, setStop] = useState(null)
+  const [consentement, setConsentement] = useState(null)
+  const charger = useCallback(() => installationsApi.getMaTournee(todayLocalIso())
+    .then((r) => setStop((r.data?.stops ?? []).find((s) => String(s.id) === id) ?? false))
+    .catch(() => setStop(false)), [id])
+  useEffect(() => { charger() }, [charger])
+  useEffect(() => {
+    installationsApi.getMonConsentementGps().then((r) => setConsentement(r?.data ?? null)).catch(() => {})
+  }, [])
+  const onTab = (tab) => {
+    try { sessionStorage.setItem('mj.activeId', String(id)); sessionStorage.setItem('mj.tab', tab) } catch { /* stockage indisponible */ }
+    navigate('/ma-journee')
+  }
+  if (consentementBloquant(consentement)) {
+    return <ConsentementGpsBloquant consentement={consentement}
+      onAccepte={(data) => setConsentement(data ?? { ...consentement, statut: 'actif' })} />
+  }
+  if (stop === null) return <p className="p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+  if (!stop) return <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée. <Link to="/ma-journee" className="underline">Ma journée</Link></p>
+  return <SurLeToit intervention={stop} onChanged={charger} onTab={onTab} retour="/ma-journee" />
 }

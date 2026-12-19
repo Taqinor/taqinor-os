@@ -1,0 +1,208 @@
+/* ACHT1350 — téléphone « Sur le toit » (maquette TelIntervention.dc.html, 390×844).
+   Jetons --ch- seulement ; cibles ≥ 48 px, action principale ≥ 56 px, texte ≥ 13 px,
+   texte secondaire en --ch-texte-2 (contraste ≥ 7:1 sur surface). */
+.chantiers-v2.ch-toit {
+  --toit-cible: 48px;
+  display: flex;
+  flex-direction: column;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font-size: 15px;
+}
+.chantiers-v2 .ch-toit__tete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--ch-surface);
+  border-bottom: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-toit__retour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--toit-cible);
+  height: var(--toit-cible);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-toit__titre { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.chantiers-v2 .ch-toit__titre strong { font: 700 18px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-toit__titre small,
+.chantiers-v2 .ch-toit small { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__envoi {
+  padding: 8px 12px;
+  border: 1px solid var(--ch-or);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chantiers-v2 .ch-toit__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; padding: 12px; }
+.chantiers-v2 .ch-toit__barres { display: flex; gap: 4px; }
+.chantiers-v2 .ch-toit__barres span { flex: 1 1 0; height: 5px; border-radius: 3px; background: var(--ch-a-venir); }
+.chantiers-v2 .ch-toit__barres [data-etat='fait'] { background: var(--ch-ok); }
+.chantiers-v2 .ch-toit__barres [data-etat='courant'] { background: var(--ch-navy); }
+.chantiers-v2 .ch-toit__compte { margin: -4px 0 0; text-align: right; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__compte b { color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__liste {
+  margin: 0;
+  padding: 0 14px;
+  list-style: none;
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-toit__liste[data-a-venir] { border: 1px dashed var(--ch-filet-fort); background: transparent; box-shadow: none; }
+.chantiers-v2 .ch-toit__ligne { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; }
+.chantiers-v2 .ch-toit__ligne + .ch-toit__ligne { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-toit__ligne-texte { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.chantiers-v2 .ch-toit__ligne em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__ligne[data-etat='fait'] em { font-size: 15px; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__puce {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+}
+.chantiers-v2 .ch-toit__ligne[data-etat='fait'] .ch-toit__puce {
+  border: 0;
+  background: color-mix(in srgb, var(--ch-ok) 14%, var(--ch-surface));
+  color: var(--ch-ok);
+}
+.chantiers-v2 .ch-toit__puce svg { width: 18px; height: 18px; }
+.chantiers-v2 .ch-toit__courante {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--ch-navy);
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-surface);
+}
+.chantiers-v2 .ch-toit__courante h1 { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 20px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-toit__courante h1 .ch-toit__puce { border: 0; background: var(--ch-navy); color: var(--ch-or); }
+.chantiers-v2 .ch-toit__courante h1 small {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+  font-family: inherit;
+}
+.chantiers-v2 .ch-toit__rang { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 0; font-size: 13px; font-weight: 700; }
+.chantiers-v2 .ch-toit__rang > span:first-child { flex: 1 1 auto; }
+.chantiers-v2 .ch-toit__rang b { font-size: 16px; }
+.chantiers-v2 .ch-toit__grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chantiers-v2 .ch-toit__tuile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px dashed var(--ch-filet-fort);
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.chantiers-v2 .ch-toit__tuile[data-etat='prise'] { justify-content: flex-end; border-style: solid; background: var(--ch-navy); color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-toit__tuile[data-etat='prise'] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.chantiers-v2 .ch-toit__tuile[data-etat='prise'] > span { position: relative; }
+.chantiers-v2 .ch-toit__tuile[data-etat='prise'] > svg { position: absolute; top: 6px; right: 6px; color: var(--ch-ok); background: var(--ch-surface); border-radius: 50%; }
+.chantiers-v2 .ch-toit__tuile[data-etat='suivante'] {
+  border: 2px dashed var(--ch-navy);
+  background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface));
+}
+.chantiers-v2 .ch-toit__tuile[data-etat='en-file'] { border-style: solid; border-color: var(--ch-or); }
+.chantiers-v2 .ch-toit__tuile small { color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__case {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--toit-cible);
+  font-weight: 600;
+}
+.chantiers-v2 .ch-toit__case button[role='checkbox'] {
+  width: var(--toit-cible);
+  height: var(--toit-cible);
+  border-radius: var(--ch-rayon-bouton);
+}
+.chantiers-v2 .ch-toit__series {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-toit__series > span { display: flex; flex: 1 1 auto; flex-direction: column; font-size: 13px; }
+.chantiers-v2 .ch-toit__series b { font-size: 20px; }
+.chantiers-v2 .ch-toit__series button,
+.chantiers-v2 .ch-toit__detail {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface-2);
+  color: var(--ch-texte-1);
+  font-weight: 700;
+}
+.chantiers-v2 .ch-toit__detail { min-height: var(--toit-cible); border: 1px solid var(--ch-filet-fort); background: var(--ch-surface); }
+/* Le pied colle au BAS VISIBLE du défileur `.layout-content`, juste au-dessus de
+   la tabbar : on annule sa réserve basse (MB6, 12-progression-mobile.css). */
+.chantiers-v2 .ch-toit__pied {
+  position: sticky;
+  bottom: calc(-64px - max(0.9rem, env(safe-area-inset-bottom)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--ch-surface);
+  border-top: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-toit__pied p { margin: 0; text-align: center; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__pied > div { display: flex; gap: 10px; }
+.chantiers-v2 .ch-toit__micro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: 50%;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-toit__or {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-or);
+  color: var(--ch-action-texte);
+  box-shadow: var(--ch-action-ombre);
+  font: 700 16px/1 var(--ch-police-titre);
+}
+.chantiers-v2 .ch-toit button:disabled { opacity: 0.6; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-toit__or:hover:not(:disabled) { background: color-mix(in srgb, var(--ch-or) 88%, var(--ch-navy)); }
+  .chantiers-v2 .ch-toit__series button:hover,
+  .chantiers-v2 .ch-toit__detail:hover { background: var(--ch-a-venir); }
+}
