@@ -231,7 +231,8 @@ class RefusNommeLeChampTest(SimpleTestCase):
         del document['underlay']['calage']['distanceReelleM']
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'underlay.calage')
-        self.assertIn('distanceReelleM', str(refus),
+        # ACAL2062 (rejeu 15, restes) : la phrase nomme le champ en mots de l'écran, jamais la clé technique.
+        self.assertIn('plan de fond, calage : il manque distance réelle (m)', str(refus),
                       'Sans distance réelle le calage ne dit rien : le '
                       'message doit NOMMER la clé manquante.')
 
@@ -256,7 +257,8 @@ class RefusNommeLeChampTest(SimpleTestCase):
         del document['underlay']['photoSiteId']
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'underlay')
-        self.assertIn('photoSiteId', str(refus))
+        # ACAL2062 (rejeu 15, restes) : la phrase nomme le champ en mots de l'écran, jamais la clé technique.
+        self.assertIn('plan de fond : il manque photo du site', str(refus))
 
     def test_un_plan_sans_fichier_est_refuse(self):
         document = document_avec_plan()
@@ -269,14 +271,14 @@ class RefusNommeLeChampTest(SimpleTestCase):
         document['underlay']['kind'] = 'cadastre'
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'underlay.kind')
-        self.assertIn('cadastre', str(refus))
+        self.assertIn('plan de fond, type : valeur inconnue « cadastre »', str(refus))
 
     def test_un_fond_sans_genre_est_refuse(self):
         document = document_avec_plan()
         del document['underlay']['kind']
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'underlay')
-        self.assertIn('kind', str(refus))
+        self.assertIn('plan de fond : il manque type', str(refus))
 
     def test_une_distance_a_zero_nomme_le_champ(self):
         document = document_avec_plan()

@@ -248,7 +248,10 @@ class RefusNommeLeChampTest(SimpleTestCase):
         document['optimisation']['cible'] = 'rentabilite'
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'optimisation.cible')
-        self.assertIn('rentabilite', str(refus))
+        # ACAL2062 (rejeu 15, restes) : la valeur reçue redite, les objectifs admis en mots (contrat CALX88).
+        self.assertIn('objectif : valeur inconnue « rentabilite » (valeurs admises : le plus de modules posés, '
+                      'la plus grande puissance crête, la plus grande énergie annuelle', str(refus))
+        self.assertNotIn('kwc', str(refus))
 
     def test_une_priorite_inconnue_nomme_le_champ_priorite(self):
         document = document_avec_choix()

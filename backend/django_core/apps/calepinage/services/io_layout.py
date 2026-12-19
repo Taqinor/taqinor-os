@@ -229,11 +229,16 @@ _MOTS_DU_DOCUMENT = {
     'mois': 'mois', 'valeur': 'valeur', 'lat': 'latitude', 'lng': 'longitude',
     # Le mot de l'écran pour ces zones (« Zone interdite », réglages des gabarits d'obstacle).
     'exclusionZones': 'zone interdite',
+    # Le calque de fond, les surfaces de pose et l'optimisation (CALX86 à CALX88), en mots de l'écran.
+    'underlay': 'plan de fond', 'kind': 'type', 'photoSiteId': 'photo du site',
+    'distanceReelleM': 'distance réelle (m)', 'poseSurfaces': 'surface de pose', 'cible': 'objectif',
+    'priorite': 'priorité',
 }
 #: Une liste nommée sans rang (« toit 1, sommets ») : son pluriel en mots.
 _PLURIELS_DU_DOCUMENT = {
     'zones': 'toits', 'obstacles': 'obstacles', 'panels': 'modules', 'vertices': 'sommets',
     'exclusionZones': 'zones interdites', 'equipements': 'équipements', 'edges': 'arêtes',
+    'poseSurfaces': 'surfaces de pose',
 }
 #: Les clés-enveloppes qui ne disent rien à l'ouvrier : tues dans l'endroit (« équipement 1 », pas
 #: « electrical, équipement 1 »).
@@ -248,6 +253,18 @@ _LIBELLES_VALEURS = {
     'onduleur': 'Onduleur', 'coffret_dc': 'Coffret DC', 'coffret_ac': 'Coffret AC',
     'compteur_production': 'Compteur de production', 'compteur_reseau': 'Compteur réseau', 'tgbt': 'TGBT',
     'batterie': 'Batterie', 'parafoudre': 'Parafoudre',
+}
+#: Les valeurs admises propres À UN CHAMP (un même code dit deux choses : « faitage »). Objectifs : les
+#: définitions du contrat CALX88 (aucun écran ne les libelle encore) ; priorités : les libellés de l'écran
+#: (``apps/web/src/scripts/roofPro11/optimizer.ts::PRIORITES_REMPLISSAGE``).
+_LIBELLES_PAR_CHAMP = {
+    'cible': {'compte': 'le plus de modules posés', 'kwc': 'la plus grande puissance crête',
+              'energie': 'la plus grande énergie annuelle', 'ombrage': "le moins d'ombrage subi",
+              'faitage': 'le plus près du faîtage'},
+    'priorite': {'aucune': 'Aucune (ordre du pavage)', 'faitage': 'Coller au faîtage',
+                 'egout': 'Coller à l’égout', 'rive-debut': 'Coller à la rive de départ',
+                 'rive-fin': 'Coller à la rive opposée',
+                 'ensoleillement': 'Meilleur ensoleillement (loin des ombres)'},
 }
 #: Les provenances, EN MOTS DE L'ÉCRAN (mêmes libellés que ``apps/web/src/scripts/roofPro11/objetsSite.ts``) :
 #: un refus ne sort jamais le code de la base. Un code sans libellé connu garde son code.
@@ -280,8 +297,9 @@ def _mot_de_cle(cle):
     return ' '.join(mots.split()) + unite
 
 
-def _valeur_admise(valeur):
-    texte = LIBELLES_PROVENANCE.get(valeur) or _LIBELLES_VALEURS.get(valeur)
+def _valeur_admise(valeur, champ=None):
+    texte = (_LIBELLES_PAR_CHAMP.get(champ, {}).get(valeur) or LIBELLES_PROVENANCE.get(valeur)
+             or _LIBELLES_VALEURS.get(valeur))
     return texte or str(valeur).replace('_', ' ')
 
 
@@ -356,7 +374,8 @@ def _phrase_erreur_schema(erreur):
     endroit = _endroit_en_mots(chemin)
     attendu, instance, genre = erreur.validator_value, erreur.instance, erreur.validator
     if genre == 'enum':
-        admises = list(dict.fromkeys(_valeur_admise(v) for v in attendu))
+        champ = chemin[-1] if chemin else None
+        admises = list(dict.fromkeys(_valeur_admise(v, champ) for v in attendu))
         explication = _avec_recu('valeur inconnue', instance, '(valeurs admises : %s)' % ', '.join(admises))
     elif genre == 'const':
         recu = _valeur_recue(instance)
