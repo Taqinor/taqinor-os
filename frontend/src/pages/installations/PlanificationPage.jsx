@@ -979,7 +979,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   useEffect(() => {
     if (!peutLister) return
     crmApi.getAssignableUsers({ permission: 'intervention_gerer' }).then(({ data }) => {
-      const liste = (Array.isArray(data) ? data : (data?.results ?? [])).filter((u) => u.first_name)
+      const liste = (Array.isArray(data) ? data : []).filter((u) => u.first_name)
       setComptes(liste)
       const nom = propose?.toLowerCase()
       const trouves = liste.filter((u) => nom && u.first_name.trim().toLowerCase() === nom)
