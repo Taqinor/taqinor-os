@@ -517,7 +517,7 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
   const avant = window.matchMedia
   afterEach(() => { window.matchMedia = avant; cleanup() })
   const telephone = (oui) => { window.matchMedia = vi.fn(() => ({ matches: oui, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) }
-  function monterCoque({ brouillon = false } = {}) {
+  function monterCoque({ brouillon = false, tiroirSurLeHaut = false } = {}) {
     const r = render(<div className="cal-coque" data-etape="toit" data-expert="0"><BandeauAlertes />
       <div id="rp9-studio-scene"><div className="cal-coque-statut" data-masque="0"><span id="rp9-status">Toit tracé.</span></div>
         <div className="cal-coque-sur-carte"><div className="cal-sur-carte-resume" /><div className="cal-barre-outils-carte" /></div></div>
@@ -525,7 +525,7 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     const q = (s) => r.container.querySelector(s)
     const H = brouillon ? 128 : 390
     boite(q('#rp9-studio-scene'), [0, 100, 390, 100 + H + 96])
-    boite(q('.cal-panneau-etape'), [0, 100 + H, 390, 100 + H + 96])
+    boite(q('.cal-panneau-etape'), tiroirSurLeHaut ? [0, 90, 390, 100 + H + 96] : [0, 100 + H, 390, 100 + H + 96])
     boite(q('.cal-sur-carte-resume'), [12, 0, 200, 62])
     boite(q('.cal-barre-outils-carte'), [12, 0, 378, 56])
     act(() => { window.dispatchEvent(new Event('resize')) })
@@ -554,6 +554,18 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.scene.style.getPropertyValue('--cal-statut-bande')).toBe('0px')
     expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
     expect(t.coque.getAttribute('data-pl-outils')).toBe('posee')
+    expect(t.coque.getAttribute('data-pl-toit-min')).toBe('0')
+  })
+
+  // CI 50508888148 (390 × 664, brouillon) — le bandeau poussait le haut de la scène SOUS le haut du tiroir : le tiroir était
+  // alors ignoré (boîte = scène entière) et la puce du soleil se posait sous lui (le titre « Les panneaux » captait le toucher).
+  // Un tiroir qui couvre le haut de la scène laisse une boîte de 0 px : tout se replie, rien n'est posé sous lui.
+  it('tiroir au-dessus du haut de la scène : boîte de 0 px, rien n’est posé sous le tiroir', () => {
+    telephone(true)
+    const t = monterCoque({ brouillon: true, tiroirSurLeHaut: true })
+    expect(t.scene.style.getPropertyValue('--cal-pl-dessous')).toBe(`${128 + 96}px`)
+    expect(t.coque.getAttribute('data-pl-statut')).toBe('masquee')
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
     expect(t.coque.getAttribute('data-pl-toit-min')).toBe('0')
   })
 

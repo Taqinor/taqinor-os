@@ -116,7 +116,9 @@ function usePlacementTelephone(ref) {
       if (!actif) { effacer(scene); return }
       const rs = scene.getBoundingClientRect()
       const tiroir = [...coque.querySelectorAll('.cal-panneau-etape[data-tiroir="1"]')].find((e) => !e.closest('[hidden]'))?.getBoundingClientRect()
-      const fin = tiroir && tiroir.height > 0 && tiroir.top > rs.top ? Math.min(rs.bottom, tiroir.top) : rs.bottom
+      // CI 50508888148 — un tiroir qui couvre le HAUT de la scène (bandeau du brouillon) était ignoré : la boîte valait la
+      // scène entière et la puce du soleil se posait sous le tiroir. Il borne désormais la boîte, jusqu'à 0 px.
+      const fin = tiroir && tiroir.height > 0 ? Math.min(rs.bottom, Math.max(rs.top, tiroir.top)) : rs.bottom
       const pl = placementTelephone({
         hauteur: fin - rs.top,
         pieces: lirePieces(coque, cache),
