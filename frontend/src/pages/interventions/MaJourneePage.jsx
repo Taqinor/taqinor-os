@@ -15,9 +15,9 @@ import {
   useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react'
 import { ReactReduxContext } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  CalendarDays, MapPin, ChevronRight, ClipboardList, Navigation, Camera,
+  CalendarDays, MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
   Tag, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
   PenLine, RefreshCw, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
@@ -51,7 +51,7 @@ import ConsentementGpsBloquant, {
   consentementBloquant,
 } from '../../features/installations/ConsentementGpsBloquant'
 import {
-  PreparationPanel, TrajetPanel, PhotosPanel,
+  PreparationPanel, TrajetPanel, PhotosPanel, VoletSurPlace,
 } from '../../features/installations/InterventionFieldExecution'
 import {
   SerialsPanel, ConsommationPanel, MemosPanel, ReservesPanel,
@@ -83,6 +83,8 @@ import IndicateurTirerPourActualiser from '../../ui/IndicateurTirerPourActualise
 // ACHT1341 — état d'envoi de la file hors ligne (MÊME crochet que le badge d'en-tête).
 import { useFieldOutbox } from '../../features/installations/offline/useFieldOutbox'
 import FinDeJournee from '../../features/installations/terrain/FinDeJournee'
+// fix-tel S2 — écran plein (sans la mise en page de l'ERP) : le verrou d'écran local reste monté.
+import AppLockGate from '../../features/pwa/AppLockGate'
 
 // VX105 — clés de persistance de session (survit à un backgrounding suivi d'un
 // rechargement — appel entrant en chantier) : fiche ouverte + onglet visité.
@@ -216,7 +218,7 @@ function PuceEnvoi() {
   )
 }
 
-function ChantierEnCours({ stop, onOpen }) {
+function ChantierEnCours({ stop, onOpen, onLigne }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
   const tel = telHref(stop.contact_site_telephone)
   const maps = stop.itineraire_url || mapsHref(stop)
@@ -277,7 +279,7 @@ function ChantierEnCours({ stop, onOpen }) {
               <span className="ch-journee__valeur" data-vide={l.valeur === A_RENSEIGNER || undefined}>{l.valeur}</span>
             </>)
             return l.tab ? (
-              <button key={l.label} type="button" className="ch-journee__ligne" onClick={() => onOpen(stop, l.tab)}>
+              <button key={l.label} type="button" className="ch-journee__ligne" onClick={() => onLigne(stop, l.tab)}>
                 {contenu}<ChevronRight className="size-5 shrink-0" aria-hidden="true" />
               </button>
             ) : <div key={l.label} className="ch-journee__ligne">{contenu}</div>
@@ -317,6 +319,52 @@ function Ensuite({ demain }) {
       </div>
     </section>
   )
+}
+
+// fix-tel S2 — partagé par « Ma journée » et la route plein écran « Fin de journée ».
+function useStatutAuto(load) {
+  // ── EZ6 — les HORODATAGES font le statut ──────────────────────────────────
+  // Le technicien faisait jusqu'à 5 changements manuels de Select que l'app peut
+  // déduire : départ dépôt → En route, check-in → Sur site, retour dépôt →
+  // Terminée. La transition est appliquée AUTOMATIQUEMENT après l'horodatage,
+  // avec un toast-undo 6 s (le recul est explicitement autorisé côté serveur).
+  // Si le serveur refuse (photos obligatoires manquantes, « Tout est chargé »
+  // non confirmé…), c'est un NO-OP SILENCIEUX + un indice inline — JAMAIS un
+  // toast rouge : le technicien n'a rien demandé, il a juste horodaté.
+  // La garde `transition_block_reason` reste la SEULE autorité (VX105) : on ne
+  // duplique aucune règle ici, on affiche le message renvoyé.
+  const [indiceStatut, setIndiceStatut] = useState(null)
+
+  const onFieldChanged = useCallback(async (avant) => {
+    const stops = await load()
+    if (!avant) return
+    const apres = (stops ?? []).find((s) => String(s.id) === String(avant.id))
+    const cible = statutDerive(avant, apres)
+    if (!cible) return
+    const ancien = apres.statut
+    try {
+      await installationsApi.updateIntervention(
+        apres.id, { statut: cible }, { suppressErrorToast: true })
+      setIndiceStatut(null)
+      load()
+      toastWithUndo({
+        message: `Statut : ${interventionStatusLabel(cible)}.`,
+        onUndo: () => {
+          installationsApi.updateIntervention(apres.id, { statut: ancien })
+            .then(() => load())
+            .catch(() => setIndiceStatut(
+              "Annulation impossible — changez le statut à la main ci-dessus."))
+        },
+      })
+    } catch (err) {
+      // NO-OP silencieux : le statut reste ce qu'il est, l'horodatage est gardé.
+      // ACHT61 — la raison est lue dans sa forme réelle (liste sous « statut »).
+      setIndiceStatut(
+        raisonRefusStatut(err)
+        ?? `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`)
+    }
+  }, [load])
+  return { indiceStatut, setIndiceStatut, onFieldChanged }
 }
 
 export default function MaJourneePage() {
@@ -414,47 +462,8 @@ export default function MaJourneePage() {
     .finally(() => setLoading(false))), [today, peutLire])
   useEffect(() => { load() }, [load])
 
-  // ── EZ6 — les HORODATAGES font le statut ──────────────────────────────────
-  // Le technicien faisait jusqu'à 5 changements manuels de Select que l'app peut
-  // déduire : départ dépôt → En route, check-in → Sur site, retour dépôt →
-  // Terminée. La transition est appliquée AUTOMATIQUEMENT après l'horodatage,
-  // avec un toast-undo 6 s (le recul est explicitement autorisé côté serveur).
-  // Si le serveur refuse (photos obligatoires manquantes, « Tout est chargé »
-  // non confirmé…), c'est un NO-OP SILENCIEUX + un indice inline — JAMAIS un
-  // toast rouge : le technicien n'a rien demandé, il a juste horodaté.
-  // La garde `transition_block_reason` reste la SEULE autorité (VX105) : on ne
-  // duplique aucune règle ici, on affiche le message renvoyé.
-  const [indiceStatut, setIndiceStatut] = useState(null)
-
-  const onFieldChanged = useCallback(async (avant) => {
-    const stops = await load()
-    if (!avant) return
-    const apres = (stops ?? []).find((s) => String(s.id) === String(avant.id))
-    const cible = statutDerive(avant, apres)
-    if (!cible) return
-    const ancien = apres.statut
-    try {
-      await installationsApi.updateIntervention(
-        apres.id, { statut: cible }, { suppressErrorToast: true })
-      setIndiceStatut(null)
-      load()
-      toastWithUndo({
-        message: `Statut : ${interventionStatusLabel(cible)}.`,
-        onUndo: () => {
-          installationsApi.updateIntervention(apres.id, { statut: ancien })
-            .then(() => load())
-            .catch(() => setIndiceStatut(
-              "Annulation impossible — changez le statut à la main ci-dessus."))
-        },
-      })
-    } catch (err) {
-      // NO-OP silencieux : le statut reste ce qu'il est, l'horodatage est gardé.
-      // ACHT61 — la raison est lue dans sa forme réelle (liste sous « statut »).
-      setIndiceStatut(
-        raisonRefusStatut(err)
-        ?? `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`)
-    }
-  }, [load])
+  // EZ6 — les HORODATAGES font le statut (crochet partagé avec la route Fin de journée).
+  const { indiceStatut, setIndiceStatut, onFieldChanged } = useStatutAuto(load)
 
   // VX226(b) — `load()` n'était appelé qu'au montage : une réaffectation
   // dispatchée à 10 h restait invisible jusqu'au rechargement manuel de
@@ -524,8 +533,31 @@ export default function MaJourneePage() {
       .catch(() => {})
     return () => { vivant = false }
   }, [])
-  // ACHT1361 — « Fin de journée » : vue téléphone du chantier en cours.
-  const [finJournee, setFinJournee] = useState(null)
+  // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
+  const [jourOuvert, setJourOuvert] = useState(false)
+  // fix-tel S2 — chaque geste fait ce que dit son libellé, SUR cet écran :
+  // « Photos du jour » → l'écran photo du chantier (« Sur le toit ») ;
+  // « Numéros de série » → le panneau des séries en feuille basse (mêmes
+  // opérations hors ligne que l'ancien volet) ; « Il me manque du matériel »
+  // → la demande d'achat existante, chantier et intervention pré-remplis (VX227).
+  const [voletSeries, setVoletSeries] = useState(null)
+  const [manqueInfo, setManqueInfo] = useState(null)
+  const ouvrirLigne = (stop, tab) => {
+    if (tab === 'photos') navigate(`/ma-journee/sur-le-toit/${stop.id}`)
+    else setVoletSeries(stop)
+  }
+  const demanderMateriel = (stop) => {
+    if (!stop.installation) {
+      setManqueInfo("Cette intervention n'est rattachée à aucun chantier : la demande de matériel se fait depuis un chantier. Prévenez votre responsable.")
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setManqueInfo('La demande de matériel demande du réseau : réessayez dès qu’il revient.')
+      return
+    }
+    setManqueInfo(null)
+    navigate(`/chantiers/demandes-achat?chantier=${stop.installation}&intervention=${stop.id}`)
+  }
 
   if (consentementBloquant(consentementGps)) {
     return (
@@ -535,11 +567,6 @@ export default function MaJourneePage() {
           load() // les interventions relisent `gps_consentement: 'actif'`
         }} />
     )
-  }
-
-  const stopFin = finJournee && rows.find((r) => r.id === finJournee)
-  if (stopFin) {
-    return <FinDeJournee stop={stopFin} date={today} onRetour={() => setFinJournee(null)} onTerminee={onFieldChanged} />
   }
 
   return (
@@ -568,25 +595,65 @@ export default function MaJourneePage() {
           ci-dessus). Rien hors session. */}
       {sessionGps && <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />}
 
-      {courant && <ChantierEnCours stop={courant} onOpen={openInterv} />}
+      {courant && <ChantierEnCours stop={courant} onOpen={openInterv} onLigne={ouvrirLigne} />}
       {!loading && <Ensuite demain={demain} />}
       {courant && (
-        <button type="button" className="ch-journee__manque" onClick={() => openInterv(courant, 'prep')}>
+        <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
           <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
         </button>
       )}
+      {courant && manqueInfo && <p role="status" className="ch-journee__info">{manqueInfo}</p>}
       {courant && (
-        <button type="button" className="ch-journee__manque" onClick={() => setFinJournee(courant.id)}>
+        <button type="button" className="ch-journee__manque" 
+          onClick={() => navigate(`/ma-journee/fin-de-journee/${courant.id}`)}>
           <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
         </button>
       )}
+      <VoletSurPlace titre="Numéros de série" ouvert={!!voletSeries}
+        description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau."
+        onFermer={() => setVoletSeries(null)}>
+        {voletSeries && <SerialsPanel intervention={voletSeries} onChanged={load} />}
+      </VoletSurPlace>
 
-      {/* ACHT1341 — la journée complète (carte + autres arrêts) reste là, sous
-          le chantier en cours : rien n'est retiré. */}
+      {/* Chargement / tournée illisible / journée vide : toujours visibles
+          (jamais rangés derrière l'accès « Carte et liste du jour »). */}
+      {loading ? (
+        showSpinner && (
+          <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+            <Spinner className="size-4" /> Chargement de vos interventions…
+          </p>
+        )
+      ) : erreur && rows.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="Tournée indisponible — vérifiez la connexion"
+          action={<Button size="sm" onClick={load}>Réessayer</Button>} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="Aucune intervention aujourd'hui"
+          description="Vos interventions du jour apparaîtront ici." />
+      ) : null}
+
+      {/* ACHT1341 — la journée complète (carte + autres arrêts, aide, météo,
+          « À faire aujourd'hui », photo rapide, mes positions) reste là, sous
+          le chantier en cours : rien n'est retiré, tout est rangé derrière UN
+          accès (fix-tel S1 — plus de « seconde page » ni de visite guidée
+          par-dessus l'écran du chantier). */}
       <section className="ch-journee__jour" aria-labelledby="mj-jour-titre">
+      <h2 id="mj-jour-titre" className="ch-journee__h2-plus">
+        <button type="button" className="ch-journee__plus" aria-expanded={jourOuvert}
+          aria-controls="mj-jour-contenu" onClick={() => setJourOuvert((o) => !o)}>
+          <MapIcon className="size-5" aria-hidden="true" />
+          <span>Carte et liste du jour</span>
+          <ChevronDown className="ch-journee__plus-chevron size-5" aria-hidden="true" />
+        </button>
+      </h2>
+      {jourOuvert && (
+      <div id="mj-jour-contenu" className="ch-journee__jour-contenu">
       <div className="flex items-center gap-2">
         <CalendarDays className="size-5" aria-hidden="true" />
-        <h2 id="mj-jour-titre" className="ch-journee__h2">Ma journée</h2>
+        <h3 className="ch-journee__h2">Ma journée</h3>
         <span className="ch-journee__date">{formatDate(today, { long: true })}</span>
         {/* EZ9 — bascule « Plein soleil » à portée de pouce sur l'écran terrain. */}
         <SunlightToggle className="ml-auto" />
@@ -613,23 +680,7 @@ export default function MaJourneePage() {
           complète (pas de doublon, ni de second appel à `ma-tournee`). */}
       <AFaireAujourdhui exclure={['intervention']} />
 
-      {loading ? (
-        showSpinner && (
-          <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-            <Spinner className="size-4" /> Chargement de vos interventions…
-          </p>
-        )
-      ) : erreur && rows.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="Tournée indisponible — vérifiez la connexion"
-          action={<Button size="sm" onClick={load}>Réessayer</Button>} />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="Aucune intervention aujourd'hui"
-          description="Vos interventions du jour apparaîtront ici." />
-      ) : (
+      {!loading && rows.length > 0 && (
         <>
         {/* APX29 — la tournée sur la CARTE (le GPS du chantier dormait) :
             arrêts numérotés dans l'ordre + tracé simple, composant PARTAGÉ avec
@@ -724,6 +775,13 @@ export default function MaJourneePage() {
         </Button>
         </>
       )}
+
+      {/* Revue chantier 26/10/2026 — droit d'accès (loi 09-08 art. 7) : le
+          technicien consulte ses propres positions du jour (chargées à
+          l'ouverture du volet seulement). */}
+      <MesPositionsDuJour />
+      </div>
+      )}
       </section>
 
       {/* ERR103 — dériver la fiche de l'état VIVANT (rows), pas du snapshot
@@ -739,11 +797,6 @@ export default function MaJourneePage() {
         onIndiceStatut={setIndiceStatut}
         /* EZ6 — chaque action terrain repasse par le dérivateur de statut. */
         onChanged={onFieldChanged} />
-
-      {/* Revue chantier 26/10/2026 — droit d'accès (loi 09-08 art. 7) : le
-          technicien consulte ses propres positions du jour (chargées à
-          l'ouverture du volet seulement). */}
-      <MesPositionsDuJour />
 
       {/* ACHT1341 — l'UNIQUE bouton or, au pouce : la prochaine étape du flux. */}
       {courant && (
@@ -958,5 +1011,53 @@ function InterventionFlowSheet({
         </Tabs>
       </SheetContent>
     </Sheet>
+  )
+}
+
+// ACHT1361 / fix-tel S2 — route `/ma-journee/fin-de-journee/:id` : « Fin de
+// journée » en PLEIN ÉCRAN (route `plein`, sans barre du haut ni barre
+// d'onglets), avec son propre bouton retour. Même tournée, même consentement GPS
+// et même dérivation de statut (EZ6) que « Ma journée » ; la tournée en cache
+// (lecture seule, NTMOB27) sert hors ligne.
+export function FinDeJourneePage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const peutLire = useDroitMetier('installation_voir')
+  const today = useMemo(() => todayISO(), [])
+  const [rows, setRows] = useState(null)
+  const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
+    : installationsApi.getMaTournee(today)
+      .then((r) => { const stops = r.data?.stops ?? []; setRows(stops); return stops })
+      .catch(() => readCache.get('tournee', today)
+        .then((entree) => { const stops = entree?.data ?? []; setRows(stops); return stops })
+        .catch(() => { setRows([]); return [] }))), [today, peutLire])
+  useEffect(() => { load() }, [load])
+  const { indiceStatut, onFieldChanged } = useStatutAuto(load)
+  const [consentement, setConsentement] = useState(null)
+  useEffect(() => {
+    let vivant = true
+    installationsApi.getMonConsentementGps?.()
+      ?.then((r) => { if (vivant) setConsentement(r?.data ?? null) })
+      .catch(() => {})
+    return () => { vivant = false }
+  }, [])
+  if (consentementBloquant(consentement)) {
+    return <ConsentementGpsBloquant consentement={consentement}
+      onAccepte={(data) => { setConsentement(data ?? { ...consentement, statut: 'actif' }); load() }} />
+  }
+  const stop = rows?.find((r) => String(r.id) === String(id))
+  return (
+    <>
+      <AppLockGate />
+      {rows === null ? (
+        <p className="flex items-center gap-2 p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+      ) : !stop ? (
+        <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
+          <Link to="/ma-journee" className="underline">Ma journée</Link></p>
+      ) : (
+        <FinDeJournee stop={stop} date={today} indiceStatut={indiceStatut}
+          onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged} />
+      )}
+    </>
   )
 }

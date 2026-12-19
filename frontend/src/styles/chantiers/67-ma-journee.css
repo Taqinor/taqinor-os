@@ -114,7 +114,27 @@
   background: var(--ch-surface-2); border: 1px solid var(--ch-filet);
   color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
 }
+/* fix-tel S2 — refus dit en clair (hors ligne, sans chantier), jamais un code. */
+.chantiers-v2 .ch-journee__info {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 14px;
+}
 .chantiers-v2 .ch-journee__jour { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+/* fix-tel S1 — l'ancienne « seconde page » (carte, liste, aide, météo, photo
+   rapide, mes positions) rangée derrière UN accès, cible ≥ 48 px. */
+.chantiers-v2 .ch-journee__h2-plus { font-size: inherit; font-weight: inherit; }
+.chantiers-v2 .ch-journee__plus {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 52px; padding: 0 14px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 15px; font-weight: 600; text-align: left;
+}
+.chantiers-v2 .ch-journee__plus > span { flex: 1; }
+.chantiers-v2 .ch-journee__plus[aria-expanded="true"] .ch-journee__plus-chevron { transform: rotate(180deg); }
+.chantiers-v2 .ch-journee__jour-contenu { display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-journee__jour-contenu :is(button, a):not(.ch-journee__carte *) { min-height: 48px; }
+.chantiers-v2 .ch-journee__jour-contenu summary { display: flex; align-items: center; min-height: 48px; font-size: 15px; }
 .chantiers-v2 .ch-journee__cible { min-height: 48px; }
 /* La carte (Leaflet) garde ses calques dans son propre empilement : la zone or
    collante reste au-dessus sans z-index. */
@@ -137,7 +157,29 @@
   background: var(--ch-or); color: var(--ch-action-texte);
   box-shadow: var(--ch-action-ombre); font-size: 17px; font-weight: 700;
 }
+/* fix-tel S2 — cadre téléphone de « Ma journée » (< 768 px). La barre d'onglets
+   RESTE : la retirer couperait la navigation mobile (sortie « Apps », tiroir des
+   sections, préchargement de la tournée et bandeaux hors ligne du Layout). Elle
+   passe aux mesures du téléphone, comme la maquette (3 onglets) : « Apps »,
+   « Ma journée », « Interventions » (et « Plus » s'il existe), libellés 13 px
+   jamais tronqués, cibles ≥ 48 px. Les autres sections restent servies et
+   atteignables par le menu (☰) de la barre du haut. En haut, le titre de page
+   doublonnait le « Bonjour » de l'écran et se tronquait (« Ma jou… ») : seul
+   l'écran le porte ; les icônes gardent une cible ≥ 48 px. Le liseré de
+   focus du `main` (focus programmatique de RouteFocus) n'est pas dessiné. */
+@media (max-width: 767px) {
+  .layout:has(.ch-journee) .bottom-tabbar--app .bottom-tab:not(.bottom-tab-apps, .bottom-tab-more, .active, [href="/interventions"]) { display: none; }
+  .layout:has(.ch-journee) .bottom-tabbar--app .bottom-tab { min-height: 56px; }
+  .layout:has(.ch-journee) .bottom-tabbar--app .bottom-tab-label {
+    font-size: 13px; overflow: visible; text-overflow: clip;
+  }
+  .layout:has(.ch-journee) .header .header-heading,
+  .layout:has(.ch-journee) .header .header-app-pill-name { display: none; }
+  .layout:has(.ch-journee) .header :is(button, a):not(.header-brand) { min-width: 48px; min-height: 48px; }
+  .layout:has(.ch-journee) main:focus { outline: none; }
+}
 @media (hover: hover) {
   .chantiers-v2 .ch-journee__ligne:is(button):hover,
-  .chantiers-v2 .ch-journee__manque:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
+  .chantiers-v2 .ch-journee__manque:hover,
+  .chantiers-v2 .ch-journee__plus:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
 }

@@ -38,6 +38,8 @@ describe('installations — module.config (ODY18)', () => {
       // ACHT1350 — écran de détail ouvert par le bouton « Continuer le chantier »
       // de /ma-journee (paramètre :id) : jamais une entrée de menu.
       '/ma-journee/sur-le-toit/:id',
+      // fix-tel S2 — « Fin de journée » plein écran, ouverte depuis /ma-journee.
+      '/ma-journee/fin-de-journee/:id',
     ])
     const navPaths = new Set(config.nav.items.map((i) => i.to))
     const orphelines = config.routes

@@ -191,7 +191,7 @@ const CARTES_MAQUETTE = [
 // ACHT1350 — champs de l'intervention 31 (sérialiseur existant) et réponses de ses routes existantes.
 const INTERVENTION_31 = {
   installation: 12, installation_reference: 'CHT-202612-0012', client_nom: 'Usine Atlas Plast', type_intervention_display: 'Pose',
-  statut: 'en_cours', arrivee_site_le: '2026-12-18T08:12:00', arrivee_gps_lat: 33.6861, arrivee_gps_lng: -7.3833,
+  statut: 'sur_site', arrivee_site_le: '2026-12-18T08:12:00', arrivee_gps_lat: 33.6861, arrivee_gps_lng: -7.3833,
 };
 const SAFETY_31 = {
   signe: true, signe_par_nom: 'Hamza Idrissi', signe_le: '2026-12-18T08:20:00+01:00',
@@ -281,6 +281,9 @@ function routeur(profil, vides) {
     if (/^\/installations\/gps-consentements\/mon-consentement\/?$/.test(p)) return [200, { statut: 'actif' }];
     if (/^\/installations\/interventions\/31\/safety\/?$/.test(p)) return [200, SAFETY_31];
     if (/^\/installations\/interventions\/31\/photos\/?$/.test(p)) return [200, PHOTOS_31];
+    // fix-tel — formes servies : listes nues (séries, mémos, réserves, retour d'outils), lien du compte rendu.
+    if (/^\/installations\/interventions\/\d+\/(serials|memos|reserves|tool-return)\/?$/.test(p)) return [200, []];
+    if (/^\/installations\/interventions\/\d+\/lien-rapport\/?$/.test(p)) return [200, { url: 'https://exemple.invalid/rapport/JETON-DEMO' }];
     if (/^\/installations\/chantiers\/12\/checklist\/?$/.test(p)) return [200, CHECKLIST_12];
     // Formes réelles du serveur : /crm/assignable-users/ sert first_name (crm/views.py) ;
     // calendrier (views/intervention.py) et historique (views/installation.py) sont

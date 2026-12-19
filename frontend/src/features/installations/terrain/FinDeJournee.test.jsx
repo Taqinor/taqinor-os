@@ -1,6 +1,6 @@
 // Nouveau fichier car : vue neuve (ACHT1361 — téléphone « Fin de journée »).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FinDeJournee from './FinDeJournee'
 
@@ -72,15 +72,68 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(installationsApi.noter).toHaveBeenCalledWith(12, 'Un mot pour demain : Reste la rangée nord.')
     expect(withOfflineFallback).toHaveBeenCalledWith(expect.any(Function), 'intervention.retour', { intervention: stop.id })
     expect(installationsApi.retourDepot).toHaveBeenCalledWith(stop.id)
+    // fix-tel S2 — confirmation visible ; la note, partie, est effacée.
+    expect(await screen.findByText('Journée terminée, envoyée.')).toBeInTheDocument()
+    expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('')
+    expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
+  })
+
+  it('fix-tel S2 — un double appui n’envoie qu’UN retour ; hors ligne : « en attente d’envoi »', async () => {
+    let finir
+    installationsApi.retourDepot.mockImplementationOnce(() => new Promise((ok) => { finir = ok }))
+    withOfflineFallback.mockImplementationOnce((appel) => appel().then(() => ({ queued: true })))
+    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    const bouton = screen.getByRole('button', { name: /Terminer la journée/ })
+    fireEvent.click(bouton)
+    fireEvent.click(bouton)
+    await userEvent.click(bouton)
+    finir({ data: {} })
+    expect(await screen.findByText(/Journée terminée, en attente d’envoi/)).toBeInTheDocument()
+    expect(installationsApi.retourDepot).toHaveBeenCalledTimes(1)
+    expect(withOfflineFallback).toHaveBeenCalledTimes(1)
+  })
+
+  it('fix-tel S2 — la note non partie reste dans le champ', async () => {
+    installationsApi.noter.mockRejectedValueOnce(new Error('réseau'))
+    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    await userEvent.type(screen.getByLabelText("Note pour l'équipe de demain"), 'Rangée nord')
+    await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le texte reste ici.')
+    expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('Rangée nord')
+  })
+
+  it('fix-tel S2 — « 148 numéros relevés · total à renseigner »', () => {
+    const stop = arret('exemple')
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} numéros relevés · total à renseigner`)
+    expect(auj.textContent).not.toMatch(/relevés sur/)
   })
 
   it('le compte rendu part au client en deux gestes (lien public + WhatsApp)', async () => {
     installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc' } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
-    await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
+    // Action secondaire : proposée une fois la journée terminée.
+    expect(screen.queryByRole('button', { name: /Envoyer le compte rendu/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Envoyer le compte rendu/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(ouvrir).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/212661000000\?text=.*intervention-rapport/), '_blank', 'noopener')
     ouvrir.mockRestore()
+  })
+
+  it.each([
+    ['lien absent', { data: {} }, /Le lien du compte rendu n’est pas disponible/],
+    ['403', { reject: { response: { status: 403, data: { detail: 'Forbidden' } } } }, /Vous n’avez pas le droit d’envoyer ce compte rendu/],
+  ])('fix-tel S2 — compte rendu %s : message clair, jamais « undefined »', async (_cas, rep, attendu) => {
+    if (rep.reject) installationsApi.getLienRapportIntervention.mockRejectedValue(rep.reject)
+    else installationsApi.getLienRapportIntervention.mockResolvedValue(rep)
+    const stop = { ...arret('exemple'), retour_depot_le: '2026-12-18T17:30:00' }
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(attendu)
+    expect(document.body.textContent).not.toMatch(/undefined/)
+    expect(screen.queryByRole('button', { name: /Ouvrir WhatsApp/ })).not.toBeInTheDocument()
   })
 })

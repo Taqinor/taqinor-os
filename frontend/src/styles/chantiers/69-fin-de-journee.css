@@ -3,7 +3,7 @@
    Cibles ≥ 48 px, action principale 56 px, texte ≥ 13 px, texte terrain en
    --ch-texte-1 / --ch-texte-2 (≥ 7:1). Aucun z-index. */
 .chantiers-v2.ch-fin {
-  display: flex; flex-direction: column; gap: 8px; min-height: 100%;
+  display: flex; flex-direction: column; gap: 8px; min-height: 100dvh;
   max-width: 42rem; margin: 0 auto; padding: 10px 12px 0;
   background: var(--ch-fond); color: var(--ch-texte-1); font-size: 15px;
 }
@@ -73,6 +73,10 @@
 }
 .chantiers-v2 .ch-fin__etat[data-echec] { border: 2px solid var(--ch-refus); }
 .chantiers-v2 .ch-fin__etat[data-echec] svg { color: var(--ch-refus); }
+.chantiers-v2 .ch-fin__indice {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px;
+  color: var(--ch-texte-1); background: var(--ch-surface); border: 1px solid var(--ch-filet);
+}
 .chantiers-v2 .ch-fin__refus {
   padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px; font-weight: 600;
   color: var(--ch-texte-1); background: var(--ch-surface); border: 2px solid var(--ch-refus);
@@ -91,6 +95,12 @@
   box-shadow: var(--ch-action-ombre); font-size: 16px; font-weight: 700;
 }
 .chantiers-v2 .ch-fin__or:disabled { opacity: 0.75; }
+/* fix-tel S2 — confirmation après « Terminer la journée ». */
+.chantiers-v2 .ch-fin__confirme {
+  padding: 8px 12px; border-radius: var(--ch-rayon-tuile); font-size: 14px; font-weight: 600;
+  text-align: center; color: var(--ch-texte-1); background: var(--ch-surface); border: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-fin__pied .ch-fin__secondaire { width: 100%; }
 .chantiers-v2 .ch-fin__aide { font-size: 13px; text-align: center; color: var(--ch-texte-2); }
 @media (hover: hover) {
   .chantiers-v2 .ch-fin__retour:hover,
