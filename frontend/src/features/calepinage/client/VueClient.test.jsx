@@ -858,6 +858,33 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
       else expect(screen.queryByTestId('client-mention-comptee')).toBeNull()
     }
   })
+
+  /* ACAL2023 (D-ACAL-275, replay 20) — devis ENVOYÉ : son chiffre ne bouge pas ; l'écran dit en une phrase pourquoi la pose
+     en donne un autre (les panneaux raccordés), avec les seules clés servies ; devis brouillon (`recu` faux) : rien. */
+  it('ACAL2023 — devis envoyé : une phrase dit pourquoi la pose actuelle en donne un autre chiffre', async () => {
+    const NON_RACCORDES = exempleContrat('calepinage', 'calepinage_resultat', 'acal1623_non_raccordes')
+    const ECART = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_ecart_devis').ecart_devis
+    const base = { ...SIMULE, panneaux_non_raccordes: NON_RACCORDES.panneaux_non_raccordes,
+      production: { ...SIMULE.production, hors_chaine: NON_RACCORDES.production.hors_chaine,
+        total: { ...SIMULE.production.total, kwc: 5.76 } } }
+    const p50 = Math.round(SIMULE.production.total.p50_kwh)
+    const devis = Math.round(ECART.production_devis_kwh)
+    const fr = (n) => n.toLocaleString('fr-FR').replace(/\s/g, ' ')
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE_POSE] }, empreinte_document: 'e' } })
+    api.designContext.mockResolvedValue(contexteAvec(CONCEPTION))
+    for (const [ecart, attendu] of [[ECART, true], [{ ...ECART, recu: false }, false]]) {
+      cleanup(); oublierLecturesServies()
+      api.resultat.mockResolvedValue({ data: { ...base, ecart_devis: ecart } })
+      rendre()
+      await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument())
+      expect(chiffreDe(screen.getByTestId('client-tuile-kwh').querySelector('.cal-client-marine-gros').textContent)).toBe(P50)
+      const phrase = screen.queryByTestId('client-mention-devis-envoye')
+      if (!attendu) { expect(phrase).toBeNull(); continue }
+      expect(phrase.textContent.replace(/\s/g, ' ')).toBe(
+        `Le devis envoyé annonce ${fr(devis)} kWh/an ; la pose actuelle en donne ${fr(p50)} : 8 panneaux sur 12 sont raccordés.`)
+      expect(phrase.textContent).not.toMatch(/_|ecart|production_devis/)
+    }
+  })
 })
 
 /* ACAL1837 — « Montrer au client » au téléphone sur sa maquette v2 : l'attente présentable, la carte bleu nuit,
