@@ -236,3 +236,75 @@
   .chantiers-v2 .ch-frise { padding: 18px; }
   .chantiers-v2 .ch-frise__etapes { flex-direction: column; }
 }
+
+/* ACHT1104 — bloc « Prochaine action » (navy, un seul bouton or) et carte du module. */
+.chantiers-v2 .ch-prochaine {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 22px 24px;
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+}
+.chantiers-v2 .ch-prochaine__surtitre {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ch-or);
+}
+.dark .chantiers-v2 .ch-prochaine__surtitre { color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-prochaine__titre {
+  margin: 6px 0 0;
+  font: 600 18px/1.3 var(--ch-police-titre);
+  letter-spacing: -0.01em;
+}
+.chantiers-v2 .ch-prochaine__detail {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ch-navy-detail);
+}
+.chantiers-v2 .ch-prochaine__bouton {
+  min-height: 52px;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--ch-or);
+  color: var(--ch-action-texte);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: var(--ch-action-ombre);
+  cursor: pointer;
+}
+.chantiers-v2 .ch-prochaine__detail + .ch-prochaine__bouton,
+.chantiers-v2 .ch-prochaine__titre + .ch-prochaine__bouton { margin-top: 18px; }
+.chantiers-v2 .ch-prochaine__bouton svg { width: 18px; height: 18px; flex: none; }
+.chantiers-v2 .ch-prochaine__bouton:focus-visible { outline: 3px solid var(--ch-navy-texte); outline-offset: 3px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-prochaine__bouton:hover { filter: brightness(1.04); }
+}
+.chantiers-v2 .ch-carte {
+  box-sizing: border-box;
+  padding: 20px 22px;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-carte__tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.chantiers-v2 .ch-carte__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-carte__compteur { font-size: 13px; font-weight: 600; color: var(--ch-or-texte); }
+.chantiers-v2 .ch-carte__corps { margin-top: 12px; }
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-prochaine { padding: 18px; }
+  .chantiers-v2 .ch-carte { padding: 16px; }
+}
