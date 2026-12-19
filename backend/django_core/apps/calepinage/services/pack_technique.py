@@ -56,6 +56,8 @@ from __future__ import annotations
 import json
 import logging
 
+from .valeurs import motif_du_refus
+
 logger = logging.getLogger(__name__)
 
 __all__ = [
@@ -235,15 +237,16 @@ def _rendre_pieces(calepinage, *, company=None, rendus=None, spec=SPEC_PIECES):
             continue
         try:
             octets = rendu()
-        except Exception as erreur:  # le détail va au journal, pas à l'écran
-            logger.warning("Pièce « %s » non rendue : %s", libelle, erreur)
+        except Exception as erreur:  # refus de l'app en clair, erreur brute au journal
+            motif = motif_du_refus(erreur, "Pièce « %s » non rendue" % libelle)
             if obligatoire:
                 raise PackRefuse(
                     "Dossier technique : la pièce « %s » n'a pas pu être "
-                    "produite. Un dossier amputé ne se remet pas."
-                    % libelle, piece=code)
-            signalements.append(
-                "« %s » : la pièce n'a pas pu être produite." % libelle)
+                    "produite%s. Un dossier amputé ne se remet pas."
+                    % (libelle, ' : %s' % motif.rstrip('.') if motif else ''),
+                    piece=code)
+            signalements.append("« %s » : %s" % (
+                libelle, motif or "la pièce n'a pas pu être produite."))
             continue
         if not octets:
             if obligatoire:
@@ -424,9 +427,10 @@ def deposer_et_fusionner(calepinage, *, pieces, famille, nom, folder_nom,
     except Exception as panne:  # panne GED NOMMÉE (400)
         if isinstance(panne, refus):
             raise
-        logger.warning("Dépôt en GED impossible : %s", panne)
-        raise refus("Dépôt en GED impossible : le classement du dossier "
-                    "dans la GED a échoué, réessayez.", piece='ged')
+        motif = motif_du_refus(panne, "Dépôt en GED impossible")
+        raise refus("Dépôt en GED impossible : %s" % (
+            motif or "le classement du dossier dans la GED a échoué, réessayez."),
+            piece='ged')
     return {'document': document, 'pages': pages, 'nouvelle_version': True}
 
 

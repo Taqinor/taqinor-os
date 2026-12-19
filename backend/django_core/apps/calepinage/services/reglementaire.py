@@ -36,6 +36,8 @@ from __future__ import annotations
 import logging
 from http import HTTPStatus
 
+from .valeurs import motif_du_refus
+
 logger = logging.getLogger(__name__)
 
 #: Les états d'une pièce, tels que le contrat CAL247 les nomme.
@@ -701,15 +703,16 @@ def _rendre_pieces_produites(rendus):
         rendu = rendus.get(code)
         try:
             octets = rendu() if rendu is not None else None
-        except Exception as erreur:  # le détail va au journal, pas à l'écran
-            logger.warning("Pièce « %s » non rendue : %s", libelle, erreur)
+        except Exception as erreur:  # refus de l'app en clair, erreur brute au journal
+            motif = motif_du_refus(erreur, "Pièce « %s » non rendue" % libelle)
             if obligatoire:
                 raise DossierRefuse(
-                    "Dossier réglementaire : la pièce « %s » n'a pas pu "
-                    "être produite. Un dossier amputé ne se dépose pas."
-                    % libelle, piece=code)
-            signalements.append(
-                "« %s » : la pièce n'a pas pu être produite." % libelle)
+                    "Dossier réglementaire : la pièce « %s » n'a pas pu être "
+                    "produite%s. Un dossier amputé ne se dépose pas."
+                    % (libelle, ' : %s' % motif.rstrip('.') if motif else ''),
+                    piece=code)
+            signalements.append("« %s » : %s" % (
+                libelle, motif or "la pièce n'a pas pu être produite."))
             continue
         if not octets:
             if obligatoire:
