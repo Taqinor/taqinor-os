@@ -96,7 +96,7 @@ class Command(BaseCommand):
             coordonnees = coordonnees_ville(site)
             if coordonnees is None:
                 raise CommandError(
-                    "Aucune coordonnée pour « %s » dans villes_maroc." % site)
+                    "Aucune coordonnée pour « %s » dans la liste des villes du Maroc." % site)
             lat, lon = (round(valeur, 4) for valeur in coordonnees)
             for production, suffixe in ((True, ''), (False, '_irradiance')):
                 url = _requete(lat, lon, options['annee'],

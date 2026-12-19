@@ -32,7 +32,15 @@ async function leadIdByName(page, name) {
   return rows[0].id
 }
 
-test('CAL107 : tracer un toit, poser un obstacle et déplacer un panneau au DOIGT sur tablette', async ({ page }) => {
+// ACAL1346 — rejoué en portrait (820 × 1180) ET en paysage (1180 × 820), la taille du constat.
+for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }]) {
+  test.describe(`CAL107 — tablette ${viewport.width} × ${viewport.height}`, () => {
+    test.use({ viewport })
+    test('CAL107 : tracer un toit, poser un obstacle et déplacer un panneau au DOIGT sur tablette', parcoursCal107)
+  })
+}
+
+async function parcoursCal107({ page }) {
   await gotoLeads(page)
   // Facture + ville ancrent le besoin/GPS (sans ça le devis auto — et donc le
   // builder — refuse de dimensionner, cf. commentaire de `createLead`).
@@ -53,14 +61,18 @@ test('CAL107 : tracer un toit, poser un obstacle et déplacer un panneau au DOIG
   await page.goto(`/devis-design/${leadId}`)
   const map = page.locator('#rp9-map')
   await expect(map).toBeVisible({ timeout: 20_000 })
-  // H7 — la carte de la page devis est plus haute que la fenêtre de la tablette (820 × 1180) : elle est amenée dans
-  // la fenêtre, et les taps visent le centre de sa partie VISIBLE (le centre de la boîte entière tombait hors écran).
+  // ACAL1346 — amenée dans la fenêtre, la carte y TIENT entière (boîte dans la fenêtre, à 1 px près) : aucun toucher
+  // ne peut tomber hors écran. Une carte plus haute que la fenêtre est un défaut du produit, nommé ici.
   await map.scrollIntoViewIfNeeded()
   const box = await map.boundingBox()
   expect(box, 'le canvas de la carte doit avoir une taille').toBeTruthy()
-  const hautVisible = Math.max(box.y, 0)
-  const basVisible = Math.min(box.y + box.height, page.viewportSize().height)
-  expect(basVisible - hautVisible, 'au moins 200 px de carte visibles pour le triangle').toBeGreaterThanOrEqual(200)
+  const { width: largeur, height: hauteur } = page.viewportSize()
+  expect([box.x >= -1, box.y >= -1, box.x + box.width <= largeur + 1, box.y + box.height <= hauteur + 1],
+    `la carte (${Math.round(box.width)} × ${Math.round(box.height)} en x ${Math.round(box.x)}, y ${Math.round(box.y)}) `
+    + `tient dans la fenêtre ${largeur} × ${hauteur}`).toEqual([true, true, true, true])
+  expect(box.height, 'au moins 200 px de carte pour le triangle').toBeGreaterThanOrEqual(200)
+  const hautVisible = box.y
+  const basVisible = box.y + box.height
 
   // ── 1) TRACER un toit au doigt : trois taps forment un triangle, le bouton
   // « Terminer le tracé » ferme le contour (même chemin que le double-tap W77,
@@ -128,14 +140,14 @@ test('CAL107 : tracer un toit, poser un obstacle et déplacer un panneau au DOIG
       await cell.tap()
     }
   }
-})
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // ACAL988 — la matrice des GESTES DE CARTE (garde K-GESTE), une ligne (test.step) par geste et par appareil :
 //   souris 1440×900 : molette, molette + Alt, clic coin, double-clic de fermeture, glisser un coin, « + » / « − »,
 //                     plein écran ;
 //   iPhone 390×844 (Chromium tactile, puis WebKit iPhone 13 si le navigateur est installé) : clic (tap) coin,
-//                     « + » / « − », plein écran, un doigt (la page défile), deux doigts (la carte bouge), pincer.
+//                     « + » / « − », plein écran, un doigt (la page défile), deux doigts (la carte bouge), pincer, glisser un coin.
 // Chaque échec nomme le geste ET l'appareil. Fond de repli (comme calepinage-mesures-ecran.spec.js) : clé de carte
 // factice, aucune imagerie. La carte n'expose ni zoom ni centre : ils se LISENT par le document que l'atelier
 // enregistre — on pose trois coins à des pixels fixes, on enregistre, et les degrés par pixel (zoom) et la
@@ -432,6 +444,23 @@ async function gestePleinEcran(page, appareil, cliquer) {
   await expect(enveloppe, `geste « plein écran » (${appareil}) : retour`).toHaveAttribute('data-plein-ecran', '0')
 }
 
+// ACAL1346 — glisser le coin A de (+45, +30) px. Le contour fermé, l'atelier RECADRE le toit dans la zone libre
+// (ACAL1801) : le coin n'est plus au pixel posé ; sa place à l'écran se lit par la carte (sonde `sondeCarte`).
+async function glisserCoin(page, base, appareil, glisser) {
+  await expect.poll(() => page.evaluate(() => { const m = window.__carte440?.(); return Boolean(m) && !m.isMoving() }), T120).toBe(true)
+  const a = await page.evaluate(([lat, lng]) => {
+    const m = window.__carte440()
+    const [p, r] = [m.project([lng, lat]), m.getContainer().getBoundingClientRect()]
+    return { x: r.left + p.x, y: r.top + p.y }
+  }, base.coinA)
+  const { width: l, height: h } = page.viewportSize()
+  expect(a.x > 0 && a.x < l && a.y > 0 && a.y < h, `geste « glisser un coin » (${appareil}) : coin A dans la fenêtre (${Math.round(a.x)}, ${Math.round(a.y)})`).toBe(true)
+  await glisser(a, { x: a.x + 45, y: a.y + 30 })
+  const contour = await contourEnregistre(page, base.id)
+  expect(contour[0], `geste « glisser un coin » (${appareil}) : le premier coin a bougé`).not.toEqual(base.coinA)
+  expect(contour.slice(1), `geste « glisser un coin » (${appareil}) : les autres coins n'ont pas bougé`).toEqual(base.contour.slice(1))
+}
+
 // Une ligne de la matrice : `test.step` nommé par le geste, avec sa durée (pour trouver le geste qui traîne).
 const etape = (nom, corps) => test.step(nom, async () => {
   const debut = Date.now()
@@ -471,22 +500,12 @@ test.describe('ACAL988 — gestes de carte à la souris (bureau)', () => {
     })
 
     await etape('geste « glisser un coin »', async () => {
-      // ACAL1346 — le contour fermé, l'atelier RECADRE le toit dans la zone libre (ACAL1801) : le coin A n'est plus au
-      // pixel où il a été cliqué. On lit sa place à l'écran par la carte (sonde `sondeCarte`), depuis le contour enregistré.
-      await expect.poll(() => page.evaluate(() => { const m = window.__carte440?.(); return Boolean(m) && !m.isMoving() }), T120).toBe(true)
-      const a = await page.evaluate(([lat, lng]) => {
-        const m = window.__carte440()
-        const [p, r] = [m.project([lng, lat]), m.getContainer().getBoundingClientRect()]
-        return { x: r.left + p.x, y: r.top + p.y }
-      }, base.coinA)
-      await page.mouse.move(a.x, a.y)
-      await page.mouse.down()
-      await page.mouse.move(a.x + 20, a.y + 15, { steps: 6 })
-      await page.mouse.move(a.x + 45, a.y + 30, { steps: 6 })
-      await page.mouse.up()
-      const contour = await contourEnregistre(page, base.id)
-      expect(contour[0], `geste « glisser un coin » (${SOURIS}) : le premier coin a bougé`).not.toEqual(base.coinA)
-      expect(contour.slice(1), `geste « glisser un coin » (${SOURIS}) : les autres coins n'ont pas bougé`).toEqual(base.contour.slice(1))
+      await glisserCoin(page, base, SOURIS, async (a, b) => {
+        await page.mouse.move(a.x, a.y)
+        await page.mouse.down()
+        await page.mouse.move(b.x, b.y, { steps: 12 })
+        await page.mouse.up()
+      })
       sansErreur(base.erreurs, 'glisser un coin')
     })
 
@@ -549,6 +568,7 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
     test.skip(browserName !== 'chromium', 'les gestes à deux doigts passent par le protocole DevTools (Chromium seulement)')
     test.setTimeout(900_000)
     await carteRefusee(page.context())
+    await page.context().addInitScript(sondeCarte) // ACAL1346 : le coin A recadré, pour « glisser un coin » au doigt
     const taper = (x, y) => page.touchscreen.tap(x, y)
     const sansErreur = (erreurs, geste) => expect(erreurs, `geste « ${geste} » (${IPHONE}) : aucun pageerror`).toEqual([])
 
@@ -621,6 +641,14 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
         sansErreur(v.erreurs, sens)
       })
     }
+
+    // ACAL1346 — la poignée d'un coin se déplace au DOIGT (un doigt posé SUR le coin le tire, la page ne défile pas) ;
+    // carte neuve centrée sur le site (comme à la souris), sans toucher la référence des gestes de zoom ci-dessus.
+    await etape('geste « glisser un coin » (doigt)', async () => {
+      const v = await mesurerApres(page, taper, null, { site: true })
+      await glisserCoin(page, v, IPHONE, (a, b) => doigts(page, [{ de: a, vers: b }], 12))
+      sansErreur(v.erreurs, 'glisser un coin (doigt)')
+    })
   })
 })
 
@@ -734,7 +762,12 @@ test.describe('ACAL1982 — pièces posées sur la carte au téléphone (390×84
       const carte = await page.locator('#rp9-map').boundingBox()
       expect(carte, 'la carte est affichée').toBeTruthy()
       const pieces = {}
-      const noter = async (nom, loc) => { const b = await boite(loc); if (b && b.width > 0 && b.height > 0) pieces[nom] = b }
+      // Lot 48 (ACAL2114) : la pastille « état de la carte » a sa bande au-dessus de la carte ; hors de la carte (bas ≤ haut de
+      // la carte), elle ne la couvre pas et n'est pas une pièce posée SUR la carte.
+      const noter = async (nom, loc) => {
+        const b = await boite(loc)
+        if (b && b.width > 0 && b.height > 0 && b.y + b.height > carte.y + 1) pieces[nom] = b
+      }
       await noter('chiffres', page.getByTestId('cal-sur-carte-resume'))
       await noter('état de la carte', page.locator('.cal-coque-statut'))
       await noter('légende', page.locator('[data-testid="cal-carte-soleil"] .cal-pan-legende'))

@@ -31,21 +31,55 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   // ACAL1824 / R42-16 — au téléphone (rail en barre du bas) la pastille s'empile sur la barre d'outils (56-coque-responsive.css).
   const pastilleSurBarre = Boolean(rail && rail.width > rail.height && barreOutils?.height > 0)
   if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre)
-  garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
+  const courte = racine.querySelector?.('.cal-coque[data-scene-courte="1"]') != null
+  garderUneZoneLibre(marges, 'haut', 'bas', carte.height, courte ? ZONE_LIBRE_MIN_COURTE_PX : ZONE_LIBRE_MIN_PX)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
 }
 
+/* Lot 48 (ACAL1982 / ACAL2114 / ACAL2121) — SCÈNE COURTE : au téléphone (390 × 664) un bandeau (alerte, « Brouillon d'un autre
+   poste », site non localisé) laisse 40 à 128 px de scène utile, et tout ce qui flotte dessus se la dispute. Sous
+   SCENE_COURTE_PX de scène, la coque porte `data-scene-courte="1"` (BandeauxCoque.jsx::usePublierSceneCourte) et les feuilles
+   (56-coque-responsive.css) replient les pièces en puces, resserrent les bandeaux à une ligne et rendent la bande d'état
+   plus basse ; le toit se cadre alors dans ce qui reste (marge libre minimale ZONE_LIBRE_MIN_COURTE_PX).
+   Hystérésis : une fois courte, la scène l'est jusqu'à SCENE_COURTE_RETOUR_PX. Le resserrement des bandeaux lui rend quelques
+   dizaines de pixels : sans écart, le drapeau basculerait à chaque mesure. Mesuré sur la SCÈNE (`#rp9-studio-scene`), non sur
+   la carte, que les pièces repliées font grandir. Tout ce que le retour compacté peut gagner (≈ 160 px) tient dans l'écart. */
+export const SCENE_COURTE_PX = 330
+export const SCENE_COURTE_RETOUR_PX = 490
+export function sceneEstCourte(hauteur, deja = false, telephone = true) {
+  if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
+  return deja ? hauteur < SCENE_COURTE_RETOUR_PX : hauteur < SCENE_COURTE_PX
+}
+/* ACAL2114 — scène MINUSCULE (moins de ~110 px : la barre d'outils de 56 px, la pastille et leurs écarts ne tiennent plus
+   ensemble) : la pastille d'état cède sa bande ; le geste (barre d'outils, barre du soleil, « Raccorder automatiquement »)
+   passe avant l'information. Même hystérésis que la scène courte : la bande rendue (28 à 44 px) ne fait pas rebasculer. */
+export const SCENE_MINUSCULE_PX = 110
+export const SCENE_MINUSCULE_RETOUR_PX = 150
+export function sceneEstMinuscule(hauteur, deja = false, telephone = true) {
+  if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
+  return deja ? hauteur < SCENE_MINUSCULE_RETOUR_PX : hauteur < SCENE_MINUSCULE_PX
+}
+/** Hauteur (px entiers) de la scène de la coque ; 0 sans scène, scène masquée ou carte en plein écran. */
+export function hauteurSceneUtile(coque) {
+  const scene = coque?.querySelector?.('#rp9-studio-scene')
+  if (!scene || scene.closest('[hidden], [data-plein-ecran="1"]')) return 0
+  return pixels(scene.getBoundingClientRect?.().height)
+}
+
 /* Carte plus petite que ses pièces (390 × 664 avec un bandeau d'alerte : carte de 309 px, marges de 317) : une zone libre
-   négative faisait tomber la carte en erreur. Les deux marges d'un axe sont réduites dans la même proportion pour laisser
-   au moins ZONE_LIBRE_MIN_PX : le toit reste cadré, quitte à passer en partie sous une pièce. */
+   négative faisait tomber la carte en erreur. Les deux marges d'un axe perdent le même nombre de pixels pour laisser au moins
+   ZONE_LIBRE_MIN_PX : la bande restante reste CENTRÉE sur l'espace vraiment libre entre les deux piles de pièces (ACAL1982 :
+   une réduction proportionnelle la décalait sous la pile la plus haute ; 64 px entièrement couverts, le toit et la cote d'un
+   petit obstacle y étaient cachés). Le toit reste cadré, quitte à passer en partie sous une pièce. */
 const ZONE_LIBRE_MIN_PX = 64
-function garderUneZoneLibre(marges, a, b, taille) {
-  const somme = marges[a] + marges[b]
-  const permis = Math.max(0, Math.floor(taille) - ZONE_LIBRE_MIN_PX)
-  if (somme <= permis) return
-  marges[a] = Math.floor((marges[a] * permis) / somme)
-  marges[b] = Math.floor((marges[b] * permis) / somme)
+const ZONE_LIBRE_MIN_COURTE_PX = 24
+function garderUneZoneLibre(marges, a, b, taille, minimum = ZONE_LIBRE_MIN_PX) {
+  const exces = marges[a] + marges[b] - Math.max(0, Math.floor(taille) - minimum)
+  if (exces <= 0) return
+  const retraitA = Math.min(marges[a], Math.max(Math.ceil(exces / 2), exces - marges[b]))
+  marges[a] -= retraitA
+  marges[b] -= exces - retraitA
 }
 
 /* ACAL1982 — au téléphone (le rail est la barre du bas, hors de la carte) les chiffres, la pastille d'état, la légende du
@@ -60,7 +94,7 @@ function garderUneZoneLibre(marges, a, b, taille) {
    toutes les tailles, la bulle de consigne du Toit comprise, et la pastille de l'étape Électrique (`.cel-pastille`, même
    rôle `cal-sur-carte-resume`) : sans elle, le toit cadré à l'Électrique passait sous la puce le temps du recadrage de Panneaux. */
 const PIECES_SUR_CARTE = '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille), .cal-coque-statut, '
-  + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur, .cal-coque-sur-carte .cal-toit-bulle'
+  + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur, .cal-carte-soleil .cal-soleil-puce, .cal-coque-sur-carte .cal-toit-bulle'
 const ECART_PIECE_PX = 8
 /* ACAL1824 (rejeu P14, 390 × 664, calepinage 1980) — au téléphone, à l'étape Toit, la pastille est posée SUR la barre d'outils :
    elle appartient au bas (marge basse = tiroir + barre + pastille + écarts), même quand une carte courte (bandeau d'alerte) met
@@ -71,7 +105,9 @@ function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
     if (!r || !(r.width > 0 && r.height > 0)) continue
     if (r.bottom <= carte.top || r.top >= carte.bottom) continue // ACAL2114 — hors de la carte (bande de la pastille au téléphone) : ne la couvre pas
-    const enBas = pastilleSurBarre && el.classList.contains('cal-coque-statut')
+    // La légende et le lecteur du soleil sont ancrés au BAS de la carte (52-etape-panneaux.css : `bottom`) : jamais comptés en haut,
+    // même quand une carte courte met leur milieu dans la moitié haute (ACAL1982).
+    const enBas = (pastilleSurBarre && el.classList.contains('cal-coque-statut')) || Boolean(el.closest('.cal-carte-soleil'))
     if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
     else marges.bas = Math.max(marges.bas, pixels(carte.bottom - r.top + ECART_PIECE_PX))
   }

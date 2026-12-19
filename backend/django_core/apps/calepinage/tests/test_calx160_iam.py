@@ -247,8 +247,8 @@ class ChoixDuModeleTest(SimpleTestCase):
                                              'source': 'societe'}})
         self.assertEqual(etape['entree']['modele'], 'fresnel')
         self.assertEqual(etape['entree']['modele_demande'], 'ashrae')
-        self.assertIn('b0_iam', etape['entree']['repli'])
-        self.assertIn('aucun b0 par défaut', etape['entree']['repli'])
+        self.assertIn('coefficient b0', etape['entree']['repli'])
+        self.assertIn('sans b0 par défaut', etape['entree']['repli'])
 
     def test_ashrae_avec_un_b0_source_s_applique(self):
         etape = self._entree({
@@ -267,14 +267,14 @@ class ChoixDuModeleTest(SimpleTestCase):
             'modele_iam': {'valeur': 'ashrae', 'source': 'societe'},
             'b0_iam': {'valeur': 0.05}})
         self.assertEqual(etape['entree']['modele'], 'fresnel')
-        self.assertIn('b0_iam', etape['entree']['repli'])
+        self.assertIn('coefficient b0', etape['entree']['repli'])
 
     def test_martin_ruiz_nomme_la_cle_absente_du_registre(self):
         etape = self._entree({'modele_iam': {'valeur': 'martin_ruiz',
                                              'source': 'societe'}})
         self.assertEqual(etape['entree']['modele'], 'fresnel')
-        self.assertIn('a_r', etape['entree']['repli'])
-        self.assertIn('CALX145', etape['entree']['repli'])
+        self.assertIn('Martin-Ruiz', etape['entree']['repli'])
+        self.assertIn('coefficient saisi', etape['entree']['repli'])
 
     def test_un_modele_inconnu_retombe_sur_fresnel_en_le_nommant(self):
         etape = self._entree({'modele_iam': {'valeur': 'maison',
@@ -329,7 +329,7 @@ class EntreeManquanteTest(SimpleTestCase):
                                   azimut_pvgis_deg=-90.0)]
         motif = self._omise(contexte)
         self.assertIn('2 pans', motif)
-        self.assertIn('ne choisit pas', motif)
+        self.assertIn('sans préciser lequel', motif)
 
     def test_un_pan_designe_est_retrouve_dans_la_liste(self):
         contexte = contexte_de(plan='PAN-EST')

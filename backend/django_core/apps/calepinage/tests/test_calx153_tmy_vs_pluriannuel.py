@@ -276,14 +276,14 @@ class IrradianceHorizontaleRefuseeTest(unittest.TestCase):
         serie = {'pas_minutes': 60, 'points': rendu['points']}
         with self.assertRaises(MeteoIndecise) as capture:
             appliquer_chaine(serie, {})
-        self.assertIn('gh_w_m2', capture.exception.motif)
-        self.assertIn('gi_w_m2', capture.exception.motif)
+        self.assertIn('irradiance horizontale', capture.exception.motif)
+        self.assertIn('plan des modules', capture.exception.motif)
 
     def test_le_client_publie_le_meme_motif_avec_sa_reponse(self):
         client = ClientPvgis(TransportEnregistre(charger('tmy_casablanca.json')),
                              cache=_Cache(), dormir=lambda _s: None)
         rendu = client.tmy(lat=33.5, lon=-7.6)
-        self.assertIn('gh_w_m2', rendu['motif_irradiance_de_plan'])
+        self.assertIn('irradiance horizontale', rendu['motif_irradiance_de_plan'])
 
     def test_une_serie_de_plan_passe_sans_encombre(self):
         serie = {'pas_minutes': 60,

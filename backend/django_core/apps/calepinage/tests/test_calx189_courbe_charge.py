@@ -616,6 +616,43 @@ class FactureDuLeadTests(unittest.TestCase):
             self.assertTrue(any('profil' in texte
                                 for texte in resultat['avertissements']))
 
+    def test_acal1608_fini_quand_l_autoconsommation_remplace_aucune_courbe(self):
+        """ACAL1608 (« fini quand ») — même atelier vide : sans la facture du lead, l'omission
+        « Aucune courbe horaire… » ; avec elle, consommation, batterie et autoconsommation
+        publiées. La déclaration lue n'est pas réécrite ; deux calculs rendent le même bloc."""
+        import copy
+
+        vide = construire_courbe_charge(serie_de_test(), consommation={'layout': {}})
+        self.assertEqual(vide['omissions']['autoconsommation'], MOTIF_SANS_COURBE)
+
+        declaration = {'layout': {}, 'facture_lead': dict(self.PROPOSITION)}
+        lue = copy.deepcopy(declaration)
+        resultats = [construire_courbe_charge(serie_de_test(), consommation=declaration)
+                     for _ in range(2)]
+        self.assertEqual(declaration, lue)
+        self.assertEqual(resultats[0]['consommation'], resultats[1]['consommation'])
+        omissions = resultats[0]['omissions']
+        self.assertEqual((omissions['consommation'], omissions['batterie'],
+                          omissions['autoconsommation']), ('', '', ''))
+        self.assertEqual(resultats[0]['consommation']['courbe_origine'], 'facture_lead')
+
+    def test_acal1608_conception_posee_par_le_serveur_dit_la_facture_du_lead(self):
+        """ACAL1608 (rejeu R101) — la courbe que le SERVEUR pose depuis la conception du lead
+        (``source.origine == 'conception'``) publie l'origine « facture_lead », mêmes kWh qu'une
+        courbe saisie ; une vraie saisie garde « layout »."""
+        conception = layout_de_test(0.5)
+        conception['consumption']['source'] = {'origine': 'conception', 'version': 3}
+        bloc = construire_courbe_charge(serie_de_test(), consommation={
+            'layout': conception})['consommation']
+        saisie = construire_courbe_charge(serie_de_test(), consommation={
+            'layout': layout_de_test(0.5)})['consommation']
+
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')
+        self.assertTrue(any('conception du lead (version 3)' in t
+                            for t in bloc['avertissements']))
+        self.assertEqual(saisie['courbe_origine'], 'layout')
+        self.assertEqual(bloc['total_base_kwh'], saisie['total_base_kwh'])
+
 
 class CourbeNulleRangeeTests(unittest.TestCase):
     """ACAL1962 (suite lecture) — 24 zéros rangés avant la correction de

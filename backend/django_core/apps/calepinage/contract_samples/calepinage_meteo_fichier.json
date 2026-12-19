@@ -78,7 +78,7 @@
   },
   "exemple_refus_composante_seule": {
     "dni_w_m2": [
-      "Aucune colonne « dni_w_m2 » dans ce fichier horizontal : donnez dni_w_m2 ET dhi_w_m2, ou ni l'un ni l'autre (le global seul est décomposé par le modèle saisi) — aucune composante n'est supposée à sa place."
+      "Aucune colonne « dni_w_m2 » dans ce fichier horizontal : donnez le rayonnement normal direct ET le rayonnement diffus, ou ni l'un ni l'autre (le global seul est décomposé par le modèle saisi) — aucune composante n'est supposée à sa place."
     ]
   },
   "exemple_global_seul_accepte": {

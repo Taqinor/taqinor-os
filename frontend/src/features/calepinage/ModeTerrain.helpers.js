@@ -97,6 +97,57 @@ export function champARecalculer({ tracee, saisie, reponse }) {
     && reponse?._repereTables !== REPERE_RANGEES
 }
 
+const SUITE_CONTOUR_ILLISIBLE = ' : rien n’est envoyé au moteur. Retracez le champ sur la carte puis enregistrez-le '
+  + 'avant de calculer.'
+const orientation = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+const dansLaBoite = (a, b, c) => Math.min(a[0], b[0]) <= c[0] && c[0] <= Math.max(a[0], b[0])
+  && Math.min(a[1], b[1]) <= c[1] && c[1] <= Math.max(a[1], b[1])
+function segmentsSeTouchent(a, b, c, d) {
+  const [o1, o2, o3, o4] = [orientation(a, b, c), orientation(a, b, d), orientation(c, d, a), orientation(c, d, b)]
+  if (o1 !== o2 && o3 !== o4) return true
+  return (o1 === 0 && dansLaBoite(a, b, c)) || (o2 === 0 && dansLaBoite(a, b, d))
+    || (o3 === 0 && dansLaBoite(c, d, a)) || (o4 === 0 && dansLaBoite(c, d, b))
+}
+/** Deux côtés NON voisins de l'anneau se croisent ou se touchent : le contour n'est pas un polygone simple. */
+function cotesSeCroisent(anneau) {
+  const n = anneau.length
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 2; j < n; j += 1) {
+      if (i === 0 && j === n - 1) continue
+      if (segmentsSeTouchent(anneau[i], anneau[i + 1], anneau[j], anneau[(j + 1) % n])) return true
+    }
+  }
+  return false
+}
+
+/**
+ * ACAL2073 (D-ACAL-264, D-ACAL-292) — le motif, en mots clairs qui NOMMENT le contour, d'un champ au sol tracé
+ * (`kind: 'sol'` + `vertices` non vide, le marqueur du traceur) dont le contour est ILLISIBLE : moins de trois sommets
+ * lisibles, aire nulle, côtés qui se croisent. `null` pour un contour lisible (jamais refusé) ou un champ non tracé.
+ * Un contour illisible ne retombe jamais sur le rectangle largeur × profondeur.
+ */
+export function motifContourIllisible(surface) {
+  if (surface?.kind !== KIND_SOL || !Array.isArray(surface.vertices) || surface.vertices.length === 0) return null
+  const points = (Array.isArray(surface.contourM) ? surface.contourM : []).map((p) => [Number(p?.[0]), Number(p?.[1])])
+  // Un anneau fermé (dernier sommet = premier) se lit sans son sommet répété.
+  const ferme = points.length > 3 && points.at(-1)[0] === points[0][0] && points.at(-1)[1] === points[0][1]
+  const anneau = ferme ? points.slice(0, -1) : points
+  if (surface.vertices.length < 3 || anneau.length < 3
+    || !anneau.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) {
+    return `Le contour tracé de ce champ a moins de trois sommets lisibles${SUITE_CONTOUR_ILLISIBLE}`
+  }
+  // Les côtés d'abord : un nœud papillon a une aire signée nulle, mais c'est son croisement qu'il faut dire.
+  if (cotesSeCroisent(anneau)) return `Les côtés du contour tracé de ce champ se croisent${SUITE_CONTOUR_ILLISIBLE}`
+  const aire = anneau.reduce((s, [x1, y1], i) => {
+    const [x2, y2] = anneau[(i + 1) % anneau.length]
+    return s + x1 * y2 - x2 * y1
+  }, 0) / 2
+  if (!(Math.abs(aire) > 1e-6)) {
+    return `Le contour tracé de ce champ n’a aucune surface (sommets alignés ou confondus)${SUITE_CONTOUR_ILLISIBLE}`
+  }
+  return null
+}
+
 /** Lot 25 — la phrase dite à l'écran pour un champ « à recalculer » : celle de l'atelier et du plan PDF, une seule source. */
 export const PHRASE_A_RECALCULER = PHRASE_CHAMP_A_RECALCULER
 

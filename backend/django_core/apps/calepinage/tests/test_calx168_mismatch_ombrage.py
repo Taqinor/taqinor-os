@@ -495,7 +495,7 @@ class HypotheseOrientation(SimpleTestCase):
         entree = self._entree([{'cx': 0, 'cy': 0, 'face': 0, 'n': 1}])
         self.assertEqual(entree['hypothese_orientation']['orientation'],
                          'paysage')
-        self.assertIn('Hypothèse de lecture, non mesurée',
+        self.assertIn('Hypothèse non mesurée',
                       entree['hypothese_orientation']['texte'])
         self.assertEqual(entree['hypothese'], mismatch_ombrage.HYPOTHESE_MODULE)
 

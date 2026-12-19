@@ -1249,6 +1249,9 @@ test('ACAL2122 (R43-6) : téléphone : pile de zoom et boussole hors de la consi
   const boussole = valeursMedia(src, TEL,
     ".cal-coque.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass")
   assert.equal(boussole.display, 'none', 'boussole hors de la barre d’outils et du lecteur du soleil, hors plein écran')
+  // Étape Panneaux : le lecteur du soleil (« Hiver / Été ») s'arrête avant la pile de zoom.
+  const lecteur = valeursMedia(src, TEL, ".cal-coque[data-expert='0'][data-etape='panneaux'] .cal-carte-soleil .cal-pan-lecteur")
+  assert.ok(somme(lecteur.right) >= somme(pile.right) + LARGEUR_PILE, `lecteur du soleil (right ${lecteur.right}) sous la pile de zoom`)
 })
 
 // ACAL2131 (R45-3, rejeu 11) — 820 × 1 180, étape électrique : le titre du bandeau (`.cal-projet-titre`, nom du projet)
@@ -1300,23 +1303,61 @@ test('ACAL2114 — téléphone, étape Toit : la pastille a sa bande réservée,
 test('ACAL2114 — téléphone, étape Panneaux : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('panneaux'))
 test('ACAL2114 — téléphone, étape Électrique : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('electrique'))
 
-// ACAL2118 (rejeu 12, 390 × 664) — la poignée du tiroir (44 px au toucher par la règle `button { min-height: 44px }` de
-// l'ERP) recouvrait « Voir les résultats » de 256 px². Valeurs lues dans les VRAIES feuilles : la poignée, sa cible et la
-// rangée suivante, pour le tiroir replié du mode guidé (rangée la plus serrée) et le tiroir ouvert.
-// Mutant : retirer le bloc ACAL2118 ⇒ hauteur 44 / marge -4 ⇒ rouge.
-test('ACAL2118 — téléphone : la poignée du tiroir et sa cible de 44 px ne descendent pas sur « Voir les résultats »', () => {
-  const tel = reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
-  const de = (fin) => Object.assign({}, ...tel.filter((r) => r.sel.trim().endsWith(fin)).map((r) => declarations(r.corps)))
+// ACAL2118 (rejeu 12 puis 14, 390 × 664) — la poignée du tiroir (44 px au toucher par la règle `button { min-height: 44px }` de
+// l'ERP) recouvrait « Voir les résultats » de 256 px² ; sa cible posée AU-DESSUS (-24 px) captait ensuite des touchers jusqu'à
+// 14 px hors du tiroir (rejeu 14). Valeurs lues dans les VRAIES feuilles : la cible reste DANS le tiroir (jamais au-dessus du
+// padding haut, jamais plus bas que la rangée suivante) pour le tiroir replié du mode guidé (rangée la plus serrée), ouvert, expert.
+// Mutant : retirer le bloc ACAL2118 ⇒ hauteur 44 / marge -4 ⇒ rouge ; remettre `inset: -24px 0 0` ⇒ rouge.
+const phoneRegles = () => reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+const deFin = (tel, fin) => Object.assign({}, ...tel.filter((r) => !r.sel.includes(':has(') && r.sel.trim().endsWith(fin)).map((r) => declarations(r.corps)))
+const hautDuTiroir = (decl) => Number.parseFloat(String(decl.padding).split(/\s+/)[0])
+test('ACAL2118 — téléphone : la poignée du tiroir et sa cible ne descendent pas sur « Voir les résultats »', () => {
+  const tel = phoneRegles()
+  const de = (fin) => deFin(tel, fin)
   const poignee = de("[data-tiroir='1'] .cal-tiroir-poignee")
   const cible = de("[data-tiroir='1'] .cal-tiroir-poignee::after")
   assert.equal(poignee['min-height'], '0', 'la règle tactile de l’ERP ne grandit plus la poignée')
   const haut = Number.parseFloat(poignee.height)
   const marge = Number.parseFloat(poignee['margin-bottom'])
   const [dessus, , dessous] = cible.inset.split(/\s+/).map((v) => -Number.parseFloat(v))
-  assert.equal(dessus + haut + dessous, 44, 'la cible tactile reste de 44 px')
+  assert.ok(dessus + haut + dessous <= 44, 'la cible tactile ne dépasse pas 44 px')
   for (const fin of ["[data-tiroir='1'][data-deplie='0']:not([hidden])", "[data-tiroir='1']:not([hidden])"]) {
     const gap = Number.parseFloat(de(fin)['row-gap'])
     assert.ok(Number.isFinite(gap), `row-gap lu pour ${fin}`)
     assert.ok(dessous <= marge + gap, `${fin} : la cible descend de ${dessous} px, la rangée suivante commence ${marge + gap} px sous la poignée`)
   }
+})
+
+// ACAL2141 (R48-3) — après « Régler », le champ visé (la case de justification de la terre) a le focus posé par programme et
+// la marque `data-champ-vise` (ouvrirChamp.js) : la coque lui donne l'anneau de ses boutons et liens, à `:focus` (`:focus-visible` ne s'allume pas après un clic), couleur par jeton.
+test('ACAL2141 — le champ visé par « Régler » porte l’anneau de la coque, même focus posé par programme', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const anneau = feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes(".cal-coque [data-champ-vise]:focus"))
+    .map((r) => declarations(r.corps))
+  assert.ok(anneau.length > 0, 'aucune règle pour le champ visé par « Régler »')
+  const d = Object.assign({}, ...anneau)
+  assert.equal(d.outline, '2px solid var(--ring)')
+  const bouton = Object.assign({}, ...feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes('.cal-coque button:focus-visible'))
+    .map((r) => declarations(r.corps)))
+  assert.deepEqual([d.outline, d['outline-offset']], [bouton.outline, bouton['outline-offset']])
+})
+
+test('ACAL2118 (rejeu 14) — téléphone : la cible de la poignée ne dépasse pas le haut du tiroir', () => {
+  const tel = phoneRegles()
+  const cible = deFin(tel, "[data-tiroir='1'] .cal-tiroir-poignee::after")
+  const [dessus, , dessous] = cible.inset.split(/\s+/).map((v) => -Number.parseFloat(v))
+  assert.ok(dessus >= 0 && dessous >= 0, 'la cible déborde de la poignée, jamais en retrait')
+  // Le haut de la poignée est à `padding-top` du bord du tiroir : la cible n'a le droit de monter que de cette valeur.
+  const tiroirs = tel.filter((r) => /\[data-tiroir='1'\](\[data-deplie='[01]'\])?:not\(\[hidden\]\)$/.test(r.sel.trim()) && declarations(r.corps).padding)
+  assert.ok(tiroirs.length >= 3, `padding du tiroir lu sur ${tiroirs.length} règle(s)`)
+  const effectif = new Map() // même sélecteur écrit deux fois : la dernière règle gagne
+  for (const r of tiroirs) effectif.set(r.sel.trim(), hautDuTiroir(declarations(r.corps)))
+  for (const [sel, pad] of effectif) {
+    assert.ok(dessus <= pad, `${sel} : la cible monte de ${dessus} px, le tiroir ne laisse que ${pad} px au-dessus de la poignée`)
+  }
+  // Tiroir réduit à la poignée seule (étape Toit, tracé en cours : 28 px) : la poignée touche le bas du tiroir, rien en dessous.
+  const reduit = tel.filter((r) => r.sel.includes(':has(') && r.sel.trim().endsWith('.cal-tiroir-poignee::after')).map((r) => declarations(r.corps))
+  assert.ok(reduit.length >= 1, 'la cible du tiroir réduit à la poignée a sa règle')
+  assert.ok(-Number.parseFloat(reduit[0].inset.split(/\s+/)[2] ?? '0') <= 0, 'tiroir réduit : la cible ne descend pas sous le tiroir')
 })

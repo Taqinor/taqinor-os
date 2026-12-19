@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 
-vi.mock('./cadrageZoneLibre', () => ({ cadrerDansZoneLibre: vi.fn() }))
+vi.mock('./cadrageZoneLibre', async (original) => ({ ...(await original()), cadrerDansZoneLibre: vi.fn() })) // le reste du module (seuils de la scène courte, Lot 48) reste vrai
 vi.mock('../../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
@@ -109,6 +109,30 @@ describe('usePlanALEntreeDEtape — la zone libre change avec le tiroir', () => 
       await laisserPasser()
       expect(cadrerDansZoneLibre.mock.calls.length).toBe(finFenetre)
     } finally { surCarte.remove() }
+  })
+})
+
+/* Lot 48 — la scène devient courte (un bandeau paraît) ou redevient normale : les pièces se replient ou se déplient, la zone
+   libre change, le toit est recadré — y compris longtemps après la fenêtre d'entrée (un brouillon se trouve à tout moment). */
+describe('usePlanALEntreeDEtape — la bascule de la scène courte rejoue le cadrage (Lot 48)', () => {
+  it('data-scene-courte change sur la coque : le cadrage est rejoué, aussi après la fenêtre d’entrée ; plus une fois démonté', async () => {
+    const coque = document.createElement('div')
+    coque.className = 'cal-coque'
+    coque.setAttribute('data-scene-courte', '0')
+    document.body.appendChild(coque)
+    try {
+      const { unmount } = rendre({})
+      await laisserPasser()
+      await vi.advanceTimersByTimeAsync(9000)
+      const avant = cadrerDansZoneLibre.mock.calls.length
+      coque.setAttribute('data-scene-courte', '1')
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(avant + 1)
+      unmount()
+      coque.setAttribute('data-scene-courte', '0')
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(avant + 1)
+    } finally { coque.remove() }
   })
 })
 

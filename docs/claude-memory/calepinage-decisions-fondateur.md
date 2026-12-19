@@ -169,3 +169,12 @@ Faits lus en production le 06/12/2026 (lecture seule) : les lots 12 à 20 et le 
 - D-ACAL-281 : ligne du plan contre maquette v2 = la maquette v2 fait foi (D-ACAL-233) et la ligne est RÉÉCRITE (ACAL1282, 1284, 1312, 1807, 1835, 1941, 1193 réécrites le 18/12).
 - D-ACAL-282 : en Expert, les deux cartes du réservoir du pompage restent empilées dans la colonne de 300 px (ACAL815).
 - D-ACAL-283 : plafond de contrôles à la tablette remesuré sur `maquettes-v2/Tablette.dc.html` : 22 (15 boutons, 7 liens) ; étape Documents : 24 (+ 1 « Régler » par point au-delà du premier), compté sur `maquettes-v2/Documents.dc.html`.
+
+## 18-19/12/2026 (D-ACAL-284 à 296) : prises par l'orchestrateur, À CONFIRMER par Reda
+Aucune n'a été dite par le fondateur ; détail et options : `docs/audits/decisions.yml`.
+- D-ACAL-284 : étape Schéma, les liens « Schéma détaillé » et « < Raccordement » sont gardés. D-ACAL-285 : plafond de contrôles tablette = compte mesuré à l'écran dans un état propre.
+- D-ACAL-286 : un « Simuler » dont la conception est refusée se termine et dit le refus. D-ACAL-287 : fiche sans raccordement = phase du calepinage. D-ACAL-288 : brouillon à jour = les boutons disent « Devis à jour ».
+- D-ACAL-289 : l'onduleur nommé par la pose sert l'option de SA famille. D-ACAL-290 : carte Soleil cachée au téléphone pendant le tracé. D-ACAL-291 : hausses de la base de mesure non ratifiées.
+- D-ACAL-292 : un contour de champ au sol illisible est refusé en clair ; lisible, jamais refusé.
+- D-ACAL-293 : OUVERTE (kW de la pompe tiré des CV : champ rempli, ou laissé vide avec le kW dérivé dessous).
+- D-ACAL-294 : un `@after` qui n'est qu'un ordre de preuve ne bloque pas une coche. D-ACAL-295 : une clause injouable ou caduque s'amende, datée. D-ACAL-296 : plafonds de contrôles en Guidé, 36 (Toit) et 31 (Panneaux).

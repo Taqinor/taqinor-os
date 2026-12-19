@@ -192,6 +192,38 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     }
   })
 
+  // Lot 48 — écarts (1) et (4) chiffrés, jetons résolus : `Schema.dc.html` l. 73 (carte rayon 22) et l. 250 (« Télécharger
+  // (PDF) » 52 px, rayon 14, 700, 15 px). La largeur 262 × 52 et la carte 916 × 796 se mesurent à l'écran (1440 × 900).
+  it('ACAL1831 — « Télécharger (PDF) » à 52 px, rayon 14, graisse 700, 15 px ; la carte du schéma au rayon 22', async () => {
+    servir()
+    const { pied } = rendre()
+    await screen.findByTestId('csch-blocs')
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '53-etape-electrique.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    const racine = document.createElement('div')
+    racine.className = 'cal-coque'
+    document.body.appendChild(racine)
+    racine.appendChild(pied) // le pied vit dans la coque, comme à l'écran
+    const jeton = (valeur) => {
+      const m = /^var\((--[\w-]+)\)$/.exec(valeur)
+      return m ? getComputedStyle(racine).getPropertyValue(m[1]).trim() : valeur
+    }
+    try {
+      const pdf = within(pied).getByRole('button', { name: 'Télécharger (PDF)' })
+      expect(getComputedStyle(pdf).height).toBe('52px')
+      expect(jeton(getComputedStyle(pdf).borderRadius)).toBe('14px')
+      expect(getComputedStyle(pdf).fontWeight).toBe('700')
+      expect(getComputedStyle(pdf).fontSize).toBe('0.9375rem')
+      expect(jeton(getComputedStyle(document.querySelector('.csch-planche')).borderRadius)).toBe('22px')
+    } finally {
+      style.remove()
+      racine.remove()
+    }
+  })
+
   // Lot 43 — cotes restantes de `Schema.dc.html` relevées pièce par pièce (l. 122-131, 147-165) et l'ordre des polices.
   it('ACAL1831 — polices v2 (Archivo pour titres et chiffres, Hanken pour le texte), boîtes à leurs rayons, étiquettes de câble en deux graisses', async () => {
     servir({ document: false }) // ancien chemin : les sections DC (6 mm²) et AC (10 mm²) sont servies par les tronçons

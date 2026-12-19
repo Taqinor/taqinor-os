@@ -556,14 +556,13 @@ describe('étape Panneaux — panneau de droite', () => {
       note: '12 posés — seuls 20 tiennent en plein sud.',
     })
     servir({ cible: { panneaux: 12, kwc: 6.96, module_wc: 580, couverture_pct: { valeur: 63, unite: '%', etat: 'servi' } } }) // ACAL1917 — servie
+    calepinageApi.calepinages.couverture.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_couverture') })
     rendre()
-    const facture = screen.getByTestId('cal-panneaux-option-facture')
-    const max = screen.getByTestId('cal-panneaux-option-max')
+    const [facture, max] = ['facture', 'max'].map((o) => screen.getByTestId(`cal-panneaux-option-${o}`))
     await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-    expect(max).toHaveTextContent('20 panneaux · 14,20 kWc') // 20 × 710 W, lu de la pose, dès l'ouverture
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc · ≈ 68 % de la consommation')) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
     fireEvent.click(max)
     expect(document.getElementById('rp9-need-input').value).toBe('400')
-    // le script pose tout ce qui tient et bascule le sens de pose
     document.getElementById('rp9-reco-panels').textContent = '20 × 710 W'
     document.getElementById('rp9-reco-kwc').textContent = '14,20 kWc'
     document.getElementById('rp9-reco-cover').textContent = '105 %'
@@ -1027,23 +1026,23 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(retirer).toHaveBeenCalledTimes(1)
   })
 
-  // ACAL1532 — un calepinage rouvert : l'alerte porte l'obstacle (publié par le script), et sans seuil elle dit la perte.
-  it('ACAL1532 alerte d’ombrage : nomme l’obstacle publié par le script (« de la cheminée »)', () => {
-    monterConstructeur({ ombre: 4 })
-    document.getElementById('rp9-solar-access').dataset.ombreDe = 'de la cheminée'
-    rendre()
-    expect(screen.getByTestId('cal-panneaux-ombre')).toHaveTextContent('4 panneaux à l’ombre de la cheminée')
+  // ACAL1532 — R96 « rien n'est joué à l'ouverture » : écran monté AVANT la fin du boot, le script publie ensuite SA proposition.
+  it('ACAL1532 alerte d’ombrage présente à l’ouverture, nomme l’obstacle publié (« de la cheminée ») ; rouvrir ⇒ identique, rien n’est écrit', async () => {
+    const { htmlProposition } = await import('@roofpro/shadingUi') // le HTML réel du script (seuil 95 % du dossier)
+    monterConstructeur(); const zone = document.getElementById('rp9-solar-access'); const premier = rendre() // boot non fini :
+    expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull(); const proposition = htmlProposition({ count: 4, threshold: 0.95, kwcLost: 2.32, remaining: 8, averageBefore: 0.9, averageAfter: 0.97 }, 0.95, true, 'nº5 à nº8', 'dossier')
+    act(() => { zone.innerHTML = proposition; zone.dataset.ombreDe = 'de la cheminée' })
+    const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 }) // relue par le constructeur, sans geste
+    expect(alerte.querySelector('h2')).toHaveTextContent('4 panneaux à l’ombre de la cheminée')
+    expect(alerte).toHaveTextContent('seuil réglé pour ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
+    const [lu, publie] = [alerte.textContent, [zone.innerHTML, { ...zone.dataset }]]; premier.unmount(); rendre() // rouvrir
+    expect([screen.getByTestId('cal-panneaux-ombre').textContent, zone.innerHTML, { ...zone.dataset }]).toEqual([lu, ...publie])
   })
 
   it('ACAL1532 alerte d’ombrage : sans seuil réglé, dit la perte annuelle servie, sans bouton Retirer', () => {
-    monterConstructeur()
-    const zone = document.getElementById('rp9-solar-access')
-    zone.dataset.ombreDe = 'de la cheminée'
-    zone.dataset.ombrePerte = '7'
-    rendre()
-    const alerte = screen.getByTestId('cal-panneaux-ombre')
-    expect(alerte).toHaveTextContent('L’ombre de la cheminée retire ≈ 7 % de la production')
-    expect(within(alerte).queryByRole('button')).toBeNull()
+    monterConstructeur(); Object.assign(document.getElementById('rp9-solar-access').dataset, { ombreDe: 'de la cheminée', ombrePerte: '7' })
+    rendre(); const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent('L’ombre de la cheminée retire ≈ 7 % de la production'); expect(within(alerte).queryByRole('button')).toBeNull()
   })
 
   // ACAL2051 — la perte du RETRAIT publiée par le script ; saison + heure seulement si les deux existent ; jamais « coûte peu ».

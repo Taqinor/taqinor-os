@@ -1557,14 +1557,17 @@ describe('ACAL2078 — erreur de génération en français depuis le bouton du h
    `attendreRelecture` ⇒ le bouton du bas redevient libre pendant la relecture ⇒ rouge. */
 describe('ACAL2137 — « Générer le devis » reste occupé jusqu’à la relecture qui porte le devis créé', () => {
   it('ACAL2137 / R47-5 — 201 reçu, relecture en vol : les deux boutons restent occupés ; agrégat relu avec le devis : libérés', async () => {
+    const lie = reponseContrat('calepinage', 'calepinage_design_context')
+    // Avant le devis, le contexte n'en porte aucun (le haut dit « Générer ») ; après le 201 il le porte (« Resynchroniser »).
     calepinageApi.calepinages.designContext.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_design_context'))
+      { ...lie, data: { ...lie.data, calepinage: { ...lie.data.calepinage, devis_lie: null } } })
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
     const vide = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
     calepinageApi.calepinages.get.mockResolvedValue(vide)
     let rendreRelecture
     calepinageApi.calepinages.genererDevis.mockImplementation(async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(lie)
       calepinageApi.calepinages.get.mockImplementation(() => new Promise((ok) => { rendreRelecture = ok }))
       return { status: 201, data: { devis: 77, reference: 'DEV-77' } }
     })
@@ -1578,6 +1581,8 @@ describe('ACAL2137 — « Générer le devis » reste occupé jusqu’à la rele
     expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
     expect(screen.getByTestId('cal-generer-devis')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent(/…$/) // ACAL2078 : l'état en cours du haut tient, même libellé que le bas
+    expect(screen.getByTestId('cal-generer-devis-haut').textContent).toBe(screen.getByTestId('cal-generer-devis').textContent)
 
     await act(async () => {
       rendreRelecture({ ...vide, data: { ...vide.data, devis: { id: 77, reference: 'DEV-77', statut: 'brouillon' } } })

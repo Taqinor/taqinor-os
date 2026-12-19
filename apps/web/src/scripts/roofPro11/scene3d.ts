@@ -53,7 +53,7 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle } from './obstacle3d'; // ACAL1820
+import { boiteObstacle, selonLaVue } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
@@ -1614,7 +1614,9 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },
     render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: maplibregl.CustomRenderMethodInput) {
-      if (glLost || !renderer || !scene || !threeCamera || !modelMatrix) return;
+      if (glLost) return; // W89 — contexte perdu : rien
+      selonLaVue(sceneRoot, ctx.obstacleMeshes.values(), map.getPitch()); // ACAL2069 — en Plan, porteurs d'ombre muets ; obstacle 3D — une cote par vue
+      if (!renderer || !scene || !threeCamera || !modelMatrix) return;
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
       poignees3d.suivre(m.elements);
@@ -1663,13 +1665,9 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     porterOmbreSousDalle(building, new THREE.ExtrudeGeometry(shape, { depth: depth - retrait, bevelEnabled: false }), 'ombre-murs');
   }
 
-  /** ACAL2069 — la JUPE d'un pan en pente (faces verticales double face, sommet AU bord de la dalle) : même règle que les
-   *  murs (ACAL2042). Elle ne projette plus elle-même ; un volume invisible, la même jupe descendue de `RETRAIT_OMBRE_MURS_M`
-   *  (sommet à 0,10 m sous la dalle, base au sommet des murs : -0,10), porte l'ombre des pignons ; à l'égout (dalle à 0,02 m),
-   *  rien au-dessus de -0,10 (sinon liseré en vue Plan, lot 43). `hauteurDalle` : dessous de la dalle, repère de la jupe.
-   *  Le porteur est une bande OUVERTE (ni dessus ni dessous) et le sens de l'anneau n'est normalisé nulle part : comme
-   *  l'ancienne jupe double face, ses DEUX faces entrent dans la carte d'ombre (`shadowSide`), sinon l'ombre au sol des
-   *  pignons dépend du sens du tracé (un contour horaire, soleil au sud, la perdait entière). */
+  /** ACAL2069 — la JUPE d'un pan en pente : même règle que les murs (ACAL2042). Elle ne projette plus ; un volume invisible, la même
+   *  jupe descendue de `RETRAIT_OMBRE_MURS_M`, porte l'ombre des pignons (rien au-dessus de -0,10 : liseré en vue Plan, lot 43).
+   *  Bande OUVERTE, sens d'anneau non normalisé : ses DEUX faces entrent dans la carte d'ombre (`shadowSide`). */
   function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number) {
     porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > RETRAIT_OMBRE_MURS_M ? hauteurDalle(x, y) : 0)).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
   }
@@ -2271,7 +2269,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         const oy = (o.centerLat - pack.origin[1]) * DEG2M + offY;
         const tint = dim ? 0xc06464 : 0xff6b6b;
         // CAL66 — hauteur SAISIE, sinon le repli visuel ; ACAL1820 — assise sur la dalle et ombres (atelier ERP).
-        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: dessusDalle(ox, oy), teinte: tint, opacite: dim ? 0.3 : 0.42, opaciteAretes: dim ? 0.6 : 0.95, ombres: ombresObstacles(opts) });
+        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: dessusDalle, teinte: tint, opacite: dim ? 0.3 : 0.42, opaciteAretes: dim ? 0.6 : 0.95, ombres: ombresObstacles(opts) });
         sceneRoot!.add(mesh);
       }
     }
@@ -2553,15 +2551,13 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         // CAL66 — hauteur SAISIE, sinon le repli visuel ; ACAL1820 — assise sur la dalle, porte et reçoit les ombres (ERP).
         const boxH = o.heightM ?? OBSTACLE_BOX_H_M;
         const client = jeuScene() === 'presentation'; // ACAL1839 — au client : une cheminée en brique, sans cote
-        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: built.dessusDalle?.(ox, oy), teinte: client ? TEINTES_PRESENTATION.cheminee : tint, opacite: client ? 1 : selected ? 0.5 : 0.42, ombres: ombresObstacles(opts) });
+        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: built.dessusDalle, teinte: client ? TEINTES_PRESENTATION.cheminee : tint, opacite: client ? 1 : selected ? 0.5 : 0.42, ombres: ombresObstacles(opts) });
         // Change B : taille affichée SUR la boîte, en 3D (plus de libellé « en
         // dessous » sur la carte). Enfant du mesh → suit la boîte au déplacement.
         // VISIONNEUSE : aucune étiquette de cote — c'est une aide au PLACEMENT
         // (l'obstacle lui-même reste visible, à sa vraie taille).
         if (!readOnly && !client) {
-          const label = makeDimSprite(dimsLabel(o));
-          label.position.set(0, 0, boxH / 2 + 0.6);
-          mesh.add(label);
+          const label = makeDimSprite(dimsLabel(o)); label.position.set(0, 0, boxH / 2 + 0.6); mesh.add(label);
         }
         sceneRoot.add(mesh);
         ctx.obstacleMeshes.set(o.id, mesh);

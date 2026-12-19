@@ -20,8 +20,15 @@ from __future__ import annotations
 import copy
 from unittest import mock
 
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase
 
+from apps.calepinage.services import (
+    asbuilt, balayage, degagements, export_projet, export_tableur, lidar_ign)
+from apps.calepinage.services.documents.libelles_document import (
+    LibelleInconnu, libelle)
+from apps.calepinage.services.etapes import reglage
 from apps.calepinage.services.pvgis_serie import EntreeInvalide
 from apps.calepinage.services.simulation import (
     SimulationRefusee, construire_contexte, simuler_calepinage,
@@ -624,3 +631,101 @@ class BalayageEchecPublieSansBaseTest(SimpleTestCase):
             self.assertNotIn('KeyError', texte)
             self.assertNotIn("'zones'", texte)
             self.assertNotIn('simulation', texte.lower())
+
+
+class RefusCalepinageEnFrancaisTests(SimpleTestCase):
+    """ACAL2062 — les refus du calepinage parlent métier (D-ACAL-228)."""
+
+    def test_champs_sans_forme_publiee(self):
+        from apps.calepinage import champs_entree
+        from apps.calepinage.services import electrique
+        with mock.patch.object(
+                electrique, 'CHAMPS_ENTREE',
+                tuple(electrique.CHAMPS_ENTREE) + ('champ_neuf',)):
+            with self.assertRaises(RuntimeError) as refus:
+                champs_entree.corps_entree_resserre()
+        self.assertIn('n\'ont pas de forme publiée : champ_neuf',
+                      str(refus.exception))
+
+    def test_ville_sans_coordonnee(self):
+        from apps.calepinage.management.commands import (
+            enregistrer_banc_validation as commande)
+        with mock.patch.object(commande, 'coordonnees_ville',
+                               return_value=None):
+            with self.assertRaises(CommandError) as refus:
+                call_command('enregistrer_banc_validation')
+        self.assertIn('dans la liste des villes du Maroc',
+                      str(refus.exception))
+
+    def test_saisie_de_pan_non_objet(self):
+        with self.assertRaises(asbuilt.PoseRefusee) as refus:
+            asbuilt._valider_saisie('x', [])
+        self.assertIn('les modules posés, les écarts de position et la date '
+                      'du relevé', str(refus.exception))
+
+    def test_objectif_de_balayage(self):
+        with self.assertRaises(balayage.BalayageInvalide) as refus:
+            balayage.valider_objectif(None, {'objectif': 'x'})
+        self.assertIn('critère « couverture » avec sa cible en pourcentage',
+                      str(refus.exception))
+
+    def test_allee_non_objet_et_cles_en_trop(self):
+        with self.assertRaises(degagements.ReglageInvalide) as refus:
+            degagements._allee_circulation_entree('x', 0)
+        self.assertIn('avec le pays, la largeur (m), la source et la '
+                      'référence', str(refus.exception))
+        with self.assertRaises(degagements.ReglageInvalide) as refus:
+            degagements._allee_circulation_entree({'zz': 1}, 0)
+        self.assertIn('ne porte que le pays, la largeur (m), la source et '
+                      'la référence', str(refus.exception))
+
+    def test_allees_non_liste(self):
+        with self.assertRaises(degagements.ReglageInvalide) as refus:
+            degagements._allees_circulation('x')
+        self.assertIn('doit être une liste d\'allées avec le pays',
+                      str(refus.exception))
+
+    def test_contraintes_du_site_non_objet(self):
+        with self.assertRaises(degagements.ContraintesSiteInvalides) as r:
+            degagements.normaliser_contraintes_site('x')
+        self.assertIn('Les contraintes du site doivent être un objet',
+                      str(r.exception))
+        with self.assertRaises(degagements.ContraintesSiteInvalides) as r:
+            degagements.normaliser_contraintes_site(
+                {'degagements_m': 'x'})
+        self.assertIn('Les dégagements et l\'îlot maximal doivent être des '
+                      'objets', str(r.exception))
+        with self.assertRaises(degagements.ContraintesSiteInvalides) as r:
+            degagements.normaliser_contraintes_site({'source': 'x'})
+        self.assertIn('La source des contraintes du site doit être un objet',
+                      str(r.exception))
+
+    def test_libelle_de_document_inconnu(self):
+        with self.assertRaises(LibelleInconnu) as refus:
+            libelle('code_qui_n_existe_pas')
+        self.assertIn('table des libellés de document, en français ET en '
+                      'anglais', str(refus.exception))
+
+    def test_cle_de_reglage_hors_registre(self):
+        with self.assertRaises(KeyError) as refus:
+            reglage({}, 'cle_qui_n_existe_pas')
+        self.assertIn('liste des réglages de simulation', str(refus.exception))
+
+    def test_onduleur_repris_cle_inconnue(self):
+        with self.assertRaises(export_projet.ImportProjetRefuse) as refus:
+            export_projet._valider_onduleur_repris(
+                {'onduleur_produit': 1, 'zz': 1})
+        self.assertIn('seuls le calepinage et l\'onduleur du produit sont '
+                      'admis', str(refus.exception))
+
+    def test_export_tableur_prix(self):
+        with self.assertRaises(export_tableur.ExportRefuse) as refus:
+            export_tableur.verifier_absence_de_prix(['Prix unitaire'], [])
+        self.assertIn('le prix d\'achat alimente un indicateur',
+                      str(refus.exception))
+
+    def test_relief_par_fichier_sans_altimetre(self):
+        with self.assertRaises(ValueError) as refus:
+            lidar_ign.suggerer_pentes(None, {}, depuis_fichier=True)
+        self.assertIn('Un relief fourni par fichier exige l\'altimètre',
+                      str(refus.exception))

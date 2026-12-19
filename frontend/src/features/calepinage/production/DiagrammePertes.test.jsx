@@ -192,8 +192,7 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     const ligneSpectrale = within(table).getByText('Correction spectrale').closest('tr')
     expect(within(ligneSpectrale).getByText(
       // ACAL1323 : le motif servi ne porte plus le code interne « D-CALX 16 » (texte client).
-      'Le spectral figure dans la cascade et reste TOUJOURS omis avec '
-      + 'son motif, jamais forfaitisé.',
+      "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place.",
     )).toBeInTheDocument()
     // « perte_pct vide » (Done CALX48) : jamais un 0 % qui prétendrait que
     // l'étape omise n'a rien coûté. NB : `toHaveTextContent('')` serait
@@ -232,7 +231,7 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     const omise = within(lignes).getByTestId('acal444-ligne-spectral')
     expect(omise).toHaveAttribute('data-omise', 'true')
     expect(within(omise).getByText('omise')).toBeInTheDocument()
-    expect(omise.textContent).toContain('reste TOUJOURS omis avec son motif')
+    expect(omise.textContent).toContain("aucun modèle spectral n'est disponible")
     expect(omise.textContent).not.toContain('D-CALX')
     expect(within(omise).queryByTestId('acal444-barre-spectral')).toBeNull()
 
@@ -614,6 +613,20 @@ describe('DiagrammePertes — motif sans bande (ACAL2074)', () => {
     expect(autres.length).toBeGreaterThan(0)
   })
 
+  it("optimiseur omis (aucun déclaré) : la ligne dit le motif d'omission ET pourquoi aucune fourchette n'est affichée", async () => {
+    const { sans } = servir()
+    const donnees = (await calepinageApi.calepinages.resultat()).data
+    const omis = donnees.cascade.etapes[0]
+    Object.assign(omis, { etape: 'optimiseur', libelle: 'Optimiseur de puissance', perte_pct: null, kwh_apres: null, source: null,
+      motif_lisible: '', motif_omission: "Aucun optimiseur n'est déclaré : aucune perte de conversion à compter." })
+    rendre()
+    await screen.findByTestId('calx48-cascade-detaillee')
+    const ligne = screen.getByTestId('acal444-ligne-optimiseur')
+    expect(ligne).toHaveAttribute('data-omise', 'true')
+    expect(ligne.textContent).toContain("Aucun optimiseur n'est déclaré")
+    expect(within(ligne).getByTestId('acal2074-sans-bande-optimiseur')).toHaveTextContent(sans[0].motif)
+  })
+
   it('sans clé sans_bande servie : aucun motif', () => {
     const etapes = [{ rang: 1, etape: 'optimiseur', libelle: 'O', kwh_avant: 200, kwh_apres: 190, perte_pct: 5, gain: false, source: 'fiche', motif_omission: '' }]
     expect(construireCascadeDetaillee(etapes, null, { etapes: {} })[1].motifSansBande).toBeNull()
@@ -749,6 +762,27 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     // Les lignes se touchent dans le texte brut (« …compter.ohmique_dc0,8 % ») : pas de \b, une borne de lettres.
     expect(texte).not.toMatch(/ohmique_dc|qualite_module|(^|[^a-zà-ÿ_])lid([^a-zà-ÿ_]|$)/i)
     expect(texte).not.toMatch(/CALX/)
+  })
+
+  it('ACAL1655 — une étape omise « Champ manquant : « fiche_module.x_inconnu » » : la liste dit « Une donnée manque », jamais le chemin ; « Renseigner » garde le champ', () => {
+    // Forme SERVIE (`avec_motifs_lisibles`, test_calx141_contrat_cascade.py::test_acal1655_chemin_inconnu_*) : un motif
+    // d'un ancien serveur qui porterait encore le chemin ne l'emporte jamais sur `motif_lisible`.
+    const omise = {
+      rang: 2, etape: 'ombrage_proche', libelle: 'Ombrage proche', kwh_avant: 90, kwh_apres: null, perte_pct: null, gain: false,
+      source: null, motif_omission: 'Aucune matrice. Champ manquant : « fiche_module.x_inconnu ».', motif_lisible: 'Aucune matrice. Une donnée manque.',
+    }
+    const cascade = { ...BORNE.cascade, etapes: [BORNE.cascade.etapes[0], omise] }
+    render(<DuSoleilAuReseau cascade={cascade} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 2 étapes' }))
+    const ligne = within(screen.getByTestId('acal444-lignes')).getByTestId('acal444-ligne-ombrage_proche')
+    expect(ligne).toHaveTextContent('Une donnée manque')
+    expect(document.body.textContent).not.toMatch(/fiche_module|x_inconnu/)
+    cleanup()
+    const a = BORNE.cascade.a_renseigner
+    const ligneARenseigner = { ...a.lignes[0], cible: { onglet: 'fiches', champ: 'x_inconnu' }, motif: 'Une donnée manque.' }
+    rendreIncomplet({ ...a, lignes: [ligneARenseigner] })
+    expect(screen.getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toContain('x_inconnu')
+    expect(document.body.textContent).not.toMatch(/fiche_module/)
   })
 
   const rendreIncomplet = (aRenseigner) => render(

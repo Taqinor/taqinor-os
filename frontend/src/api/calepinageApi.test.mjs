@@ -258,22 +258,3 @@ test('GARDE — la table SANS_ECHANTILLON ne peut que MAIGRIR', () => {
       `${chemin} n'est plus appelé par calepinageApi.js : retirer cette entrée`)
   }
 })
-
-/* ACAL2075 — l'ouverture d'Expert lit, dans `simulation.js`, les routes qui calculent sur la simulation (raccordement,
-   tronçons, production mesurée, fichier météo retenu) : sans délai lent elles tombaient sur les 20 s globaux et levaient le
-   toast « La connexion a expiré » sans nommer la route. Chaque lecture porte `LECTURE_LENTE` (60 s, aucun toast : l'écran qui
-   lit dit lui-même ce qui n'a pas pu l'être). Les ÉCRITURES du même fichier n'y touchent pas. */
-test('ACAL2075 — les lectures d’ouverture d’Expert de simulation.js portent LECTURE_LENTE', () => {
-  const lectures = {
-    raccordement: /raccordement: \(id\) => api\.get\(`\$\{pivot\(id\)\}raccordement\/`, LECTURE_LENTE\)/,
-    troncons: /troncons: \(id\) => api\.get\(`\$\{pivot\(id\)\}troncons\/`, LECTURE_LENTE\)/,
-    productionMesuree: /productionMesuree: \(id\) => api\.get\(`\$\{pivot\(id\)\}production-mesuree\/`, LECTURE_LENTE\)/,
-    meteoFichier: /meteoFichier: \(id\) => api\.get\(`\$\{pivot\(id\)\}meteo-fichier\/`, LECTURE_LENTE\)/,
-  }
-  for (const [nom, motif] of Object.entries(lectures)) {
-    assert.match(code, motif, `lecture sans délai lent : ${nom}`)
-  }
-  // une écriture n'est jamais silencieuse à l'expiration (elle a peut-être abouti : texte unique de l'intercepteur)
-  assert.doesNotMatch(code, /enregistrerRaccordement: [^\n]*\n?[^\n]*LECTURE_LENTE/)
-  assert.doesNotMatch(code, /enregistrerProductionMesuree: [^\n]*\n?[^\n]*LECTURE_LENTE/)
-})

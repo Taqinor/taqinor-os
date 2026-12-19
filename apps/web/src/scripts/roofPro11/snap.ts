@@ -188,6 +188,13 @@ export function rayonCotePx0(anneau: LngLat[], centre: LngLat): number {
  *  calcule au zoom entier de la tuile : le facteur 2 couvre l'agrandissement jusqu'au zoom entier suivant. */
 export const DECALAGE_COTE_OBSTACLE = ['interpolate', ['exponential', 2], ['zoom'],
   0, ['+', 0.3, ['*', ['get', 'coteR0'], 2 / 13]], 24, ['+', 0.3, ['*', ['get', 'coteR0'], 2 ** 25 / 13]]];
+/** ACAL2121 — ancre (`text-anchor`) de la cote : vers l'INTÉRIEUR du toit actif. Un obstacle de la moitié sud garde
+ *  sa cote AU-DESSUS de lui (ancre 'bottom') : posée dessous, elle sortait du toit, sous les pièces du téléphone. */
+export function ancreCoteObstacle(latCentre: number, toit: LngLat[]): 'top' | 'bottom' {
+  if (!toit.length) return 'top';
+  const lats = toit.map((p) => p[1]);
+  return latCentre < (Math.min(...lats) + Math.max(...lats)) / 2 ? 'bottom' : 'top';
+}
 
 /**
  * CALX91 — projeté ORTHOGONAL de `p` sur l'arête `a`→`b`, ou `null` quand le projeté tombe

@@ -57,7 +57,7 @@ import { BoutonCalculer } from '../production/PanneauProduction'
 import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } from './coque/primitives'
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles } from './parcoursGuide'
+import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles, vueParcours } from './parcoursGuide'
 import { ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module. Sa première transformation sous vitest dure plus que le
@@ -672,6 +672,15 @@ describe('T4-X3-007 — un lien profond vers un panneau que l’étape ne montre
     expect(SEIZE.filter((cle) => ongletDansLaFeuille(cle))).toEqual(['fiches', 'pente', 'production', 'pertes'])
     expect(SEIZE.filter((cle) => ongletDansLaFeuille(cle, true))).toEqual([])
     expect(ongletDansLaFeuille(null)).toBe(false)
+  })
+})
+
+describe('ACAL1815 — `?onglet=horizon&mode=expert` ouvre l’onglet Horizon, pas Toit', () => {
+  it('en expert, la vue du rail est l’onglet Horizon (aucun écran guidé ne le remplace)', () => {
+    expect(resoudreOnglet('horizon').cle).toBe('horizon')
+    const vue = vueParcours('horizon', {}, true)
+    expect(vue.ecran).toBeNull()
+    expect(vue.cleVue).toBe('horizon')
   })
 })
 

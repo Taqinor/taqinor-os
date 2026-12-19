@@ -90,8 +90,8 @@ class OmissionTest(unittest.TestCase):
         # ACAL1607 — sans poste forfaitaire SAISI, la phrase « le poste
         # forfaitaire est conservé » est retirée : aucun forfait n'existe.
         _, etape = etape_thermique.appliquer(SERIE, contexte_de())
-        attendu = perte_thermique({}, POINTS)['motif'].replace(
-            etape_thermique.PHRASE_FORFAIT, '')
+        attendu = etape_thermique._motif_dit(
+            perte_thermique({}, POINTS)['motif'], False)
         self.assertTrue(etape['motif_omission'].startswith(attendu),
                         etape['motif_omission'])
         self.assertNotIn('forfaitaire', etape['motif_omission'])
@@ -102,7 +102,7 @@ class OmissionTest(unittest.TestCase):
                                       'source': 'societe'}]
         _, etape = etape_thermique.appliquer(SERIE, contexte)
         self.assertIn('temp_coeff_pmax_pct_c', etape['motif_omission'])
-        self.assertIn('forfaitaire est conservé', etape['motif_omission'])
+        self.assertIn('le forfait saisi est conservé', etape['motif_omission'])
 
     def test_le_coefficient_de_puissance_manquant_est_nomme(self):
         _, etape = etape_thermique.appliquer(

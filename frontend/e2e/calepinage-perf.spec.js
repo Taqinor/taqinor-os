@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
+import { cpus, loadavg } from 'node:os'
 import { API_DJANGO, assurerSessionPage, lireJson, uniq, telephoneMobileUnique, sondeCarte } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -47,8 +48,12 @@ test.beforeEach(async ({ page, context }) => {
   await assurerSessionPage(page)
 })
 
+// ACAL1347 — la charge du banc est écrite AVEC chaque mesure (charge moyenne sur 1 min rapportée aux cœurs) : une
+// pire interaction au-dessus du plafond sur un poste chargé se lit comme telle, jamais comme un verdict sur le code.
+const chargeBanc = () => `banc : charge ${loadavg()[0].toFixed(2)} sur ${cpus().length} cœurs`
+
 function consigner(nom, valeur, cible) {
-  const ligne = `${nom} = ${valeur} ms (${cible})`
+  const ligne = `${nom} = ${valeur} ms (${cible} ; ${chargeBanc()})`
   test.info().annotations.push({ type: 'budget', description: ligne })
   console.log(`[ACAL440] ${ligne}`)
 }
@@ -164,7 +169,7 @@ test('ACAL440: glissé de panneaux sur 500 modules — pire interaction sous le 
   const pire = mediane(mesures)
   consigner(`Atelier 500 modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${mesures.join(' / ')})`, pire,
     `plafond ${PLAFOND} ms, ${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'} de vitals.js`)
-  expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms) reste sous le plafond`).toBeLessThanOrEqual(PLAFOND)
+  expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms ; ${chargeBanc()}) reste sous le plafond`).toBeLessThanOrEqual(PLAFOND)
 })
 
 test('ACAL440: mode bas de gamme (deviceMemory 4) — mesure consignée sans plafond', async ({ page, context }) => {

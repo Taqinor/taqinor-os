@@ -24,9 +24,7 @@ MOTIF_SANS_FACTEUR = (
     "l'ombrage de la lumière diffuse n'est pas calculé, et rien n'est "
     "supposé.")
 MOTIF_HORIZON_INCLUS = (
-    "Le facteur de vue du ciel déclare inclure l'horizon lointain "
-    "(« horizon: true ») : l'horizon a son propre poste, l'appliquer ici le "
-    "compterait deux fois.")
+    "Le facteur de vue du ciel inclut déjà l'horizon lointain, compté à part : il n'est pas appliqué deux fois.")
 REFERENCE = ('PVsyst — Shadings (ombrage du diffus à part du faisceau) : '
              'https://www.pvsyst.com/help/project-design/shadings/index.html.'
              ' Lecture du document : zones[].geometry.skyViewFactor (ACAL389).')
