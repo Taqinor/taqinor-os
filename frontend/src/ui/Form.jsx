@@ -50,6 +50,8 @@ export function FormSection({ title, description, children, className, ...props 
 const ERROR_KINDS = {
   required: { Icon: AlertTriangle, srLabel: 'Champ requis' },
   format: { Icon: AlertCircle, srLabel: 'Format invalide' },
+  // R43-7 — une plage horaire vide (début = fin) n'est pas un format invalide : le libellé dit ce qui est refusé.
+  plage: { Icon: AlertCircle, srLabel: 'Plage horaire vide refusée' },
 }
 
 export function FormField({
