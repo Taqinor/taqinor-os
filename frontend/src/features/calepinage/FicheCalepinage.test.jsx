@@ -11,6 +11,11 @@ import { documentContrat, exempleContrat } from '../../test/fixtures/contractSam
 // Rendu hors Provider : le droit d'écrire les réglages de la société (ACAL893) est accordé.
 vi.mock('./commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true }))
 
+// ACAL2107 — le droit de lister les responsables assignables (route réservée du CRM, `IsResponsableOrAdmin` + un code
+// `crm_*`) est celui que le serveur sert au front : ici il est accordé par défaut, retiré dans le cas « sans droit ».
+const droits = vi.hoisted(() => ({ assignables: true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => droits.assignables }))
+
 vi.mock('../../api/calepinageApi', () => ({
   default: {
     calepinages: {
@@ -104,6 +109,7 @@ const rendre = (detail) => render(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  droits.assignables = true
   // CALX42 — par défaut, la fiche lit la liste des modèles au montage : ce
   // calepinage-ci n'en est pas un.
   calepinageApi.calepinages.modeles.mockResolvedValue({ data: [] })
@@ -119,6 +125,16 @@ describe('FicheCalepinage — T4-X3-016 le menu Responsable connaît le lead', (
     rendre(DETAIL)
     await waitFor(() => expect(crmApi.getAssignableUsers)
       .toHaveBeenCalledWith({ permission: 'calepinage_voir', lead: DETAIL.lead.id }))
+  })
+})
+
+describe('FicheCalepinage — ACAL2107 la route réservée n\'est pas lue sans droit', () => {
+  it('un compte qui ne peut pas lister les responsables assignables ne les demande pas (plus de 403 à l\'ouverture)', async () => {
+    droits.assignables = false
+    rendre(DETAIL)
+    await screen.findByTestId('cal-fiche-responsable')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(crmApi.getAssignableUsers).not.toHaveBeenCalled()
   })
 })
 
