@@ -9,6 +9,7 @@ import { estAutoriseEntree } from '../../../router/moduleGating'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RailChantiers from './RailChantiers'
 import CoqueChantiers from './CoqueChantiers'
+import { DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
 
 /* ACHT1101 — le rail garde cinq vues et « Plus » garde TOUTES les autres
@@ -115,12 +116,12 @@ describe('ACHT1101 — RailChantiers', () => {
    fenêtre : en-tête du module, sortie vers les applications à un geste. Ailleurs
    (entrée de « Plus ») et sur téléphone : aucun en-tête, le cadre de l'ERP reste. */
 describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
-  function rendreCoque(chemin) {
+  function rendreCoque(chemin, ecran = <p>écran</p>) {
     const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
     return render(
       <Provider store={store}>
         <MemoryRouter initialEntries={[chemin]}>
-          <CoqueChantiers config={config}><p>écran</p></CoqueChantiers>
+          <CoqueChantiers config={config}>{ecran}</CoqueChantiers>
         </MemoryRouter>
       </Provider>,
     )
@@ -151,5 +152,22 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     expect(r2.container.querySelector('.ch-entete')).toBeNull()
     expect(r2.container.querySelector('.ch-coque')).not.toHaveAttribute('data-cadre')
     mockMatchMedia(false)
+  })
+
+  it('la recherche de l’écran passe dans l’en-tête en plein cadre, et nulle part ailleurs', () => {
+    mockMatchMedia(false)
+    const vu = []
+    const ecran = (
+      <DansEnteteModule>
+        <ChampRechercheModule libelle="Rechercher un chantier" valeur="" onChange={(v) => vu.push(v)} />
+      </DansEnteteModule>
+    )
+    const { container, unmount } = rendreCoque('/chantiers', ecran)
+    const champ = within(container.querySelector('.ch-entete')).getByRole('searchbox', { name: 'Rechercher un chantier' })
+    fireEvent.change(champ, { target: { value: 'Agadir' } })
+    expect(vu).toEqual(['Agadir'])
+    unmount()
+    rendreCoque('/chantiers/approvisionnement', ecran)
+    expect(screen.queryByRole('searchbox', { name: 'Rechercher un chantier' })).toBeNull()
   })
 })

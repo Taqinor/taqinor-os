@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FileText, Package, Printer, Search, ShoppingCart, Truck } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
+import { useCadrePlein } from '../coque/contexteCoque'
+import { DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../ui'
 
@@ -166,6 +168,23 @@ function parChantier(articles, seul) {
   return [...m.values()]
 }
 
+/* L5 coque-cadre — en plein cadre, l'en-tête du module porte titre et date ; la
+   recherche de l'écran et son « à jour » y passent (portail), une seule fois. */
+function EnteteMateriel({ date, q, setQ, a }) {
+  const plein = useCadrePlein()
+  const recherche = <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+  const ajour = a && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+  if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
+  return (
+    <header className="mat-entete">
+      <h1>Matériel</h1>
+      {date && <span>{maj(jour(date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>}
+      {recherche}
+      {ajour}
+    </header>
+  )
+}
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   const peutAcheter = usePermissionAchats('achats_commander')
@@ -189,12 +208,7 @@ export default function MaterielChantiers(props) {
   return (
     <Coque badgeMateriel={d?.manques_a_commander?.chantiers ?? null}>
       <div className="mat">
-        <header className="mat-entete">
-          <h1>Matériel</h1>
-          {d?.date && <span>{maj(jour(d.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>}
-          <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          {etat.a && !etat.erreur && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {etat.a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>}
-        </header>
+        <EnteteMateriel date={d?.date} q={q} setQ={setQ} a={etat.erreur ? null : etat.a} />
         {etat.erreur && <p role="alert" className="mat-erreur">{etat.erreur} <button type="button" className="mat-geste" onClick={charger}>Réessayer</button></p>}
         {!d && !etat.erreur && <p role="status" className="mat-carte">Chargement du matériel des chantiers…</p>}
         {d && (<>

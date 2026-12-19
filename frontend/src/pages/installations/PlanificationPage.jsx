@@ -45,6 +45,7 @@ import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
+import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 
 function todayISO() {
   return todayLocalIso()
@@ -1174,14 +1175,16 @@ const TABS = [
 export default function PlanificationPage() {
   // ADRG151 — calendrier, tournée et plan de charge : lecture du module (LectureDuModule), sinon 403.
   const peutLire = useDroitMetier('installation_voir')
+  const plein = useCadrePlein()
   // ACHT1331 — « Planning » de la semaine d'abord ; les vues d'aujourd'hui restent
   // joignables par le même sélecteur d'onglets.
   return (
     <div className="page lp-page pl-page">
       <Tabs defaultValue="planning">
         <header className="pl-entete">
-          <h1 className="pl-entete__titre">Planning</h1>
-          <span className="pl-entete__date">{majuscule(dateLongue(todayISO()))}</span>
+          {/* L5 coque-cadre — en plein cadre, l'en-tête du module dit le titre et la date. */}
+          <h1 className={plein ? 'sr-only' : 'pl-entete__titre'}>Planning</h1>
+          {!plein && <span className="pl-entete__date">{majuscule(dateLongue(todayISO()))}</span>}
           <TabsList className="pl-vues" aria-label="Vues de la planification">
             {TABS.map((tab) => {
               const Icon = tab.icon

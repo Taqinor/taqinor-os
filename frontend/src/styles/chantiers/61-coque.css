@@ -125,7 +125,7 @@
   height: calc(100vh - 104px);
 }
 .ch-coque .ch-entete {
-  height: 56px;
+  min-height: 56px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -149,6 +149,23 @@
 .ch-coque .ch-entete__titre { font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; white-space: nowrap; }
 .ch-coque .ch-entete__date { font-size: 13px; color: var(--ch-texte-2); white-space: nowrap; }
 .ch-coque .ch-entete__espace { flex: 1 1 auto; }
+.ch-coque .ch-entete__outils { display: flex; align-items: center; gap: 14px; }
+.ch-coque .ch-entete__outils:empty { display: none; }
+.ch-coque .ch-entete__champ {
+  width: 380px;
+  height: var(--ch-cible);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond);
+  color: var(--ch-texte-3);
+}
+.ch-coque .ch-entete__champ input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ch-texte-1); }
+.ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
+.ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
 .ch-coque .ch-entete__apps:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 @media (hover: hover) {
   .ch-coque .ch-entete__apps:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }

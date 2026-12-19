@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import RailChantiers from './RailChantiers'
 import EnteteModule from './EnteteModule'
@@ -16,11 +16,17 @@ export default function CoqueChantiers({ config, badgeMateriel = null, children 
   const { pathname } = useLocation()
   const telephone = useEstTelephone()
   const plein = !telephone && (config?.routes ?? []).some((r) => r.plein === 'bureau' && r.path === pathname)
-  const coque = useMemo(() => ({ config, badgeMateriel, plein }), [config, badgeMateriel, plein])
+  // Emplacement de la recherche dans l'en-tête : l'écran y rend SA recherche (portail).
+  const [emplacement, setEmplacement] = useState(null)
+  const emplacementRecherche = plein ? emplacement : null
+  const coque = useMemo(
+    () => ({ config, badgeMateriel, plein, emplacementRecherche }),
+    [config, badgeMateriel, plein, emplacementRecherche],
+  )
   return (
     <ContexteCoque.Provider value={coque}>
       <div className="chantiers-v2 ch-coque" data-cadre={plein ? 'plein' : undefined}>
-        {plein && <EnteteModule chemin={pathname} />}
+        {plein && <EnteteModule chemin={pathname} poserEmplacement={setEmplacement} />}
         <RailChantiers config={config} badgeMateriel={badgeMateriel} />
         <div className="ch-coque__ecran">{children}</div>
       </div>

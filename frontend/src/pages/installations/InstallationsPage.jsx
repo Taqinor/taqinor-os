@@ -34,6 +34,7 @@ import FicheChantier from '../../features/installations/fiche/FicheChantier'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
+import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
 
 const VIEW_KEY = 'taqinor.chantiers.view'
 const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
@@ -526,6 +527,15 @@ export default function InstallationsPage() {
 
       <FilterBar filters={filters} setFilters={setFilters} items={items} />
       </>)}
+
+      {/* L5 coque-cadre — vue par étape en plein cadre : la recherche de la liste
+          (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
+      {enEtape && (
+        <DansEnteteModule>
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Rechercher référence, client, ville…"
+            valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
+        </DansEnteteModule>
+      )}
 
       {/* VX79 — lien profond ?id=<pk> pointant vers un chantier introuvable :
           EmptyState inline (jamais une page blanche). */}
