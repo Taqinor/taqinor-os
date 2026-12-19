@@ -1597,6 +1597,42 @@ test('Rejeu 19: liste des calepinages — carte à la mesure équivalente de la 
   expect(Math.abs(r.largeur - equivalente), `largeur de carte ${r.largeur} contre l’équivalente ${equivalente}`).toBeLessThanOrEqual(4)
   expect(r.hauteur, 'une carte n’est pas plus haute que celle de la maquette').toBeLessThanOrEqual(m.hauteur + 4)
 })
+
+// Rejeu 20 (ACAL1825) — la pastille « N points à régler » (24 px de haut dans la maquette v2) tenait sur DEUX lignes (30 px de texte)
+// dans la carte de 354 px : le texte débordait de la pastille. Elle ne se coupe plus (une ligne) et grandit avec son texte au besoin.
+// Un calepinage neuf n'a aucun point servi : la pastille de la carte est alors posée avec le même balisage et la même classe
+// (`.cliste-signal`) que `CalepinageList.jsx`, pour mesurer la FEUILLE DE STYLE sur la vraie carte.
+test('Rejeu 20: pastille « N points à régler » — le texte tient dans sa pastille (1440 × 900)', async ({ page }) => {
+  test.setTimeout(300_000)
+  await amorcerSession(page)
+  await calepinageParApi(page.request, 'Rejeu 20 Pastille')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/calepinage')
+  await expect(page.locator('.cliste-carte').first()).toBeVisible({ timeout: 120_000 })
+  const m = await page.evaluate(() => {
+    const pied = document.querySelector('.cliste-carte .cliste-pied')
+    let pastille = pied.querySelector('.cliste-signal[data-ton="regler"]')
+    if (!pastille) {
+      pastille = document.createElement('span')
+      pastille.className = 'cliste-signal'
+      pastille.dataset.ton = 'regler'
+      pastille.textContent = '6 points à régler'
+      pied.insertBefore(pastille, pied.children[1] || null)
+    }
+    const r = pastille.getBoundingClientRect()
+    const interne = document.createRange()
+    interne.selectNodeContents(pastille)
+    const t = interne.getBoundingClientRect()
+    const cs = getComputedStyle(pastille)
+    return { l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height, tl: t.left, tt: t.top, tr: t.right, tb: t.bottom, th: t.height, ligne: parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2, barre: document.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0 }
+  })
+  test.info().annotations.push({ type: 'mesure', description: `pastille ${(m.r - m.l).toFixed(1)} × ${m.h.toFixed(1)} ; texte ${(m.tr - m.tl).toFixed(1)} × ${m.th.toFixed(1)}` })
+  expect(m.barre, 'la barre latérale de l’ERP est là (240 px)').toBeGreaterThan(200)
+  expect(m.th, 'le texte tient sur une ligne').toBeLessThan(m.ligne * 1.6)
+  for (const [nom, dedans] of [['haut', m.tt >= m.t - 0.5], ['bas', m.tb <= m.b + 0.5], ['gauche', m.tl >= m.l - 0.5], ['droite', m.tr <= m.r + 0.5]]) {
+    expect(dedans, `le texte ne déborde pas de la pastille par le ${nom}`).toBe(true)
+  }
+})
 })
 
 test.describe('plafond de la maquette (sans pile, hors série)', () => {
