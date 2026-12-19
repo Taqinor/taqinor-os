@@ -10,11 +10,12 @@ aucun jeton n'est créé ici. Confirmation de date (ACHT1902) et nouvelles
 
 Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
 unique : intervention de pose non annulée la plus proche, sinon
-``date_pose_prevue``). Étape : celle du statut du chantier (``STATUT_ORDER``) ;
-le statut d'une intervention ne touche jamais le chantier, donc une ARRIVÉE
-ENREGISTRÉE sur une intervention de pose (``arrivee_site_le``, fait réel) fait
-passer le client à l'étape existante « Pose » si le chantier est avant elle ;
-aucune autre étape n'est déduite."""
+``date_pose_prevue``). Étape : celle du STATUT du chantier
+(``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape.
+
+Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
+l'étape : elle sert seulement ``pose.equipe_sur_place`` (arrivée AUJOURD'HUI
+sur une intervention de pose non annulée, pas encore rentrée au dépôt)."""
 from django.utils import timezone
 
 from .date_de_pose import date_de_pose, intervention_de_pose
@@ -46,33 +47,31 @@ def _prenom(user):
     return prenom if prenom and '@' not in prenom else None
 
 
-def _arrivee_en_pose(installation):
-    """Date locale de la première arrivée enregistrée sur une intervention de
-    pose non annulée du chantier, ou ``None``."""
-    arrivee = (Intervention.objects
-               .filter(installation=installation, company_id=installation.company_id,
-                       type_intervention=Intervention.Type.POSE, annulee=False,
-                       arrivee_site_le__isnull=False)
-               .order_by('arrivee_site_le').values_list('arrivee_site_le', flat=True).first())
-    return timezone.localtime(arrivee).date() if arrivee else None
+def _equipe_sur_place(installation):
+    """Vrai si une intervention de pose non annulée du chantier a son arrivée
+    sur site enregistrée AUJOURD'HUI (jour local) et pas de retour au dépôt
+    depuis : l'équipe est chez le client en ce moment."""
+    jour = timezone.localdate()
+    for arrivee, retour in (Intervention.objects
+                            .filter(installation=installation, company_id=installation.company_id,
+                                    type_intervention=Intervention.Type.POSE, annulee=False,
+                                    arrivee_site_le__isnull=False)
+                            .values_list('arrivee_site_le', 'retour_depot_le')):
+        if timezone.localtime(arrivee).date() == jour and (retour is None or retour < arrivee):
+            return True
+    return False
 
 
 def _etapes(installation):
     canon = Installation.canonical_statut(installation.statut)
     ordre = [str(s) for s in Installation.STATUT_ORDER]
     rang = ordre.index(canon) if canon in ordre else 0
-    rang_pose = ordre.index(str(Installation.Statut.EN_COURS))
-    arrivee = _arrivee_en_pose(installation) if rang < rang_pose else None
-    if arrivee is not None:
-        rang = rang_pose
     tout_fait = canon == Installation.Statut.CLOTURE
     etapes = []
     for i, cle in enumerate(ordre):
         libelle, champ_date = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
         date = _iso(getattr(installation, champ_date)) if champ_date else None
-        if i == rang_pose and arrivee is not None and date is None:
-            date = _iso(arrivee)
         etapes.append({'cle': cle, 'libelle': libelle, 'etat': etat, 'date': date})
     return rang + 1, etapes
 
@@ -127,6 +126,7 @@ def suivi_client(installation, request=None):
             'fenetre_debut': _iso(getattr(pose_interv, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(pose_interv, 'fenetre_fin', None)),
             'confirmation_client': None,  # ACHT1902 — décision attendue.
+            'equipe_sur_place': _equipe_sur_place(installation),
         },
         'equipe': ({'chef_prenom': _prenom(pose_interv.technicien),
                     'effectif': len(membres_intervention(pose_interv))}

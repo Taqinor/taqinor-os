@@ -246,6 +246,14 @@ class SyntheseChantiersTests(TestCase):
         self.assertNotIn(inst.pk, [li['installation_id'] for j in data['jours']
                                    for li in j['lignes']])
 
+        # Rejeu N5 — retour au dépôt noté après l'arrivée : l'équipe n'est
+        # plus « sur site » (ni sortie), même si le statut n'a pas bougé.
+        Intervention.objects.filter(pk=interv.pk).update(
+            statut='sur_site', retour_depot_le=timezone.now())
+        data = self._get('aujourdhui')
+        self.assertEqual(data['equipes_sorties']['sorties'], 0)
+        self.assertEqual(data['sur_le_terrain'], [])
+
 
 class AEncaisserParTrancheTests(TestCase):
     """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance

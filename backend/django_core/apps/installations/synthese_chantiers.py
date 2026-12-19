@@ -347,7 +347,12 @@ _RANG_TERRAIN = {'dispo': 0, 'en_route': 1, 'sur_site': 2}
 def _statut_terrain(intervention):
     """``sur_site`` / ``en_route`` / ``None`` : le statut, à défaut les
     horodatages réels (le check-in en ligne pose ``arrivee_site_le`` sans
-    changer le statut ; le départ dépôt pose ``depart_depot_le``)."""
+    changer le statut ; le départ dépôt pose ``depart_depot_le``).
+    Rejeu N5 — un retour au dépôt noté après l'arrivée (ou sans arrivée)
+    clôt la journée de terrain : l'équipe n'est plus sortie."""
+    retour, arrivee = intervention.retour_depot_le, intervention.arrivee_site_le
+    if retour and (arrivee is None or retour >= arrivee):
+        return None
     if intervention.statut in ('sur_site', 'en_route'):
         return intervention.statut
     if intervention.statut in _TERMINEES:

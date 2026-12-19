@@ -20,7 +20,11 @@ export default function ActeEtape({
   const ecarte = !!acte.ecarte
   const directeurFige = estDirecteur && (acte.statut === 'emis' || acte.statut === 'signe')
   const directeurSigne = estDirecteur && acte.statut === 'signe'
-  const gestes = [
+  // D-ACAL-165 : un acte à montants n'est pas rendu à qui ne voit pas les prix
+  // de vente (le serveur sert `lisible: false` et refuse aperçu, PDF, éditeur
+  // et lien) — sa carte ne dit que son état, sans aucun geste.
+  const lisible = acte.lisible !== false
+  const gestes = !lisible ? [] : [
     ['apercu', true, 'outline'],
     ['modifier', !ecarte && (acte.peut_modifier || directeurFige), 'outline'],
     ['emettre', !ecarte && acte.peut_emettre, principal === 'emettre' ? 'default' : 'outline'],
@@ -62,11 +66,17 @@ export default function ActeEtape({
         </ul>
       )}
 
+      {!lisible && (
+        <p className="contrats-acte__masque">
+          Ce document porte des montants : il n’est pas visible avec votre profil.
+        </p>
+      )}
+
       {erreur && (
         <p className="contrats-acte__erreur" role="alert">{erreur}</p>
       )}
 
-      {!annule && (
+      {!annule && gestes.length > 0 && (
         <div className="contrats-acte__gestes">
           {gestes.map(([nom, , variante]) => (
             <Button

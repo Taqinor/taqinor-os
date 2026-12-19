@@ -123,6 +123,43 @@ describe('InstallationDetail — approvisionnement', () => {
   })
 })
 
+describe('InstallationDetail — rejeu N2 technicien affecté', () => {
+  it('peut_modifier faux + route matériel fermée : ni « Mettre à jour », ni « Matériel & BC », jamais l\'anglais brut', async () => {
+    mocks.getApprovisionnement.mockRejectedValue({
+      response: { status: 404, data: { detail: 'No Installation matches the given query.' } },
+    })
+    const user = userEvent.setup()
+    rendre({ ...CHANTIER, peut_modifier: false })
+    const onglet = await screen.findByRole('tab', { name: /Matériel/ })
+    await waitFor(() => expect(onglet.textContent).not.toContain('Matériel & BC'))
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    await user.click(onglet)
+    expect(screen.queryByRole('button', { name: /Commander les manques/ })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/matches the given query/)
+  })
+
+  it('peut_modifier vrai : « Mettre à jour » reste proposé', async () => {
+    rendre({ ...CHANTIER, peut_modifier: true })
+    expect(await screen.findByRole('button', { name: 'Mettre à jour' })).toBeTruthy()
+    expect((await screen.findByRole('tab', { name: /Matériel/ })).textContent).toContain('Matériel & BC')
+  })
+})
+
+describe('InstallationDetail — rejeu C1 date de pose', () => {
+  it('« Pose prévue le » garde sa valeur et dit l\'intervention planifiée quand elles divergent', async () => {
+    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
+    const champ = await screen.findByLabelText('Pose prévue le')
+    expect(champ).toHaveValue('2026-12-26')
+    expect(screen.getByText("Date saisie ici : 26/12 · l'intervention de pose est planifiée le 19/12, c'est elle qui fait foi")).toBeTruthy()
+  })
+
+  it('sans divergence, aucune mention', async () => {
+    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-19', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
+    await screen.findByLabelText('Pose prévue le')
+    expect(screen.queryByText(/intervention de pose est planifiée/)).toBeNull()
+  })
+})
+
 describe('InstallationDetail — interventions standard', () => {
   it('« Créer les interventions standard » appelle le serveur puis recharge la fiche', async () => {
     mocks.creerInterventionsStandard.mockResolvedValue({ data: { created: [{ id: 1 }, { id: 2 }] } })

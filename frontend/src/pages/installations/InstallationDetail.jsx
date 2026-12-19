@@ -209,6 +209,13 @@ function ChantierAlerts({ alerts, onClearError }) {
 
 const ALL_NONE = '__none__'
 
+// Rejeu N2 — le 404 de DRF (« No Installation matches the given query. ») n'atteint
+// jamais l'écran : il devient une phrase française.
+const MATERIEL_INDISPONIBLE = 'Matériel indisponible pour le moment.'
+const HORS_PORTEE = "Vous ne pouvez pas modifier ce chantier : il n'est pas dans votre portée."
+const sansAnglaisBrut = (message, repli) =>
+  (/^No .* matches the given query\.?$/.test(String(message || '')) ? repli : message)
+
 // N5 — libellé du statut d'un équipement du parc (liste : features/sav/equipement.js).
 const equipStatutLabel = (v) =>
   EQUIP_STATUTS.find((s) => s.value === v)?.label ?? '—'
@@ -356,7 +363,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const [editIntervBusy, setEditIntervBusy] = useState(false)
   const [users, setUsers] = useState([])
   const peutListerUsers = useCanListAssignableUsers()
-  const [peutLireVentes, peutGerer, peutInterv, peutEquip, peutSav, estDirecteur] = [useCanLireVentes(), useHasPermission('installation_gerer'), useHasPermission('intervention_gerer'), useHasPermission('equipement_gerer'), useHasPermission('sav_gerer'), useEstDirecteur()] // ADVS23 — jamais un lien vers un refus ; ADRG21 — gestes selon la grille ; passe-outre du Directeur (03/12/2026)
+  const [peutLireVentes, grilleGerer, peutInterv, peutEquip, peutSav, estDirecteur] = [useCanLireVentes(), useHasPermission('installation_gerer'), useHasPermission('intervention_gerer'), useHasPermission('equipement_gerer'), useHasPermission('sav_gerer'), useEstDirecteur()] // ADVS23 — jamais un lien vers un refus ; ADRG21 — gestes selon la grille ; passe-outre du Directeur (03/12/2026)
+  // Rejeu N2 — la grille ne suffit pas : le serveur sert `peut_modifier` (même règle que
+  // la vue d'écriture, portée comprise). Faux → aucun geste d'écriture proposé (un
+  // technicien affecté lit la fiche mais son PATCH répondrait 404).
+  const peutGerer = grilleGerer && current?.peut_modifier !== false
   const { confirm: confirmerMes } = useConfirmDialog()
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
@@ -452,11 +463,16 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const [appro, setAppro] = useState(null)
   const [approLoading, setApproLoading] = useState(true)
   const [approError, setApproError] = useState(null)
+  // Rejeu N2 — route fermée (404 : chantier hors de la portée d'écriture) : l'onglet
+  // n'offre plus « Matériel & BC », et jamais le texte anglais brut de DRF.
+  const [approFerme, setApproFerme] = useState(false)
   const chargerAppro = () => {
     Promise.resolve().then(() => installationsApi.getApprovisionnement(id))
-      .then((r) => { setAppro(r.data); setApproError(null) })
-      .catch((err) => setApproError(
-        err?.response?.data?.detail || 'Matériel indisponible pour le moment.'))
+      .then((r) => { setAppro(r.data); setApproError(null); setApproFerme(false) })
+      .catch((err) => {
+        if (err?.response?.status === 404) { setApproFerme(true); setApproError(null); return }
+        setApproError(sansAnglaisBrut(errorMessageFrom(err, MATERIEL_INDISPONIBLE), MATERIEL_INDISPONIBLE))
+      })
       .finally(() => setApproLoading(false))
   }
   const rechargerAppro = () => { setApproLoading(true); chargerAppro() }
@@ -623,7 +639,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé.
         // Le thunk rejette avec `err.response.data ?? err.message` ; on reconstruit
         // la forme attendue par `errorMessageFrom` (qui lit `error.response.data`).
-        setSaveError(errorMessageFrom({ response: { data: err } }, 'Enregistrement impossible.'))
+        setSaveError(sansAnglaisBrut(errorMessageFrom({ response: { data: err } }, 'Enregistrement impossible.'), HORS_PORTEE))
       }
     } finally {
       setSaving(false)
@@ -1160,7 +1176,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               </TabsTrigger>
               <TabsTrigger value="materiel" className="min-h-11 shrink-0">
                 <Package className="size-4" aria-hidden="true" />
-                Matériel & BC
+                {approFerme ? 'Matériel' : 'Matériel & BC'}
               </TabsTrigger>
               <TabsTrigger value="photos" className="min-h-11 shrink-0">
                 <Camera className="size-4" aria-hidden="true" />
@@ -1324,7 +1340,17 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Ville" htmlFor="ch-ville">
                   <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
-                <FormField label="Pose prévue le" htmlFor="ch-pp">
+                {/* rejeu C1 — la date dite partout est celle de l'intervention de
+                    pose planifiée (date_de_pose.py) : on le dit quand elle diffère.
+                    Rejeu 3, R5 : la phrase nomme les DEUX dates (jour/mois). */}
+                <FormField label="Pose prévue le" htmlFor="ch-pp"
+                           hint={current.equipe_pose?.date_debut
+                             && current.equipe_pose.date_debut !== current.date_pose_prevue
+                             ? `${current.date_pose_prevue
+                               ? `Date saisie ici : ${formatDate(current.date_pose_prevue).slice(0, 5)}`
+                               : 'Aucune date saisie ici'} · l'intervention de pose est planifiée le ${
+                               formatDate(current.equipe_pose.date_debut).slice(0, 5)}, c'est elle qui fait foi`
+                             : undefined}>
                   <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
                          onChange={(e) => set('date_pose_prevue', e.target.value)} />
                 </FormField>
@@ -1633,14 +1659,14 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
 
             <TabsContent value="materiel" className="flex flex-col gap-4">
             {/* ── Approvisionnement : besoin, commandes, réceptions (revue 26/10/2026) ── */}
-            <ChantierApprovisionnement
+            {!approFerme && <ChantierApprovisionnement
               chantierId={current.id}
               data={appro}
               loading={approLoading}
               error={approError}
               onReload={rechargerAppro}
               onChantierChange={refreshInstallation}
-            />
+            />}
             {/* ── Équipements (parc) ── */}
             <Section icon={Package} title="Équipements">
               {/* N8 — réconciliation nomenclature gelée vs séries capturées. */}

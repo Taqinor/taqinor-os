@@ -574,10 +574,10 @@ _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
 #: Clés de la LISTE seulement (carte ACHT1300) — ``get_fields`` les retire de
 #: toute autre réponse que ``list``.
 _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
-                         'livraison_prevue', 'etat_carte', 'action')
+                         'livraison_prevue', 'etat_carte', 'action', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          *_CLES_COMPLEMENTS_DETAIL)
+                          'peut_modifier', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
@@ -641,6 +641,9 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # ``chantier_pret_a_poser.json``) : DÉTAIL seulement, calculés au serveur.
     pret_a_poser = serializers.SerializerMethodField()
     prochaine_action = serializers.SerializerMethodField()
+    # Rejeu N2 — CE compte peut-il écrire CE chantier ? Règle même du PATCH
+    # (``InstallationViewSet.peut_modifier_le_chantier``) ; DÉTAIL seulement.
+    peut_modifier = serializers.SerializerMethodField()
     # G14 (revue chantier 26/10/2026) — phrases CONSULTATIVES à lire avant de
     # clôturer (solde non facturé / non encaissé, réception définitive, séries
     # manquantes au parc, pack incomplet). Liste de textes, ``null`` en liste
@@ -657,6 +660,7 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # srv-complements — clés de la carte (liste seulement), même contexte.
     livraison_prevue = serializers.SerializerMethodField()
     etat_carte = serializers.SerializerMethodField()
+    date_pose = serializers.SerializerMethodField()  # rejeu C1 — liste seulement
     action = serializers.SerializerMethodField()
     # Compléments du DÉTAIL (``entete_chantier.py``, contrat
     # ``chantier_pret_a_poser.json``) : sources réelles, ``null`` sinon.
@@ -769,6 +773,11 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     def get_livraison_prevue(self, obj):
         return self._carte(obj).get('livraison_prevue')
 
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_date_pose(self, obj):
+        # Rejeu C1 — LA date de pose servie (``date_de_pose``), lue par la carte.
+        return self._carte(obj).get('date_pose')
+
     @extend_schema_field(serializers.DictField(allow_null=True))  # {niveau, libelle}
     def get_etat_carte(self, obj):
         return self._carte(obj).get('etat_carte')
@@ -829,6 +838,12 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     @extend_schema_field(serializers.DictField(allow_null=True))  # {cle, libelle, detail, geste}
     def get_prochaine_action(self, obj):
         return self._preparation(obj)['prochaine_action']
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_modifier(self, obj):
+        regle = getattr(self.context.get('view'), 'peut_modifier_le_chantier',
+                        None)
+        return bool(regle(obj)) if regle is not None else False
 
     @extend_schema_field(serializers.DictField())  # {en_retard, jours|null}
     def get_retard(self, obj):

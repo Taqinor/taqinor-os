@@ -20,7 +20,20 @@ def _iso_dt(valeur):
 
 #: Droits de l'utilisateur sur les gestes d'écriture (calculés par la vue
 #: avec les MÊMES permissions que ses routes d'écriture) ; sans vue : tout.
-DROITS_COMPLETS = {'ecrire': True, 'enregistrer_modele': True}
+DROITS_COMPLETS = {'ecrire': True, 'enregistrer_modele': True,
+                   'voir_montants': True}
+
+
+def _voit_montants(droits):
+    return bool((droits or DROITS_COMPLETS).get('voir_montants', True))
+
+
+def lisible(acte, voit_montants):
+    """D-ACAL-165 — le RENDU de l'acte (contenu, aperçu, PDF, éditeur, lien
+    remis au client) se sert à l'utilisateur : toujours pour qui voit les
+    prix de vente ; sans ce droit, seulement un acte sans montant
+    (``T.TYPES_A_MONTANTS``)."""
+    return bool(voit_montants) or acte.type not in T.TYPES_A_MONTANTS
 
 
 def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
@@ -57,6 +70,7 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
     document = (document_ged(acte) if acte.statut in (T.EMIS, T.SIGNE)
                 else None)
     drapeaux = _drapeaux(acte, lecture, actes_du_chantier, droits)
+    ouvert = lisible(acte, _voit_montants(droits))
     return {
         'id': acte.pk,
         'type': acte.type,
@@ -72,13 +86,21 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         'signe_le': _iso_dt(acte.signe_le),
         'signataire_nom': acte.signataire_nom or '',
         'mode_signature': acte.mode_signature or '',
-        'avertissements': K.avertissements(acte, contenu_fr, lecture),
+        # Rejeu N1 : les avertissements chiffrent la vente (« … DH restent à
+        # encaisser ») — aucun pour qui ne voit pas les prix de vente.
+        'avertissements': (K.avertissements(acte, contenu_fr, lecture)
+                           if _voit_montants(droits) else []),
         'peut_modifier': drapeaux['peut_modifier'],
         'peut_emettre': drapeaux['peut_emettre'],
         'peut_signer': drapeaux['peut_signer'],
         'peut_rouvrir': drapeaux['peut_rouvrir'],
         'peut_envoyer': drapeaux['peut_envoyer'],
-        'document_ged_id': document.pk if document is not None else None,
+        # D-ACAL-165 : l'écran ne propose ni aperçu, ni éditeur, ni geste sur
+        # un acte que l'utilisateur ne peut pas lire ; son PDF figé en GED
+        # n'est pas désigné non plus.
+        'lisible': ouvert,
+        'document_ged_id': (document.pk if document is not None and ouvert
+                            else None),
     }
 
 
@@ -135,6 +157,7 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
     vente = lecture.vente()
     client = K._bloc_client(chantier)
     devis = getattr(chantier, 'devis', None)
+    chiffre = vente is not None and _voit_montants(droits)
     return {
         'chantier': {
             'id': chantier.pk,
@@ -144,9 +167,11 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
             'devis_reference': getattr(devis, 'reference', '') or '',
         },
         'client': client['nom_complet'],
-        'prix_ttc': K._s(vente['prix_ttc']) if vente else None,
-        'regle_ttc': K._s(vente['paye']) if vente else None,
-        'reste_ttc': K._s(K.reste_du(vente)) if vente else None,
+        # Rejeu N1 : sans le droit des prix de vente (technicien), aucun
+        # montant — les clés restent, à null (lecteurs : « — »).
+        'prix_ttc': K._s(vente['prix_ttc']) if chiffre else None,
+        'regle_ttc': K._s(vente['paye']) if chiffre else None,
+        'reste_ttc': K._s(K.reste_du(vente)) if chiffre else None,
         'prochaine_action': _prochaine_action(chantier, actes, vente),
         'actes': [resume_acte(a, lecture, actes, droits=droits)
                   for a in actes],
@@ -172,7 +197,9 @@ def detail_acte(acte, langue='fr', *, droits=None):
         'articles_personnalises': K.articles_personnalises(acte, langue),
         'sections_modifiables': G.sections_modifiables(acte.type, langue),
         'garanties_du_contrat': K.origine_des_garanties(acte, lecture),
-        'contenu': contenu,
+        # D-ACAL-165 : la réponse d'un geste permis (émettre, signer…) à qui
+        # ne lit pas l'acte ne porte pas son contenu chiffré.
+        'contenu': contenu if detail['lisible'] else None,
     })
     return detail
 
