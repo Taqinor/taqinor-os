@@ -708,21 +708,21 @@ describe('PanneauProduction — geometriePresente (ERR-QAH-CALEPINAGE-EXPORT-CSV
   })
 })
 
-/* ACAL218 — simulation périmée : le tapis horaire n'est pas monté, la porte
-   d'export n'est pas appelée, le motif SERVI est affiché. */
+/* ACAL218 + lot 51 (point 2) — périmé, avec la ligne de péremption servie dans `parcours.manque` (N6) : la phrase
+   datée UNE fois (le bandeau), UN geste de relance (le bouton) ; ni tapis ni porte d'export. */
 describe('PanneauProduction — simulation périmée (ACAL218)', () => {
-  it('ne monte pas le tapis horaire quand simulation_perimee est vrai', async () => {
+  it('une phrase datée, un bouton de relance, aucun tapis horaire', async () => {
     servir('exemple_perime')
-    rendre()
-
-    await screen.findByTestId('cal236-panneau')
-    const tapis = await screen.findByTestId('cal-tapis-perime')
-    // ACAL990 : le motif servi est dit UNE fois (le bandeau) ; le tapis dit sa propre phrase.
-    expect(screen.getByTestId('calx48-perime')).toHaveTextContent(
-      'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
-    )
-    expect(tapis).toHaveTextContent('relancez-la')
-    expect(screen.queryByTestId('cal-tapis')).toBeNull()
+    const { motif } = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+    const divers = exempleContrat('calepinage', 'calepinage_parcours_guide', 'exemple').manque.at(-1)
+    const { container } = render(<MemoryRouter><PanneauProduction calepinageId={1}
+      parcours={{ etats: {}, manque: [{ ...divers, code: 'simulation_perimee', message: motif }] }} /></MemoryRouter>)
+    expect(await screen.findByTestId('calx48-perime')).toHaveTextContent(motif)
+    const feuilles = [...container.querySelectorAll('*')].filter((el) => el.children.length === 0)
+    expect(feuilles.filter((el) => /périm/i.test(el.textContent)).map((el) => el.textContent)).toEqual([motif])
+    expect(screen.getAllByRole('button', { name: /lancer|relanc|réessayer/i }).map((b) => b.textContent))
+      .toEqual(['Relancer la simulation'])
+    expect(screen.queryByTestId('cal-tapis-perime')).toBeNull()
     expect(calepinageApi.calepinages.exportCsv).not.toHaveBeenCalled()
   })
 })
