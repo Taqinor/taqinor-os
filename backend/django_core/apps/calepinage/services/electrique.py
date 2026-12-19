@@ -46,7 +46,7 @@ from typing import Optional
 
 from core.electrique.types import (
     NATURE_FONCTIONNELLE, NATURE_MATERIELLE, STATUT_ALERTE, STATUT_BLOQUANT,
-    TEMP_CHAUD_DEFAUT_C, VerdictElectrique, froid_de_dimensionnement,
+    TEMP_CHAUD_DEFAUT_C, VerdictElectrique, froid_de_dimensionnement, libelle_entree_mppt,
 )
 from .chaine_la_plus_faible import _chaine_la_plus_faible  # ACAL646 — extraite
 # REP-alias — appelées par leur MODULE (un alias masque l'appelant à la garde
@@ -2204,7 +2204,7 @@ def bloquants_nommes(conception):
     « chaîne CHn (pan …) » que le noyau ne peut pas donner, puisqu'il ne sait
     pas ce que l'utilisateur a dessiné.
     """
-    from core.electrique.types import fr_a, fr_v, libelle_entree_mppt
+    from core.electrique.types import fr_a, fr_v
 
     if conception.fiche_incomplete or conception.resultat is None:
         return ()
@@ -3201,8 +3201,9 @@ def _polystring_du_calepinage(conception, *, saisie=None, reglages=None):
     alertes = list(rendu['alertes'])
     for groupe in rendu['groupes']:
         verdict = groupe['ecart']['verdict']
-        message = ("Polystring, entrée MPPT %d (%s) : %s"
-                   % (groupe['mppt'], ', '.join(groupe['pans']),
+        message = ("Polystring, %s (%s) : %s"
+                   % (libelle_entree_mppt(groupe['mppt'], getattr(conception.entree, 'onduleur', None)),
+                      ', '.join(groupe['pans']),
                       verdict['detail']))
         if verdict['statut'] == STATUT_BLOQUANT:
             bloquants.append(message)

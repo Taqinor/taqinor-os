@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from html import escape
 from types import MappingProxyType
 
-from core.electrique.types import COTE_DC, fr
+from core.electrique.types import COTE_DC, fr, onduleur_et_entree
 
 __all__ = [
     "FORMAT_A4_PAYSAGE", "FORMAT_A3_PAYSAGE", "RANGEES_MAX_A4",
@@ -1232,6 +1232,15 @@ def _halo(x, y, texte, taille=8.0):
             % (_n(x - 3), _n(y - taille), _n(largeur), _n(taille + 3.0)))
 
 
+def _etiquette_entree(rang, onduleur):
+    """« MPPT m » (un onduleur) ou « Ond. o · MPPT m » : l'entrée SAISIE, jamais le numéro global ``rang``
+    (clé interne quand N onduleurs mettent N × leurs entrées bout à bout) — lot 50."""
+    par = getattr(onduleur, "mppt_par_onduleur", None)
+    if not par or int(onduleur.n_mppt) <= par:
+        return "MPPT %d" % rang
+    return "Ond. %d · MPPT %d" % onduleur_et_entree(rang, par)
+
+
 def _amorces_mppt(entree, resultat, places):
     """Une amorce par entrée MPPT UTILISÉE, étiquetée AU-DESSUS de l'onduleur.
 
@@ -1265,8 +1274,8 @@ def _amorces_mppt(entree, resultat, places):
         yi = y + (_BLOC_H * (index + 1)) / (len(entrees) + 1)
         morceaux.append(_trait(x - 16, yi, x, yi))
 
-    libelles = ["MPPT %d · %d chaîne(s)" % (rang, par_mppt[rang])
-                for rang in entrees]
+    libelles = ["%s · %d chaîne(s)" % (_etiquette_entree(rang, getattr(entree, "onduleur", None)),
+                                       par_mppt[rang]) for rang in entrees]
     disponible = y - _ETIQUETTE_DY - _plafond_au_dessus(place, places)
     if len(libelles) * _ETIQUETTE_H > disponible:
         # Trop d'entrées pour la gouttière : une seule ligne, même contenu.
