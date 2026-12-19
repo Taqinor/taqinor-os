@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
 import { formatDate, formatNumber, toNumber } from '../../../lib/format'
+import { downloadBlob } from '../../../utils/downloadBlob'
+import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import BandeauChantier from '../coque/BandeauChantier'
 import Carte from '../coque/Carte'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
-import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
+import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
@@ -44,6 +46,7 @@ export default function ReceptionChantier() {
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
   const [aLever, setALever] = useState(null)
+  const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
 
   const charger = useCallback(() => Promise.allSettled([
@@ -111,6 +114,22 @@ export default function ReceptionChantier() {
       const frais = (await charger())?.dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte)
       if (frais && actionPrincipale(frais) === 'signer') setASigner(true)
       else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
+    } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
+  }
+  // D-CHL5-18 — l'aperçu et l'envoi suivent ce que le serveur sert (`lisible`,
+  // `peut_envoyer`) ; sans le droit des prix, le PDF et le lien sont sans montant.
+  const lisible = !!acte && acte.lisible !== false
+  const apercuActe = async () => {
+    setOccupe(true)
+    setRefus((e) => ({ ...e, acte: null }))
+    try { downloadBlob((await documentsApi.pdfActe(acte.id)).data, `${acte.reference}.pdf`) } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
+  }
+  const envoyer = async () => {
+    setOccupe(true)
+    setRefus((e) => ({ ...e, acte: null }))
+    try {
+      const { data } = await documentsApi.whatsappActe(acte.id, 'fr')
+      setWa({ reference: acte.reference, message: data?.message ?? '', url: data?.url ?? '', wa_url: data?.wa_url ?? '', signable: !!data?.signable })
     } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
   }
   // fin-ecrans T2-1 — une fois signée, la réception le DIT (date, signataire
@@ -289,6 +308,13 @@ export default function ReceptionChantier() {
             </>
           )}
           {explication ? <p className="ch-reception__note">{explication}</p> : null}
+          {lisible && !annule ? (
+            <p className="ch-reception__note">
+              {acte.sans_montant ? <strong data-sans-montant="">Version sans montant · </strong> : null}
+              <button type="button" className="ch-reception__lien" disabled={occupe} onClick={apercuActe}>Aperçu du procès-verbal (PDF)</button>
+              {acte.peut_envoyer ? <> · <button type="button" className="ch-reception__lien" disabled={occupe} onClick={envoyer}>{libelleAction('whatsapp', acte)}</button></> : null}
+            </p>
+          ) : null}
           {suite ? <p className="ch-reception__note" role="status">{suite}</p> : null}
           {refusDe('acte')}
           {reste !== null && (
@@ -316,6 +342,10 @@ export default function ReceptionChantier() {
           setNotee(null)
           if (r) geste('reserves', () => installationsApi.leverReserveChantier(id, r.id))
         }} />
+      <ApercuWhatsAppDialog apercu={wa} titre={<>{wa?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {wa?.reference}</>}
+        description="Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. Le lien ouvre le procès-verbal sans compte, pendant 30 jours."
+        onFermer={() => setWa(null)}
+        onOuvrir={() => { if (wa?.wa_url) window.open(wa.wa_url, '_blank', 'noopener'); setWa(null) }} />
       {aSigner && acte && (
         <SignatureActeDialog open acte={acte} onOpenChange={(o) => { if (!o) setASigner(false) }}
           onSigned={() => { setASigner(false); charger() }} />

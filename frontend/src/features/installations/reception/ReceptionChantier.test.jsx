@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -20,8 +20,12 @@ vi.mock('../../../api/installationsApi', () => ({
   },
 }))
 vi.mock('../../../api/documentsApi', () => ({
-  default: { dossierContrats: vi.fn(), emettreActe: vi.fn(), signerActe: vi.fn(), acte: vi.fn() },
+  default: {
+    dossierContrats: vi.fn(), emettreActe: vi.fn(), signerActe: vi.fn(), acte: vi.fn(),
+    pdfActe: vi.fn(), whatsappActe: vi.fn(),
+  },
 }))
+vi.mock('../../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
 
 const chantier = (extra = {}) => {
   const { data } = reponseContrat('installations', 'chantier_pret_a_poser')
@@ -248,5 +252,37 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     expect(await screen.findByRole('button', { name: 'Faire signer la réception' })).toBeEnabled()
     expect(screen.queryByText(/pas encore possible/)).toBeNull()
+  })
+
+  it('D-CHL5-18 — technicien : réception « Version sans montant », aperçu et envoi suivant les peut_* servis', async () => {
+    const dos = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
+    const pv = dos.data.actes.find((a) => a.type === 'pv_reception')
+    documentsApi.pdfActe.mockResolvedValue({ data: new Blob(['x']) })
+    documentsApi.whatsappActe.mockResolvedValue({ data: { message: 'Bonjour', url: 'https://x/acte/j', wa_url: 'https://wa.me/?text=x', signable: true } })
+    preparer({ dos })
+    monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
+    expect(await screen.findByText(/Version sans montant/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu du procès-verbal (PDF)' }))
+    await waitFor(() => expect(documentsApi.pdfActe).toHaveBeenCalledWith(pv.id))
+    fireEvent.click(screen.getByRole('button', { name: 'Faire signer par WhatsApp' }))
+    await waitFor(() => expect(documentsApi.whatsappActe).toHaveBeenCalledWith(pv.id, 'fr'))
+    expect(await screen.findByText(/Faire signer par WhatsApp —/)).toBeInTheDocument()
+    expect(screen.queryByText(/DH/)).toBeNull()
+  })
+
+  it('D-CHL5-18 — acte non lisible ou sans peut_envoyer : ni aperçu ni envoi', async () => {
+    const dos = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
+    dos.data.actes = dos.data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, peut_envoyer: false } : a))
+    preparer({ dos })
+    monter()
+    await screen.findByText(/Version sans montant/)
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
+    const ferme = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
+    ferme.data.actes = ferme.data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, lisible: false } : a))
+    cleanup()
+    preparer({ dos: ferme })
+    monter()
+    await waitFor(() => expect(documentsApi.dossierContrats).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: /Aperçu du procès-verbal/ })).toBeNull()
   })
 })
