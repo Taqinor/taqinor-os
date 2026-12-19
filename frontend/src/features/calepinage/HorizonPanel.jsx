@@ -336,7 +336,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
               <button
                 type="button"
                 onClick={() => retirerPoint(i)}
-                className="min-h-11 px-2 text-xs text-red-300 underline"
+                className="min-h-11 px-2 text-xs text-[color:var(--cal-refus)] underline"
                 aria-label={`Retirer le point à ${degres(p.azimuthDeg, 0)}`}
               >
                 Retirer
@@ -428,7 +428,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
           </p>
         )}
         {illisible && (
-          <p className="text-sm text-red-300" role="alert">
+          <p className="text-sm text-[color:var(--cal-refus)]" role="alert">
             {MESSAGE_ILLISIBLE}
           </p>
         )}

@@ -205,14 +205,51 @@ DISTANCE_CALAGE_MAX_M = 1e7
 ROTATION_CALAGE_MAX_DEG = 1e4
 
 
-def _premier_refus(erreurs, chemin='calage'):
-    """Le premier refus d'un sérialiseur, en français, avec son chemin."""
+def _nombre_fr(valeur):
+    """``10000000.0`` → « 10 000 000 » ; ``1e-06`` → « 0,000001 » (jamais « .0 » ni notation scientifique)."""
+    if float(valeur).is_integer():
+        return f'{int(valeur):,}'.replace(',', '\u00a0')
+    return format(valeur, 'f').rstrip('0').replace('.', ',')
+
+
+#: champ du calage -> (endroit en mots, minimum, maximum, unité).
+_CHAMPS_CALAGE = {
+    'pointA': ('point A', -COORDONNEE_CALAGE_MAX, COORDONNEE_CALAGE_MAX, ''),
+    'pointB': ('point B', -COORDONNEE_CALAGE_MAX, COORDONNEE_CALAGE_MAX, ''),
+    'distanceM': ('distance réelle entre A et B', DISTANCE_CALAGE_MIN_M, DISTANCE_CALAGE_MAX_M, ' m'),
+    'rotationDeg': ('rotation', -ROTATION_CALAGE_MAX_DEG, ROTATION_CALAGE_MAX_DEG, ' °'),
+}
+_COORDONNEES = ('abscisse', 'ordonnée')
+
+
+def _premier_refus(erreurs, chemin=()):
+    """Le premier refus d'un sérialiseur, en français : l'endroit en mots (« point A, abscisse »), la
+    règle et la borne lisible — jamais « calage.pointA.0 » ni « 10000000.0 »."""
     if isinstance(erreurs, dict):
         for cle, sous in erreurs.items():
-            return _premier_refus(sous, f'{chemin}.{cle}')
+            return _premier_refus(sous, chemin + (cle,))
     if isinstance(erreurs, (list, tuple)) and erreurs:
         return _premier_refus(erreurs[0], chemin)
-    return f'Calage illisible : « {chemin} » : {erreurs}'
+    champ = chemin[0] if chemin else None
+    mots, mini, maxi, unite = _CHAMPS_CALAGE.get(champ, ('le calage', None, None, ''))
+    if len(chemin) > 1 and isinstance(chemin[1], int) and chemin[1] < len(_COORDONNEES):
+        mots += ', ' + _COORDONNEES[chemin[1]]
+    code = getattr(erreurs, 'code', None)
+    if code == 'max_value' and maxi is not None:
+        regle = f'valeur trop haute (maximum : {_nombre_fr(maxi)}{unite})'
+    elif code == 'min_value' and mini is not None:
+        regle = f'valeur trop basse (minimum : {_nombre_fr(mini)}{unite})'
+    elif code in ('required', 'null'):
+        regle = 'à renseigner'
+    elif code == 'min_length':
+        regle = 'deux nombres attendus (abscisse et ordonnée)'
+    elif code in ('not_a_list', 'invalid') and champ in ('pointA', 'pointB') and len(chemin) == 1:
+        regle = 'deux nombres attendus (abscisse et ordonnée)'
+    elif code == 'invalid':
+        regle = 'un nombre est attendu'
+    else:
+        regle = 'valeur refusée'
+    return f'Calage illisible : {mots} : {regle}.'
 
 
 def lire_calage(brut):

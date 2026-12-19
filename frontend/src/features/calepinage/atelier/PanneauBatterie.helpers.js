@@ -226,8 +226,12 @@ const PHRASE_GENERALE = 'Ce champ est refusé par le serveur : corrigez la saisi
 // ACAL2062 — une raison SERVIE qui porte le nom technique d'une liste d'heures (« « heures_charge » doit être une liste
 // d'heures entières… ») est dite en mots de métier ; la phrase générale ne reste qu'un repli sans raison lisible.
 const HEURES = new Set(CHAMPS_BATTERIE.filter((c) => c.genre === 'heures').map((c) => `batterie.${c.cle}`))
-const raisonEnMots = (cle, libelle) => (HEURES.has(cle)
-  ? `les ${libelle.charAt(0).toLowerCase()}${libelle.slice(1)} vont de 0 à 23, séparées par des virgules.` : null)
+const raisonEnMots = (cle, libelle) => {
+  if (HEURES.has(cle)) return `les ${libelle.charAt(0).toLowerCase()}${libelle.slice(1)} vont de 0 à 23, séparées par des virgules.`
+  // ACAL2062 (rejeu 15, restes) — « « coupures » doit être un objet {…} » : les trois réponses des coupures, dites en mots.
+  if (cle === 'batterie.coupures') return 'trois réponses sont attendues, le nombre par an, la durée en heures et l’heure de début.'
+  return null
+}
 
 /** « Libellé : phrase » ; un libellé-question de l'écran (« De combien d’heures ? ») garde sa question, la phrase suit. */
 const joindre = (libelle, phrase) => (libelle.endsWith('?')

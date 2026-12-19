@@ -75,14 +75,14 @@ export default function ActionsSurfacePose({ pose, persister, prefixe, libelles,
           type="button"
           onClick={supprimer}
           disabled={doc.etat !== 'ok'}
-          className="mt-3 rounded border border-red-300/40 px-3 py-1 text-sm text-red-300"
+          className="mt-3 rounded border border-red-300/40 px-3 py-1 text-sm text-[color:var(--cal-refus)]"
         >
           Supprimer cette surface
         </button>
       )}
 
       {persister && doc.etat === 'erreur' && (
-        <p className="mt-3 text-sm text-red-300" role="alert"
+        <p className="mt-3 text-sm text-[color:var(--cal-refus)]" role="alert"
          >{MESSAGE_ILLISIBLE}</p>
       )}
 

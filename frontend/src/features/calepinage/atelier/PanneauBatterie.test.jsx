@@ -1266,7 +1266,7 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     ['coupures.heure_debut hors plage', 'batterie.coupures.heure_debut', MESSAGES_SERVEUR.heure,
       'Vers quelle heure commencent-elles ? Saisissez un entier de 0 à 23 (reçu : « 25 »).'],
     ['coupures : pas un objet', 'batterie.coupures', '« coupures » doit être un objet {nombre_par_an, duree_h, heure_debut} ou null.',
-      'Les coupures de réseau : Ce champ est refusé par le serveur : corrigez la saisie.'],
+      'Les coupures de réseau : trois réponses sont attendues, le nombre par an, la durée en heures et l’heure de début.'],
     ['réserve nue ET appareils', 'batterie.reserve_backup_kwh',
       'Une réserve de secours nue (« reserve_backup_kwh ») et des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.',
       'Réserve de secours : Une réserve de secours nue et des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.'],

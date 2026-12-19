@@ -189,7 +189,7 @@ function MaterielDuCalcul({ materiel, panneauDevis }) {
                     {bloc.designation || `produit ${bloc.produit_id}`}
                     {bloc.provenance && ` (${PROVENANCES[bloc.provenance] ?? bloc.provenance})`}
                     {bloc.fiche_complete === false && (bloc.champs_manquants ?? []).length > 0 && (
-                      <span className="text-red-300">
+                      <span className="text-[color:var(--cal-refus)]">
                         {' '}— fiche incomplète : {bloc.champs_manquants.map((c) => libelleChamp(c, role === 'module' ? 'panneau' : role)).join(', ')}
                       </span>
                     )}
@@ -209,19 +209,19 @@ function MaterielDuCalcul({ materiel, panneauDevis }) {
               {' — '}
               {ligne.designation || 'module sans désignation'}
               {!ligne.fiche_resolue && (
-                <span className="text-red-300">
+                <span className="text-[color:var(--cal-refus)]">
                   {' '}— sans fiche : chaîné avec la fiche du module par défaut
                 </span>
               )}
               {ligne.fiche_resolue && !ligne.fiche_complete && (
-                <span className="text-red-300"> — fiche incomplète</span>
+                <span className="text-[color:var(--cal-refus)]"> — fiche incomplète</span>
               )}
             </li>
           ))}
         </ul>
       )}
       {ecart && (
-        <p className="mt-2 text-sm text-red-300" role="alert" data-testid="cal-fiches-ecart-module">
+        <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert" data-testid="cal-fiches-ecart-module">
           Le calcul utilise « {module.designation} », le devis chiffre
           « {panneauDevis.designation ?? `produit ${panneauDevis.produit}`} ».
         </p>
@@ -285,7 +285,7 @@ export default function FichesIncompletes({ calepinageId: idPropose }) {
         <RetourAtelier calepinageId={calepinageId} />
         <div className="rounded-xl border border-border bg-card mt-6 p-6" data-testid="cal-fiches-incompletes">
           <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Fiches incomplètes</p>
-          <p className="mt-2 text-sm text-red-300" role="alert" data-testid="cal-fiches-erreur">
+          <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert" data-testid="cal-fiches-erreur">
             {erreur}
           </p>
         </div>

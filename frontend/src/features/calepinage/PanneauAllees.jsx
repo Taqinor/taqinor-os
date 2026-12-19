@@ -178,7 +178,7 @@ function ContraintesSite({ calepinageId, initiales, lectureSeule, onEnregistrees
           data-testid={`ciq138-regle-${id}`}>{regle}</span>
       )}
       {erreurs[cleErreur] && (
-        <span className="mt-0.5 block text-xs text-red-300" role="alert">{erreurs[cleErreur]}</span>
+        <span className="mt-0.5 block text-xs text-[color:var(--cal-refus)]" role="alert">{erreurs[cleErreur]}</span>
       )}
     </label>
   )
@@ -242,12 +242,12 @@ function ContraintesSite({ calepinageId, initiales, lectureSeule, onEnregistrees
         </label>
       </div>
       {erreurs.source && (
-        <p className="mt-1 text-xs text-red-300" role="alert" data-testid="ciq138-erreur-source">
+        <p className="mt-1 text-xs text-[color:var(--cal-refus)]" role="alert" data-testid="ciq138-erreur-source">
           {erreurs.source}
         </p>
       )}
       {erreurs.general && (
-        <p className="mt-2 text-sm text-red-300" role="alert">{erreurs.general}</p>
+        <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert">{erreurs.general}</p>
       )}
 
       {!lectureSeule && (
@@ -429,7 +429,7 @@ export default function PanneauAllees({
       )}
 
       {recherche?.refus && (
-        <p className="mt-3 text-sm text-red-300" role="alert"
+        <p className="mt-3 text-sm text-[color:var(--cal-refus)]" role="alert"
           data-testid="cal-allees-refus">{recherche.refus}</p>
       )}
 

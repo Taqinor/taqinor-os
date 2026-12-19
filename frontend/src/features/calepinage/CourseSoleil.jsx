@@ -167,7 +167,7 @@ export default function CourseSoleil({ calepinageId: idPropose } = {}) {
         les obstructions proches à hauteur saisie sont surimprimés à leur position réelle.
       </p>
 
-      {erreur && <p className="mt-2 text-sm text-red-300" role="alert">{erreur}</p>}
+      {erreur && <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert">{erreur}</p>}
 
       {zones.length > 1 && (
         <div className="mt-3">
