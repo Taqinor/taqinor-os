@@ -144,23 +144,62 @@ class _RequeteEcriture:
         return getattr(self._requete, nom)
 
 
-def _droits(request):
+def ecrit_le_chantier(user, chantier):
+    """Rejeu N1 — le chantier est dans la portée d'ÉCRITURE de ``user`` : la
+    portée des écritures de la fiche (``scoper_chantiers``), sans l'ouverture
+    en LECTURE au technicien affecté (``views._scope_chantier``)."""
+    from apps.installations.selectors import scoper_chantiers
+    return scoper_chantiers(
+        type(chantier).objects.filter(pk=chantier.pk), user).exists()
+
+
+def voit_montants(user):
+    """Rejeu N1 — les montants de vente (prix, réglé, reste) : ``ventes_voir``
+    ET ``prix_vente_voir`` ; un compte hérité sans rôle fin garde l'accès
+    historique. Même règle que ``installations.prochaine_action.
+    voit_montants_vente`` (le technicien ne voit aucun prix de vente)."""
+    if getattr(user, 'is_superuser', False):
+        return True
+    if not getattr(user, 'role_id', None):
+        return True
+    codes = user.role.permissions or []
+    return 'ventes_voir' in codes and 'prix_vente_voir' in codes
+
+
+class PorteeEcritureDuChantier(BasePermission):
+    """Rejeu N1 — un geste d'écriture sur un acte exige que son chantier soit
+    dans la portée d'écriture de l'utilisateur : le technicien qui LIT la
+    fiche de son chantier n'en émet ni n'en signe les actes."""
+    message = ("Vous ne pouvez pas modifier les documents de ce chantier : "
+               "il n'est pas dans votre portée.")
+
+    def has_permission(self, request, view):
+        acte = getattr(view, 'acte', None)
+        return acte is None or ecrit_le_chantier(request.user, acte.chantier)
+
+
+def _droits(request, chantier):
     """Les droits d'écriture de l'utilisateur, évalués avec les MÊMES
-    permissions que les routes d'écriture (rôle + droit de la grille) et que
-    l'enregistrement du modèle (Directeur) : les ``peut_*`` servis disent la
-    vérité."""
+    permissions que les routes d'écriture (rôle + droit de la grille +
+    portée d'écriture du chantier) et que l'enregistrement du modèle
+    (Directeur) : les ``peut_*`` servis disent la vérité. ``voir_montants`` :
+    sans le droit des prix de vente, aucun montant n'est servi."""
     ecriture = _RequeteEcriture(request)
     vue = ActeEmettreView()
     ecrire = all(p.has_permission(ecriture, vue) for p in (
-        IsResponsableOrAdmin(), DroitDeLaGrille(CODE_ECRITURE)()))
+        IsResponsableOrAdmin(), DroitDeLaGrille(CODE_ECRITURE)())) \
+        and ecrit_le_chantier(request.user, chantier)
     return {'ecrire': ecrire,
             'enregistrer_modele': EstDirecteur().has_permission(
-                request, ActeModeleView())}
+                request, ActeModeleView()),
+            'voir_montants': voit_montants(request.user)}
 
 
 def _detail(acte, langue='fr', avertissements=None, request=None):
     donnees = selectors.detail_acte(
-        acte, langue, droits=_droits(request) if request is not None else None)
+        acte, langue,
+        droits=(_droits(request, acte.chantier) if request is not None
+                else None))
     if avertissements:
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
@@ -185,12 +224,13 @@ class DossierContractuelView(APIView):
         if chantier.annule:
             raise _chantier_annule_409()
         return Response(selectors.dossier_du_chantier(
-            chantier, request.user, droits=_droits(request)))
+            chantier, request.user, droits=_droits(request, chantier)))
 
 
 class _ActeVue(_ActePortee, APIView):
     permission_classes = [LectureChantiersOuVentes, IsResponsableOrAdmin,
-                          DroitDeLaGrille(CODE_ECRITURE)]
+                          DroitDeLaGrille(CODE_ECRITURE),
+                          PorteeEcritureDuChantier]
 
 
 class ActeDetailView(_ActePortee, APIView):
@@ -201,7 +241,7 @@ class ActeDetailView(_ActePortee, APIView):
         if self.request.method in SAFE_METHODS:
             return [LectureChantiersOuVentes()]
         return [LectureChantiersOuVentes(), IsResponsableOrAdmin(),
-                DroitDeLaGrille(CODE_ECRITURE)()]
+                DroitDeLaGrille(CODE_ECRITURE)(), PorteeEcritureDuChantier()]
 
     @extend_schema(parameters=[PARAM_LANGUE],
                    responses={200: DetailActeSerializer, **_ERREURS})
@@ -211,8 +251,8 @@ class ActeDetailView(_ActePortee, APIView):
             return _refus(T.CODE_CONTENU_INVALIDE,
                           'Langue inconnue : fr ou ar attendu.')
         acte = self.acte
-        return Response(selectors.detail_acte(acte, langue,
-                                              droits=_droits(request)))
+        return Response(selectors.detail_acte(
+            acte, langue, droits=_droits(request, acte.chantier)))
 
     @extend_schema(request=CorpsPatchSerializer,
                    responses={200: DetailActeSerializer, **_ERREURS})
