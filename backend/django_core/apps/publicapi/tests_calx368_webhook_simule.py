@@ -20,26 +20,25 @@ from core import event_catalog, events
 from . import calepinage_event_receivers as recepteurs
 from . import delivery
 from .portees import SCOPE_READ_CALEPINAGES
+from .tests_cal214_calepinage import (
+    KWC_SIMULE, MODULES_SIMULES, poser_materiel_du_cas, simule_par_la_chaine,
+)
 from .constants import (
     ALL_EVENTS, EVENT_CALEPINAGE_SIMULE, EVENT_CALEPINAGE_VALIDE,
     EVENT_CHOICES,
 )
 
-#: Un résultat RÉELLEMENT simulé, à la forme du contrat
-#: ``calepinage_simulation.json`` (``production.total``) plus les clés du
-#: moteur que ``PublicCalepinageSerializer`` lit (``kwc``/``total_modules``).
-#: ``plans`` et le document portent une géométrie qui ne doit jamais sortir.
-RESULTAT_SIMULE = {
-    'kwc': 6.6,
-    'total_modules': 12,
-    'plans': [{'surface': 'PAN-SECRET', 'modules': 12,
-               'rangees': [[0, 0, 1.1, 1.7]]}],
-    'production': {
-        'total': {'p50_kwh': 10350.5, 'p75_kwh': 9900.0, 'p90_kwh': 9500.0,
-                  'performance_ratio': 0.801},
-    },
-    'simulation': {'hash_entree': 'f' * 64, 'calcule_le': '2026-09-21T10:14:00Z'},
-}
+
+#: ACAL275 — un résultat RÉELLEMENT simulé : produit par la chaîne
+#: (``simule_par_la_chaine``), jamais un dictionnaire écrit à la main. Le
+#: kWc et les modules publiés sont ceux du résultat SERVI de ce calepinage.
+def _reel():
+    return simule_par_la_chaine()
+
+
+def _total_simule():
+    return _reel()[1]['production']['total']
+
 
 #: Les champs publiés par ``PublicCalepinageSerializer`` (CAL214) — la
 #: charge utile ne peut en reprendre qu'un SOUS-ENSEMBLE, plus les deux clés
@@ -56,10 +55,16 @@ def _modele_calepinage():
     return django_apps.get_model('calepinage', 'Calepinage')
 
 
+_REEL = object()
+
+
 class _Calepinage:
     """Le strict minimum qu'un abonné lit sur le pivot — aucun ORM."""
 
-    def __init__(self, *, pk=41, company_id=7, resultat=None):
+    def __init__(self, *, pk=41, company_id=7, resultat=_REEL):
+        layout = {}
+        if resultat is _REEL:  # le calepinage simulé par la chaîne
+            layout, resultat = _reel()
         self.pk = pk
         self.company_id = company_id
         self.titre = 'Toiture atelier'
@@ -70,7 +75,8 @@ class _Calepinage:
         self.appel_offre_id = None
         self.layout_hash = 'a' * 64
         self.version_moteur = '2026.09'
-        self.roof_layout = {'zones': [{'label': 'GEOMETRIE-SECRETE'}]}
+        self.roof_layout = layout
+        self.company = None
         self.resultat = resultat
 
 
@@ -120,20 +126,26 @@ class VocabulaireTests(SimpleTestCase):
 # ═══════════════════════════════════════════════════════════════════════════
 
 class ChargeUtileTests(SimpleTestCase):
+    databases = {'default'}  # ACAL275 : le servi lit l'écart au devis
+
+    def setUp(self):
+        poser_materiel_du_cas(self)
+
     def test_les_cles_sont_celles_du_serializer_public_plus_la_production(self):
         charge = recepteurs.charge_utile_simulation(
-            _Calepinage(resultat=RESULTAT_SIMULE))
+            _Calepinage())
         self.assertEqual(tuple(charge), recepteurs.CLES_CHARGE_SIMULE)
         hors_public = set(charge) - _champs_du_serializer_public()
         self.assertEqual(hors_public, EN_PLUS_AUTORISEES)
 
     def test_p50_et_ratio_de_performance_lus_du_resultat_reel(self):
         charge = recepteurs.charge_utile_simulation(
-            _Calepinage(resultat=RESULTAT_SIMULE))
-        self.assertEqual(charge['p50_kwh'], 10350.5)
-        self.assertEqual(charge['performance_ratio'], 0.801)
-        self.assertEqual(charge['kwc'], 6.6)
-        self.assertEqual(charge['modules'], 12)
+            _Calepinage())
+        self.assertEqual(charge['p50_kwh'], _total_simule()['p50_kwh'])
+        # ACAL51 — simulation incomplète : aucun PR publié.
+        self.assertIsNone(charge['performance_ratio'])
+        self.assertEqual(charge['kwc'], KWC_SIMULE)
+        self.assertEqual(charge['modules'], MODULES_SIMULES)
         self.assertEqual(charge['id'], 41)
         self.assertEqual(charge['devis_id'], 88)
 
@@ -154,10 +166,9 @@ class ChargeUtileTests(SimpleTestCase):
 
     def test_ni_geometrie_ni_cout(self):
         charge = recepteurs.charge_utile_simulation(
-            _Calepinage(resultat=RESULTAT_SIMULE))
+            _Calepinage())
         texte = json.dumps(charge)
-        self.assertNotIn('PAN-SECRET', texte)
-        self.assertNotIn('GEOMETRIE-SECRETE', texte)
+        self.assertNotIn('PAN-A', texte)  # le libellé du pan, jamais publié
         for interdite in ('roof_layout', 'plans', 'rangees', 'resultat',
                           'liens'):
             self.assertNotIn(interdite, charge)
@@ -170,8 +181,13 @@ class ChargeUtileTests(SimpleTestCase):
 # ═══════════════════════════════════════════════════════════════════════════
 
 class AbonneTests(SimpleTestCase):
+    databases = {'default'}  # ACAL275 : le servi lit l'écart au devis
+
+    def setUp(self):
+        poser_materiel_du_cas(self)
+
     def test_le_signal_du_modele_livre_calepinage_simule(self):
-        pivot = _Calepinage(resultat=RESULTAT_SIMULE)
+        pivot = _Calepinage()
         with mock.patch.object(delivery, 'dispatch_event') as envoi:
             events.calepinage_simule.send(
                 sender=_modele_calepinage(), calepinage=pivot,
@@ -180,7 +196,7 @@ class AbonneTests(SimpleTestCase):
         args, _kwargs = envoi.call_args
         self.assertEqual(args[0], 7)
         self.assertEqual(args[1], EVENT_CALEPINAGE_SIMULE)
-        self.assertEqual(args[2]['p50_kwh'], 10350.5)
+        self.assertEqual(args[2]['p50_kwh'], _total_simule()['p50_kwh'])
 
     def test_un_autre_emetteur_ne_declenche_rien(self):
         """L'abonnement est borné au modèle résolu par le registre."""
@@ -225,8 +241,10 @@ class AbonneTests(SimpleTestCase):
         arbre = ast.parse(inspect.getsource(recepteurs))
         for noeud in ast.walk(arbre):
             if isinstance(noeud, ast.ImportFrom):
+                # ACAL275 : la lecture du calepinage passe par son selectors.
                 self.assertFalse((noeud.module or '').startswith(
-                    'apps.calepinage'), noeud.module)
+                    'apps.calepinage') and noeud.module != 'apps.calepinage.selectors',
+                    noeud.module)
             if isinstance(noeud, ast.Import):
                 for alias in noeud.names:
                     self.assertFalse(alias.name.startswith('apps.calepinage'))
@@ -240,7 +258,7 @@ class EmetteurTests(SimpleTestCase):
     def test_annoncer_envoie_le_pivot_et_sa_societe(self):
         from apps.calepinage.services import simulation
 
-        pivot = _Calepinage(resultat=RESULTAT_SIMULE)
+        pivot = _Calepinage()
         with mock.patch.object(events.calepinage_simule, 'send') as envoi:
             simulation._annoncer_simulation(pivot)
         envoi.assert_called_once_with(
@@ -316,7 +334,10 @@ class _Webhook:
 
 
 class TransportTests(SimpleTestCase):
+    databases = {'default'}  # ACAL275 : le servi lit l'écart au devis
+
     def setUp(self):
+        poser_materiel_du_cas(self)
         garde = mock.patch.object(delivery, 'validate_webhook_target_url',
                                   side_effect=lambda url: url)
         garde.start()
@@ -330,7 +351,7 @@ class TransportTests(SimpleTestCase):
             return mock.Mock(status_code=200)
 
         charge = delivery.ensure_event_id(recepteurs.charge_utile_simulation(
-            _Calepinage(resultat=RESULTAT_SIMULE)))
+            _Calepinage()))
         with mock.patch.object(delivery.httpx, 'post',
                                side_effect=faux_post) as post, \
                 mock.patch.object(delivery.httpx, 'get',
@@ -347,13 +368,13 @@ class TransportTests(SimpleTestCase):
         get.assert_not_called()
         corps = json.loads(capture['content'])
         self.assertEqual(corps['p50_kwh'], charge['p50_kwh'])
-        self.assertEqual(corps['performance_ratio'], 0.801)
+        self.assertEqual(corps['performance_ratio'], charge['performance_ratio'])
 
     def test_aucune_valeur_dans_la_chaine_de_requete(self):
         _issue, capture, _post, _get, _charge = self._livrer()
         self.assertEqual(capture['url'], _Webhook.target_url)
         self.assertNotIn('?', capture['url'])
-        self.assertNotIn('10350', capture['url'])
+        self.assertNotIn(str(_total_simule()['p50_kwh']), capture['url'])
 
     def test_signature_hmac_horodatee_verifiable(self):
         _issue, capture, _post, _get, _charge = self._livrer()
@@ -368,7 +389,9 @@ class TransportTests(SimpleTestCase):
             _Webhook.secret, capture['content'], v2,
             now=int(horodatage)))
         # Un corps altéré ne vérifie plus : la signature couvre les valeurs.
-        altere = capture['content'].replace(b'10350.5', b'99999.9')
+        corps = json.loads(capture['content'])
+        corps['p50_kwh'] = 99999.9
+        altere = json.dumps(corps).encode()
         self.assertFalse(delivery.verify_signature_v2(
             _Webhook.secret, altere, v2, now=int(horodatage)))
 
@@ -396,9 +419,11 @@ class LivraisonEnBaseTests(TestCase):
 
         self.co, _ = Company.objects.get_or_create(
             slug='pa-calx368', defaults={'nom': 'PA CALX368'})
+        poser_materiel_du_cas(self)
+        layout, resultat = _reel()
         self.cal = _modele_calepinage().objects.create(
             company=self.co, lead_id=1, titre='Toiture simulée',
-            resultat=RESULTAT_SIMULE)
+            roof_layout=layout, resultat=resultat)
         self.webhook = Webhook.objects.create(
             company=self.co, label='intégration',
             target_url='https://integration.example.test/hooks/taqinor',
@@ -441,7 +466,7 @@ class LivraisonEnBaseTests(TestCase):
         self.assertEqual(capture['url'], self.webhook.target_url)
         corps = json.loads(capture['content'])
         self.assertEqual(corps['id'], self.cal.pk)
-        self.assertEqual(corps['p50_kwh'], 10350.5)
+        self.assertEqual(corps['p50_kwh'], _total_simule()['p50_kwh'])
         self.assertTrue(corps['event_id'])
         entetes = capture['headers']
         self.assertTrue(delivery.verify_signature_v2(

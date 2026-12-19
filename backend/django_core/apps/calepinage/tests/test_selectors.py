@@ -156,6 +156,69 @@ class AucuneEcritureTest(BaseLecture):
         self.assertEqual(avant, apres)
 
 
+class PuissanceEtModulesTest(BaseLecture):
+    """ACAL275 — kWc et modules lus dans le résultat SERVI, sur un calepinage
+    simulé par les VRAIS écrivains (``calepinage_simule_reel``), deux sociétés."""
+
+    def _simule(self, societe, modules=None, titre='Simulé'):
+        import copy
+
+        from .acal_livrables_helpers import calepinage_simule_reel
+
+        pivot = calepinage_simule_reel()
+        layout = copy.deepcopy(pivot.roof_layout)
+        if modules is not None:
+            layout['zones'][0]['geometry']['count'] = modules
+        return Calepinage.objects.create(
+            company=societe, lead_id=1, titre=titre, roof_layout=layout,
+            resultat=copy.deepcopy(pivot.resultat),
+            layout_hash=pivot.layout_hash or '')
+
+    def test_lit_le_resultat_servi_et_rien_d_une_autre_societe(self):
+        from .acal_livrables_helpers import patch_materiel
+
+        mien = self._simule(self.company)
+        etranger = self._simule(self.autre, modules=6, titre='Autre société')
+        with patch_materiel():
+            servi = selectors.resultat_servi(mien)
+            attendu = selectors.puissance_et_modules(mien)
+            autre = selectors.puissance_et_modules(etranger)
+        self.assertEqual(attendu, {'kwc': servi['pose']['kwc'],
+                                   'modules': servi['pose']['total_modules']})
+        self.assertEqual(attendu, {'kwc': 8.52, 'modules': 12})
+        self.assertEqual(autre['modules'], 6)  # le sien, pas celui de la société A
+        self.assertNotEqual(autre['kwc'], attendu['kwc'])
+
+    def test_sans_resultat_rend_none_jamais_zero(self):
+        from .acal_livrables_helpers import patch_materiel
+
+        with patch_materiel():
+            vide = selectors.puissance_et_modules(self.mien)
+        self.assertEqual(vide, {'kwc': None, 'modules': None})
+
+    def test_repli_sur_la_production_totale_et_variante(self):
+        from .acal_livrables_helpers import patch_materiel
+
+        servi = {'pose': {'kwc': None, 'total_modules': 0},
+                 'production': {'total': {'kwc': 8.52}}}
+        from apps.calepinage.selectors_devis import puissance_et_modules_du_servi
+        self.assertEqual(puissance_et_modules_du_servi(servi),
+                         {'kwc': 8.52, 'modules': None})
+        self.assertEqual(puissance_et_modules_du_servi(None),
+                         {'kwc': None, 'modules': None})
+        cal = self._simule(self.company)
+        variante = CalepinageVariante.objects.create(
+            company=self.company, calepinage=cal, nom='V', roof_layout=cal.roof_layout)
+        sans = CalepinageVariante.objects.create(
+            company=self.company, calepinage=cal, nom='Vide', roof_layout={})
+        with patch_materiel():
+            self.assertEqual(
+                selectors.puissance_et_modules(cal, variante=variante)['modules'], 12)
+            self.assertEqual(
+                selectors.puissance_et_modules(cal, variante=sans),
+                {'kwc': None, 'modules': None})
+
+
 class AffaireTest(BaseLecture):
     # ACAL326 — les tests de ``calepinage_de_l_affaire`` (pont AO retiré)
     # sont partis avec lui ; reste la lecture du devis.
