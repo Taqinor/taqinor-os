@@ -1,0 +1,66 @@
+REJEU DIRECT 6 (ciblé P2, rôles/technicien) — sha d86a56fb1b1eb066675074696689e08d25066b6a (integ-l5ch) — base erp_revue — 2026-12-19
+Instrument : front http://127.0.0.1:5173 (vite preview, build VITE_E2E=1 de ce sha ; index servi md5 = dist/index.html ;
+ dist contient le nouveau chunk usePeutLireVentes-smtu_8Gv.js), API http://127.0.0.1:8000/api/django/.
+Pile trouvée arrêtée (Postgres, Redis, Django, vite) : relancée selon RECETTE.md ; migrate « No migrations to apply ».
+Comptes : demo_tech 390x844 (tactile), demo_admin 1440x900.
+Scripts : n1.js, r7.js (repris du rejeu 5, + sur-le-toit/fin-de-journee et reception?id=3), s6.js (balayage large),
+ m6.js (contexte du mot « montant »), w6.js (mesure réserve 390), c6.js (contre-épreuve admin).
+
+=== 1. ERREURS CONSOLE ET 4xx/5xx — demo_tech ===
+Pages : /chantiers ; fiches 1/2/3 + « Ce que voit le client » + 7 onglets de « Tout le détail » ; /ma-journee ;
+ /ma-journee/sur-le-toit/1 et /2 ; /ma-journee/fin-de-journee/1 et /2 ; /chantiers/materiel ; /planification ;
+ /chantiers/aujourdhui ; /chantiers/reception?id=2 et ?id=3 ; « Il me manque du matériel » ouvert puis fermé.
+ - 5xx : 0. 403 argent/ : 0 (aucune requête argent/ émise par le technicien). 404 approvisionnement/ : 0.
+ - r7.json (pages sans clic d'onglet) : aucune réponse >= 400, aucune console.error.
+ - Seules erreurs restantes, À PART (ne font pas échouer l'étape, comme demandé) : 12 x GET records/attachments/{1..6}/download/
+   404 (onglet Photos fiche 2) et {7..12} 404 (onglet Photos fiche 3) + les 12 « Failed to load resource 404 » console
+   correspondantes (n1.json log.reseau/log.console ; reproduit dans s6.json). Pièces factices d'un ancien rejeu.
+ - Avertissements (warning, pas error) : « No `HydrateFallback` element provided » à chaque chargement de page (15 x).
+ - pageerror : 0.
+
+=== 2. BALAYAGE DH/MAD/MONTANTS — demo_tech ===
+ - n1.json : regex montants (chiffre + DH/MAD, Prix, Réglé, Reste, TTC, HT, Émettre, Coût, Marge) : 0 sur toutes les pages
+   et tous les onglets ; json_money vide (aucun champ prix/montant/reste/coût/marge chiffré dans les réponses JSON) ;
+   aucune requête documents/actes/.
+ - s6.json (regex large DH|MAD|درهم|dirham|Prix|Montant|Réglé|Reste à|TTC|HT|Coût|Marge sur innerText complet) : 0 partout,
+   sauf le mot « montants » dans deux phrases de refus sans chiffre : « À faire depuis la vente, par un profil qui voit les
+   montants. » (fiche 1, m6.json, M6_fiche1_full.png) et « Ce document porte des montants : il n'est pas visible avec votre
+   profil. » (onglet Contrats).
+ - Onglet Contrats c1/c2/c3 : 0 bouton et 0 lien dans le panneau (n1.json controles=[], s6.json fiche*_contrats_boutons=[]) ;
+   « Le contrat est suivi par le bureau. » ; actes en brouillon + phrase de refus (N1_c2_04_onglet_6.png regardée).
+ - Réception ?id=2 et ?id=3 (N1_18_reception2.png, N1_18b_reception3.png regardées) : plus de ligne « Reste à régler », aucun
+   montant, aucune erreur.
+
+=== 3. CONTRE-ÉPREUVE demo_admin 1440x900 (c6.json) ===
+ - Fiche 1 : bloc « L'argent » Vendu 110 400 DH / Encaissé 0 DH / Reste 110 400 DH, « Coût prévu 69 890 DH … (vous seul le
+   voyez) » (C6_01_admin_fiche1.png regardée). GET chantiers/1/argent/ 200.
+ - /chantiers/reception?id=2 : « Reste à régler sur la vente : 80 400 DH · à facturer : Acompte. » (C6_04_admin_reception2.png
+   regardée). GET chantiers/2/argent/ 200.
+ - Onglet Contrats fiche 1 : Prix 110 400,00 DH, Réglé 0,00 DH, Reste 110 400,00 DH, Émettre cet acte, Aperçu (PDF)/Modifier/
+   Émettre/Télécharger par acte (C6_02_admin_contrats.png regardée) ; Aperçu ouvre « Contrat d'installation — CTR-202612-0001
+   (brouillon — mention PROJET) » (C6_03_admin_apercu.png). 0 erreur console, 0 réponse >= 400.
+ - Avertissement console admin (warning, pas error) : « PdfCanvas.run : ignore TypeError: o.destroy is not a function » à la
+   fermeture de l'aperçu PDF (c6.json log.console). Non bloquant, non classé en constat.
+
+=== CONSTATS ===
+[N6-1] DÉJÀ PRÉSENT (visible aussi sur rejeu-direct-5/N1_18_reception2.png, non relevé alors) — S3 — Réception à 390x844
+  (technicien, ?id=2 et ?id=3) : le champ « Ajouter une réserve : ce qui reste à faire » déborde de sa carte (droite à 394 px,
+  carte à 358) et le bouton « Ajouter » est hors écran (x 402–483 pour un écran de 390 ; scrollWidth 390, on ne peut pas
+  défiler jusqu'à lui) (w6.json, W6_reception2_reserve_390.png, N1_18_reception2.png). À 1440 le bouton « Ajouter » est bien
+  à côté du champ (C6_04). Attendu : bouton visible sous ou à côté du champ. Hors périmètre argent ; ne fait échouer aucun
+  oracle dur.
+[C-a] Connu, toujours présent — « Tout le détail » technicien c2/c3 : pied « Mettre à jour / Fermer / Marquer réceptionné /
+  Annuler le chantier » (N1_c2_04_onglet_6.png, identique au rejeu 5).
+
+=== À VÉRIFIER (non prouvé) ===
+ - N6-1 : la touche Entrée valide-t-elle la réserve sans le bouton ? Non essayé (cela écrit une réserve).
+ - Oracle 4 : l'évènement « dialog » n'est pas écouté par lib.js ; gestes de P2 en lecture seule, aucun geste qui pouvait en lever.
+
+=== ORACLE 10 ===
+ audit_coherence --company taqinor-demo --json --no-persist : 14 violations, mêmes (rule, object_type, object_id) qu'au rejeu 5
+ (CRM_ACTIF_SANS_PROCHAINE_ETAPE, DOC_ACCEPTE_SANS_DATE, DOC_VALIDITE_AVANT_CREATION, QUOTE_BUILD, SEC_COMPTE_DEMO_ACTIF),
+ aucune sur chantiers/interventions/actes (audit_coherence.json).
+
+=== DONNÉES ÉCRITES ===
+ Aucune donnée métier. Seulement les sessions (token) et l'éventuel enregistrement d'appareil / tracker-usage du navigateur.
+ Pile laissée en marche : Django pid 2113 (runserver), vite preview pid 2283 (lanceur npm 2271) ; Postgres et Redis relancés.
