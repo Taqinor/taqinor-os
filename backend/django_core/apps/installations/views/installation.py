@@ -90,6 +90,10 @@ def raison_blocage_suppression_chantier(inst):
         "plutôt que de le supprimer.")
 
 
+#: CRITIQUE I3 — lectures d'UNE fiche ouvertes au technicien d'une intervention.
+_LECTURES_D_UNE_FICHE = ('retrieve', 'fil', 'suivi_client', 'argent')
+
+
 def _lecteur_sans_code_installations(user):
     """APFS105 — rôle fin non administrateur sans aucun code ``installations``
     (jumeau de ``ventes/views/ligne_devis.py::_lecteur_sans_code_ventes``)."""
@@ -196,6 +200,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # technicien d'une intervention voit aussi son chantier ; listes,
         # calendrier et Gantt et l'écriture restent bornés (ACHT50/ACHT79).
         # Société bornée (Intervention de SA société), Exists sans doublon.
+        # CRITIQUE I3 — les lectures d'UNE fiche greffées (fil, suivi client,
+        # argent) suivent la même portée que la fiche : 200 sur la fiche, pas
+        # 404 sur son fil ; ``argent`` garde son 403 en clair (droit vente).
         from django.db.models import Exists, OuterRef, Q
         from rest_framework.permissions import SAFE_METHODS
         from core.scoping import visible_user_ids
@@ -208,7 +215,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             from core.scoping import scope_queryset
             portee = scope_queryset(qs, user, ['devis__created_by'])
         elif (self.request.method in SAFE_METHODS
-                and getattr(self, 'action', None) == 'retrieve'
+                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE
                 and visible_user_ids(user) is not None):
             assignee = Intervention.objects.filter(
                 installation=OuterRef('pk'), technicien=user,
