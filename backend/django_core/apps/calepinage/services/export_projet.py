@@ -588,8 +588,8 @@ def _valider_layout(document, prefixe):
     except ImportLayoutRefuse as refus:
         chemin = _chemin_layout(prefixe, refus.champ)
         raise ImportProjetRefuse(
-            'Fichier de projet refusé au champ « %s » : %s'
-            % (chemin, refus), champ=chemin) from refus
+            'Fichier de projet refusé, dans la conception : %s'
+            % str(refus).removeprefix('Document refusé : '), champ=chemin) from refus
     return copy.deepcopy(document)
 
 
@@ -612,8 +612,8 @@ def _valider_postes(postes, cle):
             chemin = ('%s[%d]' % (cle, rangs[-1]) if rangs
                       else cle)
         raise ImportProjetRefuse(
-            'Fichier de projet refusé au champ « %s » : %s'
-            % (chemin, refus), champ=chemin) from refus
+            'Fichier de projet refusé, dans la conception : %s'
+            % str(refus).removeprefix('Document refusé : '), champ=chemin) from refus
 
 
 def _valider_variantes(variantes):

@@ -111,8 +111,7 @@ class ContratPartageTest(unittest.TestCase):
         # bouger d'une version à l'autre) : la clé et le préfixe NOMMÉ, eux,
         # sont le contrat.
         self.assertEqual([erreur.champ], list(CONTRAT['exemple_refus_champ']))
-        prefixe = ('Fichier de projet refusé au champ '
-                   '« roof_layout.zones.0.vertices » : ')
+        prefixe = 'Fichier de projet refusé, dans la conception : toit 1, sommets : '
         self.assertTrue(str(erreur).startswith(prefixe))
         self.assertTrue(CONTRAT['exemple_refus_champ'][erreur.champ]
                         .startswith(prefixe))

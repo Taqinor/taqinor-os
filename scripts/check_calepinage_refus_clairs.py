@@ -16,7 +16,10 @@ de refus d'`apps/calepinage` (hors tests et migrations) :
 et échoue, en nommant fichier et message, dès qu'un message porte :
   - un numéro d'erreur (« erreur 409 », « (400) ») ;
   - un code en majuscules (« E_PLAGE ») ;
-  - un identifiant en snake_case (« plafond_kw », « soc_arret_pct »).
+  - un identifiant en snake_case (« plafond_kw », « soc_arret_pct ») ;
+  - le texte brut d'une bibliothèque inséré tel quel (`{erreur.message}` d'une erreur jsonschema,
+    `str(exc)` d'une exception tierce ou builtin) : il sort en anglais, avec un chemin pointé. On traduit
+    l'erreur (une phrase française par type d'erreur), on ne la recopie pas.
 
 Ne sont pas des messages : les clés d'un dictionnaire (noms de champ lus par le
 code), les valeurs des clés machine (`code`, `champ`, `champs`, `field`,
@@ -188,6 +191,68 @@ def messages_du_fichier(source: str, classe: str, exceptions=frozenset()) -> lis
     return [" ".join(t.split()) for t in trouves if len(t.split()) > 1]
 
 
+BIBLIOTHEQUES = {"jsonschema", "json", "requests", "yaml", "zipfile", "struct", "binascii", "urllib", "socket",
+                 "pydantic", "PIL", "csv", "xml", "fitz", "ezdxf"}
+
+
+def _racine(noeud) -> str:
+    while isinstance(noeud, ast.Attribute):
+        noeud = noeud.value
+    return noeud.id if isinstance(noeud, ast.Name) else ""
+
+
+def _insere(noeud, bruts: dict, tierces: set) -> list:
+    """Les expressions de bibliothèque insérées TELLES QUELLES dans un message : `x.message`, ou `x` / `str(x)`
+    quand `x` est l'exception d'un `except` tiers. Une valeur passée à une fonction (`phrase(x)`) est traduite."""
+    if isinstance(noeud, ast.Attribute) and noeud.attr == "message" and isinstance(noeud.value, ast.Name):
+        return [noeud.value.id + ".message"] if noeud.value.id in tierces else []
+    if isinstance(noeud, ast.Name):
+        return [noeud.id] if noeud.id in tierces else []
+    if isinstance(noeud, ast.JoinedStr):
+        return [t for v in noeud.values if isinstance(v, ast.FormattedValue) for t in _insere(v.value, bruts, tierces)]
+    if isinstance(noeud, ast.BinOp):
+        return _insere(noeud.left, bruts, tierces) + _insere(noeud.right, bruts, tierces)
+    if isinstance(noeud, (ast.Tuple, ast.List)):
+        return [t for e in noeud.elts for t in _insere(e, bruts, tierces)]
+    if isinstance(noeud, ast.Call):
+        if isinstance(noeud.func, ast.Name) and noeud.func.id == "str":
+            return [t for a in noeud.args for t in _insere(a, bruts, tierces)]
+        if isinstance(noeud.func, ast.Attribute) and noeud.func.attr == "format":
+            return [t for a in list(noeud.args) + [k.value for k in noeud.keywords]
+                    for t in _insere(a, bruts, tierces)]
+    return []
+
+
+def insertions_brutes(source: str, classe: str, exceptions=frozenset()) -> list:
+    """Les expressions de bibliothèque que les refus d'un fichier insèrent telles quelles (`erreur.message`, `exc`)."""
+    arbre = ast.parse(source)
+    trouves = []
+    for portee in [f for f in ast.walk(arbre) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+        gestionnaires = [h for h in ast.walk(portee) if isinstance(h, ast.ExceptHandler) and h.name]
+        bruts = {h.name for h in gestionnaires}
+        tierces = set()
+        for h in gestionnaires:
+            types = list(h.type.elts if isinstance(h.type, ast.Tuple) else [h.type] if h.type else [])
+            # Une exception tierce : `module.Classe` d'une bibliothèque (`json.JSONDecodeError`,
+            # `jsonschema.exceptions.ValidationError`) — pas la classe de l'app, lue par son module
+            # (`_limites.PlageInvalide`), pas un `ValueError`/`ValidationError` seul, que l'app lève avec sa phrase.
+            if any(isinstance(t, ast.Attribute) and _racine(t) in BIBLIOTHEQUES for t in types):
+                tierces.add(h.name)
+        if not tierces:
+            continue
+        for noeud in ast.walk(portee):
+            if not isinstance(noeud, ast.Call):
+                continue
+            nom = _nom(noeud.func)
+            if not (nom == "ValidationError" or (nom == "Response" and _statut_de_refus(noeud))
+                    or nom in exceptions or classe == "service" and nom.endswith(("Refuse", "Refus", "Invalide"))):
+                continue
+            nommes = [kw.value for kw in noeud.keywords if kw.arg in ("detail", "message", "data")]
+            for arg in list(noeud.args) + nommes:
+                trouves += _insere(arg, bruts, tierces)
+    return trouves
+
+
 def faute(message: str):
     """Le premier motif technique d'un message (`(nom, extrait)`), ou `None`."""
     for nom, motif in MOTIFS:
@@ -221,12 +286,23 @@ def analyser(root: Path = ROOT) -> tuple:
                 cle = f"{rel.as_posix()}::{classe}::" + "_".join(message[:160].replace("#", "").split())
                 MESSAGES[cle] = message
                 dettes.add(cle)
+        for expr in insertions_brutes(source, classe, exceptions):
+            cle = f"{rel.as_posix()}::{classe}::insere_tel_quel:{expr}"
+            MESSAGES[cle] = expr
+            dettes.add(cle)
     return dettes, n, lus
+
+
+def message_est_insertion(cle: str) -> bool:
+    return cle.split("::", 2)[2].startswith("insere_tel_quel:")
 
 
 def decrire(cle: str) -> str:
     fichier, classe, message = cle.split("::", 2)
     message = MESSAGES.get(cle, message)
+    if message_est_insertion(cle):
+        return (f"{fichier} ({classe}) — le refus insère tel quel « {message} », le texte d'une bibliothèque "
+                "(anglais, chemin pointé) : traduisez l'erreur en une phrase française qui nomme le champ en mots.")
     nom, extrait = faute(message) or ("nom technique", "")
     return (f"{fichier} ({classe}) — le refus « {message} » porte un {nom} (« {extrait} ») : "
             "dites en français ce qui ne va pas et dans quel champ, en mots de métier.")
