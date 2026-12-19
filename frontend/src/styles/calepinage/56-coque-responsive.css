@@ -992,18 +992,22 @@
    restent dans le DOM et dans le tiroir (« Réglages avancés › Cheminement & câbles ») : elles ne se posent plus sur la carte. */
 @media (max-width: 639px) {
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille {
-    top: 12px; left: 12px; right: 12px; height: 62px; min-height: 62px; max-width: none; padding: 0 4px;
-    flex-wrap: nowrap; overflow: hidden;
+    top: 12px; left: 12px; right: 12px; height: 76px; min-height: 76px; max-width: none; padding: 0 4px;
+    flex-wrap: wrap; align-content: center; row-gap: 2px; overflow: hidden;
   }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case > .cal-indicateur-libelle { display: none; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case > .cal-indicateur {
     flex: 1 1 auto; min-width: 0; padding: 0 10px; overflow: hidden;
   }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur-valeur {
-    font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 0.9375rem; line-height: 1.2; white-space: normal; overflow-wrap: break-word;
   }
+  /* R44-1 / ACAL2118 — « 1 × 6 pa… », « 5 … », « aucun cheminement tra… » : les valeurs ne sont plus coupées. Chaînes et
+     Onduleur partagent la première rangée, le câble prend la seconde en entier ; les valeurs passent à la ligne. */
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case:last-child > .cal-indicateur { flex: 1 0 100%; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case:last-child > .cel-pastille-filet { display: none; }
   .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
-    top: 82px; bottom: auto; left: 12px; right: auto; height: 32px; max-width: calc(100% - 80px); flex-wrap: nowrap; overflow: hidden;
+    top: 96px; bottom: auto; left: 12px; right: auto; height: 32px; max-width: calc(100% - 80px); flex-wrap: nowrap; overflow: hidden;
   }
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status,
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status p {
@@ -1011,7 +1015,7 @@
   }
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-jeu-reglages { display: none; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende {
-    top: 122px; bottom: auto; left: 12px; max-width: calc(100% - 80px); max-height: 64px; padding: 6px 12px;
+    top: 136px; bottom: auto; left: 12px; max-width: calc(100% - 80px); max-height: 48px; padding: 6px 12px;
   }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { left: 12px; right: 12px; bottom: 12px; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-message { max-height: 5rem; }
@@ -1021,4 +1025,25 @@
     mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
   }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 0; }
+}
+
+/* R44-1 / ACAL2118 (rejeu 9, 820 × 1 180, étape Raccordement) — la valeur du câble (« aucun cheminement tracé sur ce plan »)
+   restait sur une ligne : elle sortait de la pastille et passait sous la pile de zoom. Elle passe à la ligne dans la pastille.
+   La barre d'actions (zone libre de 344 px) passait sur TROIS rangées et recouvrait la légende des chaînes et la note d'état :
+   elle tient sur UNE rangée de 56 px qui défile (fondu à droite), la légende se pose 8 px au-dessus (64 px au plus, elle
+   défile au-delà), la note d'état 8 px au-dessus de la légende. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur-valeur { white-space: normal; overflow-wrap: break-word; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur { min-width: 0; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { bottom: 96px; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils {
+    height: 56px; min-height: 56px; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto;
+    -webkit-mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+  }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 0; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende { bottom: 160px; max-height: 64px; }
+  .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']):not(:has(.cel-barre-message)) .cal-coque-statut {
+    bottom: 232px;
+  }
 }
