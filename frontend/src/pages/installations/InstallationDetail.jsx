@@ -1340,7 +1340,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Ville" htmlFor="ch-ville">
                   <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
-                <FormField label="Pose prévue le" htmlFor="ch-pp">
+                {/* rejeu C1 — la date dite partout est celle de l'intervention de
+                    pose planifiée (date_de_pose.py) : on le dit quand elle diffère. */}
+                <FormField label="Pose prévue le" htmlFor="ch-pp"
+                           hint={current.equipe_pose?.date_debut
+                             && current.equipe_pose.date_debut !== current.date_pose_prevue
+                             ? `Intervention de pose planifiée le ${formatDate(current.equipe_pose.date_debut)} : c'est la date dite partout.`
+                             : undefined}>
                   <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
                          onChange={(e) => set('date_pose_prevue', e.target.value)} />
                 </FormField>

@@ -90,6 +90,9 @@ class DateDePoseUniqueTests(TestCase):
         ligne = next(r for r in liste.get('results', liste) if r['id'] == self.inst.pk)
         self.assertEqual(ligne['etat_carte']['libelle'],
                          f'Pose prévue le {entete_chantier._jour(self.pose)}')
+        # Rejeu C1 (reste) — la carte Kanban lit LA date servie, pas date_pose_prevue.
+        self.assertEqual(ligne['date_pose'], iso)
+        self.assertNotEqual(ligne['date_pose_prevue'], iso)
 
         materiel = self._get(f'{BASE}materiel/')
         ch = next(c for c in materiel['chantiers'] if c['installation_id'] == self.inst.pk)
