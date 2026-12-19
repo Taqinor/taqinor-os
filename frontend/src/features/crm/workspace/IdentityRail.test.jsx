@@ -48,11 +48,19 @@ vi.mock('../../../ui/confirm', async (importOriginal) => {
 })
 vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => [] }))
 // AssigneePicker mocké en bouton cliquable pour tester le PATCH du responsable.
-vi.mock('../../../components/AssigneePicker', () => ({
-  default: ({ value, onChange, disabled, nomServi }) => (
-    <button type="button" data-testid="assignee" data-nom-servi={nomServi ?? ''} disabled={disabled} onClick={() => onChange(9)}>{String(value ?? '')}</button>
-  ),
-}))
+// ACAL1245 — `pickerReel.current = true` rend le VRAI sélecteur sous le rail.
+const pickerReel = vi.hoisted(() => ({ current: false }))
+vi.mock('../../../components/AssigneePicker', async (importOriginal) => {
+  const { default: Reel } = await importOriginal()
+  return {
+    default: (props) => {
+      const { value, onChange, disabled, nomServi } = props
+      return pickerReel.current ? <Reel {...props} /> : (
+        <button type="button" data-testid="assignee" data-nom-servi={nomServi ?? ''} disabled={disabled} onClick={() => onChange(9)}>{String(value ?? '')}</button>
+      )
+    },
+  }
+})
 // ADRG20 — droits des gestes (code fin, sinon palier) : tous accordés par
 // défaut ; un cas les retire pour simuler un store du registre.
 const droitsRefuses = vi.hoisted(() => new Set())
@@ -410,6 +418,24 @@ describe('LW15 — triade responsable · prochaine action · relance', () => {
   it('ACAL1245 — le rail passe le nom du responsable servi (owner_nom) au sélecteur, liste vide', () => {
     render(<IdentityRail state={makeState({ owner_nom: 'Sami Alami' })} onAction={onAction} users={[]} />)
     expect(screen.getByTestId('assignee')).toHaveAttribute('data-nom-servi', 'Sami Alami')
+  })
+
+  it('ACAL1245 — rail et VRAI sélecteur, liste des utilisateurs vide : le nom du responsable servi, jamais « Non assigné »', () => {
+    pickerReel.current = true
+    try {
+      const { container, unmount } = render(
+        <IdentityRail state={makeState({ owner: 70, owner_nom: 'Sami Alami' })} onAction={onAction} users={[]} />)
+      const triade = container.querySelector('.lw-rail-triade')
+      expect(triade.querySelector('.ap-name')).toHaveTextContent('Sami Alami')
+      expect(triade).not.toHaveTextContent('Non assigné')
+      unmount()
+      // Sans responsable, le nom servi n’est pas inventé.
+      const vide = render(
+        <IdentityRail state={makeState({ owner: null, owner_nom: null })} onAction={onAction} users={[]} />)
+      expect(vide.container.querySelector('.lw-rail-triade .ap-name')).toHaveTextContent('Non assigné')
+    } finally {
+      pickerReel.current = false
+    }
   })
 
   it('changer la relance PATCHe via onAction(set-field, relance_date) en date locale', () => {
