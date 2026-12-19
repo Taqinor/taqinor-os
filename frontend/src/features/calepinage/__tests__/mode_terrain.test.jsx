@@ -225,6 +225,24 @@ describe('CAL89 — l’écran calcule, enregistre et recharge', () => {
     verifierSectionEcrite({ id: 7, kind: 'sol' })
   })
 
+  it('Lot 50 — une allée hors des bornes refusée par le serveur : SA phrase est affichée, jamais le champ', async () => {
+    // Phrase servie par `services/bornes_saisie.py` (borne lue dans le schéma v2) ; aucune borne à la frappe ici.
+    const phrase = 'L’allée entre rangées de la surface « Champ est » doit valoir 0 m ou plus : '
+      + '-1 m n’est pas possible.'
+    enregistrerSectionLayout.mockRejectedValueOnce({ response: { status: 400, data: { 'poseSurfaces.0.alleeM': phrase } } })
+    monter()
+    await waitFor(() => expect(layout).toHaveBeenCalled())
+    for (const [cle, valeur] of Object.entries(SAISIE)) {
+      const champ = screen.queryByTestId(`cal-terrain-${cle}`)
+      if (champ) fireEvent.change(champ, { target: { value: valeur } })
+    }
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(pose).toHaveBeenCalled())
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-message').textContent).toBe(phrase))
+    expect(screen.getByTestId('cal-terrain-message').textContent).not.toMatch(/alleeM|poseSurfaces/)
+  })
+
   it('lecture en échec → Enregistrer désactivé, message affiché, aucun POST', async () => {
     await verifierLectureEnEchec({ monter, prefixe: 'cal-terrain' })
   })
