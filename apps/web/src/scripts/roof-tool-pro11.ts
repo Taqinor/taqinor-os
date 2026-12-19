@@ -1792,7 +1792,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       id: 'rp9-obs-label',
       type: 'symbol',
       source: 'rp9-obs',
-      layout: { 'text-field': ['get', 'dims'], 'text-size': 13, 'text-font': ['Open Sans Bold', 'Noto Sans Bold'], 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-variable-anchor': ['top'], 'text-radial-offset': DECALAGE_COTE_OBSTACLE as never },
+      layout: { 'text-field': ['get', 'dims'], 'text-size': 13, 'text-font': ['Open Sans Bold', 'Noto Sans Bold'], 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-anchor': ['get', 'coteAncre'] as never, 'text-radial-offset': DECALAGE_COTE_OBSTACLE as never },
       paint: { 'text-color': '#ffffff', 'text-halo-color': '#070b1d', 'text-halo-width': 1.6 },
     });
     // CAL69 — calque des ZONES (interdite/réservée/préférée), code couleur DISTINCT des
