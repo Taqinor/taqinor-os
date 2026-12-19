@@ -237,6 +237,21 @@ describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
   })
 })
 
+describe('T1-2 — un seul bouton or : le pied de « Tout le détail »', () => {
+  it('« Mettre à jour » n’est or qu’avec des modifications ; « Annuler le chantier » est un contour discret', async () => {
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    const maj = within(dialogue).getByRole('button', { name: 'Mettre à jour' })
+    const annuler = within(dialogue).getByRole('button', { name: 'Annuler le chantier' })
+    expect(maj).not.toHaveAttribute('data-modifie')
+    expect(annuler).toHaveClass('ch-fiche__annuler')
+    expect(annuler.className).not.toMatch(/bg-destructive/)
+    await userEvent.type(within(dialogue).getByLabelText('Ville'), ' Anfa')
+    expect(within(dialogue).getByRole('button', { name: 'Mettre à jour' })).toHaveAttribute('data-modifie', 'oui')
+  })
+})
+
 describe('Fiche plein écran — rail de la coque', () => {
   it('dans la coque, la fiche reprend le rail des vues ; hors coque, aucun rail', async () => {
     const config = { nav: { items: [{ to: '/chantiers', label: 'Chantiers', roles: ['admin'] }] }, routes: [] }

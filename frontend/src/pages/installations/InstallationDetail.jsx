@@ -1058,11 +1058,16 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
   // Barre de commandes : collante en bas du dialogue ; dans la fiche v2 elle
   // vit dans la zone « Tout le détail » et n'en sort pas (elle ne couvre plus
   // la fiche, et apparaît dès qu'on arrive dans le détail).
+  // T1-2 — fiche v2 : UN seul bouton or à l'écran (celui de la prochaine
+  // action). « Mettre à jour » n'est or que s'il y a des modifications non
+  // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
+  // même confirmation). Hors fiche v2, rendu inchangé.
   const actions = (
     <FormActions>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
-        <Button variant="destructive" className="sm:mr-auto" onClick={ouvrirAnnulation}>
+        <Button variant={fiche ? 'outline' : 'destructive'}
+          className={fiche ? 'sm:mr-auto ch-fiche__annuler' : 'sm:mr-auto'} onClick={ouvrirAnnulation}>
           Annuler le chantier
         </Button>
       )}
@@ -1073,7 +1078,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
         </Button>
       )}
       <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
-      {peutGerer && <Button loading={saving} onClick={handleSave}>
+      {peutGerer && <Button loading={saving} onClick={handleSave}
+        {...(fiche ? {
+          variant: dirty ? 'default' : 'outline',
+          className: 'ch-fiche__enregistrer',
+          'data-modifie': dirty ? 'oui' : undefined,
+        } : {})}>
         {saving ? 'Enregistrement…' : 'Mettre à jour'}
       </Button>}
     </FormActions>
