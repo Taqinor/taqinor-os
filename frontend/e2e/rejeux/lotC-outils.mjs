@@ -2,7 +2,7 @@
  * Lot C (production, consommation, résultats) — petits outils communs aux scripts `lotC-*.mjs`.
  * Ce fichier n'est pas un script : il ne se lance pas. Il complète `_commun.mjs` (qu'on ne modifie pas)
  * avec ce qu'il ne fournit pas : lecture des octets d'un PDF / d'un CSV, état de la météo de la société lu
- * (jamais écrit), dossier facultatif.
+ * (jamais écrit).
  *
  * L'état de la météo (« pluriannuel » 2014-2023 ou « année type ») est un réglage de SOCIÉTÉ : aucun script du lot
  * ne le change. L'orchestrateur le bascule à la main entre deux lancers et le dit au script par la variable
@@ -15,11 +15,6 @@ import { join } from 'node:path'
 import { BASE_API } from './_commun.mjs'
 
 export const RACINE = '/api/django/calepinage/calepinages'
-
-/** Dossier facultatif : variable d'environnement, sinon défaut, sinon `null` (la preuve devient NON_PROUVE). */
-export function dossierFacultatif(nom, defaut = null) {
-  return process.env[nom] || (defaut === null ? null : String(defaut))
-}
 
 /** `GET resultat/` du calepinage (corps JSON) ou `null`. */
 export async function lireResultat(api, id) {
