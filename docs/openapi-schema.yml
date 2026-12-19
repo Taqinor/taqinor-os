@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5375, operations: 8245, components: 4156}
+counts: {paths: 5379, operations: 8249, components: 4156}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1767,6 +1767,7 @@ operations:
 - post /api/django/installations/chantiers/{id}/ajouter-releve/ -> django_installations_chantiers_ajouter_releve_create
 - post /api/django/installations/chantiers/{id}/annuler/ -> django_installations_chantiers_annuler_create
 - get /api/django/installations/chantiers/{id}/approvisionnement/ -> django_installations_chantiers_approvisionnement_retrieve
+- get /api/django/installations/chantiers/{id}/argent/ -> django_installations_chantiers_argent_retrieve
 - post /api/django/installations/chantiers/{id}/avancer-etape/ -> django_installations_chantiers_avancer_etape_create
 - get /api/django/installations/chantiers/{id}/besoin-materiel/ -> django_installations_chantiers_besoin_materiel_retrieve
 - post /api/django/installations/chantiers/{id}/checklist-photo/ -> django_installations_chantiers_checklist_photo_create
@@ -1777,6 +1778,7 @@ operations:
 - post /api/django/installations/chantiers/{id}/creer-interventions-standard/ -> django_installations_chantiers_creer_interventions_standard_create
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
+- get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
 - get /api/django/installations/chantiers/{id}/historique/ -> django_installations_chantiers_historique_list
 - post /api/django/installations/chantiers/{id}/mise-en-service/ -> django_installations_chantiers_mise_en_service_create
 - post /api/django/installations/chantiers/{id}/noter/ -> django_installations_chantiers_noter_create
@@ -5934,6 +5936,7 @@ operations:
 - post /api/v1/installations/chantiers/{id}/ajouter-releve/ -> v1_installations_chantiers_ajouter_releve_create
 - post /api/v1/installations/chantiers/{id}/annuler/ -> v1_installations_chantiers_annuler_create
 - get /api/v1/installations/chantiers/{id}/approvisionnement/ -> v1_installations_chantiers_approvisionnement_retrieve
+- get /api/v1/installations/chantiers/{id}/argent/ -> v1_installations_chantiers_argent_retrieve
 - post /api/v1/installations/chantiers/{id}/avancer-etape/ -> v1_installations_chantiers_avancer_etape_create
 - get /api/v1/installations/chantiers/{id}/besoin-materiel/ -> v1_installations_chantiers_besoin_materiel_retrieve
 - post /api/v1/installations/chantiers/{id}/checklist-photo/ -> v1_installations_chantiers_checklist_photo_create
@@ -5944,6 +5947,7 @@ operations:
 - post /api/v1/installations/chantiers/{id}/creer-interventions-standard/ -> v1_installations_chantiers_creer_interventions_standard_create
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
+- get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve
 - get /api/v1/installations/chantiers/{id}/historique/ -> v1_installations_chantiers_historique_list
 - post /api/v1/installations/chantiers/{id}/mise-en-service/ -> v1_installations_chantiers_mise_en_service_create
 - post /api/v1/installations/chantiers/{id}/noter/ -> v1_installations_chantiers_noter_create
@@ -8621,6 +8625,7 @@ query_params:
   get /api/django/installations/chantiers/gantt/: ordering search
   get /api/django/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
   get /api/django/installations/chantiers/{id}/cout/: tarif_jour
+  get /api/django/installations/chantiers/{id}/fil/: page
   get /api/django/installations/chantiers/{id}/historique/: ordering search
   get /api/django/installations/chantiers/{id}/rapport-energie/: co2 date_debut date_fin nb_mois production_annuelle_kwh rendement tarif
   get /api/django/installations/chantiers/{id}/releves/: ordering search
@@ -9480,6 +9485,7 @@ query_params:
   get /api/v1/installations/chantiers/gantt/: ordering search
   get /api/v1/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
   get /api/v1/installations/chantiers/{id}/cout/: tarif_jour
+  get /api/v1/installations/chantiers/{id}/fil/: page
   get /api/v1/installations/chantiers/{id}/historique/: ordering search
   get /api/v1/installations/chantiers/{id}/rapport-energie/: co2 date_debut date_fin nb_mois production_annuelle_kwh rendement tarif
   get /api/v1/installations/chantiers/{id}/releves/: ordering search

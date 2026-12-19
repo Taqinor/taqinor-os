@@ -1,0 +1,162 @@
+"""ACHT1001 — « Prêt à poser ? » et « Prochaine action » servis par le
+serveur sur le DÉTAIL d'un chantier (``prochaine_action.py``), jamais en liste.
+
+Run :
+    python manage.py test apps.installations.tests_prochaine_action -v2
+"""
+import datetime
+import itertools
+import json
+from decimal import Decimal
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.crm.models import Client, Lead
+from apps.installations.models import Installation
+from apps.installations.services import create_installation_from_devis
+from apps.ventes.models import Devis, Facture, Paiement
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django/installations/chantiers/'
+CONTRATS = Path(__file__).resolve().parent / 'contract_samples'
+
+
+def _contrat(nom):
+    return json.loads((CONTRATS / f'{nom}.json').read_text(encoding='utf-8'))
+
+
+def _auth(user):
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+def _company():
+    from authentication.models import Company
+    n = next(_seq)
+    return Company.objects.create(slug=f'acht1001-{n}', nom=f'ACHT1001 {n}')
+
+
+def _chantier(company, user):
+    """Chantier Planifié, dossier non concerné, date fixée, sans matériel."""
+    n = next(_seq)
+    client = Client.objects.create(
+        company=company, nom='Bennani', prenom='Youssef',
+        email=f'acht1001-{company.id}-{n}@example.invalid')
+    lead = Lead.objects.create(
+        company=company, nom='Bennani', prenom='Youssef', stage='SIGNED')
+    devis = Devis.objects.create(
+        company=company, reference=f'DEV-1001-{company.id}-{n}', client=client,
+        lead=lead, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
+    inst, _ = create_installation_from_devis(devis, user, company)
+    Installation.objects.filter(pk=inst.pk).update(
+        statut=Installation.Statut.PLANIFIE,
+        date_pose_prevue=datetime.date(2026, 12, 23),
+        regime_8221=Installation.Regime8221.NON_CONCERNE)
+    inst.refresh_from_db()
+    return inst, devis, client
+
+
+def _acompte_paye(company, devis, client):
+    facture = Facture.objects.create(
+        company=company, devis=devis, client=client,
+        type_facture=Facture.TypeFacture.ACOMPTE,
+        statut=Facture.Statut.PAYEE, reference=f'FAC-1001-{next(_seq)}',
+        montant_ttc=Decimal('1000'))
+    Paiement.objects.create(
+        company=company, facture=facture, montant=Decimal('1000'),
+        date_paiement=facture.date_emission, mode='virement')
+
+
+def _point(pret, cle):
+    return next(p for p in pret['points'] if p['cle'] == cle)
+
+
+class ProchaineActionTests(TestCase):
+    def setUp(self):
+        self.company = _company()
+        self.user = User.objects.create_user(
+            username=f'acht1001-{next(_seq)}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.api = _auth(self.user)
+        self.inst, self.devis, self.client_ = _chantier(self.company, self.user)
+
+    def _detail(self, api=None):
+        r = (api or self.api).get(f'{BASE}{self.inst.id}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data
+
+    def test_acompte_absent_prochaine_action_demander_acompte(self):
+        data = self._detail()
+        pret = data['pret_a_poser']
+        self.assertFalse(pret['ok'])
+        self.assertFalse(_point(pret, 'acompte')['ok'])
+        self.assertIsNone(_point(pret, 'acompte')['valeur'])
+        self.assertEqual(data['prochaine_action']['cle'], 'demander_acompte')
+        self.assertEqual(data['prochaine_action']['geste'], 'demander_acompte')
+        self.assertEqual(data['prochaine_action']['libelle'], "Demander l'acompte")
+
+    def test_acompte_recu_tout_pret(self):
+        _acompte_paye(self.company, self.devis, self.client_)
+        data = self._detail()
+        pret = data['pret_a_poser']
+        self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 4, 4))
+        self.assertTrue(_point(pret, 'acompte')['ok'])
+        self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
+        self.assertEqual(_point(pret, 'date_equipe')['valeur'].split(' · ')[0], '23 déc.')
+        self.assertEqual(data['prochaine_action']['cle'], 'poser')
+        self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
+
+    def test_sans_ventes_voir_valeur_acompte_masquee_et_aucun_geste_argent(self):
+        call_command('init_roles', verbosity=0)
+        from apps.roles.models import Role
+        tech = User.objects.create_user(
+            username=f'acht1001-tech-{next(_seq)}', password='x',
+            company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        self.inst.technicien_responsable = tech
+        self.inst.save(update_fields=['technicien_responsable'])
+        data = self._detail(_auth(tech))
+        self.assertIsNone(_point(data['pret_a_poser'], 'acompte')['valeur'])
+        self.assertIsNone(data['prochaine_action']['geste'])
+        _acompte_paye(self.company, self.devis, self.client_)
+        data = self._detail(_auth(tech))
+        self.assertTrue(_point(data['pret_a_poser'], 'acompte')['ok'])
+        self.assertIsNone(_point(data['pret_a_poser'], 'acompte')['valeur'])
+
+    def test_forme_du_contrat(self):
+        contrat = _contrat('chantier_pret_a_poser')
+        data = self._detail()
+        for exemple in ('exemple', 'exemple_technicien_sans_ventes', 'exemple_vide'):
+            attendu = contrat[exemple]
+            self.assertEqual(set(data['pret_a_poser']), set(attendu['pret_a_poser']))
+            self.assertEqual([p['cle'] for p in data['pret_a_poser']['points']],
+                             [p['cle'] for p in attendu['pret_a_poser']['points']])
+            for point in data['pret_a_poser']['points']:
+                self.assertEqual(set(point), set(attendu['pret_a_poser']['points'][0]))
+            self.assertEqual(set(data['prochaine_action']),
+                             set(attendu['prochaine_action']))
+        self.assertEqual(data['prochaine_action'], contrat['exemple_vide']['prochaine_action'])
+
+    def test_la_liste_ne_porte_pas_ces_cles(self):
+        r = self.api.get(BASE)
+        self.assertEqual(r.status_code, 200)
+        rows = r.data['results'] if isinstance(r.data, dict) else r.data
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertNotIn('pret_a_poser', row)
+            self.assertNotIn('prochaine_action', row)
+
+    def test_autre_societe_404(self):
+        autre = _company()
+        intrus = User.objects.create_user(
+            username=f'acht1001-x-{next(_seq)}', password='x',
+            role_legacy='responsable', company=autre)
+        r = _auth(intrus).get(f'{BASE}{self.inst.id}/')
+        self.assertEqual(r.status_code, 404)
