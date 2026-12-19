@@ -1,0 +1,114 @@
+{
+  "sha": "d9baa91cf54b8861798fd66231eb1ac3c443575b",
+  "date": "2026-12-19",
+  "groupe": "ACAL",
+  "verdict": "PASS",
+  "couvre": [
+    "ACAL1193",
+    "ACAL1220",
+    "ACAL1233",
+    "ACAL1234",
+    "ACAL1236",
+    "ACAL1237",
+    "ACAL1238",
+    "ACAL1239",
+    "ACAL1244",
+    "ACAL2063",
+    "ACAL2068",
+    "ACAL2081",
+    "ACAL2103",
+    "ACAL2106",
+    "ACAL2119",
+    "ACAL2125",
+    "ACAL2128",
+    "ACAL2129"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L44.TESTS2",
+      "taches": [
+        "ACAL1220",
+        "ACAL1233",
+        "ACAL1234",
+        "ACAL1236",
+        "ACAL1237",
+        "ACAL1238",
+        "ACAL1239",
+        "ACAL1244",
+        "ACAL2063",
+        "ACAL2128"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-d9baa91cf.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L44.REJEU10",
+      "taches": [
+        "ACAL1193",
+        "ACAL1233",
+        "ACAL1234",
+        "ACAL1244",
+        "ACAL2068",
+        "ACAL2081",
+        "ACAL2103",
+        "ACAL2106",
+        "ACAL2119",
+        "ACAL2125",
+        "ACAL2129"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-d9baa91cf.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L44.REJEU9",
+      "taches": [
+        "ACAL2081"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/2026-12-19-d9baa91cf.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}
