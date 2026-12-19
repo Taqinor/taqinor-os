@@ -12,7 +12,7 @@ from django.db.models import Q
 from . import selectors
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import preparation_chantier
-from .synthese_chantiers import initiale_equipe
+from .carte_chantier import initiale_equipe
 
 NB_JOURS = 6
 MAX_A_PLACER = 30

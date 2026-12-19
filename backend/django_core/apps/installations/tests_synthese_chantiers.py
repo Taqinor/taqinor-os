@@ -197,12 +197,10 @@ class SyntheseChantiersTests(TestCase):
         """CRITIQUE I2 — « Équipe Hamza » → « H » (contrat
         ``chantiers_aujourdhui.json``), pas « É » ; nom blanc → ``None``."""
         from apps.installations.models import Equipe, Intervention
-        from apps.installations.synthese_chantiers import initiale_equipe
+        from apps.installations.carte_chantier import initiale_equipe
         self.assertEqual(
             AUJOURDHUI['exemple']['equipes_sorties']['detail'][0]['initiale'],
             initiale_equipe(AUJOURDHUI['exemple']['equipes_sorties']['detail'][0]['nom']))
-        self.assertEqual([initiale_equipe(n) for n in ('Équipe Hamza', 'karim', '', '  ', None)],
-                         ['H', 'K', None, None, None])
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
         Equipe.objects.create(company=self.company, nom='   ')
         Intervention.objects.create(

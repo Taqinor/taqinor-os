@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from .carte_chantier import resumes_materiel
+from .carte_chantier import initiale_equipe, resumes_materiel
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
@@ -40,14 +40,6 @@ def a_le_droit(user, code):
     if getattr(user, 'is_superuser', False) or not getattr(user, 'role_id', None):
         return True
     return code in (user.role.permissions or [])
-
-
-def initiale_equipe(nom):
-    """CRITIQUE I2 — LA règle d'initiale d'équipe du lot : première lettre du
-    DERNIER mot (« Équipe Hamza » → « H »), ``None`` pour un nom vide ou
-    blanc. Planning, Matériel, Synthèse et Aujourd'hui l'appellent."""
-    mots = (nom or '').split()
-    return mots[-1][:1].upper() if mots else None
 
 
 def _client(chantier):
