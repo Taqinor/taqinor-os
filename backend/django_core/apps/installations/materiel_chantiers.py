@@ -8,6 +8,10 @@ plafonnés à ``PLAFOND_EN_POSE``. AUCUN prix, ni d'achat ni de vente :
 seules les clés nommées ci-dessous sortent des lignes d'approvisionnement.
 « Matériel commandé » = bons de commande ENVOYÉS (``en_commande_envoye``).
 
+Date de pose d'un chantier = ``date_de_pose`` (règle unique, rejeu C1) ;
+bandeau « poses des 7 prochains jours » = ``dans_les_7_jours`` (aujourd'hui
+et J+7 compris, rejeu C9), la même fenêtre que « Aujourd'hui ».
+
 Le technicien (ni ``stock_modifier`` ni ``achats_commander``) ne lit que
 ``{date, a_charger}`` (ACHT1320 : « le technicien ⇒ ``a_charger`` seulement »)."""
 from collections import OrderedDict
@@ -18,13 +22,13 @@ from django.utils import timezone
 from .models import Installation, Intervention, PreparationMaterielLigne
 from .prochaine_action import _jour
 from .carte_chantier import initiale_equipe
+from .date_de_pose import dans_les_7_jours, dates_de_pose
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )
 
 PLAFOND_A_VENIR = 60
 PLAFOND_EN_POSE = 20
-FENETRE_JOURS = 7
 S = Installation.Statut
 STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
 STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
@@ -72,14 +76,14 @@ def _livraison(bons):
     return min(dates) if dates else None
 
 
-def _evaluer(inst, appro, equipe, unite):
+def _evaluer(inst, appro, equipe, unite, date_pose):
     """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit."""
     lignes = appro['lignes']
     total = len(lignes)
     base = {
         'installation_id': inst.pk, 'reference': inst.reference,
         'client': _client(inst), 'ville': _ville(inst),
-        'date_pose': inst.date_pose_prevue.isoformat() if inst.date_pose_prevue else None,
+        'date_pose': date_pose.isoformat() if date_pose else None,
         'equipe': equipe, 'note': None, 'livraison_prevue': None,
     }
     if not total:
@@ -108,7 +112,7 @@ def _evaluer(inst, appro, equipe, unite):
         etat, ligne, geste = 'en_route', f'{noms} {quand}', 'donner_nouvelles'
     else:
         etat, livraison = 'complet', None
-        if not inst.date_pose_prevue:
+        if not date_pose:
             ligne, geste = "Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'
         else:
             ligne = f'Complet, rangé pour {equipe}' if equipe else 'Complet, prêt à poser'
@@ -204,14 +208,15 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         if it.equipe_ref_id and it.installation_id not in equipes:
             equipes[it.installation_id] = it.equipe_ref.nom
     unite = _unites()
+    dates = dates_de_pose(a_venir, today)
 
     # À venir : jamais NULL en tête (les dates fixées d'abord, dans l'ordre).
-    a_venir.sort(key=lambda i: (i.date_pose_prevue is None, i.date_pose_prevue or today, i.pk))
+    a_venir.sort(key=lambda i: (dates[i.pk] is None, dates[i.pk] or today, i.pk))
     lignes_ch, manques_par, regroupe = [], [], OrderedDict()
     par_jour = OrderedDict()
     for inst in a_venir:
         appro = approvisionnement_chantier(inst)
-        ligne, manques = _evaluer(inst, appro, equipes.get(inst.pk), unite)
+        ligne, manques = _evaluer(inst, appro, equipes.get(inst.pk), unite, dates[inst.pk])
         lignes_ch.append(ligne)
         if manques:
             manques_par.append({'installation_id': inst.pk, 'client': ligne['client'],
@@ -224,8 +229,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
                 'stock_total': li['stock_total'], 'chantiers': []})
             r['quantite'] += li['manque']
             r['chantiers'].append({'installation_id': inst.pk, 'client': ligne['client']})
-        d = inst.date_pose_prevue
-        if d and today <= d < today + timedelta(days=FENETRE_JOURS):
+        d = dates[inst.pk]
+        if dans_les_7_jours(d, today):
             par_jour[d] = par_jour.get(d, True) and ligne['etat'] == 'complet'
     attente = [{'installation_id': c['installation_id'], 'client': c['client'],
                 'livraison_prevue': c['livraison_prevue']}

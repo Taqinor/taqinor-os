@@ -14,8 +14,10 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut la date
   du changement de statut au journal (``InstallationActivity``) ; date PRÉVUE
-  des étapes à venir = ``date_pose_prevue`` / ``date_pose_fin_prevue``.
-- ``equipe_pose`` : l'intervention de pose non annulée (préchargée).
+  des étapes à venir = la date de pose du chantier (``date_de_pose``, règle
+  unique) / ``date_pose_fin_prevue``.
+- ``equipe_pose`` : l'intervention de pose retenue par ``date_de_pose``
+  (préchargée).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
   avec ``client_pii_voir`` ; ``suivi_par`` toujours ``None`` (aucun sélecteur
   du CRM ne sert le commercial du lead). Aucun montant, aucun GPS.
@@ -23,6 +25,7 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 from django.utils import timezone
 from django.apps import apps as django_apps
 
+from .date_de_pose import date_de_pose, intervention_de_pose
 from .models import Installation
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
@@ -120,11 +123,11 @@ def _passages_au_journal(inst):
     return passages
 
 
-def _date_prevue(inst, statut):
+def _date_prevue(inst, statut, pose):
     if statut == Installation.Statut.EN_COURS:
-        return inst.date_pose_prevue
+        return pose
     if statut == Installation.Statut.INSTALLE:
-        return inst.date_pose_fin_prevue or inst.date_pose_prevue
+        return inst.date_pose_fin_prevue or pose
     return None
 
 
@@ -135,6 +138,7 @@ def frise(inst):
     courant = Installation.canonical_statut(inst.statut)
     ici = ordre.index(courant) if courant in ordre else 0
     journal = _passages_au_journal(inst)
+    pose = date_de_pose(inst)
     etapes = []
     for i, statut in enumerate(ordre):
         if i <= ici:
@@ -143,7 +147,7 @@ def frise(inst):
             etat = 'ici' if i == ici else 'fait'
             mention = 'Vous êtes ici' if i == ici else None
         else:
-            date = _date_prevue(inst, statut)
+            date = _date_prevue(inst, statut, pose)
             etat = 'a_venir'
             mention = f'prévu {_jour(date)}' if date else None
         etapes.append({'cle': str(statut), 'libelle': str(statut.label),
@@ -154,11 +158,8 @@ def frise(inst):
 def equipe_pose(inst):
     """``{equipe_nom, date_debut, date_fin}`` de la pose planifiée, ``None``
     tant que ni intervention de pose ni date de pose n'existe."""
-    poses = [i for i in inst.interventions.all()
-             if i.type_intervention == 'pose' and not i.annulee]
-    pose = max(poses, key=lambda i: (i.date_prevue is not None,
-                                     i.date_prevue or 0, i.pk), default=None)
-    debut = (pose.date_prevue if pose else None) or inst.date_pose_prevue
+    pose = intervention_de_pose(inst)
+    debut = date_de_pose(inst)
     nom = _texte(pose.equipe_ref.nom) if pose and pose.equipe_ref_id else None
     if debut is None and nom is None:
         return None

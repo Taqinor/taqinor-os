@@ -7,7 +7,7 @@ par le client » : servis ``null`` (ACHT1900 à ACHT1902 non tranchées)."""
 import datetime
 from collections import defaultdict
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from . import selectors
 from .models import Equipe, Installation, Intervention
@@ -38,13 +38,19 @@ def _statuts_avant_pose():
 
 
 def _a_placer(installations, user):
-    """Chantiers avant « En cours », non annulés, sans date de pose.
+    """Chantiers avant « En cours », non annulés, sans date de pose au sens
+    de ``date_de_pose`` (règle unique, rejeu C1) : ni ``date_pose_prevue`` ni
+    intervention de pose non annulée datée.
 
     CRITIQUE I5 — filtre du statut EN BASE, préchargements du viewset
     retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne."""
+    datee = Intervention.objects.filter(
+        installation=OuterRef('pk'), company_id=OuterRef('company_id'),
+        type_intervention=Intervention.Type.POSE, annulee=False, date_prevue__isnull=False)
     lignes = (installations.prefetch_related(None)
               .filter(annule=False, date_pose_prevue__isnull=True,
                       statut__in=_statuts_avant_pose())
+              .exclude(Exists(datee))
               .select_related('client', 'devis')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
     lignes = list(lignes)
