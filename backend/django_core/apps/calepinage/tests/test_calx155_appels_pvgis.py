@@ -893,3 +893,87 @@ class GrilleEcranAuPlusUnAppelParOrientationTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class BalayageArreteAuTempsPermisTest(unittest.TestCase):
+    """ACAL2115 (rejeu 20) — 6 cases au sol, juillet : 120,4 s puis « suivi interrompu », AUCUN
+    résultat. La tâche hérite la limite douce GLOBALE (``CELERY_TASK_SOFT_TIME_LIMIT`` = 120 s) et
+    une case coûte un appel PVGIS en série : ~19 s observés (rejeu 20 : 120 s pour 6 appels
+    et ~6 s de calcul), 30 s au pire (``pvgis_serie.TIMEOUT_S``). Ici une case = 20 s d'horloge
+    simulée. Ce qui est fait est publié avec ce qui manque ; abandonné, plus un appel."""
+
+    def _lancer(self, *, suivi=None, leve_a=None):
+        import types
+        from unittest import mock
+
+        from celery.exceptions import SoftTimeLimitExceeded
+        from django.test import override_settings
+
+        from apps.calepinage import models as modeles_calepinage
+        from apps.calepinage import tasks
+        from core import models as modeles_core
+
+        horloge, publie = [1000.0], {}
+        client, reseau = _client_enregistre()
+
+        def case(cal, *, variante, client, **_extra):
+            if leve_a is not None and len(reseau) + 1 == leve_a:
+                client._appeler('seriescalc', {'angle': 0, 'aspect': len(reseau)})
+                raise SoftTimeLimitExceeded()
+            sortie = _simuler_avec_mois(cal, variante=variante, client=client)
+            horloge[0] += 20.0
+            return sortie
+
+        job = mock.Mock(pk=11, company_id=3)
+        cal = types.SimpleNamespace(pk=7, roof_layout=_layout_champ_au_sol())
+        for cible, attrs in (
+                ((modeles_core.BackgroundJob, 'objects'), {}),
+                ((modeles_calepinage.Calepinage, 'objects'), {}),
+                ((tasks, '_livraison_de_trop'), {'return_value': ''}),
+                ((tasks, '_horloge'), {'side_effect': lambda: horloge[0]}),
+                ((tasks, '_dernier_suivi'), {'return_value': suivi}),
+                (('apps.calepinage.services.balayage._simuler_point',), {'side_effect': case}),
+                (('apps.calepinage.services.pvgis_serie.ClientPvgis',), {'return_value': client}),
+                (('core.cache.set',), {'side_effect': lambda s, c, charge, **_: publie.update(charge)})):
+            rustine = (mock.patch.object(*cible, **attrs) if len(cible) == 2
+                       else mock.patch(cible[0], **attrs))
+            double = rustine.start()
+            self.addCleanup(rustine.stop)
+            if cible[0] is modeles_core.BackgroundJob:
+                double.filter.return_value.first.return_value = job
+            elif cible[0] is modeles_calepinage.Calepinage:
+                double.filter.return_value.first.return_value = cal
+        with override_settings(CELERY_TASK_SOFT_TIME_LIMIT=120):
+            issue = tasks.balayer_calepinage(job_id=11, company_id=3, calepinage_id=7,
+                                             corps=CORPS_ECRAN)
+        return issue, publie, job, reseau
+
+    def test_acal2115_depassement_publie_les_cases_faites_et_dit_ce_qui_manque(self):
+        issue, publie, job, reseau = self._lancer()
+        self.assertEqual(issue['statut'], 'done')
+        resultat = publie['resultat']
+        self.assertEqual((resultat['etat'], len(resultat['grille']), len(reseau)), ('partiel', 5, 5))
+        self.assertEqual(resultat['manque']['cases'], [{'inclinaison_deg': 35.0, 'azimut_deg': 210.0}])
+        self.assertTrue(resultat['manque']['motif'].startswith(
+            '5 cases sur 6 calculées : le temps permis est atteint avant inclinaison 35°, azimut 210°.'))
+        self.assertIn('réduisez la grille', resultat['manque']['motif'])
+        self.assertEqual(publie['elements'][0]['motif'], resultat['manque']['motif'])
+        self.assertIsNotNone(resultat['optimum'])
+        job.marquer_termine.assert_called_once()
+        job.marquer_echec.assert_not_called()
+
+    def test_acal2115_client_parti_plus_aucun_appel(self):
+        # Le suivi a interrogé à t = 1000 puis s'est tu : à t = 1060 (> 45 s), la grille s'arrête.
+        issue, publie, _job, reseau = self._lancer(suivi=1000.0)
+        self.assertEqual(len(reseau), 3)
+        manque = publie['resultat']['manque']
+        self.assertEqual((manque['raison'], len(manque['cases'])), ('suivi', 3))
+        self.assertIn("l'écran ne suivait plus le balayage", manque['motif'])
+        self.assertEqual(issue['statut'], 'done')
+
+    def test_acal2115_limite_douce_en_pleine_case_rend_les_cases_faites(self):
+        issue, publie, _job, reseau = self._lancer(leve_a=3)
+        self.assertEqual(len(reseau), 3, 'aucun appel après la limite douce')
+        self.assertEqual(len(publie['resultat']['grille']), 2)
+        self.assertEqual(publie['resultat']['manque']['raison'], 'temps')
+        self.assertEqual(issue['statut'], 'done')

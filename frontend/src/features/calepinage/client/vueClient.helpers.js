@@ -141,6 +141,22 @@ export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
 const simulationDuDocument = (resultat, panneaux) => panneaux !== null && etatSimulation(resultat).complet
   && Number(resultat?.pose?.total_modules) === panneaux
 
+/** ACAL2023 (D-ACAL-275, replay 20) — devis ENVOYÉ (`ecart_devis.recu`) : sa production reste la sienne ; l'écran dit en UNE
+    phrase pourquoi la pose en donne une autre, chiffres servis seulement (`ecart_devis.production_devis_kwh`, P50 de la pose),
+    et « N panneaux sur M sont raccordés » quand la clé servie `hors_chaine` le dit — jamais une raison inventée. */
+export function phraseDevisEnvoye(resultat) {
+  const ecart = resultat?.ecart_devis
+  const devis = ecart?.recu === true ? Math.round(Number(ecart.production_devis_kwh)) : NaN
+  const p50 = Math.round(Number(resultat?.production?.total?.p50_kwh))
+  if (!(devis > 0) || !(p50 > 0) || devis === p50) return null
+  const nombre = (n) => formatNumber(n, { locale: 'fr' })
+  const horsChaine = resultat?.production?.hors_chaine?.modules
+  const poses = resultat?.pose?.total_modules
+  const raccordes = typeof horsChaine === 'number' && horsChaine > 0 && typeof poses === 'number' && poses > horsChaine
+    ? ` : ${nombre(poses - horsChaine)} panneaux sur ${nombre(poses)} sont raccordés` : ''
+  return `Le devis envoyé annonce ${nombre(devis)} kWh/an ; la pose actuelle en donne ${nombre(p50)}${raccordes}.`
+}
+
 /**
  * Les tuiles de la maquette, dans son ordre ; une donnée non servie ⇒ tuile omise.
  * Lot 23 (rejeu R89, D-ACAL-86) — LA PRODUCTION EST CELLE DE L'ÉTAPE RÉSULTATS, lue par son sélecteur (`etatSimulation`) :
@@ -197,6 +213,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
       // ACAL1602 / ACAL1912 — un P50 compté sur les seuls panneaux raccordés se dit avec SON compte, la phrase de l'étape
       // Résultats (`productionComptee`, clé servie `panneaux_non_raccordes`) : jamais « 15 panneaux » muet à côté d'un P50 de 14.
       comptee: productionComptee(resultat, { locale: 'fr' })?.comptee ?? null,
+      devisEnvoye: phraseDevisEnvoye(resultat),
     })
     return tuileCouverture(partSimulee())
   }

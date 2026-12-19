@@ -275,6 +275,14 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         </div>
       )}
 
+      {resultat?.manque?.motif && (
+        /* ACAL2115 — arrêté au temps permis (ou client parti) : les cases faites sont là, la phrase dit le reste. */
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" data-testid="acal2115-partiel">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+          <span>{resultat.manque.motif}</span>
+        </div>
+      )}
+
       {grille.length > 0 && (
         <table className="w-full text-sm" data-testid="acal469-grille">
           <thead>

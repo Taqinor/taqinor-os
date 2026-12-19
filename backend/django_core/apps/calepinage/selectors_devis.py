@@ -76,6 +76,13 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     if not servi.get('simule') or not kwc or p50 is None:
         return None
     complete = total.get('complete') is True
+    # ACAL2023 — le P50 ne compte que les panneaux RACCORDÉS ; les autres, simulés hors chaîne,
+    # sont posés : le productible est rapporté au kWc POSÉ (le devis remultiplie le kWc posé et
+    # relit le P50 de l'écran), jamais un faux « surface non simulée » sur 14 des 15 panneaux.
+    hors = production.get('hors_chaine')
+    if (isinstance(hors, dict) and (_f(hors.get('modules')) or 0) > 0
+            and kwc_document and kwc < kwc_document):
+        kwc = kwc_document
     ecart = abs(kwc - kwc_document) / kwc_document if kwc_document else 1.0
     couvre = ecart <= tolerance_kwc_ratio
     motif = ''
