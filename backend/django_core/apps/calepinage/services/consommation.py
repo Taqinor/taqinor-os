@@ -1473,7 +1473,7 @@ def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None, *, sa
     return courbe24, annuel, saisons, avertissements, 'facture'
 
 
-def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
+def proposition_facture_du_lead(calepinage, *, dire_la_source=False, lire_la_conception=True):
     """ACAL1608 (décision du 15/12/2026, « Partout ») — la courbe que la carte PROPOSE pour la
     facture du lead (:func:`_depuis_lead` : barème société, forme du devis), posée par la
     simulation sous ``facture_lead`` ; ``courbe_charge`` ne la prend que si rien n'est saisi.
@@ -1481,7 +1481,9 @@ def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
     inconnue : comportement d'avant). Lecture pure.
     Relecture « reprises-o », B3 — ``dire_la_source`` (le constructeur du contexte, jamais
     l'empreinte, qui reste au bit près) ajoute ``kwh_declares`` : la courbe vient des kWh déclarés
-    sur la fiche (même règle que :func:`champ_facture_du_lead`), pas de la facture."""
+    sur la fiche (même règle que :func:`champ_facture_du_lead`), pas de la facture.
+    ACAL2090 (reste 4) — ``lire_la_conception`` faux (l'empreinte, :func:`facture_du_lead_lue`) : la
+    proposition de la FICHE seule, jamais la consommation de la conception."""
     lead_id = getattr(calepinage, 'lead_id', None)
     company = getattr(calepinage, 'company', None)
     if not lead_id or company is None:
@@ -1504,8 +1506,8 @@ def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
             marche = ''
         classe = _classe_saisie({'classe': CLASSE_DU_TYPE_INSTALLATION.get(marche, '')}, lead)
         courbe24, _annuel, saisons, _avis, _methode = _depuis_lead(
-            {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead, calepinage=calepinage,
-            sans_chiffre_rien=True)
+            {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead,
+            calepinage=calepinage if lire_la_conception else None, sans_chiffre_rien=True)
     except (ProfilInvalide, LeadIntrouvable):
         return None
     if courbe24 is None:
@@ -1524,6 +1526,10 @@ def facture_du_lead_lue(calepinage, document):
     Relecture « reprises-o », B2 — SAUF quand la saisie imposée ne porte aucune source que la
     cascade prenne avant la facture du lead (``courbe_charge.la_cascade_atteint_la_facture_du_lead``
     sur la déclaration même de la simulation) : la courbe vient alors de la fiche, qui est lue.
+    ACAL2090 (reste 4) — la FICHE seule, jamais la consommation de la conception du lead : la
+    relance du moteur simule AVANT de ranger la conception, qui aurait périmé sa propre simulation
+    (devis retombé sans le dire sur la production de la ville). La conception n'entre pas dans
+    l'empreinte (R95 n° 2, ACAL2083 voie (a)) : le bloc servi la relit au service.
     Lecture pure."""
     conso = document.get('consumption') if isinstance(document, dict) else None
     if _conso_imposee(conso if isinstance(conso, dict) else {}):
@@ -1532,7 +1538,7 @@ def facture_du_lead_lue(calepinage, document):
 
         if not la_cascade_atteint_la_facture_du_lead(_declaration_consommation(document)):
             return None
-    return proposition_facture_du_lead(calepinage)
+    return proposition_facture_du_lead(calepinage, lire_la_conception=False)
 
 
 def champ_facture_du_lead(lead, company=None):
