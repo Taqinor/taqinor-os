@@ -179,10 +179,10 @@ class ControlesDePorteTest(SimpleTestCase):
 
     def test_devis_lie_a_jour(self):
         with mock.patch(PEREMPTION, return_value={'layout_stale': False}), \
-                mock.patch(KWH, return_value=None):
-            controles = self._controles(_Calepinage(devis=_Devis()))
-        self.assertEqual(controles['conception_perimee']['etat'], 'ok')
-        self.assertEqual(controles['kwh_declare']['etat'], 'ok')
+                mock.patch(KWH, return_value=None):  # lot 50 : simulation périmée, dite À PART
+            controles = self._controles(_Calepinage(devis=_Devis()), perimee=True)
+        self.assertEqual({c: controles[c]['etat'] for c in ('conception_perimee', 'kwh_declare', 'simulation_fraiche')},
+                         {'conception_perimee': 'ok', 'kwh_declare': 'ok', 'simulation_fraiche': 'a_regler'})
 
 
 def _forme_du_contrat(test, controles):

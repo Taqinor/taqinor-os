@@ -1992,7 +1992,7 @@ describe('R41-8 — devis lié à jour : l’état se dit, la resynchronisation 
   const BROUILLON = { ...DETAIL, devis: { ...DETAIL.devis, statut: 'brouillon', signe: false } }
 
   it('à jour : « Devis à jour · DEV-… », « Ouvrir le devis » vers le vrai devis, « Resynchroniser » en lien', async () => {
-    rendre({ detail: BROUILLON, devisAJourId: BROUILLON.devis.id })
+    rendre({ calepinageId: 4108, detail: BROUILLON, devisAJourId: BROUILLON.devis.id }) // lot 50 : liste jamais lue ⇒ l'aperçu
     const bloc = screen.getByTestId('cal-devis-a-jour')
     expect(within(bloc).getByRole('status')).toHaveTextContent(`Devis à jour · ${BROUILLON.devis.reference}`)
     expect(within(bloc).getByRole('link', { name: 'Ouvrir le devis' })).toHaveAttribute('href', `/ventes/devis/${BROUILLON.devis.id}`)
