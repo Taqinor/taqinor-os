@@ -502,9 +502,32 @@ def phrase_du_declencheur(lead, champs, origine, quand, company=None):
     # Heure de la SOCIÉTÉ (la même que l'arbre du lead), pas celle du serveur.
     moment = to_company_tz(quand, company or getattr(lead, 'company', None))
     debut = 'Recalculé le %s à %d h %02d' % (moment.strftime('%d/%m'), moment.hour, moment.minute)
+    champs = _champs_dits(lead, champs)
     if not champs:
         return '%s : %s' % (debut, MOTIFS_ORIGINE[origine])
     return '%s : %s' % (debut, ' ; '.join(_morceau(lead, c) for c in champs))
+
+
+HEURES = ('heure_debut', 'heure_fin')
+
+
+def _champs_dits(lead, champs):
+    """R45-7 — une valeur inchangée (« 22 → 22 ») ne se dit pas ; début et fin de journée se lisent
+    ensemble, en plage : « Heures d'ouverture : 8 h–22 h → 6 h–22 h » (l'heure inchangée vient du lead)."""
+    changes = [c for c in champs or [] if c.get('avant') != c.get('apres')]
+    heures = {c['champ']: c for c in changes if c['champ'] in HEURES}
+    if not heures:
+        return changes
+
+    def borne(champ, cote):
+        return heures[champ][cote] if champ in heures else getattr(lead, champ, None)
+
+    plage = {'champ': 'plages',
+             'avant': {'ouvre': [[borne('heure_debut', 'avant'), borne('heure_fin', 'avant')]]},
+             'apres': {'ouvre': [[borne('heure_debut', 'apres'), borne('heure_fin', 'apres')]]}}
+    place = min(i for i, c in enumerate(changes) if c['champ'] in HEURES)
+    autres = [c for c in changes if c['champ'] not in HEURES]
+    return autres[:place] + [plage] + autres[place:]
 
 
 def _morceau(lead, c):
