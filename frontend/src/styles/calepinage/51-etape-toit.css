@@ -33,7 +33,9 @@
 /* Ce que la maquette ne montre pas en guidé (Effacer, Parcelle, surface, « Créer le toit » du script — repris
    par les champs Dimensions —, réglages du pan, ombres, soleil…) : masqué ici, visible en Avancé. */
 .cal-coque[data-avance='0'][data-etape='toit'] .cal-coque-groupe[data-groupe='toit'] > div:has(> #rp9-add-area) > :not(#rp9-formes-toit),
-.cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > :not(#rp9-obs-edit):not(#rp9-obs-engage):not(div:has(> #rp9-mesure-finish:not([hidden]))):not(#rp9-mesure-note),
+.cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > :not(#rp9-obs-edit):not(#rp9-obs-engage):not(div:has(> #rp9-mesure-finish:not([hidden]))):not(#rp9-mesure-note):not(div:has(> #rp9-hors-toit:not([hidden]))),
+/* ACAL2143 — l'alerte « hors du toit » se lit en guidé ; le reste de sa rangée Obstacles reste rangé. */
+.cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > div:has(> #rp9-hors-toit:not([hidden])) > :not(#rp9-hors-toit),
 .cal-coque[data-avance='0'][data-etape='toit'] #rp9-config > #rp9-mesure-note:empty,
 .cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > [data-forme='shed'] {
   display: none !important;
