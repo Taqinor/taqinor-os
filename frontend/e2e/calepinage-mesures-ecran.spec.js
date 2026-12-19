@@ -893,6 +893,7 @@ const PIECES_LOT48 = {
   'légende des chaînes': '.cel-legende',
   'barre de raccordement': '.cal-coque-sur-carte .cel-barre',
   'rangée d’adresse': '#rp9-search',
+  'consigne du tracé': '#rp9-etat-vide',
 }
 // 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau). Lot 49 :
 // la puce du soleil n'y est plus imposée, le placement (cadrageZoneLibre.js::placementTelephone) la pose s'il manque de place.
@@ -1168,7 +1169,7 @@ const PIECES_LOT49 = {
   'carte du soleil': '.cal-carte-soleil .cal-pan-legende',
   'puce du soleil': '.cal-carte-soleil .cal-soleil-puce',
 }
-const REPLIABLES_LOT49 = ['bulle', 'legende', 'soleil', 'statut', 'resume', 'lecteur', 'adresse']
+const REPLIABLES_LOT49 = ['bulle', 'legende', 'soleil', 'statut', 'resume', 'consigne', 'lecteur', 'adresse']
 const ADRESSE_LONGUE = 'Lotissement des Jardins de la Corniche, immeuble 12, entrée B, appartement 47, boulevard de la Corniche, quartier Aïn Diab, 20180 Casablanca'
 const SIMULATIONS_LOT49 = ['fraiche', 'perimee', 'en_cours', 'absente']
 
@@ -1246,7 +1247,9 @@ async function mesurerLot49(page, nom, { toit }) {
       const cote = Math.max(t.r - t.x, t.b - t.y)
       if (cote < minimum) {
         if (coque.getAttribute('data-pl-toit-min') !== '0') fautes.push(`${nom} : toit cadré de ${Math.round(t.r - t.x)} × ${Math.round(t.b - t.y)} px (minimum ${minimum} px), le placement dit qu’il tient`)
-        for (const r of repliables) {
+        // Carte du soleil ouverte d'un toucher : elle et son lecteur restent posés (le toit rétrécit, annoncé par le placement).
+        const ouverte = Boolean(document.querySelector('.cal-carte-soleil[data-ouvert="1"]'))
+        for (const r of repliables.filter((x) => !(ouverte && (x === 'soleil' || x === 'lecteur')))) {
           const etat = coque.getAttribute(`data-pl-${r}`)
           if (etat === 'posee' || etat === 'compacte') fautes.push(`${nom} : toit de ${Math.round(cote)} px alors que « ${r} » reste ${etat}`)
         }
