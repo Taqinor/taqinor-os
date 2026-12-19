@@ -2,22 +2,31 @@
 // Même mécanique que visual.spec.js (SHOT, thème sombre par localStorage,
 // mode présentation éteint). Tourne dans `e2e-full` / `visual-baselines` de
 // release-verify.yml (`--grep @visual`), jamais dans le shard par-merge.
-// Images de référence : `--update-snapshots`, relues puis committées par Reda
-// sous calepinage-visuel.spec.js-snapshots/ (sans elles, la spec est rouge).
+// Images de référence : générées SUR RUNNER par le workflow `calepinage-visuel-images.yml` (workflow_dispatch, `--update-snapshots`),
+// relues puis rangées sous e2e/calepinage-visuel.spec.js-snapshots/ (sans elles, la spec est rouge). Jamais produites à la main.
 // Écrans : liste, atelier (rail + étape toit = page /calepinage/:id), onglets
 // production et documents (le registre atelier/onglets.js n'a pas de clé `toit`).
 import { test, expect } from '@playwright/test'
 import { AUTH_FILE, uniq, gotoLeads, createLead } from './helpers'
 
 const API = '/api/django/calepinage'
-const SHOT = { fullPage: true, animations: 'disabled', maxDiffPixelRatio: 0.02 }
+// État figé : animations coupées, curseur de saisie caché, échelle CSS (même taille d'image quel que soit l'écran du runner).
+const SHOT = { fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css', maxDiffPixelRatio: 0.02 }
 const THEMES = ['clair', 'sombre']
+// Cachés (injectés dans la page : `toHaveScreenshot` n'a pas d'option `style`, seulement `stylePath`) : les pastilles des cloches
+// (nombre de notifications de la base) et le bandeau système « tri quotidien » (état des tâches planifiées du serveur), qui ne sont
+// pas un état du calepinage ; le signal « points à régler » des cartes, servi à retardement par le serveur (la hauteur de la carte
+// changeait d'un passage à l'autre).
+const CACHES = `.nb-badge, [data-testid="bandeau-tri-problemes"] { visibility: hidden !important }
+  .cliste-signal { display: none !important }
+  *, *::before, *::after { transition: none !important }`
 
 test.describe.configure({ mode: 'serial' })
 
 let calepinageId = null
 let titreCal = null
 let designContextOk = false
+let creeLe = null // horloge de la page figée juste après la création des données (voir `figerHorloge`)
 
 // Fond de repli ACAL377 (même montage que acceptation/acal6.spec.js::carteRefusee) : le serveur
 // « publie » une clé factice, le style d'imagerie répond 403 -> l'atelier dessine sur son fond de
@@ -34,6 +43,12 @@ async function carteRefusee(context) {
   }))
 }
 
+// Horloge figée une minute après la création du calepinage : « Modifié il y a … » et les durées relatives ne dépendent plus
+// du moment où le runner joue la spec (les heures absolues restent masquées plus bas). Seul `Date` est figé, les minuteries courent.
+async function figerHorloge(page) {
+  await page.clock.setFixedTime(new Date((creeLe ?? Date.now()) + 60_000))
+}
+
 test.beforeAll(async ({ browser }, testInfo) => {
   const ctx = await browser.newContext({
     baseURL: testInfo.project.use.baseURL, storageState: AUTH_FILE,
@@ -47,6 +62,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
     await page.locator('#cal-nouveau-lead').getByRole('combobox').click()
     await page.getByRole('searchbox').fill(nomLead)
     await page.getByRole('option', { name: new RegExp(nomLead) }).first().click()
+    creeLe = Date.now()
     titreCal = uniq('ACAL384 Toiture')
     await page.locator('#cal-nouveau-nom').fill(titreCal)
     await page.getByRole('button', { name: 'Créer le calepinage' }).click()
@@ -80,7 +96,9 @@ const ECRANS = [
     pret: (page) => expect(page.getByTestId('cal-rail-etapes')).toBeVisible() },
   { nom: 'production', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=production&mode=expert`,
     pret: (page) => expect(page.getByTestId('cal-onglet-panneau')).toBeVisible() },
-  { nom: 'documents', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=documents&mode=expert`,
+  // ACAL1426 — l'onglet Documents s'ouvre dans la colonne étroite de droite, elle-même une zone qui défile : la capture de l'élément
+  // seul sortait tronquée (image de 288 x 7177 px). On capture donc la colonne (`aside`), après avoir amené l'onglet en haut.
+  { nom: 'documents', carte: true, panneau: true, colonne: true, chemin: (id) => `/calepinage/${id}?onglet=documents&mode=expert`,
     pret: (page) => expect(page.getByTestId('cal-onglet-panneau')).toBeVisible() },
 ]
 
@@ -95,39 +113,54 @@ for (const theme of THEMES) {
           try { localStorage.setItem('taqinor-theme', 'dark') } catch { /* mode privé */ }
         })
       }
+      await figerHorloge(page)
       if (ecran.carte) await carteRefusee(page.context())
       // ACAL1426 — le panneau d'onglet défile sous le bandeau : capturé dans une fenêtre ordinaire, son image dépendait de
       // la position de défilement (4 % de pixels d'écart d'un passage à l'autre). Une fenêtre haute le montre en entier.
       if (ecran.panneau) await page.setViewportSize({ width: 1280, height: 2400 })
       await page.goto(ecran.chemin(calepinageId))
-      await ecran.pret(page)
+      if (!ecran.carte) await ecran.pret(page)
       if (ecran.carte) {
         // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
         await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
           .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
           .toBeEnabled({ timeout: 240_000 })
         await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+        await ecran.pret(page) // rail ou panneau d'onglet : après le boot de l'atelier (le panneau est un chunk chargé à la demande)
       }
       await page.waitForLoadState('networkidle').catch(() => {})
-      // Noms/dates dérivent d'uniq() et de l'horloge : masqués (inerte si rien ne matche).
-      const nomUniq = page.getByText(/ACAL384/) // noms issus de uniq() : masqués
+      await page.evaluate(() => document.fonts.ready) // polices chargées avant toute capture
+      // ACAL1426 — coque v2 : la carte est le DÉCOR plein écran ; la masquer peignait toute la page (image d'un seul aplat,
+      // identique en clair et en sombre). On ne cache que son rendu (canvas) ; bandeau, rail et panneau restent comparés.
+      await page.addStyleTag({ content: ecran.nom === 'atelier-rail-toit' ? `${CACHES}\n#rp9-map canvas { visibility: hidden !important }` : CACHES })
+      // Les noms issus de uniq() (suffixe de largeur variable) sont réécrits à l'identique avant la capture : sinon la largeur du
+      // texte déplace ses voisins d'un pixel d'un passage à l'autre. Le texte lu est celui du jeu de démonstration, jamais un client.
+      await page.evaluate(() => {
+        const arbre = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        for (let n = arbre.nextNode(); n; n = arbre.nextNode()) {
+          n.nodeValue = n.nodeValue.replace(/ACAL384 (Lead|Toiture) [0-9a-z]+/g, 'ACAL384 $1 démo')
+        }
+      })
       const nom = `calepinage-${ecran.nom}-${theme}.png`
       if (ecran.nom === 'liste') {
-        // Masqués : la recherche (titre unique), l'heure « Modifié aujourd'hui à … » et les effectifs des puces d'état.
-        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [nomUniq, page.locator('#cal-q'),
+        // Masqués : la recherche (titre unique), la barre latérale de la coque (logo et repère d'entrée actif : quelques pixels d'écart d'un passage à l'autre), l'heure « Modifié aujourd'hui à … » et les effectifs des puces d'état.
+        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [page.locator('#cal-q'), page.locator('aside.sidebar'),
           page.locator('.cliste-pied > span:first-child'), page.locator('.cliste-puce-n')] })
       } else if (ecran.panneau) {
         // Le contenu de l'onglet vit sous la carte, dans un conteneur qui défile : la capture
         // « page entière » ne le verrait pas (run 44828700657 : 3 PNG identiques). On capture le panneau.
         const panneau = page.getByTestId('cal-onglet-panneau')
         await panneau.scrollIntoViewIfNeeded()
-        await expect(panneau).toHaveScreenshot(nom, { animations: 'disabled', maxDiffPixelRatio: 0.02, mask: [nomUniq] })
+        let cible = panneau
+        if (ecran.colonne) {
+          await panneau.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+          cible = page.locator('aside.cal-panneau-etape')
+        }
+        await expect(cible).toHaveScreenshot(nom, { animations: 'disabled', caret: 'hide', scale: 'css', maxDiffPixelRatio: 0.02 })
       } else {
-        // ACAL1426 — coque v2 : la carte est le DÉCOR plein écran ; la masquer peignait toute la page (image d'un seul aplat,
-        // identique en clair et en sombre). On ne cache que son rendu (canvas) ; bandeau, rail et panneau restent comparés.
         // L'heure de « Enregistré à … » vient de l'horloge : masquée.
-        await expect(page).toHaveScreenshot(nom, { ...SHOT, style: '#rp9-map canvas { visibility: hidden !important }',
-          mask: [nomUniq, page.getByTestId('cal-etat-enregistrement')] })
+        await expect(page).toHaveScreenshot(nom, { ...SHOT,
+          mask: [page.getByTestId('cal-etat-enregistrement')] })
       }
     })
   }
