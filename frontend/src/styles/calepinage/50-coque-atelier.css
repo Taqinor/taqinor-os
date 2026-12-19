@@ -811,3 +811,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   display: block; min-height: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .cal-coque .cal-devis-a-jour-liens > a { flex: none; }
+/* ACAL2099 / R45-9 (rejeu 10, 1 440 : segmenté à x 1050 au lieu de 1124 selon le devis) — les liens insécables faisaient encore
+   grandir la colonne de la grille au-delà du gabarit. Le corps ne pèse plus rien dans le calcul de la colonne (largeur 0) et
+   s'étire ensuite à toute la case (min-width 100 %) : seul le gabarit « Générer le devis » fixe la largeur. */
+.cal-coque .cal-barre-projet .cal-devis-a-jour-corps { width: 0; min-width: 100%; }
