@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { todayLocalIso } from '../../lib/dateLocale'
 import calepinageApi from '../../api/calepinageApi'
@@ -80,6 +80,14 @@ function nombre(brut) {
   return Number.isFinite(v) ? v : null
 }
 
+
+/** Rejeu (suite d'ACAL1815) — un angle se lit en français : « 2,5° », « 12,0° » ; une valeur qui s'arrondit à zéro se lit
+ *  « 0° », jamais « -0.0° ». */
+const FORMATS_DEGRES = [0, 1].map((d) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }))
+function degres(valeur, decimales) {
+  const arrondi = Number(valeur.toFixed(decimales))
+  return arrondi === 0 ? '0°' : `${FORMATS_DEGRES[decimales].format(arrondi)}°`
+}
 export default function HorizonPanel({ calepinageId: idPropose, documentVivant = null } = {}) {
   const { id: idUrl } = useParams()
   const calepinageId = idPropose ?? idUrl
@@ -92,6 +100,9 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
   const [releve, setReleve] = useState(null) // ACAL517 : provenance « relevé téléphone », effacée à toute modification
   const [saisie, setSaisie] = useState({ azimut: '', hauteur: '' })
   const [message, setMessage] = useState(null)
+  // Rejeu (390 × 664) — après « Enregistrer le profil », seule la première ligne du message passait le pli.
+  const messageRef = useRef(null)
+  useEffect(() => { if (message) messageRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [message])
   const [recuperation, setRecuperation] = useState(false)
   const [fichier, setFichier] = useState(null) // { nom, texte }
   const [convention, setConvention] = useState(null) // ACAL458 : jamais présélectionnée
@@ -304,7 +315,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
             Hauteur maximale <Pourquoi cle="toit.horizon_hauteur_max" />
           </span>
           <div className="fig text-foreground" data-testid="cal-horizon-hauteur-max">
-            {hauteurMaxDeg === null ? '—' : `${hauteurMaxDeg.toFixed(1)}°`}
+            {hauteurMaxDeg === null ? '—' : `${degres(hauteurMaxDeg, 1)}`}
           </div>
         </div>
         <div>
@@ -320,13 +331,13 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
         <ul className="mt-2 flex flex-col gap-1" data-testid="cal-horizon-points">
           {sortedHorizonPoints(points).map((p, i) => (
             <li key={`${p.azimuthDeg}-${i}`} className="flex items-center gap-2 text-sm">
-              <span className="fig">{p.azimuthDeg.toFixed(0)}°</span>
-              <span className="fig">{p.heightDeg.toFixed(1)}°</span>
+              <span className="fig">{degres(p.azimuthDeg, 0)}</span>
+              <span className="fig">{degres(p.heightDeg, 1)}</span>
               <button
                 type="button"
                 onClick={() => retirerPoint(i)}
                 className="min-h-11 px-2 text-xs text-red-300 underline"
-                aria-label={`Retirer le point à ${p.azimuthDeg.toFixed(0)}°`}
+                aria-label={`Retirer le point à ${degres(p.azimuthDeg, 0)}`}
               >
                 Retirer
               </button>
@@ -421,7 +432,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
             {MESSAGE_ILLISIBLE}
           </p>
         )}
-        {message && <p className="w-full text-sm text-muted-foreground" role="status">{message}</p>}
+        {message && <p ref={messageRef} className="w-full text-sm text-muted-foreground" role="status">{message}</p>}
       </div>
     </div>
     </>

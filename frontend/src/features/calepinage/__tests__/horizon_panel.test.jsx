@@ -220,7 +220,7 @@ describe('CAL93 — l’écran', () => {
     })
     rendre()
     await screen.findByTestId('cal-horizon')
-    await waitFor(() => expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('25.0°'))
+    await waitFor(() => expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('25,0°'))
     expect(screen.getByTestId('cal-horizon-points').children).toHaveLength(2)
   })
 

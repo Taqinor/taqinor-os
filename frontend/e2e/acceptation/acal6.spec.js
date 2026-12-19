@@ -180,7 +180,7 @@ async function saisirHorizon25(page, id) {
     await page.getByTestId('cal-horizon-champ-hauteur').locator('input').fill('25')
     await page.getByRole('button', { name: 'Ajouter le point' }).click()
   }
-  await expect(page.getByTestId('cal-horizon-hauteur-max')).toHaveText('25.0°')
+  await expect(page.getByTestId('cal-horizon-hauteur-max')).toHaveText('25,0°')
   const section = page.waitForResponse((x) => new URL(x.url()).pathname.endsWith(`/calepinages/${id}/layout/section/`)
     && x.request().method() === 'POST', T)
   await page.getByRole('button', { name: 'Enregistrer le profil' }).click()
@@ -313,7 +313,7 @@ etape('PA2.3-ACAL356-ACAL367-horizon', AVEC_PA25 ? ['ACAL356', 'ACAL367'] : ['AC
 
   // Persistance : rouvrir ⇒ dératé relu identique ; enregistrer sans geste le garde.
   bouton = await ouvrirAtelier(page, cal.id, 'horizon')
-  await expect(page.getByTestId('cal-horizon-hauteur-max'), 'horizon relu').toHaveText('25.0°')
+  await expect(page.getByTestId('cal-horizon-hauteur-max'), 'horizon relu').toHaveText('25,0°')
   expect(Math.abs((await lireCarte(page)) - carte1), 'carte rouverte = carte dératée').toBeLessThanOrEqual(1)
   expect((await lireLayout(page.request, cal.id)).roof_layout?.result?.annualKwh).toBe(s1)
   const doc2 = await enregistrer(page, cal.id, bouton)
@@ -711,7 +711,7 @@ etape('PA2.3-ACAL364-allee-section', ['ACAL364'], async ({ page, context, suivi 
   // harnais referme, ce qui annulait la navigation (run 44626834471 : net::ERR_ABORTED, dialogue `beforeunload`).
   const rouvert = await nouvelOnglet(context, suivi)
   await ouvrirAtelier(rouvert, cal.id, 'horizon')
-  await expect(rouvert.getByTestId('cal-horizon-hauteur-max'), 'horizon relu après rouverture').toHaveText('25.0°')
+  await expect(rouvert.getByTestId('cal-horizon-hauteur-max'), 'horizon relu après rouverture').toHaveText('25,0°')
   expect((await lireLayout(page.request, cal.id)).roof_layout.horizonProfile).toEqual(docH.roof_layout.horizonProfile)
   await nettoyer(cal)
 })
