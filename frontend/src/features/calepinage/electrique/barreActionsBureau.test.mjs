@@ -154,15 +154,24 @@ test('R44-1 / ACAL2118 — à 820, la valeur du câble passe à la ligne et barr
   assert.ok(regles.length > 0, 'aucune règle tablette pour l’étape Raccordement')
   assert.equal(regle(regles, '.cal-indicateur-valeur')['white-space'], 'normal')
   const outils = regle(regles, '.cel-barre-outils')
-  assert.equal(outils['flex-wrap'], 'nowrap')
-  assert.equal(outils['overflow-x'], 'auto')
   const barre = px(regle(regles, '.cel-barre').bottom)
   const legende = regle(regles, '.cel-legende')
   const statut = px(regle(regles, '.cal-coque-statut').bottom)
-  const finBarre = barre + px(outils.height)
+  const finBarre = barre + px(outils['max-height'])
   assert.ok(px(legende.bottom) >= finBarre, `la légende (bas ${legende.bottom}) recouvre la barre (haut ${finBarre})`)
   const finLegende = px(legende.bottom) + px(legende['max-height'])
   assert.ok(statut >= finLegende, `la note d’état (bas ${statut}) recouvre la légende (haut ${finLegende})`)
+})
+
+// R45-3 (rejeu 10, 820 × 1 180) — la rangée unique qui défile gardait ses derniers boutons SOUS le panneau droit.
+test('R45-3 — à 820, la barre d’actions s’arrête au bord du panneau : ses boutons passent à la ligne, aucun ne défile dessous', () => {
+  const outils = regle(reglesTabletteElectrique(), '.cel-barre-outils')
+  assert.equal(outils['flex-wrap'], 'wrap')
+  assert.notEqual(outils['overflow-x'], 'auto')
+  assert.notEqual(outils.overflow, 'auto')
+  assert.equal(outils['mask-image'], undefined)
+  // Quatre rangées de 44 px tiennent dans la hauteur réservée (padding 6 + 6, écarts 2, bordure 2).
+  assert.ok(px(outils['max-height']) >= 6 + 4 * 44 + 3 * 2 + 6 + 2, `max-height ${outils['max-height']} : quatre rangées ne tiennent pas`)
 })
 
 // R44-2 (rejeu 9, 390 × 664, tracé du toit) — la pastille d'état restait à 84 px au-dessus du tiroir pendant que la barre

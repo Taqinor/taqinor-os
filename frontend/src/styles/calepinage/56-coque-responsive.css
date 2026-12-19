@@ -751,15 +751,16 @@
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur-valeur { white-space: normal; overflow-wrap: break-word; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur { min-width: 0; }
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { bottom: 96px; }
+  /* R45-3 (rejeu 10, 820 × 1 180) — la rangée unique qui défile gardait « Modifier une chaîne », « Placer l'onduleur »… hors de
+     la zone, SOUS le panneau droit (chevauchements jusqu'à 1 800 px²). La barre s'arrête au bord du panneau : ses boutons passent
+     à la ligne (quatre rangées au plus : 6 + 4 × 44 + 3 × 2 + 6 + 2 de bordure = 196 px), légende et note montent d'autant. */
   .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils {
-    height: 56px; min-height: 56px; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto;
-    -webkit-mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+    height: auto; min-height: 56px; max-height: 196px; max-width: 100%; flex-wrap: wrap; justify-content: flex-start; overflow: visible;
   }
-  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 0; }
-  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende { bottom: 160px; max-height: 64px; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 1; max-width: 100%; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende { bottom: 300px; max-height: 64px; }
   .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']):not(:has(.cel-barre-message)) .cal-coque-statut {
-    bottom: 232px;
+    bottom: 372px;
   }
 }
 
