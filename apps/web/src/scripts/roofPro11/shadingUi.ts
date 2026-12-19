@@ -1301,6 +1301,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const perte = s && seuilRetrait() == null && ctx.shadeFactors ? pertePctOmbrageArrondie(ctx.shadeAnnualFactor) : 0; // ACAL1407 — le même arrondi
     if (perte >= 1) el.dataset.ombrePerte = String(perte); else delete el.dataset.ombrePerte;
     publierPerteDuRetrait(el, s);
+    const seuil = s ? seuilRetrait() : null; // rejeu 18 — le seuil de la proposition, en % (au dixième), pour la phrase de l'écran
+    if (seuil != null) el.dataset.ombreSeuil = String(Math.round(seuil * 1000) / 10); else delete el.dataset.ombreSeuil;
   }
 
   /** ACAL2051 — avec un seuil réglé et des modules à retirer : la part de production qu'ils portent (`data-ombre-retrait`,
@@ -1720,7 +1722,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (lu.valeur == null) delete suivant.seuilAccesSolaire;
     else suivant.seuilAccesSolaire = lu.valeur;
     poserChoixOptimisation(Object.keys(suivant).length ? suivant : null);
-    deps.recalcDisplays(); // ACAL1900 — écarte des emplacements : re-résout, même une pose tenue
+    recalcDisplays(); // rejeu 18 — une pose tenue est GARDÉE : le seuil la fait proposer (Retirer / Garder), jamais retirer d'office
     renderSolarAccess();
     syncSeuilUi();
   });

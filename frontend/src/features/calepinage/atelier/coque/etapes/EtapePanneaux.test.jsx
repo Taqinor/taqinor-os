@@ -1031,10 +1031,10 @@ describe('étape Panneaux — panneau de droite', () => {
     const { htmlProposition } = await import('@roofpro/shadingUi') // le HTML réel du script (seuil 95 % du dossier)
     monterConstructeur(); const zone = document.getElementById('rp9-solar-access'); const premier = rendre() // boot non fini :
     expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull(); const proposition = htmlProposition({ count: 4, threshold: 0.95, kwcLost: 2.32, remaining: 8, averageBefore: 0.9, averageAfter: 0.97 }, 0.95, true, 'nº5 à nº8', 'dossier')
-    act(() => { zone.innerHTML = proposition; zone.dataset.ombreDe = 'de la cheminée' })
+    act(() => { zone.innerHTML = proposition; zone.dataset.ombreDe = 'de la cheminée'; zone.dataset.ombreSeuil = '95' }) // rejeu 18 — le seuil publié
     const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 }) // relue par le constructeur, sans geste
     expect(alerte.querySelector('h2')).toHaveTextContent('4 panneaux à l’ombre de la cheminée')
-    expect(alerte).toHaveTextContent('seuil réglé pour ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
+    expect(alerte).toHaveTextContent('4 panneaux passent sous le seuil d’accès solaire de 95 % réglé pour ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
     const [lu, publie] = [alerte.textContent, [zone.innerHTML, { ...zone.dataset }]]; premier.unmount(); rendre() // rouvrir
     expect([screen.getByTestId('cal-panneaux-ombre').textContent, zone.innerHTML, { ...zone.dataset }]).toEqual([lu, ...publie])
   })
