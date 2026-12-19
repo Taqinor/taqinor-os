@@ -24,7 +24,7 @@
   overflow: hidden;
   background: var(--cal-papier);
   color: var(--cal-texte-1);
-  font-family: var(--font-brand);
+  font-family: var(--cal-police-texte, var(--font-brand)); /* lot 43 (ACAL1828) : Hanken d'abord, maquette v2 */
   font-size: 0.875rem;
 }
 
