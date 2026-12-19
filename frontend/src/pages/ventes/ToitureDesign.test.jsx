@@ -1549,3 +1549,39 @@ describe('ACAL2078 — erreur de génération en français depuis le bouton du h
     expect(screen.queryByTestId('cal-devis-cree')).toBeNull()
   }, 60000)
 })
+
+/* ACAL2137 / R47-5 (rejeu 12) — après le 201, « Générer le devis » redevenait cliquable 1 à 1,4 s avant « Devis à jour » :
+   la relecture de l'agrégat ne rendait pas de promesse et la phase tombait au `finally`. Vrai bouton, vraie relecture
+   (`calepinages.get` tenue en suspens) : occupé tant que l'agrégat relu ne porte pas le devis créé. Mutant : retirer
+   `attendreRelecture` ⇒ le bouton du bas redevient libre pendant la relecture ⇒ rouge. */
+describe('ACAL2137 — « Générer le devis » reste occupé jusqu’à la relecture qui porte le devis créé', () => {
+  it('ACAL2137 / R47-5 — 201 reçu, relecture en vol : les deux boutons restent occupés ; agrégat relu avec le devis : libérés', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null } })
+    const vide = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    calepinageApi.calepinages.get.mockResolvedValue(vide)
+    let rendreRelecture
+    calepinageApi.calepinages.genererDevis.mockImplementation(async () => {
+      calepinageApi.calepinages.get.mockImplementation(() => new Promise((ok) => { rendreRelecture = ok }))
+      return { status: 201, data: { devis: 77, reference: 'DEV-77' } }
+    })
+
+    rendreCalepinage(CTX_CAL.calepinage.id, '?onglet=documents')
+    const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
+    await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled(), { timeout: 15_000 })
+    await userEvent.click(haut)
+    await waitFor(() => expect(rendreRelecture).toBeTypeOf('function'), { timeout: 15_000 })
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+
+    await act(async () => {
+      rendreRelecture({ ...vide, data: { ...vide.data, devis: { id: 77, reference: 'DEV-77', statut: 'brouillon' } } })
+    })
+    await waitFor(() => expect(screen.queryByTestId('cal-generer-devis')?.getAttribute('aria-busy') ?? null).toBeNull(),
+      { timeout: 5_000 })
+  }, 60000)
+})
