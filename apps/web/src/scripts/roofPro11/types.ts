@@ -730,6 +730,8 @@ export interface CardData {
   flush?: boolean;
   /** ACAL1900 — carte d'une pose TENUE (relue ou posée à la main, ERP), jamais celle du gagnant de l'optimiseur. */
   tenue?: boolean;
+  /** lot 51 (ACAL1618) — sens de la pose dessinée (`portrait` / `landscape` / `mixed`) ; absent : inconnu, jamais deviné. */
+  sens?: string;
 }
 
 // ═══════════ « PLUSIEURS ZONES » — enregistrements de zone ═══════════

@@ -62,11 +62,14 @@ export function cibleDepuisCarte(
 
 const SENS_FR: Record<SensPose, string> = { portrait: 'portrait', landscape: 'paysage' };
 
-export function phraseCible(r: ResultatCible): string {
+/** ACAL1618 — la phrase dit l'orientation : plafonnée, le sens du maximum ; sinon `sensPose`, le sens de la pose DESSINÉE
+ *  pour ce nombre (lu après le rendu). Pose mixte ou sens inconnu : rien n'est dit. */
+export function phraseCible(r: ResultatCible, sensPose?: string): string {
   const f = (n: number) => n.toLocaleString('fr-FR'), est = r.estimation ? ' (estimation)' : '';
+  const nom = SENS_FR[(r.plafonne ? r.sens : sensPose) as SensPose], enSens = nom ? ` en ${nom}` : '';
   return r.plafonne
-    ? `Le toit donne au plus ${f(r.maxKwhAn)} kWh/an avec ${f(r.panneaux)} panneaux${r.sens ? ` en ${SENS_FR[r.sens]}` : ''}${est}.`
-    : `${f(r.panneaux)} panneaux donnent ${f(r.maxKwhAn)} kWh/an${est}.`;
+    ? `Le toit donne au plus ${f(r.maxKwhAn)} kWh/an avec ${f(r.panneaux)} panneaux${enSens}${est}.`
+    : `${f(r.panneaux)} panneaux${enSens} donnent ${f(r.maxKwhAn)} kWh/an${est}.`;
 }
 
 /** ACAL547 — le plus petit nombre de panneaux d'une ligne du balayage qui atteint le besoin : ⌈besoin ÷ kWh par panneau⌉,

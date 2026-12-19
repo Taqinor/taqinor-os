@@ -70,4 +70,10 @@ describe('ACAL1618 — la phrase dit le sens de la pose', () => {
     expect(phraseCible(r!)).toContain('avec 10 panneaux en paysage');
     expect(phraseCible({ panneaux: 10, plafonne: true, maxKwhAn: 10766, sens: 'portrait' })).toContain('avec 10 panneaux en portrait');
   });
+  it('lot 51 (dossier 1986) — objectif atteignable : le sens de la pose dessinée est dit ; pose mixte ou sens inconnu : rien d’inventé', () => {
+    const r = { panneaux: 14, plafonne: false, maxKwhAn: 12715, estimation: true }, kwh = (12715).toLocaleString('fr-FR');
+    expect(phraseCible(r, 'landscape')).toBe(`14 panneaux en paysage donnent ${kwh} kWh/an (estimation).`);
+    expect(phraseCible(r, 'portrait')).toBe(`14 panneaux en portrait donnent ${kwh} kWh/an (estimation).`);
+    for (const s of ['mixed', undefined]) expect(phraseCible(r, s)).toBe(`14 panneaux donnent ${kwh} kWh/an (estimation).`);
+  });
 });

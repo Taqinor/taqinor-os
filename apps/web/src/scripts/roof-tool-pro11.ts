@@ -3143,7 +3143,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const r = x > 0 ? cibleDepuisCarte(x, optimizer.etatCarte(), clampNeeded) : null; // ACAL1618 — maximum des deux sens
     if (!r) return;
     setNeeded(r.panneaux);
-    if (needNoteEl) needNoteEl.textContent = phraseCible(r);
+    if (needNoteEl) needNoteEl.textContent = phraseCible(r, optimizer.etatCarte()?.sens); // lot 51 — le sens de la pose dessinée pour CE nombre
   });
   needInputEl?.addEventListener('blur', () => {
     if (needInputEl) needInputEl.value = needInputEl.dataset.lePlus ? needInputEl.dataset.besoinFacture || '—' : neededPanels > 0 ? fmt(neededPanels) : '—'; // T4-X8-012
