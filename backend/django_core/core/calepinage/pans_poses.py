@@ -222,7 +222,7 @@ def _pan_de_toit(index, zone, watt_annonce, catalogue, toit_plat_corrige):
     return pan
 
 
-def _pan_de_surface(index, surface, decalage):
+def _pan_de_surface(index, surface):
     """Le pan d'une surface de pose de :func:`lire_pans` (corps inchangé)."""
     moteur = surface.get('engine')
     moteur = moteur if isinstance(moteur, dict) else {}
@@ -243,8 +243,9 @@ def _pan_de_surface(index, surface, decalage):
         'kwc': (round(modules * watt / 1000.0, 3)
                 if (modules and watt) else None),
         'inclinaison_deg': surface.get('tiltDeg'),
-        'azimut_deg': ((rangee + decalage) % 360.0
-                       if rangee is not None else None),
+        # ACAL921 (D-ACAL-300) — azimut de FACE = ``rowAzimuthDeg`` tel que
+        # saisi (180 = sud, comme l'écran), sans + 90.
+        'azimut_deg': rangee % 360.0 if rangee is not None else None,
         'source': 'engine.modules',
         'module_id': None,
         'produit_id': None,
@@ -270,14 +271,9 @@ def _pan_de_surface(index, surface, decalage):
     return pan
 
 
-def lire_pans(layout, *, toit_plat_corrige=False, face_saisie=None):
+def lire_pans(layout, *, toit_plat_corrige=False):
     """Corps de ``apps/ventes/domain/geometrie.py::pans_du_document`` (voir
     sa documentation, inchangée), déplacé à l'identique par ACAL1002.
-
-    ``face_saisie`` : la lecture de face d'une surface de pose (ACAL921),
-    DÉCIDÉE par l'appelant (le niveau de règles vit hors du noyau) ; vraie,
-    ``rowAzimuthDeg`` est l'azimut de face tel que saisi, fausse ou ``None``,
-    + 90 (lecture du niveau 14).
     """
     layout = layout if isinstance(layout, dict) else {}
     pans = []
@@ -292,16 +288,15 @@ def lire_pans(layout, *, toit_plat_corrige=False, face_saisie=None):
                                  toit_plat_corrige))
 
     surfaces = layout.get('poseSurfaces')
-    decalage = 0.0 if face_saisie else 90.0
     for index, surface in enumerate(
             surfaces if isinstance(surfaces, list) else []):
         if not isinstance(surface, dict):
             continue
-        pans.append(_pan_de_surface(index, surface, decalage))
+        pans.append(_pan_de_surface(index, surface))
     return pans
 
 
-def pans_poses(document, *, toit_plat_corrige=False, face_saisie=None):
+def pans_poses(document, *, toit_plat_corrige=False):
     """ACAL1002 — les pans POSÉS (au moins un module) d'un document.
 
     Rend, dans l'ordre du document (toit puis surfaces de pose),
@@ -321,8 +316,7 @@ def pans_poses(document, *, toit_plat_corrige=False, face_saisie=None):
                   if isinstance(z, dict)])
     poses = dict(POSES)
     rendus = []
-    for pan in lire_pans(document, toit_plat_corrige=toit_plat_corrige,
-                         face_saisie=face_saisie):
+    for pan in lire_pans(document, toit_plat_corrige=toit_plat_corrige):
         toit = pan['kind'] == 'toit'
         geo = next(zones).get('geometry') if toit else None
         if pan['modules'] <= 0:

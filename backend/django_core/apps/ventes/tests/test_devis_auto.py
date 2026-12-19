@@ -921,6 +921,46 @@ class OnduleurDeLaPoseCompleteTest(TestCase):
         self.assertIn('le plus gros fait 5 kW', dites[0])
         self.assertNotIn('court-circuit', dites[0])
 
+    def test_lot51_reseau_designe_sur_8_52_kwc_l_option_avec_batterie_manquante_est_dite(self):
+        """ACAL2110 (D-ACAL-289), cas inverse : 12 panneaux (8,52 kWc) en monophasé sous un onduleur RÉSEAU
+        10 kW désigné, catalogue hybride réduit au 5 kW : le réseau sert « sans batterie » et l'option
+        « avec batterie » n'est pas proposée, DITE en une phrase (supposition ``option_non_proposee``)."""
+        from unittest import mock
+
+        from apps.stock.models import FicheTechnique
+        from apps.ventes.conception import moteur
+
+        reseau = Produit.objects.create(company=self.company, nom='Onduleur réseau Huawei 10kW Monophasé',
+                                        sku='PH51-reseau', prix_vente=Decimal('19000'), prix_achat=Decimal('1'),
+                                        quantite_stock=100)
+        FicheTechnique.objects.create(
+            company=self.company, produit=reseau, type_fiche='onduleur', ond_ac_kw=Decimal('10.00'),
+            ond_phases=1, ond_n_mppt=2, ond_mppt_v_min=Decimal('125.0'), ond_mppt_v_max=Decimal('500.0'),
+            ond_v_max_abs=Decimal('800.0'), ond_i_max_mppt_a=Decimal('26.0'), ond_isc_max_mppt_a=Decimal('39.0'))
+        pose = {'a_la_main': False, 'complete': True, 'nb_panneaux': 12, 'module_produit': self.panneau.pk}
+        with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
+                mock.patch.object(moteur, '_base_de_la_pose'), \
+                mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
+                mock.patch('apps.ventes.conception.porte_calepinage.cablage_de_la_pose',
+                           return_value=self._pose_cablee(reseau, 12)):
+            resultat = moteur.calculer_conception(self.lead, self.company, calepinage_id=1, souple=True,
+                                                  imposes={'onduleur_produit_id': reseau.pk})
+        self.assertIsNone(resultat.refus, resultat.refus)
+        self.assertEqual(resultat.valeurs['sans']['onduleur_produit']['valeur'], reseau.pk)
+        self.assertNotIn('avec', resultat.valeurs)
+        dites = [s for s in resultat.suppositions if s['code'] == 'option_non_proposee']
+        self.assertEqual([(s['valeur'], s['champ']) for s in dites], [('avec', 'onduleur_produit')])
+        self.assertTrue(dites[0]['message'].startswith('Option avec batterie non proposée : '), dites[0]['message'])
+        self.assertIn("L'onduleur désigné à la main sert l'option sans batterie", dites[0]['message'])
+        # Le contrat partagé (lu par l'écran Résultats) porte la MÊME phrase que celle que le service sert.
+        import json
+        from pathlib import Path
+
+        import apps.calepinage
+        echantillon = Path(apps.calepinage.__file__).parent / 'contract_samples' / 'calepinage_resultat.json'
+        contrat = json.loads(echantillon.read_text(encoding='utf-8'))['acal2110_conception']['designations']
+        self.assertEqual(contrat, [dites[0]['message']])
+
     def test_un_autre_onduleur_est_juge_sur_les_panneaux_reels_de_la_pose(self):
         resultat = self._concevoir(None)  # rien de désigné : le moteur compose le réseau 5 kW
         self.assertEqual(resultat.etat, 'refus')

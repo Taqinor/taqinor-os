@@ -194,13 +194,11 @@ def _client_enregistre(cache=None):
 def _simuler_enregistre(cal, *, variante, client):
     """Une « simulation » qui ne fait que l'appel PVGIS du plan du point
     (angle = tiltDeg, aspect = azimut de face PVGIS) et rend un rendement
-    maximal à 20° / Sud. La face est lue comme la simulation de CE calepinage la lit
-    (ACAL921 : ``rowAzimuthDeg`` EST la face au niveau 15, rangée + 90 au niveau 14)."""
-    from apps.calepinage.services.layout import face_saisie_du_calepinage
-
+    maximal à 20° / Sud. La face est lue comme la simulation la lit
+    (ACAL921 : ``rowAzimuthDeg`` EST la face, 180 = sud)."""
     surface = variante.roof_layout['poseSurfaces'][0]
     angle = surface['tiltDeg']
-    face = (surface['rowAzimuthDeg'] + (0.0 if face_saisie_du_calepinage(cal) else 90.0)) % 360.0
+    face = surface['rowAzimuthDeg'] % 360.0
     client._appeler('seriescalc', {'lat': 33.57, 'lon': -7.59,
                                    'angle': angle, 'aspect': face - 180.0})
     rendement = 1500.0 - abs(angle - 20.0) * 10 - abs(face - 180.0)
