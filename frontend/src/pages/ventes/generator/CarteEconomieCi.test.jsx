@@ -217,6 +217,14 @@ describe('Lot 11 — les lignes envoyées à l’aperçu C&I sont NETTES de la r
     const [l] = lignesEconomieCi([{ produit: 1, quantite: 2, taux_tva: 20, prix_unit_ttc: 120 }])
     expect(l.totaux.ttc).toBeCloseTo(240, 2)
   })
+  it('ACAL1213 — une ligne optionnelle est dite optionnelle : le serveur la sort de l’investissement, comme l’API du devis', () => {
+    // Sans le drapeau, l'aperçu comptait l'onduleur optionnel : 4,6 ans à l'écran contre 3,6 servis (test_ciq118).
+    const [opt, ferme] = lignesEconomieCi([
+      { produit: 1, quantite: 1, taux_tva: 20, prix_unit_ttc: 120, optionnelle: true },
+      { produit: 2, quantite: 1, taux_tva: 20, prix_unit_ttc: 120 }])
+    expect(opt.optionnelle).toBe(true)
+    expect(ferme.optionnelle).toBe(false)
+  })
 })
 
 describe('ACAL1214 — le libellé servi, jamais un code de poste', () => {
