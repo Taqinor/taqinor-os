@@ -369,10 +369,22 @@ async function sommetsDuToitRecouverts(page) {
       }
     })
   }, contour)
-  return {
-    mesures: lectures.length,
-    fautes: lectures.filter((l) => !l.ok).map((l) => `sommet ${l.i} du toit cadré en (${l.x}, ${l.y}) recouvert par ${l.dessus}`),
-  }
+  return { mesures: lectures.length, fautes: fautesDuToit(lectures) }
+}
+// Un contour projeté en un point ou en un trait (rejeu 7 du lot 42 à 1180 × 820 : « contour dégénéré, non mesuré ») met
+// tous ses sommets sous le même pixel de la carte : la garde serait verte sans avoir regardé le toit. Sous AIRE_TOIT_MIN px²
+// (un carré de 10 px de côté) d'aire projetée (formule du lacet), le toit n'est pas cadré : c'est une faute nommée.
+const AIRE_TOIT_MIN = 100
+function fautesDuToit(lectures) {
+  const aire = Math.round(Math.abs(lectures.reduce((s, p, k) => {
+    const q = lectures[(k + 1) % lectures.length]
+    return s + p.x * q.y - q.x * p.y
+  }, 0)) / 2)
+  return [
+    ...(aire < AIRE_TOIT_MIN
+      ? [`toit cadré dégénéré : ${lectures.length} sommets sur ${aire} px² (minimum ${AIRE_TOIT_MIN}), la garde n’a rien vérifié`] : []),
+    ...lectures.filter((l) => !l.ok).map((l) => `sommet ${l.i} du toit cadré en (${l.x}, ${l.y}) recouvert par ${l.dessus}`),
+  ]
 }
 
 test('ACAL1824: la garde K-COUCHE-FIXE nomme l’élément recouvert', async ({ page }) => {
@@ -394,6 +406,17 @@ test('ACAL1824: la garde K-COUCHE-FIXE nomme l’élément recouvert', async ({ 
   expect((await recouverts(page, '#d')).fautes).toHaveLength(1)
   expect(await page.locator('#d').evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none')
   expect((await recouverts(page, '#absent')).mesures).toBe(0)
+})
+
+test('ACAL1824: un toit cadré dégénéré (sommets confondus) est une faute, jamais un vert', () => {
+  const sommet = (i, x, y, ok = true) => ({ i, x, y, ok, dessus: ok ? 'canvas' : 'div[cal-barre-outils]' })
+  const carre = [sommet(1, 100, 100), sommet(2, 300, 100), sommet(3, 300, 250), sommet(4, 100, 250)]
+  expect(fautesDuToit(carre)).toEqual([])
+  expect(fautesDuToit([carre[0], sommet(2, 300, 100, false), carre[2], carre[3]]))
+    .toEqual(['sommet 2 du toit cadré en (300, 100) recouvert par div[cal-barre-outils]'])
+  const confondus = [1, 2, 3, 4].map((i) => sommet(i, 590, 410))
+  expect(fautesDuToit(confondus)).toEqual(['toit cadré dégénéré : 4 sommets sur 0 px² (minimum 100), la garde n’a rien vérifié'])
+  expect(fautesDuToit([sommet(1, 0, 0), sommet(2, 400, 0), sommet(3, 800, 0)])).toHaveLength(1) // alignés : un trait
 })
 
 // Tout ce qui suit joue sur la pile, dans l'ordre et dans le même worker, mais SANS série : chaque cas crée ses propres

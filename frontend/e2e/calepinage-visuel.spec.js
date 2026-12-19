@@ -16,6 +16,7 @@ const THEMES = ['clair', 'sombre']
 test.describe.configure({ mode: 'serial' })
 
 let calepinageId = null
+let titreCal = null
 let designContextOk = false
 
 // Fond de repli ACAL377 (même montage que acceptation/acal6.spec.js::carteRefusee) : le serveur
@@ -46,7 +47,8 @@ test.beforeAll(async ({ browser }, testInfo) => {
     await page.locator('#cal-nouveau-lead').getByRole('combobox').click()
     await page.getByRole('searchbox').fill(nomLead)
     await page.getByRole('option', { name: new RegExp(nomLead) }).first().click()
-    await page.locator('#cal-nouveau-nom').fill(uniq('ACAL384 Toiture'))
+    titreCal = uniq('ACAL384 Toiture')
+    await page.locator('#cal-nouveau-nom').fill(titreCal)
     await page.getByRole('button', { name: 'Créer le calepinage' }).click()
     await page.waitForURL(/\/calepinage\/\d+/)
     calepinageId = /\/calepinage\/(\d+)/.exec(new URL(page.url()).pathname)?.[1] ?? null
@@ -70,8 +72,10 @@ test.beforeEach(async ({ page }) => {
 })
 
 const ECRANS = [
-  { nom: 'liste', carte: false, chemin: () => '/calepinage',
-    pret: (page) => expect(page.locator('.header-title')).toBeVisible() },
+  // ACAL1426 — la liste est en cartes (tour 2) : sans filtre elle montrait tous les calepinages de la base, dont le nombre et
+  // le contenu changent d'une nuit à l'autre. Filtrée (`?q=`, recherche sur le titre) sur celui du beforeAll : une seule carte.
+  { nom: 'liste', carte: false, chemin: () => `/calepinage?q=${encodeURIComponent(titreCal)}`,
+    pret: (page) => expect(page.locator('.cliste-carte')).toHaveCount(1) },
   { nom: 'atelier-rail-toit', carte: true, chemin: (id) => `/calepinage/${id}`,
     pret: (page) => expect(page.getByTestId('cal-rail-etapes')).toBeVisible() },
   { nom: 'production', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=production&mode=expert`,
@@ -109,7 +113,9 @@ for (const theme of THEMES) {
       const nomUniq = page.getByText(/ACAL384/) // noms issus de uniq() : masqués
       const nom = `calepinage-${ecran.nom}-${theme}.png`
       if (ecran.nom === 'liste') {
-        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [page.locator('tbody'), page.locator('[role=row]')] })
+        // Masqués : la recherche (titre unique), l'heure « Modifié aujourd'hui à … » et les effectifs des puces d'état.
+        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [nomUniq, page.locator('#cal-q'),
+          page.locator('.cliste-pied > span:first-child'), page.locator('.cliste-puce-n')] })
       } else if (ecran.panneau) {
         // Le contenu de l'onglet vit sous la carte, dans un conteneur qui défile : la capture
         // « page entière » ne le verrait pas (run 44828700657 : 3 PNG identiques). On capture le panneau.
