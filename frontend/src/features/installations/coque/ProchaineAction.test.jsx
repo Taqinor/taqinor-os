@@ -36,6 +36,20 @@ describe('ACHT1104 — ProchaineAction', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('C2 — sans bouton, le bloc dit QUI doit agir (aucun bouton mort)', () => {
+    const { unmount } = render(<ProchaineAction action={{ ...action, cle: 'demander_acompte', geste: null }} gestes={{}} />)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByText(/À faire depuis la vente, par un profil qui voit les montants/)).toBeInTheDocument()
+    unmount()
+    render(<ProchaineAction action={{ ...action, cle: 'cloturer', geste: null }} gestes={{}} />)
+    expect(screen.getByText(/À faire par le responsable du chantier/)).toBeInTheDocument()
+  })
+
+  it('C2 — avec bouton, pas de ligne « qui agit »', () => {
+    render(<ProchaineAction action={action} gestes={tableAvec(vi.fn())} />)
+    expect(document.querySelector('.ch-prochaine__qui')).toBeNull()
+  })
+
   it('le libellé servi par un geste objet prime sur la table', () => {
     render(<ProchaineAction action={{ ...action, geste: { code: codeServi, libelle: 'Libellé du serveur' } }} gestes={tableAvec(vi.fn())} />)
     expect(screen.getByRole('button', { name: 'Libellé du serveur' })).toBeInTheDocument()

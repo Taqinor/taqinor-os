@@ -351,6 +351,13 @@
   line-height: 1.45;
   color: var(--ch-navy-detail);
 }
+/* C2 — qui agit, quand aucun geste n'est offert ici. */
+.chantiers-v2 .ch-prochaine__qui {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ch-navy-detail);
+}
 .chantiers-v2 .ch-prochaine__bouton {
   min-height: 52px;
   margin-top: auto;

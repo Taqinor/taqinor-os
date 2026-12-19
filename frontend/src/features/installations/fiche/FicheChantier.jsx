@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { ReactReduxContext } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import { waHref } from '../../../lib/contactLinks'
@@ -23,7 +24,11 @@ import { dateLongue } from './dates'
 
 // Codes servis branchés sur une commande EXISTANTE de la fiche ; un code non
 // branché n'affiche aucun bouton (ProchaineAction).
-function tableGestes({ installation, ouvrirOnglet, navigate }) {
+function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes }) {
+  // C2 — acompte / étape à facturer : la vente du devis lié (même lien que
+  // « Voir le devis » du détail), pour qui lit les ventes seulement.
+  const vente = peutLireVentes && installation.devis
+    && { libelle: 'Ouvrir la vente', onClick: () => navigate(`/ventes/devis?devis=${installation.devis}`) }
   const planning = { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
   const lienWa = waHref(installation.client_site?.telephone || installation.contact_site_telephone, '')
@@ -37,7 +42,24 @@ function tableGestes({ installation, ouvrirOnglet, navigate }) {
     fixer_reception: { libelle: 'Ouvrir les jalons', onClick: () => ouvrirOnglet?.('jalons') },
     envoyer_rappel_whatsapp: whatsapp,
     donner_nouvelles: whatsapp,
+    demander_acompte: vente,
+    facturer_etape: vente,
   }).filter(([, g]) => g))
+}
+
+// C2 — la règle de `useCanLireVentes` (hooks/useHasPermission.js), lue par le
+// CONTEXTE du store (comme `useDroitMetier`) : un rendu isolé sans <Provider>
+// ne lève pas ; le serveur ne sert déjà le geste de vente qu'avec les montants.
+const sansAbonnement = () => () => {}
+function usePeutLireVentes() {
+  const store = useContext(ReactReduxContext)?.store
+  const auth = useSyncExternalStore(store?.subscribe ?? sansAbonnement,
+    () => (store ? store.getState().auth ?? null : undefined))
+  if (auth === undefined) return true
+  const permissions = auth?.permissions || []
+  if (auth?.role === 'admin') return true
+  if (!auth?.role_nom && permissions.length === 0) return true
+  return permissions.some((c) => typeof c === 'string' && (c.startsWith('ventes_') || c === 'encaisser'))
 }
 
 // ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail.
@@ -49,6 +71,7 @@ const ONGLET_DE_LA_PASTILLE = {
 
 export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [] }) {
   const navigate = useNavigate()
+  const peutLireVentes = usePeutLireVentes()
   const coque = useCoqueChantiers()
   const id = installation.id
   const [argent, setArgent] = useState({ etat: 'chargement', data: null })
@@ -132,7 +155,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
             <ProchaineAction action={installation.prochaine_action ?? null}
-              gestes={tableGestes({ installation, ouvrirOnglet, navigate })} />
+              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes })} />
           </div>
           <div className="ch-fiche__bas">
             <FilChantier fil={fil} onNoter={onNoter} onVoirPlus={voirPlus}
