@@ -76,8 +76,9 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     } })
     rendre()
     expect(await screen.findByText('Votre pose est prévue', { exact: false })).toBeInTheDocument()
-    expect(screen.getByTestId('suivi-statut')).toHaveTextContent('En route')
-    expect(screen.getByTestId('suivi-eta')).toHaveTextContent('12 minutes')
+    // compact : technicien + arrivée, sans répéter statut, site ni créneau
+    expect(screen.queryByTestId('suivi-statut')).toBeNull()
+    expect(screen.getByTestId('suivi-eta')).toHaveTextContent('Arrivée estimée dans environ 12 minutes (4 km).')
   })
 
   it('jeton invalide → le message neutre existant', async () => {

@@ -85,6 +85,36 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
     renderRoute('/intervention/NOPE', '/intervention/:token', <InterventionSuiviPublicPage />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    // un moyen de joindre l'installateur, sans numéro inventé
+    expect(screen.getByText(/répondez simplement au message/)).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('distance à la française : « 12,4 km », jamais « 12.4 km »', async () => {
+    renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
+    expect(await screen.findByTestId('suivi-eta')).toHaveTextContent('(12,4 km)')
+    expect(screen.getByTestId('suivi-eta')).not.toHaveTextContent('12.4')
+  })
+
+  it('suivi_client : « Votre intervention » absent quand il n\'apprend rien', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      statut: 'planifiee', statut_display: 'Planifiée', technicien_nom: 'Youssef B.',
+      eta_minutes: null, distance_km: null, suivi_client: { etapes: [] },
+    } })
+    renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
+    expect(await screen.findByText('Votre installation solaire', { selector: 'h1' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Votre intervention' })).toBeNull()
+  })
+
+  it('suivi_client : « Votre intervention » présent quand le technicien est en route', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      ...SUIVI, eta_minutes: null, distance_km: null, suivi_client: { etapes: [] },
+    } })
+    renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
+    const bloc = await screen.findByRole('region', { name: 'Votre intervention' })
+    expect(bloc).toHaveTextContent('Technicien : Youssef B.')
+    expect(bloc).toHaveTextContent('Le technicien est en route.')
+    expect(bloc).not.toHaveTextContent('Statut')
   })
 })
 
