@@ -1675,7 +1675,7 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
     const dalle = meshes.find((m) => m.geometry.type === 'ShapeGeometry')!;
     const hauteur = (m: THREE.Mesh) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.max.z - m.geometry.boundingBox!.min.z; };
     const soleil = groupe.parent!.parent!.children.find((c): c is THREE.DirectionalLight => (c as THREE.DirectionalLight).isDirectionalLight === true);
-    return { ctx, batiment, dalle, hauteur, soleil, batiments: meshes.filter((m) => m.geometry.type === 'ExtrudeGeometry') };
+    return { ctx, scene, batiment, dalle, hauteur, soleil, batiments: meshes.filter((m) => m.geometry.type === 'ExtrudeGeometry') };
   }
 
   it('le bâtiment ne projette pas lui-même ; un volume invisible, plus court que le mur, porte l’ombre des murs', () => {
@@ -1704,20 +1704,21 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
     }
   });
 
-  // ACAL2069 — « la 3D garde ses ombres » : la fausse bande ne s'efface pas en coupant le soleil ni l'ombre reçue par la
-  // dalle. Vue 3D (carte inclinée à 60°) : le soleil projette, le volume des murs projette (sommet sous la dalle), la dalle
-  // reçoit, l'obstacle projette ; et la vue Plan garde les mêmes réglages (seule la projection est aplatie).
-  it('ACAL2069 — vue 3D comme vue Plan : le soleil projette, les murs portent leur ombre, la dalle reçoit celle d’un obstacle', () => {
-    for (const penteVueDeg of [60, 0]) {
-      const { ctx, batiment, dalle, hauteur, soleil } = rendre([obstacle], false, penteVueDeg);
-      expect(soleil?.castShadow).toBe(true);
-      const casseur = batiment.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh | undefined;
-      expect(casseur?.castShadow).toBe(true);
-      expect(hauteur(casseur!)).toBeGreaterThan(hauteur(batiment) / 2); // l'ombre des murs n'est pas réduite à un moignon
-      expect(batiment.castShadow).toBe(false);
-      expect(dalle.receiveShadow).toBe(true);
-      expect((ctx.obstacleMeshes.get('o1') as THREE.Mesh).castShadow).toBe(true);
-    }
+  // ACAL2069 — mesure à l'écran (Chromium 1440 × 900, calepinage de démo, soleil du 20 décembre à 12 h) : en vue Plan, une bande
+  // sombre de 3 px (≈ 26 cm) à 17 cm sous le bord haut de la dalle, thème clair et sombre, pan plat et pan en pente, disparaît
+  // avec `receiveShadow` de la dalle ou avec les porteurs d'ombre invisibles (murs, jupe) : c'est leur ombre, reçue par la dalle
+  // qui les surplombe de 12 cm, et le retrait de 0,10 m ne suffit pas (il faut ≥ 0,30 m en carte 2048). Vue Plan (pente < 10°,
+  // seuil de `aplatirEnPlan`) : les porteurs ne projettent plus ; vue 3D : ils portent l'ombre des murs ; l'obstacle projette toujours.
+  it.each([[60, true], [10, true], [9.9, false], [0, false]])('ACAL2069 — pente de vue %s° : les murs portent leur ombre = %s ; le soleil projette, la dalle reçoit celle d’un obstacle', (pente, portent) => {
+    const { ctx, scene, batiment, dalle, hauteur, soleil } = rendre([obstacle], false, pente);
+    scene.customLayer.render({} as never, {} as never); // à chaque image, les porteurs suivent la pente de la vue
+    expect(soleil?.castShadow).toBe(true);
+    const casseur = batiment.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh | undefined;
+    expect(casseur?.castShadow).toBe(portent);
+    expect(hauteur(casseur!)).toBeGreaterThan(hauteur(batiment) / 2); // l'ombre des murs n'est pas réduite à un moignon
+    expect(batiment.castShadow).toBe(false);
+    expect(dalle.receiveShadow).toBe(true);
+    expect((ctx.obstacleMeshes.get('o1') as THREE.Mesh).castShadow).toBe(true);
   });
 
   it('un obstacle posé sur le toit projette toujours une ombre (et reçoit celle des autres)', () => {
@@ -1812,7 +1813,7 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
   const o: [number, number] = [-7.6, 33.5];
   const d = 1e-4;
   const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
-  function racine(horaire = false): THREE.Object3D {
+  function racine(horaire = false, image = false): THREE.Object3D {
     const sens = <T,>(l: T[]): T[] => (horaire ? [...l].reverse() : l); // même contour, parcouru dans l'autre sens
     const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
     vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
@@ -1831,6 +1832,7 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
     const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
     const pack = { origin: o, ringENU: sens([[0, 0], [8, 0], [8, 8], [0, 8]]), azimuthDeg: 180, tiltDeg: 25, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
     scene.renderScene(pack as never, grille as never, 25, 'south', 0, true);
+    if (image) scene.customLayer.render({} as never, {} as never); // une image de la vue Plan (pente 0)
     const r = groupe.parent!;
     r.updateMatrixWorld(true);
     return r;
@@ -1875,6 +1877,12 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
       j.geometry.computeBoundingBox(); porteur!.geometry.computeBoundingBox();
       expect(j.geometry.boundingBox!.max.z - porteur!.geometry.boundingBox!.max.z).toBeCloseTo(0.1, 6); // le pignon projette encore
     }
+  });
+
+  it('ACAL2069 — vue Plan : les porteurs d’ombre de la jupe et des murs ne projettent plus sur la dalle', () => {
+    const porteurs = maillages(racine(false, true)).filter((m) => m.name === 'ombre-jupe' || m.name === 'ombre-murs');
+    expect(porteurs.length).toBeGreaterThanOrEqual(4); // 2 jupes + 2 murs (pan actif, zone nue)
+    expect(porteurs.filter((m) => m.castShadow)).toEqual([]);
   });
 
   // Relecture lot 43 — vue Plan, « 2 pans » : un liseré de 3 px, 5 à 9 px sous le bord haut (-6 % clair, -14 % sombre). C'est
