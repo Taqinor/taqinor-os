@@ -1,0 +1,123 @@
+// Nouveau fichier car : composant neuf
+import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { act, render, screen, cleanup, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { polyfillResizeObserver } from '../../../test/selectNatif'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
+
+/* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
+   détail » : les 7 onglets restent rendus (mutant « fiche à la place des
+   onglets » ⇒ rouge). Les quatre blocs des autres lanes sont remplacés par des
+   souches qui notent leurs props ; les réponses viennent des contrats commités. */
+
+const vus = vi.hoisted(() => ({}))
+const souche = vi.hoisted(() => (nom) => async () => {
+  const { createElement } = await import('react')
+  return { default: (props) => { vus[nom] = props; return createElement('div', { 'data-testid': `bloc-${nom}` }) } }
+})
+vi.mock('./FilChantier', souche('fil'))
+vi.mock('./PretAPoser', souche('pret'))
+vi.mock('./ArgentChantier', souche('argent'))
+vi.mock('./ClientChantier', souche('client'))
+
+const api = vi.hoisted(() => ({}))
+vi.mock('../../../api/installationsApi', async () => {
+  Object.assign(api, (await import('../../../test/selectNatif')).installationsLecturesVides)
+  return { default: api }
+})
+vi.mock('../../../api/ventesApi', async () => (await import('../../../test/selectNatif')).ventesApiMock)
+vi.mock('../../../api/crmApi', async () => (await import('../../../test/selectNatif')).crmApiMock)
+vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNatif')).savApiMock)
+
+import InstallationDetail from '../../../pages/installations/InstallationDetail'
+import FicheChantier from './FicheChantier'
+
+beforeAll(polyfillResizeObserver)
+afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) => delete vus[k]) })
+
+const detail = reponseContrat('installations', 'chantier_pret_a_poser').data
+const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annule: false, client_nom: 'Villa Bennani' }
+
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')) } = {}) {
+  api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...detail } }))
+  api.getChantierArgent = vi.fn(() => argent)
+  api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
+  const onClose = vi.fn()
+  const store = configureStore({ reducer: {
+    auth: (s = { role: 'admin', permissions: ['installation_gerer'] }) => s,
+    stock: (s = { produits: [{ id: 1, nom: 'Panneau' }] }) => s,
+  } })
+  render(
+    <Provider store={store}><MemoryRouter><ConfirmProvider>
+      <InstallationDetail installation={LIGNE} onClose={onClose} onSaved={() => {}}
+        fiche={(contexte) => <FicheChantier {...contexte} />} />
+    </ConfirmProvider></MemoryRouter></Provider>,
+  )
+  return { onClose }
+}
+
+describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
+  it('dialogue gardé, FicheChantier au-dessus, 7 onglets encore rendus', async () => {
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    const fiche = dialogue.querySelector('.ch-fiche')
+    const onglets = within(dialogue).getByRole('tablist')
+    expect(fiche.compareDocumentPosition(onglets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(onglets).getAllByRole('tab')).toHaveLength(7)
+    expect(dialogue.querySelector('#ch-ville')).not.toBeNull()
+    expect(within(dialogue).getByText(`Chantier — ${LIGNE.reference}`)).toBeInTheDocument()
+    expect(within(dialogue).getByRole('heading', { name: 'Tout le détail' })).toBeInTheDocument()
+    // Contenu servi transmis tel quel ; un seul bouton or (la prochaine action).
+    expect(vus.pret.pretAPoser).toEqual(detail.pret_a_poser)
+    expect(vus.argent.argent).toEqual(reponseContrat('installations', 'chantier_argent').data)
+    expect(vus.fil.fil).toEqual(reponseContrat('installations', 'chantier_fil').data)
+    expect(vus.client.installation.reference).toBe(LIGNE.reference)
+    expect(dialogue.querySelectorAll('.ch-prochaine__bouton')).toHaveLength(1)
+  })
+
+  it('403 sur argent (technicien) : le bloc n’est pas rendu, aucune erreur à l’écran', async () => {
+    const refus = reponseContrat('installations', 'chantier_argent', 'exemple_technicien_refus').data
+    ouvrir({ argent: Promise.reject({ response: { status: 403, data: refus } }) })
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-client')
+    await vi.waitFor(() => expect(vus.fil?.fil).toBeTruthy())
+    // Laisse la chaîne du refus aller au bout avant d'affirmer l'absence.
+    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve() })
+    expect(api.getChantierArgent).toHaveBeenCalledWith(LIGNE.id)
+    expect(within(dialogue).queryByTestId('bloc-argent')).toBeNull()
+    expect(screen.queryByText(refus.detail)).toBeNull()
+  })
+
+  it('le retour du bandeau ferme le dialogue', async () => {
+    const { onClose } = ouvrir()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Retour aux chantiers' }))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
+  it('chaque pastille ouvre son onglet ; les 7 onglets restent rendus', async () => {
+    const { compteurs } = reponseContrat('installations', 'chantier_fil').data
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    const nav = within(dialogue).getByRole('navigation', { name: 'Aller au détail du chantier' })
+    await within(nav).findByRole('button', { name: `Photos ${compteurs.photos}` })
+    const attendus = [
+      [`Matériel ${compteurs.materiel.recu}/${compteurs.materiel.total}`, /Matériel/],
+      [`Photos ${compteurs.photos}`, /^Photos$/],
+      [`Documents ${compteurs.documents}`, /Documents/],
+      ['Plan de pose', /Aperçu/],
+      ['Tout le détail', /Aperçu/],
+    ]
+    for (const [pastille, onglet] of attendus) {
+      await userEvent.click(within(nav).getByRole('button', { name: pastille }))
+      expect(within(dialogue).getByRole('tab', { name: onglet })).toHaveAttribute('aria-selected', 'true')
+      expect(within(dialogue).getAllByRole('tab')).toHaveLength(7)
+    }
+  })
+})

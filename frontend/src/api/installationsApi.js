@@ -29,6 +29,11 @@ const installationsApi = {
     api.post('/installations/chantiers/creer-depuis-devis/', { devis: devisId }),
   getHistorique: (id) => api.get(`/installations/chantiers/${id}/historique/`),
   noter: (id, body) => api.post(`/installations/chantiers/${id}/noter/`, { body }),
+  // ACHT1200 — fiche v2 : l'argent (403 pour le technicien, sans toast : le bloc
+  // n'est simplement pas rendu) et le fil paginé ; contrats chantier_argent / chantier_fil.
+  getChantierArgent: (id) => api.get(`/installations/chantiers/${id}/argent/`, { suppressErrorToast: true }),
+  getChantierFil: (id, page = 1) =>
+    api.get(`/installations/chantiers/${id}/fil/`, { params: { page }, suppressErrorToast: true }),
   miseEnService: (id, data) =>
     api.post(`/installations/chantiers/${id}/mise-en-service/`, data),
   annuler: (id, motif) => api.post(`/installations/chantiers/${id}/annuler/`, { motif }),

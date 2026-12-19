@@ -188,7 +188,9 @@ const ALL_NONE = '__none__'
 const equipStatutLabel = (v) =>
   EQUIP_STATUTS.find((s) => s.value === v)?.label ?? '—'
 
-export default function InstallationDetail({ installation, onClose, onSaved }) {
+// ACHT1200 — `fiche` (facultatif) : rendu de la fiche v2 au-dessus de « Tout le détail ».
+// ACHT1205 — `onglet`/`onOngletChange` (facultatifs) : onglet actif contrôlé par l'appelant.
+export default function InstallationDetail({ installation, onClose, onSaved, fiche, onglet, onOngletChange }) {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant) : la fiche
   // installation est un panneau/hub ouvert par actif, donc dynamique (client)
   // plutôt qu'une route dédiée — repli sur « Installation » si le client
@@ -206,7 +208,9 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
   // NTMOB16 — dialog de signature client (bon de livraison).
   const [signatureOpen, setSignatureOpen] = useState(false)
   // APX25 — onglet actif de la fiche (Aperçu par défaut).
-  const [tab, setTab] = useState('apercu')
+  const [ongletLocal, setOngletLocal] = useState('apercu')
+  const tab = onglet ?? ongletLocal
+  const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   const F = (k, d = '') => (autreChantier ? installation : current)?.[k] ?? d
   const initialFields = {
     statut: F('statut', 'a_planifier'),
@@ -973,11 +977,16 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
       body: actionSuivante,
     },
   ].filter(Boolean)
+  const fermer = () => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())
+  const ouvrirOnglet = (cle) => { setTab(cle); document.getElementById('ch-tout-le-detail')?.scrollIntoView?.({ block: 'start' }) }
+  const bannieres = (garde) => (
+    <ChantierAlerts alerts={alerts.filter(garde)} onClearError={() => setActionError(null)} />
+  )
 
   return (
-    <Sheet open onOpenChange={(o) => { if (!o) confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.()) }}>
-      <SheetContent side="right" className="w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none">
-        <SheetHeader>
+    <Sheet open onOpenChange={(o) => { if (!o) fermer() }}>
+      <SheetContent side="right" className={fiche ? 'chantiers-v2 ch-fiche-dialogue' : 'w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none'}>
+        <SheetHeader className={fiche ? 'sr-only' : undefined}>
           <SheetTitle className="flex items-center gap-2">
             Chantier — {current.reference ?? ''}
             {current.annule && <StatusPill tone="danger" label="Annulé" />}
@@ -989,7 +998,11 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          <ChantierAlerts alerts={alerts} onClearError={() => setActionError(null)} />
+          {fiche ? fiche({ installation: current, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet })
+            : bannieres(Boolean)}
+          {/* ACHT1200 — sous la fiche v2 : « Tout le détail » (l'action N1 calculée y reste). */}
+          {fiche && <h2 id="ch-tout-le-detail" className="ch-fiche__detail-titre">Tout le détail</h2>}
+          {fiche && bannieres((a) => a.key === 'next-action')}
 
 
           {/* APX25 — onglets : la fiche ne déroule plus 15 sections d'un bloc.
