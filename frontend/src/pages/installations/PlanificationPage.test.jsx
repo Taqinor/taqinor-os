@@ -18,6 +18,7 @@ vi.mock('../../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() }
 import PlanificationPage, { OutilsChantierTab } from './PlanificationPage'
 import { moveInterventionLocal } from './PlanificationPage.helpers'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 const renderPage = (role = 'responsable', permissions = []) => renderAvecAuth(<PlanificationPage />, { role, permissions }, { routeur: false })
 
@@ -25,7 +26,7 @@ const renderOutils = (role = 'responsable') => renderAvecAuth(<OutilsChantierTab
 
 beforeEach(() => {
   api.getCalendrierInterventions.mockResolvedValue({ data: [] })
-  api.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+  api.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
   api.getPlanDeCharge.mockResolvedValue({ data: { techniciens: [], jours_ouvres: 5, capacite_heures: 40 } })
   api.getConflitsAffectation.mockResolvedValue({ data: { conflits: [] } })
   api.getNivellementCharge.mockResolvedValue({ data: { propositions: [] } })
