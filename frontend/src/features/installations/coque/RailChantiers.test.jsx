@@ -64,6 +64,22 @@ describe('ACHT1101 — RailChantiers', () => {
     expect([...vues, ...liensPlus()].sort()).toEqual(autorises(config, 'normal', ['installation_voir']).sort())
   })
 
+  it('commercial ou technicien : Chantiers reste au rail ; chaque vue suit la garde de SA route, jamais plus large', () => {
+    const vuesDuRail = ['/chantiers/aujourdhui', '/chantiers', '/planification', '/chantiers/materiel', '/parc']
+    const ouvrables = (role, permissions) => vuesDuRail.filter((to) => {
+      const route = config.routes.find((r) => r.path === to)
+      return route && (!route.roles || estAutoriseEntree(route, role, permissions))
+    })
+    for (const [role, permissions] of [['commercial', ['crm_voir']], ['technicien', ['installation_voir']], ['normal', ['crm_voir']]]) {
+      const { unmount } = rendre({ role, permissions })
+      const vues = vuesRail()
+      expect(vues).toContain('/chantiers')
+      expect(vues).toEqual(ouvrables(role, permissions))
+      expect(vues).not.toContain('/chantiers/materiel')
+      unmount()
+    }
+  })
+
   it("Aujourd'hui apparaît en tête une fois son écran routé, et reste caché tant qu'il ne l'est pas", () => {
     const { unmount } = rendre()
     expect(vuesRail()[0]).toBe('/chantiers/aujourdhui')
