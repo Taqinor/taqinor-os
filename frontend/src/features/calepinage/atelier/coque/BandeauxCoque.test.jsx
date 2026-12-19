@@ -679,7 +679,7 @@ describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces re
    mesure en e2e. */
 describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons dans l’écran', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
-  it('dans le bandeau d’alertes (scène courte, replié) : grille, titre entier, actions en rangée qui passe à la ligne, boutons de 44 px', () => {
+  it('dans le bandeau d’alertes (scène courte, replié) : grille, titre entier, détail replié non peint, deux boutons de 44 px côte à côte', () => {
     for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
       const s = document.createElement('style')
       s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
@@ -688,7 +688,7 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-scene-courte="1"><div class="cal-coque-alertes" data-deplie="0">
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau">
       <p class="cal-brouillon-titre">Brouillon d’un autre poste</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
-      <button data-testid="cal-brouillon-detail-toggle">Voir le détail</button>
+      <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
       <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon du 19/12/2026 à 10:42</button>
       <button class="cal-brouillon-bouton">Effacer ce brouillon</button></div></div></div></div></div>`
     const vu = (s) => getComputedStyle(document.querySelector(s))
@@ -698,12 +698,16 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     expect(titre.textOverflow).not.toBe('ellipsis')
     expect(titre.overflowWrap).toBe('anywhere')
     expect(titre.maxWidth).toBe('none')
-    const actions = vu('.cal-brouillon-actions')
-    expect(actions.gridColumn).toBe('1 / -1')
-    expect(actions.flexDirection).toBe('row')
-    expect(actions.flexWrap).toBe('wrap')
-    expect(actions.marginLeft).toBe('0px')
-    expect(vu('[data-testid="cal-brouillon-detail"]').gridColumn).toBe('1 / -1')
+    // CI 50508888148 : la règle non stratifiée de la scène courte (« > p { display:block } ») peignait le détail replié
+    // (le `hidden` de Tailwind est dans une couche) : bandeau de 307 px, adresse sous le bandeau. Replié = non peint.
+    expect(vu('[data-testid="cal-brouillon-detail"]').display).toBe('none')
+    // Les actions ne forment plus une boîte : les deux boutons sont des cases de la grille, côte à côte (rangée 3).
+    expect(vu('.cal-brouillon-actions').display).toBe('contents')
+    const [reprendre, effacer] = document.querySelectorAll('.cal-brouillon-bouton')
+    expect(getComputedStyle(reprendre).gridColumn).toMatch(/^1/)
+    expect(getComputedStyle(effacer).gridColumn).toMatch(/^2/)
+    document.querySelector('[data-testid="cal-brouillon-detail-toggle"]').setAttribute('aria-expanded', 'true')
+    expect(vu('[data-testid="cal-brouillon-detail"]').display).not.toBe('none')
     const bouton = vu('.cal-brouillon-bouton')
     expect(bouton.whiteSpace).toBe('normal')
     expect(bouton.minWidth).toBe('0px')
