@@ -207,6 +207,19 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
   })
 
+  it.each([[404], [403]])('C7 — check-list refusée (%s) : dit en clair, jamais « 0 / 8 » sans cases ; le reste marche', async (status) => {
+    api.getChecklist.mockRejectedValue({ response: { status, data: { detail: 'Not found.' } } })
+    const stop = { ...STOP, checklist: { faits: 0, total: 8 } }
+    const { container } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
+    const rang = () => container.querySelector('[data-compteur="checklist"]')
+    await waitFor(() => expect(rang()).toHaveTextContent('Check-list du chantier non accessible avec votre profil : prévenez votre responsable.'))
+    expect(rang().textContent).not.toMatch(/0\s*\/\s*8/)
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    // Le reste de l'écran n'est pas bloqué.
+    expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('5 sur 6')
+    expect(screen.getByRole('button', { name: /Prendre la photo suivante/ })).toBeEnabled()
+  })
+
   it('fin-tel B — la photo prise s’ouvre SUR PLACE en plein écran, « Fermer » y ramène', async () => {
     const user = userEvent.setup()
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)

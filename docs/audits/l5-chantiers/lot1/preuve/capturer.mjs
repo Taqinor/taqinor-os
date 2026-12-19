@@ -132,6 +132,32 @@ ECRANS.ReceptionSignee = {
     await pg.getByRole('alertdialog', { name: 'Lever cette réserve ?' }).waitFor({ timeout: 10000 });
   },
 };
+// rejeu-front — variantes de refus : le serveur dit non, l'écran doit le dire (jamais un faux succès).
+// TelPhotosRefus : le changement de statut de l'intervention 31 répond 409 (C8).
+ECRANS.TelPhotosRefus = {
+  ...ECRANS.TelPhotos, maquette: 'TelPhotos',
+  ecrit: (p, method) => ((method === 'PATCH' || method === 'POST') && /^\/installations\/interventions\/31\/(statut\/?|status\/?)?$/.test(p)
+    ? [409, { detail: 'Transition de statut refusée par le serveur.' }] : null),
+};
+// TelInterventionSansChecklist : la checklist du chantier 12 répond 404 au technicien (C7).
+ECRANS.TelInterventionSansChecklist = {
+  ...ECRANS.TelIntervention, maquette: 'TelIntervention',
+  routes: (p) => (/^\/installations\/chantiers\/12\/checklist\/?$/.test(p) ? [404, { detail: 'Introuvable.' }] : null),
+  attend: (pg) => pg.getByText(/non accessible avec votre profil/).first().waitFor({ timeout: 15000 }),
+};
+// ReceptionTropTot : chantier 101 servi à l'étape « Planifié » ; l'écran refuse la réception et dit pourquoi.
+ECRANS.ReceptionTropTot = {
+  ...ECRANS.Reception, maquette: 'Reception',
+  routes: (p, P) => {
+    if (/^\/installations\/chantiers\/101\/?$/.test(p)) {
+      return [200, { ...BASE_CHANTIER, ...contrat('chantier_pret_a_poser', P.detail), statut: 'planifie', statut_display: 'Planifié', statut_canonique: 'planifie' }];
+    }
+    return ECRANS.Reception.routes ? ECRANS.Reception.routes(p, P) : null;
+  },
+  ecrit: (...a) => (ECRANS.Reception.ecrit ? ECRANS.Reception.ecrit(...a) : null),
+  attend: (pg) => pg.getByText(/La réception n'est pas encore possible/).first().waitFor({ timeout: 15000 }),
+  geste: undefined,
+};
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
 

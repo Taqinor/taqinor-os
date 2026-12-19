@@ -171,7 +171,8 @@ class ChantierAssistantMixin:
             base, request.user.company, aujourdhui=timezone.localdate(), **lus))
 
     # ACRM50 — lien WhatsApp du message de pose, bâti derrière la garde de contact.
-    @oa.extend_schema(responses={200: oa.OBJ, 409: oa.OBJ})
+    @oa.extend_schema(parameters=[oa.q('message', desc='Texte du message à joindre au lien WhatsApp.')],
+                      responses={200: oa.OBJ, 409: oa.OBJ})
     @action(detail=True, methods=['get'], url_path='lien-whatsapp',
             permission_classes=[IsResponsableOrAdmin,
                                 DroitDeLaGrille('installation_gerer')])

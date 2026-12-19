@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { Provider } from 'react-redux'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
@@ -46,9 +47,12 @@ function preparer({ argent = reponseContrat('installations', 'chantier_argent'),
   if (argent instanceof Error) installationsApi.getChantierArgent.mockRejectedValue(argent)
   else installationsApi.getChantierArgent.mockResolvedValue(argent)
 }
-const monter = () => render(
-  <MemoryRouter initialEntries={['/chantiers/reception?id=101']}><ReceptionChantier /></MemoryRouter>,
-)
+const monter = (auth = null) => {
+  const ecran = <MemoryRouter initialEntries={['/chantiers/reception?id=101']}><ReceptionChantier /></MemoryRouter>
+  if (!auth) return render(ecran)
+  const store = { getState: () => ({ auth }), subscribe: () => () => {}, dispatch: () => {} }
+  return render(<Provider store={store}>{ecran}</Provider>)
+}
 
 describe('ACHT1380 — Réception avec le client', () => {
   beforeEach(() => { vi.clearAllMocks() })
@@ -204,5 +208,38 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(documentsApi.signerActe).not.toHaveBeenCalled()
     expect(documentsApi.emettreActe).not.toHaveBeenCalled()
     expect(document.body.textContent).not.toMatch(/Request failed|status code|\bErreur \d|annule\b|pv_reception/)
+  })
+  // Rejeu direct — réception ouverte sur un chantier encore « Signé » : l'écran
+  // dit que ce n'est pas encore possible et pourquoi, sans bouton doré actif.
+  it.each([['signe', 'Signé'], ['planifie', 'Planifié'], ['a_planifier', 'À planifier']])(
+    'réception trop tôt (%s) : dite en clair, bouton doré inactif, aucun geste pour l\'équipe', async (statut, libelle) => {
+      preparer({ inst: chantier({ statut }) })
+      monter({ role: 'responsable', role_nom: 'Chef de chantier', permissions: ['installation_gerer'] })
+      const refus = await screen.findByText(/La réception n'est pas encore possible/)
+      expect(refus.textContent).toContain(`« ${libelle} »`)
+      expect(refus.textContent).toMatch(/Installé/)
+      expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
+      expect(screen.getByText('Signer ici').closest('button')).toBeDisabled()
+      expect(screen.queryByRole('button', { name: /quand même/ })).toBeNull()
+      expect(screen.queryByText(/le procès-verbal de réception est préparé, puis le client le signe ici/)).toBeNull()
+    })
+
+  it('réception trop tôt : le Directeur garde un geste (non doré), le serveur tranche', async () => {
+    preparer({ inst: chantier({ statut: 'signe' }) })
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
+    await screen.findByText(/La réception n'est pas encore possible/)
+    expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
+    const quandMeme = screen.getByRole('button', { name: 'Faire signer quand même' })
+    expect(quandMeme).toBeEnabled()
+    expect(quandMeme.className).not.toMatch(/ch-reception__or/)
+    fireEvent.click(quandMeme)
+    expect(await screen.findByText('Faire signer la réception · 1 sur 2')).toBeInTheDocument()
+  })
+
+  it('dès « Installé », la réception est ouverte (aucun refus)', async () => {
+    preparer({ inst: chantier({ statut: 'installe' }) })
+    monter()
+    expect(await screen.findByRole('button', { name: 'Faire signer la réception' })).toBeEnabled()
+    expect(screen.queryByText(/pas encore possible/)).toBeNull()
   })
 })

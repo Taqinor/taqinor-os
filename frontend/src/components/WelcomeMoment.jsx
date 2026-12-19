@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import TaqinorMark from '../ui/TaqinorMark'
 import { voice } from '../lib/voice'
 import { isPortalUser } from '../features/portail/portalScope'
+import { signalerAccueilOuvert } from './accueilOuvert'
 
 /* VX156 — LE MOMENT D'ACCUEIL : à la toute première connexion, un panneau
    one-shot (mot-symbole animé + phrase de mission + « Commencer »), affiché
@@ -44,6 +45,13 @@ export default function WelcomeMoment() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot welcome on first login (D-ENF22)
     if (user && !porteeEnAttente && !isPortalUser(user) && !seenAlready()) setOpen(true)
   }, [user, porteeEnAttente])
+
+  // C11 — tant que l'accueil est affiché, la visite guidée de l'écran attend.
+  const affiche = open && !isPortalUser(user)
+  useEffect(() => {
+    signalerAccueilOuvert(affiche)
+    return () => signalerAccueilOuvert(false)
+  }, [affiche])
 
   const dismiss = () => {
     markSeen()

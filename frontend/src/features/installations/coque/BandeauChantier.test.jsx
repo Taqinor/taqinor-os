@@ -72,4 +72,22 @@ describe('ACHT1102 — BandeauChantier', () => {
     expect(screen.getByText('Annulé')).toBeInTheDocument()
     expect(screen.queryByText("À l'heure")).toBeNull()
   })
+  // C10 (rejeu direct, 390 px) — l'en-tête ne s'écrase plus dans une colonne
+  // de 90 px : au téléphone il passe sur deux lignes, le titre sur toute la
+  // largeur (à côté du retour), les actions dessous. jsdom ne met rien en
+  // page : on lit la règle CSS livrée, au même point de rupture que la frise.
+  it('C10 — au téléphone, deux lignes : titre pleine largeur, actions dessous', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/61-coque.css`, 'utf8')
+    const blocs = [...css.matchAll(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1])
+    const bandeau = blocs.find((b) => b.includes('.ch-bandeau '))
+    expect(bandeau).toBeTruthy()
+    expect(bandeau).toMatch(/\.ch-bandeau \{[^}]*flex-wrap: wrap/)
+    expect(bandeau).toMatch(/\.ch-bandeau__titres \{[^}]*flex: 1 1 0/)
+    expect(bandeau).toMatch(/\.ch-bandeau__espace \{[^}]*flex-basis: 100%/)
+    // Ordre DOM : retour, titres, puis les actions (elles passent dessous).
+    const { container } = rendre({ entete: contrat.entete, retard: contrat.retard, onApercuClient: () => {} })
+    const enfants = [...container.querySelector('.ch-bandeau').children].map((e) => e.className)
+    expect(enfants.indexOf('ch-bandeau__titres')).toBeLessThan(enfants.indexOf('ch-bandeau__espace'))
+  })
 })

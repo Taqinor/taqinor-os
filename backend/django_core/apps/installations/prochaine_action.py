@@ -47,7 +47,8 @@ def preparations_chantiers(installations, user):
     pour une liste de chantiers. Quatre points : acompte reçu
     (``acompte_paye_pour_devis``), matériel sans manque (une seule source :
     ``carte_chantier.resumes_materiel``, en lot), dossier 82-21
-    (``compute_chantier_readiness``), date de pose.
+    (``compute_chantier_readiness``), date de pose (``date_de_pose``, règle
+    unique, une requête groupée).
 
     Requêtes : matériel et état de vente en nombre CONSTANT ; l'acompte et le
     dossier réglementaire n'existent aujourd'hui que par devis (une requête
@@ -55,8 +56,10 @@ def preparations_chantiers(installations, user):
     lane pour le sélecteur ``ventes`` en lot qui les rendrait constants."""
     from apps.ventes.selectors import acompte_paye_pour_devis, etat_vente_map
     from .carte_chantier import resumes_materiel
+    from .date_de_pose import dates_de_pose
 
     installations = list(installations)
+    dates = dates_de_pose(installations)
     montants = voit_montants_vente(user)
     resumes = resumes_materiel(installations)
     avec_devis = [i.devis for i in installations if i.devis_id]
@@ -72,14 +75,13 @@ def preparations_chantiers(installations, user):
         lecture = compute_chantier_readiness(installation, besoins=[])
         out[installation.pk] = _assembler(
             installation, resumes.get(installation.pk), etat, acompte, lecture,
-            montants)
+            montants, dates.get(installation.pk))
     return out
 
 
-def _assembler(installation, resume, etat, acompte, lecture, montants):
+def _assembler(installation, resume, etat, acompte, lecture, montants, date):
     nb_manques = (resume or {}).get('manques') or 0
     dossier = next(c for c in lecture['checks'] if c['cle'] == 'dossier')
-    date = installation.date_pose_prevue
     responsable = installation.technicien_responsable
     points = [
         ('acompte', acompte, 'Acompte reçu',
@@ -98,10 +100,10 @@ def _assembler(installation, resume, etat, acompte, lecture, montants):
                        for c, ok, lib, val in points]}
     return {'pret_a_poser': pret,
             'prochaine_action': _prochaine(installation, points, dossier, nb_manques,
-                                           etat, montants)}
+                                           etat, montants, date)}
 
 
-def _prochaine(installation, points, dossier, nb_manques, etat, montants):
+def _prochaine(installation, points, dossier, nb_manques, etat, montants, date):
     S = Installation.Statut
     statut = Installation.canonical_statut(installation.statut)
     if installation.annule or statut == S.CLOTURE:
@@ -121,7 +123,7 @@ def _prochaine(installation, points, dossier, nb_manques, etat, montants):
         if manquant == 'date_equipe':
             return _action('fixer_date_pose', 'Fixer la date de pose', None,
                            'fixer_date_pose', montants)
-        return _action('poser', f'Poser le {_jour(installation.date_pose_prevue)}',
+        return _action('poser', f'Poser le {_jour(date)}',
                        None, 'ouvrir_planning', montants)
     if statut == S.EN_COURS:
         return _action('terminer_pose', 'Terminer la pose', None,

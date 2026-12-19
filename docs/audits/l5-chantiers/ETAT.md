@@ -1,74 +1,105 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 19/12/2026 par la session cloud du tour 0 · branche `claude/l5-chantiers-tour0`.
-**Prochaine action unique** : la maquette est approuvée (Reda, 19/12). Ouvrir la session suivante avec
-`PROMPT-SESSION-SUIVANTE.md` : gel (K10) d'abord, puis contrats et coque.
+Dernière écriture : 19/12/2026, registre du lot 1 (lane `registre`, branche `lane/l5ch-registre`, partie de
+`dev-l5-chantiers-lot1` tête `9b1afa99d2`). L'état du tour 0 (recherche, maquette, contrat) est dans `etat-archive.md`.
 
-## Demande et cadre
-- Demande de Reda, mot pour mot : voir l'en-tête de `contrat-de-sortie.md`. Consigne ajoutée en cours de session :
-  « use a lot of parallel lanes as much as possible to finish asap ».
-- Niveau L5, modifié à la demande de Reda (recherche d'utilisateurs étendue, maquette d'abord) · régime EXISTANT lu
-  sur `origin/main@29b75c2ca`.
-- Contrat de sortie : `contrat-de-sortie.md` (K1 à K17) ; registre : à créer au tour 1 (`registre/`).
-- Coût : quota hebdomadaire ILLISIBLE dans une session cloud (l'outil de lecture n'existe que sur le poste). Coût du
-  tour 0 : 36 agents (9 recherche web, 4 inventaire, 1 captures, 7 lecture d'avis en sonnet ; 8 maquettes, 1 relecteur
-  et 5 corrections en opus ; 1 lane de méthode en sonnet) ; mesure en dollars non faite (`cout_session.py` à lancer sur le poste).
-- Poste mesuré : 4 cœurs, 15 Go, 60 Go de disque libres, Docker présent mais non lancé.
+**Prochaine action unique** : ouvrir le lot 2 avec `PROMPT-SESSION-SUIVANTE.md` : d'abord rendre verte la CI de
+`dev-l5-chantiers-lot1` (rouges listés plus bas), puis fusionner le lot 1 dans `main`, puis les tâches ouvertes du
+groupe « Lot 2 : écarts restants » de `docs/plans/PLAN_AUDIT_CHANTIERS.md`.
 
-## Ce que le tour 0 a produit (tout est dans ce dossier)
-| Pièce | Fichier |
-|---|---|
-| Synthèse : ce que disent les utilisateurs et ce que la maquette en fait | `SYNTHESE.md` |
-| Recherche : 9 lanes web (429 pages ouvertes, 1 664 points de donnée) | `recherche/R1` à `R9` |
-| Recherche : 21 468 avis App Store de 59 applications, comptés par thème | `recherche/R10-avis-app-store-chiffres.md` |
-| Recherche : 2 111 de ces avis lus un par un, 7 groupes | `recherche/R11-avis-A` à `G` |
-| Inventaire du serveur, des écrans, des parcours et décisions, de la méthode des L5 précédents | `inventaire/I1` à `I4` |
-| Captures « avant » des 13 écrans actuels, et le script pour les refaire | `captures/` |
-| Maquette : dix écrans, mêmes fichiers que le canevas | `maquettes/*.dc.html`, `maquettes/canvas.json` |
-| Captures des dix écrans de la maquette | `maquettes/captures/` |
-| Brief des maquettes (format, règles, données d'exemple) | `maquettes/BRIEF-MAQUETTES.md` |
-| Relecture n° 1 par un relecteur neuf (19 incohérences entre écrans) et les corrections appliquées | `maquettes/RELECTURE-1.md`, `maquettes/CORRECTIONS-1.md` |
-| Contrat de sortie et lot de décisions D1 à D8 | `contrat-de-sortie.md` |
+## Ce que le lot 1 a livré (tout est sur `dev-l5-chantiers-lot1`, PAS encore sur `main`)
+Tâches cochées au registre (`docs/plans/PLAN_AUDIT_CHANTIERS.md`, groupe ACHT du 19/12, DONE LOG en fin de fichier) :
 
-Canevas de la maquette (privé, compte de Reda) : https://claude.ai/artifact/1UjfV2pdnNcKfVC2SxeLth
+| Bloc | Tâches | Ce qui existe |
+|---|---|---|
+| Serveur d'abord | ACHT1000-1003 | une règle de retard (`installations/retard_chantier.py`), `pret_a_poser` et `prochaine_action` au détail, `…/argent/`, `…/fil/` |
+| Coque | ACHT1100-1105 | jetons v2, rail à cinq vues et « Plus », bandeau, frise des sept étapes, prochaine action, carte ; plein cadre au bureau |
+| Fiche | ACHT1200-1208 | fiche v2 dans le dialogue `/chantiers?id=`, fil, prêt à poser, argent, client, « Tout le détail », clés servies, aperçu client, lien WhatsApp derrière `peut_contacter` |
+| Vues du bureau | ACHT1300-1331 | Tous les chantiers (par étape), Aujourd'hui, Matériel, Planning de la semaine, et leurs lectures serveur |
+| Téléphone | ACHT1340, 1350, 1360, 1361 | ma tournée enrichie, « Sur le toit », bilan du jour, « Fin de journée » |
+| Client et réception | ACHT1370, 1371, 1380 | suivi public par jeton, « Ce que voit le client », Réception sur tablette |
+| Critique adverse | ACHT1390, 1391 | 2 bloquants (B1, B2) et 7 importants (I1-I7) levés |
+| Preuve | ACHT1190 | `frontend/e2e/installations-maquettes.spec.js` : captures aux tailles des maquettes |
 
-## Ce qui n'est PAS fait (L5, dans l'ordre où le faire)
-1. ~~Réponses de Reda~~ : D1 répondue le 19/12 (la maquette fait foi, sans retouche). Restent à confirmer, sans
-   bloquer : N = 7 jours (D4), suivi continu éteint (D7), « Nouveau chantier » pour le Directeur seul (D8).
-2. **Gel (K10)** : goldens des étapes, des gardes, des refus et des effets de chaque étape, enregistrés sur le commit
-   intact, verrouillés en CI. Une lane, sonnet, avant tout code.
-3. **Lecture de la CI** contre le périmètre (quel job lit vraiment le module) et **claims** des plans
-   (`PLAN_AUDIT_CHANTIERS.md`, `PLAN_AUDIT_TRANSVERSE.md`). Non faits : cette session n'a écrit que des documents.
-4. **Découpe en tâches**, la COQUE d'abord (bandeau, rail à cinq vues, cartes, frise des sept étapes, « prochaine
-   action »), puis un écran par tâche jugeable face à sa maquette. Tâches v3 dans `PLAN_AUDIT_CHANTIERS.md`.
-5. **Contrat d'abord** pour les quatre moitiés serveur neuves (écran du matin, matériel de tous les chantiers, argent
-   de la fiche, fil du chantier) : `apps/installations/contract_samples/*.json` seuls sur `main` (PACT10).
-6. **Tours de relecteurs** sur le produit réel (pile de revue, poste seulement), WebKit pour le téléphone, semaine
-   simulée (le module a un rythme : poses, rappels, relances), puis l'étape de vraie vie avec Reda.
+Restée ouverte : **ACHT1341** (« Ma journée » sur téléphone) : construite, mais verdict tour 2 ÉLOIGNÉ ; elle se coche
+avec ACHT1342.
 
-## Points de vigilance déjà connus
-- 48 comportements figés par décision (`inventaire/I3` §2). Les plus exposés par la maquette : le Directeur n'est
-  jamais bloqué (dialogue commun « Passer outre »), « Matériel commandé » veut dire bons de commande ENVOYÉS, planifier
-  exige l'acompte encaissé, le technicien ne voit aucun prix, le GPS n'est jamais à l'insu.
-- Le 23/11 l'ERP ne voyait ni les paiements ni le stock réel : « encaissé », « à encaisser » et « matériel complet »
-  seront faux en production tant que ces saisies ne sont pas faites. La maquette ne doit pas cacher ce manque : un
-  chiffre sans donnée dit « à renseigner ».
-- 99 méthodes du serveur n'ont aucun écran (`inventaire/I1` §6) : plusieurs écrans de la maquette ont déjà leur moitié
-  serveur (besoin en matériel, frise, temps des équipes, suggestion de créneau, taux de ponctualité). À vérifier une à
-  une avant d'écrire du serveur neuf.
-- Le serveur a deux calculs du retard (liste des chantiers, pilotage) : à réunir avant d'afficher « 2 en retard »
-  (règle « un seul chiffre par valeur »).
-- La maquette montre des fonctions que le serveur n'a pas : indisponibilités d'équipe dans le planning (les modèles
-  existent sans route), météo, confirmation de la date par le client, choix de trois photos pour le client, alerte
-  « client sans nouvelle ». Chacune est une décision de produit (D3 à D5) avant d'être une tâche.
+## Verdicts de fidélité (relecteur neuf, capture posée à côté de la maquette)
+Fichiers : `lot1/verdicts/<écran>.md` (tour 1) et `<écran>-T2.md` (tour 2) ; captures dans `lot1/preuve/`.
 
-## Leçons du tour 0 (pour la prochaine recherche)
-- Le brief des maquettes portait un jour faux (« vendredi 19 décembre » : le 19/12/2026 est un samedi) et deux comptes
-  contradictoires ; huit lanes l'ont recopié. Un relecteur neuf l'a trouvé en croisant les dix écrans. Vérifier les
-  dates et les comptes des données d'exemple par une commande AVANT de lancer les lanes, et garder la relecture
-  croisée : la maquette jugée « prête » par ses auteurs avait 19 incohérences.
-- Capterra, G2, GetApp, Software Advice, TrustRadius et Reddit sont fermés aux outils de recherche ; le quota de
-  recherche est partagé entre les lanes et s'épuise vers la vingtième requête de chacune. Le flux public des avis de
-  l'App Store, lui, répond sans limite : 26 208 avis en dix minutes. Commencer par lui.
-- Deux lanes ont partagé le même dossier temporaire et se sont écrasé un fichier de travail : donner à chaque lane un
-  sous-dossier à son nom.
+| Écran | Tour 1 | Tour 2 |
+|---|---|---|
+| Chantiers | ÉLOIGNÉ | PROCHE |
+| Fiche | PROCHE | PROCHE |
+| Main (Aujourd'hui) | PROCHE | PROCHE |
+| Matériel | PROCHE | PROCHE |
+| Planning | ÉLOIGNÉ | PROCHE |
+| Réception | ÉLOIGNÉ | PROCHE |
+| TelClient | PROCHE | PROCHE |
+| TelIntervention | PROCHE | PROCHE |
+| TelJournee | ÉLOIGNÉ | ÉLOIGNÉ |
+| TelPhotos | PROCHE | PROCHE |
+
+Aucun écran n'est FIDÈLE : chaque PROCHE garde des écarts nommés, repris en tâches ACHT1342 et ACHT1400-1408.
+
+## Gel K10
+Le gel (`backend/django_core/apps/installations/test_gel_l5_chantiers.py`, détail `lot1/GEL-K10.md`) est vert sur
+`a2162de68b` : job `backend-tests` en succès sur le run CI 50430736303. Trois attentes ont été recalées sur le
+comportement réel du code intact (commit 95625d1924, fusionné par a2162de68b) ; journal : `contrat-de-sortie.md` §4.
+
+## CI de la tête du lot (`9b1afa99d2`, run 50450055130) : ROUGE, à régler en premier au lot 2
+- `stage-names` : paramètre `?message=` de `GET …/chantiers/{id}/lien-whatsapp/` non déclaré au schéma OpenAPI
+  (`frontend/src/api/installationsApi.js`) ; duplicata littéral ≥ 6 lignes ; forme du code et placement des tests
+  (ces deux derniers : traités par le registre du lot 1, à revérifier sur la CI suivante).
+- `frontend-vitest-shard (4)` : `src/features/parametres/useStatutConfig.test.jsx`, cas « chantiers : la synthèse par
+  statut suit un réglage arrivé APRÈS la liste ».
+- `e2e-shard (1)` : `e2e/fumee-ecrans.partition.js`, fumée des écrans installations (22 routes).
+- `frontend-lint` est l'agrégat des lanes frontend (rouge par la lane vitest).
+- Tests instables vus par l'orchestrateur, hors module : ACAL2133 (calepinage) et ATCH71 (tâches), ouverts.
+
+## Ce qui n'est PAS fait (dans l'ordre où le faire)
+1. CI verte sur la tête du lot, puis fusion dans `main` (une seule fusion, PR depuis `dev-l5-chantiers-lot1`).
+2. Les rejeux d'acceptation P1 à P7 sur la pile de revue (aucun enregistrement n'a été fabriqué) :
+   P1 fiche v2 en Directeur ; P2 droits ; P3 Aujourd'hui / Matériel / Planning ; P4 téléphone du technicien ;
+   P5 page publique de suivi ; P6 Réception ; P7 refus d'un changement d'étape dit en clair.
+   La table « tâche → étape » est dans le DONE LOG du plan.
+3. Fidélité : ACHT1342 (Ma journée, de ÉLOIGNÉ à PROCHE) et ACHT1400-1408 (de PROCHE à FIDÈLE ou PROCHE sans écart).
+4. Données : ACHT1410 (`suivi_par`), 1413 (vignettes du fil), 1414 (totaux des séries en lot), 1416 (check-list du
+   jour), 1421 (prix des demandes d'achat), 1423 (une équipe de pose), 1424 (badge Matériel).
+5. Transverse (`docs/plans/PLAN_AUDIT_TRANSVERSE.md`) : ACHT1990 (axe et parcours en PR, complété), ACHT1991
+   (acompte et type de tranche en lot), ACHT1992 (cockpit sur la règle unique du retard), ACHT1993 (garde des formes
+   et fonctions imbriquées).
+6. Écart connu non corrigé : « Matériel commandé » avance dès qu'un bon de commande fournisseur est en brouillon
+   (`_avancer_materiel_commande` avec `exiger_couverture=False`) : GATED ACHT1908 / D-CHL5-17.
+7. Tours de relecteurs sur le produit réel en WebKit, semaine simulée, puis l'étape de vraie vie avec Reda.
+
+## Décisions : ouvertes, et défauts pris par l'orchestrateur À CONFIRMER
+Toutes dans `docs/audits/decisions.yml`, `reponse: ouverte`. Ce ne sont PAS des décisions de Reda.
+- Questions sans défaut (GATED, rien construit) : D-CHL5-1 à 5 (indisponibilités, météo, confirmation de date,
+  trois photos, client sans nouvelle), D-CHL5-15 (droits du technicien sur noter / lien-rapport), D-CHL5-16 (marque
+  sur un lien expiré), D-CHL5-17 (BCF brouillon).
+- Défauts appliqués, réversibles, avec leur coût si faux : D-CHL5-6 règle unique du retard ; 7 fiche = dialogue
+  `/chantiers?id=` plein cadre, détail replié ; 8 module plein cadre au bureau ; 9 « Par étape » par défaut ;
+  10 technicien et commercial sans droit d'achat ne voient que « à charger » ; 11 « à encaisser » = acompte et
+  solde ; 12 « Nouveau chantier » non affiché ; 13 ni choix de photos ni confirmation de date ; 14 initiale d'équipe =
+  première lettre du nom sans « Équipe ».
+
+## Leçons du lot 1
+- (a) Une branche `claude/*` ne reçoit qu'une CI légère : intégrer sur une branche `dev-*`.
+- (b) Les claims de plan sont refusés depuis le cloud (403 sur `refs/plan-claims/*`).
+- (c) Une pile locale sans Docker est possible dans le cloud : Postgres 16 + pgvector ; migrations à froid 2 h 40 ;
+  2 421 fichiers. La lancer au début de la session, en tâche de fond.
+- (d) L'outil de capture qui sert l'exemple complet cache les clés non servies : toujours une variante « serveur réel ».
+- (e) Des lanes écrites sans base donnent une première CI rouge prévisible (fabriques, droits, N+1).
+- (f) La critique adverse a trouvé 2 bloquants qu'aucun test ni relecteur n'avait vus : la garder.
+- (g) Une machine de 4 cœurs sature à 8 agents avec un navigateur.
+
+## Coût du lot 1
+Session cloud ; quota hebdomadaire illisible. 38 fusions « Pli de la lane » ; 10 relecteurs au tour 1, 10 au tour 2,
+1 critique adverse ; environ 59 agents en tout. 154 commits hors fusions ; 234 fichiers, +19 014 / −363 contre
+`7887b47cb`.
+
+## Où est quoi
+- Découpe et briefs du lot : `lot1/DECOUPE.md`, `lot1/BRIEF-*.md` ; moitiés serveur : `lot1/MOITIES-SERVEUR.md`.
+- Critique adverse : `lot1/CRITIQUE-SERVEUR.md` ; gel : `lot1/GEL-K10.md`.
+- Contrat de sortie et journal : `contrat-de-sortie.md` ; maquette : `maquettes/` (fait foi, Reda, 19/12).

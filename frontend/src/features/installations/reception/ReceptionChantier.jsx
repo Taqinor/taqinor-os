@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { ReactReduxContext } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
@@ -9,6 +10,7 @@ import SignatureActeDialog from '../../../pages/installations/contrats/Signature
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
 import pointsRecette from './pointsRecette'
+import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -28,6 +30,20 @@ const lire = (r) => (r.status === 'fulfilled' ? r.value?.data ?? null : null)
 
 const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
 
+// Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
+const RANG_INSTALLE = canonicalRank('installe')
+const sansAbonnement = () => () => {}
+// Directeur (même règle que `useEstDirecteur`), lu sans exiger de store :
+// un écran monté sans Provider (bancs de test, capture) lit « pas Directeur ».
+function useEstDirecteurSansStore() {
+  const store = useContext(ReactReduxContext)?.store
+  const auth = useSyncExternalStore(store?.subscribe ?? sansAbonnement,
+    () => (store ? store.getState().auth ?? null : null))
+  if (!auth) return false
+  if (auth.role_nom) return (auth.permissions || []).includes('journal_activite_voir')
+  return auth.role === 'admin'
+}
+
 export default function ReceptionChantier() {
   const [params] = useSearchParams()
   const id = Number(params.get('id')) || null
@@ -40,6 +56,7 @@ export default function ReceptionChantier() {
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
   const [aLever, setALever] = useState(null)
+  const estDirecteur = useEstDirecteurSansStore()
 
   const charger = useCallback(() => Promise.allSettled([
     installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
@@ -106,12 +123,21 @@ export default function ReceptionChantier() {
       else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
     } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
   }
-  const peutSigner = (action === 'emettre' || action === 'signer') && !occupe
   // fin-ecrans T2-1 — une fois signée, la réception le DIT (date, signataire
   // servis par l'acte) à la place de la zone et du bouton doré.
   const signee = !annule && acte?.statut === 'signe'
+  // Rejeu direct — avant « Installé », la réception n'est pas encore possible :
+  // dit en clair, sans bouton doré actif. Statut inconnu : rien n'est supposé.
+  const rang = canonicalRank(inst.statut)
+  const tropTot = !annule && !signee && rang !== -1 && rang < RANG_INSTALLE
+  const libelleEtape = STATUS_LABELS[inst.statut] ?? STATUS_LABELS[canonicalStatus(inst.statut)] ?? inst.statut
+  const gesteOuvert = (action === 'emettre' || action === 'signer') && !occupe
+  const peutSigner = gesteOuvert && !tropTot
+  // Le Directeur n'est jamais bloqué : un geste NON doré, la requête part et le
+  // serveur tranche (son refus, ou le dialogue commun « Passer outre »).
+  const quandMeme = tropTot && estDirecteur && gesteOuvert
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
-  const explication = action === 'emettre'
+  const explication = tropTot ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
     : action === 'signer' ? "La signature du client s'ouvre ici ; une fois signé, l'acte est figé." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
@@ -248,6 +274,11 @@ export default function ReceptionChantier() {
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
           <h2 id="reception-signature-titre" className="ch-reception__titre">Signature de la réception</h2>
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
+          {tropTot ? (
+            <p className="ch-reception__refus" role="status">
+              {`La réception n'est pas encore possible : le chantier est à l'étape « ${libelleEtape} ». Elle se fait avec le client une fois la pose terminée (étape « ${STATUS_LABELS.installe} »).`}
+            </p>
+          ) : null}
           {!annule && !acte ? <p className="ch-reception__note" role="status">{d.erreurDossier ?? "L'acte de réception n'est pas encore préparé : ouvrez l'onglet Contrats du chantier."}</p> : null}
           {acte && !annule && !action && !signee ? <p className="ch-reception__note" role="status">{acte.titre} · {libelleStatut(acte)}</p> : null}
           {signee ? (
@@ -265,6 +296,9 @@ export default function ReceptionChantier() {
                 <strong>{dossier?.client || 'Le client'}</strong><small>le client</small><span>Signer ici</span>
               </button>
               <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
+              {quandMeme ? (
+                <button type="button" className="ch-reception__bouton" onClick={faireSigner}>Faire signer quand même</button>
+              ) : null}
             </>
           )}
           {explication ? <p className="ch-reception__note">{explication}</p> : null}

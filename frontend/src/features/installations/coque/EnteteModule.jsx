@@ -30,7 +30,7 @@ const majuscule = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 export default function EnteteModule({ chemin, poserEmplacement }) {
   const date = majuscule(dateLongue(todayLocalIso()))
   return (
-    <header className="ch-entete">
+    <header className="ch-entete" data-testid="ch-entete-module">
       <Link to="/apps" className="ch-entete__apps" aria-label="Toutes les applications" title="Toutes les applications">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" focusable="false">
           <rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" />

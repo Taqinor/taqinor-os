@@ -168,3 +168,17 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(data['tronque'], {'a_venir_servis': 2, 'a_venir_total': 3,
                                            'en_pose_servis': 0, 'en_pose_total': 0})
         self.assertEqual(set(data['tronque']), set(CONTRAT['exemple']['tronque']))
+
+    def test_bandeau_et_liste_meme_fenetre_j7_incluse(self):
+        """Rejeu C9 — une pose à J+7 est dans la liste ET dans le bandeau
+        « poses des 7 jours » (aujourd'hui inclus) ; J+8 n'y est pas."""
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+        j7 = self._chantier('CH-J7', self._bom(), pose=jour + timedelta(days=7))
+        self._chantier('CH-J8', self._bom(), pose=jour + timedelta(days=8))
+        self._chantier('CH-J0', self._bom(), pose=jour)
+        data = self._get()
+        self.assertIn(j7.pk, [c['installation_id'] for c in data['chantiers']])
+        self.assertEqual([j['date'] for j in data['poses_7_jours']['par_jour']],
+                         [jour.isoformat(), (jour + timedelta(days=7)).isoformat()])
+        self.assertEqual(data['poses_7_jours']['avec_manque'], 2)

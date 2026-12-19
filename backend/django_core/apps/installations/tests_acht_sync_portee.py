@@ -248,3 +248,116 @@ class LectureChantierTechnicienInterventionTests(TestCase):
         self.assertEqual(r.data['results'][0]['status'], 'error', r.data)
         self.assertFalse(ChantierChecklistItem.objects.get(
             installation=self.inst).fait)
+
+
+class CheckListDuTechnicienAffecteTests(TestCase):
+    """Rejeu C7 — le Technicien (grille livrée) affecté à une intervention
+    d'un chantier dont il n'est PAS le responsable : il lit la check-list (et
+    les onglets sans prix ni achat de sa fiche) et la coche, en ligne comme
+    par la synchro. Non affecté, intervention annulée, autre société : 404 /
+    « Chantier inconnu ». ``approvisionnement`` (fournisseurs, BC, DA) reste
+    fermé ; aucune écriture du chantier ne s'élargit (PATCH, annuler)."""
+
+    BASE = '/api/django/installations/chantiers/{}/'
+
+    def _tech(self, company, username):
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        role, _ = Role.objects.get_or_create(
+            company=company, nom='Technicien C7',
+            defaults={'permissions': list(TECHNICIEN_PERMISSIONS)})
+        return User.objects.create_user(
+            username=username, password='x', company=company,
+            role_legacy='normal', role=role)
+
+    def setUp(self):
+        self.company, _ = Company.objects.get_or_create(
+            slug='co-c7', defaults={'nom': 'Co C7'})
+        chef = User.objects.create_user(
+            username='c7-chef', password='x', company=self.company,
+            role_legacy='responsable')
+        self.resp = self._tech(self.company, 'c7-resp')
+        self.affecte = self._tech(self.company, 'c7-affecte')
+        self.autre = self._tech(self.company, 'c7-autre')
+        self.inst = Installation.objects.create(
+            company=self.company, reference='CH-C7',
+            technicien_responsable=self.resp, created_by=chef)
+        self.iv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', technicien=self.affecte, created_by=chef)
+        ChantierChecklistItem.objects.create(
+            company=self.company, installation=self.inst, cle='c7',
+            libelle='Étape C7')
+        societe_x = Company.objects.create(slug='co-c7-x', nom='Autre C7')
+        self.x = self._tech(societe_x, 'c7-x')
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _get(self, user, suffixe):
+        return self._api(user).get(self.BASE.format(self.inst.id) + suffixe)
+
+    def _sync_cocher(self, user, fait=True):
+        r = self._api(user).post(SYNC, {'ops': [{
+            'client_op_id': str(uuid.uuid4()),
+            'op_type': 'chantier.cocher_checklist',
+            'payload': {'chantier': self.inst.id, 'cle': 'c7', 'fait': fait}}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['results'][0]
+
+    def test_affecte_lit_la_checklist_et_les_onglets_sans_prix(self):
+        r = self._get(self.affecte, 'checklist/')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        self.assertEqual([i['cle'] for i in r.data['items']], ['c7'])
+        for suffixe in ('historique/', 'etapes/', 'recette/', 'pack-remise/'):
+            with self.subTest(suffixe=suffixe):
+                self.assertEqual(self._get(self.affecte, suffixe).status_code, 200)
+        # Données d'achat (fournisseurs, BC, DA) : reste fermé.
+        self.assertEqual(self._get(self.affecte, 'approvisionnement/').status_code, 404)
+
+    def test_affecte_coche_en_ligne_et_par_la_synchro(self):
+        r = self._api(self.affecte).post(
+            self.BASE.format(self.inst.id) + 'cocher-checklist/',
+            {'cle': 'c7', 'fait': True}, format='json')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        item = ChantierChecklistItem.objects.get(installation=self.inst)
+        self.assertTrue(item.fait)
+        self.assertEqual(self._sync_cocher(self.affecte, fait=False)['status'], 'applied')
+        item.refresh_from_db()
+        self.assertFalse(item.fait)
+
+    def test_non_affecte_et_autre_societe_restent_dehors(self):
+        for user in (self.autre, self.x):
+            with self.subTest(user=user.username):
+                for suffixe in ('checklist/', 'historique/', 'etapes/',
+                                'recette/', 'pack-remise/'):
+                    self.assertEqual(self._get(user, suffixe).status_code, 404)
+                r = self._api(user).post(
+                    self.BASE.format(self.inst.id) + 'cocher-checklist/',
+                    {'cle': 'c7', 'fait': True}, format='json')
+                self.assertEqual(r.status_code, 404)
+                res = self._sync_cocher(user)
+                self.assertEqual(res['status'], 'error', res)
+        self.assertFalse(ChantierChecklistItem.objects.get(installation=self.inst).fait)
+
+    def test_intervention_annulee_ne_coche_plus(self):
+        Intervention.objects.filter(pk=self.iv.pk).update(annulee=True)
+        res = self._sync_cocher(self.affecte)
+        self.assertEqual(res['status'], 'error', res)
+        self.assertFalse(ChantierChecklistItem.objects.get(installation=self.inst).fait)
+
+    def test_affecte_ne_modifie_ni_n_annule_le_chantier(self):
+        """À vérifier du rejeu : « Annuler le chantier » / « Mettre à jour »
+        visibles en technicien — le serveur refuse (404, hors portée
+        d'écriture) et rien ne change."""
+        api = self._api(self.affecte)
+        r = api.patch(self.BASE.format(self.inst.id), {'notes': 'x'}, format='json')
+        self.assertEqual(r.status_code, 404)
+        r = api.post(self.BASE.format(self.inst.id) + 'annuler/',
+                     {'motif': 'x'}, format='json')
+        self.assertEqual(r.status_code, 404)
+        self.inst.refresh_from_db()
+        self.assertFalse(self.inst.annule)

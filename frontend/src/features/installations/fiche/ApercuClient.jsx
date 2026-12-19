@@ -33,7 +33,8 @@ function Contenu({ suivi }) {
   const nouvelles = Array.isArray(suivi.nouvelles) ? suivi.nouvelles : []
   return (
     <div className="ch-apercu__corps">
-      <p className="ch-apercu__bonjour">{suivi.client_nom ? `Bonjour ${suivi.client_nom}` : 'Bonjour'}</p>
+      <p className="ch-apercu__bonjour">{/* C12 — même salutation que la page publique : aucune civilité inventée. */}
+      {String(suivi.client_nom ?? '').trim() ? `Bonjour, ${String(suivi.client_nom).trim()}` : 'Bonjour'}</p>
       {phrasePose(suivi.pose, suivi.equipe).map((l) => <p key={l} className="ch-apercu__texte">{l}</p>)}
 
       <section aria-labelledby="ch-apercu-etapes">
