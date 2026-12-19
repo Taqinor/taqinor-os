@@ -1143,8 +1143,7 @@ describe('étape Panneaux — sur la carte', () => {
     })
   }
 
-  /* ACAL1728 (reprise d'ACAL876) — aucun « ? » sur la barre de chiffres de l'étape guidée : chacun a le sien (phrase du
-     registre servi), qui s'ouvre à Entrée comme à Espace. */
+  // ACAL1728 (reprise d'ACAL876) — chaque chiffre de la barre a son « ? » (phrase du registre servi), ouvert à Entrée comme à Espace.
   it('ACAL1728 — un « ? » par chiffre de la barre, ouvert à Entrée et à Espace avec la phrase servie', async () => {
     const user = userEvent.setup()
     monterConstructeur()
@@ -1154,13 +1153,14 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(aides().map((b) => b.dataset.grandeur))
       .toEqual(['toit.reco_panneaux', 'toit.reco_puissance', 'toit.reco_production', 'toit.reco_couverture']))
     const phrase = (cle) => REGISTRE.find((e) => e.cle === cle).phrase
-    aides()[3].focus()
-    await user.keyboard('{Enter}')
-    expect(await screen.findByText(phrase('toit.reco_couverture'))).toBeInTheDocument()
-    await user.keyboard('{Escape}')
-    aides()[0].focus()
-    await user.keyboard(' ')
-    expect(await screen.findByText(phrase('toit.reco_panneaux'))).toBeInTheDocument()
+    for (const [i, touche] of [0, 1, 2, 3].flatMap((k) => [[k, '{Enter}'], [k, ' ']])) { // bouton focusable : Entrée, Espace ; Échap ferme
+      const texte = phrase(aides()[i].dataset.grandeur)
+      aides()[i].focus()
+      await user.keyboard(touche)
+      expect(await screen.findByText(texte)).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByText(texte)).not.toBeInTheDocument())
+    }
   })
 
   /* ACAL1749 — base e2e : « 148 panneaux » et « Puissance 0,00 kWc » pour le même calepinage (document sans `modules[]` :
