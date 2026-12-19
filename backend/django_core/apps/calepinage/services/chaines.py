@@ -49,6 +49,7 @@ from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
     SpecOnduleur, fr, fr_v,
 )
+from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
 from .libelle_materiel import libelle_marque_nom
 from .valeurs import nombre as _nombre
 
@@ -1623,6 +1624,8 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
         'verdicts': list(verdicts),
         # ACAL265 — les lignes manuelles dont le module n'existe plus.
         'affectation_obsolete': obsoletes,
+        # Lot 50 (rejeu 18) — numéros d'onduleur / d'entrée MPPT hors du matériel : « à revoir », en clair.
+        'controle_affectation': controle_numeros(conception, imposee),
     }, tuple(avertissements))
 
 
@@ -1885,9 +1888,7 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
     if not imposee:
         return ()
 
-    auto = affectation(conception)
-    pan_par_module = {ligne['module']: ligne['pan'] for ligne in auto}
-    refus = []
+    refus, pan_par_module = [], {ligne['module']: ligne['pan'] for ligne in affectation(conception)}
 
     modules_par_chaine, pans_par_chaine, chaines_par_mppt = {}, {}, {}
     # Revue lot 8 (suite ACAL1720) — ligne ORPHELINE (centre sans module) : obsolète, même si son numéro est porté.
@@ -1941,6 +1942,7 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
                          % (numero, ', '.join(pans), nombre, motif))
 
     refus.extend(_refus_paralleles_inegales(conception, imposee))
+    refus.extend(phrase for _champ, phrase in refus_numeros(conception, imposee))  # Lot 50 (rejeu 18)
     maximum = _chaines_max_par_mppt(specs_onduleur)
     if maximum:
         for (onduleur, mppt), chaines in sorted(

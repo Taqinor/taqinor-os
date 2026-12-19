@@ -227,7 +227,8 @@
         "reference": "PV*SOL — ombrage module par module publié comme un signal de configuration (https://help.valentin-software.com/pvsol/en/pages/pv-modules/shading/)",
         "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62,0 % contre 98,0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
       },
-      "affectation_obsolete": []
+      "affectation_obsolete": [],
+      "controle_affectation": {"a_revoir": [], "non_verifie": []}
     },
     "production": {
       "base": {
@@ -1425,7 +1426,8 @@
           "module": "z2#9",
           "motif": "module introuvable"
         }
-      ]
+      ],
+      "controle_affectation": {"a_revoir": [], "non_verifie": []}
     },
     "production": null,
     "pertes": [],
@@ -1539,7 +1541,8 @@
       "onduleurs": [],
       "affectation": [],
       "verdicts": [],
-      "affectation_obsolete": []
+      "affectation_obsolete": [],
+      "controle_affectation": {"a_revoir": [], "non_verifie": []}
     },
     "production": {
       "base": {
@@ -1876,7 +1879,8 @@
         "reference": "PV*SOL — ombrage module par module publié comme un signal de configuration (https://help.valentin-software.com/pvsol/en/pages/pv-modules/shading/)",
         "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62,0 % contre 98,0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
       },
-      "affectation_obsolete": []
+      "affectation_obsolete": [],
+      "controle_affectation": {"a_revoir": [], "non_verifie": []}
     },
     "production": {
       "base": {
