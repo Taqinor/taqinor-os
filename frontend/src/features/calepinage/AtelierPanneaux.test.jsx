@@ -29,6 +29,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 const mocks = vi.hoisted(() => ({ hasPermission: vi.fn(() => false) }))
 vi.mock('../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
+  useCanListAssignableUsers: () => true,
 }))
 
 /* ACAL1293 — la VRAIE coque (étape Toit guidée) lit d'autres routes (parcours, layout, résultat…) : toute méthode non
@@ -72,7 +73,7 @@ import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
 import BuilderCarte from './atelier/BuilderCarte'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
-import BoutonDevis, { MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE } from './BoutonDevis'
+import BoutonDevis, { MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MOTIF_FICHE_NON_LUE } from './BoutonDevis'
 import { oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 
@@ -205,6 +206,17 @@ describe('AtelierPanneaux (CAL37)', () => {
     expect(screen.queryByTestId('cal-bouton-devis')).toBeNull()
     // Le panneau LUI-MÊME reste : consulter une conception figée est le but.
     expect(screen.getByTestId('cal-lien-variantes')).toBeTruthy()
+  })
+
+  // ACAL2141 — pendant la lecture de la fiche (ou si elle échoue), « Générer le devis » ne disparaît pas sans rien dire :
+  // il reste, désactivé, avec son motif — jamais un geste deviné.
+  it('ACAL2141 — fiche pas encore lue : « Générer le devis » reste, désactivé, avec son motif', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    calepinageApi.calepinages.get.mockReturnValue(new Promise(() => {}))
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Générer le devis' })
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAccessibleDescription(MOTIF_FICHE_NON_LUE)
   })
 })
 

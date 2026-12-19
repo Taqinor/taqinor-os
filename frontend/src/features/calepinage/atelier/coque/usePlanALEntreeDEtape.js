@@ -45,15 +45,15 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
     }) : null
     for (const noeud of document.querySelectorAll(PIECES_OBSERVEES)) observateur?.observe(noeud, { childList: true, subtree: true })
     minuteurs.push(window.setTimeout(() => observateur?.disconnect(), ESSAIS_PLAN_MS.at(-1)))
-    // Lot 48 — la scène devient courte (un bandeau paraît) ou normale : les pièces se replient / se déplient, la zone libre
-    // change. Un brouillon ou une alerte arrive à tout moment : cette veille dure autant que l'étape, pas la seule fenêtre d'entrée.
+    // Lot 48 / Lot 49 — la scène devient courte (un bandeau paraît) ou la zone libre du placement au téléphone change
+    // (`data-pl-libre`, BandeauxCoque.jsx::usePlacementTelephone) : les pièces se replient / se déplient, le toit se recadre. Un brouillon ou une alerte arrive à tout moment : cette veille dure autant que l'étape, pas la seule fenêtre d'entrée.
     const coque = carte?.closest?.('.cal-coque') ?? document.querySelector('.cal-coque')
     let imageScene = 0
     const veilleScene = coque && typeof MutationObserver === 'function' ? new MutationObserver(() => {
       if (imageScene) return
       imageScene = window.requestAnimationFrame(() => { imageScene = 0; poser() })
     }) : null
-    veilleScene?.observe(coque, { attributes: true, attributeFilter: ['data-scene-courte', 'data-scene-minuscule'], attributeOldValue: false })
+    veilleScene?.observe(coque, { attributes: true, attributeFilter: ['data-scene-courte', 'data-pl-libre'], attributeOldValue: false })
     return () => {
       veilleScene?.disconnect()
       window.cancelAnimationFrame(imageScene)

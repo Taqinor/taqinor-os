@@ -16,7 +16,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 // ACAL37 — l'atelier ouvert sur un devis monte les panneaux du MODULE (droits lus
 // sur le store) : on fige le droit, comme les autres tests de l'atelier.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNavigation'

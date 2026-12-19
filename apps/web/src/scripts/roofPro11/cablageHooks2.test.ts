@@ -391,10 +391,30 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     const ui = atelier([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
     const bulle = creerInfoBulleOmbrage();
     bulle.montrer(ui.moduleShadeTooltip(0), 10, 10);
-    expect(bulle.texte()).toContain('· chaîne 1 ·');
+    expect(bulle.texte()).toContain('chaîne 1 · ');
     bulle.montrer(ui.moduleShadeTooltip(1), 10, 10);
-    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).toContain('non raccordé · ');
     expect(bulle.texte()).not.toContain('chaîne');
+  });
+
+  // Rejeu 16 : pan À OBSTACLE, ombrage mesuré (« Accès solaire … Ombrage : … ») ; la chaîne se dit EN PREMIER, jamais tue.
+  it('ACAL1641 — avec données d’ombrage : la chaîne (ou « non raccordé ») ouvre la bulle, avant l’accès solaire et l’ombrage', () => {
+    const ui = atelier([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
+    for (const [k, mot] of [[0, 'chaîne 1'], [1, 'non raccordé']] as const) {
+      const t = ui.moduleShadeTooltip(k) ?? '';
+      expect(t).toContain('Accès solaire');
+      expect(t).toContain('Ombrage :');
+      expect(t.startsWith(`${mot} · Accès solaire`)).toBe(true);
+    }
+  });
+
+  it('ACAL1641 — affectation périmée (modules absents de la table servie) : la bulle dit « câblage à refaire », jamais le silence', () => {
+    const ui = atelier([{ module: 'z1#8', chaine: 1, mppt: 1 }, { module: 'z1#9', chaine: 1, mppt: 1 }]);
+    for (const k of [0, 1]) {
+      const t = ui.moduleShadeTooltip(k) ?? '';
+      expect(t.startsWith('câblage à refaire · Accès solaire')).toBe(true);
+      expect(t).not.toMatch(/chaîne \d|non raccordé/);
+    }
   });
 
   it('aucune affectation servie : l’info-bulle ne dit NI chaîne NI « non raccordé » (rien d’inventé)', () => {
@@ -416,9 +436,9 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     const survoler = (cellule: number | null) => ecouteurs.get('mousemove')!({ point: cellule, originalEvent: { clientX: 40, clientY: 30 } });
     poserAffectationChaines(ctx, [{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
     survoler(0);
-    expect(bulle.texte()).toContain('· chaîne 1 ·');
+    expect(bulle.texte()).toContain('chaîne 1 · ');
     survoler(1);
-    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).toContain('non raccordé · ');
     expect(bulle.texte()).not.toContain('chaîne');
     survoler(null); // hors module : rien
     expect(bulle.texte()).toBe('');
@@ -431,7 +451,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     ctx.layoutMode = true;
     poserAffectationChaines(ctx, []); // ACAL1641 (rejeu 8) — table SERVIE vide : aucun module raccordé, la bulle le dit
     survoler(0);
-    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).toContain('non raccordé · ');
     expect(bulle.texte()).not.toContain('chaîne');
     poserAffectationChaines(ctx, null); // résultat absent ou illisible : ni chaîne ni « non raccordé » (rien d'inventé)
     survoler(0);

@@ -667,11 +667,11 @@ export function designationDeLOmbre(
   return noms.length === 1 ? noms[0] : noms.length === 2 ? `${noms[0]} et ${noms[1]}` : 'des obstacles du toit';
 }
 
-/** ACAL729 — le début de l'info-bulle d'un module : « Accès solaire 82 % (année entière) · chaîne 2 · », ou rien. */
+/** ACAL729 — le début de l'info-bulle d'un module : « chaîne 2 · Accès solaire 82 % (année entière) · », ou rien. */
 export function teteInfoBulleModule(acces: number | null, chaine: string | null): string {
   const morceaux = [
+    chaine, // ACAL1641 — la chaîne d'abord, puis l'accès solaire
     acces == null ? null : `Accès solaire ${(acces * 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} % (année entière)`,
-    chaine,
   ].filter((m): m is string => !!m);
   return morceaux.length ? `${morceaux.join(' · ')} · ` : '';
 }
@@ -1395,12 +1395,14 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // ACAL1641 — la chaîne se dit AVEC ou SANS obstruction saisie (plus de sortie avant elle).
     const aire = ctx.areas.find((a) => a.id === ctx.activeAreaId);
     const id = identifiantsModulesParCellule(ctx.activePanelCellIndex ?? [], clePanAffectation(aire, ctx.activeAreaId))[cellIndex]; // ACAL1947 — la clé de la coloration
-    // Une ligne SERVIE sans chaîne = module « non raccordé » ; module absent de la table (ou table non servie) : rien dit.
+    // Une ligne SERVIE sans chaîne = module « non raccordé » ; module absent d'une table servie = table périmée (obstacle,
+    // pose changée) : « câblage à refaire », jamais le silence ; table non servie : rien dit.
     // ACAL1641 (rejeu 8) — table SERVIE mais VIDE (aucune affectation) : aucun module n'est raccordé, la bulle le dit.
     const servi = ctx.affectationColoration;
     const chaine = id && servi
-      ? servi.labelByModule?.get(id) ?? (servi.colorByModule?.has(id) ? 'non raccordé' : null)
-      : !servi && ctx.affectationServie === true ? 'non raccordé' : null;
+      ? servi.labelByModule?.get(id) ?? (servi.colorByModule?.has(id) ? 'non raccordé' : 'câblage à refaire')
+      : servi ? 'câblage à refaire'
+      : ctx.affectationServie === true ? 'non raccordé' : null;
     if (!readings) {
       return teteInfoBulleModule(null, chaine) + (hasShadeSources()
         ? 'Ombrage : non calculé (aucun module posé sur ce pan).'

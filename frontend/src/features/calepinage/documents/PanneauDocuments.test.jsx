@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
-import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -64,6 +64,7 @@ vi.mock('./premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data
 import calepinageApi from '../../../api/calepinageApi'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { ONGLETS } from '../atelier/onglets'
+import { annoncerDevisGenere } from '../atelier/contexteAtelier'
 import { OPTIONS_TELECHARGEMENT } from './telechargement'
 import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
@@ -1119,6 +1120,21 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     servirApres()
     await waitFor(() => expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt · PDF'))
     expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
+  })
+
+  // Rejeu 16 — « Générer le devis » (201) calcule le résultat : les cartes se relisent seules, sans rechargement de page ni remontage.
+  it('Rejeu 16 : le devis généré (annoncerDevisGenere) relit `documents/` — « Il manque … » devient « Prêt · PDF » sans remontage', async () => {
+    servir()
+    monter({ enregistreLe: '2026-11-23T11:18:00Z' })
+    await screen.findByTestId('cal-docs-liste')
+    expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
+    const apres = reponseContrat(APP, NOM, 'exemple')
+    apres.data.documents = apres.data.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: true, manque: [] } : d))
+    calepinageApi.calepinages.documents.mockResolvedValue(apres)
+    const avant = calepinageApi.calepinages.documents.mock.calls.length
+    act(() => annoncerDevisGenere(1))
+    await waitFor(() => expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt · PDF'))
+    expect(calepinageApi.calepinages.documents.mock.calls.length).toBeGreaterThan(avant)
   })
 
   it('ACAL942 : la relecture après un enregistrement échoue — la liste reste affichée, sans bandeau d’erreur qui la remplace', async () => {

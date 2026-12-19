@@ -1442,16 +1442,21 @@ test('ACAL2062 : aucun refus du calepinage en text-red-300 (illisible en thème 
   assert.deepEqual(fautifs, [], `text-red-300 (contraste 1,9:1 sur blanc) dans : ${fautifs.join(' | ')}`)
 })
 
-test('ACAL2062 : --cal-refus se lit (≥ 4,5:1) sur la surface du calepinage, clair ET sombre', () => {
-  const lum = (hex) => {
-    const n = Number.parseInt(hex.slice(1), 16)
-    return [n >> 16 & 255, n >> 8 & 255, n & 255].map((c) => {
-      const s = c / 255
-      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-    }).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0)
-  }
+test('ACAL2062 : --cal-refus se lit (≥ 4,5:1) sur la surface et le papier du calepinage, clair ET sombre', () => {
+  // Valeurs RÉELLES de la feuille des jetons (pas une copie) : la racine `.cal-coque` en clair, `.dark .cal-coque` en sombre.
+  const valeurs = (racine) => Object.assign({}, ...jetons()
+    .filter((r) => r.sel.split(',').map((x) => x.trim()).includes(racine)).map((r) => declarations(r.corps)))
+  const rgb = (v) => { const c = [...enRgb(v).matchAll(/\d+/g)].slice(0, 3).map((m) => Number(m[0])); assert.equal(c.length, 3, v); return c }
+  const lum = (c) => c.map((v) => v / 255).map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4))
+    .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
   const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return (h + 0.05) / (l + 0.05) }
-  assert.ok(ratio('#c2410c', '#ffffff') >= 4.5, 'clair : refus sur --cal-surface')
-  assert.ok(ratio('#f26b5b', '#121a3f') >= 4.5, 'sombre : refus sur --cal-surface')
-  assert.ok(ratio('#fca5a5', '#ffffff') < 4.5, 'preuve : text-red-300 sur blanc échoue (1,90:1)')
+  for (const [theme, racine] of [['clair', '.cal-coque'], ['sombre', '.dark .cal-coque']]) {
+    const t = { ...valeurs('.cal-coque'), ...(racine === '.cal-coque' ? {} : valeurs(racine)) }
+    assert.ok(t['--cal-refus'], `${theme} : --cal-refus défini`)
+    for (const fond of ['--cal-surface', '--cal-papier']) {
+      const c = ratio(rgb(t['--cal-refus']), rgb(t[fond]))
+      assert.ok(c >= 4.5, `${theme} : --cal-refus sur ${fond} = ${c.toFixed(2)}`)
+    }
+  }
+  assert.ok(ratio([252, 165, 165], [255, 255, 255]) < 4.5, 'preuve : text-red-300 sur blanc échoue (1,90:1)')
 })

@@ -136,6 +136,29 @@ describe('usePlanALEntreeDEtape — la bascule de la scène courte rejoue le cad
   })
 })
 
+/* Lot 49 — la zone libre publiée par le placement au téléphone (`data-pl-libre`) change : le toit est recadré dedans. */
+describe('usePlanALEntreeDEtape — la zone libre du placement change, le cadrage est rejoué (Lot 49)', () => {
+  it('data-pl-libre change sur la coque : un recadrage par changement, plus aucun une fois démonté', async () => {
+    const coque = document.createElement('div')
+    coque.className = 'cal-coque'
+    coque.setAttribute('data-pl-libre', '122,318')
+    document.body.appendChild(coque)
+    try {
+      const { unmount } = rendre({})
+      await laisserPasser()
+      await vi.advanceTimersByTimeAsync(9000)
+      const avant = cadrerDansZoneLibre.mock.calls.length
+      coque.setAttribute('data-pl-libre', '8,68')
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(avant + 1)
+      unmount()
+      coque.setAttribute('data-pl-libre', '122,318')
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(avant + 1)
+    } finally { coque.remove() }
+  })
+})
+
 /* ACAL2088 / ACAL1422 — la COQUE branche le crochet sur l'état réel du tiroir : au téléphone, déplier la poignée
    rejoue le cadrage (sans `deplie` passé au crochet, la zone libre garderait l'ancienne mesure). */
 describe('CoqueAtelier — la poignée du tiroir rejoue le cadrage (ACAL2088)', () => {

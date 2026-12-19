@@ -57,7 +57,7 @@
   --cal-pente-filet: var(--cal-surveiller-filet);
   --cal-panneau-filet: transparent;
   --cal-panneau-filet-largeur: 0px;
-  /* Lot 49 — ACAL1828 : tuile « Tracé libre » (Main / ToitSombre : #fff / sans fond, pointillés 28 %) et liste des obstacles (filet 10 %) */
+  /* Lot 49 — ACAL1828 : tuile « Tracé libre » (Main / ToitSombre : blanc / sans fond, pointillés 28 %) et liste des obstacles (filet 10 %) */
   --cal-tuile-libre-fond: var(--cal-surface);
   --cal-tuile-libre-filet: rgba(12, 19, 53, 0.28);
   --cal-liste-fond: transparent;

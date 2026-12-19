@@ -413,11 +413,11 @@ AVANT = json.loads('''{
  "hypotheses_batterie": {
   "dod_pct": [
    90.0,
-   "Hypothèse de référence du dépôt (apps/ventes/solar_design.py) — la fiche ne publie pas de profondeur de décharge."
+   "Hypothèse de référence du moteur de dimensionnement — la fiche ne publie pas de profondeur de décharge."
   ],
   "rendement_ar_pct": [
    90.0,
-   "Hypothèse de référence du dépôt (apps/ventes/solar_design.py) — la fiche ne publie pas de rendement aller-retour."
+   "Hypothèse de référence du moteur de dimensionnement — la fiche ne publie pas de rendement aller-retour."
   ]
  },
  "projection": {

@@ -3,6 +3,7 @@
 // pan. Tout est testé HORS DOM et hors carte (les fonctions de `batiment.ts` sont pures).
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { creerLiberationDifferee } from './liberationDifferee'; // ACAL1347
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -507,5 +508,40 @@ describe('CALX132 — la PROPOSITION OSM, jamais appliquée d’office', () => {
     expect(b.hauteurM).toBe(6.4); // la hauteur SAISIE avant n'est pas écrasée
     expect(b.source).toBe('mesurée au télémètre sur site');
     expect(b.etages).toBe(2); // seuls les niveaux, proposés, sont entrés
+  });
+});
+
+// ACAL1347 — la purge d'une scène ne libère rien AVANT le rendu de la suivante (sinon
+// three détruit puis recompile les mêmes programmes GPU à chaque image du glissé).
+
+function journalDeLiberation() {
+  const liberes: string[] = [];
+  return { liberes, liberation: creerLiberationDifferee((o) => { liberes.push(o.name); }) };
+}
+const objetAnime = (name: string, ...enfants: THREE.Object3D[]) => {
+  const o = new THREE.Group(); o.name = name; enfants.forEach((e) => o.add(e)); return o;
+};
+
+describe('creerLiberationDifferee (ACAL1347)', () => {
+  it('rien n’est libéré à la purge ; tout l’est, enfants compris, après le rendu suivant', () => {
+    const { liberes, liberation } = journalDeLiberation();
+    liberation.rotation();
+    liberation.differer(objetAnime('toit', objetAnime('arete')));
+    expect(liberes).toEqual([]);
+    liberation.apresRendu();
+    expect(liberes).toEqual(['toit', 'arete']);
+    liberation.apresRendu();
+    expect(liberes).toEqual(['toit', 'arete']);
+  });
+
+  it('deux purges sans rendu : la plus ancienne part à la seconde, la file reste bornée', () => {
+    const { liberes, liberation } = journalDeLiberation();
+    liberation.rotation(); liberation.differer(objetAnime('a'));
+    liberation.rotation(); liberation.differer(objetAnime('b'));
+    expect(liberes).toEqual([]);
+    liberation.rotation(); liberation.differer(objetAnime('c'));
+    expect(liberes).toEqual(['a']);
+    liberation.apresRendu();
+    expect(liberes).toEqual(['a', 'b', 'c']);
   });
 });

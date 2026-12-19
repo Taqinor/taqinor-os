@@ -27,6 +27,7 @@ const layout = vi.fn()
 const enregistrerSectionLayout = vi.fn()
 // Rendu hors Provider : le droit d'écrire les réglages de la société (ACAL893) est accordé.
 vi.mock('../commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => true })) // hors Provider (ACAL2107)
 
 vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/fixtures/calepinageApiMock'))
   .apiCalepinages({ photos, get, calerPhoto, layout, enregistrerSectionLayout }, {

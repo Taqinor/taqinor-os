@@ -21,6 +21,8 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
     return el && !el.closest('[hidden]') ? el.getBoundingClientRect() : null
   }
   const rail = boite('[data-testid="cal-rail-etapes"]')
+  const place = margesDuPlacement(racine, carte)
+  if (place) return place
   const barreOutils = boite('[data-testid="cal-barre-outils-carte"]')
   const marges = {
     haut: pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top),
@@ -31,17 +33,15 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   // ACAL1824 / R42-16 — au téléphone (rail en barre du bas) la pastille s'empile sur la barre d'outils (56-coque-responsive.css).
   const pastilleSurBarre = Boolean(rail && rail.width > rail.height && barreOutils?.height > 0)
   if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre)
-  const courte = racine.querySelector?.('.cal-coque[data-scene-courte="1"]') != null
-  garderUneZoneLibre(marges, 'haut', 'bas', carte.height, courte ? ZONE_LIBRE_MIN_COURTE_PX : ZONE_LIBRE_MIN_PX)
+  garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
 }
 
-/* Lot 48 (ACAL1982 / ACAL2114 / ACAL2121) — SCÈNE COURTE : au téléphone (390 × 664) un bandeau (alerte, « Brouillon d'un autre
-   poste », site non localisé) laisse 40 à 128 px de scène utile, et tout ce qui flotte dessus se la dispute. Sous
-   SCENE_COURTE_PX de scène, la coque porte `data-scene-courte="1"` (BandeauxCoque.jsx::usePublierSceneCourte) et les feuilles
-   (56-coque-responsive.css) replient les pièces en puces, resserrent les bandeaux à une ligne et rendent la bande d'état
-   plus basse ; le toit se cadre alors dans ce qui reste (marge libre minimale ZONE_LIBRE_MIN_COURTE_PX).
+/* Lot 48 (ACAL1982) — SCÈNE COURTE : au téléphone (390 × 664) un bandeau (alerte, « Brouillon d'un autre poste », site non
+   localisé) laisse 40 à 128 px de scène utile. Sous SCENE_COURTE_PX de scène, la coque porte `data-scene-courte="1"`
+   (BandeauxCoque.jsx::usePlacementTelephone) et la feuille 56 resserre le bandeau d'alertes à une ligne. Lot 49 : les pièces
+   posées SUR la carte ne dépendent plus de ce drapeau, mais du placement (placementTelephone, plus bas).
    Hystérésis : une fois courte, la scène l'est jusqu'à SCENE_COURTE_RETOUR_PX. Le resserrement des bandeaux lui rend quelques
    dizaines de pixels : sans écart, le drapeau basculerait à chaque mesure. Mesuré sur la SCÈNE (`#rp9-studio-scene`), non sur
    la carte, que les pièces repliées font grandir. Tout ce que le retour compacté peut gagner (≈ 160 px) tient dans l'écart. */
@@ -50,15 +50,6 @@ export const SCENE_COURTE_RETOUR_PX = 490
 export function sceneEstCourte(hauteur, deja = false, telephone = true) {
   if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
   return deja ? hauteur < SCENE_COURTE_RETOUR_PX : hauteur < SCENE_COURTE_PX
-}
-/* ACAL2114 — scène MINUSCULE (moins de ~110 px : la barre d'outils de 56 px, la pastille et leurs écarts ne tiennent plus
-   ensemble) : la pastille d'état cède sa bande ; le geste (barre d'outils, barre du soleil, « Raccorder automatiquement »)
-   passe avant l'information. Même hystérésis que la scène courte : la bande rendue (28 à 44 px) ne fait pas rebasculer. */
-export const SCENE_MINUSCULE_PX = 110
-export const SCENE_MINUSCULE_RETOUR_PX = 150
-export function sceneEstMinuscule(hauteur, deja = false, telephone = true) {
-  if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
-  return deja ? hauteur < SCENE_MINUSCULE_RETOUR_PX : hauteur < SCENE_MINUSCULE_PX
 }
 /** Hauteur (px entiers) de la scène de la coque ; 0 sans scène, scène masquée ou carte en plein écran. */
 export function hauteurSceneUtile(coque) {
@@ -73,7 +64,6 @@ export function hauteurSceneUtile(coque) {
    une réduction proportionnelle la décalait sous la pile la plus haute ; 64 px entièrement couverts, le toit et la cote d'un
    petit obstacle y étaient cachés). Le toit reste cadré, quitte à passer en partie sous une pièce. */
 const ZONE_LIBRE_MIN_PX = 64
-const ZONE_LIBRE_MIN_COURTE_PX = 24
 function garderUneZoneLibre(marges, a, b, taille, minimum = ZONE_LIBRE_MIN_PX) {
   const exces = marges[a] + marges[b] - Math.max(0, Math.floor(taille) - minimum)
   if (exces <= 0) return
@@ -121,4 +111,109 @@ export function cadrerDansZoneLibre(builder) {
   const marges = margesCouvertes()
   const couvre = marges.haut + marges.gauche + marges.droite + marges.bas > 0
   return builder.cadrerToit({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: marges.bas, ...(couvre ? { margesPx: marges } : {}) })
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Lot 49 « téléphone » — UN SEUL placement des pièces posées sur la scène (moins de 640 px de large).
+   Avant : une règle par paire de pièces (pastille sur barre d'outils, adresse sur Plan/3D, soleil sur chiffres…) et des
+   seuils de scène « courte » / « minuscule » ; chaque correctif déplaçait le recouvrement vers une autre paire (2161, 2163,
+   2197) et le toit cadré de 1980 tombait à 18 × 6 px. Désormais une fonction PURE reçoit la hauteur de la boîte (scène
+   moins tiroir) et la taille de chaque pièce, et rend la bande, le rang et le décalage de chacune, ou son repli :
+   - bande du HAUT, depuis le haut de la scène : pastille d'état (dans le flux, ACAL2114), rangée d'adresse, bulle de
+     consigne, chiffres (résumé / puce de Panneaux / pastille de l'Électrique), légende des chaînes ;
+   - bande du BAS, depuis le bas de la boîte : barre d'outils (Plan/3D), « Raccorder automatiquement », barre du soleil
+     (lecteur de l'heure), carte du soleil (légende), puce du soleil ;
+   - ECART_PX entre deux pièces et autour de la zone libre. Les bandes ne se recouvrent pas PAR CONSTRUCTION ; la zone
+     libre est ce qui reste, le toit s'y cadre (margesCouvertes lit `data-pl-libre`).
+   Sans TOIT_MIN_PX de zone libre, les pièces se replient dans l'ordre ORDRE_DE_REPLI — le geste passe avant
+   l'information : d'abord ce qu'on lit (bulle, légende, carte du soleil en puce, pastille resserrée puis masquée, chiffres),
+   puis le lecteur de l'heure en puce, la rangée d'adresse en dernier ; la barre d'outils, « Raccorder automatiquement » et
+   la puce ne se replient jamais. Tout replié, c'est seulement alors le toit qui rétrécit (`toitMinimal` faux).
+   TOIT_MIN_PX = 96 : deux cibles de toucher de 44 px et leur écart de 8 px (un sommet à saisir, un pan à toucher à côté) ;
+   c'est aussi la hauteur du tiroir guidé, la plus petite pièce « lisible » de l'atelier. Le cadrage pose le toit sans
+   marge interne (cadrageToit.ts, padding 0) : 96 px de zone libre = 96 px de toit sur le côté contraint. 1980 avait 18 × 6. */
+export const TOIT_MIN_PX = 96
+export const ECART_PX = 8
+export const HAUTEUR_PUCE_PX = 44
+export const HAUTEUR_STATUT_PX = 44
+export const HAUTEUR_STATUT_COMPACTE_PX = 28
+export const PIECES_HAUT = ['statut', 'adresse', 'bulle', 'resume', 'legende']
+export const PIECES_BAS = ['outils', 'raccorder', 'lecteur', 'soleil', 'puce']
+export const ORDRE_DE_REPLI = Object.freeze([
+  ['bulle', 'masquee'], ['legende', 'masquee'], ['soleil', 'puce'], ['statut', 'compacte'],
+  ['resume', 'masquee'], ['statut', 'masquee'], ['lecteur', 'puce'], ['adresse', 'masquee'],
+].map((r) => Object.freeze(r)))
+
+function disposer(H, pieces, etats) {
+  const hauteurDe = (nom) => (nom === 'statut' && etats.statut === 'compacte' ? HAUTEUR_STATUT_COMPACTE_PX
+    : nom === 'puce' ? HAUTEUR_PUCE_PX : Math.max(0, Math.round(pieces[nom]?.hauteur ?? 0)))
+  const sortie = {}
+  const posee = (nom) => etats[nom] === 'posee' || etats[nom] === 'compacte'
+  let haut = 0
+  let rang = 0
+  for (const nom of PIECES_HAUT) {
+    if (!posee(nom)) { sortie[nom] = { etat: etats[nom] }; continue }
+    // La pastille est DANS le flux, au ras du haut ; les pièces flottantes gardent ECART_PX entre elles.
+    const debut = nom === 'statut' ? 0 : haut + ECART_PX
+    sortie[nom] = { etat: etats[nom], bande: 'haut', rang, haut: debut, hauteur: hauteurDe(nom) }
+    haut = debut + hauteurDe(nom)
+    rang += 1
+  }
+  let bas = 0
+  rang = 0
+  for (const nom of PIECES_BAS) {
+    if (!posee(nom)) { sortie[nom] = { etat: etats[nom] }; continue }
+    sortie[nom] = { etat: etats[nom], bande: 'bas', rang, bas: bas + ECART_PX, hauteur: hauteurDe(nom) }
+    bas += ECART_PX + hauteurDe(nom)
+    rang += 1
+  }
+  const libre = { haut: haut + ECART_PX, bas: H - bas - ECART_PX }
+  libre.hauteur = libre.bas - libre.haut
+  return { pieces: sortie, libre }
+}
+
+function placer(H, pieces, toit, verrous) {
+  const etats = {}
+  for (const nom of [...PIECES_HAUT, ...PIECES_BAS]) etats[nom] = pieces[nom]?.present ? 'posee' : 'absente'
+  const puceUtile = () => etats.soleil === 'puce' || etats.lecteur === 'puce' || verrous.has('puce')
+  etats.puce = puceUtile() ? 'posee' : 'absente'
+  const besoin = toit ? TOIT_MIN_PX : 0
+  const replis = []
+  let d = disposer(H, pieces, etats)
+  for (const [nom, cible] of ORDRE_DE_REPLI) {
+    if (d.libre.hauteur >= besoin) break
+    if (etats[nom] === 'absente' || etats[nom] === 'masquee' || etats[nom] === cible || verrous.has(nom)) continue
+    etats[nom] = cible
+    etats.puce = puceUtile() ? 'posee' : 'absente'
+    replis.push(`${nom}:${cible}`)
+    d = disposer(H, pieces, etats)
+  }
+  return { ...d, replis, toitMinimal: d.libre.hauteur >= besoin, deborde: d.libre.hauteur < 0 }
+}
+
+/** Lot 49 — le placement des pièces au téléphone (voir l'en-tête). `hauteur` : boîte utile (px) ; `pieces` :
+    `{ nom: { present, hauteur } }` ; `toit` : un toit est à cadrer ; `soleilOuvert` : la puce du soleil a été touchée (la
+    carte et le lecteur reviennent, la puce reste pour refermer, d'autres pièces cèdent la place). Rend
+    `{ pieces: { nom: { etat, bande, rang, haut | bas, hauteur } }, libre: { haut, bas, hauteur }, replis, toitMinimal, deborde }`,
+    `etat` ∈ posee | compacte | puce | masquee | absente ; `haut` depuis le haut de la scène, `bas` depuis le bas de la boîte. */
+export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOuvert = false } = {}) {
+  const H = Math.max(0, Math.round(Number.isFinite(hauteur) ? hauteur : 0))
+  const premier = placer(H, pieces, toit, new Set())
+  const replie = premier.pieces.soleil.etat === 'puce' || premier.pieces.lecteur.etat === 'puce'
+  if (!soleilOuvert || !replie) return premier
+  return placer(H, pieces, toit, new Set(['soleil', 'lecteur', 'puce']))
+}
+
+/* La zone libre publiée par le placement (BandeauxCoque.jsx, `data-pl-libre="haut,bas"` en px depuis le haut de la scène),
+   rapportée à la carte : le toit se cadre ENTRE les deux bandes. Rien sans placement (bureau, tablette, plein écran). */
+const ZONE_LIBRE_MIN_PLACEMENT_PX = 24
+function margesDuPlacement(racine, carte) {
+  const coque = racine.querySelector?.('.cal-coque[data-pl="1"][data-pl-libre]')
+  const scene = coque?.querySelector?.('#rp9-studio-scene')?.getBoundingClientRect?.()
+  if (!scene) return null
+  const [haut, bas] = coque.getAttribute('data-pl-libre').split(',').map(Number)
+  if (!Number.isFinite(haut) || !Number.isFinite(bas)) return null
+  const marges = { haut: pixels(scene.top + haut - carte.top), bas: pixels(carte.bottom - (scene.top + bas)), gauche: 0, droite: 0 }
+  garderUneZoneLibre(marges, 'haut', 'bas', carte.height, ZONE_LIBRE_MIN_PLACEMENT_PX)
+  return marges
 }

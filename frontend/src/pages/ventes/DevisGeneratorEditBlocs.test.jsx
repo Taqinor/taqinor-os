@@ -188,6 +188,37 @@ describe('ACAL1212 — ?lead= : aucun Auto-remplir résidentiel avant l\'applica
     expect(bouton.disabled).toBe(true)
     expect(bouton.getAttribute('title') || bouton.textContent).toMatch(/lead.*en cours de chargement/i)
   })
+  // ACAL1212 — le cas du constat : lead industriel (3x8) attendu, clic AVANT son application ⇒ aucune composition résidentielle.
+  it('ACAL1212 — ?lead= industriel, clic avant l\'application du lead ⇒ aucune composition résidentielle', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    const leadIndustriel = { ...LEAD, id: 119, type_installation: 'industriel', regime_equipes: '3x8', conso_mensuelle_kwh: 10000 }
+    let livrer
+    crmApi.getLead.mockReturnValue(new Promise((r) => { livrer = () => r({ data: leadIndustriel }) }))
+    ventesApi.composerDevis = vi.fn(() => Promise.resolve({ data: { lignes: [] } }))
+    ventesApi.etudeCiPreview = vi.fn(() => Promise.resolve({ data: { taille: { nb_panneaux: 40 },
+      composition: { lignes: [{ designation: 'Panneau PV', quantite: 40, produit: PANNEAU.id, prix_connu: true }] } } }))
+    renderGeneratorPage(DevisGenerator, {
+      crmApi, stockApi, produits: [PANNEAU, ONDULEUR], store: makeStoreDirecteur(), leads: [LEAD],
+      route: '/ventes/devis/nouveau?lead=119',
+    })
+    const bouton = () => screen.getAllByTestId('btn-auto-remplir')[0]
+    await waitFor(() => expect(bouton().disabled).toBe(true))
+    fireEvent.click(bouton())
+    await act(async () => {})
+    expect(ventesApi.composerDevis).not.toHaveBeenCalled()
+    expect(ventesApi.etudeCiPreview).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Entrez le nombre de panneaux/)).toBeNull()
+    await act(async () => { livrer() })
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Industriel/ }).getAttribute('aria-checked')).toBe('true'))
+    await waitFor(() => expect(bouton().disabled).toBe(false))
+    // L'aperçu C&I de l'écran se rafraîchit seul (appel avec un signal d'annulation) ; la composition du clic n'en passe pas.
+    const parClic = () => ventesApi.etudeCiPreview.mock.calls.filter((a) => a.length === 1)
+    expect(parClic()).toHaveLength(0)
+    await act(async () => { fireEvent.click(bouton()) })
+    await waitFor(() => expect(parClic()).toHaveLength(1))
+    expect(ventesApi.composerDevis).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Entrez le nombre de panneaux|Aucune taille|en cours de chargement/)).toBeNull()
+  })
   it('clic pendant l\'attente puis recherche terminée sans lead ⇒ « en cours » est remplacé par « aucun lead appliqué »', async () => {
     const { etat, ctx, monte } = await bancAutoFill()
     const { result, rerender } = monte(ctx({ kwp: 0, leadAttendu: '999' }))
