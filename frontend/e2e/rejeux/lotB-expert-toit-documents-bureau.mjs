@@ -1,26 +1,29 @@
 // Lot B — champ au sol, tableau Site, alerte de serrage, carte « Plan de lestage / PDF ». Bureau 1440 × 900. Lecture seule : aucun enregistrement.
 // Compte : celui que la ligne du plan ACAL1554 nomme (`rev_pose`) — passé par COMPTE / MOT_DE_PASSE, jamais écrit ici.
 // Tâches : ACAL1511, 1513, 1531, 1534.
-// Dossiers par défaut (copie de revue) : 1960 (CALEPINAGE_TERRAIN : onglet Terrain), 1962 (CALEPINAGE_INDUSTRIEL : toit plat 10 × 7 m + champ au sol 30 × 22 m),
-//   1970 (CALEPINAGE_PLAT : lestage saisi).
-// Dossier SANS défaut : CALEPINAGE_SANS_DEVIS (calepinage sans devis lié, pan portant le module Jinko 710 W à serrage 345-415 mm,
-//   système de fixation à distance rail-bord 300 mm).
+// Dossiers : 1960 (CALEPINAGE_TERRAIN, onglet Terrain) et 1970 (CALEPINAGE_PLAT, lestage saisi) gardent leur défaut de la copie de revue ;
+//   clés de la fabrique, SANS défaut (voir lotB-carte.md) :
+//   tableau_site_2_ensembles (CALEPINAGE_INDUSTRIEL) — deux ensembles : 124,96 kWc et 139,36 kWc dans le tableau Site (ACAL1513)
+//   sans_devis_rail_300 (CALEPINAGE_SANS_DEVIS) — sans devis lié, pan portant le Jinko 710 W (serrage 345-415 mm), rail à 300 mm du bord (ACAL1531)
 // La saisie du champ au sol (ACAL1511) reste dans l'état local de la page : « Calculer » ne s'enregistre pas.
-import { rejeu, dossier } from './_commun.mjs'
-import { optionnel, urlAtelier, dossierAbsent, nu, compter, seRecouvrent } from './lotB-outils.mjs'
+import { rejeu, dossier, dossierFabrique } from './_commun.mjs'
+import { urlAtelier, dossierAbsent, nu, compter, seRecouvrent, attendreTexte } from './lotB-outils.mjs'
 
 const TERRAIN = dossier('CALEPINAGE_TERRAIN', 1960)
-const INDUSTRIEL = dossier('CALEPINAGE_INDUSTRIEL', 1962)
+const INDUSTRIEL = dossierFabrique('tableau_site_2_ensembles', { variable: 'CALEPINAGE_INDUSTRIEL' })
 const PLAT = dossier('CALEPINAGE_PLAT', 1970)
-const SANS_DEVIS = optionnel('CALEPINAGE_SANS_DEVIS')
+const SANS_DEVIS = dossierFabrique('sans_devis_rail_300', { variable: 'CALEPINAGE_SANS_DEVIS' })
 
 await rejeu('lotB-expert-toit-documents-bureau', { taille: 'bureau' }, async ({ page, preuve, lire, cliquer, ouvrir }) => {
   // ── ACAL1513 — tableau « Site » : totaux visibles sans défilement horizontal (lecture seule) ──
-  await ouvrir(urlAtelier(INDUSTRIEL, null, { expert: true }))
-  await page.locator('table[data-site-stats]').first().waitFor({ state: 'attached', timeout: 20_000 }).catch(() => {})
+  if (INDUSTRIEL) {
+    await ouvrir(urlAtelier(INDUSTRIEL, null, { expert: true }))
+    await page.locator('table[data-site-stats]').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {})
+  }
   await preuve('ACAL1513', 'Tableau Site : « 124,96 kWc » et « 139,36 kWc » lisibles, sans défilement horizontal', async () => {
+    if (!INDUSTRIEL) return dossierAbsent('tableau_site_2_ensembles', 'calepinage de deux ensembles (toit plat 10 × 7 m + champ au sol 30 × 22 m) : tableau Site à 124,96 kWc et 139,36 kWc')
     const table = page.locator('table[data-site-stats]').first()
-    if (!(await table.isVisible({ timeout: 4_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'tableau Site introuvable (table[data-site-stats]) : Expert → Toit ouvert ? plusieurs pans enregistrés ?' }
+    if (!(await table.isVisible())) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'tableau Site introuvable (table[data-site-stats]) : Expert → Toit ouvert ? plusieurs pans enregistrés ?' }
     const mesure = await table.evaluate((t) => {
       let parent = t.parentElement
       while (parent && parent.scrollWidth <= parent.clientWidth + 1 && parent !== document.body) parent = parent.parentElement
@@ -36,25 +39,29 @@ await rejeu('lotB-expert-toit-documents-bureau', { taille: 'bureau' }, async ({ 
   })
 
   // ── ACAL1534 — carte « Plan de lestage / PDF » : Aperçu, Télécharger, mention de source en une phrase ──
+  // Repères réels (PanneauDocuments.jsx, « Plans et exports ») : cal-doc-sorties-carte-<code>, cal-doc-sorties-apercu-<code>,
+  // cal-doc-bouton-<code>, cal-doc-sorties-motif-<code> ; le code de la pièce est `plan_lestage_pdf` (views/sorties.py).
   await ouvrir(urlAtelier(PLAT, 'documents', { expert: true }))
-  await page.locator('[data-testid^="cal-doc-sortie-"]').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
+  await page.locator('[data-testid="cal-doc-sorties-carte-plan_lestage_pdf"]').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
   await preuve('ACAL1534', 'Carte « Plan de lestage / PDF » : « Aperçu » et « Télécharger », mention de source en une phrase', async () => {
-    const carte = page.locator('[data-testid^="cal-doc-sortie-"]', { hasText: /lestage/i }).first()
-    if (!(await carte.isVisible({ timeout: 4_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'carte « Plan de lestage » introuvable dans Documents (lestage saisi sur 1970 ?)' }
-    const code = (await carte.getAttribute('data-testid')).replace('cal-doc-sortie-', '')
-    const apercu = await carte.locator(`[data-testid="cal-doc-apercu-${code}"]`).count()
-    const telecharger = nu(await carte.locator(`[data-testid="cal-doc-bouton-${code}"]`).first().innerText().catch(() => ''))
+    const carte = page.locator('[data-testid="cal-doc-sorties-carte-plan_lestage_pdf"]')
+    if (!(await carte.isVisible())) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'carte « Plan de lestage » absente de « Plans et exports » (onglet Documents ouvert ? le dossier est-il un toit plat ?)' }
+    const apercu = nu(await carte.locator('[data-testid="cal-doc-sorties-apercu-plan_lestage_pdf"]').innerText().catch(() => ''))
+    const telecharger = nu(await carte.locator('[data-testid="cal-doc-bouton-plan_lestage_pdf"]').innerText().catch(() => ''))
+    const motif = nu(await carte.locator('[data-testid="cal-doc-sorties-motif-plan_lestage_pdf"]').innerText().catch(() => ''))
     const texte = nu(await carte.innerText())
-    const lu = `carte « ${texte.slice(0, 300)} » · « Aperçu » ×${apercu} · bouton « ${telecharger} »`
-    const bon = apercu === 1 && /Télécharger/.test(telecharger) && /lestage/i.test(texte)
+    const lu = `carte « ${texte.slice(0, 300)} » · bouton « ${apercu} » · bouton « ${telecharger} »${motif ? ` · motif « ${motif} »` : ''}`
+    if (motif) return { verdict: 'NON_PROUVE', texte_lu: lu, note: 'pièce indisponible (lestage non saisi sur ce dossier) : donnée absente, la carte ne se juge qu\'avec un lestage saisi' }
+    const bon = apercu === 'Aperçu' && telecharger === 'Télécharger' && /lestage/i.test(texte)
     return { verdict: bon ? 'PASS' : 'FAIL', texte_lu: lu, note: 'mention de source « en une phrase » (une seule phrase, sans retour inutile) : à juger sur la capture ; la zone Coin reste à rejouer (dit par la tâche)' }
   })
 
   // ── ACAL1531 — onglet Fixation d'un calepinage sans devis : alerte de serrage ──
   await preuve('ACAL1531', 'Calepinage sans devis, rail à 300 mm : alerte « Rail à 300 mm du bord, hors de la zone de serrage… »', async () => {
-    if (!SANS_DEVIS) return dossierAbsent('CALEPINAGE_SANS_DEVIS', 'calepinage sans devis lié dont le pan porte le module Jinko 710 W (serrage 345-415 mm), fixation à 300 mm du bord')
+    if (!SANS_DEVIS) return dossierAbsent('sans_devis_rail_300', 'calepinage sans devis lié dont le pan porte le module Jinko 710 W (serrage 345-415 mm), fixation à 300 mm du bord')
     await ouvrir(urlAtelier(SANS_DEVIS, 'fixation', { expert: true }))
-    await page.waitForTimeout(1_500)
+    // On attend l'état (l'alerte ou la phrase « non saisie »), pas un délai ; si ni l'une ni l'autre ne vient, on lit l'écran tel quel.
+    await page.waitForFunction(() => /hors de la zone de serrage|non saisie sur sa fiche/.test(document.body.textContent || ''), null, { timeout: 15_000 }).catch(() => {})
     const texte = nu(await page.evaluate(() => document.body.textContent || ''))
     const alerte = texte.match(/Rail à [\d ,]+ mm du bord, hors de la zone de serrage[^.]*\./)?.[0] ?? null
     const vide = await compter(page, /non saisie sur sa fiche/)
@@ -70,11 +77,12 @@ await rejeu('lotB-expert-toit-documents-bureau', { taille: 'bureau' }, async ({ 
     const saisies = { largeurM: '30', profondeurM: '22', rowAzimuthDeg: '180', tiltDeg: '25', moduleLongM: '2,384', moduleCourtM: '1,303', puissanceWc: '710', modulesParTable: '2' }
     for (const [cle, valeur] of Object.entries(saisies)) {
       const champ = page.locator(`[data-testid="cal-terrain-${cle}"]`).first()
-      if (!(await champ.isVisible({ timeout: 4_000 }).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: `champ cal-terrain-${cle} introuvable (onglet Terrain ouvert ?)` }
+      if (!(await champ.waitFor({ state: 'visible', timeout: 4_000 }).then(() => true).catch(() => false))) return { verdict: 'NON_PROUVE', texte_lu: null, note: `champ cal-terrain-${cle} introuvable (onglet Terrain ouvert ?)` }
       await champ.fill(valeur)
     }
     await cliquer('[data-testid="cal-terrain-calculer"]')
-    await page.waitForTimeout(1_200)
+    // Le chiffre en kWc est le dernier à venir : on attend qu'il porte du texte (état), pas un délai.
+    await attendreTexte(page, '[data-testid="cal-terrain-kwc"]', /\d/)
     const figures = {}
     for (const cle of ['modules', 'tables', 'pas', 'kwc', 'taux']) figures[cle] = await lire(`[data-testid="cal-terrain-${cle}"]`)
     if (Object.values(figures).some((v) => v === null)) return { verdict: 'NON_PROUVE', texte_lu: JSON.stringify(figures), note: 'les cinq chiffres ne sont pas tous affichés après « Calculer le champ au sol »' }
