@@ -214,6 +214,10 @@ export const DELAI_RELANCE_SIMULATION_MS = 15000
 export const RELANCES_SIMULATION_MAX = 12
 // ACAL2096 — la phrase d'attente (aucune durée) : visible du 409 au 201, près du bouton cliqué (bas ET haut).
 export const PHRASE_ATTENTE_SIMULATION = 'La simulation de la pose est en cours… le devis sera créé à sa fin'
+/* ACAL1972 (rejeu 17) — enregistrement préalable, 409 puis relance après 15 s, et la génération elle-même (6 s en test pour 48
+   modules, 1 180 requêtes) dépassent 30 s sur la pile : passé ce délai, l'écran dit que cela continue (aucune durée). */
+export const DELAI_GENERATION_LONGUE_MS = 20000
+export const PHRASE_GENERATION_CONTINUE = 'La génération du devis continue… la carte du devis s’affichera ici dès sa création.'
 /* R41-6 — la relance vit HORS de l'instance, par calepinage : l'enregistrement préalable relit le contexte et le portail de
    l'étape Documents se remonte pendant la requête (ACAL1946), surtout quand « Générer le devis » du HAUT y amène depuis une
    autre étape. La minuterie armée par l'instance démontée relançait avec SON `enregistrerAvant` (jeton If-Match périmé :
@@ -567,6 +571,12 @@ function BoutonDevisCalepinageRendu({
   // R41-10 — du clic au 201 (ou à l'échec final), le bouton reste occupé : la relance automatique n'est pas un nouveau clic.
   // R41-11 — et DÈS le clic (phase posée avant l'enregistrement préalable), même dans une instance remontée entre-temps.
   const occupe = enCours || attendSimulation || phaseDevis != null
+  const [longue, setLongue] = useState(false) // ACAL1972 — occupé depuis plus de DELAI_GENERATION_LONGUE_MS
+  useEffect(() => {
+    if (!occupe) return undefined
+    const minuterie = setTimeout(() => setLongue(true), DELAI_GENERATION_LONGUE_MS)
+    return () => { clearTimeout(minuterie); setLongue(false) }
+  }, [occupe])
   // ACAL2112 — refus connu du document ENREGISTRÉ (tout est déjà en place) : dit d'emblée, jamais après un envoi. Une scène
   // retouchée (« Modules déjà en place » décoché) rend le bouton : le geste enregistre d'abord.
   const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
@@ -1030,6 +1040,10 @@ function BoutonDevisCalepinageRendu({
           {occupe ? libelleDevisOccupe(phaseDevis, { attente: attendSimulation }) : 'Générer le devis'}
           {pictoFleche}
         </button>
+        {occupe && longue && !attendSimulation && (
+          <p className="text-sm text-muted-foreground" role="status" data-testid="cal-devis-generation-continue">
+            {PHRASE_GENERATION_CONTINUE}</p>
+        )}
         {attendSimulation && !attenteDiteEnHaut && (
           <p className="text-sm text-muted-foreground" role="status" data-testid="cal-devis-attente-simulation">
             {PHRASE_ATTENTE_SIMULATION}
