@@ -42,7 +42,12 @@ class InstallationEtatSerializer(serializers.ModelSerializer):
             'date_pose', 'retard', 'devis', 'devis_reference', 'lead',
             'frise', 'etape_rang', 'etape_total',
         ]
-        read_only_fields = fields
+        read_only_fields = [
+            'vue', 'id', 'reference', 'client_nom', 'ville', 'statut',
+            'statut_display', 'statut_canonique', 'statut_ordre', 'annule',
+            'date_pose', 'retard', 'devis', 'devis_reference', 'lead',
+            'frise', 'etape_rang', 'etape_total',
+        ]
 
     def _detail(self):
         view = self.context.get('view')

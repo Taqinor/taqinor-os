@@ -181,7 +181,6 @@ class LecturesGreffeesParRoleTests(TestCase):
         from types import SimpleNamespace
 
         from authentication.permissions import LectureDuModule
-        from apps.installations.permissions import LectureDeLEtatSeulement
         from apps.installations.views.chantier_fiche import ChantierFicheMixin
         from apps.installations.views.chantier_synthese import ChantierSyntheseMixin
         from apps.installations.views.installation import InstallationViewSet
@@ -198,9 +197,9 @@ class LecturesGreffeesParRoleTests(TestCase):
             vue = InstallationViewSet()
             vue.action = action
             vue.request = SimpleNamespace(method='GET', user=self.technicien)
-            # ACHT1427 — la garde de l'état passe d'abord (sans effet ici).
+            # ACHT1427 — la garde de l'état est posée dans check_permissions.
             self.assertEqual([type(p) for p in vue.get_permissions()],
-                             [LectureDeLEtatSeulement, LectureDuModule], action)
+                             [LectureDuModule], action)
 
     def test_directeur_et_administrateur_lisent_les_sept(self):
         for user in (self.directeur, self.admin):

@@ -22,6 +22,7 @@ import datetime
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
+from rest_framework.exceptions import APIException
 from rest_framework.request import Request
 from rest_framework.test import (
     APIClient, APIRequestFactory, force_authenticate,
@@ -104,7 +105,13 @@ def _autorise(viewset, action, methode, user):
     view.kwargs = {}
     view.args = ()
     view.format_kwarg = None
-    return all(p.has_permission(request, view) for p in view.get_permissions())
+    # Le chemin RÉEL de DRF (check_permissions), pas la seule liste de
+    # get_permissions() : une garde posée dans check_permissions compte aussi.
+    try:
+        view.check_permissions(request)
+    except APIException:
+        return False
+    return True
 
 
 class BalaiPermissionsTests(SimpleTestCase):

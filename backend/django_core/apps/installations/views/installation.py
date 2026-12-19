@@ -318,12 +318,17 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             qs = qs.filter(statut__in=parc_statuts, parc_actif=True, annule=False)
         return qs
 
-    def get_permissions(self):
-        # ACHT1427 — en tête de TOUTE action : le lecteur de l'état ne passe
-        # que list / retrieve ; sans effet pour tout autre compte.
-        return [LectureDeLEtatSeulement()] + self._permissions_de_l_action()
+    def check_permissions(self, request):
+        # ACHT1427 — avant TOUTE permission d'action : le lecteur de l'état ne
+        # passe que list / retrieve ; sans effet pour tout autre compte. Posé
+        # ici (et non dans get_permissions) pour que la permission déclarée de
+        # chaque @action reste lisible par check_action_permission_override.
+        garde = LectureDeLEtatSeulement()
+        if not garde.has_permission(request, self):
+            self.permission_denied(request, message=garde.message)
+        super().check_permissions(request)
 
-    def _permissions_de_l_action(self):
+    def get_permissions(self):
         # ASEC11-revue — passage devis → chantier : « Créer le chantier »
         # (DevisList, onglet Devis du CRM) et la liste « à facturer » relèvent
         # du geste COMMERCIAL. Depuis ASEC11, IsResponsableOrAdmin est résolu
