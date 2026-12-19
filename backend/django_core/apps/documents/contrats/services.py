@@ -513,10 +513,13 @@ def empreinte(contenu):
     return hashlib.sha256(_json_canonique(contenu or {})).hexdigest()
 
 
-def emettre(acte, user=None):
+def emettre(acte, user=None, sans_montant=False):
     """Brouillon → émis : fige le contenu français et sa traduction arabe,
     rend et dépose les deux PDF en GED, les partage au portail du client.
-    Rend ``(acte, avertissements)``."""
+    Rend ``(acte, avertissements)``. ``sans_montant`` (D-CHL5-18 : émis par
+    qui ne voit pas les prix de vente) : livraison et réception sont figées
+    dans leur version sans montant ; sinon la version à montants (une
+    émission du bureau remet donc celle-ci en vigueur)."""
     with transaction.atomic():
         if acte.type == T.LIVRAISON:
             # Les deux variantes verrouillées (ordre stable) AVANT le
@@ -535,12 +538,37 @@ def emettre(acte, user=None):
             raise ErreurActe(*refus)
         acte.contenu = K.construire_contenu(acte, 'fr', lecture)
         acte.contenu_ar = K.construire_contenu(acte, 'ar', lecture)
+        acte.sans_montant = False
+        if sans_montant and acte.type in T.TYPES_SANS_MONTANT:
+            _retirer_les_montants(acte)
         acte.statut = T.EMIS
         acte.emis_le = timezone.now()
         acte.emis_par = user if getattr(user, 'pk', None) else None
         acte.save(update_fields=['contenu', 'contenu_ar', 'statut', 'emis_le',
-                                 'emis_par', 'updated_at'])
+                                 'emis_par', 'sans_montant', 'updated_at'])
     return acte, deposer_pdfs(acte, user)
+
+
+def _retirer_les_montants(acte):
+    """D-CHL5-18 — les contenus figés de ``acte`` deviennent leur version
+    sans montant (sans sauvegarde)."""
+    acte.contenu = K.sans_montant(acte.contenu)
+    acte.contenu_ar = K.sans_montant(acte.contenu_ar) or None
+    acte.sans_montant = True
+
+
+def _passer_sans_montant(acte, sans_montant):
+    """Avant la signature par qui ne voit pas les prix de vente (ou par
+    son lien) : un acte émis par le bureau avec ses montants est signé dans
+    sa version sans montant — c'est elle que garde la preuve. Son PDF à
+    montants quitte le portail du client (un seul acte en vigueur)."""
+    if (not sans_montant or acte.sans_montant
+            or acte.type not in T.TYPES_SANS_MONTANT):
+        return
+    retirer_du_portail(acte)
+    _retirer_les_montants(acte)
+    acte.save(update_fields=['contenu', 'contenu_ar', 'sans_montant',
+                             'updated_at'])
 
 
 def rouvrir(acte, user=None, passe_outre=False,
@@ -567,7 +595,7 @@ def rouvrir(acte, user=None, passe_outre=False,
     return acte
 
 
-def regenerer(acte, user=None, passe_outre=False):
+def regenerer(acte, user=None, passe_outre=False, sans_montant=False):
     """Émis (non signé) → émis de nouveau, en UN geste : le contenu figé et
     les PDF sont refaits avec les textes et les données d'aujourd'hui
     (``version + 1``), sans passer par le brouillon à l'écran. Tout ou rien :
@@ -582,7 +610,7 @@ def regenerer(acte, user=None, passe_outre=False):
         with transaction.atomic():
             return emettre(rouvrir(acte, user, passe_outre=passe_outre,
                                    geste="Régénération d'un acte signé"),
-                           user)
+                           user, sans_montant=sans_montant)
     except ErreurActe as exc:
         if exc.code == T.CODE_DEJA_SIGNE:
             raise ErreurActe(
@@ -702,7 +730,7 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
 
 
 def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
-                     user=None, ip='', agent=''):
+                     user=None, ip='', agent='', sans_montant=False):
     """Émis → signé, signature tracée sur place. Rend
     ``(acte, avertissements)``."""
     _valider_trace(signature_client)
@@ -711,6 +739,7 @@ def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
     with transaction.atomic():
         acte = _verrouiller(acte)
         _garde_signature(acte)
+        _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image=signature_client,
                          mode='sur_place', signe_le=timezone.now(), user=user,
                          ip=ip, agent=agent, lieu=lieu)
@@ -718,7 +747,7 @@ def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
 
 
 def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
-                         ip='', agent=''):
+                         ip='', agent='', sans_montant=False):
     """Émis → signé, signature sur papier (date du jour par défaut). Rend
     ``(acte, avertissements)``."""
     nom = _valider_nom(signataire_nom)
@@ -736,6 +765,7 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
     with transaction.atomic():
         acte = _verrouiller(acte)
         _garde_signature(acte)
+        _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image='', mode='papier',
                          signe_le=quand, user=user, ip=ip, agent=agent)
     return acte, deposer_pdfs(acte, user)
@@ -747,7 +777,17 @@ class LienPublicMort(Exception):
     de la cause."""
 
 
-def _garde_distance(acte, langue, empreinte_lue):
+def contenu_du_lien(acte, langue, sans_montant=False):
+    """Le contenu figé que lit le client de ce lien : la version sans
+    montant pour un lien remis sans montant (D-CHL5-18)."""
+    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    if (sans_montant and acte.type in T.TYPES_SANS_MONTANT
+            and not contenu.get('sans_montant')):
+        return K.sans_montant(contenu) or {}
+    return contenu
+
+
+def _garde_distance(acte, langue, empreinte_lue, sans_montant=False):
     """Les refus d'une signature venue du lien public, acte verrouillé."""
     from . import liens
     if not liens.envoyable(acte):
@@ -757,7 +797,7 @@ def _garde_distance(acte, langue, empreinte_lue):
     if acte.type not in T.TYPES_SIGNABLES_A_DISTANCE:
         raise ErreurActe(T.CODE_ETAT,
                          'Ce document vous est remis : il ne se signe pas.')
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    contenu = contenu_du_lien(acte, langue, sans_montant)
     if not empreinte_lue or empreinte_lue != empreinte(contenu):
         raise ErreurActe(
             T.CODE_DOCUMENT_MODIFIE,
@@ -766,7 +806,7 @@ def _garde_distance(acte, langue, empreinte_lue):
 
 
 def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
-                      empreinte_lue='', ip='', agent=''):
+                      empreinte_lue='', ip='', agent='', sans_montant=False):
     """Émis → signé par le client lui-même, depuis le lien public reçu par
     WhatsApp (sans compte : aucun utilisateur). ``empreinte_lue`` est celle
     du document que sa page affichait : un acte refait entre-temps n'est pas
@@ -776,7 +816,8 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
     nom = _valider_nom(signataire_nom)
     with transaction.atomic():
         acte = _verrouiller(acte)
-        _garde_distance(acte, langue, empreinte_lue)
+        _garde_distance(acte, langue, empreinte_lue, sans_montant)
+        _passer_sans_montant(acte, sans_montant)
         _poser_signature(
             acte, nom=nom, image=signature_client, mode=T.MODE_DISTANCE,
             signe_le=timezone.now(), user=None, ip=ip, agent=agent,
@@ -788,8 +829,12 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
 # ── GED et portail ──────────────────────────────────────────────────────────
 
 def source_ged(acte, langue='fr'):
+    """La source GED du PDF figé. Version sans montant (D-CHL5-18) : un
+    document à part, que ``ged.selectors`` montre à qui ne voit pas les prix
+    de vente — ses versions n'ont jamais porté de montant."""
     gabarit = T.SOURCE_GED_AR if langue == 'ar' else T.SOURCE_GED
-    return gabarit.format(type=acte.type)
+    suffixe = T.SUFFIXE_SANS_MONTANT if acte.sans_montant else ''
+    return gabarit.format(type=acte.type) + suffixe
 
 
 def document_ged(acte, langue='fr'):
@@ -898,13 +943,19 @@ def document_a_jour(document, acte, contenu):
             and marque.get('niveau_rendu', 1) == NIVEAU_RENDU)
 
 
-def pdf_de_l_acte(acte, langue='fr', deposer=True):
+def pdf_de_l_acte(acte, langue='fr', deposer=True, sans_montant=False):
     """Octets PDF servis. Acte émis ou signé : le PDF rangé en GED s'il est
     bien celui du contenu figé ; sinon (dépôt raté, stockage muet) le contenu
     figé est re-rendu et le dépôt retenté. Brouillon : le rendu vivant.
     ``deposer=False`` (lien public, lecture sans compte) : rien n'est écrit,
-    le contenu figé est seulement re-rendu."""
+    le contenu figé est seulement re-rendu. ``sans_montant`` (D-CHL5-18) :
+    la version sans montant d'une livraison ou d'une réception, rendue sans
+    rien déposer quand l'acte en vigueur porte ses montants."""
     from .rendu import pdf_de
+    if sans_montant and acte.type in T.TYPES_SANS_MONTANT:
+        vivant = K.contenu_de(acte, langue)
+        if not vivant.get('sans_montant'):
+            return pdf_de(K.sans_montant(vivant))
     contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) \
         if acte.statut in (T.EMIS, T.SIGNE) else None
     if not contenu:

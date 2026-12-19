@@ -887,15 +887,20 @@ class MontantsDesActesParRoleTests(TestCase):
         from apps.documents.contrats import types as T
         from apps.documents.tests.test_contrats_api import DOSSIER
         self.assertEqual(T.TYPES_A_MONTANTS, frozenset(T.TYPES))
+        # D-CHL5-18 : livraison et réception se lisent sans montant (voir
+        # les tests D-CHL5-18 ci-dessous) ; contrat et quitus restent fermés.
+        fermes = (T.CONTRAT, T.CLOTURE)
         for user in (self.affecte, self.tech_resp):
             r = self._api(user).get(DOSSIER.format(self.v.chantier.pk))
             self.assertEqual(r.status_code, 200)
             self.assertIsNone(r.data['prix_ttc'])
-            self.assertFalse(any(a['lisible'] for a in r.data['actes']))
+            for a in r.data['actes']:
+                self.assertEqual(a['lisible'], a['type'] not in fermes)
+                self.assertEqual(a['sans_montant'], a['type'] not in fermes)
             self.assertFalse(any(a['document_ged_id']
                                  for a in r.data['actes']))
             self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
-            for acte in self._actes():
+            for acte in [a for a in self._actes() if a.type in fermes]:
                 for sortie, rep in self._sorties(user, acte).items():
                     with self.subTest(user=user.username, acte=acte.type,
                                       sortie=sortie):
@@ -917,12 +922,16 @@ class MontantsDesActesParRoleTests(TestCase):
                   'peut_rouvrir', 'peut_envoyer')
         r = self._api(self.tech_resp).get(DOSSIER.format(self.v.chantier.pk))
         self.assertEqual(r.status_code, 200)
-        self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
+        # D-CHL5-18 : les gestes de la livraison et de la réception lui
+        # reviennent (version sans montant), jamais l'éditeur.
+        self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes
+                             if a['type'] in (T.CONTRAT, T.CLOTURE)))
+        self.assertFalse(any(a['peut_modifier'] for a in r.data['actes']))
         r = self._api(self.directeur).get(DOSSIER.format(self.v.chantier.pk))
         self.assertTrue(any(a['peut_modifier'] for a in r.data['actes']))
         contrat = next(a for a in self._actes() if a.type == T.CONTRAT)
         livraison = figer(next(a for a in self._actes()
-                               if a.type == T.LIVRAISON), T.EMIS)
+                               if a.type == T.CLOTURE), T.EMIS)
         version = livraison.version
         a = self._api(self.tech_resp)
         reponses = {
@@ -933,6 +942,11 @@ class MontantsDesActesParRoleTests(TestCase):
             'rouvrir': a.post(ACTE.format(livraison.pk) + 'rouvrir/'),
             'signer': a.post(ACTE.format(livraison.pk) + 'signer/', {},
                              format='json'),
+            'patch_livraison': a.patch(
+                ACTE.format(next(x for x in self._actes()
+                                 if x.type == T.LIVRAISON).pk),
+                {'surcharges': {'conditions_particulieres': 'Accès nord.'}},
+                format='json'),
             'marquer_signe': a.post(ACTE.format(livraison.pk)
                                     + 'marquer-signe/', {'signataire_nom':
                                                          'Omar Tazi'},
@@ -1047,3 +1061,188 @@ class MontantsDesActesParRoleTests(TestCase):
                     ACTE.format(acte.pk) + 'pdf/'):
             with self.subTest(url=url):
                 self.assertEqual(a.get(url).status_code, 404)
+
+    # ── D-CHL5-18 : livraison et réception, version sans montant ────────────
+    def _sans_montant_lu(self, texte, langue, contenu=None):
+        self.assertEqual(montants_lus(texte, langue, contenu), [])
+
+    def test_d_chl5_18_json_et_pdf_sans_montant_directeur_inchange(self):
+        """Le technicien lit livraison (deux variantes) et réception, fr et
+        ar, JSON et PDF : aucun montant ; le Directeur lit la version à
+        montants, inchangée ; l'éditeur reste fermé au technicien."""
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import ACTE
+        tech, directeur = self._api(self.tech_resp), self._api(self.directeur)
+        actes = [a for a in self._actes() if a.type in T.TYPES_SANS_MONTANT]
+        self.assertEqual(len(actes), 3)
+        for acte, langue in itertools.product(actes, T.LANGUES):
+            with self.subTest(acte=acte.type, variante=acte.variante,
+                              langue=langue):
+                r = tech.get(ACTE.format(acte.pk), {'langue': langue})
+                self.assertEqual(r.status_code, 200)
+                self.assertTrue(r.data['lisible'] and r.data['sans_montant'])
+                self.assertFalse(r.data['peut_modifier'])
+                contenu = r.data['contenu']
+                for cle in T.SECTIONS_MONETAIRES:
+                    self.assertNotIn(cle, contenu)
+                self._sans_montant_lu(json.dumps(r.data, ensure_ascii=False),
+                                      langue, contenu)
+                pdf = tech.get(ACTE.format(acte.pk) + 'pdf/',
+                               {'langue': langue})
+                self.assertEqual(pdf.status_code, 200)
+                self._sans_montant_lu(texte_pdf(pdf.content)[1], langue,
+                                      contenu)
+                d = directeur.get(ACTE.format(acte.pk), {'langue': langue})
+                self.assertFalse(d.data['sans_montant'])
+                self.assertTrue(d.data['contenu']['prix']['total_ttc'])
+
+    def _lien(self, client, acte, langue):
+        from apps.documents.contrats import liens as L
+        from apps.documents.tests.test_contrats_api import ACTE, jeton_de
+        r = client.post(ACTE.format(acte.pk) + 'whatsapp/',
+                        {'langue': langue}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        return L.CHEMIN_PUBLIC.format(jeton=jeton_de(r.data['url']))
+
+    def test_d_chl5_18_emis_remis_et_signe_par_le_lien_sans_montant(self):
+        """Émise par le technicien, la réception est figée sans montant ; son
+        lien (page, PDF fr et ar) n'en montre aucun ; le client la signe
+        depuis ce lien : le PDF signé n'en porte aucun."""
+        from unittest import mock
+
+        from rest_framework.test import APIClient
+
+        from apps.documents.contrats import services as S
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import ACTE
+        from apps.documents.tests.test_contrats_dossier import SIG
+        tech, public = self._api(self.tech_resp), APIClient()
+        reception = self.v.acte(T.RECEPTION)
+        with mock.patch.object(S, '_deposer_langue', return_value=[]):
+            r = tech.post(ACTE.format(reception.pk) + 'emettre/')
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertTrue(r.data['sans_montant'] and r.data['peut_envoyer'])
+            reception.refresh_from_db()
+            self.assertTrue(reception.sans_montant)
+            self.assertTrue(S.source_ged(reception).endswith('_sans_montant'))
+            for contenu in (reception.contenu, reception.contenu_ar):
+                self.assertTrue(contenu['sans_montant'])
+                self.assertNotIn('prix', contenu)
+            for langue in T.LANGUES:
+                with self.subTest(langue=langue):
+                    lien = self._lien(tech, reception, langue)
+                    etat = public.get(lien + 'etat/')
+                    self.assertEqual(etat.status_code, 200)
+                    self._sans_montant_lu(
+                        json.dumps(etat.data, ensure_ascii=False), langue)
+                    pdf = public.get(lien)
+                    self.assertEqual(pdf.status_code, 200)
+                    self._sans_montant_lu(texte_pdf(pdf.content)[1], langue,
+                                          reception.contenu)
+            lien = self._lien(tech, reception, 'fr')
+            r = public.post(lien + 'signer/', {
+                'signataire_nom': 'Youssef EXEMPLE', 'signature_client': SIG,
+                'consentement': True,
+                'empreinte': public.get(lien + 'etat/').data['empreinte']},
+                format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        reception.refresh_from_db()
+        self.assertEqual(reception.statut, T.SIGNE)
+        self.assertEqual(reception.preuve['empreinte_sha256'],
+                         r.data['empreinte'])
+        for langue in T.LANGUES:
+            _n, texte = texte_pdf(S.pdf_de_l_acte(reception, langue,
+                                                  deposer=False))
+            self._sans_montant_lu(texte, langue, reception.contenu)
+
+    def test_d_chl5_18_acte_du_bureau_remis_signe_puis_regenere(self):
+        """Une livraison émise par le bureau (à montants) : le lien du
+        technicien l'ouvre sans montant, celui du Directeur avec ; signée par
+        le technicien, elle est signée sans montant ; régénérée par le
+        bureau, la version à montants revient en vigueur."""
+        from unittest import mock
+
+        from rest_framework.test import APIClient
+
+        from apps.documents.contrats import services as S
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import ACTE, figer
+        tech, directeur = self._api(self.tech_resp), self._api(self.directeur)
+        livraison = figer(next(a for a in self._actes()
+                               if a.variante == T.RESTE_A_REGLER), T.EMIS)
+        with mock.patch.object(S, '_deposer_langue', return_value=[]):
+            for langue in T.LANGUES:
+                with self.subTest(langue=langue):
+                    sm = APIClient().get(self._lien(tech, livraison, langue))
+                    self._sans_montant_lu(texte_pdf(sm.content)[1], langue,
+                                          livraison.contenu)
+                    avec = APIClient().get(self._lien(directeur, livraison,
+                                                      langue))
+                    self.assertTrue(montants_lus(texte_pdf(avec.content)[1],
+                                                 langue, livraison.contenu))
+            r = directeur.post(ACTE.format(livraison.pk) + 'regenerer/')
+            self.assertEqual(r.status_code, 200, r.data)
+            livraison.refresh_from_db()
+            self.assertFalse(livraison.sans_montant)
+            self.assertTrue(livraison.contenu['prix']['total_ttc'])
+            r = tech.post(ACTE.format(livraison.pk) + 'marquer-signe/',
+                          {'signataire_nom': 'Omar Tazi'}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        livraison.refresh_from_db()
+        self.assertEqual(livraison.statut, T.SIGNE)
+        self.assertTrue(livraison.sans_montant)
+        self.assertNotIn('prix', livraison.contenu)
+        self._sans_montant_lu(texte_pdf(S.pdf_de_l_acte(
+            livraison, 'ar', deposer=False))[1], 'ar', livraison.contenu)
+
+    def test_d_chl5_18_ged_refus_chiffres_et_autre_societe(self):
+        """GED : le PDF d'un acte émis sans montant est visible du
+        technicien, celui à montants reste caché ; un refus d'émission qui
+        chiffre la vente lui est servi sans chiffre ; une autre société
+        reste à 404."""
+        from types import SimpleNamespace
+
+        from apps.documents.builders import GED_CABINET_CHANTIERS
+        from apps.documents.contrats import services as S
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import ACTE, figer
+        from apps.documents.tests.test_contrats_dossier import Vente
+        from apps.documents.views_contrats import _erreur
+        from apps.ged import services as ged_services
+        avec = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        sans = figer(next(a for a in self._actes()
+                          if a.variante == T.RESTE_A_REGLER), T.EMIS,
+                     sans_montant=True)
+        documents = {}
+        for acte in (avec, sans):
+            documents[acte.pk], _ = ged_services.deposit_document(
+                company=self.v.company, nom=acte.reference,
+                source_type=S.source_ged(acte), source_id=acte.pk,
+                file_key=f'attachments/acte-{acte.pk}.pdf',
+                mime='application/pdf', filename='acte.pdf',
+                cabinet_nom=GED_CABINET_CHANTIERS,
+                folder_nom=self.v.chantier.reference,
+                created_by=self.responsable, versionner_si_modifie=True)
+        type(self.affecte).objects.filter(
+            pk__in=(self.affecte.pk, self.responsable.pk)).update(
+                supervisor=self.directeur)
+        tech = self._api(self.affecte)
+        r = tech.get('/api/django/ged/documents/')
+        self.assertEqual(r.status_code, 200)
+        vus = {d['id'] for d in r.data.get('results', r.data)}
+        self.assertIn(documents[sans.pk].pk, vus)
+        self.assertNotIn(documents[avec.pk].pk, vus)
+        r = tech.get(f'/api/django/ged/documents/{documents[avec.pk].pk}/')
+        self.assertEqual(r.status_code, 404)
+        exc = S.ErreurActe(T.CODE_SOLDE_NON_REGLE,
+                           'Le prix : 5 000,00 DH restent dus.')
+        for user, chiffre in ((self.tech_resp, False), (self.directeur, True)):
+            corps = _erreur(exc, SimpleNamespace(user=user)).data
+            self.assertEqual(bool(MONTANT_IMPRIME.search(corps['detail'])),
+                             chiffre)
+        autre = Vente(self)
+        for acte in autre.actes().filter(type__in=T.TYPES_SANS_MONTANT):
+            for url in (ACTE.format(acte.pk), ACTE.format(acte.pk) + 'pdf/'):
+                with self.subTest(url=url):
+                    self.assertEqual(
+                        self._api(self.tech_resp).get(url).status_code, 404)

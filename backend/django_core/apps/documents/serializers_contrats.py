@@ -65,6 +65,9 @@ class ResumeActeSerializer(serializers.Serializer):
     #: l'utilisateur : faux pour un acte à montants lu sans le droit des prix
     #: de vente (ces routes lui répondent 403).
     lisible = serializers.BooleanField()
+    #: D-CHL5-18 — servi dans sa version sans montant (livraison et
+    #: réception : aperçu, PDF, lien et signature sans aucun montant).
+    sans_montant = serializers.BooleanField()
     document_ged_id = serializers.IntegerField(allow_null=True)
 
 

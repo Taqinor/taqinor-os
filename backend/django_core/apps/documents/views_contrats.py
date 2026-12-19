@@ -121,12 +121,30 @@ class _ActePortee:
         super().check_permissions(request)
 
 
+#: D-CHL5-18 — les refus d'émission qui citent des montants de vente,
+#: servis sans chiffre à qui ne les voit pas (même code).
+_REFUS_SANS_MONTANT = {
+    T.CODE_SOLDE_NON_REGLE: ("Le prix n'est pas réglé en totalité : le "
+                             "bureau doit enregistrer le paiement du solde."),
+    T.CODE_PAIEMENT_NON_ENREGISTRE: (
+        "Les paiements de cette version ne sont pas tous enregistrés : le "
+        "bureau doit les enregistrer avant l'émission."),
+    T.CODE_MONTANT_FIGE: ("Les montants de cet acte ont changé : le bureau "
+                          "doit le reprendre."),
+}
+
+
 def _erreur(exc, request=None):
     """Le refus servi ``{detail, code}``. Un gel par statut que le Directeur
     peut passer outre (``exc.effet``) revient marqué pour lui
     (``passe_outre`` + ``passe_outre_effet``, règle du 03/12/2026) ;
-    inchangé pour tout autre compte."""
-    corps = {'detail': exc.detail, 'code': exc.code}
+    inchangé pour tout autre compte. Un refus qui chiffre la vente est servi
+    sans ses montants à qui ne les voit pas (D-CHL5-18)."""
+    detail = exc.detail
+    if (exc.code in _REFUS_SANS_MONTANT and request is not None
+            and not voit_montants(request.user)):
+        detail = _REFUS_SANS_MONTANT[exc.code]
+    corps = {'detail': detail, 'code': exc.code}
     if getattr(exc, 'effet', None) and request is not None:
         corps = passe_outre.marquer(corps, request, effet=exc.effet)
     return Response(corps, status=exc.statut_http)
@@ -171,13 +189,31 @@ class MontantsVisibles(BasePermission):
     """D-ACAL-165 (comportement figé n° 13) — le RENDU d'un acte à montants
     (contenu, éditeur, PDF, lien remis au client) n'est servi qu'à qui voit
     les prix de vente : 403 en clair sinon. Les droits d'écriture du
-    registre ne changent pas ; la page publique du client n'est pas visée."""
+    registre ne changent pas ; la page publique du client n'est pas visée.
+    D-CHL5-18 : livraison et réception se servent alors sans montant."""
     message = MSG_MONTANTS
 
     def has_permission(self, request, view):
         acte = getattr(view, 'acte', None)
         return acte is None or selectors.lisible(
             acte, voit_montants(request.user))
+
+
+class EditeurMontantsVisibles(MontantsVisibles):
+    """L'éditeur (PATCH) d'un acte à montants : réservé à qui voit les prix
+    de vente, version sans montant comprise (il réécrirait les articles de
+    paiement de la version du bureau)."""
+
+    def has_permission(self, request, view):
+        acte = getattr(view, 'acte', None)
+        return (acte is None or voit_montants(request.user)
+                or acte.type not in T.TYPES_A_MONTANTS)
+
+
+def _sans_montant(request):
+    """D-CHL5-18 — les gestes de qui ne voit pas les prix de vente
+    (émettre, signer, remettre) portent la version sans montant."""
+    return not voit_montants(request.user)
 
 
 class PorteeEcritureDuChantier(BasePermission):
@@ -215,7 +251,7 @@ def _detail(acte, langue='fr', avertissements=None, request=None):
         droits=(_droits(request, acte.chantier) if request is not None
                 else None))
     # D-ACAL-165 : les avertissements du dépôt citent des montants.
-    if avertissements and donnees['lisible']:
+    if avertissements and (request is None or voit_montants(request.user)):
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
     return Response(donnees)
@@ -262,7 +298,7 @@ class ActeDetailView(_ActePortee, APIView):
             return [LectureChantiersOuVentes(), MontantsVisibles()]
         return [LectureChantiersOuVentes(), IsResponsableOrAdmin(),
                 DroitDeLaGrille(CODE_ECRITURE)(), PorteeEcritureDuChantier(),
-                MontantsVisibles()]
+                EditeurMontantsVisibles()]
 
     @extend_schema(parameters=[PARAM_LANGUE],
                    responses={200: DetailActeSerializer, **_ERREURS})
@@ -307,7 +343,8 @@ class ActePdfView(_ActePortee, APIView):
             return _refus(T.CODE_CONTENU_INVALIDE,
                           'Langue inconnue : fr ou ar attendu.')
         acte = self.acte
-        pdf = services.pdf_de_l_acte(acte, langue)
+        pdf = services.pdf_de_l_acte(acte, langue,
+                                     sans_montant=_sans_montant(request))
         nom = (acte.reference or f'acte-{acte.pk}') + (
             '-ar' if langue == 'ar' else '')
         reponse = HttpResponse(pdf, content_type='application/pdf')
@@ -331,7 +368,8 @@ class ActeEmettreView(_ActeVue):
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
-        return _emission(request, self.acte, services.emettre)
+        return _emission(request, self.acte, services.emettre,
+                         sans_montant=_sans_montant(request))
 
 
 class ActeRegenererView(_ActeVue):
@@ -343,7 +381,8 @@ class ActeRegenererView(_ActeVue):
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
         return _emission(request, self.acte, services.regenerer,
-                         passe_outre=passe_outre.accorde(request))
+                         passe_outre=passe_outre.accorde(request),
+                         sans_montant=_sans_montant(request))
 
 
 class ActeRouvrirView(_ActeVue):
@@ -384,7 +423,7 @@ class ActeSignerView(_ActeVue):
         try:
             acte, avertissements = services.signer_sur_place(
                 acte, user=request.user, ip=_ip(request), agent=_agent(request),
-                **corps.validated_data)
+                sans_montant=_sans_montant(request), **corps.validated_data)
         except services.ErreurActe as exc:
             return _erreur(exc, request)
         return _detail(acte, avertissements=avertissements,
@@ -406,7 +445,8 @@ class ActeMarquerSigneView(_ActeVue):
             acte, avertissements = services.marquer_signe_papier(
                 acte, signataire_nom=corps.validated_data['signataire_nom'],
                 signe_le=signe_le.isoformat() if signe_le else None,
-                user=request.user, ip=_ip(request), agent=_agent(request))
+                user=request.user, ip=_ip(request), agent=_agent(request),
+                sans_montant=_sans_montant(request))
         except services.ErreurActe as exc:
             return _erreur(exc, request)
         return _detail(acte, avertissements=avertissements,
@@ -434,7 +474,9 @@ class ActeWhatsappView(_ActeVue):
     émis et signable à distance, le signe (``public_views``).
     Mêmes droits que les autres gestes d'un acte (qui émet un acte le remet) :
     le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
-    lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas."""
+    lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas ;
+    D-CHL5-18 : livraison et réception, le lien ouvre leur version sans
+    montant."""
 
     @extend_schema(request=CorpsWhatsappSerializer,
                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})
@@ -460,8 +502,9 @@ class ActeWhatsappView(_ActeVue):
                 T.CODE_SANS_TELEPHONE,
                 "Le client n'a pas de numéro de téléphone valide : "
                 "complétez sa fiche.", status.HTTP_409_CONFLICT)
-        url = public_url(liens.CHEMIN_PAGE.format(
-            jeton=liens.jeton_public(acte, langue)), request)
+        jeton = liens.jeton_public(acte, langue,
+                                   sans_montant=_sans_montant(request))
+        url = public_url(liens.CHEMIN_PAGE.format(jeton=jeton), request)
         message = liens.message_whatsapp(acte, langue, url)
         # Trace au journal du chantier : qui a préparé l'envoi de quel acte.
         from apps.installations import activity

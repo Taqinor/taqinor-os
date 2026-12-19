@@ -77,6 +77,9 @@ def coffres_for_user(user):
 #: Préfixes ``source_type`` des documents déposés en GED qui portent des
 #: montants de vente (actes du dossier contractuel, ``apps.documents``).
 SOURCES_A_MONTANTS_VENTE = ('documents.acte_',)
+#: Suffixe ``source_type`` du PDF de la version SANS MONTANT d'un acte
+#: (D-CHL5-18, ``documents.contrats.types.SUFFIXE_SANS_MONTANT``) : visible.
+SUFFIXE_SANS_MONTANT = '_sans_montant'
 
 
 def _voit_montants_vente(user):
@@ -127,11 +130,15 @@ def documents_visible_to_user(user):
     # versions et aperçu pour qui ne les voit pas, quel qu'en soit l'auteur.
     # Sous-requête : un ``exclude`` direct sur la clé JSON écarterait aussi
     # les documents SANS ``source_type`` (NOT NULL = NULL en SQL).
+    # D-CHL5-18 : le PDF d'un acte émis ou signé dans sa version SANS
+    # MONTANT (source suffixée, document à part dont aucune version n'a
+    # porté de montant) reste visible.
     if not _voit_montants_vente(user):
         qs = qs.exclude(pk__in=Document.objects.filter(
             Q(*[('custom_data__source_type__startswith', prefixe)
                 for prefixe in SOURCES_A_MONTANTS_VENTE], _connector=Q.OR)
-        ).values('pk'))
+        ).exclude(custom_data__source_type__endswith=SUFFIXE_SANS_MONTANT)
+            .values('pk'))
     # Couche 2 — ACL GED19 (SOFT, backward-compatible). Si AUCUNE entrée ACL
     # n'existe dans la société, on n'a rien à filtrer : comportement existant
     # préservé sans le moindre travail supplémentaire (court-circuit).
