@@ -120,6 +120,35 @@
   background: var(--ch-surface); border: 1px solid var(--ch-filet);
   color: var(--ch-texte-1); font-size: 14px;
 }
+/* fin-tel — feuille « Il me manque du matériel » : désignation, quantité,
+   note ; aucun champ de prix. Chantier et intervention déjà renseignés. */
+.chantiers-v2 .ch-manque { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+.chantiers-v2 .ch-manque__contexte {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 14px;
+  border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); font-size: 14px;
+}
+.chantiers-v2 .ch-manque__contexte div { display: flex; gap: 8px; }
+.chantiers-v2 .ch-manque__contexte dt { color: var(--ch-texte-2); min-width: 88px; }
+.chantiers-v2 .ch-manque__contexte dd { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__champ { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__champ :is(input, select, textarea) {
+  min-height: 48px; padding: 8px 12px; border-radius: 12px;
+  background: var(--ch-surface); border: 1px solid var(--ch-filet-fort);
+  color: var(--ch-texte-1); font-size: 16px; font-weight: 400;
+}
+.chantiers-v2 .ch-manque__champ :is(input, textarea)::placeholder { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-manque__refus {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px; font-weight: 600;
+  color: var(--ch-texte-1); background: var(--ch-surface); border: 2px solid var(--ch-refus);
+}
+.chantiers-v2 .ch-manque__actions { display: flex; gap: 10px; }
+.chantiers-v2 .ch-manque__actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 56px; border-radius: var(--ch-rayon-tuile); font-size: 16px; font-weight: 700;
+}
+.chantiers-v2 .ch-manque__annuler { flex: 1; background: var(--ch-surface-2); border: 1px solid var(--ch-filet); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__envoyer { flex: 2; background: var(--ch-navy); color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-manque__envoyer:disabled { opacity: 0.6; }
 .chantiers-v2 .ch-journee__jour { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 /* fix-tel S1 — l'ancienne « seconde page » (carte, liste, aide, météo, photo
    rapide, mes positions) rangée derrière UN accès, cible ≥ 48 px. */
@@ -157,27 +186,52 @@
   background: var(--ch-or); color: var(--ch-action-texte);
   box-shadow: var(--ch-action-ombre); font-size: 17px; font-weight: 700;
 }
-/* fix-tel S2 — cadre téléphone de « Ma journée » (< 768 px). La barre d'onglets
-   RESTE : la retirer couperait la navigation mobile (sortie « Apps », tiroir des
-   sections, préchargement de la tournée et bandeaux hors ligne du Layout). Elle
-   passe aux mesures du téléphone, comme la maquette (3 onglets) : « Apps »,
-   « Ma journée », « Interventions » (et « Plus » s'il existe), libellés 13 px
-   jamais tronqués, cibles ≥ 48 px. Les autres sections restent servies et
-   atteignables par le menu (☰) de la barre du haut. En haut, le titre de page
-   doublonnait le « Bonjour » de l'écran et se tronquait (« Ma jou… ») : seul
-   l'écran le porte ; les icônes gardent une cible ≥ 48 px. Le liseré de
-   focus du `main` (focus programmatique de RouteFocus) n'est pas dessiné. */
+/* fin-tel — cadre téléphone de « Ma journée » (< 768 px) : écran plein comme
+   « Sur le toit » et « Fin de journée ». La barre du haut et la barre
+   d'onglets de l'ERP sont masquées (la coquille reste montée : verrou,
+   préchargement de la tournée, bandeaux hors ligne) ; l'écran porte la barre
+   de la maquette (« Ma journée / Mes chantiers / Plus », BarreJournee). Le
+   bouton or et cette barre forment le pied collant, DANS le flux : la réserve
+   basse de la coquille n'a plus lieu d'être, la liste s'arrête au-dessus. */
 @media (max-width: 767px) {
-  .layout:has(.ch-journee) .bottom-tabbar--app .bottom-tab:not(.bottom-tab-apps, .bottom-tab-more, .active, [href="/interventions"]) { display: none; }
-  .layout:has(.ch-journee) .bottom-tabbar--app .bottom-tab { min-height: 56px; }
-  .layout:has(.ch-journee) .bottom-tabbar--app .bottom-tab-label {
-    font-size: 13px; overflow: visible; text-overflow: clip;
+  .layout:has(.ch-journee) .header,
+  .layout:has(.ch-journee) .bottom-tabbar { display: none; }
+  .layout-content:has(.ch-journee) {
+    padding: env(safe-area-inset-top) 0 0;
   }
-  .layout:has(.ch-journee) .header .header-heading,
-  .layout:has(.ch-journee) .header .header-app-pill-name { display: none; }
-  .layout:has(.ch-journee) .header :is(button, a):not(.header-brand) { min-width: 48px; min-height: 48px; }
   .layout:has(.ch-journee) main:focus { outline: none; }
+  .chantiers-v2.ch-journee { padding-bottom: 0; }
+  .chantiers-v2 .ch-journee__zone-or {
+    margin: 0 -12px; padding: 8px 12px 0;
+    display: flex; flex-direction: column; gap: 8px;
+    background: var(--ch-fond);
+  }
+  .chantiers-v2 .ch-journee__zone-or::after { display: none; }
 }
+.chantiers-v2 .ch-barre {
+  display: flex; margin: 0 -12px;
+  padding: 0 8px env(safe-area-inset-bottom);
+  background: var(--ch-surface); border-top: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-barre__onglet {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 60px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2);
+  border-top: 3px solid transparent;
+}
+.chantiers-v2 .ch-barre__onglet.is-actif { color: var(--ch-texte-1); font-weight: 700; border-top-color: var(--ch-or); }
+.chantiers-v2 .ch-barre__plus { display: flex; flex-direction: column; padding: 0 16px 16px; }
+.chantiers-v2 .ch-barre__plus a {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 4px;
+  font-size: 16px; font-weight: 600; color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-barre__plus li + li { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-barre__picto { display: inline-flex; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__visite {
+  min-height: 48px; padding: 0 4px; font-size: 14px; font-weight: 600;
+  color: var(--ch-texte-1); text-decoration: underline; text-underline-offset: 3px;
+}
+/* fin-tel — « Plein soleil » et « Actualiser » du pli : cibles de 48 px de large aussi. */
+.chantiers-v2 .ch-journee__cible { min-width: 48px; min-height: 48px; }
 @media (hover: hover) {
   .chantiers-v2 .ch-journee__ligne:is(button):hover,
   .chantiers-v2 .ch-journee__manque:hover,

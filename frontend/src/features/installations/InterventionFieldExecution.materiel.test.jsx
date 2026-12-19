@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -207,17 +207,44 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
   })
 
-  it('fix-tel S3 — la photo prise s’ouvre ; « Tout le détail » est un lien discret en bas', async () => {
-    const onTab = vi.fn()
+  it('fin-tel B — la photo prise s’ouvre SUR PLACE en plein écran, « Fermer » y ramène', async () => {
     const user = userEvent.setup()
-    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} onTab={onTab} /></MemoryRouter>)
-    const photo = await screen.findByRole('link', { name: 'Voir la photo Rails' })
-    expect(photo).toHaveAttribute('href', 'http://x/r.jpg')
-    expect(photo).toHaveAttribute('target', '_blank')
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    const photo = await screen.findByRole('button', { name: 'Voir la photo Rails' })
+    // Plus aucun lien vers un nouvel onglet du navigateur.
+    expect(container.querySelector('a[target="_blank"]')).toBeNull()
+    await user.click(photo)
+    const vue = await screen.findByRole('dialog', { name: 'Rails' })
+    expect(vue.querySelector('img')).toHaveAttribute('src', 'http://x/r.jpg')
+    await user.click(within(vue).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText('Pose et photos')).toBeInTheDocument()
+  })
+
+  it('fin-tel A — « Tout le détail » s’ouvre ICI en plein écran, avec un retour « Sur le toit »', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31']}>
+      <SurLeToit intervention={STOP} retour="/ma-journee" /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    // Le lien est sous l'étape en cours, avant les étapes à venir (jamais en bas, sous le pied fixe).
     const detail = screen.getByRole('button', { name: /Tout le détail/ })
-    expect(container.querySelector('.ch-toit__corps').lastElementChild).toBe(detail)
+    expect(detail.previousElementSibling).toBe(container.querySelector('.ch-toit__courante'))
+    expect(detail.nextElementSibling).toHaveAttribute('data-a-venir')
+    // Le pied ne promet plus le hors-ligne pour la note vocale.
+    expect(screen.getByText('Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).')).toBeInTheDocument()
     await user.click(detail)
-    expect(onTab).toHaveBeenCalledWith('prep')
+    expect(screen.getByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
+    // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
+    expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
+    expect(screen.queryByText(/Nouvelle demande d'achat/)).not.toBeInTheDocument()
+    // Ni statut manuel, ni code brut, ni montant.
+    expect(screen.queryByRole('combobox', { name: /Statut/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sur le toit' }))
+    expect(screen.getByText('Pose et photos')).toBeInTheDocument()
+    expect(screen.queryByText('Tout le détail')).not.toBeInTheDocument()
   })
 
   it('fix-tel S2 — « Scanner » ouvre la saisie des séries SUR l’écran', async () => {

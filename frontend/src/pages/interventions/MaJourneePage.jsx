@@ -58,6 +58,10 @@ import {
   ToolReturnPanel, SafetyPanel, FichePanel, CompteRenduButton, CodePanel,
 } from '../../features/installations/InterventionCapturePanels'
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
+import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
+import BarreJournee from '../../features/installations/terrain/BarreJournee'
+import useEstTelephone from '../../hooks/useEstTelephone'
+import { cleOnboarding } from '../../features/offlinesync/aideTerrain'
 // APX29 — carte des arrêts, partagée avec l'onglet « Ma tournée » (planification).
 import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
@@ -73,7 +77,6 @@ import {
 } from '../../features/installations/statuses'
 // EZ6 — toast « Annuler » 6 s (VX95 : l'effet a déjà eu lieu, l'undo l'inverse).
 import { toastWithUndo } from '../../lib/toast'
-import { formatDate } from '../../lib/format'
 // VX132 — anti-scintillement propagé (voir InstallationsPage.jsx).
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useWakeLock from '../../hooks/useWakeLock'
@@ -535,13 +538,23 @@ export default function MaJourneePage() {
   }, [])
   // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
   const [jourOuvert, setJourOuvert] = useState(false)
+  // fin-tel — la visite guidée ne s'impose plus : un lien la propose.
+  const [visite, setVisite] = useState(0)
+  const revoirVisite = () => {
+    try { window.localStorage.removeItem(cleOnboarding()) } catch { /* stockage indisponible */ }
+    setVisite((n) => n + 1)
+  }
+  // fin-tel — sur téléphone l'écran est plein (ni barre du haut ni barre
+  // d'onglets de l'ERP, masquées en CSS) et porte sa propre barre du bas.
+  const telephone = useEstTelephone()
   // fix-tel S2 — chaque geste fait ce que dit son libellé, SUR cet écran :
   // « Photos du jour » → l'écran photo du chantier (« Sur le toit ») ;
   // « Numéros de série » → le panneau des séries en feuille basse (mêmes
   // opérations hors ligne que l'ancien volet) ; « Il me manque du matériel »
-  // → la demande d'achat existante, chantier et intervention pré-remplis (VX227).
+  // → une feuille basse sans aucun prix, chantier et intervention pré-remplis.
   const [voletSeries, setVoletSeries] = useState(null)
   const [manqueInfo, setManqueInfo] = useState(null)
+  const [manque, setManque] = useState(null)
   const ouvrirLigne = (stop, tab) => {
     if (tab === 'photos') navigate(`/ma-journee/sur-le-toit/${stop.id}`)
     else setVoletSeries(stop)
@@ -551,12 +564,10 @@ export default function MaJourneePage() {
       setManqueInfo("Cette intervention n'est rattachée à aucun chantier : la demande de matériel se fait depuis un chantier. Prévenez votre responsable.")
       return
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setManqueInfo('La demande de matériel demande du réseau : réessayez dès qu’il revient.')
-      return
-    }
+    // fin-tel — feuille basse SUR l'écran (jamais la page bureau et ses
+    // champs de prix) ; hors ligne, la feuille le dit et n'envoie rien.
     setManqueInfo(null)
-    navigate(`/chantiers/demandes-achat?chantier=${stop.installation}&intervention=${stop.id}`)
+    setManque(stop)
   }
 
   if (consentementBloquant(consentementGps)) {
@@ -609,6 +620,10 @@ export default function MaJourneePage() {
           <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
         </button>
       )}
+      <ManqueMateriel stop={manque} ouvert={!!manque} onFermer={() => setManque(null)}
+        onEnvoyee={setManqueInfo}
+        libelleIntervention={manque ? [typeLabel(manque.type_intervention),
+          manque.date_prevue && `du ${jourLong(manque.date_prevue)}`].filter(Boolean).join(' ') : null} />
       <VoletSurPlace titre="Numéros de série" ouvert={!!voletSeries}
         description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau."
         onFermer={() => setVoletSeries(null)}>
@@ -651,23 +666,24 @@ export default function MaJourneePage() {
       </h2>
       {jourOuvert && (
       <div id="mj-jour-contenu" className="ch-journee__jour-contenu">
+      {/* fin-tel — plus de second titre « Ma journée » (l'écran le porte déjà). */}
       <div className="flex items-center gap-2">
-        <CalendarDays className="size-5" aria-hidden="true" />
-        <h3 className="ch-journee__h2">Ma journée</h3>
-        <span className="ch-journee__date">{formatDate(today, { long: true })}</span>
+        <button type="button" className="ch-journee__visite" onClick={revoirVisite}>
+          Revoir la visite guidée
+        </button>
         {/* EZ9 — bascule « Plein soleil » à portée de pouce sur l'écran terrain. */}
-        <SunlightToggle className="ml-auto" />
+        <SunlightToggle className="ml-auto ch-journee__cible" />
         {/* VX226(b) — actualisation manuelle discrète (repli au throttle
             visibilitychange ci-dessus, pour un besoin immédiat). */}
         <Button size="sm" variant="ghost" onClick={refreshNow} disabled={manualRefreshing}
-                aria-label="Actualiser">
+                aria-label="Actualiser" className="ch-journee__cible">
           <RefreshCw className={`size-4${manualRefreshing ? ' animate-spin' : ''}`} aria-hidden="true" />
         </Button>
       </div>
 
-      {/* NTMOB33 — aide contextuelle première utilisation terrain (sous le
-          chantier en cours : elle ne le pousse plus hors de l'écran). */}
-      <OnboardingTerrain />
+      {/* NTMOB33 — aide contextuelle terrain : seulement sur demande
+          (« Revoir la visite guidée »), jamais imposée dans le pli. */}
+      {visite > 0 && <OnboardingTerrain key={visite} />}
 
       {/* NTMOB21 — alerte météo du jour au point du premier chantier
           (Open-Meteo, informatif : ne bloque et ne masque jamais rien). */}
@@ -798,13 +814,17 @@ export default function MaJourneePage() {
         /* EZ6 — chaque action terrain repasse par le dérivateur de statut. */
         onChanged={onFieldChanged} />
 
-      {/* ACHT1341 — l'UNIQUE bouton or, au pouce : la prochaine étape du flux. */}
-      {courant && (
+      {/* ACHT1341 — l'UNIQUE bouton or, au pouce : la prochaine étape du flux.
+          fin-tel — dans le flux, collé en bas : la liste s'arrête au-dessus de
+          lui (jamais une ligne dessous), la barre du téléphone sous lui. */}
+      {(courant || telephone) && (
         <div className="ch-journee__zone-or">
-          <button type="button" className="ch-journee__or"
-            onClick={() => navigate(`/ma-journee/sur-le-toit/${courant.id}`)}>
-            Continuer le chantier <ArrowRight className="size-5" aria-hidden="true" />
-          </button>
+          {courant && (
+            <button type="button" className="ch-journee__or"
+              onClick={() => navigate(`/ma-journee/sur-le-toit/${courant.id}`)}>
+              Continuer le chantier <ArrowRight className="size-5" aria-hidden="true" />
+            </button>)}
+          {telephone && <BarreJournee />}
         </div>
       )}
     </div>
