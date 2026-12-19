@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage from './MaJourneePage'
@@ -447,6 +447,22 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(or[0]).toHaveAccessibleName(/Continuer le chantier/)
     // Écran technicien : aucune donnée de vente.
     expect(container.textContent).not.toMatch(/MAD|DH|prix|marge/i)
+  })
+
+  it('le bouton or ouvre l\u2019écran « Sur le toit » de l\u2019intervention courante', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    const Toit = () => <p>Sur le toit n° {useParams().id}</p>
+    const { container } = render(
+      <MemoryRouter initialEntries={['/ma-journee']}>
+        <Routes>
+          <Route path="/ma-journee" element={<MaJourneePage />} />
+          <Route path="/ma-journee/sur-le-toit/:id" element={<Toit />} />
+        </Routes>
+      </MemoryRouter>)
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(container.querySelector('.ch-journee__or'))
+    expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
   })
 
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {

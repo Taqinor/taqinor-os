@@ -38,7 +38,7 @@ describe('ACHT1101 — RailChantiers', () => {
     rendre()
     ouvrirPlus()
     const vues = vuesRail().filter((h) => !liensPlus().includes(h))
-    expect(vues).toEqual(['/chantiers', '/planification', '/chantiers/materiel', '/parc'])
+    expect(vues).toEqual(['/chantiers/aujourdhui', '/chantiers', '/planification', '/chantiers/materiel', '/parc'])
     expect(liensPlus()).toContain('/chantiers/approvisionnement')
     expect([...vues, ...liensPlus()].sort()).toEqual(autorises(config, 'admin', []).sort())
     expect(liensPlus()).toHaveLength(config.nav.items.length - vues.length)
@@ -61,13 +61,18 @@ describe('ACHT1101 — RailChantiers', () => {
     expect([...vues, ...liensPlus()].sort()).toEqual(autorises(config, 'normal', ['installation_voir']).sort())
   })
 
-  it("Aujourd'hui reste caché tant que son écran n'est pas routé, puis apparaît en tête", () => {
+  it("Aujourd'hui apparaît en tête une fois son écran routé, et reste caché tant qu'il ne l'est pas", () => {
     const { unmount } = rendre()
-    expect(within(rail()).queryByRole('link', { name: /Aujourd'hui/ })).toBeNull()
-    unmount()
-    const Ecran = () => null
-    rendre({ cfg: { ...config, routes: [...config.routes, { path: '/chantiers/aujourdhui', component: Ecran }] } })
     expect(vuesRail()[0]).toBe('/chantiers/aujourdhui')
+    unmount()
+    // Sans route NI entrée de menu : la vue n'existe pas, le rail ne l'invente pas.
+    const sansRoute = {
+      ...config,
+      routes: config.routes.filter((r) => r.path !== '/chantiers/aujourdhui'),
+      nav: { ...config.nav, items: config.nav.items.filter((i) => i.to !== '/chantiers/aujourdhui') },
+    }
+    rendre({ cfg: sansRoute })
+    expect(within(rail()).queryByRole('link', { name: /Aujourd'hui/ })).toBeNull()
   })
 
   it('Chantiers est la vue courante sur /chantiers et sur une fiche ; une entrée de Plus ne l’active pas', () => {

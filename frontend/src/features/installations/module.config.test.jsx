@@ -35,6 +35,9 @@ describe('installations — module.config (ODY18)', () => {
       '/production/nettoyages',
       '/production/rapports',
       '/production/portail-client',
+      // ACHT1350 — écran de détail ouvert par le bouton « Continuer le chantier »
+      // de /ma-journee (paramètre :id) : jamais une entrée de menu.
+      '/ma-journee/sur-le-toit/:id',
     ])
     const navPaths = new Set(config.nav.items.map((i) => i.to))
     const orphelines = config.routes

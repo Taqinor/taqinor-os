@@ -15,6 +15,7 @@ import {
   useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react'
 import { ReactReduxContext } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
 import {
   CalendarDays, MapPin, ChevronRight, ClipboardList, Navigation, Camera,
   Tag, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
@@ -510,6 +511,7 @@ export default function MaJourneePage() {
   const courant = sessionGps ?? rows.find((r) => !r.annulee
     && interventionStatusRank(r.statut) < interventionStatusRank('terminee')) ?? rows[0] ?? null
   const autres = rows.filter((r) => r !== courant)
+  const navigate = useNavigate()
 
   // Fondateur 27/10/2026 — `mon-consentement` (le serveur crée l'accord en
   // attente d'un utilisateur terrain ; un responsable/admin reste « absent »).
@@ -747,7 +749,7 @@ export default function MaJourneePage() {
       {courant && (
         <div className="ch-journee__zone-or">
           <button type="button" className="ch-journee__or"
-            onClick={() => openInterv(courant, prochaineAction(courant)?.tab ?? 'prep')}>
+            onClick={() => navigate(`/ma-journee/sur-le-toit/${courant.id}`)}>
             Continuer le chantier <ArrowRight className="size-5" aria-hidden="true" />
           </button>
         </div>
