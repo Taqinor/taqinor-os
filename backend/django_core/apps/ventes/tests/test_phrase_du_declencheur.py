@@ -184,3 +184,43 @@ class NoteDuDernierChangementTests(_tcl._emprunt(_tcl.RelanceConceptionTests, '_
                 'lead_entrees_modifiees', heure_debut=(9, 8)))
         self.assertFalse(lent.ecrite)
         self.assertEqual(self._courante(lead).entrees_utilisees['plages']['valeur'], {'ouvre': [[6, 22]]})
+
+    def test_acal2127_chemin_reel_fiche_enregistree_puis_tache_la_carte_lit_la_note(self):
+        """Rejeu 12–13 (note vue 76 s après l'enregistrement, ou jamais) — le chemin réel : la fiche enregistrée
+        (200) ne calcule rien et met UNE tâche en file (5 s de regroupement, file `bulk`) ; jusqu'à son passage la
+        route de la carte sert l'ancienne version marquée périmée (la carte relit, bornée) ; la tâche passée, la
+        route sert la note « 8 h–22 h → 6 h–22 h » et l'historique porte la ligne qui fait relire la carte."""
+        from unittest import mock
+
+        from django.conf import settings
+        from django.core.cache import cache
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.ventes import tasks
+        from apps.ventes.conception.receivers import DELAI_REGROUPEMENT_S
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        company, lead = self._lead_pro(8)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self._utilisateur(company))}')
+        phrase = "Heures d'ouverture : 8 h–22 h → 6 h–22 h"
+        with mock.patch.object(tasks.task_relancer_conception, 'apply_async') as en_file:
+            with self.captureOnCommitCallbacks(execute=True):
+                reponse = api.patch(f'/api/django/crm/leads/{lead.pk}/', {'heure_debut': 6}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+            en_file.assert_called_once()  # (a) différé : une tâche, aucun calcul dans la requête
+            self.assertEqual(en_file.call_args.kwargs['countdown'], DELAI_REGROUPEMENT_S)
+            self.assertEqual(settings.CELERY_TASK_ROUTES['ventes.relancer_conception'], {'queue': 'bulk'})
+            avant = api.get(_tcl.URL_CONCEPTION % lead.pk).json()
+            self.assertEqual((avant['version'], avant['perimee']), (1, True))  # (b)/(c) : la carte est dite à relire
+            with self.captureOnCommitCallbacks(execute=True):
+                rendu = tasks.task_relancer_conception(**en_file.call_args.kwargs['kwargs'])
+        self.assertEqual(rendu, {'version': 2, 'ecrite': True})
+        apres = api.get(_tcl.URL_CONCEPTION % lead.pk).json()
+        self.assertEqual((apres['version'], apres['perimee']), (2, False))
+        self.assertTrue(apres['declencheur']['raison'].endswith(': ' + phrase), apres['declencheur']['raison'])
+        historique = api.get(f'/api/django/crm/leads/{lead.pk}/historique/')
+        self.assertEqual(historique.status_code, 200)
+        self.assertIn(phrase, json.dumps(historique.json(), ensure_ascii=False))
