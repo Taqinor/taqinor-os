@@ -130,7 +130,7 @@ _COLONNES_EN_MOTS = {
 }
 
 
-def colonne_en_mots(colonne):
+def _colonne_en_mots(colonne):
     """``'dni_w_m2'`` → « le rayonnement direct normal (colonne « dni_w_m2 ») » ; une autre colonne → « la colonne
     « x » ». Le nom exact reste entre « » : c'est ce que l'on écrit dans le fichier."""
     mot = _COLONNES_EN_MOTS.get(colonne)
@@ -138,7 +138,7 @@ def colonne_en_mots(colonne):
 
 
 def colonne_en_mots_maj(colonne):
-    phrase = colonne_en_mots(colonne)
+    phrase = _colonne_en_mots(colonne)
     return phrase[0].upper() + phrase[1:]
 
 
