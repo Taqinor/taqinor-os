@@ -157,7 +157,7 @@ def suggerer_pentes(company, roof_layout, *, altimetre=None, maintenant=None,
     # ACAL535 — un relief fourni par l'installateur (``depuis_fichier``) ne
     # passe pas par la porte du pays ; il exige son altimètre (jamais l'IGN).
     if depuis_fichier and altimetre is None:
-        raise ValueError("depuis_fichier exige l'altimètre du fichier.")
+        raise ValueError("Un relief fourni par fichier exige l'altimètre de ce fichier.")
     if not depuis_fichier and not service_disponible(company):
         raise _refus_de_pays(company)
 

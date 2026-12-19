@@ -198,7 +198,7 @@ def corps_entree_resserre():
     manquants = [cle for cle in CHAMPS_ENTREE if cle not in publiees]
     if manquants:  # un champ ajouté demain au service doit être typé ici
         raise RuntimeError(
-            "champs_entree : champ(s) sans forme publiée : %s"
+            "Des champs de la saisie du calepinage n'ont pas de forme publiée : %s"
             % ', '.join(manquants))
     return {'properties': {cle: publiees[cle] for cle in CHAMPS_ENTREE},
             'additionalProperties': False,

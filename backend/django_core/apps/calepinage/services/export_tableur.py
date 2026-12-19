@@ -95,7 +95,7 @@ def verifier_absence_de_prix(entetes, lignes, *, colonnes_exclues=()):
     if suspects:
         raise ExportRefuse(
             "Export refusé : une sortie technique ne porte aucun prix "
-            "(`prix_achat` alimente un indicateur réservé au générateur). "
+            "(le prix d'achat alimente un indicateur réservé au générateur). "
             "Trouvé — %s." % ' ; '.join(sorted(set(suspects))),
             champ='colonnes')
 

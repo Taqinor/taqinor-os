@@ -800,7 +800,9 @@ def _valider_onduleur_repris(brut):
         raise _refus_saisie(chemin + '.onduleur_produit', 'un identifiant entier est attendu.')
     inconnues = sorted(set(repris) - {'onduleur_produit', 'calepinage'})
     if inconnues:
-        raise _refus_saisie('%s.%s' % (chemin, inconnues[0]), 'clé inconnue (clés : calepinage, onduleur_produit).')
+        raise _refus_saisie(
+            '%s.%s' % (chemin, inconnues[0]),
+            'champ inconnu : seuls le calepinage et l\'onduleur du produit sont admis.')
     return copy.deepcopy(repris)
 
 

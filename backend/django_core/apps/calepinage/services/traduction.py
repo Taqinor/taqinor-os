@@ -342,7 +342,7 @@ def _provenance(brut, champ):
         raise TraductionRefusee(
             f"Provenance d'obstacle inconnue : « {valeur} ». Valeurs "
             "admises : " + ', '.join(p.value for p in Provenance)
-            + ', MESURE, MESURE_DOUTEUX.', f'{champ}.provenance')
+            + " (les anciens termes de mesure restent acceptés).", f'{champ}.provenance')
 
 
 def _degagement(brut, provenance, section, contraintes=None):

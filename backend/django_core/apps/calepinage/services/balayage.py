@@ -406,8 +406,8 @@ def valider_objectif(calepinage, corps):
 
     objectif = corps.get('objectif') if isinstance(corps, dict) else None
     if not isinstance(objectif, dict) or objectif.get('critere') != 'couverture':
-        raise BalayageInvalide("L'objectif est {critere: 'couverture', "
-                               'cible_pct}.', champ='objectif.critere', forme=True)
+        raise BalayageInvalide("L'objectif attendu est un critère « couverture » "
+                               'avec sa cible en pourcentage.', champ='objectif.critere', forme=True)
     cible = _nombre(objectif.get('cible_pct'), 'objectif.cible_pct')
     if not 0 < cible <= 100:
         raise BalayageInvalide('La cible est un pourcentage de ]0 ; 100].',
