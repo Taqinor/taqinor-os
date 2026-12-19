@@ -191,3 +191,48 @@
   .chantiers-v2 .ch-bandeau__geste:hover { background: var(--ch-surface-2); }
   .chantiers-v2 .ch-bandeau__bouton:hover { background: var(--ch-surface-2); }
 }
+
+/* ACHT1103 — frise des sept étapes (maquette Fiche). État dit par le texte
+   (« Vous êtes ici », coche, libellé masqué), jamais par la seule couleur. */
+.chantiers-v2 .ch-frise {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 26px;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-frise__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.chantiers-v2 .ch-frise__titre { margin: 0; font: 600 24px/1.15 var(--ch-police-titre); letter-spacing: -0.02em; }
+.chantiers-v2 .ch-frise__sous { flex-basis: 100%; font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-frise__pastille {
+  padding: 4px 10px;
+  border-radius: var(--ch-rayon-puce);
+  background: var(--ch-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ch-filet-fort);
+  font-size: 12px;
+  font-weight: 700;
+}
+.chantiers-v2 .ch-frise__etapes { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-frise__etape { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-frise__etape:nth-child(2) { flex-grow: 1.18; }
+.chantiers-v2 .ch-frise__barre { display: block; height: 8px; border-radius: 4px; background: var(--ch-a-venir); }
+.chantiers-v2 .ch-frise__etape[data-etat='fait'] .ch-frise__barre { background: var(--ch-ok); }
+.chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__barre { background: var(--ch-actif); box-shadow: var(--ch-anneau-ici); }
+.chantiers-v2 .ch-frise__libelle { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+.chantiers-v2 .ch-frise__libelle svg { flex: 0 0 auto; color: var(--ch-ok); }
+.chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__libelle { font-weight: 700; }
+.chantiers-v2 .ch-frise__etape[data-etat='a_venir'] .ch-frise__libelle { font-weight: 400; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-frise__date { min-height: 1.3em; font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__date { font-weight: 600; color: var(--ch-texte-1); }
+/* Annulé : la frise se grise (barres neutres), le texte garde son contraste. */
+.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__barre { background: var(--ch-a-venir); box-shadow: none; }
+.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__libelle,
+.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__libelle svg { color: var(--ch-texte-2); }
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-frise { padding: 18px; }
+  .chantiers-v2 .ch-frise__etapes { flex-direction: column; }
+}
