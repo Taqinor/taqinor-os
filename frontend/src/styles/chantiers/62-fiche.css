@@ -1,0 +1,50 @@
+/* ACHT1200 — fiche chantier v2 (maquette Fiche.dc.html) : le dialogue existant
+   passe en plein écran sur le fond du module ; bandeau, puis une rangée
+   « étape + prochaine action » (430 px), puis « fil » + colonne de 430 px.
+   Jetons --ch- seulement ; aucune couleur ni z-index en dur. */
+.chantiers-v2.ch-fiche-dialogue {
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  border: 0;
+  padding: 16px;
+  gap: 16px;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+}
+/* La croix « Fermer » du dialogue prend la place du « … » de la maquette. */
+.chantiers-v2.ch-fiche-dialogue > button[aria-label='Fermer'] {
+  top: 22px;
+  right: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ch-cible);
+  height: var(--ch-cible);
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-fiche { display: flex; flex-direction: column; gap: 16px; }
+.chantiers-v2 .ch-fiche > .ch-bandeau { padding-right: 64px; }
+.chantiers-v2 .ch-fiche__haut {
+  display: flex;
+  min-height: 188px;
+  overflow: hidden;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; border-radius: 0; box-shadow: none; }
+.chantiers-v2 .ch-fiche__haut > .ch-prochaine { flex: 0 0 430px; border-radius: 0; }
+.chantiers-v2 .ch-fiche__bas { display: flex; align-items: flex-start; gap: 16px; }
+.chantiers-v2 .ch-fiche__fil { flex: 1 1 auto; min-width: 0; }
+.chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.chantiers-v2 .ch-fiche__detail-titre { margin: 8px 0 0; font: 600 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
+@media (max-width: 1023px) {
+  .chantiers-v2 .ch-fiche__haut,
+  .chantiers-v2 .ch-fiche__bas { flex-direction: column; align-items: stretch; }
+  .chantiers-v2 .ch-fiche__haut > .ch-prochaine,
+  .chantiers-v2 .ch-fiche__colonne { flex-basis: auto; }
+}

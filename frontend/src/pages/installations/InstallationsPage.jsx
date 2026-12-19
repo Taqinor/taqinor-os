@@ -30,6 +30,7 @@ import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
 import InstallationDetail from './InstallationDetail'
+import FicheChantier from '../../features/installations/fiche/FicheChantier'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
@@ -593,7 +594,8 @@ export default function InstallationsPage() {
       </div>
 
       {detailItem && (
-        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved} />
+        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved}
+          fiche={(contexte) => <FicheChantier {...contexte} />} />
       )}
     </div>
   )
