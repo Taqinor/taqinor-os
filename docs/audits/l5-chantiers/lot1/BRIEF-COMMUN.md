@@ -9,7 +9,7 @@ so with the output. »
   `docs/CODEMAP.md` §3/§4 AVANT tout grep large). La maquette `docs/audits/l5-chantiers/maquettes/*.dc.html` (captures
   dans `maquettes/captures/`) fait foi (Reda, 19/12). Faits d'exemple cohérents : `maquettes/CORRECTIONS-1.md` §2.
 - Branche d'intégration : `dev-l5-chantiers-lot1` (sur origin ; la branche `claude/…` du début ne recevait qu'une CI allégée). Une lane à worktree part de
-  `origin/dev-l5-chantiers-lot1` (`git fetch origin dev-l5-chantiers-lot1 && git checkout -B <ta-branche> FETCH_HEAD`),
+  `origin/base-l5ch-m2` (`git fetch origin base-l5ch-m2 && git checkout -B <ta-branche> FETCH_HEAD`),
   commite tâche par tâche sur SA branche `lane/l5ch-<id>`, la pousse (`git push -u origin lane/l5ch-<id>`), ne fusionne rien.
 - Session cloud : PAS de Docker, pas de pile de revue. Contrôles permis : `flake8` + `python -m py_compile` sur tes
   fichiers Python ; `npx eslint <tes fichiers>` et LE test vitest que tu écris (node_modules partagé :
