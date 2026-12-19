@@ -214,6 +214,27 @@ describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
       expect(within(dialogue).getAllByRole('tab')).toHaveLength(7)
     }
   })
+
+  it('N1 — la pastille défile jusqu’à l’onglet demandé et y pose le focus ; « Plan de pose » mène au plan', async () => {
+    const defile = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defile
+    try {
+      ouvrir()
+      const dialogue = screen.getByRole('dialog')
+      await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+      act(() => vus.fil.onPastille('photos'))
+      await vi.waitFor(() => expect(document.activeElement).toBe(within(dialogue).getByRole('tab', { name: /^Photos$/ })))
+      expect(defile).toHaveBeenCalled()
+      act(() => vus.fil.onPastille('plan'))
+      const plan = dialogue.querySelector('#ch-detail-plan-pose')
+      await vi.waitFor(() => expect(document.activeElement).toBe(plan))
+      expect(within(dialogue).getByRole('tab', { name: /Aperçu/ })).toHaveAttribute('aria-selected', 'true')
+      expect(defile.mock.contexts.at(-1)).toBe(plan)
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
 })
 
 describe('Fiche plein écran — rail de la coque', () => {

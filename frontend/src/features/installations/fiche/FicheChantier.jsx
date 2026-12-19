@@ -40,10 +40,11 @@ function tableGestes({ installation, ouvrirOnglet, navigate }) {
   }).filter(([, g]) => g))
 }
 
-// ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail
-// (CalepinageRetenuCard, le plan de pose, est dans l'Aperçu).
+// ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail.
+// « plan » est transmis tel quel : le détail ouvre l'Aperçu ET défile jusqu'à
+// l'encart du plan de pose (CalepinageRetenuCard), focus posé dessus.
 const ONGLET_DE_LA_PASTILLE = {
-  materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'apercu', detail: 'apercu',
+  materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
 export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [] }) {
