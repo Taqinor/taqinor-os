@@ -40,7 +40,7 @@ from ..serializers import (
     FicheInterventionReleveSerializer,
 )
 from ..services import enregistrer_reverification, lever_reserve_chantier
-from .. import field_services
+from .. import field_services, journee_terrain
 from .. import field_capture
 from .. import field_sync
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
@@ -2494,7 +2494,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
               .prefetch_related(*dispatch_prefetches()))
         intervs = list(qs)
         if not intervs:
-            return Response({'date': jour, 'stops': []})
+            return Response({'date': jour, 'stops': [], 'demain': journee_terrain.demain(
+                company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2517,6 +2518,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             current_lng = float(best.installation.gps_lng or 0)
             remaining.remove(best)
         stops = []
+        complements = journee_terrain.calculer_arrets(company, ordered)  # ACHT1340
         # AUD324 (suite) — UN SEUL contexte pour toute la passe de
         # sérialisation. Le cache de shot-list mémoïsé par
         # `InterventionSerializer._shotlist` vit dans le contexte : un
@@ -2541,8 +2543,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 # plutôt que de disséquer une URL Google Maps.
                 'site_lat': float(lat) if lat else None,
                 'site_lng': float(lng) if lng else None,
+                **complements[iv.pk],
             })
-        return Response({'date': jour, 'stops': stops})
+        return Response({'date': jour, 'stops': stops, 'demain': journee_terrain.demain(
+            company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(
