@@ -304,6 +304,15 @@ class FacturesMoisValidationTest(SimpleTestCase):
             valider_factures_mois({'consumption': {'factures_mois': [{'mois': 4, 'valeur': 4, 'unite': 'w'}]}})
         self.assertIn("l'unité doit être « kwh » ou « mad »", str(refus.exception))
         self.assertNotIn(' is not one of', str(refus.exception))
+        # ACAL2062 (rejeu 15, restes) : l'endroit se dit en mots, jamais en chemin pointé.
+        with self.assertRaises(ImportLayoutRefuse) as en_mots:
+            valider_factures_mois({'consumption': {'factures_mois': [
+                {'mois': 1, 'valeur': 5, 'unite': 'kwh'}, {'mois': 13, 'valeur': 5, 'unite': 'kwh'}]}})
+        self.assertIn('Facture mensuelle refusée (facture 2, mois) : le mois doit être un entier de 1 à 12',
+                      str(en_mots.exception))
+        self.assertNotIn('consumption', str(en_mots.exception))
+        self.assertNotIn('factures_mois', str(en_mots.exception))
+        self.assertEqual(en_mots.exception.champ, 'consumption.factures_mois.1.mois')
         self.assertEqual(self._refus({'mois': 4, 'valeur': 400, 'unite': 'w'}),
                          'consumption.factures_mois.0.unite')
         self.assertEqual(self._refus({'mois': 4, 'valeur': -1, 'unite': 'kwh'}),

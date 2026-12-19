@@ -432,6 +432,10 @@ def valider_factures_mois(document):
         champ = str(erreur.absolute_path[-1]) if erreur.absolute_path else ''
         chemin = '.'.join(['consumption', 'factures_mois']
                           + [str(segment) for segment in erreur.absolute_path])
+        # L'écran lit l'endroit en mots (« facture 2, mois »), le chemin pointé reste dans ``champ``.
+        endroit = ', '.join(
+            ['facture %d' % (segment + 1) if isinstance(segment, int) else _mot_de_cle(str(segment))
+             for segment in erreur.absolute_path]) or 'la liste des factures'
         propres = sous_schema['items']['properties']
         phrases = {
             'mois': 'le mois doit être un entier de %d à %d' % (
@@ -441,7 +445,7 @@ def valider_factures_mois(document):
         }
         raise ImportLayoutRefuse(
             'Facture mensuelle refusée (%s) : %s.' % (
-                chemin, phrases.get(champ, 'valeur hors contrat')),
+                endroit, phrases.get(champ, 'valeur hors contrat')),
             champ=chemin) from erreur
 
 
