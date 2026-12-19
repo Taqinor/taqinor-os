@@ -637,8 +637,11 @@ export default function EtapeResultats({
       </details>
   )
 
-  return (
-    <div className="cal-res" data-zone="etape-resultats">
+  // ACAL1822 — le pavé de la production (conception ou devis), la phrase « Le devis annonce » et la phrase d'écart : leur
+  // hauteur dépend de ce que le serveur sert, le squelette ne peut pas la réserver. Au résultat complet ils se posent SOUS les tuiles
+  // (la carte bleu nuit garde sa place, comme au squelette) ; avant, le héros n'existe pas encore : ils restent en tête.
+  const paves = (
+    <>
       {data?.pose?.total_modules === 0
         // Aucun panneau enregistré : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
         ? (nonEnregistrees
@@ -654,6 +657,12 @@ export default function EtapeResultats({
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
       {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
+    </>
+  )
+
+  return (
+    <div className="cal-res" data-zone="etape-resultats">
+      {!complet && paves}
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
@@ -677,6 +686,7 @@ export default function EtapeResultats({
         <>
           <TuilesResultat data={data}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
+          {paves}
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
               les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
           {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (

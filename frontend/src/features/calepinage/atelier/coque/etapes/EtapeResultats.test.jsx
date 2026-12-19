@@ -335,6 +335,27 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
   })
 })
 
+describe('Étape Résultats — la carte bleu nuit ne bouge pas à l’arrivée des données (ACAL1822)', () => {
+  it('ACAL1822 — résultat complet avec pavé de la conception et phrase d’écart : la carte bleu nuit est le premier bloc, ils viennent dessous', async () => {
+    const data = COMPLET()
+    data.conception = { production_annuelle_kwh: 13200, designations: ['Option sans batterie non proposée : texte servi.'] }
+    data.ecart_devis = { devis: 7, reference: 'DEV-1', production_devis_kwh: 12000, ecart_pct: 8, recu: true }
+    servir(data)
+    const { container } = rendre()
+    const tuiles = await screen.findByTestId('cal-resultats-tuiles')
+    const racine = container.querySelector('.cal-res')
+    // Comme le squelette (`cal-res-squelette`, héros en tête, rien au-dessus) : rien ne précède la carte bleu nuit.
+    expect(racine.firstElementChild).toBe(tuiles)
+    const pave = racine.querySelector('[data-zone="production-conception"]')
+    expect(pave).not.toBeNull()
+    expect(pave).toHaveTextContent('Option sans batterie non proposée')
+    expect(tuiles.compareDocumentPosition(pave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const ecart = screen.getByTestId('acal1638-devis-annonce')
+    expect(tuiles.compareDocumentPosition(ecart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Hors résultat complet, le pavé reste en tête (le héros n'existe pas encore).
+  })
+})
+
 describe('Étape Résultats — squelette de chargement (ACAL1822)', () => {
   it('le squelette de Résultats rend deux blocs aux boîtes de la mise en page, `role="status"`, sans lien de retour', async () => {
     calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {})) // réponse qui n'arrive pas
