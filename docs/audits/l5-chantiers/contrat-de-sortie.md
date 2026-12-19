@@ -55,7 +55,7 @@ En-tête
 - Tours : k = min(3, floor((90 − u − 10) / 21)), u = quota hebdomadaire utilisé ; **illisible dans cette session
   cloud** : cette session ne joue que le tour 0. La session suivante lit le quota avant tout relecteur.
 - Finale : réserve de 10 points, toujours jouée avant la dernière fusion. Disjoncteur : 3 tentatives par constat.
-- Coût : L5 mesuré une fois (calepinage, ≈ 4 600 $ au tarif API pour deux sessions). Ce tour 0 : 37 agents (mesure à
+- Coût : L5 mesuré une fois (calepinage, ≈ 4 600 $ au tarif API pour deux sessions). Ce tour 0 : 36 agents (mesure à
   écrire dans l'état).
 
 ## 3. Décisions de produit (lot posé à Reda à la fin du tour 0, recommandation d'abord)

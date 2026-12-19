@@ -11,8 +11,8 @@ session suivante sur un poste avec pile de revue : gel (K10) d'abord, coque ensu
   sur `origin/main@29b75c2ca`.
 - Contrat de sortie : `contrat-de-sortie.md` (K1 à K17) ; registre : à créer au tour 1 (`registre/`).
 - Coût : quota hebdomadaire ILLISIBLE dans une session cloud (l'outil de lecture n'existe que sur le poste). Coût du
-  tour 0 : 37 agents (9 recherche web, 4 inventaire, 1 captures, 7 lecture d'avis, 8 maquettes en opus, le reste en
-  sonnet) ; mesure en dollars non faite (`cout_session.py` à lancer sur le poste).
+  tour 0 : 36 agents (9 recherche web, 4 inventaire, 1 captures, 7 lecture d'avis en sonnet ; 8 maquettes, 1 relecteur
+  et 5 corrections en opus ; 1 lane de méthode en sonnet) ; mesure en dollars non faite (`cout_session.py` à lancer sur le poste).
 - Poste mesuré : 4 cœurs, 15 Go, 60 Go de disque libres, Docker présent mais non lancé.
 
 ## Ce que le tour 0 a produit (tout est dans ce dossier)
@@ -27,6 +27,7 @@ session suivante sur un poste avec pile de revue : gel (K10) d'abord, coque ensu
 | Maquette : dix écrans, mêmes fichiers que le canevas | `maquettes/*.dc.html`, `maquettes/canvas.json` |
 | Captures des dix écrans de la maquette | `maquettes/captures/` |
 | Brief des maquettes (format, règles, données d'exemple) | `maquettes/BRIEF-MAQUETTES.md` |
+| Relecture n° 1 par un relecteur neuf (19 incohérences entre écrans) et les corrections appliquées | `maquettes/RELECTURE-1.md`, `maquettes/CORRECTIONS-1.md` |
 | Contrat de sortie et lot de décisions D1 à D8 | `contrat-de-sortie.md` |
 
 Canevas de la maquette (privé, compte de Reda) : https://claude.ai/artifact/1UjfV2pdnNcKfVC2SxeLth
@@ -61,6 +62,10 @@ Canevas de la maquette (privé, compte de Reda) : https://claude.ai/artifact/1Uj
   « client sans nouvelle ». Chacune est une décision de produit (D3 à D5) avant d'être une tâche.
 
 ## Leçons du tour 0 (pour la prochaine recherche)
+- Le brief des maquettes portait un jour faux (« vendredi 19 décembre » : le 19/12/2026 est un samedi) et deux comptes
+  contradictoires ; huit lanes l'ont recopié. Un relecteur neuf l'a trouvé en croisant les dix écrans. Vérifier les
+  dates et les comptes des données d'exemple par une commande AVANT de lancer les lanes, et garder la relecture
+  croisée : la maquette jugée « prête » par ses auteurs avait 19 incohérences.
 - Capterra, G2, GetApp, Software Advice, TrustRadius et Reddit sont fermés aux outils de recherche ; le quota de
   recherche est partagé entre les lanes et s'épuise vers la vingtième requête de chacune. Le flux public des avis de
   l'App Store, lui, répond sans limite : 26 208 avis en dix minutes. Commencer par lui.

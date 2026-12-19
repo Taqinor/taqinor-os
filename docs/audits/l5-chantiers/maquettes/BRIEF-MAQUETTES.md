@@ -1,5 +1,8 @@
 # Brief des maquettes Chantiers (L5, tour 0, 19/12/2026)
 
+> ATTENTION : les dates et quelques faits de ce brief ont été corrigés après la relecture n° 1. La version qui fait
+> foi est `CORRECTIONS-1.md` (jour affiché : vendredi 18 décembre 2026 ; chaque date de ce brief recule d'un jour).
+
 Deux maquettes de référence sont déjà écrites par l'orchestrateur et font foi pour la finition :
 `/tmp/claude-0/s/758755601022/scratchpad/canvas/project/Main.dc.html` (« Aujourd'hui », écran du matin du gérant) et
 `/tmp/claude-0/s/758755601022/scratchpad/canvas/project/Fiche.dc.html` (fiche d'un chantier). **Lisez-les en entier
