@@ -13,7 +13,7 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
       contrôles du constructeur ; AUCUNE requête d'écriture au chargement ni en bougeant le soleil ;
       aucun chiffre d'argent ni libellé interne dans ce qui est visible. */
 
-vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 await import('../../../test/toitureDesignHarnessCalepinage')
 const { reinitialiserBoot, apiBuilder } = await import('../../../test/toitureDesignHarness')
 const { default: calepinageApi } = await import('../../../api/calepinageApi')
