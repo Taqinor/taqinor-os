@@ -50,7 +50,7 @@ const TELEPHONE = '(max-width: 639px)'
 /* Rejeu 18 — la pile de zoom (+, −, puce plein écran) et la boussole suivent la MÊME décision (cadrageZoneLibre.js::placementPile)
    au téléphone (dans la zone libre du placement, au-dessus du tiroir) et à la tablette (sous les pièces du haut qui croisent
    sa colonne) : `data-pile="posee|compacte|masquee"`, `data-pile-boussole` et `--cal-pile-haut` (px depuis le haut du
-   conteneur des commandes de la carte) sur la coque ; la feuille 56 les pose. Rien ailleurs, ni en plein écran. */
+   haut de la carte `.maplibregl-map`) sur la coque ; la feuille 56 les pose. Rien ailleurs, ni en plein écran. */
 const TABLETTE = '(min-width: 640px) and (max-width: 1023px)'
 const DECALAGE_PILE_TABLETTE_PX = 74 // feuille 56 : `calc(var(--cal-libre-haut) + 74px)`, la place de la pile sans obstacle
 // `--cal-libre-haut` résolu par le navigateur (« 92px » ou « calc(92px + 0px) ») ; null si illisible.
@@ -122,9 +122,12 @@ function usePlacementTelephone(ref) {
       attribut('data-pile-boussole', p && p.etat !== 'masquee' ? (p.boussole ? '1' : '0') : null)
       variable(coque, '--cal-pile-haut', p && p.haut != null ? `${p.haut}px` : null)
     }
+    // Le repère de la pile : la carte MapLibre elle-même. CI 50525910074 — `.maplibregl-control-container` n'a AUCUNE hauteur
+    // (ses coins sont posés en absolu sur `.maplibregl-map`) : mesuré, il ne publiait jamais `data-pile`.
     const commandes = () => {
-      const rc = coque.querySelector('.maplibregl-control-container')?.getBoundingClientRect()
-      return rc && rc.height > 0 ? rc : null
+      const pile = coque.querySelector('.maplibregl-ctrl-top-right')
+      const rc = (pile?.closest('.maplibregl-map') ?? coque.querySelector('.maplibregl-map'))?.getBoundingClientRect()
+      return pile && rc && rc.height > 0 ? rc : null
     }
     // Tablette : obstacles = les pièces posées sur la carte qui croisent la colonne de la pile (résumé, consigne, bulle…).
     const pileTablette = () => {
