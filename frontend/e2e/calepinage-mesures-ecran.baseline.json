@@ -16,11 +16,11 @@
       },
       "panneaux": {
         "onglets": 0,
-        "controles_panneau": 7
+        "controles_panneau": 15
       },
       "electrique": {
         "onglets": 0,
-        "controles_panneau": 16
+        "controles_panneau": 18
       },
       "resultats": {
         "onglets": 0,

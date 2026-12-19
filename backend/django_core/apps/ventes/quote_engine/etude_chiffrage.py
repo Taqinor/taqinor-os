@@ -17,6 +17,8 @@ viennent de ``lignes_classement``.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import logging
 
 from apps.ventes.domain.reglages_figes_lecture import reglages_figes
@@ -28,6 +30,24 @@ from .montants import entier_annuel  # Lot 23 — l'entier annuel du bloc horair
 from .lignes_classement import _battery_kwh_from_items, _cout_onduleur
 
 logger = logging.getLogger(__name__)
+
+#: ACAL2085 (décision du fondateur, 19/12/2026, option a) — vrai dans le bloc de la LISTE
+#: des devis (``DevisSerializer._display`` sous un ``ListSerializer``) : la liste sert
+#: ``comparaison_options.roi = None`` (« non calculé ici »), donc ni le productible de la
+#: ville ni la pose du calepinage n'y sont lus. Le détail, le PDF et l'empreinte ne
+#: l'ouvrent jamais.
+_LISTE_SANS_ROI = contextvars.ContextVar('etude_liste_sans_roi', default=False)
+
+
+@contextlib.contextmanager
+def liste_sans_roi():
+    """ACAL2085 — le bloc d'une page de LISTE des devis : ``chiffrer_etude`` n'y appelle
+    pas ``_productible_canonique`` (aucun total servi n'en dépend). Rien ne survit au bloc."""
+    jeton = _LISTE_SANS_ROI.set(True)
+    try:
+        yield
+    finally:
+        _LISTE_SANS_ROI.reset(jeton)
 
 
 def divergence_par_kwc(scal, devis):
@@ -482,15 +502,17 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     _co_productible = _tariff.get("productible_kwh_kwc") or None
     # (``_productible_canonique`` : productible de la ville, repli, et
     # ACAL973 — la base de la pose réelle au niveau 15.)
-    # Lot 24 — chemin des TOTAUX de liste (``display_totals``) à UNE option :
+    # Lot 24 — chemin des TOTAUX (``display_totals``) à UNE option :
     # aucun total (HT, TVA, TTC, remise, ``display_total``, ``nb_options``)
     # ne lit la production — ils sont arrêtés par ``builder`` AVANT cet appel —
     # donc la base de la pose (calepinage relu et simulé) n'est pas lue. À DEUX
-    # options, ``comparaison_options.roi`` (serializers) lit la production de
-    # ce même passage : la base y reste lue.
-    _productible, _co_productible, _base_pose = _productible_canonique(
-        devis, _client_city, _co_productible, _mode_ci,
-        avec_pose=not (_totaux_seuls and not deux_options))
+    # options, le DÉTAIL sert ``comparaison_options.roi`` de ce passage : la base
+    # y reste lue. ACAL2085 — en LISTE (``liste_sans_roi``), ``roi`` vaut ``None`` :
+    # ni productible ni pose (le repli du barème, qu'aucune clé servie ne lit).
+    _productible, _co_productible, _base_pose = (
+        (_co_productible, _co_productible, None) if _totaux_seuls and _LISTE_SANS_ROI.get()
+        else _productible_canonique(devis, _client_city, _co_productible, _mode_ci,
+                                    avec_pose=not (_totaux_seuls and not deux_options)))
     _onee_tarif = _tariff.get("onee_tarif_kwh") or None
 
     def _etude_horaire_pour(kwc):

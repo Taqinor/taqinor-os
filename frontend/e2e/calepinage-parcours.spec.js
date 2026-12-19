@@ -380,6 +380,13 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
     { x: cx + demi, y: haut + h },
     { x: cx - demi, y: haut + h },
   ]
+  // Les coins en coordonnées de la carte : le contour fermé, l'atelier RECADRE le toit dans la zone libre (ACAL1801), les
+  // pixels cliqués ne sont plus ceux du toit — le milieu de l'arête se relit par la carte après le recadrage.
+  const coinsGeo = await page.evaluate((cs) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    return cs.map((c) => m.unproject([c.x - r.left, c.y - r.top]).toArray())
+  }, corners)
   const undoPoint = page.locator('#rp9-undo-point')
   for (const pt of corners) {
     await page.mouse.click(pt.x, pt.y)
@@ -398,7 +405,13 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // ── 4. CALX91 — INSÉRER UN SOMMET au milieu du premier côté : double-clic
   // sur l'arête (projeté orthogonal, `obstaclesUi.ts insererSommetAu`), actif
   // uniquement une fois le contour fermé. ──────────────────────────────────
-  const milieuArete = { x: (corners[0].x + corners[1].x) / 2, y: (corners[0].y + corners[1].y) / 2 }
+  await expect.poll(() => page.evaluate(() => !window.__carte440().isMoving()), { timeout: 30_000 }).toBe(true)
+  const milieuArete = await page.evaluate((geo) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    const [p, q] = [m.project(geo[0]), m.project(geo[1])]
+    return { x: r.left + (p.x + q.x) / 2, y: r.top + (p.y + q.y) / 2 }
+  }, coinsGeo)
   await page.mouse.dblclick(milieuArete.x, milieuArete.y)
   await expect(page.locator('#rp9-status')).toContainText('Sommet inséré', { timeout: 5_000 })
 

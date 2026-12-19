@@ -23,12 +23,12 @@ def produits_des_pans(document, materiel):
 
 
 def pans_de_toit_du_devis(document):
-    """ACAL1003 — les pans de TOIT lus comme le devis (compte compris), sans
-    lire la face saisie du devis : la planche s'en sert pour imprimer le compte
-    d'un pan dont les positions ne sont pas enregistrées."""
+    """ACAL1003 — les pans de TOIT lus comme le devis (compte compris) : la
+    planche s'en sert pour imprimer le compte d'un pan dont les positions ne
+    sont pas enregistrées."""
     from apps.ventes.services import pans_du_document
 
-    return [pan for pan in pans_du_document(document, face_saisie=False)
+    return [pan for pan in pans_du_document(document)
             if pan.get('kind') == 'toit']
 
 

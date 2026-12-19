@@ -400,38 +400,37 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual(_echeancier(dict(agricole, entreprise=vide, **{CLE: True}), 'fr'), agri_avant)
         self.assertEqual(bloc_echeancier({}, 'c3', doc={'entreprise': profil, CLE: True}), '')
 
-    def test_inclinaison_20_nouveaux_rendus_un_envoye_garde_30(self):
-        # Fondateur 03/12/2026 (« default tilt 20 instead of 30 ») — un brouillon
-        # jamais envoyé et un devis envoyé dès la coupure supposent 20° ; un devis
-        # envoyé avant garde 30° : sous son plan, la production servie est la table
-        # d'avant À L'OCTET (chiffres reçus par le client).
+    def test_inclinaison_20_pliee_seul_un_signe_avant_l_instant_garde_30(self):
+        # ACAL2061 (D-ACAL-298) — patron D-ACAL-194 : tout devis suppose 20° ; seul un envoyé avant ET signé avant
+        # l'instant RÉEL du retrait garde 30° (table d'avant À L'OCTET) ; instant non posé : signé inchangé.
+        # Mutants : une date écrite au lieu de l'instant ⇒ rouge ; le signé basculé à 20° ⇒ rouge.
         from datetime import datetime, timedelta, timezone
-
         from apps.parametres import pvgis_profils as pp
-        from apps.ventes.domain.regles_calcul import (
-            COUPURE_INCLINAISON_20, angle_suppose_du_devis, inclinaison_20_ouverte)
-        self.assertEqual(COUPURE_INCLINAISON_20, (2026, 12, 4))  # lendemain du déploiement (revue 2)
-        apres = datetime(*COUPURE_INCLINAISON_20, 8, 0, tzinfo=timezone.utc)
-        avant = apres - timedelta(days=1)
+        from apps.ventes.domain import regles_calcul as rc
+        self.assertEqual(rc.COUPURE_INCLINAISON_20, (2026, 12, 4))
+        apres = datetime(*rc.COUPURE_INCLINAISON_20, 8, 0, tzinfo=timezone.utc)
+        avant, instant = apres - timedelta(days=1), datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc)
 
-        def devis(**champs):
-            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant}, **champs))
-        ferme = devis(statut='envoye', date_envoi=avant)
-        for ouvert in (devis(statut='brouillon', date_envoi=None), devis(statut='envoye', date_envoi=apres),
-                       devis(statut='accepte', date_envoi=None, date_creation=apres), None, SimpleNamespace()):
-            self.assertTrue(inclinaison_20_ouverte(ouvert))
-            self.assertEqual(angle_suppose_du_devis(ouvert), 20)
-        le_03_au_soir = datetime(2026, 12, 3, 20, 0, tzinfo=timezone.utc)  # revue 2, constat 1 : jour du déploiement
-        for envoye_avant in (ferme, devis(statut='accepte', date_envoi=None), devis(statut='refuse', date_envoi=avant),
-                             devis(statut='envoye', date_envoi=le_03_au_soir)):
-            self.assertFalse(inclinaison_20_ouverte(envoye_avant))
-            self.assertEqual(angle_suppose_du_devis(envoye_avant), 30)
-        with pp.plan_suppose(angle_suppose_du_devis(ferme)):
+        def devis(signe=False, **champs):
+            sig = {'signature': SimpleNamespace(signed_at=signe)} if signe is not False else {}
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant, 'statut': 'envoye',
+                                           'date_envoi': avant}, **sig, **champs))
+
+        def angles(pose, *cas):
+            with mock.patch.object(rc, 'instant_retrait_inclinaison_20', return_value=pose):
+                return [rc.angle_suppose_du_devis(d) for d in cas]
+        signe_avant, signe_apres = devis(instant - timedelta(days=10)), devis(instant + timedelta(hours=1))
+        non_signes = (devis(), devis(statut='accepte', date_envoi=None), devis(statut='refuse'), devis(
+            date_envoi=apres), devis(statut='brouillon', date_envoi=None), None, SimpleNamespace())
+        self.assertEqual([angles(pose, *non_signes, signe_avant, devis(None), devis(None, date_envoi=apres))
+                          for pose in (instant, None)], [[20] * 7 + [30, 30, 20]] * 2)
+        self.assertEqual(angles(instant, signe_apres) + angles(None, signe_apres), [20, 30])  # signé après ; non posé
+        with pp.plan_suppose(angles(instant, signe_avant)[0]):
             recu = pp.productible_mensuel(ville='Casablanca')
             forme = pp.profil_production_journalier(saison='hiver', ville='Casablanca')[0]
         self.assertEqual(recu, (pp.PRODUCTIBLE_MENSUEL_VILLE_30['casablanca']['e_m'], 'pvgis_ville:casablanca'))
         self.assertEqual(forme, pp._normaliser_forme(pp.COURBES_REFERENCE_30['casa_atlantique']['jan']))
-        with pp.plan_suppose(angle_suppose_du_devis(devis(statut='brouillon', date_envoi=None))):
+        with pp.plan_suppose(angles(instant, devis())[0]):
             neuf = pp.productible_mensuel(ville='Casablanca')[0]
         self.assertEqual(neuf, pp.PRODUCTIBLE_MENSUEL_VILLE['casablanca']['e_m'])
         self.assertNotEqual(neuf, recu[0])
@@ -481,9 +480,9 @@ class ReglesCalculTests(SimpleTestCase):
         # PVGIS muet à 10° : la supposée a servi, et c'est DIT (jamais 20° « de la fiche »).
         self.assertEqual(plan(brouillon, 10, pvgis=lambda angle, *a: angle != 10)[0],
                          {'angle_deg': 20, 'source': 'supposee_pvgis_indisponible', 'inclinaison_fiche_deg': 10})
-        # Envoyé avant la coupure : 30°, la fiche n'est même pas lue.
-        self.assertEqual(plan(devis(statut='envoye', date_envoi=avant), 10)[:2],
-                         ({'angle_deg': 30, 'source': 'supposee'}, False))
+        # Envoyé avant la coupure, non signé : 20° depuis le retrait (ACAL2061), la fiche n'est même pas lue.
+        self.assertEqual(plan(devis(statut='envoye', date_envoi=avant, signature=None), 10)[:2],
+                         ({'angle_deg': 20, 'source': 'supposee'}, False))
         # Sorti du brouillon depuis : l'angle RANGÉ ; la fiche (modifiée à 25°) n'est pas lue.
         range_ = devis(statut='envoye', date_envoi=apres,
                        etude_params={'etude_horaire': {'inclinaison_deg': 10, 'inclinaison_source': 'fiche'}})

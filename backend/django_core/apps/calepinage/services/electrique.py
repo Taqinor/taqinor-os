@@ -63,7 +63,6 @@ from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (rev
                temperatures_tmy as _temperatures_tmy)  # Lot 22 — MENTION_CHAUD_SUPPOSE
 from .regle_chaine_publiee import _regle_chaine_publiee, specs_module_de_regle  # ACAL645 — extraite
 from .valeurs import nombre as _nombre
-from .layout import au_niveau_du_devis  # ACAL921 (point C)
 from .avertissements import _avertissements_uniques  # ACAL1540 : extrait (mur, bascule 15)
 from .ecart_devis import cles_ecart_devis  # ACAL1915 : extrait
 from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_devis  # ACAL1952-1956, 2015
@@ -1344,7 +1343,6 @@ def _fiches_modules_du_document(company, document, materiel):
 
 
 @_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
-@au_niveau_du_devis
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
                              materiel=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.

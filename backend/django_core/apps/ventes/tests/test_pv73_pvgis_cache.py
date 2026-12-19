@@ -129,7 +129,7 @@ class InclinaisonParDefautDuDevisTests(SimpleTestCase):
     """Fondateur 03/12/2026 — l'« Inclinaison par défaut » de la société ne
     contredit jamais l'inclinaison SUPPOSÉE du moteur pour le même devis : une
     société restée au défaut (20 depuis la migration 0149, 30 avant) garde 30 sur
-    un devis envoyé avant la coupure ; une valeur réglée autrement reste la sienne."""
+    un devis signé électroniquement avant le retrait (ACAL2061) ; une valeur réglée autrement reste la sienne."""
 
     def test_defaut_societe_suit_le_plan_du_devis(self):
         from datetime import datetime, timezone
@@ -138,9 +138,13 @@ class InclinaisonParDefautDuDevisTests(SimpleTestCase):
         from apps.ventes.etude import _inclinaison_par_defaut, _resolved_tilt_azimuth
         avant = datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc)
         envoye = SimpleNamespace(regles_calcul=14, statut='envoye', date_envoi=avant, date_creation=avant)
+        # ACAL2061 (D-ACAL-298) — seul un devis SIGNÉ électroniquement avant le retrait garde 30.
+        signe = SimpleNamespace(regles_calcul=14, statut='envoye', date_envoi=avant, date_creation=avant,
+                                signature=SimpleNamespace(signed_at=None))  # sans date : antérieure
         brouillon = SimpleNamespace(regles_calcul=14, statut='brouillon', date_envoi=None, date_creation=avant)
         au_defaut, reglee = SimpleNamespace(inclinaison_defaut_deg=20), SimpleNamespace(inclinaison_defaut_deg=25)
-        self.assertEqual(_inclinaison_par_defaut(au_defaut, envoye), 30)
+        self.assertEqual(_inclinaison_par_defaut(au_defaut, envoye), 20)
+        self.assertEqual(_inclinaison_par_defaut(au_defaut, signe), 30)
         self.assertEqual(_inclinaison_par_defaut(au_defaut, brouillon), 20)
         self.assertEqual(_inclinaison_par_defaut(au_defaut, None), 20)
         self.assertEqual(_inclinaison_par_defaut(reglee, envoye), 25)

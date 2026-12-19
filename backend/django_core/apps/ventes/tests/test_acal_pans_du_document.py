@@ -30,7 +30,7 @@ MIXTE = {
         'panels': [{'cx': i, 'cy': 0} for i in range(10)]}}],
     'result': {'panels': 10, 'kwc': 7.2},
     'poseSurfaces': [{'id': 's1', 'kind': 'ombriere', 'label': 'Carport',
-                      'moduleWc': 620, 'tiltDeg': 10, 'rowAzimuthDeg': 90,
+                      'moduleWc': 620, 'tiltDeg': 10, 'rowAzimuthDeg': 180,
                       'engine': {'modules': 60}}],
 }
 
@@ -38,10 +38,7 @@ MIXTE = {
 class PansDuDocument(SimpleTestCase):
 
     def test_site_mixte_somme(self):
-        # Bascule 15 : la lecture « rangée + 90 » est celle du niveau 14, joué ICI
-        # explicitement ; le niveau 15 (face saisie) : ``test_acal921_niveau_15_face_saisie``.
-        with mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 14):
-            lecture = lire_layout(MIXTE)
+        lecture = lire_layout(MIXTE)
         self.assertEqual(lecture.compte, 70)
         self.assertAlmostEqual(lecture.kwc, 7.2 + 60 * 0.620)
         toit, ombriere = lecture.pans
@@ -49,37 +46,43 @@ class PansDuDocument(SimpleTestCase):
         self.assertEqual((ombriere['kind'], ombriere['modules']),
                          ('ombriere', 60))
         self.assertAlmostEqual(ombriere['kwc'], 37.2)
-        # Azimut de FACE = rowAzimuthDeg + 90 (défaut gravé du contrat).
+        # ACAL921 — azimut de FACE = ``rowAzimuthDeg`` tel que saisi (180 = sud).
         self.assertEqual(ombriere['azimut_deg'], 180.0)
         self.assertEqual(toit['source'], 'geometry.panels')
 
-    def test_acal921_niveau_15_face_saisie(self):
-        """ACAL921 — au niveau 15 courant, « 180 = sud » est lu 180."""
-        face = copy.deepcopy(MIXTE)
-        face['poseSurfaces'][0]['rowAzimuthDeg'] = 180
-        with mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 15):
-            _toit, ombriere = pans_du_document(face)
-        self.assertEqual(ombriere['azimut_deg'], 180.0)
+    def test_acal921_face_saisie_a_tout_niveau(self):
+        """ACAL921 (D-ACAL-300) — « 180 = sud » est lu 180, quel que soit le niveau courant."""
+        for niveau in (14, 15):
+            with mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', niveau):
+                _toit, ombriere = pans_du_document(MIXTE)
+            self.assertEqual(ombriere['azimut_deg'], 180.0, niveau)
 
-    def test_acal921_devis_envoye_garde_sa_face_rangee(self):
-        """ACAL921 — un devis envoyé relit ``_pans_geometry`` RANGÉ : face
-        180 (aspect PVGIS 0) aux deux niveaux, rien n'est réécrit."""
+    def test_acal921_devis_envoye_garde_sa_production_rangee(self):
+        """ACAL921 — un devis ENVOYÉ au niveau 14, composé sous la lecture d'avant
+        (surface saisie 180 rangée face 270), garde sa production : la géométrie
+        RANGÉE (``_pans_geometry``) et la perte d'ombrage RANGÉE sont relues telles
+        quelles, la simulation vivante n'est pas lue, rien n'est réécrit, alors que la
+        lecture du document rend désormais 180."""
         from types import SimpleNamespace
 
+        from apps.ventes.horaire.ombrage import perte_ombrage_du_devis
         from apps.ventes.tasks import zones_etude_du_devis
 
         layout = copy.deepcopy(MIXTE)
-        layout['poseSurfaces'][0]['rowAzimuthDeg'] = 180
-        layout['_pans_geometry'] = [{'label': 'Toit', 'kwc': 7.2,
-                                     'inclinaison_deg': 30, 'azimut_deg': 180}]
-        avant = copy.deepcopy(layout)
-        devis = SimpleNamespace(roof_layout=layout, lead=None,
-                                statut=Devis.Statut.ENVOYE)
-        for niveau in (14, 15):
-            with mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', niveau):
-                zone, = zones_etude_du_devis(devis)
-            self.assertEqual(zone['azimuth'], 0.0)
-        self.assertEqual(devis.roof_layout, avant)
+        layout['_pans_geometry'] = [{'label': 'Carport', 'kwc': 37.2,
+                                     'inclinaison_deg': 10, 'azimut_deg': 270}]
+        etude = {'etude_horaire': {'ombrage': {'perte_pct': 4.5}}}
+        avant = copy.deepcopy((layout, etude))
+        devis = SimpleNamespace(pk=5, roof_layout=layout, lead=None, regles_calcul=14,
+                                etude_params=etude, statut=Devis.Statut.ENVOYE)
+        with mock.patch('apps.calepinage.selectors.ombrage_servi') as vivante:
+            zone, = zones_etude_du_devis(devis)
+            perte = perte_ombrage_du_devis(devis)
+        self.assertEqual(zone['azimuth'], 90.0)  # face rangée 270 (ouest), aspect PVGIS 90
+        self.assertEqual(perte, 4.5)
+        vivante.assert_not_called()
+        self.assertEqual((devis.roof_layout, devis.etude_params), avant)
+        self.assertEqual(pans_du_document(layout)[1]['azimut_deg'], 180.0)
 
     def test_surface_sans_puissance_refusee(self):
         sans = copy.deepcopy(MIXTE)

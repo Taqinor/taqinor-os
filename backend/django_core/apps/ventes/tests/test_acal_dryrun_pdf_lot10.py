@@ -22,23 +22,34 @@ MARQUE = {'regles_pdf_historique_lot10': True, 'facture_mensuelle': 900}
 
 
 def faux_builder(devis, opts):
+    """La charge utile, avec le VRAI drapeau de rendu du builder (``drapeau_pdf_lot10_rendu``)."""
+    from apps.ventes.quote_engine.ci.onepage import drapeau_pdf_lot10_rendu
     if devis.reference.endswith('-B'):
         raise ValueError('illisible')
-    return {'etude': dict(devis.etude_params or {}), 'pdf_mode': opts.get('pdf_mode'),
+    data = {'etude': dict(devis.etude_params or {}), 'pdf_mode': opts.get('pdf_mode'),
             'client_addr': 'rue X', 'client_phone': '0600000000', 'client_city': 'Ville'}
+    return {**data, **drapeau_pdf_lot10_rendu(devis, data)}
 
 
 def _historique(data):
     from apps.ventes.quote_engine.ci.onepage import pdf_historique_lot10
-    return pdf_historique_lot10(data.get('etude'))
+    return pdf_historique_lot10(data.get('etude'), bool(data.get('pdf_lot10_neuf')))
 
 
 def faux_une_page(data):
-    return '<p>adresse et téléphone reçus</p>' if _historique(data) else '<p>adresse jointe à la ville</p>'
+    """Adresse et téléphone par les vrais formats ; un montant identique des deux côtés."""
+    from apps.ventes.quote_engine.ci.onepage import adresse, telephone
+    hist = _historique(data)
+    return (f'<p>adresse et téléphone : {adresse("rue X", "Ville", hist)}</p>'
+            f'<p>{telephone("0600000000", None, hist)}</p><p>Total 12 500,00 MAD</p>')
 
 
-def faux_agricole(data):
-    return '<ul>deux listes</ul>' if _historique(data) else '<p>une ligne par entrée</p>'
+def faux_agricole(data, neuf='<p>niveau 30 m, à confirmer</p>'):
+    return '<ul>niveau 30 m</ul><ul>niveau</ul>' if _historique(data) else neuf
+
+
+def faux_agricole_chiffre(data):
+    return faux_agricole(data, neuf='<p>niveau 40 m, à confirmer</p>')
 
 
 def builder_qui_ecrit(devis, opts):
@@ -64,11 +75,11 @@ class AcalDryrunPdfLot10Tests(TestCase):
         return (list(Devis.objects.filter(company=self.co).order_by('pk').values()),
                 list(DevisSignature.objects.filter(company=self.co).order_by('pk').values()))
 
-    def _jouer(self, *args, builder=faux_builder, une_page=faux_une_page):
+    def _jouer(self, *args, builder=faux_builder, une_page=faux_une_page, agricole=faux_agricole):
         buf = StringIO()
         with mock.patch('apps.ventes.quote_engine.builder.build_quote_data', side_effect=builder) as faux, \
                 mock.patch(f'{MODULE}.html_une_page', side_effect=une_page), \
-                mock.patch(f'{MODULE}.html_agricole', side_effect=faux_agricole):
+                mock.patch(f'{MODULE}.html_agricole', side_effect=agricole):
             call_command('acal_dryrun_pdf_lot10', '--company', str(self.co.pk), *args, stdout=buf)
         return buf.getvalue(), faux
 
@@ -105,7 +116,25 @@ class AcalDryrunPdfLot10Tests(TestCase):
         self.assertNotIn('0600000000', out)
         self.assertNotIn('reçus', out)  # ni le contenu du document
         self.assertNotIn('LNIV', out)  # ni le nom du client
+        self.assertIn(f'  devis {self.a.pk} (réf. DEV-ACAL2059-A, société {self.co.pk}, envoye, niveau 15) : '
+                      'texte seul\n', out)
+        self.assertIn('au total : texte seul 2 devis ; chiffre changé 0 devis\n'
+                      'TEXTE SEUL : aucun chiffre ne bouge, seuls le texte et la mise en page changent', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 2'))
+
+    def test_chiffre_change_dit_par_devis_et_au_total(self):
+        """ACAL2059 (étape 2, la liste n'est appliquée sans être remontrée que si aucun chiffre ne
+        bouge) — un nombre lu qui change est nommé « chiffre changé : avant -> après » pour son
+        devis et compté au total ; le téléphone mis en forme n'est jamais un chiffre changé
+        (mutant : ne plus écarter le téléphone ⇒ A « chiffre changé », rouge)."""
+        out, _ = self._jouer(agricole=faux_agricole_chiffre)
+        self.assertIn(f'  devis {self.a.pk} (réf. DEV-ACAL2059-A, société {self.co.pk}, envoye, niveau 15) : '
+                      'texte seul\n', out)
+        self.assertIn(f'  devis {self.g.pk} (réf. DEV-ACAL2059-G, société {self.co.pk}, envoye, niveau 15) : '
+                      'chiffre changé : 30 -> 40\n', out)
+        self.assertIn('au total : texte seul 1 devis ; chiffre changé 1 devis\n'
+                      'CHIFFRE CHANGÉ dans 1 devis : la liste est à montrer avant tout retrait de la marque', out)
+        self.assertNotIn('0600000000', out)
 
     def test_ids(self):
         out, _ = self._jouer('--ids', f'{self.c.pk},{self.s.pk}')
