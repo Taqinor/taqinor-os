@@ -1,8 +1,8 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
 Dernière écriture : 19/12/2026 par la session cloud du tour 0 · branche `claude/l5-chantiers-tour0`.
-**Prochaine action unique** : attendre les réponses de Reda sur la maquette (D1 à D8 du contrat), puis ouvrir la
-session suivante sur un poste avec pile de revue : gel (K10) d'abord, coque ensuite.
+**Prochaine action unique** : la maquette est approuvée (Reda, 19/12). Ouvrir la session suivante avec
+`PROMPT-SESSION-SUIVANTE.md` : gel (K10) d'abord, puis contrats et coque.
 
 ## Demande et cadre
 - Demande de Reda, mot pour mot : voir l'en-tête de `contrat-de-sortie.md`. Consigne ajoutée en cours de session :
@@ -33,7 +33,8 @@ session suivante sur un poste avec pile de revue : gel (K10) d'abord, coque ensu
 Canevas de la maquette (privé, compte de Reda) : https://claude.ai/artifact/1UjfV2pdnNcKfVC2SxeLth
 
 ## Ce qui n'est PAS fait (L5, dans l'ordre où le faire)
-1. **Réponses de Reda** : D1 à D8, et ses retouches sur la maquette. Rien ne se construit avant.
+1. ~~Réponses de Reda~~ : D1 répondue le 19/12 (la maquette fait foi, sans retouche). Restent à confirmer, sans
+   bloquer : N = 7 jours (D4), suivi continu éteint (D7), « Nouveau chantier » pour le Directeur seul (D8).
 2. **Gel (K10)** : goldens des étapes, des gardes, des refus et des effets de chaque étape, enregistrés sur le commit
    intact, verrouillés en CI. Une lane, sonnet, avant tout code.
 3. **Lecture de la CI** contre le périmètre (quel job lit vraiment le module) et **claims** des plans

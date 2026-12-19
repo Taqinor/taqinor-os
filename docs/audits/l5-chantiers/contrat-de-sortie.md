@@ -62,15 +62,18 @@ En-tête
 
 | # | Question | Recommandation | Réponse |
 |---|---|---|---|
-| D1 | La maquette fait-elle foi pour le module Chantiers, comme la v2 pour le calepinage ? | oui, après ses retouches | |
-| D2 | Menu du module : cinq vues (Aujourd'hui, Chantiers, Planning, Matériel, Parc posé) et le reste sous « Plus » | oui ; rien n'est supprimé | |
-| D3 | Messages au client à chaque changement (date fixée, rappel, « l'équipe arrive », fin de journée, date déplacée avec la raison) | prêts en un toucher par WhatsApp ; envoi automatique seulement quand la clé WhatsApp existe (D-ADEP-3) | |
-| D4 | Alerte « client sans nouvelle depuis N jours » | oui, N = 7 jours (valeur de départ, aucune source ne donne un chiffre) | |
-| D5 | Photos montrées au client | le chef d'équipe en choisit 3, le bureau relit avant l'envoi | |
-| D6 | L'argent sur la fiche | vendu, encaissé, reste pour qui voit la vente ; coût prévu et dépensé pour le Directeur seul ; rien pour le technicien (D-ACAL-165) | |
-| D7 | Position du technicien | une seule prise, à l'arrivée ; le suivi continu reste éteint par défaut (revue du 26/10) | |
-| D8 | « Nouveau chantier » sans devis depuis le module | oui pour le Directeur seulement, avec la mention « sans devis : matériel à saisir » | |
+| D1 | La maquette fait-elle foi pour le module Chantiers, comme la v2 pour le calepinage ? | oui, après ses retouches | Reda 19/12 : « Maquette approved » — oui, sans retouche demandée |
+| D2 | Menu du module : cinq vues (Aujourd'hui, Chantiers, Planning, Matériel, Parc posé) et le reste sous « Plus » | oui ; rien n'est supprimé | montré par la maquette approuvée (découle de D1, pas une réponse à part) |
+| D3 | Messages au client à chaque changement (date fixée, rappel, « l'équipe arrive », fin de journée, date déplacée avec la raison) | prêts en un toucher par WhatsApp ; envoi automatique seulement quand la clé WhatsApp existe (D-ADEP-3) | montré par la maquette approuvée (découle de D1) |
+| D4 | Alerte « client sans nouvelle depuis N jours » | oui, N = 7 jours (valeur de départ, aucune source ne donne un chiffre) | l'alerte est montrée par la maquette ; N = 7 pris par défaut, À CONFIRMER |
+| D5 | Photos montrées au client | le chef d'équipe en choisit 3, le bureau relit avant l'envoi | montré par la maquette approuvée (découle de D1) |
+| D6 | L'argent sur la fiche | vendu, encaissé, reste pour qui voit la vente ; coût prévu et dépensé pour le Directeur seul ; rien pour le technicien (D-ACAL-165) | montré par la maquette approuvée (découle de D1) |
+| D7 | Position du technicien | une seule prise, à l'arrivée ; le suivi continu reste éteint par défaut (revue du 26/10) | la maquette montre la prise unique à l'arrivée ; « suivi continu éteint par défaut » pris par défaut, À CONFIRMER |
+| D8 | « Nouveau chantier » sans devis depuis le module | oui pour le Directeur seulement, avec la mention « sans devis : matériel à saisir » | le bouton est montré par la maquette ; « Directeur seulement » pris par défaut, À CONFIRMER |
 
 ## 4. Journal du contrat
 - 19/12/2026 — contrat écrit au tour 0 (session cloud). K10 non encore enregistré : première tâche de la session
   suivante, avant tout code.
+- 19/12/2026 — D1 répondue par Reda (« Maquette approved ») : la maquette de `maquettes/` fait foi pour le module
+  Chantiers. D2, D3, D5 et D6 en découlent (ce sont des écrans de la maquette). D4, D7 et D8 gardent une part prise par
+  défaut, à confirmer, réversible.
