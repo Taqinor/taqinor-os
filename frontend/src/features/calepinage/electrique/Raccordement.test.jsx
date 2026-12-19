@@ -29,6 +29,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import Raccordement from './Raccordement'
 import { CHAMPS, corpsDeSaisie, erreursParChamp, libelleStatut } from './Raccordement.helpers'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
+import { getApiError } from '../../../lib/apiError'
 
 const servir = (data) => {
   calepinageApi.calepinages.raccordement.mockResolvedValue({ data })
@@ -540,6 +541,11 @@ describe('Raccordement — limites du distributeur (ACAL830)', () => {
     const bouton = screen.getByTestId('calx244-aller-plages_plafond_injection[0]')
     expect(bouton).toHaveTextContent('Plage horaire 1 du plafond d’injection')
     expect(screen.getByTestId('calx244-bandeau').textContent).not.toMatch(/plages_plafond_injection/)
+    // ACAL2062 — l'alerte flottante (formateur commun) nomme la plage avec le MÊME libellé que le bandeau.
+    const config = calepinageApi.calepinages.enregistrerRaccordement.mock.calls.at(-1)[2]
+    const refus = { config: { url: '/calepinage/calepinages/12/raccordement/', ...config },
+      response: { status: 400, data: { 'plages_plafond_injection[0]': ['Cette plage chevauche une autre plage.'] } } }
+    expect(getApiError(refus).message).toBe('Plage horaire 1 du plafond d’injection : Cette plage chevauche une autre plage.')
   })
 
   it('lot22 — un refus qui ne nomme aucun champ (permission) : « un champ du raccordement » + la phrase, jamais la clé ni « [object Object] »', async () => {
