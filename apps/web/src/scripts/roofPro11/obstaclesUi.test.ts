@@ -21,7 +21,7 @@ import {
 } from './obstaclesUi';
 import { createClavier } from './clavier'; // Lot 15
 import * as THREE from 'three'; // obstacle 3D
-import { boiteObstacle, cotesObstaclesSelonVue } from './obstacle3d'; // obstacle 3D
+import { boiteObstacle, cotesObstaclesSelonVue, NOM_DALLE } from './obstacle3d'; // obstacle 3D ; ACAL2069 (dalles nommées)
 import {
   newEnvironmentObject,
   environmentShadeEntries,
@@ -1113,7 +1113,8 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
   function monter(A: Pan, B: Pan | null, opts: object) {
     const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
     vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
-    const map = { getPitch: () => 60, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const vue = { pente: 60 }; // pente de la vue (Plan < 10°, ACAL2069)
+    const map = { getPitch: () => vue.pente, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
     const zone = zoneDe('A', A);
     const voisin = B && { ...zoneDe('B', B), renderPlan: { pack: packDe(B), grid: grille, tiltDeg: B.tilt, family: 'south', flush: B.tilt > 0, count: 0, obstacles: B.obstacles ?? [] } };
     const ctx = { opts, activeAreaId: 'A', areas: voisin ? [zone, voisin] : [zone], activeArea: () => zone, vertices: zone.vertices, obstacles: A.obstacles ?? [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [] } as unknown as Ctx;
@@ -1124,7 +1125,7 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     scene.renderScene(packDe(A) as never, grille as never, A.tilt, 'south', 0, A.tilt > 0);
     const image = () => scene.customLayer.render({} as never, {} as never); // une image : ce que l'écran montre
     image();
-    return { ctx, racine: groupe.parent!, image };
+    return { ctx, racine: groupe.parent!, image, vue };
   }
   /** Dessus de la plus haute dalle (ShapeGeometry de la scène) au point (x, y) du repère de la scène ; NaN hors de toute dalle. */
   function dessus(racine: THREE.Object3D, x: number, y: number): number {
@@ -1181,6 +1182,25 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     image();
     expect(Math.max(...ecarts(racine, boite))).toBeCloseTo(0.05, 6);
   });
+  // ACAL2069 — en vue Plan, la dalle ne reçoit d'autre ombre que celle d'un vrai volume posé dessus : sur un toit à deux pans
+  // (zone voisine DESSINÉE, chemin appendOtherZones, non couvert par scene3d.test.ts), seuls les obstacles projettent ; en 3D,
+  // les porteurs invisibles des murs et des jupes des deux pans projettent aussi. Les dalles reçoivent toujours (ombre d'obstacle).
+  for (const [nomJeu, opts] of [['atelier ERP', { productionAtelier: {} }], ['lien de confiance', { presentationClient: true }]] as const) {
+    it.each([[0, false], [9.9, false], [10, true], [60, true]])(`ACAL2069 (${nomJeu}) — deux pans, pente de vue %s° : murs et jupes des deux pans projettent = %s, seuls les obstacles sinon`, (pente, portent) => {
+      const { racine, image, vue } = monter(A(30, obs('x', 4, 2)), B(30, obs('y', 4, 6)), opts);
+      vue.pente = pente; image();
+      const projetants: THREE.Mesh[] = [];
+      racine.traverse((m) => { if ((m as THREE.Mesh).isMesh && m.castShadow) projetants.push(m as THREE.Mesh); });
+      const obstacles = boites(racine);
+      expect(obstacles).toHaveLength(2);
+      for (const b of obstacles) expect(projetants).toContain(b);
+      expect(projetants.filter((m) => !obstacles.includes(m)).map((m) => m.name).sort())
+        .toEqual(portent ? ['ombre-jupe', 'ombre-jupe', 'ombre-murs', 'ombre-murs'] : []);
+      const dalles = racine.children.filter((m) => m.name === NOM_DALLE);
+      expect(dalles).toHaveLength(2);
+      for (const d of dalles) expect(d.receiveShadow).toBe(true);
+    });
+  }
   it('ACAL2143 — hors de toute dalle (position hors contour), la boîte garde l’assise de son pan : rien à toucher', () => {
     const { ctx, racine } = monter({ ring: S, az: 180, tilt: 0, obstacles: [obs('h', 12, 4)] }, null, { productionAtelier: {} });
     const boite = ctx.obstacleMeshes.get('h') as THREE.Mesh;
