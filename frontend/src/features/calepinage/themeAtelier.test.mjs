@@ -1279,7 +1279,7 @@ const bandePastille = (etape) => {
   const autres = pastille.filter((r) => r !== bande)
   assert.ok(autres.some((r) => PLACEMENT.some((p) => r.d[p] !== undefined)), `étape ${etape} : aucune règle de placement de l'étape lue`)
   for (const p of ['position', 'inset', 'height', 'max-width', 'margin']) {
-    assert.match(bande.d[p] ?? '', /!important$/, `étape ${etape} : ${p} de la bande ne l'emporte pas`)
+    assert.ok((bande.d[p] ?? '').endsWith('!important'), `étape ${etape} : ${p} de la bande ne l'emporte pas`)
   }
   for (const r of autres) for (const p of PLACEMENT) {
     assert.ok(!/!important/.test(r.d[p] ?? ''), `étape ${etape} : ${r.sel} { ${p}: ${r.d[p]} } passerait devant la bande`)
