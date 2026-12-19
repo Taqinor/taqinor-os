@@ -119,6 +119,22 @@
   background: var(--ch-fond);
 }
 .ch-coque[data-cadre='plein'] .ch-entete { grid-column: 1 / -1; }
+/* « Tous les chantiers » en plein cadre : l'écran tient dans la fenêtre (en-tête
+   56 + écart 16 + marges 32 = 104 px), le tableau prend la hauteur restante et
+   chaque colonne fait défiler SES cartes : légende toujours visible, aucune
+   carte rognée. Largeur : (1440 − 32 − 76 − 16 − 96 repliée − 6 × 10) / 6 ≈ 193 px. */
+.ch-coque[data-cadre='plein'] .cte-ecran {
+  height: calc(100vh - 104px);
+  min-height: 0;
+}
+.ch-coque[data-cadre='plein'] .cte-board { overflow-y: hidden; }
+.ch-coque[data-cadre='plein'] .cte-col { min-height: 0; }
+.ch-coque[data-cadre='plein'] .cte-col-corps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+}
 .ch-coque[data-cadre='plein'] .ch-rail {
   top: 16px;
   box-sizing: border-box;

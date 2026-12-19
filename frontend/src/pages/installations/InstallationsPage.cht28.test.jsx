@@ -8,6 +8,7 @@ import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import crmApi from '../../api/crmApi'
 import installationsReducer from '../../features/installations/store/installationsSlice'
+import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
 
 /* ============================================================================
    CHT28 — InstallationsPage.jsx n'avait AUCUN test unitaire : (1) rendu liste
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   getInstallations: vi.fn(),
   updateInstallation: vi.fn(),
   toastWithUndo: vi.fn(),
+  getChantiersSynthese: vi.fn(),
 }))
 
 vi.mock('../../lib/toast', async (importOriginal) => ({
@@ -43,6 +45,7 @@ vi.mock('../../api/installationsApi', async () => ({
     ...(await import('../../test/selectNatif')).installationsLecturesVides,
     getInstallations: (...args) => mocks.getInstallations(...args),
     updateInstallation: (...args) => mocks.updateInstallation(...args),
+    getChantiersSynthese: (...args) => mocks.getChantiersSynthese(...args),
     // Appelés au montage de InstallationDetail (deep-link) — voir
     // InstallationDetail.cht20/21/22.test.jsx pour le même patron.
   },
@@ -66,15 +69,17 @@ function makeStore(auth = { user: { id: 1 }, role: 'admin' }) {
   })
 }
 
-function renderPage(route = '/chantiers', auth) {
+function renderPage(route = '/chantiers', auth, coque = null) {
   return render(
     <Provider store={makeStore(auth)}>
       <MemoryRouter initialEntries={[route]}>
-        <ThemeProvider>
-          <ConfirmProvider>
-            <InstallationsPage />
-          </ConfirmProvider>
-        </ThemeProvider>
+        <ContexteCoque.Provider value={coque}>
+          <ThemeProvider>
+            <ConfirmProvider>
+              <InstallationsPage />
+            </ConfirmProvider>
+          </ThemeProvider>
+        </ContexteCoque.Provider>
       </MemoryRouter>
     </Provider>,
   )
@@ -232,5 +237,52 @@ describe('InstallationsPage (CHT28)', () => {
     expect(opts.onCommit).toBeUndefined()
     await opts.onUndo()
     expect(mocks.updateInstallation).toHaveBeenLastCalledWith(51, { date_pose_prevue: `${ym}-12` })
+  })
+
+  // L5 coque-cadre (S2) — « Par étape » est le défaut dans le cadre plein ; la
+  // Liste reste le défaut hors cadre ; seul un choix explicite est mémorisé.
+  it('cadre plein : « Par étape » par défaut, jamais mémorisé ; un choix explicite l’est', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
+    const { container } = renderPage('/chantiers', undefined, { plein: true })
+    await waitFor(() => expect(container.querySelector('.cte-ecran')).not.toBeNull())
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBeNull()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Choisir la vue' })).getByRole('button', { name: 'Liste' }))
+    await waitFor(() => expect(container.querySelector('.cte-ecran')).toBeNull())
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
+    cleanup()
+    const hors = renderPage('/chantiers')
+    await waitFor(() => expect(mocks.getInstallations).toHaveBeenCalled())
+    expect(hors.container.querySelector('.cte-ecran')).toBeNull()
+  })
+
+  // L5 coque-cadre — la Liste lit la synthèse SERVIE (même chiffre que Par étape) :
+  // la page chargée n'a aucun clôturé, le serveur en compte 23 → la Liste dit 23.
+  it('Liste : compteurs par étape et retard lus dans la synthèse servie, pas recomptés', async () => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 61, reference: 'CH-L5-061', client_nom: 'Client L', statut: 'signe' }] },
+    })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: {
+      en_cours: 3, en_retard: 1,
+      par_etape: [
+        { cle: 'signe', libelle: 'Signé', nombre: 2, a_encaisser_ttc: null },
+        { cle: 'cloture', libelle: 'Clôturé', nombre: 23, a_encaisser_ttc: null },
+      ],
+    } })
+    renderPage()
+    const rangee = await screen.findByTestId('chantiers-synthese-liste')
+    expect(within(rangee).getByRole('button', { name: /Clôturé/ })).toHaveTextContent('23')
+    expect(within(rangee).getByRole('button', { name: /Signé/ })).toHaveTextContent('2')
+    expect(rangee).toHaveTextContent('1 pose(s) en retard')
+  })
+
+  it('Liste : synthèse non servie → rangée de compteurs omise (aucun chiffre recompté)', async () => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 62, reference: 'CH-L5-062', client_nom: 'Client M', statut: 'cloture' }] },
+    })
+    mocks.getChantiersSynthese.mockRejectedValue(new Error('indisponible'))
+    renderPage()
+    await waitFor(() => expect(screen.getAllByText('CH-L5-062').length).toBeGreaterThan(0))
+    await waitFor(() => expect(mocks.getChantiersSynthese).toHaveBeenCalled())
+    expect(screen.queryByTestId('chantiers-synthese-liste')).toBeNull()
   })
 })
