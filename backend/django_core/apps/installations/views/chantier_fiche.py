@@ -6,6 +6,8 @@ lecture du module (``LectureDuModule``) ; aucune écriture.
   ``contract_samples/chantier_argent.json``.
 * ``GET chantiers/{id}/fil/?page=`` — ACHT1003, contrat
   ``contract_samples/chantier_fil.json``.
+* ``GET chantiers/materiel/`` — ACHT1320, contrat
+  ``contract_samples/chantiers_materiel.json``.
 """
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -13,12 +15,12 @@ from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule
 
-from .. import argent_chantier, fil_chantier
+from .. import argent_chantier, fil_chantier, materiel_chantiers
 from ..prochaine_action import voit_montants_vente
 from . import _openapi as oa
 
 #: Lectures de la fiche : l'octroi de lecture du module, rien de plus.
-ACTIONS_FICHE = ('argent', 'fil')
+ACTIONS_FICHE = ('argent', 'fil', 'materiel')
 
 
 class ChantierFicheMixin:
@@ -46,3 +48,12 @@ class ChantierFicheMixin:
         if not page.isdigit() or int(page) < 1:
             raise ValidationError({'page': 'Numéro de page attendu (1, 2, …).'})
         return Response(fil_chantier.fil_du_chantier(installation, request.user, page=int(page)))
+
+    @oa.extend_schema(responses=oa.OBJ)
+    @action(detail=False, methods=['get'], url_path='materiel')
+    def materiel(self, request):
+        """ACHT1320 — Matériel de tous les chantiers (contrat
+        ``contract_samples/chantiers_materiel.json``). Société + portée du
+        ``get_queryset`` ; fenêtre bornée ; aucun prix."""
+        return Response(materiel_chantiers.materiel_tous_chantiers(
+            self.get_queryset(), request.user))
