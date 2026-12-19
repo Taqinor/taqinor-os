@@ -280,9 +280,22 @@
     },
     {
       "etape": "optimiseur",
-      "motif": "Aucune page publiée n'a été relue pour cette étape : l'optimiseur de puissance a été ajouté après la dernière relecture des pages de référence, et ces pages n'ont pas été relues pour lui. Aucune fourchette habituelle n'est donc affichée, et aucune n'est recopiée de mémoire ni inventée : elle ne sera ajoutée que d'après une page publiée relue.",
-      "recherche": "Aucune page publiée n'a encore été essayée ni relue pour cette étape : l'optimiseur de puissance a été ajouté à la cascade après la relecture du 21/11, et la relecture du 26/11 (ACAL1625) ne l'a pas reprise non plus. Aucune bande (minimum ; maximum) n'est donc écrite, et il n'y a aucune page refusée ou sans chiffre à citer pour elle. Aucune bande n'est recopiée de mémoire ni inventée ; elle ne sera ajoutée que d'après une page publiée relue, avec son adresse et sa date de lecture.",
-      "pages_lues": []
+      "motif": "Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte ; elle se calcule d'après la fiche de l'optimiseur. Aucune valeur n'est recopiée de mémoire.",
+      "recherche": "Pages relues le 19/12/2026 (ACAL2074), aucune n'imprime une bande (minimum ; maximum) : PVsyst (« Optimizers loss ») décrit un calcul — la perte est celle du rendement de l'optimiseur, appliquée après les pertes du champ et avant la résistance du câblage DC — sans valeur chiffrée ; SolarEdge (page de l'optimiseur) ne chiffre aucune perte. Aucune bande n'est recopiée de mémoire.",
+      "pages_lues": [
+        {
+          "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/optimizer-loss.html",
+          "date_lecture": "2026-12-19"
+        },
+        {
+          "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/index.html",
+          "date_lecture": "2026-12-19"
+        },
+        {
+          "url": "https://www.solaredge.com/us/products/commercial/power-optimizers",
+          "date_lecture": "2026-12-19"
+        }
+      ]
     },
     {
       "etape": "ohmique_dc",
