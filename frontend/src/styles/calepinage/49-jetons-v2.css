@@ -86,6 +86,9 @@
      Arabic » d'abord (NTI18N7) ; ici l'arabe reste servi par Noto, en repli glyphe par glyphe. */
   --cal-police-titre: 'Archivo', 'Noto Sans Arabic', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
   --cal-police-chiffres: var(--cal-police-titre); /* ACAL1941 — chiffres en Archivo d'abord (LANGAGE.md) */
+  /* Lot 43 (ACAL1828, ACAL1831) — le TEXTE des maquettes v2 : Hanken Grotesk en tête (`ToitSombre.dc.html` l. 13,
+     `Schema.dc.html`), Noto Sans Arabic en repli glyphe par glyphe pour l'arabe — la pile globale --font-brand met Noto d'abord. */
+  --cal-police-texte: 'Hanken Grotesk', 'Noto Sans Arabic', ui-sans-serif, system-ui, sans-serif;
   --cal-chiffres: tabular-nums;
 }
 .dark .cal-coque,

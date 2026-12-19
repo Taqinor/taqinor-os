@@ -223,6 +223,15 @@ test('ACAL1941 : aucune feuille du calepinage ne lit un jeton --cal-police-* qui
   assert.deepEqual(inconnus, [], `jetons de police lus mais définis nulle part : ${inconnus.join(' | ')}`)
 })
 
+/* Lot 43 — ACAL1828 (écart « ordre des polices ») : ToitSombre.dc.html (l. 13) met le texte en Hanken Grotesk D'ABORD ; la pile globale
+   --font-brand met Noto Sans Arabic en tête. Le corps de la coque lit donc --cal-police-texte (repli : --font-brand). Mutant : var(--font-brand) seul. */
+test('ACAL1828 : le corps de la coque prend la pile de texte de la maquette (Hanken d\'abord), --font-brand en repli', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const corps = Object.assign({}, ...feuille.filter((r) => r.sel === '.rp9-host.cal-coque').map((r) => declarations(r.corps)))
+  assert.equal(corps['font-family'], 'var(--cal-police-texte, var(--font-brand))')
+})
+
 /* ACAL1941 — les CHIFFRES (pilule, grands nombres, vue client) lisent la même pile qu'un titre : Archivo en tête, jamais
    la pile globale --font-display (Noto Sans Arabic d'abord). Mutant : remettre `var(--font-display)` ⇒ échec. */
 test('ACAL1941 : le jeton de police des chiffres lit la pile Archivo-en-tête, pas la pile globale', () => {
