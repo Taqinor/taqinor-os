@@ -1299,3 +1299,24 @@ const bandePastille = (etape) => {
 test('ACAL2114 — téléphone, étape Toit : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('toit'))
 test('ACAL2114 — téléphone, étape Panneaux : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('panneaux'))
 test('ACAL2114 — téléphone, étape Électrique : la pastille a sa bande réservée, les pièces de la carte partent dessous', () => bandePastille('electrique'))
+
+// ACAL2118 (rejeu 12, 390 × 664) — la poignée du tiroir (44 px au toucher par la règle `button { min-height: 44px }` de
+// l'ERP) recouvrait « Voir les résultats » de 256 px². Valeurs lues dans les VRAIES feuilles : la poignée, sa cible et la
+// rangée suivante, pour le tiroir replié du mode guidé (rangée la plus serrée) et le tiroir ouvert.
+// Mutant : retirer le bloc ACAL2118 ⇒ hauteur 44 / marge -4 ⇒ rouge.
+test('ACAL2118 — téléphone : la poignée du tiroir et sa cible de 44 px ne descendent pas sur « Voir les résultats »', () => {
+  const tel = reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const de = (fin) => Object.assign({}, ...tel.filter((r) => r.sel.trim().endsWith(fin)).map((r) => declarations(r.corps)))
+  const poignee = de("[data-tiroir='1'] .cal-tiroir-poignee")
+  const cible = de("[data-tiroir='1'] .cal-tiroir-poignee::after")
+  assert.equal(poignee['min-height'], '0', 'la règle tactile de l’ERP ne grandit plus la poignée')
+  const haut = Number.parseFloat(poignee.height)
+  const marge = Number.parseFloat(poignee['margin-bottom'])
+  const [dessus, , dessous] = cible.inset.split(/\s+/).map((v) => -Number.parseFloat(v))
+  assert.equal(dessus + haut + dessous, 44, 'la cible tactile reste de 44 px')
+  for (const fin of ["[data-tiroir='1'][data-deplie='0']:not([hidden])", "[data-tiroir='1']:not([hidden])"]) {
+    const gap = Number.parseFloat(de(fin)['row-gap'])
+    assert.ok(Number.isFinite(gap), `row-gap lu pour ${fin}`)
+    assert.ok(dessous <= marge + gap, `${fin} : la cible descend de ${dessous} px, la rangée suivante commence ${marge + gap} px sous la poignée`)
+  }
+})

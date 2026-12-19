@@ -1161,3 +1161,11 @@
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 20px;
   }
 }
+
+/* ACAL2118 (rejeu 12, 390 × 664) — au toucher, la règle de l'ERP (deploy/01-base.css : `button { min-height: 44px }`) portait
+   la poignée du tiroir à 44 px, et sa marge négative la faisait descendre sur « Voir les résultats » (256 px²). La poignée
+   garde ses 20 px dessinés ; sa cible de 44 px (::after) monte au-dessus d'elle au lieu de descendre sur la rangée suivante. */
+@media (max-width: 639px) {
+  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee { min-height: 0; height: 20px; margin-bottom: 0; }
+  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee::after { inset: -24px 0 0; }
+}
