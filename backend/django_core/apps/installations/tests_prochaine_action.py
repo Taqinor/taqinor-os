@@ -283,9 +283,9 @@ class ComplementsDetailTests(TestCase):
         cat_p = Categorie.objects.create(company=self.company, nom='PV', type_equipement='panneau')
         cat_o = Categorie.objects.create(company=self.company, nom='Ond', type_equipement='onduleur')
         panneau = Produit.objects.create(company=self.company, nom='Panneau', categorie=cat_p,
-                                         sku=f'P-C-{next(_seq)}')
+                                         sku=f'P-C-{next(_seq)}', prix_vente=Decimal('1500'))
         onduleur = Produit.objects.create(company=self.company, nom='Onduleur', categorie=cat_o,
-                                          sku=f'O-C-{next(_seq)}')
+                                          sku=f'O-C-{next(_seq)}', prix_vente=Decimal('9000'))
         Installation.objects.filter(pk=self.inst.pk).update(
             puissance_installee_kwc=Decimal('6.96'), site_ville='Casablanca',
             type_installation=Installation.TypeInstallation.RESIDENTIEL,

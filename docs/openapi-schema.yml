@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5389, operations: 8259, components: 4156}
+counts: {paths: 5391, operations: 8261, components: 4156}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1784,6 +1784,7 @@ operations:
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
 - get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
 - get /api/django/installations/chantiers/{id}/historique/ -> django_installations_chantiers_historique_list
+- get /api/django/installations/chantiers/{id}/lien-whatsapp/ -> django_installations_chantiers_lien_whatsapp_retrieve
 - post /api/django/installations/chantiers/{id}/mise-en-service/ -> django_installations_chantiers_mise_en_service_create
 - post /api/django/installations/chantiers/{id}/noter/ -> django_installations_chantiers_noter_create
 - get /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_retrieve
@@ -5958,6 +5959,7 @@ operations:
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
 - get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve
 - get /api/v1/installations/chantiers/{id}/historique/ -> v1_installations_chantiers_historique_list
+- get /api/v1/installations/chantiers/{id}/lien-whatsapp/ -> v1_installations_chantiers_lien_whatsapp_retrieve
 - post /api/v1/installations/chantiers/{id}/mise-en-service/ -> v1_installations_chantiers_mise_en_service_create
 - post /api/v1/installations/chantiers/{id}/noter/ -> v1_installations_chantiers_noter_create
 - get /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_retrieve

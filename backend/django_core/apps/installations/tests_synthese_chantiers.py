@@ -50,7 +50,7 @@ class SyntheseChantiersTests(TestCase):
         self.api = _api(self.user)
         self.produit = Produit.objects.create(
             company=self.company, nom='Panneau', sku=f'P-1310-{next(_seq)}',
-            quantite_stock=100)
+            prix_vente=Decimal('1500'), quantite_stock=100)  # NOT NULL en base
         self.jour = aujourd_hui_local()
 
     def _chantier(self, statut=Installation.Statut.PLANIFIE, company=None, **kw):
