@@ -67,6 +67,7 @@
 .chantiers-v2 .ch-fin__saisie textarea::placeholder { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__dicter { min-width: 56px; min-height: 56px; border-radius: 28px; }
 .chantiers-v2 .ch-fin__dictee { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.chantiers-v2 .ch-fin__dictee:not(:has(button)) { display: none; }
 .chantiers-v2 .ch-fin__dictee-libelle { font-size: 13px; font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-fin__echo { font-size: 15px; line-height: 22px; color: var(--ch-texte-1); overflow-wrap: anywhere; }
 

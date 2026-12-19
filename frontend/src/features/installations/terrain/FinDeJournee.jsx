@@ -3,7 +3,6 @@ import { Check, ChevronLeft, Circle, CloudUpload, FileText } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
-import { isDictationSupported } from '../../../ui/DictationButton'
 import { waHref } from '../../../lib/contactLinks'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { withOfflineFallback, FIELD_OPS } from '../offline/fieldOutbox'
@@ -169,12 +168,13 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             <div className="ch-fin__saisie">
               <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
                 placeholder="Ce qui reste à faire, ce qu'il faut prévoir…" onChange={(e) => setNote(e.target.value)} />
-              {/* fin-tel — « Dicter » a un libellé visible sous le micro. */}
-              {isDictationSupported() && (
-                <span className="ch-fin__dictee">
-                  <MicDicteeButton className="ch-fin__dicter" onTexte={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
-                  <span className="ch-fin__dictee-libelle" aria-hidden="true">Dicter</span>
-                </span>)}
+              {/* fin-tel — « Dicter » a un libellé visible sous le micro. Le micro se
+                  masque seul sans dictée ; le libellé le suit en CSS (:has), sans
+                  dupliquer la détection (surface TERRAIN, cf. EZ15). */}
+              <span className="ch-fin__dictee">
+                <MicDicteeButton className="ch-fin__dicter" onTexte={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
+                <span className="ch-fin__dictee-libelle" aria-hidden="true">Dicter</span>
+              </span>
             </div>)}
         </section>
 

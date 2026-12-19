@@ -114,6 +114,11 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(container.querySelector('.ch-fin__dictee')).getByRole('button', { name: /Dicter/ })).toBeInTheDocument()
   })
 
+  it('fin-tel — sans dictée : aucun micro (le libellé est masqué avec lui en CSS)', () => {
+    const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    expect(container.querySelector('.ch-fin__dictee button')).toBeNull()
+  })
+
   it('fix-tel S2 — un double appui n’envoie qu’UN retour ; hors ligne : « en attente d’envoi »', async () => {
     let finir
     installationsApi.retourDepot.mockImplementationOnce(() => new Promise((ok) => { finir = ok }))
