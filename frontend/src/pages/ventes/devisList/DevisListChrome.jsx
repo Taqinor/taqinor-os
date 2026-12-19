@@ -98,6 +98,7 @@ export default function DevisListChrome({
   nombreTotal,
   summary,
   syntheseChargement = false,
+  totauxEnAttente = 0,
   batteryInsight,
   expiringSoon,
   statutFilter,
@@ -152,6 +153,15 @@ export default function DevisListChrome({
           />
         ))}
       </div>
+    )}
+
+    {/* Lot 42 (ACAL2085) — la lecture ne recalcule plus rien : les montants rangés sont servis
+        tout de suite ; l'écran dit combien de devis attendent leur recalcul en tâche de fond. */}
+    {aDesDevis && summary && totauxEnAttente > 0 && (
+      <p className="mt-2 text-xs text-muted-foreground" data-testid="devis-synthese-en-attente">
+        Totaux en cours de mise à jour : {totauxEnAttente} devis à recalculer. Les montants affichés
+        se complètent d’eux-mêmes, rechargez la page dans quelques minutes.
+      </p>
     )}
 
     {/* ── T16 — Répartition batterie sur les devis acceptés ── */}

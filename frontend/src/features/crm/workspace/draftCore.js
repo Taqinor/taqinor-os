@@ -645,6 +645,10 @@ export function reducer(state, action) {
 
     case 'CLEAR_RESTORED':
       return { ...state, restored: false }
+    // R44-4 — la saisie refusée est revenue à la valeur enregistrée : plus rien à envoyer, l'erreur tombe.
+    case 'REFUS_RESOLU':
+      if (state.saveState !== 'error') return state
+      return { ...state, saveState: 'idle', saveError: null, refused: null }
 
     case 'SET_COMPOSER':
       return { ...state, composer: { ...state.composer, ...(action.patch || {}) } }

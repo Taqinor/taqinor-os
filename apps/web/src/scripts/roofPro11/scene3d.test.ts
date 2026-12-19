@@ -1877,6 +1877,19 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
     }
   });
 
+  // Relecture lot 43 — vue Plan, « 2 pans » : un liseré de 3 px, 5 à 9 px sous le bord haut (-6 % clair, -14 % sombre). C'est
+  // la bande d'égout du porteur (dalle à 0,02 m du mur → porteur de -0,10 à -0,08 m) : elle monte dans le dernier décimètre
+  // sous le dessus du bâtiment translucide, qui reçoit cette fausse ombre à travers la dalle (z écrasé à 1 % en vue Plan).
+  it.each([false, true])('sens horaire = %s : aucun sommet du porteur de jupe dans le décimètre sous le haut du mur', (horaire) => {
+    const jupes = maillages(racine(horaire)).filter((m) => m.children.some((c: { name: string }) => c.name === 'ombre-jupe'));
+    expect(jupes).toHaveLength(2);
+    for (const j of jupes) {
+      const p = (j.children.find((c) => c.name === 'ombre-jupe') as THREE.Mesh).geometry.attributes.position as THREE.BufferAttribute;
+      const zs = Array.from({ length: p.count }, (_, i) => p.getZ(i)); // repère de la jupe : 0 = haut du mur
+      expect(zs.filter((z) => z > -0.1 + 1e-6 && z < -1e-6)).toEqual([]); // sous les murs (-0,10) ou au-dessus du mur, jamais entre
+    }
+  });
+
   // D-A1 (relecture) — l'OMBRE AU SOL des pignons, mesurée comme la carte d'ombre de three (PCF) la fait : un triangle n'y
   // entre que par le côté `shadowSide ?? {Front→Back, Back→Front, Double→Double}[side]` vu du soleil (WebGLShadowMap.js l.51,
   // l.490). Un point du sol est à l'ombre si son rayon vers le soleil touche un triangle rendu. Référence : l'ancienne jupe

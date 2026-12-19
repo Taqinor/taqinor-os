@@ -9,6 +9,7 @@ WeasyPrint). Test-du-test : ré-ancrer la mesure sur ``_formes_total_ttc``
 seul (retirer ``_bas_bloc_fin`` de ``_mesure_onepage``) ⇒
 ``test_conditions_visibles`` échoue (« Acompte » hors de la zone).
 """
+import re
 import unittest
 
 from django.test import SimpleTestCase, TestCase, tag
@@ -209,6 +210,27 @@ class OnepageSansAncrageTests(TestCase):
         self.assertNotIn('regles_pose_reelle', data)
         self.assertIs(data.get('une_page_sans_economie'), True)
         self.assertNotIn('economie_annuelle', self._html(data))
+
+    def test_acal1220_rendre_deux_fois_meme_html_meme_apres_un_rendu_avec_economie(self):
+        # ACAL1220 — persistance : rendre deux fois ⇒ même document, y compris
+        # quand un devis AVEC consommation est rendu entre les deux.
+        premier = self._html(self._data(14))
+        self.assertIn('economie_annuelle', self._html(self._data(14, conso_annuelle_kwh=6000)))
+        self.assertEqual(self._html(self._data(14)), premier)
+        self.assertNotIn('economie_annuelle', premier)
+
+    def test_acal1220_une_page_et_premium_du_meme_devis_meme_verdict(self):
+        # ACAL1220 — « fini quand » : le une-page et le premium d'un même devis
+        # sans facture ni consommation n'impriment ni l'un ni l'autre l'économie
+        # estimée (7 420) ; avec une consommation, le une-page l'imprime.
+        def montant(html):
+            return re.search(r'7[\s\u00a0\u202f]?420', html) is not None
+        self.assertFalse(montant(self._html(self._data(14))))
+        from apps.ventes.quote_engine.residential import render, renderer
+        premium = render.build_html(renderer._augment(self._data(14, mode='full')))
+        self.assertIn('<div class="page">', premium)
+        self.assertFalse(montant(premium))
+        self.assertTrue(montant(self._html(self._data(14, conso_annuelle_kwh=6000))))
 
     def test_niveau_15_pdf_complet_identique(self):
         data = self._data(15, mode='full')

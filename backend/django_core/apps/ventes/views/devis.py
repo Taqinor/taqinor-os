@@ -409,6 +409,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             'total': donnees['total'],
             'remplaces': donnees['remplaces'],
             'par_statut': donnees['par_statut'],
+            'totaux_a_jour': donnees['totaux_a_jour'], 'totaux_en_attente': donnees['totaux_en_attente'],
             'a_relancer': donnees['a_relancer'],
             'batterie': donnees['batterie'],
         })

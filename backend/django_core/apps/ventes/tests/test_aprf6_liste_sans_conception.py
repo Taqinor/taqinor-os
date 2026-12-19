@@ -245,9 +245,13 @@ class ListeLegereT4X4005Tests(TestCase):
     def _synthese_espionnee(self):
         from unittest import mock
         from apps.ventes.quote_engine import builder
-        with mock.patch.object(builder, 'display_totals',
-                               wraps=builder.display_totals) as espion:
+        from django.core.cache import cache
+        from apps.ventes import scheduled
+        cache.delete('ventes:totaux_a_ranger:%s' % self.company.pk)
+        with mock.patch.object(builder, 'display_totals', wraps=builder.display_totals) as espion, \
+                mock.patch.object(scheduled.ranger_totaux_affiches_planifie, 'apply_async') as demande:
             data = self.api.get(URL + 'synthese/').json()
+        self.derniere_demande = demande.call_count
         return data, espion.call_count
 
     def _colonne(self):
@@ -262,9 +266,10 @@ class ListeLegereT4X4005Tests(TestCase):
         return float(quantize_mad(total))
 
     def test_synthese_200_devis_cache_vide_sans_moteur_par_devis(self):
-        """ADEV162 — 200 devis, cache vide : le calcul ne rappelle pas le
-        moteur du devis pour chaque devis (0 appel, requêtes bornées — des
-        comptes, jamais une horloge), mêmes totaux que la colonne."""
+        """ADEV162 / lot 42 (S3-4) — 200 devis dont AUCUN total n'est rangé : la lecture ne rappelle
+        JAMAIS le moteur (0 appel, requêtes bornées, moins de 2 s), dit « en cours de mise à jour »
+        (``totaux_a_jour`` faux, 200 en attente) et demande UNE fois le rangement en tâche de fond ;
+        une fois rangés : mêmes totaux que la colonne, à jour, plus aucune demande."""
         import time
         from io import StringIO
         from django.core.cache import cache
@@ -283,8 +288,14 @@ class ListeLegereT4X4005Tests(TestCase):
                     quantite=Decimal('2'), prix_unitaire=Decimal('1450') + self.n)
         cache.clear()
         debut = time.perf_counter()
-        _, avant = self._synthese_espionnee()
+        with CaptureQueriesContext(connection) as requetes_perimees:
+            perime, avant = self._synthese_espionnee()
         froid_sans_range = time.perf_counter() - debut
+        self.assertEqual((avant, self.derniere_demande), (0, 1))
+        self.assertLessEqual(len(requetes_perimees.captured_queries), 14)
+        self.assertLess(froid_sans_range, 2.0)
+        self.assertEqual((perime['totaux_a_jour'], perime['totaux_en_attente']), (False, 200))
+        self.assertEqual(perime['par_statut']['brouillon'], {'count': 200, 'total': 0.0})
         call_command('ranger_totaux_affiches', stdout=StringIO())
         cache.clear()
         debut = time.perf_counter()
@@ -294,8 +305,8 @@ class ListeLegereT4X4005Tests(TestCase):
               'range=%.2f s (%d moteur, %d requetes) — mesure indicative' % (
                   froid_sans_range, avant, time.perf_counter() - debut, appels,
                   len(requetes.captured_queries)))
-        self.assertEqual(avant, 200)
-        self.assertEqual(appels, 0)
+        self.assertEqual((appels, self.derniere_demande), (0, 0))
+        self.assertEqual((data['totaux_a_jour'], data['totaux_en_attente']), (True, 0))
         self.assertLessEqual(len(requetes.captured_queries), 14)
         self.assertEqual(data['par_statut']['brouillon']['count'], 200)
         self.assertEqual(data['par_statut']['brouillon']['total'], self._colonne())
@@ -303,7 +314,8 @@ class ListeLegereT4X4005Tests(TestCase):
     def test_un_deploiement_du_moteur_perime_les_totaux_ranges(self):
         """ADEV162 (relecture) — le CODE est dans l'empreinte : des sources du
         total qui changent (un correctif du moteur déployé) et aucun total
-        rangé n'est plus servi ; le balayage les range à nouveau."""
+        rangé n'est plus à jour : la lecture les sert tels quels en le DISANT (lot 42, S3-4 : elle
+        ne recalcule plus), le balayage les range à nouveau."""
         from unittest import mock
         from apps.ventes import selectors_listes
         from apps.ventes.domain.etudes import ranger_totaux_affiches
@@ -312,10 +324,11 @@ class ListeLegereT4X4005Tests(TestCase):
         self.assertEqual(self._synthese_espionnee()[1], 0)
         with mock.patch.object(selectors_listes, 'empreinte_du_code', return_value='correctif'):
             data, appels = self._synthese_espionnee()
-            self.assertEqual(appels, 2)
+            self.assertEqual((appels, self.derniere_demande), (0, 1))
+            self.assertEqual((data['totaux_a_jour'], data['totaux_en_attente']), (False, 2))
             self.assertEqual(data['par_statut']['brouillon']['total'], self._colonne())
             self.assertEqual(ranger_totaux_affiches(Devis.objects.all()), 2)
-            self.assertEqual(self._synthese_espionnee()[1], 0)
+            self.assertTrue(self._synthese_espionnee()[0]['totaux_a_jour'])
         # Les sources réelles : tout apps/ventes (moteur, options, arrondis) et core.
         fichiers = {f.replace('\\', '/') for f in selectors_listes.fichiers_du_total()}
         for module in ('apps/ventes/quote_engine/builder.py', 'apps/ventes/utils/options.py',
@@ -325,17 +338,24 @@ class ListeLegereT4X4005Tests(TestCase):
             self.assertTrue(any(f.endswith(module) for f in fichiers), module)
 
     def test_total_de_repli_jamais_range(self):
-        """ADEV162 (relecture) — moteur en échec : ``display_totals`` rend un
-        total de REPLI ; il n'est jamais rangé (la synthèse recalculera)."""
+        """ADEV162 (relecture) / lot 42 (S3-4) — moteur en échec : ``display_totals`` rend un total
+        de REPLI ; il n'est jamais compté comme rangé, mais il est gardé SOUS SA MARQUE : la lecture
+        le sert (c'est celui de la colonne) sans rappeler le moteur, et chaque balayage le retente."""
         from unittest import mock
         from apps.ventes.domain.etudes import ranger_totaux_affiches
         from apps.ventes.quote_engine import builder
+        from apps.ventes.selectors_listes import REPLI
         (d,) = self._creer(1)
         with mock.patch.object(builder, 'build_quote_data', side_effect=RuntimeError('moteur')):
             self.assertEqual(ranger_totaux_affiches(Devis.objects.filter(pk=d.pk)), 0)
+            d.refresh_from_db()
+            self.assertTrue(d.total_affiche_empreinte.startswith(REPLI))
+            data, appels = self._synthese_espionnee()
+            self.assertEqual((appels, data['totaux_a_jour']), (0, True))
+            self.assertEqual(data['par_statut']['brouillon']['total'], self._colonne())
+        self.assertEqual(ranger_totaux_affiches(Devis.objects.filter(pk=d.pk)), 1)  # moteur revenu
         d.refresh_from_db()
-        self.assertIsNone(d.total_affiche_range)
-        self.assertEqual(d.total_affiche_empreinte, '')
+        self.assertFalse(d.total_affiche_empreinte.startswith(REPLI))
 
     def test_balayage_sans_changement_ne_charge_pas_les_etudes(self):
         """ADEV162 (relecture) — rien n'a bougé : le balayage ne lit que la
@@ -369,15 +389,16 @@ class ListeLegereT4X4005Tests(TestCase):
         produit.quantite_stock = 3
         produit.save(update_fields=['quantite_stock'])
         Produit.objects.filter(pk=produit.pk).update(seuil_alerte=2, prix_achat=Decimal('2'))
-        self.assertEqual(self._synthese_espionnee()[1], 0)
+        self.assertTrue(self._synthese_espionnee()[0]['totaux_a_jour'])
         Produit.objects.filter(pk=produit.pk).update(prix_vente=Decimal('1500'))
-        self.assertEqual(self._synthese_espionnee()[1], 1)
+        self.assertEqual(self._synthese_espionnee()[0]['totaux_en_attente'], 1)
 
     def test_total_range_jamais_servi_perime(self):
         """ADEV162 — Persistance : chaque écriture qui contourne ``save()``
         (``update()`` sur le devis, une ligne, le produit, le client, le
-        profil société) change l'empreinte ; le total rangé n'est alors plus
-        servi et la carte égale la colonne recalculée."""
+        profil société) change l'empreinte. Lot 42 (S3-4) : la lecture ne recalcule plus ; le total
+        rangé périmé n'est jamais servi SANS LE DIRE (``totaux_a_jour`` faux, rangement demandé), et
+        la carte égale la colonne dès le rangement."""
         from apps.crm.models import Client as ClientModele
         from apps.parametres.models import CompanyProfile
         from apps.stock.models import Produit
@@ -399,13 +420,15 @@ class ListeLegereT4X4005Tests(TestCase):
         ]
         for ecrire in ecritures:
             self.assertEqual(ranger_totaux_affiches(Devis.objects.filter(pk=d.pk)), 1)
-            _, appels = self._synthese_espionnee()
-            self.assertEqual(appels, 0)  # rangé et concordant : servi
-            ecrire()
             data, appels = self._synthese_espionnee()
-            self.assertEqual(appels, 1)  # empreinte changée : recalculé
+            self.assertEqual((appels, data['totaux_a_jour']), (0, True))  # rangé et concordant : servi
             (cellule,) = [v for v in data['par_statut'].values() if v['count']]
             self.assertEqual(cellule['total'], self._colonne())
+            ecrire()
+            data, appels = self._synthese_espionnee()
+            # empreinte changée : dit en cours de mise à jour, jamais recalculé à la lecture
+            self.assertEqual((appels, data['totaux_a_jour'], data['totaux_en_attente'], self.derniere_demande),
+                             (0, False, 1, 1))
         # Un GET n'écrit jamais : le devis lu périmé reste à ranger.
         self.assertEqual(ranger_totaux_affiches(Devis.objects.filter(pk=d.pk)), 1)
 
@@ -566,6 +589,8 @@ class ListeLegereT4X4005Tests(TestCase):
         self._creer(1, statut=Devis.Statut.ACCEPTE,
                     option_acceptee='avec_batterie')
         self._creer(1, is_active=False)
+        from apps.ventes.domain.etudes import ranger_totaux_affiches
+        ranger_totaux_affiches(Devis.objects.all())  # en production : après chaque écriture du devis
         resp = self.api.get(URL + 'synthese/')
         self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
         s = resp.json()

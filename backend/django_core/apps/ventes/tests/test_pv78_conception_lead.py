@@ -130,6 +130,39 @@ class ConceptionPourLeadTest(TestCase):
                     self.assertEqual(refus['objet'], objet)
                 self.assertNotIn(str(champ), refus['objet'] or '')
 
+    def test_lot42_les_phrases_rangees_se_redisent_a_la_lecture(self):
+        """Lot 42 (S3-2, S3-3) — un refus RANGÉ avant le lot 42 (« INCOMPATIBLE » en capitales, phrase de
+        l'électricien) et la supposition « option non proposée » sont redits en mots de métier au moment
+        de servir, par la même fonction ; ce qui est rangé ne change pas. Mutant : servir le texte rangé
+        tel quel ⇒ rouge."""
+        from apps.ventes.selectors_conception import conception_courante
+
+        noyau = ("entrée MPPT 1 : 2 chaîne(s) en parallèle → Isc cumulé 18,6 A > 18,0 A maxi admissible en "
+                 "court-circuit sur l'entrée MPPT 1 (fiche constructeur) — configuration HORS SPÉCIFICATION, "
+                 "réduire le nombre de chaînes sur cette entrée ou prendre un onduleur à entrées plus larges")
+        redit = ("le courant de court-circuit des panneaux (18,6 A) dépasse ce qu'accepte l'entrée n° 1 de "
+                 "cet onduleur (18,0 A)")
+        range_ = 'Couple Panneau 710 Wc / Onduleur réseau 5 kW INCOMPATIBLE : %s.' % noyau
+        option = ("Option sans batterie non proposée : %s. L'onduleur désigné à la main sert l'option avec "
+                  'batterie.' % range_.rstrip('.'))
+        version = self._conception(
+            etat='refus', option_retenue='', valeurs={},
+            refus={'code': 'refus_moteur', 'champ': 'panneau_produit_id', 'message': range_},
+            suppositions=[{'code': 'option_non_proposee', 'message': option},
+                          {'code': 'autre', 'message': 'Tel quel.'}])
+        servi = conception_courante(self.company, self.lead.pk)
+        attendu = 'Couple Panneau 710 Wc / Onduleur réseau 5 kW incompatible : %s.' % redit
+        self.assertEqual(servi['refus']['message'], attendu)
+        self.assertEqual([s['message'] for s in servi['suppositions']], [
+            "Option sans batterie non proposée : %s. L'onduleur désigné à la main sert l'option avec "
+            'batterie.' % attendu.rstrip('.'), 'Tel quel.'])
+        for texte in (servi['refus']['message'], servi['suppositions'][0]['message']):
+            for sigle in ('MPPT', 'Isc', 'chaîne(s)', 'INCOMPATIBLE', 'SPÉCIFICATION', 'hors spécification'):
+                self.assertNotIn(sigle, texte)
+        if version is not None:
+            version.refresh_from_db()
+            self.assertEqual(version.refus['message'], range_)  # la lecture n'écrit rien
+
     def test_scope_societe(self):
         self._devis(company=self.other)
         # Même lead, autre société sur le devis → rien ne remonte.

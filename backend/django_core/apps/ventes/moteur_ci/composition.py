@@ -844,11 +844,13 @@ def sans_smart_meter_huawei_orphelin(composition, catalogue, onduleurs, *,
     alertes = list(composition.get('alertes') or [])
     if any(li.get('role') in _ROLES_COMPTEUR for li in orphelins):
         alertes = [a for a in alertes if a.get('code') not in _ALERTES_DU_COMPTEUR]
-    alertes.append(_alerte(
-        'COMPTAGE_HUAWEI_NON_COMPOSE',
-        "Smart Meter non composé : les onduleurs de ce panier ne sont pas "
-        "tous Huawei. Dispositif de comptage de la marque des "
-        "onduleurs à confirmer."))
+        alertes.append(_alerte(
+            'COMPTAGE_HUAWEI_NON_COMPOSE',
+            "Smart Meter non composé : les onduleurs de ce panier ne sont pas "
+            "tous Huawei. Dispositif de comptage de la marque des "
+            "onduleurs à confirmer."))
+    if any(li.get('role') == 'logger_supervision' for li in orphelins):  # ACAL1231 — clé wifi ôtée
+        alertes = [a for a in alertes if a.get('code') != 'SUPERVISION_LOGGER_A_CONFIRMER']
     return dict(composition, lignes=lignes, alertes=alertes,
                 prix_a_renseigner=prix_a_renseigner, a_chiffrer_visite=a_chiffrer_visite,
                 incomplet=bool(prix_a_renseigner or a_chiffrer_visite))

@@ -100,6 +100,46 @@ describe('ALEA18 — autosave et refus 400', () => {
     expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
   })
 
+  it('R43-7 — plage refusée (8 → 8), heure remise à sa valeur, puis un autre succès : l’alerte de la plage s’efface', async () => {
+    // Le 409 tombe sous « heure de fin » ; l'heure revient à la valeur enregistrée (plus rien à envoyer pour elle) et le
+    // succès suivant porte un AUTRE champ : l'alerte de la plage ne doit pas lui survivre.
+    crmApi.updateLead.mockImplementationOnce(() => Promise.reject({
+      response: { status: 409, data: { heure_fin: ['plage de 0 h'] } },
+    }))
+    crmApi.updateLead.mockImplementation((id, payload) => Promise.resolve({ data: { id, ...payload, date_modification: 'b' } }))
+    const onFieldsSaved = vi.fn()
+    const { result } = renderHook(() => useLeadDraft({ ...LEAD, heure_debut: 8, heure_fin: 18 }, {
+      mode: 'edit', currentUserId: 42, onFieldsSaved,
+    }))
+    act(() => { result.current.setField('heure_fin', '8') })
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+    expect(onFieldsSaved).not.toHaveBeenCalled()
+    act(() => { result.current.setField('heure_fin', 18) })
+    act(() => { result.current.setField('nom', 'Ali B') })
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+    expect(result.current.saveState).toBe('saved')
+    expect(onFieldsSaved.mock.calls.flat(2)).toEqual(expect.arrayContaining(['nom', 'heure_fin']))
+  })
+
+  it('R44-4 — plage refusée (8 → 8) puis fin remise à 22 sans aucun envoi : l’alerte et le chip d’erreur tombent', async () => {
+    crmApi.updateLead.mockImplementation(() => Promise.reject({
+      response: { status: 409, data: { heure_fin: ['plage de 0 h'] } },
+    }))
+    const onFieldsSaved = vi.fn()
+    const { result } = renderHook(() => useLeadDraft({ ...LEAD, heure_debut: 8, heure_fin: 22 }, {
+      mode: 'edit', currentUserId: 42, onFieldsSaved,
+    }))
+    act(() => { result.current.setField('heure_fin', '8') })
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+    expect(result.current.saveState).toBe('error')
+    expect(onFieldsSaved).not.toHaveBeenCalled()
+    act(() => { result.current.setField('heure_fin', '22') })
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(onFieldsSaved).toHaveBeenCalledWith(['heure_fin'])
+    expect(result.current.saveState).not.toBe('error')
+  })
+
   it('« Réessayer » (flush forcé) reste possible sur une charge refusée', async () => {
     const { result } = renderHook(() => useLeadDraft(LEAD, { mode: 'edit', currentUserId: 42 }))
     act(() => { result.current.setField('gps_lat', '33.5731104') })

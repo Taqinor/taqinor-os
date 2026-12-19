@@ -192,6 +192,61 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     }
   })
 
+  // Lot 43 — cotes restantes de `Schema.dc.html` relevées pièce par pièce (l. 122-131, 147-165) et l'ordre des polices.
+  it('ACAL1831 — polices v2 (Archivo pour titres et chiffres, Hanken pour le texte), boîtes à leurs rayons, étiquettes de câble en deux graisses', async () => {
+    servir({ document: false }) // ancien chemin : les sections DC (6 mm²) et AC (10 mm²) sont servies par les tronçons
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('csch-blocs')).toHaveTextContent('entrée 1 · 6 mm²'))
+    const blocs = screen.getByTestId('csch-blocs')
+    // l. 128 : « entrée A » en 600, la suite « · 6 mm² » en 500 couleur texte-2 — même texte lu, deux graisses.
+    const entree = [...blocs.querySelectorAll('text.csch-etiquette')].find((t) => t.textContent === 'entrée 1 · 6 mm²')
+    expect(entree.querySelector('tspan.csch-etiquette-suite').textContent).toBe(' · 6 mm²')
+    // l. 122-123 : le signe du courant devant le libellé de bande (« = » continu, « ~ » alternatif).
+    expect([...blocs.querySelectorAll('text.csch-bande-signe')].map((t) => t.textContent)).toEqual(['=', '~'])
+    // l. 147-160 : coffrets rayon 16, organes rayon 11, onduleur rayon 18 ; titre du coffret en Archivo.
+    const onduleur = screen.getByTestId('csch-bloc-onduleur')
+    expect(onduleur.querySelector('rect.csch-boite')).toHaveClass('csch-boite-onduleur')
+    expect(onduleur.querySelector('rect.csch-boite').getAttribute('rx')).toBe('18')
+    const coffret = screen.getByTestId('csch-bloc-coffret_ac')
+    expect(coffret.querySelector('rect.csch-boite').getAttribute('rx')).toBe('16')
+    expect(coffret.querySelector('rect.csch-organe').getAttribute('rx')).toBe('11')
+    expect(coffret.querySelector('text')).toHaveClass('csch-titre-boite')
+    // l. 163-165 : la puissance en grand chiffre, son unité à part ; la pastille h 26 rayon 13.
+    const puissance = onduleur.querySelector('text.csch-onduleur-puissance')
+    expect(puissance.textContent).toBe('10 kW')
+    expect(puissance.querySelector('tspan.csch-onduleur-unite').textContent).toBe(' kW')
+    expect(onduleur.querySelector('rect.csch-pilule').getAttribute('height')).toBe('26')
+    expect(onduleur.querySelector('rect.csch-pilule').getAttribute('rx')).toBe('13')
+    // Les feuilles réelles : la pile de chaque police commence par la famille de la maquette.
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '53-etape-electrique.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    const racine = document.createElement('div')
+    racine.className = 'cal-coque'
+    document.body.appendChild(racine)
+    // `var(--x, repli)` résolu sur la racine du module, jeton imbriqué compris
+    // (jsdom ne résout pas `var()` lui-même).
+    const resoudre = (valeur) => {
+      const m = /^var\((--[\w-]+)/.exec(valeur)
+      return m ? resoudre(getComputedStyle(racine).getPropertyValue(m[1]).trim()) : valeur
+    }
+    const pile = (el) => resoudre(getComputedStyle(el).fontFamily)
+    try {
+      expect(getComputedStyle(racine).getPropertyValue('--cal-police-texte').trim()).toMatch(/^["']Hanken Grotesk["']/)
+      expect(pile(document.querySelector('.csch-titres h2'))).toMatch(/^["']Archivo["']/)
+      expect(pile(blocs.querySelector('text.csch-t14'))).toMatch(/^["']Hanken Grotesk["']/)
+      expect(pile(coffret.querySelector('text.csch-titre-boite'))).toMatch(/^["']Archivo["']/)
+      expect(pile(puissance)).toMatch(/^["']Archivo["']/)
+      expect(getComputedStyle(puissance).fontSize).toBe('30px')
+      expect(getComputedStyle(puissance).fontWeight).toBe('700')
+    } finally {
+      style.remove()
+      racine.remove()
+    }
+  })
+
   // Lot 41 — cotes restantes de `Schema.dc.html` (l. 85-92 : bandes quadrillées ; l. 197-199 : coche du pied ; l. 244 : « i »).
   it('ACAL1831 — chaque bande porte le quadrillage de la maquette (motif de 16 px), sous ses blocs', async () => {
     servir()

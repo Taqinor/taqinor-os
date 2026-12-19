@@ -89,7 +89,7 @@
   color: var(--cal-texte-2);
 }
 .cel-pret-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cel-pret-tete h2 { margin: 0; font: 600 0.9375rem var(--font-display); color: var(--cal-texte-1); }
+.cel-pret-tete h2 { margin: 0; font: 600 0.9375rem var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 .cel-pret-badge {
   display: inline-flex;
   align-items: center;
@@ -224,7 +224,7 @@
   color: var(--cal-texte-1);
 }
 .cel-schema-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cel-schema-titre { font-family: var(--font-display); font-weight: 600; }
+.cel-schema-titre { font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; }
 .cel-schema-detail { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cel-bouton-contour {
   flex: none;
@@ -399,7 +399,8 @@
 /* ACAL1831 (lot 41, `Schema.dc.html` l. 75-79) — titre à 28 px / 22 px du coin, 3 px au-dessus du sous-titre ; zoom à 24 px du bord droit. */
 .csch-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 0 28px; }
 .csch-titres { display: flex; flex-direction: column; gap: 3px; padding-top: 2px; }
-.csch-titres h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.125rem; line-height: 24px; letter-spacing: -0.01em; }
+/* Lot 43 — l'ordre des polices de la maquette : Archivo en tête des titres (ACAL1941), Hanken en tête du texte. */
+.csch-titres h2 { margin: 0; font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; font-size: 1.125rem; line-height: 24px; letter-spacing: -0.01em; }
 .csch-titres span { font-size: 0.8125rem; line-height: 18px; color: var(--cal-texte-2); }
 .csch-outils { display: flex; align-items: center; gap: 8px; }
 /* ACAL1831 (lot 41, l. 79-81) — le zoom en segment : piste à 6 %, 3 px de jeu, rayon 13 ; boutons 44 × 38 rayon 10, « Zoomer » blanc. */
@@ -440,22 +441,38 @@
 /* F3 — le schéma EN BLOCS : à l'échelle 1 (textes de 12 à 20 px réels), centré en haut de la vue. */
 .csch-dessin.csch-dessin-blocs { display: flex; justify-content: flex-start; align-items: flex-start; transform-origin: top center; inset: 0 auto auto 50%; }
 .csch-dessin.csch-dessin-blocs svg { flex: none; width: auto; height: auto; overflow: visible; }
-.csch-blocs-svg text { font-family: var(--font-brand, inherit); fill: var(--cal-texte-1); }
+.csch-blocs-svg text { font-family: var(--cal-police-texte, var(--font-brand, inherit)); fill: var(--cal-texte-1); }
 .csch-blocs-svg .csch-t12 { font-size: 12px; }
 .csch-blocs-svg .csch-t14 { font-size: 14px; font-weight: 600; }
 .csch-blocs-svg .csch-t16 { font-size: 16px; font-weight: 600; }
-.csch-blocs-svg .csch-t20 { font-size: 20px; font-weight: 600; font-family: var(--font-display, inherit); }
+.csch-blocs-svg .csch-t20 { font-size: 20px; font-weight: 600; font-family: var(--cal-police-chiffres, var(--font-display, inherit)); }
 .csch-blocs-svg .csch-gras { font-weight: 600; }
+/* Lot 43 — `Schema.dc.html` : titre de coffret 600 14 Archivo (l. 148) ; « Onduleur » 600 15 (l. 162) ; puissance 700 30/1
+   Archivo -0,02em, unité 500 14 texte-2 (l. 163) ; pastille 500 12 (l. 165) ; étiquette de câble : suite en 500 texte-2
+   (l. 126-130) ; signe du courant Archivo 700 (l. 122-123). */
+.csch-blocs-svg .csch-titre-boite { font-family: var(--cal-police-titre, var(--font-display)); }
+.csch-blocs-svg .csch-onduleur-titre { font-size: 15px; }
+.csch-blocs-svg .csch-onduleur-puissance { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; font-family: var(--cal-police-chiffres, var(--font-display, inherit)); }
+.csch-blocs-svg .csch-onduleur-unite { font-size: 14px; font-weight: 500; letter-spacing: 0; fill: var(--cal-texte-2); font-family: var(--cal-police-texte, var(--font-brand, inherit)); }
+.csch-blocs-svg .csch-pilule-texte { font-weight: 500; }
+.csch-blocs-svg .csch-etiquette-suite { font-weight: 500; fill: var(--cal-texte-2); }
+.csch-blocs-svg .csch-bande-signe { font-family: var(--cal-police-titre, var(--font-display)); font-weight: 700; }
 .csch-blocs-svg .csch-attenue { fill: var(--cal-texte-2); }
 /* Les zones : un fond doux arrondi, sans pointillé (la maquette n'a que l'étiquette). */
 /* ACAL1831 (lot 41, l. 89-92) — rayon 16, fond de la maquette (papier à 80 % sur la surface), quadrillage de 16 px à 4,5 %. */
 .csch-bande { fill: color-mix(in srgb, var(--cal-papier) 80%, var(--cal-surface)); stroke: none; rx: 16px; }
 .csch-bande-quadrillage { stroke: none; rx: 16px; }
 .csch-quadrillage path { fill: none; stroke: var(--cal-texte-1); stroke-opacity: 0.045; stroke-width: 1; }
-/* Les boîtes : blanches, rayon 16, un filet à 14 % et l'ombre douce — plus de trait noir de 2 px. */
+/* Les boîtes : blanches, rayon 16, un filet à 14 % et l'ombre douce — plus de trait noir de 2 px.
+   Lot 43 — ombres de la maquette (l. 147, 182, 188 : 0 8px 24px 8 % + 0 1px 2px 6 %) ; l'onduleur rayon 18, 0 12px 30px 10 % (l. 160) ;
+   organes rayon 11 (l. 149). */
 .csch-boite { fill: var(--cal-surface); stroke: var(--cal-filet-fort); stroke-width: 1; rx: 16px;
-  filter: drop-shadow(0 6px 14px color-mix(in oklch, var(--cal-texte-1) 10%, transparent)); }
-.csch-organe { fill: var(--cal-papier); stroke: none; rx: 10px; }
+  filter: drop-shadow(0 8px 24px color-mix(in oklch, var(--cal-texte-1) 8%, transparent))
+    drop-shadow(0 1px 2px color-mix(in oklch, var(--cal-texte-1) 6%, transparent)); }
+.csch-boite.csch-boite-onduleur { rx: 18px;
+  filter: drop-shadow(0 12px 30px color-mix(in oklch, var(--cal-texte-1) 10%, transparent))
+    drop-shadow(0 1px 2px color-mix(in oklch, var(--cal-texte-1) 6%, transparent)); }
+.csch-organe { fill: var(--cal-papier); stroke: none; rx: 11px; }
 .csch-picto { fill: none; stroke: var(--cal-texte-1); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .csch-picto-fin { stroke-width: 2; }
 .csch-pilule { fill: var(--cal-surface-2); }

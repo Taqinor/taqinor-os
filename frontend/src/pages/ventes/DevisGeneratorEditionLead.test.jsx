@@ -379,6 +379,23 @@ describe('T4-V2-002 — l’édition complète d’un devis agricole rouvre l’
       .filter(e => e.tagName !== 'OPTION')).toHaveLength(0)
     expect(screen.queryAllByDisplayValue('Variateur de pompage')).toHaveLength(1)
   })
+
+  // ACAL1263 — persistance, cas sans Auto-remplir : le devis agricole a été
+  // enregistré SANS aucune ligne ; le rouvrir ne recompose pas le modèle
+  // résidentiel (onduleur réseau, onduleur hybride, batterie, Smart Meter).
+  it('ACAL1263 — rouvrir un devis agricole enregistré sans Auto-remplir : le modèle résidentiel n’est pas recomposé', async () => {
+    crmApi.getLead.mockResolvedValue({ data: LEAD_POMPAGE })
+    const auto = devisAutoAgricole()
+    ventesApi.getDevisById.mockResolvedValue({ data: { ...auto.data, lignes: [] } })
+    renderEdition()
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(LEAD_POMPAGE.id))
+    await waitFor(() => expect(document.getElementById('gen-hmt')?.value).toBe('60'), { timeout: 5000 })
+    await new Promise((fin) => setTimeout(fin, 300)) // l’effet des lignes par défaut a eu le temps de passer
+    expect(screen.queryAllByDisplayValue(/Onduleur|Batterie|Smart Meter/i)
+      .filter(e => e.tagName !== 'SELECT').map(e => e.value)).toEqual([])
+    expect(screen.queryAllByText(/Onduleur réseau|Onduleur hybride|Smart Meter/i)
+      .filter(e => e.tagName !== 'OPTION')).toHaveLength(0)
+  })
 })
 
 // ── AGR421 (D-AGR-9) — bandeau « devis agricole sur un lead non agricole » ──

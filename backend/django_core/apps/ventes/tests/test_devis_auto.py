@@ -882,6 +882,41 @@ class OnduleurDeLaPoseCompleteTest(TestCase):
         self.assertEqual((resultat.valeurs['sans']['onduleur_produit']['valeur'],
                           resultat.valeurs['sans']['nb_panneaux']['valeur']), (reseau.pk, 12))
 
+    def test_lot43_aucun_onduleur_reseau_assez_puissant_la_vraie_cause_est_dite(self):
+        """12 panneaux (8,52 kWc) en monophasé sous un hybride 10 kW désigné, catalogue réseau réduit au
+        5 kW : l'option « sans batterie » n'est pas proposée parce qu'aucun réseau monophasé n'atteint
+        80 % de la puissance posée — c'est cette cause qui est dite, pas le couple du plus gros."""
+        from unittest import mock
+
+        from apps.stock.models import FicheTechnique
+        from apps.ventes.conception import moteur
+
+        hybride = Produit.objects.create(company=self.company, nom='Onduleur hybride Deye 10kW Monophasé',
+                                         sku='PH43-hybride', prix_vente=Decimal('27000'), prix_achat=Decimal('1'),
+                                         quantite_stock=100)
+        FicheTechnique.objects.create(
+            company=self.company, produit=hybride, type_fiche='onduleur', ond_ac_kw=Decimal('10.00'),
+            ond_phases=1, ond_n_mppt=2, ond_mppt_v_min=Decimal('125.0'), ond_mppt_v_max=Decimal('500.0'),
+            ond_v_max_abs=Decimal('800.0'), ond_i_max_mppt_a=Decimal('26.0'), ond_isc_max_mppt_a=Decimal('39.0'),
+            ond_bat_v_min=Decimal('40.0'), ond_bat_v_max=Decimal('60.0'))
+        pose = {'a_la_main': False, 'complete': True, 'nb_panneaux': 12, 'module_produit': self.panneau.pk}
+        with mock.patch.object(moteur, 'pose_reelle', return_value=pose), \
+                mock.patch.object(moteur, '_base_de_la_pose'), \
+                mock.patch('apps.ventes.conception.porte_calepinage.designations_ecartees', return_value=[]), \
+                mock.patch('apps.ventes.conception.porte_calepinage.refus_du_couple_sur_la_pose',
+                           side_effect=lambda _c, _id, _p, o: [] if o == hybride.pk else None):
+            resultat = moteur.calculer_conception(self.lead, self.company, calepinage_id=1, souple=True,
+                                                  imposes={'onduleur_produit_id': hybride.pk})
+        self.assertIsNone(resultat.refus, resultat.refus)
+        self.assertNotIn('sans', resultat.valeurs)
+        dites = [s['message'] for s in resultat.suppositions
+                 if s['code'] == 'option_non_proposee' and s['valeur'] == 'sans']
+        self.assertEqual(len(dites), 1, dites)
+        self.assertIn("Aucun onduleur réseau monophasé du catalogue n'atteint 6,82 kW", dites[0])
+        self.assertIn('8,52 kWc', dites[0])
+        self.assertIn('le plus gros fait 5 kW', dites[0])
+        self.assertNotIn('court-circuit', dites[0])
+
     def test_un_autre_onduleur_est_juge_sur_les_panneaux_reels_de_la_pose(self):
         resultat = self._concevoir(None)  # rien de désigné : le moteur compose le réseau 5 kW
         self.assertEqual(resultat.etat, 'refus')

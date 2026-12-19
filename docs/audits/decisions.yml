@@ -8004,6 +8004,28 @@ decisions:
     date: "2026-12-18"
     source: "couverture du lot 42 (18/12/2026, `docs/audits/l5-calepinage/couverture-lot42.md`) : la clause « Plaque : puissance (kW) vaut 5,5 » d'ACAL1260 n'est pas tenue par le code, et aucune décision ne le fonde (la plus proche, D-AGM-1, fixe le calcul du kW, pas le champ) ; le message du commit d0bfd5193c (ACAL1260, reprise B1) dit : avec les seuls CV du lead, le champ reste vide, le serveur dérive le kW des CV, garde l'alerte « kW de plaque à relever » et ne choisit aucun variateur dessus, l'écran montre le kW dérivé servi ; recommandation : champ_vide_kw_derive_affiche (un kW calculé n'est pas un kW lu sur la plaque)"
     taches: [ACAL1260]
+  - id: D-ACAL-294
+    question: "Un `@after` d'une tâche ACAL empêche-t-il de la cocher quand la tâche citée est encore ouverte, alors que le code et la preuve de la tâche n'en dépendent pas ?"
+    options:
+      - cle: ordre_de_preuve
+        texte: "Non : aucun garde du dépôt n'impose `@after` à la coche ; la règle l'impose au début du chantier. Un `@after` qui n'est qu'un ordre de preuve ne bloque pas la coche (ACAL2093←1312, ACAL1620←1501, ACAL1193←865, ACAL1644←1617, ACAL1808←1807). Les vraies dépendances restent bloquantes (ACAL1214←1212/1213, ACAL1236←1233, ACAL1238←1237)."
+      - cle: toujours_bloquant
+        texte: "Oui : toute tâche dont un `@after` est ouvert reste non cochée."
+    reponse: ordre_de_preuve
+    date: "2026-12-19"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (19/12/2026, lot 44)"
+    taches: [ACAL2093, ACAL1620, ACAL1193, ACAL1644, ACAL1808]
+  - id: D-ACAL-295
+    question: "Comment traiter les clauses d'une ligne ACAL qui ne peuvent pas être jouées sur la pile de revue ou que l'écran a rendues caduques ?"
+    options:
+      - cle: amender_la_ligne
+        texte: "Amender la ligne, datée du 19/12, en citant cette décision : ACAL1620 (95,7 % sur 1936, absent, devient 99,2 % mesuré sur 2216 et 2217) ; ACAL1276 (l'atelier n'a ni menu latéral ni barre du haut de l'ERP) ; ACAL2098 (les vignettes ne portent aucune cote) ; ACAL1957 (« 30 panneaux » caduque) ; ACAL2073 (le champ au sol se trace hors de l'étape Toit, D-ACAL-292) ; ACAL1271 et ACAL1982 (WebKit simulé au lieu d'un vrai iPhone, réserve : à voir sur un vrai iPhone par Reda). Un amendement seul ne coche pas."
+      - cle: garder_ouvert
+        texte: "Garder la clause telle quelle et la tâche ouverte jusqu'à ce que la clause soit jouable."
+    reponse: amender_la_ligne
+    date: "2026-12-19"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (19/12/2026, lot 44)"
+    taches: [ACAL1620, ACAL1276, ACAL2098, ACAL1957, ACAL2073, ACAL1271, ACAL1982]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

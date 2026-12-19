@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
-import { render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -1713,6 +1713,20 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
     expect(puce.getAttribute('aria-label')).toContain(`reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`)
   })
 
+  // ACAL1241 — les chiffres de la ligne du plan : 52 400 TTC accepté, acompte
+  // en brouillon de 15 720, rien payé ⇒ « Reste à payer 52 400 », jamais 36 680.
+  it('52 400 accepté, brouillon 15 720, rien payé ⇒ « Reste à payer 52 400 », jamais 36 680 (ACAL1241)', () => {
+    const base = accepte('exemple_acompte_brouillon')
+    const d = { ...base, total_ttc: 52400, vente: { ...base.vente, prix_convenu_ttc: '52400.00', paye_ttc: '0.00',
+      reste_a_payer_ttc: '52400.00', reste_a_facturer_ttc: '36680.00', brouillons_ttc: '15720.00' } }
+    renderList({ loading: false, devis: [d] })
+    const texte = within(screen.getByText('DEV-202610-0021').closest('tr'))
+      .getByRole('button', { name: /Vente de DEV-202610-0021/ }).textContent.replace(/\s/g, ' ')
+    expect(texte).toMatch(/Reste à payer 52 400,00 MAD/)
+    expect(texte).toMatch(/Prévu \(brouillon\) 15 720,00 MAD/)
+    expect(texte).not.toMatch(/36 680/)
+  })
+
   it('vente neuve : UN bouton « Facturer… » qui ouvre « Facturer la vente »', async () => {
     vi.spyOn(ventesApi, 'apercuFacturerVente').mockResolvedValue({
       data: documentContrat('ventes', 'devis_facturer').apercu_get.reponse_200,
@@ -1922,6 +1936,16 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     fetchDevis.mockClear()
     fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
     expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, actifs: 1 })
+  })
+
+  it('lot 42 : totaux périmés servis tout de suite, l’écran dit combien de devis attendent leur recalcul', () => {
+    renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
+    expect(screen.queryByTestId('devis-synthese-en-attente')).toBeNull()
+    cleanup()
+    renderPage({ devis: [ligne(1)], devisCount: 1,
+      devisSynthese: { ...synthese, totaux_a_jour: false, totaux_en_attente: 200 } })
+    expect(screen.queryByTestId('devis-synthese-calcul')).toBeNull()
+    expect(screen.getByTestId('devis-synthese-en-attente').textContent).toContain('200 devis à recalculer')
   })
 
   it('filtre sans résultat après une page servie : barre de filtres et message gardés', () => {
