@@ -12,6 +12,10 @@
   gap: 16px;
   background: var(--ch-fond);
   color: var(--ch-texte-1);
+  /* Corps de la maquette : 14 px, chiffres tabulaires (les onglets Tailwind
+     sont en rem et ne bougent pas). */
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 /* Pas de croix dans la fiche v2 (showClose) : le retour du bandeau, Échap et
    « Fermer » (barre de « Tout le détail ») ferment, garde comprise. */
@@ -64,6 +68,12 @@
   .chantiers-v2 .ch-fiche__haut > .ch-prochaine,
   .chantiers-v2 .ch-fiche__colonne { flex-basis: auto; }
 }
+
+/* « Planifié  étape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza » sur
+   une seule ligne (maquette : baseline, écart 10 px). */
+.chantiers-v2 .ch-fiche .ch-frise__tete { gap: 6px 10px; }
+.chantiers-v2 .ch-fiche .ch-frise__sous { flex-basis: auto; }
+.chantiers-v2 .ch-frise__sous strong { font-weight: 600; color: var(--ch-texte-1); }
 
 /* « Ce que voit le client » — aperçu en lecture seule (dialogue au-dessus de
    la fiche ; jetons --ch- posés par la classe chantiers-v2 du contenu). */

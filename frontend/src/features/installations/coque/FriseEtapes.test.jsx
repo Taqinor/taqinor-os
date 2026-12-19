@@ -35,6 +35,8 @@ describe('ACHT1103 — FriseEtapes', () => {
     expect(li[2]).toHaveTextContent('Vous êtes ici')
     expect(li[0]).toHaveTextContent('étape faite')
     expect(li[3]).toHaveTextContent('étape à venir')
+    // Maquette : aucune coche ; l'état se lit par le texte, pas par un pictogramme vert.
+    expect(document.querySelector('.ch-frise__etapes svg')).toBeNull()
     expect(screen.getByText(`étape 3 sur ${INSTALLATION_STATUSES.length}`)).toBeInTheDocument()
   })
 

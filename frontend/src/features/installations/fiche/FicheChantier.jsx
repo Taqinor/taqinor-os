@@ -12,6 +12,7 @@ import PretAPoser from './PretAPoser'
 import ArgentChantier from './ArgentChantier'
 import ClientChantier from './ClientChantier'
 import ApercuClient from './ApercuClient'
+import { dateLongue } from './dates'
 
 /* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
    InstallationDetail, au-dessus de « Tout le détail » (les 7 onglets) : rien
@@ -25,7 +26,7 @@ import ApercuClient from './ApercuClient'
 function tableGestes({ installation, ouvrirOnglet, navigate }) {
   const planning = { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
-  const lienWa = waHref(installation.contact_site_telephone, '')
+  const lienWa = waHref(installation.client_site?.telephone || installation.contact_site_telephone, '')
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
   return Object.fromEntries(Object.entries({
     ouvrir_planning: planning,
@@ -76,6 +77,15 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
     if (fermer && e.target.closest?.('.ch-bandeau__retour')) { e.preventDefault(); fermer() }
   }
 
+  // « pose le mercredi 23 décembre, Équipe Hamza » : date et équipe SERVIES
+  // (equipe_pose) ; une donnée absente n'est simplement pas dite.
+  const pose = installation.equipe_pose
+  const jourPose = dateLongue(pose?.date_debut)
+  const equipe = pose?.equipe_nom || null
+  const complement = jourPose || equipe ? (
+    <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
+  ) : null
+
   const entete = installation.entete
     ?? { client: installation.client_nom || null, ville: installation.site_ville || null }
 
@@ -92,7 +102,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
         <div className="ch-coque__ecran ch-fiche__principal">
           <div className="ch-fiche__haut">
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
-              annule={Boolean(installation.annule)} complement={installation.equipe_pose?.equipe_nom ?? null} />
+              annule={Boolean(installation.annule)} complement={complement} />
             <ProchaineAction action={installation.prochaine_action ?? null}
               gestes={tableGestes({ installation, ouvrirOnglet, navigate })} />
           </div>

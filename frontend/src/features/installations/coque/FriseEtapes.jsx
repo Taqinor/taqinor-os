@@ -4,7 +4,10 @@ import { INSTALLATION_STATUSES, canonicalRank, statusLabel } from '../statuses'
    leurs libellés viennent de statuses.js (source unique) ; la position vient
    du statut ; sous chaque étape, seulement la date et la mention SERVIES
    (`frise` du contrat chantier_pret_a_poser), vide si absentes. Affichage
-   seul : rien ici ne fait avancer un chantier. */
+   seul : rien ici ne fait avancer un chantier. Pas de coche (maquette) :
+   l'état se lit sans couleur — date servie sous une étape faite, « Vous êtes
+   ici » sous l'étape en cours, graisse normale pour une étape à venir, et le
+   texte lu « étape faite / en cours / à venir » pour les lecteurs d'écran. */
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 function dateCourte(iso) {
@@ -44,10 +47,6 @@ export default function FriseEtapes({ statut, frise = [], annule = false, comple
             <li key={cle} className="ch-frise__etape" data-etat={etat} aria-current={etat === 'ici' ? 'step' : undefined}>
               <span className="ch-frise__barre" aria-hidden="true" />
               <span className="ch-frise__libelle">
-                {etat === 'fait' && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"
-                    stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
-                )}
                 {statusLabel(cle)}
                 <span className="sr-only"> — {ETATS[etat]}</span>
               </span>

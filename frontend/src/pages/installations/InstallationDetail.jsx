@@ -1027,7 +1027,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
 
   return (
     <Sheet open onOpenChange={(o) => { if (!o) fermer() }}>
-      <SheetContent side="right" showClose={!fiche} className={fiche ? 'chantiers-v2 ch-fiche-dialogue' : 'w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none'}>
+      {/* Fiche v2 : le focus d'ouverture va au dialogue lui-même (Radix saute les
+          liens et prendrait « Ce que voit le client », un geste secondaire). */}
+      <SheetContent side="right" showClose={!fiche}
+        onOpenAutoFocus={fiche ? (e) => { e.preventDefault(); e.currentTarget?.focus?.({ preventScroll: true }) } : undefined}
+        className={fiche ? 'chantiers-v2 ch-fiche-dialogue' : 'w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none'}>
         <SheetHeader className={fiche ? 'sr-only' : undefined}>
           <SheetTitle className="flex items-center gap-2">
             Chantier — {current.reference ?? ''}

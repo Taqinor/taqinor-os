@@ -79,6 +79,33 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(vus.fil.fil).toEqual(reponseContrat('installations', 'chantier_fil').data)
     expect(vus.client.installation.reference).toBe(LIGNE.reference)
     expect(dialogue.querySelectorAll('.ch-prochaine__bouton')).toHaveLength(1)
+    // Une seule ligne sous l'étape : rang, date de pose en toutes lettres (en gras) et équipe servies.
+    const sous = dialogue.querySelector('.ch-frise__sous')
+    expect(sous.textContent).toBe(`étape 3 sur 7 · pose le mercredi 23 décembre, ${detail.equipe_pose.equipe_nom}`)
+    expect(sous.querySelector('strong').textContent).toBe('mercredi 23 décembre')
+    // Fiche v2 : pas de croix ; un seul « Annuler le chantier » ; la barre de
+    // commandes vit dans « Tout le détail », après les onglets.
+    const zone = dialogue.querySelector('section.ch-fiche__detail')
+    expect(within(zone).getByRole('button', { name: 'Mettre à jour' })).toBeInTheDocument()
+    expect(within(dialogue).getAllByRole('button', { name: 'Annuler le chantier' })).toHaveLength(1)
+    expect(within(dialogue).getAllByRole('button', { name: 'Fermer', exact: true })).toHaveLength(1)
+    expect(zone.contains(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))).toBe(true)
+  })
+
+  it('« … » du bandeau : « Annuler ce chantier… » ouvre la même confirmation ; « Ce que voit le client » ouvre l’aperçu', async () => {
+    api.getSuiviClient = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_suivi_client')))
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    const autres = within(dialogue).getByRole('button', { name: /^Autres actions/ })
+    expect(autres.getAttribute('aria-label')).not.toMatch(/annuler le chantier|mettre à jour/i)
+    await userEvent.click(autres)
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Annuler ce chantier…' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Annuler ce chantier ?' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ce que voit le client' }))
+    expect(await screen.findByRole('dialog', { name: 'Ce que voit le client' })).toBeInTheDocument()
+    expect(api.getSuiviClient).toHaveBeenCalledWith(LIGNE.id)
   })
 
   it('403 sur argent (technicien) : le bloc n’est pas rendu, aucune erreur à l’écran', async () => {

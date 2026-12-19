@@ -14,7 +14,8 @@ const PETIT = { fontSize: 12, color: 'var(--ch-texte-3)' }
 function nombre(valeur) {
   const n = toNumber(valeur)
   if (n === null) return null
-  return formatNumber(n, { decimals: Number.isInteger(n) ? 0 : 2 })
+  // Espace insécable pleine chasse : l'espace fine (U+202F) d'Intl colle les milliers à l'écran.
+  return formatNumber(n, { decimals: Number.isInteger(n) ? 0 : 2 }).replace(/\u202f/g, '\u00a0')
 }
 const enDH = (valeur) => (nombre(valeur) ? `${nombre(valeur)} DH` : A_RENSEIGNER)
 

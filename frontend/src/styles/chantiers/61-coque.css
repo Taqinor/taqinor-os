@@ -223,15 +223,13 @@
 .chantiers-v2 .ch-frise__etape[data-etat='fait'] .ch-frise__barre { background: var(--ch-ok); }
 .chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__barre { background: var(--ch-actif); box-shadow: var(--ch-anneau-ici); }
 .chantiers-v2 .ch-frise__libelle { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
-.chantiers-v2 .ch-frise__libelle svg { flex: 0 0 auto; color: var(--ch-ok); }
 .chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__libelle { font-weight: 700; }
 .chantiers-v2 .ch-frise__etape[data-etat='a_venir'] .ch-frise__libelle { font-weight: 400; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-frise__date { min-height: 1.3em; font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__date { font-weight: 600; color: var(--ch-texte-1); }
 /* Annulé : la frise se grise (barres neutres), le texte garde son contraste. */
 .chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__barre { background: var(--ch-a-venir); box-shadow: none; }
-.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__libelle,
-.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__libelle svg { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__libelle { color: var(--ch-texte-2); }
 @media (max-width: 767px) {
   .chantiers-v2 .ch-frise { padding: 18px; }
   .chantiers-v2 .ch-frise__etapes { flex-direction: column; }

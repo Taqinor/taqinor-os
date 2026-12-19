@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import ClientChantier from './ClientChantier'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1204 — la carte lit les champs du détail existant (InstallationSerializer :
    client_nom, contact_site_*, site_adresse, site_ville, acces_instructions,
@@ -32,6 +33,23 @@ describe('ACHT1204 — ClientChantier', () => {
       .toBe(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('14, rue des Orangers, Californie, Casablanca')}`)
     expect(screen.queryByText(/suivi par/)).toBeNull()
     expect(screen.queryByText(/DH/)).toBeNull()
+  })
+
+  it('client_site servi (contrat chantier_pret_a_poser) : la personne en titre, la ville une seule fois', () => {
+    const { client_site: site } = reponseContrat('installations', 'chantier_pret_a_poser').data
+    render(<ClientChantier installation={{ ...detail, client_nom: 'Villa Bennani — Casablanca', client_site: site }} />)
+    expect(screen.getByRole('heading', { name: site.nom })).toBeInTheDocument()
+    expect(screen.getByText(`suivi par ${site.suivi_par}`)).toBeInTheDocument()
+    const infos = screen.getByText(/rue des Orangers/)
+    expect(infos.textContent.match(/Casablanca/g)).toHaveLength(1)
+    expect(infos).toHaveTextContent(site.acces)
+    expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', `tel:${site.telephone}`)
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Appeler', 'WhatsApp', 'Itinéraire'])
+  })
+
+  it('adresse du chantier portant déjà la ville : la ville n’est pas répétée', () => {
+    render(<ClientChantier installation={{ ...detail, site_adresse: '14, rue des Orangers, Casablanca' }} />)
+    expect(screen.getByText(/rue des Orangers/).textContent.match(/Casablanca/g)).toHaveLength(1)
   })
 
   it('sans téléphone ni Appeler ni WhatsApp', () => {
