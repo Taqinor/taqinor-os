@@ -10,7 +10,7 @@ import { reponseContrat } from '../../test/fixtures/contractSamples'
    écriture.
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 
 import {
   CTX_CALEPINAGE_DEVIS as CTX, DEVIS_ID_CALEPINAGE as DEVIS_ID,

@@ -8,7 +8,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 /* ACAL233 — le bouton « Parcelle » n'existe que dans le DOM COMPLET de l'atelier ERP
    (BuilderDom.jsx) ; la page publique /devis/mon-toit (captureOnly) ne le porte jamais. */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import {
