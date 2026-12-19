@@ -1911,6 +1911,25 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     expect(document.body.textContent).not.toMatch(/Le devis annonce/)
   })
 
+  it('devis lié brouillon servi par l’écart seul (`recu` faux, aucune conception) ⇒ pas de « Le devis annonce »', async () => {
+    const d = COMPLET()
+    d.ecart_devis = { ...ECART_275, recu: false }
+    servir(d)
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Le devis annonce/)
+  })
+
+  it('devis reçu servi par l’écart seul (`recu` vrai) ⇒ la ligne porte le chiffre du devis ET l’écart', async () => {
+    const d = COMPLET()
+    d.ecart_devis = { ...ECART_275, recu: true }
+    servir(d)
+    rendre()
+    expect(await screen.findByTestId('acal1638-devis-annonce'))
+      .toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
+  })
+
   it('devis envoyé ⇒ la ligne « Le devis annonce » est là', async () => {
     const d = COMPLET()
     d.ecart_devis = ECART_275

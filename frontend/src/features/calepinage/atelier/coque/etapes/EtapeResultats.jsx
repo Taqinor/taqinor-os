@@ -616,7 +616,8 @@ export default function EtapeResultats({
   const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye
     && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
   // D-ACAL-275 — un devis lié encore en BROUILLON n'annonce rien, quelle que soit la taille ou la complétude du résultat.
-  const brouillonLie = data?.conception?.devis_lie?.statut === 'brouillon' && !data.conception.devis_envoye
+  const brouillonLie = !data?.conception?.devis_envoye
+    && (data?.conception?.devis_lie?.statut === 'brouillon' || data?.ecart_devis?.recu === false) // `recu` : servi sans conception
 
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
   const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
