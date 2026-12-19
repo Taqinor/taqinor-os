@@ -482,3 +482,7 @@
 }
 .cal-coque #rp9-edge-panel .rp9-edge-type-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; white-space: nowrap; }
 .cal-coque #rp9-edge-panel .rp9-edge-type-row > select { width: 100%; min-height: 44px; white-space: normal; }
+
+/* Rejeu 20 (ACAL1442) — le tri des pans suit le dernier rang des totaux : les boutons « Pourquoi ce chiffre ? »
+   (size-11, -my-3) débordent de 12 px sous leur légende et recouvraient le haut de « Trier par ensoleillement ». */
+#rp9-areas-window > dl + #rp9-areas-tri { margin-top: 16px; }
