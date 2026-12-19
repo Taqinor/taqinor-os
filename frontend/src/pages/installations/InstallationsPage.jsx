@@ -265,10 +265,6 @@ export default function InstallationsPage() {
     }
   })
   const view = vueChoisie ?? (plein ? 'etape' : 'liste')
-  const setView = (v) => {
-    setVueChoisie(v)
-    try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
-  }
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
@@ -311,6 +307,10 @@ export default function InstallationsPage() {
   useEffect(() => {
     if (peutListerUsers) crmApi.getAssignableUsers().then(r => setUsers(r.data?.results ?? r.data ?? [])).catch(() => {})
   }, [peutListerUsers])
+  const setView = (v) => {
+    setVueChoisie(v)
+    try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
+  }
 
   // Les filtres « annulés » et « Mes chantiers » sont des dimensions SERVEUR :
   // on refait l'appel quand ils changent (les autres filtres restent côté client).

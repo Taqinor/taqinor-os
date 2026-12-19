@@ -111,7 +111,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it('le compte rendu part au client en deux gestes (lien public + WhatsApp)', async () => {
-    installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc' } })
+    installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc', wa_url: 'https://wa.me/212661000000?text=intervention-rapport' } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
     // Action secondaire : proposée une fois la journée terminée.

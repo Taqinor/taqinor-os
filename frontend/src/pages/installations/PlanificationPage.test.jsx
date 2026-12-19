@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
    data-testid) ; (2) la synthèse coût/marge (admin-only) n'apparaît PAS pour
    un rôle non-admin. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation']))
+const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -199,7 +199,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
 
   it('après la planification, le message WhatsApp est prêt ; rien ne part seul', async () => {
     api.planifierPose.mockResolvedValue({ data: {} })
-    api.getInstallation.mockResolvedValue({ data: { id: 103, contact_site_telephone: '06 61 22 33 44' } })
+    api.getLienWhatsappChantier.mockResolvedValue({ data: { wa_url: 'https://wa.me/212661223344?text=Bonjour' } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
@@ -207,7 +207,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.getByText('Technicien proposé : Karim, présélectionné — technicien à confirmer.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
     expect(await screen.findByText(/la pose de votre installation solaire est planifiée le jeudi 24 décembre/)).toBeInTheDocument()
-    expect(api.getInstallation).toHaveBeenCalledWith(103)
+    expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(103, expect.stringContaining('planifiée'))
     expect(ouvrir).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(ouvrir).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/212661223344\?text=/), '_blank', 'noopener')

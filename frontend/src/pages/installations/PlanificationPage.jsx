@@ -47,7 +47,6 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
-import { waHref } from '../../lib/contactLinks'
 import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 
 function todayISO() {
@@ -939,7 +938,10 @@ const abrege = (iso) => `${jourFr(iso).slice(0, 3)}.`
 const quantieme = (iso) => { const n = Number(iso.slice(8, 10)); return n === 1 ? '1er' : String(n) }
 const moisFr = (iso) => MOIS_FR[Number(iso.slice(5, 7)) - 1]
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-const decaler = (iso, n) => { const d = utc(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const decaler = (iso, n) => {
+  const d = utc(iso); d.setUTCDate(d.getUTCDate() + n)
+  return `${d.getUTCFullYear()}-${deuxChiffres(d.getUTCMonth() + 1)}-${deuxChiffres(d.getUTCDate())}`
+}
 const dateLongue = (iso) => `${jourFr(iso)} ${quantieme(iso)} ${moisFr(iso)}`
 const kwc = (p) => (p == null ? null : `${String(p).replace('.', ',')} kWc`)
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`
@@ -977,7 +979,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   useEffect(() => {
     if (!peutLister) return
     crmApi.getAssignableUsers({ permission: 'intervention_gerer' }).then(({ data }) => {
-      const liste = (Array.isArray(data) ? data : (data?.results ?? [])).filter((u) => u.first_name)
+      const liste = (Array.isArray(data) ? data : []).filter((u) => u.first_name)
       setComptes(liste)
       const nom = propose?.toLowerCase()
       const trouves = liste.filter((u) => nom && u.first_name.trim().toLowerCase() === nom)
@@ -994,11 +996,12 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
       await installationsApi.planifierPose(cible.installation_id,
         { date_pose_prevue: date, ...(tech ? { technicien: Number(tech) } : {}) })
       toast.success(`Pose planifiée le ${dateLongue(date)}.`)
-      // Numéro du contact du chantier, lu sur la fiche ; absent = WhatsApp sans destinataire.
-      const tel = await installationsApi.getInstallation(cible.installation_id)
-        .then((r) => r?.data?.contact_site_telephone ?? null).catch(() => null)
+      // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
       const message = messagePose(date)
-      setApercu({ reference: cible.reference, message, url: null, tel: Boolean(waHref(tel, message)), wa_url: waHref(tel, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}` })
+      const lien = await installationsApi.getLienWhatsappChantier(cible.installation_id, message)
+        .then((r) => r?.data?.wa_url ?? null).catch(() => null)
+      if (!lien) { onFait(); return }
+      setApercu({ reference: cible.reference, message, url: null, tel: Boolean(lien && !lien.includes('wa.me/?')), wa_url: lien ?? '' })
     } catch (err) {
       const d = err?.response?.data
       setRefus({ champ: CHAMPS_REFUS[d?.field], texte: typeof d?.detail === 'string' ? d.detail : 'la planification n’a pas abouti, réessayez.' })

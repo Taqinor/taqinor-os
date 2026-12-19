@@ -845,6 +845,9 @@ const installationsApi = {
   // Planifier passe par la route EXISTANTE (chantier_planifier_pose.json, garde
   // d'acompte serveur) ; l'écran dit lui-même le refus, le passe-outre reste
   // celui de l'intercepteur commun.
+  // ACRM50 — lien WhatsApp du message, bâti par le serveur derrière la garde de contact (409).
+  getLienWhatsappChantier: (id, message) =>
+    api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
 }
