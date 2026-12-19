@@ -981,3 +981,44 @@
     flex: 1 0 100%;
   }
 }
+
+/* R43-5 (rejeu 8, WebKit iPhone 13, 390 × 664, étape Raccordement) — au téléphone la zone libre au-dessus du tiroir réduit ne
+   mesure que ~318 px : la pastille « Chaînes | Onduleur | Câble » (valeurs sur plusieurs lignes, phrases de provenance
+   dessous : ~150 px), la note d'état (posée à 88 px), la légende des chaînes (bas à 92 px) et la barre d'actions (boutons sur
+   trois rangées, ~150 px) se posaient les unes sur les autres. Chacune a sa bande, de haut en bas, sans recouvrement :
+   pastille sur UNE rangée (12 → 74), note d'état sur une ligne tronquée (82 → 114, texte entier en infobulle :
+   BandeauxCoque.jsx::StatutCarte), légende (122 → 186 au plus, elle défile au-delà), barre d'actions sur UNE rangée de 56 px
+   posée à 12 px du bas, qui défile et le montre (fondu à droite). Les phrases de provenance du câble et le jeu de réglages
+   restent dans le DOM et dans le tiroir (« Réglages avancés › Cheminement & câbles ») : elles ne se posent plus sur la carte. */
+@media (max-width: 639px) {
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille {
+    top: 12px; left: 12px; right: 12px; height: 62px; min-height: 62px; max-width: none; padding: 0 4px;
+    flex-wrap: nowrap; overflow: hidden;
+  }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case > .cal-indicateur-libelle { display: none; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille-case > .cal-indicateur {
+    flex: 1 1 auto; min-width: 0; padding: 0 10px; overflow: hidden;
+  }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille .cal-indicateur-valeur {
+    font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    top: 82px; bottom: auto; left: 12px; right: auto; height: 32px; max-width: calc(100% - 80px); flex-wrap: nowrap; overflow: hidden;
+  }
+  .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status,
+  .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-status p {
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-statut #rp9-jeu-reglages { display: none; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-legende {
+    top: 122px; bottom: auto; left: 12px; max-width: calc(100% - 80px); max-height: 64px; padding: 6px 12px;
+  }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre { left: 12px; right: 12px; bottom: 12px; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-message { max-height: 5rem; }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils {
+    height: 56px; min-height: 56px; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto;
+    -webkit-mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, var(--cal-texte-1) calc(100% - 28px), transparent);
+  }
+  .cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 0; }
+}
