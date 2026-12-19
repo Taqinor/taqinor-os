@@ -241,6 +241,25 @@ class BrouillonServeurTest(BaseApiCalepinage):
         self.assertIn('« Zone 1 »', reponse.data['layout.zones.0.pitchDeg'])
         self.assertIsNone(self.api.get(url_brouillon(self.calepinage.pk)).data)
 
+    def test_brouillon_bornes_du_schema_refusees_en_clair(self):
+        """Lot 50 (suite) — mutant : ``_borne_du_schema`` rend ``{}`` (schéma non lu) ⇒ 200, rouge."""
+        url = url_brouillon(self.calepinage.pk)
+        cas = (
+            ({'edges': [{'index': 0, 'type': 'rive', 'retraitM': -1}]}, 'layout.zones.0.edges.0.retraitM',
+             'Le retrait de l’arête 1 du pan « Zone 1 » doit valoir 0 m ou plus : -1 m n’est pas possible.'),
+            ({'chassis': {'rangs': 0, 'modulesParRang': 2, 'source': 'saisie'}}, 'layout.zones.0.chassis.rangs',
+             'Le nombre de rangs du châssis du pan « Zone 1 » doit valoir au moins 1'),
+            ({'obstacles': [{'id': 'o1', 'heightM': -0.3}]}, 'layout.zones.0.obstacles.0.heightM',
+             'La hauteur de l’obstacle 1 du pan « Zone 1 » doit valoir 0 m ou plus : -0,3 m n’est pas possible.'),
+        )
+        for champs, chemin, phrase in cas:
+            with self.subTest(chemin=chemin):
+                layout = {'schema_version': 2, 'zones': [dict({'id': 1, 'label': 'Zone 1', 'pitchDeg': 20}, **champs)]}
+                reponse = self.api.put(url, self._corps(self._base(), layout=layout), format='json')
+                self.assertEqual(reponse.status_code, 400, reponse.data)
+                self.assertIn(phrase, reponse.data[chemin])
+                self.assertIsNone(self.api.get(url).data)
+
     def test_base_perimee_get_null(self):
         url = url_brouillon(self.calepinage.pk)
         self.api.put(url, self._corps(self._base()), format='json')

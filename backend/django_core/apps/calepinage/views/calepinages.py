@@ -94,7 +94,7 @@ from ..services.devis import (
 )
 from ..services import lecture_liste
 from ..services.approbation import LIBELLES_STATUT, statut_derive
-from ..services.bornes_saisie import pente_hors_bornes, pente_hors_bornes_section
+from ..services.bornes_saisie import saisie_hors_bornes, saisie_hors_bornes_section
 from ..services.layout import (
     MESSAGE_JETON_VERSION_MANQUANT,
     DocumentModifie, LayoutRefuse, empreinte_document, enregistrer_layout,
@@ -714,7 +714,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
             return Response({'detail': MESSAGE_JETON_VERSION_MANQUANT},
                             status=status.HTTP_428_PRECONDITION_REQUIRED)
         try:
-            pente_hors_bornes(payload, calepinage.roof_layout, refus=LayoutRefuse)  # lot 50 (rejeu 18)
+            saisie_hors_bornes(payload, calepinage.roof_layout, refus=LayoutRefuse)  # lot 50 (rejeu 18)
             resultat = enregistrer_layout(calepinage, payload,
                                           user=request.user,
                                           base_empreinte=base,
@@ -759,7 +759,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         cle = corps.get('cle')
         valeur = corps.get('champs') if cle == 'zones' else corps.get('valeur')
         try:
-            pente_hors_bornes_section(calepinage.roof_layout, cle, corps.get('zone_id'), valeur, refus=LayoutRefuse)
+            saisie_hors_bornes_section(calepinage.roof_layout, cle, corps.get('zone_id'), valeur, refus=LayoutRefuse)
             resultat = enregistrer_section(
                 calepinage, cle, valeur,
                 base_empreinte=corps.get('base_empreinte'),

@@ -369,6 +369,76 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         reponse = self._poster_layout(modifie, if_match=self._lire()['empreinte_document'])
         self.assertEqual(reponse.status_code, 200, reponse.data)
 
+    # ── Lot 50 (suite) — les bornes du schéma v2 sur les voies qui ne le valident pas ──
+    def _hors_borne(self, reponse, champ, *morceaux):
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn(champ, reponse.data)
+        for morceau in morceaux:
+            self.assertIn(morceau, reponse.data[champ])
+        self.assertNotIn('M', reponse.data[champ].replace('« Pan sud »', ''))  # jamais « retraitM »
+        self.assertEqual(self._lire()['roof_layout'], D0)
+
+    def test_retrait_rangs_hauteur_obstacle_hors_bornes_refuses_par_post_layout(self):
+        """Mutant : ``_borne_du_schema`` rend ``{}`` (schéma non lu) ⇒ 200, rouge."""
+        cas = (
+            ({'edges': [{'index': 1, 'type': 'rive', 'retraitM': -0.5}]}, 'zones.0.edges.0.retraitM',
+             'Le retrait de l’arête 2 du pan « Pan sud » doit valoir 0 m ou plus : -0,5 m n’est pas possible.'),
+            ({'chassis': {'rangs': 0, 'modulesParRang': 4, 'source': 'saisie'}}, 'zones.0.chassis.rangs',
+             'Le nombre de rangs du châssis du pan « Pan sud » doit valoir au moins 1 : 0 n’est pas possible.'),
+            ({'obstacles': [{'id': 'o1', 'centerLng': 1, 'centerLat': 1, 'lengthM': 1, 'widthM': 1,
+                             'heightM': -2}]}, 'zones.0.obstacles.0.heightM',
+             'La hauteur de l’obstacle 1 du pan « Pan sud » doit valoir 0 m ou plus : -2 m n’est pas possible.'),
+        )
+        for champs, chemin, phrase in cas:
+            with self.subTest(chemin=chemin):
+                document = copy.deepcopy(D0)
+                document['zones'][0].update(champs)
+                reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
+                self._hors_borne(reponse, chemin, phrase)
+        document = copy.deepcopy(D0)
+        document['setbacksM'] = {'lateralM': -1, 'extremityM': 0.5, 'parapetM': 0.5, 'jointM': 0}
+        reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
+        self._hors_borne(reponse, 'setbacksM.lateralM',
+                         'Le retrait latéral des rives doit valoir 0 m ou plus : -1 m n’est pas possible.')
+
+    def test_cotes_de_pente_et_allee_hors_bornes_refusees_par_section(self):
+        """Mutant : ``_borne_du_schema`` rend ``{}`` ⇒ 200, rouge. Retrait, châssis et obstacles ne
+        s'écrivent PAS par section (liste blanche) : refusés là avant toute borne."""
+        base = self._lire()['empreinte_document']
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+            'champs': {'pitchSource': {'mode': 'cotes', 'porteeM': 0, 'hauteurFaitageM': 1}}}, format='json')
+        self._hors_borne(reponse, 'zones.0.pitchSource.porteeM',
+                         'La portée (m) du pan « Pan sud » doit valoir plus de 0 m : 0 m n’est pas possible.')
+        reponse = self._section('poseSurfaces', [{'id': 'sol-1', 'label': 'Champ est', 'alleeM': -1}], base)
+        self._hors_borne(reponse, 'poseSurfaces.0.alleeM',
+                         'L’allée entre rangées de la surface « Champ est » doit valoir 0 m ou plus')
+        for champs in ({'chassis': {'rangs': 0, 'modulesParRang': 1, 'source': 's'}},
+                       {'edges': [{'index': 0, 'type': 'rive', 'retraitM': -1}]},
+                       {'obstacles': [{'id': 'o1', 'heightM': -1}]}):
+            reponse = self.api.post(self.url_section, {'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+                                                       'champs': champs}, format='json')
+            self.assertEqual(reponse.status_code, 400, reponse.data)
+            self.assertEqual(self._lire()['roof_layout'], D0)
+
+    def test_valeur_hors_bornes_deja_stockee_ne_bloque_pas_un_autre_geste(self):
+        """Un retrait négatif déjà stocké (document d'avant la borne) ne bloque ni ``layout`` ni une section."""
+        ancien = copy.deepcopy(D0)
+        ancien['zones'][0]['edges'] = [{'index': 0, 'type': 'rive', 'retraitM': -1}]
+        ancien['poseSurfaces'] = [{'id': 'sol-1', 'alleeM': -1}]
+        enregistrer_layout(self.calepinage, ancien, user=self.user)
+        modifie = copy.deepcopy(ancien)
+        modifie['panelWatt'] = 580
+        reponse = self._poster_layout(modifie, if_match=self._lire()['empreinte_document'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': self._lire()['empreinte_document'],
+            'champs': {'pitchDeg': 20}}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        reponse = self._section('poseSurfaces', [{'id': 'sol-1', 'alleeM': -1, 'label': 'Sol'}],
+                                self._lire()['empreinte_document'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+
     def test_borne_de_l_ecran_egale_a_celle_du_moteur(self):
         """La borne recopiée côté écran (``SaisiePente.helpers.js``) est celle du moteur."""
         from core.calepinage.types import INCLINAISON_MAX_DEG
