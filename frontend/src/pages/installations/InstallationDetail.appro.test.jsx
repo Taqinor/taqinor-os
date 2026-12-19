@@ -86,7 +86,7 @@ describe('InstallationDetail — approvisionnement', () => {
   it('Aperçu : carte « Prêt à poser ? » et bannière « Commander le matériel » quand il y a des manques', async () => {
     rendre(CHANTIER)
     expect(await screen.findByText('Prêt à poser ?')).toBeTruthy()
-    expect(screen.getAllByText('Pas encore prêt à poser').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Matériel incomplet').length).toBeGreaterThan(0)
     expect(screen.getByText('Commander le matériel')).toBeTruthy()
     expect(mocks.getApprovisionnement).toHaveBeenCalledWith(43)
   })
@@ -120,6 +120,43 @@ describe('InstallationDetail — approvisionnement', () => {
     expect(bloc.textContent).toContain('Panneau Canadian Solar 710W')
     expect(bloc.textContent).not.toContain('Câble solaire')
     expect(bloc.textContent).toContain('0/10')
+  })
+})
+
+describe('InstallationDetail — rejeu N2 technicien affecté', () => {
+  it('peut_modifier faux + route matériel fermée : ni « Mettre à jour », ni « Matériel & BC », jamais l\'anglais brut', async () => {
+    mocks.getApprovisionnement.mockRejectedValue({
+      response: { status: 404, data: { detail: 'No Installation matches the given query.' } },
+    })
+    const user = userEvent.setup()
+    rendre({ ...CHANTIER, peut_modifier: false })
+    const onglet = await screen.findByRole('tab', { name: /Matériel/ })
+    await waitFor(() => expect(onglet.textContent).not.toContain('Matériel & BC'))
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    await user.click(onglet)
+    expect(screen.queryByRole('button', { name: /Commander les manques/ })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/matches the given query/)
+  })
+
+  it('peut_modifier vrai : « Mettre à jour » reste proposé', async () => {
+    rendre({ ...CHANTIER, peut_modifier: true })
+    expect(await screen.findByRole('button', { name: 'Mettre à jour' })).toBeTruthy()
+    expect((await screen.findByRole('tab', { name: /Matériel/ })).textContent).toContain('Matériel & BC')
+  })
+})
+
+describe('InstallationDetail — rejeu C1 date de pose', () => {
+  it('« Pose prévue le » garde sa valeur et dit l\'intervention planifiée quand elles divergent', async () => {
+    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
+    const champ = await screen.findByLabelText('Pose prévue le')
+    expect(champ).toHaveValue('2026-12-26')
+    expect(screen.getByText("Date saisie ici : 26/12 · l'intervention de pose est planifiée le 19/12, c'est elle qui fait foi")).toBeTruthy()
+  })
+
+  it('sans divergence, aucune mention', async () => {
+    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-19', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
+    await screen.findByLabelText('Pose prévue le')
+    expect(screen.queryByText(/intervention de pose est planifiée/)).toBeNull()
   })
 })
 

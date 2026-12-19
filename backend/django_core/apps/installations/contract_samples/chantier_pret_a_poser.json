@@ -1,0 +1,350 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/",
+  "cle": "clés additives du détail d'un chantier (fiche)",
+  "forme_serveur": "partielle",
+  "pourquoi": "Fiche chantier (Fiche.dc.html : en-tête « Villa Bennani — Casablanca · CHT-202612-0101 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur 6 kW », pastille « À l'heure », frise « étape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza », bloc « Prochaine action », bloc « Prêt à poser ? 4 sur 4 », bloc client). Route pas encore servie : tâche serveur à venir (moitié neuve du lot 1, voir docs/audits/l5-chantiers/lot1/MOITIES-SERVEUR.md). Contrat écrit AVANT le code (PACT10) ; le front importe cet exemple, le test serveur affirmera la forme. Valeurs fictives (faits de maquettes/CORRECTIONS-1.md §2), aucune donnée réelle. Tâche : clés additives de `InstallationSerializer` en détail (`partielle` : ModelViewSet illisible statiquement). `entete` = {client, ville, type_libelle, resume_materiel} ; `resume_materiel` est dérivé des natures de la nomenclature gelée (`bom[].nature`/`quantite`) et de `puissance_installee_kwc` : `null` si la nomenclature est vide (jamais « 0 panneau »). `frise` = les sept statuts de `Installation.Statut` dans l'ordre de `STATUT_ORDER` (signe, materiel_commande, planifie, en_cours, installe, receptionne, cloture) : [{cle, libelle, etat(fait|ici|a_venir), date|null, mention|null}] ; `date` = date réelle pour fait/ici (`date_signature`, `date_materiel_commande`…), date PRÉVUE pour a_venir (`date_pose_prevue`, `date_pose_fin_prevue`), `null` si aucune source ; `mention` = court texte serveur (« reçu le 15 déc. », « prévu 24 déc. »), `null` sinon ; exactement une étape `ici` (statuts hérités rabattus par `canonical_statut`) ; `etape_rang`/`etape_total` = « étape 3 sur 7 » ; `equipe_pose` = {equipe_nom, date_debut, date_fin} ou `null` tant que rien n'est planifié. `retard` = {en_retard, jours} calculé par le SERVEUR seul, règle unique : fin prévue (`date_pose_fin_prevue`, à défaut `date_pose_prevue`) strictement avant le jour serveur, chantier ni Installé ni au-delà (Réceptionné, Clôturé) ni annulé ; `jours` = jour serveur moins fin prévue, `null` si pas en retard (jamais 0). Le client ne recalcule rien (les deux calculs actuels, `statuses.js::isPoseEnRetard` et `reports_chantier.py::chantiers_en_retard`, divergent : à remplacer par un seul `selectors.py::chantiers_en_retard`). `prochaine_action` = {cle, libelle, detail, geste} ou `null` si rien à faire (chantier annulé ou clôturé) ; `cle` est une clé stable de situation servie par `prochaine_action.py` (ACHT1001) : avant la pose, le premier point manquant de `pret_a_poser` dans l'ordre (demander_acompte, commander_manques, dossier_82_21, fixer_date_pose), sinon poser ; puis terminer_pose (En cours), fixer_reception (Installé), facturer_etape (Réceptionné avec une échéance à facturer), cloturer ; `libelle` le titre (« Demander l'acompte », « Poser le 23 déc. »), `detail` la phrase ou `null` quand aucune donnée ne la soutient (« il n'a pas encore répondu au message du 16 » n'est servi par aucune route aujourd'hui : aucun modèle de message client lu, donc `detail` reste `null` tant que la source n'existe pas — ne jamais le fabriquer) ; `geste` : Liste fermée des `geste` (clé d'action, jamais un libellé) : envoyer_rappel_whatsapp, commander_manques, fixer_date_pose, replanifier_prevenir, fixer_reception, donner_nouvelles, facturer_etape, demander_acompte, voir_demande, preparer_commande, imprimer_chargement, ouvrir_planning ; `null` = aucun bouton (les gestes d'argent demander_acompte et facturer_etape sont `null` sans les montants de vente). Le front mappe chaque clé à son bouton et à son droit ; une clé inconnue n'affiche aucun bouton. `pret_a_poser` = {ok, nombre_ok, total, points:[{cle, ok, libelle, valeur}]} avec les QUATRE points acompte, materiel, dossier_82_21, date_equipe (ACHT1001 : le point « le client a confirmé » n'existe pas tant que ACHT1902 n'est pas tranchée — il n'est jamais servi) ; `materiel.valeur` = « références couvertes / références requises » ; `date_equipe.ok` = date de pose fixée, sa valeur = la date et le prénom du responsable du chantier s'il est connu ; `dossier_82_21.valeur` = le détail du contrôle FG77 ; `valeur` = `null` sans donnée ou, pour l'acompte, sans `ventes_voir` + `prix_vente_voir` (le point reste, sa valeur est masquée ; la valeur servie est l'encaissé TTC de la vente, `paye_ttc`) ; le gate d'acompte de planification est un réglage société (défaut off) : « Acompte reçu » n'est pas une garantie du serveur. `client_site` = {nom, suivi_par, adresse, acces, telephone, itineraire_possible} : `suivi_par` = commercial du devis, `null` s'il n'est pas lisible ; `telephone` seulement avec `client_pii_voir`, sinon `null` ; le GPS n'est jamais exposé à l'insu (`itineraire_possible` = booléen, pas de coordonnées). Droit : `installation_voir` ; le technicien ne reçoit aucun montant (ni acompte ni prix de vente). Aucun prix d'achat ni marge ici (voir `chantier_argent.json`). SERVI (lane srv-complements, module `entete_chantier.py`) : `entete`, `frise`, `etape_rang`, `etape_total`, `equipe_pose`, `client_site` sont désormais servis en DÉTAIL seulement. Sources réelles : `entete.client` = prénom + nom du client (à défaut `contact_site_nom`), `ville` = `site_ville`, `type_libelle` = libellé de `type_installation` ; `resume_materiel` = nomenclature gelée `bom[]` (quantités) × type d'équipement de la catégorie produit (`panneau`, `onduleur`) + `puissance_installee_kwc`, chaque partie omise sans source ; la puissance de l'onduleur (« 6 kW ») n'a AUCUNE source au modèle : jamais écrite. `frise.date` des étapes faites = champ daté du statut (`date_signature`, `date_materiel_commande`, `date_pose_reelle`, `date_reception`, `date_cloture`), à défaut dernier passage noté au journal `InstallationActivity(field='statut')`, sinon `null` ; `frise.mention` = « Vous êtes ici » sur l'étape ici, « prévu 23 déc. » sur une étape à venir datée, `null` sinon : « reçu le 15 déc. », « avec le client », « tout est payé » n'ont pas de source servie (`null`, le front écrit « à renseigner »). `equipe_pose` = dernière intervention de pose non annulée (équipe canonique `equipe_ref`, `date_prevue`), à défaut `date_pose_prevue` ; `date_fin` = `date_pose_fin_prevue`. `client_site.suivi_par` = `null` : le commercial (`Lead.owner`) n'est exposé par aucun sélecteur crm ; `telephone` = `contact_site_telephone` à défaut téléphone client, `null` sans la permission `client_pii_voir`. Rejeu C1 — date de pose d'un chantier, règle UNIQUE (`date_de_pose.py`) : la date de l'intervention de pose non annulée et datée la plus proche du jour (la première à partir d'aujourd'hui, à défaut la plus récente passée), sinon `date_pose_prevue`. Lue par `equipe_pose.date_debut`, la frise (étape « En cours » prévue), le point `date_equipe` et « Poser le … ». Rejeu N2 : « peut_modifier » (booléen, détail seulement) dit si CE compte peut écrire CE chantier, par la règle même du PATCH (rôle + grille « Gérer » + portée d'écriture) : le technicien affecté lit la fiche mais ne l'écrit pas (false) — l'écran ne propose ni « Mettre à jour » ni les gestes d'écriture.",
+  "exemple": {
+    "entete": {
+      "client": "Villa Bennani",
+      "ville": "Casablanca",
+      "type_libelle": "Résidentiel",
+      "resume_materiel": "12 panneaux · 6,96 kWc · 1 onduleur 6 kW"
+    },
+    "retard": {
+      "en_retard": false,
+      "jours": null
+    },
+    "etape_rang": 3,
+    "etape_total": 7,
+    "frise": [
+      {
+        "cle": "signe",
+        "libelle": "Signé",
+        "etat": "fait",
+        "date": "2026-12-01",
+        "mention": null
+      },
+      {
+        "cle": "materiel_commande",
+        "libelle": "Matériel commandé",
+        "etat": "fait",
+        "date": "2026-12-04",
+        "mention": "reçu le 15 déc."
+      },
+      {
+        "cle": "planifie",
+        "libelle": "Planifié",
+        "etat": "ici",
+        "date": "2026-12-23",
+        "mention": "Vous êtes ici"
+      },
+      {
+        "cle": "en_cours",
+        "libelle": "En cours",
+        "etat": "a_venir",
+        "date": "2026-12-23",
+        "mention": "prévu 23 déc."
+      },
+      {
+        "cle": "installe",
+        "libelle": "Installé",
+        "etat": "a_venir",
+        "date": "2026-12-24",
+        "mention": "prévu 24 déc."
+      },
+      {
+        "cle": "receptionne",
+        "libelle": "Réceptionné",
+        "etat": "a_venir",
+        "date": null,
+        "mention": "avec le client"
+      },
+      {
+        "cle": "cloture",
+        "libelle": "Clôturé",
+        "etat": "a_venir",
+        "date": null,
+        "mention": "tout est payé"
+      }
+    ],
+    "equipe_pose": {
+      "equipe_nom": "Équipe Hamza",
+      "date_debut": "2026-12-23",
+      "date_fin": "2026-12-24"
+    },
+    "prochaine_action": {
+      "cle": "poser",
+      "libelle": "Poser le 23 déc.",
+      "detail": null,
+      "geste": "ouvrir_planning"
+    },
+    "pret_a_poser": {
+      "ok": true,
+      "nombre_ok": 4,
+      "total": 4,
+      "points": [
+        {
+          "cle": "acompte",
+          "ok": true,
+          "libelle": "Acompte reçu",
+          "valeur": "18600.00"
+        },
+        {
+          "cle": "materiel",
+          "ok": true,
+          "libelle": "Matériel complet",
+          "valeur": "14 / 14"
+        },
+        {
+          "cle": "dossier_82_21",
+          "ok": true,
+          "libelle": "Dossier réseau (loi 82-21)",
+          "valeur": "déclaration déposée"
+        },
+        {
+          "cle": "date_equipe",
+          "ok": true,
+          "libelle": "Date et équipe",
+          "valeur": "23 déc. · Hamza"
+        }
+      ]
+    },
+    "client_site": {
+      "nom": "M. Youssef Bennani",
+      "suivi_par": "Salma",
+      "adresse": "14, rue des Orangers, Californie, Casablanca",
+      "acces": "Sonner au portail vert · chien dans le jardin",
+      "telephone": "+212600000000",
+      "itineraire_possible": true
+    },
+    "peut_modifier": true
+  },
+  "exemple_technicien_sans_ventes": {
+    "entete": {
+      "client": "Villa Bennani",
+      "ville": "Casablanca",
+      "type_libelle": "Résidentiel",
+      "resume_materiel": "12 panneaux · 6,96 kWc · 1 onduleur 6 kW"
+    },
+    "retard": {
+      "en_retard": false,
+      "jours": null
+    },
+    "etape_rang": 3,
+    "etape_total": 7,
+    "frise": [
+      {
+        "cle": "signe",
+        "libelle": "Signé",
+        "etat": "fait",
+        "date": "2026-12-01",
+        "mention": null
+      },
+      {
+        "cle": "materiel_commande",
+        "libelle": "Matériel commandé",
+        "etat": "fait",
+        "date": "2026-12-04",
+        "mention": "reçu le 15 déc."
+      },
+      {
+        "cle": "planifie",
+        "libelle": "Planifié",
+        "etat": "ici",
+        "date": "2026-12-23",
+        "mention": "Vous êtes ici"
+      },
+      {
+        "cle": "en_cours",
+        "libelle": "En cours",
+        "etat": "a_venir",
+        "date": "2026-12-23",
+        "mention": "prévu 23 déc."
+      },
+      {
+        "cle": "installe",
+        "libelle": "Installé",
+        "etat": "a_venir",
+        "date": "2026-12-24",
+        "mention": "prévu 24 déc."
+      },
+      {
+        "cle": "receptionne",
+        "libelle": "Réceptionné",
+        "etat": "a_venir",
+        "date": null,
+        "mention": "avec le client"
+      },
+      {
+        "cle": "cloture",
+        "libelle": "Clôturé",
+        "etat": "a_venir",
+        "date": null,
+        "mention": "tout est payé"
+      }
+    ],
+    "equipe_pose": {
+      "equipe_nom": "Équipe Hamza",
+      "date_debut": "2026-12-23",
+      "date_fin": "2026-12-24"
+    },
+    "prochaine_action": {
+      "cle": "poser",
+      "libelle": "Poser le 23 déc.",
+      "detail": null,
+      "geste": "ouvrir_planning"
+    },
+    "pret_a_poser": {
+      "ok": true,
+      "nombre_ok": 4,
+      "total": 4,
+      "points": [
+        {
+          "cle": "acompte",
+          "ok": true,
+          "libelle": "Acompte reçu",
+          "valeur": null
+        },
+        {
+          "cle": "materiel",
+          "ok": true,
+          "libelle": "Matériel complet",
+          "valeur": "14 / 14"
+        },
+        {
+          "cle": "dossier_82_21",
+          "ok": true,
+          "libelle": "Dossier réseau (loi 82-21)",
+          "valeur": "déclaration déposée"
+        },
+        {
+          "cle": "date_equipe",
+          "ok": true,
+          "libelle": "Date et équipe",
+          "valeur": "23 déc. · Hamza"
+        }
+      ]
+    },
+    "client_site": {
+      "nom": "M. Youssef Bennani",
+      "suivi_par": null,
+      "adresse": "14, rue des Orangers, Californie, Casablanca",
+      "acces": "Sonner au portail vert · chien dans le jardin",
+      "telephone": null,
+      "itineraire_possible": true
+    },
+    "peut_modifier": false
+  },
+  "exemple_vide": {
+    "entete": {
+      "client": "Villa El Amrani",
+      "ville": "Témara",
+      "type_libelle": "Résidentiel",
+      "resume_materiel": null
+    },
+    "retard": {
+      "en_retard": false,
+      "jours": null
+    },
+    "etape_rang": 1,
+    "etape_total": 7,
+    "frise": [
+      {
+        "cle": "signe",
+        "libelle": "Signé",
+        "etat": "ici",
+        "date": "2026-12-10",
+        "mention": "Vous êtes ici"
+      },
+      {
+        "cle": "materiel_commande",
+        "libelle": "Matériel commandé",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      },
+      {
+        "cle": "planifie",
+        "libelle": "Planifié",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      },
+      {
+        "cle": "en_cours",
+        "libelle": "En cours",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      },
+      {
+        "cle": "installe",
+        "libelle": "Installé",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      },
+      {
+        "cle": "receptionne",
+        "libelle": "Réceptionné",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      },
+      {
+        "cle": "cloture",
+        "libelle": "Clôturé",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      }
+    ],
+    "equipe_pose": null,
+    "prochaine_action": {
+      "cle": "demander_acompte",
+      "libelle": "Demander l'acompte",
+      "detail": null,
+      "geste": "demander_acompte"
+    },
+    "pret_a_poser": {
+      "ok": false,
+      "nombre_ok": 0,
+      "total": 4,
+      "points": [
+        {
+          "cle": "acompte",
+          "ok": false,
+          "libelle": "Acompte reçu",
+          "valeur": null
+        },
+        {
+          "cle": "materiel",
+          "ok": false,
+          "libelle": "Matériel complet",
+          "valeur": null
+        },
+        {
+          "cle": "dossier_82_21",
+          "ok": false,
+          "libelle": "Dossier réseau (loi 82-21)",
+          "valeur": null
+        },
+        {
+          "cle": "date_equipe",
+          "ok": false,
+          "libelle": "Date et équipe",
+          "valeur": null
+        }
+      ]
+    },
+    "client_site": {
+      "nom": "Villa El Amrani",
+      "suivi_par": null,
+      "adresse": null,
+      "acces": null,
+      "telephone": null,
+      "itineraire_possible": false
+    },
+    "peut_modifier": true
+  }
+}

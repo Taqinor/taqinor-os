@@ -17,6 +17,7 @@ vi.mock('../../../api/reportingApi', () => ({ default: reportingApiMock }))
 vi.mock('../../../api/installationsApi', () => ({ default: installationsApiMock }))
 
 import CommercialHome from './CommercialHome'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -35,7 +36,7 @@ beforeEach(() => {
   })
   reportingApiMock.approbationsEnAttente.mockResolvedValue({ data: { items: [] } })
   reportingApiMock.getNotifications.mockResolvedValue({ data: { factures_impayees: [] } })
-  installationsApiMock.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+  installationsApiMock.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
 })
 
 function renderPage() {

@@ -1,0 +1,310 @@
+/* ACHT1301 — « Tous les chantiers » par étape (maquette Chantiers.dc.html).
+   Jetons --ch-* seulement, limité à .chantiers-v2 ; survol sous (hover: hover).
+   Aucun bouton doré : l'or n'apparaît que comme picto ou chiffre sur fond navy. */
+.chantiers-v2 .cte-ecran {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: calc(100vh - 140px);
+  color: var(--ch-texte-1);
+}
+
+/* ---- Rangée : titre, filtres, vues ---- */
+.chantiers-v2 .cte-rangee {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: var(--ch-cible);
+}
+.chantiers-v2 .cte-titre {
+  margin: 0 14px 0 4px;
+  font: 600 22px/1.15 var(--ch-police-titre);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .cte-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chantiers-v2 .cte-pilule {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--ch-cible);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.chantiers-v2 .cte-pilule[aria-pressed='true'] {
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+  box-shadow: var(--ch-actif-ombre);
+}
+.chantiers-v2 .cte-pilule-n { font-weight: 700; font-size: 13px; }
+.chantiers-v2 .cte-pilule-n--tous { color: var(--ch-texte-2); }
+.chantiers-v2 .cte-pilule-n--a_regler,
+.chantiers-v2 .cte-pilule-n--a_surveiller { color: var(--ch-refus); }
+.chantiers-v2 .cte-pilule-n--ok { color: var(--ch-ok); }
+.chantiers-v2 .cte-pilule[aria-pressed='true'] .cte-pilule-n { color: var(--ch-actif-picto); }
+.chantiers-v2 .cte-pilule[aria-pressed='true'] .cte-forme--a_regler { fill: var(--ch-actif-picto); }
+
+.chantiers-v2 .cte-vues {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--ch-surface-2);
+}
+.chantiers-v2 .cte-vues button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  min-width: var(--ch-cible);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ch-rayon-puce);
+  background: transparent;
+  color: var(--ch-texte-2);
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.chantiers-v2 .cte-vues button svg { width: 15px; height: 15px; }
+.chantiers-v2 .cte-vues button[aria-pressed='true'] {
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+}
+.chantiers-v2 .cte-vues button[aria-pressed='true'] svg { color: var(--ch-actif-picto); }
+
+/* ---- Tableau des sept étapes ---- */
+.chantiers-v2 .cte-board {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-height: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.chantiers-v2 .cte-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-surface-2);
+}
+.chantiers-v2 .cte-col--survol { border-color: var(--ch-navy); box-shadow: var(--ch-anneau-ici); }
+.chantiers-v2 .cte-col-tete {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 1px 6px 0;
+}
+.chantiers-v2 .cte-col-titre { display: flex; align-items: baseline; gap: 7px; }
+.chantiers-v2 .cte-col-titre h2 {
+  margin: 0;
+  font: 600 14px/1.25 var(--ch-police-titre);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .cte-compte { font-weight: 700; font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .cte-col-sous { font-size: 12px; line-height: 16px; color: var(--ch-texte-2); }
+.chantiers-v2 .cte-col-sous strong { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .cte-col-corps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 60px;
+}
+
+/* Colonne dépliée sans carte chargée (Clôturé) : phrase + lien vers la Liste */
+.chantiers-v2 .cte-vide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ch-texte-2);
+}
+.chantiers-v2 .cte-lien {
+  min-height: var(--ch-cible);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ch-navy);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Colonne repliée (Clôturé) */
+.chantiers-v2 .cte-col--repliee {
+  flex: 0 0 96px;
+  min-width: 96px;
+  align-items: center;
+  border: 1px dashed var(--ch-filet-fort);
+  background: color-mix(in srgb, var(--ch-surface-2) 60%, transparent);
+  text-align: center;
+}
+.chantiers-v2 .cte-col--repliee .cte-col-tete { align-items: center; padding: 1px 0 0; }
+.chantiers-v2 .cte-col--repliee .cte-col-titre { flex-direction: column; align-items: center; gap: 2px; }
+.chantiers-v2 .cte-deplier {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ch-cible);
+  height: var(--ch-cible);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+  cursor: pointer;
+}
+.chantiers-v2 .cte-col:not(.cte-col--repliee) .cte-deplier {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+}
+.chantiers-v2 .cte-deplier svg { width: 18px; height: 18px; }
+
+/* ---- Cartes ---- */
+.chantiers-v2 .cte-ouvrir {
+  display: block;
+  width: 100%;
+  min-height: var(--ch-cible);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ch-rayon-tuile);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.chantiers-v2 .cte-ouvrir:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
+.chantiers-v2 .cte-ouvrir--source { opacity: 0.4; }
+.chantiers-v2 .cte-ouvrir--glisse { cursor: grabbing; box-shadow: var(--ch-actif-ombre); }
+.chantiers-v2 .cte-carte {
+  display: flex;
+  flex-direction: column;
+  padding: 11px 10px 9px;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .cte-nom { font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ch-texte-1); }
+.chantiers-v2 .cte-ville { font-size: 13px; line-height: 17px; color: var(--ch-texte-2); }
+.chantiers-v2 .cte-type { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ch-texte-3); }
+.chantiers-v2 .cte-etat {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
+.chantiers-v2 .cte-etat--a_regler { color: var(--ch-refus); }
+.chantiers-v2 .cte-etat--a_surveiller { color: var(--ch-or-texte); }
+.chantiers-v2 .cte-etat--ok { color: var(--ch-ok); }
+.chantiers-v2 .cte-forme { flex: 0 0 auto; }
+.chantiers-v2 .cte-forme--a_regler { fill: var(--ch-refus); }
+.chantiers-v2 .cte-forme--a_surveiller { fill: none; stroke: var(--ch-or); stroke-width: 2.2; }
+.chantiers-v2 .cte-forme--ok { fill: var(--ch-ok); }
+.chantiers-v2 .cte-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ch-filet);
+  font-size: 12px;
+  line-height: 24px;
+  color: var(--ch-texte-2);
+}
+.chantiers-v2 .cte-pied > span:first-child { min-width: 0; line-height: 16px; }
+.chantiers-v2 .cte-pied strong { white-space: nowrap; }
+.chantiers-v2 .cte-pied strong { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .cte-pied strong.cte-refus { color: var(--ch-refus); }
+.chantiers-v2 .cte-pied strong.cte-ok { color: var(--ch-ok); }
+.chantiers-v2 .cte-equipe {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ch-navy);
+  color: var(--ch-actif-picto);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+}
+.chantiers-v2 .cte-equipe--vide {
+  background: transparent;
+  border: 1.5px dashed var(--ch-texte-3);
+}
+
+/* ---- Légende ---- */
+.chantiers-v2 .cte-legende {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 2px 4px;
+  font-size: 13px;
+  color: var(--ch-texte-3);
+}
+.chantiers-v2 .cte-legende > span { display: inline-flex; align-items: center; gap: 6px; }
+.chantiers-v2 .cte-legende-texte { flex: 1 1 320px; }
+
+/* ---- Fin de lot L5 (T1-3) — anciennes vues Liste / Kanban / Calendrier ouvertes
+   dans le cadre v2 : le cadre reste plein écran (coque), et leurs commandes
+   (sélecteur de vue, puces d'étape, filtres, onglets, actions de ligne) passent à
+   la cible tactile du module. Hors « Par étape » (déjà mesurée) et hors grille
+   du calendrier (les puces de jour y garderaient la mise en page). ---- */
+.chantiers-v2 .lp-page :is(button, [role='tab'], [role='radio'], [role='combobox'], select,
+  input:not([type='checkbox'], [type='radio'], [type='hidden'])):not([role='checkbox'], [role='switch'], .cte-ecran *, .cal-grid *) {
+  min-height: var(--ch-cible);
+  min-width: var(--ch-cible);
+}
+
+@media (hover: hover) {
+  .chantiers-v2 .cte-pilule:not([aria-pressed='true']):hover,
+  .chantiers-v2 .cte-vues button:not([aria-pressed='true']):hover { color: var(--ch-texte-1); background: var(--ch-surface); }
+  .chantiers-v2 .cte-ouvrir:hover .cte-carte { box-shadow: var(--ch-actif-ombre); }
+  .chantiers-v2 .cte-deplier:hover { background: var(--ch-fond); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chantiers-v2 .cte-carte { transition: box-shadow 150ms ease; }
+}

@@ -1,0 +1,173 @@
+// Nouveau fichier car : vue neuve
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+import config from '../module.config.jsx'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import installationsApi from '../../../api/installationsApi'
+import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
+
+/* ACHT1311 — la vue « Aujourd'hui » rend l'exemple du contrat
+   chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
+   « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
+
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn() } }))
+
+const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
+const routesExistantes = new Set(config.routes.map((r) => r.path))
+
+function rendre(donnees, { role = 'admin', permissions = [] } = {}) {
+  const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
+        <VueAujourdhui donnees={donnees} routes={config.routes} />
+      </MemoryRouter>
+    </Provider>,
+  )
+}
+
+const boutonsOr = (c) => c.querySelectorAll('.ch-auj__bouton--or')
+
+describe('ACHT1311 — vue Aujourd\'hui', () => {
+  beforeEach(() => { installationsApi.getChantiersAujourdhui.mockReset() })
+
+  it('à encaisser absent quand non servi ; un seul bouton or', () => {
+    const d = exemple()
+    delete d.synthese.a_encaisser
+    const { container } = rendre(d)
+    expect(screen.queryByRole('region', { name: 'À encaisser' })).toBeNull()
+    expect(container.textContent).not.toMatch(/0\s*DH/)
+    expect(boutonsOr(container)).toHaveLength(1)
+  })
+
+  it('à encaisser servi : le montant du contrat, jamais un zéro inventé', () => {
+    const { container } = rendre(exemple())
+    const carte = screen.getByRole('region', { name: 'À encaisser' })
+    expect(carte.textContent.replace(/\s/g, '')).toContain('86400DH')
+    expect(carte.textContent).toContain('3 étapes atteintes, pas encore facturées')
+    expect(boutonsOr(container)).toHaveLength(1)
+  })
+
+  it('montant non servi (sans droit prix) : « à renseigner », pas de chiffre', () => {
+    const d = exemple()
+    d.synthese.a_encaisser.montant_ttc = null
+    rendre(d)
+    const carte = screen.getByRole('region', { name: 'À encaisser' })
+    expect(carte.textContent).toContain('à renseigner')
+    expect(carte.textContent).not.toMatch(/\d\s*DH/)
+  })
+
+  it('le bouton or est sur la première ligne ; chaque bouton mène à une route existante', () => {
+    const { container } = rendre(exemple())
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    const lignes = within(regler).getAllByRole('listitem')
+    expect(lignes[0].querySelector('.ch-auj__bouton--or')).not.toBeNull()
+    const cibles = [...container.querySelectorAll('a.ch-auj__bouton, a.ch-auj__lien-action, a.ch-auj__lien')]
+      .map((a) => a.getAttribute('href'))
+    expect(cibles.length).toBeGreaterThan(0)
+    for (const href of cibles) expect(routesExistantes.has(href.split('?')[0])).toBe(true)
+  })
+
+  it('geste inconnu : aucun bouton (pas de geste mort)', () => {
+    const d = exemple()
+    d.a_regler = [{ ...d.a_regler[0], geste: 'geste_inexistant' }]
+    const { container } = rendre(d)
+    expect(container.querySelectorAll('.ch-auj__regler .ch-auj__bouton')).toHaveLength(0)
+  })
+
+  it('valeurs non servies : zone omise ou « à renseigner », jamais inventée', () => {
+    const d = exemple()
+    d.equipes_sorties.detail = d.equipes_sorties.detail.map((e) => ({ ...e, motif: null, jusquau: null }))
+    d.sur_le_terrain = d.sur_le_terrain.map((t) => ({ ...t, checklist: null, photos: null, series: null, client_prevenu_a: null }))
+    d.meteo_a_risque = []
+    const { container } = rendre(d)
+    expect(container.querySelector('.ch-auj__progression')).toBeNull()
+    expect(container.querySelector('.ch-auj__meteo')).toBeNull()
+    expect(container.textContent).not.toContain('Check-list')
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent).toContain('motif à renseigner')
+  })
+
+  it('rejeu 4 F1 — intervention du jour pas encore démarrée : « Pas encore parti », jamais « Pas de chantier aujourd\'hui »', () => {
+    const d = exemple()
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
+    const { container } = rendre(d)
+    const etat = container.querySelector('.ch-auj__etat[data-statut="pas_parti"]')
+    expect(etat.textContent).toBe('Pas encore parti')
+    expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
+  })
+
+  it('technicien sans droit ventes : pas de carte à encaisser servie, pas de bouton de facturation', () => {
+    const d = exemple()
+    delete d.synthese.a_encaisser
+    d.a_regler = [{ ...d.a_regler[0], geste: 'facturer_etape', bouton: 'Facturer' }]
+    const { container } = rendre(d, { role: 'normal', permissions: ['installation_voir'] })
+    expect(screen.queryByText('Facturer')).toBeNull()
+    expect(container.textContent).not.toMatch(/DH/)
+  })
+
+  it("dans la coque, l'entrée « Aujourd'hui » du rail est active", async () => {
+    installationsApi.getChantiersAujourdhui.mockResolvedValue(reponseContrat('installations', 'chantiers_aujourdhui'))
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
+          <AujourdhuiChantiers config={config} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'À régler maintenant' })).toBeInTheDocument()
+    const rail = screen.getByRole('navigation', { name: 'Vues du module' })
+    expect(within(rail).getByRole('link', { name: /Aujourd'hui/ })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('« Replanifier et prévenir » ouvre le geste du planning, pas un simple lien ; « Commander les manques » ouvre « Préparer la commande »', async () => {
+    installationsApi.getChantiersMateriel.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel'))
+    rendre(exemple())
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    const replan = within(regler).getByRole('button', { name: 'Replanifier et prévenir' })
+    expect(replan.className).toContain('ch-auj__bouton--or')
+    expect(within(regler).queryByRole('link', { name: 'Replanifier et prévenir' })).toBeNull()
+    await userEvent.setup().click(within(regler).getByRole('button', { name: 'Commander les manques' }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByText('Préparer la commande')).toBeTruthy()
+    expect(within(dialogue).getByText(/Coffret AC/)).toBeTruthy()
+    expect(installationsApi.commanderBesoin).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit de planifier, le bouton dit ce qu’il fait : « Ouvrir le planning »', () => {
+    rendre(exemple(), { role: 'normal', permissions: ['installation_voir'] })
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    expect(within(regler).queryByText('Replanifier et prévenir')).toBeNull()
+    expect(within(regler).getByRole('link', { name: 'Ouvrir le planning' }).getAttribute('href')).toBe('/planification')
+  })
+})
+
+// fin-ecrans (Main-N1) — bandeau de la maquette : recherche Ctrl K et « Tout est à jour » à l'heure réelle.
+describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
+  it('la recherche ouvre la recherche transverse (Ctrl K) ; « Tout est à jour » porte l\'heure du chargement', async () => {
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
+          <VueAujourdhui donnees={exemple()} routes={config.routes} chargeA={new Date(2026, 11, 19, 8, 41)} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    const ecoute = vi.fn()
+    window.addEventListener('taqinor:command-palette', ecoute)
+    await userEvent.click(screen.getByRole('button', { name: /Rechercher un chantier.*Ctrl K/ }))
+    window.removeEventListener('taqinor:command-palette', ecoute)
+    expect(ecoute).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Tout est à jour · 08:41')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nouveau chantier/ })).toBeNull()
+  })
+
+  it('heure inconnue : aucun « à jour » affiché', () => {
+    rendre(exemple())
+    expect(screen.queryByText(/Tout est à jour/)).toBeNull()
+  })
+})

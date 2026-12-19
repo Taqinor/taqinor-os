@@ -75,3 +75,25 @@
 @import "./styles/calepinage/57-liste.css";
 @import "./styles/calepinage/58-telephone.css";
 @import "./styles/chantiers/contrats.css";
+/* ACHT1100 — jetons v2 du module Chantiers, limités à .chantiers-v2 (aucun sur :root). */
+@import "./styles/chantiers/60-jetons-v2.css";
+/* ACHT1101 — coque Chantiers : rail des vues et « Plus ». */
+@import "./styles/chantiers/61-coque.css";
+/* ACHT1200 — fiche chantier v2 dans le dialogue plein écran. */
+@import "./styles/chantiers/62-fiche.css";
+/* ACHT1301 — vue « Tous les chantiers » par étape. */
+@import "./styles/chantiers/63-tous-les-chantiers.css";
+/* ACHT1311 — vue « Aujourd'hui » (l'écran du matin du gérant). */
+@import "./styles/chantiers/64-aujourdhui.css";
+/* ACHT1321 — vue « Matériel » de tous les chantiers. */
+@import "./styles/chantiers/65-materiel.css";
+/* ACHT1331 — vue « Planning » de la semaine sur /planification. */
+@import "./styles/chantiers/66-planning.css";
+/* ACHT1341 — téléphone « Ma journée » (TelJournee). */
+@import "./styles/chantiers/67-ma-journee.css";
+@import "./styles/chantiers/68-sur-le-toit.css";
+@import "./styles/chantiers/69-fin-de-journee.css";
+/* ACHT1371 — « Suivi du client » : page publique à jeton et aperçu interne. */
+@import "./styles/chantiers/70-suivi-client.css";
+/* ACHT1380 — vue tablette « Réception avec le client ». */
+@import "./styles/chantiers/71-reception.css";

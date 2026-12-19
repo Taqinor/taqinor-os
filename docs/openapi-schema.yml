@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5375, operations: 8245, components: 4156}
+counts: {paths: 5391, operations: 8261, components: 4156}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1757,9 +1757,13 @@ operations:
 - post /api/django/installations/chantiers/ -> django_installations_chantiers_create
 - get /api/django/installations/chantiers/a-facturer/ -> django_installations_chantiers_a_facturer_list
 - get /api/django/installations/chantiers/assistant/ -> django_installations_chantiers_assistant_retrieve
+- get /api/django/installations/chantiers/aujourdhui/ -> django_installations_chantiers_aujourdhui_retrieve
 - post /api/django/installations/chantiers/creer-depuis-devis/ -> django_installations_chantiers_creer_depuis_devis_create
 - get /api/django/installations/chantiers/gantt/ -> django_installations_chantiers_gantt_list
+- get /api/django/installations/chantiers/materiel/ -> django_installations_chantiers_materiel_retrieve
+- get /api/django/installations/chantiers/planning-semaine/ -> django_installations_chantiers_planning_semaine_retrieve
 - get /api/django/installations/chantiers/regime-suggestion/ -> django_installations_chantiers_regime_suggestion_retrieve
+- get /api/django/installations/chantiers/synthese/ -> django_installations_chantiers_synthese_retrieve
 - delete /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_destroy
 - get /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_retrieve
 - patch /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_partial_update
@@ -1767,6 +1771,7 @@ operations:
 - post /api/django/installations/chantiers/{id}/ajouter-releve/ -> django_installations_chantiers_ajouter_releve_create
 - post /api/django/installations/chantiers/{id}/annuler/ -> django_installations_chantiers_annuler_create
 - get /api/django/installations/chantiers/{id}/approvisionnement/ -> django_installations_chantiers_approvisionnement_retrieve
+- get /api/django/installations/chantiers/{id}/argent/ -> django_installations_chantiers_argent_retrieve
 - post /api/django/installations/chantiers/{id}/avancer-etape/ -> django_installations_chantiers_avancer_etape_create
 - get /api/django/installations/chantiers/{id}/besoin-materiel/ -> django_installations_chantiers_besoin_materiel_retrieve
 - post /api/django/installations/chantiers/{id}/checklist-photo/ -> django_installations_chantiers_checklist_photo_create
@@ -1777,7 +1782,9 @@ operations:
 - post /api/django/installations/chantiers/{id}/creer-interventions-standard/ -> django_installations_chantiers_creer_interventions_standard_create
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
+- get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
 - get /api/django/installations/chantiers/{id}/historique/ -> django_installations_chantiers_historique_list
+- get /api/django/installations/chantiers/{id}/lien-whatsapp/ -> django_installations_chantiers_lien_whatsapp_retrieve
 - post /api/django/installations/chantiers/{id}/mise-en-service/ -> django_installations_chantiers_mise_en_service_create
 - post /api/django/installations/chantiers/{id}/noter/ -> django_installations_chantiers_noter_create
 - get /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_retrieve
@@ -1800,6 +1807,7 @@ operations:
 - post /api/django/installations/chantiers/{id}/reserves/{rid}/lever/ -> django_installations_chantiers_reserves_lever_create
 - post /api/django/installations/chantiers/{id}/series-lot/ -> django_installations_chantiers_series_lot_create
 - post /api/django/installations/chantiers/{id}/signer-client/ -> django_installations_chantiers_signer_client_create
+- get /api/django/installations/chantiers/{id}/suivi-client/ -> django_installations_chantiers_suivi_client_retrieve
 - post /api/django/installations/chantiers/{id}/supprimer-releve/ -> django_installations_chantiers_supprimer_releve_create
 - get /api/django/installations/checklist-etapes/ -> django_installations_checklist_etapes_list
 - post /api/django/installations/checklist-etapes/ -> django_installations_checklist_etapes_create
@@ -5924,9 +5932,13 @@ operations:
 - post /api/v1/installations/chantiers/ -> v1_installations_chantiers_create
 - get /api/v1/installations/chantiers/a-facturer/ -> v1_installations_chantiers_a_facturer_list
 - get /api/v1/installations/chantiers/assistant/ -> v1_installations_chantiers_assistant_retrieve
+- get /api/v1/installations/chantiers/aujourdhui/ -> v1_installations_chantiers_aujourdhui_retrieve
 - post /api/v1/installations/chantiers/creer-depuis-devis/ -> v1_installations_chantiers_creer_depuis_devis_create
 - get /api/v1/installations/chantiers/gantt/ -> v1_installations_chantiers_gantt_list
+- get /api/v1/installations/chantiers/materiel/ -> v1_installations_chantiers_materiel_retrieve
+- get /api/v1/installations/chantiers/planning-semaine/ -> v1_installations_chantiers_planning_semaine_retrieve
 - get /api/v1/installations/chantiers/regime-suggestion/ -> v1_installations_chantiers_regime_suggestion_retrieve
+- get /api/v1/installations/chantiers/synthese/ -> v1_installations_chantiers_synthese_retrieve
 - delete /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_destroy
 - get /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_retrieve
 - patch /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_partial_update
@@ -5934,6 +5946,7 @@ operations:
 - post /api/v1/installations/chantiers/{id}/ajouter-releve/ -> v1_installations_chantiers_ajouter_releve_create
 - post /api/v1/installations/chantiers/{id}/annuler/ -> v1_installations_chantiers_annuler_create
 - get /api/v1/installations/chantiers/{id}/approvisionnement/ -> v1_installations_chantiers_approvisionnement_retrieve
+- get /api/v1/installations/chantiers/{id}/argent/ -> v1_installations_chantiers_argent_retrieve
 - post /api/v1/installations/chantiers/{id}/avancer-etape/ -> v1_installations_chantiers_avancer_etape_create
 - get /api/v1/installations/chantiers/{id}/besoin-materiel/ -> v1_installations_chantiers_besoin_materiel_retrieve
 - post /api/v1/installations/chantiers/{id}/checklist-photo/ -> v1_installations_chantiers_checklist_photo_create
@@ -5944,7 +5957,9 @@ operations:
 - post /api/v1/installations/chantiers/{id}/creer-interventions-standard/ -> v1_installations_chantiers_creer_interventions_standard_create
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
+- get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve
 - get /api/v1/installations/chantiers/{id}/historique/ -> v1_installations_chantiers_historique_list
+- get /api/v1/installations/chantiers/{id}/lien-whatsapp/ -> v1_installations_chantiers_lien_whatsapp_retrieve
 - post /api/v1/installations/chantiers/{id}/mise-en-service/ -> v1_installations_chantiers_mise_en_service_create
 - post /api/v1/installations/chantiers/{id}/noter/ -> v1_installations_chantiers_noter_create
 - get /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_retrieve
@@ -5967,6 +5982,7 @@ operations:
 - post /api/v1/installations/chantiers/{id}/reserves/{rid}/lever/ -> v1_installations_chantiers_reserves_lever_create
 - post /api/v1/installations/chantiers/{id}/series-lot/ -> v1_installations_chantiers_series_lot_create
 - post /api/v1/installations/chantiers/{id}/signer-client/ -> v1_installations_chantiers_signer_client_create
+- get /api/v1/installations/chantiers/{id}/suivi-client/ -> v1_installations_chantiers_suivi_client_retrieve
 - post /api/v1/installations/chantiers/{id}/supprimer-releve/ -> v1_installations_chantiers_supprimer_releve_create
 - get /api/v1/installations/checklist-etapes/ -> v1_installations_checklist_etapes_list
 - post /api/v1/installations/checklist-etapes/ -> v1_installations_checklist_etapes_create
@@ -8619,9 +8635,12 @@ query_params:
   get /api/django/installations/chantiers/a-facturer/: ordering search
   get /api/django/installations/chantiers/assistant/: debut lead limite q statut technicien vue
   get /api/django/installations/chantiers/gantt/: ordering search
+  get /api/django/installations/chantiers/planning-semaine/: debut
   get /api/django/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
   get /api/django/installations/chantiers/{id}/cout/: tarif_jour
+  get /api/django/installations/chantiers/{id}/fil/: page
   get /api/django/installations/chantiers/{id}/historique/: ordering search
+  get /api/django/installations/chantiers/{id}/lien-whatsapp/: message
   get /api/django/installations/chantiers/{id}/rapport-energie/: co2 date_debut date_fin nb_mois production_annuelle_kwh rendement tarif
   get /api/django/installations/chantiers/{id}/releves/: ordering search
   get /api/django/installations/chantiers/{id}/reserves/: ordering search
@@ -9478,9 +9497,12 @@ query_params:
   get /api/v1/installations/chantiers/a-facturer/: ordering search
   get /api/v1/installations/chantiers/assistant/: debut lead limite q statut technicien vue
   get /api/v1/installations/chantiers/gantt/: ordering search
+  get /api/v1/installations/chantiers/planning-semaine/: debut
   get /api/v1/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
   get /api/v1/installations/chantiers/{id}/cout/: tarif_jour
+  get /api/v1/installations/chantiers/{id}/fil/: page
   get /api/v1/installations/chantiers/{id}/historique/: ordering search
+  get /api/v1/installations/chantiers/{id}/lien-whatsapp/: message
   get /api/v1/installations/chantiers/{id}/rapport-energie/: co2 date_debut date_fin nb_mois production_annuelle_kwh rendement tarif
   get /api/v1/installations/chantiers/{id}/releves/: ordering search
   get /api/v1/installations/chantiers/{id}/reserves/: ordering search

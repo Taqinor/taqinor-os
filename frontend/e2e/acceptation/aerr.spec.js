@@ -699,7 +699,9 @@ etape('PF12.2-AERR28', ['AERR28'], async ({ page, suivi, testInfo }) => {
   const patchsB = compter(p, 'PATCH', new RegExp(`/api/django/installations/chantiers/${idB}/$`))
   const statutServi = async (id) => (await lire(r, `/installations/chantiers/${id}/`, 'chantier relu')).statut
   await p.goto('/chantiers')
-  await p.getByLabel('Changer de vue').getByText('Kanban', { exact: true }).click({ timeout: 60_000 })
+  // L5 coque-cadre — en plein cadre l'écran s'ouvre sur « Par étape » (sélecteur « Choisir la vue ») ;
+  // en Liste/Kanban/Calendrier le sélecteur reste « Changer de vue ». Même geste : passer en Kanban.
+  await p.getByLabel(/^(Changer de vue|Choisir la vue)$/).getByText('Kanban', { exact: true }).click({ timeout: 60_000 })
   const selA = p.locator(`#kc-statut-${idA}`)
   const selB = p.locator(`#kc-statut-${idB}`)
   await expect(selA, 'carte A en kanban, « En cours »').toHaveValue('en_cours', { timeout: 60_000 })
@@ -1009,6 +1011,8 @@ etape('PF12.2-AERR38', ['AERR38'], async ({ page, suivi, testInfo }) => {
   // 43539824114, l'Échap qui ferme la recette ferme aussi la fiche chantier qui la porte).
   const ouvrir = async () => {
     await p.goto(`/chantiers?id=${ids.inst}`)
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await p.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await p.getByRole('tab', { name: /Jalons/ }).click({ timeout: 60_000 })
     await expect(p.getByTestId('ch6-recette')).toBeVisible({ timeout: 30_000 })
     await p.getByRole('button', { name: /fiche de recette/ }).first().click()

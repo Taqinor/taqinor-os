@@ -1,0 +1,98 @@
+"""Fiche chantier (L5 lot 1) — lectures greffées sur ``InstallationViewSet``
+par ce mixin : même ``get_queryset`` (société + portée), même octroi de
+lecture du module (``LectureDuModule``) ; aucune écriture.
+
+* ``GET chantiers/{id}/argent/`` — ACHT1002, contrat
+  ``contract_samples/chantier_argent.json``.
+* ``GET chantiers/{id}/fil/?page=`` — ACHT1003, contrat
+  ``contract_samples/chantier_fil.json``.
+* ``GET chantiers/materiel/`` — ACHT1320, contrat
+  ``contract_samples/chantiers_materiel.json``.
+* ``GET chantiers/planning-semaine/?debut=`` — ACHT1330, contrat
+  ``contract_samples/chantiers_planning_semaine.json``.
+"""
+import re
+
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+
+from authentication.permissions import LectureDuModule
+
+from core.champs_stricts import date_ou_400
+
+import datetime
+
+from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semaine
+from ..prochaine_action import voit_montants_vente
+from . import _openapi as oa
+
+#: Lectures de la fiche : l'octroi de lecture du module, rien de plus. LUES
+#: par ``InstallationViewSet.get_permissions`` (liste unique ``LectureDuModule``) ;
+#: chaque ``@action`` déclare AUSSI ``permission_classes=[LectureDuModule]``
+#: (garde explicite exigée par le cliquet YRBAC4, ``core.action_permission_scan``,
+#: qui ne lit pas le ``get_permissions`` du viewset hôte d'un mixin) — même garde,
+#: le test ``tests_argent_chantier`` vérifie que les deux concordent.
+ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'suivi_client')
+
+
+class ChantierFicheMixin:
+    @oa.extend_schema(responses=oa.OBJ)
+    @action(detail=True, methods=['get'], url_path='argent',
+            permission_classes=[LectureDuModule])
+    def argent(self, request, pk=None):
+        """Vendu / encaissé / reste / prochaine échéance (``ventes_voir`` et
+        ``prix_vente_voir``, sinon 403 en clair) ; ``cout`` au seul Directeur
+        qui voit les prix d'achat. Autre société ou hors portée ⇒ 404."""
+        installation = self.get_object()
+        if not voit_montants_vente(request.user):
+            raise PermissionDenied(argent_chantier.MESSAGE_REFUS)
+        return Response(argent_chantier.argent_du_chantier(installation, request.user))
+
+    # api-fuzz-pr : le contrat publie la borne RÉELLE (``page >= 1``) ; un
+    # ``page=0`` reste un 400 documenté, plus une requête « conforme » rejetée.
+    @oa.extend_schema(parameters=[oa.q('page', {'type': 'integer', 'minimum': 1})],
+                      responses={200: oa.OBJ, 400: oa.OBJ})
+    @action(detail=True, methods=['get'], url_path='fil',
+            permission_classes=[LectureDuModule])
+    def fil(self, request, pk=None):
+        installation = self.get_object()
+        page = request.query_params.get('page') or '1'
+        # CRITIQUE — chiffres ASCII seuls : « ² » passe ``isdigit`` mais pas ``int``.
+        if not re.fullmatch(r'[0-9]+', page) or int(page) < 1:
+            raise ValidationError({'page': 'Numéro de page attendu (1, 2, …).'})
+        return Response(fil_chantier.fil_du_chantier(installation, request.user, page=int(page)))
+
+    @oa.extend_schema(responses=oa.OBJ)
+    @action(detail=False, methods=['get'], url_path='materiel',
+            permission_classes=[LectureDuModule])
+    def materiel(self, request):
+        """ACHT1320 — Matériel de tous les chantiers (contrat
+        ``contract_samples/chantiers_materiel.json``). Société + portée du
+        ``get_queryset`` ; fenêtre bornée ; aucun prix."""
+        return Response(materiel_chantiers.materiel_tous_chantiers(
+            self.get_queryset(), request.user))
+
+    @oa.extend_schema(parameters=[oa.qdv('debut')], responses={200: oa.OBJ, 400: oa.OBJ})
+    @action(detail=False, methods=['get'], url_path='planning-semaine',
+            permission_classes=[LectureDuModule],
+            pagination_class=None)
+    def planning_semaine(self, request):
+        """ACHT1330 — équipes x jours, conflits, « À placer », charge. Lecture
+        seule (planifier reste ``planifier-pose``). Défaut : le lundi courant."""
+        debut = date_ou_400(request.query_params.get('debut'), 'debut')
+        if debut is None:
+            aujourd_hui = datetime.date.today()
+            debut = aujourd_hui - datetime.timedelta(days=aujourd_hui.weekday())
+        return Response(planning_semaine.planning_semaine(
+            request.user.company, self.get_queryset(), request.user, debut))
+
+    @oa.extend_schema(responses=oa.OBJ)
+    @action(detail=True, methods=['get'], url_path='suivi-client',
+            permission_classes=[LectureDuModule])
+    def suivi_client(self, request, pk=None):
+        """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
+        IDENTIQUE à la clé ``suivi_client`` du lien public ; autre société ou
+        hors portée ⇒ 404."""
+        from ..suivi_client import suivi_client
+        return Response(suivi_client(self.get_object(), request))

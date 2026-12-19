@@ -1,0 +1,302 @@
+/* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
+   1440 × 900). Jetons --ch-* seulement (60-jetons-v2) ; teintes par color-mix. */
+.chantiers-v2 .mat {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  container: mat / inline-size;
+}
+.chantiers-v2 .mat h1,
+.chantiers-v2 .mat h2 { margin: 0; font-family: var(--ch-police-titre); font-weight: 600; letter-spacing: -0.01em; }
+.chantiers-v2 .mat a { color: var(--ch-texte-1); text-decoration: none; }
+.chantiers-v2 .mat a:focus-visible,
+.chantiers-v2 .mat button:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+
+/* Bandeau */
+.chantiers-v2 .mat-entete {
+  height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 10px 0 18px;
+  border-radius: var(--ch-rayon-entete);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .mat-entete h1 { font-size: 16px; line-height: 1.2; }
+.chantiers-v2 .mat-entete > span:not([class]) { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-recherche {
+  margin-left: auto;
+  width: 380px;
+  height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond);
+  color: var(--ch-texte-3);
+}
+.chantiers-v2 .mat-recherche input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ch-texte-1); }
+.chantiers-v2 .mat-recherche:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
+.chantiers-v2 .mat-ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); padding-right: 8px; }
+.chantiers-v2 .mat-erreur { margin: 0; display: flex; align-items: center; gap: 12px; color: var(--ch-refus); font-weight: 600; }
+
+/* Cartes */
+.chantiers-v2 .mat-carte {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 22px;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .mat-rangee { display: flex; gap: 16px; min-height: 176px; }
+.chantiers-v2 .mat-rangee--bas { align-items: stretch; }
+.chantiers-v2 .mat-titre { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.chantiers-v2 .mat-titre h2,
+.chantiers-v2 .mat-commande h2 { font-size: 18px; line-height: 1.2; }
+.chantiers-v2 .mat-titre span,
+.chantiers-v2 .mat-sous { font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .mat-vide { padding: 12px 0; color: var(--ch-texte-2); font-size: 13px; }
+
+/* Bloc des 7 jours */
+.chantiers-v2 .mat-sept {
+  flex: 0 1 500px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 26px;
+  border-radius: var(--ch-rayon-carte);
+  background:
+    radial-gradient(75% 110% at 90% 0%, color-mix(in srgb, var(--ch-or) 36%, transparent), color-mix(in srgb, var(--ch-or) 5%, transparent) 55%, transparent),
+    var(--ch-navy);
+  color: var(--ch-navy-texte);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
+}
+.chantiers-v2 .mat-sept > span { font-size: 13px; font-weight: 500; color: var(--ch-navy-detail); }
+.chantiers-v2 .mat-sept__total { margin: 4px 0 0; display: flex; align-items: baseline; gap: 10px; color: var(--ch-navy-detail); }
+.chantiers-v2 .mat-sept__total > strong { font: 700 58px/1 var(--ch-police-titre); letter-spacing: -0.025em; color: var(--ch-navy-texte); }
+.chantiers-v2 .mat-sept__total b { font-weight: 600; color: var(--ch-navy-texte); }
+.chantiers-v2 .mat-sept__total b.mat-sept__manque,
+.chantiers-v2 .mat-sept__jour--manque span { color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
+.chantiers-v2 .mat-sept ul { margin: auto 0 0; padding: 0; list-style: none; display: flex; gap: 8px; font-size: 12px; }
+.chantiers-v2 .mat-sept__jour {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 10px;
+  border-radius: var(--ch-rayon-puce);
+  background: color-mix(in srgb, var(--ch-navy-texte) 8%, transparent);
+}
+.chantiers-v2 .mat-sept__jour strong { font-weight: 600; }
+.chantiers-v2 .mat-sept__jour span { display: flex; align-items: center; gap: 5px; color: var(--ch-navy-detail); }
+.chantiers-v2 .mat-sept__jour svg { stroke: color-mix(in srgb, var(--ch-ok) 55%, var(--ch-navy-texte)); stroke-width: 3; }
+.chantiers-v2 .mat-sept__jour--manque {
+  background: color-mix(in srgb, var(--ch-or) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-or) 50%, transparent);
+}
+
+/* Trois compteurs */
+.chantiers-v2 .mat-compte { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 20px 22px; }
+.chantiers-v2 .mat-compte__titre { font-size: 13px; font-weight: 500; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-compte > div { margin-top: 8px; display: flex; align-items: baseline; gap: 6px; }
+.chantiers-v2 .mat-compte > div strong { font: 700 38px/1 var(--ch-police-titre); letter-spacing: -0.02em; }
+.chantiers-v2 .mat-compte > div span { font-size: 14px; color: var(--ch-texte-3); }
+.chantiers-v2 .mat-compte > div strong.mat-alerte { color: var(--ch-refus); }
+.chantiers-v2 .mat-compte p { margin: auto 0 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-ok { flex: none; color: var(--ch-ok); stroke-width: 2.8; }
+.chantiers-v2 .mat-or { flex: none; color: var(--ch-or-texte); }
+.chantiers-v2 .mat-point { flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--ch-refus); }
+
+/* Par chantier */
+.chantiers-v2 .mat-liste { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 22px 22px 14px; }
+.chantiers-v2 .mat-liste > ul { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.chantiers-v2 .mat-ligne { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .mat-intertitre { padding: 14px 0 6px; border-top: 1px solid var(--ch-filet); font-size: 12px; font-weight: 600; color: var(--ch-texte-3); }
+.chantiers-v2 .mat-intertitre + .mat-ligne { border-top: 0; padding-top: 8px; }
+.chantiers-v2 .mat-tuile {
+  flex: none;
+  width: 56px;
+  height: 52px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--ch-fond);
+}
+.chantiers-v2 .mat-tuile span { font-size: 12px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-tuile strong { font: 700 22px/1 var(--ch-police-titre); }
+.chantiers-v2 .mat-tuile b { font-size: 12px; font-weight: 700; color: var(--ch-or-texte); white-space: nowrap; }
+.chantiers-v2 .mat-tuile--liv { background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-or) 40%, var(--ch-surface)); }
+.chantiers-v2 .mat-tuile--liv span { color: var(--ch-or-texte); }
+.chantiers-v2 .mat-tuile--libre { background: transparent; border: 1px dashed var(--ch-filet-fort); }
+.chantiers-v2 .mat-tuile--pose { background: var(--ch-navy); color: var(--ch-navy-texte); }
+.chantiers-v2 .mat-tuile--pose span,
+.chantiers-v2 .mat-tuile--pose small { color: var(--ch-navy-detail); font-size: 12px; }
+.chantiers-v2 .mat-tuile--pose strong { font-size: 18px; }
+.chantiers-v2 .mat-tuile--pose b { color: var(--ch-navy-detail); font-size: 12px; }
+.chantiers-v2 .mat-ligne__texte { flex: 1; min-width: 0; }
+.chantiers-v2 .mat-ligne__texte > div { display: flex; align-items: baseline; column-gap: 8px; min-width: 0; }
+.chantiers-v2 .mat-ligne__texte a { flex: none; max-width: 100%; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .mat-ligne__texte > div span { min-width: 0; font-size: 13px; color: var(--ch-texte-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .mat-ligne__texte p { margin: 3px 0 0; font-size: 13px; color: var(--ch-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .mat-manque { color: var(--ch-refus); font-weight: 600; }
+.chantiers-v2 .mat-jauge { flex: none; width: 150px; }
+.chantiers-v2 .mat-jauge > div:first-child { display: flex; align-items: baseline; gap: 5px; }
+.chantiers-v2 .mat-jauge strong { font: 600 16px/1 var(--ch-police-titre); }
+.chantiers-v2 .mat-jauge > div:first-child span { font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .mat-jauge--vide { font-size: 13px; font-weight: 600; color: var(--ch-or-texte); }
+.chantiers-v2 .mat-jauge__fond { margin-top: 7px; height: 6px; border-radius: 3px; background: var(--ch-surface-2); overflow: hidden; }
+.chantiers-v2 .mat-jauge__plein { height: 100%; border-radius: 3px; background: var(--ch-navy); }
+.chantiers-v2 .mat-jauge__plein--complet { background: var(--ch-ok); }
+.chantiers-v2 .mat-jauge__plein--a_commander { background: var(--ch-refus); }
+.chantiers-v2 .mat-jauge__plein--en_route { background: var(--ch-or); }
+.chantiers-v2 .mat-pastille {
+  flex: none;
+  width: 112px;
+  height: 28px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.chantiers-v2 .mat-pastille .mat-point { width: 7px; height: 7px; }
+.chantiers-v2 .mat-pastille--a_commander { background: color-mix(in srgb, var(--ch-refus) 11%, var(--ch-surface)); color: color-mix(in srgb, var(--ch-refus) 78%, var(--ch-texte-1)); }
+.chantiers-v2 .mat-pastille--complet { background: color-mix(in srgb, var(--ch-ok) 12%, var(--ch-surface)); color: color-mix(in srgb, var(--ch-ok) 85%, var(--ch-texte-1)); }
+.chantiers-v2 .mat-pastille--complet svg { stroke-width: 3; }
+.chantiers-v2 .mat-pastille--en_route,
+.chantiers-v2 .mat-pastille--demande,
+.chantiers-v2 .mat-pastille--sans_nomenclature {
+  background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-or) 40%, var(--ch-surface));
+  color: color-mix(in srgb, var(--ch-or-texte) 70%, var(--ch-texte-1));
+}
+.chantiers-v2 .mat-pastille--demande .mat-point { background: var(--ch-or); }
+.chantiers-v2 .mat-geste {
+  flex: none;
+  width: 184px;
+  min-height: var(--ch-cible);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.chantiers-v2 .mat-geste--vide { background: transparent; cursor: default; }
+.chantiers-v2 .mat-geste--large { width: 100%; margin-top: 12px; }
+.chantiers-v2 .mat-pied { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ch-texte-3); }
+
+/* Colonne droite */
+.chantiers-v2 .mat-colonne { flex: 0 0 400px; display: flex; flex-direction: column; gap: 16px; }
+.chantiers-v2 .mat-commande { flex: 1; display: flex; flex-direction: column; }
+.chantiers-v2 .mat-commande .mat-sous { margin-top: 4px; }
+.chantiers-v2 .mat-commande ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .mat-commande li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .mat-commande li > div { flex: 1; min-width: 0; }
+.chantiers-v2 .mat-commande li strong,
+.chantiers-v2 .mat-commande li > div span { display: block; }
+.chantiers-v2 .mat-commande li > div span { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-icone { flex: none; width: 40px; height: 40px; border-radius: var(--ch-rayon-bouton); background: var(--ch-fond); display: flex; align-items: center; justify-content: center; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-stock { flex: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--ch-refus) 78%, var(--ch-texte-1)); }
+.chantiers-v2 .mat-bouton-or {
+  margin-top: auto;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ch-or);
+  color: var(--ch-action-texte);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: var(--ch-action-ombre);
+  cursor: pointer;
+}
+.chantiers-v2 .mat-note { margin-top: 8px; font-size: 12px; color: var(--ch-texte-3); text-align: center; }
+.chantiers-v2 .mat-charger { padding: 20px 22px; }
+.chantiers-v2 .mat-charger h2 { font-size: 16px; }
+.chantiers-v2 .mat-equipe { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); }
+.chantiers-v2 .mat-equipe > div { flex: 1; min-width: 0; }
+.chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; }
+.chantiers-v2 .mat-equipe > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-equipe b { color: var(--ch-texte-1); font-family: var(--ch-police-titre); }
+.chantiers-v2 .mat-initiale { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--ch-navy); color: var(--ch-or); display: flex; align-items: center; justify-content: center; font: 700 13px var(--ch-police-titre); }
+.mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+
+@media (hover: hover) {
+  .chantiers-v2 .mat-geste:not(.mat-geste--vide):hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .mat-ligne__texte a:hover { text-decoration: underline; }
+  .chantiers-v2 .mat-bouton-or:hover { filter: brightness(1.04); }
+}
+
+/* Place réelle de l'écran (menu de l'application ouvert ou non) : quand la
+   ligne d'un chantier n'a plus la place, jauge, état et geste passent sous le
+   nom ; la colonne de droite reste visible. Plus étroit encore, tout s'empile. */
+@container mat (max-width: 1239px) {
+  .chantiers-v2 .mat-sept { flex-basis: 440px; padding: 20px 22px; }
+  .chantiers-v2 .mat-compte { padding: 18px; }
+  .chantiers-v2 .mat-colonne { flex-basis: 340px; }
+  .chantiers-v2 .mat-commande { flex: none; }
+  .chantiers-v2 .mat-bouton-or { margin-top: 16px; }
+  /* Une ligne par chantier reste sur UN étage (~78 px, maquette) : colonnes
+     resserrées, textes coupés proprement par une ellipse (titre complet au survol). */
+  .chantiers-v2 .mat-ligne { gap: 12px; padding: 9px 0; }
+  .chantiers-v2 .mat-ligne__texte { line-height: 1.35; }
+  .chantiers-v2 .mat-ligne__texte > div { flex-wrap: wrap; }
+  .chantiers-v2 .mat-ligne__texte > div span { flex-basis: 100%; }
+  .chantiers-v2 .mat-ligne__texte p { margin-top: 1px; }
+  .chantiers-v2 .mat-jauge { width: 112px; }
+  .chantiers-v2 .mat-jauge > div:first-child { white-space: nowrap; overflow: hidden; }
+  .chantiers-v2 .mat-pastille { width: 104px; }
+  .chantiers-v2 .mat-geste { width: 156px; padding: 0 8px; font-size: 13px; }
+}
+@container mat (max-width: 899px) {
+  .chantiers-v2 .mat-rangee { flex-wrap: wrap; }
+  .chantiers-v2 .mat-sept,
+  .chantiers-v2 .mat-colonne { flex-basis: 100%; }
+}
+@media (max-width: 767px) {
+  .chantiers-v2 .mat { font-size: 15px; }
+  .chantiers-v2 .mat-entete { height: auto; flex-wrap: wrap; padding: 10px 14px; }
+  .chantiers-v2 .mat-recherche { width: 100%; height: 48px; margin-left: 0; }
+  .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 72px); }
+  .chantiers-v2 .mat-ligne__texte p { white-space: normal; }
+  .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
+  .chantiers-v2 .mat-geste { width: 100%; min-height: 48px; font-size: 14px; }
+  .chantiers-v2 .mat-geste--vide { display: none; }
+  .chantiers-v2 .mat-bouton-or { height: 56px; }
+  .chantiers-v2 .mat-sept ul { flex-wrap: wrap; }
+  .chantiers-v2 .mat-sept__jour { flex-basis: 30%; }
+  .chantiers-v2 .mat-compte { flex-basis: 40%; }
+}

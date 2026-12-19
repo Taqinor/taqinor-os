@@ -32,6 +32,7 @@ vi.mock('../../ui', async (importActual) => (
 ))
 
 import installationsApi from '../../api/installationsApi'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { toastMock } from '../../test/mocksMaJournee'
 import MaJourneePage from './MaJourneePage'
 
@@ -41,10 +42,17 @@ const todayISO = () => {
 }
 
 beforeEach(() => {
-  installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [{
-    id: 7, statut: 'a_preparer', client_nom: 'Client Sept',
-    type_intervention: 'pose', date_prevue: todayISO(),
-  }] } })
+  const contrat = reponseContrat('installations', 'ma_tournee_journee')
+  installationsApi.getMaTournee.mockResolvedValue({
+    data: {
+      ...contrat.data,
+      stops: [{
+        ...contrat.data.stops[0],
+        id: 7, statut: 'a_preparer', client_nom: 'Client Sept', site_lat: null, site_lng: null,
+        type_intervention: 'pose', date_prevue: todayISO(),
+      }],
+    },
+  })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 

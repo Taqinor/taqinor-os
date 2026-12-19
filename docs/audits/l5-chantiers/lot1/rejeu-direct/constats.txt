@@ -1,0 +1,48 @@
+# Constats prouvés (rejeu direct, 9b1afa99d2, 2026-12-19)
+INCIDENT 05:44 : l'environnement entier a redémarré (Postgres/Django/vite/redis morts, pids bas) ; relancé selon RECETTE (a)+(c) (chmod o+x /tmp/claude-0), build réutilisé.
+C1 [moyen] Fiche CHT-202612-0001 (Directeur) : en-tête « étape 1 sur 7 · pose le samedi 19 décembre » alors que la frise dit « prévu 26 déc. », « Date et équipe 26 déc. » et « Ce que voit le client » dit « Votre pose est prévue samedi 26 décembre ». Source API : equipe_pose.date_debut=2026-12-19 (date de l'intervention Pose) vs date_pose_prevue=2026-12-26. Captures P1_02_fiche.png, P1_06_ce_que_voit_le_client.png.
+C2 [moyen] « PROCHAINE ACTION — Demander l'acompte » : grand bloc sombre sans aucun bouton ni lien (aucun élément cliquable portant ce libellé dans le DOM) ; l'utilisateur lit l'action mais ne peut pas la faire d'ici. P1_02_fiche.png.
+C3 [faible] Rechargement (F5) de la fiche : l'URL reste /chantiers (aucun id), la fiche se ferme, retour au tableau ; il faut rouvrir le chantier. P1_04_apres_reload.png.
+C4 [faible] « Tout le détail » → « Mettre à jour » : PATCH 200, la fiche ENTIÈRE se ferme et renvoie au tableau, aucun message « enregistré » (0 toast relevé). P1_10_apres_maj.png.
+C5 [faible] En-tête « 14 panneaux · 3 onduleurs » : la nomenclature a 2 onduleurs + 1 « Batterie 5 kWh » (catégorie catalogue démo « Onduleurs ») ; le résumé compte la batterie comme onduleur. P1_02_fiche.png.
+C6 [faible] Onglet Matériel & BC : pastille verte « Prêt à poser » alors que la fiche dit « Prêt à poser ? 3 sur 4 » (acompte en attente) et le compteur « Prêts à poser 0 ». P1_07_pastille_materiel.png.
+
+C7 [grave] Check-list du chantier inaccessible au technicien (Sur le toit / Ma journée).
+  Gestes : demo_tech, 390x844 tactile, /ma-journee -> « Continuer le chantier » -> /ma-journee/sur-le-toit/1.
+  Réseau : GET /api/django/installations/chantiers/1/checklist/ -> 404 « No Installation matches the given query. » (console « Failed to load resource 404 »), p4a.json.
+  Contre-épreuve curl : même URL en demo_admin -> 200 avec les items (materiel_recu, structure_posee...).
+  Effet : Ma journée affiche « Check-list à renseigner » sans moyen d'y accéder ; le technicien affecté à la pose ne peut ni voir ni cocher la check-list. Attendu : la check-list de son chantier, cochable.
+  Captures : P4_01_ma_journee.png, P4_02_continuer.png.
+  Suite C7 (rejouée, p4c.json) : après check-in + 4 consignes cochées + « Signer les consignes », l'étape 3 « Pose et photos » affiche « Check-list — les deux suivants — 0 / 8 » mais AUCUNE case à cocher (label.ch-toit__case = 0) ; le GET checklist repart en 404. Capture P4_19_pose_photos_checklist.png. Le geste « cocher un point puis recharger » de P4 est impossible.
+  Même cause probable sur la fiche /chantiers?id=1 en technicien : GET chantiers/1/historique/ 404 et chantiers/1/approvisionnement/ 404 (console « Failed to load resource » x3), alors que GET chantiers/1/ répond 200.
+
+C8 [moyen] « Terminer la journée » annonce un succès alors que le serveur a refusé le changement de statut.
+  Gestes : demo_tech, /ma-journee -> « Fin de journée » -> « Terminer la journée » (deux touchers rapides).
+  Réseau : un seul POST interventions/1/retour/ (200) — le double toucher n'envoie rien de plus (bon) — puis PATCH interventions/1/ {statut} -> 409.
+  Écran (P4_15_fin_apres_double_tap.png) : bouton « Journée terminée » coche verte + « Journée terminée, envoyée. », et au-dessus, dans un encart neutre : « Confirmez « Tout est chargé » dans la liste de préparation avant de quitter « À préparer ». »
+  Relu par l'API : statut toujours « a_preparer » (retour_depot_le rempli). Le technicien lit « terminée, envoyée » ; l'intervention reste « À préparer » côté bureau. Le message de refus parle d'un écran (liste de préparation) que rien ne propose d'ouvrir. Attendu : un état clair (journée enregistrée mais statut non changé, avec le geste pour le régler) et non une coche verte.
+
+C9 [moyen] « Aujourd'hui » (Directeur) ignore la pose du jour et la pose à venir.
+  Gestes : demo_admin 1440x900, /chantiers/aujourdhui (P3_01_aujourdhui.png).
+  Écran : « Équipes sorties 0 équipe sur 0 », « Sur le terrain aujourd'hui : Aucune équipe sur le terrain aujourd'hui », « Les 7 prochains jours : Rien de prévu sur les 7 prochains jours ».
+  Or le même jour : /planification montre « Sam. 19 — Omar Tazi, Casablanca · Pose » (P3_04_planification.png), le technicien a fait son check-in à 05:53 sur ce chantier (P4_19), et /chantiers/materiel liste « Sam. 26 Omar Tazi — Complet, prêt à poser » (P3_02_materiel.png) tandis que son bandeau dit « Poses des 7 prochains jours : Aucune pose prévue ». L'intervention est « Sans équipe » (aucune équipe constituée, technicien seul) : l'écran du matin la fait disparaître. Attendu : une pose du jour et une pose à J+7 visibles là où le directeur regarde en premier.
+  Lié à C1 : semaine du 21 (P3_06_semaine_suivante.png) vide (« 0 équipe », aucune ligne, aucun message), alors que la fiche, la vue client et Matériel annoncent la pose le samedi 26.
+  Suite C7 : en technicien, la fiche et « Tout le détail » appellent chantiers/1/{historique,approvisionnement,etapes,checklist,recette,pack-remise}/ -> tous 404 (p4d.json), alors que GET chantiers/1/ -> 200. Montants : aucun DH sur la fiche ni sur les 7 onglets (bon).
+
+C10 [faible] Fiche chantier en téléphone (390x844, technicien) : en-tête écrasé.
+  Capture P4_21_fiche_tech.png : « Omar / Tazi / — / Casablanca » sur 4 lignes, « CHT- / 202612- / 0001 · / 14 / panneaux / · 3 / onduleurs » mot par mot dans une colonne d'environ 90 px, coincée entre « À l'heure », « Ce que voit le client » et « ... ». Attendu : nom et référence lisibles d'un coup d'oeil sur téléphone.
+
+C11 [faible] Premier passage sur une fiche (technicien, nouvelle session) : deux fenêtres d'accueil empilées sur la fiche (P4_20c_deux_dialogues.png) : « Bienvenue chez Taqinor » ET la visite « Suivre un chantier » ; le « Plus tard » de la première n'est pas atteignable tant que la visite est ouverte (clic intercepté, p4d.js premier essai : timeout 30 s sur « Plus tard »).
+  Suite C1 : la page publique du client (P5_01_suivi_public.png, lien de l'intervention 1 du 19 déc.) dit « Votre pose est prévue samedi 26 décembre », étape « Devis signé », alors que le technicien a fait son check-in chez lui le 19 à 05:53.
+
+C12 [faible] Page publique client : « Bonjour Tazi » (P5_01_suivi_public.png). Le client s'appelle Omar Tazi ; l'accueil prend le nom de famille comme prénom (fiche stockée « Tazi Omar »). Attendu : « Bonjour Omar » ou « Bonjour M. Tazi ».
+
+P7 [PASS] Saut d'étape (Signé -> Planifié) : refusé côté navigateur par un bandeau clair (P7_02), et refusé AUSSI par le serveur. Un PATCH direct {"statut":"planifie"} en admin répond 409 « Passage de Signé à Planifié refusé : un pas à la fois. » (r_skip.json) ; la relecture par l'API donne statut=signe. Un seul pas (Signé -> Matériel commandé) est accepté (200), puis remis à Signé par un glisser (200, relu signe).
+
+A VERIFIER (vu en partie, mais pas prouvé de bout en bout)
+- p4b (touchers rapides à 700 ms d'écart) : la 4e consigne de sécurité reste affichée décochée et tout est désactivé, alors que le serveur la marque cochée. Non reproduit au rejeu lent (p4c).
+- La page Réception s'ouvre pour un chantier encore à l'étape « Signé » et met en avant « Faire signer la réception » (P6_01 ; je n'ai pas appuyé sur le bouton).
+- Dans la fiche, le technicien voit « Annuler le chantier » et « Mettre à jour » (P4_23) ; je n'ai pas testé si le serveur refuse ces actions.
+- En technicien, l'onglet Contrats reste sur « Chargement du dossier contractuel… ».
+- En technicien, /chantiers affiche « 0 chantier » alors qu'une pose est prévue ce jour-là (P2_demo_tech_01).
+- Le vrai rôle Commercial (compte demo_com créé) n'a pas installation_voir : il ne voit aucun chantier (404). Le parcours P2 commercial n'est pas jouable ; reste à savoir si ce choix est voulu.

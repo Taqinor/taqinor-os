@@ -1,0 +1,330 @@
+// Nouveau fichier car : composant neuf
+import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { act, render, screen, cleanup, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { polyfillResizeObserver } from '../../../test/selectNatif'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
+
+/* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
+   détail » : les 7 onglets restent rendus (mutant « fiche à la place des
+   onglets » ⇒ rouge). Les quatre blocs des autres lanes sont remplacés par des
+   souches qui notent leurs props ; les réponses viennent des contrats commités. */
+
+const vus = vi.hoisted(() => ({}))
+const souche = vi.hoisted(() => (nom) => async () => {
+  const { createElement } = await import('react')
+  return { default: (props) => { vus[nom] = props; return createElement('div', { 'data-testid': `bloc-${nom}` }) } }
+})
+vi.mock('./FilChantier', souche('fil'))
+vi.mock('./PretAPoser', souche('pret'))
+vi.mock('./ArgentChantier', souche('argent'))
+vi.mock('./ClientChantier', souche('client'))
+
+const api = vi.hoisted(() => ({}))
+vi.mock('../../../api/installationsApi', async () => {
+  Object.assign(api, (await import('../../../test/selectNatif')).installationsLecturesVides)
+  return { default: api }
+})
+vi.mock('../../../api/ventesApi', async () => (await import('../../../test/selectNatif')).ventesApiMock)
+vi.mock('../../../api/crmApi', async () => (await import('../../../test/selectNatif')).crmApiMock)
+vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNatif')).savApiMock)
+
+import InstallationDetail from '../../../pages/installations/InstallationDetail'
+import FicheChantier from './FicheChantier'
+import { ContexteCoque } from '../coque/contexteCoque'
+
+beforeAll(polyfillResizeObserver)
+afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) => delete vus[k]) })
+
+const detail = reponseContrat('installations', 'chantier_pret_a_poser').data
+const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annule: false, client_nom: 'Villa Bennani' }
+
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), servi = detail, auth = { role: 'admin', permissions: ['installation_gerer'] } } = {}) {
+  api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...servi } }))
+  api.getChantierArgent = vi.fn(() => argent)
+  api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
+  const onClose = vi.fn()
+  const store = configureStore({ reducer: {
+    auth: (s = auth) => s,
+    stock: (s = { produits: [{ id: 1, nom: 'Panneau' }] }) => s,
+  } })
+  render(
+    <Provider store={store}><MemoryRouter><ConfirmProvider>
+      <InstallationDetail installation={LIGNE} onClose={onClose} onSaved={() => {}}
+        fiche={(contexte) => <FicheChantier {...contexte} />} />
+    </ConfirmProvider></MemoryRouter></Provider>,
+  )
+  return { onClose }
+}
+
+describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
+  it('dialogue gardé, FicheChantier au-dessus, 7 onglets encore rendus', async () => {
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    const fiche = dialogue.querySelector('.ch-fiche')
+    // « Tout le détail » REPLIÉ à l'ouverture : un seul bouton or visible (la
+    // prochaine action), aucune seconde « Prochaine action » ; le contenu est
+    // toujours monté (rien supprimé) et se déplie au clic.
+    const bascule = within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' })
+    expect(bascule).toHaveAttribute('aria-expanded', 'false')
+    expect(within(dialogue).queryByRole('tablist')).toBeNull()
+    expect(within(dialogue).queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    expect(dialogue.querySelector('[role="tablist"]')).not.toBeNull()
+    expect(within(dialogue).queryByText('Prochaine action :')).toBeNull()
+    await userEvent.click(bascule)
+    expect(within(dialogue).getByRole('button', { name: 'Replier le détail' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(dialogue).queryByText('Prochaine action :')).toBeNull()
+    const onglets = within(dialogue).getByRole('tablist')
+    expect(fiche.compareDocumentPosition(onglets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(onglets).getAllByRole('tab')).toHaveLength(7)
+    expect(dialogue.querySelector('#ch-ville')).not.toBeNull()
+    expect(within(dialogue).getByText(`Chantier — ${LIGNE.reference}`)).toBeInTheDocument()
+    expect(within(dialogue).getByRole('heading', { name: 'Tout le détail' })).toBeInTheDocument()
+    // Contenu servi transmis tel quel ; un seul bouton or (la prochaine action).
+    expect(vus.pret.pretAPoser).toEqual(detail.pret_a_poser)
+    expect(vus.argent.argent).toEqual(reponseContrat('installations', 'chantier_argent').data)
+    expect(vus.fil.fil).toEqual(reponseContrat('installations', 'chantier_fil').data)
+    expect(vus.client.installation.reference).toBe(LIGNE.reference)
+    expect(dialogue.querySelectorAll('.ch-prochaine__bouton')).toHaveLength(1)
+    // Une seule ligne sous l'étape : rang, date de pose en toutes lettres (en gras) et équipe servies.
+    const sous = dialogue.querySelector('.ch-frise__sous')
+    expect(sous.textContent).toBe(`étape 3 sur 7 · pose le mercredi 23 décembre, ${detail.equipe_pose.equipe_nom}`)
+    expect(sous.querySelector('strong').textContent).toBe('mercredi 23 décembre')
+    // Fiche v2 : pas de croix ; un seul « Annuler le chantier » ; la barre de
+    // commandes vit dans « Tout le détail », après les onglets.
+    const zone = dialogue.querySelector('section.ch-fiche__detail')
+    expect(within(zone).getByRole('button', { name: 'Mettre à jour' })).toBeInTheDocument()
+    expect(within(dialogue).getAllByRole('button', { name: 'Annuler le chantier' })).toHaveLength(1)
+    expect(within(dialogue).getAllByRole('button', { name: 'Fermer', exact: true })).toHaveLength(1)
+    expect(zone.contains(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))).toBe(true)
+  })
+
+  it('C2 — « Demander l’acompte » : bouton qui ouvre la vente du devis lié, pour qui lit les ventes', async () => {
+    const acompte = { ...detail.prochaine_action, cle: 'demander_acompte', libelle: 'Demander l’acompte', geste: 'demander_acompte' }
+    ouvrir({ servi: { ...detail, devis: 77, prochaine_action: acompte } })
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    const bouton = within(dialogue.querySelector('.ch-prochaine')).getByRole('button', { name: 'Ouvrir la vente' })
+    expect(bouton).toHaveClass('ch-prochaine__bouton')
+  })
+
+  it('C2 — « Demander l’acompte » sans droit de lire les ventes : pas de bouton, le bloc dit qui agit', async () => {
+    const acompte = { ...detail.prochaine_action, cle: 'demander_acompte', libelle: 'Demander l’acompte', geste: 'demander_acompte' }
+    ouvrir({
+      servi: { ...detail, devis: 77, prochaine_action: acompte },
+      auth: { role: 'technicien', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer'] },
+      argent: { then: (_ok, ko) => ko({ response: { status: 403 } }) }, // refus servi, lu seulement si l'écran appelle
+    })
+    const bloc = await screen.findByRole('region', { name: 'Prochaine action' })
+    expect(within(bloc).queryByRole('button')).toBeNull()
+    expect(within(bloc).getByText(/À faire depuis la vente/)).toBeInTheDocument()
+  })
+
+  it('rejeu 4 R3 — carte du planning : chargement, jamais la date de la carte ni « À renseigner »', async () => {
+    let rendre
+    ouvrir({ servi: detail })
+    api.getInstallation = vi.fn(() => new Promise((r) => { rendre = r }))
+    cleanup()
+    render(
+      <Provider store={configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s, stock: (s = { produits: [{ id: 1, nom: 'Panneau' }] }) => s } })}><MemoryRouter><ConfirmProvider>
+        <InstallationDetail installation={{ ...LIGNE, date_pose_prevue: '2026-12-26' }} onClose={() => {}} onSaved={() => {}}
+          fiche={(contexte) => <FicheChantier {...contexte} />} />
+      </ConfirmProvider></MemoryRouter></Provider>,
+    )
+    const dialogue = screen.getByRole('dialog')
+    expect(within(dialogue).getByText('Chargement de la fiche…')).toBeInTheDocument()
+    expect(dialogue.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
+    await vi.waitFor(() => expect(rendre).toBeTypeOf('function'))
+    rendre({ data: { ...LIGNE, ...detail } })
+    await vi.waitFor(() => expect(within(dialogue).queryByText('Chargement de la fiche…')).toBeNull())
+    expect(dialogue.querySelector('.ch-frise__sous strong')?.textContent).toBe('mercredi 23 décembre')
+  })
+
+  it('rejeu 4 R7 — sans le droit des ventes : aucun appel à argent ; chantier en lecture seule : aucun appel à approvisionnement', async () => {
+    ouvrir({ servi: { ...detail, peut_modifier: false }, auth: { role: 'technicien', role_nom: 'Technicien', permissions: ['installation_voir'] } })
+    api.getApprovisionnement = vi.fn(() => Promise.resolve({ data: {} }))
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(within(dialogue).queryByText('Chargement de la fiche…')).toBeNull())
+    expect(api.getChantierArgent).not.toHaveBeenCalled()
+    expect(api.getApprovisionnement).not.toHaveBeenCalled()
+  })
+
+  it('fiche minimale (sans equipe_pose) : la date de pose vient du champ existant date_pose_prevue', async () => {
+    ouvrir({ servi: { ...detail, equipe_pose: undefined, date_pose_prevue: '2026-12-23' } })
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(dialogue.querySelector('.ch-frise__sous strong')?.textContent).toBe('mercredi 23 décembre'))
+    expect(dialogue.querySelector('.ch-frise__sous').textContent).toMatch(/pose le mercredi 23 décembre$/)
+  })
+
+  it('« … » du bandeau : « Annuler ce chantier… » ouvre la même confirmation ; « Ce que voit le client » ouvre l’aperçu', async () => {
+    api.getSuiviClient = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_suivi_client')))
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    const autres = within(dialogue).getByRole('button', { name: /^Autres actions/ })
+    expect(autres.getAttribute('aria-label')).not.toMatch(/annuler le chantier|mettre à jour/i)
+    await userEvent.click(autres)
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Annuler ce chantier…' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Annuler ce chantier ?' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ce que voit le client' }))
+    expect(await screen.findByRole('dialog', { name: 'Ce que voit le client' })).toBeInTheDocument()
+    expect(api.getSuiviClient).toHaveBeenCalledWith(LIGNE.id)
+  })
+
+  it('403 sur argent (technicien) : le bloc n’est pas rendu, aucune erreur à l’écran', async () => {
+    const refus = reponseContrat('installations', 'chantier_argent', 'exemple_technicien_refus').data
+    ouvrir({ argent: Promise.reject({ response: { status: 403, data: refus } }) })
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-client')
+    await vi.waitFor(() => expect(vus.fil?.fil).toBeTruthy())
+    // Laisse la chaîne du refus aller au bout avant d'affirmer l'absence.
+    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve() })
+    expect(api.getChantierArgent).toHaveBeenCalledWith(LIGNE.id)
+    expect(within(dialogue).queryByTestId('bloc-argent')).toBeNull()
+    expect(screen.queryByText(refus.detail)).toBeNull()
+  })
+
+  it('le retour du bandeau ferme le dialogue', async () => {
+    const { onClose } = ouvrir()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Retour aux chantiers' }))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('« Tout le détail » replié : prochaine action unique, garde intacte', () => {
+  it('sans prochaine action servie (serveur d’aujourd’hui), l’action calculée reste dans le détail', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: null } })
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    expect(within(dialogue).getByText('Prochaine action :')).toBeInTheDocument()
+  })
+
+  it('la pastille « Tout le détail » déplie la section ; saisie gardée repliée ; la garde tient à la fermeture', async () => {
+    const { onClose } = ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+    act(() => vus.fil.onPastille('detail'))
+    expect(within(dialogue).getByRole('button', { name: 'Replier le détail' })).toBeInTheDocument()
+    const ville = dialogue.querySelector('#ch-ville')
+    await userEvent.clear(ville)
+    await userEvent.type(ville, 'Rabat')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Replier le détail' }))
+    expect(dialogue.querySelector('#ch-ville')).toHaveValue('Rabat')
+    await userEvent.click(within(dialogue).getByRole('link', { name: 'Retour aux chantiers' }))
+    expect(await screen.findByText('Quitter sans enregistrer ?')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('Fin du fil : la page suivante est chargée et ajoutée', () => {
+  it('« Voir les N plus anciennes » ⇒ GET fil?page=2, « Devis signé » rejoint le fil, sans doublon', async () => {
+    ouvrir()
+    await vi.waitFor(() => expect(vus.fil?.fil).toBeTruthy())
+    const page1 = reponseContrat('installations', 'chantier_fil').data
+    const devisSigne = {
+      id: 'creation-1', genre: 'creation', date_heure: '2026-12-01T18:02:00+01:00',
+      titre: 'Devis signé : chantier créé tout seul', detail: 'DEV-202611-0148', auteur: 'Salma', lien: null,
+    }
+    // La page 2 recouvre une entrée déjà reçue (une note ajoutée entre-temps décale l'offset).
+    api.getChantierFil = vi.fn(() => Promise.resolve({ data: {
+      ...page1, entrees: [page1.entrees.at(-1), devisSigne], suite: 0, page: 2,
+    } }))
+    await act(async () => { await vus.fil.onVoirPlus(2) })
+    expect(api.getChantierFil).toHaveBeenCalledWith(LIGNE.id, 2)
+    const titres = vus.fil.fil.entrees.map((e) => e.titre)
+    expect(titres).toEqual([...page1.entrees.map((e) => e.titre), devisSigne.titre])
+    expect(vus.fil.fil.suite).toBe(0)
+    expect(vus.fil.fil.page).toBe(2)
+  })
+})
+
+describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
+  // Les pastilles vivent dans l'en-tête du fil (une seule rangée, maquette) :
+  // FilChantier remonte le code de la pastille (FilChantier.test), la fiche
+  // ouvre l'onglet qui porte ce détail.
+  it('chaque pastille ouvre son onglet ; les 7 onglets restent rendus', async () => {
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+    expect(dialogue.querySelector('.ch-fiche__pastilles')).toBeNull()
+    const attendus = [
+      ['materiel', /Matériel/],
+      ['photos', /^Photos$/],
+      ['documents', /Documents/],
+      ['plan', /Aperçu/],
+      ['detail', /Aperçu/],
+    ]
+    // Replié à l'ouverture : la première pastille déplie « Tout le détail ».
+    expect(within(dialogue).queryByRole('tablist')).toBeNull()
+    act(() => vus.fil.onPastille('materiel'))
+    for (const [pastille, onglet] of attendus) {
+      await userEvent.click(within(dialogue).getByRole('tab', { name: /Contrats/ }))
+      act(() => vus.fil.onPastille(pastille))
+      expect(within(dialogue).getByRole('tab', { name: onglet })).toHaveAttribute('aria-selected', 'true')
+      expect(within(dialogue).getAllByRole('tab')).toHaveLength(7)
+    }
+  })
+
+  it('N1 — la pastille défile jusqu’à l’onglet demandé et y pose le focus ; « Plan de pose » mène au plan', async () => {
+    const defile = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defile
+    try {
+      ouvrir()
+      const dialogue = screen.getByRole('dialog')
+      await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+      act(() => vus.fil.onPastille('photos'))
+      await vi.waitFor(() => expect(document.activeElement).toBe(within(dialogue).getByRole('tab', { name: /^Photos$/ })))
+      expect(defile).toHaveBeenCalled()
+      act(() => vus.fil.onPastille('plan'))
+      const plan = dialogue.querySelector('#ch-detail-plan-pose')
+      await vi.waitFor(() => expect(document.activeElement).toBe(plan))
+      expect(within(dialogue).getByRole('tab', { name: /Aperçu/ })).toHaveAttribute('aria-selected', 'true')
+      expect(defile.mock.contexts.at(-1)).toBe(plan)
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+})
+
+describe('T1-2 — un seul bouton or : le pied de « Tout le détail »', () => {
+  it('« Mettre à jour » n’est or qu’avec des modifications ; « Annuler le chantier » est un contour discret', async () => {
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    const maj = within(dialogue).getByRole('button', { name: 'Mettre à jour' })
+    const annuler = within(dialogue).getByRole('button', { name: 'Annuler le chantier' })
+    expect(maj).not.toHaveAttribute('data-modifie')
+    expect(annuler).toHaveClass('ch-fiche__annuler')
+    expect(annuler.className).not.toMatch(/bg-destructive/)
+    await userEvent.type(within(dialogue).getByLabelText('Ville'), ' Anfa')
+    expect(within(dialogue).getByRole('button', { name: 'Mettre à jour' })).toHaveAttribute('data-modifie', 'oui')
+  })
+})
+
+describe('Fiche plein écran — rail de la coque', () => {
+  it('dans la coque, la fiche reprend le rail des vues ; hors coque, aucun rail', async () => {
+    const config = { nav: { items: [{ to: '/chantiers', label: 'Chantiers', roles: ['admin'] }] }, routes: [] }
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+    api.getChantierArgent = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_argent')))
+    api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
+    const fiche = <FicheChantier installation={{ ...LIGNE, ...detail }} />
+    const { rerender } = render(
+      <Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>
+        <ContexteCoque.Provider value={{ config, badgeMateriel: null }}>{fiche}</ContexteCoque.Provider>
+      </MemoryRouter></Provider>,
+    )
+    const rail = screen.getByRole('navigation', { name: 'Vues du module' })
+    expect(within(rail).getByRole('link', { name: /Chantiers/ })).toHaveAttribute('aria-current', 'page')
+    rerender(<Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>{fiche}</MemoryRouter></Provider>)
+    expect(screen.queryByRole('navigation', { name: 'Vues du module' })).toBeNull()
+    await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
+  })
+})

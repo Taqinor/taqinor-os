@@ -1,0 +1,367 @@
+"""ACHT1001 — « Prêt à poser ? » et « Prochaine action » servis par le
+serveur sur le DÉTAIL d'un chantier (``prochaine_action.py``), jamais en liste.
+
+Run :
+    python manage.py test apps.installations.tests_prochaine_action -v2
+"""
+import datetime
+import itertools
+import json
+from decimal import Decimal
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.crm.models import Client, Lead
+from apps.installations.models import Installation
+from apps.installations.services import create_installation_from_devis
+from apps.ventes.models import Devis, Facture, Paiement
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django/installations/chantiers/'
+CONTRATS = Path(__file__).resolve().parent / 'contract_samples'
+
+
+def _contrat(nom):
+    return json.loads((CONTRATS / f'{nom}.json').read_text(encoding='utf-8'))
+
+
+def _auth(user):
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+def _company():
+    from authentication.models import Company
+    n = next(_seq)
+    return Company.objects.create(slug=f'acht1001-{n}', nom=f'ACHT1001 {n}')
+
+
+def _chantier(company, user):
+    """Chantier Planifié, dossier non concerné, date fixée, sans matériel."""
+    n = next(_seq)
+    client = Client.objects.create(
+        company=company, nom='Bennani', prenom='Youssef',
+        email=f'acht1001-{company.id}-{n}@example.invalid')
+    lead = Lead.objects.create(
+        company=company, nom='Bennani', prenom='Youssef', stage='SIGNED')
+    devis = Devis.objects.create(
+        company=company, reference=f'DEV-1001-{company.id}-{n}', client=client,
+        lead=lead, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
+    inst, _ = create_installation_from_devis(devis, user, company)
+    Installation.objects.filter(pk=inst.pk).update(
+        statut=Installation.Statut.PLANIFIE,
+        date_pose_prevue=datetime.date(2026, 12, 23),
+        regime_8221=Installation.Regime8221.NON_CONCERNE)
+    inst.refresh_from_db()
+    return inst, devis, client
+
+
+def _acompte_paye(company, devis, client):
+    facture = Facture.objects.create(
+        company=company, devis=devis, client=client,
+        type_facture=Facture.TypeFacture.ACOMPTE,
+        statut=Facture.Statut.PAYEE, reference=f'FAC-1001-{next(_seq)}',
+        montant_ttc=Decimal('1000'))
+    Paiement.objects.create(
+        company=company, facture=facture, montant=Decimal('1000'),
+        date_paiement=facture.date_emission, mode='virement')
+
+
+COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
+               'client_site')
+
+
+def _point(pret, cle):
+    return next(p for p in pret['points'] if p['cle'] == cle)
+
+
+class ProchaineActionTests(TestCase):
+    def setUp(self):
+        self.company = _company()
+        self.user = User.objects.create_user(
+            username=f'acht1001-{next(_seq)}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.api = _auth(self.user)
+        self.inst, self.devis, self.client_ = _chantier(self.company, self.user)
+
+    def _detail(self, api=None):
+        r = (api or self.api).get(f'{BASE}{self.inst.id}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data
+
+    def test_fiche_synthese_et_planning_disent_la_meme_chose(self):
+        """CRITIQUE I4 — une seule définition de « prêt à poser » : pour un même
+        chantier, la fiche, la synthèse (« Prêts à poser ») et le planning
+        (« À placer ») disent prêt / pas prêt, avec les mêmes manques."""
+        def prepare(inst, devis, client, acompte, date):
+            if acompte:
+                _acompte_paye(self.company, devis, client)
+            Installation.objects.filter(pk=inst.pk).update(
+                date_pose_prevue=date,
+                statut=(Installation.Statut.PLANIFIE if date
+                        else Installation.Statut.SIGNE))
+            return inst
+
+        jour = datetime.date(2026, 12, 23)
+        pret = prepare(self.inst, self.devis, self.client_, True, jour)
+        sans_acompte = prepare(*_chantier(self.company, self.user), False, jour)
+        a_placer_pret = prepare(*_chantier(self.company, self.user), True, None)
+        a_placer_non = prepare(*_chantier(self.company, self.user), False, None)
+
+        fiche = {i.pk: self.api.get(f'{BASE}{i.pk}/').data['pret_a_poser']
+                 for i in (pret, sans_acompte, a_placer_pret, a_placer_non)}
+        synthese = self.api.get(f'{BASE}synthese/').data
+        dans_synthese = {c['installation_id']
+                         for c in synthese['prets_a_poser']['chantiers']}
+        planning = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+        par_id = {x['installation_id']: x for x in planning}
+
+        for inst in (pret, sans_acompte, a_placer_pret, a_placer_non):
+            self.assertEqual(fiche[inst.pk]['ok'], inst.pk in dans_synthese, inst.pk)
+        self.assertEqual(dans_synthese, {pret.pk})
+        self.assertEqual(synthese['filtres']['prets_a_poser'], 1)
+        for inst in (a_placer_pret, a_placer_non):
+            manques = [p['cle'] for p in fiche[inst.pk]['points']
+                       if not p['ok'] and p['cle'] != 'date_equipe']
+            self.assertEqual(par_id[inst.pk]['manques'], manques, inst.pk)
+            self.assertEqual(par_id[inst.pk]['prete'], not manques, inst.pk)
+        self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
+        self.assertTrue(par_id[a_placer_pret.pk]['prete'])
+
+    def test_acompte_absent_prochaine_action_demander_acompte(self):
+        data = self._detail()
+        pret = data['pret_a_poser']
+        self.assertFalse(pret['ok'])
+        self.assertFalse(_point(pret, 'acompte')['ok'])
+        self.assertIsNone(_point(pret, 'acompte')['valeur'])
+        self.assertEqual(data['prochaine_action']['cle'], 'demander_acompte')
+        self.assertEqual(data['prochaine_action']['geste'], 'demander_acompte')
+        self.assertEqual(data['prochaine_action']['libelle'], "Demander l'acompte")
+
+    def test_acompte_recu_tout_pret(self):
+        _acompte_paye(self.company, self.devis, self.client_)
+        data = self._detail()
+        pret = data['pret_a_poser']
+        self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 4, 4))
+        self.assertTrue(_point(pret, 'acompte')['ok'])
+        self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
+        self.assertEqual(_point(pret, 'date_equipe')['valeur'].split(' · ')[0], '23 déc.')
+        self.assertEqual(data['prochaine_action']['cle'], 'poser')
+        self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
+
+    def test_sans_ventes_voir_valeur_acompte_masquee_et_aucun_geste_argent(self):
+        call_command('init_roles', verbosity=0)
+        from apps.roles.models import Role
+        tech = User.objects.create_user(
+            username=f'acht1001-tech-{next(_seq)}', password='x',
+            company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        self.inst.technicien_responsable = tech
+        self.inst.save(update_fields=['technicien_responsable'])
+        data = self._detail(_auth(tech))
+        self.assertIsNone(_point(data['pret_a_poser'], 'acompte')['valeur'])
+        self.assertIsNone(data['prochaine_action']['geste'])
+        _acompte_paye(self.company, self.devis, self.client_)
+        data = self._detail(_auth(tech))
+        self.assertTrue(_point(data['pret_a_poser'], 'acompte')['ok'])
+        self.assertIsNone(_point(data['pret_a_poser'], 'acompte')['valeur'])
+
+    def test_forme_du_contrat(self):
+        contrat = _contrat('chantier_pret_a_poser')
+        data = self._detail()
+        for exemple in ('exemple', 'exemple_technicien_sans_ventes', 'exemple_vide'):
+            attendu = contrat[exemple]
+            self.assertEqual(set(data['pret_a_poser']), set(attendu['pret_a_poser']))
+            self.assertEqual([p['cle'] for p in data['pret_a_poser']['points']],
+                             [p['cle'] for p in attendu['pret_a_poser']['points']])
+            for point in data['pret_a_poser']['points']:
+                self.assertEqual(set(point), set(attendu['pret_a_poser']['points'][0]))
+            self.assertEqual(set(data['prochaine_action']),
+                             set(attendu['prochaine_action']))
+        self.assertEqual(data['prochaine_action'], contrat['exemple_vide']['prochaine_action'])
+
+    def test_la_liste_ne_porte_pas_ces_cles(self):
+        r = self.api.get(BASE)
+        self.assertEqual(r.status_code, 200)
+        rows = r.data['results'] if isinstance(r.data, dict) else r.data
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertNotIn('pret_a_poser', row)
+            self.assertNotIn('prochaine_action', row)
+            for cle in COMPLEMENTS:
+                self.assertNotIn(cle, row)
+
+    def test_autre_societe_404(self):
+        autre = _company()
+        intrus = User.objects.create_user(
+            username=f'acht1001-x-{next(_seq)}', password='x',
+            role_legacy='responsable', company=autre)
+        r = _auth(intrus).get(f'{BASE}{self.inst.id}/')
+        self.assertEqual(r.status_code, 404)
+
+
+class ComplementsDetailTests(TestCase):
+    """Compléments du détail servis par ``entete_chantier.py`` (contrat
+    ``chantier_pret_a_poser.json``) : sources réelles, ``null`` sinon."""
+
+    def setUp(self):
+        self.company = _company()
+        self.user = User.objects.create_user(
+            username=f'acht1001-c-{next(_seq)}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.api = _auth(self.user)
+        self.inst, self.devis, self.client_ = _chantier(self.company, self.user)
+
+    def _detail(self, api=None):
+        r = (api or self.api).get(f'{BASE}{self.inst.id}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data
+
+    def test_cles_servies_egales_au_contrat(self):
+        contrat = _contrat('chantier_pret_a_poser')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_fin_prevue=datetime.date(2026, 12, 24))
+        data = self._detail()
+        for exemple in ('exemple', 'exemple_technicien_sans_ventes', 'exemple_vide'):
+            attendu = contrat[exemple]
+            self.assertLessEqual(set(attendu), set(data), exemple)
+            for cle in ('entete', 'client_site', 'retard'):
+                self.assertEqual(set(data[cle]), set(attendu[cle]), (exemple, cle))
+            for etape, modele in zip(data['frise'], attendu['frise']):
+                self.assertEqual(set(etape), set(modele))
+                self.assertEqual(etape['cle'], modele['cle'])
+        self.assertEqual(set(data['equipe_pose']), set(contrat['exemple']['equipe_pose']))
+
+    def test_frise_ici_rang_et_dates_reelles_ou_prevues(self):
+        from apps.installations.models import InstallationActivity
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst,
+            kind=InstallationActivity.Kind.MODIFICATION, field='statut',
+            old_value='Matériel commandé', new_value='Planifié')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_signature=datetime.date(2026, 12, 1), date_materiel_commande=None)
+        data = self._detail()
+        frise = {e['cle']: e for e in data['frise']}
+        self.assertEqual(list(frise), [str(s) for s in Installation.STATUT_ORDER])
+        self.assertEqual([e['etat'] for e in data['frise']].count('ici'), 1)
+        self.assertEqual((data['etape_rang'], data['etape_total']), (3, 7))
+        self.assertEqual(frise['signe'], {'cle': 'signe', 'libelle': 'Signé', 'etat': 'fait',
+                                          'date': '2026-12-01', 'mention': None})
+        self.assertIsNone(frise['materiel_commande']['date'])  # aucune source
+        self.assertEqual(frise['planifie']['etat'], 'ici')
+        self.assertEqual(frise['planifie']['date'], timezone.localdate().isoformat())
+        self.assertEqual(frise['en_cours']['date'], '2026-12-23')
+        self.assertEqual(frise['en_cours']['mention'], 'prévu 23 déc.')
+        self.assertIsNone(frise['receptionne']['date'])
+        self.assertIsNone(frise['cloture']['mention'])
+
+    def test_equipe_pose_de_l_intervention_de_pose(self):
+        from apps.installations.models import Equipe, Intervention
+        data = self._detail()
+        self.assertEqual(data['equipe_pose'], {'equipe_nom': None, 'date_debut': '2026-12-23',
+                                               'date_fin': None})
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            equipe_ref=equipe, date_prevue=datetime.date(2026, 12, 23))
+        self.assertEqual(self._detail()['equipe_pose']['equipe_nom'], 'Équipe Hamza')
+        Installation.objects.filter(pk=self.inst.pk).update(date_pose_prevue=None)
+        Intervention.objects.filter(installation=self.inst).delete()
+        self.assertIsNone(self._detail()['equipe_pose'])
+
+    def test_entete_resume_materiel_depuis_la_nomenclature(self):
+        from apps.stock.models import Categorie, Produit
+        self.assertIsNone(self._detail()['entete']['resume_materiel'])  # bom vide
+        cat_p = Categorie.objects.create(company=self.company, nom='PV', type_equipement='panneau')
+        cat_o = Categorie.objects.create(company=self.company, nom='Ond', type_equipement='onduleur')
+        panneau = Produit.objects.create(company=self.company, nom='Panneau', categorie=cat_p,
+                                         sku=f'P-C-{next(_seq)}', prix_vente=Decimal('1500'))
+        onduleur = Produit.objects.create(company=self.company, nom='Onduleur', categorie=cat_o,
+                                          sku=f'O-C-{next(_seq)}', prix_vente=Decimal('9000'))
+        Installation.objects.filter(pk=self.inst.pk).update(
+            puissance_installee_kwc=Decimal('6.96'), site_ville='Casablanca',
+            type_installation=Installation.TypeInstallation.RESIDENTIEL,
+            bom=[{'produit_id': panneau.id, 'quantite': 12},
+                 {'produit_id': onduleur.id, 'quantite': 1}])
+        entete = self._detail()['entete']
+        self.assertEqual(entete['resume_materiel'], '12 panneaux · 6,96 kWc · 1 onduleur')
+        self.assertEqual((entete['ville'], entete['type_libelle']), ('Casablanca', 'Résidentiel'))
+        self.assertEqual(entete['client'], 'Youssef Bennani')
+
+    def test_entete_une_batterie_rangee_dans_onduleurs_n_est_pas_un_onduleur(self):
+        """Rejeu C5 — le catalogue démo range « Batterie 5 kWh » dans la
+        catégorie « Onduleurs » : le résumé classe par le RÔLE du produit
+        (rôle déclaré, puis famille de catégorie, puis mots-clés — la règle du
+        devis), jamais par la seule catégorie."""
+        from apps.stock.models import Categorie, Produit
+        cat_o = Categorie.objects.create(company=self.company, nom='Onduleurs',
+                                         type_equipement='onduleur')
+
+        def produit(nom, **kw):
+            return Produit.objects.create(company=self.company, nom=nom, categorie=cat_o,
+                                          sku=f'C5-{next(_seq)}', prix_vente=Decimal('100'), **kw)
+        batterie = produit('Batterie 5 kWh')
+        hybride = produit('Onduleur hybride 5 kW')
+        declare = produit('Huawei SUN2000-5KTL', role_devis='onduleur_reseau')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            bom=[{'produit_id': batterie.id, 'quantite': 2},
+                 {'produit_id': hybride.id, 'quantite': 1},
+                 {'produit_id': declare.id, 'quantite': 1}])
+        self.assertEqual(self._detail()['entete']['resume_materiel'], '2 onduleurs')
+
+    def test_client_site_telephone_seulement_avec_client_pii_voir(self):
+        from apps.roles.models import Role
+        Installation.objects.filter(pk=self.inst.pk).update(
+            contact_site_telephone='+212600000000', site_adresse='14, rue des Orangers',
+            site_ville='Casablanca', acces_instructions='Portail vert')
+        site = self._detail()['client_site']
+        self.assertEqual(site['telephone'], '+212600000000')
+        self.assertEqual(site['adresse'], '14, rue des Orangers, Casablanca')
+        self.assertEqual(site['acces'], 'Portail vert')
+        self.assertTrue(site['itineraire_possible'])
+        self.assertIsNone(site['suivi_par'])  # aucun sélecteur ne sert le commercial
+        role = Role.objects.create(company=self.company, nom='Sans PII',
+                                   permissions=['installation_voir'])
+        sans = User.objects.create_user(
+            username=f'acht1001-np-{next(_seq)}', password='x',
+            company=self.company, role=role)
+        self.inst.technicien_responsable = sans
+        self.inst.save(update_fields=['technicien_responsable'])
+        self.assertIsNone(self._detail(_auth(sans))['client_site']['telephone'])
+
+    def test_peut_modifier_suit_la_regle_des_ecritures(self):
+        """Rejeu N2 — ``peut_modifier`` (détail) dit si CE compte peut écrire
+        CE chantier, par la règle même du PATCH : le responsable oui ; le
+        technicien affecté lit la fiche (200) mais son PATCH répond 404 —
+        la clé dit non, l'écran ne propose pas « Mettre à jour »."""
+        from apps.installations.models import Intervention
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        self.assertIs(self._detail()['peut_modifier'], True)
+        r = self.api.patch(f'{BASE}{self.inst.id}/', {'notes': 'ok'},
+                           format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIs(r.data['peut_modifier'], True)
+        role = Role.objects.create(company=self.company, nom='Technicien',
+                                   permissions=list(TECHNICIEN_PERMISSIONS))
+        tech = User.objects.create_user(
+            username=f'acht1001-t-{next(_seq)}', password='x',
+            company=self.company, role=role)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', created_by=self.user, technicien=tech)
+        self.assertIs(self._detail(_auth(tech))['peut_modifier'], False)
+        r = _auth(tech).patch(f'{BASE}{self.inst.id}/', {'notes': 'x'},
+                              format='json')
+        self.assertEqual(r.status_code, 404)
+        rows = self.api.get(BASE).data
+        rows = rows['results'] if isinstance(rows, dict) else rows
+        self.assertNotIn('peut_modifier', rows[0])

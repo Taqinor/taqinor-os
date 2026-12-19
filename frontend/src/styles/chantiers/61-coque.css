@@ -1,0 +1,409 @@
+/* ACHT1101 — coque du module Chantiers : rail des vues + « Plus » (maquettes
+   Main/Fiche). Toutes les couleurs passent par les jetons --ch-* (60-jetons-v2). */
+.chantiers-v2.ch-coque {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  color: var(--ch-texte-1);
+}
+.ch-coque .ch-coque__ecran { flex: 1 1 auto; min-width: 0; }
+
+.ch-coque .ch-rail {
+  position: sticky;
+  top: 16px;
+  flex: 0 0 76px;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.ch-coque .ch-rail__vue {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: var(--ch-rayon-tuile);
+  background: transparent;
+  color: var(--ch-texte-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ch-coque .ch-rail__vue[aria-current='page'] {
+  background: var(--ch-actif);
+  color: var(--ch-actif-texte);
+  font-weight: 600;
+  box-shadow: var(--ch-actif-ombre);
+}
+.ch-coque .ch-rail__vue[aria-current='page'] svg { stroke: var(--ch-actif-picto); }
+.ch-coque .ch-rail__vue:focus-visible,
+.ch-coque .ch-rail__lien:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.ch-coque .ch-rail__badge {
+  position: absolute;
+  right: 7px;
+  top: 6px;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ch-refus);
+  color: var(--ch-refus-texte);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--ch-surface);
+}
+.ch-coque .ch-rail__plus { position: relative; margin-top: auto; }
+.ch-coque .ch-rail__vue--plus { height: 56px; gap: 4px; }
+.ch-coque .ch-rail__vue--plus[data-courant='oui'] { color: var(--ch-texte-1); font-weight: 600; text-decoration: underline; }
+.ch-coque .ch-rail__liste {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: 0;
+  z-index: var(--z-dropdown);
+  min-width: 240px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee), 0 0 0 1px var(--ch-filet);
+}
+.ch-coque .ch-rail__lien {
+  display: flex;
+  align-items: center;
+  min-height: var(--ch-cible);
+  padding: 0 12px;
+  border-radius: var(--ch-rayon-puce);
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  text-decoration: none;
+}
+.ch-coque .ch-rail__lien[aria-current='page'] { background: var(--ch-surface-2); font-weight: 600; }
+@media (hover: hover) {
+  .ch-coque .ch-rail__vue:not([aria-current='page']):hover,
+  .ch-coque .ch-rail__lien:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+}
+/* Téléphone : le menu global reste la navigation ; le rail s'efface. */
+@media (max-width: 767px) {
+  .ch-coque .ch-rail { display: none; }
+}
+
+/* L5 coque-cadre — vue du rail en plein cadre (bureau) : la coque remplit la
+   fenêtre, sans le cadre de l'ERP. En-tête du module sur toute la largeur, rail
+   de 76 px à gauche (de sous l'en-tête jusqu'au bas de la fenêtre), écran à droite. */
+.chantiers-v2.ch-coque[data-cadre='plein'] {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: 16px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--ch-fond);
+}
+.ch-coque[data-cadre='plein'] .ch-entete { grid-column: 1 / -1; }
+/* « Tous les chantiers » en plein cadre : l'écran tient dans la fenêtre (en-tête
+   56 + écart 16 + marges 32 = 104 px), le tableau prend la hauteur restante et
+   chaque colonne fait défiler SES cartes : légende toujours visible, aucune
+   carte rognée. Largeur : (1440 − 32 − 76 − 16 − 96 repliée − 6 × 10) / 6 ≈ 193 px. */
+.chantiers-v2.ch-coque[data-cadre='plein'] { width: 100%; }
+.ch-coque[data-cadre='plein'] .ch-coque__ecran > .page { max-width: none; }
+.ch-coque[data-cadre='plein'] .lp-view-area:has(> .cte-ecran) { margin: 0; padding: 0; }
+.ch-coque[data-cadre='plein'] .cte-ecran {
+  height: calc(100vh - 104px);
+  min-height: 0;
+}
+.ch-coque[data-cadre='plein'] .cte-board { overflow-y: hidden; }
+.ch-coque[data-cadre='plein'] .cte-col { min-height: 0; }
+.ch-coque[data-cadre='plein'] .cte-col-corps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+}
+.ch-coque[data-cadre='plein'] .ch-rail {
+  top: 16px;
+  box-sizing: border-box;
+  height: calc(100vh - 104px);
+}
+.ch-coque .ch-entete {
+  min-height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--ch-rayon-entete);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+}
+.ch-coque .ch-entete__apps {
+  width: var(--ch-cible);
+  height: var(--ch-cible);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ch-rayon-puce);
+  color: var(--ch-texte-2);
+}
+.ch-coque .ch-entete__titre { font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; white-space: nowrap; }
+.ch-coque .ch-entete__date { font-size: 13px; color: var(--ch-texte-2); white-space: nowrap; }
+.ch-coque .ch-entete__espace { flex: 1 1 auto; }
+.ch-coque .ch-entete__outils { display: flex; align-items: center; gap: 14px; }
+.ch-coque .ch-entete__outils:empty { display: none; }
+.ch-coque .ch-entete__champ {
+  width: 380px;
+  height: var(--ch-cible);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond);
+  color: var(--ch-texte-3);
+}
+.ch-coque .ch-entete__champ input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ch-texte-1); }
+.ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
+.ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
+.ch-coque .ch-entete__apps:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .ch-coque .ch-entete__apps:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+}
+
+/* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche, cibles ≥ 44 px). */
+.chantiers-v2 .ch-bandeau {
+  min-height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px 6px 8px;
+  border-radius: var(--ch-rayon-entete);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-bandeau__retour {
+  width: var(--ch-cible);
+  height: var(--ch-cible);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ch-rayon-puce);
+  color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-bandeau__filet { width: 1px; height: 24px; background: var(--ch-filet); }
+.chantiers-v2 .ch-bandeau__titres { display: flex; flex-direction: column; gap: 1px; padding-left: 4px; min-width: 0; }
+.chantiers-v2 .ch-bandeau__titre { font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; }
+.chantiers-v2 .ch-bandeau__sous { font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-bandeau__espace { flex: 1 1 auto; }
+.chantiers-v2 .ch-bandeau__delai { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-bandeau__delai[data-ton='ok'] { color: var(--ch-ok); }
+.chantiers-v2 .ch-bandeau__delai[data-ton='retard'] { color: var(--ch-refus); font-weight: 600; }
+.chantiers-v2 .ch-bandeau__pastille {
+  padding: 4px 10px;
+  border-radius: var(--ch-rayon-puce);
+  background: var(--ch-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ch-filet-fort);
+  font-size: 12px;
+  font-weight: 700;
+}
+.chantiers-v2 .ch-bandeau__bouton {
+  min-height: var(--ch-cible);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-bandeau__bouton--carre { width: var(--ch-cible); padding: 0; justify-content: center; }
+.chantiers-v2 .ch-bandeau__autres { position: relative; }
+.chantiers-v2 .ch-bandeau__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: var(--z-dropdown);
+  min-width: 240px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee), 0 0 0 1px var(--ch-filet);
+}
+.chantiers-v2 .ch-bandeau__geste {
+  width: 100%;
+  min-height: var(--ch-cible);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ch-rayon-puce);
+  background: transparent;
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-bandeau__retour:focus-visible,
+.chantiers-v2 .ch-bandeau__bouton:focus-visible,
+.chantiers-v2 .ch-bandeau__geste:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-bandeau__retour:hover,
+  .chantiers-v2 .ch-bandeau__geste:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .ch-bandeau__bouton:hover { background: var(--ch-surface-2); }
+}
+/* C10 (rejeu direct, 390 px) — au téléphone, deux lignes : retour + titre sur
+   toute la largeur, puis délai et actions dessous (l'espaceur force le
+   passage à la ligne). Avant : le titre s'écrasait dans une colonne de 90 px. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-bandeau { flex-wrap: wrap; row-gap: 8px; column-gap: 10px; }
+  .chantiers-v2 .ch-bandeau__titres { flex: 1 1 0; }
+  .chantiers-v2 .ch-bandeau__espace { flex-basis: 100%; height: 0; }
+}
+
+/* ACHT1103 — frise des sept étapes (maquette Fiche). État dit par le texte
+   (« Vous êtes ici », coche, libellé masqué), jamais par la seule couleur. */
+.chantiers-v2 .ch-frise {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 26px;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-frise__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.chantiers-v2 .ch-frise__titre { margin: 0; font: 600 24px/1.15 var(--ch-police-titre); letter-spacing: -0.02em; }
+.chantiers-v2 .ch-frise__sous { flex-basis: 100%; font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-frise__pastille {
+  padding: 4px 10px;
+  border-radius: var(--ch-rayon-puce);
+  background: var(--ch-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ch-filet-fort);
+  font-size: 12px;
+  font-weight: 700;
+}
+.chantiers-v2 .ch-frise__etapes { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-frise__etape { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-frise__etape:nth-child(2) { flex-grow: 1.18; }
+.chantiers-v2 .ch-frise__barre { display: block; height: 8px; border-radius: 4px; background: var(--ch-a-venir); }
+.chantiers-v2 .ch-frise__etape[data-etat='fait'] .ch-frise__barre { background: var(--ch-ok); }
+.chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__barre { background: var(--ch-actif); box-shadow: var(--ch-anneau-ici); }
+.chantiers-v2 .ch-frise__libelle { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+.chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__libelle { font-weight: 700; }
+.chantiers-v2 .ch-frise__etape[data-etat='a_venir'] .ch-frise__libelle { font-weight: 400; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-frise__date { min-height: 1.3em; font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-frise__etape[data-etat='ici'] .ch-frise__date { font-weight: 600; color: var(--ch-texte-1); }
+/* Annulé : la frise se grise (barres neutres), le texte garde son contraste. */
+.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__barre { background: var(--ch-a-venir); box-shadow: none; }
+.chantiers-v2 .ch-frise[data-annule='oui'] .ch-frise__libelle { color: var(--ch-texte-2); }
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-frise { padding: 18px; }
+  .chantiers-v2 .ch-frise__etapes { flex-direction: column; }
+}
+
+/* ACHT1104 — bloc « Prochaine action » (navy, un seul bouton or) et carte du module. */
+.chantiers-v2 .ch-prochaine {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 22px 24px;
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+}
+.chantiers-v2 .ch-prochaine__surtitre {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ch-or);
+}
+.dark .chantiers-v2 .ch-prochaine__surtitre { color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-prochaine__titre {
+  margin: 6px 0 0;
+  font: 600 18px/1.3 var(--ch-police-titre);
+  letter-spacing: -0.01em;
+}
+.chantiers-v2 .ch-prochaine__detail {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ch-navy-detail);
+}
+/* C2 — qui agit, quand aucun geste n'est offert ici. */
+.chantiers-v2 .ch-prochaine__qui {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ch-navy-detail);
+}
+.chantiers-v2 .ch-prochaine__bouton {
+  min-height: 52px;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--ch-or);
+  color: var(--ch-action-texte);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: var(--ch-action-ombre);
+  cursor: pointer;
+}
+.chantiers-v2 .ch-prochaine__detail + .ch-prochaine__bouton,
+.chantiers-v2 .ch-prochaine__titre + .ch-prochaine__bouton { margin-top: 18px; }
+.chantiers-v2 .ch-prochaine__bouton svg { width: 18px; height: 18px; flex: none; }
+.chantiers-v2 .ch-prochaine__bouton:focus-visible { outline: 3px solid var(--ch-navy-texte); outline-offset: 3px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-prochaine__bouton:hover { filter: brightness(1.04); }
+}
+.chantiers-v2 .ch-carte {
+  box-sizing: border-box;
+  padding: 20px 22px;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-carte__tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.chantiers-v2 .ch-carte__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-carte__compteur { font-size: 13px; font-weight: 600; color: var(--ch-or-texte); }
+.chantiers-v2 .ch-carte__corps { margin-top: 12px; }
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-prochaine { padding: 18px; }
+  .chantiers-v2 .ch-carte { padding: 16px; }
+}

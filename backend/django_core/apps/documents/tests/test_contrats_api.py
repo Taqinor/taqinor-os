@@ -164,9 +164,9 @@ class ApiContratsTests(TestCase):
                   'peut_rouvrir', 'peut_envoyer')
         self.assertFalse(any(x[g] for x in r.data['actes'] for g in gestes))
         r = a.get(ACTE.format(acte.pk))
-        self.assertEqual(r.status_code, 200)
-        self.assertFalse(any(r.data[g] for g in gestes))
-        self.assertFalse(r.data['peut_enregistrer_modele'])
+        # D-ACAL-165 : sans le droit des prix, aucun rendu d'acte à montants.
+        self.assertEqual(r.status_code, 403)
+        self.assertNotIn('contenu', r.data)
         moi = self._detail(acte)
         self.assertTrue(moi['peut_modifier'] and moi['peut_emettre'])
         self.assertFalse(moi['peut_enregistrer_modele'])
@@ -245,9 +245,9 @@ class ApiContratsTests(TestCase):
             username=f'ctr-tech-{self.v.company.pk}', password='x',
             company=self.v.company, role=role)
         a = api(technicien)
-        r = a.get(ACTE.format(acte.pk))
+        r = a.get(DOSSIER.format(self.v.chantier.pk))
         self.assertEqual(r.status_code, 200)
-        self.assertFalse(r.data['peut_envoyer'])
+        self.assertFalse(any(x['peut_envoyer'] for x in r.data['actes']))
         self.assertEqual(
             a.post(ACTE.format(acte.pk) + 'whatsapp/').status_code, 403)
         self.assertTrue(self._detail(acte)['peut_envoyer'])

@@ -35,12 +35,43 @@ describe('installations — module.config (ODY18)', () => {
       '/production/nettoyages',
       '/production/rapports',
       '/production/portail-client',
+      // ACHT1350 — écran de détail ouvert par le bouton « Continuer le chantier »
+      // de /ma-journee (paramètre :id) : jamais une entrée de menu.
+      '/ma-journee/sur-le-toit/:id',
+      // fix-tel S2 — « Fin de journée » plein écran, ouverte depuis /ma-journee.
+      '/ma-journee/fin-de-journee/:id',
     ])
     const navPaths = new Set(config.nav.items.map((i) => i.to))
     const orphelines = config.routes
       .map((r) => r.path)
       .filter((p) => !navPaths.has(p) && !COUVERTES_PAR_MONITORING_NAV.has(p))
     expect(orphelines).toEqual([])
+  })
+
+  it('ACHT1311 — « Aujourd\'hui » : route /chantiers/aujourdhui ET son entrée de nav', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    const route = config.routes.find((r) => r.path === '/chantiers/aujourdhui')
+    const entree = config.nav.items.find((i) => i.to === '/chantiers/aujourdhui')
+    expect(route?.component).toBeTruthy()
+    expect(entree?.label).toBe("Aujourd'hui")
+    expect(entree.perm).toBe(route.perm)
+  })
+
+  it('fin-ecrans — Matériel : route et entrée gardées par la lecture du module, comme Aujourd\'hui', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    const { estAutoriseEntree } = await import('../../router/moduleGating')
+    const route = config.routes.find((r) => r.path === '/chantiers/materiel')
+    const entree = config.nav.items.find((i) => i.to === '/chantiers/materiel')
+    const lecture = config.routes.find((r) => r.path === '/chantiers/aujourdhui')
+    for (const cle of ['roles', 'perm', 'permRepliPalier']) {
+      expect(route[cle]).toEqual(lecture[cle])
+      expect(entree[cle]).toEqual(lecture[cle])
+    }
+    expect(estAutoriseEntree(route, 'technicien', ['installation_voir', 'intervention_gerer'])).toBe(true)
+    expect(estAutoriseEntree(route, 'commercial', ['crm_voir'])).toBe(false)
+    // L'approvisionnement (prix, commandes) reste aux responsables.
+    const appro = config.routes.find((r) => r.path === '/chantiers/approvisionnement')
+    expect(estAutoriseEntree(appro, 'technicien', ['installation_voir'])).toBe(false)
   })
 
   it('nav ≤ 2 niveaux : les items sont une liste plate (aucun sous-menu imbriqué)', async () => {

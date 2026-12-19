@@ -40,7 +40,7 @@ from ..serializers import (
     FicheInterventionReleveSerializer,
 )
 from ..services import enregistrer_reverification, lever_reserve_chantier
-from .. import field_services
+from .. import field_services, journee_terrain
 from .. import field_capture
 from .. import field_sync
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
@@ -2190,7 +2190,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return resp
 
     # ── ZFSM2 — lien public tokenisé du compte-rendu signé ──────────────────
-    @oa.extend_schema(responses=oa.OBJ)
+    @oa.extend_schema(responses={200: oa.OBJ, 409: oa.OBJ})
     @action(detail=True, methods=['get'], url_path='lien-rapport',
             permission_classes=[IsResponsableOrAdmin])
     def lien_rapport(self, request, pk=None):
@@ -2203,14 +2203,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         pointe désormais vers la PAGE publique
         `/intervention-rapport/<token>`."""
         interv = self.get_object()
-        from apps.ventes.services import public_url
-        token = interv.ensure_lien_rapport_token()
-        path = f'/intervention-rapport/{token}'
-        return Response({
-            'token': token,
-            'path': path,
-            'url': public_url(path, request),  # AMSG69 — base publique
-        })
+        from apps.installations.whatsapp_client import corps_lien_rapport
+        return Response(corps_lien_rapport(interv, request))
 
     # ── ZFSM4 — facturation directe d'une intervention hors contrat ─────────
     @oa.extend_schema(request=None, responses={200: oa.OBJ, 201: oa.OBJ})
@@ -2494,7 +2488,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
               .prefetch_related(*dispatch_prefetches()))
         intervs = list(qs)
         if not intervs:
-            return Response({'date': jour, 'stops': []})
+            return Response({'date': jour, 'stops': [], 'demain': journee_terrain.demain(
+                company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2517,6 +2512,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             current_lng = float(best.installation.gps_lng or 0)
             remaining.remove(best)
         stops = []
+        complements = journee_terrain.calculer_arrets(company, ordered)  # ACHT1340
         # AUD324 (suite) — UN SEUL contexte pour toute la passe de
         # sérialisation. Le cache de shot-list mémoïsé par
         # `InterventionSerializer._shotlist` vit dans le contexte : un
@@ -2541,8 +2537,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 # plutôt que de disséquer une URL Google Maps.
                 'site_lat': float(lat) if lat else None,
                 'site_lng': float(lng) if lng else None,
+                **complements[iv.pk],
             })
-        return Response({'date': jour, 'stops': stops})
+        return Response({'date': jour, 'stops': stops, 'demain': journee_terrain.demain(
+            company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(

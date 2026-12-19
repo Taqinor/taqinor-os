@@ -1,0 +1,178 @@
+/* ACHT1331 — vue « Planning » de la semaine (maquette Planning.dc.html). Jetons
+   --ch-* seulement (60-jetons-v2), :hover sous (hover: hover), cibles >= 44 px. */
+.chantiers-v2 .pl-page { display: flex; flex-direction: column; gap: 16px; color: var(--ch-texte-1); }
+.chantiers-v2 .pl-entete {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  min-height: 56px; padding: 6px 12px 6px 20px; margin-bottom: 16px;
+  border-radius: var(--ch-rayon-entete); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .pl-entete__titre { margin: 0; font: 600 16px var(--ch-police-titre); }
+.chantiers-v2 .pl-entete__date { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-entete .pl-autres { margin-left: auto; }
+/* fin-ecrans (Planning-N1) — « Autres vues » : un seul accès discret, menu posé par-dessus. */
+.chantiers-v2 .pl-autres { position: relative; }
+.chantiers-v2 .pl-autres__bouton {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--ch-cible); padding: 0 12px;
+  border-radius: var(--ch-rayon-bouton); border: 1px solid var(--ch-filet-fort); background: var(--ch-surface);
+  font-size: 13px; font-weight: 600; color: var(--ch-texte-1); cursor: pointer; list-style: none;
+}
+.chantiers-v2 .pl-autres__bouton::-webkit-details-marker { display: none; }
+.chantiers-v2 .pl-autres__menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: var(--z-dropdown);
+  display: flex; flex-direction: column; gap: 2px; min-width: 240px; margin: 0; padding: 6px; list-style: none;
+  border-radius: 12px; background: var(--ch-surface); box-shadow: var(--ch-ombre-posee); border: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .pl-autres__choix {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--ch-cible); padding: 0 10px;
+  border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 14px; color: var(--ch-texte-1); text-align: left; cursor: pointer;
+}
+.chantiers-v2 .pl-autres__choix[aria-current='true'] { background: var(--ch-surface-2); font-weight: 600; }
+/* fin-ecrans (dialogue) — `.safe-top` (deploy/02-coquille.css) ramène le padding-top à
+   l'encart système (0 sur bureau) : le titre collait au bord. Marge de la maquette rendue. */
+.chantiers-v2.pl-dialogue { padding-top: max(20px, env(safe-area-inset-top)); }
+
+.chantiers-v2 .pl-planning { display: flex; gap: 16px; align-items: stretch; }
+.chantiers-v2 .pl-semaine {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+  padding: 20px 20px 0; border-radius: var(--ch-rayon-carte); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .pl-barre { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.chantiers-v2 .pl-nav {
+  width: var(--ch-cible); height: var(--ch-cible); display: grid; place-items: center;
+  border: 0; border-radius: 12px; background: var(--ch-fond); color: var(--ch-texte-1); cursor: pointer;
+}
+.chantiers-v2 .pl-barre__titre { margin: 0 0 0 8px; font: 600 24px var(--ch-police-titre); letter-spacing: -0.01em; }
+.chantiers-v2 .pl-barre__sous { font-size: 13px; color: var(--ch-texte-2); }
+
+.chantiers-v2 .pl-grille {
+  flex: 1 1 auto; display: grid; margin-top: 16px;
+  grid-template-columns: 132px repeat(var(--pl-jours), minmax(0, 1fr));
+  grid-auto-rows: 44px minmax(150px, auto);
+}
+.chantiers-v2 .pl-grille__coin { align-self: center; font-size: 12px; font-weight: 600; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); height: 100%; display: flex; align-items: center; }
+.chantiers-v2 .pl-grille__jour {
+  display: flex; align-items: baseline; gap: 6px; padding-left: 10px;
+  border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet);
+  font-size: 12px; font-weight: 600; color: var(--ch-texte-3); line-height: 44px;
+}
+.chantiers-v2 .pl-grille__jour strong { font: 600 18px var(--ch-police-titre); color: var(--ch-texte-1); }
+.chantiers-v2 .pl-equipe { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 8px 0 0; border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-equipe__initiale {
+  margin-bottom: 8px; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ch-navy); color: var(--ch-or); font: 700 13px var(--ch-police-titre);
+}
+.chantiers-v2 .pl-equipe__nom { font-size: 14px; font-weight: 600; }
+.chantiers-v2 .pl-equipe__membres { font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-case {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 5px; min-width: 0;
+  border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .pl-case[data-conflit='oui'] {
+  align-self: start;
+  border-radius: var(--ch-rayon-tuile); outline: 2px solid var(--ch-refus); outline-offset: -4px;
+  background: color-mix(in srgb, var(--ch-refus) 5%, transparent);
+}
+.chantiers-v2 .pl-case__alerte svg { flex: 0 0 auto; margin-top: 2px; }
+.chantiers-v2 .pl-case__alerte { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .pl-case__vide { padding: 4px; font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-carte {
+  display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 9px;
+  border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy);
+  background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
+}
+.chantiers-v2 .pl-carte[data-conflit='oui'] { border-left-color: var(--ch-refus); }
+.chantiers-v2 .pl-carte__client { font-size: 13px; font-weight: 600; }
+.chantiers-v2 .pl-carte__detail { font-size: 12px; color: var(--ch-texte-2); }
+/* Jamais de césure au milieu d'un mot (« Casa-blanca ») : le nom tient sur une
+   ligne avec une ellipse propre ; le détail passe à la ligne entre ses morceaux
+   (ville · type · puissance), chacun entier ou fini par une ellipse. Le texte
+   entier reste dans le title de la carte. */
+.chantiers-v2 .pl-carte__client,
+.chantiers-v2 .pl-carte__morceau { min-width: 0; max-width: 100%; hyphens: manual; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .pl-carte__detail { display: flex; flex-wrap: wrap; column-gap: 0.3em; min-width: 0; }
+.chantiers-v2 .pl-legende {
+  display: flex; align-items: center; gap: 22px; min-height: 48px; margin-top: auto;
+  border-top: 1px solid var(--ch-filet); font-size: 12px; color: var(--ch-texte-2);
+}
+.chantiers-v2 .pl-legende > span { display: inline-flex; align-items: center; gap: 8px; }
+.chantiers-v2 .pl-legende__plein,
+.chantiers-v2 .pl-legende__conflit { width: 22px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); border-left: 4px solid var(--ch-navy); }
+.chantiers-v2 .pl-legende__conflit { border: 2px solid var(--ch-refus); background: transparent; }
+
+.chantiers-v2 .pl-cote { flex: 0 0 340px; width: 340px; display: flex; flex-direction: column; gap: 16px; }
+.chantiers-v2 .pl-cote__titre { margin: 0 0 12px; font: 600 18px var(--ch-police-titre); }
+.chantiers-v2 .pl-cote__titre span { margin-left: 6px; font-weight: 400; font-size: 13px; font-family: inherit; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-conflit {
+  display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; border-radius: var(--ch-rayon-carte);
+  background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--ch-or) 22%, transparent), transparent 55%), var(--ch-navy);
+  color: var(--ch-navy-texte); box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
+}
+.chantiers-v2 .pl-conflit__sur { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ch-or); }
+.chantiers-v2 .pl-conflit__titre { margin: 0; font: 600 17px var(--ch-police-titre); }
+.chantiers-v2 .pl-conflit__texte { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ch-navy-detail); }
+.chantiers-v2 .pl-conflit__action {
+  margin-top: 6px; min-height: 52px; border: 0; border-radius: 13px; cursor: pointer;
+  background: var(--ch-or); color: var(--ch-action-texte); font-weight: 700; font-size: 15px; font-family: inherit; box-shadow: var(--ch-action-ombre);
+}
+.chantiers-v2 .pl-placer,
+.chantiers-v2 .pl-charge { padding: 20px 20px 16px; border-radius: var(--ch-rayon-carte); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee); }
+.chantiers-v2 .pl-placer__item {
+  display: flex; flex-direction: column; gap: 3px; padding: 14px 14px 14px 12px; margin-bottom: 10px;
+  border-radius: var(--ch-rayon-tuile); border: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .pl-placer__item[data-prete='non'] { border-style: dashed; border-color: var(--ch-filet-fort); background: var(--ch-fond); }
+.chantiers-v2 .pl-placer__titre { font-size: 14px; font-weight: 600; color: var(--ch-texte-1); text-decoration: none; }
+.chantiers-v2 .pl-placer__detail { font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-placer__ok { font-size: 12px; font-weight: 600; color: var(--ch-ok); }
+.chantiers-v2 .pl-placer__manque { font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
+.chantiers-v2 .pl-placer__bouton { align-self: flex-start; margin-top: 6px; }
+.chantiers-v2 .pl-bouton {
+  min-height: var(--ch-cible); padding: 0 16px; border: 0; border-radius: var(--ch-rayon-bouton); cursor: pointer;
+  background: var(--ch-navy); color: var(--ch-navy-texte); font-weight: 600; font-size: 14px; font-family: inherit;
+}
+.chantiers-v2 .pl-bouton--doux { background: var(--ch-fond); color: var(--ch-texte-1); border: 1px solid var(--ch-filet-fort); }
+.chantiers-v2 .pl-bouton:disabled { opacity: 0.6; cursor: default; }
+.chantiers-v2 .pl-charge__equipe { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.chantiers-v2 .pl-charge__ligne { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; }
+.chantiers-v2 .pl-charge__ligne strong { margin-left: auto; font: 700 16px var(--ch-police-titre); }
+.chantiers-v2 .pl-charge__ligne em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-charge__barre { display: flex; gap: 3px; }
+.chantiers-v2 .pl-charge__barre span { flex: 1; height: 8px; border-radius: 3px; background: var(--ch-surface-2); }
+.chantiers-v2 .pl-charge__barre [data-etat='occupe'] { background: var(--ch-navy); }
+.chantiers-v2 .pl-charge__barre [data-etat='double'] { background: var(--ch-refus); }
+.chantiers-v2 .pl-charge__double { font-size: 12px; font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .pl-refus { font-size: 13px; color: var(--ch-refus); }
+.chantiers-v2.pl-dialogue { color: var(--ch-texte-1); }
+.chantiers-v2 .pl-dialogue__form { display: flex; flex-direction: column; gap: 14px; }
+.chantiers-v2 .pl-dialogue__champ { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.chantiers-v2 .pl-dialogue__champ input,
+.chantiers-v2 .pl-dialogue__champ select {
+  min-height: var(--ch-cible); padding: 0 12px; border-radius: var(--ch-rayon-bouton);
+  border: 1px solid var(--ch-filet-fort); background: var(--ch-surface); color: var(--ch-texte-1); font-weight: 400; font-size: 14px; font-family: inherit;
+}
+.chantiers-v2 .pl-dialogue__note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-dialogue__pied { display: flex; justify-content: flex-end; gap: 10px; }
+
+@media (hover: hover) {
+  .chantiers-v2 .pl-nav:hover,
+  .chantiers-v2 .pl-bouton--doux:hover,
+  .chantiers-v2 .pl-autres__bouton:hover,
+  .chantiers-v2 .pl-autres__choix:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .pl-carte:hover { border-left-width: 6px; }
+  .chantiers-v2 .pl-placer__titre:hover { text-decoration: underline; }
+}
+@media (max-width: 1100px) {
+  .chantiers-v2 .pl-planning { flex-direction: column; }
+  .chantiers-v2 .pl-cote { flex-basis: auto; width: auto; }
+}
+@media (max-width: 767px) {
+  .chantiers-v2 .pl-semaine { overflow-x: auto; }
+  .chantiers-v2 .pl-grille { min-width: 760px; }
+  .chantiers-v2 .pl-nav { width: 48px; height: 48px; }
+  .chantiers-v2 .pl-autres__bouton,
+  .chantiers-v2 .pl-autres__choix { min-height: 48px; }
+  .chantiers-v2 .pl-carte__detail,
+  .chantiers-v2 .pl-case__vide,
+  .chantiers-v2 .pl-grille__jour,
+  .chantiers-v2 .pl-equipe__membres { font-size: 13px; }
+}

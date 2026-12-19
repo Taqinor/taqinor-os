@@ -1,0 +1,121 @@
+/* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844).
+   Jetons --ch-* seulement (60-jetons-v2.css) ; teintes dérivées par color-mix.
+   Cibles ≥ 48 px, action principale 56 px, texte ≥ 13 px, texte terrain en
+   --ch-texte-1 / --ch-texte-2 (≥ 7:1). Aucun z-index. */
+.chantiers-v2.ch-fin {
+  display: flex; flex-direction: column; gap: 8px; min-height: 100dvh;
+  max-width: 42rem; margin: 0 auto; padding: 10px 12px 0;
+  background: var(--ch-fond); color: var(--ch-texte-1); font-size: 15px;
+}
+.chantiers-v2 .ch-fin__entete {
+  display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 14px 4px 4px;
+  border-radius: var(--ch-rayon-entete); background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-fin__retour {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; flex-shrink: 0; border-radius: var(--ch-rayon-tuile); color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-fin__titre { font-family: var(--ch-police-titre); font-size: 17px; font-weight: 600; line-height: 1.2; }
+.chantiers-v2 .ch-fin__sous {
+  display: block; font-size: 13px; color: var(--ch-texte-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chantiers-v2 .ch-fin__jour { font-size: 13px; font-weight: 600; color: var(--ch-texte-2); flex-shrink: 0; }
+.chantiers-v2 .ch-fin__jour::first-letter { text-transform: uppercase; }
+
+.chantiers-v2 .ch-fin__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; padding: 0 4px; }
+.chantiers-v2 .ch-fin__carte {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px;
+  border-radius: var(--ch-rayon-panneau); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-fin__tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.chantiers-v2 .ch-fin__h2 { font-family: var(--ch-police-titre); font-size: 16px; font-weight: 600; line-height: 20px; }
+.chantiers-v2 .ch-fin__note { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__chiffres { display: flex; }
+.chantiers-v2 .ch-fin__chiffre {
+  display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: 0 10px;
+}
+.chantiers-v2 .ch-fin__chiffre:first-child { flex: 1.35; padding-left: 0; }
+.chantiers-v2 .ch-fin__chiffre + .ch-fin__chiffre { border-left: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-fin__nombre { font-family: var(--ch-police-titre); font-size: 26px; font-weight: 700; line-height: 30px; }
+.chantiers-v2 .ch-fin__h { font-size: 14px; font-weight: 500; }
+.chantiers-v2 .ch-fin__vide { font-size: 15px; font-weight: 600; line-height: 30px; color: var(--ch-texte-2); font-style: italic; }
+.chantiers-v2 .ch-fin__libelle { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__lignes {
+  display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-fin__ligne { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 14px; }
+.chantiers-v2 .ch-fin__ligne svg { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__ligne[data-fait] svg { color: var(--ch-ok); }
+
+.chantiers-v2 .ch-fin__secondaire {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface-2); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
+}
+/* fin-tel — plus de vide de 240 px là où « Pour le client » attend sa décision :
+   la place libre revient au champ « Un mot pour demain ». */
+.chantiers-v2 .ch-fin__mot { flex: 1 1 auto; padding: 12px 16px; }
+.chantiers-v2 .ch-fin__saisie { display: flex; flex: 1 1 auto; align-items: stretch; gap: 10px; }
+.chantiers-v2 .ch-fin__saisie textarea {
+  flex: 1; min-height: 60px; padding: 8px 12px; resize: vertical;
+  border-radius: 12px; background: var(--ch-fond); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 14px; line-height: 20px;
+}
+.chantiers-v2 .ch-fin__saisie textarea::placeholder { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__dicter { min-width: 56px; min-height: 56px; border-radius: 28px; }
+.chantiers-v2 .ch-fin__dictee { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.chantiers-v2 .ch-fin__dictee:not(:has(button)) { display: none; }
+.chantiers-v2 .ch-fin__dictee-libelle { font-size: 13px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-fin__echo { font-size: 15px; line-height: 22px; color: var(--ch-texte-1); overflow-wrap: anywhere; }
+
+.chantiers-v2 .ch-fin__etat {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px;
+  border-radius: var(--ch-rayon-tuile); font-size: 14px; color: var(--ch-texte-1);
+  background: var(--ch-surface); border: 1px solid var(--ch-filet);
+}
+/* fin-tel — « Tout est envoyé » : neutre, coche verte ; l'attente seule est teintée. */
+.chantiers-v2 .ch-fin__etat[data-etat='ok'] svg { color: var(--ch-ok); }
+.chantiers-v2 .ch-fin__etat[data-etat='attente'] {
+  background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface));
+  border-color: color-mix(in srgb, var(--ch-or) 40%, var(--ch-surface));
+}
+.chantiers-v2 .ch-fin__etat[data-echec] { border: 2px solid var(--ch-refus); }
+.chantiers-v2 .ch-fin__etat[data-echec] svg { color: var(--ch-refus); }
+.chantiers-v2 .ch-fin__indice {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px;
+  color: var(--ch-texte-1); background: var(--ch-surface); border: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-fin__refus {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px; font-weight: 600;
+  color: var(--ch-texte-1); background: var(--ch-surface); border: 2px solid var(--ch-refus);
+}
+
+/* L'unique bouton or, collé au bas de l'écran (zone du pouce). */
+.chantiers-v2 .ch-fin__pied {
+  position: sticky; bottom: 0; margin: auto -12px 0; padding: 12px 16px 14px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-fin__or {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 56px; border-radius: 15px;
+  background: var(--ch-or); color: var(--ch-action-texte);
+  box-shadow: var(--ch-action-ombre); font-size: 16px; font-weight: 700;
+}
+.chantiers-v2 .ch-fin__or:disabled { opacity: 0.75; }
+/* fix-tel S2 — confirmation après « Terminer la journée ». */
+.chantiers-v2 .ch-fin__confirme {
+  display: flex; align-items: center; gap: 8px; padding: 0 4px;
+  font-size: 14px; font-weight: 600; color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-fin__confirme svg { color: var(--ch-ok); }
+.chantiers-v2 .ch-fin__confirme[data-en-file] svg { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__pied .ch-fin__secondaire { width: 100%; }
+.chantiers-v2 .ch-fin__aide { font-size: 13px; text-align: center; color: var(--ch-texte-2); }
+@media (hover: hover) {
+  .chantiers-v2 .ch-fin__retour:hover,
+  .chantiers-v2 .ch-fin__secondaire:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
+}

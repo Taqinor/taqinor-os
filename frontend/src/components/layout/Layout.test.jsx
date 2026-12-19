@@ -35,6 +35,7 @@ import Layout from './Layout'
 import * as LayoutModule from './Layout'
 import installationsApi from '../../api/installationsApi'
 import { todayLocalIso } from '../../lib/dateLocale'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 // Store minimal (`auth` : droits du compte connecté, compte hérité par défaut).
 function makeStore(auth = {}) {
@@ -134,7 +135,7 @@ describe('Layout — pré-chargement de la tournée selon le droit (ADRG122)', (
     vi.setSystemTime(MATIN)
     window.localStorage.clear()
     installationsApi.getMaTournee.mockReset()
-    installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+    installationsApi.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
   })
   afterEach(() => { vi.useRealTimers() })
 

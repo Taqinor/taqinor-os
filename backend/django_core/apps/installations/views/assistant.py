@@ -170,6 +170,18 @@ class ChantierAssistantMixin:
         return Response(selectors_assistant.liste_chantiers(
             base, request.user.company, aujourdhui=timezone.localdate(), **lus))
 
+    # ACRM50 — lien WhatsApp du message de pose, bâti derrière la garde de contact.
+    @oa.extend_schema(parameters=[oa.q('message', desc='Texte du message à joindre au lien WhatsApp.')],
+                      responses={200: oa.OBJ, 409: oa.OBJ})
+    @action(detail=True, methods=['get'], url_path='lien-whatsapp',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('installation_gerer')])
+    def lien_whatsapp(self, request, pk=None):
+        from apps.installations.whatsapp_client import lien_whatsapp_client
+        inst = self._chantier_assistant()
+        return Response({'wa_url': lien_whatsapp_client(
+            inst, request.query_params.get('message', ''))})
+
     # headless: écrit par l'action d'assistant `installations.chantier.planifier`.
     @oa.extend_schema(request={'application/json': CORPS_PLANIFIER_SCHEMA},
                       responses={200: oa.OBJ, 400: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})

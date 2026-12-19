@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -36,6 +36,12 @@ vi.mock('./offline/fieldOutbox', () => ({
   FIELD_OPS: outbox.FIELD_OPS,
   queuePhoto: vi.fn(),
   OutboxQuotaError: class OutboxQuotaError extends Error {},
+  // ACHT1350 — état d'envoi PAR photo : la file binaire existante.
+  binaryOutbox: { pending: () => Promise.resolve([
+    { op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
+}))
+vi.mock('./offline/useFieldOutbox', () => ({
+  useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true }),
 }))
 
 const api = vi.hoisted(() => ({
@@ -46,6 +52,12 @@ const api = vi.hoisted(() => ({
   commanderManques: vi.fn(),
   getPhotos: vi.fn(),
   supprimerPhoto: vi.fn(),
+  getSafety: vi.fn(),
+  getChecklist: vi.fn(),
+  cocherChecklist: vi.fn(),
+  getSerials: vi.fn(() => Promise.resolve({ data: [] })),
+  getSerialsAttendus: vi.fn(() => Promise.resolve({ data: [] })),
+  getMemos: vi.fn(() => Promise.resolve({ data: [] })),
 }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 
@@ -68,7 +80,8 @@ vi.mock('../../lib/monitoring', () => ({
 
 vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => null }))
 
-import { PreparationPanel, PhotosPanel } from './InterventionFieldExecution'
+import { PreparationPanel, PhotosPanel, SurLeToit } from './InterventionFieldExecution'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 const INTERVENTION = { id: 11 }
 
@@ -140,5 +153,130 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
+  })
+})
+
+// ACHT1350 — « Sur le toit » : arrêt lu du contrat `ma_tournee_journee`, plus les
+// champs du sérialiseur d'intervention (arrivée déclarée, client).
+describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
+  const STOP = {
+    ...exempleContrat('installations', 'ma_tournee_journee').stops[0],
+    installation: 12, client_nom: 'Usine Atlas Plast',
+    arrivee_site_le: '2026-12-18T08:12:00', arrivee_gps_lat: 33.5, arrivee_gps_lng: -7.5,
+  }
+  beforeEach(() => {
+    api.getSafety.mockResolvedValue({ data: { signe: true, items: [
+      { cle: 'harnais', libelle: 'Harnais', coche: true },
+      { cle: 'ligne', libelle: 'Ligne de vie', coche: true },
+      { cle: 'balisage', libelle: 'Balisage', coche: true }] } })
+    api.getPhotos.mockResolvedValue({ data: { groupes: { pendant: [
+      { cle: 'rails', libelle: 'Rails', obligatoire: true, photos: [{ id: 1, url: 'http://x/r.jpg' }] },
+      { cle: 'etiquettes', libelle: 'Étiquettes', obligatoire: true, photos: [] },
+      { cle: 'ensemble', libelle: "Vue d'ensemble", obligatoire: true, photos: [] }] },
+    autres: [], obligatoires_manquants: [] } })
+    api.getChecklist.mockResolvedValue({ data: { items: [
+      { cle: 'a', libelle: 'Rails posés', fait: true },
+      { cle: 'b', libelle: 'Câbles attachés', fait: false },
+      { cle: 'c', libelle: 'Terre raccordée', fait: false },
+      { cle: 'd', libelle: 'Toit nettoyé', fait: false }] } })
+  })
+
+  it('cinq étapes dans l\'ordre ; un seul bouton or', async () => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    expect(await screen.findByText('3 sur 3')).toBeInTheDocument()
+    expect([...container.querySelectorAll('[data-etape]')].map((e) => e.dataset.etape))
+      .toEqual(['Arrivée sur le chantier', 'Sécurité', 'Pose et photos',
+        'Fin de journée', 'Signature du client'])
+    expect(container.querySelector('.ch-toit__compte').textContent).toBe("3 sur 5 aujourd'hui")
+    expect(screen.queryByText(/Étape/)).not.toBeInTheDocument()
+    const or = container.querySelectorAll('.ch-toit__or')
+    expect(or).toHaveLength(1)
+    expect(or[0]).toHaveTextContent('Prendre la photo suivante')
+    // Compteurs servis par le contrat ; le total de séries non servi se lit « à renseigner ».
+    expect(screen.getByText('08:12')).toBeInTheDocument()
+    expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('5 sur 6')
+    expect(container.querySelector('[data-compteur="checklist"]')).toHaveTextContent('11 / 11')
+    expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / à renseigner')
+    expect(screen.getByRole('button', { name: /Scanner/ })).toBeInTheDocument()
+    // État d'envoi : la photo en file est marquée sur sa vignette.
+    expect(await screen.findByText('à envoyer', { selector: '.ch-toit__tuile *' })).toBeInTheDocument()
+    expect(screen.getByText(/Tout est gardé sur le téléphone, même sans réseau/)).toBeInTheDocument()
+    // Les deux points de check-list suivants, cochables ici.
+    expect(screen.getByRole('checkbox', { name: 'Câbles attachés' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Terre raccordée' })).toBeInTheDocument()
+    expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
+  })
+
+  it.each([[404], [403]])('C7 — check-list refusée (%s) : dit en clair, jamais « 0 / 8 » sans cases ; le reste marche', async (status) => {
+    api.getChecklist.mockRejectedValue({ response: { status, data: { detail: 'Not found.' } } })
+    const stop = { ...STOP, checklist: { faits: 0, total: 8 } }
+    const { container } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
+    const rang = () => container.querySelector('[data-compteur="checklist"]')
+    await waitFor(() => expect(rang()).toHaveTextContent('Check-list du chantier non accessible avec votre profil : prévenez votre responsable.'))
+    expect(rang().textContent).not.toMatch(/0\s*\/\s*8/)
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    // Le reste de l'écran n'est pas bloqué.
+    expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('5 sur 6')
+    expect(screen.getByRole('button', { name: /Prendre la photo suivante/ })).toBeEnabled()
+  })
+
+  it('fin-tel B — la photo prise s’ouvre SUR PLACE en plein écran, « Fermer » y ramène', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    const photo = await screen.findByRole('button', { name: 'Voir la photo Rails' })
+    // Plus aucun lien vers un nouvel onglet du navigateur.
+    expect(container.querySelector('a[target="_blank"]')).toBeNull()
+    await user.click(photo)
+    const vue = await screen.findByRole('dialog', { name: 'Rails' })
+    expect(vue.querySelector('img')).toHaveAttribute('src', 'http://x/r.jpg')
+    await user.click(within(vue).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText('Pose et photos')).toBeInTheDocument()
+  })
+
+  it('fin-tel A — « Tout le détail » s’ouvre ICI en plein écran, avec un retour « Sur le toit »', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31']}>
+      <SurLeToit intervention={STOP} retour="/ma-journee" /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    // Le lien est sous l'étape en cours, avant les étapes à venir (jamais en bas, sous le pied fixe).
+    const detail = screen.getByRole('button', { name: /Tout le détail/ })
+    expect(detail.previousElementSibling).toBe(container.querySelector('.ch-toit__courante'))
+    expect(detail.nextElementSibling).toHaveAttribute('data-a-venir')
+    // Le pied ne promet plus le hors-ligne pour la note vocale.
+    expect(screen.getByText('Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).')).toBeInTheDocument()
+    await user.click(detail)
+    expect(screen.getByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
+    // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
+    expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
+    expect(screen.queryByText(/Nouvelle demande d'achat/)).not.toBeInTheDocument()
+    // Ni statut manuel, ni code brut, ni montant.
+    expect(screen.queryByRole('combobox', { name: /Statut/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sur le toit' }))
+    expect(screen.getByText('Pose et photos')).toBeInTheDocument()
+    expect(screen.queryByText('Tout le détail')).not.toBeInTheDocument()
+  })
+
+  it('fix-tel S2 — « Scanner » ouvre la saisie des séries SUR l’écran', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    await user.click(screen.getByRole('button', { name: /Scanner/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Numéros de série' })
+    expect(volet).toHaveTextContent(/même sans réseau/)
+    await waitFor(() => expect(api.getSerials).toHaveBeenCalled())
+  })
+
+  it('fix-tel S2 — le micro ouvre la note vocale SUR l’écran et dit qu’elle demande du réseau', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    await user.click(screen.getByRole('button', { name: 'Note vocale' }))
+    const volet = await screen.findByRole('dialog', { name: 'Note vocale' })
+    expect(volet).toHaveTextContent('La note vocale demande du réseau')
+    await waitFor(() => expect(api.getMemos).toHaveBeenCalled())
   })
 })

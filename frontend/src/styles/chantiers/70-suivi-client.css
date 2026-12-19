@@ -1,0 +1,235 @@
+/* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844) : page
+   publique à jeton et aperçu interne. Jetons --ch- seulement (mélanges par
+   color-mix) ; aucune couleur ni z-index en dur ; le bas « à qui parler » colle
+   au bas de l'écran sans défiler. Texte ≥ 13 px, cibles ≥ 48 px. */
+.chantiers-v2.ch-suivi {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* toute la largeur du téléphone même quand le contenu est court (page de panne) */
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 0 16px;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font-family: 'Hanken Grotesk', system-ui, sans-serif;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.chantiers-v2 .ch-suivi__entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  margin-bottom: -10px;
+  padding: 0 4px;
+}
+.chantiers-v2 .ch-suivi__marque {
+  font: 700 17px/1 var(--ch-police-titre);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.chantiers-v2 .ch-suivi__lead { font-size: 13px; font-weight: 500; color: var(--ch-texte-2); }
+
+/* La nouvelle du moment */
+.chantiers-v2 .ch-suivi__une {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px 18px;
+  border-radius: var(--ch-rayon-carte);
+  background:
+    radial-gradient(circle at 96% 0%, color-mix(in srgb, var(--ch-or) 34%, transparent) 0,
+      color-mix(in srgb, var(--ch-or) 5%, transparent) 40%, transparent 72%),
+    var(--ch-navy);
+  color: var(--ch-navy-texte);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--ch-navy) 30%, transparent);
+}
+.chantiers-v2 .ch-suivi__lueur { position: absolute; top: 0; right: 0; color: var(--ch-or); }
+.chantiers-v2 .ch-suivi__une-corps { position: relative; display: flex; flex-direction: column; }
+.chantiers-v2 .ch-suivi__bonjour { font-size: 14px; font-weight: 500; line-height: 17px; color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-suivi__titre {
+  margin: 2px 0 0;
+  font: 600 26px/1.12 var(--ch-police-titre);
+  letter-spacing: -0.02em;
+}
+.chantiers-v2 .ch-suivi__date { color: color-mix(in srgb, var(--ch-or) 60%, var(--ch-navy-texte)); }
+.chantiers-v2 .ch-suivi__detail {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 19px;
+  color: color-mix(in srgb, var(--ch-navy-texte) 88%, var(--ch-navy));
+}
+.chantiers-v2 .ch-suivi__detail > span { display: block; }
+
+/* Cartes posées */
+.chantiers-v2 .ch-suivi__carte {
+  padding: 12px 16px 12px 14px;
+  border-radius: var(--ch-rayon-panneau);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-suivi__carte > p { margin: 6px 0 0; font-size: 13px; line-height: 18px; }
+.chantiers-v2 .ch-suivi__tete { display: flex; align-items: baseline; justify-content: space-between; }
+.chantiers-v2 .ch-suivi__h2 {
+  margin: 0;
+  font: 600 15px/18px var(--ch-police-titre);
+  letter-spacing: -0.01em;
+}
+.chantiers-v2 .ch-suivi__compteur { font-size: 13px; color: var(--ch-texte-3); }
+
+/* Les sept étapes */
+.chantiers-v2 .ch-suivi__etapes { margin: 6px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-suivi__etape {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  font-size: 13px;
+  line-height: 16px;
+}
+.chantiers-v2 .ch-suivi__etape:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 10px;
+  width: 2px;
+  height: 20px;
+  background: var(--ch-a-venir);
+}
+.chantiers-v2 .ch-suivi__etape[data-etat='fait']::before { background: var(--ch-ok); }
+.chantiers-v2 .ch-suivi__etape[data-etat='fait'] .ch-suivi__libelle,
+.chantiers-v2 .ch-suivi__etape[data-etat='en_cours'] .ch-suivi__libelle { font-weight: 600; }
+.chantiers-v2 .ch-suivi__etape[data-etat='en_cours'] .ch-suivi__libelle { font-weight: 700; }
+.chantiers-v2 .ch-suivi__etape[data-etat='a_venir'] { color: var(--ch-texte-3); }
+.chantiers-v2 .ch-suivi__quand { font-weight: 400; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__puce {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+}
+.chantiers-v2 .ch-suivi__puce[data-etat='fait'] { background: var(--ch-ok); color: var(--ch-surface); }
+.chantiers-v2 .ch-suivi__puce[data-etat='en_cours'] { background: var(--ch-navy); box-shadow: var(--ch-anneau-ici); }
+.chantiers-v2 .ch-suivi__puce[data-etat='en_cours'] > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ch-or);
+}
+.chantiers-v2 .ch-suivi__puce[data-etat='a_venir'] > span {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid color-mix(in srgb, var(--ch-texte-3) 50%, var(--ch-surface));
+  border-radius: 5px;
+  background: var(--ch-surface);
+}
+.chantiers-v2 .ch-suivi__ici {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 9px;
+  border-radius: 10px;
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Vos documents */
+.chantiers-v2 .ch-suivi__documents { margin: 2px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-suivi__documents > li + li { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-suivi__document {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  color: var(--ch-texte-1);
+  text-decoration: none;
+}
+.chantiers-v2 .ch-suivi__doc-picto {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--ch-fond);
+}
+.chantiers-v2 .ch-suivi__doc-nom { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.chantiers-v2 .ch-suivi__ouvrir {
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chantiers-v2 .ch-suivi__vide { color: var(--ch-texte-3); }
+
+/* Bas : une personne à qui parler */
+.chantiers-v2 .ch-suivi__contact {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  /* fin-ecrans T2-1 — la bande garde sa hauteur (68 px) et se pose EN BAS de
+     l'écran (margin-top: auto) : plus de bande blanche étirée sous le contenu
+     sur une page courte ; sur une page longue elle reste collée en bas */
+  flex: none;
+  min-height: 68px;
+  margin: auto -16px 0;
+  padding: 10px 16px;
+  background: var(--ch-surface);
+  box-shadow: 0 -1px 0 var(--ch-filet), 0 -8px 24px color-mix(in srgb, var(--ch-navy) 6%, transparent);
+}
+.chantiers-v2 .ch-suivi__qui { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.chantiers-v2 .ch-suivi__qui-nom { font: 600 15px/18px var(--ch-police-titre); letter-spacing: -0.01em; }
+.chantiers-v2 .ch-suivi__qui-role { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__appel {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 48px;
+  padding: 0 13px;
+  border-radius: 13px;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+/* fin-ecrans T2-2 — « Réessayer » après une panne : action principale, 56 px. */
+.chantiers-v2 .ch-suivi__reessayer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--ch-navy);
+  color: var(--ch-surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .chantiers-v2 .ch-suivi__reessayer:hover { background: color-mix(in srgb, var(--ch-navy) 88%, var(--ch-surface)); }
+  .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration-thickness: 2px; }
+  .chantiers-v2 .ch-suivi__appel:hover { background: var(--ch-surface-2); }
+}

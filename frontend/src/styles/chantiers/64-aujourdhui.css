@@ -1,0 +1,240 @@
+/* ACHT1311 — vue « Aujourd'hui » (maquette Main.dc.html, 1440 × 900) : bandeau,
+   rangée haute (bloc navy 500 px + trois chiffres), rangée basse (« À régler »
+   500 px, « Sur le terrain », « Les 7 prochains jours » 300 px). Jetons --ch-*
+   seulement (teintes dérivées par color-mix) ; aucune couleur ni z-index en dur. */
+.chantiers-v2 .ch-auj {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.chantiers-v2 .ch-auj__entete {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 0 18px;
+  border-radius: var(--ch-rayon-entete);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-auj__module { margin: 0; font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; }
+.chantiers-v2 .ch-auj__date { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__rangee { display: flex; gap: 16px; min-width: 0; }
+.chantiers-v2 .ch-auj__rangee--haut { min-height: 176px; }
+.chantiers-v2 .ch-auj__rangee--bas { flex: 1 1 auto; min-height: 520px; }
+.chantiers-v2 .ch-auj__surtitre { display: block; font-size: 13px; font-weight: 500; color: var(--ch-texte-2); }
+
+/* Bloc navy : chantiers en cours et répartition par étape. */
+.chantiers-v2 .ch-auj__encours {
+  flex: 5.6 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 22px clamp(18px, 2vw, 26px);
+  border-radius: var(--ch-rayon-carte);
+  background:
+    radial-gradient(75% 75% at 90% 0%, color-mix(in srgb, var(--ch-or) 36%, transparent),
+      color-mix(in srgb, var(--ch-or) 5%, transparent) 55%, transparent),
+    var(--ch-navy);
+  color: var(--ch-navy-texte);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
+}
+.chantiers-v2 .ch-auj__encours .ch-auj__surtitre { color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-auj__encours-total { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 0; color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-auj__encours-total strong { font: 700 52px/1 var(--ch-police-titre); letter-spacing: -0.025em; color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-auj__encours-total b { font-weight: 600; color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-auj__encours-total .ch-auj__retard { color: color-mix(in srgb, var(--ch-refus) 60%, var(--ch-navy-texte)); }
+.chantiers-v2 .ch-auj__repartition { display: flex; flex-wrap: wrap; gap: 10px 6px; margin-top: auto; }
+.chantiers-v2 .ch-auj__etape { flex: 1 1 0; min-width: min-content; display: flex; flex-direction: column; }
+.chantiers-v2 .ch-auj__barre { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ch-navy-detail) 55%, var(--ch-navy)); }
+.chantiers-v2 .ch-auj__etape[data-etape='planifie'] .ch-auj__barre { background: color-mix(in srgb, var(--ch-navy-detail) 80%, var(--ch-navy)); }
+.chantiers-v2 .ch-auj__etape[data-etape='en_cours'] .ch-auj__barre { background: var(--ch-navy-detail); }
+.chantiers-v2 .ch-auj__etape[data-etape='installe'] .ch-auj__barre { background: color-mix(in srgb, var(--ch-ok) 45%, var(--ch-navy-texte)); }
+.chantiers-v2 .ch-auj__etape[data-etape='receptionne'] .ch-auj__barre { background: color-mix(in srgb, var(--ch-ok) 75%, var(--ch-navy-texte)); }
+.chantiers-v2 .ch-auj__etape[data-etape='cloture'] .ch-auj__barre { height: 3px; margin: 1.5px 0; background: color-mix(in srgb, var(--ch-navy-detail) 35%, var(--ch-navy)); }
+.chantiers-v2 .ch-auj__etape-n { margin-top: 7px; font: 700 15px/1 var(--ch-police-titre); }
+.chantiers-v2 .ch-auj__etape-l { margin-top: 3px; font-size: 12px; color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-auj__etape[data-etape='cloture'] .ch-auj__etape-n { color: var(--ch-navy-detail); }
+
+/* Les trois chiffres. */
+.chantiers-v2 .ch-auj__chiffre,
+.chantiers-v2 .ch-auj__panneau {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--ch-rayon-carte);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-auj__chiffre { flex: 2 1 0; padding: 20px 22px; }
+.chantiers-v2 .ch-auj__valeur { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 0; font-size: 14px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__valeur strong { font: 700 38px/1 var(--ch-police-titre); letter-spacing: -0.02em; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-auj__vide { font-size: 14px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__pied { margin: auto 0 0; padding-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
+
+/* Rangée basse. */
+.chantiers-v2 .ch-auj__panneau { padding: 22px; }
+.chantiers-v2 .ch-auj__regler { flex: 5 1 0; padding-bottom: 16px; }
+.chantiers-v2 .ch-auj__terrain { flex: 4.2 1 0; gap: 14px; }
+.chantiers-v2 .ch-auj__semaine { flex: 3 1 0; }
+.chantiers-v2 .ch-auj__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.chantiers-v2 .ch-auj__tete > .ch-auj__titre { white-space: nowrap; }
+.chantiers-v2 .ch-auj__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-auj__sous { font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__rien { margin: 14px 0 0; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__liste,
+.chantiers-v2 .ch-auj__jours { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; }
+.chantiers-v2 .ch-auj__ligne { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-auj__point { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--ch-or); }
+.chantiers-v2 .ch-auj__point[data-genre='retard'],
+.chantiers-v2 .ch-auj__point[data-genre='manque'] { background: var(--ch-refus); }
+.chantiers-v2 .ch-auj__ligne-texte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.chantiers-v2 .ch-auj__lien { font-weight: 600; color: var(--ch-texte-1); text-decoration: none; }
+.chantiers-v2 .ch-auj__detail { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); text-decoration: none; }
+.chantiers-v2 .ch-auj__fort { font-weight: 600; }
+.chantiers-v2 .ch-auj__bouton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ch-cible);
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font: 600 14px/1.2 inherit;
+  font-family: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-auj__bouton--or {
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-or);
+  color: var(--ch-action-texte);
+  font-weight: 700;
+  box-shadow: var(--ch-action-ombre);
+}
+.chantiers-v2 .ch-auj__bouton--plein { margin-top: auto; width: 100%; }
+.chantiers-v2 .ch-auj__note { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
+
+/* Sur le terrain. */
+.chantiers-v2 .ch-auj__equipe { padding: 16px; border-radius: 16px; background: var(--ch-fond); }
+.chantiers-v2 .ch-auj__equipe--libre { background: transparent; border: 1px dashed var(--ch-filet-fort); }
+.chantiers-v2 .ch-auj__equipe-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.chantiers-v2 .ch-auj__equipe-tete > .ch-auj__ligne-texte { flex: 1 1 160px; }
+.chantiers-v2 .ch-auj__initiale {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  background: var(--ch-navy);
+  color: var(--ch-or);
+  font: 700 13px var(--ch-police-titre);
+}
+.chantiers-v2 .ch-auj__equipe--libre .ch-auj__initiale { background: var(--ch-surface-2); color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__etat { flex: none; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
+.chantiers-v2 .ch-auj__etat[data-statut='en_route'] { color: var(--ch-or-texte); }
+.chantiers-v2 .ch-auj__progression { margin-top: 12px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
+.chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
+.chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__faits strong { color: var(--ch-texte-1); }
+.chantiers-v2 .ch-auj__lien-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ch-cible);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ch-texte-1);
+  text-decoration: underline;
+}
+.chantiers-v2 .ch-auj__meteo-zone { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-auj__meteo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
+  background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface));
+  color: color-mix(in srgb, var(--ch-or-texte) 60%, var(--ch-texte-1));
+  font-size: 13px;
+}
+.chantiers-v2 .ch-auj__meteo svg { flex: none; }
+
+/* Les 7 prochains jours. */
+.chantiers-v2 .ch-auj__jours { margin-top: 12px; margin-bottom: 16px; font-size: 13px; }
+.chantiers-v2 .ch-auj__jours > li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-auj__jour { flex: none; width: 50px; font-weight: 600; }
+.chantiers-v2 .ch-auj__jour-lignes { color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__jour-lignes > [data-chantier='oui'] { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__deplacer { font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .ch-auj__etat-page { margin: 0; padding: 22px; border-radius: var(--ch-rayon-carte); background: var(--ch-surface); color: var(--ch-texte-2); }
+
+.chantiers-v2 .ch-auj a:focus-visible,
+.chantiers-v2 .ch-auj button:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-auj__lien:hover,
+  .chantiers-v2 .ch-auj__lien-discret:hover { text-decoration: underline; }
+  .chantiers-v2 .ch-auj__bouton:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .ch-auj__bouton--or:hover { background: color-mix(in srgb, var(--ch-or) 88%, var(--ch-texte-1)); }
+}
+@media (max-width: 1099px) {
+  .chantiers-v2 .ch-auj__rangee { flex-wrap: wrap; }
+  .chantiers-v2 .ch-auj__encours,
+  .chantiers-v2 .ch-auj__regler,
+  .chantiers-v2 .ch-auj__terrain,
+  .chantiers-v2 .ch-auj__semaine { flex: 1 1 100%; }
+  .chantiers-v2 .ch-auj__chiffre { flex: 1 1 200px; }
+  .chantiers-v2 .ch-auj__rangee--bas { min-height: 0; }
+}
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-auj { font-size: 15px; }
+  .chantiers-v2 .ch-auj__encours { padding: 18px; }
+  .chantiers-v2 .ch-auj__repartition { flex-wrap: wrap; row-gap: 10px; }
+  .chantiers-v2 .ch-auj__etape { flex: 1 1 28%; }
+  .chantiers-v2 .ch-auj__etape-l,
+  .chantiers-v2 .ch-auj__etat,
+  .chantiers-v2 .ch-auj__sous,
+  .chantiers-v2 .ch-auj__date { font-size: 13px; }
+  .chantiers-v2 .ch-auj__ligne { flex-wrap: wrap; }
+  .chantiers-v2 .ch-auj__bouton,
+  .chantiers-v2 .ch-auj__lien-action { min-height: 48px; width: 100%; }
+  .chantiers-v2 .ch-auj__bouton--or { min-height: 56px; }
+}
+
+/* fin-ecrans (Main-N1) — outils du bandeau : recherche (ouvre Ctrl K) et « Tout est à jour ». */
+.chantiers-v2 .ch-auj__entete-outils { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.chantiers-v2 .ch-auj__recherche {
+  width: 380px; min-height: var(--ch-cible); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px;
+  border: 0; border-radius: var(--ch-rayon-bouton); background: var(--ch-fond); color: var(--ch-texte-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.chantiers-v2 .ch-auj__recherche-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chantiers-v2 .ch-auj__touche {
+  padding: 2px 6px; border-radius: 6px; border: 1px solid var(--ch-filet-fort); background: var(--ch-surface);
+  font: inherit; font-size: 12px; font-weight: 500; color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-auj__ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; padding-right: 8px; }
+.chantiers-v2 .ch-auj__recherche:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-auj__recherche:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+}
+@media (max-width: 1099px) {
+  .chantiers-v2 .ch-auj__recherche { width: auto; flex: 1; }
+}

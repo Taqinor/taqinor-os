@@ -1,0 +1,196 @@
+// Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
+
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), peutAcheter: true }))
+
+vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
+vi.mock('../../../api/installationsApi', () => ({
+  default: {
+    getChantiersMateriel: (...a) => mocks.get(...a),
+    commanderBesoin: (...a) => mocks.commanderBesoin(...a),
+  },
+}))
+
+// Le dialogue « Planifier la pose » est éprouvé dans PlanificationPage.test.jsx ;
+// ici on vérifie que la ligne le branche sur LE chantier.
+vi.mock('../../../pages/installations/PlanificationPage', () => ({
+  GestePlanifier: ({ cible, libelle, className }) => <button type="button" className={className} data-chantier={cible.installation_id}>{libelle}</button>,
+}))
+
+import MaterielChantiers, { GesteCommander } from './MaterielChantiers'
+
+const reponse = (modif) => {
+  const r = structuredClone(reponseContrat('installations', 'chantiers_materiel'))
+  if (modif) modif(r.data)
+  return r
+}
+const rendre = async (r = reponse()) => {
+  mocks.get.mockResolvedValue(r)
+  const vue = render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+  await screen.findByText('À commander maintenant')
+  return vue
+}
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.peutAcheter = true })
+
+describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
+  it('aucun prix rendu, même si la réponse en portait un', async () => {
+    const { container } = await rendre(reponse((d) => {
+      d.a_commander.forEach((a) => { a.prix_achat = 1234.5; a.prix_achat_min = 1234 })
+    }))
+    const texte = container.textContent
+    expect(texte).not.toMatch(/1\s?234/)
+    expect(texte).not.toMatch(/\b(DH|MAD|HT|TTC)\b|€/)
+  })
+
+  it('un seul bouton or : « Préparer la commande (3 articles) »', async () => {
+    const { container } = await rendre()
+    const ors = container.querySelectorAll('.mat-bouton-or')
+    expect(ors).toHaveLength(1)
+    expect(ors[0].textContent).toBe('Préparer la commande (3 articles)')
+  })
+
+  it('un chantier sans nomenclature dit « à renseigner », jamais « complet »', async () => {
+    await rendre(reponse((d) => {
+      const c = d.chantiers.find((x) => x.etat === 'complet')
+      Object.assign(c, { etat: 'sans_nomenclature', articles_ok: null, articles_total: null, ligne_etat: null })
+    }))
+    const ligne = screen.getByText('Nomenclature vide : à renseigner').closest('li')
+    expect(within(ligne).queryByText(/complet/i)).toBeNull()
+  })
+
+  it('sans le droit d’acheter : aucun geste de commande, la raison est dite', async () => {
+    mocks.peutAcheter = false
+    const { container } = await rendre()
+    expect(container.querySelector('.mat-bouton-or')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Commander les manques/ })).toBeNull()
+    expect(screen.getByText(/réservé aux personnes qui ont le droit d.acheter/)).toBeTruthy()
+  })
+
+  it('« Préparer la commande » ouvre le geste existant commander-besoin, un appel par chantier', async () => {
+    mocks.commanderBesoin
+      .mockResolvedValueOnce({ data: { bons_commande: [{ id: 9, reference: 'BCF-2026-0009', fournisseur_nom: 'Fournisseur A' }] } })
+      .mockResolvedValueOnce({ data: { bons_commande: [{ id: 10, reference: 'BCF-2026-0010', fournisseur_nom: null }] } })
+    const { container } = await rendre()
+    const u = userEvent.setup()
+    await u.click(container.querySelector('.mat-bouton-or'))
+    expect(within(screen.getByRole('dialog')).getByText(/Vous relisez la commande avant tout envoi/)).toBeTruthy()
+    expect(mocks.commanderBesoin).not.toHaveBeenCalled()
+    await u.click(screen.getByRole('button', { name: 'Créer les bons en brouillon' }))
+    await screen.findByText('2 bons de commande créés en brouillon')
+    expect(screen.getByRole('link', { name: 'BCF-2026-0009' })).toBeTruthy()
+    expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
+    expect(mocks.commanderBesoin).toHaveBeenCalledWith(105, { produits: [82] })
+  })
+
+  it('ligne Riad Fassi : la pastille seule, aucun bouton de ligne (maquette)', async () => {
+    await rendre()
+    const ligne = screen.getByRole('link', { name: /Riad Fassi/ }).closest('li')
+    expect(within(ligne).getByText('À commander')).toBeTruthy()
+    expect(within(ligne).queryByRole('button')).toBeNull()
+    expect(ligne.querySelectorAll('a')).toHaveLength(1)
+  })
+
+  it('après une recherche, le compteur et le dialogue ne reprennent que ce qui est listé', async () => {
+    mocks.commanderBesoin.mockResolvedValue({ data: { bons_commande: [] } })
+    const { container } = await rendre()
+    const u = userEvent.setup()
+    await u.type(screen.getByRole('searchbox', { name: /Rechercher/ }), 'Riad')
+    expect(container.querySelector('.mat-bouton-or').textContent).toBe('Préparer la commande (2 articles)')
+    await u.click(container.querySelector('.mat-bouton-or'))
+    const dialogue = screen.getByRole('dialog')
+    expect(within(dialogue).getByText('Riad Fassi')).toBeTruthy()
+    expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
+    await u.click(within(dialogue).getByRole('button', { name: 'Créer les bons en brouillon' }))
+    await screen.findByText('0 bon de commande créé en brouillon')
+    expect(mocks.commanderBesoin).toHaveBeenCalledTimes(1)
+    expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
+  })
+
+  it('chaque bouton de ligne dit ce qu’il fait : fiche ouverte, date fixée pour CE chantier', async () => {
+    await rendre()
+    expect(screen.queryByText('Liste de chargement')).toBeNull()
+    const bennani = screen.getByRole('link', { name: /Villa Bennani/ }).closest('li')
+    expect(within(bennani).getByRole('link', { name: 'Ouvrir la fiche' }).getAttribute('href')).toBe('/chantiers?id=101')
+    const idrissi = screen.getByRole('link', { name: /Villa Idrissi/ }).closest('li')
+    expect(within(idrissi).getByRole('button', { name: 'Fixer la date' }).dataset.chantier).toBe('102')
+  })
+
+  it('« À commander maintenant » : une icône par famille d’article', async () => {
+    const { container } = await rendre()
+    const icones = [...container.querySelectorAll('.mat-commande .mat-icone svg')].map((i) => i.getAttribute('class'))
+    expect(icones.some((c) => /lucide-cable/.test(c))).toBe(true)
+    expect(icones.some((c) => /lucide-anchor/.test(c))).toBe(true)
+    expect(icones.some((c) => /lucide-server/.test(c))).toBe(true)
+  })
+})
+
+describe('MaterielChantiers — rejeu 4 F2', () => {
+  it('pastille sans jour : « à dater » en une ligne ; « 1 jour de pose » au singulier, « 2 jours » au pluriel', async () => {
+    const { container } = await rendre(reponse((d) => {
+      d.deja_sur_chantier[0].jour = null
+      d.poses_7_jours.jours = 1
+    }))
+    expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
+    expect(container.textContent).not.toMatch(/jour à renseigner/)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose/)
+    cleanup()
+    const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose/)
+  })
+})
+
+describe('MaterielChantiers — réponse réduite et plafond (variantes du contrat)', () => {
+  it('technicien / commercial sans droit : `{date, a_charger}` seul, rendu sans planter', async () => {
+    mocks.peutAcheter = false
+    mocks.get.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel', 'exemple_technicien'))
+    const { container } = render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    await screen.findByText('À charger demain matin')
+    expect(screen.getByText(/Équipe Hamza · Usine Atlas Plast/)).toBeTruthy()
+    expect(screen.getByText(/réservé aux personnes qui gèrent l’approvisionnement/)).toBeTruthy()
+    expect(screen.queryByText('À commander maintenant')).toBeNull()
+    expect(screen.queryByText(/Poses des 7 prochains jours/)).toBeNull()
+    expect(container.textContent).not.toMatch(/\b(DH|MAD)\b/)
+    expect(container.textContent).not.toMatch(/prix|marge/i)
+    expect(screen.queryByRole('button', { name: /commande|commander/i })).toBeNull()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+
+  it('`tronque` servi : une ligne claire « liste limitée à 60 chantiers à venir sur 64 »', async () => {
+    const r = reponse()
+    expect(r.data.tronque).toEqual({ a_venir_servis: 60, a_venir_total: 64, en_pose_servis: 3, en_pose_total: 3 })
+    await rendre(r)
+    expect(screen.getByText(/Liste limitée à 60 chantiers à venir sur 64/)).toBeTruthy()
+    expect(screen.queryByText(/en pose sur/)).toBeNull()
+  })
+
+  it('`tronque` nul (exemple_vide) : aucune ligne de plafond', async () => {
+    mocks.get.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel', 'exemple_vide'))
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    await screen.findByText('À commander maintenant')
+    expect(screen.queryByText(/Liste limitée/)).toBeNull()
+  })
+})
+
+describe('GesteCommander — « Commander les manques » hors de la vue Matériel', () => {
+  it('ouvre le même dialogue « Préparer la commande », limité au chantier', async () => {
+    mocks.get.mockResolvedValue(reponse())
+    render(<MemoryRouter><GesteCommander installationId={103} client="Riad Fassi" className="x" /></MemoryRouter>)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Commander les manques' }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByText('Préparer la commande')).toBeTruthy()
+    expect(within(dialogue).getByText(/Coffret AC/)).toBeTruthy()
+    expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
+  })
+
+  it('sans le droit d’acheter : mène aux manques, sans faux bouton de commande', () => {
+    mocks.peutAcheter = false
+    render(<MemoryRouter><GesteCommander installationId={103} client="Riad Fassi" /></MemoryRouter>)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Voir les manques' }).getAttribute('href')).toBe('/chantiers/materiel')
+  })
+})

@@ -1,0 +1,45 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/suivi-client/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Page « Ce que voit le client » (TelClient.dc.html : « Bonjour M. Bennani », « Votre pose est prévue mercredi 23 décembre », « L'équipe de Hamza arrive entre 8 h et 9 h. Trois personnes, pendant deux jours. », « Les étapes · étape 3 sur 7 », « Dernières nouvelles », « Vos documents », « Salma, votre conseillère »). ACHT1370. Contrat écrit AVANT le code (PACT10). Valeurs fictives (faits de maquettes/CORRECTIONS-1.md §2), aucune donnée réelle. UN SEUL constructeur (`apps/installations/suivi_client.py::suivi_client`) sert deux portes, réponses IDENTIQUES : (1) personnel : `GET chantiers/<id>/suivi-client/` (lecture du module, société + portée, autre société ⇒ 404) ; (2) client SANS compte : clé ADDITIVE `suivi_client` de `GET public/installations/intervention/<token>/` (lien « technicien en route » XFSM7, règles INCHANGÉES : expire le lendemain de la date prévue de l'intervention, ou à sa clôture sans date ; intervention annulée ou chantier annulé ⇒ même 404 neutre « Lien invalide ou expiré. » qu'un jeton inconnu ; limitation 30/min par (IP, jeton) conservée). LISTE BLANCHE STRICTE : seules les clés ci-dessous sont servies ; jamais un prix (achat ou vente), une marge, un montant interne, un nom de produit, un identifiant de connexion, un e-mail, une adresse GPS, ni une donnée d'une autre société. `etapes` : toujours SEPT, dans l'ordre de `Installation.STATUT_ORDER` (statut hérité rabattu par `canonical_statut`), libellés avec les MOTS DU CLIENT (exception voulue de la maquette, CORRECTIONS-1 §2) : Devis signé, Matériel commandé, Pose planifiée, Pose, Mise en service, Réception avec vous, Dossier complet et garanties ; `etat` ∈ fait / en_cours / a_venir ; `date` = jalon du chantier (date_signature, date_materiel_commande, —, date_pose_reelle, date_mise_en_service, date_reception, date_cloture), `null` sans jalon. `etape_courante` = rang 1..7 de l'étape en cours. `pose` : `date_debut`/`date_fin`/`duree_jours` = date_pose_prevue / date_pose_fin_prevue / duree_pose_jours du chantier ; `fenetre_debut`/`fenetre_fin` (HH:MM:SS) = fenêtre promise de l'intervention de POSE non annulée la plus proche ; `confirmation_client` TOUJOURS `null` (attend la décision ACHT1902 ; aucune route d'écriture publique). `equipe` = {chef_prenom (prénom du technicien de cette intervention, `null` si absent), effectif (membres de l'intervention)} ou `null` sans intervention de pose. `nouvelles` TOUJOURS `[]` : le choix des photos et des messages envoyés au client attend la décision ACHT1903. `documents` : seulement ce qui est DÉJÀ publiable au client aujourd'hui = les comptes rendus d'intervention dont le lien public existe déjà et est servi (`public_views._rapport_publiable`, 90 jours, coupable) ; aucun jeton n'est créé par cette lecture. Devis signé et reçu d'acompte n'ont pas aujourd'hui de lien public par chantier : non servis. `conseiller` = {prenom} du créateur du devis (prénom seul, jamais l'identifiant) ou `null` ; `societe` = {nom, telephone} du profil société (`null` si vide). Rejeu C1 — date de pose d'un chantier, règle UNIQUE (`date_de_pose.py`) : la date de l'intervention de pose non annulée et datée la plus proche du jour (la première à partir d'aujourd'hui, à défaut la plus récente passée), sinon `date_pose_prevue`. Lue par `pose.date_debut` (et l'équipe) ; `pose.date_fin` = `null` si avant le début. Rejeu N3 — étape : celle du STATUT du chantier, rien d'autre (la fiche et le client disent la même étape) ; une arrivée enregistrée (`arrivee_site_le`) ne change pas l'étape : elle sert seulement `pose.equipe_sur_place` = vrai si une intervention de pose non annulée a son arrivée sur site AUJOURD'HUI (jour local) sans retour au dépôt depuis (« Votre équipe est sur place aujourd'hui »), faux sinon. L'aperçu « Ce que voit le client » rend cette réponse avec le MÊME composant que la page publique.",
+  "exemple": {
+    "societe": {
+      "nom": "Taqinor",
+      "telephone": "+212 5 22 00 00 00"
+    },
+    "client_nom": "Bennani",
+    "etape_courante": 3,
+    "etapes": [
+      {"cle": "signe", "libelle": "Devis signé", "etat": "fait", "date": "2026-12-01"},
+      {"cle": "materiel_commande", "libelle": "Matériel commandé", "etat": "fait", "date": "2026-12-04"},
+      {"cle": "planifie", "libelle": "Pose planifiée", "etat": "en_cours", "date": null},
+      {"cle": "en_cours", "libelle": "Pose", "etat": "a_venir", "date": null},
+      {"cle": "installe", "libelle": "Mise en service", "etat": "a_venir", "date": null},
+      {"cle": "receptionne", "libelle": "Réception avec vous", "etat": "a_venir", "date": null},
+      {"cle": "cloture", "libelle": "Dossier complet et garanties", "etat": "a_venir", "date": null}
+    ],
+    "pose": {
+      "date_debut": "2026-12-23",
+      "date_fin": "2026-12-24",
+      "duree_jours": 2,
+      "fenetre_debut": "08:00:00",
+      "fenetre_fin": "09:00:00",
+      "confirmation_client": null,
+      "equipe_sur_place": false
+    },
+    "equipe": {
+      "chef_prenom": "Hamza",
+      "effectif": 3
+    },
+    "nouvelles": [],
+    "documents": [],
+    "conseiller": {
+      "prenom": "Salma"
+    }
+  },
+  "exemple_document": {
+    "libelle": "Compte rendu d'intervention",
+    "date": "2026-12-24",
+    "url": "https://app.example.invalid/intervention-rapport/<jeton>"
+  }
+}

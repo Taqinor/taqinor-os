@@ -10,7 +10,6 @@ import {
   statusColor,
   canonicalStatus,
   upcomingPoses,
-  funnelSummary,
   installerLoad,
   isNewlyAssigned,
 } from '../../features/installations/statuses'
@@ -25,17 +24,20 @@ import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useStatutConfig from '../../features/parametres/useStatutConfig'
 import FilterBar from './FilterBar'
 import ListView from './views/ListView'
-import KanbanView from './views/KanbanView'
+import KanbanView, { VueParEtape } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
 import InstallationDetail from './InstallationDetail'
+import FicheChantier from '../../features/installations/fiche/FicheChantier'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
+import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
+import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 
 const VIEW_KEY = 'taqinor.chantiers.view'
-const VALID_VIEWS = ['liste', 'kanban', 'calendrier']
+const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
 
 // VX218 — horodatage de la dernière visite de l'écran (localStorage), pour
 // distinguer un chantier NOUVELLEMENT confié d'un ancien (badge « Nouveau »).
@@ -66,6 +68,23 @@ function writeLastSeen(iso) {
     safeStorage()?.setItem(LAST_SEEN_KEY, iso)
   } catch { console.warn('InstallationsPage (writeLastSeen) : stockage indisponible') }
 }
+
+// Fin de lot L5 — refus SERVEUR d'un glisser, dit en clair : la raison servie
+// (`statut`, `transition_block_reason`, `detail`) ou une phrase de repli, jamais
+// un code ni un message technique (« Network Error », HTML d'une 500…).
+const raisonServie = (err) => {
+  if (!err || typeof err !== 'object') return null
+  const t = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  if (Array.isArray(err.statut)) {
+    const j = err.statut.map(t).filter(Boolean).join(' ')
+    if (j) return j
+  }
+  return t(err.statut) ?? t(err.transition_block_reason) ?? t(err.detail)
+}
+const refusEnClair = (inst, err) => (
+  `${inst.client_nom || inst.reference || 'Ce chantier'} reste à l’étape « ${statusLabel(inst.statut)} » : `
+  + (raisonServie(err) ?? 'le changement n’a pas été accepté. Réessayez, ou ouvrez la fiche pour voir ce qui manque.')
+)
 
 // Paramètres SERVEUR dérivés des filtres « annulés » et « Mes chantiers ».
 const serverParams = (filters) => {
@@ -245,24 +264,27 @@ function CalendarView({ items, onOpen, onReschedule }) {
 export default function InstallationsPage() {
   // APAR54 — libellés de statuts réglés dans Paramètres › Statuts ; la version
   // change à l'arrivée du réglage et recalcule les libellés mémorisés.
-  const statutsVersion = useStatutConfig('chantier')
+  useStatutConfig('chantier')
   const dispatch = useDispatch()
   const { items, loading, error } = useSelector(s => s.installations)
   const currentUser = useSelector(s => s.auth?.user)
 
-  const [view, setView] = useState(() => {
+  // L5 coque-cadre (S2) — dans le cadre plein (bureau), « Par étape » est la vue
+  // par défaut ; hors cadre (téléphone) la Liste reste le défaut. Seul un CHOIX
+  // explicite (sélecteur de vue) est mémorisé : le défaut n'est jamais écrit.
+  const plein = useCadrePlein()
+  const [vueChoisie, setVueChoisie] = useState(() => {
     try {
       const saved = localStorage.getItem(VIEW_KEY)
-      return VALID_VIEWS.includes(saved) ? saved : 'liste'
+      return VALID_VIEWS.includes(saved) ? saved : null
     } catch {
-      return 'liste'
+      return null
     }
   })
-  useEffect(() => {
-    try { localStorage.setItem(VIEW_KEY, view) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
-  }, [view])
+  const view = vueChoisie ?? (plein ? 'etape' : 'liste')
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const enEtape = view === 'etape'
 
   // VX218 — badge « Nouveau » : chantiers assignés à moi depuis ma dernière
   // visite (lue UNE fois au montage — figée pour la session, sinon le badge
@@ -283,11 +305,9 @@ export default function InstallationsPage() {
     return filters.nouveaux ? base.filter((it) => nouveauxIds.has(it.id)) : base
   }, [items, filters, nouveauxIds])
 
-  // N13/N14 — synthèses calculées à la lecture (aucun appel serveur en plus) :
-  // poses à venir (≤ 7 j) et répartition funnel + nombre en retard.
+  // N13 — poses à venir (≤ 7 j), calculées à la lecture. La répartition par
+  // étape + le retard viennent de la synthèse SERVIE (L5 coque-cadre, voir plus bas).
   const aVenir = useMemo(() => upcomingPoses(items, 7), [items])
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `statutsVersion` : réglage des libellés arrivé après la liste (APAR54)
-  const synthese = useMemo(() => funnelSummary(items), [items, statutsVersion])
   const charge = useMemo(() => installerLoad(filtered, 14), [filtered])
 
   const [selected, setSelected] = useState(null)
@@ -304,6 +324,13 @@ export default function InstallationsPage() {
   useEffect(() => {
     if (peutListerUsers) crmApi.getAssignableUsers().then(r => setUsers(r.data?.results ?? r.data ?? [])).catch(() => {})
   }, [peutListerUsers])
+  const setView = (v) => {
+    setVueChoisie(v)
+    // « Par étape » n'a pas de filtre de statut visible (ses colonnes SONT les
+    // statuts) : un statut choisi en Liste n'y vide jamais des colonnes en silence.
+    if (v === 'etape') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
+    try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
+  }
 
   // Les filtres « annulés » et « Mes chantiers » sont des dimensions SERVEUR :
   // on refait l'appel quand ils changent (les autres filtres restent côté client).
@@ -329,7 +356,7 @@ export default function InstallationsPage() {
       .catch((err) => { throw new Error(raisonRefus(err, 'Réassignation impossible.')) })
   // AERR28 — Installé / Réceptionné / Clôturé ont des effets durables :
   // confirmation nommée d'abord ; les autres pas : PATCH immédiat + « Annuler ».
-  const onChangeStatus = async (inst, statut) => {
+  const onChangeStatus = async (inst, statut, { auGlisser = false } = {}) => {
     const nom = inst.reference || `#${inst.id}`
     const effet = EFFETS_STATUT[canonicalStatus(statut)]
     if (effet && !(await confirm({
@@ -338,12 +365,22 @@ export default function InstallationsPage() {
       confirmLabel: 'Confirmer', cancelLabel: 'Annuler', destructive: false,
     }))) return
     const avant = inst.statut
-    return changeStatusStrict(inst, statut).then(() => {
+    const reussi = () => {
       if (!effet) toastWithUndo({
         message: `${nom} passé à « ${statusLabel(statut)} ».`,
         onUndo: () => changeStatusStrict(inst, avant).catch(() => { toast.error('Annulation impossible.'); refetch() }),
       })
-    }).catch(() => { toast.error('Changement de statut impossible.'); refetch() })
+      return null
+    }
+    // Fin de lot L5 — glisser refusé par le serveur : la phrase revient à la vue
+    // (bandeau au-dessus du tableau), la carte reste dans sa colonne, on relit.
+    if (auGlisser) {
+      return dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
+        .then(reussi)
+        .catch((err) => { refetch(); return refusEnClair(inst, err) })
+    }
+    return changeStatusStrict(inst, statut).then(reussi)
+      .catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
   }
   const onReassign = (inst, technicien) =>
     reassignStrict(inst, technicien)
@@ -382,9 +419,34 @@ export default function InstallationsPage() {
   // affiche un EmptyState inline plutôt qu'un panneau vide ou une page blanche.
   const deepMissing = !!wantedId && !loading && !deepLoading && !deepItem
 
-  const onOpen = (it) => setSelected(it)
+  // ACHT1301 — compteurs SERVEUR (`chantiers/synthese/`, tous les chantiers),
+  // relus quand la liste change (ex. après un glisser) ; aucun recompte client.
+  // L5 coque-cadre — lus par TOUTES les vues : la Liste et « Par étape » montrent
+  // le même chiffre par étape (avant : Liste « Clôturé 0 » recompté sur la page
+  // chargée, Par étape « Clôturé 23 » servi).
+  const [syntheseServeur, setSyntheseServeur] = useState(null)
+  useEffect(() => {
+    let vivant = true
+    Promise.resolve(installationsApi.getChantiersSynthese?.())
+      .then((r) => { if (vivant) setSyntheseServeur(r?.data ?? null) })
+      .catch(() => { if (vivant) setSyntheseServeur(null) })
+    return () => { vivant = false }
+  }, [items])
+
+  // C3 — ouvrir une fiche POSE ?id=<pk> (entrée d'historique : « Précédent »
+  // la ferme) ; fermer le retire. La fiche ouverte suit l'URL.
+  const onOpen = (it) => {
+    setSelected(it)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('id', String(it.id))
+      return next
+    })
+  }
   const onClose = () => { setSelected(null); clearDeepLink() }
   const onSaved = () => { refetch(); setSelected(null); clearDeepLink() }
+  // C4 — « Mettre à jour » garde la fiche ouverte : on relit seulement la liste.
+  const onEnregistre = () => { refetch() }
 
   // VX79 — « Copier le lien » : URL INTERNE de l'ERP (jamais un lien public) que
   // l'on peut envoyer à un collègue — /chantiers?id=<pk> rouvre le même chantier.
@@ -395,7 +457,10 @@ export default function InstallationsPage() {
   }
 
   // Panneau ouvert : sélection manuelle OU chantier ciblé par le lien profond.
-  const detailItem = selected ?? deepItem
+  // C3 — sans ?id= (Précédent, Fermer), aucune fiche : l'URL fait foi.
+  const detailItem = wantedId
+    ? ((selected && String(selected.id) === String(wantedId)) ? selected : deepItem)
+    : null
 
   // J143 — chargement différé anti-scintillement (foundation useDelayedLoading) :
   // rien sous 300 ms, spinner discret jusqu'à 500 ms, puis squelette calqué sur
@@ -441,6 +506,7 @@ export default function InstallationsPage() {
           <Button size="sm" variant="outline" onClick={refetch}>Réessayer</Button>
         </div>
       )}
+      {!enEtape && (<>
       <div className="page-header lp-header">
         <h2 className="flex flex-wrap items-center gap-2">
           Chantiers
@@ -501,6 +567,7 @@ export default function InstallationsPage() {
           </Button>}
           <SelecteurVue view={view} onChange={setView}
             options={[
+              { value: 'etape', label: 'Par étape' },
               { value: 'liste', label: 'Liste' },
               { value: 'kanban', label: 'Kanban' },
               { value: 'calendrier', label: 'Calendrier' },
@@ -509,6 +576,16 @@ export default function InstallationsPage() {
       </div>
 
       <FilterBar filters={filters} setFilters={setFilters} items={items} />
+      </>)}
+
+      {/* L5 coque-cadre — vue par étape en plein cadre : la recherche de la liste
+          (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
+      {enEtape && (
+        <DansEnteteModule>
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Rechercher référence, client, ville…"
+            valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
+        </DansEnteteModule>
+      )}
 
       {/* VX79 — lien profond ?id=<pk> pointant vers un chantier introuvable :
           EmptyState inline (jamais une page blanche). */}
@@ -521,27 +598,30 @@ export default function InstallationsPage() {
         />
       )}
 
-      {/* N14 — synthèse funnel : compte par statut + nb en retard. */}
-      <div className="flex flex-wrap items-center gap-2 py-1 text-xs">
-        {synthese.rows.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-medium text-muted-foreground hover:bg-muted"
-            onClick={() => setFilters((f) => ({ ...f, statut: r.key }))}
-            title={`Filtrer : ${r.label}`}
-          >
-            <span className="size-2 rounded-full" style={{ background: statusColor(r.key) }} />
-            {r.label}
-            <span className="tabular-nums font-semibold text-foreground">{r.count}</span>
-          </button>
-        ))}
-        {synthese.retard > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 font-semibold text-destructive">
-            {synthese.retard} pose(s) en retard
-          </span>
-        )}
-      </div>
+      {/* N14 — synthèse par étape + nb en retard, lus dans la synthèse SERVIE
+          (L5 coque-cadre) ; rien de servi → la rangée est omise (aucun chiffre inventé). */}
+      {!enEtape && Array.isArray(syntheseServeur?.par_etape) && syntheseServeur.par_etape.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 py-1 text-xs" data-testid="chantiers-synthese-liste">
+          {syntheseServeur.par_etape.map((l) => (
+            <button
+              key={l.cle}
+              type="button"
+              className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-medium text-muted-foreground hover:bg-muted"
+              onClick={() => setFilters((f) => ({ ...f, statut: l.cle }))}
+              title={`Filtrer : ${statusLabel(l.cle)}`}
+            >
+              <span className="size-2 rounded-full" style={{ background: statusColor(l.cle) }} />
+              {statusLabel(l.cle)}
+              <span className="tabular-nums font-semibold text-foreground">{l.nombre}</span>
+            </button>
+          ))}
+          {syntheseServeur.en_retard > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 font-semibold text-destructive">
+              {syntheseServeur.en_retard} pose(s) en retard
+            </span>
+          )}
+        </div>
+      )}
 
       {/* N14 — charge installateur (poses à venir ≤ 14 j) sur Kanban/Calendrier. */}
       {(view === 'kanban' || view === 'calendrier') && charge.length > 0 && (
@@ -565,6 +645,12 @@ export default function InstallationsPage() {
             </span>
             <InstallationsSkeleton view={view} />
           </>
+        )}
+        {!showSkeleton && enEtape && (
+          <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+            mine={filters.mine === 'only'} onVue={setView}
+            onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('liste') }}
+            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}
         {!showSkeleton && view === 'liste' && (
           <ListView items={filtered} onOpen={onOpen} users={users}
@@ -593,7 +679,8 @@ export default function InstallationsPage() {
       </div>
 
       {detailItem && (
-        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved} />
+        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved} onEnregistre={onEnregistre}
+          fiche={(contexte) => <FicheChantier {...contexte} />} />
       )}
     </div>
   )
