@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { LECTURE_LENTE } from '../../../api/calepinage/simulation'
@@ -8,6 +8,7 @@ import { formatDateTime } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
 import { PARAM_ONGLET, ONGLETS } from '../atelier/onglets'
 import { useModeExpert } from '../atelier/modeExpert'
+import { ecouterDevisGenere } from '../atelier/contexteAtelier'
 import EntreeFichierJson from '../commun/EntreeFichierJson'
 import {
   MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, erreurDeTelechargement,
@@ -660,10 +661,12 @@ function PanneauDocumentsDuCalepinage({
   // ACAL228 — l'inventaire `sorties/` (distinct de `documents/`). Une erreur
   // de ce second inventaire n'abat jamais le panneau : la section manque.
   // ACAL1931 — relu à chaque enregistrement (`enregistreLe`) : une conception changée n'est pas lue sur l'inventaire d'avant.
-  const { data: inventaireSorties, error: erreurSorties } = useResource(
+  const { data: inventaireSorties, error: erreurSorties, refetch: relireSorties } = useResource(
     () => calepinageApi.calepinages.sorties(id), { id, enregistreLe },
     { select: (r) => r?.data ?? null },
   )
+  // Rejeu 16 — « Générer le devis » (201) calcule le résultat : les cartes se relisent seules (même annonce que l'atelier).
+  useEffect(() => ecouterDevisGenere(id, () => { refetch(); relireSorties() }), [id, refetch, relireSorties])
   const [enCoursSortie, setEnCoursSortie] = useState(null)
   const [enRemiseSortie, setEnRemiseSortie] = useState(null)
   const [erreursSorties, setErreursSorties] = useState({})
