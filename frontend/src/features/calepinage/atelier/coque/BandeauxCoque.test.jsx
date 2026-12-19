@@ -6,7 +6,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
-  PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX } from './cadrageZoneLibre'
+  PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
+  PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX } from './cadrageZoneLibre'
 import { PART_VOLUME_ATELIER } from '@roofpro/cadrageToit'
 import { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
@@ -762,5 +763,73 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     expect(monter('0')).toMatch(/cal-pl-dessous|96px/)
     expect(monter('1')).not.toMatch(/cal-pl-dessous|96px/)
     expect(monter('0', '1')).not.toMatch(/cal-pl-dessous|96px/)
+  })
+})
+
+/* Rejeu 18 (code 619773feb) — la pile de zoom et la boussole entrent dans le placement (cadrageZoneLibre.js::placementPile).
+   Téléphone (1980, 390 × 664, simulation périmée) : la pile couvrait la barre d'outils (44 × 25, 44 × 31) et le tiroir la
+   coupait (44 × 5). Tablette (820 × 1180) : le résumé couvrait + et − (44 × 44) et la boussole (44 × 29), la consigne
+   mordait la pile (13 × 12). Les recouvrements à l'écran se mesurent en e2e (calepinage-mesures-ecran.spec.js). */
+describe('Rejeu 18 — placementPile : la pile de zoom et la boussole se posent dans la zone libre', () => {
+  const COLONNE = { gauche: 758, droite: 804 }
+  const elements = (p) => {
+    if (p.etat === 'masquee') return []
+    const r = [{ nom: 'zoom', haut: p.haut, bas: p.haut + PILE_ZOOM_PX }]
+    if (p.etat === 'posee') r.push({ nom: 'plein', haut: p.haut + PILE_ZOOM_PX, bas: p.haut + PILE_ZOOM_PX + PILE_PLEIN_ECRAN_PX })
+    if (p.boussole) r.push({ nom: 'boussole', haut: p.haut + PILE_BOUSSOLE_DECALAGE_PX, bas: p.haut + PILE_BOUSSOLE_DECALAGE_PX + PILE_BOUSSOLE_PX })
+    return r
+  }
+  const touche = (p, obstacles) => elements(p).flatMap((e) => obstacles.filter((o) => o.gauche < COLONNE.droite && o.droite > COLONNE.gauche
+    && o.haut < e.bas && o.bas > e.haut).map((o) => `${e.nom}×${o.nom}`))
+
+  it('téléphone : la pile se pose en haut de la zone libre, au-dessus de la bande du bas et du tiroir', () => {
+    const p = placementPile({ haut: 122, bas: 318 })
+    expect(p).toMatchObject({ etat: 'posee', haut: 122, boussole: false })
+    expect(p.haut + p.hauteur).toBeLessThanOrEqual(318)
+  })
+
+  it('téléphone, zone courte : la puce plein écran cède d’abord (+ et − seuls), puis toute la pile ; jamais sous le bas', () => {
+    expect(placementPile({ haut: 122, bas: 230 })).toMatchObject({ etat: 'compacte', haut: 122, hauteur: PILE_ZOOM_PX })
+    expect(placementPile({ haut: 122, bas: 200 })).toMatchObject({ etat: 'masquee', haut: null })
+    for (let bas = 100; bas <= 400; bas += 7) {
+      const p = placementPile({ haut: 122, bas })
+      if (p.etat !== 'masquee') expect(p.haut + p.hauteur, `bas ${bas}`).toBeLessThanOrEqual(bas)
+    }
+  })
+
+  it('tablette, simulation périmée : sous le résumé agrandi et la consigne, la boussole sous la puce, rien ne se touche', () => {
+    const obstacles = [
+      { nom: 'resume', haut: 92, bas: 214, gauche: 16, droite: 804 },
+      { nom: 'consigne', haut: 92, bas: 150, gauche: 300, droite: 770 },
+      { nom: 'hors-colonne', haut: 300, bas: 400, gauche: 16, droite: 300 },
+      { nom: 'outils', haut: 900, bas: 956, gauche: 16, droite: 804 },
+    ]
+    const p = placementPile({ haut: 166, bas: 992, obstacles, colonne: COLONNE, boussole: true, milieu: 500 })
+    expect(p).toMatchObject({ etat: 'posee', boussole: true, haut: 222 })
+    expect(touche(p, obstacles)).toEqual([])
+    expect(PILE_BOUSSOLE_DECALAGE_PX).toBeGreaterThanOrEqual(PILE_ZOOM_PX + PILE_PLEIN_ECRAN_PX)
+  })
+
+  it('tablette : une pièce dans la colonne sous le résumé repousse la pile ; à l’étroit la boussole cède, puis la puce', () => {
+    const resume = { nom: 'resume', haut: 92, bas: 214, gauche: 16, droite: 804 }
+    const legende = { nom: 'legende', haut: 260, bas: 320, gauche: 600, droite: 804 }
+    const p = placementPile({ haut: 166, bas: 992, obstacles: [resume, legende], colonne: COLONNE, boussole: true, milieu: 200 })
+    expect(p.haut).toBe(328)
+    expect(touche(p, [resume, legende])).toEqual([])
+    expect(placementPile({ haut: 166, bas: 400, obstacles: [resume], colonne: COLONNE, boussole: true, milieu: 200 }))
+      .toMatchObject({ etat: 'posee', boussole: false, haut: 222 })
+    expect(placementPile({ haut: 166, bas: 330, obstacles: [resume], colonne: COLONNE, boussole: true, milieu: 200 }))
+      .toMatchObject({ etat: 'compacte', boussole: false, haut: 222 })
+  })
+
+  it('feuille 56 : la pile, la puce et la boussole suivent --cal-pile-haut au téléphone et à la tablette ; repliées, elles se taisent', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toMatch(/\[data-pl='1'\]\[data-pile\] \.maplibregl-ctrl-top-right \{ top: var\(--cal-pile-haut\); \}/)
+    expect(css).toMatch(/\[data-pile\] \.maplibregl-ctrl-top-right \{ top: max\(calc\(var\(--cal-libre-haut\) \+ 74px\), var\(--cal-pile-haut, 0px\)\); \}/)
+    expect(css).toMatch(/\[data-pile-boussole='1'\]\[data-etape\] #rp9-compass \{[^}]*\+ 141px\)/)
+    expect(css).toMatch(/\[data-pile='compacte'\] \.rp9-chip\.rp9-carte-puce\.cal-carte-plein-ecran/)
+    expect(css).toMatch(/\[data-pile='masquee'\] \.maplibregl-ctrl-top-right/)
+    expect(css).toMatch(/\[data-pile-boussole='0'\] #rp9-compass/)
+    expect(PILE_BOUSSOLE_DECALAGE_PX).toBe(141)
   })
 })

@@ -503,6 +503,10 @@
   /* La pile de zoom et le plein écran passent SOUS les chiffres (ils les couvraient en haut à droite). */
   .cal-coque[data-expert='0'] .maplibregl-ctrl-top-right { top: 88px; right: 12px; }
   .rp9-host.cal-coque[data-expert='0'][data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: 177px; right: 12px; }
+  /* Rejeu 18 (1980, 390 × 664, simulation périmée) — à 88 px fixes, la pile couvrait la barre d'outils et le tiroir la coupait :
+     elle se pose où le placement la met (BandeauxCoque.jsx::placementPile, haut de la zone libre, au-dessus du tiroir). */
+  .cal-coque[data-expert='0'][data-pl='1'][data-pile] .maplibregl-ctrl-top-right { top: var(--cal-pile-haut); }
+  .rp9-host.cal-coque[data-expert='0'][data-avance='0'][data-pl='1'][data-pile] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-pile-haut) + 89px); }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-toit-bulle { top: 12px; left: 12px; width: calc(100% - 24px); }
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { top: auto; bottom: 88px; left: 12px; width: 196px; padding: 0 12px 6px; }
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-lecteur {
@@ -823,6 +827,17 @@
   .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
   .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 74px); }
   .rp9-host.cal-coque[data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 74px + 89px); }
+  /* Rejeu 18 (820 × 1 180) — le résumé de la simulation périmée (plus haut que 62 px) couvrait + et − et la boussole, la
+     consigne du Toit mordait la pile : la pile descend sous les pièces du haut de sa colonne (placementPile), la puce
+     collée dessous, la boussole 8 px sous la puce. Jamais plus haut que la place d'origine. */
+  .cal-coque[data-avance='0'][data-pile] .maplibregl-ctrl-top-right { top: max(calc(var(--cal-libre-haut) + 74px), var(--cal-pile-haut, 0px)); }
+  .rp9-host.cal-coque[data-avance='0'][data-pile] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran {
+    top: calc(max(calc(var(--cal-libre-haut) + 74px), var(--cal-pile-haut, 0px)) + 89px);
+  }
+  .rp9-host.cal-coque[data-avance='0'][data-pile-boussole='1'][data-etape] #rp9-compass {
+    top: calc(max(calc(var(--cal-libre-haut) + 74px), var(--cal-pile-haut, 0px)) + 141px);
+    right: calc(var(--cal-libre-droite, 0px) + 16px);
+  }
   .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
   /* ACAL2088 — EXPERT 640-1023 px : le constructeur est EN FLUX (la carte plein cadre ne vaut que pour le Guidé) ; le panneau de
      344 px et le rail ne laissaient au centre que ~290 px (carte d'adresse écrasée, champ d'environ 90 px, libellés sur 4 lignes),
@@ -1319,3 +1334,12 @@
    grille n'en offrait que 34 (44 sous 640 px). Les cellules se recouvraient, un toucher sur l'une tombait sur sa voisine. La
    colonne est désormais au moins aussi large que la cellule la plus petite (44 × 1,83), à toutes les largeurs. */
 .rp9-host #rp9-layout-grid { grid-template-columns: repeat(auto-fill, minmax(calc(44px * 1.83), 1fr)); }
+
+/* Rejeu 18 — la pile repliée par le placement (cadrageZoneLibre.js::placementPile, téléphone et tablette) : la boussole cède
+   d'abord, puis la puce plein écran (+ et − seuls), puis la pile entière (le pincement zoome encore). Hors plein écran seulement
+   (la coque n'y publie pas `data-pile`). */
+.rp9-host.cal-coque[data-pile='compacte'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran,
+.rp9-host.cal-coque[data-pile='masquee'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran,
+.rp9-host.cal-coque[data-pile='masquee'] .maplibregl-ctrl-top-right { display: none; }
+.rp9-host.cal-coque.cal-coque[data-pile-boussole='0'] #rp9-compass,
+.rp9-host.cal-coque.cal-coque[data-pile='masquee'] #rp9-compass { display: none; }
