@@ -1,0 +1,162 @@
+"""ACRM50 — lien WhatsApp vers le client d'un chantier, derrière la garde de
+contact : ``GET chantiers/{id}/lien-whatsapp/?message=`` et la clé ``wa_url``
+de ``GET interventions/{id}/lien-rapport/`` (module ``whatsapp_client.py``).
+
+Client opposé (``ne_plus_contacter``) ⇒ 409 et aucun lien ; chantier d'une
+autre société ⇒ 404 ; technicien sans droit de gestion ⇒ 403 ; message vide ⇒
+lien sans texte ; numéro exploitable ⇒ ``wa.me/<e164>``.
+
+Nouveau fichier car : module neuf ``whatsapp_client.py`` sans test serveur.
+
+Run :
+    python manage.py test apps.installations.tests_lien_whatsapp -v2
+"""
+import itertools
+from datetime import date, time, timedelta
+from decimal import Decimal
+from urllib.parse import quote
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.crm.models import Client, Lead
+from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+from apps.installations.models import Installation, Intervention
+from apps.installations.services import create_installation_from_devis
+from apps.installations.whatsapp_client import LONGUEUR_MAX_MESSAGE
+from apps.roles.models import Role
+from apps.ventes.models import Devis
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django/installations/chantiers/'
+INTERVENTIONS = '/api/django/installations/interventions/'
+
+
+def _auth(user):
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+def _company():
+    from authentication.models import Company
+    n = next(_seq)
+    company = Company.objects.create(slug=f'acrm50-wa-{n}', nom=f'ACRM50 WA {n}')
+    call_command('init_roles', verbosity=0)  # rôles semés par société existante
+    return company
+
+
+class LienWhatsappTests(TestCase):
+    def setUp(self):
+        self.company = _company()
+        self.directeur = self._user(self.company, 'Directeur')
+        self.technicien = self._user(self.company, 'Technicien')
+        self.inst, self.lead = self._chantier(self.company, self.directeur)
+
+    def _user(self, company, role):
+        n = next(_seq)
+        return User.objects.create_user(
+            username=f'acrm50-wa-{role.lower()}-{n}', password='x',
+            company=company, role=Role.objects.get(company=company, nom=role))
+
+    def _chantier(self, company, auteur, telephone=None):
+        n = next(_seq)
+        client = Client.objects.create(
+            company=company, nom='Alaoui', prenom='Nadia',
+            email=f'acrm50-wa-{n}@example.invalid')
+        lead = Lead.objects.create(company=company, nom='Alaoui', prenom='Nadia')
+        devis = Devis.objects.create(
+            company=company, reference=f'DEV-WA-{n}', client=client, lead=lead,
+            statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'), created_by=auteur)
+        inst, _ = create_installation_from_devis(devis, auteur, company)
+        Installation.objects.filter(pk=inst.pk).update(contact_site_telephone=telephone)
+        inst.refresh_from_db()
+        return inst, lead
+
+    def _lien(self, user, inst, message=None):
+        url = f'{BASE}{inst.pk}/lien-whatsapp/'
+        if message is not None:
+            url += f'?message={quote(message)}'
+        return _auth(user).get(url)
+
+    def _opposer(self):
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
+
+    # ── chantiers/{id}/lien-whatsapp/ ───────────────────────────────────────
+    def test_sans_numero_lien_sans_destinataire_avec_le_message(self):
+        r = self._lien(self.directeur, self.inst, 'Bonjour, la pose est lundi')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {
+            'wa_url': f"https://wa.me/?text={quote('Bonjour, la pose est lundi')}"})
+
+    def test_message_vide_ou_absent_rend_un_lien_sans_texte(self):
+        for message in ('', None):
+            r = self._lien(self.directeur, self.inst, message)
+            self.assertEqual(r.status_code, 200, (message, r.content))
+            self.assertEqual(r.json(), {'wa_url': 'https://wa.me/?text='}, message)
+
+    def test_numero_du_contact_site_mene_au_destinataire_e164(self):
+        inst, _ = self._chantier(self.company, self.directeur, telephone='0612345678')
+        r = self._lien(self.directeur, inst, 'Salut')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {'wa_url': 'https://wa.me/212612345678?text=Salut'})
+
+    def test_message_trop_long_tronque(self):
+        r = self._lien(self.directeur, self.inst, 'a' * (LONGUEUR_MAX_MESSAGE + 50))
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['wa_url'],
+                         'https://wa.me/?text=' + 'a' * LONGUEUR_MAX_MESSAGE)
+
+    def test_client_oppose_409_et_aucun_lien(self):
+        self._opposer()
+        r = self._lien(self.directeur, self.inst, 'Bonjour')
+        self.assertEqual(r.status_code, 409, r.content)
+        corps = r.json()
+        self.assertNotIn('wa_url', corps)
+        self.assertIn(MOTIF_CONTACT_REFUSE, str(corps))
+
+    def test_chantier_d_une_autre_societe_404(self):
+        autre = _company()
+        auteur = self._user(autre, 'Directeur')
+        etranger, _ = self._chantier(autre, auteur, telephone='0612345678')
+        r = self._lien(self.directeur, etranger, 'Bonjour')
+        self.assertEqual(r.status_code, 404, r.content)
+        self.assertNotIn('wa_url', r.json())
+
+    def test_technicien_sans_droit_de_contact_403(self):
+        r = self._lien(self.technicien, self.inst, 'Bonjour')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertNotIn('wa_url', r.json())
+
+    # ── interventions/{id}/lien-rapport/ ────────────────────────────────────
+    def _intervention(self):
+        return Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=date.today() + timedelta(days=2),
+            fenetre_debut=time(9, 0), fenetre_fin=time(12, 0))
+
+    def test_lien_rapport_rend_wa_url_vers_la_page_du_rapport(self):
+        Installation.objects.filter(pk=self.inst.pk).update(
+            contact_site_telephone='0612345678')
+        iv = self._intervention()
+        r = _auth(self.directeur).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        iv.refresh_from_db()
+        self.assertEqual(corps['token'], iv.lien_rapport_token)
+        self.assertEqual(corps['path'], f'/intervention-rapport/{iv.lien_rapport_token}')
+        self.assertTrue(corps['url'].endswith(corps['path']), corps)
+        attendu = 'Bonjour, voici le compte rendu de notre intervention : ' + corps['url']
+        self.assertEqual(corps['wa_url'], f'https://wa.me/212612345678?text={quote(attendu)}')
+
+    def test_lien_rapport_client_oppose_409(self):
+        iv = self._intervention()
+        self._opposer()
+        r = _auth(self.directeur).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertNotIn('wa_url', r.json())
