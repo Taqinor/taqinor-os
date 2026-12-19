@@ -7,7 +7,7 @@ prouver qu'aucune ne survit. Mutants : retirer ``set_rollback`` / la
 transaction ⇒ l'instantané bouge ; lister un signé ⇒ rouge ; ne pas plier la
 coupure ⇒ liste vide.
 """
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 from io import StringIO
 from unittest import mock
 
@@ -15,7 +15,9 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.ventes.domain.regles_calcul import RETRAIT_COUPURES_LE
 from apps.ventes.models import Devis, DevisSignature
+from apps.ventes.selectors_deploiement import oublier_instant_retrait_coupures
 from apps.ventes.tests.test_l_niv_niveau import make_client, make_company, make_devis, make_user
 
 ENVOI_AVANT_COUPURE = datetime(2026, 11, 20, 10, 0, tzinfo=dt_timezone.utc)
@@ -51,6 +53,11 @@ def builder_qui_avale(devis, opts):
 def builder_avant_nul(devis, opts):
     from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
     return {'prod_kwh': 0 if angle_suppose_du_devis(devis) == 30 else 10}
+
+
+def builder_sans_angle(devis, opts):
+    """Figures indépendantes de l'angle : le rendu ne change pas."""
+    return {'prod_kwh': 1500, 'puissance_kwc': 5}
 
 
 class AcalDryrunInclinaison20Tests(TestCase):
@@ -172,3 +179,121 @@ class AcalDryrunInclinaison20Tests(TestCase):
         with self.assertRaisesMessage(
                 CommandError, f'société (--company) : aucune société ne porte l\'identifiant {inconnue}'):
             call_command('acal_dryrun_inclinaison_20', '--company', str(inconnue), stdout=StringIO())
+
+    def test_identique_compte_jamais_liste(self):
+        """Clause « les devis inchangés sont COMPTÉS » : figures indépendantes de
+        l'angle ⇒ A compté « identique », absent de la liste, liste vide concluante
+        (mutant : un identique rangé avec ceux qui changent ⇒ rouge)."""
+        out, _ = self._jouer('--ids', str(self.a.pk), builder=builder_sans_angle)
+        self.assertIn('rendus comparés : 1 ; identiques : 1 ; changent : 0', out)
+        self.assertNotIn(f'devis {self.a.pk} (réf.', out)
+        self.assertTrue(out.rstrip().endswith('LISTE VIDE'))
+
+    def test_autre_societe_jamais_lue_avec_company(self):
+        """Multi-société : avec ``--company``, le candidat d'une autre société n'est
+        ni compté, ni rendu, ni listé (mutant : filtre société retiré ⇒ rouge)."""
+        autre = make_company('acal2061x')
+        x = make_devis(autre, make_user(autre), make_client(autre), 'DEV-ACAL2061-X')
+        Devis.objects.filter(pk=x.pk).update(regles_calcul=14, date_envoi=ENVOI_AVANT_COUPURE)
+        out, faux = self._jouer()
+        self.assertIn('périmètre : 4 devis ; hors de la tâche : 1', out)
+        self.assertNotIn('DEV-ACAL2061-X', out)
+        self.assertNotIn(x.pk, {appel.args[0].pk for appel in faux.call_args_list})
+
+
+# ACAL2060 (liste seulement) — la commande à blanc ``acal_dryrun_coupures_signature``,
+# rangée ici (module voisin des listes à blanc des coupures) : check_test_placement
+# refuse un module neuf tant qu'aucune tâche cochée ne le cite. Le classement est
+# celui du moteur (``regles_calcul._signe_electroniquement_avant_retrait``).
+# Mutants : classer avec ``<=`` au lieu de ``<`` ⇒ la signature posée à l'instant
+# exact de ``RETRAIT_COUPURES_LE`` passe « avant » ⇒ rouge ; lister un non signé
+# ⇒ rouge ; laisser la commande écrire ⇒ l'instantané bouge.
+SIGNATAIRE = 'SignataireACAL2060'
+
+
+class AcalDryrunCoupuresSignatureTests(TestCase):
+    def setUp(self):
+        oublier_instant_retrait_coupures()
+        self.addCleanup(oublier_instant_retrait_coupures)
+        self.co, self.autre = make_company('acal2060'), make_company('acal2060x')
+        user, client = make_user(self.co), make_client(self.co)
+        self.av, self.ap, self.n1, self.n2 = (
+            make_devis(self.co, user, client, f'DEV-ACAL2060-{n}') for n in ('AV', 'AP', 'N1', 'N2'))
+        Devis.objects.filter(pk=self.n2.pk).update(statut='brouillon')
+        self._signer(self.av, RETRAIT_COUPURES_LE - timedelta(minutes=1), cle='signes/av.pdf')
+        self._signer(self.ap, RETRAIT_COUPURES_LE)  # l'instant exact : déjà « à partir de »
+        user_x, client_x = make_user(self.autre), make_client(self.autre)
+        self.x = make_devis(self.autre, user_x, client_x, 'DEV-ACAL2060-X')
+        self._signer(self.x, RETRAIT_COUPURES_LE - timedelta(days=1))
+
+    def _signer(self, devis, quand, cle=None):
+        Devis.objects.filter(pk=devis.pk).update(statut='accepte')
+        DevisSignature.objects.create(company=devis.company, devis=devis, signataire_nom=SIGNATAIRE,
+                                      consentement_explicite=True, signed_at=quand, signed_pdf_key=cle)
+
+    def _instantane(self):
+        return (list(Devis.objects.order_by('pk').values()),
+                list(DevisSignature.objects.order_by('pk').values()))
+
+    def _jouer(self, *args, company=True):
+        buf = StringIO()
+        societe = ('--company', str(self.co.pk)) if company else ()
+        call_command('acal_dryrun_coupures_signature', *societe, *args, stdout=buf)
+        return buf.getvalue()
+
+    def test_aucune_ligne_modifiee(self):
+        avant = self._instantane()
+        out = self._jouer()
+        self.assertIn('lecture seule : ', out)
+        self.assertEqual(self._instantane(), avant)
+
+    def test_signes_avant_et_apres_classes_du_bon_cote(self):
+        out = self._jouer()
+        self.assertIn('signés AVANT la date (gardent l\'ancien rendu des coupures retirées) : 1\n'
+                      f'  devis {self.av.pk} (réf. DEV-ACAL2060-AV, société {self.co.pk}, accepte) : '
+                      'signé le 2026-12-05 23:59 ; avant la date ; instant réel : non posé ; '
+                      'PDF signé archivé : oui\n', out)
+        self.assertIn('signés À PARTIR de la date (rendu neuf) : 1\n'
+                      f'  devis {self.ap.pk} (réf. DEV-ACAL2060-AP, société {self.co.pk}, accepte) : '
+                      'signé le 2026-12-06 00:00 ; à partir de la date ; instant réel : non posé ; '
+                      'PDF signé archivé : non\n', out)
+        self.assertIn('instant réel du retrait des coupures 4 et 7 : non posé', out)
+
+    def test_cas_limite_entre_la_date_et_l_instant_reel(self):
+        reel = RETRAIT_COUPURES_LE + timedelta(days=2)
+        with mock.patch('apps.ventes.domain.regles_calcul.instant_retrait_coupures_schema', return_value=reel):
+            out = self._jouer()
+        self.assertIn('instant réel du retrait des coupures 4 et 7 : 2026-12-08 00:00, heure de Casablanca', out)
+        self.assertIn('à partir de la date ; instant réel : avant ;', out)
+        self.assertTrue(out.rstrip().endswith(
+            f"cas limite (signés à partir de la date mais avant l'instant réel) : 1 : {self.ap.pk}"))
+
+    def test_non_signe_compte_jamais_liste(self):
+        out = self._jouer()
+        self.assertIn('non signés électroniquement (comptés, jamais listés) : 2\n'
+                      '  par statut : brouillon 1, envoye 1\n', out)
+        for devis in (self.n1, self.n2):
+            self.assertNotIn(f'devis {devis.pk} ', out)
+
+    def test_autre_societe_absente_avec_company(self):
+        out = self._jouer()
+        self.assertNotIn(f'devis {self.x.pk} ', out)
+        self.assertNotIn('DEV-ACAL2060-X', out)
+        tout = self._jouer(company=False)
+        self.assertIn(f'devis {self.x.pk} (réf. DEV-ACAL2060-X, société {self.autre.pk}, accepte)', tout)
+
+    def test_ni_montant_ni_nom(self):
+        out = self._jouer()
+        for interdit in (SIGNATAIRE, 'LNIV', '600000010', 'MAD', 'TTC', 'montant'):
+            self.assertNotIn(interdit, out)
+        for devis in Devis.objects.filter(company=self.co):
+            for montant in (devis.total_ht, devis.total_ttc):
+                self.assertTrue(montant)  # le jeu a bien des montants à ne pas imprimer
+                self.assertNotIn(f'{montant}', out)
+                self.assertNotIn(f' {montant:.0f} ', out)
+
+    def test_option_dry_run_acceptee_sans_effet(self):
+        avant = self._instantane()
+        out = self._jouer('--dry-run')
+        self.assertEqual(out, self._jouer())
+        self.assertEqual(self._instantane(), avant)
