@@ -122,7 +122,7 @@ function Chip({ item, onOpen, onDragStart }) {
       variant="bare"
       accent={dot}
       type="button"
-      draggable={!item.annule}
+      draggable={!item.annule && item.peut_modifier !== false}
       onDragStart={(e) => onDragStart?.(e, item)}
       className={`cal-chip${item.annule ? ' cal-chip-perdu' : ''}`}
       title={`${name} — ${statusLabel(item.statut)}`}
@@ -158,7 +158,7 @@ function CalendarView({ items, onOpen, onReschedule }) {
   const handleDrop = (cellKey) => {
     const item = (items ?? []).find((it) => it.id === dragId)
     setDragId(null)
-    if (item && poseKey(item) !== cellKey) onReschedule?.(item, cellKey)
+    if (item && item.peut_modifier !== false && poseKey(item) !== cellKey) onReschedule?.(item, cellKey)
   }
 
   const goToday = () => {

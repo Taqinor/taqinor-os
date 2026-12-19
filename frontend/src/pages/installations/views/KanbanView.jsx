@@ -141,8 +141,11 @@ function ChantierCard({ inst, isNew }) {
 }
 
 function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus }) {
+  // ACHT1426 — `peut_modifier` SERVI par carte : faux = ni glisser, ni sélecteur
+  // d'étape, ni réaffectation (le serveur répondrait 403).
+  const fige = inst.peut_modifier === false
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: inst.id, data: { inst },
+    id: inst.id, data: { inst }, disabled: fige,
   })
   return (
     <div ref={setNodeRef}
@@ -162,8 +165,8 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
       >
         <ChantierCard inst={inst} isNew={isNew} />
       </button>
-      <ChantierReassign inst={inst} users={users} onReassign={onReassign} />
-      <StatusMover inst={inst} onChangeStatus={onChangeStatus} />
+      <ChantierReassign inst={inst} users={users} onReassign={fige ? undefined : onReassign} />
+      <StatusMover inst={inst} onChangeStatus={fige ? undefined : onChangeStatus} />
     </div>
   )
 }
@@ -199,7 +202,7 @@ function useGlisser(items, onChangeStatus) {
   const handleDragEnd = ({ active: a, over }) => {
     setActive(null)
     const inst = a.data.current?.inst
-    if (!inst || !over || over.id === canonicalStatus(inst.statut)) return
+    if (!inst || inst.peut_modifier === false || !over || over.id === canonicalStatus(inst.statut)) return
     // N2 — n'accepte qu'un mouvement d'un seul pas sur l'entonnoir : un dépôt
     // à plus d'un pas « snap back » (aucune mutation) avec un message FR.
     if (!canMoveStatus(inst.statut, over.id)) {
@@ -354,7 +357,9 @@ function CarteEtape({ inst }) {
 }
 
 function CarteGlissable({ inst, onOpen }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: inst.id, data: { inst } })
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: inst.id, data: { inst }, disabled: inst.peut_modifier === false, // ACHT1426
+  })
   return (
     <button ref={setNodeRef} type="button" className={isDragging ? 'cte-ouvrir cte-ouvrir--source' : 'cte-ouvrir'}
       onClick={() => onOpen?.(inst)} {...listeners} {...attributes}>
