@@ -2,15 +2,22 @@
 // Compte : celui que nomment les lignes du plan (parcours PA2.3 / PA2.4), donné par l'environnement.
 // Dossiers : défauts = numéros de la copie de revue cités par le plan ; jumeaux de ACAL1900 par variable.
 // Preuves : ACAL1900 (lecture), ACAL1918, ACAL1919, ACAL1920, ACAL1924, ACAL1925, ACAL1945.
-import { rejeu, dossier } from './_commun.mjs'
-import { aJuger, egaux, fixerTheme, lireMotif, mesureTexte, ouvrirCal, premierEntier, texteBrut } from './lotO1-aide.mjs'
+import { rejeu, dossier, dossierFabrique } from './_commun.mjs'
+import { aJuger, egaux, fixerTheme, lireMotif, ouvrirCal, premierEntier, texteBrut } from './lotO1-aide.mjs'
 
 const CIBLE_5 = dossier('CAL_CIBLE5_16', 2052) // ACAL1900 : cible 5, 16 modules enregistrés
-const PLAT_10X7 = dossier('CAL_PLAT_10X7', 2045) // ACAL1918, 1919, 1945
+const PLAT_10X7 = dossierFabrique('toit_10x7', { variable: 'CAL_PLAT_10X7', defaut: 2045 }) // ACAL1918, 1919, 1945
 const REOUVERT = dossier('CAL_ROUVERT', 2050) // ACAL1920
 const COTES = dossier('CAL_COTES', 2057) // ACAL1924
 const PAN_MODULE = dossier('CAL_PAN_MODULE', 2063) // ACAL1925
-const JUMEAUX = [['60', process.env.CAL_JUMEAU_60], ['27', process.env.CAL_JUMEAU_27]] // ACAL1900 : dossiers jumeaux, pas de défaut
+// ACAL1900 : dossiers jumeaux (clés de la fabrique, ou variables d'environnement) ; null = NON_PROUVE, le script continue
+const JUMEAUX = [['60', dossierFabrique('jumeau_60_panneaux', { variable: 'CAL_JUMEAU_60' })], ['27', dossierFabrique('jumeau_27_panneaux', { variable: 'CAL_JUMEAU_27' })]]
+
+/** Nombre de panneaux POSÉS que dit la note du constructeur (optimizer.ts) : « N posés / … » (devis), « On pose N panneaux » ou « … On pose N ». */
+function poseeDeLaNote(note) {
+  const m = /(\d[\d\s\u00a0\u202f]*)\s+posés/.exec(note || '') || /On pose\s+(\d[\d\s\u00a0\u202f]*)(?:\s+panneaux|\.)/.exec(note || '')
+  return m ? premierEntier(m[1]) : null
+}
 
 await rejeu('lotO1-toit-lecture-bureau', { taille: 'bureau' }, async ({ page, preuve, lire, cliquer, ouvrir }) => {
   // ACAL1900 — le compteur lu après rechargement est le même partout : barre de résumé, note du constructeur.
@@ -18,11 +25,17 @@ await rejeu('lotO1-toit-lecture-bureau', { taille: 'bureau' }, async ({ page, pr
     await ouvrirCal(ouvrir, page, id, { etape: 'panneaux' })
     await page.reload()
     await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
+    // La note et le résumé se peignent après le chargement : on attend qu'ils portent leur texte (jamais un délai aveugle).
+    await page.waitForFunction(() => {
+      const r = document.querySelector('[data-testid="cal-resume-panneaux"]')
+      const n = document.getElementById('rp9-need-note')
+      return !!r && /\d/.test(r.textContent || '') && !!n && (n.textContent || '').trim().length > 0
+    }, null, { timeout: 30_000 }).catch(() => {})
     const resume = await lire(page.getByTestId('cal-resume-panneaux'))
     const note = await texteBrut(page, '#rp9-need-note')
     const pose = await lireMotif(page, lire, /Pose actuelle\s*:/)
     const lu = `résumé « ${resume} » ; note « ${note} » ; pose « ${pose} »`
-    const verdict = egaux(premierEntier(resume), premierEntier(/(\d[\d\s\u00a0\u202f]*)\s+posés/.exec(note || '')?.[1]), lu)
+    const verdict = egaux(premierEntier(resume), poseeDeLaNote(note), lu)
     return { ...verdict, note: `${etiquette} : ${verdict.verdict === 'PASS' ? 'même nombre en tête et dans la note' : 'comparer le nombre du résumé et celui de la note'}` }
   }
   await preuve('ACAL1900', 'après rechargement, le compteur de panneaux (16, cible 5) est le même en tête et dans la note du constructeur', () => compteurs('dossier cible 5', CIBLE_5))
@@ -52,9 +65,9 @@ await rejeu('lotO1-toit-lecture-bureau', { taille: 'bureau' }, async ({ page, pr
     const t = await lire_tableau()
     const reco = t.find((cellules) => /Recommandé/.test(cellules.join(' ')))
     const note = await texteBrut(page, '#rp9-need-note')
-    const posees = /(\d[\d\s\u00a0\u202f]*)\s+posés/.exec(note || '')?.[1]
+    const posees = poseeDeLaNote(note)
     const lu = `ligne « ${reco ? reco.join(' | ') : 'introuvable'} » ; note « ${note} »`
-    const v = egaux(reco ? premierEntier(reco[1]) : null, posees ? premierEntier(posees) : null, lu)
+    const v = egaux(reco ? premierEntier(reco[1]) : null, posees, lu)
     return { ...v, note: 'les cartes sous la recommandation (un seul nombre cité) : à juger par un relecteur sur la capture' }
   })
 
@@ -72,25 +85,36 @@ await rejeu('lotO1-toit-lecture-bureau', { taille: 'bureau' }, async ({ page, pr
   await preuve('ACAL1924', 'outil Sélection sur le toit : quatre cotes lisibles', async () => {
     const outil = page.getByRole('button', { name: /^S[ée]lection$/ })
     if (await outil.count()) await cliquer(outil).catch(() => {})
-    await page.waitForTimeout(1500)
+    // La barre d'état dit l'outil actif dès qu'il est pris : on attend ce texte (pas de délai aveugle).
+    await page.waitForFunction(() => ((document.getElementById('rp9-status') || {}).textContent || '').trim().length > 0, null, { timeout: 8_000 }).catch(() => {})
     return aJuger(`barre d'état : « ${await texteBrut(page, '#rp9-status')} »`, 'les quatre cotes du toit sont lisibles, sans chevauchement')
   })
 
   // ACAL1925 — Expert : l'étiquette est AU-DESSUS du champ et le sélecteur « Module du pan » est dans le panneau (clair puis sombre).
   await ouvrirCal(ouvrir, page, PAN_MODULE, { etape: 'toit', onglet: 'plan', mode: 'expert' })
-  const geometrie = async () => {
-    const etiquette = page.locator('label', { hasText: 'Module du pan' })
-    const champ = page.getByLabel(/Module du pan/)
-    return { e: await mesureTexte(etiquette), c: await mesureTexte(champ),
-      be: await etiquette.first().boundingBox().catch(() => null), bc: await champ.first().boundingBox().catch(() => null) }
-  }
+  // Le sélecteur est DANS l'étiquette (zones.ts : <label>Module du pan<select/></label>, colonne) : la boîte de l'étiquette
+  // englobe donc le champ. On mesure le TEXTE de l'étiquette (Range) contre la boîte du <select>.
+  const geometrie = () => page.evaluate(() => {
+    const l = document.querySelector('label[for="rp9-pan-module-select"]')
+    const sel = document.getElementById('rp9-pan-module-select')
+    if (!l || !sel) return null
+    const texte = [...l.childNodes].find((n) => n.nodeType === 3 && /Module du pan/.test(n.textContent || ''))
+    if (!texte) return null
+    const r = document.createRange()
+    r.selectNodeContents(texte)
+    const t = r.getBoundingClientRect()
+    const c = sel.getBoundingClientRect()
+    if (!c.width || !t.width) return null
+    const f = (b) => `x ${Math.round(b.x)}, y ${Math.round(b.y)}, largeur ${Math.round(b.width)} px, hauteur ${Math.round(b.height)} px`
+    return { dessus: t.y + t.height <= c.y + 2, lu: `texte de l'étiquette : ${f(t)} ; champ : ${f(c)}` }
+  })
   for (const theme of ['light', 'dark']) {
     await preuve('ACAL1925', `thème ${theme === 'light' ? 'clair' : 'sombre'} : étiquette au-dessus du champ « Module du pan »`, async () => {
       await fixerTheme(page, theme)
+      await page.locator('#rp9-pan-module-select').first().waitFor({ state: 'visible', timeout: 10_000 }).catch(() => {})
       const g = await geometrie()
-      if (!g.be || !g.bc) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'étiquette ou champ « Module du pan » introuvable (repère incertain)' }
-      const dessus = g.be.y + g.be.height <= g.bc.y + 2
-      return { verdict: dessus ? 'PASS' : 'FAIL', texte_lu: `étiquette : ${g.e} ; champ : ${g.c}`, note: 'aspect clair/sombre : à juger sur la capture' }
+      if (!g) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'sélecteur « Module du pan » (#rp9-pan-module-select) non affiché sur ce dossier' }
+      return { verdict: g.dessus ? 'PASS' : 'FAIL', texte_lu: g.lu, note: 'aspect clair/sombre : à juger sur la capture' }
     })
   }
   await fixerTheme(page, 'light')
