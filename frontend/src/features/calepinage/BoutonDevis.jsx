@@ -2,7 +2,7 @@ import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExterna
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import CarteDevisCree from './CarteDevisCree'
-import { lienEtape, lienManque } from './production/lienManque'
+import { destinationManque, lienEtape, lienManque } from './production/lienManque'
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
@@ -34,11 +34,14 @@ import {
    verdict (`VerdictElectrique.helpers.js::DOMAINES`) : un contrôle de chaînes (`CH_*`, affectation imposée refusée)
    se règle dans « Affectation des chaînes » (étape Panneaux). Les autres domaines nomment l'onglet où le contrôle se
    LIT, pas toujours celui où il se règle (la terre se lit au cheminement, sa justification se coche aux décisions) :
-   ils gardent l'étape Électrique, dont le verdict range chaque motif et mène à son onglet. */
+   ils gardent l'étape Électrique, dont le verdict range chaque motif et mène à son onglet. R45-8 / ACAL2132 — un
+   bloquant qui SERT sa cible (la terre : la case de justification, `terre.py::CIBLES_DES_MOTIFS`) mène à son champ,
+   par LA destination des manques (`destinationManque` : onglet + `?champ=`, que `useOuvrirChamp` focalise). */
 const DOMAINES_REGLES_A_LEUR_ONGLET = ['chaines']
 
-function destinationRegler(calepinageId, code) {
-  const domaine = domaineDuMotif(code)
+function destinationRegler(calepinageId, b) {
+  if (b?.cible?.onglet) return destinationManque(calepinageId, b)
+  const domaine = domaineDuMotif(b?.code)
   return DOMAINES_REGLES_A_LEUR_ONGLET.includes(domaine.cle)
     ? { to: lienManque(calepinageId, { onglet: domaine.onglet }) }
     : { to: lienEtape(calepinageId, 'electrique'), state: { etapeChoisie: true } }
@@ -1042,7 +1045,7 @@ function BoutonDevisCalepinageRendu({
                 {texteBloquant(b)}
                 {b?.detail && <span className="block text-xs text-muted-foreground">{texteBloquant(b.detail)}</span>}
                 {/* R52 (ACAL867) — le contrôle rouge se règle d'ici : « Régler » ouvre l'endroit du réglage. */}
-                <Link {...destinationRegler(calepinageId, b?.code)} data-testid="cal-devis-regler"
+                <Link {...destinationRegler(calepinageId, b)} data-testid="cal-devis-regler"
                   className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
                   Régler
                 </Link>

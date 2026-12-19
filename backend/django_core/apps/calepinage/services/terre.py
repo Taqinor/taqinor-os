@@ -319,6 +319,21 @@ def garde_terre(checklist):
     return True
 
 
+#: R45-8 / ACAL2132 — où se coche la justification de continuité refusée par ``garde_terre`` : l'onglet
+#: « Décisions électriques » (``atelier/onglets.js``) et l'``id`` de sa case (``DecisionsElectriques.jsx::idChamp``),
+#: que ``?champ=`` fait défiler et focalise (``atelier/ouvrirChamp.js``).
+CIBLE_JUSTIFICATION_TERRE = {'etape': 'electrique', 'onglet': 'decisions-electriques',
+                             'champ': 'acal154-champ-justification_continuite'}
+#: Le code du motif de publication (``electrique._motifs_de_la_terre``) → la cible qui le RÈGLE.
+CIBLES_DES_MOTIFS = {'TERRE_JUSTIFICATION_MANQUANTE': CIBLE_JUSTIFICATION_TERRE}
+
+
+def cible_du_motif(code):
+    """R45-8 — ``{'cible': …}`` à ajouter au bloquant de ce code (champ ajouté, aucun retiré), ``{}`` sans cible."""
+    cible = CIBLES_DES_MOTIFS.get(code)
+    return {'cible': dict(cible)} if cible else {}
+
+
 def _sans_norme():
     """ACAL1338 — le texte unique sans norme choisie (``norme.MOTIF_SANS_NORME``)."""
     from .norme import MOTIF_SANS_NORME

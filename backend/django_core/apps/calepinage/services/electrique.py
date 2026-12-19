@@ -2447,9 +2447,8 @@ def garde_publication(calepinage, *, derogation=None, user=None):
 def verdict_de_conception(calepinage, *, layout=None):
     """ACAL170/ACAL172 — LA lecture des bloquants, sans rien lever ni écrire.
 
-    ``{verdict, bloquants, manquantes}`` lus dans l'agrégateur
-    ``verdict_publiable`` (motifs de statut ``bloquant`` →
-    ``{code, libelle, detail}``) ; ``verdict`` ∈ ``bloquant`` |
+    ``{verdict, bloquants, manquantes}`` lus dans l'agrégateur ``verdict_publiable`` (motifs de statut
+    ``bloquant`` → ``{code, libelle, detail}`` + ``cible`` du champ qui le règle, R45-8) ; ``verdict`` ∈ ``bloquant`` |
     ``indetermine`` (fiche incomplète, matériel non désigné, valeur sans
     provenance — D-ACAL-9 : ne bloque pas) | ``alerte`` | ``conforme``.
 
@@ -2461,12 +2460,12 @@ def verdict_de_conception(calepinage, *, layout=None):
     from core.electrique.types import STATUT_BLOQUANT
 
     from .etat_dossier_electrique import verdict_a_quatre_mots
-
+    from .terre import cible_du_motif as _cible_du_motif
     rapport, conception, materiel = _rapport_publication(calepinage,
                                                          layout=layout)
     motifs = rapport['motifs']
-    bloquants = [{'code': motif['code'], 'libelle': motif['libelle'],
-                  'detail': motif['source']}
+    bloquants = [{'code': motif['code'], 'libelle': motif['libelle'], 'detail': motif['source'],
+                  **_cible_du_motif(motif['code'])}
                  for motif in motifs if motif['statut'] == STATUT_BLOQUANT]
     manquantes = list(getattr(conception, 'manquantes', ()) or ())
     for absent in (materiel or {}).get('absents') or ():
