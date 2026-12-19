@@ -816,6 +816,10 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     onduleurs_vendus = [o for o in (
         (onduleur_reseau, onduleur_hybride) if deux_options else (onduleur,))
         if o is not None]
+    # Lot 49 (rejeu 15) — ce qui suit juge le panneau CHOISI AU WATTAGE ; quand la pose désigne ses modules
+    # (ACAL63, plus bas), ce panneau ne part pas au devis : ses phrases (« … a été composé à la place »,
+    # couple) sont RETENUES ici et dites seulement s'il est vendu, jamais d'une composition intermédiaire.
+    dites_si_vendu = []
     if panneau is not None and onduleurs_vendus:
         from apps.ventes.compatibilites import (
             STATUT_INCOMPATIBLE, STATUT_RESERVE,
@@ -825,9 +829,9 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
             # Repli ORDONNÉ — corps extrait tel quel dans :func:`_replier_panneau`.
             panneau, statut, coince, panneau_prefere_refuse = _replier_panneau(
                 panneau, statut, coince, exacts, tries, watt,
-                onduleurs_vendus, froid, _avertir, panneau_prefere_id, pose_cablee)
+                onduleurs_vendus, froid, dites_si_vendu.append, panneau_prefere_id, pose_cablee)
         if statut in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince:
-            _avertir(avertissement_panneau_onduleur(
+            dites_si_vendu.append(avertissement_panneau_onduleur(
                 panneau, coince[0], coince[1]))
 
     # ── ACAL63 — UNE LIGNE PANNEAU PAR MODÈLE DÉSIGNÉ ─────────────────────
@@ -883,6 +887,9 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
         if panneaux_designes:
             nb = sum(n for _, n in panneaux_designes)
             panneau = panneaux_designes[0][0]
+    if not panneaux_designes:  # le panneau au wattage est vendu : ses phrases sont dites
+        for message in dites_si_vendu:
+            _avertir(message)
 
     # ── Batteries : cible = kWc arrondi au multiple de 5 (5 kWh au minimum),
     # servie en modules HOMOGÈNES (un seul calibre par banque — voir la garde
