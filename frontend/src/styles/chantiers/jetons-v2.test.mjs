@@ -7,30 +7,26 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import postcss from 'postcss'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const STYLES = join(HERE, '..')
 const JETONS = join(HERE, '60-jetons-v2.css')
 
-const sansCommentaires = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '')
+// Analyse réelle par postcss : on lit les déclarations de l'arbre obtenu, pas le texte.
+const analyser = (chemin) => postcss.parse(readFileSync(chemin, 'utf8'), { from: chemin })
 
 // Chaque déclaration `--ch-x:` avec la pile des sélecteurs/@règles qui l'enveloppent.
 function declarations(css) {
   const out = []
-  const pile = []
-  let debut = 0
-  const src = sansCommentaires(css)
-  for (let i = 0; i < src.length; i += 1) {
-    const c = src[i]
-    if (c === '{') { pile.push(src.slice(debut, i).trim()); debut = i + 1 }
-    else if (c === '}') { pile.pop(); debut = i + 1 }
-    else if (c === ';') {
-      const decl = src.slice(debut, i).trim()
-      const m = decl.match(/^(--ch-[\w-]+)\s*:/)
-      if (m) out.push({ nom: m[1], pile: [...pile] })
-      debut = i + 1
+  css.walkDecls((d) => {
+    if (!d.prop.startsWith('--ch-')) return
+    const pile = []
+    for (let p = d.parent; p && p.type !== 'root'; p = p.parent) {
+      pile.unshift(p.type === 'atrule' ? `@${p.name} ${p.params}`.trim() : p.selector)
     }
-  }
+    out.push({ nom: d.prop, pile })
+  })
   return out
 }
 
@@ -52,7 +48,7 @@ const sousChantiers = (pile) => {
 test('ACHT1100 — tout jeton --ch-* est déclaré sous .chantiers-v2, jamais sur :root', () => {
   const fautifs = []
   for (const p of feuilles(STYLES)) {
-    for (const d of declarations(readFileSync(p, 'utf8'))) {
+    for (const d of declarations(analyser(p))) {
       if (!sousChantiers(d.pile)) fautifs.push(`${p.slice(STYLES.length + 1)} : ${d.nom} sous « ${d.pile.join(' > ') || '(racine)'} »`)
     }
   }
@@ -60,7 +56,7 @@ test('ACHT1100 — tout jeton --ch-* est déclaré sous .chantiers-v2, jamais su
 })
 
 test('ACHT1100 — la feuille de jetons pose les jetons de base, en clair et en sombre', () => {
-  const decl = declarations(readFileSync(JETONS, 'utf8'))
+  const decl = declarations(analyser(JETONS))
   const clair = new Set(decl.filter((d) => d.pile.at(-1) === '.chantiers-v2').map((d) => d.nom))
   const sombre = new Set(decl.filter((d) => d.pile.at(-1) === '.dark .chantiers-v2').map((d) => d.nom))
   for (const nom of ['--ch-navy', '--ch-or', '--ch-fond', '--ch-surface', '--ch-texte-1', '--ch-texte-2']) {
@@ -71,20 +67,32 @@ test('ACHT1100 — la feuille de jetons pose les jetons de base, en clair et en 
 })
 
 test('ACHT1100 — la feuille de jetons ne porte que des jetons, sans couleur hexadécimale', () => {
-  const src = sansCommentaires(readFileSync(JETONS, 'utf8'))
-  assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b/)
-  const proprietes = src.replace(/[^{}]*\{([^}]*)\}/g, '$1').split(';').map((l) => l.trim()).filter(Boolean)
-  const horsJetons = proprietes.filter((l) => !l.startsWith('--ch-'))
-  assert.deepEqual(horsJetons, [])
+  const hors = []
+  const hex = []
+  analyser(JETONS).walkDecls((d) => {
+    if (!d.prop.startsWith('--ch-')) hors.push(d.prop)
+    if (/#[0-9a-fA-F]{3,8}\b/.test(d.value)) hex.push(`${d.prop}: ${d.value}`)
+  })
+  assert.deepEqual(hex, [])
+  assert.deepEqual(hors, [])
 })
 
 test('ACHT1100 — chaque var(--ch-*) utilisée dans les styles du module existe', () => {
-  const connus = new Set(declarations(readFileSync(JETONS, 'utf8')).map((d) => d.nom))
+  const connus = new Set(declarations(analyser(JETONS)).map((d) => d.nom))
   const inconnus = []
   for (const p of feuilles(HERE)) {
-    for (const m of sansCommentaires(readFileSync(p, 'utf8')).matchAll(/var\(\s*(--ch-[\w-]+)/g)) {
-      if (!connus.has(m[1])) inconnus.push(`${p.slice(HERE.length + 1)} : ${m[1]}`)
-    }
+    analyser(p).walkDecls((d) => {
+      for (const m of d.value.matchAll(/var\(\s*(--ch-[\w-]+)/g)) {
+        if (!connus.has(m[1])) inconnus.push(`${p.slice(HERE.length + 1)} : ${m[1]}`)
+      }
+    })
   }
   assert.deepEqual(inconnus, [])
+})
+
+// Preuve du mutant : l'analyseur doit voir un jeton posé sous :root comme fautif.
+test('ACHT1100 — mutant « jeton sous :root » : détecté', () => {
+  const mutant = postcss.parse(':root { --ch-fuite: 1px }\n.chantiers-v2 { --ch-ok: 2px }')
+  const fautifs = declarations(mutant).filter((d) => !sousChantiers(d.pile)).map((d) => d.nom)
+  assert.deepEqual(fautifs, ['--ch-fuite'])
 })
