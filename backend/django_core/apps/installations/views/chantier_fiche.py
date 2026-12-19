@@ -46,3 +46,16 @@ class ChantierFicheMixin:
         if not page.isdigit() or int(page) < 1:
             raise ValidationError({'page': 'Numéro de page attendu (1, 2, …).'})
         return Response(fil_chantier.fil_du_chantier(installation, request.user, page=int(page)))
+
+    @oa.extend_schema(responses=oa.OBJ)
+    @action(detail=True, methods=['get'], url_path='suivi-client')
+    def suivi_client(self, request, pk=None):
+        """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
+        IDENTIQUE à la clé ``suivi_client`` du lien public ; autre société ou
+        hors portée ⇒ 404."""
+        from ..suivi_client import suivi_client
+        return Response(suivi_client(self.get_object(), request))
+
+
+#: ACHT1370 — lecture de la fiche, même octroi que les autres.
+ACTIONS_FICHE = ACTIONS_FICHE + ('suivi_client',)
