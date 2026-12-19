@@ -97,6 +97,24 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByRole('list', { name: /essais/i })).toBeNull()
   })
 
+  it('documents remis : les pièces du serveur se LISENT (prêt / manquant), aucune case morte', async () => {
+    preparer()
+    // Aucun exemple de contrat pour pack-remise : pièces aux libellés de
+    // services.assemble_handover_pieces, forme { type, libelle, reference, present, obligatoire, detail }.
+    installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true, detail: '' },
+      { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
+    ] } })
+    monter()
+    const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
+    expect(carte.textContent).toMatch(/1 sur 2 prêt\b/)
+    expect(carte.textContent).toMatch(/Dossier as-built \/ schéma unifilairePrêt/)
+    expect(carte.textContent).toMatch(/Manquant · facultatif/)
+    expect(carte.textContent).toMatch(/ne se coche pas ici/)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Générer le pack de remise' })).toBeEnabled()
+  })
+
   it("n'invente aucun solde quand argent ne sert rien (sans devis) ni pour un rôle refusé", async () => {
     preparer({ argent: reponseContrat('installations', 'chantier_argent', 'exemple_sans_devis') })
     const { unmount } = monter()

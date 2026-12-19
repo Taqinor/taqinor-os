@@ -15,8 +15,27 @@
   font-size: 14px;
 }
 .chantiers-v2 .ch-reception__bandeau { grid-column: 1 / -1; }
-.chantiers-v2 .ch-reception__gauche,
-.chantiers-v2 .ch-reception__droite { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.chantiers-v2 .ch-reception__gauche { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* Colonne droite : UNE carte (pièces remises, filet, signature), comme la maquette. */
+.chantiers-v2 .ch-reception__droite {
+  min-width: 0; box-sizing: border-box; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;
+  border-radius: var(--ch-rayon-carte); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-reception__docs { display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-reception__tete { display: flex; align-items: center; gap: 8px; }
+.chantiers-v2 .ch-reception__tete .ch-reception__titre { flex: 1 1 auto; }
+.chantiers-v2 .ch-reception__compte { font-size: 14px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__pieces { margin: 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-reception__pieces li {
+  min-height: 48px; box-sizing: border-box; padding: 6px 0;
+  display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-reception__pieces li > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.chantiers-v2 .ch-reception__pieces strong { font-weight: 500; }
+.chantiers-v2 .ch-reception__pieces small { display: block; font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__piece .ch-reception__mot { flex: none; font-size: 13px; font-weight: 600; color: var(--ch-ok); }
+.chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__mot { color: var(--ch-refus); }
+.chantiers-v2 .ch-reception__separateur { margin: 4px 0; border: 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-reception__cache {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
@@ -84,7 +103,7 @@
   border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton);
   background: var(--ch-surface); color: var(--ch-texte-1); font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.chantiers-v2 .ch-reception__docs .ch-reception__bouton { margin-top: 12px; }
+.chantiers-v2 .ch-reception__docs .ch-reception__bouton { align-self: flex-start; }
 .chantiers-v2 .ch-reception__bouton:disabled,
 .chantiers-v2 .ch-reception__zone:disabled,
 .chantiers-v2 .ch-reception__or:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -93,10 +112,7 @@
   margin: 8px 0 0; padding: 10px 12px; border-radius: var(--ch-rayon-bouton);
   background: var(--ch-refus); color: var(--ch-refus-texte); font-size: 13px; font-weight: 600;
 }
-.chantiers-v2 .ch-reception__signature {
-  padding: 20px 22px; display: flex; flex-direction: column; gap: 12px;
-  border-radius: var(--ch-rayon-carte); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
-}
+.chantiers-v2 .ch-reception__signature { display: flex; flex-direction: column; gap: 12px; }
 .chantiers-v2 .ch-reception__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
 .chantiers-v2 .ch-reception__zone {
   min-height: 96px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; align-items: center;

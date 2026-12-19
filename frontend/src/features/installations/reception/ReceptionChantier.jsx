@@ -112,7 +112,7 @@ export default function ReceptionChantier() {
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
     ['reserves', 'Réserves', ouvertes.length ? `${pluriel(ouvertes.length, 'ouverte')}` : 'Aucune réserve ouverte', ouvertes.length === 0],
-    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length}${remises < pieces.length ? ` · ${pieces.length - remises} manque${pieces.length - remises > 1 ? 'nt' : ''}` : ''}` : 'Pack à préparer', pieces.length > 0 && remises === pieces.length],
+    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length} prêts${remises < pieces.length ? ` · ${pieces.length - remises} manque${pieces.length - remises > 1 ? 'nt' : ''}` : ''}` : 'Pack à préparer', pieces.length > 0 && remises === pieces.length],
     ['signature', 'Signature', annule ? 'Chantier annulé' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
 
@@ -185,25 +185,37 @@ export default function ReceptionChantier() {
           {refusDe('reserves')}
         </Carte></div>
       </div>
-      <aside className="ch-reception__droite" aria-label="Documents remis et signature">
-        <div id="reception-documents"><Carte titre="Remis au client" niveauTitre={2} className="ch-reception__docs"
-          compteur={pieces.length ? { fait: remises, total: pieces.length } : null}>
+      <aside className="ch-reception__droite" aria-label="Remise et signature">
+        {/* Une seule carte, comme la maquette : les pièces du pack, puis la signature.
+            Les pièces sont celles du serveur (présentes ou non) : aucune route ne
+            garde une coche « remis », donc la liste se LIT, elle ne se coche pas. */}
+        <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre">
+          <div className="ch-reception__tete">
+            <h2 id="reception-documents-titre" className="ch-reception__titre">Remis au client aujourd'hui</h2>
+            {pieces.length ? <span className="ch-reception__compte">{`${remises} sur ${pieces.length} prêt${remises > 1 ? 's' : ''}`}</span> : null}
+          </div>
           {pieces.length ? (
-            <ul className="ch-reception__liste">
+            <ul className="ch-reception__pieces">
               {pieces.map((p) => (
                 <li key={p.type} className="ch-reception__piece" data-present={p.present ? 'oui' : 'non'}>
                   <span className="ch-reception__puce" aria-hidden="true">{p.present ? '✓' : '!'}</span>
-                  <span><strong>{p.libelle}</strong><small>{p.present ? `Remis${p.reference ? ` · ${p.reference}` : ''}` : `Manque${p.obligatoire ? ' · obligatoire' : ''}${p.detail ? ` · ${p.detail}` : ''}`}</small></span>
+                  <span><strong>{p.libelle}</strong>
+                    {(p.present ? p.reference : p.detail) ? <small>{p.present ? p.reference : p.detail}</small> : null}</span>
+                  <span className="ch-reception__mot">{p.present ? 'Prêt' : (p.obligatoire ? 'Manquant' : 'Manquant · facultatif')}</span>
                 </li>
               ))}
             </ul>
-          ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé.</p>}
+          ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
+          <p className="ch-reception__note">{pieces.length
+            ? "Cette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici."
+            : "Générez le pack : il rassemble les pièces réelles du dossier."}</p>
           {pack && !pack.persiste && (
             <button type="button" className="ch-reception__bouton" disabled={occupe}
               onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
           )}
           {refusDe('pack')}
-        </Carte></div>
+        </section>
+        <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
           <h2 id="reception-signature-titre" className="ch-reception__titre">Signature de la réception</h2>
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
