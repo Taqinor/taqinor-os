@@ -103,6 +103,6 @@ test('au téléphone, la barre d’actions tient sur une rangée qui défile et 
   const outils = regle(reglesTelephoneElectrique(), '.cel-barre-outils')
   assert.equal(outils['flex-wrap'], 'nowrap')
   assert.equal(outils['overflow-x'], 'auto')
-  assert.match(outils['mask-image'] ?? '', /transparent\)$/)
+  assert.ok((outils['mask-image'] ?? '').endsWith('transparent)'), 'mask-image doit finir par transparent)')
   assert.equal(regle(reglesTelephoneElectrique(), '.cel-pastille')['flex-wrap'], 'nowrap')
 })
