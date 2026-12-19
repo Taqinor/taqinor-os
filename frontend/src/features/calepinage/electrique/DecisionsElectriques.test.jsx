@@ -193,6 +193,24 @@ describe('DecisionsElectriques (ACAL154)', () => {
       .toEqual({ protections: { ecartes: [], ajouts: [], exigences: { arret_rapide: 'non' } } })
   })
 
+  it('ACAL1550 : « non » est enregistré et relu, « non renseigné » n’écrit aucune réponse', async () => {
+    servir({ protections: { ecartes: [], ajouts: [], exigences: { arret_rapide: 'oui' } } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    rendre()
+    const champ = await screen.findByLabelText(/arrêt rapide exigé/)
+    expect(champ).toHaveValue('oui')
+    await userEvent.selectOptions(champ, 'non')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledTimes(1))
+    expect(poste().protections.exigences).toEqual({ arret_rapide: 'non' })
+    await userEvent.selectOptions(champ, '')
+    expect(champ).toHaveValue('')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledTimes(2))
+    const dernier = calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[1][1]
+    expect(dernier.protections.exigences?.arret_rapide).toBeUndefined()
+  })
+
   it('ACAL1973 : l’étiquette de l’arrêt rapide est la question SERVIE (`protections.questions[].question`), jamais un texte recopié', async () => {
     servir(VIDE.entree)
     const question = 'Le dossier exige-t-il la coupure rapide côté DC ?'
