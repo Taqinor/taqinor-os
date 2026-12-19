@@ -4,19 +4,21 @@ lecture du module (``LectureDuModule``) ; aucune écriture.
 
 * ``GET chantiers/{id}/argent/`` — ACHT1002, contrat
   ``contract_samples/chantier_argent.json``.
+* ``GET chantiers/{id}/fil/?page=`` — ACHT1003, contrat
+  ``contract_samples/chantier_fil.json``.
 """
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule
 
-from .. import argent_chantier
+from .. import argent_chantier, fil_chantier
 from ..prochaine_action import voit_montants_vente
 from . import _openapi as oa
 
 #: Lectures de la fiche : l'octroi de lecture du module, rien de plus.
-ACTIONS_FICHE = ('argent',)
+ACTIONS_FICHE = ('argent', 'fil')
 
 
 class ChantierFicheMixin:
@@ -35,3 +37,12 @@ class ChantierFicheMixin:
         if not voit_montants_vente(request.user):
             raise PermissionDenied(argent_chantier.MESSAGE_REFUS)
         return Response(argent_chantier.argent_du_chantier(installation, request.user))
+
+    @oa.extend_schema(parameters=[oa.qi('page')], responses={200: oa.OBJ, 400: oa.OBJ})
+    @action(detail=True, methods=['get'], url_path='fil')
+    def fil(self, request, pk=None):
+        installation = self.get_object()
+        page = request.query_params.get('page') or '1'
+        if not page.isdigit() or int(page) < 1:
+            raise ValidationError({'page': 'Numéro de page attendu (1, 2, …).'})
+        return Response(fil_chantier.fil_du_chantier(installation, request.user, page=int(page)))
