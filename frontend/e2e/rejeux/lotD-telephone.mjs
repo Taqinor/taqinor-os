@@ -3,21 +3,27 @@
 // Compte : celui que la ligne ACAL1757 nomme pour le parcours (compte « parcours » de la copie de revue),
 // donné par l'environnement (COMPTE / MOT_DE_PASSE).
 // Fenêtre : téléphone 390x844, écran tactile. Durée estimée : 30 secondes.
-// Dossier : CALEPINAGE_GPS_CORRIGE, sans numéro par défaut : un calepinage dont le lead a une position GPS
-// corrigée après la pose de l'épingle (la bannière « Recentrer sur le GPS du lead » doit s'afficher).
+// Dossier : clé de la fabrique `lead_gps_corrige` (variable CALEPINAGE_GPS_CORRIGE), sans numéro par défaut : un calepinage
+// dont le lead a une position GPS corrigée après la pose de l'épingle (le serveur dit `geometrie.derive.etat = a_decider`),
+// ET une seconde alerte à l'atelier (sinon « En savoir plus » n'est pas offert, ACAL1733). Absent : NON_PROUVE.
 // Aucun clic : la bannière est mesurée, jamais utilisée.
-import { rejeu, dossier } from './_commun.mjs'
+import { rejeu, dossierFabrique } from './_commun.mjs'
 
 await rejeu('lotD-telephone', { taille: 'telephone', tactile: true }, async ({ page, preuve, ouvrir, capture }) => {
-  const id = dossier('CALEPINAGE_GPS_CORRIGE')
-  await ouvrir(`/calepinage/${id}?onglet=plan`)
-  await page.locator('[data-testid="cal-coque"]').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {})
-  await page.waitForTimeout(1_500)
+  const id = dossierFabrique('lead_gps_corrige', { variable: 'CALEPINAGE_GPS_CORRIGE' })
+  if (id !== null) {
+    await ouvrir(`/calepinage/${id}?onglet=plan`)
+    await page.locator('[data-testid="cal-coque"]').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {})
+    // La bannière vient du contexte du serveur : on l'attend (15 s) au lieu d'une pause fixe.
+    await page.getByRole('button', { name: /Recentrer sur le GPS du lead/i }).first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
+  }
   await preuve('ACAL1745', `Téléphone ${id} : bannière GPS du lead, boutons « Recentrer… » et « En savoir plus » sans chevauchement, >= 44 px, en colonne, dans l'écran`, async () => {
+    if (id === null) return { verdict: 'NON_PROUVE', texte_lu: null, note: 'dossier « lead_gps_corrige » non fabriqué (variable CALEPINAGE_GPS_CORRIGE) : voir lotD-carte.md, ACAL1745' }
     const recentrer = page.getByRole('button', { name: /Recentrer sur le GPS du lead/i }).first()
     const savoir = page.getByRole('button', { name: /En savoir plus/i }).first()
     if (!await recentrer.count() || !await savoir.count()) {
-      return { verdict: 'NON_PROUVE', texte_lu: null, note: 'bannière absente (GPS du lead non corrigé sur ce dossier) ou repère incertain : boutons nommés « Recentrer sur le GPS du lead » et « En savoir plus »' }
+      const lu = (await page.locator('[data-testid="cal-coque"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)
+      return { verdict: 'NON_PROUVE', texte_lu: `« Recentrer sur le GPS du lead » ${await recentrer.count() ? 'présent' : 'absent'} ; « En savoir plus » ${await savoir.count() ? 'présent' : 'absent'} ; début de l'écran : ${lu}`, note: 'bannière absente (GPS du lead non corrigé sur ce dossier) ou « En savoir plus » non offert (une seule alerte) : voir la forme du dossier dans lotD-carte.md' }
     }
     await recentrer.scrollIntoViewIfNeeded().catch(() => {})
     const boite = async (l) => { const b = await l.boundingBox(); return b && { x1: b.x, x2: b.x + b.width, y1: b.y, y2: b.y + b.height, l: b.width, h: b.height } }
