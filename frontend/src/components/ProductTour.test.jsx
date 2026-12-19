@@ -12,6 +12,7 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 import api from '../api/axios'
 import { invalidateToursCache } from '../features/onboarding/productTours'
 import ProductTour from './ProductTour'
+import WelcomeMoment from './WelcomeMoment'
 
 const RECENT_USER = { id: 1, date_joined: new Date().toISOString() }
 const OLD_USER = { id: 2, date_joined: '2020-01-01T00:00:00Z' }
@@ -93,6 +94,25 @@ describe('ProductTour (NTDMO15)', () => {
     api.get.mockResolvedValueOnce({ data: TOURS })
     renderTour(RECENT_USER)
     expect(await screen.findByText('Créer un devis')).toBeInTheDocument()
+  })
+
+  // C11 (rejeu direct) — premier passage : « Bienvenue chez Taqinor » et la
+  // visite de l'écran s'empilaient (le « Plus tard » de l'accueil devenait
+  // inatteignable). Une seule fenêtre à la fois : la visite attend l'accueil.
+  it("C11 — jamais empilée sur l'accueil : la visite attend que l'accueil soit fermé", async () => {
+    try { window.localStorage.removeItem('taqinor:welcome:seen:v1') } catch { /* noop */ }
+    api.get.mockResolvedValueOnce({ data: [{ ...TOURS[0], tour_key: 'chantiers', ecran_cible: '/chantiers' }] })
+    renderTour({ ...RECENT_USER, username: 'tech', portee: 'interne' }, '/chantiers', <WelcomeMoment />)
+    expect(await screen.findByText('Bienvenue chez Taqinor')).toBeInTheDocument()
+    await waitFor(() => expect(api.get).toHaveBeenCalled())
+    await Promise.resolve()
+    expect(screen.queryByText('Créer un devis')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }))
+    expect(await screen.findByText('Créer un devis')).toBeInTheDocument()
+    expect(screen.queryByText('Bienvenue chez Taqinor')).toBeNull()
+    expect(api.post).not.toHaveBeenCalled()
+    try { window.localStorage.removeItem('taqinor:welcome:seen:v1') } catch { /* noop */ }
   })
 
   it('ne s’affiche jamais pour un utilisateur ancien', async () => {

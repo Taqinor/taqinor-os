@@ -86,7 +86,7 @@ describe('InstallationDetail — approvisionnement', () => {
   it('Aperçu : carte « Prêt à poser ? » et bannière « Commander le matériel » quand il y a des manques', async () => {
     rendre(CHANTIER)
     expect(await screen.findByText('Prêt à poser ?')).toBeTruthy()
-    expect(screen.getAllByText('Pas encore prêt à poser').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Matériel incomplet').length).toBeGreaterThan(0)
     expect(screen.getByText('Commander le matériel')).toBeTruthy()
     expect(mocks.getApprovisionnement).toHaveBeenCalledWith(43)
   })

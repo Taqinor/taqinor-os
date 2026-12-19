@@ -59,10 +59,11 @@ export function ApprovisionnementSkeleton() {
   )
 }
 
-/** Chips de synthèse + verdict « Prêt à poser ». Réutilisé par l'Aperçu. */
+/** Chips de synthèse + pastille « Matériel complet » (C6). Réutilisé par l'Aperçu. */
 export function ResumeApprovisionnement({ resume }) {
   if (!resume) return null
   const raisons = resume.raisons ?? []
+  const materielComplet = (resume.nb_lignes ?? 0) > 0 && !(resume.nb_manques > 0)
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -75,11 +76,16 @@ export function ResumeApprovisionnement({ resume }) {
         <Badge tone={resume.nb_recues > 0 ? 'success' : 'neutral'}>
           {plur(resume.nb_recues, 'article reçu', 'articles reçus')}
         </Badge>
+        {/* C6 (rejeu direct) — cette pastille ne juge QUE le matériel
+            (nomenclature non vide, aucun manque) : le verdict « Prêt à
+            poser ? N sur M » (acompte compris) est celui de la fiche, servi
+            par `pret_a_poser` du détail ; deux verdicts du même nom se
+            contredisaient. */}
         <Badge
-          tone={resume.pret_a_poser ? 'success' : 'warning'}
+          tone={materielComplet ? 'success' : 'warning'}
           title={raisons.join(' · ') || undefined}
         >
-          {resume.pret_a_poser ? 'Prêt à poser' : 'Pas encore prêt à poser'}
+          {materielComplet ? 'Matériel complet' : 'Matériel incomplet'}
         </Badge>
       </div>
       {!resume.pret_a_poser && raisons.length > 0 && (

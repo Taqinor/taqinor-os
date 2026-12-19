@@ -43,13 +43,13 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) =>
 const detail = reponseContrat('installations', 'chantier_pret_a_poser').data
 const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annule: false, client_nom: 'Villa Bennani' }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), servi = detail } = {}) {
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), servi = detail, auth = { role: 'admin', permissions: ['installation_gerer'] } } = {}) {
   api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...servi } }))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
   const onClose = vi.fn()
   const store = configureStore({ reducer: {
-    auth: (s = { role: 'admin', permissions: ['installation_gerer'] }) => s,
+    auth: (s = auth) => s,
     stock: (s = { produits: [{ id: 1, nom: 'Panneau' }] }) => s,
   } })
   render(
@@ -102,6 +102,27 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(within(dialogue).getAllByRole('button', { name: 'Annuler le chantier' })).toHaveLength(1)
     expect(within(dialogue).getAllByRole('button', { name: 'Fermer', exact: true })).toHaveLength(1)
     expect(zone.contains(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))).toBe(true)
+  })
+
+  it('C2 — « Demander l’acompte » : bouton qui ouvre la vente du devis lié, pour qui lit les ventes', async () => {
+    const acompte = { ...detail.prochaine_action, cle: 'demander_acompte', libelle: 'Demander l’acompte', geste: 'demander_acompte' }
+    ouvrir({ servi: { ...detail, devis: 77, prochaine_action: acompte } })
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    const bouton = within(dialogue.querySelector('.ch-prochaine')).getByRole('button', { name: 'Ouvrir la vente' })
+    expect(bouton).toHaveClass('ch-prochaine__bouton')
+  })
+
+  it('C2 — « Demander l’acompte » sans droit de lire les ventes : pas de bouton, le bloc dit qui agit', async () => {
+    const acompte = { ...detail.prochaine_action, cle: 'demander_acompte', libelle: 'Demander l’acompte', geste: 'demander_acompte' }
+    ouvrir({
+      servi: { ...detail, devis: 77, prochaine_action: acompte },
+      auth: { role: 'technicien', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer'] },
+      argent: Promise.reject({ response: { status: 403 } }),
+    })
+    const bloc = await screen.findByRole('region', { name: 'Prochaine action' })
+    expect(within(bloc).queryByRole('button')).toBeNull()
+    expect(within(bloc).getByText(/À faire depuis la vente/)).toBeInTheDocument()
   })
 
   it('fiche minimale (sans equipe_pose) : la date de pose vient du champ existant date_pose_prevue', async () => {

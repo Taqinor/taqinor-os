@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent, within, act } from '@testing-library/react'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -79,10 +79,25 @@ function makeStore(auth = { user: { id: 1 }, role: 'admin' }) {
   })
 }
 
-function renderPage(route = '/chantiers', auth, coque = null) {
+// C3 — sonde du routeur : lit l'URL et rejoue « Précédent » du navigateur.
+function Sonde({ vers }) {
+  const loc = useLocation()
+  const nav = useNavigate()
+  vers(loc, nav)
+  return null
+}
+
+function nouvelleSonde() {
+  const sonde = {}
+  sonde.ecrire = (loc, nav) => { sonde.loc = loc; sonde.nav = nav }
+  return sonde
+}
+
+function renderPage(route = '/chantiers', auth, coque = null, sonde = null) {
   return render(
     <Provider store={makeStore(auth)}>
       <MemoryRouter initialEntries={[route]}>
+        {sonde ? <Sonde vers={sonde.ecrire} /> : null}
         <ContexteCoque.Provider value={coque}>
           <ThemeProvider>
             <ConfirmProvider>
@@ -138,6 +153,44 @@ describe('InstallationsPage (CHT28)', () => {
 
     await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible())
     expect(screen.getAllByText(/CH-CHT28-021/).length).toBeGreaterThan(0)
+  })
+
+  it('C3 — ouvrir une fiche met ?id= dans l’URL ; « Précédent » la ferme ; Fermer retire le paramètre', async () => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 31, reference: 'CH-C3-031', client_nom: 'Client C3', statut: 'signe' }] },
+    })
+    const sonde = nouvelleSonde()
+    renderPage('/chantiers', undefined, null, sonde)
+    await waitFor(() => expect(screen.getAllByText('CH-C3-031').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getAllByText('CH-C3-031')[0])
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible())
+    expect(sonde.loc.search).toBe('?id=31')
+    act(() => { sonde.nav(-1) })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sonde.loc.search).toBe('')
+    fireEvent.click(screen.getAllByText('CH-C3-031')[0])
+    const dialogue = await screen.findByRole('dialog')
+    expect(sonde.loc.search).toBe('?id=31')
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sonde.loc.search).toBe('')
+  })
+
+  it('C4 — « Mettre à jour » dans « Tout le détail » : « Enregistré », la fiche reste ouverte', async () => {
+    const ligne = { id: 41, reference: 'CH-C4-041', client_nom: 'Client C4', statut: 'signe', notes: '' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [ligne] } })
+    mocks.updateInstallation.mockImplementation((id, data) => Promise.resolve({ data: { ...ligne, ...data } }))
+    const sonde = nouvelleSonde()
+    renderPage('/chantiers?id=41', { user: { id: 1 }, role: 'admin', permissions: ['installation_gerer'] }, null, sonde)
+    const dialogue = await screen.findByRole('dialog')
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    fireEvent.change(within(dialogue).getByLabelText('Notes'), { target: { value: 'RAS' } })
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Mettre à jour' }))
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(41, { notes: 'RAS' }))
+    expect(await within(screen.getByRole('dialog')).findByText('Enregistré.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(sonde.loc.search).toBe('?id=41')
   })
 
   it('assignable-users : aucun appel (403) pour un Technicien, appel pour un admin', async () => {

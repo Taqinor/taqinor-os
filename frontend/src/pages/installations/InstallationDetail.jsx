@@ -215,7 +215,7 @@ const equipStatutLabel = (v) =>
 
 // ACHT1200 — `fiche` (facultatif) : rendu de la fiche v2 au-dessus de « Tout le détail ».
 // ACHT1205 — `onglet`/`onOngletChange` (facultatifs) : onglet actif contrôlé par l'appelant.
-export default function InstallationDetail({ installation, onClose, onSaved, fiche, onglet, onOngletChange }) {
+export default function InstallationDetail({ installation, onClose, onSaved, onEnregistre, fiche, onglet, onOngletChange }) {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant) : la fiche
   // installation est un panneau/hub ouvert par actif, donc dynamique (client)
   // plutôt qu'une route dédiée — repli sur « Installation » si le client
@@ -310,6 +310,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  // C4 — « Mettre à jour » réussi : « Enregistré. » tant que rien n'est retouché.
+  const [enregistre, setEnregistre] = useState(false)
   // CHT22 — un seul niveau de qualité pour changer le statut : le chemin
   // Select legacy affiche désormais les MÊMES raisons formatées (ch6-blocked-
   // reasons) que le stepper CH6, au lieu d'un message d'erreur brut. Même
@@ -579,6 +581,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
     e?.preventDefault?.()
     setSaving(true)
     setSaveError(null)
+    setEnregistre(false)
     setStatutBlockedReasons(null)
     try {
       const nullable = (v) => (v === '' || v === undefined) ? null : v
@@ -592,11 +595,21 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
       if (motifDerogation.trim()) data.motif_derogation_8221 = motifDerogation.trim()
       if (motifAcompte.trim()) data.motif_override_acompte = motifAcompte.trim()
       if (motifReouverture.trim()) data.motif_reouverture = motifReouverture.trim()
-      await dispatch(updateInstallation({ id, data })).unwrap()
+      const maj = await dispatch(updateInstallation({ id, data })).unwrap()
       setMotifDerogation('')
       setMotifAcompte('')
       setMotifReouverture('')
-      onSaved?.()
+      // C4 — l'appelant qui garde la fiche ouverte (`onEnregistre`) : la fiche
+      // suit ce que le serveur a accepté, dit « Enregistré. » et reste là.
+      // Sans lui (parc installé), comportement historique : `onSaved` ferme.
+      if (onEnregistre) {
+        setCurrent((c) => ({ ...c, ...(maj && typeof maj === 'object' ? maj : data) }))
+        setEnregistre(true)
+        onEnregistre()
+        refreshInstallation()
+      } else {
+        onSaved?.()
+      }
     } catch (err) {
       // CHT22 — une transition de statut refusée par les gates CH2 renvoie
       // `{statut: [raisons...]}` (`views/installation.py:perform_update` →
@@ -1078,6 +1091,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
         </Button>
       )}
       <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
+      {enregistre && !dirty && !saving && (
+        <span className="self-center text-sm text-muted-foreground" role="status">Enregistré.</span>
+      )}
       {peutGerer && <Button loading={saving} onClick={handleSave}
         {...(fiche ? {
           variant: dirty ? 'default' : 'outline',

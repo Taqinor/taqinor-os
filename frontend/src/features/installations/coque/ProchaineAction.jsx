@@ -11,6 +11,17 @@ function lireGeste(geste) {
   return { code: typeof geste === 'string' && geste ? geste : null, libelle: null }
 }
 
+// C2 — sans bouton, le bloc dit QUI agit (jamais un bouton mort). Les gestes
+// de vente ne sont servis qu'avec ``ventes_voir`` + ``prix_vente_voir``
+// (apps/installations/prochaine_action.py, ``_GESTES_VENTE``) ; le reste du
+// chantier s'écrit avec ``installation_gerer``.
+const QUI_AGIT_VENTE = 'À faire depuis la vente, par un profil qui voit les montants.'
+const QUI_AGIT = {
+  demander_acompte: QUI_AGIT_VENTE,
+  facturer_etape: QUI_AGIT_VENTE,
+}
+const QUI_AGIT_CHANTIER = 'À faire par le responsable du chantier.'
+
 export default function ProchaineAction({ action = null, gestes = {}, niveauTitre = 2 }) {
   const Titre = `h${niveauTitre}`
   const servi = lireGeste(action?.geste)
@@ -28,6 +39,8 @@ export default function ProchaineAction({ action = null, gestes = {}, niveauTitr
           {branche.icone ?? null}
           {libelleBouton}
         </button>
+      ) : action ? (
+        <p className="ch-prochaine__qui">{QUI_AGIT[action.cle] ?? QUI_AGIT_CHANTIER}</p>
       ) : null}
     </section>
   )

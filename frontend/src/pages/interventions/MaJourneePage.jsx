@@ -338,12 +338,15 @@ function useStatutAuto(load) {
   // duplique aucune règle ici, on affiche le message renvoyé.
   const [indiceStatut, setIndiceStatut] = useState(null)
 
+  // C8 (rejeu) — l'issue est RENDUE à l'appelant (`{ cible, applique, raison }`,
+  // ou null sans transition) : « Fin de journée » ne peut plus annoncer un succès
+  // sur un refus.
   const onFieldChanged = useCallback(async (avant) => {
     const stops = await load()
-    if (!avant) return
+    if (!avant) return null
     const apres = (stops ?? []).find((s) => String(s.id) === String(avant.id))
     const cible = statutDerive(avant, apres)
-    if (!cible) return
+    if (!cible) return null
     const ancien = apres.statut
     try {
       await installationsApi.updateIntervention(
@@ -359,12 +362,14 @@ function useStatutAuto(load) {
               "Annulation impossible — changez le statut à la main ci-dessus."))
         },
       })
+      return { cible, applique: true }
     } catch (err) {
       // NO-OP silencieux : le statut reste ce qu'il est, l'horodatage est gardé.
       // ACHT61 — la raison est lue dans sa forme réelle (liste sous « statut »).
-      setIndiceStatut(
-        raisonRefusStatut(err)
-        ?? `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`)
+      const raison = raisonRefusStatut(err)
+        ?? `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`
+      setIndiceStatut(raison)
+      return { cible, applique: false, raison }
     }
   }, [load])
   return { indiceStatut, setIndiceStatut, onFieldChanged }

@@ -7,6 +7,8 @@ import { waHref } from '../../../lib/contactLinks'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { withOfflineFallback, FIELD_OPS } from '../offline/fieldOutbox'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
+import { PreparationPanel } from '../InterventionFieldExecution'
+import { interventionStatusLabel, interventionStatusRank } from '../statuses'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -75,7 +77,27 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const duree = b.duree_sur_site_min
   const jour = date ? new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`)) : null
   const retourLe = heure(stop.retour_depot_le)
-  const fini = termine || !!retourLe
+  // C8 (rejeu) — le statut « Terminée » est un SECOND enregistrement, que le
+  // serveur peut refuser (409 « Tout est chargé » non confirmé…). `onTerminee`
+  // rend `{ applique: false, raison }` dans ce cas : on ne dit JAMAIS « journée
+  // terminée » sur un refus ; on dit ce qui est noté (le retour), ce qui ne
+  // l'est pas, et le geste qui débloque.
+  const [statutRefuse, setStatutRefuse] = useState(null)
+  const [prepOuverte, setPrepOuverte] = useState(false)
+  const nonTermineServeur = !!retourLe && !termine
+    && interventionStatusRank(stop.statut) < interventionStatusRank('terminee')
+  const enSuspens = statutRefuse != null || nonTermineServeur
+  const fini = !enSuspens && (termine || !!retourLe)
+  // La dérivation du statut compare AVANT/APRÈS : l'essai repart d'un arrêt sans retour.
+  const avantRetour = { ...stop, retour_depot_le: null }
+  const lireIssue = (issue) => {
+    if (issue && issue.applique === false) {
+      setStatutRefuse(issue.raison || `le serveur ne l’a pas accepté.`)
+      return
+    }
+    setStatutRefuse(null)
+    setTermine(true)
+  }
 
   const terminer = async () => {
     if (verrou.current) return
@@ -96,11 +118,16 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       const r = await withOfflineFallback(() => installationsApi.retourDepot(stop.id), FIELD_OPS.RETOUR, { intervention: stop.id })
       setEnFile(!!r?.queued)
       setTermine(true)
-      onTerminee?.(stop)
+      lireIssue(await Promise.resolve(onTerminee?.(stop)).catch(() => null))
     } catch (err) {
       verrou.current = false
       setRefus(`Retour au dépôt non enregistré : ${apiErrorMessage(err, 'réessayez')}.`)
     } finally { setBusy(false) }
+  }
+
+  const terminerIntervention = async () => {
+    setBusy(true)
+    try { lireIssue(await Promise.resolve(onTerminee?.(avantRetour)).catch(() => null)) } finally { setBusy(false) }
   }
 
   const envoyerCompteRendu = async () => {
@@ -182,18 +209,39 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         </section>
 
         {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
+        {enSuspens && (
+          <section aria-label="Intervention non terminée" className="ch-fin__carte">
+            <p role="alert" className="ch-fin__refus">
+              {`Retour au dépôt noté${retourLe ? ` à ${retourLe}` : ''}. L’intervention n’est pas passée à « Terminée » : `}
+              {statutRefuse ?? `elle est encore « ${interventionStatusLabel(stop.statut)} ».`}
+            </p>
+            {stop.statut === 'a_preparer' && (
+              <button type="button" className="ch-fin__secondaire" aria-expanded={prepOuverte}
+                onClick={() => setPrepOuverte((o) => !o)}>
+                {prepOuverte ? 'Fermer la liste de préparation' : 'Ouvrir la liste de préparation'}
+              </button>)}
+            {prepOuverte && <PreparationPanel intervention={stop} versDemandeAchat={false} />}
+          </section>)}
         {/* fix-tel S2 — écran plein : le statut non appliqué automatiquement
-            (EZ6, no-op silencieux) reste dit ici, jamais en toast rouge. */}
-        {indiceStatut && <p role="status" className="ch-fin__indice">{indiceStatut}</p>}
+            (EZ6, no-op silencieux) reste dit ici, jamais en toast rouge. C8 : pas
+            deux fois quand le refus est déjà dit ci-dessus. */}
+        {indiceStatut && !enSuspens && <p role="status" className="ch-fin__indice">{indiceStatut}</p>}
         <EtatEnvoi />
       </main>
 
       <footer className="ch-fin__pied">
-        <button type="button" className="ch-fin__or" disabled={busy || fini} onClick={terminer}>
-          <Check className="size-5" aria-hidden="true" /> {fini ? 'Journée terminée' : 'Terminer la journée'}
-        </button>
+        {enSuspens ? (
+          <button type="button" className="ch-fin__or" disabled={busy} onClick={terminerIntervention}>
+            Terminer l’intervention
+          </button>
+        ) : (
+          <button type="button" className="ch-fin__or" disabled={busy || fini} onClick={terminer}>
+            <Check className="size-5" aria-hidden="true" /> {fini ? 'Journée terminée' : 'Terminer la journée'}
+          </button>)}
         {/* fix-tel S2 — confirmation visible après l'appui (envoyée ou en file). */}
-        {termine ? (
+        {enSuspens ? (
+          <p className="ch-fin__aide">Le retour est gardé ; le statut part quand le serveur l’accepte.</p>
+        ) : termine ? (
           <p role="status" className="ch-fin__confirme" data-en-file={enFile || undefined}>
             {/* fin-tel — un constat, pas un bouton : icône + texte, sans cadre. */}
             {enFile ? <CloudUpload className="size-5 shrink-0" aria-hidden="true" />
@@ -207,7 +255,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               : 'Enregistre votre retour au dépôt et le mot pour demain.'}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
-        {fini && (
+        {(fini || enSuspens) && (
           <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>
             <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
           </button>)}
