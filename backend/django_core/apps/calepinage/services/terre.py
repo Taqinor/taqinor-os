@@ -328,7 +328,7 @@ CIBLE_JUSTIFICATION_TERRE = {'etape': 'electrique', 'onglet': 'decisions-electri
 CIBLES_DES_MOTIFS = {'TERRE_JUSTIFICATION_MANQUANTE': CIBLE_JUSTIFICATION_TERRE}
 
 
-def cible_du_motif(code):
+def _cible_du_motif(code):
     """R45-8 — ``{'cible': …}`` à ajouter au bloquant de ce code (champ ajouté, aucun retiré), ``{}`` sans cible."""
     cible = CIBLES_DES_MOTIFS.get(code)
     return {'cible': dict(cible)} if cible else {}

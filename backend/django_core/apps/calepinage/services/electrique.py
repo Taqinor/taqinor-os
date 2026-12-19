@@ -2460,7 +2460,7 @@ def verdict_de_conception(calepinage, *, layout=None):
     from core.electrique.types import STATUT_BLOQUANT
 
     from .etat_dossier_electrique import verdict_a_quatre_mots
-    from .terre import cible_du_motif as _cible_du_motif
+    from .terre import _cible_du_motif
     rapport, conception, materiel = _rapport_publication(calepinage,
                                                          layout=layout)
     motifs = rapport['motifs']
@@ -2468,9 +2468,7 @@ def verdict_de_conception(calepinage, *, layout=None):
                   **_cible_du_motif(motif['code'])}
                  for motif in motifs if motif['statut'] == STATUT_BLOQUANT]
     manquantes = list(getattr(conception, 'manquantes', ()) or ())
-    for absent in (materiel or {}).get('absents') or ():
-        if absent not in manquantes:
-            manquantes.append(absent)
+    manquantes += [a for a in dict.fromkeys((materiel or {}).get('absents') or ()) if a not in manquantes]
     # Une valeur qui a jugé SANS provenance ne se certifie pas : elle est
     # « indéterminée », jamais un bloquant (D-ACAL-9).
     manquantes.extend(motif['libelle'] for motif in motifs
