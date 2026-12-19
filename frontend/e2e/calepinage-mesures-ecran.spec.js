@@ -726,6 +726,36 @@ test('ACAL1442: panneau Expert de l’étape Toit à 1440 × 900 — rien ne se 
   }
 })
 
+test('Rejeu 19: fenêtre Expert de l’étape Toit — 0 chevauchement, contrôles ≥ 44 px, étiquettes au-dessus (1440 × 900)', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu19 Expert Toit', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
+  // Les cases se touchent par leur libellé cliquable ; les curseurs (type range) ont leur propre garde (ACAL1818).
+  const lire = () => page.evaluate(() => {
+    const boite = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, h: r.height } }
+    const controles = {}
+    for (const el of document.querySelectorAll('#rp9-areas-window :is(button, input, select, textarea, summary)')) {
+      if (el.type === 'range' || el.type === 'hidden' || el.closest('details:not([open])') && el.tagName !== 'SUMMARY') continue
+      const cible = el.type === 'checkbox' ? (el.closest('label') || el) : el
+      const b = boite(cible)
+      if (b.h > 0) controles[`${el.id || el.textContent.trim().slice(0, 30) || el.tagName}#${Object.keys(controles).length}`] = b
+    }
+    const dessus = (idChamp) => {
+      const champ = document.getElementById(idChamp), lab = document.querySelector(`label[for="${idChamp}"]`)
+      return champ && lab && champ.offsetParent ? lab.getBoundingClientRect().top < champ.getBoundingClientRect().top - 8 : null
+    }
+    return { controles, dessus: { debord: dessus('rp9-overhang-input'), acces: dessus('rp9-seuil-acces') } }
+  })
+  const mesure = await lire()
+  expect(chevauchements(mesure.controles), 'contrôles de la fenêtre Expert').toEqual([])
+  expect(Object.entries(mesure.controles).filter(([, b]) => b.h < 44).map(([nom, b]) => `${nom} ${Math.round(b.h)} px`), 'cibles sous 44 px').toEqual([])
+  for (const [nom, v] of Object.entries(mesure.dessus)) if (v !== null) expect(v, `étiquette « ${nom} » au-dessus de son champ`).toBe(true)
+})
+
 // ACAL1818 — le curseur « Heure du soleil » de l'étape Panneaux se touche sur 44 px (pointeur grossier, 390 × 844). Mesure
 // DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (58-telephone.css).
 test('ACAL1818: curseur « Heure du soleil » ≥ 44 px de haut à 390 × 844 (pointeur grossier)', async ({ browser }) => {
