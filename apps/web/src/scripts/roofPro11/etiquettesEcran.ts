@@ -117,7 +117,7 @@ export function installerCroche(source: () => SourceCroche): void {
       largeurTexte: (t) => mesure?.measureText(t).width ?? t.length * 8, dims: s.dims });
   };
 }
-export function retirerCroche(): void { delete (window as unknown as FenetreCroche).__rp9EtiquettesEcran; }
+export function retirerCroche(): void { if (typeof window !== 'undefined') delete (window as unknown as FenetreCroche).__rp9EtiquettesEcran; }
 
 /** ACAL2121 — l'ordre des couches de texte de la carte, du plus bas au plus haut : le texte de la bande, puis la cote de
  *  l'obstacle. Ces deux couches montent AU-DESSUS de la couche 3D (ajoutée après elles, elle masquait la cote en vue Plan). */
