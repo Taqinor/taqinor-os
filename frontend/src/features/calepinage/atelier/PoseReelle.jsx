@@ -216,11 +216,11 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
         </p>
       )}
       {autresRefus.map((motif) => (
-        <p key={motif} role="alert" data-testid="cal-pose-erreur-autre" className="mt-2 text-xs text-red-300">{motif}</p>
+        <p key={motif} role="alert" data-testid="cal-pose-erreur-autre" className="mt-2 text-xs text-[color:var(--cal-refus)]">{motif}</p>
       ))}
 
       {erreurLecture && (
-        <p role="alert" data-testid="cal-pose-erreur-lecture" className="mt-3 text-sm text-red-300">
+        <p role="alert" data-testid="cal-pose-erreur-lecture" className="mt-3 text-sm text-[color:var(--cal-refus)]">
           {erreurLecture}
         </p>
       )}
@@ -281,7 +281,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
                         </p>
                       )}
                       {erreurPan && (
-                        <p role="alert" data-testid={`cal-pose-erreur-pan-${cle}`} className="mt-1 text-xs text-red-300">
+                        <p role="alert" data-testid={`cal-pose-erreur-pan-${cle}`} className="mt-1 text-xs text-[color:var(--cal-refus)]">
                           {erreurPan}
                         </p>
                       )}
@@ -299,7 +299,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
                         className="w-20 rounded border border-border bg-[var(--cal-surface)] px-2 py-1 text-foreground"
                       />
                       {erreurModules && (
-                        <p role="alert" data-testid={`cal-pose-erreur-modules-${cle}`} className="mt-1 text-xs text-red-300">
+                        <p role="alert" data-testid={`cal-pose-erreur-modules-${cle}`} className="mt-1 text-xs text-[color:var(--cal-refus)]">
                           {erreurModules}
                         </p>
                       )}
@@ -327,7 +327,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
                         </p>
                       )}
                       {erreurDate && (
-                        <p role="alert" data-testid={`cal-pose-erreur-releve_le-${cle}`} className="mt-1 text-xs text-red-300">
+                        <p role="alert" data-testid={`cal-pose-erreur-releve_le-${cle}`} className="mt-1 text-xs text-[color:var(--cal-refus)]">
                           {erreurDate}
                         </p>
                       )}
@@ -371,7 +371,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
                           </button>
                         )}
                       {erreurDe(cle, 'detail') && (
-                        <p role="alert" data-testid={`cal-pose-erreur-detail-${cle}`} className="mt-1 text-xs text-red-300">
+                        <p role="alert" data-testid={`cal-pose-erreur-detail-${cle}`} className="mt-1 text-xs text-[color:var(--cal-refus)]">
                           {String(erreurDe(cle, 'detail'))}
                         </p>
                       )}
@@ -392,7 +392,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
             {enCours === 'version' ? 'Gel en cours…' : 'Créer une version depuis les écarts'}
           </button>
           {refus && refus.pan === null && refus.champs.creer_version && (
-            <p role="alert" data-testid="cal-pose-erreur-creer_version" className="mt-2 text-xs text-red-300">
+            <p role="alert" data-testid="cal-pose-erreur-creer_version" className="mt-2 text-xs text-[color:var(--cal-refus)]">
               {refus.champs.creer_version}
             </p>
           )}
@@ -405,7 +405,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
       )}
 
       {refus?.champs?.detail && (
-        <p role="alert" data-testid="cal-pose-erreur-detail" className="mt-2 text-xs text-red-300">
+        <p role="alert" data-testid="cal-pose-erreur-detail" className="mt-2 text-xs text-[color:var(--cal-refus)]">
           {String(refus.champs.detail)}
         </p>
       )}

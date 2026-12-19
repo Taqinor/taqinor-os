@@ -1412,3 +1412,46 @@ test('ACAL2118 (rejeu 14) — téléphone : la cible de la poignée ne dépasse 
   assert.ok(reduit.length >= 1, 'la cible du tiroir réduit à la poignée a sa règle')
   assert.ok(-Number.parseFloat(reduit[0].inset.split(/\s+/)[2] ?? '0') <= 0, 'tiroir réduit : la cible ne descend pas sous le tiroir')
 })
+
+/* ACAL2062 (rejeu 15, restes) — `text-red-300` (#fca5a5) est un rose pâle : 1,90:1 sur le blanc du thème clair,
+   illisible. Un refus du calepinage se peint au jeton `--cal-refus` (clair #c2410c, sombre #f26b5b). Garde de CLASSE :
+   aucune source du calepinage ne rappelle `text-red-300`, sauf les emplacements à fond TOUJOURS sombre prouvés
+   ci-dessous (liste fermée ; vide : tout le calepinage se pose sur `bg-card` / `--cal-surface`, qui suivent le thème). */
+const FOND_TOUJOURS_SOMBRE = [] // [{ fichier: 'chemin/relatif/au/calepinage', preuve: 'fond et valeurs dans les deux thèmes' }]
+
+function sourcesCalepinage(dossier = new URL('./', import.meta.url), sortie = []) {
+  return import('node:fs').then(async ({ readdirSync }) => {
+    for (const e of readdirSync(dossier, { withFileTypes: true })) {
+      const chemin = new URL(e.name + (e.isDirectory() ? '/' : ''), dossier)
+      if (e.isDirectory()) await sourcesCalepinage(chemin, sortie)
+      else if (/\.(jsx?|tsx?)$/.test(e.name) && !/\.test\./.test(e.name)) sortie.push(chemin)
+    }
+    return sortie
+  })
+}
+
+test('ACAL2062 : aucun refus du calepinage en text-red-300 (illisible en thème clair)', async () => {
+  const racine = new URL('./', import.meta.url).pathname
+  const permis = new Set(FOND_TOUJOURS_SOMBRE.map((p) => p.fichier))
+  const fautifs = []
+  for (const u of await sourcesCalepinage()) {
+    const rel = u.pathname.slice(racine.length)
+    if (permis.has(rel)) continue
+    if (/(?<![\w-])text-red-300(?![\w-])/.test(readFileSync(u, 'utf8'))) fautifs.push(rel)
+  }
+  assert.deepEqual(fautifs, [], `text-red-300 (contraste 1,9:1 sur blanc) dans : ${fautifs.join(' | ')}`)
+})
+
+test('ACAL2062 : --cal-refus se lit (≥ 4,5:1) sur la surface du calepinage, clair ET sombre', () => {
+  const lum = (hex) => {
+    const n = Number.parseInt(hex.slice(1), 16)
+    return [n >> 16 & 255, n >> 8 & 255, n & 255].map((c) => {
+      const s = c / 255
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+    }).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0)
+  }
+  const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return (h + 0.05) / (l + 0.05) }
+  assert.ok(ratio('#c2410c', '#ffffff') >= 4.5, 'clair : refus sur --cal-surface')
+  assert.ok(ratio('#f26b5b', '#121a3f') >= 4.5, 'sombre : refus sur --cal-surface')
+  assert.ok(ratio('#fca5a5', '#ffffff') < 4.5, 'preuve : text-red-300 sur blanc échoue (1,90:1)')
+})
