@@ -252,9 +252,32 @@ def taille_des_factures(calepinage, conception, watt=None):
         return None, None
     if not watt:
         return panneaux_factures, kwc_factures
+    return taille_de_la_cible_au_module(kwc_factures, watt)
+
+
+#: Deux puissances unitaires à moins d'un demi-watt l'une de l'autre sont le même module (un watt lu est entier,
+#: ``devis.TOLERANCE_WATT_LU``) — la même borne que l'atelier (``atelier/cibleAuModule.js``).
+DEMI_WATT = 0.5
+
+
+def taille_de_la_cible_au_module(kwc, watt, *, panneaux=None, watt_cible=None):
+    """Lot 51 (rejeu 20) — LA cible comptée dans le module de ``watt`` : ``(panneaux, kwc)``. UNE fonction lue par
+    la carte « Couvrir la facture » (``modules_stock._tailles_selon_watt`` → ``panneaux_selon_watt`` servi, que
+    ``cibleAuModule.js`` affiche) ET par la porte de génération (``devis._question_pose_sur_cible``) : l'écran
+    disait 6 panneaux dans le module posé quand la porte comparait aux 4 du module de la conception.
+
+    Même module (ou une puissance inconnue d'un côté) et ``panneaux`` connu : la cible telle quelle. Sinon la même
+    puissance crête comptée dans ce module par LA règle du moteur (``panneaux_pour_la_meme_puissance``, D-ACAL-110 :
+    au panneau le plus proche), et le kWc de CE compte dans CE module (deux décimales). ``(None, None)`` quand rien
+    ne se compte."""
+    meme = not watt or not watt_cible or abs(float(watt) - float(watt_cible)) < DEMI_WATT
+    if panneaux is not None and meme:
+        return int(panneaux), kwc
     from .equipements import panneaux_pour_la_meme_puissance
 
-    nombre = panneaux_pour_la_meme_puissance(kwc_factures, watt)
+    nombre = panneaux_pour_la_meme_puissance(kwc, watt)
+    if nombre is None:
+        return None, None
     return nombre, round(nombre * float(watt) / 1000, 2)
 
 

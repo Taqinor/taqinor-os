@@ -543,16 +543,18 @@ class RecetteR2SansBaseTest(SimpleTestCase):
     CIBLE = {'panneaux': 4, 'panel_watt': 550, 'kwc': 2.2, 'source': 'factures',
              'refus': None, 'motif_code': None}
 
-    def _poser(self, panneaux, cible, confirmer=False):
+    def _poser(self, panneaux, cible, confirmer=False, watt=None):
         from types import SimpleNamespace
         from unittest import mock
 
         from apps.calepinage.services import devis as service
 
         devis = SimpleNamespace(etude_params={'puissance_kwc': 46.2}, total_ttc=Decimal('244500'))
-        lignes = [{'designation': 'Panneau 550 W', 'quantite': Decimal(panneaux)},
+        lignes = [{'designation': f'Panneau {watt or 550} W', 'quantite': Decimal(panneaux)},
                   {'designation': 'Onduleur réseau 10 kW', 'quantite': Decimal('1')}]
+        paires = [(int(panneaux), Decimal(watt))] if watt else []
         with mock.patch.object(service, '_cible_du_calepinage', return_value=cible), \
+                mock.patch.object(service, '_paires_composees', return_value=paires), \
                 mock.patch('apps.ventes.selectors_calepinage.lignes_produits_calepinage',
                            return_value=lignes):
             service._garde_taille(devis, SimpleNamespace(lead_id=3, company=None), confirmer)
@@ -590,6 +592,35 @@ class RecetteR2SansBaseTest(SimpleTestCase):
         with self.assertRaises(DevisRefuse):
             self._poser(FACTEUR_POSE_SUR_CIBLE * 4 + 1, self.CIBLE)
         self._poser(84, self.CIBLE, confirmer=True)
+
+    def test_lot51_ecran_et_generation_comparent_la_meme_cible_au_module_pose(self):
+        """Lot 51 (rejeu 20, dossier d'essai) — l'étape Panneaux disait « Couvrir la facture : 6 panneaux » (cible
+        des factures comptée dans le module POSÉ, ``panneaux_selon_watt``) quand « Générer le devis » refusait « plus
+        de 2 fois les 4 panneaux » (la même cible comptée dans le module de la CONCEPTION). L'écran dit N ⇒ la porte
+        compare au même N : 2 × N passe, 2 × N + 1 demande en nommant N. Mutant : la porte relit
+        ``cible['panneaux']`` (second compte) ⇒ rouge."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis_retenu, modules_stock
+        from apps.calepinage.services.devis import FACTEUR_POSE_SUR_CIBLE, DevisRefuse
+
+        watt_pose = 370  # 2,2 kWc des factures (4 × 550 W) comptés en 370 W : 6 panneaux (D-ACAL-110)
+        with mock.patch.object(devis_retenu, 'conception_du_calepinage', return_value={'etat': 'complet'}), \
+                mock.patch.object(devis_retenu, 'taille_des_factures', return_value=(4, 2.2)):
+            servi = modules_stock._tailles_selon_watt(SimpleNamespace(), [{'module': {'pmaxWc': watt_pose}},
+                                                                          {'module': {'pmaxWc': 550}}])
+        ecran = servi['panneaux_selon_watt'][str(watt_pose)]
+        self.assertEqual((ecran, servi['panneaux_selon_watt']['550']), (6, 4))
+        self._poser(FACTEUR_POSE_SUR_CIBLE * ecran, self.CIBLE, watt=watt_pose)
+        with self.assertRaises(DevisRefuse) as question:
+            self._poser(FACTEUR_POSE_SUR_CIBLE * ecran + 1, self.CIBLE, watt=watt_pose)
+        self.assertIn(f'les {ecran} panneaux de la cible', question.exception.donnees['detail'])
+        self.assertIn(f': {ecran} panneaux (2,22 kWc)', question.exception.donnees['refus'])
+        # Même module que la conception : la cible telle quelle (4), la borne d'origine.
+        self._poser(FACTEUR_POSE_SUR_CIBLE * 4, self.CIBLE, watt=550)
+        with self.assertRaises(DevisRefuse):
+            self._poser(FACTEUR_POSE_SUR_CIBLE * 4 + 1, self.CIBLE, watt=550)
 
     def test_revue_acal1738_motif_structure_de_la_question(self):
         """Revue ACAL1738 — le 409 ``confirmation_taille`` nomme son motif : ``facture_absente`` quand ``refus`` est
