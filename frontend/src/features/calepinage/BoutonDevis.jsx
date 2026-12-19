@@ -5,7 +5,7 @@ import CarteDevisCree from './CarteDevisCree'
 import { lienEtape, lienManque } from './production/lienManque'
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
-import { Icone } from './atelier/coque/primitives'
+import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import {
   useAReglerPret, useEtatLecturePret, useLecturePretInitiale, usePhraseUnSeulChiffre,
@@ -1259,23 +1259,47 @@ function BoutonDevisCalepinageRendu({
 
 /** R41-23 — « Devis à jour » : UN rendu pour le haut (BarreProjet, suffixe `-haut`) et le bas (ici) — coche + libellé,
     « Ouvrir le devis » toujours là, « Resynchroniser le devis » en lien discret. Les deux bandes ne peuvent plus diverger. */
-export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suffixe = '' }) {
+export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suffixe = '', gabarit = null }) {
   // ACAL2099 — le libellé se tronque dans le bandeau (classe `cal-etat-texte`), le texte entier reste dans `title`.
+  // R44-9 — c'est « Devis à jour · » qui cède, jamais le numéro du devis (`cal-etat-reference`, entier).
   const libelle = devis.reference ? `Devis à jour · ${devis.reference}` : 'Devis à jour'
-  return (
-    <div className="cal-devis-a-jour flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
-      <span className="cal-etat-ok" role="status" title={libelle}>
-        <Icone nom="coche" taille={16} epaisseur={2.2} />
-        <span className="cal-etat-texte">{libelle}</span>
-      </span>
+  const etat = (
+    <span className="cal-etat-ok" role="status" title={libelle}>
+      <Icone nom="coche" taille={16} epaisseur={2.2} />
+      <span className="cal-etat-texte">{devis.reference ? 'Devis à jour ·' : libelle}</span>
+      {devis.reference && <>{' '}<span className="cal-etat-reference">{devis.reference}</span></>}
+    </span>
+  )
+  const liens = (
+    <>
       <Link to={`/ventes/devis/${devis.id}`} data-testid={`cal-ouvrir-devis${suffixe}`}
         className="inline-flex min-h-11 items-center font-semibold underline">
         Ouvrir le devis
       </Link>
       <button type="button" onClick={onResynchroniser} disabled={desactive} data-testid={`cal-resynchroniser-devis${suffixe}`}
+        title={gabarit ? 'Resynchroniser le devis' : undefined}
         className="inline-flex min-h-11 items-center text-muted-foreground underline disabled:cursor-not-allowed disabled:opacity-60">
         Resynchroniser le devis
       </button>
+    </>
+  )
+  if (gabarit) {
+    // ACAL2099 + R44-9 — dans le bandeau, le bloc occupe EXACTEMENT la place du bouton qu'il remplace : un gabarit caché du
+    // même bouton (`cal-bouton-devis`, même libellé) fixe la largeur de la case, l'état et les liens s'y posent sur deux lignes.
+    return (
+      <div className="cal-devis-a-jour cal-devis-a-jour-borne text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
+        <BoutonMarine className="cal-bouton-devis cal-devis-gabarit" aria-hidden="true" tabIndex={-1} disabled>{gabarit}</BoutonMarine>
+        <div className="cal-devis-a-jour-corps">
+          {etat}
+          <span className="cal-devis-a-jour-liens">{liens}</span>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="cal-devis-a-jour flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
+      {etat}
+      {liens}
     </div>
   )
 }

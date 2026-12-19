@@ -322,7 +322,25 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(bloc).toHaveClass('cal-devis-a-jour')
     const etat = within(bloc).getByRole('status')
     expect(etat).toHaveAttribute('title', 'Devis à jour · DEV-2612-0003')
-    expect(etat.querySelector('.cal-etat-texte')).toHaveTextContent('Devis à jour · DEV-2612-0003')
+    expect(etat).toHaveTextContent('Devis à jour · DEV-2612-0003')
+  })
+
+  // ACAL2099 + R44-9 (rejeu 9) — le bloc borné à 24rem poussait encore Guidé / Expert (x 880 au lieu de 1125 à 1440) : il occupe
+  // EXACTEMENT la place du bouton « Générer le devis » (un gabarit caché du même bouton fixe sa largeur) ; à 390 c'est le libellé
+  // « Devis à jour » qui cède, jamais le numéro du devis.
+  it('ACAL2099 / R44-9 — à jour : le bloc du bandeau prend la largeur du bouton « Générer le devis », le numéro reste entier', async () => {
+    await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+    const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+    const gabarit = bloc.querySelector('.cal-devis-gabarit')
+    expect(gabarit).not.toBeNull()
+    expect(gabarit).toHaveClass('cal-bouton-devis')
+    expect(gabarit).toHaveTextContent('Générer le devis')
+    expect(gabarit).toHaveAttribute('aria-hidden', 'true')
+    expect(gabarit).toHaveAttribute('tabindex', '-1')
+    const etat = within(bloc).getByRole('status')
+    expect(etat.querySelector('.cal-etat-reference')).toHaveTextContent('DEV-2612-0003')
+    expect(etat.querySelector('.cal-etat-texte')).not.toHaveTextContent('DEV-2612-0003')
+    expect(within(bloc).getByRole('button', { name: 'Resynchroniser le devis' })).toHaveAttribute('title', 'Resynchroniser le devis')
   })
 
   it('pas à jour : le bouton d’avant', async () => {
