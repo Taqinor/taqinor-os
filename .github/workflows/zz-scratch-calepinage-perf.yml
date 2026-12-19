@@ -1,0 +1,159 @@
+name: ZZ scratch calepinage perf (TEMPORAIRE)
+
+# TEMPORAIRE (lot 51, ACAL1347/1758/1346) : retire apres usage. Aucun secret, rien vers la production.
+on:
+  push:
+    branches: [lot51/restes-plan-perf]
+  workflow_dispatch:
+
+concurrency:
+  group: zz-scratch-perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Etiquette de l'image `ci-e2e` (meme source unique que ci.yml et release-verify.yml).
+  # L'image est publiee par un push sur `main` ou par `ci-image.yml` (workflow_dispatch) ;
+  # si elle manque, le pull du job ci-dessous echoue franchement : lancer `ci-image.yml`.
+  etiquette:
+    runs-on: ubuntu-latest
+    outputs:
+      image_e2e: ${{ steps.tag.outputs.image_e2e }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Calculer les etiquettes des images
+        id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+
+  generer:
+    needs: etiquette
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.etiquette.outputs.image_e2e }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+      DJANGO_DEBUG: 'True'
+      DB_NAME: erp_db
+      DB_USER: erp_user
+      DB_PASSWORD: ci_password
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ROOT_USER: erp_admin
+      MINIO_ROOT_PASSWORD: erp_minio_password
+      MINIO_BUCKET_PDF: erp-pdf
+      MINIO_BUCKET_UPLOADS: erp-uploads
+      TENANT_RATE_LIMIT: '0'
+      LOGIN_RATE_LIMIT: '1000/minute'
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: ./.github/actions/backend-env
+        with:
+          testdb-cache-into: erp_db
+          prebuilt-image: 'true'
+      - name: Migrate + seed throwaway demo data
+        working-directory: backend/django_core
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo
+          python manage.py seed_catalogue
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Build frontend (no service worker for E2E)
+        working-directory: frontend
+        env:
+          VITE_E2E: '1'
+        run: npm run build
+      - name: Start Django
+        working-directory: backend/django_core
+        run: |
+          gunicorn erp_agentique.wsgi:application \
+            --bind 127.0.0.1:8000 --workers 3 --timeout 120 --worker-class sync &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" \
+              http://127.0.0.1:8000/api/django/admin/login/ || true)
+            if [ -n "$code" ] && [ "$code" != "000" ]; then
+              echo "Django pret (HTTP $code)"; break
+            fi
+            echo "Attente Django ($i)..."; sleep 2
+            if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
+          done
+      - name: Perf trois passes separees (ACAL1347)
+        working-directory: frontend
+        continue-on-error: true
+        run: |
+          for p in 1 2 3; do
+            echo "=== PASSE $p ==="
+            npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | tee -a /tmp/perf-passes.log || true
+          done
+          grep -hE "ACAL440\]|ACAL440-diag|passed|failed|skipped" /tmp/perf-passes.log || true
+      - name: Perf bas de gamme (consigne)
+        working-directory: frontend
+        continue-on-error: true
+        run: npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "bas de gamme" 2>&1 | tee /tmp/perf-bas.log
+      - name: Limite - ecriture si absente (ACAL890, marge 25 pct)
+        working-directory: frontend
+        continue-on-error: true
+        run: |
+          if [ -f e2e/calepinage-perf.limite.json ]; then echo "limite deja committee : pas d'ecriture"; exit 0; fi
+          CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=25 npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL890" 2>&1 | tee /tmp/perf-ecrire.log
+          cat e2e/calepinage-perf.limite.json
+      - name: Limite - lecture par la spec (doit passer)
+        working-directory: frontend
+        continue-on-error: true
+        run: npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL890" 2>&1 | tee /tmp/perf-lire.log
+      - name: Limite - injection d'une limite basse (doit ECHOUER en nommant la limite)
+        working-directory: frontend
+        continue-on-error: true
+        run: |
+          cp e2e/calepinage-perf.limite.json /tmp/limite.orig.json
+          node -e "const f='e2e/calepinage-perf.limite.json';const j=JSON.parse(require('fs').readFileSync(f));j.mesures.forEach(m=>m.limite_ms=1);require('fs').writeFileSync(f,JSON.stringify(j))"
+          set +e
+          npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL890" 2>&1 | tee /tmp/perf-injecte.log
+          code=${PIPESTATUS[0]}
+          cp /tmp/limite.orig.json e2e/calepinage-perf.limite.json
+          echo "code de sortie avec limite 1 ms = $code (attendu non nul)"
+          grep -c "au-dessus de la limite 1 ms de calepinage-perf.limite.json" /tmp/perf-injecte.log
+      - name: Tactile chromium (ACAL1346)
+        working-directory: frontend
+        continue-on-error: true
+        run: npx playwright test --project=chromium --reporter=list e2e/calepinage_tactile.spec.js 2>&1 | tee /tmp/tactile.log
+      - name: Preparer l'artefact
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p /tmp/sortie
+          cp /tmp/*.log /tmp/sortie/ || true
+          cp frontend/e2e/calepinage-perf.limite.json /tmp/sortie/ || true
+      - name: Publier les mesures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: calepinage-perf-mesures
+          path: /tmp/sortie
+          retention-days: 7
+          if-no-files-found: ignore
