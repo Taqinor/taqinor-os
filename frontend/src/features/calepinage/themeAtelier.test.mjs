@@ -1224,7 +1224,7 @@ test('ACAL2120 (R43-1) : téléphone : la barre d’outils du Toit tient dans l�
 test('ACAL2122 (R43-6) : téléphone : pile de zoom et boussole hors de la consigne et de la barre', () => {
   const src = feuille('calepinage/56-coque-responsive.css')
   const TEL = '@media (max-width: 639px) {'
-  const somme = (v) => (String(v ?? '').match(/\d+(?:\.\d+)?px/g) ?? []).reduce((t, n) => t + Number.parseFloat(n), 0)
+  const somme = (v) => [...String(v ?? '').matchAll(/\d+(?:\.\d+)?px/g)].map((m) => m[0]).reduce((t, n) => t + Number.parseFloat(n), 0)
   const pile = valeursMedia(src, TEL, ".cal-coque[data-expert='0'] .maplibregl-ctrl-top-right")
   const consigne = valeursMedia(src, TEL, ".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
   const LARGEUR_PILE = 46 // bouton de 44 px + filet de 1 px de chaque côté (50-coque-atelier.css)
