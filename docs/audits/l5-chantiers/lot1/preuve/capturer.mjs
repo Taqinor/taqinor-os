@@ -140,6 +140,13 @@ ECRANS.Materiel.attend = (pg) => pg.getByRole('heading', { name: 'À charger dem
 ECRANS.Materiel.routes = (p, P) => (P.role === 'technicien' && /^\/installations\/chantiers\/materiel\/?$/.test(p)
   ? [200, contrat('chantiers_materiel', 'exemple_technicien')] : null);
 
+// fin-ecrans — Planning : hauteur de document mesurée (tient dans 900 px ?) puis dialogue « Planifier la pose » ouvert (marge du titre).
+ECRANS.Planning.geste = async (pg) => {
+  console.log(`  docH : ${await pg.evaluate(() => document.documentElement.scrollHeight)}`);
+  if (process.env.MENU) { await pg.getByText('Autres vues').click(); await pg.getByRole('button', { name: 'Camionnettes' }).waitFor({ timeout: 5000 }); return; }
+  await pg.getByRole('button', { name: 'Planifier', exact: true }).first().click();
+  await pg.getByRole('dialog').waitFor({ timeout: 5000 });
+};
 // ------------------------------------------------------------------ profils
 const PERMS_BASE = ['chantiers_voir', 'installation_voir', 'installations_voir'];
 const PROFIL = {
