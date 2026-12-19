@@ -141,7 +141,7 @@ const PHASES = [
 ]
 
 // ── F5 — Liste de préparation ────────────────────────────────────────────────
-export function PreparationPanel({ intervention, onChanged }) {
+export function PreparationPanel({ intervention, onChanged, versDemandeAchat = true }) {
   const id = intervention.id
   const navigate = useNavigate()
   const [prep, setPrep] = useState(null)
@@ -286,7 +286,10 @@ export function PreparationPanel({ intervention, onChanged }) {
       {/* VX227 — un besoin NON prévu par la nomenclature part vers une nouvelle
           demande d'achat, chantier pré-sélectionné (le tap ouvre la DA avec le
           contexte terrain déjà renseigné, sans ressaisie). */}
-      {intervention.installation && (
+      {/* fin-tel — sur le téléphone (« Tout le détail »), pas de saut vers la page
+          bureau des demandes d'achat : « Il me manque du matériel » de Ma journée
+          sert le technicien, sans aucun prix. */}
+      {versDemandeAchat && intervention.installation && (
         <Button size="sm" variant="ghost" disabled={busy}
           onClick={() => navigate(
             `/chantiers/demandes-achat?chantier=${intervention.installation}&intervention=${id}`)}>
@@ -907,7 +910,7 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour }) {
         ))}
       </nav>
       <main className="ch-toit-detail__corps">
-        {onglet === 'prep' && <PreparationPanel {...p} />}
+        {onglet === 'prep' && <PreparationPanel {...p} versDemandeAchat={false} />}
         {onglet === 'trajet' && <TrajetPanel {...p} />}
         {onglet === 'safety' && <SafetyPanel {...p} />}
         {onglet === 'fiche' && <FichePanel {...p} />}

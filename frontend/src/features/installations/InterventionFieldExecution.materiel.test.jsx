@@ -236,6 +236,9 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByText('Tout le détail')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
+    // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
+    expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
+    expect(screen.queryByText(/Nouvelle demande d'achat/)).not.toBeInTheDocument()
     // Ni statut manuel, ni code brut, ni montant.
     expect(screen.queryByRole('combobox', { name: /Statut/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
