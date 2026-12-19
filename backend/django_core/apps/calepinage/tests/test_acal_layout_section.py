@@ -375,8 +375,9 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         from apps.calepinage.services.bornes_saisie import pente_hors_bornes
         self.assertEqual(INCLINAISON_MAX_DEG, 90.0)
 
-        refuse = lambda p: pente_hors_bornes({'zones': [{'id': 'z1', 'label': 'A', 'pitchDeg': p}]}) is not None  # noqa: E731
-        self.assertEqual([refuse(p) for p in (0, 89.9, 90, 200)], [False, False, True, True])
+        refusees = [pente_hors_bornes({'zones': [{'id': 'z1', 'label': 'A', 'pitchDeg': pente}]}) is not None
+                    for pente in (0, 89.9, 90, 200)]
+        self.assertEqual(refusees, [False, False, True, True])
 
 
 class CourseDeuxConnexionsTest(TransactionTestCase):
