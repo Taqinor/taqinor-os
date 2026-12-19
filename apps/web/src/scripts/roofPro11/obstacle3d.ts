@@ -4,6 +4,7 @@
 // « sur la carte, chaque objet porte l'ombre du soleil affiché »). Site public : la boîte d'avant, inchangée.
 import * as THREE from 'three';
 import { OBSTACLE_BOX_H_M } from './constants';
+import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
 
 export interface PoseObstacle {
   /** Centre de l'obstacle dans le repère de la scène (m). */
@@ -44,4 +45,12 @@ export function boiteObstacle(o: { widthM: number; lengthM: number; heightM?: nu
  *  de l'obstacle (couche rp9-obs-label) ; l'étiquette 3D de la boîte n'apparaît qu'en vue inclinée. */
 export function cotesObstaclesSelonVue(boites: Iterable<THREE.Object3D>, penteDeg: number): void {
   for (const b of boites) for (const c of b.children) if ((c as THREE.Sprite).isSprite) c.visible = penteDeg > 0;
+}
+
+/** ACAL2069 + obstacle 3D — appelée à chaque image : en vue Plan (pente < `PENTE_HAUTEURS_PLEINES_DEG`), les porteurs d'ombre
+ *  invisibles des murs et des jupes ne projettent pas (sinon liseré sombre sous le bord haut de la dalle) ; la 3D inclinée garde
+ *  l'ombre des murs. Une cote d'obstacle par vue (`cotesObstaclesSelonVue`). */
+export function selonLaVue(racine: THREE.Object3D | null, boites: Iterable<THREE.Object3D>, penteDeg: number): void {
+  racine?.traverse((o) => { if (o.name === 'ombre-murs' || o.name === 'ombre-jupe') o.castShadow = penteDeg >= PENTE_HAUTEURS_PLEINES_DEG; });
+  cotesObstaclesSelonVue(boites, penteDeg);
 }

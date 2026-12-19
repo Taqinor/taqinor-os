@@ -52,8 +52,8 @@ import {
 } from './constants';
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
-import { aplatirEnPlan, PENTE_HAUTEURS_PLEINES_DEG, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle, cotesObstaclesSelonVue } from './obstacle3d'; // ACAL1820 ; obstacle 3D
+import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
+import { boiteObstacle, selonLaVue } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
@@ -1614,9 +1614,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       glCanvas.addEventListener('webglcontextrestored', onContextRestored as EventListener, false);
     },
     render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: maplibregl.CustomRenderMethodInput) {
-      const plan = map.getPitch() < PENTE_HAUTEURS_PLEINES_DEG; for (const c of porteursOmbre) c.castShadow = !plan; // ACAL2069 — en Plan, les porteurs d'ombre invisibles ne projettent pas (liseré sous le bord haut) ; la 3D garde l'ombre des murs
+      selonLaVue(sceneRoot, ctx.obstacleMeshes.values(), map.getPitch()); // ACAL2069 — en Plan, porteurs d'ombre muets ; obstacle 3D — une cote par vue
       if (glLost || !renderer || !scene || !threeCamera || !modelMatrix) return;
-      cotesObstaclesSelonVue(ctx.obstacleMeshes.values(), map.getPitch()); // obstacle 3D — en Plan, la cote de la carte suffit
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
       poignees3d.suivre(m.elements);
@@ -1672,13 +1671,12 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > RETRAIT_OMBRE_MURS_M ? hauteurDalle(x, y) : 0)).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
   }
 
-  const porteursOmbre = new Set<THREE.Mesh>(); // ACAL2069 — porteurs d'ombre invisibles (murs, jupes) : `render` coupe leur ombre en vue Plan
   /** ACAL2042 / ACAL2069 — `visible` ne projette plus ; `porteur` (invisible : seule la carte d'ombre le voit) projette à sa place. */
   function porterOmbreSousDalle(visible: THREE.Mesh, porteur: THREE.BufferGeometry, nom: string) {
     visible.castShadow = false;
     const casseur = new THREE.Mesh(porteur, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     casseur.name = nom;
-    casseur.castShadow = true; porteursOmbre.add(casseur);
+    casseur.castShadow = true;
     casseur.receiveShadow = false;
     visible.add(casseur);
     return casseur;
@@ -1703,7 +1701,6 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   }
 
   function disposeScene() {
-    porteursOmbre.clear();
     if (!sceneRoot) return;
     teintesDalle.vider(); // ACAL1828 — les dalles purgées ne sont plus repeintes
     // CALX219 câblage — la couche électrique n'appartient PAS à la scène : on la DÉTACHE
