@@ -1344,4 +1344,28 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       mocks.pretAEnvoyer.mockImplementation(() => Promise.resolve({ data: {} }))
     }
   }, 60_000)
+
+  // ACAL2138 — à l'étape Panneaux, la carte résumé est repliée au téléphone : ses trois valeurs se lisent sur la poignée FERMÉE.
+  it('ACAL2138 — Panneaux : les trois valeurs de la carte résumé sur la poignée du tiroir fermé, nommées', async () => {
+    const avant = window.matchMedia
+    mockMatchMedia(true)
+    mocks.parcours.mockResolvedValue({ data: { etapes: [{ cle: 'panneaux', etat: 'en_cours' }], manque: [] } })
+    const reco = document.createElement('div')
+    reco.innerHTML = '<p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p><p id="rp9-reco-prod">11 480 kWh/an</p>'
+    document.body.appendChild(reco)
+    try {
+      render(
+        <MemoryRouter initialEntries={['/calepinage/acal2138?onglet=fiches']}>
+          <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId="acal2138" titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />} /></Routes>
+        </MemoryRouter>,
+      )
+      const poignee = screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
+      expect(poignee).toHaveAttribute('aria-expanded', 'false')
+      await waitFor(() => expect(within(poignee).getByText('12 panneaux · 6,96 kWc · 11 480 kWh / an')).toBeVisible(), { timeout: DELAI_PANNEAU })
+      expect(poignee).toHaveAccessibleDescription('Panneaux : 12 ; Puissance : 6,96 kWc ; Production · conception : 11 480 kWh / an')
+    } finally {
+      reco.remove()
+      window.matchMedia = avant
+    }
+  }, 60_000)
 })

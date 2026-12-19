@@ -312,6 +312,8 @@ export default function CoqueAtelier({
   const [noeudControle, setNoeudControle] = useState(null)
   const [noeudPresentation, setNoeudPresentation] = useState(null)
   const [piedsPris, setPiedsPris] = useState(0)
+  // ACAL2138 — au téléphone, la carte résumé est repliée (cadrageZoneLibre) : ses trois valeurs, publiées par l'étape, passent sur la poignée.
+  const [resumeTiroir, setResumeTiroir] = useState(null)
   const prendrePied = useCallback(() => {
     setPiedsPris((n) => n + 1)
     return () => setPiedsPris((n) => n - 1)
@@ -323,6 +325,7 @@ export default function CoqueAtelier({
       controle: noeudControle,
     },
     prendrePied,
+    publierResume: setResumeTiroir,
     tiroir,
   }), [noeudSurCarte, noeudPanneau, noeudPiedPanneau, noeudPiedPlein, noeudControle, pleine, prendrePied, tiroir])
 
@@ -467,6 +470,7 @@ export default function CoqueAtelier({
           <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={ecran?.titre ?? null}
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
             pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle} aRegler={aReglerTiroir}
+            resume={resumeTiroir}
             etats={parcours.etats} replie={replie} onReplier={presentation ? null : setReplie}>
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}

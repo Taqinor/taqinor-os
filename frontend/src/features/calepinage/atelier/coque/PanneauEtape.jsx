@@ -84,10 +84,12 @@ function useGesteTiroir({ tiroir, deplie, onDeplier }) {
 export default function PanneauEtape({
   numero = null, total = 5, titre, cache = false, refCorps, refPied, children, pied = null,
   tiroir = false, deplie = false, onDeplier = null, refControle = null, etats = {}, replie = false, onReplier = null,
-  aRegler = 0,
+  aRegler = 0, resume = null,
 }) {
   const geste = useGesteTiroir({ tiroir, deplie, onDeplier })
   const idARegler = useId()
+  const idResume = useId()
+  const decrit = [resume?.length > 0 && idResume, aRegler > 0 && idARegler].filter(Boolean).join(' ') || undefined
   return (
     <aside id="rp9-studio-inspecteur" aria-label={titre || 'Étape'} hidden={cache}
       className="cal-panneau-etape" data-testid="cal-panneau-etape"
@@ -103,10 +105,17 @@ export default function PanneauEtape({
       )}
       {tiroir && (
         <button type="button" className="cal-tiroir-poignee" aria-expanded={deplie}
-          aria-label="Agrandir ou réduire le panneau du bas" aria-describedby={aRegler > 0 ? idARegler : undefined}
+          aria-label="Agrandir ou réduire le panneau du bas" aria-describedby={decrit}
           {...geste.poignee}>
           <span aria-hidden="true" />
           {/* ACAL2143 — le compte du rail (total), visible tiroir fermé, dans la poignée : ni boîte flottante ni carte couverte. */}
+          {/* ACAL2138 — les trois valeurs de la carte résumé, telles qu'elle les affiche (court : par l'unité) ; nommées au lecteur d'écran. */}
+          {resume?.length > 0 && (
+            <span id={idResume} className="cal-tiroir-resume" data-testid="cal-tiroir-resume">
+              <span aria-hidden="true">{resume.map((v) => v.court ?? v.valeur).join(' · ')}</span>
+              <span className="sr-only">{resume.map((v) => `${v.libelle} : ${v.valeur}`).join(' ; ')}</span>
+            </span>
+          )}
           {aRegler > 0 && <span id={idARegler} className="cal-tiroir-a-regler">{`${aRegler} à régler`}</span>}
         </button>
       )}
