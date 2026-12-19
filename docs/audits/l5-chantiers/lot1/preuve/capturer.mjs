@@ -25,6 +25,8 @@ const PROFILS = (process.env.PROFILS || 'directeur,commercial,technicien').split
 const ECRANS = {
   Fiche: { url: '/chantiers?id=101', w: 1440, h: 900, attend: (pg) => pg.getByRole('dialog').first().waitFor({ timeout: 15000 }) },
   Chantiers: { url: '/chantiers', w: 1440, h: 900, attend: (pg) => pg.getByText('CHT-202612-0101').first().waitFor({ timeout: 15000 }) },
+  // ACHT1371 — page PUBLIQUE à jeton : téléphone tactile, AUCUN utilisateur connecté (/auth/me → 401).
+  TelClient: { url: '/intervention/JETON-DEMO', w: 390, h: 844, mobile: true, anonyme: true, attend: (pg) => pg.getByText('Les étapes').first().waitFor({ timeout: 15000 }) },
 };
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
@@ -72,6 +74,14 @@ function routeur(profil, vides) {
   return (url, method) => {
     const p = new URL(url).pathname.replace(/^\/api\/django/, '').replace(/^\/api/, '');
     if (method !== 'GET') return [200, { ok: true, id: 1 }];
+    if (ecran.anonyme && /\/auth\/me\/?$/.test(p)) return [401, { detail: 'Non authentifié.' }];
+    if (/^\/public\/installations\/intervention\/[^/]+\/?$/.test(p)) {
+      return [200, {
+        statut: 'planifiee', statut_display: 'Planifiée', technicien_nom: 'Hamza I.', technicien_avatar_url: null,
+        fenetre_debut: '2026-12-23T08:00:00+00:00', fenetre_fin: '2026-12-23T09:00:00+00:00', date_prevue: '2026-12-23',
+        distance_km: null, eta_minutes: null, site_ville: 'Casablanca', suivi_client: contrat('chantier_suivi_client'),
+      }];
+    }
     if (/\/auth\/me\/?$/.test(p)) {
       return [200, {
         id: 1, username: P.username, email: `${P.username}@taqinor.ma`, first_name: 'Reda', last_name: 'Benjelloun', role: P.role,
@@ -106,7 +116,7 @@ let echecs = 0;
 for (const profil of PROFILS) {
   if (!PROFIL[profil]) { console.error(`Profil inconnu : ${profil}`); echecs++; continue; }
   const suffixe = profil === 'directeur' ? '' : `-${profil}`;
-  const ctx = await browser.newContext({ viewport: { width: ecran.w, height: ecran.h }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: ecran.w, height: ecran.h }, deviceScaleFactor: 1, ...(ecran.mobile ? { hasTouch: true, isMobile: true, timezoneId: 'Africa/Casablanca' } : {}) });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1');
