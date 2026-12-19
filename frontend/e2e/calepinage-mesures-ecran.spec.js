@@ -1635,6 +1635,28 @@ test('Rejeu 20: pastille « N points à régler » — le texte tient dans sa pa
 })
 })
 
+// Rejeu 20 (ACAL1958) — le bouton « Préparer les documents » valait 340 × 52 sans phrase de durée voisine et 330 × 104 avec elle
+// (dossiers à durée omise : `.cal-res-pied-ligne` non vide). Un seul gabarit. La pile ne sert pas ici de résultat à durée omise :
+// l'état « avec phrase » est posé en écrivant un motif dans la carte voisine VRAIE du pied (`.cal-res-pied-ligne`, vide avant simulation).
+test('Rejeu 20: « Préparer les documents » 340 × 52 dans tous les états de résultat', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu 20 Pied', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-etape-resultats').click()
+  const pied = page.getByTestId('cal-resultats-pied')
+  await expect(pied).toBeVisible({ timeout: 60_000 })
+  const bouton = pied.getByRole('button', { name: /Préparer les documents/ })
+  const taille = async () => { const b = await bouton.boundingBox(); return [Math.round(b.width), Math.round(b.height)] }
+  expect(await taille(), 'sans phrase de durée (avant simulation / incomplet)').toEqual([340, 52])
+  await pied.evaluate((el) => {
+    el.querySelector('.cal-res-pied-ligne').textContent = 'La durée de vie n’est pas calculée : la fiche du module ne porte pas sa dégradation annuelle.'
+  })
+  expect(await taille(), 'avec la phrase de durée voisine (dossiers à durée omise)').toEqual([340, 52])
+  await expect(pied.locator('.cal-res-pied-ligne')).toBeVisible()
+})
+
 test.describe('plafond de la maquette (sans pile, hors série)', () => {
 // ACAL1286/ACAL1293 — la base committée elle-même tient sous la maquette v2 (sans pile : lit le JSON). Rouge tant que la base
 // relevée sur l'ancienne coque dit 34 / 36 contrôles ; l'orchestrateur la relève (`CAL_MESURES_ECRIRE=1`) sur la pile.
