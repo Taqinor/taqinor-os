@@ -1196,6 +1196,10 @@
 
 /* Bande du HAUT — décalage depuis le haut de la scène ; le calque part sous la pastille (`--cal-statut-bande`, ACAL2114). */
 .cal-coque[data-pl-adresse='posee'] #rp9-studio-scene > #rp9-search { top: var(--cal-pl-adresse) !important; bottom: auto !important; }
+/* La consigne du tracé (#rp9-etat-vide, dans la carte, sous la pastille) : ACAL1824, elle passait sous la barre d'outils. */
+.rp9-host.cal-coque[data-pl-consigne='posee'] #rp9-etat-vide {
+  top: calc(var(--cal-pl-consigne) - var(--cal-statut-bande)) !important; bottom: auto !important;
+}
 .cal-coque[data-pl-bulle='posee'] .cal-coque-sur-carte .cal-toit-bulle {
   top: calc(var(--cal-pl-bulle) - var(--cal-statut-bande)) !important; bottom: auto !important;
 }
@@ -1215,6 +1219,7 @@
    la place). La pastille masquée cède sa bande (`--cal-statut-bande: 0px`, posé par le placement) ; son texte reste
    dans la région de statut de la page, lue par les lecteurs d'écran. Resserrée, elle tient sur UNE ligne de 28 px. */
 .cal-coque[data-pl-adresse='masquee'] #rp9-studio-scene > #rp9-search,
+.cal-coque[data-pl-consigne='masquee'] #rp9-studio-scene #rp9-etat-vide,
 .cal-coque[data-pl-bulle='masquee'] .cal-coque-sur-carte .cal-toit-bulle,
 .cal-coque[data-pl-resume='masquee'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille),
 .cal-coque[data-pl-legende='masquee'] .cal-coque-sur-carte .cel-legende { visibility: hidden !important; pointer-events: none !important; }

@@ -50,6 +50,7 @@ const TELEPHONE = '(max-width: 639px)'
 const SELECTEURS_PIECES = {
   statut: '#rp9-studio-scene > .cal-coque-statut',
   adresse: '#rp9-studio-scene > #rp9-search',
+  consigne: '#rp9-studio-scene #rp9-etat-vide',
   bulle: '.cal-coque-sur-carte .cal-toit-bulle',
   resume: '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille)',
   legende: '.cal-coque-sur-carte .cel-legende',
@@ -59,7 +60,7 @@ const SELECTEURS_PIECES = {
   soleil: '.cal-carte-soleil > .cal-pan-legende',
 }
 // Hauteurs de repli (px) d'une pièce que le placement a repliée (display: none) et qu'on n'a pas encore vue posée.
-const HAUTEURS_PAR_DEFAUT = { adresse: 56, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
+const HAUTEURS_PAR_DEFAUT = { adresse: 56, consigne: 48, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
 const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
 
 function lirePieces(coque, cache) {

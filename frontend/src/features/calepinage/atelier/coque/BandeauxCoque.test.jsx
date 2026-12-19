@@ -467,6 +467,24 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     expect(placementTelephone({ hauteur: 128, pieces: PANNEAUX, toit: true }).pieces.puce.etat).toBe('posee') // seulement pour ne pas déborder
   })
 
+  // CI 50498196658 (ACAL1824, 390 × 664) — la consigne du tracé (#rp9-etat-vide, « 1 · Localisez le toit… ») passait sous la
+  // barre d'outils : elle n'était pas dans le placement. Elle entre dans la bande du haut, sous l'adresse.
+  it('consigne du tracé : pièce de la bande du haut sous l’adresse, repliée après les chiffres, avant les gestes', () => {
+    const pieces = { statut: { present: true, hauteur: 44 }, adresse: { present: true, hauteur: 56 }, consigne: { present: true, hauteur: 48 },
+      outils: { present: true, hauteur: 56 } }
+    const large = placementTelephone({ hauteur: 390, pieces, toit: false })
+    expect(large.pieces.consigne).toMatchObject({ etat: 'posee', bande: 'haut', haut: 52 + 56 + 8, hauteur: 48 })
+    expect(sansRecouvrement(large, 390)).toBe('')
+    const avecToit = { ...TOIT, consigne: { present: true, hauteur: 48 } }
+    const pl = placementTelephone({ hauteur: 250, pieces: avecToit, toit: true })
+    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee', 'consigne:masquee'])
+    expect(pl.toitMinimal).toBe(true)
+    expect(sansRecouvrement(pl, 250)).toBe('')
+    const rang = (cle) => ORDRE_DE_REPLI.findIndex(([n, e]) => `${n}:${e}` === cle)
+    expect(rang('consigne:masquee')).toBeGreaterThan(rang('resume:masquee'))
+    expect(rang('consigne:masquee')).toBeLessThan(rang('lecteur:puce'))
+  })
+
   it('zone libre d’au moins TOIT_MIN_PX / 0,72 = 134 px : entre 96 et 134 px, l’information se replie encore', () => {
     expect(PART_CADRAGE_TELEPHONE).toBe(0.72)
     expect(ZONE_TOIT_MIN_PX).toBe(134)
@@ -626,6 +644,17 @@ describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces re
       <div class="cal-carte-soleil" data-ouvert="1"><div class="cal-pan-legende"></div><div class="cal-pan-lecteur"></div>
       <button class="cal-soleil-puce"></button></div></div>`
     for (const s of ['.cal-pan-legende', '.cal-pan-lecteur', '.cal-soleil-puce']) expect(getComputedStyle(document.querySelector(s)).display, s).toBe('none')
+  })
+
+  it('consigne du tracé : posée à son rang publié (sous la pastille), masquée sans plus être peinte ni touchable', () => {
+    style()
+    document.body.innerHTML = `<div class="cal-coque rp9-host" data-avance="0" data-pl="1" data-pl-consigne="posee"><div id="rp9-studio-scene"
+      style="--cal-pl-consigne: 116px; --cal-statut-bande: 44px"><div class="rp9-map-wrap"><div id="rp9-etat-vide"></div></div></div></div>`
+    const vu = () => getComputedStyle(document.getElementById('rp9-etat-vide'))
+    expect(vu().top).toBe('calc(var(--cal-pl-consigne) - var(--cal-statut-bande))')
+    document.querySelector('.cal-coque').setAttribute('data-pl-consigne', 'masquee')
+    expect(vu().visibility).toBe('hidden')
+    expect(vu().pointerEvents).toBe('none')
   })
 
   it('pastille compacte : une ligne', () => {

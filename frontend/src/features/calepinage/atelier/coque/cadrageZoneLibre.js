@@ -119,8 +119,8 @@ export function cadrerDansZoneLibre(builder) {
    seuils de scène « courte » / « minuscule » ; chaque correctif déplaçait le recouvrement vers une autre paire (2161, 2163,
    2197) et le toit cadré de 1980 tombait à 18 × 6 px. Désormais une fonction PURE reçoit la hauteur de la boîte (scène
    moins tiroir) et la taille de chaque pièce, et rend la bande, le rang et le décalage de chacune, ou son repli :
-   - bande du HAUT, depuis le haut de la scène : pastille d'état (dans le flux, ACAL2114), rangée d'adresse, bulle de
-     consigne, chiffres (résumé / puce de Panneaux / pastille de l'Électrique), légende des chaînes ;
+   - bande du HAUT, depuis le haut de la scène : pastille d'état (dans le flux, ACAL2114), rangée d'adresse, consigne du
+     tracé, bulle de consigne, chiffres (résumé / puce de Panneaux / pastille de l'Électrique), légende des chaînes ;
    - bande du BAS, depuis le bas de la boîte : barre d'outils (Plan/3D), « Raccorder automatiquement », barre du soleil
      (lecteur de l'heure), carte du soleil (légende), puce du soleil ;
    - ECART_PX entre deux pièces et autour de la zone libre. Les bandes ne se recouvrent pas PAR CONSTRUCTION ; la zone
@@ -142,13 +142,15 @@ export const ECART_PX = 8
 export const HAUTEUR_PUCE_PX = 44
 export const HAUTEUR_STATUT_PX = 44
 export const HAUTEUR_STATUT_COMPACTE_PX = 28
-export const PIECES_HAUT = ['statut', 'adresse', 'bulle', 'resume', 'legende']
+// `consigne` : la consigne du tracé du constructeur (#rp9-etat-vide, « 1 · Localisez le toit… ») — ACAL1824, CI 50498196658 :
+// hors du placement, elle passait sous la barre d'outils.
+export const PIECES_HAUT = ['statut', 'adresse', 'consigne', 'bulle', 'resume', 'legende']
 // La puce du soleil juste au-dessus des gestes : même place carte ouverte ou fermée, la carte s'empile au-dessus d'elle
 // (CI 50498196658 : empilée au-dessus de la carte ouverte, elle sortait de la scène sous le bandeau du brouillon).
 export const PIECES_BAS = ['outils', 'raccorder', 'puce', 'lecteur', 'soleil']
 export const ORDRE_DE_REPLI = Object.freeze([
   ['bulle', 'masquee'], ['legende', 'masquee'], ['soleil', 'puce'], ['statut', 'compacte'],
-  ['resume', 'masquee'], ['statut', 'masquee'], ['lecteur', 'puce'], ['adresse', 'masquee'],
+  ['resume', 'masquee'], ['consigne', 'masquee'], ['statut', 'masquee'], ['lecteur', 'puce'], ['adresse', 'masquee'],
 ].map((r) => Object.freeze(r)))
 
 const ZONE_LIBRE_MIN_PLACEMENT_PX = 24
