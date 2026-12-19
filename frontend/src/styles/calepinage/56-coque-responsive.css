@@ -1361,3 +1361,19 @@
 @media (min-width: 1024px) {
   .cliste-page { padding-inline: 1rem; }
 }
+
+/* Rejeu 20 (ACAL1442) — la poignée du tiroir du téléphone : 96 × 44 px de boîte réelle (elle mesurait 96 × 20 : seule sa zone
+   dessinée par ::after dépassait, et un pseudo-élément ne se mesure pas). La boîte monte dans le rembourrage haut du tiroir
+   (marge haute négative = ce rembourrage) et la rangée suivante démarre juste sous elle : la poignée touche cette rangée sans la
+   recouvrir (marge basse négative = l'écart entre rangées). Tiroir ouvert : rembourrage 8, écart 10. Tiroir replié : 8 et 4 ; son
+   bouton d'étape se pose alors en haut de sa rangée (il gagne les 12 px de rembourrage bas) au lieu de se centrer sous la poignée.
+   Tiroir réduit à la poignée (tracé en cours) : le tiroir mesure 44 px, la poignée seule. */
+@media (max-width: 639px) {
+  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee { height: 44px; min-height: 44px; margin-top: -8px; margin-bottom: -10px; }
+  .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-tiroir-poignee::after { inset: 0; }
+  .cal-coque .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] .cal-tiroir-poignee { margin-top: -8px; margin-bottom: -4px; }
+  .cal-coque .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] .cal-panneau-etape-pied { align-self: start; }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) { --cal-tiroir: 44px; }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0']:not([hidden]) { padding: 0 16px; }
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] .cal-tiroir-poignee { margin: 0; }
+}

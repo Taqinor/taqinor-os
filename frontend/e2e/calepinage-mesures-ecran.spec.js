@@ -756,6 +756,76 @@ test('Rejeu 19: fenêtre Expert de l’étape Toit — 0 chevauchement, contrôl
   for (const [nom, v] of Object.entries(mesure.dessus)) if (v !== null) expect(v, `étiquette « ${nom} » au-dessus de son champ`).toBe(true)
 })
 
+// Rejeu 20 (ACAL1442) — cibles tactiles mesurées sur la BOÎTE du contrôle (jamais sur un pseudo-élément), fond de repli de carte.
+// Une case se touche par sa ligne / son libellé cliquable. Écrit pour la CI (pas de pile locale : non lancé).
+const boiteDe = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height } }
+
+test('Rejeu 20: cibles tactiles ≥ 44 px — poignée du tiroir à 390 (96 × 44, sans recouvrir une autre cible)', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu20 Poignee', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
+  const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+  await expect(poignee).toBeVisible({ timeout: 60_000 })
+  const m = await page.evaluate(([boite]) => {
+    const f = new Function(`return ${boite}`)()
+    const p = document.querySelector('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+    const voisines = {}
+    for (const el of document.querySelectorAll('.cal-panneau-etape[data-tiroir="1"] :is(button, input, select, summary, a[href]):not(.cal-tiroir-poignee)')) {
+      const b = f(el); if (b.h > 0) voisines[`${el.textContent.trim().slice(0, 24) || el.tagName}#${Object.keys(voisines).length}`] = b
+    }
+    return { poignee: f(p), voisines }
+  }, [boiteDe.toString()])
+  expect(Math.round(m.poignee.w), 'largeur de la poignée').toBeGreaterThanOrEqual(44)
+  expect(Math.round(m.poignee.h), 'hauteur de la poignée').toBeGreaterThanOrEqual(44)
+  expect(chevauchements({ poignee: m.poignee, ...m.voisines }), 'la poignée ne recouvre aucune autre cible du tiroir').toEqual([])
+})
+
+test('Rejeu 20: cibles tactiles ≥ 44 px — Expert à 820 (annuler / rétablir, kWh/an, « ? », case « déjà dans mes factures »)', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu20 Expert 820', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 820, hauteur: 1180 })
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.cal-outil-carte[aria-label="Annuler"]')).toBeVisible()
+  const m = await page.evaluate(([boite]) => {
+    const f = new Function(`return ${boite}`)()
+    const lire = (css, cible = (el) => el) => [...document.querySelectorAll(css)].map(cible).map(f).filter((b) => b.h > 0)
+    return {
+      'annuler / rétablir': lire('.cal-outil-carte'),
+      'kWh/an': lire('.rp9-sort'),
+      '« ? » du rail': lire("button[aria-label^='À quoi sert']"),
+      'case « déjà dans mes factures »': lire('[data-cons-charge-deja], [data-cons-charge-nouvelle-deja]', (el) => el.closest('label') || el),
+    }
+  }, [boiteDe.toString()])
+  const trop = Object.entries(m).flatMap(([nom, l]) => l.filter((b) => b.w < 44 - 0.5 || b.h < 44 - 0.5).map((b) => `${nom} ${Math.round(b.w)} × ${Math.round(b.h)}`))
+  expect(m['annuler / rétablir'].length, 'les boutons de la carte sont mesurés').toBeGreaterThan(1)
+  expect(trop, 'cibles sous 44 × 44 px').toEqual([])
+})
+
+test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une ligne, au-dessus de son menu, à 390', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu20 Arete', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await expect(page.locator('#rp9-edge-type')).toBeAttached({ timeout: 60_000 })
+  await page.locator('#rp9-edge-type').scrollIntoViewIfNeeded()
+  const m = await page.evaluate(() => {
+    const sel = document.getElementById('rp9-edge-type'), lab = sel.closest('label')
+    const ecart = document.createRange(); ecart.selectNodeContents([...lab.childNodes].find((n) => n.nodeType === 3 && n.textContent.includes('arête')))
+    const lignes = new Set([...ecart.getClientRects()].map((r) => Math.round(r.top))).size
+    return { lignes, texteBas: ecart.getBoundingClientRect().bottom, menuHaut: sel.getBoundingClientRect().top, menuH: sel.getBoundingClientRect().height }
+  })
+  expect(m.lignes, 'le libellé « Type d’arête » tient sur une ligne').toBe(1)
+  expect(m.texteBas, 'le libellé est au-dessus du menu').toBeLessThanOrEqual(m.menuHaut + 1)
+  expect(m.menuH, 'hauteur du menu').toBeGreaterThanOrEqual(44)
+})
+
 // ACAL1818 — le curseur « Heure du soleil » de l'étape Panneaux se touche sur 44 px (pointeur grossier, 390 × 844). Mesure
 // DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (58-telephone.css).
 test('ACAL1818: curseur « Heure du soleil » ≥ 44 px de haut à 390 × 844 (pointeur grossier)', async ({ browser }) => {
