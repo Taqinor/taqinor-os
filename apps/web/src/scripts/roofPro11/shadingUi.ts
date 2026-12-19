@@ -1396,8 +1396,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const aire = ctx.areas.find((a) => a.id === ctx.activeAreaId);
     const id = identifiantsModulesParCellule(ctx.activePanelCellIndex ?? [], clePanAffectation(aire, ctx.activeAreaId))[cellIndex]; // ACAL1947 — la clé de la coloration
     // Une ligne SERVIE sans chaîne = module « non raccordé » ; module absent de la table (ou table non servie) : rien dit.
+    // ACAL1641 (rejeu 8) — table SERVIE mais VIDE (aucune affectation) : aucun module n'est raccordé, la bulle le dit.
     const servi = ctx.affectationColoration;
-    const chaine = id && servi ? servi.labelByModule?.get(id) ?? (servi.colorByModule?.has(id) ? 'non raccordé' : null) : null;
+    const chaine = id && servi
+      ? servi.labelByModule?.get(id) ?? (servi.colorByModule?.has(id) ? 'non raccordé' : null)
+      : !servi && ctx.affectationServie === true ? 'non raccordé' : null;
     if (!readings) {
       return teteInfoBulleModule(null, chaine) + (hasShadeSources()
         ? 'Ombrage : non calculé (aucun module posé sur ce pan).'

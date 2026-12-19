@@ -60,3 +60,49 @@ test('au bureau, les boutons passent à la ligne au lieu de sortir de la zone', 
   assert.equal(outils['max-width'], '100%')
   assert.equal(outils['flex-wrap'], 'wrap')
 })
+
+// R43-5 (rejeu 8, WebKit iPhone 13, 390 × 664, étape Raccordement) — au téléphone la pastille, la note d'état, la légende et
+// la barre d'actions s'empilaient sur la carte. Chacune a sa bande : on calcule les bandes verticales à partir des valeurs
+// déclarées (zone libre mesurée au rejeu : 318 px au-dessus du tiroir réduit) et on exige qu'aucune ne recouvre l'autre et
+// qu'une part du toit reste visible.
+const ZONE_TELEPHONE_PX = 318
+function reglesTelephoneElectrique() {
+  const media = lireBlocs(css).find((b) => b.selecteur === '@media (max-width: 639px)'
+    && b.enfants.some((r) => r.selecteur.includes("[data-etape='electrique']") && r.selecteur.endsWith('.cel-pastille')))
+  return media ? media.enfants : []
+}
+const px = (v) => (v == null || !/^-?\d+(\.\d+)?px$/.test(v) ? null : Number.parseFloat(v))
+const regle = (regles, fin) => regles.find((r) => r.selecteur.includes("[data-etape='electrique']") && r.selecteur.endsWith(fin))?.declarations ?? {}
+
+test('au téléphone, étape Raccordement : pastille, note d’état, légende et barre ont chacune leur bande', () => {
+  const regles = reglesTelephoneElectrique()
+  assert.ok(regles.length > 0, 'aucune règle téléphone pour l’étape Raccordement')
+  const pastille = regle(regles, '.cel-pastille')
+  const statut = regle(regles, '.cal-coque-statut')
+  const legende = regle(regles, '.cel-legende')
+  const barre = regle(regles, '.cel-barre')
+  const outils = regle(regles, '.cel-barre-outils')
+  const bandes = [
+    ['pastille', px(pastille.top), px(pastille.height)],
+    ['note d’état', px(statut.top), px(statut.height)],
+    ['légende', px(legende.top), px(legende['max-height'])],
+    ['barre', ZONE_TELEPHONE_PX - px(barre.bottom) - px(outils.height), px(outils.height)],
+  ]
+  for (const [nom, haut, hauteur] of bandes) assert.ok(Number.isFinite(haut) && Number.isFinite(hauteur), `${nom} : bande non calculable`)
+  bandes.sort((a, b) => a[1] - b[1])
+  for (let i = 1; i < bandes.length; i += 1) {
+    const [avant, hautAvant, hAvant] = bandes[i - 1]
+    const [nom, haut] = bandes[i]
+    assert.ok(hautAvant + hAvant <= haut, `${avant} (fin ${hautAvant + hAvant}) recouvre ${nom} (début ${haut})`)
+  }
+  const libre = Math.max(...bandes.slice(1).map((b, i) => b[1] - (bandes[i][1] + bandes[i][2])))
+  assert.ok(libre >= 60, `il ne reste que ${libre} px de carte visible`)
+})
+
+test('au téléphone, la barre d’actions tient sur une rangée qui défile et le montre', () => {
+  const outils = regle(reglesTelephoneElectrique(), '.cel-barre-outils')
+  assert.equal(outils['flex-wrap'], 'nowrap')
+  assert.equal(outils['overflow-x'], 'auto')
+  assert.match(outils['mask-image'] ?? '', /transparent\)$/)
+  assert.equal(regle(reglesTelephoneElectrique(), '.cel-pastille')['flex-wrap'], 'nowrap')
+})

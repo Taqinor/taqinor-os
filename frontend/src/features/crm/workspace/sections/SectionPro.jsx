@@ -225,6 +225,7 @@ function Champ({ id, cle, ctx, libelle, children }) {
     <FormField
       label={<>{etiquette}{requis.has(cle) && <span className="req-auto"> *</span>}</>}
       htmlFor={id} error={errors[cle]} hint={QUESTIONS_PRO[cle]}
+      errorKind={/plage de 0 h/.test(String(errors[cle] ?? '')) ? 'plage' : undefined}
     >
       {children}
       {prov && <span className="gen-hint" data-provenance={cle}>Provenance : {prov}</span>}
