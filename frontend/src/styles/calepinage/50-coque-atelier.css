@@ -811,6 +811,3 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   display: block; min-height: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .cal-coque .cal-devis-a-jour-liens > a { flex: none; }
-@media (max-width: 639px) {
-  .cal-coque .cal-barre-projet .cal-devis-a-jour-borne { order: 5; margin-left: auto; }
-}
