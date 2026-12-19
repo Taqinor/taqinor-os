@@ -207,7 +207,7 @@ class PlanParDefautTest(TestCase):
                    and 'Échauffement' in s['message']]
         self.assertEqual(len(manques), 1, plan['suppositions'])
         self.assertEqual(manques[0]['valeur'], 'fiche_module.temp_coeff_pmax_pct_c')
-        self.assertIn('temp_coeff_pmax_pct_c', manques[0]['message'])
+        self.assertIn('Coefficient de température Pmax', manques[0]['message'])
         # La fiche complète (table société de l'échauffement) : l'étape n'est pas dite manquante.
         self.assertFalse([s for s in self._plan()['suppositions'] if 'Échauffement' in s.get('message', '')])
 

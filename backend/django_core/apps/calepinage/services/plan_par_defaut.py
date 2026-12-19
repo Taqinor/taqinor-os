@@ -33,8 +33,8 @@ PAN_SUPPOSE = 'toit-suppose'
 #: du module n'en publie aucune (``modules[].pmaxWc``, comme une pose réelle).
 MODULE_DE_LA_CONCEPTION = 'module-conception'
 MESSAGE_PUISSANCE_CONCEPTION = ('Puissance du module prise de la conception (%s Wc, %s panneaux) : la fiche '
-                                'technique de « %s » ne porte pas sa puissance crête — renseigner « pmax_wc » sur '
-                                'la fiche technique du produit dans Stock.')
+                                'technique de « %s » ne porte pas sa puissance crête — renseigner la puissance crête '
+                                'sur la fiche technique du produit dans Stock.')
 MESSAGE_ETAPE_SANS_FICHE = ('Étape « %s » non appliquée : la fiche technique de « %s » ne porte pas « %s » — '
                             'renseigner la fiche technique du produit dans Stock.')
 #: ACAL2045 — le geste qui lève la pose supposée : tracer le toit (relecture lot 5, tour 4 :
@@ -140,6 +140,13 @@ def _champ_de_fiche(etape, fiche):
     return entier.group(1).strip() if entier is not None else 'fiche_module.' + noms[0]
 
 
+def _nom_du_champ(champ):
+    """Le champ de fiche manquant EN MOTS (jamais ``fiche_module.<clé>``) ; inconnu : « une valeur de sa fiche »."""
+    from .rapport.champs_lisibles import champ_en_clair
+
+    return champ_en_clair(champ) or 'une valeur de sa fiche'
+
+
 def _suppositions_du_module(rendu, materiel, nb, watt_document):
     """Rien d'inventé : la puissance prise de la conception (fiche sans ``pmax_wc``), puis
     CHAQUE étape de la cascade omise pour une raison ``fiche_module.*`` — que la fiche porte
@@ -154,7 +161,8 @@ def _suppositions_du_module(rendu, materiel, nb, watt_document):
         if champ is None:
             continue
         dites.append({'code': 'fiche_module_incomplete', 'champ': 'fiche_technique', 'valeur': champ,
-                      'source': 'defaut', 'message': MESSAGE_ETAPE_SANS_FICHE % (etape.get('libelle'), nom, champ)})
+                      'source': 'defaut',
+                      'message': MESSAGE_ETAPE_SANS_FICHE % (etape.get('libelle'), nom, _nom_du_champ(champ))})
     return dites
 
 

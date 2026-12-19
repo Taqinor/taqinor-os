@@ -153,7 +153,7 @@ def fr_a(valeur, decimales=1):
 #: borne la tension des chaînes, UNE pour le devis et le calepinage : le
 #: minimum de l'année type du lieu ; sans épingle ni année type,
 #: ``TEMP_FROID_DEFAUT_C``, dit comme supposé.
-REGLE_FROID_DIMENSIONNEMENT = "minimum de l'année type du lieu (règle D-ACAL-80)"
+REGLE_FROID_DIMENSIONNEMENT = "minimum de l'année type du lieu"
 SOURCE_FROID_ANNEE_TYPE = "tmy"
 
 
