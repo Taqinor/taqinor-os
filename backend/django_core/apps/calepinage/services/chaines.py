@@ -272,7 +272,7 @@ def _pans_poses(layout):
     ``result.count`` ; ``neededPanels`` n'est JAMAIS un compte posé : un pan
     non pavé vaut 0 et n'est pas chaîné), même orientation
     (``orientation_du_pan``, azimut de face d'une surface = ``rowAzimuthDeg``
-    au niveau 15, + 90 au niveau 14 — ACAL921).
+    tel que saisi, 180 = sud — ACAL921).
 
     Un pan par entrée du document : deux pans ne sont JAMAIS fusionnés,
     même orientés pareil — le chaînage respecte le découpage dessiné.

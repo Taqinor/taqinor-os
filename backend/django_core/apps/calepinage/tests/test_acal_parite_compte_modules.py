@@ -201,27 +201,23 @@ class PansPosesTest(SimpleTestCase):
         for nom, document in (('QA-CAL-RT', QA_CAL_RT), ('sol 340', SOL_340),
                               ('mixte', MIXTE)):
             for toit_plat_corrige in (False, True):
-                for face_saisie in (False, True):
-                    with self.subTest(document=nom,
-                                      toit_plat_corrige=toit_plat_corrige,
-                                      face_saisie=face_saisie):
-                        devis = [
-                            (p['cle'], p['modules'], p['inclinaison_deg'],
-                             p['azimut_deg'])
-                            for p in pans_du_document(
-                                document, toit_plat_corrige=toit_plat_corrige,
-                                face_saisie=face_saisie)
-                            if p['modules'] > 0]
-                        noyau = [
-                            (p['cle'], p['modules'], p['inclinaison_deg'],
-                             p['azimut_deg'])
-                            for p in pans_poses(
-                                document, toit_plat_corrige=toit_plat_corrige,
-                                face_saisie=face_saisie)]
-                        self.assertEqual(noyau, devis)
+                with self.subTest(document=nom,
+                                  toit_plat_corrige=toit_plat_corrige):
+                    devis = [
+                        (p['cle'], p['modules'], p['inclinaison_deg'],
+                         p['azimut_deg'])
+                        for p in pans_du_document(
+                            document, toit_plat_corrige=toit_plat_corrige)
+                        if p['modules'] > 0]
+                    noyau = [
+                        (p['cle'], p['modules'], p['inclinaison_deg'],
+                         p['azimut_deg'])
+                        for p in pans_poses(
+                            document, toit_plat_corrige=toit_plat_corrige)]
+                    self.assertEqual(noyau, devis)
 
     def test_nature_pose_et_est_ouest(self):
-        lus = {p['cle']: p for p in pans_poses(MIXTE, face_saisie=True)}
+        lus = {p['cle']: p for p in pans_poses(MIXTE)}
         self.assertEqual(sorted(lus), ['champ-1', 'zA', 'zEO'])  # zB non pavé
         self.assertEqual(lus['champ-1']['nature'], 'surface')
         self.assertEqual(lus['champ-1']['modules'], 340)

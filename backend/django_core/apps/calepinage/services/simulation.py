@@ -78,7 +78,6 @@ from .simulation_modules import production_module_par_module
 from .validation import (
     ecart_vs_pvcalc, motif_sans_comparaison, reponse_pvcalculation)
 from .valeurs import nombre as _nombre
-from .layout import au_niveau_du_devis  # ACAL921 (point C)
 from .refus_simulation import SimulationRefusee
 from .comparaison import (  # ACAL2070 : rafraichir_empreinte_pose y vit, réexporté ici
     CLE_EMPREINTE_POSE, empreinte_pose_du_porteur, rafraichir_empreinte_pose)
@@ -114,8 +113,8 @@ logger = logging.getLogger(__name__)
 #:   finale, réécrite par les étapes optiques).
 #: * sans bump (ACAL1715, 26/11 — la version périmerait tout) : série transposée = soleil des étapes à l'instant
 #:   de la transposition ; trace ``meteo.transposition.instant_soleil`` (absente = étapes à HH:00).
-#: * sans bump (ACAL921) : au niveau 15, ``rowAzimuthDeg`` = face ; la clé ``azimut_de_face``
-#:   de l'empreinte périme alors toute simulation servie sous la lecture « rangée + 90 ».
+#: * sans bump (ACAL921, D-ACAL-300) : ``rowAzimuthDeg`` = face partout ; la clé ``azimut_de_face``
+#:   de l'empreinte périme toute simulation rangée sous la lecture « rangée + 90 » (un toit seul : inchangé).
 VERSION_SIMULATION = 'sim-3'
 
 #: ACAL48 — les saisies de l'entrée électrique enregistrée qui ENTRENT dans
@@ -635,9 +634,9 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
             site[cle] = round(float(site[cle]), 5)
     charge = {
         'version_simulation': VERSION_SIMULATION,
-        # ACAL921 (point C) — la lecture de face du DEVIS porté, si une surface de pose la lit :
-        # un devis de niveau 14, ou un toit seul, ne voit pas sa simulation périmée par la bascule.
-        **({'azimut_de_face': True} if face_comptee_dans_l_empreinte(calepinage, document) else {}),
+        # ACAL921 (D-ACAL-300) — la face, si une surface de pose la lit : une simulation rangée
+        # sous la lecture « rangée + 90 » est périmée ; un toit seul garde son empreinte.
+        **({'azimut_de_face': True} if face_comptee_dans_l_empreinte(document) else {}),
         'document': empreinte_document(document),
         # Les postes STOCKÉS, tels quels : l'empreinte constate un changement,
         # elle ne valide pas (un poste devenu illisible ne fait pas tomber
@@ -681,7 +680,6 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     return hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest()
 
 
-@au_niveau_du_devis
 def construire_contexte(calepinage, *, entree=None, layout=None,
                         materiel=None, reglages=None):
     """Le contexte PARTAGÉ de la simulation, et ce qu'il a fallu lire.
@@ -1515,7 +1513,6 @@ def _avertissements_de_fin(blocs, projection, avertissements):
         _ajouter_avertissement(blocs, texte)
 
 
-@au_niveau_du_devis
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
                        reglages=None, variante=None, progression=None, comparer=True):
