@@ -294,18 +294,18 @@ def _est_nombre(valeur):
     return isinstance(valeur, (int, float, Decimal)) and not isinstance(valeur, bool)
 
 
-def _kwc_pose(resultat, pose, langue='fr'):
-    """La puissance crête POSÉE et, quand des panneaux sont raccordés à aucun
-    onduleur ET que le kWc COMPTÉ (``production.total.kwc``) en diffère, la
-    phrase de l'écran (``EtapeResultats.jsx::PanneauxNonRaccordes``) : la
-    production comptée sur N des M panneaux posés (kWc compté sur kWc posé).
-    ACAL1912 (reprise) — jamais un productible calculé sur 9 panneaux à côté
-    d'une puissance de 13 sans le dire. Rien n'est calculé : ``posés − hors
-    chaîne``, comme l'écran."""
+def phrase_production_comptee(resultat, pose, langue='fr'):
+    """ACAL1912 (reprise) — la phrase de l'écran (``EtapeResultats.jsx::
+    PanneauxNonRaccordes``, ``chiffresServis.js::productionComptee``) quand des
+    panneaux sont raccordés à aucun onduleur ET que le kWc COMPTÉ
+    (``production.total.kwc``) diffère du kWc posé : la production comptée sur
+    N des M panneaux posés (kWc compté sur kWc posé) ; ``''`` sinon. Rien
+    n'est calculé : ``posés − hors chaîne``, comme l'écran. Lue par la
+    synthèse du rapport et par la présentation compacte (lot 50)."""
     from ..agregation_electrique import non_raccordes_servis
 
-    texte = _valeur(pose.get('kwc'), unite=' kWc', langue=langue)
-    production = resultat.get('production') or {}
+    production = (resultat or {}).get('production') or {}
+    pose = pose or {}
     servis = non_raccordes_servis(production)
     kwc_pose = pose.get('kwc')
     kwc_compte = (production.get('total') or {}).get('kwc')
@@ -313,13 +313,21 @@ def _kwc_pose(resultat, pose, langue='fr'):
     if (not servis or not _est_nombre(kwc_pose) or not _est_nombre(kwc_compte)
             or kwc_compte == kwc_pose or not isinstance(poses, int)
             or isinstance(poses, bool) or poses < servis['modules']):
-        return texte
-    phrase = libelle('syn_production_comptee', langue) % (
+        return ''
+    return libelle('syn_production_comptee', langue) % (
         nombre_tel_que_servi(poses - servis['modules'], langue),
         nombre_tel_que_servi(poses, langue),
         nombre_tel_que_servi(kwc_compte, langue),
         nombre_tel_que_servi(kwc_pose, langue))
-    return '%s<span class="detail">%s</span>' % (texte, escape(phrase))
+
+
+def _kwc_pose(resultat, pose, langue='fr'):
+    """La puissance crête POSÉE, suivie de :func:`phrase_production_comptee`
+    quand elle existe — jamais un productible calculé sur 9 panneaux à côté
+    d'une puissance de 13 sans le dire (ACAL1912, reprise)."""
+    texte = _valeur(pose.get('kwc'), unite=' kWc', langue=langue)
+    phrase = phrase_production_comptee(resultat, pose, langue)
+    return '%s<span class="detail">%s</span>' % (texte, escape(phrase)) if phrase else texte
 
 
 def html_de_section(contexte):
