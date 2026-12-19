@@ -9,6 +9,12 @@ de réglage n'était tracé.
 Rôles RÉELS (``Responsable`` : gérer sans approuver ; ``Directeur`` :
 approbateur), route réelle, ``SettingsAuditLog`` réel — aucun mock.
 
+D-ACAL-61 (= b, fondateur 19/12/2026) : l'état « a » (un Commercial change les
+réglages société et lance le recalcul en masse) est retiré — ``DecisionACAL61Test``
+le prouve sur les rôles SYSTÈME par défaut (Commercial / Commercial responsable /
+Directeur) : écrire une section société ou « tout recalculer » exige
+``calepinage_approuver`` ; lire et régler UN calepinage restent au Commercial.
+
 Run :
     python manage.py test apps.calepinage.tests.test_acal_parametres_gouvernance -v2
 """
@@ -220,3 +226,104 @@ class ReglagesSocieteReserveAuxApprobateursTest(TestCase):
             f'{self.BASE}calepinages/{self.calepinage.pk}/', {'titre': 'Réglé par le vendeur'},
             format='json')
         self.assertEqual(reponse.status_code, 200, reponse.data)
+
+
+class DecisionACAL61Test(TestCase):
+    """D-ACAL-61 = b — les réglages de SOCIÉTÉ (toutes les sections : hypothèses de pertes,
+    mode météo, dégagements, préréglages…) et le recalcul en masse sont réservés au droit
+    d'approbation, porté par défaut par Directeur, Administrateur et Commercial responsable
+    (``permissions_registre.py`` : ``COMMERCIAL_RESP_PERMISSIONS``, D-ACAL-117). Le Commercial
+    (``calepinage_gerer`` sans ``parametres_modifier``) LIT, et règle SON calepinage."""
+
+    BASE = '/api/django/calepinage/'
+    RECALCUL = BASE + 'parametres/recalculer-simulations/'
+    #: Une écriture valide par geste refusé au Commercial : une perte (salissure), le mode
+    #: météo, un dégagement, un préréglage sans clé de gouvernance.
+    ECRITURES = {
+        'pertes': {'simulation': {'salissure_mensuelle_pct': {
+            'valeur': 2, 'source': 'texte', 'reference': 'relevé interne'}}},
+        'meteo': {'simulation': {'mode_meteo': {
+            'valeur': 'pluriannuel', 'source': 'societe', 'reference': 'fenêtre pluriannuelle'}}},
+        'degagements': {'degagements': {'retrait_rive_m': 0.5}},
+        'presets': {'presets': {'jeux': [{'id': 'std', 'nom': 'Standard'}]}},
+    }
+
+    def setUp(self):
+        from apps.calepinage.models import Calepinage
+        from apps.crm.models import Lead
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS,
+        )
+
+        self.company = Company.objects.create(nom='Decision 61 Co', slug='dacal61')
+        comptes = {}
+        for nom, permissions in (('Commercial', COMMERCIAL_PERMISSIONS),
+                                 ('Commercial responsable', COMMERCIAL_RESP_PERMISSIONS),
+                                 ('Directeur', DIRECTEUR_PERMISSIONS)):
+            role = Role.objects.create(company=self.company, nom=nom,
+                                       permissions=list(permissions))
+            comptes[nom] = User.objects.create_user(
+                username=f'dacal61_{len(comptes)}', password='x', company=self.company, role=role)
+        self.commercial = comptes['Commercial']
+        self.api_com = _client(self.commercial)
+        self.api_resp = _client(comptes['Commercial responsable'])
+        self.api_dir = _client(comptes['Directeur'])
+        lead = Lead.objects.create(company=self.company, nom='Toiture 61', owner=self.commercial)
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=lead.pk, titre='Projet du commercial',
+            cree_par=self.commercial)
+
+    def _recalculer(self, api):
+        from unittest import mock
+
+        with mock.patch('apps.calepinage.tasks.recalculer_pose_calepinage.delay'):
+            return api.post(self.RECALCUL, {}, format='json')
+
+    def test_commercial_ne_change_aucune_section_societe_et_le_motif_le_dit(self):
+        from apps.calepinage.permissions import MESSAGE_REGLAGES_SOCIETE
+
+        avant = self.api_com.get(self.BASE + 'parametres/').data
+        corps = dict(self.ECRITURES, **{
+            f'section_{section}': {section: {}} for section in ParametresCalepinage.SECTIONS})
+        for geste, corps_put in corps.items():
+            with self.subTest(geste=geste):
+                reponse = self.api_com.put(self.BASE + 'parametres/', corps_put, format='json')
+                self.assertEqual(reponse.status_code, 403, reponse.data)
+                self.assertEqual(reponse.data['reglages_societe'], MESSAGE_REGLAGES_SOCIETE)
+        self.assertEqual(self.api_com.get(self.BASE + 'parametres/').data, avant)
+        self.assertFalse(SettingsAuditLog.objects.filter(company=self.company).exists())
+
+    def test_commercial_ne_lance_pas_le_recalcul_en_masse_et_le_motif_le_dit(self):
+        from apps.calepinage.views.parametres import MESSAGE_RECALCUL_SOCIETE
+        from core.models import BackgroundJob
+
+        reponse = self._recalculer(self.api_com)
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.assertEqual(reponse.data['reglages_societe'], MESSAGE_RECALCUL_SOCIETE)
+        self.assertFalse(BackgroundJob.objects.filter(company=self.company).exists())
+
+    def test_commercial_lit_les_reglages_societe(self):
+        reponse = self.api_com.get(self.BASE + 'parametres/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(set(ParametresCalepinage.SECTIONS) - set(reponse.data), set())
+
+    def test_responsable_et_directeur_changent_et_recalculent(self):
+        for nom, api in (('Commercial responsable', self.api_resp), ('Directeur', self.api_dir)):
+            for geste, corps_put in self.ECRITURES.items():
+                with self.subTest(role=nom, geste=geste):
+                    reponse = api.put(self.BASE + 'parametres/', corps_put, format='json')
+                    self.assertEqual(reponse.status_code, 200, reponse.data)
+            with self.subTest(role=nom, geste='recalcul'):
+                reponse = self._recalculer(api)
+                self.assertEqual(reponse.status_code, 202, reponse.data)
+        reglages = ParametresCalepinage.objects.get(company=self.company)
+        self.assertEqual(reglages.simulation['mode_meteo']['valeur'], 'pluriannuel')
+        self.assertEqual(reglages.degagements['retrait_rive_m'], 0.5)
+
+    def test_commercial_regle_toujours_son_calepinage(self):
+        reponse = self.api_com.patch(
+            f'{self.BASE}calepinages/{self.calepinage.pk}/', {'titre': 'Réglé par le commercial'},
+            format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.titre, 'Réglé par le commercial')

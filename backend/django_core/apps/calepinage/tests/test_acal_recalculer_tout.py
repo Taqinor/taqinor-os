@@ -80,6 +80,22 @@ class RecalculerToutTest(TestCase):
         self.assertEqual(conception.call_count, 0, 'tout recalculer : jamais la relance de la conception')
         return reponse, envoi
 
+    def _lancer_par_le_service(self, user):
+        """D-ACAL-61 (= b) — la ROUTE est réservée à ``calepinage_approuver`` (qui voit toute la
+        société) : le Commercial y reçoit 403. La portée ACAL1247 de la réponse reste tenue par
+        le SERVICE (défense en profondeur), appelé ici avec le Commercial, mêmes doublures que
+        ``_poster``."""
+        from apps.calepinage.services.simulation import recalculer_simulations_societe
+
+        refus, _envoi = self._poster()
+        self.assertEqual(refus.status_code, 403, refus.content[:300])
+        self.assertIn('reglages_societe', refus.data)
+        with mock.patch('apps.calepinage.tasks.recalculer_pose_calepinage.delay') as envoi, \
+                mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay'), \
+                mock.patch('apps.calepinage.tasks.simuler_calepinage.delay'):
+            rendu = recalculer_simulations_societe(self.societe, user)
+        return rendu, envoi
+
     def test_soumet_un_job_par_calepinage_simule(self):
         reponse, envoi = self._poster()
 
@@ -194,12 +210,11 @@ class RecalculerToutTest(TestCase):
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(rec_b)}')
 
-        reponse, envoi = self._poster()
+        rendu, envoi = self._lancer_par_le_service(rec_b)
 
-        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
-        self.assertEqual(reponse.data['soumis'], 5)
-        self.assertEqual(reponse.data['hors_portee'], 3)
-        self.assertEqual(sorted(j['calepinage'] for j in reponse.data['jobs']),
+        self.assertEqual(rendu['soumis'], 5)
+        self.assertEqual(rendu['hors_portee'], 3)
+        self.assertEqual(sorted(j['calepinage'] for j in rendu['jobs']),
                          sorted(c.pk for c in siens))
         self.assertEqual(envoi.call_count, 5)  # le travail : toute la société
         for rang, appel in enumerate(envoi.call_args_list):
@@ -223,8 +238,9 @@ class RecalculerToutTest(TestCase):
                 .status_code, attendu, 'relire le suivi : même réponse')
 
     def _recalcul_par_un_commercial(self):
-        """Un Commercial lance « tout recalculer » : ses jobs (en file, le
-        transport Celery neutralisé) et l'ensemble des calepinages qu'il lit."""
+        """Un Commercial lance « tout recalculer » par le service (la route lui
+        répond 403, D-ACAL-61) : ses jobs (en file, le transport Celery
+        neutralisé) et l'ensemble des calepinages qu'il lit."""
         from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 
         role = Role.objects.create(company=self.societe, nom='Commercial',
@@ -239,8 +255,7 @@ class RecalculerToutTest(TestCase):
             cree_par=rec_b, resultat=SIMULE).pk}
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(rec_b)}')
-        reponse, envoi = self._poster()
-        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
+        _rendu, envoi = self._lancer_par_le_service(rec_b)
         jobs = {appel.kwargs['calepinage_id']: appel.kwargs['job_id']
                 for appel in envoi.call_args_list}
         self.assertEqual(len(jobs), 4)

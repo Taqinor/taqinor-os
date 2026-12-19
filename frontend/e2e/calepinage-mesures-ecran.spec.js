@@ -25,6 +25,45 @@ const MAQUETTE_V2 = join(here, '../../docs/audits/l5-calepinage/maquettes-v2/Mai
 // ACAL1293 — contrôles visibles de l'étape Toit guidée SANS pendant dans la v2 : clé (libellé normalisé) -> tâche qui l'a décidé.
 const SANS_PENDANT_V2 = { 'montrer au client': 'ACAL1809' }
 const CLES = ['controles_visibles', 'tailles_texte_distinctes', 'cibles_sous_44px', 'gestes_lead_production']
+// D-ACAL-291 (ratifiée par le fondateur le 19/12/2026) : la base relevée — dont Panneaux 7 → 15 et Électrique 16 → 18, contrôles
+// ajoutés fin novembre — est la LIMITE et ne peut que BAISSER ; elle ne remonte jamais sans son accord. Les hausses non ratifiées
+// (tailles de texte 4 → 7, Résultats 10 → 34) restent refusées. Constante figée : seule une baisse de la base ne la touche pas.
+const LIMITE_RATIFIEE = {
+  controles_visibles: 34, tailles_texte_distinctes: 4, cibles_sous_44px: 7, gestes_lead_production: 7,
+  controles_premier_ecran: 34,
+  par_etape: { toit: 11, panneaux: 15, electrique: 18, resultats: 10, documents: 28 },
+}
+// Écarts de la base committée à la limite ratifiée (sans pile) : une ligne par grandeur au-dessus, ou absente.
+function ecartsLimiteRatifiee(base) {
+  const ecarts = []
+  const borne = (nom, v, max) => {
+    if (!(v <= max)) ecarts.push(`${nom} : ${v} dépasse la limite ratifiée ${max} (D-ACAL-291 : la base ne remonte pas sans l’accord du fondateur)`)
+  }
+  for (const cle of CLES) borne(cle, base[cle], LIMITE_RATIFIEE[cle])
+  borne('controles_premier_ecran', base.mode_guide?.controles_premier_ecran, LIMITE_RATIFIEE.controles_premier_ecran)
+  for (const [etape, max] of Object.entries(LIMITE_RATIFIEE.par_etape)) {
+    borne(`étape « ${etape} » controles_panneau`, base.mode_guide?.par_etape?.[etape]?.controles_panneau, max)
+  }
+  return ecarts
+}
+// Valeurs mesurées SOUS la base (récursif, mêmes clés) : la base peut baisser ; la spec passe et le dit.
+function baissesPossibles(mesure, base, chemin = []) {
+  const lignes = []
+  for (const [cle, v] of Object.entries(mesure)) {
+    const ref = base?.[cle]
+    if (v !== null && typeof v === 'object') lignes.push(...baissesPossibles(v, ref, [...chemin, cle]))
+    else if (typeof v === 'number' && typeof ref === 'number' && v < ref) {
+      lignes.push(`${[...chemin, cle].join(' / ')} : ${v} sous la base ${ref}, la base peut baisser (CAL_MESURES_ECRIRE=1)`)
+    }
+  }
+  return lignes
+}
+function direBaisses(mesure, base) {
+  for (const ligne of baissesPossibles(mesure, base)) {
+    console.log(`ACAL1286 ${ligne}`)
+    test.info().annotations.push({ type: 'base_peut_baisser', description: ligne })
+  }
+}
 
 // Atelier mesuré sur le FOND DE REPLI (ACAL377), comme acceptation/acal6.spec.js::carteRefusee :
 // le runner n'a pas de clé MapTiler, la base est donc `carte_disponible: false`.
@@ -530,6 +569,7 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   const depassements = CLES.filter((cle) => !(actuel[cle] <= base[cle]))
     .map((cle) => `${cle} : ${actuel[cle]} dépasse la base ${base[cle]}`)
   expect(depassements, 'grandeurs de l’atelier au-dessus de la base').toEqual([])
+  direBaisses(actuel, base)
 })
 
 // ACAL989 — l'action suivante et le chiffre résultat restent dans la PREMIÈRE hauteur d'écran, à 1440×900
@@ -671,6 +711,7 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
     .toBeLessThanOrEqual(base.controles_premier_ecran)
   expect(base.par_etape, 'mode_guide.par_etape absente : lancer une fois avec CAL_MESURES_ECRIRE=1 puis committer le JSON').toBeTruthy()
   expect(ecartsParEtape(parEtape, base.par_etape), 'étape(s) du mode guidé au-dessus de leur base').toEqual([])
+  direBaisses({ controles_premier_ecran: controles, par_etape: parEtape }, base)
 })
 
 // ACAL1442 — panneau Expert de l'étape Toit : étiquettes au-dessus des champs, boutons d'environnement DANS le
@@ -1191,6 +1232,24 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
   await expect(puce).toHaveAttribute('aria-expanded', 'true')
 })
 
+// ACAL2111 / D-ACAL-290 (confirmée le 19/12/2026) — pendant le tracé du toit, la carte Soleil est CACHÉE au téléphone
+// (390 × 664) ; sur ordinateur elle reste montrée (témoin : sans lui « cachée » serait vraie d'une carte jamais rendue).
+test('ACAL2111: D-ACAL-290 — la carte Soleil est cachée au téléphone pendant le tracé, montrée sur ordinateur', async ({ page }) => {
+  test.setTimeout(420_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'ACAL2111 Soleil') // aucun toit : le tracé est à faire
+  const soleil = page.getByTestId('cal-toit-soleil')
+  await ouvrirAtelier(page, id, { cle: '1440x900', largeur: 1440, hauteur: 900 })
+  await expect(page.locator('#rp9-etat-vide'), 'tracé en cours : la consigne est posée').toBeVisible()
+  await expect(soleil, 'ordinateur : la carte Soleil est montrée').toBeVisible()
+  await ouvrirAtelier(page, id, { cle: '390x664', largeur: 390, hauteur: 664 })
+  await expect(page.locator('#rp9-etat-vide'), 'tracé en cours : la consigne est posée').toBeVisible()
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  await expect(soleil, 'téléphone : la carte Soleil n’est pas peinte pendant le tracé').toBeHidden()
+  expect(await page.getByTestId('cal-toit-soleil').count(), 'la carte est rendue dans le DOM, cachée par la feuille').toBe(1)
+})
+
 // ════════════════════════════════════════════════════════════════════════════
 // Lot 49 « téléphone » — UN placement (cadrageZoneLibre.js::placementTelephone, publié par BandeauxCoque.jsx) : à 390 × 664 et
 // 390 × 844, étapes Toit / Panneaux / Électrique, simulation fraîche, périmée, en cours et absente, avec le bandeau
@@ -1607,6 +1666,31 @@ test('ACAL1286+ACAL1293: la base de mesures tient sous la maquette v2 (≤ 35 co
   expect(base.controles_visibles, 'base : contrôles visibles à l’arrivée').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
   expect(base.mode_guide?.controles_premier_ecran, 'base : contrôles du premier écran guidé').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
   expect(base.tailles_texte_distinctes, 'base : tailles de texte').toBeLessThanOrEqual(PLAFOND_MAQUETTE.tailles_texte)
+})
+
+// ACAL1286 / D-ACAL-291 — la base est la limite et ne peut que baisser. Sans pile : lit le JSON committé.
+test('ACAL1286+D-ACAL-291: la base committée ne dépasse pas la limite ratifiée par le fondateur', () => {
+  expect(ecartsLimiteRatifiee(lireBase())).toEqual([])
+})
+
+test('ACAL1286+D-ACAL-291: au-dessus de la base la spec échoue, en dessous elle passe et dit que la base peut baisser', () => {
+  const base = { panneaux: { onglets: 0, controles_panneau: 15 }, electrique: { onglets: 0, controles_panneau: 18 } }
+  // plus haut : refusé, l'étape et la grandeur nommées
+  expect(ecartsParEtape({ panneaux: { onglets: 0, controles_panneau: 16 }, electrique: { onglets: 0, controles_panneau: 18 } }, base))
+    .toEqual(['étape « panneaux » : controles_panneau 16 dépasse la base 15'])
+  // égal : passe, rien à baisser
+  const egal = { panneaux: { onglets: 0, controles_panneau: 15 }, electrique: { onglets: 0, controles_panneau: 18 } }
+  expect(ecartsParEtape(egal, base)).toEqual([])
+  expect(baissesPossibles(egal, base)).toEqual([])
+  // plus bas : passe, et la base peut baisser
+  const bas = { panneaux: { onglets: 0, controles_panneau: 12 }, electrique: { onglets: 0, controles_panneau: 18 } }
+  expect(ecartsParEtape(bas, base)).toEqual([])
+  expect(baissesPossibles(bas, base)).toEqual(['panneaux / controles_panneau : 12 sous la base 15, la base peut baisser (CAL_MESURES_ECRIRE=1)'])
+  // la base elle-même ne remonte pas au-dessus de la limite ratifiée (Panneaux 16 = hausse non ratifiée)
+  const relevee = lireBase()
+  const remontee = { ...relevee, mode_guide: { ...relevee.mode_guide, par_etape: { ...relevee.mode_guide.par_etape, panneaux: { onglets: 0, controles_panneau: 16 } } } }
+  expect(ecartsLimiteRatifiee(remontee)).toEqual(['étape « panneaux » controles_panneau : 16 dépasse la limite ratifiée 15 (D-ACAL-291 : la base ne remonte pas sans l’accord du fondateur)'])
+  expect(ecartsLimiteRatifiee({ ...relevee, tailles_texte_distinctes: 7 })).toHaveLength(1)
 })
 
 // Le plafond figé est celui de la maquette v2 du dépôt, recompté par la même règle (aucune pile, aucune écriture).
