@@ -1258,24 +1258,33 @@
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes .cal-coque-alertes-plus { min-height: 32px; }
 }
 
-/* Lot 49 — bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, hors de la coque, au-dessus de l'atelier) au téléphone :
-   le titre se lit EN ENTIER (il passe à la ligne, jamais de points de suspension : à 390 px « BROUILLON D'UN AUTRE POSTE »
-   était coupé) ; la rangée des actions passe à la ligne et chaque bouton tient dans le bandeau, son libellé long
-   (« Reprendre le brouillon du … ») sur deux lignes au besoin : il sortait de l'écran. Rien n'est retiré. */
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau {
-  display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 6px 12px; margin-top: 4px; max-width: 100%;
-  box-sizing: border-box; min-width: 0;
+/* Lot 49 — bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, classes seules ; rendu DANS le bandeau d'alertes de
+   la coque) au téléphone : le titre se lit EN ENTIER (il passe à la ligne, jamais de points de suspension) ; « Voir le
+   détail » à sa droite, le détail sur toute la largeur ; les deux boutons côte à côte sur toute la largeur, leur libellé
+   long (« Reprendre le brouillon du … ») sur deux lignes au besoin. CI 50498196658 (ACAL1824) : les règles du bandeau
+   d'alertes (une ligne en points de suspension, colonne au téléphone, scène courte, jusqu'à 0,7,1) l'emportaient et la
+   rangée des actions partait en seconde colonne, hors de l'écran (x 661 sur 390) : `!important` sur ce qu'elles posent.
+   `display` sans `!important` (0,6,0) : le bandeau d'alertes replié qui cache les alertes suivantes (0,7,0) garde la main. */
+.cal-coque[data-pl='1'] .cal-coque-alertes .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { display: grid; }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau {
+  grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  row-gap: 4px !important; padding: 6px 12px !important; margin-top: 4px; max-width: 100%; min-width: 0; min-height: 0 !important;
+  box-sizing: border-box;
 }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > .cal-brouillon-titre {
-  flex: 1 1 12rem; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre {
+  grid-column: 1; flex: none !important; min-width: 0; max-width: none !important; white-space: normal !important;
+  overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere;
 }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { flex: 1 0 100%; margin-top: 0; }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { margin-top: 0; }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > .cal-brouillon-actions {
-  display: flex; flex-wrap: wrap; flex: 1 0 100%; min-width: 0; margin-top: 2px; gap: 4px 8px;
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-column: 2; margin-top: 0; }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] {
+  grid-column: 1 / -1; margin-top: 0; white-space: normal !important; overflow: visible !important; max-width: none !important;
 }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau .cal-brouillon-actions > .cal-brouillon-bouton {
-  flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 4px 10px; font-size: 0.8125rem;
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions {
+  grid-column: 1 / -1; display: flex !important; flex-direction: row !important; flex-wrap: wrap !important;
+  align-items: stretch !important; margin: 0 !important; min-width: 0; gap: 4px 8px;
+}
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton {
+  flex: 1 1 0; min-width: 0; max-width: 100%; min-height: 44px; padding: 4px 10px; font-size: 0.8125rem;
   white-space: normal; overflow-wrap: anywhere; text-align: left;
 }
 
