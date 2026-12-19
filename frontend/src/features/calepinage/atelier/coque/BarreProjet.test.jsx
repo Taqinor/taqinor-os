@@ -368,6 +368,35 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     }
   })
 
+  // R46-3 (rejeu 11) — dans la case du gabarit on lisait « ✓ D… DEV-… / Ouvrir le devis  Resyn… » : « Devis à jour · » a sa
+  // ligne et ne se coupe plus, le numéro (lien nommé « Ouvrir le devis DEV-… ») et la resynchronisation (icône nommée) la suivante.
+  it('R46-3 — à jour : « Devis à jour · » sur sa ligne, non coupé ; numéro-lien et resynchronisation en icône nommée dessous', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    document.head.appendChild(style)
+    document.body.classList.add('cal-coque')
+    try {
+      const onDevis = vi.fn()
+      await rendreAvecDevis({ onDevis, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+      const [ligne1, ligne2] = within(screen.getByTestId('cal-devis-a-jour-haut')).getByRole('status').querySelectorAll('.cal-etat-ligne')
+      expect(ligne1).toHaveTextContent('Devis à jour ·')
+      expect(ligne1).not.toHaveTextContent('DEV-2612-0003')
+      expect(getComputedStyle(ligne1.querySelector('.cal-etat-texte')).textOverflow).toBe('clip')
+      const lien = within(ligne2).getByRole('link', { name: 'Ouvrir le devis DEV-2612-0003' })
+      expect(lien).toHaveAttribute('href', '/ventes/devis/3')
+      expect(lien).toHaveTextContent('DEV-2612-0003')
+      const resync = within(ligne2).getByRole('button', { name: 'Resynchroniser le devis' })
+      expect(resync).toHaveAttribute('title', 'Resynchroniser le devis')
+      expect(resync.textContent).toBe('')
+      fireEvent.click(resync)
+      expect(onDevis).toHaveBeenCalledTimes(1)
+    } finally {
+      style.remove()
+      document.body.classList.remove('cal-coque')
+    }
+  })
+
   it('pas à jour : le bouton d’avant', async () => {
     await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis' })
     expect(screen.queryByTestId('cal-devis-a-jour-haut')).toBeNull()

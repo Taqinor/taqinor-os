@@ -1090,6 +1090,11 @@
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] :is(.cal-panneau-etape-tete, .cal-panneau-etape-pied) {
     display: none;
   }
+  /* R46-1 (rejeu 11, 390 × 664 et 844) — la pastille posée dans la bande du haut recouvrait la carte de résumé (« 265 m² /
+     ≈ 4,40 kWc », 11 396 px²) et la consigne noire « 2 · Touchez la carte… » (qui redit la pastille) cachait la cote du haut :
+     pendant le tracé elles se taisent comme l'alerte et la carte d'adresse, et reviennent au contour fermé. */
+  .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-sur-carte .cal-sur-carte-resume { display: none; }
+  .rp9-host.cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) #rp9-etat-vide { display: none !important; }
 }
 
 /* R44-3 (rejeu 9, 390 × 664, Toit, carte raccourcie à ~172 px par le bandeau « Site non localisé ») — la bulle « Contour tracé »

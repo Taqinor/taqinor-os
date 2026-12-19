@@ -1555,6 +1555,38 @@ describe('ACAL1835 — tablette étroite (820 px) : barre d’outils, Soleil et 
   })
 })
 
+/* R46-1 (rejeu 11, 390 × 664 / 844, tracé du toit) — la pastille de consigne (bande du haut) recouvrait la carte de résumé
+   (11 396 px²) et la consigne noire « 2 · Touchez la carte… » cachait la cote du haut. Règles de la vraie feuille, appliquées
+   par sélecteur au DOM du tracé (un coin posé : « Annuler le dernier point » visible). */
+describe('R46-1 — pendant le tracé au téléphone, ni carte de résumé ni consigne noire sous la pastille', () => {
+  it('R46-1 — à 390 px, un coin posé : résumé et consigne noire masqués ; contour fermé : ils reviennent ; 1 440 px : rien', () => {
+    const source = document.createElement('style')
+    source.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
+    document.head.appendChild(source)
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="rp9-host cal-coque" data-etape="toit" data-expert="0" data-avance="0" data-cadre="carte">'
+      + '<div class="cal-coque-scene"><div class="rp9-map-wrap"><div><button id="rp9-finish" disabled></button>'
+      + '<button id="rp9-undo-point"></button></div><div id="rp9-etat-vide"></div></div></div>'
+      + '<div class="cal-coque-sur-carte"><div class="cal-carte-flottante cal-sur-carte-resume"></div></div></div>'
+    document.body.appendChild(hote)
+    const etroit = (m, l) => { const max = /max-width:\s*(\d+)px/.exec(m); return Boolean(max) && l <= Number(max[1]) }
+    const vise = (el, sel) => { try { return el.matches(sel) } catch { return false } }
+    const display = (l, el) => [...source.sheet.cssRules].filter((r) => r.media && etroit(r.media.mediaText, l))
+      .flatMap((r) => [...r.cssRules]).filter((r) => r.selectorText && r.style.getPropertyValue('display') && vise(el, r.selectorText))
+      .map((r) => r.style.getPropertyValue('display')).pop() ?? ''
+    try {
+      const resume = hote.querySelector('.cal-sur-carte-resume')
+      const consigne = hote.querySelector('#rp9-etat-vide')
+      expect(display(390, resume)).toBe('none')
+      expect(display(390, consigne)).toBe('none')
+      expect(display(1440, resume)).toBe('')
+      hote.querySelector('#rp9-undo-point').hidden = true // contour fermé : plus de geste de tracé
+      expect(display(390, resume)).toBe('')
+      expect(display(390, consigne)).toBe('')
+    } finally { source.remove(); hote.remove() }
+  })
+})
+
 /* T4-X8-008 / T4-X8-006 / R5D-N4 — Expert au téléphone : le tiroir se réduit comme en guidé, le centre défile dans ses limites
    (les puces du tracé ne passent plus sur la barre des étapes), la barre des étapes est au-dessus. Règles lues dans la feuille
    et appliquées aux éléments par `matches` (jsdom ne lit pas les requêtes de média). */
