@@ -328,12 +328,34 @@ class PoseServieKwcTest(BaseApiCalepinage):
 
         self.assertEqual(juger(), [])
         self.assertIsNone(juger(onduleur_produit=7))
+        self._cablage_de_la_pose(calepinage, dict(MATERIEL, produits={'module': 1, 'onduleur': 2}))
         refus = juger(v_max_abs=45.0)  # un seul module dépasse déjà : aucune chaîne possible
         self.assertEqual(len(refus), 1)
         # La tension par grand froid dépend de la température minimale du site (réglage de la base) : on
         # n'en fige pas la valeur, seulement la phrase lue sur la pose et la limite de l'onduleur.
         self.assertRegex(refus[0], r'^pose relue — par grand froid, la tension des panneaux \(\d+,\d V\) '
                                    r'dépasse ce que cet onduleur supporte \(45,0 V\)$')
+
+    def _cablage_de_la_pose(self, calepinage, materiel):
+        """D-ACAL-278 — la même lecture donne le compte posé et les chaînes servies ; un document chiffré
+        qui ne porte pas toute la pose (surfaces choisies) donne SON compte, sans chaîne."""
+        from apps.calepinage import selectors
+        from apps.calepinage.services.mesures import mesures_du_document
+        from apps.calepinage.services.pose_pour_moteur import cablage_de_la_pose
+
+        from .acal_livrables_helpers import patch_materiel
+
+        poses = mesures_du_document(calepinage.roof_layout)['modules']
+        with patch_materiel(), mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                          return_value=materiel):
+            pose = cablage_de_la_pose(self.company, calepinage.pk)
+            affectation = selectors.resultat_servi(calepinage)['electrique']['affectation']
+            partiel = cablage_de_la_pose(self.company, calepinage.pk, {'zones': []})
+        raccordes = [(ligne['onduleur'], ligne['chaine']) for ligne in affectation if ligne['chaine'] is not None]
+        self.assertTrue(raccordes)
+        self.assertEqual((pose['nb_panneaux'], pose['raccordes'], pose['nb_chaines'], pose['jugee']),
+                         (poses, len(raccordes), len(set(raccordes)), True))
+        self.assertIsNone(partiel)  # aucun panneau chiffré : aucune pose
 
     def test_lot41_phase_saisie_du_lead(self):
         """Lot 41 — ``phase_saisie_du_lead`` : la phase des Saisies électriques du calepinage OUVERT

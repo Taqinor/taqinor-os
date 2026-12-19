@@ -171,6 +171,9 @@ class CibleDevis:
     #: posé seulement quand la cible d'un devis NOUVEAU est à SA puissance
     #: (``panneau_defaut.PanneauAuto.prefere``). ``None`` (LE DÉFAUT) ⇒ inchangé.
     panneau_prefere_id: object = None
+    #: R47-3 (D-ACAL-278) — le compte et les chaînes de la pose du calepinage d'où vient le devis
+    #: (``calepinage…cablage_de_la_pose``) : elle juge le couple panneau / onduleur. ``None`` : aucune pose.
+    pose_cablee: object = None
 
 
 @dataclass(frozen=True)
@@ -445,6 +448,7 @@ def intention_de_composition(intention, cible, *, avertissements=None,
         # ADEV156 (D-ACAL-80) — le froid du site du lead ; un devis envoyé garde −5 °C.
         froid=froid_du_lead(intention.lead, devis),
         panneau_prefere_id=getattr(cible, 'panneau_prefere_id', None),  # D-ACAL-169
+        pose_cablee=getattr(cible, 'pose_cablee', None),  # D-ACAL-278
     )
 
 

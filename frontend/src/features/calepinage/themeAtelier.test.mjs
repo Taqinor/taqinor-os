@@ -1321,14 +1321,14 @@ test('ACAL2118 — téléphone : la poignée du tiroir et sa cible de 44 px ne d
   }
 })
 
-// ACAL2141 — après « Régler », la case de justification de la terre a le focus (posé par programme) : la coque lui donne
-// l'anneau de ses boutons et liens, à `:focus` (`:focus-visible` ne s'allume pas après un clic), couleur par jeton.
-test('ACAL2141 — une case focalisée de la coque porte l’anneau, même focus posé par programme', () => {
+// ACAL2141 (R48-3) — après « Régler », le champ visé (la case de justification de la terre) a le focus posé par programme et
+// la marque `data-champ-vise` (ouvrirChamp.js) : la coque lui donne l'anneau de ses boutons et liens, à `:focus` (`:focus-visible` ne s'allume pas après un clic), couleur par jeton.
+test('ACAL2141 — le champ visé par « Régler » porte l’anneau de la coque, même focus posé par programme', () => {
   const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, ''))
-  const anneau = feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes(".cal-coque input[type='checkbox']:focus"))
+  const anneau = feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes(".cal-coque [data-champ-vise]:focus"))
     .map((r) => declarations(r.corps))
-  assert.ok(anneau.length > 0, 'aucune règle pour une case focalisée')
+  assert.ok(anneau.length > 0, 'aucune règle pour le champ visé par « Régler »')
   const d = Object.assign({}, ...anneau)
   assert.equal(d.outline, '2px solid var(--ring)')
   const bouton = Object.assign({}, ...feuille.filter((r) => r.sel.split(',').map((x) => x.trim()).includes('.cal-coque button:focus-visible'))

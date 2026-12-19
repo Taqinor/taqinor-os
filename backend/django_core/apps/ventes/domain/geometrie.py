@@ -851,6 +851,17 @@ def validate_composition_for_layout(layout, company, *, lead=None):
     return erreurs
 
 
+def refus_tout_deja_en_place(layout):
+    """ACAL2112 — le refus que « Générer le devis » rendra pour ce document,
+    connu SANS rien composer : des panneaux posés, tous sur des pans
+    « existant ». ``None`` dès qu'un pan neuf porte un panneau, ou sans pose."""
+    poses = [p for p in pans_du_document(layout if isinstance(layout, dict) else {})
+             if p['modules'] > 0]
+    if not poses or pans_vendus(poses):
+        return None
+    return message_panneaux_deja_en_place(poses)
+
+
 def message_panneaux_deja_en_place(pans):
     """R42-17 — le refus d'un document dont TOUS les panneaux posés sont sur
     des pans « existant » (ACAL573) : leur nombre (celui de l'en-tête), les

@@ -170,6 +170,21 @@ class DetailContratTest(BaseApiCalepinage):
         self.assertEqual((refus.status_code, refus.json()), (409, {'pan': [pans[0]['motif']]}))
         self.assertEqual(self._detail(self.neuf)['pans_optimisables'], [])
 
+    def test_acal2112_le_refus_tout_deja_en_place_est_servi_avant_le_clic(self):
+        """ACAL2112 — tous les panneaux posés déjà en place ⇒ le détail porte la
+        phrase du refus ; un pan neuf posé, ou rien de posé ⇒ ``null``. Mutant :
+        servir ``None`` partout ⇒ rouge."""
+        en_place = {'id': 'z1', 'label': 'Toit nord', 'existant': True, 'geometry': {'count': 4}}
+        neuf = {'id': 'z2', 'label': 'Toit sud', 'geometry': {'count': 6}}
+        vus = []
+        for zones in ([en_place], [en_place, neuf]):
+            Calepinage.objects.filter(pk=self.rempli.pk).update(
+                roof_layout={'schema_version': 2, 'zones': zones})
+            vus.append(self._detail(self.rempli)['devis_refus_connu'])
+        self.assertIn('Les 4 panneaux posés sont déjà en place (pan existant : « Toit nord »)', vus[0])
+        self.assertIsNone(vus[1])
+        self.assertIsNone(self._detail(self.neuf)['devis_refus_connu'])
+
     def test_acal1402_surfaces_chiffrables_disent_si_le_devis_les_chiffre(self):
         """ACAL1402 — le contrat porte ``chiffree`` (booléen avec un devis lié,
         ``null`` sans) et le détail réel a EXACTEMENT la forme de l'exemple.
