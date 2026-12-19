@@ -108,7 +108,11 @@
   .chantiers-v2 .ch-fiche__bas { flex: 1 1 auto; min-height: 0; align-items: stretch; }
   .chantiers-v2 .ch-fiche__bas > .ch-fil { overflow-y: auto; }
   .chantiers-v2 .ch-fiche__colonne { min-height: 0; overflow-y: auto; }
-  .chantiers-v2 .ch-fiche__colonne > .ch-client { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .chantiers-v2 .ch-fiche__colonne > .ch-client { display: flex; flex-direction: column; }
+  /* La carte client ne s'étire jusqu'au bas (boutons en pied, maquette) que si
+     la colonne porte ses trois blocs ; sans « L'argent » (technicien), elle
+     garde sa hauteur et la colonne se referme sous elle. */
+  .chantiers-v2 .ch-fiche__colonne:has(> .ch-argent) > .ch-client { flex: 1 0 auto; }
 }
 @media (max-width: 1023px) {
   .chantiers-v2 .ch-fiche__haut,
