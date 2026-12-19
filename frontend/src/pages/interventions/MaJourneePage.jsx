@@ -17,7 +17,7 @@ import {
 import { ReactReduxContext } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import {
-  CalendarDays, MapPin, ChevronRight, ClipboardList, Navigation, Camera,
+  CalendarDays, MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
   Tag, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
   PenLine, RefreshCw, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
@@ -526,6 +526,8 @@ export default function MaJourneePage() {
   }, [])
   // ACHT1361 — « Fin de journée » : vue téléphone du chantier en cours.
   const [finJournee, setFinJournee] = useState(null)
+  // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
+  const [jourOuvert, setJourOuvert] = useState(false)
 
   if (consentementBloquant(consentementGps)) {
     return (
@@ -581,12 +583,45 @@ export default function MaJourneePage() {
         </button>
       )}
 
-      {/* ACHT1341 — la journée complète (carte + autres arrêts) reste là, sous
-          le chantier en cours : rien n'est retiré. */}
+      {/* Chargement / tournée illisible / journée vide : toujours visibles
+          (jamais rangés derrière l'accès « Carte et liste du jour »). */}
+      {loading ? (
+        showSpinner && (
+          <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+            <Spinner className="size-4" /> Chargement de vos interventions…
+          </p>
+        )
+      ) : erreur && rows.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="Tournée indisponible — vérifiez la connexion"
+          action={<Button size="sm" onClick={load}>Réessayer</Button>} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="Aucune intervention aujourd'hui"
+          description="Vos interventions du jour apparaîtront ici." />
+      ) : null}
+
+      {/* ACHT1341 — la journée complète (carte + autres arrêts, aide, météo,
+          « À faire aujourd'hui », photo rapide, mes positions) reste là, sous
+          le chantier en cours : rien n'est retiré, tout est rangé derrière UN
+          accès (fix-tel S1 — plus de « seconde page » ni de visite guidée
+          par-dessus l'écran du chantier). */}
       <section className="ch-journee__jour" aria-labelledby="mj-jour-titre">
+      <h2 id="mj-jour-titre" className="ch-journee__h2-plus">
+        <button type="button" className="ch-journee__plus" aria-expanded={jourOuvert}
+          aria-controls="mj-jour-contenu" onClick={() => setJourOuvert((o) => !o)}>
+          <MapIcon className="size-5" aria-hidden="true" />
+          <span>Carte et liste du jour</span>
+          <ChevronDown className="ch-journee__plus-chevron size-5" aria-hidden="true" />
+        </button>
+      </h2>
+      {jourOuvert && (
+      <div id="mj-jour-contenu" className="ch-journee__jour-contenu">
       <div className="flex items-center gap-2">
         <CalendarDays className="size-5" aria-hidden="true" />
-        <h2 id="mj-jour-titre" className="ch-journee__h2">Ma journée</h2>
+        <h3 className="ch-journee__h2">Ma journée</h3>
         <span className="ch-journee__date">{formatDate(today, { long: true })}</span>
         {/* EZ9 — bascule « Plein soleil » à portée de pouce sur l'écran terrain. */}
         <SunlightToggle className="ml-auto" />
@@ -613,23 +648,7 @@ export default function MaJourneePage() {
           complète (pas de doublon, ni de second appel à `ma-tournee`). */}
       <AFaireAujourdhui exclure={['intervention']} />
 
-      {loading ? (
-        showSpinner && (
-          <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-            <Spinner className="size-4" /> Chargement de vos interventions…
-          </p>
-        )
-      ) : erreur && rows.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="Tournée indisponible — vérifiez la connexion"
-          action={<Button size="sm" onClick={load}>Réessayer</Button>} />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="Aucune intervention aujourd'hui"
-          description="Vos interventions du jour apparaîtront ici." />
-      ) : (
+      {!loading && rows.length > 0 && (
         <>
         {/* APX29 — la tournée sur la CARTE (le GPS du chantier dormait) :
             arrêts numérotés dans l'ordre + tracé simple, composant PARTAGÉ avec
@@ -724,6 +743,13 @@ export default function MaJourneePage() {
         </Button>
         </>
       )}
+
+      {/* Revue chantier 26/10/2026 — droit d'accès (loi 09-08 art. 7) : le
+          technicien consulte ses propres positions du jour (chargées à
+          l'ouverture du volet seulement). */}
+      <MesPositionsDuJour />
+      </div>
+      )}
       </section>
 
       {/* ERR103 — dériver la fiche de l'état VIVANT (rows), pas du snapshot
@@ -739,11 +765,6 @@ export default function MaJourneePage() {
         onIndiceStatut={setIndiceStatut}
         /* EZ6 — chaque action terrain repasse par le dérivateur de statut. */
         onChanged={onFieldChanged} />
-
-      {/* Revue chantier 26/10/2026 — droit d'accès (loi 09-08 art. 7) : le
-          technicien consulte ses propres positions du jour (chargées à
-          l'ouverture du volet seulement). */}
-      <MesPositionsDuJour />
 
       {/* ACHT1341 — l'UNIQUE bouton or, au pouce : la prochaine étape du flux. */}
       {courant && (

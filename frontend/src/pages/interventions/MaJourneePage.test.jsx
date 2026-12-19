@@ -93,7 +93,10 @@ describe('MaJourneePage (VX42)', () => {
     expect(screen.getByRole('link', { name: /Ouvrir l'itinéraire/ }))
       .toHaveAttribute('href', expect.stringContaining('33.5731,-7.5898'))
 
-    // FAB « Photo rapide » : présent dès qu'il y a au moins une intervention.
+    // FAB « Photo rapide » : présent dès qu'il y a au moins une intervention,
+    // rangé derrière l'accès « Carte et liste du jour » (fix-tel S1).
+    expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
   })
 
@@ -123,6 +126,7 @@ describe('MaJourneePage (VX42)', () => {
 
     await waitFor(() => expect(
       screen.getByText("Aucune intervention aujourd'hui")).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
   })
 
@@ -233,6 +237,7 @@ describe('MaJourneePage (VX226)', () => {
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
 
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(1))
+    await user.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     await user.click(screen.getByRole('button', { name: 'Actualiser' }))
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(2))
   })
@@ -288,12 +293,12 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
     expect(ecran.textContent).toContain("L'accès aux missions nécessite votre accord.")
     expect(screen.getByTestId('gps-notice').textContent).toContain('non encore déclaré')
     // Rien d'autre : ni la journée, ni un bouton de fermeture.
-    expect(screen.queryByRole('heading', { name: 'Ma journée' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Bonjour/ })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: /J'ai lu et j'accepte/ }))
     expect(installationsApi.accepterConsentementGps).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('heading', { name: 'Ma journée' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Bonjour/ })).toBeInTheDocument()
     expect(screen.queryByTestId('gps-consentement-bloquant')).not.toBeInTheDocument()
     // La tournée est relue (les interventions portent l'accord).
     await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBeGreaterThanOrEqual(2))
@@ -317,7 +322,7 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
       installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
       const { unmount } = render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
       await waitFor(() => expect(installationsApi.getMonConsentementGps).toHaveBeenCalled())
-      expect(await screen.findByRole('heading', { name: 'Ma journée' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: /Bonjour/ })).toBeInTheDocument()
       expect(screen.queryByTestId('gps-consentement-bloquant')).not.toBeInTheDocument()
       unmount()
     }
@@ -355,7 +360,9 @@ describe('MaJourneePage — relances commerciales gatées par la permission serv
   it("un Technicien (sans crm_voir) n'appelle pas les relances", async () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
     rendreAvec({ role: 'normal', role_nom: 'Technicien', permissions: ['sav_voir', 'installation_voir'] })
-    expect(await screen.findByRole('heading', { name: 'Ma journée' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Bonjour/ })).toBeInTheDocument()
+    // « À faire aujourd'hui » vit derrière l'accès « Carte et liste du jour » (fix-tel S1).
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalled())
     expect(crmApi.getRelances).not.toHaveBeenCalled()
   })
@@ -363,6 +370,7 @@ describe('MaJourneePage — relances commerciales gatées par la permission serv
   it('un porteur de crm_voir demande les relances du jour', async () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
     rendreAvec({ role: 'normal', permissions: ['crm_voir'] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Carte et liste du jour' }))
     await waitFor(() => expect(crmApi.getRelances).toHaveBeenCalledWith(
       { scope: 'today' }, expect.anything(),
     ))
@@ -463,6 +471,23 @@ describe('MaJourneePage (ACHT1341)', () => {
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(container.querySelector('.ch-journee__or'))
     expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('fix-tel S1 — la journée complète (aide, carte, positions) est rangée derrière UN accès', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    const acces = screen.getByRole('button', { name: 'Carte et liste du jour' })
+    expect(acces).toHaveAttribute('aria-expanded', 'false')
+    // Ni visite guidée, ni seconde page « Ma journée » sous le chantier en cours.
+    expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('mes-positions-du-jour')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
+    await userEvent.click(acces)
+    expect(acces).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('mes-positions-du-jour')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
   })
 
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {

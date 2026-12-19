@@ -115,6 +115,20 @@
   color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
 }
 .chantiers-v2 .ch-journee__jour { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+/* fix-tel S1 — l'ancienne « seconde page » (carte, liste, aide, météo, photo
+   rapide, mes positions) rangée derrière UN accès, cible ≥ 48 px. */
+.chantiers-v2 .ch-journee__h2-plus { font-size: inherit; font-weight: inherit; }
+.chantiers-v2 .ch-journee__plus {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 52px; padding: 0 14px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 15px; font-weight: 600; text-align: left;
+}
+.chantiers-v2 .ch-journee__plus > span { flex: 1; }
+.chantiers-v2 .ch-journee__plus[aria-expanded="true"] .ch-journee__plus-chevron { transform: rotate(180deg); }
+.chantiers-v2 .ch-journee__jour-contenu { display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-journee__jour-contenu :is(button, a):not(.ch-journee__carte *) { min-height: 48px; }
+.chantiers-v2 .ch-journee__jour-contenu summary { display: flex; align-items: center; min-height: 48px; font-size: 15px; }
 .chantiers-v2 .ch-journee__cible { min-height: 48px; }
 /* La carte (Leaflet) garde ses calques dans son propre empilement : la zone or
    collante reste au-dessus sans z-index. */
@@ -139,5 +153,6 @@
 }
 @media (hover: hover) {
   .chantiers-v2 .ch-journee__ligne:is(button):hover,
-  .chantiers-v2 .ch-journee__manque:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
+  .chantiers-v2 .ch-journee__manque:hover,
+  .chantiers-v2 .ch-journee__plus:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
 }
