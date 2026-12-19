@@ -129,16 +129,29 @@ def _livrer(variante):
 
 def charge_utile(variante):
     """La charge utile publiée — testée clé par clé (`tests_cal215_…`)."""
-    resultat = getattr(variante, 'resultat', None)
-    resultat = resultat if isinstance(resultat, dict) else {}
+    puissance = _puissance(getattr(variante, 'calepinage', None), variante)
     return {
         'calepinage_id': getattr(variante, 'calepinage_id', None),
         'variante_id': getattr(variante, 'pk', None),
         'nom': getattr(variante, 'nom', '') or '',
         'layout_hash': getattr(variante, 'layout_hash', '') or '',
-        'kwc': _nombre(resultat.get('kwc')),
-        'modules': _entier(resultat.get('total_modules')),
+        'kwc': puissance['kwc'],
+        'modules': puissance['modules'],
     }
+
+
+def _puissance(calepinage, variante=None):
+    """ACAL275 — kWc et modules du résultat SERVI (le sélecteur du calepinage) ;
+    ``None`` — jamais 0 — sans résultat lisible."""
+    vide = {'kwc': None, 'modules': None}
+    if calepinage is None:
+        return vide
+    from apps.calepinage.selectors import puissance_et_modules
+    try:
+        return puissance_et_modules(calepinage, variante=variante)
+    except Exception:  # noqa: BLE001 — une charge sans chiffres plutôt qu'un webhook perdu (D-ENF22-BLE001)
+        logger.warning("calepinage_event_receivers._puissance : lecture ignorée", exc_info=True)
+        return vide
 
 
 def _nombre(valeur):
@@ -190,13 +203,14 @@ def charge_utile_simulation(calepinage):
     """La charge utile de ``calepinage.simule`` — testée clé par clé.
 
     ``kwc``/``modules`` sont lus EXACTEMENT comme ``PublicCalepinageSerializer``
-    les lit (clés ``kwc``/``total_modules`` du résultat du moteur) ;
+    les lit (``calepinage.selectors.puissance_et_modules``, résultat SERVI) ;
     ``p50_kwh``/``performance_ratio`` viennent de ``production.total`` écrit
     par la simulation. Tout ce qui n'est pas un nombre réel vaut ``None``.
     """
     resultat = getattr(calepinage, 'resultat', None)
     resultat = resultat if isinstance(resultat, dict) else {}
     total = _total_de_production(resultat)
+    puissance = _puissance(calepinage)
     return {
         'id': getattr(calepinage, 'pk', None),
         'titre': getattr(calepinage, 'titre', '') or '',
@@ -207,8 +221,8 @@ def charge_utile_simulation(calepinage):
         'appel_offre_id': getattr(calepinage, 'appel_offre_id', None),
         'layout_hash': getattr(calepinage, 'layout_hash', '') or '',
         'version_moteur': getattr(calepinage, 'version_moteur', '') or '',
-        'kwc': _nombre(resultat.get('kwc')),
-        'modules': _entier(resultat.get('total_modules')),
+        'kwc': puissance['kwc'],
+        'modules': puissance['modules'],
         'p50_kwh': _nombre(total.get('p50_kwh')),
         # ACAL51 / D-ACAL-7 — même lecture que la ressource publique : une
         # simulation INCOMPLÈTE (``complete`` faux) ne publie pas de PR.

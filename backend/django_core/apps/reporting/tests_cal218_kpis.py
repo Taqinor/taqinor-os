@@ -32,6 +32,22 @@ def creer_calepinage(company, **champs):
         company=company, **champs)
 
 
+def creer_calepinage_simule(company, modules=12, **champs):
+    """ACAL275 — un calepinage SIMULÉ par la chaîne réelle (entrée électrique
+    puis ``simuler_calepinage``), jamais un ``{'kwc': …}`` écrit à la main.
+    ``modules`` ne change que le nombre de modules posés (module de 710 Wc)."""
+    import copy
+
+    from apps.calepinage.tests.acal_livrables_helpers import (
+        calepinage_simule_reel,
+    )
+    pivot = calepinage_simule_reel()
+    layout = copy.deepcopy(pivot.roof_layout)
+    layout['zones'][0]['geometry']['count'] = modules
+    return creer_calepinage(company, roof_layout=layout,
+                            resultat=copy.deepcopy(pivot.resultat), **champs)
+
+
 def dater(instance, champ, valeur):
     """Force une date ``auto_now_add`` (impossible à poser à la création)."""
     type(instance).objects.filter(pk=instance.pk).update(**{champ: valeur})
@@ -46,6 +62,10 @@ class IndicateursCalepinageTests(TestCase):
         self.autre, _ = Company.objects.get_or_create(
             slug='rep-cal218-b', defaults={'nom': 'REP CAL218 B'})
         self.statuts = modele('calepinage', 'Calepinage').Statut
+        from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
+        pose = patch_materiel()  # le catalogue matériel du cas (lecture du servi)
+        pose.start()
+        self.addCleanup(pose.stop)
 
     def test_compteurs_par_statut_exacts_zero_compris(self):
         creer_calepinage(self.co, lead_id=1, titre='A')
@@ -61,20 +81,29 @@ class IndicateursCalepinageTests(TestCase):
         self.assertEqual(chiffres['par_statut'][self.statuts.PERIME], 0)
 
     def test_kwc_somme_uniquement_ce_qui_a_ete_calcule(self):
-        creer_calepinage(self.co, lead_id=1, titre='Calculé',
-                         resultat={'kwc': 8.64, 'total_modules': 12})
-        creer_calepinage(self.co, lead_id=2, titre='Calculé aussi',
-                         resultat={'kwc': 1.36})
+        creer_calepinage_simule(self.co, lead_id=1, titre='Calculé')
+        creer_calepinage_simule(self.co, lead_id=2, titre='Calculé aussi',
+                                modules=2)
         creer_calepinage(self.co, lead_id=3, titre='Jamais calculé')
         chiffres = indicateurs_calepinage(self.co)
-        self.assertEqual(chiffres['kwc_concus'], 10.0)
+        self.assertEqual(chiffres['kwc_concus'], 9.94)  # 8,52 + 1,42
         self.assertEqual(chiffres['kwc_mesures'], 2)
         self.assertEqual(chiffres['total'], 3)
 
+    def test_kwc_mesures(self):
+        """ACAL275 — ``kwc_mesures`` compte les calepinages SIMULÉS (kWc lu
+        dans le résultat servi), pas ceux dont une clé racine serait posée."""
+        creer_calepinage_simule(self.co, lead_id=1, titre='Simulé')
+        creer_calepinage(self.co, lead_id=2, titre='Clé racine seule',
+                         resultat={'kwc': 8.64, 'total_modules': 12})
+        creer_calepinage(self.co, lead_id=3, titre='Jamais calculé')
+        chiffres = indicateurs_calepinage(self.co)
+        self.assertEqual(chiffres['kwc_mesures'], 1)
+        self.assertEqual(chiffres['kwc_concus'], 8.52)
+
     def test_une_societe_ne_voit_jamais_les_chiffres_d_une_autre(self):
         creer_calepinage(self.co, lead_id=1, titre='À moi')
-        creer_calepinage(self.autre, lead_id=2, titre='Pas à moi',
-                         resultat={'kwc': 99.0})
+        creer_calepinage_simule(self.autre, lead_id=2, titre='Pas à moi')
         chiffres = indicateurs_calepinage(self.co)
         self.assertEqual(chiffres['total'], 1)
         self.assertEqual(chiffres['kwc_concus'], 0.0)
@@ -162,10 +191,13 @@ class TuilesKpiFedereTests(TestCase):
     def setUp(self):
         self.co, _ = Company.objects.get_or_create(
             slug='rep-cal218-d', defaults={'nom': 'REP CAL218 D'})
+        from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
+        pose = patch_materiel()
+        pose.start()
+        self.addCleanup(pose.stop)
 
     def test_les_tuiles_ont_la_forme_normalisee_du_kpi_federe(self):
-        creer_calepinage(self.co, lead_id=1, titre='A',
-                         resultat={'kwc': 8.64})
+        creer_calepinage_simule(self.co, lead_id=1, titre='A')
         tuiles = kpi_calepinage(self.co)
         self.assertTrue(tuiles)
         for tuile in tuiles:
@@ -174,7 +206,7 @@ class TuilesKpiFedereTests(TestCase):
             self.assertIn('valeur', tuile)
         valeurs = {t['id']: t['valeur'] for t in tuiles}
         self.assertEqual(valeurs['calepinage_total'], 1)
-        self.assertEqual(valeurs['calepinage_kwc_concus'], 8.64)
+        self.assertEqual(valeurs['calepinage_kwc_concus'], 8.52)
         # Aucun devis ⇒ aucun échantillon ⇒ AUCUNE tuile de délai : afficher
         # « 0 jour » se lirait comme une mesure.
         self.assertNotIn('calepinage_delai_devis_median', valeurs)
