@@ -119,7 +119,7 @@ def _lignes_de_fiche(message):
 
 def _ligne_de_fiche(code, message):
     etape, onglet, champ, gravite = _CIBLE_FICHE
-    return {'code': code, 'message': message, 'etape': etape, 'cible': {'onglet': onglet, 'champ': champ},
+    return {'code': code, 'message': motif_lisible(message), 'etape': etape, 'cible': {'onglet': onglet, 'champ': champ},
             'gravite': gravite, 'nombre': 1}
 
 
@@ -251,7 +251,7 @@ def _lignes_des_controles(controles, sans_fiche=None):
         motif, _etape, onglet, champ, _gravite = _classer(str(message))
         if motif == 'norme_absente':
             code, cible = motif, {'onglet': onglet, 'champ': champ}
-        lignes[message] = {'code': code, 'message': message, 'etape': 'electrique', 'cible': cible,
+        lignes[message] = {'code': code, 'message': motif_lisible(message), 'etape': 'electrique', 'cible': cible,
                            'gravite': c['etat'], 'nombre': 1}
     return list(lignes.values()), demandees
 
@@ -272,6 +272,7 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
     R42-11 (reste c) — ``materiel`` donné (``resoudre_materiel``) : les lignes d'une fiche mènent à LA fiche du
     produit désigné (``_vers_la_fiche``)."""
     from .ombrage_chaines import motif_ombres_non_mesurees
+    from .rapport.champs_lisibles import motif_lisible
 
     ombres = motif_ombres_non_mesurees(layout) if layout is not None else None
     materiel = materiel or {}
@@ -309,7 +310,8 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
             groupes[cle]['nombre'] += 1
             continue
         groupes[cle] = {
-            'code': code, 'message': message, 'etape': etape,
+            # Aucun nom de champ à l'écran : « FicheTechnique.xxx_pct » devient son libellé (dictionnaire unique).
+            'code': code, 'message': motif_lisible(message), 'etape': etape,
             'cible': {'onglet': onglet, 'champ': champ},
             'gravite': gravite, 'nombre': 1,
         }
