@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import installationsApi from '../../../api/installationsApi'
+import { waHref } from '../../../lib/contactLinks'
+import BandeauChantier from '../coque/BandeauChantier'
+import RailChantiers from '../coque/RailChantiers'
+import { useCoqueChantiers } from '../coque/contexteCoque'
+import FriseEtapes from '../coque/FriseEtapes'
+import ProchaineAction from '../coque/ProchaineAction'
+import FilChantier from './FilChantier'
+import PretAPoser from './PretAPoser'
+import ArgentChantier from './ArgentChantier'
+import ClientChantier from './ClientChantier'
+import ApercuClient from './ApercuClient'
+import { dateLongue } from './dates'
+
+/* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
+   InstallationDetail, au-dessus de « Tout le détail » (les 7 onglets) : rien
+   d'existant ne disparaît. Conteneur seul : il charge `argent` et `fil`, lit
+   le détail servi (entete, retard, frise, prochaine_action, pret_a_poser) et
+   délègue l'affichage. Une donnée absente reste « à renseigner » côté
+   composants ; un 403 sur `argent` (technicien) = le bloc n'est pas rendu. */
+
+// Codes servis branchés sur une commande EXISTANTE de la fiche ; un code non
+// branché n'affiche aucun bouton (ProchaineAction).
+function tableGestes({ installation, ouvrirOnglet, navigate }) {
+  const planning = { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
+  const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
+  const lienWa = waHref(installation.client_site?.telephone || installation.contact_site_telephone, '')
+  const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
+  return Object.fromEntries(Object.entries({
+    ouvrir_planning: planning,
+    fixer_date_pose: planning,
+    replanifier_prevenir: planning,
+    commander_manques: materiel,
+    preparer_commande: materiel,
+    fixer_reception: { libelle: 'Ouvrir les jalons', onClick: () => ouvrirOnglet?.('jalons') },
+    envoyer_rappel_whatsapp: whatsapp,
+    donner_nouvelles: whatsapp,
+  }).filter(([, g]) => g))
+}
+
+// ACHT1205 — pastille du fil → onglet d'aujourd'hui qui porte le détail
+// (CalepinageRetenuCard, le plan de pose, est dans l'Aperçu).
+const ONGLET_DE_LA_PASTILLE = {
+  materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'apercu', detail: 'apercu',
+}
+
+export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [] }) {
+  const navigate = useNavigate()
+  const coque = useCoqueChantiers()
+  const id = installation.id
+  const [argent, setArgent] = useState({ etat: 'chargement', data: null })
+  const [fil, setFil] = useState(null)
+  const [apercu, setApercu] = useState(false)
+
+  const chargerFil = useCallback(() => Promise.resolve()
+    .then(() => installationsApi.getChantierFil(id, 1))
+    .then((r) => setFil(r?.data ?? null))
+    .catch(() => setFil(null)), [id])
+
+  useEffect(() => {
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getChantierArgent(id))
+      .then((r) => { if (vivant) setArgent({ etat: 'pret', data: r?.data ?? null }) })
+      .catch((e) => { if (vivant) setArgent({ etat: e?.response?.status === 403 ? 'refus' : 'pret', data: null }) })
+    chargerFil()
+    return () => { vivant = false }
+  }, [id, chargerFil])
+
+  // « Voir les N entrées plus anciennes » : page suivante du fil (clé `suite`),
+  // ajoutée sous les entrées déjà là (une entrée déjà reçue n'est pas doublée).
+  const voirPlus = (page) => Promise.resolve()
+    .then(() => installationsApi.getChantierFil(id, page))
+    .then((r) => {
+      const suite = r?.data
+      if (!suite) return
+      setFil((avant) => {
+        if (!avant) return suite
+        const deja = new Set((avant.entrees || []).map((e) => e.id))
+        return {
+          ...avant,
+          entrees: [...(avant.entrees || []), ...(suite.entrees || []).filter((e) => !deja.has(e.id))],
+          suite: suite.suite,
+          page: suite.page ?? page,
+        }
+      })
+    })
+
+  const onNoter = (texte) => Promise.resolve()
+    .then(() => installationsApi.noter(id, texte)).then(chargerFil)
+
+  // Le retour du bandeau ferme le dialogue (garde « modifications non
+  // enregistrées » comprise) au lieu de naviguer sous un dialogue resté ouvert.
+  const retour = (e) => {
+    if (fermer && e.target.closest?.('.ch-bandeau__retour')) { e.preventDefault(); fermer() }
+  }
+
+  // « pose le mercredi 23 décembre, Équipe Hamza » : date et équipe SERVIES
+  // (equipe_pose) ; une donnée absente n'est simplement pas dite.
+  const pose = installation.equipe_pose
+  const jourPose = dateLongue(pose?.date_debut)
+  const equipe = pose?.equipe_nom || null
+  const complement = jourPose || equipe ? (
+    <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
+  ) : null
+
+  // Sans `entete` servi : le nom du client et la ville du site, la ville
+  // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
+  const nomClient = installation.client_nom || null
+  const ville = installation.site_ville || null
+  const entete = installation.entete ?? {
+    client: nomClient,
+    ville: ville && !(nomClient || '').toLowerCase().includes(ville.toLowerCase()) ? ville : null,
+  }
+
+  return (
+    <div className="ch-fiche" onClickCapture={retour}>
+      <BandeauChantier entete={entete} reference={installation.reference ?? null}
+        retard={installation.retard ?? null} annule={Boolean(installation.annule)}
+        onApercuClient={() => setApercu(true)} gestes={gestesRares} />
+      {apercu && <ApercuClient id={id} onFermer={() => setApercu(false)} />}
+      {alertes}
+      {/* Même rail que la coque (vues + « Plus »), lu dans son contexte. */}
+      <div className="ch-coque ch-fiche__corps">
+        {coque?.config ? <RailChantiers config={coque.config} badgeMateriel={coque.badgeMateriel} /> : null}
+        <div className="ch-coque__ecran ch-fiche__principal">
+          <div className="ch-fiche__haut">
+            <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
+              annule={Boolean(installation.annule)} complement={complement} />
+            <ProchaineAction action={installation.prochaine_action ?? null}
+              gestes={tableGestes({ installation, ouvrirOnglet, navigate })} />
+          </div>
+          <div className="ch-fiche__bas">
+            <FilChantier fil={fil} onNoter={onNoter} onVoirPlus={voirPlus}
+              onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
+            <div className="ch-fiche__colonne">
+              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
+              {argent.etat === 'pret' && <ArgentChantier argent={argent.data} />}
+              <ClientChantier installation={installation} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

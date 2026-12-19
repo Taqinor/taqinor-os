@@ -9,7 +9,7 @@ so with the output. »
   `docs/CODEMAP.md` §3/§4 AVANT tout grep large). La maquette `docs/audits/l5-chantiers/maquettes/*.dc.html` (captures
   dans `maquettes/captures/`) fait foi (Reda, 19/12). Faits d'exemple cohérents : `maquettes/CORRECTIONS-1.md` §2.
 - Branche d'intégration : `dev-l5-chantiers-lot1` (sur origin ; la branche `claude/…` du début ne recevait qu'une CI allégée). Une lane à worktree part de
-  `origin/dev-l5-chantiers-lot1` (`git fetch origin dev-l5-chantiers-lot1 && git checkout -B <ta-branche> FETCH_HEAD`),
+  `origin/base-l5ch-m2` (`git fetch origin base-l5ch-m2 && git checkout -B <ta-branche> FETCH_HEAD`),
   commite tâche par tâche sur SA branche `lane/l5ch-<id>`, la pousse (`git push -u origin lane/l5ch-<id>`), ne fusionne rien.
 - Session cloud : PAS de Docker, pas de pile de revue. Contrôles permis : `flake8` + `python -m py_compile` sur tes
   fichiers Python ; `npx eslint <tes fichiers>` et LE test vitest que tu écris (node_modules partagé :
@@ -39,3 +39,19 @@ so with the output. »
 ## Rapport
 Message final ≤ 15 lignes : ce qui est fait (sha de chaque commit + commande de contrôle lancée et sa sortie résumée),
 ce qui ne l'est pas et pourquoi, ce qui n'est pas vérifié.
+
+## Vague 2 (lanes parallèles depuis `base-l5ch-m2`) — règles de couture
+- Chaque tâche : texte complet dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (grep `<ID> —`), à lire EN ENTIER ; un commit par tâche ;
+  pousse ta branche après chaque commit ; ne coche rien dans le plan.
+- FRONT, composants de la fiche (`frontend/src/features/installations/fiche/`) : composants de PRÉSENTATION purs, export par
+  défaut, sans appel réseau : `FilChantier {fil, onNoter, filtre, onFiltre}` (fil = réponse de `chantier_fil.json`),
+  `PretAPoser {pretAPoser}`, `ArgentChantier {argent}` (argent = réponse de `chantier_argent.json` ; `null` → « à renseigner » ;
+  bloc `cout` rendu seulement s'il est servi), `ClientChantier {installation}`. Seule la lane de la page (ACHT1200) touche
+  `installationsApi.js`, `InstallationDetail.jsx` et charge les données. Composants de coque disponibles dans
+  `frontend/src/features/installations/coque/` (`Carte`, `BandeauChantier`, `FriseEtapes`, `ProchaineAction`) et jetons `--ch-*`
+  de `styles/chantiers/60-jetons-v2.css` : réutilise-les, n'en recrée pas. Tests vitest : importer l'`exemple` du contrat.
+- SERVEUR : chaque route neuve vit dans un NOUVEAU module (vue + calcul), comme `views/chantier_fiche.py` ; dans les fichiers
+  partagés (`urls.py`, `views/__init__.py`, `serializers.py`) n'ajoute que des lignes, en fin de bloc ; n'édite PAS
+  `docs/openapi-schema.yml` à la main (l'orchestrateur le régénère une fois au pli) ; test serveur qui charge le contrat et
+  compare les clés ; cloisonnement société ; aucun prix d'achat ; pas de migration sauf si la tâche la nomme.
+- Ne modifie jamais `apps/installations/test_gel_l5_chantiers.py`.

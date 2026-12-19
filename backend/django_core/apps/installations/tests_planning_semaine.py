@@ -1,0 +1,158 @@
+"""ACHT1330 — ``GET chantiers/planning-semaine/`` : cartes par équipe et jour,
+conflit d'une équipe sur deux chantiers le même jour, « À placer », charge, clés
+du contrat, cloisonnement société. Nouveau fichier car : module neuf
+``planning_semaine.py``.
+
+Run :
+    python manage.py test apps.installations.tests_planning_semaine -v2
+"""
+import datetime
+import itertools
+import json
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.crm.models import Client
+from apps.installations.models import Equipe, Installation, Intervention
+from apps.roles.models import Role
+
+User = get_user_model()
+_seq = itertools.count(1)
+URL = '/api/django/installations/chantiers/planning-semaine/'
+CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                      / 'chantiers_planning_semaine.json').read_text(encoding='utf-8'))['exemple']
+LUNDI = datetime.date(2026, 12, 21)
+
+
+def _company():
+    from authentication.models import Company
+    n = next(_seq)
+    return Company.objects.create(slug=f'acht1330-{n}', nom=f'ACHT1330 {n}')
+
+
+class PlanningSemaineTests(TestCase):
+    def setUp(self):
+        self.company = _company()
+        call_command('init_roles', verbosity=0)
+        self.user = User.objects.create_user(
+            username=f'acht1330-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Directeur'))
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        self.equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+
+    def _chantier(self, nom, **kw):
+        n = next(_seq)
+        client = Client.objects.create(company=self.company, nom=nom,
+                                       email=f'acht1330-{n}@example.invalid')
+        return Installation.objects.create(
+            company=self.company, client=client, reference=f'CHT-1330-{n}',
+            site_ville='Fès', **kw)
+
+    def _interv(self, inst, jour, equipe=True):
+        return Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=jour, equipe_ref=self.equipe if equipe else None)
+
+    def _get(self, api=None, debut=LUNDI):
+        return (api or self.api).get(URL, {'debut': debut.isoformat()})
+
+    def test_conflit_d_une_equipe_sur_deux_chantiers_le_meme_jour_servi(self):
+        a, b = self._chantier('Usine'), self._chantier('Riad')
+        ia, ib = self._interv(a, LUNDI), self._interv(b, LUNDI)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), set(CONTRAT))
+        self.assertEqual(len(r.data['conflits']), 1)
+        c = r.data['conflits'][0]
+        self.assertEqual((c['date'], c['equipe_nom']), ('2026-12-21', 'Équipe Hamza'))
+        self.assertEqual(set(c['cartes']), {ia.id, ib.id})
+        self.assertEqual(set(c), set(CONTRAT['conflits'][0]))
+        ligne = r.data['equipes'][0]
+        self.assertEqual(ligne['initiale'], 'H')
+        cartes = ligne['jours'][0]['cartes']
+        self.assertEqual(len(cartes), 2)
+        self.assertEqual(set(cartes[0]), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
+        self.assertTrue(all(x['conflit'] for x in cartes))
+        self.assertEqual(r.data['charge'][0]['jours_en_double'], ['2026-12-21'])
+        self.assertEqual(r.data['charge'][0]['nb_cartes'], 2)
+
+    def test_un_chantier_seul_pas_de_conflit_et_cles_absentes_null(self):
+        self._interv(self._chantier('Villa'), LUNDI)
+        r = self._get()
+        self.assertEqual(r.data['conflits'], [])
+        for cle in ('indisponibilites', 'meteo', 'a_confirmer_par_client'):
+            self.assertIsNone(r.data[cle])
+        self.assertEqual(len(r.data['jours']), 6)
+
+    def test_a_placer_chantier_sans_date_et_manques_en_cles(self):
+        sans_date = self._chantier('Nour', statut='materiel_commande')
+        self._chantier('Datee', statut='planifie', date_pose_prevue=LUNDI)
+        r = self._get()
+        ids = [x['installation_id'] for x in r.data['a_placer']]
+        self.assertEqual(ids, [sans_date.id])
+        item = r.data['a_placer'][0]
+        self.assertEqual(set(item), set(CONTRAT['a_placer'][0]))
+        self.assertFalse(set(item['manques']) - {'acompte', 'materiel', 'dossier_82_21'})
+
+    def test_autre_societe_et_hors_semaine_invisibles(self):
+        self._interv(self._chantier('Villa'), LUNDI + datetime.timedelta(days=10))
+        r = self._get()
+        self.assertEqual(sum(x['nb_cartes'] for x in r.data['charge']), 0)
+        autre = _company()
+        call_command('init_roles', verbosity=0)
+        intrus = User.objects.create_user(
+            username=f'acht1330-x-{next(_seq)}', password='x', company=autre,
+            role=Role.objects.get(company=autre, nom='Directeur'))
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(intrus)}')
+        r = self._get(api)
+        self.assertEqual((r.data['equipes'], r.data['a_placer']), ([], []))
+
+    def test_debut_invalide_refuse_en_clair(self):
+        self.assertEqual(self.api.get(URL, {'debut': 'demain'}).status_code, 400)
+
+    def test_a_placer_borne_en_base_avant_la_boucle(self):
+        """CRITIQUE I5 — « À placer » filtre le statut en base (anciens statuts
+        rabattus compris) et tronque à MAX_A_PLACER AVANT le calcul par ligne."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.installations import planning_semaine as module
+        herite = self._chantier('Ancien', statut='a_planifier')
+        self._chantier('EnPose', statut='en_cours')
+        with CaptureQueriesContext(connection) as q:
+            res = module._a_placer(Installation.objects.filter(company=self.company), self.user)
+        self.assertEqual([x['installation_id'] for x in res], [herite.id])
+        sql = [x['sql'] for x in q.captured_queries
+               if 'date_pose_prevue' in x['sql'] and 'IS NULL' in x['sql']]
+        self.assertTrue(sql, 'requête « À placer » introuvable')
+        self.assertIn(f'LIMIT {module.MAX_A_PLACER}', sql[0])
+        self.assertIn('"statut" IN', sql[0])
+
+    def test_deux_interventions_sans_equipe_pas_de_faux_conflit(self):
+        """CRITIQUE I7 — « Sans équipe » n'est pas une équipe : deux chantiers
+        sans équipe le même jour ne font ni conflit ni jour en double."""
+        a, b = self._chantier('Usine'), self._chantier('Riad')
+        self._interv(a, LUNDI, equipe=False)
+        self._interv(b, LUNDI, equipe=False)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['conflits'], [])
+        sans = next(x for x in r.data['charge'] if x['equipe_id'] is None)
+        self.assertEqual((sans['nb_cartes'], sans['jours_en_double']), (2, []))
+        ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None)
+        self.assertFalse(any(c['conflit'] for c in ligne['jours'][0]['cartes']))
+
+    def test_equipe_au_nom_blanc_sans_initiale(self):
+        """CRITIQUE (facultatif) — un nom d'équipe blanc ne lève plus
+        d'IndexError (500) : ``initiale`` = ``None``."""
+        Equipe.objects.create(company=self.company, nom='  ')
+        r = self._get()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual({e['nom']: e['initiale'] for e in r.data['equipes']},
+                         {'  ': None, 'Équipe Hamza': 'H'})

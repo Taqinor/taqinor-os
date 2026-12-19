@@ -1,0 +1,60 @@
+/* ACHT1100 — jetons v2 du module Chantiers : valeurs de calepinage/49-jetons-v2.css
+   recopiées sous --ch- (aucun import croisé), limitées à .chantiers-v2 (rien sur
+   :root, aucun autre écran ne bouge). Couleurs en rgb()/rgba() seulement. */
+.chantiers-v2 {
+  --ch-fond: rgb(245 244 240);
+  --ch-surface: rgb(255 255 255);
+  --ch-surface-2: rgb(235 233 226);
+  --ch-texte-1: rgb(12 19 53);
+  --ch-texte-2: rgb(74 80 114);
+  --ch-texte-3: rgb(101 107 140);
+  --ch-filet: rgba(12, 19, 53, 0.1);
+  --ch-filet-fort: rgba(12, 19, 53, 0.14);
+  --ch-navy: rgb(12 19 53);
+  --ch-navy-texte: rgb(255 255 255);
+  --ch-navy-detail: rgb(199 204 227);
+  --ch-or: rgb(226 181 74);
+  --ch-or-texte: rgb(138 106 18);
+  --ch-actif: rgb(12 19 53);
+  --ch-actif-texte: rgb(255 255 255);
+  --ch-actif-picto: rgb(226 181 74);
+  --ch-actif-ombre: 0 6px 14px rgba(12, 19, 53, 0.28);
+  --ch-action-texte: rgb(12 19 53);
+  --ch-action-ombre: 0 8px 20px rgba(201, 154, 43, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --ch-ok: rgb(30 122 87);
+  --ch-refus: rgb(194 65 12);
+  --ch-refus-texte: rgb(255 255 255);
+  --ch-a-venir: rgb(227 224 214);
+  --ch-anneau-ici: 0 0 0 3px rgba(12, 19, 53, 0.14);
+  --ch-ombre-posee: 0 8px 24px rgba(12, 19, 53, 0.07), 0 1px 2px rgba(12, 19, 53, 0.06);
+  --ch-rayon-puce: 10px;
+  --ch-rayon-bouton: 11px;
+  --ch-rayon-tuile: 14px;
+  --ch-rayon-entete: 16px;
+  --ch-rayon-panneau: 20px;
+  --ch-rayon-carte: 22px;
+  --ch-cible: 44px;
+  --ch-police-titre: 'Archivo', 'Noto Sans Arabic', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+.dark .chantiers-v2 {
+  --ch-fond: rgb(10 15 42);
+  --ch-surface: rgb(18 26 63);
+  --ch-surface-2: rgb(26 35 80);
+  --ch-texte-1: rgb(243 245 251);
+  --ch-texte-2: rgb(164 171 203);
+  --ch-texte-3: rgb(128 135 169);
+  --ch-filet: rgba(255, 255, 255, 0.08);
+  --ch-filet-fort: rgba(255, 255, 255, 0.16);
+  --ch-navy: rgb(243 245 251);
+  --ch-navy-texte: rgb(12 19 53);
+  --ch-navy-detail: rgb(74 80 114);
+  --ch-or-texte: rgb(226 181 74);
+  --ch-actif: rgb(226 181 74);
+  --ch-actif-texte: rgb(12 19 53);
+  --ch-actif-picto: rgb(12 19 53);
+  --ch-ok: rgb(61 190 139);
+  --ch-refus: rgb(242 107 91);
+  --ch-refus-texte: rgb(12 19 53);
+  --ch-a-venir: rgb(26 35 80);
+  --ch-ombre-posee: 0 8px 24px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+}

@@ -567,6 +567,11 @@ class InterventionActivitySerializer(serializers.ModelSerializer):
         return getattr(obj.user, 'username', None)
 
 
+#: Clés du DÉTAIL servies par ``entete_chantier.complements_detail``.
+_CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
+                            'equipe_pose', 'client_site')
+
+
 class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
                              SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
                              serializers.ModelSerializer):
@@ -624,12 +629,35 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
     # ``installation_divergence_devis.json``), calculé par le serveur ; clé du
     # DÉTAIL seulement (la liste ne la calcule pas : aucune requête par ligne).
     divergence_devis = serializers.SerializerMethodField()
+    # ACHT1001 — « Prêt à poser ? » et « Prochaine action » (contrat
+    # ``chantier_pret_a_poser.json``) : DÉTAIL seulement, calculés au serveur.
+    pret_a_poser = serializers.SerializerMethodField()
+    prochaine_action = serializers.SerializerMethodField()
     # G14 (revue chantier 26/10/2026) — phrases CONSULTATIVES à lire avant de
     # clôturer (solde non facturé / non encaissé, réception définitive, séries
     # manquantes au parc, pack incomplet). Liste de textes, ``null`` en liste
     # et pour tout statut autre que « Réceptionné » (contrat
     # ``contract_samples/chantier_avertissements_cloture.json``).
     avertissements_cloture = serializers.SerializerMethodField()
+    # ACHT1000 — retard calculé par le SERVEUR seul (règle unique,
+    # ``retard_chantier.py``) ; liste et détail, aucune requête.
+    retard = serializers.SerializerMethodField()
+    # ACHT1300 — carte de la LISTE (``carte_chantier.py``, calcul par page).
+    equipe_nom = serializers.SerializerMethodField()
+    equipe_initiale = serializers.SerializerMethodField()
+    materiel_resume = serializers.SerializerMethodField()
+    # srv-complements — clés de la carte (liste seulement), même contexte.
+    livraison_prevue = serializers.SerializerMethodField()
+    etat_carte = serializers.SerializerMethodField()
+    action = serializers.SerializerMethodField()
+    # Compléments du DÉTAIL (``entete_chantier.py``, contrat
+    # ``chantier_pret_a_poser.json``) : sources réelles, ``null`` sinon.
+    entete = serializers.SerializerMethodField()
+    frise = serializers.SerializerMethodField()
+    etape_rang = serializers.SerializerMethodField()
+    etape_total = serializers.SerializerMethodField()
+    equipe_pose = serializers.SerializerMethodField()
+    client_site = serializers.SerializerMethodField()
 
     class Meta:
         model = Installation
@@ -707,13 +735,102 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         # ni la liste ni les actions agrégées ne la calculent.
         if view is not None and getattr(view, 'action', None) not in (
                 'retrieve', 'create', 'update', 'partial_update'):
-            fields.pop('divergence_devis', None)
+            for cle in ('divergence_devis', 'pret_a_poser', 'prochaine_action'):
+                fields.pop(cle, None)
+            for cle in _CLES_COMPLEMENTS_DETAIL:  # détail seulement
+                fields.pop(cle, None)
+        if view is not None and getattr(view, 'action', None) != 'list':
+            for cle in ('equipe_nom', 'equipe_initiale', 'materiel_resume'):
+                fields.pop(cle, None)  # ACHT1300 — clés de la liste seulement
+            for cle in ('livraison_prevue', 'etat_carte', 'action'):  # liste seulement
+                fields.pop(cle, None)
         return fields
+
+    def _carte(self, obj):
+        return (self.context.get('cartes_chantier') or {}).get(obj.pk) or {}
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_equipe_nom(self, obj):
+        return self._carte(obj).get('equipe_nom')
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_equipe_initiale(self, obj):
+        return self._carte(obj).get('equipe_initiale')
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_materiel_resume(self, obj):
+        return self._carte(obj).get('materiel_resume')
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_livraison_prevue(self, obj):
+        return self._carte(obj).get('livraison_prevue')
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {niveau, libelle}
+    def get_etat_carte(self, obj):
+        return self._carte(obj).get('etat_carte')
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {libelle, geste}
+    def get_action(self, obj):
+        return self._carte(obj).get('action')
 
     @extend_schema_field(serializers.DictField())
     def get_divergence_devis(self, obj):
         from .services import divergence_devis_chantier
         return divergence_devis_chantier(obj)
+
+    def _preparation(self, obj):
+        from .prochaine_action import preparation_chantier
+        cache = self.__dict__.setdefault('_preparations', {})
+        if obj.pk not in cache:
+            request = self.context.get('request')
+            cache[obj.pk] = preparation_chantier(obj, getattr(request, 'user', None))
+        return cache[obj.pk]
+
+    def _complements(self, obj):
+        from .entete_chantier import complements_detail
+        cache = self.__dict__.setdefault('_complements_detail', {})
+        if obj.pk not in cache:
+            request = self.context.get('request')
+            cache[obj.pk] = complements_detail(obj, getattr(request, 'user', None))
+        return cache[obj.pk]
+
+    @extend_schema_field(serializers.DictField())  # {client, ville, type_libelle, resume_materiel}
+    def get_entete(self, obj):
+        return self._complements(obj)['entete']
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_frise(self, obj):
+        return self._complements(obj)['frise']
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_etape_rang(self, obj):
+        return self._complements(obj)['etape_rang']
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_etape_total(self, obj):
+        return self._complements(obj)['etape_total']
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {equipe_nom, date_debut, date_fin}
+    def get_equipe_pose(self, obj):
+        return self._complements(obj)['equipe_pose']
+
+    @extend_schema_field(serializers.DictField())  # {nom, suivi_par, adresse, acces, telephone, ...}
+    def get_client_site(self, obj):
+        return self._complements(obj)['client_site']
+
+    @extend_schema_field(serializers.DictField())  # {ok, nombre_ok, total, points}
+    def get_pret_a_poser(self, obj):
+        return self._preparation(obj)['pret_a_poser']
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {cle, libelle, detail, geste}
+    def get_prochaine_action(self, obj):
+        return self._preparation(obj)['prochaine_action']
+
+    @extend_schema_field(serializers.DictField())  # {en_retard, jours|null}
+    def get_retard(self, obj):
+        from core.dates import aujourd_hui_local
+        from .retard_chantier import retard_du_chantier
+        return retard_du_chantier(obj, aujourd_hui_local())
 
     @extend_schema_field(serializers.ListField(
         child=serializers.CharField(), allow_null=True))  # null hors « Réceptionné »

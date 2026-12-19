@@ -100,6 +100,31 @@ import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 // téléchargement (donc aperçu et fichier téléchargé concordent à l'octet près).
 const PdfCanvas = lazy(() => import('../../features/ventes/PdfCanvas'))
 
+// Fiche v2 : « Tout le détail » (titre, onglets) ET la barre de commandes dans
+// une même section — la barre collante reste dans cette zone. La section est
+// REPLIÉE par défaut (la fiche s'arrête comme la maquette) : son titre (ancre
+// #ch-tout-le-detail) et un bouton restent visibles ; la pastille « Tout le
+// détail », une pastille d'onglet ou ce bouton la déplient. Repliée, son
+// contenu reste MONTÉ (masqué) : saisie en cours et garde « modifications non
+// enregistrées » intactes, rien n'est retiré. Hors fiche v2, rendu inchangé.
+const ZoneDetail = ({ actif, ouvert, onBasculer, pied, children }) => (actif ? (
+  <section className="ch-fiche__detail" aria-labelledby="ch-tout-le-detail">
+    <div className="ch-fiche__detail-tete">
+      <h2 id="ch-tout-le-detail" className="ch-fiche__detail-titre" tabIndex={-1}>Tout le détail</h2>
+      <button type="button" className="ch-fiche__detail-bascule" aria-expanded={ouvert}
+        aria-controls="ch-tout-le-detail-corps" onClick={onBasculer}>
+        {ouvert ? 'Replier le détail' : 'Ouvrir tout le détail'}
+      </button>
+    </div>
+    <div id="ch-tout-le-detail-corps" hidden={!ouvert}>
+      <div className="flex flex-col gap-4">
+        {children}
+        {pied}
+      </div>
+    </div>
+  </section>
+) : children)
+
 function timeAgo(iso) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
   if (mins < 1) return "à l'instant"
@@ -188,7 +213,9 @@ const ALL_NONE = '__none__'
 const equipStatutLabel = (v) =>
   EQUIP_STATUTS.find((s) => s.value === v)?.label ?? '—'
 
-export default function InstallationDetail({ installation, onClose, onSaved }) {
+// ACHT1200 — `fiche` (facultatif) : rendu de la fiche v2 au-dessus de « Tout le détail ».
+// ACHT1205 — `onglet`/`onOngletChange` (facultatifs) : onglet actif contrôlé par l'appelant.
+export default function InstallationDetail({ installation, onClose, onSaved, fiche, onglet, onOngletChange }) {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant) : la fiche
   // installation est un panneau/hub ouvert par actif, donc dynamique (client)
   // plutôt qu'une route dédiée — repli sur « Installation » si le client
@@ -206,7 +233,11 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
   // NTMOB16 — dialog de signature client (bon de livraison).
   const [signatureOpen, setSignatureOpen] = useState(false)
   // APX25 — onglet actif de la fiche (Aperçu par défaut).
-  const [tab, setTab] = useState('apercu')
+  const [ongletLocal, setOngletLocal] = useState('apercu')
+  // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
+  const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
+  const tab = onglet ?? ongletLocal
+  const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   const F = (k, d = '') => (autreChantier ? installation : current)?.[k] ?? d
   const initialFields = {
     statut: F('statut', 'a_planifier'),
@@ -973,11 +1004,55 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
       body: actionSuivante,
     },
   ].filter(Boolean)
+  const fermer = () => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())
+  const allerAuDetail = () => {
+    setDetailOuvert(true)
+    document.getElementById('ch-tout-le-detail')?.scrollIntoView?.({ block: 'start' })
+  }
+  const ouvrirOnglet = (cle) => { if (cle) setTab(cle); allerAuDetail() }
+  const ouvrirAnnulation = () => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }
+  // Fiche v2 : gestes rares du « … » du bandeau. « Annuler ce chantier… » ouvre
+  // la MÊME confirmation que le bouton « Annuler le chantier » (resté seul de son
+  // nom, en bas de « Tout le détail ») ; le second mène à toutes les commandes.
+  const gestesRares = [
+    peutGerer && !current.annule && { cle: 'annuler', libelle: 'Annuler ce chantier…', onClick: ouvrirAnnulation },
+    { cle: 'commandes', libelle: 'Toutes les commandes du chantier', onClick: allerAuDetail },
+  ].filter(Boolean)
+  // Barre de commandes : collante en bas du dialogue ; dans la fiche v2 elle
+  // vit dans la zone « Tout le détail » et n'en sort pas (elle ne couvre plus
+  // la fiche, et apparaît dès qu'on arrive dans le détail).
+  const actions = (
+    <FormActions>
+      <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
+      {peutGerer && !current.annule && (
+        <Button variant="destructive" className="sm:mr-auto" onClick={ouvrirAnnulation}>
+          Annuler le chantier
+        </Button>
+      )}
+      {peutGerer && !current.annule && canonicalStatus(current.statut) === 'installe'
+        && canMoveStatus(current.statut, 'receptionne') && (
+        <Button variant="success" loading={receptBusy} onClick={marquerReceptionne}>
+          Marquer réceptionné
+        </Button>
+      )}
+      <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
+      {peutGerer && <Button loading={saving} onClick={handleSave}>
+        {saving ? 'Enregistrement…' : 'Mettre à jour'}
+      </Button>}
+    </FormActions>
+  )
+  const bannieres = (garde) => (
+    <ChantierAlerts alerts={alerts.filter(garde)} onClearError={() => setActionError(null)} />
+  )
 
   return (
-    <Sheet open onOpenChange={(o) => { if (!o) confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.()) }}>
-      <SheetContent side="right" className="w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none">
-        <SheetHeader>
+    <Sheet open onOpenChange={(o) => { if (!o) fermer() }}>
+      {/* Fiche v2 : le focus d'ouverture va au dialogue lui-même (Radix saute les
+          liens et prendrait « Ce que voit le client », un geste secondaire). */}
+      <SheetContent side="right" showClose={!fiche}
+        onOpenAutoFocus={fiche ? (e) => { e.preventDefault(); e.currentTarget?.focus?.({ preventScroll: true }) } : undefined}
+        className={fiche ? 'chantiers-v2 ch-fiche-dialogue' : 'w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none'}>
+        <SheetHeader className={fiche ? 'sr-only' : undefined}>
           <SheetTitle className="flex items-center gap-2">
             Chantier — {current.reference ?? ''}
             {current.annule && <StatusPill tone="danger" label="Annulé" />}
@@ -989,7 +1064,14 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          <ChantierAlerts alerts={alerts} onClearError={() => setActionError(null)} />
+          {fiche ? fiche({ installation: current, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, gestesRares })
+            : bannieres(Boolean)}
+          {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
+              calculée ici n'y est rendue que si le serveur ne sert PAS de
+              prochaine action (sinon deux réponses à la même question). */}
+          <ZoneDetail actif={Boolean(fiche)} ouvert={detailOuvert} pied={actions}
+            onBasculer={() => setDetailOuvert((o) => !o)}>
+          {fiche && !current.prochaine_action && bannieres((a) => a.key === 'next-action')}
 
 
           {/* APX25 — onglets : la fiche ne déroule plus 15 sections d'un bloc.
@@ -1927,27 +2009,10 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
               <ContratsChantier installation={current} peutGerer={peutGerer} ouvrirApercu={openPreview} rechargerApercu={reloadPreview} />
             </TabsContent>
           </Tabs>
+          </ZoneDetail>
         </div>
 
-        <FormActions>
-          <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
-          {peutGerer && !current.annule && (
-            <Button variant="destructive" className="sm:mr-auto"
-                    onClick={() => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }}>
-              Annuler le chantier
-            </Button>
-          )}
-          {peutGerer && !current.annule && canonicalStatus(current.statut) === 'installe'
-            && canMoveStatus(current.statut, 'receptionne') && (
-            <Button variant="success" loading={receptBusy} onClick={marquerReceptionne}>
-              Marquer réceptionné
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
-          {peutGerer && <Button loading={saving} onClick={handleSave}>
-            {saving ? 'Enregistrement…' : 'Mettre à jour'}
-          </Button>}
-        </FormActions>
+        {!fiche && actions}
       </SheetContent>
 
       {/* Confirmation d'annulation — remplace window.prompt, même appel API. */}

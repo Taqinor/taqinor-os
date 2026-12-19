@@ -1,0 +1,63 @@
+// Nouveau fichier car : composant neuf
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import ArgentChantier from './ArgentChantier'
+
+/* ACHT1203 — la carte rend exactement la réponse `argent` servie : une variante
+   du contrat chantier_argent.json par cas, jamais un mock inventé. */
+const variante = (nom) => reponseContrat('installations', 'chantier_argent', nom).data
+const directeur = variante('exemple')
+const commercial = variante('exemple_sans_cout_pour_non_directeur')
+const sansDevis = variante('exemple_sans_devis')
+const refus = variante('exemple_technicien_refus')
+
+const montant = (container, libelle) => container.querySelector(`[data-montant="${libelle}"]`).textContent
+const ESPACE = '[\\u00a0\\u202f]'
+
+describe('ACHT1203 — ArgentChantier', () => {
+  it('Directeur : trois montants servis, échéance à facturer, ligne de coût', () => {
+    const { container } = render(<ArgentChantier argent={directeur} />)
+    expect(montant(container, 'Vendu')).toMatch(new RegExp(`^Vendu62${ESPACE}000 DH$`))
+    expect(montant(container, 'Encaissé')).toMatch(new RegExp(`^Encaissé18${ESPACE}600 DH$`))
+    expect(montant(container, 'Reste')).toMatch(new RegExp(`^Reste43${ESPACE}400 DH$`))
+    expect(screen.getByRole('img', { name: '30 % encaissé' })).toBeInTheDocument()
+    expect(screen.getByText(directeur.prochaine_echeance.libelle, { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('à facturer')).toBeInTheDocument()
+    const cout = container.querySelector('[data-cout]').textContent
+    expect(cout).toMatch(new RegExp(`Coût prévu 41${ESPACE}300 DH · dépensé à ce jour 38${ESPACE}900 DH`))
+    expect(cout).toContain('(vous seul le voyez)')
+    expect(container.textContent).not.toMatch(/marge/i)
+  })
+
+  it('sans clé cout aucune ligne de coût', () => {
+    const { container } = render(<ArgentChantier argent={commercial} />)
+    expect(container.querySelector('[data-cout]')).toBeNull()
+    expect(container.textContent).not.toMatch(/Coût|dépensé|41/)
+    expect(montant(container, 'Vendu')).toMatch(/62/)
+  })
+
+  it('cout.depense nul ⇒ « à renseigner », jamais 0', () => {
+    const { container } = render(<ArgentChantier argent={{ ...directeur, cout: { ...directeur.cout, depense: null } }} />)
+    const cout = container.querySelector('[data-cout]').textContent
+    expect(cout).toContain('dépensé à ce jour à renseigner')
+    expect(cout).not.toMatch(/\b0 DH/)
+  })
+
+  it('sans devis : chaque valeur nulle dit « à renseigner », aucune barre, aucun 0', () => {
+    const { container } = render(<ArgentChantier argent={sansDevis} />)
+    for (const libelle of ['Vendu', 'Encaissé', 'Reste']) {
+      expect(montant(container, libelle)).toBe(`${libelle}à renseigner`)
+    }
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(container.textContent).toContain('Prochaine échéance : à renseigner.')
+    expect(container.textContent).not.toMatch(/\d/)
+  })
+
+  it('403 ⇒ rien (aucun chiffre, aucune erreur)', () => {
+    const { container } = render(<ArgentChantier argent={refus} />)
+    expect(container).toBeEmptyDOMElement()
+    const vide = render(<ArgentChantier argent={null} />)
+    expect(vide.container).toBeEmptyDOMElement()
+  })
+})

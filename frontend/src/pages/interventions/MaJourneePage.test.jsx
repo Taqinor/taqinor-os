@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage from './MaJourneePage'
@@ -34,6 +34,8 @@ vi.mock('../../api/installationsApi', async () => ({
     accepterConsentementGps: vi.fn(),
     getPlanPose: vi.fn(),
     getInstallation: vi.fn(() => Promise.reject(new Error('non mocké'))),
+    // ACHT1341 — l'arrêt du contrat porte site_lat/site_lng : la carte météo appelle.
+    getMeteoTerrain: vi.fn(() => Promise.reject(new Error('non mocké'))),
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
   },
 }))
@@ -407,5 +409,73 @@ describe('MaJourneePage (ADRG151)', () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
     avecAuth({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'installation_gerer'] })
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalled())
+  })
+})
+
+/* ACHT1341 — téléphone « Ma journée » (TelJournee) : les compteurs viennent du
+   contrat `ma_tournee_journee` (jamais un chiffre écrit en dur), `null` se lit
+   « à renseigner », et l'écran porte UN SEUL bouton or. */
+describe('MaJourneePage (ACHT1341)', () => {
+  const arret = (exemple) => ({
+    ...exemple,
+    stops: exemple.stops.map((s) => ({
+      ...s, client_nom: 'Usine Atlas Plast', site_ville: 'Mohammedia',
+      statut: 'sur_site', type_intervention: 'pose', installation: 12,
+    })),
+  })
+
+  it('compteurs du contrat rendus ; un seul bouton or', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    const { container } = render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    const stop = data.stops[0]
+
+    const afaire = await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    expect(within(afaire).getByText(`${stop.bilan_du_jour.photos} prises`)).toBeInTheDocument()
+    expect(within(afaire).getByText(`${stop.series.faits} saisis`)).toBeInTheDocument()
+    expect(within(afaire).getByText('Tout est fait')).toBeInTheDocument()
+    const maintenant = screen.getByRole('region', { name: 'Maintenant' })
+    expect(within(maintenant).getByText(`${stop.checklist.faits} / ${stop.checklist.total}`)).toBeInTheDocument()
+    const ensuite = screen.getByRole('region', { name: 'Ensuite' })
+    expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
+    const [a, b] = data.demain.a_charger
+    expect(within(ensuite).getByText(
+      `${a.quantite} ${a.designation}, ${b.quantite} ${b.designation}`)).toBeInTheDocument()
+
+    const or = container.querySelectorAll('.ch-journee__or')
+    expect(or).toHaveLength(1)
+    expect(or[0]).toHaveAccessibleName(/Continuer le chantier/)
+    // Écran technicien : aucune donnée de vente.
+    expect(container.textContent).not.toMatch(/MAD|DH|prix|marge/i)
+  })
+
+  it('le bouton or ouvre l\u2019écran « Sur le toit » de l\u2019intervention courante', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    const Toit = () => <p>Sur le toit n° {useParams().id}</p>
+    const { container } = render(
+      <MemoryRouter initialEntries={['/ma-journee']}>
+        <Routes>
+          <Route path="/ma-journee" element={<MaJourneePage />} />
+          <Route path="/ma-journee/sur-le-toit/:id" element={<Toit />} />
+        </Routes>
+      </MemoryRouter>)
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(container.querySelector('.ch-journee__or'))
+    expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee', 'exemple_sans_donnee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+
+    const afaire = await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    expect(within(afaire).getByText('à renseigner')).toBeInTheDocument()
+    const maintenant = screen.getByRole('region', { name: 'Maintenant' })
+    expect(within(maintenant).getByText('à renseigner')).toBeInTheDocument()
+    expect(within(maintenant).queryByText(/0 \/ 0/)).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Ensuite' }))
+      .getByText('Aucune intervention prévue demain')).toBeInTheDocument()
   })
 })

@@ -36,6 +36,12 @@ vi.mock('./offline/fieldOutbox', () => ({
   FIELD_OPS: outbox.FIELD_OPS,
   queuePhoto: vi.fn(),
   OutboxQuotaError: class OutboxQuotaError extends Error {},
+  // ACHT1350 — état d'envoi PAR photo : la file binaire existante.
+  binaryOutbox: { pending: () => Promise.resolve([
+    { op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
+}))
+vi.mock('./offline/useFieldOutbox', () => ({
+  useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true }),
 }))
 
 const api = vi.hoisted(() => ({
@@ -46,6 +52,9 @@ const api = vi.hoisted(() => ({
   commanderManques: vi.fn(),
   getPhotos: vi.fn(),
   supprimerPhoto: vi.fn(),
+  getSafety: vi.fn(),
+  getChecklist: vi.fn(),
+  cocherChecklist: vi.fn(),
 }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 
@@ -68,7 +77,8 @@ vi.mock('../../lib/monitoring', () => ({
 
 vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => null }))
 
-import { PreparationPanel, PhotosPanel } from './InterventionFieldExecution'
+import { PreparationPanel, PhotosPanel, SurLeToit } from './InterventionFieldExecution'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 const INTERVENTION = { id: 11 }
 
@@ -140,5 +150,57 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
+  })
+})
+
+// ACHT1350 — « Sur le toit » : arrêt lu du contrat `ma_tournee_journee`, plus les
+// champs du sérialiseur d'intervention (arrivée déclarée, client).
+describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
+  const STOP = {
+    ...exempleContrat('installations', 'ma_tournee_journee').stops[0],
+    installation: 12, client_nom: 'Usine Atlas Plast',
+    arrivee_site_le: '2026-12-18T08:12:00', arrivee_gps_lat: 33.5, arrivee_gps_lng: -7.5,
+  }
+  beforeEach(() => {
+    api.getSafety.mockResolvedValue({ data: { signe: true, items: [
+      { cle: 'harnais', libelle: 'Harnais', coche: true },
+      { cle: 'ligne', libelle: 'Ligne de vie', coche: true },
+      { cle: 'balisage', libelle: 'Balisage', coche: true }] } })
+    api.getPhotos.mockResolvedValue({ data: { groupes: { pendant: [
+      { cle: 'rails', libelle: 'Rails', obligatoire: true, photos: [{ id: 1, url: 'http://x/r.jpg' }] },
+      { cle: 'etiquettes', libelle: 'Étiquettes', obligatoire: true, photos: [] },
+      { cle: 'ensemble', libelle: "Vue d'ensemble", obligatoire: true, photos: [] }] },
+    autres: [], obligatoires_manquants: [] } })
+    api.getChecklist.mockResolvedValue({ data: { items: [
+      { cle: 'a', libelle: 'Rails posés', fait: true },
+      { cle: 'b', libelle: 'Câbles attachés', fait: false },
+      { cle: 'c', libelle: 'Terre raccordée', fait: false },
+      { cle: 'd', libelle: 'Toit nettoyé', fait: false }] } })
+  })
+
+  it('cinq étapes dans l\'ordre ; un seul bouton or', async () => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    expect(await screen.findByText('3 sur 3')).toBeInTheDocument()
+    expect([...container.querySelectorAll('[data-etape]')].map((e) => e.dataset.etape))
+      .toEqual(['Arrivée sur le chantier', 'Sécurité', 'Pose et photos',
+        'Fin de journée', 'Signature du client'])
+    expect(container.querySelector('.ch-toit__compte').textContent).toBe("3 sur 5 aujourd'hui")
+    expect(screen.queryByText(/Étape/)).not.toBeInTheDocument()
+    const or = container.querySelectorAll('.ch-toit__or')
+    expect(or).toHaveLength(1)
+    expect(or[0]).toHaveTextContent('Prendre la photo suivante')
+    // Compteurs servis par le contrat ; le total de séries non servi se lit « à renseigner ».
+    expect(screen.getByText('08:12')).toBeInTheDocument()
+    expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('5 sur 6')
+    expect(container.querySelector('[data-compteur="checklist"]')).toHaveTextContent('11 / 11')
+    expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / à renseigner')
+    expect(screen.getByRole('button', { name: /Scanner/ })).toBeInTheDocument()
+    // État d'envoi : la photo en file est marquée sur sa vignette.
+    expect(await screen.findByText('à envoyer', { selector: '.ch-toit__tuile *' })).toBeInTheDocument()
+    expect(screen.getByText(/Tout est gardé sur le téléphone, même sans réseau/)).toBeInTheDocument()
+    // Les deux points de check-list suivants, cochables ici.
+    expect(screen.getByRole('checkbox', { name: 'Câbles attachés' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Terre raccordée' })).toBeInTheDocument()
+    expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
   })
 })

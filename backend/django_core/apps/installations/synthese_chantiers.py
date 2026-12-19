@@ -1,0 +1,315 @@
+"""ACHT1310 — ``GET chantiers/synthese/`` et ``GET chantiers/aujourdhui/`` ;
+contrats ``contract_samples/chantiers_synthese.json`` et
+``chantiers_aujourdhui.json``.
+
+Tout se calcule sur TOUS les chantiers non annulés du périmètre de
+l'utilisateur (la société et la portée sont déjà dans ``queryset``), jamais
+sur une page, avec un nombre constant de requêtes : un chargement des
+chantiers, puis les lectures groupées du matériel
+(``carte_chantier.resumes_materiel``) et des ventes
+(``etat_vente_map`` / ``chantiers_a_facturer``).
+
+Le retard est CELUI de ``retard_chantier.retard_du_chantier`` (règle unique) ;
+rien n'est recalculé autrement. Ce que le serveur ne sait pas est servi
+``null`` ou liste vide (indisponibilité d'équipe, météo, « client sans
+nouvelle », nombres de la check-list). Aucun prix d'achat, aucune marge.
+"""
+from datetime import timedelta
+from decimal import Decimal
+
+from django.utils import timezone
+
+from core.dates import aujourd_hui_local
+
+from .carte_chantier import initiale_equipe, resumes_materiel
+from .models import Equipe, Installation, Intervention
+from .prochaine_action import voit_montants_vente
+from .retard_chantier import retard_du_chantier
+
+_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
+_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
+         'septembre', 'octobre', 'novembre', 'décembre']
+_AVANT_INSTALLE = [s.value for s in Installation.STATUT_ORDER[:Installation.STATUT_ORDER.index(
+    Installation.Statut.INSTALLE)]]
+
+
+def a_le_droit(user, code):
+    """Même repli que ``voit_montants_vente`` : superuser ou compte sans rôle."""
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False) or not getattr(user, 'role_id', None):
+        return True
+    return code in (user.role.permissions or [])
+
+
+def _client(chantier):
+    c = getattr(chantier, 'client', None)
+    # Même ordre « prénom nom » que la fiche, le planning et le matériel.
+    return f"{c.prenom or ''} {c.nom or ''}".strip() or None if c else None
+
+
+def _montant(valeur):
+    return f"{valeur.quantize(Decimal('0.01'))}"
+
+
+def _a_encaisser(company, user, qs_ids, statut_de, devis_de):
+    """``(par_etape {cle: Decimal}, total Decimal|None, nb_etapes)``.
+
+    Tranches DUES (jalon atteint, non facturées : ``chantiers_a_facturer``) ;
+    montant d'une tranche due = celui de SON échéance à venir dans l'état de
+    la vente (``type`` de l'échéance s'il est servi, sinon la clé sans son
+    suffixe ``#n``), jamais celui de l'échéance de même rang (CRITIQUE I1).
+    Une tranche due sans échéance lisible (devis hors tête de chaîne, clé
+    d'un autre type) n'entre NI dans le montant NI dans ``nb_etapes`` : le
+    compte et la somme couvrent les mêmes étapes, rien n'est inventé."""
+    from .services import chantiers_a_facturer
+    from apps.ventes.selectors import etat_vente_map
+    dues = [d for d in chantiers_a_facturer(company, user)
+            if d['installation_id'] in qs_ids]
+    if not dues:
+        return {}, None, 0
+    devis = {}
+    for d in dues:
+        dv = devis_de(d['installation_id'])
+        if dv is not None:
+            devis[dv.pk] = dv
+    etats = etat_vente_map(list(devis.values()), user) if devis else {}
+    restantes = {}   # installation_id -> échéances non encore attribuées
+    par_etape, total, nb = {}, None, 0
+    for d in dues:
+        pk = d['installation_id']
+        if pk not in restantes:
+            dv = devis_de(pk)
+            restantes[pk] = list(((etats.get(dv.pk) or {}).get('prochaines_echeances') or [])
+                                 if dv is not None else [])
+        echeance = next((e for e in restantes[pk]
+                         if str(e.get('type') or str(e.get('cle') or '').split('#')[0]) == d['tranche']
+                         and e.get('montant_ttc') is not None), None)
+        if echeance is None:
+            continue
+        restantes[pk].remove(echeance)
+        montant = Decimal(str(echeance['montant_ttc']))
+        cle = Installation.canonical_statut(statut_de[pk])
+        par_etape[cle] = par_etape.get(cle, Decimal('0')) + montant
+        total = (total or Decimal('0')) + montant
+        nb += 1
+    return par_etape, total, nb
+
+
+def synthese(queryset, user, company, aujourd_hui=None):
+    """Réponse de ``chantiers/synthese/`` (contrat ``chantiers_synthese.json``)."""
+    jour = aujourd_hui or aujourd_hui_local()
+    base = queryset.prefetch_related(None).filter(annule=False)
+    tous = list(base.values_list('pk', 'statut'))
+    statut_de = dict(tous)
+    qs_ids = set(statut_de)
+    cloture = Installation.Statut.CLOTURE
+    actifs = list(base.exclude(statut=cloture).select_related('client', 'devis').order_by('pk'))
+
+    compte = {s.value: 0 for s in Installation.STATUT_ORDER}
+    for _pk, st in tous:
+        compte[Installation.canonical_statut(st)] = compte.get(Installation.canonical_statut(st), 0) + 1
+    en_cours = sum(n for cle, n in compte.items() if cle != cloture)
+
+    retards = []
+    for c in actifs:
+        r = retard_du_chantier(c, jour)
+        if r['en_retard']:
+            retards.append({
+                'installation_id': c.pk, 'reference': c.reference, 'client': _client(c),
+                'ville': c.site_ville or None, 'jours_retard': r['jours'],
+                'fin_prevue': (c.date_pose_fin_prevue or c.date_pose_prevue).isoformat(),
+                'cause': None})
+    retards.sort(key=lambda x: (-x['jours_retard'], x['installation_id']))
+
+    avant = [c for c in actifs if Installation.canonical_statut(c.statut) in _AVANT_INSTALLE]
+    materiel = resumes_materiel(avant)
+    manquants = [c for c in avant if (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
+    prets = _prets_a_poser(avant, user)
+
+    droit_ventes = a_le_droit(user, 'ventes_voir')
+    voit_montants = voit_montants_vente(user)
+    devis_par_chantier = {c.pk: c.devis for c in actifs if c.devis_id}
+    par_etape_montant, total, nb_etapes = ({}, None, 0)
+    if droit_ventes:
+        for c in base.filter(statut=cloture).select_related('devis'):
+            if c.devis_id:
+                devis_par_chantier[c.pk] = c.devis
+        par_etape_montant, total, nb_etapes = _a_encaisser(
+            company, user, qs_ids, statut_de, devis_par_chantier.get)
+    libelles = dict(Installation.Statut.choices)
+    out = {
+        'date': jour.isoformat(),
+        'en_cours': en_cours,
+        'a_l_heure': en_cours - len(retards),
+        'en_retard': len(retards),
+        'par_etape': [{
+            'cle': s.value, 'libelle': str(libelles[s.value]), 'nombre': compte[s.value],
+            'a_encaisser_ttc': (_montant(par_etape_montant[s.value])
+                                if voit_montants and s.value in par_etape_montant else None),
+        } for s in Installation.STATUT_ORDER],
+        'filtres': {'tous': en_cours, 'en_retard': len(retards),
+                    'materiel_manquant': len(manquants), 'prets_a_poser': len(prets)},
+        'badge_materiel': len(manquants),
+        'retards': retards,
+        'prets_a_poser': {'nombre': len(prets), 'chantiers': prets},
+    }
+    if droit_ventes:
+        out['a_encaisser'] = {
+            'montant_ttc': _montant(total) if voit_montants and total is not None else None,
+            'nb_etapes': nb_etapes}
+    out['_manquants'] = manquants   # retiré par ``aujourdhui`` / la vue
+    out['_actifs'] = actifs
+    out['_materiel'] = materiel
+    return out
+
+
+def _prets_a_poser(avant, user):
+    """Chantiers encore à poser dont la préparation de la fiche
+    (``prochaine_action.preparations_chantiers``, LA définition) est complète."""
+    from .prochaine_action import preparations_chantiers
+    preparations = preparations_chantiers(avant, user)
+    out = []
+    for c in avant:
+        if not preparations[c.pk]['pret_a_poser']['ok']:
+            continue
+        out.append({'installation_id': c.pk, 'reference': c.reference,
+                    'client': _client(c), 'ville': c.site_ville or None,
+                    'resume': 'Matériel complet, acompte reçu, date fixée'})
+    return out
+
+
+def _public(donnees):
+    return {k: v for k, v in donnees.items() if not k.startswith('_')}
+
+
+def synthese_publique(queryset, user, company, aujourd_hui=None):
+    return _public(synthese(queryset, user, company, aujourd_hui))
+
+
+def _libelle_jour(jour):
+    return f'{_JOURS[jour.weekday()]} {jour.day} {_MOIS[jour.month - 1]}'
+
+
+def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
+    """Réponse de ``chantiers/aujourdhui/`` (contrat ``chantiers_aujourdhui.json``)."""
+    from .selectors import scoper_interventions
+    from core.scoping import visible_user_ids
+    jour = aujourd_hui or aujourd_hui_local()
+    donnees = synthese(queryset, user, company, jour)
+    actifs, materiel = donnees['_actifs'], donnees['_materiel']
+    ids = {c.pk for c in actifs} | {pk for pk in _pks_clotures(queryset)}
+    interventions = scoper_interventions(
+        Intervention.objects.filter(company=company, installation_id__in=ids, annulee=False,
+                                    date_prevue__gte=jour, date_prevue__lte=jour + timedelta(days=7)),
+        user).select_related('equipe_ref', 'installation', 'installation__client'
+                             ).prefetch_related('equipe_ref__membres').order_by('date_prevue', 'pk')
+    interventions = list(interventions)
+    du_jour = [i for i in interventions if i.date_prevue == jour]
+
+    # Équipes sorties
+    statut_equipe = {}
+    for i in du_jour:
+        if i.equipe_ref_id and i.statut in ('sur_site', 'en_route'):
+            if statut_equipe.get(i.equipe_ref_id) != 'sur_site':
+                statut_equipe[i.equipe_ref_id] = i.statut
+    equipes = Equipe.objects.filter(company=company, actif=True).order_by('nom', 'pk')
+    if visible_user_ids(user) is not None:
+        visibles = {i.equipe_ref_id for i in interventions if i.equipe_ref_id}
+        equipes = [e for e in equipes if e.pk in visibles or e.membres.filter(pk=user.pk).exists()]
+    else:
+        equipes = list(equipes)
+    detail = [{'equipe_id': e.pk, 'nom': e.nom, 'initiale': initiale_equipe(e.nom),
+               'statut': statut_equipe.get(e.pk, 'dispo'), 'motif': None, 'jusquau': None}
+              for e in equipes]
+    sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
+
+    # À régler : retard, manque, réception (client sans nouvelle : aucune source)
+    a_regler = []
+    par_pk = {c.pk: c for c in actifs}
+    for r in donnees['retards']:
+        n = r['jours_retard']
+        a_regler.append({
+            'genre': 'retard', 'installation_id': r['installation_id'], 'reference': r['reference'],
+            'titre': _titre(par_pk[r['installation_id']]),
+            'detail': f"En retard de {n} jour{'s' if n > 1 else ''}.",
+            'bouton': 'Replanifier et prévenir', 'geste': 'replanifier_prevenir'})
+    if peut_commander:
+        for c in donnees['_manquants']:
+            n = materiel[c.pk]['manques']
+            a_regler.append({
+                'genre': 'manque', 'installation_id': c.pk, 'reference': c.reference,
+                'titre': _titre(c),
+                'detail': f"{n} article{'s' if n > 1 else ''} manque{'nt' if n > 1 else ''}.",
+                'bouton': 'Commander les manques', 'geste': 'commander_manques'})
+    for c in actifs:
+        if Installation.canonical_statut(c.statut) == Installation.Statut.INSTALLE and not c.date_reception:
+            depuis = ''
+            if c.date_pose_reelle and c.date_pose_reelle <= jour:
+                n = (jour - c.date_pose_reelle).days
+                depuis = f" depuis {n} jour{'s' if n > 1 else ''}"
+            a_regler.append({
+                'genre': 'reception', 'installation_id': c.pk, 'reference': c.reference,
+                'titre': _titre(c), 'detail': f'Installé{depuis}, réception pas encore faite.',
+                'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
+
+    # Sur le terrain
+    terrain = []
+    for i in du_jour:
+        if i.statut not in ('sur_site', 'en_route'):
+            continue
+        e = i.equipe_ref
+        nom = (e.nom if e else None)
+        pose = i.type_intervention == 'pose' and i.installation.duree_pose_jours
+        terrain.append({
+            'equipe': nom, 'initiale': initiale_equipe(nom),
+            'nb_poseurs': len(e.membres.all()) if e else None,
+            'installation_id': i.installation_id, 'chantier': _titre(i.installation),
+            'libelle': i.get_type_intervention_display(),
+            'jour': _jour_de_pose(i, jour) if pose else None,
+            'jours_total': i.installation.duree_pose_jours if pose else None,
+            'statut': i.statut,
+            'depuis': (timezone.localtime(i.arrivee_site_le).strftime('%H:%M')
+                       if i.arrivee_site_le and i.statut == 'sur_site' else None),
+            'arrivee_prevue': None, 'client_prevenu_a': None, 'a_faire': None,
+            'checklist': None, 'photos': None, 'series': None})
+
+    # Les 7 prochains jours (à partir de demain)
+    lignes_par_jour = {}
+    for i in interventions:
+        if i.date_prevue > jour:
+            lignes_par_jour.setdefault(i.date_prevue, []).append(i)
+    jours = []
+    for d in sorted(lignes_par_jour):
+        pris = {}
+        for i in lignes_par_jour[d]:
+            if i.equipe_ref_id and i.type_intervention == 'pose':
+                pris[i.equipe_ref_id] = pris.get(i.equipe_ref_id, 0) + 1
+        jours.append({'date': d.isoformat(), 'lignes': [{
+            'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
+            'installation_id': i.installation_id,
+            'equipe': i.equipe_ref.nom if i.equipe_ref_id else None,
+            'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose' and pris.get(i.equipe_ref_id, 0) > 1),
+        } for i in lignes_par_jour[d]]})
+    return {
+        'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
+        'synthese': _public(donnees),
+        'equipes_sorties': {'sorties': sorties, 'total': len(detail), 'detail': detail},
+        'a_regler': a_regler, 'sur_le_terrain': terrain,
+        'meteo_a_risque': [], 'jours': jours,
+    }
+
+
+def _pks_clotures(queryset):
+    return queryset.prefetch_related(None).filter(
+        annule=False, statut=Installation.Statut.CLOTURE).values_list('pk', flat=True)
+
+
+def _titre(chantier):
+    nom, ville = _client(chantier), chantier.site_ville
+    return ' — '.join(x for x in (nom, ville) if x) or chantier.reference
+
+
+def _jour_de_pose(intervention, jour):
+    debut = intervention.installation.date_pose_prevue
+    return (jour - debut).days + 1 if debut and debut <= jour else None

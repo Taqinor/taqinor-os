@@ -1,0 +1,167 @@
+"""ACHT1370 — ce que voit le client : ``GET chantiers/{id}/suivi-client/``
+(personnel) et la clé ``suivi_client`` du lien public « technicien en route »
+(sans compte) servent la MÊME réponse, suivant le contrat
+``contract_samples/chantier_suivi_client.json`` ; liste blanche stricte (aucun
+prix, aucune marge, aucun produit, aucun identifiant) ; jeton inconnu, révoqué,
+expiré ou chantier annulé ⇒ même 404 neutre.
+
+Nouveau fichier car : module neuf ``suivi_client.py``.
+
+Run :
+    python manage.py test apps.installations.tests_suivi_client -v2
+"""
+import itertools
+import json
+from datetime import date, time, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.crm.models import Client, Lead
+from apps.installations.models import Installation, Intervention
+from apps.installations.services import create_installation_from_devis
+from apps.roles.models import Role
+from apps.stock.models import Produit
+from apps.ventes.models import Devis
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django/installations/chantiers/'
+PUBLIC = '/api/django/public/installations/intervention/'
+CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                      / 'chantier_suivi_client.json').read_text(encoding='utf-8'))
+NEUTRE = {'detail': 'Lien invalide ou expiré.'}
+MOTS_INTERDITS = ('prix', 'cout', 'marge', 'montant', 'achat', 'username', 'email', 'produit', 'gps')
+
+
+def _auth(user):
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+def _company():
+    from authentication.models import Company
+    n = next(_seq)
+    return Company.objects.create(slug=f'acht1370-{n}', nom=f'ACHT1370 {n}')
+
+
+def _cles(valeur):
+    """Toutes les clés d'un JSON, à toute profondeur."""
+    if isinstance(valeur, dict):
+        return set(valeur) | {c for v in valeur.values() for c in _cles(v)}
+    if isinstance(valeur, list):
+        return {c for v in valeur for c in _cles(v)}
+    return set()
+
+
+class SuiviClientTests(TestCase):
+    def setUp(self):
+        self.company = _company()
+        call_command('init_roles', verbosity=0)
+        self.directeur = self._user('Directeur')
+        self.commercial = self._user('Commercial', first_name='Salma')
+        self.chef = self._user('Technicien', first_name='Hamza', username='hamza.connexion')
+        n = next(_seq)
+        client = Client.objects.create(
+            company=self.company, nom='Bennani', prenom='Youssef',
+            email=f'acht1370-{n}@example.invalid')
+        lead = Lead.objects.create(
+            company=self.company, nom='Bennani', prenom='Youssef', stage='SIGNED')
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-1370-{n}', client=client,
+            lead=lead, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'),
+            created_by=self.commercial)
+        self.inst, _ = create_installation_from_devis(devis, self.directeur, self.company)
+        self.produit = Produit.objects.create(
+            company=self.company, nom='Onduleur Interne Secret', sku=f'OND-1370-{n}',
+            prix_vente=Decimal('9876.54'), prix_achat=Decimal('4321.09'), quantite_stock=0)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.PLANIFIE, date_signature=date(2026, 12, 1),
+            date_materiel_commande=date(2026, 12, 4),
+            date_pose_prevue=date.today() + timedelta(days=3),
+            date_pose_fin_prevue=date.today() + timedelta(days=4), duree_pose_jours=2,
+            bom=[{'produit_id': self.produit.id, 'designation': self.produit.nom, 'quantite': 1}])
+        self.inst.refresh_from_db()
+        self.interv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.chef,
+            date_prevue=date.today() + timedelta(days=3),
+            fenetre_debut=time(8, 0), fenetre_fin=time(9, 0))
+        self.token = self.interv.ensure_lien_client_token()
+
+    def _user(self, nom, first_name='', username=None):
+        return User.objects.create_user(
+            username=username or f'acht1370-{next(_seq)}', password='x', company=self.company,
+            first_name=first_name, role=Role.objects.get(company=self.company, nom=nom))
+
+    def _personnel(self, user=None, inst=None):
+        return _auth(user or self.directeur).get(f'{BASE}{(inst or self.inst).id}/suivi-client/')
+
+    def _public(self, token=None):
+        return APIClient().get(f'{PUBLIC}{token or self.token}/')
+
+    def test_public_et_personnel_identiques_et_suivent_le_contrat(self):
+        perso, public = self._personnel(), self._public()
+        self.assertEqual(perso.status_code, 200, perso.data)
+        self.assertEqual(public.status_code, 200, public.data)
+        self.assertEqual(public.json()['suivi_client'], perso.json())
+        exemple = CONTRAT['exemple']
+        self.assertEqual(set(perso.json()), set(exemple))
+        self.assertEqual(set(perso.json()['pose']), set(exemple['pose']))
+        self.assertEqual(set(perso.json()['equipe']), set(exemple['equipe']))
+        self.assertEqual(set(perso.json()['etapes'][0]), set(exemple['etapes'][0]))
+
+    def test_aucune_cle_de_cout_ni_donnee_interne(self):
+        """Mutant : servir un coût, un prix ou un nom de produit ⇒ échec."""
+        corps = self._public().json()['suivi_client']
+        self.assertTrue(_cles(corps) <= _cles(CONTRAT['exemple']) | set(CONTRAT['exemple_document']))
+        for cle in _cles(corps):
+            for mot in MOTS_INTERDITS:
+                self.assertNotIn(mot, cle.lower())
+        texte = json.dumps(corps, ensure_ascii=False)
+        for interdit in ('4321', '9876', 'Onduleur Interne Secret', 'hamza.connexion',
+                         self.inst.reference, '@example.invalid'):
+            self.assertNotIn(interdit, texte)
+
+    def test_etapes_en_mots_du_client_et_decisions_en_attente(self):
+        corps = self._personnel().json()
+        self.assertEqual([e['libelle'] for e in corps['etapes']], [
+            'Devis signé', 'Matériel commandé', 'Pose planifiée', 'Pose', 'Mise en service',
+            'Réception avec vous', 'Dossier complet et garanties'])
+        self.assertEqual(corps['etape_courante'], 3)
+        self.assertEqual([e['etat'] for e in corps['etapes'][:4]], ['fait', 'fait', 'en_cours', 'a_venir'])
+        self.assertEqual(corps['etapes'][0]['date'], '2026-12-01')
+        self.assertEqual(corps['pose']['fenetre_debut'], '08:00:00')
+        self.assertIsNone(corps['pose']['confirmation_client'])
+        self.assertEqual(corps['nouvelles'], [])
+        self.assertEqual(corps['documents'], [])
+        self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
+        self.assertEqual(corps['conseiller'], {'prenom': 'Salma'})
+        self.assertEqual(corps['client_nom'], 'Bennani')
+
+    def test_jeton_inconnu_revoque_expire_ou_chantier_annule_meme_reponse_neutre(self):
+        self.assertEqual(self._public('inconnu-xyz').json(), NEUTRE)
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        r = self._public()
+        self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+        Installation.objects.filter(pk=self.inst.pk).update(annule=False)
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
+        r = self._public()
+        self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+        r = self._public()
+        self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+
+    def test_autre_societe_404(self):
+        autre = _company()
+        call_command('init_roles', verbosity=0)
+        intrus = User.objects.create_user(
+            username=f'acht1370-{next(_seq)}', password='x', company=autre,
+            role=Role.objects.get(company=autre, nom='Directeur'))
+        self.assertEqual(self._personnel(user=intrus).status_code, 404)

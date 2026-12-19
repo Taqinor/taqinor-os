@@ -1,0 +1,166 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import installationsApi from '../../../api/installationsApi'
+import documentsApi from '../../../api/documentsApi'
+import ReceptionChantier from './ReceptionChantier'
+
+/* ACHT1380 — écran « Réception avec le client ». Les réponses viennent des
+   exemples de contrat COMMITTÉS (jamais une charge inventée). Deux gardes :
+   la signature est refusée en mots clairs sur un chantier annulé, et aucun solde
+   n'est inventé (seul `argent.reste_ttc` servi s'affiche, rien sinon). */
+
+vi.mock('../../../api/installationsApi', () => ({
+  default: {
+    getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
+    getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
+    getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(),
+  },
+}))
+vi.mock('../../../api/documentsApi', () => ({
+  default: { dossierContrats: vi.fn(), emettreActe: vi.fn(), signerActe: vi.fn(), acte: vi.fn() },
+}))
+
+const chantier = (extra = {}) => {
+  const { data } = reponseContrat('installations', 'chantier_pret_a_poser')
+  return { data: { id: 101, reference: 'CHT-202612-0101', type_installation: 'residentiel', ...data, ...extra } }
+}
+const dossier = (annule = false) => {
+  const { data } = reponseContrat('documents', 'dossier_contractuel')
+  if (!annule) return { data }
+  return { data: {
+    ...data,
+    chantier: { ...data.chantier, annule: true },
+    actes: data.actes.map((a) => (a.type === 'pv_reception'
+      ? { ...a, statut: 'annule', peut_emettre: false, peut_signer: false } : a)),
+  } }
+}
+
+function preparer({ argent = reponseContrat('installations', 'chantier_argent'), inst = chantier(), dos = dossier() } = {}) {
+  installationsApi.getInstallation.mockResolvedValue(inst)
+  installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci'))
+  installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
+  installationsApi.getPackRemise.mockResolvedValue({ data: { pieces: [], complet: false, persiste: true } })
+  documentsApi.dossierContrats.mockResolvedValue(dos)
+  if (argent instanceof Error) installationsApi.getChantierArgent.mockRejectedValue(argent)
+  else installationsApi.getChantierArgent.mockResolvedValue(argent)
+}
+const monter = () => render(
+  <MemoryRouter initialEntries={['/chantiers/reception?id=101']}><ReceptionChantier /></MemoryRouter>,
+)
+
+describe('ACHT1380 — Réception avec le client', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  it('affiche le reste à régler SERVI par argent, tel quel', async () => {
+    preparer()
+    monter()
+    const ligne = await screen.findByText(/Reste à régler sur la vente/)
+    expect(ligne.textContent).toMatch(/43\s?400 DH/)
+    // Les essais se lisent en grille, mesure et verdict EN MOTS (jamais la seule couleur).
+    const grille = screen.getByRole('heading', { name: /Ce que nous avons vérifié ensemble/ }).closest('section') ?? document.body
+    expect(grille.textContent).toMatch(/Terre de l'installation/)
+    expect(grille.textContent).toMatch(/8,4 Ω mesurés/)
+    expect(grille.textContent).toMatch(/Relevé, sans verdict/)
+    // Une seule source pour les réserves : jamais « avec réserves » à côté de « Aucune réserve ouverte ».
+    expect(document.body.textContent).not.toMatch(/Conforme avec réserves/)
+  })
+
+  it("un seul geste : « Faire signer » émet (même confirmation que Contrats) puis ouvre la signature", async () => {
+    preparer()
+    const emis = dossier().data
+    const relu = { data: { ...emis, actes: emis.actes.map((a) => (a.type === 'pv_reception'
+      ? { ...a, statut: 'emis', peut_emettre: false, peut_signer: true } : a)) } }
+    documentsApi.emettreActe.mockResolvedValue({ data: {} })
+    documentsApi.acte.mockImplementation(async (id) => ({ data: relu.data.actes.find((a) => a.id === id) }))
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(bouton).toBeEnabled()
+    expect(screen.getByText(/l'acte de réception est d'abord émis/)).toBeInTheDocument()
+    documentsApi.dossierContrats.mockResolvedValue(relu)
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Émettre fige le texte et le PDF/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Émettre l’acte' }))
+    const acte = emis.actes.find((a) => a.type === 'pv_reception')
+    await vi.waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledWith(acte.id))
+    expect(await screen.findByRole('dialog', { name: /sign/i })).toBeInTheDocument()
+    expect(documentsApi.signerActe).not.toHaveBeenCalled()
+  })
+
+  it("sans essai saisi : le dit en clair et mène à la saisie existante", async () => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci', 'exemple_vide'))
+    monter()
+    expect(await screen.findByText(/Aucune fiche de recette : aucun essai n'est encore saisi/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Saisir les essais/ })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(screen.queryByRole('list', { name: /essais/i })).toBeNull()
+  })
+
+  it('documents remis : les pièces du serveur se LISENT (prêt / manquant), aucune case morte', async () => {
+    preparer()
+    // Aucun exemple de contrat pour pack-remise : pièces aux libellés de
+    // services.assemble_handover_pieces, forme { type, libelle, reference, present, obligatoire, detail }.
+    installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true, detail: '' },
+      { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
+    ] } })
+    monter()
+    const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
+    expect(carte.textContent).toMatch(/1 sur 2 prêt\b/)
+    expect(carte.textContent).toMatch(/Dossier as-built \/ schéma unifilairePrêt/)
+    expect(carte.textContent).toMatch(/Manquant · facultatif/)
+    expect(carte.textContent).toMatch(/ne se coche pas ici/)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Générer le pack de remise' })).toBeEnabled()
+  })
+
+  it("réserves : celle qu'on ajoute s'affiche (relue du serveur), et « Aucune autre réserve » n'écrit rien", async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante] })
+    monter()
+    expect(await screen.findByText(existante.description)).toBeInTheDocument()
+    const ajoutee = { ...existante, id: existante.id + 1, description: 'Goulotte du garage à refixer', date_echeance: null, responsable: '' }
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: ajoutee })
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante, ajoutee] })
+    fireEvent.change(screen.getByLabelText('Ajouter une réserve'), { target: { value: ajoutee.description } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    expect(await screen.findByText(ajoutee.description, { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText(/Réserve notée : « Goulotte du garage à refixer »/)).toBeInTheDocument()
+    expect(document.body.textContent).toMatch(/2 réserves ouvertes sur 2 notées/)
+    expect(screen.queryByRole('button', { name: /Photo|Dicter/ })).toBeNull()
+    const appels = installationsApi.ajouterReserveChantier.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Aucune autre réserve' }))
+    expect(installationsApi.ajouterReserveChantier.mock.calls.length).toBe(appels)
+    expect(document.activeElement?.id).toBe('reception-documents')
+  })
+
+  it("n'invente aucun solde quand argent ne sert rien (sans devis) ni pour un rôle refusé", async () => {
+    preparer({ argent: reponseContrat('installations', 'chantier_argent', 'exemple_sans_devis') })
+    const { unmount } = monter()
+    await screen.findByRole('heading', { name: 'Signature de la réception' })
+    expect(screen.queryByText(/Reste à régler/)).toBeNull()
+    expect(document.body.textContent).not.toMatch(/\b0 DH|NaN/)
+    unmount()
+
+    const refus = Object.assign(new Error('403'), { response: { status: 403, data: reponseContrat('installations', 'chantier_argent', 'exemple_technicien_refus').data } })
+    preparer({ argent: refus })
+    monter()
+    await screen.findByRole('heading', { name: 'Signature de la réception' })
+    expect(screen.queryByText(/Reste à régler/)).toBeNull()
+    expect(document.body.textContent).not.toMatch(/\bDH\b/)
+  })
+
+  it('refuse la signature sur un chantier annulé, en mots clairs', async () => {
+    preparer({ inst: chantier({ annule: true }), dos: dossier(true) })
+    monter()
+    expect(await screen.findByText('Ce chantier est annulé : la réception ne peut plus être signée.')).toBeInTheDocument()
+    const bouton = screen.getByRole('button', { name: 'Faire signer la réception' })
+    expect(bouton).toBeDisabled()
+    fireEvent.click(bouton)
+    expect(documentsApi.signerActe).not.toHaveBeenCalled()
+    expect(documentsApi.emettreActe).not.toHaveBeenCalled()
+    expect(document.body.textContent).not.toMatch(/Request failed|status code|\bErreur \d|annule\b|pv_reception/)
+  })
+})
