@@ -42,6 +42,26 @@
 .chantiers-v2 .ch-fiche__fil { flex: 1 1 auto; min-width: 0; }
 .chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-fiche__detail-titre { margin: 8px 0 0; font: 600 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
+/* ACHT1205 — pastilles vers « Tout le détail » (jamais dorées : l'or reste à la prochaine action). */
+.chantiers-v2 .ch-fiche__pastilles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+.chantiers-v2 .ch-fiche__pastille {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 17px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-fiche__pastille-compte { margin-left: 2px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-fiche__pastille:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-fiche__pastille:hover { background: var(--ch-surface-2); }
+}
 @media (max-width: 1023px) {
   .chantiers-v2 .ch-fiche__haut,
   .chantiers-v2 .ch-fiche__bas { flex-direction: column; align-items: stretch; }

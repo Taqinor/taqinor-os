@@ -99,3 +99,25 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 })
+
+describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
+  it('chaque pastille ouvre son onglet ; les 7 onglets restent rendus', async () => {
+    const { compteurs } = reponseContrat('installations', 'chantier_fil').data
+    ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    const nav = within(dialogue).getByRole('navigation', { name: 'Aller au détail du chantier' })
+    await within(nav).findByRole('button', { name: `Photos ${compteurs.photos}` })
+    const attendus = [
+      [`Matériel ${compteurs.materiel.recu}/${compteurs.materiel.total}`, /Matériel/],
+      [`Photos ${compteurs.photos}`, /^Photos$/],
+      [`Documents ${compteurs.documents}`, /Documents/],
+      ['Plan de pose', /Aperçu/],
+      ['Tout le détail', /Aperçu/],
+    ]
+    for (const [pastille, onglet] of attendus) {
+      await userEvent.click(within(nav).getByRole('button', { name: pastille }))
+      expect(within(dialogue).getByRole('tab', { name: onglet })).toHaveAttribute('aria-selected', 'true')
+      expect(within(dialogue).getAllByRole('tab')).toHaveLength(7)
+    }
+  })
+})

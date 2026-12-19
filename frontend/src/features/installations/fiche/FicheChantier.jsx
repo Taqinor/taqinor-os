@@ -69,6 +69,17 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   const entete = installation.entete
     ?? { client: installation.client_nom || null, ville: installation.site_ville || null }
 
+  // ACHT1205 — pastilles vers l'onglet d'aujourd'hui qui porte le détail ;
+  // compteurs lus dans `fil.compteurs` servi, omis s'ils manquent.
+  const c = fil?.compteurs
+  const pastilles = [
+    ['materiel', 'Matériel', c?.materiel ? `${c.materiel.recu}/${c.materiel.total}` : null],
+    ['photos', 'Photos', c?.photos ?? null],
+    ['documents', 'Documents', c?.documents ?? null],
+    ['apercu', 'Plan de pose', null], // CalepinageRetenuCard est dans l'Aperçu
+    ['apercu', 'Tout le détail', null],
+  ]
+
   return (
     <div className="ch-fiche" onClickCapture={retour}>
       <BandeauChantier entete={entete} reference={installation.reference ?? null}
@@ -82,6 +93,13 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
       </div>
       <div className="ch-fiche__bas">
         <div className="ch-fiche__fil">
+          <nav className="ch-fiche__pastilles" aria-label="Aller au détail du chantier">
+            {pastilles.map(([cle, libelle, compte]) => (
+              <button key={libelle} type="button" className="ch-fiche__pastille" onClick={() => ouvrirOnglet?.(cle)}>
+                {libelle}{compte != null && <> <span className="ch-fiche__pastille-compte">{compte}</span></>}
+              </button>
+            ))}
+          </nav>
           <FilChantier fil={fil} onNoter={onNoter} filtre={filtre} onFiltre={setFiltre} />
         </div>
         <div className="ch-fiche__colonne">
