@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { ETAPES } from '../parcoursGuide'
 import { decisionGesteTiroir } from './gesteTiroir'
 
@@ -84,8 +84,10 @@ function useGesteTiroir({ tiroir, deplie, onDeplier }) {
 export default function PanneauEtape({
   numero = null, total = 5, titre, cache = false, refCorps, refPied, children, pied = null,
   tiroir = false, deplie = false, onDeplier = null, refControle = null, etats = {}, replie = false, onReplier = null,
+  aRegler = 0,
 }) {
   const geste = useGesteTiroir({ tiroir, deplie, onDeplier })
+  const idARegler = useId()
   return (
     <aside id="rp9-studio-inspecteur" aria-label={titre || 'Étape'} hidden={cache}
       className="cal-panneau-etape" data-testid="cal-panneau-etape"
@@ -101,8 +103,11 @@ export default function PanneauEtape({
       )}
       {tiroir && (
         <button type="button" className="cal-tiroir-poignee" aria-expanded={deplie}
-          aria-label="Agrandir ou réduire le panneau du bas" {...geste.poignee}>
+          aria-label="Agrandir ou réduire le panneau du bas" aria-describedby={aRegler > 0 ? idARegler : undefined}
+          {...geste.poignee}>
           <span aria-hidden="true" />
+          {/* ACAL2143 — le compte du rail (total), visible tiroir fermé, dans la poignée : ni boîte flottante ni carte couverte. */}
+          {aRegler > 0 && <span id={idARegler} className="cal-tiroir-a-regler">{`${aRegler} à régler`}</span>}
         </button>
       )}
       {titre && (
