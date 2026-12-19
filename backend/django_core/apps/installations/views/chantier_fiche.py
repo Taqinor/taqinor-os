@@ -8,14 +8,19 @@ lecture du module (``LectureDuModule``) ; aucune écriture.
   ``contract_samples/chantier_fil.json``.
 * ``GET chantiers/materiel/`` — ACHT1320, contrat
   ``contract_samples/chantiers_materiel.json``.
+* ``GET chantiers/planning-semaine/?debut=`` — ACHT1330, contrat
+  ``contract_samples/chantiers_planning_semaine.json``.
 """
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule
+from core.champs_stricts import date_ou_400
 
-from .. import argent_chantier, fil_chantier, materiel_chantiers
+import datetime
+
+from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semaine
 from ..prochaine_action import voit_montants_vente
 from . import _openapi as oa
 
@@ -57,3 +62,16 @@ class ChantierFicheMixin:
         ``get_queryset`` ; fenêtre bornée ; aucun prix."""
         return Response(materiel_chantiers.materiel_tous_chantiers(
             self.get_queryset(), request.user))
+
+    @oa.extend_schema(parameters=[oa.qdv('debut')], responses={200: oa.OBJ, 400: oa.OBJ})
+    @action(detail=False, methods=['get'], url_path='planning-semaine',
+            pagination_class=None, permission_classes=[LectureDuModule])
+    def planning_semaine(self, request):
+        """ACHT1330 — équipes x jours, conflits, « À placer », charge. Lecture
+        seule (planifier reste ``planifier-pose``). Défaut : le lundi courant."""
+        debut = date_ou_400(request.query_params.get('debut'), 'debut')
+        if debut is None:
+            aujourd_hui = datetime.date.today()
+            debut = aujourd_hui - datetime.timedelta(days=aujourd_hui.weekday())
+        return Response(planning_semaine.planning_semaine(
+            request.user.company, self.get_queryset(), request.user, debut))

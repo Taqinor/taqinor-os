@@ -1,0 +1,134 @@
+"""ACHT1330 — planning de la semaine : équipes x jours, conflits, « À placer »,
+charge (contrat ``contract_samples/chantiers_planning_semaine.json``). Lecture
+seule ; réutilise ``selectors.interventions_actives`` (même notion de « ressource
+occupée » que calendrier / plan de charge / conflits) et
+``selectors.suggerer_creneau`` (remède). Indisponibilités, météo et « à confirmer
+par le client » : servis ``null`` (ACHT1900 à ACHT1902 non tranchées)."""
+import datetime
+from collections import defaultdict
+
+from django.db.models import Q
+
+from . import selectors
+from .models import Equipe, Installation, Intervention
+from .prochaine_action import preparation_chantier
+
+NB_JOURS = 6
+MAX_A_PLACER = 30
+_MANQUES = ('acompte', 'materiel', 'dossier_82_21')
+
+
+def _client(inst):
+    c = inst.client
+    return f'{c.prenom or ""} {c.nom}'.strip() if inst.client_id else None
+
+
+def _kwc(inst):
+    return float(inst.puissance_installee_kwc) if inst.puissance_installee_kwc is not None else None
+
+
+def _a_placer(installations, user):
+    """Chantiers avant « En cours », non annulés, sans date de pose."""
+    ordre = list(Installation.STATUT_ORDER)
+    avant = ordre.index(Installation.Statut.EN_COURS)
+    res = []
+    for inst in installations.filter(annule=False, date_pose_prevue__isnull=True) \
+            .select_related('client').order_by('date_creation'):
+        statut = Installation.canonical_statut(inst.statut)
+        if statut not in ordre or ordre.index(statut) >= avant:
+            continue
+        points = {p['cle']: p['ok'] for p in
+                  preparation_chantier(inst, user)['pret_a_poser']['points']}
+        manques = [c for c in _MANQUES if not points[c]]
+        res.append({'installation_id': inst.id, 'reference': inst.reference,
+                    'client': _client(inst), 'ville': inst.site_ville,
+                    'puissance_kwc': _kwc(inst), 'prete': not manques,
+                    'manques': manques})
+        if len(res) >= MAX_A_PLACER:
+            break
+    return res
+
+
+def _remede(company, conflit_ivs, jour):
+    """Première proposition pour la dernière intervention non commencée."""
+    non_commencees = [iv for iv in conflit_ivs if iv.statut in (
+        Intervention.Statut.A_PREPARER, Intervention.Statut.PRETE)]
+    if not non_commencees:
+        return None
+    iv = max(non_commencees, key=lambda x: x.id)
+    props = selectors.suggerer_creneau(
+        company, chantier_id=iv.installation_id, type_intervention=iv.type_intervention,
+        date_cible=jour + datetime.timedelta(days=1), n=1)['propositions']
+    if not props:
+        return None
+    return {'installation_id': iv.installation_id, 'reference': iv.installation.reference,
+            'technicien_nom': props[0]['nom'], 'date': props[0]['date']}
+
+
+def planning_semaine(company, installations, user, debut):
+    """``installations`` = queryset de portée de l'écran (société + visibilité)."""
+    fin = debut + datetime.timedelta(days=NB_JOURS - 1)
+    jours = [debut + datetime.timedelta(days=i) for i in range(NB_JOURS)]
+    ivs = list(selectors.interventions_actives(company, debut, fin)
+               .filter(installation__in=installations.values('pk'))
+               .select_related('installation', 'installation__client')
+               .order_by('date_prevue', 'id'))
+    # Rang « jour N sur M » : interventions de même type du chantier, par date.
+    rang, total = {}, defaultdict(int)
+    suivis = {iv.installation_id for iv in ivs}
+    for i_id, t, pk in (Intervention.objects
+                        .filter(company=company, annulee=False, installation_id__in=suivis,
+                                date_prevue__isnull=False)
+                        .order_by('date_prevue', 'id')
+                        .values_list('installation_id', 'type_intervention', 'id')):
+        total[(i_id, t)] += 1
+        rang[pk] = total[(i_id, t)]
+    # Cartes par équipe (None = sans équipe canonique) et par jour.
+    par_equipe = defaultdict(lambda: defaultdict(list))
+    for iv in ivs:
+        par_equipe[iv.equipe_ref_id][iv.date_prevue].append(iv)
+    conflits, en_conflit = [], set()
+    equipes = list(Equipe.objects.filter(company=company).filter(
+        Q(actif=True) | Q(id__in=[k for k in par_equipe if k])).prefetch_related('membres'))
+    noms = {e.id: e.nom for e in equipes}
+    for eid, par_jour in par_equipe.items():
+        for jour, cartes in sorted(par_jour.items()):
+            if len({iv.installation_id for iv in cartes}) >= 2:
+                en_conflit.update(iv.id for iv in cartes)
+                conflits.append({
+                    'date': jour.isoformat(), 'equipe_id': eid,
+                    'equipe_nom': noms.get(eid, 'Sans équipe'),
+                    'cartes': [iv.id for iv in cartes],
+                    'remede': _remede(company, cartes, jour)})
+
+    def carte(iv):
+        inst = iv.installation
+        return {'intervention_id': iv.id, 'installation_id': inst.id,
+                'reference': inst.reference, 'client': _client(inst),
+                'ville': inst.site_ville, 'type': iv.type_intervention,
+                'type_libelle': iv.get_type_intervention_display(),
+                'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
+                'jour_rang': rang.get(iv.id),
+                'jour_total': total[(iv.installation_id, iv.type_intervention)],
+                'conflit': iv.id in en_conflit}
+
+    lignes = [(e.id, e.nom, len(e.membres.all())) for e in sorted(set(equipes), key=lambda e: e.nom)]
+    if None in par_equipe:
+        lignes.append((None, 'Sans équipe', None))
+    rows, charge = [], []
+    for eid, nom, nb in lignes:
+        par_jour = par_equipe.get(eid, {})
+        rows.append({'equipe_id': eid, 'nom': nom,
+                     'initiale': nom.split()[-1][0].upper(), 'nb_membres': nb,
+                     'jours': [{'date': j.isoformat(),
+                                'cartes': [carte(iv) for iv in par_jour.get(j, [])]}
+                               for j in jours]})
+        charge.append({'equipe_id': eid, 'nom': nom,
+                       'nb_cartes': sum(len(v) for v in par_jour.values()),
+                       'jours_occupes': len(par_jour),
+                       'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
+                                           if len({iv.installation_id for iv in v}) >= 2]})
+    return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
+            'equipes': rows, 'conflits': conflits,
+            'a_placer': _a_placer(installations, user), 'charge': charge,
+            'indisponibilites': None, 'meteo': None, 'a_confirmer_par_client': None}
