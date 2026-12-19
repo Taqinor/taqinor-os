@@ -4,11 +4,11 @@
 // Dossier : CALEPINAGE_ATELIER (défaut 2004 : 2 pans, 2 obstacles, 11 panneaux).
 // Rejoue : ACAL1823 (champs actifs sur `--cal-surface`, jamais `bg-black/30`, clair puis sombre : onglets Relevé
 // terrain, Pertes, Pose réelle, Course du soleil, Horizon lointain, Pente de l'atelier, puis Réglages › Allées),
-// ACAL1800 et ACAL1802 en sombre (lectures), planche ToitSombre de ACAL1841 (capture, relecteur).
+// ACAL1802 en sombre (lectures ; ACAL1800 sombre : porté par un test, voir plus bas), planche ToitSombre de ACAL1841 (capture, relecteur).
 // Ordre : tout est lecture. Le thème est une préférence locale du navigateur (clé `taqinor-theme`), remise à clair à la fin.
 // Aucun enregistrement : rien à retirer ensuite.
 import { rejeu, dossier } from './_commun.mjs'
-import { atelier, attendreEcran, boite, dire, planche, poserTheme, styleCalcule } from './lotE-outils.mjs'
+import { atelier, attendreEcran, boite, dire, planche, poserTheme } from './lotE-outils.mjs'
 
 const ATELIER = dossier('CALEPINAGE_ATELIER', 2004)
 // Les onglets de l'atelier qui portent des champs (clés de `atelier/onglets.js`) et la page des réglages « Allées ».
@@ -99,13 +99,9 @@ await rejeu('lotE-atelier-themes', { taille: 'bureau' }, async (o) => {
     }))
     return { verdict: r.theme === 'dark' ? 'PASS' : 'NON_PROUVE', texte_lu: `clé taqinor-theme = ${r.theme} ; préférence navigateur sombre = ${r.sombreOS} ; classe racine « ${r.classe} » ; fond de la coque ${r.fond}` }
   })
-  await preuve('ACAL1800', 'jetons --cal-* en thème sombre (lecture, à comparer à la table des jetons sombres)', async () => {
-    const noms = ['--cal-papier', '--cal-surface', '--cal-actif', '--cal-action', '--cal-filet', '--cal-ombre-posee', '--cal-ombre-flottante']
-    const lus = []
-    for (const n of noms) lus.push(`${n} = ${await styleCalcule(page, '.cal-coque', n) ?? 'absent'}`)
-    // Aucune valeur sombre de référence n'est écrite dans le plan : le script lit, un relecteur compare à la maquette (capture).
-    return { verdict: 'NON_PROUVE', texte_lu: lus.join(' ; '), note: 'valeurs sombres non écrites dans le plan : à comparer par le relecteur' }
-  })
+  // ACAL1800 en sombre : les valeurs de jetons sombres ne sont pas écrites au plan, un navigateur n'a rien à comparer. La clause
+  // est portée par `frontend/src/features/calepinage/themeAtelier.test.mjs` (« chaque jeton dont la valeur change en sombre est
+  // redéfini sous `.dark` ») : la preuve NON_PROUVE a été retirée d'ici, voir lotE-carte.md.
   // En sombre les jetons servis donnent la MÊME couleur à l'état actif (`--cal-actif`) et à l'action (`--cal-action`) :
   // la tuile active du rail est donc peinte en or, comme le bouton d'action. « Un seul aplat or » compte les aplats d'action
   // hors états actifs (aria-current, aria-pressed, aria-selected) ; la tuile active est jugée à part, sur `--cal-actif`.
