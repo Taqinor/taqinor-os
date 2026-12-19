@@ -469,3 +469,20 @@
    et « Je ne la connais pas » ; la même saisie (SaisiePente) s'ouvre en Expert, onglet Pente de « Avancé ». Replié, pas
    supprimé (Expert ne monte pas cette étape). */
 .cal-coque[data-expert='0'] .cal-toit-pente-modifier { display: none; }
+
+/* Rejeu 20 (ACAL1442) — cibles tactiles de 44 × 44 px mesurées sur la boîte du contrôle (jamais sur un pseudo-élément) : les
+   boutons d'annulation / rétablissement de la carte ne se laissent plus rétrécir par leur rangée (42 × 44) ; la bascule « kWh/an »
+   du comparatif (43 × 44) et les bulles « ? » du rail (18 × 18, 20 × 44) ont 44 de large ; la case « déjà dans mes factures »
+   (140 × 16) prend 44 de haut par sa ligne cliquable ; « Type d’arête » est posée sur UNE ligne au-dessus de son menu. */
+.cal-coque .cal-outil-carte { flex: none; min-width: 44px; min-height: 44px; }
+.cal-coque .rp9-sort { min-width: 44px; min-height: 44px; }
+.cal-coque button[aria-label^='À quoi sert'] { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.cal-coque :is([data-cons-charge], [data-cons-charge-form]) label:has(> input[type='checkbox']) {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer;
+}
+.cal-coque #rp9-edge-panel .rp9-edge-type-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; white-space: nowrap; }
+.cal-coque #rp9-edge-panel .rp9-edge-type-row > select { width: 100%; min-height: 44px; white-space: normal; }
+
+/* Rejeu 20 (ACAL1442) — le tri des pans suit le dernier rang des totaux : les boutons « Pourquoi ce chiffre ? »
+   (size-11, -my-3) débordent de 12 px sous leur légende et recouvraient le haut de « Trier par ensoleillement ». */
+#rp9-areas-window > dl + #rp9-areas-tri { margin-top: 16px; }

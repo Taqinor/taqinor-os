@@ -797,6 +797,76 @@ test('Rejeu 19: fenêtre Expert de l’étape Toit — 0 chevauchement, contrôl
   for (const [nom, v] of Object.entries(mesure.dessus)) if (v !== null) expect(v, `étiquette « ${nom} » au-dessus de son champ`).toBe(true)
 })
 
+// Rejeu 20 (ACAL1442) — cibles tactiles mesurées sur la BOÎTE du contrôle (jamais sur un pseudo-élément), fond de repli de carte.
+// Une case se touche par sa ligne / son libellé cliquable. Écrit pour la CI (pas de pile locale : non lancé).
+const boiteDe = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height } }
+
+test('Rejeu 20: cibles tactiles ≥ 44 px — poignée du tiroir à 390 (96 × 44, sans recouvrir une autre cible)', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu20 Poignee', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
+  const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+  await expect(poignee).toBeVisible({ timeout: 60_000 })
+  const m = await page.evaluate(([boite]) => {
+    const f = new Function(`return ${boite}`)()
+    const p = document.querySelector('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+    const voisines = {}
+    for (const el of document.querySelectorAll('.cal-panneau-etape[data-tiroir="1"] :is(button, input, select, summary, a[href]):not(.cal-tiroir-poignee)')) {
+      const b = f(el); if (b.h > 0) voisines[`${el.textContent.trim().slice(0, 24) || el.tagName}#${Object.keys(voisines).length}`] = b
+    }
+    return { poignee: f(p), voisines }
+  }, [boiteDe.toString()])
+  expect(Math.round(m.poignee.w), 'largeur de la poignée').toBeGreaterThanOrEqual(44)
+  expect(Math.round(m.poignee.h), 'hauteur de la poignée').toBeGreaterThanOrEqual(44)
+  expect(chevauchements({ poignee: m.poignee, ...m.voisines }), 'la poignée ne recouvre aucune autre cible du tiroir').toEqual([])
+})
+
+test('Rejeu 20: cibles tactiles ≥ 44 px — Expert à 820 (annuler / rétablir, kWh/an, « ? », case « déjà dans mes factures »)', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu20 Expert 820', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 820, hauteur: 1180 })
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.cal-outil-carte[aria-label="Annuler"]')).toBeVisible()
+  const m = await page.evaluate(([boite]) => {
+    const f = new Function(`return ${boite}`)()
+    const lire = (css, cible = (el) => el) => [...document.querySelectorAll(css)].map(cible).map(f).filter((b) => b.h > 0)
+    return {
+      'annuler / rétablir': lire('.cal-outil-carte'),
+      'kWh/an': lire('.rp9-sort'),
+      '« ? » du rail': lire("button[aria-label^='À quoi sert']"),
+      'case « déjà dans mes factures »': lire('[data-cons-charge-deja], [data-cons-charge-nouvelle-deja]', (el) => el.closest('label') || el),
+    }
+  }, [boiteDe.toString()])
+  const trop = Object.entries(m).flatMap(([nom, l]) => l.filter((b) => b.w < 44 - 0.5 || b.h < 44 - 0.5).map((b) => `${nom} ${Math.round(b.w)} × ${Math.round(b.h)}`))
+  expect(m['annuler / rétablir'].length, 'les boutons de la carte sont mesurés').toBeGreaterThan(1)
+  expect(trop, 'cibles sous 44 × 44 px').toEqual([])
+})
+
+test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une ligne, au-dessus de son menu, à 390', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu20 Arete', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await expect(page.locator('#rp9-edge-type')).toBeAttached({ timeout: 60_000 })
+  await page.locator('#rp9-edge-type').scrollIntoViewIfNeeded()
+  const m = await page.evaluate(() => {
+    const sel = document.getElementById('rp9-edge-type'), lab = sel.closest('label')
+    const ecart = document.createRange(); ecart.selectNodeContents([...lab.childNodes].find((n) => n.nodeType === 3 && n.textContent.includes('arête')))
+    const lignes = new Set([...ecart.getClientRects()].map((r) => Math.round(r.top))).size
+    return { lignes, texteBas: ecart.getBoundingClientRect().bottom, menuHaut: sel.getBoundingClientRect().top, menuH: sel.getBoundingClientRect().height }
+  })
+  expect(m.lignes, 'le libellé « Type d’arête » tient sur une ligne').toBe(1)
+  expect(m.texteBas, 'le libellé est au-dessus du menu').toBeLessThanOrEqual(m.menuHaut + 1)
+  expect(m.menuH, 'hauteur du menu').toBeGreaterThanOrEqual(44)
+})
+
 // ACAL1818 — le curseur « Heure du soleil » de l'étape Panneaux se touche sur 44 px (pointeur grossier, 390 × 844). Mesure
 // DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (58-telephone.css).
 test('ACAL1818: curseur « Heure du soleil » ≥ 44 px de haut à 390 × 844 (pointeur grossier)', async ({ browser }) => {
@@ -1656,6 +1726,127 @@ test('Rejeu 19: liste des calepinages — carte à la mesure équivalente de la 
   expect(Math.abs(r.largeur - equivalente), `largeur de carte ${r.largeur} contre l’équivalente ${equivalente}`).toBeLessThanOrEqual(4)
   expect(r.hauteur, 'une carte n’est pas plus haute que celle de la maquette').toBeLessThanOrEqual(m.hauteur + 4)
 })
+
+// Rejeu 20 — la barre des étapes (le rail du bas) reste ENTIÈRE dans la fenêtre à 390 × 664 et 390 × 844, tiroir OUVERT, avec et sans le
+// bandeau « Site non localisé » ou celui du brouillon : bas du rail ≤ innerHeight, le rail ne recouvre ni le tiroir ni ses boutons.
+// La lecture porte aussi les boîtes qui expliquent un écart (barre du projet, bandeaux, corps, scène, tiroir, défilement de la coque).
+async function mesurerRailRejeu20(page, nom) {
+  return page.evaluate((nom) => {
+    const boite = (css) => { const r = document.querySelector(css)?.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom)] : null }
+    const rail = document.querySelector('[data-testid="cal-rail-etapes"]')?.getBoundingClientRect()
+    const tiroir = document.querySelector('.cal-panneau-etape[data-tiroir="1"]')
+    const coque = document.querySelector('.cal-coque')
+    if (!rail || !tiroir) return [`${nom} : rail ou tiroir introuvable`]
+    const fautes = []
+    const diagnostic = `fenêtre ${window.innerHeight}, rail ${Math.round(rail.top)}-${Math.round(rail.bottom)}, tiroir ${JSON.stringify(boite('.cal-panneau-etape[data-tiroir="1"]'))}, `
+      + `barre ${JSON.stringify(boite('.cal-barre-projet'))}, bandeaux ${JSON.stringify(boite('.cal-coque-alertes'))}, corps ${JSON.stringify(boite('.cal-coque-corps'))}, `
+      + `scène ${JSON.stringify(boite('#rp9-studio-scene'))}, coque défilée de ${coque?.scrollTop} (${coque?.scrollHeight}/${coque?.clientHeight}), libre ${coque?.getAttribute('data-pl-libre')}`
+    if (tiroir.getAttribute('data-deplie') !== '1') fautes.push(`${nom} : le tiroir n’est pas ouvert`)
+    if (rail.bottom > window.innerHeight + 0.5) fautes.push(`${nom} : la barre des étapes sort de la fenêtre (bas ${Math.round(rail.bottom)} > ${window.innerHeight}) — ${diagnostic}`)
+    if (rail.top < 0) fautes.push(`${nom} : la barre des étapes sort par le haut (${Math.round(rail.top)}) — ${diagnostic}`)
+    const t = tiroir.getBoundingClientRect()
+    const recouvre = (r) => Math.min(r.bottom, rail.bottom) - Math.max(r.top, rail.top) > 0.5 && Math.min(r.right, rail.right) - Math.max(r.left, rail.left) > 0.5
+    if (recouvre(t)) fautes.push(`${nom} : la barre des étapes recouvre le tiroir (tiroir bas ${Math.round(t.bottom)}, rail haut ${Math.round(rail.top)}) — ${diagnostic}`)
+    for (const b of tiroir.querySelectorAll('button, a[href], input, select, textarea, summary')) {
+      if (b.closest('[hidden]')) continue
+      const r = b.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && recouvre(r)) fautes.push(`${nom} : la barre des étapes recouvre « ${(b.getAttribute('aria-label') || b.textContent || b.id || b.tagName).trim().slice(0, 40)} » du tiroir`)
+    }
+    return fautes
+  }, nom)
+}
+
+async function jouerRejeu20(page, taille, ids) {
+  const fautes = []
+  for (const [cas, id] of [['sans bandeau', ids.libre], ['bandeau « Site non localisé »', ids.sansSite], ['bandeau du brouillon', ids.brouillon]]) {
+    await ouvrirAtelier(page, id, taille)
+    if (cas.includes('Site non localisé')) await expect(page.getByText(/Site non localisé/i).first(), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
+    if (cas.includes('brouillon')) await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau du brouillon est posé').toBeVisible({ timeout: 60_000 })
+    const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+    if ((await poignee.getAttribute('aria-expanded')) !== 'true') await poignee.click()
+    await expect(page.locator('.cal-panneau-etape[data-tiroir="1"]')).toHaveAttribute('data-deplie', '1')
+    let derniere = []
+    try {
+      await expect.poll(async () => { derniere = await mesurerRailRejeu20(page, `${taille.cle}, ${cas}`); return derniere },
+        { timeout: 30_000, intervals: [250, 500, 1000] }).toEqual([])
+    } catch { /* la dernière lecture porte les fautes */ }
+    fautes.push(...derniere)
+  }
+  return fautes
+}
+
+for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '390x844', largeur: 390, hauteur: 844 }]) {
+  test(`Rejeu 20: barre des étapes dans la fenêtre à ${taille.largeur} × ${taille.hauteur}, tiroir ouvert, bandeau « Site non localisé » ou du brouillon`, async ({ page }) => {
+    test.setTimeout(1_800_000)
+    await amorcerSession(page)
+    const ids = {
+      libre: await calepinageParApi(page.request, 'Rejeu20 Libre', { layout: true, cadre: true }),
+      sansSite: await calepinageParApi(page.request, 'Rejeu20 Sans site', { layout: true, sansSite: true }),
+      brouillon: await calepinageParApi(page.request, 'Rejeu20 Brouillon', { layout: true, cadre: true }),
+    }
+    await brouillonDunAutrePoste(page.request, ids.brouillon)
+    await carteRefusee(page.context())
+    const fautes = await jouerRejeu20(page, taille, ids)
+    expect(fautes, 'barre des étapes hors de la fenêtre ou posée sur le tiroir ouvert').toEqual([])
+  })
+}
+// Rejeu 20 (ACAL1825) — la pastille « N points à régler » (24 px de haut dans la maquette v2) tenait sur DEUX lignes (30 px de texte)
+// dans la carte de 354 px : le texte débordait de la pastille. Elle ne se coupe plus (une ligne) et grandit avec son texte au besoin.
+// Un calepinage neuf n'a aucun point servi : la pastille de la carte est alors posée avec le même balisage et la même classe
+// (`.cliste-signal`) que `CalepinageList.jsx`, pour mesurer la FEUILLE DE STYLE sur la vraie carte.
+test('Rejeu 20: pastille « N points à régler » — le texte tient dans sa pastille (1440 × 900)', async ({ page }) => {
+  test.setTimeout(300_000)
+  await amorcerSession(page)
+  await calepinageParApi(page.request, 'Rejeu 20 Pastille')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/calepinage')
+  await expect(page.locator('.cliste-carte').first()).toBeVisible({ timeout: 120_000 })
+  const m = await page.evaluate(() => {
+    const pied = document.querySelector('.cliste-carte .cliste-pied')
+    let pastille = pied.querySelector('.cliste-signal[data-ton="regler"]')
+    if (!pastille) {
+      pastille = document.createElement('span')
+      pastille.className = 'cliste-signal'
+      pastille.dataset.ton = 'regler'
+      pastille.textContent = '6 points à régler'
+      pied.insertBefore(pastille, pied.children[1] || null)
+    }
+    const r = pastille.getBoundingClientRect()
+    const interne = document.createRange()
+    interne.selectNodeContents(pastille)
+    const t = interne.getBoundingClientRect()
+    const cs = getComputedStyle(pastille)
+    return { l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height, tl: t.left, tt: t.top, tr: t.right, tb: t.bottom, th: t.height, ligne: parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2, barre: document.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0 }
+  })
+  test.info().annotations.push({ type: 'mesure', description: `pastille ${(m.r - m.l).toFixed(1)} × ${m.h.toFixed(1)} ; texte ${(m.tr - m.tl).toFixed(1)} × ${m.th.toFixed(1)}` })
+  expect(m.barre, 'la barre latérale de l’ERP est là (240 px)').toBeGreaterThan(200)
+  expect(m.th, 'le texte tient sur une ligne').toBeLessThan(m.ligne * 1.6)
+  for (const [nom, dedans] of [['haut', m.tt >= m.t - 0.5], ['bas', m.tb <= m.b + 0.5], ['gauche', m.tl >= m.l - 0.5], ['droite', m.tr <= m.r + 0.5]]) {
+    expect(dedans, `le texte ne déborde pas de la pastille par le ${nom}`).toBe(true)
+  }
+})
+})
+
+// Rejeu 20 (ACAL1958) — le bouton « Préparer les documents » valait 340 × 52 sans phrase de durée voisine et 330 × 104 avec elle
+// (dossiers à durée omise : `.cal-res-pied-ligne` non vide). Un seul gabarit. La pile ne sert pas ici de résultat à durée omise :
+// l'état « avec phrase » est posé en écrivant un motif dans la carte voisine VRAIE du pied (`.cal-res-pied-ligne`, vide avant simulation).
+test('Rejeu 20: « Préparer les documents » 340 × 52 dans tous les états de résultat', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu 20 Pied', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-etape-resultats').click()
+  const pied = page.getByTestId('cal-resultats-pied')
+  await expect(pied).toBeVisible({ timeout: 60_000 })
+  const bouton = pied.getByRole('button', { name: /Préparer les documents/ })
+  const taille = async () => { const b = await bouton.boundingBox(); return [Math.round(b.width), Math.round(b.height)] }
+  expect(await taille(), 'sans phrase de durée (avant simulation / incomplet)').toEqual([340, 52])
+  await pied.evaluate((el) => {
+    el.querySelector('.cal-res-pied-ligne').textContent = 'La durée de vie n’est pas calculée : la fiche du module ne porte pas sa dégradation annuelle.'
+  })
+  expect(await taille(), 'avec la phrase de durée voisine (dossiers à durée omise)').toEqual([340, 52])
+  await expect(pied.locator('.cal-res-pied-ligne')).toBeVisible()
 })
 
 test.describe('plafond de la maquette (sans pile, hors série)', () => {
