@@ -162,6 +162,18 @@ class Declaration(BaseApiCalepinage):
         self.assertEqual(refus.exception.champ,
                          'hors_reseau.jours_autonomie')
 
+    def test_des_heures_hors_plage_disent_la_plage_et_ce_qui_a_ete_recu(self):
+        # D-ACAL-228 : la raison servie se lit telle quelle à l'écran, sans clé technique.
+        for cle, mot in (('heures_charge', 'charge'), ('heures_decharge', 'décharge')):
+            for saisie, recu in (([8, 31], '8, 31'), ('8,31', '8,31'), ([24], '24')):
+                with self.subTest(cle=cle, recu=recu):
+                    with self.assertRaises(EntreeInvalide) as refus:
+                        enregistrer_entree(self.calepinage, {'batterie': {cle: saisie}})
+                    self.assertEqual(refus.exception.champ, 'batterie.' + cle)
+                    self.assertEqual(str(refus.exception),
+                                     'Les heures de %s vont de 0 à 23, séparées par des virgules (reçu : %s).'
+                                     % (mot, recu))
+
     def test_acal786_appareils_et_duree_enregistres_puis_simules(self):
         saisie = {'produit': self.produit.pk, 'strategie': 'backup',
                   'appareils': [dict(APPAREIL)], 'duree_secours_h': 4}
