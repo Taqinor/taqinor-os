@@ -116,3 +116,20 @@ class PlanningSemaineTests(TestCase):
 
     def test_debut_invalide_refuse_en_clair(self):
         self.assertEqual(self.api.get(URL, {'debut': 'demain'}).status_code, 400)
+
+    def test_a_placer_borne_en_base_avant_la_boucle(self):
+        """CRITIQUE I5 — « À placer » filtre le statut en base (anciens statuts
+        rabattus compris) et tronque à MAX_A_PLACER AVANT le calcul par ligne."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.installations import planning_semaine as module
+        herite = self._chantier('Ancien', statut='a_planifier')
+        self._chantier('EnPose', statut='en_cours')
+        with CaptureQueriesContext(connection) as q:
+            res = module._a_placer(Installation.objects.filter(company=self.company), self.user)
+        self.assertEqual([x['installation_id'] for x in res], [herite.id])
+        sql = [x['sql'] for x in q.captured_queries
+               if 'date_pose_prevue' in x['sql'] and 'IS NULL' in x['sql']]
+        self.assertTrue(sql, 'requête « À placer » introuvable')
+        self.assertIn(f'LIMIT {module.MAX_A_PLACER}', sql[0])
+        self.assertIn('"statut" IN', sql[0])

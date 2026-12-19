@@ -27,16 +27,26 @@ def _kwc(inst):
     return float(inst.puissance_installee_kwc) if inst.puissance_installee_kwc is not None else None
 
 
-def _a_placer(installations, user):
-    """Chantiers avant « En cours », non annulés, sans date de pose."""
+def _statuts_avant_pose():
+    """Valeurs STOCKÉES (anciens statuts rabattus compris) dont la colonne
+    canonique précède « En cours »."""
     ordre = list(Installation.STATUT_ORDER)
-    avant = ordre.index(Installation.Statut.EN_COURS)
+    avant = set(ordre[:ordre.index(Installation.Statut.EN_COURS)])
+    valeurs = [s.value for s in ordre] + list(Installation.LEGACY_STATUT_MAP)
+    return [v for v in valeurs if Installation.canonical_statut(v) in avant]
+
+
+def _a_placer(installations, user):
+    """Chantiers avant « En cours », non annulés, sans date de pose.
+
+    CRITIQUE I5 — filtre du statut EN BASE, préchargements du viewset
+    retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne."""
+    lignes = (installations.prefetch_related(None)
+              .filter(annule=False, date_pose_prevue__isnull=True,
+                      statut__in=_statuts_avant_pose())
+              .select_related('client').order_by('date_creation', 'pk')[:MAX_A_PLACER])
     res = []
-    for inst in installations.filter(annule=False, date_pose_prevue__isnull=True) \
-            .select_related('client').order_by('date_creation'):
-        statut = Installation.canonical_statut(inst.statut)
-        if statut not in ordre or ordre.index(statut) >= avant:
-            continue
+    for inst in lignes:
         points = {p['cle']: p['ok'] for p in
                   preparation_chantier(inst, user)['pret_a_poser']['points']}
         manques = [c for c in _MANQUES if not points[c]]
@@ -44,8 +54,6 @@ def _a_placer(installations, user):
                     'client': _client(inst), 'ville': inst.site_ville,
                     'puissance_kwc': _kwc(inst), 'prete': not manques,
                     'manques': manques})
-        if len(res) >= MAX_A_PLACER:
-            break
     return res
 
 
