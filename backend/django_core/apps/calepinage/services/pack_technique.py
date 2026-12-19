@@ -235,13 +235,15 @@ def _rendre_pieces(calepinage, *, company=None, rendus=None, spec=SPEC_PIECES):
             continue
         try:
             octets = rendu()
-        except Exception as erreur:  # le MOTIF est reporté
+        except Exception as erreur:  # le détail va au journal, pas à l'écran
+            logger.warning("Pièce « %s » non rendue : %s", libelle, erreur)
             if obligatoire:
                 raise PackRefuse(
-                    "Dossier technique : la pièce « %s » ne se rend pas — %s. "
-                    "Un dossier amputé ne se remet pas."
-                    % (libelle, erreur), piece=code)
-            signalements.append('« %s » : %s' % (libelle, erreur))
+                    "Dossier technique : la pièce « %s » n'a pas pu être "
+                    "produite. Un dossier amputé ne se remet pas."
+                    % libelle, piece=code)
+            signalements.append(
+                "« %s » : la pièce n'a pas pu être produite." % libelle)
             continue
         if not octets:
             if obligatoire:
@@ -301,9 +303,10 @@ def _fusionner_localement(pieces, refus):
         for code, libelle, octets, _pages in pieces:
             try:
                 segment = fitz.open(stream=octets, filetype='pdf')
-            except Exception as erreur:  # motif reporté
-                raise refus("La pièce « %s » n'est pas un PDF lisible — %s."
-                            % (libelle, erreur), piece=code)
+            except Exception as erreur:  # détail au journal seulement
+                logger.warning("Pièce « %s » illisible : %s", libelle, erreur)
+                raise refus("La pièce « %s » n'est pas un PDF lisible."
+                            % libelle, piece=code)
             try:
                 sortie.insert_pdf(segment)
             finally:
@@ -418,10 +421,12 @@ def deposer_et_fusionner(calepinage, *, pieces, famille, nom, folder_nom,
             checksum=compute_checksum(octets), uploaded_by=created_by)
     except DatabaseError:
         raise
-    except Exception as erreur:  # panne GED NOMMÉE (400)
-        if isinstance(erreur, refus):
+    except Exception as panne:  # panne GED NOMMÉE (400)
+        if isinstance(panne, refus):
             raise
-        raise refus("Dépôt en GED impossible — %s" % erreur, piece='ged')
+        logger.warning("Dépôt en GED impossible : %s", panne)
+        raise refus("Dépôt en GED impossible : le classement du dossier "
+                    "dans la GED a échoué, réessayez.", piece='ged')
     return {'document': document, 'pages': pages, 'nouvelle_version': True}
 
 

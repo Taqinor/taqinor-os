@@ -19,7 +19,10 @@ l'outil de drone de l'installateur) deviennent le même appelable.
 from __future__ import annotations
 
 import io
+import logging
 import math
+
+logger = logging.getLogger(__name__)
 
 __all__ = ['ReliefIllisible', 'altimetre_depuis_geotiff']
 
@@ -83,9 +86,10 @@ def _lire(octets):
     except ReliefIllisible:
         raise
     except Exception as erreur:
+        logger.info("Relief illisible : %s", erreur)
         raise ReliefIllisible(
-            "Le relief est illisible (GeoTIFF non compressé attendu) : "
-            f"{erreur}.") from erreur
+            "Le relief est illisible : le fichier n'est pas un GeoTIFF "
+            "d'altitudes non compressé que l'on sait lire.") from erreur
     if image.mode not in MODES_ALTITUDE:
         raise ReliefIllisible(
             "Le relief ne porte pas d'altitudes lisibles (mode "

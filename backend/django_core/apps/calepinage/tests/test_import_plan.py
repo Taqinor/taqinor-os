@@ -166,3 +166,30 @@ class LesRefusDisentQuoiCorriger(SimpleTestCase):
         with self.assertRaises(import_plan.PlanIllisible) as refus:
             import_plan.analyser_plan(b'0' * (5 * 1024 * 1024 + 1))
         self.assertIn('5 Mo', str(refus.exception))
+
+
+class UnCalageRefuseSeDitEnMots(SimpleTestCase):
+    """ACAL2062 (rejeu 15, restes) : un calage refusé dit l'endroit en mots et la borne lisible,
+    jamais « calage.pointA.0 » ni « 10000000.0 »."""
+
+    def _refus(self, calage):
+        with self.assertRaises(import_plan.CalageIllisible) as refus:
+            import_plan.lire_calage(calage)
+        return str(refus.exception)
+
+    def test_une_abscisse_trop_grande_nomme_le_point_et_la_borne(self):
+        message = self._refus({'pointA': [2e7, 0], 'pointB': [1, 1], 'distanceM': 5})
+        self.assertIn('point A, abscisse', message)
+        self.assertIn('maximum : 10\u00a0000\u00a0000', message)
+        for technique in ('calage.', 'pointA', '.0', 'inférieure ou égale', '[', '_'):
+            self.assertNotIn(technique, message)
+
+    def test_la_distance_trop_grande_dit_l_unite(self):
+        message = self._refus({'pointA': [0, 0], 'pointB': [1, 1], 'distanceM': 2e7})
+        self.assertIn('distance réelle entre A et B', message)
+        self.assertIn('maximum : 10\u00a0000\u00a0000 m', message)
+        self.assertNotIn('distanceM', message)
+
+    def test_un_champ_absent_est_dit_a_renseigner(self):
+        message = self._refus({'pointA': [0, 0], 'pointB': [1, 1]})
+        self.assertIn('distance réelle entre A et B : à renseigner', message)

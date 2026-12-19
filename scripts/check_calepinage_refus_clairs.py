@@ -18,7 +18,7 @@ et échoue, en nommant fichier et message, dès qu'un message porte :
   - un code en majuscules (« E_PLAGE ») ;
   - un identifiant en snake_case (« plafond_kw », « soc_arret_pct ») ;
   - le texte brut d'une bibliothèque inséré tel quel (`{erreur.message}` d'une erreur jsonschema,
-    `str(exc)` d'une exception tierce ou builtin) : il sort en anglais, avec un chemin pointé. On traduit
+    `str(exc)` d'une exception tierce ou builtin, `{e}` d'un `except Exception as e`) : il sort en anglais, avec un chemin pointé. On traduit
     l'erreur (une phrase française par type d'erreur), on ne la recopie pas.
 
 Ne sont pas des messages : les clés d'un dictionnaire (noms de champ lus par le
@@ -238,8 +238,17 @@ def insertions_brutes(source: str, classe: str, exceptions=frozenset()) -> list:
             # (`_limites.PlageInvalide`), pas un `ValueError`/`ValidationError` seul, que l'app lève avec sa phrase.
             if any(isinstance(t, ast.Attribute) and _racine(t) in BIBLIOTHEQUES for t in types):
                 tierces.add(h.name)
+            # `except Exception as e` : « n'importe quoi » (bibliothèque comprise) — son texte est brut.
+            elif any(isinstance(t, ast.Name) and t.id in ("Exception", "BaseException") for t in types):
+                tierces.add(h.name)
         if not tierces:
             continue
+        # Une variable qui dérive directement de l'erreur (`motif = str(e)`) porte le même texte brut.
+        for _ in range(3):
+            for n in ast.walk(portee):
+                if (isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)
+                        and _insere(n.value, bruts, tierces)):
+                    tierces.add(n.targets[0].id)
         for noeud in ast.walk(portee):
             if not isinstance(noeud, ast.Call):
                 continue
