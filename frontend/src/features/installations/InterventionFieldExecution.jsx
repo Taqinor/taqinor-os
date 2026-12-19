@@ -35,7 +35,10 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import OfflineSyncIndicator from './offline/OfflineSyncIndicator'
 import {
   useSuppressionAvecMotif, SafetyPanel, SerialsPanel, MemosPanel,
+  FichePanel, ConsommationPanel, ReservesPanel, ToolReturnPanel,
 } from './InterventionCapturePanels'
+import PlanPoseTerrain from './PlanPoseTerrain'
+import { SignatureClientPanel } from './SignatureClientPanel'
 import CameraCapture from '../pwa/CameraCapture'
 // fix-tel S2 — « Sur le toit » est une route plein écran : le verrou d'écran local reste monté.
 import AppLockGate from '../pwa/AppLockGate'
@@ -801,12 +804,17 @@ export function PhotosPanel({ intervention, onChanged }) {
 }
 
 function PhotoThumb({ photo, onRemove, busy }) {
+  // fin-tel B — la photo s'ouvre SUR PLACE (visionneuse plein écran), jamais
+  // dans un nouvel onglet du navigateur hors de l'appli.
+  const [vue, setVue] = useState(false)
   return (
     <div className="relative">
-      <a href={photo.url} target="_blank" rel="noreferrer">
+      <button type="button" onClick={() => setVue(true)} aria-label={`Voir la photo ${photo.filename ?? ''}`.trim()}>
         <img src={photo.url} alt={photo.filename} loading="lazy"
           className="size-20 rounded border border-border object-cover" />
-      </a>
+      </button>
+      <VisionneusePhoto photo={vue ? { url: photo.url, libelle: photo.filename } : null}
+        onFermer={() => setVue(false)} />
       <button type="button" disabled={busy}
         onClick={() => onRemove(photo.id)}
         title="Supprimer la photo"
@@ -854,10 +862,72 @@ export function VoletSurPlace({ titre, description, ouvert, onFermer, children }
   )
 }
 
+// fin-tel B — visionneuse sur place : feuille plein écran, l'image et « Fermer ».
+export function VisionneusePhoto({ photo, onFermer }) {
+  return (
+    <Sheet open={!!photo} onOpenChange={(o) => { if (!o) onFermer() }}>
+      <SheetContent side="bottom" showClose={false}
+        className="chantiers-v2 ch-visionneuse inset-0 h-[100dvh] max-h-[100dvh] w-full gap-0 rounded-none border-0 p-0">
+        <SheetHeader className="ch-visionneuse__tete">
+          <SheetTitle>{photo?.libelle || 'Photo'}</SheetTitle>
+          <SheetDescription className="sr-only">Photo du chantier, en grand.</SheetDescription>
+        </SheetHeader>
+        {photo && <img className="ch-visionneuse__image" src={photo.url} alt={photo.libelle || 'Photo du chantier'} />}
+        <button type="button" className="ch-visionneuse__fermer" onClick={onFermer}>
+          <X aria-hidden="true" /> Fermer</button>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+// fin-tel A — « Tout le détail » s'ouvre SUR le téléphone, en plein écran, avec
+// un retour vers « Sur le toit » : les MÊMES panneaux que l'ancien volet (mêmes
+// opérations, mêmes charges utiles), sans le statut manuel ni le code brut.
+const PANNEAUX_DETAIL = [
+  ['prep', 'Préparation'], ['trajet', 'Trajet'], ['safety', 'Sécurité'], ['fiche', 'Fiche'],
+  ['plan', 'Plan'], ['photos', 'Photos'], ['serials', 'N° de série'], ['conso', 'Consommation'],
+  ['memos', 'Notes vocales'], ['reserves', 'Réserves'], ['signature', 'Signature'], ['outils', 'Outils'],
+]
+function DetailSurLeToit({ intervention: stop, onChanged, onRetour }) {
+  const [onglet, setOnglet] = useState('prep')
+  const p = { intervention: stop, onChanged }
+  return (
+    <div className="chantiers-v2 ch-toit ch-toit-detail">
+      <header className="ch-toit__tete">
+        <button type="button" className="ch-toit-detail__retour" onClick={onRetour}>
+          <ChevronLeft aria-hidden="true" /> Sur le toit</button>
+        <span className="ch-toit__titre">
+          <strong>Tout le détail</strong>
+          <small>{stop.client_nom || stop.installation_reference || `Intervention ${stop.id}`}</small>
+        </span>
+      </header>
+      <nav className="ch-toit-detail__onglets" aria-label="Parties de l’intervention">
+        {PANNEAUX_DETAIL.map(([cle, libelle]) => (
+          <button key={cle} type="button" aria-pressed={onglet === cle} onClick={() => setOnglet(cle)}>{libelle}</button>
+        ))}
+      </nav>
+      <main className="ch-toit-detail__corps">
+        {onglet === 'prep' && <PreparationPanel {...p} />}
+        {onglet === 'trajet' && <TrajetPanel {...p} />}
+        {onglet === 'safety' && <SafetyPanel {...p} />}
+        {onglet === 'fiche' && <FichePanel {...p} />}
+        {onglet === 'plan' && <PlanPoseTerrain installationId={stop.installation} />}
+        {onglet === 'photos' && <PhotosPanel {...p} />}
+        {onglet === 'serials' && <SerialsPanel {...p} />}
+        {onglet === 'conso' && <ConsommationPanel {...p} />}
+        {onglet === 'memos' && <MemosPanel {...p} />}
+        {onglet === 'reserves' && <ReservesPanel {...p} />}
+        {onglet === 'signature' && <SignatureClientPanel {...p} />}
+        {onglet === 'outils' && <ToolReturnPanel {...p} />}
+      </main>
+    </div>
+  )
+}
+
 const heureDe = (iso) => (iso
   ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null)
 
-export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
+export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const id = stop.id
   const fileRef = useRef(null)
   const cible = useRef(null)
@@ -868,6 +938,9 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
   const [busy, setBusy] = useState(false)
   // fix-tel S2 — « Scanner » et la note vocale s'ouvrent ICI (feuille basse).
   const [volet, setVolet] = useState(null)
+  // fin-tel — visionneuse d'une photo prise, et « Tout le détail » plein écran.
+  const [vue, setVue] = useState(null)
+  const [detail, setDetail] = useState(false)
   const { online, pending, pendingPhotos } = useFieldOutbox()
 
   const load = useCallback(() => Promise.all([
@@ -940,11 +1013,12 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
         <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
-          // fix-tel S3 — la photo prise s'ouvre (même geste que les vignettes du volet Photos).
-          <a key={s.cle} className="ch-toit__tuile" data-etat="prise" href={s.photos[0].url}
-            target="_blank" rel="noreferrer" aria-label={`Voir la photo ${s.libelle}`}>
+          // fin-tel B — la photo prise s'ouvre SUR PLACE, en plein écran (jamais un nouvel onglet).
+          <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise"
+            aria-label={`Voir la photo ${s.libelle}`}
+            onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
             <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span><Check aria-hidden="true" />
-          </a>
+          </button>
         ) : (
           <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy}
             data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
@@ -972,6 +1046,9 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
     </>
   )
 
+  if (detail) {
+    return <DetailSurLeToit intervention={stop} onChanged={recharger} onRetour={() => setDetail(false)} />
+  }
   return (
     <div className="chantiers-v2 ch-toit">
       <header className="ch-toit__tete">
@@ -999,12 +1076,13 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
           {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} />}
           {courant === 2 && pose}
         </section>
+        {/* fin-tel A — lien discret SOUS l'étape en cours (jamais sous le pied
+            fixe) ; le détail s'ouvre ICI, en plein écran, avec un retour. */}
+        <button type="button" className="ch-toit__detail" onClick={() => setDetail(true)}>Tout le détail de l’intervention</button>
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
-        {/* fix-tel S3 — lien discret en bas : la fiche complète reste à un geste. */}
-        {onTab && <button type="button" className="ch-toit__detail" onClick={() => onTab('prep')}>Tout le détail de l’intervention</button>}
       </main>
       <footer className="ch-toit__pied">
-        <p>Tout est gardé sur le téléphone, même sans réseau.</p>
+        <p>Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).</p>
         <div>
           <button type="button" className="ch-toit__micro" aria-label="Note vocale" onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
@@ -1023,15 +1101,15 @@ export function SurLeToit({ intervention: stop, onChanged, onTab, retour }) {
           : 'La note vocale demande du réseau : vous êtes hors ligne, elle ne peut pas partir maintenant.'}>
         <MemosPanel intervention={stop} onChanged={recharger} />
       </VoletSurPlace>
+      <VisionneusePhoto photo={vue} onFermer={() => setVue(null)} />
     </div>
   )
 }
 
 // Route `/ma-journee/sur-le-toit/:id` : l'arrêt du jour, derrière le MÊME
-// consentement GPS que « Ma journée » ; « Tout le détail » rouvre son volet.
+// consentement GPS que « Ma journée » ; « Tout le détail » s'ouvre sur place.
 export function SurLeToitPage() {
   const { id } = useParams()
-  const navigate = useNavigate()
   const [stop, setStop] = useState(null)
   const [consentement, setConsentement] = useState(null)
   const charger = useCallback(() => installationsApi.getMaTournee(todayLocalIso())
@@ -1041,15 +1119,11 @@ export function SurLeToitPage() {
   useEffect(() => {
     installationsApi.getMonConsentementGps().then((r) => setConsentement(r?.data ?? null)).catch(() => {})
   }, [])
-  const onTab = (tab) => {
-    try { sessionStorage.setItem('mj.activeId', String(id)); sessionStorage.setItem('mj.tab', tab) } catch { /* stockage indisponible */ }
-    navigate('/ma-journee')
-  }
   if (consentementBloquant(consentement)) {
     return <ConsentementGpsBloquant consentement={consentement}
       onAccepte={(data) => setConsentement(data ?? { ...consentement, statut: 'actif' })} />
   }
   if (stop === null) return <p className="p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
   if (!stop) return <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée. <Link to="/ma-journee" className="underline">Ma journée</Link></p>
-  return <><AppLockGate /><SurLeToit intervention={stop} onChanged={charger} onTab={onTab} retour="/ma-journee" /></>
+  return <><AppLockGate /><SurLeToit intervention={stop} onChanged={charger} retour="/ma-journee" /></>
 }

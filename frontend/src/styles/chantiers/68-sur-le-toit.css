@@ -165,7 +165,8 @@
   font-weight: 700;
 }
 .chantiers-v2 .ch-toit__detail { min-height: var(--toit-cible); border: 1px solid var(--ch-filet-fort); background: var(--ch-surface); }
-/* fix-tel S3 — « Tout le détail » : lien discret en bas (cible 48 px gardée). */
+/* fix-tel S3 / fin-tel A — « Tout le détail » : lien discret sous l'étape en
+   cours, jamais sous le pied fixe (cible 48 px gardée). */
 .chantiers-v2 .ch-toit__corps > .ch-toit__detail {
   align-self: center; border: 0; background: transparent;
   color: var(--ch-texte-2); font-size: 14px; font-weight: 600;
@@ -210,6 +211,80 @@
   font: 700 16px/1 var(--ch-police-titre);
 }
 .chantiers-v2 .ch-toit button:disabled { opacity: 0.6; }
+/* fin-tel A — « Tout le détail » plein écran sur le téléphone, retour « Sur le toit ». */
+.chantiers-v2 .ch-toit-detail__retour {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--toit-cible);
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font-size: 15px;
+  font-weight: 700;
+}
+.chantiers-v2 .ch-toit-detail__onglets {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 12px;
+  background: var(--ch-surface);
+  border-bottom: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-toit-detail__onglets button {
+  flex: 0 0 auto;
+  min-height: var(--toit-cible);
+  padding: 0 14px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: 999px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+.chantiers-v2 .ch-toit-detail__onglets button[aria-pressed='true'] {
+  border-color: var(--ch-navy);
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+}
+.chantiers-v2 .ch-toit-detail__corps { flex: 1 1 auto; padding: 12px; font-size: 15px; }
+/* Les panneaux partagés gardent leur mise en page ; sur le téléphone, aucun texte sous 13 px. */
+.chantiers-v2 .ch-toit-detail__corps :is([class*='text-[10px]'], [class*='text-[11px]'], [class*='text-[12px]'], .text-xs) {
+  font-size: 13px;
+}
+/* fin-tel B — visionneuse d'une photo, sur place : l'image et « Fermer ». */
+.chantiers-v2.ch-visionneuse {
+  display: flex;
+  flex-direction: column;
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-visionneuse__tete { padding: 12px 16px 8px; }
+.chantiers-v2 .ch-visionneuse__tete h2 { font: 700 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-visionneuse__image {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: var(--ch-surface-2);
+}
+.chantiers-v2 .ch-visionneuse__fermer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  margin: 12px 16px max(12px, env(safe-area-inset-bottom));
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font-size: 16px;
+  font-weight: 700;
+}
 @media (hover: hover) {
   .chantiers-v2 .ch-toit__or:hover:not(:disabled) { background: color-mix(in srgb, var(--ch-or) 88%, var(--ch-navy)); }
   .chantiers-v2 .ch-toit__series button:hover,
