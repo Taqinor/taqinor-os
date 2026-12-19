@@ -743,4 +743,23 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     expect(bouton.minWidth).toBe('0px')
     expect(bouton.minHeight).toBe('44px')
   })
+
+  // CI 50508888148 (ACAL1824, « Site non localisé », 390 × 664) — la carte passait sous le tiroir replié : la marge basse du
+  // cadrage (tiroir + barre d'outils) dépassait la borne de 60 % du moteur (zoneLibre.ts::borneMarge) et le toit se cadrait
+  // sous la barre d'outils. Tiroir replié, la carte finit au haut du tiroir ; déplié, elle ne bouge pas.
+  it('tiroir replié : la carte finit au haut du tiroir (--cal-pl-dessous) ; déplié ou plein écran, elle ne bouge pas', () => {
+    for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
+      const s = document.createElement('style')
+      s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+      document.head.appendChild(s)
+    }
+    const monter = (deplie, plein = '0') => {
+      document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-scene" id="rp9-studio-scene" style="--cal-pl-dessous: 96px">
+        <div class="rp9-map-wrap" data-plein-ecran="${plein}"></div></div><aside class="cal-panneau-etape" data-tiroir="1" data-deplie="${deplie}"></aside></div>`
+      return getComputedStyle(document.querySelector('.rp9-map-wrap')).marginBottom
+    }
+    expect(monter('0')).toMatch(/cal-pl-dessous|96px/)
+    expect(monter('1')).not.toMatch(/cal-pl-dessous|96px/)
+    expect(monter('0', '1')).not.toMatch(/cal-pl-dessous|96px/)
+  })
 })

@@ -1193,6 +1193,13 @@
 
 /* Le calque des pièces finit au haut du tiroir MESURÉ (replié, déplié, réduit à la poignée pendant le tracé). */
 .cal-coque[data-pl='1'] #rp9-studio-scene > .cal-coque-sur-carte { bottom: var(--cal-pl-dessous); }
+/* CI 50508888148 (ACAL1824, « Site non localisé », 390 × 664) — la carte passait SOUS le tiroir replié : la marge basse
+   du cadrage (tiroir + barre d'outils + écarts, 168 px) dépassait la borne du moteur (zoneLibre.ts::borneMarge, 60 % de la
+   hauteur de carte : 134 px sur 224) et le toit se cadrait sous la barre d'outils. Tiroir replié, la carte finit à son haut :
+   la marge basse n'est plus que la barre d'outils. Tiroir déplié, rien ne bouge (pas de recadrage à chaque ouverture). */
+.cal-coque[data-pl='1']:not(:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1'])) #rp9-studio-scene .rp9-map-wrap:not([data-plein-ecran='1']) {
+  margin-bottom: var(--cal-pl-dessous, 0px);
+}
 
 /* Bande du HAUT — décalage depuis le haut de la scène ; le calque part sous la pastille (`--cal-statut-bande`, ACAL2114). */
 .cal-coque[data-pl-adresse='posee'] #rp9-studio-scene > #rp9-search { top: var(--cal-pl-adresse) !important; bottom: auto !important; }
