@@ -110,6 +110,28 @@ ECRANS.TelClientExpire = {
   routes: (p) => (telIntervention.test(p) ? [404, { detail: 'Lien invalide ou expiré.' }] : null),
   attend: (pg) => pg.getByText("Ce lien n'est plus valide").waitFor({ timeout: 15000 }),
 };
+// fin-ecrans — Réception : geste = « Faire signer » ouvre la fenêtre « 1 sur 2 » ; ReceptionSignee = acte pv_reception
+// signé (signe_le / signataire_nom, forme du contrat acte_contractuel), geste = « Lever » demande confirmation.
+ECRANS.Reception.geste = async (pg) => {
+  await pg.getByRole('button', { name: 'Faire signer la réception' }).click();
+  await pg.getByRole('alertdialog').waitFor({ timeout: 10000 });
+};
+ECRANS.ReceptionSignee = {
+  ...ECRANS.Reception, maquette: 'Reception',
+  routes: (p, P) => {
+    if (/^\/documents\/chantiers\/101\/contrats\/?$/.test(p)) {
+      const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/django_core/apps/documents/contract_samples/dossier_contractuel.json'), 'utf8')).exemple;
+      return [200, { ...d, actes: d.actes.map((a) => (a.type === 'pv_reception'
+        ? { ...a, statut: 'signe', signe_le: '2026-12-23', signataire_nom: 'Omar Chraibi', peut_emettre: false, peut_signer: false, peut_modifier: false, peut_rouvrir: false } : a)) }];
+    }
+    return ECRANS.Reception.routes ? ECRANS.Reception.routes(p, P) : null;
+  },
+  ecrit: (...a) => (ECRANS.Reception.ecrit ? ECRANS.Reception.ecrit(...a) : null),
+  geste: async (pg) => {
+    await pg.getByRole('button', { name: 'Lever' }).first().click();
+    await pg.getByRole('alertdialog', { name: 'Lever cette réserve ?' }).waitFor({ timeout: 10000 });
+  },
+};
 const ecran = ECRANS[ECRAN];
 if (!ecran) { console.error(`Écran inconnu « ${ECRAN} » (connus : ${Object.keys(ECRANS).join(', ')})`); process.exit(2); }
 
