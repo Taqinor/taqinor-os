@@ -149,10 +149,10 @@
 .chantiers-v2 .mat-tuile--pose strong { font-size: 18px; }
 .chantiers-v2 .mat-tuile--pose b { color: var(--ch-navy-detail); font-size: 12px; }
 .chantiers-v2 .mat-ligne__texte { flex: 1; min-width: 0; }
-.chantiers-v2 .mat-ligne__texte > div { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
-.chantiers-v2 .mat-ligne__texte a { font-weight: 600; }
-.chantiers-v2 .mat-ligne__texte > div span { font-size: 13px; color: var(--ch-texte-3); }
-.chantiers-v2 .mat-ligne__texte p { margin: 3px 0 0; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-ligne__texte > div { display: flex; align-items: baseline; column-gap: 8px; min-width: 0; }
+.chantiers-v2 .mat-ligne__texte a { flex: none; max-width: 100%; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .mat-ligne__texte > div span { min-width: 0; font-size: 13px; color: var(--ch-texte-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .mat-ligne__texte p { margin: 3px 0 0; font-size: 13px; color: var(--ch-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .mat-manque { color: var(--ch-refus); font-weight: 600; }
 .chantiers-v2 .mat-jauge { flex: none; width: 150px; }
 .chantiers-v2 .mat-jauge > div:first-child { display: flex; align-items: baseline; gap: 5px; }
@@ -268,10 +268,17 @@
   .chantiers-v2 .mat-colonne { flex-basis: 340px; }
   .chantiers-v2 .mat-commande { flex: none; }
   .chantiers-v2 .mat-bouton-or { margin-top: 16px; }
-  .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
-  .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 72px); }
-  .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
-  .chantiers-v2 .mat-ligne > .mat-geste { margin-left: auto; }
+  /* Une ligne par chantier reste sur UN étage (~78 px, maquette) : colonnes
+     resserrées, textes coupés proprement par une ellipse (titre complet au survol). */
+  .chantiers-v2 .mat-ligne { gap: 12px; padding: 9px 0; }
+  .chantiers-v2 .mat-ligne__texte { line-height: 1.35; }
+  .chantiers-v2 .mat-ligne__texte > div { flex-wrap: wrap; }
+  .chantiers-v2 .mat-ligne__texte > div span { flex-basis: 100%; }
+  .chantiers-v2 .mat-ligne__texte p { margin-top: 1px; }
+  .chantiers-v2 .mat-jauge { width: 112px; }
+  .chantiers-v2 .mat-jauge > div:first-child { white-space: nowrap; overflow: hidden; }
+  .chantiers-v2 .mat-pastille { width: 104px; }
+  .chantiers-v2 .mat-geste { width: 156px; padding: 0 8px; font-size: 13px; }
 }
 @container mat (max-width: 899px) {
   .chantiers-v2 .mat-rangee { flex-wrap: wrap; }
@@ -282,8 +289,12 @@
   .chantiers-v2 .mat { font-size: 15px; }
   .chantiers-v2 .mat-entete { height: auto; flex-wrap: wrap; padding: 10px 14px; }
   .chantiers-v2 .mat-recherche { width: 100%; height: 48px; margin-left: 0; }
-  .chantiers-v2 .mat-ligne { flex-wrap: wrap; }
-  .chantiers-v2 .mat-geste { width: 100%; min-height: 48px; }
+  .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 72px); }
+  .chantiers-v2 .mat-ligne__texte p { white-space: normal; }
+  .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
+  .chantiers-v2 .mat-geste { width: 100%; min-height: 48px; font-size: 14px; }
+  .chantiers-v2 .mat-geste--vide { display: none; }
   .chantiers-v2 .mat-bouton-or { height: 56px; }
   .chantiers-v2 .mat-sept ul { flex-wrap: wrap; }
   .chantiers-v2 .mat-sept__jour { flex-basis: 30%; }

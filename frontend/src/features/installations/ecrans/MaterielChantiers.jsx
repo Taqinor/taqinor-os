@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { createElement, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, FileText, Package, Printer, Search, ShoppingCart, Truck } from 'lucide-react'
+import { Anchor, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../ui'
+import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
    contrat contract_samples/chantiers_materiel.json). AUCUN prix : seules des
@@ -29,16 +30,25 @@ const PASTILLE = {
   en_route: { libelle: 'En route', Icone: Truck },
   sans_nomenclature: { libelle: 'À renseigner', Icone: FileText },
 }
+/* Un bouton fait ce que dit son libellé. « Commander les manques » n'a pas de
+   bouton sur la ligne (maquette : la pastille seule) : le bouton or de « À
+   commander maintenant » ouvre « Préparer la commande ». Aucune liste de
+   chargement par chantier n'est servie : le geste dit « Ouvrir la fiche ».
+   « Fixer la date » / « Replanifier » ouvrent le dialogue « Planifier la pose »
+   de ce chantier (GestePlanifier, celui du planning). */
 const GESTES = {
-  commander_manques: { libelle: 'Commander les manques', achat: true },
-  imprimer_chargement: { libelle: 'Liste de chargement', fiche: true },
+  commander_manques: { aucun: true },
+  imprimer_chargement: { libelle: 'Ouvrir la fiche', fiche: true },
   donner_nouvelles: { libelle: 'Donner des nouvelles', fiche: true },
   voir_demande: { libelle: 'Voir la demande', fiche: true },
   fixer_reception: { libelle: 'Fixer la réception', fiche: true },
-  fixer_date_pose: { libelle: 'Fixer la date', to: '/planification' },
-  replanifier_prevenir: { libelle: 'Replanifier', to: '/planification' },
+  fixer_date_pose: { libelle: 'Fixer la date', planifier: true },
+  replanifier_prevenir: { libelle: 'Replanifier', planifier: true },
   ouvrir_planning: { libelle: 'Ouvrir le planning', to: '/planification' },
 }
+/* Icône par famille d'article, d'après sa désignation ; à défaut, la boîte. */
+const ICONES = [[/c[âa]ble|fil\b/i, Cable], [/coffret|tableau|armoire/i, Server], [/crochet|rail|fixation|support/i, Anchor], [/panneau|module/i, SolarPanel], [/onduleur|micro.?ond|batterie/i, Zap]]
+const iconeArticle = (designation) => (ICONES.find(([re]) => re.test(designation ?? ''))?.[1] ?? Package)
 
 function Pastille({ etat, libelle }) {
   const p = PASTILLE[etat] ?? (libelle ? { libelle } : null)
@@ -62,30 +72,30 @@ function Tuile({ c }) {
   return <div className="mat-tuile mat-tuile--libre"><span>date</span><b>à fixer</b></div>
 }
 
-function Geste({ c, peutAcheter, onCommander }) {
+function Geste({ c, onFait }) {
   const g = GESTES[c.geste]
-  if (!g || (g.achat && !peutAcheter)) return <span className="mat-geste mat-geste--vide" />
-  if (g.achat) return <button type="button" className="mat-geste" onClick={() => onCommander(c.installation_id)}>{g.libelle}</button>
+  if (!g || g.aucun) return <span className="mat-geste mat-geste--vide" />
+  if (g.planifier) return <GestePlanifier cible={{ installation_id: c.installation_id, reference: c.reference, client: c.client }} libelle={g.libelle} className="mat-geste" onFait={onFait} />
   return <Link className="mat-geste" to={g.fiche ? fiche(c.installation_id) : g.to}>{g.libelle}</Link>
 }
 
-function LigneChantier({ c, peutAcheter, onCommander }) {
+function LigneChantier({ c, onFait }) {
   const sansListe = c.etat === 'sans_nomenclature'
   const detail = [c.equipe || 'équipe à choisir', c.note].filter(Boolean).join(' · ')
   return (
     <li className="mat-ligne">
       <Tuile c={c} />
       <div className="mat-ligne__texte">
-        <div><Link to={fiche(c.installation_id)}>{c.client}{c.ville ? ` — ${c.ville}` : ''}</Link><span>{detail}</span></div>
+        <div><Link to={fiche(c.installation_id)}>{c.client}{c.ville ? ` — ${c.ville}` : ''}</Link><span title={detail}>{detail}</span></div>
         {c.manque?.length > 0 && !sansListe
-          ? <p><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
+          ? <p title={`Manque : ${c.manque.map(deLigne).join(', ')}`}><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
           : <p>{sansListe ? 'Nomenclature vide : à renseigner' : c.ligne_etat}</p>}
       </div>
       {sansListe ? <div className="mat-jauge mat-jauge--vide">à renseigner</div> : (
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />
       )}
       <Pastille etat={c.etat} />
-      <Geste c={c} peutAcheter={peutAcheter} onCommander={onCommander} />
+      <Geste c={c} onFait={onFait} />
     </li>
   )
 }
@@ -117,6 +127,8 @@ function Compte({ titre, nombre, un, plusieurs, alerte, pied }) {
 }
 
 function DialogueCommande({ commande, onFermer, onFait }) {
+  /* Sans lignes connues : `commander-besoin` sans `produits` prend tous les
+     manques du chantier (même geste serveur). */
   const [envoi, setEnvoi] = useState(false)
   const [bilan, setBilan] = useState(null)
   const lancer = async () => {
@@ -124,7 +136,7 @@ function DialogueCommande({ commande, onFermer, onFait }) {
     const bons = []; const refus = []
     for (const c of commande) {
       try {
-        const r = await installationsApi.commanderBesoin(c.installation_id, { produits: c.lignes.map((l) => l.produit_id) })
+        const r = await installationsApi.commanderBesoin(c.installation_id, c.lignes.length ? { produits: c.lignes.map((l) => l.produit_id) } : {})
         bons.push(...(r.data?.bons_commande ?? []))
       } catch (e) { refus.push(`${c.client} : ${e?.response?.data?.detail || 'bons de commande non créés.'}`) }
     }
@@ -144,7 +156,7 @@ function DialogueCommande({ commande, onFermer, onFait }) {
             {bilan.refus.map((m) => <p key={m} role="alert">{m}</p>)}
           </div>
         ) : (
-          <ul className="mat-bilan">{commande.map((c) => <li key={c.installation_id}><strong>{c.client}</strong> : {c.lignes.map((l) => l.designation).join(', ')}</li>)}</ul>
+          <ul className="mat-bilan">{commande.map((c) => <li key={c.installation_id}><strong>{c.client}</strong> : {c.lignes.length ? c.lignes.map((l) => l.designation).join(', ') : 'tous les articles manquants du chantier'}</li>)}</ul>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onFermer}>{bilan ? 'Fermer' : 'Annuler'}</Button>
@@ -166,6 +178,23 @@ function parChantier(articles, seul) {
   return [...m.values()]
 }
 
+/* « Commander les manques » d'un chantier, hors de cet écran (Aujourd'hui) :
+   ouvre le MÊME dialogue « Préparer la commande ». Sans le droit d'acheter, le
+   geste mène à la vue Matériel et le dit. */
+export function GesteCommander({ installationId, client, libelle = 'Commander les manques', className, onFait }) {
+  const peut = usePermissionAchats('achats_commander')
+  const [commande, setCommande] = useState(null)
+  if (!peut) return <Link to="/chantiers/materiel" className={className}>Voir les manques</Link>
+  const seul = [{ installation_id: installationId, client, lignes: [] }]
+  const ouvrir = () => installationsApi.getChantiersMateriel()
+    .then((r) => { const c = parChantier(r.data?.a_commander ?? [], installationId); setCommande(c.length ? c : seul) })
+    .catch(() => setCommande(seul))
+  return (<>
+    <button type="button" className={className} onClick={ouvrir}>{libelle}</button>
+    {commande && <DialogueCommande commande={commande} onFermer={() => setCommande(null)} onFait={() => onFait?.()} />}
+  </>)
+}
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   const peutAcheter = usePermissionAchats('achats_commander')
@@ -183,8 +212,10 @@ export default function MaterielChantiers(props) {
   const enPose = (d?.deja_sur_chantier ?? []).filter((p) => filtre(t, p.client, p.ville, p.reference))
   const aCommander = (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
   const p7 = d?.poses_7_jours
-  const nbArticles = d?.a_commander?.length ?? 0
-  const ouvrir = (seul) => setCommande(parChantier(d?.a_commander ?? [], seul))
+  /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
+     dialogue reprend exactement ces articles. */
+  const nbArticles = aCommander.length
+  const ouvrir = () => setCommande(parChantier(aCommander))
 
   return (
     <Coque badgeMateriel={d?.manques_a_commander?.chantiers ?? null}>
@@ -216,7 +247,7 @@ export default function MaterielChantiers(props) {
             <section className="mat-carte mat-liste" aria-label="Par chantier, dans l'ordre des poses">
               <div className="mat-titre"><h2>Par chantier, dans l&apos;ordre des poses</h2><span>{d.chantiers.length} à venir, {d.deja_sur_chantier.length} sur le chantier</span></div>
               <ul>
-                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} peutAcheter={peutAcheter} onCommander={ouvrir} />)}
+                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
                 {chantiers.length === 0 && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
                 {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} />)}
@@ -228,12 +259,12 @@ export default function MaterielChantiers(props) {
                 <h2>À commander maintenant</h2>
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
                 <ul>{aCommander.map((a) => (
-                  <li key={a.produit_id}><span className="mat-icone" aria-hidden="true"><Package size={20} /></span>
+                  <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong>{a.designation} × {a.quantite}{unite(a)}</strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>
-                  <button type="button" className="mat-bouton-or" onClick={() => ouvrir(null)}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
+                  <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
                 </>) : <span className="mat-note">Commander est réservé aux personnes qui ont le droit d’acheter.</span>)}
               </section>

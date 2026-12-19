@@ -15,7 +15,13 @@ vi.mock('../../../api/installationsApi', () => ({
   },
 }))
 
-import MaterielChantiers from './MaterielChantiers'
+// Le dialogue « Planifier la pose » est éprouvé dans PlanificationPage.test.jsx ;
+// ici on vérifie que la ligne le branche sur LE chantier.
+vi.mock('../../../pages/installations/PlanificationPage', () => ({
+  GestePlanifier: ({ cible, libelle, className }) => <button type="button" className={className} data-chantier={cible.installation_id}>{libelle}</button>,
+}))
+
+import MaterielChantiers, { GesteCommander } from './MaterielChantiers'
 
 const reponse = (modif) => {
   const r = structuredClone(reponseContrat('installations', 'chantiers_materiel'))
@@ -79,5 +85,65 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(screen.getByRole('link', { name: 'BCF-2026-0009' })).toBeTruthy()
     expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
     expect(mocks.commanderBesoin).toHaveBeenCalledWith(105, { produits: [82] })
+  })
+
+  it('ligne Riad Fassi : la pastille seule, aucun bouton de ligne (maquette)', async () => {
+    await rendre()
+    const ligne = screen.getByRole('link', { name: /Riad Fassi/ }).closest('li')
+    expect(within(ligne).getByText('À commander')).toBeTruthy()
+    expect(within(ligne).queryByRole('button')).toBeNull()
+    expect(ligne.querySelectorAll('a')).toHaveLength(1)
+  })
+
+  it('après une recherche, le compteur et le dialogue ne reprennent que ce qui est listé', async () => {
+    mocks.commanderBesoin.mockResolvedValue({ data: { bons_commande: [] } })
+    const { container } = await rendre()
+    const u = userEvent.setup()
+    await u.type(screen.getByRole('searchbox', { name: /Rechercher/ }), 'Riad')
+    expect(container.querySelector('.mat-bouton-or').textContent).toBe('Préparer la commande (2 articles)')
+    await u.click(container.querySelector('.mat-bouton-or'))
+    const dialogue = screen.getByRole('dialog')
+    expect(within(dialogue).getByText('Riad Fassi')).toBeTruthy()
+    expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
+    await u.click(within(dialogue).getByRole('button', { name: 'Créer les bons en brouillon' }))
+    await screen.findByText('0 bon de commande créé en brouillon')
+    expect(mocks.commanderBesoin).toHaveBeenCalledTimes(1)
+    expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
+  })
+
+  it('chaque bouton de ligne dit ce qu’il fait : fiche ouverte, date fixée pour CE chantier', async () => {
+    await rendre()
+    expect(screen.queryByText('Liste de chargement')).toBeNull()
+    const bennani = screen.getByRole('link', { name: /Villa Bennani/ }).closest('li')
+    expect(within(bennani).getByRole('link', { name: 'Ouvrir la fiche' }).getAttribute('href')).toBe('/chantiers?id=101')
+    const idrissi = screen.getByRole('link', { name: /Villa Idrissi/ }).closest('li')
+    expect(within(idrissi).getByRole('button', { name: 'Fixer la date' }).dataset.chantier).toBe('102')
+  })
+
+  it('« À commander maintenant » : une icône par famille d’article', async () => {
+    const { container } = await rendre()
+    const icones = [...container.querySelectorAll('.mat-commande .mat-icone svg')].map((i) => i.getAttribute('class'))
+    expect(icones.some((c) => /lucide-cable/.test(c))).toBe(true)
+    expect(icones.some((c) => /lucide-anchor/.test(c))).toBe(true)
+    expect(icones.some((c) => /lucide-server/.test(c))).toBe(true)
+  })
+})
+
+describe('GesteCommander — « Commander les manques » hors de la vue Matériel', () => {
+  it('ouvre le même dialogue « Préparer la commande », limité au chantier', async () => {
+    mocks.get.mockResolvedValue(reponse())
+    render(<MemoryRouter><GesteCommander installationId={103} client="Riad Fassi" className="x" /></MemoryRouter>)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Commander les manques' }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByText('Préparer la commande')).toBeTruthy()
+    expect(within(dialogue).getByText(/Coffret AC/)).toBeTruthy()
+    expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
+  })
+
+  it('sans le droit d’acheter : mène aux manques, sans faux bouton de commande', () => {
+    mocks.peutAcheter = false
+    render(<MemoryRouter><GesteCommander installationId={103} client="Riad Fassi" /></MemoryRouter>)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Voir les manques' }).getAttribute('href')).toBe('/chantiers/materiel')
   })
 })
