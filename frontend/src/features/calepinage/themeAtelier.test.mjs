@@ -1484,3 +1484,33 @@ test('ACAL2062 : --cal-refus se lit (≥ 4,5:1) sur la surface et le papier du c
   }
   assert.ok(ratio([252, 165, 165], [255, 255, 255]) < 4.5, 'preuve : text-red-300 sur blanc échoue (1,90:1)')
 })
+
+/* Lot 50 (rejeu 17) — contraste (WCAG) du doré servi en thème clair : texte doré contre papier, surface et surface-2. */
+const luminanceWcag = (rgb) => {
+  const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrasteWcag = (a, b) => { const [x, y] = [luminanceWcag(a), luminanceWcag(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
+const canauxRgb = (v) => v.match(/rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\)/)?.slice(1).map(Number)
+
+test('lot 50 : le doré servi en thème clair (lien « Ce qui manque encore ») atteint 4,5:1 sur papier, surface et surface-2', () => {
+  const source = readFileSync(new URL(`../../styles/calepinage/${FEUILLE_JETONS}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const clair = Object.assign({}, ...regles(source).filter((r) => r.sel.replace(/\s+/g, ' ').startsWith('.cal-coque, .cliste')).map((r) => declarations(r.corps)))
+  const sombre = Object.assign({}, ...regles(source).filter((r) => r.sel.startsWith('.dark .cal-coque')).map((r) => declarations(r.corps)))
+  const lien = canauxRgb(clair['--cal-lien-or'] || '')
+  assert.ok(lien, 'jeton --cal-lien-or absent du thème clair')
+  for (const fond of ['--cal-papier', '--cal-surface', '--cal-surface-2']) {
+    const c = contrasteWcag(lien, canauxRgb(clair[fond]))
+    assert.ok(c >= 4.5, `${fond} : ${c.toFixed(2)}:1 < 4,5:1`)
+  }
+  assert.equal(sombre['--cal-lien-or'], 'var(--primary)', 'le thème sombre garde le doré du thème')
+})
+
+test('lot 50 : la classe `text-primary` du calepinage lit le jeton, et la boussole Expert un fond du thème', () => {
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const rs = regles(readFileSync(new URL('50-coque-atelier.css', dossier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''))
+  const lien = rs.filter((r) => r.sel.endsWith('.text-primary')).map((r) => declarations(r.corps).color)
+  assert.ok(lien.includes('var(--cal-lien-or)'), `règle de lien absente : ${lien.join(' | ')}`)
+  const boussole = rs.filter((r) => r.sel === ".cal-coque:not([data-avance='0']) #rp9-compass").map((r) => declarations(r.corps).background)
+  assert.deepEqual(boussole, ['var(--cal-flottante-dense)'])
+})

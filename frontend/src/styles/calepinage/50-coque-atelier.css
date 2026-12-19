@@ -825,3 +825,13 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-etat-bandeau .cal-etat-resync {
   display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; margin: -5px 0;
 }
+
+/* Lot 50 (rejeu 17) — liens et textes dorés (`text-primary`, #e8b54a : 1,9:1 sur blanc) du calepinage : le jeton « or sur fond
+   clair » (≥ 4,5:1 en clair ; le doré du thème, inchangé, en sombre). Classe entière : « Ce qui manque encore » et tous ses pairs. */
+:is(.cal-coque, .cliste, .cal-tel, .cal-client, .cal-reglages) .text-primary { color: var(--cal-lien-or); }
+/* Lot 50 — boussole N / S en Expert : le texte suit le thème (bleu nuit en clair) mais le disque restait sombre fixe
+   (rgb(7 11 29 / .72)) : le disque prend le fond flottant du thème, comme la boussole du guidé. */
+.cal-coque:not([data-avance='0']) #rp9-compass {
+  background: var(--cal-flottante-dense);
+  border: 1px solid var(--cal-flottante-filet);
+}
