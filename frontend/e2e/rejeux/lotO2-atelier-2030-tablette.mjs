@@ -10,6 +10,7 @@ await rejeu('lotO2-atelier-2030-tablette', { taille: { width: 1180, height: 820 
   const { page, preuve } = outils
   await aller(outils, CALEPINAGE, 'panneaux')
 
+  await page.locator('.cal-pan-legende').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {})
   await preuve('ACAL1979', 'panneau flottant à droite (344 × 712 environ), légende et soleil au bas de la carte', async () => {
     const panneau = await rect(page, '#rp9-studio-inspecteur')
     const legende = await rect(page, '.cal-pan-legende')
