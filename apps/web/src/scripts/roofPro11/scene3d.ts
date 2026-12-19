@@ -1601,8 +1601,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       sun.shadow.mapSize.set(shadowSize, shadowSize);
       sun.shadow.bias = -0.0005;
       sun.shadow.normalBias = 0.03;
-      scene.add(sun);
-      scene.add(sun.target);
+      scene.add(sun, sun.target);
       debrancherTheme();
       debrancherTheme = suivreThemeDalles(racineTheme(), teintesDalle, () => map.triggerRepaint()); // ACAL1828
       buildRenderer(gl);
