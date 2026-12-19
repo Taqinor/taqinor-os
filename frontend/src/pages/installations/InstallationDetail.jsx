@@ -101,12 +101,27 @@ import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 const PdfCanvas = lazy(() => import('../../features/ventes/PdfCanvas'))
 
 // Fiche v2 : « Tout le détail » (titre, onglets) ET la barre de commandes dans
-// une même section — la barre collante reste dans cette zone. Hors fiche v2,
-// rendu inchangé.
-const ZoneDetail = ({ actif, pied, children }) => (actif ? (
-  <section className="ch-fiche__detail flex flex-col gap-4" aria-labelledby="ch-tout-le-detail">
-    {children}
-    {pied}
+// une même section — la barre collante reste dans cette zone. La section est
+// REPLIÉE par défaut (la fiche s'arrête comme la maquette) : son titre (ancre
+// #ch-tout-le-detail) et un bouton restent visibles ; la pastille « Tout le
+// détail », une pastille d'onglet ou ce bouton la déplient. Repliée, son
+// contenu reste MONTÉ (masqué) : saisie en cours et garde « modifications non
+// enregistrées » intactes, rien n'est retiré. Hors fiche v2, rendu inchangé.
+const ZoneDetail = ({ actif, ouvert, onBasculer, pied, children }) => (actif ? (
+  <section className="ch-fiche__detail" aria-labelledby="ch-tout-le-detail">
+    <div className="ch-fiche__detail-tete">
+      <h2 id="ch-tout-le-detail" className="ch-fiche__detail-titre" tabIndex={-1}>Tout le détail</h2>
+      <button type="button" className="ch-fiche__detail-bascule" aria-expanded={ouvert}
+        aria-controls="ch-tout-le-detail-corps" onClick={onBasculer}>
+        {ouvert ? 'Replier le détail' : 'Ouvrir tout le détail'}
+      </button>
+    </div>
+    <div id="ch-tout-le-detail-corps" hidden={!ouvert}>
+      <div className="flex flex-col gap-4">
+        {children}
+        {pied}
+      </div>
+    </div>
   </section>
 ) : children)
 
@@ -219,6 +234,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
   const [signatureOpen, setSignatureOpen] = useState(false)
   // APX25 — onglet actif de la fiche (Aperçu par défaut).
   const [ongletLocal, setOngletLocal] = useState('apercu')
+  // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
+  const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
   const tab = onglet ?? ongletLocal
   const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   const F = (k, d = '') => (autreChantier ? installation : current)?.[k] ?? d
@@ -988,15 +1005,18 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
     },
   ].filter(Boolean)
   const fermer = () => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())
-  const ouvrirOnglet = (cle) => { setTab(cle); document.getElementById('ch-tout-le-detail')?.scrollIntoView?.({ block: 'start' }) }
+  const allerAuDetail = () => {
+    setDetailOuvert(true)
+    document.getElementById('ch-tout-le-detail')?.scrollIntoView?.({ block: 'start' })
+  }
+  const ouvrirOnglet = (cle) => { if (cle) setTab(cle); allerAuDetail() }
   const ouvrirAnnulation = () => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }
   // Fiche v2 : gestes rares du « … » du bandeau. « Annuler ce chantier… » ouvre
   // la MÊME confirmation que le bouton « Annuler le chantier » (resté seul de son
   // nom, en bas de « Tout le détail ») ; le second mène à toutes les commandes.
   const gestesRares = [
     peutGerer && !current.annule && { cle: 'annuler', libelle: 'Annuler ce chantier…', onClick: ouvrirAnnulation },
-    { cle: 'commandes', libelle: 'Toutes les commandes du chantier',
-      onClick: () => document.getElementById('ch-tout-le-detail')?.scrollIntoView?.({ block: 'start' }) },
+    { cle: 'commandes', libelle: 'Toutes les commandes du chantier', onClick: allerAuDetail },
   ].filter(Boolean)
   // Barre de commandes : collante en bas du dialogue ; dans la fiche v2 elle
   // vit dans la zone « Tout le détail » et n'en sort pas (elle ne couvre plus
@@ -1046,10 +1066,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, fic
               nomenclature absente, prochaine action N1) sont tous conservés. */}
           {fiche ? fiche({ installation: current, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, gestesRares })
             : bannieres(Boolean)}
-          {/* ACHT1200 — sous la fiche v2 : « Tout le détail » (l'action N1 calculée y reste). */}
-          <ZoneDetail actif={Boolean(fiche)} pied={actions}>
-          {fiche && <h2 id="ch-tout-le-detail" className="ch-fiche__detail-titre">Tout le détail</h2>}
-          {fiche && bannieres((a) => a.key === 'next-action')}
+          {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
+              calculée ici n'y est rendue que si le serveur ne sert PAS de
+              prochaine action (sinon deux réponses à la même question). */}
+          <ZoneDetail actif={Boolean(fiche)} ouvert={detailOuvert} pied={actions}
+            onBasculer={() => setDetailOuvert((o) => !o)}>
+          {fiche && !current.prochaine_action && bannieres((a) => a.key === 'next-action')}
 
 
           {/* APX25 — onglets : la fiche ne déroule plus 15 sections d'un bloc.

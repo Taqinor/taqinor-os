@@ -39,7 +39,25 @@
 .chantiers-v2 .ch-fiche__bas > .ch-fil { flex: 1 1 auto; min-width: 0; padding: 22px 24px 0; }
 .chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-fiche .ch-carte__tete { justify-content: flex-start; gap: 8px; }
-.chantiers-v2 .ch-fiche__detail-titre { margin: 8px 0 0; font: 600 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
+/* « Tout le détail » : replié par défaut sous la fiche (titre + bouton), le
+   contenu d'aujourd'hui (onglets, formulaire, barre de commandes) se déplie. */
+.chantiers-v2 .ch-fiche__detail { display: flex; flex-direction: column; gap: 16px; }
+.chantiers-v2 .ch-fiche__detail-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.chantiers-v2 .ch-fiche__detail-titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-fiche__detail-bascule {
+  min-height: var(--ch-cible); padding: 0 16px; border: 0; border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-surface); box-shadow: var(--ch-ombre-posee); color: var(--ch-texte-1);
+  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .ch-fiche__detail-bascule:focus-visible,
+.chantiers-v2 .ch-fiche__detail-titre:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-fiche__detail-bascule:hover { background: var(--ch-surface-2); }
+}
+/* Déplié, l'ancien détail tient les mesures du bureau : cibles ≥ 44 px,
+   texte ≥ 12 px (lettre d'avatar de la chaîne de responsabilité). */
+.chantiers-v2 .ch-fiche__detail :is(input:not([type='checkbox']):not([type='radio']), select, button, [role='combobox'], a[href]) { min-height: var(--ch-cible); }
+.chantiers-v2 .ch-fiche__detail [aria-label='Chaîne de responsabilité'] * { font-size: 12px; }
 /* Pastilles du fil (34 px, comme la maquette) et bouton « Noter » : la cible
    tactile de 44 px déborde de 5 px en haut et en bas, sans changer le dessin. */
 .chantiers-v2 .ch-fil__puce::after,

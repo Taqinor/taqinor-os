@@ -43,8 +43,8 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) =>
 const detail = reponseContrat('installations', 'chantier_pret_a_poser').data
 const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annule: false, client_nom: 'Villa Bennani' }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')) } = {}) {
-  api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...detail } }))
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), servi = detail } = {}) {
+  api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...servi } }))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
   const onClose = vi.fn()
@@ -67,6 +67,18 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     const dialogue = screen.getByRole('dialog')
     await within(dialogue).findByTestId('bloc-argent')
     const fiche = dialogue.querySelector('.ch-fiche')
+    // « Tout le détail » REPLIÉ à l'ouverture : un seul bouton or visible (la
+    // prochaine action), aucune seconde « Prochaine action » ; le contenu est
+    // toujours monté (rien supprimé) et se déplie au clic.
+    const bascule = within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' })
+    expect(bascule).toHaveAttribute('aria-expanded', 'false')
+    expect(within(dialogue).queryByRole('tablist')).toBeNull()
+    expect(within(dialogue).queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    expect(dialogue.querySelector('[role="tablist"]')).not.toBeNull()
+    expect(within(dialogue).queryByText('Prochaine action :')).toBeNull()
+    await userEvent.click(bascule)
+    expect(within(dialogue).getByRole('button', { name: 'Replier le détail' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(dialogue).queryByText('Prochaine action :')).toBeNull()
     const onglets = within(dialogue).getByRole('tablist')
     expect(fiche.compareDocumentPosition(onglets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(onglets).getAllByRole('tab')).toHaveLength(7)
@@ -128,6 +140,54 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
   })
 })
 
+describe('« Tout le détail » replié : prochaine action unique, garde intacte', () => {
+  it('sans prochaine action servie (serveur d’aujourd’hui), l’action calculée reste dans le détail', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: null } })
+    const dialogue = screen.getByRole('dialog')
+    await within(dialogue).findByTestId('bloc-argent')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    expect(within(dialogue).getByText('Prochaine action :')).toBeInTheDocument()
+  })
+
+  it('la pastille « Tout le détail » déplie la section ; saisie gardée repliée ; la garde tient à la fermeture', async () => {
+    const { onClose } = ouvrir()
+    const dialogue = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(vus.fil?.onPastille).toBeTypeOf('function'))
+    act(() => vus.fil.onPastille('detail'))
+    expect(within(dialogue).getByRole('button', { name: 'Replier le détail' })).toBeInTheDocument()
+    const ville = dialogue.querySelector('#ch-ville')
+    await userEvent.clear(ville)
+    await userEvent.type(ville, 'Rabat')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Replier le détail' }))
+    expect(dialogue.querySelector('#ch-ville')).toHaveValue('Rabat')
+    await userEvent.click(within(dialogue).getByRole('link', { name: 'Retour aux chantiers' }))
+    expect(await screen.findByText('Quitter sans enregistrer ?')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('Fin du fil : la page suivante est chargée et ajoutée', () => {
+  it('« Voir les N plus anciennes » ⇒ GET fil?page=2, « Devis signé » rejoint le fil, sans doublon', async () => {
+    ouvrir()
+    await vi.waitFor(() => expect(vus.fil?.fil).toBeTruthy())
+    const page1 = reponseContrat('installations', 'chantier_fil').data
+    const devisSigne = {
+      id: 'creation-1', genre: 'creation', date_heure: '2026-12-01T18:02:00+01:00',
+      titre: 'Devis signé : chantier créé tout seul', detail: 'DEV-202611-0148', auteur: 'Salma', lien: null,
+    }
+    // La page 2 recouvre une entrée déjà reçue (une note ajoutée entre-temps décale l'offset).
+    api.getChantierFil = vi.fn(() => Promise.resolve({ data: {
+      ...page1, entrees: [page1.entrees.at(-1), devisSigne], suite: 0, page: 2,
+    } }))
+    await act(async () => { await vus.fil.onVoirPlus(2) })
+    expect(api.getChantierFil).toHaveBeenCalledWith(LIGNE.id, 2)
+    const titres = vus.fil.fil.entrees.map((e) => e.titre)
+    expect(titres).toEqual([...page1.entrees.map((e) => e.titre), devisSigne.titre])
+    expect(vus.fil.fil.suite).toBe(0)
+    expect(vus.fil.fil.page).toBe(2)
+  })
+})
+
 describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
   // Les pastilles vivent dans l'en-tête du fil (une seule rangée, maquette) :
   // FilChantier remonte le code de la pastille (FilChantier.test), la fiche
@@ -144,6 +204,9 @@ describe('ACHT1205 — pastilles vers « Tout le détail »', () => {
       ['plan', /Aperçu/],
       ['detail', /Aperçu/],
     ]
+    // Replié à l'ouverture : la première pastille déplie « Tout le détail ».
+    expect(within(dialogue).queryByRole('tablist')).toBeNull()
+    act(() => vus.fil.onPastille('materiel'))
     for (const [pastille, onglet] of attendus) {
       await userEvent.click(within(dialogue).getByRole('tab', { name: /Contrats/ }))
       act(() => vus.fil.onPastille(pastille))

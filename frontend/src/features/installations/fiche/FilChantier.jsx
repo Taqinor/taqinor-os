@@ -45,10 +45,11 @@ const styles = {
   champ: { flex: 1, minWidth: 0, minHeight: 'var(--ch-cible)', border: 0, outline: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 14, color: 'var(--ch-texte-1)' },
   noter: { position: 'relative', height: 34, padding: '0 14px', border: 0, borderRadius: 9, background: 'var(--ch-navy)', color: 'var(--ch-navy-texte)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   liste: { listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column' },
-  entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
+  entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', lineHeight: 'normal', borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
   date: { flex: 'none', width: 64, fontSize: 12, color: 'var(--ch-texte-3)', paddingTop: 2 },
   detail: (genre) => ({ display: 'block', marginTop: 2, fontSize: 13, color: genre === 'message_client' ? 'var(--ch-or-texte)' : 'var(--ch-texte-2)' }),
   vide: { margin: '16px 0', fontSize: 14, color: 'var(--ch-texte-2)' },
+  erreur: { margin: '0 0 16px', fontSize: 13, color: 'var(--ch-refus-texte)' },
   suite: { margin: '12px 0 16px', minHeight: 'var(--ch-cible)', padding: '0 14px', border: 0, borderRadius: 11, background: 'var(--ch-surface-2)', color: 'var(--ch-texte-2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
 }
 
@@ -69,6 +70,8 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
 export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onPastille, onVoirPlus }) {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
+  const [suiteEnCours, setSuiteEnCours] = useState(false)
+  const [erreurSuite, setErreurSuite] = useState(null)
   const compteurs = fil?.compteurs || {}
   const mat = compteurs.materiel
   const genres = onPastille ? undefined : GENRES_DU_FILTRE[filtre]
@@ -88,6 +91,21 @@ export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onP
       setTexte('')
     } finally {
       setEnvoi(false)
+    }
+  }
+
+  // Page suivante du fil (`GET …/fil/?page=`) : l'appelant la charge et
+  // l'ajoute ; un échec est dit en clair sous le bouton, qui reste disponible.
+  const voirPlus = async () => {
+    if (suiteEnCours) return
+    setSuiteEnCours(true)
+    setErreurSuite(null)
+    try {
+      await onVoirPlus((fil.page || 1) + 1)
+    } catch {
+      setErreurSuite('Les entrées plus anciennes n’ont pas pu être chargées. Vérifiez la connexion puis réessayez.')
+    } finally {
+      setSuiteEnCours(false)
     }
   }
 
@@ -132,9 +150,14 @@ export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onP
       )}
       {Number.isInteger(fil?.suite) && fil.suite > 0 ? (
         onVoirPlus ? (
-          <button type="button" className="ch-fil__suite" style={styles.suite} onClick={() => onVoirPlus((fil.page || 1) + 1)}>
-            {`Voir plus (+${fil.suite})`}
-          </button>
+          <div className="ch-fil__suite-zone">
+            <button type="button" className="ch-fil__suite" style={styles.suite} disabled={suiteEnCours}
+                    aria-busy={suiteEnCours || undefined} onClick={voirPlus}>
+              {suiteEnCours ? 'Chargement des entrées plus anciennes…'
+                : fil.suite > 1 ? `Voir les ${fil.suite} entrées plus anciennes` : 'Voir l’entrée plus ancienne'}
+            </button>
+            {erreurSuite ? <p role="alert" style={styles.erreur}>{erreurSuite}</p> : null}
+          </div>
         ) : <p style={{ ...styles.suite, background: 'transparent', cursor: 'auto', padding: 0 }}>{`+${fil.suite} plus ancienne${fil.suite > 1 ? 's' : ''}`}</p>
       ) : null}
     </section>

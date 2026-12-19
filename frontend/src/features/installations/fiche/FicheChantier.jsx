@@ -68,6 +68,25 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
     return () => { vivant = false }
   }, [id, chargerFil])
 
+  // « Voir les N entrées plus anciennes » : page suivante du fil (clé `suite`),
+  // ajoutée sous les entrées déjà là (une entrée déjà reçue n'est pas doublée).
+  const voirPlus = (page) => Promise.resolve()
+    .then(() => installationsApi.getChantierFil(id, page))
+    .then((r) => {
+      const suite = r?.data
+      if (!suite) return
+      setFil((avant) => {
+        if (!avant) return suite
+        const deja = new Set((avant.entrees || []).map((e) => e.id))
+        return {
+          ...avant,
+          entrees: [...(avant.entrees || []), ...(suite.entrees || []).filter((e) => !deja.has(e.id))],
+          suite: suite.suite,
+          page: suite.page ?? page,
+        }
+      })
+    })
+
   const onNoter = (texte) => Promise.resolve()
     .then(() => installationsApi.noter(id, texte)).then(chargerFil)
 
@@ -86,8 +105,14 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
   ) : null
 
-  const entete = installation.entete
-    ?? { client: installation.client_nom || null, ville: installation.site_ville || null }
+  // Sans `entete` servi : le nom du client et la ville du site, la ville
+  // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
+  const nomClient = installation.client_nom || null
+  const ville = installation.site_ville || null
+  const entete = installation.entete ?? {
+    client: nomClient,
+    ville: ville && !(nomClient || '').toLowerCase().includes(ville.toLowerCase()) ? ville : null,
+  }
 
   return (
     <div className="ch-fiche" onClickCapture={retour}>
@@ -107,7 +132,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
               gestes={tableGestes({ installation, ouvrirOnglet, navigate })} />
           </div>
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} onNoter={onNoter}
+            <FilChantier fil={fil} onNoter={onNoter} onVoirPlus={voirPlus}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />

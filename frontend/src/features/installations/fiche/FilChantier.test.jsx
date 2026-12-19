@@ -37,14 +37,25 @@ describe('ACHT1201 — FilChantier', () => {
     expect(seconde.firstChild.textContent).toBe('Mar. 1er')
   })
 
-  it('détail et auteur sur la ligne grise ; compteurs servis ; « Voir plus » quand suite', async () => {
-    const onVoirPlus = vi.fn()
+  it('détail et auteur sur la ligne grise ; compteurs servis ; la suite est un BOUTON qui demande la page 2', async () => {
+    const onVoirPlus = vi.fn().mockResolvedValue(undefined)
     render(<FilChantier fil={fil} onVoirPlus={onVoirPlus} />)
     expect(screen.getByText('WhatsApp · lu, pas encore de réponse · par Salma')).toBeInTheDocument()
     expect(screen.getByText('par Reda')).toBeInTheDocument()
     expect(screen.getByText('14 / 14')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: `Voir plus (+${fil.suite})` }))
+    // Plus de texte mort « +7 plus anciennes » : un bouton, une seule fois.
+    expect(screen.queryByText(`+${fil.suite} plus anciennes`)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: `Voir les ${fil.suite} entrées plus anciennes` }))
     expect(onVoirPlus).toHaveBeenCalledWith(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('page suivante en échec : refus dit en clair, le bouton reste là pour réessayer', async () => {
+    const onVoirPlus = vi.fn().mockRejectedValue(new Error('réseau'))
+    render(<FilChantier fil={{ ...fil, suite: 1 }} onVoirPlus={onVoirPlus} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Voir l’entrée plus ancienne' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Les entrées plus anciennes n’ont pas pu être chargées')
+    expect(screen.getByRole('button', { name: 'Voir l’entrée plus ancienne' })).toBeEnabled()
   })
 
   it('le fil technicien ne contient aucun paiement : rien n’est ajouté', () => {
