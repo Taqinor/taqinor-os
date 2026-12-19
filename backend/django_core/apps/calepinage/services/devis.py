@@ -187,6 +187,15 @@ def _refuser_la_pose_incomplete(manquants):
         'manquants': manquants})
 
 
+def _rien_de_neuf_a_chiffrer(calepinage):
+    """ACAL2112 — des panneaux posés, TOUS sur des pans « Modules déjà en place » : il n'y a rien à
+    simuler pour un devis, et c'est le pré-vol de composition qui dit la vraie raison (le pan à décocher)."""
+    from apps.ventes.services import pans_du_document, pans_vendus
+
+    poses = [p for p in pans_du_document(calepinage.roof_layout or {}) if p['modules'] > 0]
+    return bool(poses) and not pans_vendus(poses)
+
+
 def _attendre_la_pose_simulee(calepinage, user):
     """ACAL1239 — une pose complète pas encore simulée : le devis figerait la
     production de la ville, que l'atelier contredit dès la pose simulée. La
@@ -209,7 +218,7 @@ def _attendre_la_pose_simulee(calepinage, user):
         ETAT_EN_FILE, ETAT_INCOMPLETE, ETAT_LANCEE, _cle_marqueur, lancer_simulation_automatique,
         par_le_moteur, simuler_sans_attendre_la_file)
 
-    if not par_le_moteur(calepinage):
+    if not par_le_moteur(calepinage) or _rien_de_neuf_a_chiffrer(calepinage):
         return
     deja_servi = (cache_tenant.get(calepinage.company_id, _cle_marqueur(calepinage)) is not None
                   and jeton_de_la_relance_du_moteur(calepinage) is None)

@@ -224,6 +224,31 @@ class GenererDevisTest(BaseApiCalepinage):
         self.assertEqual(reponse.data['detail'], motifs[0])
         self.assertEqual(reponse.data['errors'], motifs)
 
+    def test_acal2112_pan_marque_existant_refus_dit_ou_decocher_sinon_les_panneaux_comptent(self):
+        """R42-17 — 6 panneaux posés sur un pan coché « Modules déjà en place » : 409 qui le DIT (le pan,
+        le nombre, où décocher), jamais « aucun panneau » ; décoché, les 6 panneaux sont à chiffrer."""
+        from apps.ventes.domain.etape_composer import MSG_AUCUN_PANNEAU
+
+        zone = {'id': 'z1', 'label': 'Pan sud', 'existant': True, 'geometry': {'count': 6, 'kwc': 4.26}}
+        self.calepinage.roof_layout = {'schema_version': 2, 'zones': [zone]}
+        self.calepinage.save(update_fields=['roof_layout'])
+        reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        detail = reponse.data['detail']
+        self.assertIn('Les 6 panneaux posés sont déjà en place (pan existant : « Pan sud »)', detail)
+        self.assertIn('décochez « Modules déjà en place »', detail)
+        for interdit in ('Aucun panneau', 'layout', 'optimiseur'):
+            self.assertNotIn(interdit, detail)
+        self.assertFalse(Devis.objects.filter(lead=self.lead_lie).exists())
+        # Le même pan, décoché : ses 6 panneaux comptent, plus aucun refus « panneaux ».
+        zone.pop('existant')
+        self.calepinage.roof_layout = {'schema_version': 2, 'zones': [zone]}
+        self.calepinage.save(update_fields=['roof_layout'])
+        suite = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        for erreur in (suite.data.get('errors') or [suite.data.get('detail') or '']):
+            self.assertNotIn('déjà en place', erreur)
+            self.assertNotEqual(erreur, MSG_AUCUN_PANNEAU)
+
     def test_sans_conception_refuse_en_nommant_le_champ(self):
         nu = Calepinage.objects.create(
             company=self.company, lead_id=self.lead_lie.pk, titre='Nu')
