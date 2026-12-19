@@ -895,6 +895,9 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
       jeuAuPied: pied.getBoundingClientRect().top - bas,
       tronques: [...el.querySelectorAll('.cdoc-ligne-titre, .cdoc-groupe-titre, .cdoc-note')]
         .filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent),
+      detailsTronques: [...el.querySelectorAll('.cdoc-ligne-detail')]
+        .filter((t) => t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1 || getComputedStyle(t).textOverflow === 'ellipsis')
+        .map((t) => t.textContent),
       devisLie: Boolean(el.querySelector('[data-testid="cal-devis-lie-lien"], [data-testid="cal-ouvrir-devis"]')),
     }
   })
@@ -928,5 +931,6 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     const m = await mesure(p)
     expect(m.jeuAuPied, `${nom} : la dernière ligne est entièrement au-dessus du pied (px entre les deux)`).toBeGreaterThanOrEqual(0)
     expect(m.tronques, `${nom} : titre(s) ou note tronqués`).toEqual([])
+    expect(m.detailsTronques, `${nom} : aucun détail tronqué`).toEqual([])
   }
 })
