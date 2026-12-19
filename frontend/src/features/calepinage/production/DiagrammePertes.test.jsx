@@ -764,6 +764,27 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(texte).not.toMatch(/CALX/)
   })
 
+  it('ACAL1655 — une étape omise « Champ manquant : « fiche_module.x_inconnu » » : la liste dit « Une donnée manque », jamais le chemin ; « Renseigner » garde le champ', () => {
+    // Forme SERVIE (`avec_motifs_lisibles`, test_calx141_contrat_cascade.py::test_acal1655_chemin_inconnu_*) : un motif
+    // d'un ancien serveur qui porterait encore le chemin ne l'emporte jamais sur `motif_lisible`.
+    const omise = {
+      rang: 2, etape: 'ombrage_proche', libelle: 'Ombrage proche', kwh_avant: 90, kwh_apres: null, perte_pct: null, gain: false,
+      source: null, motif_omission: 'Aucune matrice. Champ manquant : « fiche_module.x_inconnu ».', motif_lisible: 'Aucune matrice. Une donnée manque.',
+    }
+    const cascade = { ...BORNE.cascade, etapes: [BORNE.cascade.etapes[0], omise] }
+    render(<DuSoleilAuReseau cascade={cascade} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 2 étapes' }))
+    const ligne = within(screen.getByTestId('acal444-lignes')).getByTestId('acal444-ligne-ombrage_proche')
+    expect(ligne).toHaveTextContent('Une donnée manque')
+    expect(document.body.textContent).not.toMatch(/fiche_module|x_inconnu/)
+    cleanup()
+    const a = BORNE.cascade.a_renseigner
+    const ligneARenseigner = { ...a.lignes[0], cible: { onglet: 'fiches', champ: 'x_inconnu' }, motif: 'Une donnée manque.' }
+    rendreIncomplet({ ...a, lignes: [ligneARenseigner] })
+    expect(screen.getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toContain('x_inconnu')
+    expect(document.body.textContent).not.toMatch(/fiche_module/)
+  })
+
   const rendreIncomplet = (aRenseigner) => render(
     <MemoryRouter>
       <ResultatIncomplet calepinageId={1} data={{ production: BORNE.production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} />
