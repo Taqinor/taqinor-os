@@ -12,9 +12,13 @@ n'est jamais devinée ni rabotée — hors bornes ⇒ refus, jamais un écrêtag
 """
 from __future__ import annotations
 
+import logging
 import math
 
-__all__ = ['PREMIER_NUMERO', 'ValeurRefusee', 'nombre', 'nombre_fini', 'pente_du_pan']
+__all__ = ['PREMIER_NUMERO', 'ValeurRefusee', 'motif_du_refus', 'nombre', 'nombre_fini',
+           'pente_du_pan']
+
+logger = logging.getLogger(__name__)
 
 #: Le numéro de la première entrée d'une liste dans une phrase affichée
 #: (« Retrait d'arête n° 1 ») : les modules gardés sans littéral l'importent d'ici.
@@ -92,6 +96,22 @@ def nombre_fini(valeur, champ, *, libelle='', mini=None, maxi=None,
 
 # ACAL2094 — LE motif d'une puissance saisie mais négative ou nulle (une seule définition) : la valeur n'est pas
 # « à saisir », elle est fausse. Suit le nom du champ : « … la puissance CONTINUE (kW) doit être positive — … ».
+def motif_du_refus(erreur, contexte):
+    """ACAL2062 (rejeu 15, restes) — la phrase d'un refus DE L'APPLICATION, ou ``None``.
+
+    Une exception définie dans ``apps.*`` porte une phrase métier en français :
+    elle s'affiche telle quelle (« le plan de masse exige la parcelle »). Une
+    erreur brute de bibliothèque (``ValueError`` nu, pilote MinIO, PyMuPDF…) ne
+    sort jamais à l'écran : son détail va au journal AVEC la trace et l'appelant
+    garde sa phrase de repli. ``contexte`` nomme l'endroit dans le journal.
+    """
+    phrase = str(erreur).strip()
+    if type(erreur).__module__.startswith('apps.') and phrase:
+        return phrase
+    logger.error('%s : %s', contexte, erreur, exc_info=erreur)
+    return None
+
+
 MOTIF_POSITIVE = 'doit être positive — saisissez un nombre positif.'
 
 

@@ -222,14 +222,16 @@ class RefusNommeLeChampTest(SimpleTestCase):
         del document['poseSurfaces'][0]['hauteurBasseM']
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'poseSurfaces.0')
-        self.assertIn('hauteurBasseM', str(refus))
+        # ACAL2062 (rejeu 15, restes) : la phrase nomme le champ en mots de l'écran, jamais la clé technique.
+        self.assertIn('surface de pose 1 : il manque hauteur basse (m)', str(refus))
 
     def test_une_facade_sans_hauteur_haute_nomme_la_cle(self):
         document = document_avec_surfaces()
         del document['poseSurfaces'][0]['hauteurHauteM']
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'poseSurfaces.0')
-        self.assertIn('hauteurHauteM', str(refus))
+        # ACAL2062 (rejeu 15, restes) : la phrase nomme le champ en mots de l'écran, jamais la clé technique.
+        self.assertIn('surface de pose 1 : il manque hauteur haute (m)', str(refus))
 
     def test_une_facade_sans_aucune_des_deux_est_refusee(self):
         document = document_avec_surfaces()
