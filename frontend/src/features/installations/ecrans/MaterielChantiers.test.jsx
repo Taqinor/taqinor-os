@@ -129,6 +129,35 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
   })
 })
 
+describe('MaterielChantiers — réponse réduite et plafond (variantes du contrat)', () => {
+  it('technicien / commercial sans droit : `{date, a_charger}` seul, rendu sans planter', async () => {
+    mocks.peutAcheter = false
+    mocks.get.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel', 'exemple_technicien'))
+    const { container } = render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    await screen.findByText('À charger demain matin')
+    expect(screen.getByText(/Équipe Hamza · Usine Atlas Plast/)).toBeTruthy()
+    expect(screen.getByText(/réservé aux personnes qui gèrent l’approvisionnement/)).toBeTruthy()
+    expect(screen.queryByText('À commander maintenant')).toBeNull()
+    expect(screen.queryByText(/Poses des 7 prochains jours/)).toBeNull()
+    expect(container.textContent).not.toMatch(/\b(DH|MAD)\b/)
+  })
+
+  it('`tronque` servi : une ligne claire « liste limitée à 60 chantiers à venir sur 64 »', async () => {
+    const r = reponse()
+    expect(r.data.tronque).toEqual({ a_venir_servis: 60, a_venir_total: 64, en_pose_servis: 3, en_pose_total: 3 })
+    await rendre(r)
+    expect(screen.getByText(/Liste limitée à 60 chantiers à venir sur 64/)).toBeTruthy()
+    expect(screen.queryByText(/en pose sur/)).toBeNull()
+  })
+
+  it('`tronque` nul (exemple_vide) : aucune ligne de plafond', async () => {
+    mocks.get.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel', 'exemple_vide'))
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    await screen.findByText('À commander maintenant')
+    expect(screen.queryByText(/Liste limitée/)).toBeNull()
+  })
+})
+
 describe('GesteCommander — « Commander les manques » hors de la vue Matériel', () => {
   it('ouvre le même dialogue « Préparer la commande », limité au chantier', async () => {
     mocks.get.mockResolvedValue(reponse())

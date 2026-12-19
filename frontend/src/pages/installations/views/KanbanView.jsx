@@ -30,7 +30,7 @@ import {
   SelectContent,
   SelectItem,
 } from '../../../ui'
-import { formatDate } from '../../../lib/format'
+import { formatDate, formatNumber } from '../../../lib/format'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { ColonneStatut, SelectReaffectation } from '../../../ui/kanbanAffectation'
 
@@ -289,7 +289,7 @@ const VUES = [
   { value: 'etape', label: 'Par étape', Icone: Columns3 }, { value: 'liste', label: 'Liste', Icone: List },
   { value: 'kanban', label: 'Kanban', Icone: SquareKanban }, { value: 'calendrier', label: 'Calendrier', Icone: CalendarDays },
 ]
-const nombreFr = (n) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
 const jourCourt = (iso) => {
   const [y, m, d] = String(iso).split('-').map(Number)
   return y && m && d ? new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) : null
@@ -319,7 +319,7 @@ function CarteEtape({ inst }) {
   const niveau = retard ? 'a_regler' : etat?.niveau
   const phrase = retard && !etat?.libelle?.includes(retard) ? [retard, etat?.libelle].filter(Boolean).join(' · ') : etat?.libelle
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
-  const type = [inst.type_libelle, kwc != null && kwc !== '' && `${nombreFr(kwc)} kWc`].filter(Boolean).join(' · ')
+  const type = [inst.type_libelle ?? inst.type_installation_display, kwc != null && kwc !== '' && `${nombreFr(kwc)} kWc`].filter(Boolean).join(' · ')
   return (
     <span className="cte-carte">
       <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>

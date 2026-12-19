@@ -1239,7 +1239,10 @@ export default function PlanificationPage() {
   // ACHT1331 — « Planning » de la semaine d'abord ; les vues d'aujourd'hui restent
   // joignables par le même sélecteur d'onglets.
   return (
-    <div className="page lp-page pl-page">
+    <div className="page lp-page">
+      {/* La racine reste « page lp-page », sans attribut de vue (scoping APX3) ; la mise en
+          page du Planning (ACHT1331) vit sur l'enveloppe intérieure. */}
+      <div className="pl-page">
       <Tabs defaultValue="planning">
         <header className="pl-entete">
           {/* L5 coque-cadre — en plein cadre, l'en-tête du module dit le titre et la date. */}
@@ -1264,6 +1267,7 @@ export default function PlanificationPage() {
         <TabsContent value="camionnettes"><CamionnettesTab /></TabsContent>
         <TabsContent value="outils"><OutilsChantierTab /></TabsContent>
       </Tabs>
+      </div>
     </div>
   )
 }
