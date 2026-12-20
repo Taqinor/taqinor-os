@@ -174,6 +174,23 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
   }
 })
 
+/* ACAL1941 (boutons du téléphone) — le texte et les boutons de `.cal-tel` portent Hanken Grotesk en tête (jeton
+   `--cal-police-texte`, maquette v2 Telephone.dc.html), pas la pile globale --font-brand (Noto Sans Arabic d'abord).
+   Mutant : remettre `var(--font-brand)` sur `.cal-tel` ⇒ échec. */
+test('ACAL1941 : le texte et les boutons du téléphone lisent --cal-police-texte (Hanken en tête)', () => {
+  const pile = blocDe(RACINES)?.['--cal-police-texte'] ?? ''
+  assert.ok(pile.startsWith("'Hanken Grotesk'"), `--cal-police-texte : ${pile}`)
+  const regs = regles(readFileSync(new URL('../../styles/calepinage/58-telephone.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const familles = regs.filter((r) => r.sel === '.cal-tel').map((r) => declarations(r.corps)['font-family']).filter(Boolean)
+  assert.deepEqual(familles.map((v) => v.replace(/\s+/g, '')), ['var(--cal-police-texte)'])
+  // les boutons posent leur propre raccourci `font` : aucun ne doit relire la pile globale
+  for (const sel of ['.cal-tel-bouton', '.cal-tel-pied-or', '.cal-tel-provenance']) {
+    const raccourcis = regs.filter((r) => r.sel === sel).map((r) => declarations(r.corps).font).filter(Boolean)
+    assert.ok(raccourcis.length > 0 && raccourcis.every((v) => v.includes('var(--cal-police-texte)')), `${sel} : ${raccourcis}`)
+  }
+})
+
 /* Lot 40 — « 2 à régler » tient sur une ligne dans la tuile de 60 px (maquette v2 Documents.dc.html, sans pastille).
    Mutant : pastille ::before remise, ou retour à la ligne permis. */
 test('lot 40 : « N à régler » du rail sur une ligne, sans pastille devant (maquette v2 Documents)', () => {
