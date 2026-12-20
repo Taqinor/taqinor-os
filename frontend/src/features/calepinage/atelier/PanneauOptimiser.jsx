@@ -27,10 +27,13 @@ const AXES = [
   { nom: 'inclinaison_deg', libelle: 'Inclinaison (°)', defaut: { min: '15', max: '35', pas: '20' } },
   { nom: 'azimut_deg', libelle: 'Azimut (°, 180 = Sud)', defaut: { min: '150', max: '210', pas: '30' } },
 ]
-/* ACAL2115 (R42-19) — 12 cases (10-40 pas 10 × 150-210 pas 30) ont dépassé la limite douce de 120 s
-   (CELERY_TASK_SOFT_TIME_LIMIT) : plus de 10 s par case. Marge × 1,5 ⇒ 15 s, soit 120 / 15 = 8 cases au plus ;
-   la grille par défaut en compte 2 × 3 = 6. */
-const CASES_DANS_LE_TEMPS = 8
+/* ACAL2115 (R42-19) + lot 63 — les cases qu'un tour de balayage calcule viennent du SERVEUR : `balayage_tour` du
+   détail (`calepinage_detail.json`), soit la limite douce que porte la tâche `calepinage.balayer` et les cases qu'elle
+   laisse calculer (`tasks.py::tour_de_balayage`), jamais un nombre écrit ici. Non servi ⇒ rien n'est annoncé. */
+const tourServi = (detail) => {
+  const tour = detail?.balayage_tour
+  return Number.isFinite(tour?.cases) && Number.isFinite(tour?.limite_s) ? tour : null
+}
 const BORNES_DEFAUT = Object.fromEntries(AXES.map((a) => [a.nom, a.defaut]))
 const casesDeLaGrille = (bornes) => AXES.reduce((n, a) => {
   const [min, max, pas] = ['min', 'max', 'pas'].map((c) => Number(bornes[a.nom][c]))
@@ -119,6 +122,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     })
   const detailLu = !lectureEnCours && !lectureEchouee
   const pans = pansServis(detail)
+  const tour = tourServi(detail)
   const premierOptimisable = pans?.find((p) => p.optimisable) ?? null
   const aucunOptimisable = pans !== null && !premierOptimisable
   const nonOptimisables = (pans ?? []).filter((p) => !p.optimisable)
@@ -297,12 +301,15 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
             ))}
           </fieldset>
         ))}
-        {casesDeLaGrille(bornes) > CASES_DANS_LE_TEMPS && (
+        {tour && casesDeLaGrille(bornes) > tour.cases && (
           <p className="text-sm text-warning" data-testid="acal2115-grille-longue">
-            Grille de {casesDeLaGrille(bornes)} cases : au-delà de {CASES_DANS_LE_TEMPS}, le balayage risque de dépasser le temps permis.{' '}
-            <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setBornes(BORNES_DEFAUT)}>
-              Reprendre la grille de {casesDeLaGrille(BORNES_DEFAUT)} cases
-            </Button>
+            Grille de {casesDeLaGrille(bornes)} cases : au-delà de {tour.cases} cases, un tour de {tour.limite_s} s ne
+            suffit pas ; il se poursuit seul.{' '}
+            {casesDeLaGrille(BORNES_DEFAUT) <= tour.cases && (
+              <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setBornes(BORNES_DEFAUT)}>
+                Reprendre la grille de {casesDeLaGrille(BORNES_DEFAUT)} cases
+              </Button>
+            )}
           </p>
         )}
         {peutGerer && !lectureSeule && (

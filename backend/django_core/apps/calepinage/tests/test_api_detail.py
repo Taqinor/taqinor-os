@@ -211,6 +211,16 @@ class DetailContratTest(BaseApiCalepinage):
         self.assertEqual((perime['resultat'], perime['le']), (servi['resultat'], servi['le']))
         self.assertIsNone(self._detail(self.neuf)['dernier_balayage'])
 
+    def test_lot63_le_tour_de_balayage_servi_est_celui_que_porte_la_tache(self):
+        """Lot 63 — ``balayage_tour`` : la limite douce que porte ``calepinage.balayer`` et les cases
+        qu'elle laisse calculer, lues des MÊMES constantes (``tasks.tour_de_balayage``) ; forme du contrat."""
+        from apps.calepinage import tasks
+
+        servi = self._detail(self.rempli)['balayage_tour']
+        self.assertEqual(set(servi), set(CONTRAT['exemple']['balayage_tour']))
+        self.assertEqual(servi['limite_s'], tasks.balayer_calepinage.soft_time_limit)
+        self.assertEqual(servi, tasks.tour_de_balayage())
+
     def test_acal1402_surfaces_chiffrables_disent_si_le_devis_les_chiffre(self):
         """ACAL1402 — le contrat porte ``chiffree`` (booléen avec un devis lié,
         ``null`` sans) et le détail réel a EXACTEMENT la forme de l'exemple.
