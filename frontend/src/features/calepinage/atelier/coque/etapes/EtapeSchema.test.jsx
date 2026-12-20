@@ -869,17 +869,24 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(rouverte.max).not.toHaveTextContent('105')
   })
 
-  it('omise, chaque carte dit le motif servi en clair, sans aucun chiffre de part', async () => {
+  // Rejeu 24 (ACAL2028, maquette v2) — omise, la carte garde sa ligne de chiffres : un tiret à la place de la part ; la raison
+  // courte (une ligne) sous la carte, le motif servi REPLIÉ derrière elle, jamais un paragraphe dans la carte.
+  it('omise, chaque carte dit « — de la consommation », la raison courte et le motif servi replié', async () => {
     constructeur()
     const cible = cibleServie('exemple_cible_couverture_omise')
     const omise = couvertureServie('exemple_couverture_omise')
     const { facture, max } = ouvrir(cible, Promise.resolve({ data: omise }))
-    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead'))
-    expect(facture).toHaveTextContent(`Part de la consommation non calculée. ${cible.cible_factures.couverture_pct.motif}`)
-    expect(max).toHaveTextContent('20 panneaux · 11,60 kWc')
-    await waitFor(() => expect(max).toHaveTextContent(`Part de la consommation non calculée. ${omise.motif}`))
-    expect(facture).not.toHaveTextContent('%')
-    expect(max).not.toHaveTextContent('%')
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · — de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · — de la consommation'))
+    for (const [carte, motif, cote] of [[facture, cible.cible_factures.couverture_pct.motif, 'facture'], [max, omise.motif, 'max']]) {
+      expect(carte).not.toHaveTextContent(motif)
+      expect(carte).not.toHaveTextContent('%')
+      const detail = screen.getByTestId(`cal-panneaux-part-omise-${cote}`)
+      expect(detail.tagName).toBe('DETAILS')
+      expect(detail.open).toBe(false)
+      expect(detail.querySelector('summary')).toHaveTextContent(/^Part non calculée$/)
+      expect(detail).toHaveTextContent(motif)
+    }
   })
 
   // ACAL1613 — la carte recommandée (≈ 62 %) dit le pourcentage du devis (`couverture_devis`, servi au premier niveau) quand

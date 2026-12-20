@@ -20,15 +20,18 @@ export function cibleFactures(contexte) {
 
 /**
  * ACAL1917 — LA part de la consommation SERVIE pour la taille d'une carte (`couverture_pct` de `cible-factures/` ou de
- * `couverture/?kwc=`, une seule fonction serveur ; jamais un prorata à l'écran) : `{ texte, pct }` servie, `{ motif }` (la
- * phrase servie, en clair) omise, `null` sans bloc lisible (lecture en vol ou en échec : rien n'est affirmé).
+ * `couverture/?kwc=`, une seule fonction serveur ; jamais un prorata à l'écran) : `{ texte, pct }` servie, `null` sans bloc
+ * lisible (lecture en vol ou en échec : rien n'est affirmé). Rejeu 24 (ACAL2028, maquette v2) — omise : `{ texte: '— de la
+ * consommation', court, motif }`, un tiret dans la ligne de chiffres, la raison courte et le motif servi (replié sous la carte).
  */
+export const PART_NON_CALCULEE = 'Part non calculée'
+
 export function partServie(bloc, motif) {
   if (bloc?.etat === 'servi' && typeof bloc.valeur === 'number') {
     const pct = Math.round(bloc.valeur)
     return { pct, texte: `≈ ${formatNumber(pct)} % de la consommation` }
   }
-  return bloc?.etat === 'omis' && motif ? { motif: `Part de la consommation non calculée. ${motif}` } : null
+  return bloc?.etat === 'omis' && motif ? { texte: '— de la consommation', court: PART_NON_CALCULEE, motif } : null
 }
 
 /**
