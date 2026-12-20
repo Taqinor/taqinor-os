@@ -42,6 +42,8 @@ MESSAGE_ECART = '%s désigné à l’étape Électrique (« %s ») n’est pas c
 #: Lot 21 — l'onduleur « repris de l'original » (copie, ACAL1253) : le MÊME mot que ses jumeaux
 #: ``devis_retenu.bloc_devis_retenu`` et ``devis._onduleur_juge`` (qui l'écrivent en ligne).
 MOT_ONDULEUR_REPRIS = 'repris de l’original'
+#: Rejeu 31 (1) — l'onduleur de l'original écarté, aucun désigné : la provenance de celui que le devis prend.
+MOT_ONDULEUR_CATALOGUE = 'choisi au catalogue pour le devis, à confirmer'
 #: Critique lot 21 (C2) — une phrase PAR option qui ne porte pas l'onduleur repris, l'option nommée dès
 #: qu'il y en a deux ; rien pour l'option qui le porte ; une option sans onduleur le dit (jamais « un autre »).
 #: D-ACAL-205 — la phrase dit POURQUOI (raison de ``devis.raison_onduleur_repris_inadapte``, ou celle de la
@@ -292,33 +294,67 @@ def _noter_onduleurs(calepinage, options, decision=None, *, brouillon=False, sou
             o['onduleur_note'] = prend
 
 
-def _onduleur_non_repris_servi(calepinage, stockee):
-    """ACAL2052 — la clé ``onduleur_non_repris`` de ``GET entree-electrique/`` : ``[{option, libelle, note,
-    refuse}]``, les notes de :func:`_noter_onduleurs` que l'aperçu du devis sert, relues à chaque GET (jamais un
-    état de l'écran). ``[]`` sans onduleur repris dans l'entrée stockée, sans composer ; la réponse caviardée
-    (l'étape ne connaît pas les droits de lecture des devis) : un brouillon que « Générer » ouvrirait ne note rien."""
+def _apercu_de_l_etape(calepinage, stockee):
+    """L'aperçu du devis que ``GET entree-electrique/`` relit (une composition à blanc par lecture), ou ``None``
+    sans onduleur repris ni écarté, sans composer. Caviardé (D-ACAL-106) : l'étape ne connaît pas les droits de
+    lecture des devis, un brouillon que « Générer » ouvrirait ne sert rien."""
     from .variantes import onduleur_designe_a_la_main, onduleur_non_repris_valide
 
     ecarte = onduleur_non_repris_valide(getattr(calepinage, 'resultat', None))  # ACAL2052 (rejeu 26)
     if ecarte is None and ((stockee or {}).get('onduleur_produit') in (None, '')
                            or onduleur_designe_a_la_main(calepinage)):
-        return []
-    reponse = _caviarder(*_apercu_complet(calepinage, None))  # D-ACAL-106 : jamais les lignes d'un brouillon
+        return None
+    return _caviarder(*_apercu_complet(calepinage, None))
+
+
+def _onduleur_non_repris_servi(calepinage, stockee, reponse=False):
+    """ACAL2052 — la clé ``onduleur_non_repris`` de ``GET entree-electrique/`` : ``[{option, libelle, note,
+    refuse}]``, les notes de :func:`_noter_onduleurs` que l'aperçu du devis sert, relues à chaque GET (jamais un
+    état de l'écran). ``[]`` sans onduleur repris (:func:`_apercu_de_l_etape`, lue ici si ``reponse`` n'est pas
+    passée)."""
+    reponse = _apercu_de_l_etape(calepinage, stockee) if reponse is False else reponse
     return [{'option': o.get('option'), 'libelle': o.get('libelle'), 'note': o['onduleur_note'],
-             'refuse': bool(o.get('onduleur_refuse'))} for o in reponse.get('options') or () if o.get('onduleur_note')]
+             'refuse': bool(o.get('onduleur_refuse'))} for o in (reponse or {}).get('options') or ()
+            if o.get('onduleur_note')]
+
+
+def _onduleur_provenance(calepinage, materiel, reponse):
+    """Rejeu 31 — d'où vient l'onduleur de la carte, dit comme le devis le dit : ``{produit_id, designation, mot}``
+    ou ``None``. Repris de l'original et servi ⇒ :data:`MOT_ONDULEUR_REPRIS` (jamais « choisi à la main ») ;
+    repris écarté, rien de désigné, et l'aperçu ne prend QU'UN onduleur ⇒ celui-là, :data:`MOT_ONDULEUR_CATALOGUE`
+    (deux options aux onduleurs différents : ``None``). Lecture seule : rien n'est désigné."""
+    from .variantes import onduleur_non_repris_valide, onduleur_repris_valide
+
+    resultat, servi = getattr(calepinage, 'resultat', None), (materiel or {}).get('onduleur') or {}
+    repris = onduleur_repris_valide(resultat)
+    if servi.get('produit_id') not in (None, ''):
+        if repris and str(repris.get('onduleur_produit')) == str(servi['produit_id']):
+            return {'produit_id': servi['produit_id'], 'designation': servi.get('designation'),
+                    'mot': MOT_ONDULEUR_REPRIS}
+        return None
+    pris = {o['onduleur'] for o in (reponse or {}).get('options') or () if o.get('onduleur')}
+    if onduleur_non_repris_valide(resultat) is None or len(pris) != 1:
+        return None
+    return {'produit_id': None, 'designation': pris.pop(), 'mot': MOT_ONDULEUR_CATALOGUE}
 
 
 def notes_onduleur_servies(calepinage, stockee, materiel):
     """Les notes de l'onduleur que ``GET entree-electrique/`` sert à côté de l'onduleur de la carte :
-    ``onduleur_non_repris`` (:func:`_onduleur_non_repris_servi`) et, rejeu 29 (d), ``onduleur_raison`` — la
-    phrase de ``equipements.raison_calibre_onduleur`` sur l'onduleur servi (celle que l'aperçu du devis
-    sert sur le sien), ou ``None``."""
+    ``onduleur_non_repris`` (:func:`_onduleur_non_repris_servi`), rejeu 31 ``onduleur_provenance``
+    (:func:`_onduleur_provenance`) et, rejeu 29 (d), ``onduleur_raison`` — la phrase de
+    ``equipements.raison_calibre_onduleur`` sur l'onduleur servi (celle que l'aperçu du devis sert sur le sien),
+    sinon celle que l'aperçu sert sur l'onduleur de la provenance, ou ``None``. Une composition à blanc au plus."""
     from .equipements import raison_calibre_onduleur
 
     servi = (materiel or {}).get('onduleur') or {}
-    return {'onduleur_non_repris': _onduleur_non_repris_servi(calepinage, stockee),
-            'onduleur_raison': raison_calibre_onduleur(calepinage, servi.get('produit_id'),
-                                                       nom=servi.get('designation') or '')}
+    reponse = _apercu_de_l_etape(calepinage, stockee)
+    provenance = _onduleur_provenance(calepinage, materiel, reponse)
+    raison = raison_calibre_onduleur(calepinage, servi.get('produit_id'), nom=servi.get('designation') or '')
+    if not servi and provenance:
+        raison = next((o.get('onduleur_raison') for o in reponse['options']
+                       if o.get('onduleur') == provenance['designation'] and o.get('onduleur_raison')), raison)
+    return {'onduleur_non_repris': _onduleur_non_repris_servi(calepinage, stockee, reponse),
+            'onduleur_provenance': provenance, 'onduleur_raison': raison}
 
 
 def _suit_les_designations(devis):
