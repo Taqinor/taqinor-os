@@ -20,6 +20,7 @@ la fenêtre MPPT). ``ecretage_pct`` est celui de l'étape « écrêtage ».
 from __future__ import annotations
 
 import copy
+import functools
 import types
 
 from .pvgis_serie import CACHE_MAX
@@ -312,14 +313,35 @@ def simuler_a_blanc(cal, *, variante, client, **extra):
                               enregistrer=False, variante=variante, **extra)
 
 
-def _simuler_point(cal, *, variante, client, **extra):
+def _lectures_communes(cal, memoire):
+    """Lot 54 (ACAL2115, rejeu 23) — ce qu'une case ne change PAS (seuls l'inclinaison et l'azimut
+    du pan bougent) : le matériel du catalogue (la même résolution que
+    ``electrique.conception_du_calepinage``), les réglages société et la météo déposée. Lus à la
+    PREMIÈRE case dans ``memoire`` (locale à UN appel de :func:`balayer`, jamais un cache global),
+    puis rendus en COPIE à chaque case : une case ne peut pas altérer la suivante, chiffres inchangés."""
+    from . import electrique, simulation
+
+    if not memoire:
+        memoire.update(
+            materiel=electrique.resoudre_materiel(getattr(cal, 'company', None),
+                                                  dict(electrique.entree_stockee(cal)), calepinage=cal),
+            reglages=electrique.parametres_societe(cal), meteo=simulation._serie_meteo_deposee(cal))
+    meteo = copy.deepcopy(memoire['meteo'])
+    return {'materiel': copy.deepcopy(memoire['materiel']), 'reglages': copy.deepcopy(memoire['reglages']),
+            'lire_meteo': lambda _cal: meteo}
+
+
+def _simuler_point(cal, *, variante, client, communs=None, **extra):
     """R42-19 — UN point de balayage : :func:`simuler_a_blanc` SANS les
     comparaisons facultatives (l'autre base, PVcalc, NASA POWER), refaites à
     chaque point alors qu'aucune ne nourrit un chiffre de la grille. Elles
     coûtaient jusqu'à 3 appels réseau par point : la grille par défaut (12
-    points) dépassait le temps permis. Les chiffres rendus sont les mêmes."""
+    points) dépassait le temps permis. Les chiffres rendus sont les mêmes.
+    Lot 54 — ``communs`` (la mémoire du balayage) : les lectures sans angle,
+    faites une fois (:func:`_lectures_communes`) ; ``extra`` l'emporte (matériel au ratio)."""
+    partages = _lectures_communes(cal, communs) if communs is not None else {}
     return simuler_a_blanc(cal, variante=variante, client=client,
-                           comparer=False, **extra)
+                           comparer=False, **dict(partages, **extra))
 
 
 _LIBELLES_AXE = {'inclinaison_deg': 'inclinaison {}°', 'azimut_deg': 'azimut {}°',
@@ -396,8 +418,8 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     pan, axes = valider_demande(layout, corps)
     mois = _mois_du_critere(corps)
     client = client if client is not None else ClientPvgis()
-    if simuler is None:
-        simuler = _simuler_point
+    if simuler is None:  # Lot 54 — la mémoire de CE balayage (lectures sans angle, une fois)
+        simuler = functools.partial(_simuler_point, communs={})
 
     grille, complete, socle = [], True, []
     grille_entiere = _points_de_la_grille(axes)

@@ -1004,3 +1004,45 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
         self.assertEqual(len(publie['resultat']['grille']), 2)
         self.assertEqual(publie['resultat']['manque']['raison'], 'temps')
         self.assertEqual(issue['statut'], 'done')
+
+
+class BalayageLecturesCommunesUneFoisTest(unittest.TestCase):
+    """Lot 54 (ACAL2115, rejeu 23) — ce qui ne dépend PAS de l'angle d'une case (le matériel du
+    catalogue, les réglages société, la météo déposée) est lu UNE fois par balayage, jamais une fois
+    par case. Compté par ``wraps`` : aucune mesure de temps."""
+
+    def test_lot54_catalogue_reglages_meteo_lus_une_fois_pour_six_cases(self):
+        import copy
+        import pathlib
+        from unittest import mock
+
+        from apps.calepinage.services import balayage, electrique, pvgis_serie, simulation
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+        corps = {'seriescalc': 'seriescalc_casablanca_annee_2020_sud_20.json', 'tmy': 'tmy_casablanca.json',
+                 'printhorizon': 'printhorizon_casablanca.json', 'PVcalc': 'pvcalc_optimalangles_casablanca.json'}
+
+        def transport(url, timeout_s):
+            return 200, (fixtures / corps[url.split('?')[0].rsplit('/', 1)[-1]]).read_text()
+
+        reglages = copy.deepcopy(c5.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        comptes = {}
+        for cible, nom, attrs in (
+                (pvgis_serie, '_transport_urllib', {'side_effect': transport}),
+                (electrique, 'resoudre_materiel', {'side_effect': lambda *a, **k: copy.deepcopy(c5.MATERIEL)}),
+                (electrique, 'parametres_societe', {'side_effect': lambda *a, **k: copy.deepcopy(reglages)}),
+                (simulation, '_serie_meteo_deposee', {'wraps': simulation._serie_meteo_deposee})):
+            rustine = mock.patch.object(cible, nom, **attrs)
+            comptes[nom] = rustine.start()
+            self.addCleanup(rustine.stop)
+        client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+
+        sortie = balayage.balayer(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), CORPS_ECRAN, client=client)
+
+        self.assertEqual(len(sortie['grille']), 6, sortie)
+        self.assertTrue(all(ligne['p50_kwh'] for ligne in sortie['grille']), sortie['grille'])
+        for nom in ('resoudre_materiel', 'parametres_societe', '_serie_meteo_deposee'):
+            self.assertEqual(comptes[nom].call_count, 1, '%s relu à chaque case : %d lectures pour 6 cases'
+                             % (nom, comptes[nom].call_count))
