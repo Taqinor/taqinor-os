@@ -563,13 +563,6 @@ def _provenance(devis, contexte, intention):
         _fusion(devis, PIPELINE, provenance=stamp)
 
 
-#: Lot 61 (rejeu 26) — une pose fixe UN compte, donc UNE option (D-ACAL-109, la même règle que « Générer le
-#: devis ») : sans batterie demandée, c'est « sans ». Le lead voulait les deux options : l'écran le DIT.
-POSE_UNE_OPTION_SANS_BATTERIE = (
-    'La pose fixe le nombre de panneaux : une seule option est conçue, sans batterie, car aucune batterie '
-    "n'est demandée sur le lead. Pour l'option avec batterie, indiquez « Avec batterie » sur le lead.")
-
-
 def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=False, scenario=None,
                  module_du_moteur=False, pose_cablee=None):
     """``_build_devis_auto_residentiel`` sans écriture : décision, contrôle à
@@ -613,10 +606,6 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         imposition, alertes, _phase, _isole = preparer_imposition(
             company=company, lead=lead, imposes=imposes, scenario=demande, pose_cablee=pose_cablee)
         scenario = imposition.scenario
-        materiel_impose = imposition.onduleur_impose is not None or imposition.batterie_imposee is not None
-        if scenario == 'sans' and not (demande or materiel_impose) \
-                and (getattr(lead, 'batterie_souhaitee', '') or '') not in ('avec', 'sans'):
-            alertes = [*alertes, {'code': 'POSE_UNE_OPTION', 'message': POSE_UNE_OPTION_SANS_BATTERIE}]
         for alerte in alertes:
             _alerter(journal.setdefault('alertes', []), alerte['code'], alerte['message'], alerte.get('champ'))
     decision = decider_taille_residentielle(
