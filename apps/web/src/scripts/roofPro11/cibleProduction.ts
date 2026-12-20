@@ -36,11 +36,11 @@ export function panneauxPourCible(
 export interface MaxDuToit { n: number; sens?: SensPose; kwhAn?: number }
 
 /** ACAL1903 — le gagnant du solveur vivant sans plafond de besoin = la pose que « + » atteint ; `kwhAn` = sa production.
- *  `capacite` = ce qui en reste après le seuil d'accès solaire (emplacements écartés, comme `poseSousSeuil` au rendu) :
- *  le nombre et la production suivent (même rendement par panneau). Rien ne tient ⇒ `null`. */
-export function maxDuSolveur<W extends { placedCount: number; layout: string }>(w: W | null | undefined, kwhAn: (w: W) => number, capacite?: number): MaxDuToit | null {
+ *  `pose` = ce que le clic pose (rejeu 23 : `poseSousSeuil` sur le re-pavage du gagnant, écarts réglés et seuil d'accès
+ *  solaire compris) : il FAIT le nombre, la production suit (même rendement par panneau). Rien ne tient ⇒ `null`. */
+export function maxDuSolveur<W extends { placedCount: number; layout: string }>(w: W | null | undefined, kwhAn: (w: W) => number, pose?: number): MaxDuToit | null {
   if (!w || !(w.placedCount > 0)) return null;
-  const n = Math.max(0, Math.min(w.placedCount, capacite ?? w.placedCount));
+  const n = Math.max(0, pose ?? w.placedCount);
   if (!(n > 0)) return null;
   const sens = w.layout === 'portrait' || w.layout === 'landscape' ? w.layout : undefined;
   return { n, ...(sens ? { sens } : {}), kwhAn: (kwhAn(w) * n) / w.placedCount };

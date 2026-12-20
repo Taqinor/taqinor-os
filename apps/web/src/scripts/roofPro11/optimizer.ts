@@ -537,8 +537,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    * Aucun seuil saisi, seuil refusé, ou aucun emplacement sous le seuil ⇒ valeurs
    * STRICTEMENT identiques à aujourd'hui (`placedFor`, aucun jeu de cellules).
    */
-  function poseSousSeuil(grid: PanelGrid, annoncer = true): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } {
-    const plafond = placedFor(grid);
+  function poseSousSeuil(grid: PanelGrid, annoncer = true, besoin = ctx.neededPanels): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } { // rejeu 23 — `besoin` : celui d'un clic (« Le plus » = plafond)
+    const plafond = placedFor(grid, besoin);
     const f = poseAGarder(ctx) ? null : filtrageSeuil(grid.panels); // rejeu 18 — pose enregistrée/tenue : proposée, jamais retirée d'office
     if (!f) return { placed: plafond, ecartes: 0 };
     if (annoncer && (f.refuse || f.ecartes.length)) { // ACAL1533 — le chiffrage des deux sens n'annonce rien
@@ -552,7 +552,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // fabrique aucun ailleurs. Le plafond « besoin » s'applique ensuite à cette capacité
     // réduite, par la MÊME règle que partout (`placedFor`, qui ne lit que `count`).
     const capacite = Math.max(0, grid.panels.length - f.ecartes.length);
-    const placed = placedFor({ ...grid, count: capacite });
+    const placed = placedFor({ ...grid, count: capacite }, besoin);
     const ecartes = new Set(f.ecartes);
     const occupied = new Set<number>();
     for (let i = 0; i < grid.panels.length && occupied.size < placed; i++) {
@@ -608,13 +608,13 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte ; `null` en pente. */
   const maxSensCarte = (): MaxDuToit | null => {
     const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
-    const grille = w ? paveDuGagnant(w).grid : null;
-    const ecartes = grille ? poseSousSeuil(grille, false).ecartes : 0; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
-    return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), grille && ecartes ? grille.panels.length - ecartes : undefined);
+    const grille = w ? paveDuGagnant(w).grid : null; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur
+    const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
+    return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), pose);
   };
-  const placedFor = (grid: PanelGrid): number =>
-    ctx.neededPanels > 0
-      ? Math.max(0, Math.min(ctx.neededPanels, grid.count))
+  const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
+    besoin > 0
+      ? Math.max(0, Math.min(besoin, grid.count))
       : ctx.devisMode && ctx.cibleVendue
         ? 0
         : grid.count;
