@@ -1190,6 +1190,17 @@ class QualiteTest(SimpleTestCase):
         self.assertEqual(qualite['couverture']['mois_absents']['2021'],
                          [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 
+    def test_annee_complete_a_heure_de_bord_ne_cree_pas_une_annee_de_plus(self):
+        # Une année 2021 COMPLÈTE dont la dernière heure s'écrit au 1er janvier 2022
+        # (heure de fin d'intervalle) : même règle que HeureDeBordTest, aucun mois manquant.
+        fuseau = datetime.timezone(datetime.timedelta(minutes=60))
+        depart = datetime.datetime(2021, 1, 1, 1, 0, tzinfo=fuseau)
+        qualite = self.rapport(_csv(_instants(8760, depart=depart, decalage_minutes=60)),
+                               avec_pin=False)
+        self.assertEqual(qualite['couverture']['heures_lues'], 8760)
+        self.assertEqual(qualite['couverture']['annees'], [2021])
+        self.assertEqual(qualite['couverture']['mois_absents'], {'2021': []})
+
     def test_valeurs_negatives_comptees_par_colonne(self):
         texte = _jours_a_soleil_decale(1, retard_minutes=0).replace(';0;0;0;12;', ';-3.5;0;0;12;', 2)
         qualite = self.rapport(texte)

@@ -44,10 +44,14 @@ HEURES_PAR_JOUR = 24  # un jour complet : 24 heures consécutives écrites
 
 
 def _couverture(points):
+    # Une heure de bord (le 1er janvier d'une année qui n'est pas couverte) ne crée pas une
+    # année de plus : même règle que le calcul de la production (``annees_couvertes``).
+    from apps.calepinage.services.chaine_decalage import annees_couvertes
+
     mois_par_annee = defaultdict(set)
     for p in points:
         mois_par_annee[p['annee']].add(p['mois'])
-    annees = sorted(mois_par_annee)
+    annees = sorted(annees_couvertes(dict.fromkeys(mois_par_annee, 0.0), points, 1.0))
     return {
         'heures_lues': len(points),
         'annees': annees,
