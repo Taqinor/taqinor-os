@@ -17,15 +17,47 @@ export function makeClearanceAt(clearancesM: number[] | undefined | null, cleara
   };
 }
 
-/** Un jeu de points sondés touche-t-il une obstruction (dedans ou à moins de son dégagement) ? */
+/** Marge d'arrondi RELATIVE ajoutée à la boîte de portée : des milliers de fois l'erreur d'arrondi de
+ *  `distToSegment` / `pointInPolygon` à cette échelle, des millionièmes de millimètre sur un toit. */
+const MARGE_ARRONDI_REL = 1e-9;
+
+/** Lot 65 — boîte de portée d'un obstacle : sa boîte englobante élargie de son dégagement `cl` et d'une
+ *  marge d'arrondi. Un point HORS de cette boîte est à plus de `max(cl, 0)` de chaque arête et hors du polygone,
+ *  donc le test exact l'aurait écarté aussi. `Math.min`/`Math.max` propagent un NaN : coordonnée ou
+ *  dégagement non fini → boîte NaN ou infinie → aucun point écarté, le test exact décide seul. */
+function boiteDePortee(o: Pt[], cl: number): [number, number, number, number] {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of o) {
+    minX = Math.min(minX, p[0]);
+    minY = Math.min(minY, p[1]);
+    maxX = Math.max(maxX, p[0]);
+    maxY = Math.max(maxY, p[1]);
+  }
+  const degagement = Math.max(cl, 0); // un dégagement négatif ne rétrécit jamais la boîte (le « dedans » reste testé)
+  const echelle = Math.max(Math.abs(minX), Math.abs(minY), Math.abs(maxX), Math.abs(maxY), degagement);
+  const portee = degagement + MARGE_ARRONDI_REL * (1 + echelle);
+  return [minX - portee, minY - portee, maxX + portee, maxY + portee];
+}
+
+/** Un jeu de points sondés touche-t-il une obstruction (dedans ou à moins de son dégagement) ?
+ *  Lot 65 — pré-test conservatif par boîte de portée AVANT le test exact (dedans, puis distance aux
+ *  arêtes) : à 30 obstacles, la plupart des couples sonde × obstacle sont loin l'un de l'autre. Les
+ *  comparaisons sont écrites pour qu'un NaN ne les rende jamais vraies (aucun point écarté). */
 export function makeHitsObstruction(
   obstructionsENU: Pt[][],
   clearanceAt: (i: number) => number,
 ): (probe: Pt[]) => boolean {
+  const boites = obstructionsENU.map((o, i) => boiteDePortee(o, clearanceAt(i)));
   return (probe: Pt[]): boolean =>
     obstructionsENU.some((o, i) => {
       const cl = clearanceAt(i);
-      return probe.some((c) => pointInPolygon(c, o) || distToBoundary(c, o) <= cl);
+      const [x0, y0, x1, y1] = boites[i];
+      return probe.some(
+        (c) => !(c[0] < x0 || c[0] > x1 || c[1] < y0 || c[1] > y1) && (pointInPolygon(c, o) || distToBoundary(c, o) <= cl),
+      );
     });
 }
 
