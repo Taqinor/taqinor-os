@@ -113,6 +113,11 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     expect(await screen.findByTestId('releve-hors-ligne')).toHaveTextContent('Hors ligne')
     await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne'))
       .toHaveTextContent('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.'))
+    // Lot 64 (B62-G4-F2, ACAL1313 c7) — la note vit HORS du corps qui défile, juste au-dessus du pied : visible sans défiler.
+    const note = screen.getByTestId('releve-note-hors-ligne')
+    expect(note.closest('.cal-tel-corps')).toBeNull()
+    expect(note.parentElement).toBe(note.closest('.cal-tel-feuille'))
+    expect(note.compareDocumentPosition(document.querySelector('.cal-tel-pied')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   // R82 O4 — hors ligne, la flèche « Retour » menait à l'atelier : son démarrage recharge la page (le constructeur du toit ne

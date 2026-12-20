@@ -585,13 +585,6 @@ export default function ReleveVisite() {
             {erreurs.notes && <p role="alert" className="cal-tel-erreur">{erreurs.notes}</p>}
           </section>
 
-          {(photos.enAttente > 0 || fileReleve.enAttente || !enLigne || mesuresGardees > 0) && (
-            <section className="cal-tel-note" data-testid="releve-note-hors-ligne">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
-              <span>{noteHorsLigne(photos.enAttente, enLigne, fileReleve.enAttente, mesuresGardees)}</span>
-            </section>
-          )}
           <AnciennesEnFile calepinageId={id} onApres={() => { Promise.resolve(fileReleve.renvoyer()).catch(() => {}); photos.envoyer() }} />
           {brouillons.stockageIndisponible && (
             <section className="cal-tel-note" data-testid="releve-stockage-indisponible" role="status">
@@ -605,6 +598,15 @@ export default function ReleveVisite() {
           )}
         </div>
 
+        {/* Lot 64 (B62-G4-F2, ACAL1313 c7) — la note « … gardées sur ce téléphone » vit hors du corps défilant, juste
+            au-dessus du pied : au téléphone, elle se lit sans défiler (dans le corps, elle tombait sous le pied). */}
+        {(photos.enAttente > 0 || fileReleve.enAttente || !enLigne || mesuresGardees > 0) && (
+          <section className="cal-tel-note" data-testid="releve-note-hors-ligne">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+            <span>{noteHorsLigne(photos.enAttente, enLigne, fileReleve.enAttente, mesuresGardees)}</span>
+          </section>
+        )}
         {/* ACAL1812 — la réponse vit ENTRE le corps défilant et le pied fixe : jamais sous la barre du bas. */}
         {message && (
           <p ref={reponse} tabIndex={-1} role={message.ton === 'refus' ? 'alert' : 'status'} className="cal-tel-message"

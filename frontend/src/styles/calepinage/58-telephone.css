@@ -359,6 +359,8 @@
   line-height: 1.45;
 }
 .cal-tel-note svg { flex: none; color: var(--cal-lien); }
+/* Lot 64 (B62-G4-F2) — la note hors ligne, hors du corps défilant : posée au-dessus du pied, aux marges du corps. */
+.cal-tel-feuille > .cal-tel-note { flex: none; margin: 0 16px 8px; }
 .cal-tel-note span { color: var(--cal-texte-1); }
 
 /* ── Pied : « Voir en 3D » à filet, l'action dorée (54 px, rayon 15) ────────── */
