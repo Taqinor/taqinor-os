@@ -235,12 +235,47 @@ def _payback_servi(version, valeurs):
         # Modèle HORAIRE (résidentiel) : l'économie « avec » est déjà nette du rendement de la batterie,
         # le cashflow n'en re-déduit rien (part stockée 0, comme le PDF, AMOT58).
         horaire = {'part_batterie': 0} if version.marche == 'residentiel' else {}
-        table['payback'] = dict({'valeur': payback_publiable(investissement, economie, stockage=option == 'avec',
-                                                             cout_onduleur_ttc=cout, **horaire)['payback_years'],
-                                 'unite': 'ans', 'source': 'devis'},
+
+        def retour(eco, option=option, investissement=investissement, cout=cout, horaire=horaire):
+            return payback_publiable(investissement, eco, stockage=option == 'avec', cout_onduleur_ttc=cout,
+                                     **horaire)['payback_years']
+
+        table['payback'] = dict({'valeur': retour(economie), 'unite': 'ans', 'source': 'devis'},
                                 **entrees_du_payback(investissement, economie, cout,
                                                      stockage=option == 'avec' and version.marche != 'residentiel'))
+        table['payback'].update(_ecart_au_devis_range(devis, option, table, retour))
     return servies, dict({'devis_ref': devis.reference, 'motif': motif}, **({'motifs': motifs} if motifs else {}))
+
+
+def _mad(valeur):
+    return '{:,.0f}'.format(valeur).replace(',', '\u202f')
+
+
+def _ecart_au_devis_range(devis, option, table, retour):
+    """R27-6 (D-ACAL-228) — « d'après le devis X » seulement avec les chiffres RANGÉS de X : quand
+    l'économie que X porte (ses études, celles de son PDF : ``valeurs._bilan``) n'est plus celle
+    de la conception (facture corrigée après lui), le retour sur l'économie de la conception n'est
+    plus « du devis » (``source: 'conception'``) ; ``devis`` dit ce que X porte encore et
+    ``phrase`` le dit en clair. Économie rangée absente : rien n'est comparé (``{}``)."""
+    from types import SimpleNamespace
+
+    from .conception.valeurs import _bilan
+
+    rangee = _bilan(SimpleNamespace(marche='residentiel', etude_params=devis.etude_params or {}), option)
+    economie = (table.get('economies_annuelles') or {}).get('valeur')
+    if rangee[4] is None or economie is None or round(float(rangee[4])) == round(float(economie)):
+        return {}
+    porte = {'reference': devis.reference, 'economie_annuelle': float(rangee[4]), 'valeur': retour(rangee[4])}
+    conso = (table.get('consommation_annuelle') or {}).get('valeur')
+    cause = ('Avec la nouvelle facture' if conso is not None and rangee[5] is not None
+             and round(float(conso)) != round(float(rangee[5])) else 'Avec la conception à jour')
+    def dit(ans):
+        return 'un retour de %s ans' % ('%.1f' % ans).replace('.', ',') if ans is not None else 'aucun retour chiffré'
+
+    return {'source': 'conception', 'devis': porte, 'phrase': (
+        '%s : %s MAD par an, %s sur le montant du devis %s. Le devis %s porte encore %s MAD par an et %s.' % (
+            cause, _mad(economie), dit(retour(economie)), devis.reference, devis.reference,
+            _mad(porte['economie_annuelle']), dit(porte['valeur'])))}
 
 
 def _payback_ci(devis, option, deux_options):

@@ -441,7 +441,38 @@ def suivre_la_conception(version):
         except Exception:  # noqa: BLE001 — un brouillon en échec n'arrête pas les autres (D-ENF22-BLE001)
             logger.warning('ADEV147 : brouillon %s non réaligné sur la conception #%s',
                            devis.reference, version.pk, exc_info=True)
-    return suivis
+    return suivis + _rafraichir_les_brouillons_sans_pointeur(version)
+
+
+def _rafraichir_les_brouillons_sans_pointeur(version):
+    """R27-6 — le brouillon résidentiel INTACT né hors de la conception (``generer_devis`` de la
+    simulation : aucun ``conception_source``) garde ses lignes, mais ses ÉTUDES suivent les entrées
+    du lead (facture corrigée) : ``MODE_RAFRAICHIR`` seul, sous le verrou, statut et pointeur relus ;
+    aucune ligne, aucune option, aucun pointeur, aucun statut écrit. Rend les ids rafraîchis."""
+    from django.db import transaction
+    from django.db.models import Q
+
+    from apps.ventes.domain.pipeline import MODE_RAFRAICHIR, ORIGINE_AUTO, IntentionDevis, appliquer
+    from apps.ventes.models import Devis
+
+    if version.marche != 'residentiel':
+        return []
+    rafraichis = []
+    for pk in Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id, is_active=True,
+                                   statut=Devis.Statut.BROUILLON, conception_source__isnull=True).filter(
+            Q(mode_installation__isnull=True) | Q(mode_installation__in=('', 'residentiel'))).values_list('pk', flat=True):
+        try:
+            with transaction.atomic():
+                verrou = Devis.objects.select_for_update().filter(
+                    pk=pk, statut=Devis.Statut.BROUILLON, is_active=True, conception_source__isnull=True).first()
+                if verrou is None or est_retouche(verrou):
+                    continue
+                appliquer(verrou, IntentionDevis(mode=MODE_RAFRAICHIR, origine=ORIGINE_AUTO, company=verrou.company,
+                                                 lead=verrou.lead, mode_installation='residentiel'))
+                rafraichis.append(pk)
+        except Exception:  # noqa: BLE001 — un brouillon en échec n'arrête pas les autres (D-ENF22-BLE001)
+            logger.warning('R27-6 : études du brouillon #%s non rafraîchies', pk, exc_info=True)
+    return rafraichis
 
 
 def reviser_sur_la_conception(devis, user):

@@ -273,3 +273,128 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         self.assertEqual(economie['option'], 'avec_batterie', atelier)  # même option des deux côtés
         self.assertEqual(round(economie['valeur']), quote['eco_a_ann'])
         self.assertEqual(round(atelier['production_annuelle_kwh']['valeur']), quote['prod_kwh'])
+
+
+class R27FactureCorrigeeApresLaSimulationTest(
+        _tcl._emprunt(_tcl.BrouillonsSuiventLaConceptionTests, 'setUp'),
+        _tcl._emprunt(_tcl.RelanceConceptionTests, '_relancer'), _tcl._emprunt(_tcl.ServirConceptionTests, '_api'),
+        _tcl._emprunt(_tcl.FigeageDevisAutoTests, *_tcl._FABRIQUES[1:]), TestCase):
+    """R27-6 — le devis né de la simulation (``generer_devis``, sans ``conception_source``), puis la
+    facture du lead corrigée : la fiche du lead ne dit « d'après le devis X » qu'avec les chiffres
+    RANGÉS de X. Brouillon intact : ses études suivent (lignes inchangées, une option reste une).
+    Devis parti : jamais touché, et la fiche dit « avec la nouvelle facture » et ce que X porte encore."""
+
+    def _devis_de_la_simulation(self):
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.devis import generer_devis
+        from apps.ventes import tasks
+        from apps.ventes.conception import porte_calepinage
+        from apps.ventes.domain.geometrie import layout_hash
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+
+        company, lead = self._cas('res_facture_dirhams')
+        _reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        kwh = ACAL1239AtelierPuisDevisEnBaseTest.KWH_KWC
+        layout = {'scenario': 'batterie', 'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}}
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit',
+                                               roof_layout=layout, layout_hash=layout_hash(layout))
+        servi = {'perime': False, 'motif': '', 'source': 'calepinage_enregistre', 'kwc_simule': None,
+                 'kwh_kwc_annuel': sum(kwh), 'kwh_kwc_mensuel': list(kwh), 'complete': True,
+                 'pertes_et_ombrage_inclus': True}
+        pose = {'nb_panneaux': 8, 'kwc': None, 'complete': True, 'a_la_main': False,
+                'empreinte_pose': 'e' * 64, 'manquants': [], 'module_produit': None}
+        pile = ExitStack()
+        self.addCleanup(pile.close)
+        pile.enter_context(mock.patch.object(porte_calepinage, 'pose_du_calepinage', return_value=pose))
+        for nom in ('productible_pose_du_calepinage', 'productible_pose_servi'):
+            pile.enter_context(mock.patch('apps.calepinage.selectors_devis.' + nom, return_value=servi))
+        self._relancer(lead, company, _tcl._declencheur('pose_enregistree'), calepinage_id=calepinage.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            devis, _cree = generer_devis(calepinage, user=user, confirmer_taille=True)
+        tasks.task_suivre_la_conception(company_id=company.pk, lead_id=lead.pk)
+        return company, lead, user, devis, calepinage
+
+    def _facture_corrigee(self, company, lead, calepinage):
+        """La facture corrigée APRÈS la simulation, la relance du vrai chemin, puis LA tâche de suivi
+        (sa mise en file est doublée par ``setUp`` : elle est jouée ici telle quelle)."""
+        from decimal import Decimal
+
+        from apps.crm.models import Lead
+        from apps.ventes import tasks
+
+        Lead.objects.filter(pk=lead.pk).update(facture_hiver=Decimal('1500'))
+        lead.refresh_from_db()
+        self._relancer(lead, company, _tcl._declencheur(
+            'lead_entrees_modifiees', facture_hiver=(Decimal('1800'), Decimal('1500'))), calepinage_id=calepinage.pk)
+        tasks.task_suivre_la_conception(company_id=company.pk, lead_id=lead.pk)
+
+    def _fiche(self, user, lead):
+        reponse = self._api(user).get('/api/django/ventes/conception/%d/' % lead.pk)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        tables = {option: table for option, table in reponse.data['valeurs'].items() if 'payback' in table}
+        self.assertTrue(tables, reponse.data)
+        return reponse.data, tables
+
+    @staticmethod
+    def _economie_rangee(devis_id, option):
+        """L'économie annuelle que le devis PORTE (ses études rangées, celles de son PDF)."""
+        from apps.ventes.conception.valeurs import _bilan
+        from apps.ventes.models import Devis
+
+        return _bilan(N(marche='residentiel', etude_params=Devis.objects.get(pk=devis_id).etude_params), option)[4]
+
+    def test_r27_6_brouillon_intact_suit_la_facture_lignes_et_option_gardees(self):
+        from apps.ventes.conception.brouillons import empreinte_des_lignes
+        from apps.ventes.models import Devis
+        from apps.ventes.utils.options import deux_options_declarees
+
+        company, lead, user, devis, calepinage = self._devis_de_la_simulation()
+        lignes, deux = empreinte_des_lignes(devis), deux_options_declarees(devis)
+        self._facture_corrigee(company, lead, calepinage)
+        fiche, tables = self._fiche(user, lead)
+        self.assertEqual(fiche['payback_devis']['devis_ref'], devis.reference)
+        for option, table in tables.items():
+            rangee = round(self._economie_rangee(devis.pk, option))
+            self.assertEqual(round(table['economies_annuelles']['valeur']), rangee, (option, table))
+            self.assertEqual((table['payback']['source'], round(table['payback']['economie_annuelle'])),
+                             ('devis', rangee), (option, table['payback']))
+        relu = Devis.objects.get(pk=devis.pk)
+        self.assertEqual((empreinte_des_lignes(relu), deux_options_declarees(relu), relu.statut),
+                         (lignes, deux, Devis.Statut.BROUILLON))
+
+    def _devis_parti(self, statut):
+        from apps.ventes.models import Devis
+
+        company, lead, user, devis, calepinage = self._devis_de_la_simulation()
+        Devis.objects.filter(pk=devis.pk).update(statut=statut)
+        photo = _tcl._photo_devis(devis.pk)
+        self._facture_corrigee(company, lead, calepinage)
+        self.assertEqual(_tcl._photo_devis(devis.pk), photo)
+        return user, lead, devis
+
+    def _fiche_dit_la_nouvelle_facture(self, statut):
+        user, lead, devis = self._devis_parti(statut)
+        fiche, tables = self._fiche(user, lead)
+        self.assertEqual(fiche['payback_devis']['devis_ref'], devis.reference)
+        for option, table in tables.items():
+            payback, rangee = table['payback'], round(self._economie_rangee(devis.pk, option))
+            self.assertNotEqual(round(table['economies_annuelles']['valeur']), rangee)
+            self.assertNotEqual(payback['source'], 'devis', payback)
+            self.assertEqual((payback['devis']['reference'], round(payback['devis']['economie_annuelle'])),
+                             (devis.reference, rangee), payback)
+            self.assertIsNotNone(payback['devis']['valeur'], payback)
+            self.assertIn('nouvelle facture', payback['phrase'])
+            self.assertIn(devis.reference, payback['phrase'])
+
+    def test_r27_6_devis_envoye_jamais_touche_la_fiche_dit_la_nouvelle_facture(self):
+        self._fiche_dit_la_nouvelle_facture('envoye')
+
+    def test_r27_6_devis_accepte_jamais_touche_la_fiche_dit_la_nouvelle_facture(self):
+        self._fiche_dit_la_nouvelle_facture('accepte')
+
+    def test_r27_6_devis_refuse_jamais_touche(self):
+        self._devis_parti('refuse')
+
+    def test_r27_6_devis_expire_jamais_touche(self):
+        self._devis_parti('expire')

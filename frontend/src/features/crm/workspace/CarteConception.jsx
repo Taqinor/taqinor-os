@@ -85,9 +85,17 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
             {retour != null
               ? <>
                 {`${formatNumber(retour, { maxDecimals: 1 })} ans`}
-                {payback?.devis_ref && (
+                {/* R27-6 — « d'après le devis » seulement quand le retour porte les chiffres RANGÉS du devis ;
+                    sinon (facture corrigée après lui) la phrase servie dit « avec la nouvelle facture » et ce
+                    que le devis porte encore. */}
+                {payback?.devis_ref && table.payback.source === 'devis' && (
                   <span className="block text-xs text-muted-foreground">
                     d'après le devis {payback.devis_ref}
+                  </span>
+                )}
+                {table.payback.source !== 'devis' && table.payback.phrase && (
+                  <span className="block text-xs text-muted-foreground" data-testid={`carte-conception-devis-ecart-${option}`}>
+                    {table.payback.phrase}
                   </span>
                 )}
                 {/* T4-X9-016 — le montant et l'économie de CETTE option, servis avec le retour ;
