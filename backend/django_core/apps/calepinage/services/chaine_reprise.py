@@ -81,8 +81,9 @@ def executer_etapes(etapes, etat, contexte, omettre):
     dernier_connu = etat['dernier_connu']
     kwh_apres = etat['kwh_apres']
     publiees = etat['publiees']
+    rangs = {cle: rang for rang, cle in enumerate(_cp.ORDRE_ETAPES, start=1)}
     for nom in etapes:
-        rang = _cp.ORDRE_ETAPES.index(nom) + 1
+        rang = rangs[nom]
         kwh_avant = dernier_connu
         if nom in omettre:
             rendue, etape = courante, _etapes.etape_omise(_cp._libelle(nom),
