@@ -1031,10 +1031,10 @@ describe('étape Panneaux — panneau de droite', () => {
     const { htmlProposition } = await import('@roofpro/shadingUi') // le HTML réel du script (seuil 95 % du dossier)
     monterConstructeur(); const zone = document.getElementById('rp9-solar-access'); const premier = rendre() // boot non fini :
     expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull(); const proposition = htmlProposition({ count: 4, threshold: 0.95, kwcLost: 2.32, remaining: 8, averageBefore: 0.9, averageAfter: 0.97 }, 0.95, true, 'nº5 à nº8', 'dossier')
-    act(() => { zone.innerHTML = proposition; zone.dataset.ombreDe = 'de la cheminée' })
+    act(() => { zone.innerHTML = proposition; zone.dataset.ombreDe = 'de la cheminée'; zone.dataset.ombreSeuil = '95' }) // rejeu 18 — le seuil publié
     const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 }) // relue par le constructeur, sans geste
     expect(alerte.querySelector('h2')).toHaveTextContent('4 panneaux à l’ombre de la cheminée')
-    expect(alerte).toHaveTextContent('seuil réglé pour ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
+    expect(alerte).toHaveTextContent('4 panneaux passent sous le seuil d’accès solaire de 95 % réglé pour ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
     const [lu, publie] = [alerte.textContent, [zone.innerHTML, { ...zone.dataset }]]; premier.unmount(); rendre() // rouvrir
     expect([screen.getByTestId('cal-panneaux-ombre').textContent, zone.innerHTML, { ...zone.dataset }]).toEqual([lu, ...publie])
   })
@@ -1143,8 +1143,7 @@ describe('étape Panneaux — sur la carte', () => {
     })
   }
 
-  /* ACAL1728 (reprise d'ACAL876) — aucun « ? » sur la barre de chiffres de l'étape guidée : chacun a le sien (phrase du
-     registre servi), qui s'ouvre à Entrée comme à Espace. */
+  // ACAL1728 (reprise d'ACAL876) — chaque chiffre de la barre a son « ? » (phrase du registre servi), ouvert à Entrée comme à Espace.
   it('ACAL1728 — un « ? » par chiffre de la barre, ouvert à Entrée et à Espace avec la phrase servie', async () => {
     const user = userEvent.setup()
     monterConstructeur()
@@ -1154,13 +1153,14 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(aides().map((b) => b.dataset.grandeur))
       .toEqual(['toit.reco_panneaux', 'toit.reco_puissance', 'toit.reco_production', 'toit.reco_couverture']))
     const phrase = (cle) => REGISTRE.find((e) => e.cle === cle).phrase
-    aides()[3].focus()
-    await user.keyboard('{Enter}')
-    expect(await screen.findByText(phrase('toit.reco_couverture'))).toBeInTheDocument()
-    await user.keyboard('{Escape}')
-    aides()[0].focus()
-    await user.keyboard(' ')
-    expect(await screen.findByText(phrase('toit.reco_panneaux'))).toBeInTheDocument()
+    for (const [i, touche] of [0, 1, 2, 3].flatMap((k) => [[k, '{Enter}'], [k, ' ']])) { // bouton focusable : Entrée, Espace ; Échap ferme
+      const texte = phrase(aides()[i].dataset.grandeur)
+      aides()[i].focus()
+      await user.keyboard(touche)
+      expect(await screen.findByText(texte)).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByText(texte)).not.toBeInTheDocument())
+    }
   })
 
   /* ACAL1749 — base e2e : « 148 panneaux » et « Puissance 0,00 kWc » pour le même calepinage (document sans `modules[]` :

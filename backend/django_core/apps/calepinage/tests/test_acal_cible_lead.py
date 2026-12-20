@@ -155,10 +155,11 @@ def _valeurs(nb, watt=550, onduleur=None, longueur=None, module=None, ratio=None
 
 def ranger_conception(*, lead=None, calepinage=None, nb=10, etat='complet', refus=None, option='sans',
                       avec=None, par_avec=None, raison='remplissage', marche='residentiel', pose=None,
-                      dimensionnement=None, **par_option):
+                      dimensionnement=None, source_pose='impose', **par_option):
     """ACAL2012 — une version COURANTE de la conception rangée par l'écrivain du modèle
     (``ConceptionLead.ranger``), valeurs posées : la fabrique des tests du calepinage. ACAL1900 — ``pose`` : le
-    compte d'une pose enregistrée à la main, IMPOSÉ comme le range ``dire_l_impose`` ; ``dimensionnement`` : le
+    compte d'une pose enregistrée, rangé comme ``dire_l_impose`` (``source_pose`` : ``impose`` ajustée à la main,
+    ``pose`` complète) ; ``dimensionnement`` : le
     bloc ``blocs.dimensionnement`` (taille des factures) de la version."""
     from apps.ventes.models import ConceptionLead
 
@@ -169,7 +170,7 @@ def ranger_conception(*, lead=None, calepinage=None, nb=10, etat='complet', refu
     if pose:
         for table in valeurs.values():
             if table['nb_panneaux']['valeur'] == pose:
-                table['nb_panneaux']['source'] = table['puissance_kwc']['source'] = 'impose'
+                table['nb_panneaux']['source'] = table['puissance_kwc']['source'] = source_pose
         entrees['pose'] = {'valeur': pose, 'source': 'calepinage'}
     porteur = ({'lead': lead} if lead is not None
                else {'calepinage_id': calepinage.pk, 'company': calepinage.company})
@@ -288,6 +289,24 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         ranger_conception(lead=libre, nb=9, watt=710, dimensionnement=dimensionnement)
         cible_libre, _factures = self._cibles(self._calepinage(libre))
         self.assertEqual(cible_libre['panneaux'], 9)
+
+    def test_rejeu18_une_pose_complete_n_est_jamais_la_cible_des_factures(self):
+        """Rejeu 18 (calepinages 2294 et 2295) — pose COMPLÈTE, non ajustée : la conception range la source ``pose``
+        (décision du 18/12/2026), pas ``impose``. Après un devis de 15 panneaux, « Couvrir la facture » disait 15
+        panneaux « Factures du lead » au lieu de 8, puis suivait chaque pose. Sans dimensionnement rangé : refus
+        nommé. Mutant « seule la source ``impose`` est reconnue » ⇒ rouge (15)."""
+        from apps.calepinage.services.devis_retenu import REFUS_FACTURES_NON_DIMENSIONNEES
+
+        lead = self._lead(facture_hiver=Decimal('2400'))
+        ranger_conception(lead=lead, nb=15, watt=710, pose=15, source_pose='pose',
+                          dimensionnement={'recommandation': {'panneaux': 8, 'kwc': 5.72}})
+        cible, factures = self._cibles(self._calepinage(lead))
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['source']), (8, 5.68, 'factures'))
+        self.assertEqual((factures['cible_factures']['panneaux'], factures['cible_factures']['kwc']), (8, 5.68))
+        sans = self._lead(facture_hiver=Decimal('2400'), email='cible18@example.com')
+        ranger_conception(lead=sans, nb=15, watt=710, pose=15, source_pose='pose')
+        cible_sans, _factures = self._cibles(self._calepinage(sans))
+        self.assertEqual((cible_sans['panneaux'], cible_sans['refus']), (None, REFUS_FACTURES_NON_DIMENSIONNEES))
 
     def test_lot22_pose_a_la_main_sans_facture_jamais_la_pose_comme_taille_des_factures(self):
         """Lot 22 (reprise ACAL1900, critique R75 point 4) — lead SANS facture ni taille souhaitée, 16 panneaux posés à

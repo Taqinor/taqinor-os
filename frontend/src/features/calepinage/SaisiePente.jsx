@@ -9,7 +9,7 @@ import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteur
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » lu 225).
 import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
-import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, saisieDuPan, sourceDePente, suggestionsEnAttente, zonesDuDocument } from './SaisiePente.helpers'
+import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, refusPenteHorsBornes, saisieDuPan, sourceDePente, suggestionsEnAttente, zonesDuDocument } from './SaisiePente.helpers'
 
 /* ============================================================================
    CAL58 — LA PENTE : en degrés, en pourcentage, OU PAR COTES.
@@ -28,6 +28,10 @@ import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentag
    `step` autre que `any`, aucun arrondi : la valeur STOCKÉE est la pente
    exacte issue de la conversion, et seul l'AFFICHAGE est arrondi au dixième.
    Une saisie hors des puces historiques (2°, 62,4°) est acceptée telle quelle.
+   Lot 50 (rejeu 18/19) : SEULE une pente que le MOTEUR refuse (hors 0° à 90° exclu,
+   ou pourcentage négatif) est dite refusée, en clair (pan + champ), comme le serveur, à
+   la place de « Pente retenue » et sans pourcentage ; l'enregistrement ne l'envoie pas —
+   la frappe, elle, n'est jamais ni bornée ni rabattue.
 
    ZÉRO CHIFFRE INVENTÉ : une saisie absente ou inexploitable (portée nulle)
    rend `null` — jamais 0°, qui se lirait « toiture plate » alors que rien n'a
@@ -254,6 +258,11 @@ export default function SaisiePente({
   }
 
   const retenue = penteRetenue(mode, saisie)
+  /* Lot 50 (rejeu 19) — le refus se lit DÈS que la saisie est un nombre (un texte encore
+     illisible rend `retenue = null`, rien n'est dit) ; un préfixe tapé d'une pente valable est
+     toujours dans les bornes, donc aucune frappe partielle n'est refusée. Une pente refusée n'est
+     jamais dite « retenue » ni convertie en % (un toit plat n'a pas d'« Enregistrer » qui la retienne). */
+  const refus = refusPenteHorsBornes(retenue, saisie, zone ? (zone.label || zone.id) : zoneId)
 
   // ACAL208 — « Utiliser » : la mesure de la visite REMPLIT la saisie du pan choisi ; rien
   // n'est enregistré avant « Enregistrer la pente ».
@@ -281,6 +290,7 @@ export default function SaisiePente({
         + 'et surtout pas un 0° qui se lirait « toiture plate ».')
       return
     }
+    if (refus) return // déjà dit en clair sous la saisie (même phrase), rien n'est envoyé
     const champs = {
       // La valeur EXACTE, jamais l'arrondi d'affichage.
       pitchDeg: retenue.degres,
@@ -322,6 +332,8 @@ export default function SaisiePente({
   }
   const confirmerMesureTel = async () => {
     if (lectureSeule || !mesureTel || !zone || doc.etat !== 'ok') return
+    const horsBornes = refusPenteHorsBornes({ degres: mesureTel.penteDeg, source: 'telephone' }, {}, zone.label || zone.id)
+    if (horsBornes) { setRefusTel({ champ: 'pente', motif: horsBornes }); return }
     const precision = Number(String(precisionTel).replace(',', '.'))
     const champs = {
       pitchDeg: mesureTel.penteDeg,
@@ -437,6 +449,10 @@ export default function SaisiePente({
       </div>
 
       {/* LA VALEUR RETENUE ET SA PROVENANCE, toujours affichées ensemble. */}
+      {refus ? (
+        <p className="mt-4 text-sm text-[color:var(--cal-refus)]" role="alert"
+          data-testid="cal-pente-refus">{refus}</p>
+      ) : (
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         <div data-testid="cal-pente-valeur">
           <dd className="fig text-lg text-foreground">
@@ -457,6 +473,7 @@ export default function SaisiePente({
           <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Soit, en pourcentage</dt>
         </div>
       </dl>
+      )}
 
       {persister && lectureSeule && (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="cal-pente-lecture-seule">

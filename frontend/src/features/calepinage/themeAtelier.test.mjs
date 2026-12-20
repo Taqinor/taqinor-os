@@ -462,6 +462,40 @@ test('ACAL1725 : la liste des contrôles ne défile pas en interne et le détail
   assert.equal(valeursFeuille(src, ".cdoc-ligne-detail[data-ouvert='oui']").overflow, 'visible')
 })
 
+// ACAL1725 (lot 50, rejeu 17, dossier 2291) — à 1440 × 900 la colonne des contrôles faisait 928 px dans un cadre de 796 px
+// (`.cal-coque-plein`, seul à défiler) : le cadre coupait « Ombrage proche chiffré » au milieu du bouton. Cause : l'écran
+// ne se compactait pas à cette hauteur (carte à 22/20 px de marge, lignes à régler à 52 px mini, pied à 14 px). Les
+// règles de densité d'une fenêtre ≤ 960 px de haut sont figées ici ; la mesure (cadre = contenu) se prend à l'écran.
+// Mutant : retirer le bloc ou rendre sa hauteur mini aux lignes à régler ⇒ échec.
+test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compacte pour tenir dans le cadre sans défiler', () => {
+  const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
+  const decl = (sel) => declarations(dense.find((r) => r.sel === sel)?.corps ?? '')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').gap, '8px')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '16px 20px 14px')
+  assert.equal(decl('.cdoc-ecran .cdoc-groupes').gap, '4px')
+  const aRegler = dense.find((r) => r.sel.includes("[data-etat='a_regler']"))
+  assert.ok(aRegler, 'règle des lignes à régler')
+  assert.equal(declarations(aRegler.corps)['min-height'], '0')
+  assert.equal(decl('.cdoc-ecran .cdoc-pied')['padding-top'], '8px')
+  // Rejeu 19 : « Tout voir » et les plis des groupes sans point se resserrent, sans rien couper de plus
+  assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus')['min-height'], '0')
+  assert.equal(decl('.cdoc-ecran .cdoc-ligne-texte').gap, '0')
+  assert.equal(decl('.cdoc-ecran .cdoc-groupe-replie > summary')['min-height'], '30px')
+  // Rejeu 20 : le pied collé ne descend jamais plus bas que la marge basse de la carte (14 px)
+  const pied = decl('.cdoc-ecran .cdoc-pret > .cdoc-pied')
+  assert.equal(pied['margin-bottom'], '-14px')
+  assert.equal(pied['padding-bottom'], '14px')
+  assert.equal(pied['row-gap'], '4px')
+  assert.equal(decl('.cdoc-ecran .cdoc-devis').gap, '0')
+  // aucune hauteur fixe ni défilement ajouté : le cadre reste le contenu
+  for (const r of dense) {
+    const d = declarations(r.corps)
+    assert.equal(d.height, undefined, r.sel)
+    assert.equal(d['max-height'], undefined, r.sel)
+    assert.equal(d['overflow-y'], undefined, r.sel)
+  }
+})
+
 /** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
 const blocMedia = (src, entete) => {
   const debut = src.indexOf(entete)
@@ -1459,4 +1493,115 @@ test('ACAL2062 : --cal-refus se lit (≥ 4,5:1) sur la surface et le papier du c
     }
   }
   assert.ok(ratio([252, 165, 165], [255, 255, 255]) < 4.5, 'preuve : text-red-300 sur blanc échoue (1,90:1)')
+})
+
+/* Lot 50 (rejeu 17) — contraste (WCAG) du doré servi en thème clair : texte doré contre papier, surface et surface-2. */
+const luminanceWcag = (rgb) => {
+  const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrasteWcag = (a, b) => { const [x, y] = [luminanceWcag(a), luminanceWcag(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
+const canauxRgb = (v) => /rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\)/.exec(v)?.slice(1).map(Number)
+
+test('lot 50 : le doré servi en thème clair (lien « Ce qui manque encore ») atteint 4,5:1 sur papier, surface et surface-2', () => {
+  const source = readFileSync(new URL(`../../styles/calepinage/${FEUILLE_JETONS}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const clair = Object.assign({}, ...regles(source).filter((r) => r.sel.replace(/\s+/g, ' ').startsWith('.cal-coque, .cliste')).map((r) => declarations(r.corps)))
+  const sombre = Object.assign({}, ...regles(source).filter((r) => r.sel.startsWith('.dark .cal-coque')).map((r) => declarations(r.corps)))
+  const lien = canauxRgb(clair['--cal-lien-or'] || '')
+  assert.ok(lien, 'jeton --cal-lien-or absent du thème clair')
+  for (const fond of ['--cal-papier', '--cal-surface', '--cal-surface-2']) {
+    const c = contrasteWcag(lien, canauxRgb(clair[fond]))
+    assert.ok(c >= 4.5, `${fond} : ${c.toFixed(2)}:1 < 4,5:1`)
+  }
+  assert.equal(sombre['--cal-lien-or'], 'var(--primary)', 'le thème sombre garde le doré du thème')
+})
+
+test('lot 50 : la classe `text-primary` du calepinage lit le jeton', () => {
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const rs = regles(readFileSync(new URL('50-coque-atelier.css', dossier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''))
+  const lien = rs.filter((r) => r.sel.endsWith('.text-primary')).map((r) => declarations(r.corps).color)
+  assert.ok(lien.includes('var(--cal-lien-or)'), `règle de lien absente : ${lien.join(' | ')}`)
+})
+
+test('Rejeu 17 : la boussole N / S se lit (≥ 4,5:1, lettres sur fond) en thème clair ET sombre', () => {
+  // Couleurs SERVIES par thème : la cascade des règles de la boussole (roofbuilder.css puis 50-coque-atelier.css), chaque
+  // var(--…) résolue contre les jetons réels du thème (feuille des jetons de l'atelier, puis jetons globaux de l'ERP).
+  const lireCss = (chemin) => regles(readFileSync(new URL(chemin, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''))
+  const globaux = lireCss('../../design/tokens.css')
+  const decl = (liste, racine) => Object.assign({}, ...liste
+    .filter((r) => r.sel.split(',').map((x) => x.trim()).includes(racine)).map((r) => declarations(r.corps)))
+  const pose = (liste, sels) => liste.filter((r) => sels.includes(r.sel)).map((r) => declarations(r.corps))
+  const regsBoussole = [...lireCss('../../styles/roofbuilder.css'), ...lireCss('../../styles/calepinage/50-coque-atelier.css')]
+  const servi = (prop, theme) => Object.assign({}, ...pose(regsBoussole, ['.rp9-host .rp9-compass', '.rp9-host.cal-coque .rp9-compass', '.rp9-host .rp9-compass-arrow', '.rp9-host.cal-coque .rp9-compass-arrow']))[prop]
+  const lum = (c) => c.map((v) => v / 255).map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4))
+    .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
+  const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return (h + 0.05) / (l + 0.05) }
+  for (const [theme, rac, racG] of [['clair', '.cal-coque', ':root'], ['sombre', '.dark .cal-coque', '.dark']]) {
+    const jt = { ...decl(jetons(), '.cal-coque'), ...(theme === 'clair' ? {} : decl(jetons(), rac)) }
+    const gl = { ...decl(globaux, ':root'), ...(theme === 'clair' ? {} : decl(globaux, racG)) }
+    const rp = Object.assign({}, ...pose(lireCss('../../styles/roofbuilder.css'), ['.rp9-host']))
+    const resoudre = (v, garde = 0) => {
+      assert.ok(garde < 8, `boucle de jetons : ${v}`)
+      const m = /^var\((--[\w-]+)\)$/.exec(String(v).trim())
+      if (!m) return String(v).trim()
+      const suite = jt[m[1]] ?? rp[m[1]] ?? gl[m[1]]
+      assert.ok(suite, `${theme} : jeton ${m[1]} introuvable`)
+      return resoudre(suite, garde + 1)
+    }
+    const rgb = (v) => { const c = [...enRgb(v).matchAll(/[\d.]+/g)].map((m) => Number(m[0])); assert.ok(c.length >= 3, v); return c }
+    const fond = rgb(resoudre(servi('background', theme)))
+    const lettres = rgb(resoudre(servi('color', theme)))
+    const alpha = fond.length > 3 ? fond[3] : 1
+    // Le fond peut être translucide : on le pose sur le pire des deux extrêmes (carte blanche, carte noire).
+    const sur = (base) => fond.slice(0, 3).map((v, i) => v * alpha + base * (1 - alpha))
+    const pire = Math.min(ratio(lettres.slice(0, 3), sur(255)), ratio(lettres.slice(0, 3), sur(0)))
+    assert.ok(pire >= 4.5, `${theme} : lettres N / S sur le fond de la boussole = ${pire.toFixed(2)}:1`)
+  }
+})
+
+/* ACAL2143 (rejeu 18) — l'alerte « À régler : l'obstacle … est hors du toit » (`#rp9-hors-toit`, posée par objetsSite.ts dans la
+   rangée Obstacles de `#rp9-config`) reste visible en GUIDÉ à l'étape Toit, où la maquette masque le reste de cette rangée.
+   Cascade jouée (jsdom, `matches`) : un élément est masqué si une règle `display: none` de 51-etape-toit.css le vise, lui ou un parent. */
+test('ACAL2143 — en guidé, à l’étape Toit, l’alerte « hors du toit » se lit ; la rangée Obstacles reste rangée', async () => {
+  const { JSDOM } = await import('jsdom')
+  const caches = regles(feuille('calepinage/51-etape-toit.css')).filter((r) => declarations(r.corps).display?.startsWith('none'))
+  const selecteurs = caches.flatMap((r) => {
+    const morceaux = []; let prof = 0; let debut = 0
+    for (let i = 0; i < r.sel.length; i++) {
+      if (r.sel[i] === '(') prof++; else if (r.sel[i] === ')') prof--
+      else if (r.sel[i] === ',' && prof === 0) { morceaux.push(r.sel.slice(debut, i)); debut = i + 1 }
+    }
+    return [...morceaux, r.sel.slice(debut)].map((s) => s.trim()).filter(Boolean)
+  })
+  const vue = (avance, alerte) => new JSDOM(`<div class="cal-coque" data-avance="${avance}" data-etape="toit"><div id="rp9-config">` +
+    '<div><span>Obstacles</span><button id="rp9-obstacle"></button><div id="rp9-env-panel"></div>' +
+    `<div id="rp9-hors-toit"${alerte ? '' : ' hidden'}><p role="alert">À régler</p></div><details id="rp9-objets-site"></details></div>` +
+    '<div id="rp9-obs-edit"></div></div></div>').window.document
+  const masque = (doc, id) => {
+    for (let el = doc.getElementById(id); el; el = el.parentElement) if (selecteurs.some((s) => el.matches(s))) return true
+    return false
+  }
+  const guide = vue(0, true)
+  assert.equal(masque(guide, 'rp9-hors-toit'), false, 'guidé : l’alerte doit se lire')
+  assert.equal(masque(guide, 'rp9-obstacle'), true, 'guidé : le bouton de la rangée Obstacles reste rangé (maquette)')
+  assert.equal(masque(guide, 'rp9-env-panel'), true, 'guidé : les objets du site restent rangés (maquette)')
+  assert.equal(masque(vue(0, false), 'rp9-obstacle'), true, 'guidé sans alerte : la rangée reste masquée')
+  assert.equal(masque(vue(1, true), 'rp9-hors-toit'), false, 'avancé : l’alerte se lit')
+})
+
+/* Lot 50 h — « Aucun panneau ne tient sur ce toit… » se lit en entier : sur les cartes de taille, chaque morceau de la ligne est
+   en `nowrap` (les chiffres restent d'un bloc), mais le morceau sans chiffre (la phrase) se replie : aucun nowrap, aucune ellipse,
+   aucun overflow caché, et il peut rétrécir (`min-width: 0`). */
+test('la phrase « Aucun panneau ne tient… » d\'une carte de taille se replie, jamais coupée (52-etape-panneaux.css)', () => {
+  const feuille = readFileSync(new URL('../../styles/calepinage/52-etape-panneaux.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+  const de = (sel) => Object.assign({}, ...regles(feuille).filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
+  const phrase = de('.cal-coque .cal-pan-option-ligne > .cal-pan-seg-phrase')
+  assert.equal(phrase['white-space'], 'normal')
+  assert.equal(phrase['overflow-wrap'], 'anywhere')
+  assert.equal(phrase['min-width'], '0')
+  for (const interdit of ['text-overflow', '-webkit-line-clamp', 'line-clamp', 'height', 'max-height']) assert.equal(phrase[interdit], undefined, interdit)
+  assert.notEqual(phrase.overflow, 'hidden')
+  // La règle des chiffres (nowrap) doit rester MOINS spécifique que celle de la phrase : (0,2,1) contre (0,3,0).
+  assert.equal(de('.cal-coque .cal-pan-option-ligne > span')['white-space'], 'nowrap')
 })

@@ -121,6 +121,28 @@ def _replier_panneau(panneau, statut, coince, exacts, tries, watt,
     return panneau, statut, coince, None
 
 
+def _juger_panneau_au_wattage(panneau, onduleurs_vendus, exacts, tries, watt, froid, prefere_id, pose_cablee):
+    """PVCOMPAT — le couple du panneau CHOISI AU WATTAGE face aux onduleurs vendus : repli ORDONNÉ
+    (:func:`_replier_panneau`) puis phrase de couple. Rend ``(panneau, panneau_prefere_refuse, phrases)``.
+
+    Lot 49 (rejeu 15) — les phrases (« … a été composé à la place », couple) sont RENDUES, jamais dites ici :
+    quand la pose désigne ses modules, ce panneau ne part pas au devis et l'appelant les tait — aucun
+    avertissement d'une composition intermédiaire."""
+    phrases = []
+    if panneau is None or not onduleurs_vendus:
+        return panneau, None, phrases
+    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_panneau_onduleur
+    refuse = None
+    statut, coince = _statut_couple_panneau(panneau, onduleurs_vendus, froid, pose_cablee)
+    if statut == STATUT_INCOMPATIBLE:
+        panneau, statut, coince, refuse = _replier_panneau(
+            panneau, statut, coince, exacts, tries, watt, onduleurs_vendus, froid, phrases.append, prefere_id,
+            pose_cablee)
+    if statut in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince:
+        phrases.append(avertissement_panneau_onduleur(panneau, coince[0], coince[1]))
+    return panneau, refuse, phrases
+
+
 def _choisir_panneau(pool, watt, prefere_id=None):
     """Panneau : wattage demandé d'abord, à défaut le plus proche.
 
@@ -797,10 +819,6 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # RSIZ4 — corps extrait tel quel dans :func:`_choisir_panneau`.
     tries, exacts, panneau = _choisir_panneau(
         par_marque(par_type.get('panneau'), 'panneau'), watt, panneau_prefere_id)
-    # D-ACAL-169 (rejeu) — pourquoi le panneau PAR DÉFAUT retenu ci-dessus a été
-    # remplacé (couple électrique) ; ``None`` = retenu, ou aucun défaut passé.
-    panneau_prefere_refuse = None
-
     # ── PVCOMPAT — LE COUPLE PANNEAU / ONDULEUR EST VÉRIFIÉ ────────────────
     # Les deux choix ci-dessus sont INDÉPENDANTS : rien ne garantissait qu'ils
     # allaient ensemble. On demande au noyau électrique son verdict et on agit
@@ -813,22 +831,14 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     #     produit moins — le client doit l'apprendre du devis, pas du toit) ;
     #   · inconnu      → on se tait : la fiche incomplète est déjà signalée
     #     ailleurs (verrou de complétude), le répéter ne dirait rien de neuf.
+    # Lot 49 (rejeu 15) — le verdict du panneau CHOISI AU WATTAGE (:func:`_juger_panneau_au_wattage`) ; quand
+    # la pose désigne ses modules (ACAL63, plus bas), ses phrases sont RETENUES : dites seulement s'il est vendu.
+    # D-ACAL-169 (rejeu) — ``panneau_prefere_refuse`` : pourquoi le panneau PAR DÉFAUT a été remplacé.
     onduleurs_vendus = [o for o in (
         (onduleur_reseau, onduleur_hybride) if deux_options else (onduleur,))
         if o is not None]
-    if panneau is not None and onduleurs_vendus:
-        from apps.ventes.compatibilites import (
-            STATUT_INCOMPATIBLE, STATUT_RESERVE,
-            avertissement_panneau_onduleur)
-        statut, coince = _statut_couple_panneau(panneau, onduleurs_vendus, froid, pose_cablee)
-        if statut == STATUT_INCOMPATIBLE:
-            # Repli ORDONNÉ — corps extrait tel quel dans :func:`_replier_panneau`.
-            panneau, statut, coince, panneau_prefere_refuse = _replier_panneau(
-                panneau, statut, coince, exacts, tries, watt,
-                onduleurs_vendus, froid, _avertir, panneau_prefere_id, pose_cablee)
-        if statut in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince:
-            _avertir(avertissement_panneau_onduleur(
-                panneau, coince[0], coince[1]))
+    panneau, panneau_prefere_refuse, dites_si_vendu = _juger_panneau_au_wattage(
+        panneau, onduleurs_vendus, exacts, tries, watt, froid, panneau_prefere_id, pose_cablee)
 
     # ── ACAL63 — UNE LIGNE PANNEAU PAR MODÈLE DÉSIGNÉ ─────────────────────
     # Le calepinage a posé des modules PRÉCIS (``modules[].produitId``) : le
@@ -883,6 +893,8 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
         if panneaux_designes:
             nb = sum(n for _, n in panneaux_designes)
             panneau = panneaux_designes[0][0]
+    for message in ([] if panneaux_designes else dites_si_vendu):  # le panneau au wattage est vendu
+        _avertir(message)
 
     # ── Batteries : cible = kWc arrondi au multiple de 5 (5 kWh au minimum),
     # servie en modules HOMOGÈNES (un seul calibre par banque — voir la garde

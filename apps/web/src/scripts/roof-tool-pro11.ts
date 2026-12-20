@@ -193,7 +193,7 @@ import {
   type KitScene,
   type DocumentMoteur,
 } from './roofPro11/entreeMoteur';
-import { createObstaclesUi, gestesObstacle } from './roofPro11/obstaclesUi';
+import { createObstaclesUi, gestesObstacle, obstaclesSurLeToit, pansDuToit } from './roofPro11/obstaclesUi'; // ACAL2143
 import {
   createMesureUi,
   formatMeasure,
@@ -514,7 +514,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // `anneauxObstruction` retombe sur `obstacleRing` pour un rectangle (et pour un contour
   // manquant/bancal) : un dossier sans forme saisie repave à l'identique.
   const obstructionRings = (): LngLat[][] => [
-    ...anneauxObstruction(obstacles), // CALX103/104 câblage
+    ...anneauxObstruction(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // CALX103/104 câblage ; ACAL2143 — hors du toit : ne retire rien
     ...exclusionObstructionRings(ctx.exclusionZones),
     ...anneauxCoupuresDuPanActif(ctx, setbacks), // ACAL576 — bandes INTERDITES « tous les N modules » (EN DERNIER)
   ];
@@ -524,7 +524,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // dégagement NUL par zone bloquante (le retrait de la zone est déjà dans son anneau —
   // l'ajouter deux fois inventerait une marge).
   const obstructionClearances = (): number[] => [
-    ...obstructionClearancesFor(obstacles),
+    ...obstructionClearancesFor(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // ACAL2143 — même filtre : listes parallèles
     ...exclusionObstructionRings(ctx.exclusionZones).map(() => 0),
     ...anneauxCoupuresDuPanActif(ctx, setbacks).map(() => 0), // ACAL576 — même ordre, dégagement NUL (la bande est la coupure)
   ];
@@ -1793,7 +1793,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       type: 'symbol',
       source: 'rp9-obs',
       layout: { ...REGLAGE_ECART_TEXTE, 'text-field': ['get', 'dims'], 'text-size': 13, 'text-font': ['Open Sans Bold', 'Noto Sans Bold'], 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-anchor': ['get', 'coteAncre'] as never, 'text-radial-offset': DECALAGE_COTE_OBSTACLE as never },
-      paint: { 'text-color': '#ffffff', 'text-halo-color': '#070b1d', 'text-halo-width': 1.6 },
+      paint: { 'text-color': '#0c1335', 'text-halo-color': '#ffffff', 'text-halo-width': 1 }, // ACAL2121 — repli ; l'atelier repeint aux jetons (monterCotesAretes)
     });
     // CAL69 — calque des ZONES (interdite/réservée/préférée), code couleur DISTINCT des
     // obstacles : la couleur vient de la nature, portée par la feature.
@@ -3547,7 +3547,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // valeurs saisies : personne ne les additionne à la main, et l'affichage suit
         // exactement ce que le pavage applique réellement (`lateralTotalM`/`extremityTotalM`).
         note.textContent =
-          warning ??
+          (warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
           `Retraits appliqués : latéral ${setbacks.lateralM} m (total rive+acrotère ${lateralTotalM(setbacks)} m) · ` +
             `extrémité ${setbacks.extremityM} m · acrotère ${setbacks.parapetM} m · joint ${setbacks.jointM} m ` +
             `(total extrémité+joint ${extremityTotalM(setbacks)} m).`;

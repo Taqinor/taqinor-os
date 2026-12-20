@@ -331,6 +331,13 @@ TEXTES_INCLINAISON_FICHE = {
 }
 
 
+#: ADNV4 — hors de ``SUPPOSITIONS_RESIDENTIEL`` (indexé par champ, ``facture_ete`` y est pris) : les kWh
+#: du mois déclarés sont répétés ×12, la facture d'été déclarée n'est pas utilisée (champ ``facture_ete``).
+SUPPOSITION_KWH_IDENTIQUE = ('suppose_kwh_identique_chaque_mois', "Même consommation supposée chaque mois "
+                             "(« Consommation mensuelle (kWh) » de la fiche × 12) : la facture d'été déclarée "
+                             "n'est pas prise en compte.")
+
+
 #: Raccordement vide sur la fiche : la phase retenue, et d'où elle vient (code rangé au journal).
 CODE_TRIPHASE_SUPPOSE, CODE_PHASE_DU_CALEPINAGE = 'suppose_triphase', 'phase_du_calepinage'
 LIBELLES_PHASE = {'monophase': 'monophasée', 'triphase': 'triphasée'}
@@ -363,6 +370,9 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
             continue
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
         _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
+    ete, hiver = lead.facture_ete or 0, lead.facture_hiver or 0
+    if source_conso == 'kwh_mensuel_saisi' and ete > 0 and (lead.ete_differente or ete != hiver):
+        _ajouter_alerte(journal_auto, *SUPPOSITION_KWH_IDENTIQUE, champ_lead='facture_ete')
     _alerter_ville_de_reference(journal_auto, lead)
     from apps.ventes.domain.taille import phase_du_calepinage
     phase = phase_du_calepinage(lead)

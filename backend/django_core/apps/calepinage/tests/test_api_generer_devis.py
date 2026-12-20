@@ -492,3 +492,148 @@ class TailleEnCoursDeCalculTest(BaseApiCalepinage):
         reponse = self._generer({})
         self.assertEqual(reponse.status_code, 201, reponse.data)
         self.assertEqual(self._panneaux(reponse), 12)
+
+
+class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
+    """Lot 49 (rejeu 15) — chemin RÉEL : pose ENREGISTRÉE de 6 modules 710 W désignés par leur fiche, petit
+    onduleur dont la borne de courant refuse le 710 W, ``POST generer-devis`` sans constructeur simulé. Les
+    avertissements servis (la boîte « À lire avant d'envoyer ce devis ») décrivent le devis FINAL : aucun
+    produit nommé qui ne soit pas sur ses lignes (jamais « … a été composé à la place » d'un panneau que la
+    pose a remis), le couple incompatible du devis final restant dit."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from .test_acal_cible_lead import ranger_conception
+
+        cache.clear()  # marqueurs de relance du moteur : partent vides
+        self.addCleanup(cache.clear)
+
+        produit = self._produit
+
+        module = dict(type_fiche='module', noct_c=Decimal('45.0'), temp_coeff_voc_pct_c=Decimal('-0.270'),
+                      temp_coeff_pmax_pct_c=Decimal('-0.350'))
+        self.p710 = produit('Panneau Canadien Solar 710W', 'P710', '1500', **dict(
+            module, pmax_wc=Decimal('710.00'), voc_v=Decimal('48.30'), vmp_v=Decimal('40.40'),
+            isc_a=Decimal('18.59'), imp_a=Decimal('17.59')))
+        self.p550 = produit('Panneau mono 550W', 'P550', '1100', **dict(
+            module, pmax_wc=Decimal('550.00'), voc_v=Decimal('49.90'), vmp_v=Decimal('41.80'),
+            isc_a=Decimal('14.02'), imp_a=Decimal('13.16')))
+        onduleur = dict(type_fiche='onduleur', ond_phases=1, ond_n_mppt=1, ond_mppt_v_min=Decimal('125.0'),
+                        ond_mppt_v_max=Decimal('425.0'), ond_v_max_abs=Decimal('500.0'),
+                        ond_v_demarrage_v=Decimal('125.0'), ond_rendement_euro_pct=Decimal('97.0'),
+                        ond_bat_aucune=True)
+        # Le petit onduleur : 17 A d'Isc au MPPT, sous les 18,59 A du 710 W (couple incompatible).
+        self.petit = produit('Onduleur réseau Petit 4kW Monophasé', 'O4', '9000', **dict(
+            onduleur, ond_ac_kw=Decimal('4.00'), ond_i_max_mppt_a=Decimal('16.0'),
+            ond_isc_max_mppt_a=Decimal('17.0')))
+        Lead.objects.filter(pk=self.lead.pk).update(
+            taille_souhaitee_kwc=Decimal('4'), type_installation='residentiel')
+        ranger_conception(lead=self.lead, nb=6)  # taille décidée : aucune question (ACAL2091)
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Pose L49')
+
+    def _produit(self, nom, sku, prix, **fiche):
+        from apps.stock.models import FicheTechnique, Produit
+
+        objet = Produit.objects.create(company=self.company, nom=nom, sku='L49-%s' % sku, prix_vente=Decimal(prix),
+                                       prix_achat=Decimal('1'), quantite_stock=100)
+        FicheTechnique.objects.create(company=self.company, produit=objet, **fiche)
+        return objet
+
+    def _onduleur(self, nom, sku, **fiche):
+        base = dict(type_fiche='onduleur', ond_phases=1, ond_n_mppt=2, ond_mppt_v_min=Decimal('125.0'),
+                    ond_mppt_v_max=Decimal('500.0'), ond_v_max_abs=Decimal('550.0'),
+                    ond_v_demarrage_v=Decimal('125.0'), ond_rendement_euro_pct=Decimal('97.0'),
+                    ond_ac_kw=Decimal('6.00'), ond_i_max_mppt_a=Decimal('25.0'), ond_isc_max_mppt_a=Decimal('32.0'),
+                    ond_bat_aucune=True)
+        return self._produit(nom, sku, '12000', **dict(base, **fiche))
+
+    def _poser(self, entree=None, scenario='reseau'):
+        from apps.calepinage.services.layout import enregistrer_layout
+
+        pose = {'scenario': scenario, 'panelWatt': 710,
+                'modules': [{'id': 'm710', 'libelle': self.p710.nom, 'source': 'fiche',
+                             'produitId': self.p710.pk, 'pmaxWc': 710}],
+                'zones': [{'id': 'A', 'label': 'A', 'geometry': {
+                    'moduleId': 'm710', 'azimuthDeg': 180, 'tiltDeg': 20,
+                    'panels': [{'cx': i, 'cy': 0} for i in range(6)]}}]}
+        enregistrer_layout(self.calepinage, pose, user=self.user)
+        if entree is not None:
+            from apps.calepinage.services.electrique import CLE_ENTREE
+
+            self.calepinage.refresh_from_db()
+            resultat = dict(self.calepinage.resultat or {}, **{CLE_ENTREE: entree})
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat=resultat)
+
+    def _generer(self):
+        from apps.ventes import tasks as taches_ventes
+
+        lancer = 'apps.calepinage.services.simulation_auto.lancer_simulation_automatique'
+        with mock.patch(lancer, return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []}), \
+                mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'):
+            reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        return reponse, Devis.objects.get(pk=reponse.data['devis'])
+
+    def _lignes(self, devis, *produits):
+        cles = {p.pk for p in produits}
+        return {li.produit_id: int(li.quantite) for li in devis.lignes.all()
+                if li.produit_id in cles and int(li.quantite or 0)}
+
+    def _sans_produit_absent(self, avertissements, devis):
+        self.assertFalse([a for a in avertissements if 'à la place' in a and 'Panneau' in a], avertissements)
+        self.assertEqual(self._nommes_hors_devis(avertissements, devis), [], avertissements)
+
+    def _nommes_hors_devis(self, avertissements, devis):
+        """Les produits du catalogue de ce test NOMMÉS par un avertissement et absents des lignes du devis."""
+        from apps.stock.models import Produit
+
+        vendus = {li.produit_id for li in devis.lignes.all() if int(li.quantite or 0)}
+        return sorted({p.nom for p in Produit.objects.filter(company=self.company)
+                       for a in avertissements if '« %s »' % p.nom in a and p.pk not in vendus})
+
+    def test_l49_panneau_de_la_pose_aucun_remplacement_intermediaire_dit(self):
+        """Mutant : rendre à ``composition_residentielle`` les avertissements du repli PVCOMPAT du panneau
+        automatique quand la pose désigne ses modules ⇒ « Panneau remplacé … mono 550W » revient, rouge."""
+        self._poser()
+        reponse, devis = self._generer()
+        avertissements = list(reponse.data['avertissements'])
+        panneaux = {li.produit_id: int(li.quantite) for li in devis.lignes.all()
+                    if li.produit_id in (self.p710.pk, self.p550.pk) and int(li.quantite or 0)}
+        self.assertEqual(panneaux, {self.p710.pk: 6})  # le devis vend la pose
+        self.assertFalse([a for a in avertissements if 'remplacé pour compatibilité' in a], avertissements)
+        self.assertEqual(self._nommes_hors_devis(avertissements, devis), [], avertissements)
+        # Le couple du devis FINAL, lui, reste dit (il est vrai).
+        self.assertTrue([a for a in avertissements if self.p710.nom in a and 'incompatible' in a], avertissements)
+
+    def test_l49_onduleur_designe_aucun_remplacement_intermediaire_dit(self):
+        """Onduleur DÉSIGNÉ à l'étape Électrique (le Grand) quand le choix automatique serait le Petit, que le
+        710 W ne supporte pas : la désignation court-circuite le choix dans la MÊME composition ; aucune phrase
+        ne nomme le Petit ni aucun produit absent du devis."""
+        grand = self._onduleur('Onduleur réseau Grand 6kW Monophasé', 'O6')
+        self._poser(entree={'onduleur_produit': grand.pk, 'nombre_onduleurs': 1})
+        reponse, devis = self._generer()
+        avertissements = list(reponse.data['avertissements'])
+        self.assertEqual(self._lignes(devis, self.petit, grand), {grand.pk: 1}, avertissements)
+        self.assertEqual(self._lignes(devis, self.p710, self.p550), {self.p710.pk: 6})
+        self.assertFalse([a for a in avertissements if self.petit.nom in a], avertissements)
+        self._sans_produit_absent(avertissements, devis)
+
+    def test_l49_batterie_designee_aucun_remplacement_intermediaire_dit(self):
+        """Batterie DÉSIGNÉE (une autre est au vivier) sur une pose hybride : le devis vend la batterie désignée
+        et aucune phrase ne nomme une batterie, un onduleur ou un panneau absent du devis."""
+        hybride = self._onduleur('Onduleur hybride 6kW Monophasé', 'H6', ond_bat_aucune=False,
+                                 ond_bat_v_min=Decimal('40.0'), ond_bat_v_max=Decimal('60.0'))
+        batterie = dict(type_fiche='batterie', bat_v_nominal=Decimal('51.2'), bat_dod_pct=Decimal('90.0'),
+                        bat_rendement_ar_pct=Decimal('94.0'), bat_max_charge_kw=Decimal('5.0'),
+                        bat_max_decharge_kw=Decimal('5.0'))
+        b10 = self._produit('Batterie 10 kWh', 'B10', '30000', **dict(batterie, bat_kwh_nominal=Decimal('10.0')))
+        b5 = self._produit('Batterie 5 kWh', 'B5', '16000', **dict(batterie, bat_kwh_nominal=Decimal('5.0')))
+        self._poser(entree={'batterie': {'produit': b10.pk, 'packs': 1}}, scenario='hybride')
+        reponse, devis = self._generer()
+        avertissements = list(reponse.data['avertissements'])
+        self.assertEqual(self._lignes(devis, b10, b5), {b10.pk: 1}, avertissements)
+        self.assertEqual(self._lignes(devis, hybride), {hybride.pk: 1}, avertissements)
+        self._sans_produit_absent(avertissements, devis)

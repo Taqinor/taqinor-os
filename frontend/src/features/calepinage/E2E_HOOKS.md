@@ -108,6 +108,7 @@ retiré plus un hook ajouté.
 |---|---|
 | `cal-bouton-devis` | bouton devis. |
 | `cal-devis-conflit` | devis conflit. |
+| `cal-devis-generation-continue` | génération longue : l’écran dit que le calcul continue (ACAL1972). |
 | `cal-devis-attente-simulation` | « Générer le devis » : phrase d’attente sous le bouton du bas pendant le 409 « simulation en cours » (jusqu’au 201). |
 | `cal-devis-attente-simulation-haut` | coque : la même phrase, sous le bouton du haut. |
 | `cal-devis-refus` | devis refus serveur. |
@@ -417,6 +418,7 @@ retiré plus un hook ajouté.
 | `cal-pente` | pente. |
 | `cal-pente-champ` | pente champ. |
 | `cal-pente-enregistrer` | pente enregistrer. |
+| `cal-pente-refus` | pente hors bornes refusée en clair, pan et champ nommés. |
 | `cal-pente-equivalent` | pente équivalent. |
 | `cal-pente-lidar` | pente LiDAR. |
 | `cal-pente-lidar-accepter` | pente LiDAR accepter. |

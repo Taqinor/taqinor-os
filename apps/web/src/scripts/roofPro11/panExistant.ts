@@ -24,6 +24,14 @@ export function poseTenue(ctx: Pick<Ctx, 'layoutState' | 'freeMode' | 'freeState
   return Boolean(ctx.layoutState) || Boolean(ctx.freeMode && ctx.freeState?.panels.length);
 }
 
+/** Rejeu 18 — une pose à GARDER face au seuil d'accès solaire : une pose tenue (`poseTenue`) ou la pose ENREGISTRÉE du pan
+ *  actif (`geometrieEnregistree`, posée à l'hydratation et au changement de pan). Le seuil n'en retire alors rien d'office :
+ *  l'avis d'ombrage le PROPOSE (Retirer / Garder). Un nouveau pavage (rien d'enregistré) garde le filtre d'office. ERP seulement. */
+export function poseAGarder(ctx: Parameters<typeof poseTenue>[0] & { activeArea?: () => Pick<AreaRecord, 'geometrieEnregistree'> | null | undefined }): boolean {
+  if (poseTenue(ctx)) return true;
+  return ctx.opts?.chiffrage !== undefined && (ctx.activeArea?.()?.geometrieEnregistree?.panels?.length ?? 0) > 0;
+}
+
 /** ACAL1900 — un REDESSIN (ombrage relu au boot, soleil, horizon, bande climatique) ne re-pose jamais une pose tenue :
  *  les chiffres du plan sont recalculés (`resoudre` = renderActive : dérate, horizon, bande climatique), puis la pose
  *  tenue est REMISE (`remettreSurLePlan`) et re-rendue (`rendrePoseTenue` = renderCustomLayout, la carte la suit).

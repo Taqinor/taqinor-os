@@ -6,7 +6,7 @@ import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
-import { etatSimulation, kwcDeLaConception, partDAutreTaille } from '../../../production/chiffresServis'
+import { etatSimulation, kwcDeLaConception, partDAutreTaille, productionComptee } from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
@@ -376,26 +376,15 @@ function BlocSuppose({ cascade, suppose, calepinageId, children }) {
 
 /** ACAL1912 — des panneaux posés mais raccordés à aucun onduleur : la phrase SERVIE sur sa clé `panneaux_non_raccordes`
     (revue lot 6, ACAL1623 : jamais un rang de `avertissements`, où la « borne haute » la précède), et la production rapportée
-    aux panneaux COMPTÉS — jamais « 13 panneaux » à côté d'un productible calculé sur 9. Omis sans la clé ou quand
-    `production.hors_chaine.modules` n'est pas un nombre > 0. Rien n'est calculé : `posés − hors chaîne`. */
+    aux panneaux COMPTÉS — jamais « 13 panneaux » à côté d'un productible calculé sur 9. LA lecture partagée avec « Montrer
+    au client » (`chiffresServis.js::productionComptee`) : rien n'est calculé ici. */
 function PanneauxNonRaccordes({ data }) {
-  const horsChaine = data?.production?.hors_chaine?.modules
-  const phrase = data?.panneaux_non_raccordes?.phrase
-  if (!(typeof horsChaine === 'number' && horsChaine > 0) || typeof phrase !== 'string' || !phrase) return null
-  const poses = data?.pose?.total_modules
-  const kwcPose = data?.pose?.kwc
-  const kwcCompte = data?.production?.total?.kwc
-  const comptes = typeof poses === 'number' ? poses - horsChaine : null
-  const kwc = typeof kwcPose === 'number' && typeof kwcCompte === 'number'
-    ? ` (${formatNumber(kwcCompte, { decimals: 2 })} kWc sur ${formatNumber(kwcPose, { decimals: 2 })} kWc)` : ''
+  const lu = productionComptee(data)
+  if (!lu) return null
   return (
     <section className="cal-res-alerte" data-zone="non-raccordes" role="status">
-      <p className="cal-res-alerte-titre">{phrase}</p>
-      {comptes !== null && comptes >= 0 && (
-        <p className="cal-res-alerte-texte">
-          {`Production comptée sur ${formatNumber(comptes, { decimals: 0 })} des ${formatNumber(poses, { decimals: 0 })} panneaux posés${kwc}.`}
-        </p>
-      )}
+      <p className="cal-res-alerte-titre">{lu.phrase}</p>
+      {lu.comptee && <p className="cal-res-alerte-texte">{lu.comptee}</p>}
     </section>
   )
 }
@@ -637,8 +626,11 @@ export default function EtapeResultats({
       </details>
   )
 
-  return (
-    <div className="cal-res" data-zone="etape-resultats">
+  // ACAL1822 — le pavé de la production (conception ou devis), la phrase « Le devis annonce » et la phrase d'écart : leur
+  // hauteur dépend de ce que le serveur sert, le squelette ne peut pas la réserver. Au résultat complet ils se posent SOUS les tuiles
+  // (la carte bleu nuit garde sa place, comme au squelette) ; avant, le héros n'existe pas encore : ils restent en tête.
+  const paves = (
+    <>
       {data?.pose?.total_modules === 0
         // Aucun panneau enregistré : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
         ? (nonEnregistrees
@@ -654,6 +646,12 @@ export default function EtapeResultats({
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
       {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
+    </>
+  )
+
+  return (
+    <div className="cal-res" data-zone="etape-resultats">
+      {!complet && paves}
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
@@ -677,6 +675,7 @@ export default function EtapeResultats({
         <>
           <TuilesResultat data={data}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
+          {paves}
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
               les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
           {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (

@@ -322,6 +322,133 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         self.assertEqual(reponse.data['geometrie']['empreinte_document'],
                          empreinte_document(D0))
 
+    # ── Lot 50 (rejeu 18) — la pente d'un pan reste dans les bornes du moteur ──
+    def _pente_refusee(self, reponse, champ, *morceaux):
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn(champ, reponse.data)
+        for morceau in ('« Pan sud »',) + morceaux:
+            self.assertIn(morceau, reponse.data[champ])
+        self.assertEqual(self._lire()['roof_layout']['zones'][0]['pitchDeg'], 15)
+
+    def test_pente_200_refusee_en_clair_par_post_layout(self):
+        """Mutant : retirer l'appel de ``bornes_saisie`` dans ``layout`` ⇒ 200, rouge."""
+        document = copy.deepcopy(D0)
+        document['zones'][0]['pitchDeg'] = 200
+        reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', 'entre 0 et 90°', '200° n’est pas possible')
+
+    def test_pente_200_refusee_en_clair_par_section(self):
+        """Mutant : retirer l'appel de ``bornes_saisie`` dans ``layout_section`` ⇒ 200, rouge."""
+        base = self._lire()['empreinte_document']
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+            'champs': {'pitchDeg': 200, 'pitchSource': {'mode': 'degres', 'degres': 200}}}, format='json')
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', '200° n’est pas possible')
+
+    def test_pourcentage_negatif_et_borne_90_refuses_par_section(self):
+        base = self._lire()['empreinte_document']
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+            'champs': {'pitchSource': {'mode': 'pourcentage', 'pourcentage': -5}}}, format='json')
+        self._pente_refusee(reponse, 'zones.0.pitchSource.pourcentage', '-5 % n’est pas possible')
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base, 'champs': {'pitchDeg': 90}}, format='json')
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', '90° n’est pas possible')
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base, 'champs': {'pitchDeg': 89.9}}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+
+    def test_pente_deja_stockee_hors_bornes_ne_bloque_pas_un_autre_geste(self):
+        """Un document déjà stocké n'est jamais rendu illisible : seule une pente NOUVELLE est refusée."""
+        ancien = copy.deepcopy(D0)
+        ancien['zones'][0]['pitchDeg'] = 200
+        enregistrer_layout(self.calepinage, ancien, user=self.user)
+        modifie = copy.deepcopy(ancien)
+        modifie['panelWatt'] = 580
+        reponse = self._poster_layout(modifie, if_match=self._lire()['empreinte_document'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+
+    # ── Lot 50 (suite) — les bornes du schéma v2 sur les voies qui ne le valident pas ──
+    def _hors_borne(self, reponse, champ, *morceaux):
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn(champ, reponse.data)
+        for morceau in morceaux:
+            self.assertIn(morceau, reponse.data[champ])
+        self.assertNotIn('M', reponse.data[champ].replace('« Pan sud »', ''))  # jamais « retraitM »
+        self.assertEqual(self._lire()['roof_layout'], D0)
+
+    def test_retrait_rangs_hauteur_obstacle_hors_bornes_refuses_par_post_layout(self):
+        """Mutant : ``_borne_du_schema`` rend ``{}`` (schéma non lu) ⇒ 200, rouge."""
+        cas = (
+            ({'edges': [{'index': 1, 'type': 'rive', 'retraitM': -0.5}]}, 'zones.0.edges.0.retraitM',
+             'Le retrait de l’arête 2 du pan « Pan sud » doit valoir 0 m ou plus : -0,5 m n’est pas possible.'),
+            ({'chassis': {'rangs': 0, 'modulesParRang': 4, 'source': 'saisie'}}, 'zones.0.chassis.rangs',
+             'Le nombre de rangs du châssis du pan « Pan sud » doit valoir au moins 1 : 0 n’est pas possible.'),
+            ({'obstacles': [{'id': 'o1', 'centerLng': 1, 'centerLat': 1, 'lengthM': 1, 'widthM': 1,
+                             'heightM': -2}]}, 'zones.0.obstacles.0.heightM',
+             'La hauteur de l’obstacle 1 du pan « Pan sud » doit valoir 0 m ou plus : -2 m n’est pas possible.'),
+        )
+        for champs, chemin, phrase in cas:
+            with self.subTest(chemin=chemin):
+                document = copy.deepcopy(D0)
+                document['zones'][0].update(champs)
+                reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
+                self._hors_borne(reponse, chemin, phrase)
+        document = copy.deepcopy(D0)
+        document['setbacksM'] = {'lateralM': -1, 'extremityM': 0.5, 'parapetM': 0.5, 'jointM': 0}
+        reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
+        self._hors_borne(reponse, 'setbacksM.lateralM',
+                         'Le retrait latéral des rives doit valoir 0 m ou plus : -1 m n’est pas possible.')
+
+    def test_cotes_de_pente_et_allee_hors_bornes_refusees_par_section(self):
+        """Mutant : ``_borne_du_schema`` rend ``{}`` ⇒ 200, rouge. Retrait, châssis et obstacles ne
+        s'écrivent PAS par section (liste blanche) : refusés là avant toute borne."""
+        base = self._lire()['empreinte_document']
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+            'champs': {'pitchSource': {'mode': 'cotes', 'porteeM': 0, 'hauteurFaitageM': 1}}}, format='json')
+        self._hors_borne(reponse, 'zones.0.pitchSource.porteeM',
+                         'La portée (m) du pan « Pan sud » doit valoir plus de 0 m : 0 m n’est pas possible.')
+        reponse = self._section('poseSurfaces', [{'id': 'sol-1', 'label': 'Champ est', 'alleeM': -1}], base)
+        self._hors_borne(reponse, 'poseSurfaces.0.alleeM',
+                         'L’allée entre rangées de la surface « Champ est » doit valoir 0 m ou plus')
+        for champs in ({'chassis': {'rangs': 0, 'modulesParRang': 1, 'source': 's'}},
+                       {'edges': [{'index': 0, 'type': 'rive', 'retraitM': -1}]},
+                       {'obstacles': [{'id': 'o1', 'heightM': -1}]}):
+            reponse = self.api.post(self.url_section, {'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
+                                                       'champs': champs}, format='json')
+            self.assertEqual(reponse.status_code, 400, reponse.data)
+            self.assertEqual(self._lire()['roof_layout'], D0)
+
+    def test_valeur_hors_bornes_deja_stockee_ne_bloque_pas_un_autre_geste(self):
+        """Un retrait négatif déjà stocké (document d'avant la borne) ne bloque ni ``layout`` ni une section."""
+        ancien = copy.deepcopy(D0)
+        ancien['zones'][0]['edges'] = [{'index': 0, 'type': 'rive', 'retraitM': -1}]
+        ancien['poseSurfaces'] = [{'id': 'sol-1', 'alleeM': -1}]
+        enregistrer_layout(self.calepinage, ancien, user=self.user)
+        modifie = copy.deepcopy(ancien)
+        modifie['panelWatt'] = 580
+        reponse = self._poster_layout(modifie, if_match=self._lire()['empreinte_document'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        reponse = self.api.post(self.url_section, {
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': self._lire()['empreinte_document'],
+            'champs': {'pitchDeg': 20}}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        reponse = self._section('poseSurfaces', [{'id': 'sol-1', 'alleeM': -1, 'label': 'Sol'}],
+                                self._lire()['empreinte_document'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+
+    def test_borne_de_pente_90_exclu(self):
+        """89,9° s'enregistre, 90° est refusé : la même paire que l'écran (``SaisiePente.test.jsx``)."""
+        from core.calepinage.types import INCLINAISON_MAX_DEG
+
+        from apps.calepinage.services.bornes_saisie import pente_hors_bornes
+        self.assertEqual(INCLINAISON_MAX_DEG, 90.0)
+
+        refusees = [pente_hors_bornes({'zones': [{'id': 'z1', 'label': 'A', 'pitchDeg': pente}]}) is not None
+                    for pente in (0, 89.9, 90, 200)]
+        self.assertEqual(refusees, [False, False, True, True])
+
 
 class CourseDeuxConnexionsTest(TransactionTestCase):
     """Deux écrivains concurrents : le second attend le verrou de ligne, relit

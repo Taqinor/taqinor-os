@@ -47,7 +47,8 @@ import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
 function Seg({ texte }) {
   const m = /^(≈\s*)?(\d(?:[\d\u00a0\u202f ,.]*\d)?(?:\s%)?)(.*)$/.exec(texte)
-  if (!m) return <span>{texte}</span>
+  // Un morceau sans chiffre est une PHRASE (« Aucun panneau ne tient… ») : elle se replie, jamais coupée (les chiffres restent d'un bloc).
+  if (!m) return <span className="cal-pan-seg-phrase">{texte}</span>
   return <span>{m[1]}<b>{m[2]}</b>{m[3]}</span>
 }
 function Ligne({ texte }) {
@@ -598,7 +599,7 @@ function AvisOmbresNonComptees({ manque }) {
 function AlerteOmbre({ ombre, g }) {
   const [garde, setGarde] = useState(false)
   if (!ombre || garde) return null
-  const { n, origine, de, perte, perteRetrait, saison, heure } = ombre
+  const { n, origine, de, perte, perteRetrait, saison, heure, seuil } = ombre
   // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte SERVIE (`shadeAnnualFactor`) est dite, avec son obstacle.
   if (!n) {
     return (
@@ -617,8 +618,12 @@ function AlerteOmbre({ ombre, g }) {
         {`${n === 1 ? '1 panneau à l’ombre' : `${n} panneaux à l’ombre`}${de ? ` ${de}` : ''}`}
       </h2>
       <p className="cal-pan-alerte-texte">
-        {`${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que le seuil réglé ${
-          origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`}
+        {/* Rejeu 18 — le seuil publié par le script : la phrase le chiffre ; le seuil ne retire rien d'office, Retirer / Garder décident. */}
+        {seuil != null
+          ? `${n === 1 ? '1 panneau passe' : `${n} panneaux passent`} sous le seuil d’accès solaire de ${String(seuil).replace('.', ',')} % réglé ${
+            origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`
+          : `${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que le seuil réglé ${
+            origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`}
         {/* ACAL2051 — la perte du retrait SERVIE (jamais estimée) ; la saison et l'heure seulement si les DEUX existent. */}
         {perteRetrait ? ` ${n === 1 ? 'Le retirer fait perdre' : 'Les retirer fait perdre'} environ ${perteRetrait} % de la production${
           saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}

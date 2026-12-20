@@ -9,7 +9,7 @@ import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import {
-  useAReglerPret, useEtatLecturePret, useLecturePretInitiale, usePhraseUnSeulChiffre,
+  useAReglerPret, useEtatLecturePret, useLecturePartielle, useLecturePretInitiale, usePhraseUnSeulChiffre, usePointARegler,
 } from './commun/lecturePretAEnvoyer'
 import { totalARegler } from './atelier/parcoursGuide'
 import { useRefusPublie } from './production/refusPublie'
@@ -214,6 +214,10 @@ export const DELAI_RELANCE_SIMULATION_MS = 15000
 export const RELANCES_SIMULATION_MAX = 12
 // ACAL2096 — la phrase d'attente (aucune durée) : visible du 409 au 201, près du bouton cliqué (bas ET haut).
 export const PHRASE_ATTENTE_SIMULATION = 'La simulation de la pose est en cours… le devis sera créé à sa fin'
+/* ACAL1972 (rejeu 17) — enregistrement préalable, 409 puis relance après 15 s, et la génération elle-même (6 s en test pour 48
+   modules, 1 180 requêtes) dépassent 30 s sur la pile : passé ce délai, l'écran dit que cela continue (aucune durée). */
+export const DELAI_GENERATION_LONGUE_MS = 20000
+export const PHRASE_GENERATION_CONTINUE = 'La génération du devis continue… la carte du devis s’affichera ici dès sa création.'
 /* R41-6 — la relance vit HORS de l'instance, par calepinage : l'enregistrement préalable relit le contexte et le portail de
    l'étape Documents se remonte pendant la requête (ACAL1946), surtout quand « Générer le devis » du HAUT y amène depuis une
    autre étape. La minuterie armée par l'instance démontée relançait avec SON `enregistrerAvant` (jeton If-Match périmé :
@@ -543,6 +547,20 @@ function BoutonDevisCalepinageRendu({
   const sceneRetoucheeVue = usePoseModifiee(calepinageId)
   const devisAJour = devisLie?.id != null && devisLie.id === devisAJourId && devisLie.statut === 'brouillon'
     && !sceneRetoucheeVue && !enCours && !phaseDevis && !apercuResync
+  // Lot 50 (rejeu 18) — « Resynchroniser le devis » sur un devis À JOUR rejouait côté serveur toute la resynchronisation
+  // (`apercu-resync` : le pipeline de la génération, joué puis annulé) pour finir, plus d'une minute après, par « Rien à
+  // changer ». Quand la liste « Prêt à envoyer ? » lue EN ENTIER, à jour, ne demande de resynchroniser ni la conception ni
+  // le chiffre de production (ACAL1709 : brouillon resté aux règles d'avant), la réponse est connue : dite TOUT DE SUITE,
+  // sans requête. Liste pas lue, partielle, à relire, ou qui demande le geste : l'aperçu du serveur, comme avant.
+  const conceptionARegler = usePointARegler(calepinageId, 'conception_perimee')
+  const chiffreARegler = usePointARegler(calepinageId, 'un_seul_chiffre')
+  const lecturePartielle = useLecturePartielle(calepinageId)
+  const rienAResynchroniser = lectureRail != null && !lecturePartielle && !lectureRailPerimee
+    && !conceptionARegler && !chiffreARegler
+  const resynchroniserAJour = () => (rienAResynchroniser
+    ? setRetour({ messages: [], manquantes: [], etatTitre: null, lignes: null, inchange: true,
+      texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null })
+    : apercevoir())
   // ACAL915 (D-ACAL-5) — dès deux surfaces posées, ce que le devis additionne, DIT avant le prix ;
   // ACAL968 (D-ACAL-37) — toit ET champ au sol : une case par surface, toutes cochées à l'ouverture.
   const surfaces = Array.isArray(detail.surfaces_chiffrables) ? detail.surfaces_chiffrables : []
@@ -567,6 +585,12 @@ function BoutonDevisCalepinageRendu({
   // R41-10 — du clic au 201 (ou à l'échec final), le bouton reste occupé : la relance automatique n'est pas un nouveau clic.
   // R41-11 — et DÈS le clic (phase posée avant l'enregistrement préalable), même dans une instance remontée entre-temps.
   const occupe = enCours || attendSimulation || phaseDevis != null
+  const [longue, setLongue] = useState(false) // ACAL1972 — occupé depuis plus de DELAI_GENERATION_LONGUE_MS
+  useEffect(() => {
+    if (!occupe) return undefined
+    const minuterie = setTimeout(() => setLongue(true), DELAI_GENERATION_LONGUE_MS)
+    return () => { clearTimeout(minuterie); setLongue(false) }
+  }, [occupe])
   // ACAL2112 — refus connu du document ENREGISTRÉ (tout est déjà en place) : dit d'emblée, jamais après un envoi. Une scène
   // retouchée (« Modules déjà en place » décoché) rend le bouton : le geste enregistre d'abord.
   const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
@@ -1001,7 +1025,7 @@ function BoutonDevisCalepinageRendu({
         phraseServie === MESSAGE_DEVIS_SIGNE
           ? <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{phraseServie}</p> : null
       ) : devisAJour ? (
-        <EtatDevisAJour devis={devisLie} onResynchroniser={() => apercevoir()} desactive={desactive} />
+        <EtatDevisAJour devis={devisLie} onResynchroniser={resynchroniserAJour} desactive={desactive} />
       ) : devisLie ? (
         <button
           type="button"
@@ -1030,6 +1054,10 @@ function BoutonDevisCalepinageRendu({
           {occupe ? libelleDevisOccupe(phaseDevis, { attente: attendSimulation }) : 'Générer le devis'}
           {pictoFleche}
         </button>
+        {occupe && longue && !attendSimulation && (
+          <p className="text-sm text-muted-foreground" role="status" data-testid="cal-devis-generation-continue">
+            {PHRASE_GENERATION_CONTINUE}</p>
+        )}
         {attendSimulation && !attenteDiteEnHaut && (
           <p className="text-sm text-muted-foreground" role="status" data-testid="cal-devis-attente-simulation">
             {PHRASE_ATTENTE_SIMULATION}

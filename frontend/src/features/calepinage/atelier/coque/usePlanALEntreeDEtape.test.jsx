@@ -264,7 +264,7 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
   })
   afterEach(() => { styles.splice(0).forEach((s) => s.remove()) })
 
-  it('ACAL2077 — le milieu (300 à 448 px) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
+  it('ACAL1832 — le milieu (448 px) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
     render(coqueSurRoute(CoqueAtelier, 'production'))
     await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 15_000 }) // l'écran d'étape arrive par import() paresseux
     const coque = screen.getByTestId('cal-coque')
@@ -272,7 +272,7 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
     expect(coque).toHaveAttribute('data-etape', 'resultats')
     const milieu = screen.getByTestId('cal-resultats-mois').closest('.cal-res-milieu')
     expect(milieu).not.toBeNull()
-    expect(getComputedStyle(milieu).minHeight).toBe('300px')
+    expect(getComputedStyle(milieu).minHeight).toBe('448px')
     expect(getComputedStyle(milieu).maxHeight).toBe('448px')
     expect(milieu.querySelector('.cal-res-graphe')).not.toBeNull()
     expect(getComputedStyle(milieu.querySelector('.cal-res-graphe')).minHeight).toBe('150px')

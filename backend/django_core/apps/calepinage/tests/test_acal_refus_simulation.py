@@ -617,6 +617,18 @@ class BalayageEchecPublieSansBaseTest(SimpleTestCase):
             for cle in ('gh_w_m2', 'gi_w_m2', 'meteo.', 'mode_meteo', 'MeteoIndecise'):
                 self.assertNotIn(cle, texte)
 
+    def test_rejeu18_pvgis_injoignable_phrase_seule_cle_au_journal(self):
+        """Rejeu 18 — PVGIS injoignable (``champ='production'``) : la phrase servie et
+        ``message_erreur`` ne portent jamais « production : » ; la clé reste au journal."""
+        from apps.calepinage.services.simulation import SimulationRefusee
+
+        phrase = 'PVGIS est injoignable ou trop lent à répondre : relancez dans un instant.'
+        with self.assertLogs('apps.calepinage.tasks', level='INFO') as journal:
+            issue, element, message = self._publier(SimulationRefusee(phrase, champ='production'))
+        self.assertEqual(issue['statut'], 'failed')
+        self.assertEqual((element['motif'], message), (phrase, phrase))
+        self.assertTrue(any('production' in ligne and phrase in ligne for ligne in journal.output))
+
     def test_erreur_inattendue_jamais_le_nom_de_l_exception(self):
         from apps.calepinage import tasks
 

@@ -37,10 +37,11 @@ const casesDeLaGrille = (bornes) => AXES.reduce((n, a) => {
   return pas > 0 && max >= min ? n * (Math.floor((max - min) / pas + 1e-9) + 1) : n
 }, 1)
 
-/* ACAL1629 — un chemin de réglage société (« parametres.simulation.mode_meteo »,
-   « meteo.gi_w_m2 ») n'est jamais montré : la phrase du serveur suffit. Un autre
-   champ pointé (« axes.inclinaison_deg ») reste nommé. */
-const CLE_TECHNIQUE = /^(parametres|meteo)\.[a-z0-9_.[\]]+$/i
+/* ACAL1629 + rejeu 18 — seul un axe de la grille (« axes.inclinaison_deg »), corrigeable dans
+   ce formulaire, est nommé devant la phrase. Toute autre clé publiée (« production » de PVGIS
+   injoignable, « parametres.… », « meteo.… », « pan ») n'est jamais montrée : la phrase du
+   serveur suffit (la clé reste au journal du serveur, `tasks.py::_publier_echec`). */
+const CHAMP_DE_LA_GRILLE = /^axes[.[]/
 
 /* ACAL1629 (suite) — la phrase générique d'un job de balayage en échec (aucun motif servi, ou
    un nom d'exception brut d'un ancien job) parle du balayage, jamais de « la simulation ». */
@@ -259,7 +260,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       {refus && (
         <p className="text-sm text-danger" role="alert" data-testid="acal469-refus">
           {/* R42-12 — `pan` : la phrase du serveur nomme déjà le pan, pas de préfixe brut « pan : ». */}
-          {refus.champ && refus.champ !== 'pan' && !CLE_TECHNIQUE.test(refus.champ) ? `${refus.champ} : ` : ''}{refus.motif}
+          {refus.champ && CHAMP_DE_LA_GRILLE.test(refus.champ) ? `${refus.champ} : ` : ''}{refus.motif}
         </p>
       )}
 

@@ -91,6 +91,72 @@ class ContexteDevisLieTest(BaseApiCalepinage):
         self.assertIs(self._contexte(calepinage)['calepinage']['devis_lie']['a_jour'], False)
         self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
 
+    def _decable(self, statut, source='calepinage_enregistre', retires=1):
+        """Rejeu 16 — devis chiffré sur la POSE (base rangée de la simulation, 12 modules posés,
+        tous raccordés), puis ``retires`` modules décâblés : la simulation rangée les met « hors
+        chaîne » et sa production baisse ; l'empreinte imprimée (sans câblage) ne bouge pas."""
+        from apps.ventes.services import layout_hash
+
+        calepinage, devis = self._calepinage_lie(statut)
+        empreinte = layout_hash(LAYOUT)  # la VRAIE empreinte imprimée de la pose, des deux côtés
+        base = {'kwh_kwc_annuel': 1660.0, 'kwh_kwc_mensuel': [138.3] * 12,
+                'pertes_incluses': True, 'source': source}
+        Devis.objects.filter(pk=devis.pk).update(layout_hash=empreinte, roof_layout=LAYOUT, etude_params={
+            'etude_horaire': {'base_production': base, 'annuel': {'production_kwh': 14342.0}}})
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash=empreinte, resultat={'production': {
+            'total': {'kwc': 7.92, 'p50_kwh': 13147.0}, 'hors_chaine': {'modules': retires, 'p50_kwh': None}}})
+        calepinage.refresh_from_db()
+        devis.refresh_from_db()
+        return calepinage, devis
+
+    def _trois_lecteurs(self, calepinage, devis):
+        """Les trois ``a_jour`` servis : contexte de conception, résultat, badge de la fiche."""
+        from apps.calepinage.services.equipements import devis_lie_et_pose
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        return (self._contexte(calepinage)['calepinage']['devis_lie']['a_jour'],
+                devis_lie_et_pose(calepinage)['a_jour'], calepinage_du_devis(devis)['a_jour'])
+
+    def test_rejeu16_un_module_decable_apres_le_devis_n_est_plus_a_jour(self):
+        """Rejeu 16 — devis chiffré sur la pose (17 533 kWh), un module décâblé ensuite (16 364 kWh) :
+        l'en-tête disait « Devis à jour » (empreintes égales, câblage ignoré). Les trois lecteurs
+        disent ``False`` par LA règle ``devis_a_jour`` ; tous raccordés : ``True``. Rien n'est écrit.
+        Mutant « câblage retiré de la comparaison » (``devis_a_jour`` = ``_conception_a_jour``) : rouge."""
+        calepinage, devis = self._decable(Devis.Statut.BROUILLON)
+        avant = Devis.objects.filter(pk=devis.pk).values().get()
+        self.assertEqual(self._trois_lecteurs(calepinage, devis), (False, False, False))
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat={'production': {
+            'total': {'kwc': 8.64, 'p50_kwh': 14342.0}, 'hors_chaine': {'modules': 0, 'p50_kwh': None}}})
+        calepinage.refresh_from_db()
+        self.assertEqual(self._trois_lecteurs(calepinage, devis), (True, True, True))
+        self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
+
+    def test_rejeu16_ordre_inverse_non_prouve_le_verdict_de_la_pose_reste(self):
+        """Rejeu 16 — décâblé AVANT le devis : sa base rangée n'est pas celle de la pose (la pose
+        partiellement raccordée ne peut pas la ranger) ; l'ordre n'étant pas prouvé, ``a_jour`` reste
+        le verdict des empreintes. Empreintes différentes : ``False`` comme avant."""
+        calepinage, devis = self._decable(Devis.Statut.BROUILLON, source='ville')
+        self.assertEqual(self._trois_lecteurs(calepinage, devis), (True, True, True))
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash='b' * 64)
+        calepinage.refresh_from_db()
+        self.assertEqual(self._trois_lecteurs(calepinage, devis), (False, False, False))
+
+    def test_rejeu16_envoye_ou_accepte_dit_l_ecart_et_la_resynchro_ne_change_rien(self):
+        """Rejeu 16 — un devis ENVOYÉ ou ACCEPTÉ dont un module a été décâblé : ``a_jour`` faux (il le
+        dit), et « Resynchroniser » (le chemin existant) ne change aucun de ses chiffres : accepté refusé
+        (409), envoyé « inchangé » (même empreinte imprimée : aucune écriture, études non refaites)."""
+        for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE):
+            with self.subTest(statut=statut):
+                calepinage, devis = self._decable(statut)
+                avant = Devis.objects.filter(pk=devis.pk).values().get()
+                lignes = list(devis.lignes.values())
+                self.assertEqual(self._trois_lecteurs(calepinage, devis), (False, False, False))
+                reponse = self.api.post(f'{url_detail(calepinage.pk)}sync-devis/', {}, format='json')
+                self.assertIn(reponse.status_code, (200, 409), reponse.data)  # envoyé : 200 « inchangé »
+                self.assertIs(reponse.data.get('inchange', True), True, reponse.data)
+                self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
+                self.assertEqual(list(devis.lignes.values()), lignes)
+
     def test_sans_devis_cles_presentes_a_null(self):
         attendu = CONTRAT['exemple_sans_devis']
         nu = Calepinage.objects.create(company=self.company,

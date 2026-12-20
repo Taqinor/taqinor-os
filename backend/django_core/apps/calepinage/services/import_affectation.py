@@ -19,6 +19,13 @@ __all__ = ['COLONNES', 'importer_affectation']
 COLONNES = ('module', 'chaine', 'mppt', 'onduleur')
 SEPARATEUR = ';'
 ENTETE = SEPARATEUR.join(COLONNES)
+#: Lot 50 (D-ACAL-228) — quoi écrire, en mots de l'écran ; aucun modèle n'est
+#: téléchargeable, la phrase n'en promet donc pas. Le fichier garde ses noms.
+CONSIGNE_ENTETE = ("écrivez exactement « %s » sur la première ligne du "
+                   "fichier (le module, sa chaîne, son entrée MPPT, son "
+                   "onduleur), puis une ligne par module." % ENTETE)
+SANS_ENTETE = ("La première ligne du fichier n'annonce pas les quatre "
+               "colonnes : " + CONSIGNE_ENTETE)
 
 #: Le sujet de chaque colonne numérique, tel que le message le nomme.
 SUJETS = {'chaine': 'La chaîne', 'mppt': "L'entrée MPPT",
@@ -44,11 +51,11 @@ def _entete(premiere):
         SEPARATEUR)]
     inconnues = [c for c in colonnes if c not in COLONNES]
     if inconnues:
-        return None, _refus(1, inconnues[0], "Colonne inconnue « %s » : "
-                            "en-tête attendu %s" % (inconnues[0], ENTETE))
+        return None, _refus(1, inconnues[0], "La colonne « %s » n'est pas "
+                            "reconnue : %s" % (inconnues[0], CONSIGNE_ENTETE))
     manquantes = [c for c in COLONNES if c not in colonnes]
     if manquantes or len(set(colonnes)) != len(colonnes):
-        return None, _refus(1, None, "En-tête attendu : %s" % ENTETE)
+        return None, _refus(1, None, SANS_ENTETE)
     return colonnes, None
 
 
@@ -59,7 +66,7 @@ def _lire_csv_affectation(texte, numeros=None):
     valides, pour que le verdict nomme la ligne d'un module absent."""
     lignes_fichier = str(texte or '').splitlines()
     if not lignes_fichier or not lignes_fichier[0].strip():
-        return [], [_refus(1, None, "En-tête attendu : %s" % ENTETE)]
+        return [], [_refus(1, None, SANS_ENTETE)]
     colonnes, refus_entete = _entete(lignes_fichier[0])
     if refus_entete:
         return [], [refus_entete]

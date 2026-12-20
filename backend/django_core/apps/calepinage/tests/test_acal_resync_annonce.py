@@ -1304,6 +1304,153 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertIn('n’est pas mise au devis', phrase)
         self.assertIn(phrase, genere['avertissements'])  # la même phrase
 
+    # ── Lot 49 (replay 15, ACAL2136) — la resynchro relit la pose du calepinage lié ──
+    def _avertissements_du_couple(self, chemin):
+        """Les phrases « Couple … » de l'aperçu (``apercu``) ou de la resynchronisation appliquée
+        (``sync``) pour une pose ENREGISTRÉE de 15 panneaux 710 Wc sous le réseau 10 kW : le couple
+        se juge sur les fiches de ``test_pvcompat_verdicts`` (le catalogue semé n'en a pas), le
+        reste de la composition est le vrai."""
+        from dataclasses import replace
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import composition as C, etape_composer as ec
+        from apps.ventes.tests.test_pvcompat_verdicts import (
+            COURANT_DE_LA_POSE, _onduleur_reseau_13a5, _panneau_710, _pose_cablee)
+
+        modifie = copy.deepcopy(TOIT)
+        modifie['result']['panels'] = 15
+        enregistrer_layout(self.calepinage, modifie, user=self.user)
+        reel = ec.composer
+        fiches = SimpleNamespace(catalogue=[_panneau_710(), _onduleur_reseau_13a5()], marques=None,
+                                 ordre_lignes=None)
+
+        def composer(intention):
+            reel(replace(intention, company=None, reglages=fiches, panel_watt=710, phase='triphase',
+                         scenario=ec.COMPOSITION_SANS, gamme_nom_devis=None, structure_produit_id=None,
+                         modeles=[{'produit_id': 3, 'watt': 710, 'count': intention.nb_panneaux}],
+                         onduleur_impose=None))  # lot 50 — l'onduleur du devis n'est pas dans ces fiches
+            return reel(replace(intention, avertissements=[]))
+
+        with mock.patch.object(C, 'composer', side_effect=composer), \
+                mock.patch('apps.ventes.conception.porte_calepinage.cablage_de_la_pose',
+                           return_value=_pose_cablee(15, 3, 21, reserves=[COURANT_DE_LA_POSE])):
+            reponse = (self._apercu_resync() if chemin == 'apercu'
+                       else self.api.post(f'{self.base}sync-devis/', {}, format='json'))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        couples = [a for a in reponse.data['avertissements'] if a.startswith('Couple ')]
+        self.assertTrue(couples, reponse.data['avertissements'])
+        return couples
+
+    def test_apercu_resync_relit_la_pose_du_calepinage(self):
+        couples = self._avertissements_du_couple('apercu')
+        for phrase in couples:
+            self.assertNotIn('configuration supposée', phrase)
+            self.assertNotIn('16 panneaux', phrase)
+            self.assertIn('pose relue (15 panneaux en 1 chaîne de 15 panneaux)', phrase)
+
+    def test_resync_appliquee_relit_la_pose_du_calepinage(self):
+        couples = self._avertissements_du_couple('sync')
+        self.assertFalse([p for p in couples if 'configuration supposée' in p or '16 panneaux' in p], couples)
+
+
+class KitDeControleSurLeMaterielDuDevisTest(BaseApiCalepinage):
+    """Lot 50 (rejeu 15) — « Resynchroniser le devis » d'un devis 6 × 710 W (pose qui DÉSIGNE le 710 W, onduleur
+    désigné le Grand) ramené à 5 modules : le kit de contrôle de ``composition._completer_kit_residentiel``
+    compose sur les panneaux et l'onduleur DU DEVIS. Avant : il prenait le Petit (le moins cher), que le 710 W
+    ne supporte pas, et l'aperçu comme la resynchro disaient « … « Panneau mono 550W » a été composé à la
+    place » d'un panneau que le devis ne vend pas. Fixtures : ``AvertissementsDuDevisFinalTest``."""
+
+    from . import test_api_generer_devis as _gen
+    _produit, _onduleur = _gen.AvertissementsDuDevisFinalTest._produit, _gen.AvertissementsDuDevisFinalTest._onduleur
+    _generer, _lignes = _gen.AvertissementsDuDevisFinalTest._generer, _gen.AvertissementsDuDevisFinalTest._lignes
+    del _gen
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from apps.crm.models import Lead
+
+        from .test_acal_cible_lead import ranger_conception
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        module = dict(type_fiche='module', noct_c=Decimal('45.0'), temp_coeff_voc_pct_c=Decimal('-0.270'),
+                      temp_coeff_pmax_pct_c=Decimal('-0.350'), pmax_wc=Decimal('710.00'))
+        self.p710 = self._produit('Panneau Canadien Solar 710W', 'P710', '1500', **dict(
+            module, voc_v=Decimal('48.30'), vmp_v=Decimal('40.40'), isc_a=Decimal('18.59'), imp_a=Decimal('17.59')))
+        self.p550 = self._produit('Panneau mono 550W', 'P550', '1100', **dict(
+            module, pmax_wc=Decimal('550.00'), voc_v=Decimal('49.90'), vmp_v=Decimal('41.80'),
+            isc_a=Decimal('14.02'), imp_a=Decimal('13.16')))
+        # Le Petit, le moins cher : 17 A d'Isc au MPPT, sous les 18,59 A du 710 W (couple incompatible).
+        self.petit = self._onduleur('Onduleur réseau Petit 4kW Monophasé', 'O4', ond_n_mppt=1, ond_ac_kw=Decimal(
+            '4.00'), ond_i_max_mppt_a=Decimal('16.0'), ond_isc_max_mppt_a=Decimal('17.0'))
+        self.petit.prix_vente = Decimal('9000')
+        self.petit.save(update_fields=['prix_vente'])
+        self.grand = self._onduleur('Onduleur réseau Grand 6kW Monophasé', 'O6')
+        Lead.objects.filter(pk=self.lead.pk).update(taille_souhaitee_kwc=Decimal('4'), type_installation='residentiel')
+        ranger_conception(lead=self.lead, nb=6)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose L50')
+
+    def _poser(self, nb):
+        from apps.calepinage.services.electrique import CLE_ENTREE
+
+        enregistrer_layout(self.calepinage, {
+            'scenario': 'reseau', 'panelWatt': 710,
+            'modules': [{'id': 'm710', 'libelle': self.p710.nom, 'source': 'fiche', 'produitId': self.p710.pk,
+                         'pmaxWc': 710}],
+            'zones': [{'id': 'A', 'label': 'A', 'geometry': {
+                'moduleId': 'm710', 'azimuthDeg': 180, 'tiltDeg': 20,
+                'panels': [{'cx': i, 'cy': 0} for i in range(nb)]}}]}, user=self.user)
+        self.calepinage.refresh_from_db()
+        entree = {CLE_ENTREE: {'onduleur_produit': self.grand.pk, 'nombre_onduleurs': 1}}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat=dict(self.calepinage.resultat or {}, **entree))
+
+    def _apercu_puis_resynchro(self):
+        """Les avertissements de l'aperçu puis de la resynchro appliquée (6 → 5 modules), et le devis."""
+        self._poser(6)
+        _, devis = self._generer()
+        self._poser(5)
+        apercu = self.api.get(f'{url_detail(self.calepinage.pk)}apercu-resync/')
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(self._lignes(devis, self.p710, self.p550), {self.p710.pk: 5}, reponse.data)
+        self.assertEqual(self._lignes(devis, self.petit, self.grand), {self.grand.pk: 1}, reponse.data)
+        return list(apercu.data['avertissements']), list(reponse.data['avertissements']), devis
+
+    def _aucun_materiel_hors_devis(self, avertissements, devis):
+        """Aucune phrase ne nomme un produit de ce catalogue absent des lignes du devis (guillemets ou non)."""
+        from apps.stock.models import Produit
+
+        vendus = {li.produit_id for li in devis.lignes.all() if int(li.quantite or 0)}
+        nommes = sorted({p.nom for p in Produit.objects.filter(company=self.company).exclude(pk__in=vendus)
+                         for a in avertissements if p.nom in a})
+        self.assertEqual(nommes, [], avertissements)
+        self.assertFalse([a for a in avertissements if 'à la place' in a], avertissements)
+
+    def test_l50_resync_le_kit_de_controle_prend_l_onduleur_du_devis(self):
+        """Mutant : ne plus passer ``onduleur_impose`` au kit de contrôle ⇒ « Couple … Petit … », rouge."""
+        apercu, resynchro, devis = self._apercu_puis_resynchro()
+        for avertissements in (apercu, resynchro):
+            self._aucun_materiel_hors_devis(avertissements, devis)
+
+    def test_l50_resync_le_kit_de_controle_prend_les_panneaux_du_devis(self):
+        """Un 710 W Canadian (le choix au wattage) que la pose ne désigne pas, refusé par le Grand (tension) : le kit de
+        contrôle compose sur le 710 W du devis, la règle de ``_juger_panneau_au_wattage`` tait le panneau au
+        wattage. Mutant : ne plus passer ``modeles`` ⇒ « … a été composé à la place », rouge."""
+        from apps.stock.models import Produit
+
+        Produit.objects.filter(pk=self.p710.pk).update(nom='Panneau Jinko 710W')  # le Canadian passe devant
+        self.p710.refresh_from_db()
+        self._produit('Panneau Canadien Solar HT 710W', 'P710HT', '1000', type_fiche='module', noct_c=Decimal('45.0'),
+                      temp_coeff_voc_pct_c=Decimal('-0.270'), temp_coeff_pmax_pct_c=Decimal('-0.350'),
+                      pmax_wc=Decimal('710.00'), voc_v=Decimal('120.00'), vmp_v=Decimal('100.00'),
+                      isc_a=Decimal('7.50'), imp_a=Decimal('7.10'))
+        apercu, resynchro, devis = self._apercu_puis_resynchro()
+        for avertissements in (apercu, resynchro):
+            self._aucun_materiel_hors_devis(avertissements, devis)
+
 
 class ApercuBrouillonLibreSansBaseTest(SimpleTestCase):
     """Lot 8 (B2) — sans base : le rôle d'une ligne de brouillon et la phrase R2-22."""

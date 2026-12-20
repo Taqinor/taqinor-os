@@ -510,6 +510,33 @@ class FamilleDeMotifsSansNomInterneTest(unittest.TestCase):
                 self.assertEqual(etape['motif_lisible'],
                                  motif_lisible(etape['motif_omission']))
 
+    def test_aucune_sortie_servie_ne_nomme_un_champ_de_fiche(self):
+        # Rejeu 17 (lane d) — les phrases de l'électrique (micro-onduleurs, optimiseurs) citent « FicheTechnique.xxx »
+        # sous des clés que ni ``motif_omission`` ni ``avertissements`` ne couvrent.
+        from apps.calepinage.services import micro_onduleurs as mo
+        from apps.calepinage.services.electrique import (
+            CHAMP_OPT_MODULES_MAX, CHAMP_OPT_V_OUT, MOTIF_RATIO_NON_PUBLIE,
+        )
+        from apps.calepinage.services.rapport.champs_lisibles import (
+            avec_motifs_lisibles,
+        )
+
+        resultat = {'electrique': {'optimiseurs': {
+            'longueur_source': f'fiche « X » : 25 modules (« {CHAMP_OPT_MODULES_MAX} »), V (« {CHAMP_OPT_V_OUT} »)',
+            'motif': MOTIF_RATIO_NON_PUBLIE % 'Opt',
+            'bornes_non_verifiables': ['borne « FicheTechnique.champ_inconnu_pct » absente'],
+        }, 'micro': {
+            'motif': mo.MOTIF_SANS_BORNE,
+            'coupure': [mo.MOTIF_COUPURE_FICHE % 12, mo.MOTIF_COUPURE_CALIBRE % ('1,2', '16', 13)],
+            'borne': {'origine': mo.ORIGINE_BORNE_FICHE, 'champ': mo.CHAMP_UNITES_MAX},
+        }}}
+        servi = avec_motifs_lisibles(resultat)
+        borne = servi['electrique']['micro'].pop('borne')  # ``champ`` : clé de lien, jamais affichée
+        self.assertEqual(borne['champ'], mo.CHAMP_UNITES_MAX)
+        self.assertNotIn('FicheTechnique', json.dumps(servi, ensure_ascii=False))
+        self.assertIn('tension de sortie nominale', servi['electrique']['optimiseurs']['longueur_source'])
+        self.assertIn('FicheTechnique', json.dumps(resultat))  # le résultat STOCKÉ ne change pas
+
     def test_un_decimal_se_groupe_comme_un_nombre(self):
         from decimal import Decimal
 

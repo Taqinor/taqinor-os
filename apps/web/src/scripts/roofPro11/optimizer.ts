@@ -118,7 +118,7 @@ import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -540,7 +540,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    */
   function poseSousSeuil(grid: PanelGrid, annoncer = true): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } {
     const plafond = placedFor(grid);
-    const f = filtrageSeuil(grid.panels);
+    const f = poseAGarder(ctx) ? null : filtrageSeuil(grid.panels); // rejeu 18 — pose enregistrée/tenue : proposée, jamais retirée d'office
     if (!f) return { placed: plafond, ecartes: 0 };
     if (annoncer && (f.refuse || f.ecartes.length)) { // ACAL1533 — le chiffrage des deux sens n'annonce rien
       if (f.motif !== dernierMotifSeuil) {
@@ -603,14 +603,14 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   // ACAL470 — énergie/panneau de la carte affichée + ce qui tient (lus par `cibleProduction`).
   // R3-04 — aussi la couverture (`pct`) de la tuile affichée ; R2-16 — et `factureInconnue`, pour repeindre la bande « Année 1 ».
   let derniereCarte: (CardData & { factureInconnue: boolean; sourceLabel?: string }) | null = null;
-  let dernierFit = 0; let maxMemo: { pack: PackResult | null; n: number | null } | null = null;
+  let dernierFit = 0; let maxMemo: { pack: PackResult | null; garde: boolean; n: number | null } | null = null; // rejeu 19 — `garde` = `poseAGarder` du calcul
   let derniereNote: { fit: number; famille: string; motif?: MotifPanVide | null; ecartes?: number; pack?: PackResult | null } | null = null; // R2-13, ACAL1618
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte ; `null` en pente. */
   const maxSensCarte = (): MaxDuToit | null => {
     const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
     const grille = w ? paveDuGagnant(w).grid : null;
-    const ecartes = grille ? filtrageSeuil(grille.panels)?.ecartes.length ?? 0 : 0;
+    const ecartes = grille ? poseSousSeuil(grille, false).ecartes : 0; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
     return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), grille && ecartes ? grille.panels.length - ecartes : undefined);
   };
   const placedFor = (grid: PanelGrid): number =>
@@ -656,7 +656,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (needMinusEl) needMinusEl.disabled = !active || ctx.neededPanels <= 1;
     if (needPlusEl) needPlusEl.disabled = !editable || ctx.neededPanels >= 400;
     if (!needNoteEl) return; // ACAL1514 — `data-tiennent` = le compte de la carte « Le plus » (re-résolu à chaque nouvelle pose seulement)
-    if (ctx.roofType === 'flat' && maxMemo?.pack !== pack) maxMemo = { pack, n: pack && ctx.closed ? maxSensCarte()?.n ?? null : null };
+    if (ctx.roofType === 'flat' && (maxMemo?.pack !== pack || maxMemo.garde !== poseAGarder(ctx))) maxMemo = { pack, garde: poseAGarder(ctx), n: pack && ctx.closed ? maxSensCarte()?.n ?? null : null };
     const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : ctx.closed ? capacite : null; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente, « + » atteint ce qui tient sur le pan (le compte de sa note, R58) : la carte « Le plus » se chiffre dès l'ouverture, même quand la note n'a aucun nombre (pose rouverte)
     if (!active) {
       // CAL37 — trois situations DISTINCTES, jamais la phrase d'une autre : un devis

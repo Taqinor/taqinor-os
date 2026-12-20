@@ -378,7 +378,8 @@ def _publier_echec(job, calepinage, champ, motif):
     job.result_file_key = cle_job(job.pk, calepinage.pk)
     job.save(update_fields=['result_file_key', 'updated_at'])
     # D-ACAL-228 : le texte montré à l'écran dit la phrase, jamais « champ.technique : » ; le champ
-    # reste servi à part dans ``elements[0].champ``.
+    # reste servi à part dans ``elements[0].champ``. Rejeu 18 : « champ : motif » va au journal seul.
+    logger.info('calepinage #%s : échec publié — %s : %s', calepinage.pk, champ or '-', motif or '')
     job.marquer_echec(motif or '')
 
 

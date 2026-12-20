@@ -32,6 +32,7 @@ from html import escape
 
 from ..rapport import nombre_tel_que_servi, verifier_etancheite
 from ..rapport.production import mention_borne_haute, texte_non_publie
+from ..rapport.synthese import phrase_production_comptee
 
 __all__ = [
     'CODE_DOCUMENT', 'MENTION_PAS_UN_DEVIS', 'MOTIF_SANS_RESULTAT',
@@ -300,6 +301,12 @@ def _page2_html(resultat, motif_perime='', production_devis=None, totaux=None):
     if mention:
         blocs.append('<p class="mention-borne-haute">%s</p>'
                      % escape(mention))
+    # Lot 50 (rejeu 19) — ACAL1602 / ACAL1912 : un P50 compté sur les seuls
+    # panneaux raccordés le dit, la phrase de la synthèse du rapport ; la
+    # page 1 imprime les panneaux POSÉS.
+    comptee = phrase_production_comptee(resultat, resultat.get('pose'))
+    if comptee:
+        blocs.append('<p class="production-comptee">%s</p>' % escape(comptee))
     pr_non_publie = texte_non_publie(total, 'performance_ratio')
     if pr_non_publie is not None:
         blocs.append('<p>Ratio de performance (PR) : %s</p>'

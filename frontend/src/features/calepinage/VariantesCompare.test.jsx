@@ -558,6 +558,26 @@ describe('VariantesCompare (ACAL113)', () => {
       .toHaveTextContent('mesures du dessin')
     expect(screen.queryByTestId(`cal-badge-perimee-${RETENUE.id}`)).toBeNull()
   })
+
+  it('lot 50 (rejeu 19) — variante servie périmée (simulee: false, simulation_perimee: true) : « périmée » seule, jamais « non simulée »', async () => {
+    const lignes = CONTRAT.lignes.map((l) => (l.id === NON_SIMULEE.id
+      ? { ...l, simulee: false, simulation_perimee: true, source_mesures: 'conception' } : l))
+    mocks.comparer.mockResolvedValue({ data: { ...CONTRAT, lignes } })
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    const etiquette = screen.getAllByTestId(`cal-badge-perimee-${NON_SIMULEE.id}`)[0].parentElement
+    expect(etiquette).toHaveTextContent('simulation périmée')
+    expect(within(etiquette).queryByText('Non simulée')).toBeNull() // le NOM servi de la variante contient « (non simulée) »
+    for (const id of [`cal-p50-${NON_SIMULEE.id}`, `cal-pr-${NON_SIMULEE.id}`]) {
+      expect(screen.getByTestId(id)).toHaveTextContent('à relancer')
+      expect(screen.getByTestId(id)).not.toHaveTextContent(/non simulée/i)
+    }
+    const avant = screen.getByTestId(`cal-variante-sans-simulation-${NON_SIMULEE.id}`)
+    expect(avant).toHaveTextContent('Simulation périmée')
+    expect(avant).not.toHaveTextContent(/non simulée/i)
+    expect(screen.getByTestId('acal884-perimees')).toHaveTextContent('1 variante(s) non comparée(s) : simulation périmée, à relancer')
+    expect(screen.queryByTestId('acal884-non-simulees')).toBeNull()
+  })
 })
 
 /* ============================================================================

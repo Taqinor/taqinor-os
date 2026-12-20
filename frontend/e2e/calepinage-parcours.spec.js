@@ -762,3 +762,56 @@ test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d�
   }
   expect(erreurs, 'erreur(s) sans geste de l’utilisateur à l’ouverture des onglets').toEqual([])
 })
+
+// Rejeu 19 (ACAL1725) — « Prêt à envoyer ? » à 1440 × 900 : la coque (`.cal-coque-plein`) est le seul cadre qui défile ;
+// l'écran Documents (quinze contrôles, plis des groupes sans point) doit y tenir SANS défilement interne, avec ≥ 16 px de
+// marge sous la colonne des contrôles, et la ligne « Ombrage proche chiffré » doit se lire en entier (titre non tronqué).
+// Mesuré sur la pile réelle ; en l'absence de simulation le serveur sert tout de même ses contrôles (a_regler compris).
+test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await gotoLeads(page)
+  const nomLead = await createLead(page, { nom: uniq('R19 Lead'), facture: 900, ville: 'Casablanca' })
+  await page.goto('/calepinage/nouveau')
+  await page.getByRole('tab', { name: 'Lead' }).click()
+  await page.locator('#cal-nouveau-lead').getByRole('combobox').click()
+  await page.getByRole('searchbox').fill(nomLead)
+  await page.getByRole('option', { name: new RegExp(nomLead) }).first().click()
+  await page.locator('#cal-nouveau-nom').fill(uniq('R19 Toiture'))
+  await page.getByRole('button', { name: 'Créer le calepinage' }).click()
+  await expect(page).toHaveURL(/\/calepinage\/\d+/)
+
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
+  await page.getByTestId('cal-etape-documents').click()
+  const ecran = page.getByTestId('cal-etape-documents-ecran')
+  await expect(ecran).toBeVisible()
+  await expect(page.getByTestId('cal-docs-controles').locator('[data-testid^="cal-pret-ligne-"]').first()).toBeVisible()
+
+  // Un bandeau d'alerte (« Site non localisé », « Carte indisponible » sans clé MapTiler) prend 52 + 16 px au cadre et la page
+  // défile alors, c'est voulu : l'exigence porte sur le cadre SANS bandeau, 900 - 88 (en-tête) - 16 (marge) = 796 px.
+  const CADRE = 796
+  const mesure = () => ecran.evaluate((el, hauteurCadre) => {
+    const cadre = el.closest('.cal-coque-plein')
+    const carte = el.querySelector('[data-testid="cal-docs-controles"] .cdoc-pret') // sa colonne, étirée par la grille, ne dit rien
+    const titres = [...el.querySelectorAll('.cdoc-ligne-titre')]
+    return {
+      cadre: Boolean(cadre),
+      scrollHeight: cadre?.scrollHeight ?? -1,
+      clientHeight: cadre?.clientHeight ?? -1,
+      margeSousColonne: cadre ? hauteurCadre - carte.offsetHeight : -1,
+      titresTronques: titres.filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent),
+    }
+  }, CADRE)
+  await expect.poll(async () => (await mesure()).cadre, { message: 'cadre .cal-coque-plein introuvable' }).toBe(true)
+  await expect.poll(async () => {
+    const m = await mesure()
+    return m.scrollHeight - Math.max(CADRE, m.clientHeight)
+  }, { message: 'défilement interne de « Prêt à envoyer ? » (scrollHeight − cadre sans bandeau, px)' }).toBeLessThanOrEqual(0)
+  const m = await mesure()
+  expect(m.margeSousColonne, `marge sous la colonne des contrôles (scrollHeight ${m.scrollHeight} / clientHeight ${m.clientHeight})`)
+    .toBeGreaterThanOrEqual(16)
+  expect(m.titresTronques, 'titre(s) de contrôle tronqué(s)').toEqual([])
+  const ombrage = page.getByTestId('cal-pret-ligne-ombrage_proche')
+  if (await ombrage.count()) {
+    await expect(ombrage.locator('.cdoc-ligne-titre')).toContainText('Ombrage proche chiffré')
+  }
+})

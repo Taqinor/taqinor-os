@@ -191,6 +191,20 @@ class LaChaineCanoniqueSuitLesRegles(unittest.TestCase):
         self.assertIn("MPPT 1 · 1 chaîne(s)", textes)
         self.assertIn("MPPT 2 · 1 chaîne(s)", textes)
 
+    def test_deux_onduleurs_l_amorce_dit_onduleur_et_entree_jamais_le_numero_global(self):
+        """Lot 50 — 2 onduleurs × 2 entrées (``n_mppt`` 4, 2 par exemplaire), chaînes sur les entrées
+        GLOBALES 3 et 4 : l'étiquette dit « Ond. 2 · MPPT 1 », jamais « MPPT 3 » que personne n'a saisi."""
+        from dataclasses import replace
+
+        base = _triphase_deux_pans()
+        entree = replace(base, onduleur=replace(base.onduleur, n_mppt=4, mppt_par_onduleur=2))
+        resultat = concevoir(entree)
+        resultat = replace(resultat, chaines=tuple(replace(c, mppt=3 + i) for i, c in enumerate(resultat.chaines)))
+        textes = _textes(rendre_schema(entree, resultat))
+        self.assertIn("Ond. 2 · MPPT 1 · 1 chaîne(s)", textes)
+        self.assertIn("Ond. 2 · MPPT 2 · 1 chaîne(s)", textes)
+        self.assertEqual([t for t in textes if re.search(r"MPPT [34]\b", t)], [])
+
     def test_variante_mono_et_tri_sur_les_conducteurs(self):
         mono = _textes(rendre_schema(_mono_reseau(),
                                      concevoir(_mono_reseau())))

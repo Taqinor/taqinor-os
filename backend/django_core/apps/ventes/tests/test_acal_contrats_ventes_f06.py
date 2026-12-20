@@ -18,6 +18,9 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from apps.ventes.public.payload_batterie import _fiche_batterie_publique
+from core.electrique.chaines import concevoir_chaines
+from core.electrique.types import (
+    EntreeElectrique, GroupePan, SpecModule, SpecOnduleur)
 
 SAMPLES = Path(__file__).resolve().parents[1] / 'contract_samples'
 
@@ -110,3 +113,50 @@ class Contrats(SimpleTestCase):
             if eco['etat'] == 'servi':
                 self.assertIn(eco['option'],
                               ('sans_batterie', 'avec_batterie'))
+
+
+def _phrases_ecretage(noeud):
+    """Toutes les phrases de l'exemple qui portent l'écrêtage permanent."""
+    if isinstance(noeud, str):
+        if 'ÉCRÊTAGE permanent' in noeud:
+            yield noeud
+    elif isinstance(noeud, dict):
+        for valeur in noeud.values():
+            yield from _phrases_ecretage(valeur)
+    elif isinstance(noeud, list):
+        for valeur in noeud:
+            yield from _phrases_ecretage(valeur)
+
+
+class ExempleEtudeHoraireEcretage(SimpleTestCase):
+    """ADEV128 — l'exemple ``etude_horaire.json`` dit la cause servie par le
+    moteur (une chaîne seule dont l'Imp dépasse : « ce panneau ne convient
+    pas à cet onduleur »), jamais l'ancien conseil de répartition.
+    Mutant : remettre « répartir une chaîne par entrée MPPT » ⇒ échec."""
+
+    def test_l_exemple_dit_la_phrase_d_ecretage_servie(self):
+        module = SpecModule(
+            vmp_v=40.4, voc_v=48.3, isc_a=18.59, imp_a=17.59, pmax_wc=710.0,
+            temp_coeff_voc_pct_c=-0.25, temp_coeff_pmax_pct_c=-0.29)
+        onduleur = SpecOnduleur(
+            n_mppt=1, mppt_v_min=200.0, mppt_v_max=650.0, v_max_abs=800.0,
+            i_max_mppt_a=13.5, isc_max_mppt_a=None, ac_kw=10.0, phases=3,
+            rendement_euro_pct=97.0, v_demarrage_v=160.0)
+        res = concevoir_chaines(EntreeElectrique(
+            module=module, onduleur=onduleur,
+            groupes=(GroupePan('Toiture', 7, 180.0, 15.0),),
+            phases=3, longueur_chaine_forcee=7))
+        servies = [a for a in res.alertes if 'ÉCRÊTAGE permanent' in a]
+        self.assertEqual(len(servies), 1, res.alertes)
+        # La phrase servie, de « entrée MPPT » à la fin : celle de l'exemple.
+        servie = servies[0][servies[0].index('entrée MPPT'):]
+        self.assertIn('ce panneau ne convient pas à cet onduleur', servie)
+        exemple = _contrat('etude_horaire.json')
+        phrases = list(_phrases_ecretage(exemple))
+        self.assertTrue(phrases)
+        for phrase in phrases:
+            with self.subTest(phrase=phrase[-120:]):
+                self.assertIn(servie.split(' : ', 1)[1], phrase)
+                self.assertIn('17,6 A', phrase)
+                self.assertIn('13,5 A', phrase)
+                self.assertNotIn('répartir', phrase)

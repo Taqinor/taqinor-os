@@ -1038,4 +1038,19 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     expect(lignes).toHaveLength(1)
     expect(lignes[0].closest('[data-zone="etape-resultats"]')).not.toBeNull()
   })
+
+  it('ACAL1822 — résultat complet avec pavé de la conception et phrase d’écart : la carte bleu nuit est le premier bloc, ils viennent dessous', async () => {
+    servirSansDevis()
+    const r = await calepinageApi.calepinages.resultat()
+    r.data.conception = { production_annuelle_kwh: 13200, designations: ['Option sans batterie non proposée : texte servi.'] }
+    r.data.ecart_devis = { devis: 7, reference: 'DEV-1', production_devis_kwh: 12000, ecart_pct: 8, recu: true }
+    const { container } = render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={contexte} /></MemoryRouter>)
+    const tuiles = await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 4000 })
+    // Comme le squelette (héros en tête, rien au-dessus) : rien ne précède la carte bleu nuit.
+    expect(container.querySelector('[data-zone="etape-resultats"]').firstElementChild).toBe(tuiles)
+    const pave = container.querySelector('[data-zone="production-conception"]')
+    expect(pave).toHaveTextContent('Option sans batterie non proposée')
+    expect(tuiles.compareDocumentPosition(pave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tuiles.compareDocumentPosition(screen.getByTestId('acal1638-devis-annonce')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

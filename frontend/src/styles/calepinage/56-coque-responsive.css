@@ -159,6 +159,26 @@
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: start; height: max(620px, calc(100dvh - 104px)); }
 }
 
+/* ACAL1725 (lot 50, rejeu 17) — « Prêt à envoyer ? » à 1440 × 900 : quinze contrôles dont six à régler faisaient 928 px dans le
+   cadre de 796 px (`.cal-coque-plein`, seul à défiler) et le cadre coupait un bouton en deux. Sous 960 px de haut la carte se
+   compacte (marges, interlignes, lignes à régler sans hauteur mini) ; aucun texte n'est retiré, aucune hauteur n'est fixée. */
+@media (min-width: 1301px) and (max-height: 960px) {
+  .cdoc-ecran .cdoc-pret { gap: 8px; padding: 16px 20px 14px; }
+  .cdoc-ecran .cdoc-groupes { gap: 4px; }
+  .cdoc-ecran .cdoc-groupe { gap: 3px; }
+  .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
+  .cdoc-ecran .cdoc-pied { margin-top: 0; padding-top: 8px; }
+  /* Rejeu 19 — « Tout voir » (24 px de haut, une rangée par détail long) et les plis des groupes sans point (36 px) restaient les
+     dernières hauteurs à rogner : le lien se resserre sur sa ligne, le pli sur sa ligne de titre. Aucun texte n'est coupé de plus : le détail garde ses deux lignes, « Tout voir » le déplie. */
+  .cdoc-ecran .cdoc-ligne-plus { min-height: 0; line-height: 1.2; }
+  .cdoc-ecran .cdoc-ligne-texte { gap: 0; }
+  .cdoc-ecran .cdoc-groupe-replie > summary { min-height: 30px; }
+  /* Rejeu 20 (2156, 818 px pour 796) — le pied collé descendait de 20 px dans une marge de 14 : 6 px de trop sur toute carte ; avec
+     un devis lié il s'empile sur trois rangées, dont les intervalles se resserrent. */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; }
+  .cdoc-ecran .cdoc-devis { gap: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
@@ -492,6 +512,10 @@
   /* La pile de zoom et le plein écran passent SOUS les chiffres (ils les couvraient en haut à droite). */
   .cal-coque[data-expert='0'] .maplibregl-ctrl-top-right { top: 88px; right: 12px; }
   .rp9-host.cal-coque[data-expert='0'][data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: 177px; right: 12px; }
+  /* Rejeu 18 (1980, 390 × 664, simulation périmée) — à 88 px fixes, la pile couvrait la barre d'outils et le tiroir la coupait :
+     elle se pose où le placement la met (BandeauxCoque.jsx::placementPile, haut de la zone libre, au-dessus du tiroir). */
+  .cal-coque[data-expert='0'][data-pl='1'][data-pile] .maplibregl-ctrl-top-right { top: var(--cal-pile-haut); }
+  .rp9-host.cal-coque[data-expert='0'][data-avance='0'][data-pl='1'][data-pile] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-pile-haut) + 89px); }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-toit-bulle { top: 12px; left: 12px; width: calc(100% - 24px); }
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { top: auto; bottom: 88px; left: 12px; width: 196px; padding: 0 12px 6px; }
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-lecteur {
@@ -812,6 +836,17 @@
   .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
   .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 74px); }
   .rp9-host.cal-coque[data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 74px + 89px); }
+  /* Rejeu 18 (820 × 1 180) — le résumé de la simulation périmée (plus haut que 62 px) couvrait + et − et la boussole, la
+     consigne du Toit mordait la pile : la pile descend sous les pièces du haut de sa colonne (placementPile), la puce
+     collée dessous, la boussole 8 px sous la puce. Jamais plus haut que la place d'origine. */
+  .cal-coque[data-avance='0'][data-pile] .maplibregl-ctrl-top-right { top: max(calc(var(--cal-libre-haut) + 74px), var(--cal-pile-haut, 0px)); }
+  .rp9-host.cal-coque[data-avance='0'][data-pile] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran {
+    top: calc(max(calc(var(--cal-libre-haut) + 74px), var(--cal-pile-haut, 0px)) + 89px);
+  }
+  .rp9-host.cal-coque[data-avance='0'][data-pile-boussole='1'][data-etape] #rp9-compass {
+    top: calc(max(calc(var(--cal-libre-haut) + 74px), var(--cal-pile-haut, 0px)) + 141px);
+    right: calc(var(--cal-libre-droite, 0px) + 16px);
+  }
   .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
   /* ACAL2088 — EXPERT 640-1023 px : le constructeur est EN FLUX (la carte plein cadre ne vaut que pour le Guidé) ; le panneau de
      344 px et le rail ne laissaient au centre que ~290 px (carte d'adresse écrasée, champ d'environ 90 px, libellés sur 4 lignes),
@@ -1193,9 +1228,20 @@
 
 /* Le calque des pièces finit au haut du tiroir MESURÉ (replié, déplié, réduit à la poignée pendant le tracé). */
 .cal-coque[data-pl='1'] #rp9-studio-scene > .cal-coque-sur-carte { bottom: var(--cal-pl-dessous); }
+/* CI 50508888148 (ACAL1824, « Site non localisé », 390 × 664) — la carte passait SOUS le tiroir replié : la marge basse
+   du cadrage (tiroir + barre d'outils + écarts, 168 px) dépassait la borne du moteur (zoneLibre.ts::borneMarge, 60 % de la
+   hauteur de carte : 134 px sur 224) et le toit se cadrait sous la barre d'outils. Tiroir replié, la carte finit à son haut :
+   la marge basse n'est plus que la barre d'outils. Tiroir déplié, rien ne bouge (pas de recadrage à chaque ouverture). */
+.cal-coque[data-pl='1']:not(:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1'])) #rp9-studio-scene .rp9-map-wrap:not([data-plein-ecran='1']) {
+  margin-bottom: var(--cal-pl-dessous, 0px);
+}
 
 /* Bande du HAUT — décalage depuis le haut de la scène ; le calque part sous la pastille (`--cal-statut-bande`, ACAL2114). */
 .cal-coque[data-pl-adresse='posee'] #rp9-studio-scene > #rp9-search { top: var(--cal-pl-adresse) !important; bottom: auto !important; }
+/* La consigne du tracé (#rp9-etat-vide, dans la carte, sous la pastille) : ACAL1824, elle passait sous la barre d'outils. */
+.rp9-host.cal-coque[data-pl-consigne='posee'] #rp9-etat-vide {
+  top: calc(var(--cal-pl-consigne) - var(--cal-statut-bande)) !important; bottom: auto !important;
+}
 .cal-coque[data-pl-bulle='posee'] .cal-coque-sur-carte .cal-toit-bulle {
   top: calc(var(--cal-pl-bulle) - var(--cal-statut-bande)) !important; bottom: auto !important;
 }
@@ -1215,6 +1261,8 @@
    la place). La pastille masquée cède sa bande (`--cal-statut-bande: 0px`, posé par le placement) ; son texte reste
    dans la région de statut de la page, lue par les lecteurs d'écran. Resserrée, elle tient sur UNE ligne de 28 px. */
 .cal-coque[data-pl-adresse='masquee'] #rp9-studio-scene > #rp9-search,
+.cal-coque[data-pl-consigne='masquee'] #rp9-studio-scene #rp9-etat-vide,
+.cal-coque[data-pl-outils='masquee'] .cal-coque-sur-carte .cal-barre-outils-carte,
 .cal-coque[data-pl-bulle='masquee'] .cal-coque-sur-carte .cal-toit-bulle,
 .cal-coque[data-pl-resume='masquee'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille),
 .cal-coque[data-pl-legende='masquee'] .cal-coque-sur-carte .cel-legende { visibility: hidden !important; pointer-events: none !important; }
@@ -1234,6 +1282,10 @@
 }
 .cal-coque[data-pl-soleil='puce'] .cal-carte-soleil[data-ouvert='0'] > .cal-pan-legende,
 .cal-coque[data-pl-lecteur='puce'] .cal-carte-soleil[data-ouvert='0'] > .cal-pan-lecteur { display: none; }
+/* Ouverte sans place pour une BANDE (`masquee`, placementTelephone) : la carte reste repliée plutôt que de couvrir le toit ;
+   la puce reste pour la refermer. Puce masquée (scène de 40 px) : rien du soleil n'est peint. */
+.cal-coque[data-pl-soleil='masquee'] .cal-carte-soleil > .cal-pan-legende,
+.cal-coque[data-pl-lecteur='masquee'] .cal-carte-soleil > .cal-pan-lecteur { display: none !important; }
 
 /* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
    bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;
@@ -1248,29 +1300,64 @@
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes .cal-coque-alertes-plus { min-height: 32px; }
 }
 
-/* Lot 49 — bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, hors de la coque, au-dessus de l'atelier) au téléphone :
-   le titre se lit EN ENTIER (il passe à la ligne, jamais de points de suspension : à 390 px « BROUILLON D'UN AUTRE POSTE »
-   était coupé) ; la rangée des actions passe à la ligne et chaque bouton tient dans le bandeau, son libellé long
-   (« Reprendre le brouillon du … ») sur deux lignes au besoin : il sortait de l'écran. Rien n'est retiré. */
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau {
-  display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 6px 12px; margin-top: 4px; max-width: 100%;
-  box-sizing: border-box; min-width: 0;
+/* Lot 49 — bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, classes seules ; rendu DANS le bandeau d'alertes de
+   la coque) au téléphone, en trois rangées bornées : le titre (lu en entier, à la ligne au besoin) et « Voir le détail » ;
+   le détail, seulement déplié ; les deux boutons côte à côte (`display: contents` sur leur rangée), libellé long sur deux
+   lignes. CI 50498196658 : les règles du bandeau d'alertes envoyaient les actions hors de l'écran (x 661 sur 390) ; CI
+   50508888148 : la règle de scène courte (`> p { display: block }`, hors couche) peignait le détail REPLIÉ (`hidden`,
+   couche utilitaire) : bandeau de 356 px, plafonné à 45dvh, scène de 0 à 95 px sous lui, adresse « sous » le bandeau.
+   Le détail suit donc son bouton (`aria-expanded`), et « En savoir plus » passe sous le bandeau, qui garde toute la largeur.
+   `display` de la grille sans `!important` (0,6,0) : le bandeau d'alertes replié qui cache les alertes suivantes (0,7,0)
+   garde la main. */
+.cal-coque[data-pl='1'] .cal-coque-alertes:has(> .cal-coque-alertes-contenu > .cal-brouillon-bandeau) { flex-wrap: wrap; row-gap: 0; }
+.cal-coque[data-pl='1'] .cal-coque-alertes:has(> .cal-coque-alertes-contenu > .cal-brouillon-bandeau) > .cal-coque-alertes-contenu { flex: 1 1 100%; }
+.cal-coque[data-pl='1'] .cal-coque-alertes .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { display: grid; }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; column-gap: 8px;
+  row-gap: 0 !important; padding: 6px 12px !important; margin-top: 4px; max-width: 100%; min-width: 0; min-height: 0 !important;
+  box-sizing: border-box;
 }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > .cal-brouillon-titre {
-  flex: 1 1 12rem; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre {
+  grid-area: 1 / 1; flex: none !important; min-width: 0; max-width: none !important; white-space: normal !important;
+  overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere;
 }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { flex: 1 0 100%; margin-top: 0; }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { margin-top: 0; }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau > .cal-brouillon-actions {
-  display: flex; flex-wrap: wrap; flex: 1 0 100%; min-width: 0; margin-top: 2px; gap: 4px 8px;
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] {
+  grid-area: 1 / 2; justify-self: end; margin-top: 0;
 }
-body:has(.cal-coque[data-pl='1']) .cal-brouillon-bandeau .cal-brouillon-actions > .cal-brouillon-bouton {
-  flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 4px 10px; font-size: 0.8125rem;
-  white-space: normal; overflow-wrap: anywhere; text-align: left;
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] {
+  grid-area: 2 / 1 / 3 / -1; margin: 0 0 4px; white-space: normal !important; overflow: visible !important; max-width: none !important;
 }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau:has(> [data-testid='cal-brouillon-detail-toggle'][aria-expanded='false']) > [data-testid='cal-brouillon-detail'] {
+  display: none !important;
+}
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions { display: contents !important; }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton {
+  grid-row: 3; align-self: stretch; min-width: 0; max-width: 100%; min-height: 44px; padding: 2px 10px; font-size: 0.8125rem;
+  line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-align: left;
+}
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 1; }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 2; }
 
 /* ACAL1346 — plan tactile des emplacements (« Déplacer les panneaux », BuilderPose.jsx) : le bouton de cellule a 44 px de
    haut au minimum (règle globale des boutons) et un rapport 1,83 : il mesure donc 81 px de large, alors que la colonne de la
    grille n'en offrait que 34 (44 sous 640 px). Les cellules se recouvraient, un toucher sur l'une tombait sur sa voisine. La
    colonne est désormais au moins aussi large que la cellule la plus petite (44 × 1,83), à toutes les largeurs. */
 .rp9-host #rp9-layout-grid { grid-template-columns: repeat(auto-fill, minmax(calc(44px * 1.83), 1fr)); }
+
+/* Rejeu 18 — la pile repliée par le placement (cadrageZoneLibre.js::placementPile, téléphone et tablette) : la boussole cède
+   d'abord, puis la puce plein écran (+ et − seuls), puis la pile entière (le pincement zoome encore). Hors plein écran seulement
+   (la coque n'y publie pas `data-pile`). */
+.rp9-host.cal-coque[data-pile='compacte'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran,
+.rp9-host.cal-coque[data-pile='masquee'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran,
+.rp9-host.cal-coque[data-pile='masquee'] .maplibregl-ctrl-top-right { display: none; }
+.rp9-host.cal-coque.cal-coque[data-pile-boussole='0'] #rp9-compass,
+.rp9-host.cal-coque.cal-coque[data-pile='masquee'] #rp9-compass { display: none; }
+
+/* Rejeu 19 (ACAL1825) — la liste des calepinages à 1440 × 900 dans l'ERP (barre latérale de 240 px). La maquette v2 (Liste.dc.html)
+   pose 48 px de marge de chaque côté de sa grille (3 colonnes, gouttière 20 px) : sans barre, sa carte mesure 434,66 px. L'ERP
+   apporte déjà 2 rem (`.layout-content`) : la page ajoute les 1 rem qui manquent aux 48 px de la maquette, de sorte que la zone
+   de la grille soit celle de la maquette moins la barre (1 344 − 240 = 1 104 px) et la carte (1 104 − 2 × 20) / 3 = 354,67 px
+   (365,33 avant). Seulement là où la grille passe à 3 colonnes (`lg`, 1 024 px) : au-dessous, la marge de l'ERP suffit. */
+@media (min-width: 1024px) {
+  .cliste-page { padding-inline: 1rem; }
+}

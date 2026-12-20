@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
 import {
-  HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, placementTelephone, sceneEstCourte,
+  ECART_PX, HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, placementPile, placementTelephone, sceneEstCourte,
 } from './cadrageZoneLibre'
 
 /* ============================================================================
@@ -47,9 +47,22 @@ function usePublierHauteurAlertes(ref) {
    `--cal-pl-dessous` (hauteur du tiroir sur la scène) sur la scène. Au téléphone seulement, hors plein écran et présentation ;
    rien n'est réécrit qui n'a pas changé. Lot 48 (ACAL1982) : `data-scene-courte` reste, pour le seul bandeau d'alertes. */
 const TELEPHONE = '(max-width: 639px)'
+/* Rejeu 18 — la pile de zoom (+, −, puce plein écran) et la boussole suivent la MÊME décision (cadrageZoneLibre.js::placementPile)
+   au téléphone (dans la zone libre du placement, au-dessus du tiroir) et à la tablette (sous les pièces du haut qui croisent
+   sa colonne) : `data-pile="posee|compacte|masquee"`, `data-pile-boussole` et `--cal-pile-haut` (px depuis le haut du
+   haut de la carte `.maplibregl-map`) sur la coque ; la feuille 56 les pose. Rien ailleurs, ni en plein écran. */
+const TABLETTE = '(min-width: 640px) and (max-width: 1023px)'
+const DECALAGE_PILE_TABLETTE_PX = 74 // feuille 56 : `calc(var(--cal-libre-haut) + 74px)`, la place de la pile sans obstacle
+// `--cal-libre-haut` résolu par le navigateur (« 92px » ou « calc(92px + 0px) ») ; null si illisible.
+function pxDe(valeur) {
+  const v = String(valeur ?? '').trim()
+  const m = v.match(/^(?:calc\(\s*)?(-?\d+(?:\.\d+)?)px(?:\s*\+\s*(-?\d+(?:\.\d+)?)px\s*\))?$/)
+  return m ? Number(m[1]) + Number(m[2] ?? 0) : null
+}
 const SELECTEURS_PIECES = {
   statut: '#rp9-studio-scene > .cal-coque-statut',
   adresse: '#rp9-studio-scene > #rp9-search',
+  consigne: '#rp9-studio-scene #rp9-etat-vide',
   bulle: '.cal-coque-sur-carte .cal-toit-bulle',
   resume: '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille)',
   legende: '.cal-coque-sur-carte .cel-legende',
@@ -59,7 +72,7 @@ const SELECTEURS_PIECES = {
   soleil: '.cal-carte-soleil > .cal-pan-legende',
 }
 // Hauteurs de repli (px) d'une pièce que le placement a repliée (display: none) et qu'on n'a pas encore vue posée.
-const HAUTEURS_PAR_DEFAUT = { adresse: 56, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
+const HAUTEURS_PAR_DEFAUT = { adresse: 56, consigne: 48, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
 const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
 
 function lirePieces(coque, cache) {
@@ -76,8 +89,9 @@ function lirePieces(coque, cache) {
     const r = el.getBoundingClientRect()
     const vue = window.getComputedStyle(el).display !== 'none' && r.height > 0
     if (vue) cache[nom] = Math.round(r.height)
-    // La carte et le lecteur du soleil repliés en puce sont `display: none` : ils restent présents (la puce les rend).
-    const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && coque.getAttribute(`data-pl-${nom}`) === 'puce'
+    // La carte et le lecteur du soleil repliés (puce, ou masqués faute de place une fois ouverts) sont `display: none` :
+    // ils restent présents (la puce les rend).
+    const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && ['puce', 'masquee'].includes(coque.getAttribute(`data-pl-${nom}`))
     if (vue || replieeParNous) pieces[nom] = { present: true, hauteur: cache[nom] ?? HAUTEURS_PAR_DEFAUT[nom] }
   }
   return pieces
@@ -103,18 +117,57 @@ function usePlacementTelephone(ref) {
       for (const nom of NOMS_PIECES) { attribut(`data-pl-${nom}`, null); variable(el, `--cal-pl-${nom}`, null) }
       variable(el, '--cal-statut-bande', null); variable(el, '--cal-pl-dessous', null)
     }
+    const poserPile = (p) => {
+      attribut('data-pile', p ? p.etat : null)
+      attribut('data-pile-boussole', p && p.etat !== 'masquee' ? (p.boussole ? '1' : '0') : null)
+      variable(coque, '--cal-pile-haut', p && p.haut != null ? `${p.haut}px` : null)
+    }
+    // Le repère de la pile : la carte MapLibre elle-même. CI 50525910074 — `.maplibregl-control-container` n'a AUCUNE hauteur
+    // (ses coins sont posés en absolu sur `.maplibregl-map`) : mesuré, il ne publiait jamais `data-pile`.
+    const commandes = () => {
+      const pile = coque.querySelector('.maplibregl-ctrl-top-right')
+      const rc = (pile?.closest('.maplibregl-map') ?? coque.querySelector('.maplibregl-map'))?.getBoundingClientRect()
+      return pile && rc && rc.height > 0 ? rc : null
+    }
+    // Tablette : obstacles = les pièces posées sur la carte qui croisent la colonne de la pile (résumé, consigne, bulle…).
+    const pileTablette = () => {
+      const rc = commandes()
+      const pile = coque.querySelector('.maplibregl-ctrl-top-right')?.getBoundingClientRect()
+      if (!rc || !pile || !(pile.width > 0)) return null
+      const obstacles = []
+      for (const el of coque.querySelectorAll(`${Object.values(SELECTEURS_PIECES).join(', ')}, .cal-carte-soleil .cal-soleil-puce`)) {
+        if (el.closest('[hidden]') || window.getComputedStyle(el).display === 'none') continue
+        const r = el.getBoundingClientRect()
+        if (r.width > 0 && r.height > 0) obstacles.push({ haut: r.top - rc.top, bas: r.bottom - rc.top, gauche: r.left, droite: r.right })
+      }
+      const compas = coque.querySelector('#rp9-compass')
+      // Tue par nous (`data-pile-boussole="0"`), elle se juge sur l'étape : les feuilles 51 / 52 la montrent au Toit et à Panneaux.
+      const boussole = Boolean(compas) && (coque.getAttribute('data-pile-boussole') === '0'
+        ? ['toit', 'panneaux'].includes(coque.getAttribute('data-etape')) : window.getComputedStyle(compas).display !== 'none')
+      const libre = pxDe(window.getComputedStyle(coque).getPropertyValue('--cal-libre-haut'))
+      return placementPile({
+        haut: (libre ?? 0) + DECALAGE_PILE_TABLETTE_PX, bas: rc.height - ECART_PX, milieu: rc.height / 2,
+        obstacles, colonne: { gauche: pile.left, droite: pile.right }, boussole,
+      })
+    }
     const mesurer = () => {
       image = 0
       const telephone = typeof window.matchMedia === 'function' && window.matchMedia(TELEPHONE).matches
       const hauteur = hauteurSceneUtile(coque)
       const courte = sceneEstCourte(hauteur, coque.getAttribute('data-scene-courte') === '1', telephone)
       attribut('data-scene-courte', courte ? '1' : null)
-      const actif = telephone && hauteur > 0 && scene && coque.getAttribute('data-presentation') !== '1'
-        && !coque.querySelector('[data-plein-ecran="1"]')
-      if (!actif) { effacer(scene); return }
+      const hors = !scene || coque.getAttribute('data-presentation') === '1' || coque.querySelector('[data-plein-ecran="1"]')
+      const actif = telephone && hauteur > 0 && !hors
+      if (!actif) {
+        effacer(scene)
+        poserPile(!hors && typeof window.matchMedia === 'function' && window.matchMedia(TABLETTE).matches ? pileTablette() : null)
+        return
+      }
       const rs = scene.getBoundingClientRect()
       const tiroir = [...coque.querySelectorAll('.cal-panneau-etape[data-tiroir="1"]')].find((e) => !e.closest('[hidden]'))?.getBoundingClientRect()
-      const fin = tiroir && tiroir.height > 0 && tiroir.top > rs.top ? Math.min(rs.bottom, tiroir.top) : rs.bottom
+      // CI 50508888148 — un tiroir qui couvre le HAUT de la scène (bandeau du brouillon) était ignoré : la boîte valait la
+      // scène entière et la puce du soleil se posait sous le tiroir. Il borne désormais la boîte, jusqu'à 0 px.
+      const fin = tiroir && tiroir.height > 0 ? Math.min(rs.bottom, Math.max(rs.top, tiroir.top)) : rs.bottom
       const pl = placementTelephone({
         hauteur: fin - rs.top,
         pieces: lirePieces(coque, cache),
@@ -133,6 +186,10 @@ function usePlacementTelephone(ref) {
       attribut('data-pl-libre', `${pl.libre.haut},${pl.libre.bas}`)
       attribut('data-pl-toit-min', pl.toitMinimal ? '1' : '0')
       attribut('data-pl', '1')
+      // La pile dans la zone libre : entre la bande du haut et celle du bas, au-dessus du tiroir (sans boussole : la feuille 56
+      // la tait au téléphone hors plein écran, R43-6).
+      const rc = commandes()
+      poserPile(rc ? placementPile({ haut: rs.top + pl.libre.haut - rc.top, bas: rs.top + pl.libre.bas - rc.top }) : null)
     }
     const planifier = () => { if (!image) image = window.requestAnimationFrame(mesurer) }
     const sur = () => { mesurer() } // la fenêtre : mesure immédiate (le rejeu d'image suit les mutations)
@@ -159,6 +216,7 @@ function usePlacementTelephone(ref) {
       window.cancelAnimationFrame(image)
       coque.removeAttribute('data-scene-courte')
       effacer(scene)
+      poserPile(null)
     }
   }, [ref])
 }

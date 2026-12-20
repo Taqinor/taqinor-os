@@ -90,13 +90,14 @@ const kwhCascadeDetaillee = (v) => (v === null || v === undefined
 /** CALX48 — dit laquelle des deux sources est affichée, jamais un panneau
     muet sur sa propre provenance (D-CALX 11 : la liste plate n'est QUE
     saisie, jamais calculée par la chaîne séquentielle). */
-function MentionSourceCascade({ cascadeServie }) {
+function MentionSourceCascade({ cascadeServie, perime = false }) {
+  // Lot 50 (rejeu 19) — périmée, la chaîne A été produite : elle n'est plus à jour, jamais « pas encore produite ».
+  const sansCascade = perime
+    ? 'Postes saisis : la chaîne de pertes du dernier calcul n’est plus à jour, relancez la simulation.'
+    : "Postes saisis, non calculés : la chaîne de pertes séquentielle n'a pas encore été produite pour ce calepinage."
   return (
     <p className="text-xs text-muted-foreground" data-testid="calx48-mention-source">
-      {cascadeServie
-        ? 'Chaîne de pertes calculée, étape par étape.'
-        : "Postes saisis, non calculés : la chaîne de pertes séquentielle n'a "
-          + 'pas encore été produite pour ce calepinage.'}
+      {cascadeServie ? 'Chaîne de pertes calculée, étape par étape.' : sansCascade}
     </p>
   )
 }
@@ -142,15 +143,15 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
           <MentionSourceCascade cascadeServie />
           <DiagrammePertesCascadeDetaillee etapes={etapesCascade} totalPct={data?.cascade?.total_pct ?? null} plages={data?.cascade?.plages ?? null} />
         </>
-      ) : pertes.length === 0 ? (
+      ) : pertes.length === 0 ? (perime ? null : ( // périmée : la bannière datée le dit seule
         <ChartEmpty
           title="Pertes non calculées"
           description={data?.avertissements?.[0]
             || 'Aucune simulation lancée : la chaîne de pertes n\'a pas été produite.'}
         />
-      ) : (
+      )) : (
         <>
-          <MentionSourceCascade cascadeServie={false} />
+          <MentionSourceCascade cascadeServie={false} perime={perime} />
           <DiagrammePertesCascade pertes={pertes} />
         </>
       )}

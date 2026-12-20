@@ -44,6 +44,8 @@ comportement d'aujourd'hui, strictement inchangé.
 """
 from __future__ import annotations
 
+from core.calepinage.types import INCLINAISON_MAX_DEG
+
 from .parametres import ReglageInvalide
 
 #: La section des réglages que ce module porte (CAL45).
@@ -230,7 +232,7 @@ def _gabarit(cle, brut):
             propre[nom] = azimut
         elif nom == 'pitchDeg':
             pente = _nombre_valide(valeur, sous_champ, _libelle(nom))
-            if pente >= 90.0:
+            if pente >= INCLINAISON_MAX_DEG:
                 raise _refus(
                     "« Pente » est un angle strictement inférieur à 90 "
                     f"degrés (reçu : {valeur}).", sous_champ)
@@ -244,7 +246,7 @@ def _gabarit(cle, brut):
             propre[nom] = seuil
         elif nom == 'chassis_inclinaison_deg':
             inclinaison = _nombre_valide(valeur, sous_champ, _libelle(nom))
-            if inclinaison >= 90.0:
+            if inclinaison >= INCLINAISON_MAX_DEG:
                 raise _refus(
                     "« Inclinaison du châssis » est un angle strictement "
                     f"inférieur à 90 degrés (reçu : {valeur}).", sous_champ)

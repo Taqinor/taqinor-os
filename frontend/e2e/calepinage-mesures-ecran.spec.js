@@ -726,6 +726,36 @@ test('ACAL1442: panneau Expert de l’étape Toit à 1440 × 900 — rien ne se 
   }
 })
 
+test('Rejeu 19: fenêtre Expert de l’étape Toit — 0 chevauchement, contrôles ≥ 44 px, étiquettes au-dessus (1440 × 900)', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Rejeu19 Expert Toit', { layout: true })
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
+  // Les cases se touchent par leur libellé cliquable ; les curseurs (type range) ont leur propre garde (ACAL1818).
+  const lire = () => page.evaluate(() => {
+    const boite = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, h: r.height } }
+    const controles = {}
+    for (const el of document.querySelectorAll('#rp9-areas-window :is(button, input, select, textarea, summary)')) {
+      if (el.type === 'range' || el.type === 'hidden' || el.closest('details:not([open])') && el.tagName !== 'SUMMARY') continue
+      const cible = el.type === 'checkbox' ? (el.closest('label') || el) : el
+      const b = boite(cible)
+      if (b.h > 0) controles[`${el.id || el.textContent.trim().slice(0, 30) || el.tagName}#${Object.keys(controles).length}`] = b
+    }
+    const dessus = (idChamp) => {
+      const champ = document.getElementById(idChamp), lab = document.querySelector(`label[for="${idChamp}"]`)
+      return champ && lab && champ.offsetParent ? lab.getBoundingClientRect().top < champ.getBoundingClientRect().top - 8 : null
+    }
+    return { controles, dessus: { debord: dessus('rp9-overhang-input'), acces: dessus('rp9-seuil-acces') } }
+  })
+  const mesure = await lire()
+  expect(chevauchements(mesure.controles), 'contrôles de la fenêtre Expert').toEqual([])
+  expect(Object.entries(mesure.controles).filter(([, b]) => b.h < 44).map(([nom, b]) => `${nom} ${Math.round(b.h)} px`), 'cibles sous 44 px').toEqual([])
+  for (const [nom, v] of Object.entries(mesure.dessus)) if (v !== null) expect(v, `étiquette « ${nom} » au-dessus de son champ`).toBe(true)
+})
+
 // ACAL1818 — le curseur « Heure du soleil » de l'étape Panneaux se touche sur 44 px (pointeur grossier, 390 × 844). Mesure
 // DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (58-telephone.css).
 test('ACAL1818: curseur « Heure du soleil » ≥ 44 px de haut à 390 × 844 (pointeur grossier)', async ({ browser }) => {
@@ -893,7 +923,12 @@ const PIECES_LOT48 = {
   'légende des chaînes': '.cel-legende',
   'barre de raccordement': '.cal-coque-sur-carte .cel-barre',
   'rangée d’adresse': '#rp9-search',
+  'consigne du tracé': '#rp9-etat-vide',
+  // CI 50508888148 (390 × 664, brouillon) — le titre du tiroir replié captait le toucher de la puce du soleil : le tiroir est
+  // une pièce mesurée comme les autres (il ne compte pas dans « pièces mesurées » : il est toujours là).
+  tiroir: '.cal-panneau-etape[data-tiroir="1"]',
 }
+const TIROIR = 'tiroir'
 // 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau). Lot 49 :
 // la puce du soleil n'y est plus imposée, le placement (cadrageZoneLibre.js::placementTelephone) la pose s'il manque de place.
 const TAILLES_LOT48 = [
@@ -924,7 +959,16 @@ async function piecesQuiSeRecouvrent(page) {
       if (aire > 0) fautes.push(`« ${a.nom} » et « ${c.nom} » se recouvrent sur ${Math.round(aire)} px²`)
     }
   }
-  return { fautes, mesures: lues.length }
+  return { fautes, mesures: lues.filter((l) => l.nom !== TIROIR).length }
+}
+// Ce que le placement a publié et où sont la scène, la carte et le tiroir : joint à une faute de toit pour la lire sans trace.
+async function diagnosticPlacement(page) {
+  return page.evaluate(() => {
+    const c = document.querySelector('.cal-coque')
+    const r = (s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? `${Math.round(b.top)}-${Math.round(b.bottom)}` : '—' }
+    return `libre ${c?.getAttribute('data-pl-libre') ?? '—'}, toit-min ${c?.getAttribute('data-pl-toit-min') ?? '—'}, scène ${r('#rp9-studio-scene')}, `
+      + `carte ${r('#rp9-map')}, tiroir ${r('.cal-panneau-etape[data-tiroir="1"]')}, fenêtre ${window.innerHeight}, défilement ${Math.round(window.scrollY)}/${document.documentElement.scrollHeight}`
+  })
 }
 // Le toit cadré (contour de l'API) échantillonné sur une grille 7 × 7 : la part des points dont l'élément au-dessus est la
 // carte elle-même (ni pièce posée dessus, ni hors fenêtre). Rend `{ visibles, total }`.
@@ -958,7 +1002,7 @@ async function mesurerScene(page, ecran, taille) {
   return [
     ...(mesures < 1 ? [`${ecran} à ${taille.cle} : aucune pièce mesurée, la garde n’a rien vérifié`] : []),
     ...fautes.map((f) => `${ecran} à ${taille.cle} : ${f}`),
-    ...(toit.visibles * 2 < toit.total ? [`${ecran} à ${taille.cle} : ${toit.visibles}/${toit.total} points du toit visibles (moins de la moitié)`] : []),
+    ...(toit.visibles * 2 < toit.total ? [`${ecran} à ${taille.cle} : ${toit.visibles}/${toit.total} points du toit visibles (moins de la moitié) — ${await diagnosticPlacement(page)}`] : []),
   ]
 }
 
@@ -1057,7 +1101,7 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
       fautes.push(...f.map((x) => `${nom} à ${taille.cle} : ${x}`))
       if (toit) {
         const part = await partDuToitVisible(page)
-        if (part.visibles * 2 < part.total) fautes.push(`${nom} à ${taille.cle} : ${part.visibles}/${part.total} points du toit visibles (moins de la moitié)`)
+        if (part.visibles * 2 < part.total) fautes.push(`${nom} à ${taille.cle} : ${part.visibles}/${part.total} points du toit visibles (moins de la moitié) — ${await diagnosticPlacement(page)}`)
       }
     }
   }
@@ -1167,7 +1211,9 @@ const PIECES_LOT49 = {
   'lecteur du soleil': '.cal-carte-soleil .cal-pan-lecteur',
   'carte du soleil': '.cal-carte-soleil .cal-pan-legende',
   'puce du soleil': '.cal-carte-soleil .cal-soleil-puce',
+  tiroir: '.cal-panneau-etape[data-tiroir="1"]', // CI 50508888148 : son titre captait le toucher de la puce du soleil
 }
+// La consigne du tracé ne se replie jamais (CI 50508888148, cadrageZoneLibre.js::ORDRE_DE_REPLI).
 const REPLIABLES_LOT49 = ['bulle', 'legende', 'soleil', 'statut', 'resume', 'lecteur', 'adresse']
 const ADRESSE_LONGUE = 'Lotissement des Jardins de la Corniche, immeuble 12, entrée B, appartement 47, boulevard de la Corniche, quartier Aïn Diab, 20180 Casablanca'
 const SIMULATIONS_LOT49 = ['fraiche', 'perimee', 'en_cours', 'absente']
@@ -1208,7 +1254,7 @@ async function mesurerLot49(page, nom, { toit }) {
         vues.push({ n, el, x: r.left, y: r.top, r: r.right, b: r.bottom })
       }
     }
-    if (!vues.length) fautes.push(`${nom} : aucune pièce mesurée, la garde n’a rien vérifié`)
+    if (!vues.some((v) => v.n !== 'tiroir')) fautes.push(`${nom} : aucune pièce mesurée, la garde n’a rien vérifié`)
     const aire = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.y, c.y))
     for (let i = 0; i < vues.length; i += 1) {
       for (let j = i + 1; j < vues.length; j += 1) {
@@ -1241,12 +1287,14 @@ async function mesurerLot49(page, nom, { toit }) {
       }
       for (const p of vues) {
         const s = aire(p, t)
-        if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre le toit cadré sur ${Math.round(s)} px²`)
+        if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre le toit cadré sur ${Math.round(s)} px² (libre ${coque.getAttribute('data-pl-libre')}, toit-min ${coque.getAttribute('data-pl-toit-min')})`)
       }
       const cote = Math.max(t.r - t.x, t.b - t.y)
       if (cote < minimum) {
         if (coque.getAttribute('data-pl-toit-min') !== '0') fautes.push(`${nom} : toit cadré de ${Math.round(t.r - t.x)} × ${Math.round(t.b - t.y)} px (minimum ${minimum} px), le placement dit qu’il tient`)
-        for (const r of repliables) {
+        // Carte du soleil ouverte d'un toucher : elle et son lecteur restent posés (le toit rétrécit, annoncé par le placement).
+        const ouverte = Boolean(document.querySelector('.cal-carte-soleil[data-ouvert="1"]'))
+        for (const r of repliables.filter((x) => !(ouverte && (x === 'soleil' || x === 'lecteur')))) {
           const etat = coque.getAttribute(`data-pl-${r}`)
           if (etat === 'posee' || etat === 'compacte') fautes.push(`${nom} : toit de ${Math.round(cote)} px alors que « ${r} » reste ${etat}`)
         }
@@ -1354,6 +1402,98 @@ for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '39
   })
 }
 
+// Rejeu 18 (code 619773feb, mêmes valeurs en Chromium et WebKit) — garde de classe : la pile de zoom (« + », « − », puce plein
+// écran) et la boussole étaient hors du placement. 390 × 664, simulation périmée, bandeaux : la pile couvrait la barre
+// d'outils (44 × 25, 44 × 31) et le tiroir la coupait (44 × 5) ; 820 × 1180 : le résumé couvrait « + » et « − » (44 × 44) et la
+// boussole (44 × 29), la consigne mordait la pile (13 × 12). Chaque commande de la pile se mesure contre chaque pièce de la
+// scène, la consigne du tracé et le tiroir : 0 px² (cadrageZoneLibre.js::placementPile).
+const PILE_REJEU18 = {
+  '« + » du zoom': '.maplibregl-ctrl-top-right .maplibregl-ctrl-zoom-in',
+  '« − » du zoom': '.maplibregl-ctrl-top-right .maplibregl-ctrl-zoom-out',
+  'puce plein écran': '.cal-carte-plein-ecran',
+  boussole: '#rp9-compass',
+}
+const PIECES_REJEU18 = { ...PIECES_LOT49, 'consigne du tracé': '#rp9-studio-scene #rp9-etat-vide' }
+
+async function mesurerPileRejeu18(page, nom) {
+  return page.evaluate(({ pile, pieces, nom }) => {
+    const coque = document.querySelector('.cal-coque')
+    if (!coque?.hasAttribute('data-pile')) return [`${nom} : la place de la pile n’est pas publiée (data-pile)`]
+    const vues = (table) => Object.entries(table).flatMap(([n, css]) => [...document.querySelectorAll(css)].flatMap((el) => {
+      const r = el.getBoundingClientRect()
+      const vu = getComputedStyle(el)
+      if (el.closest('[hidden]') || !(r.width > 0 && r.height > 0) || vu.visibility === 'hidden' || vu.display === 'none') return []
+      return [{ n, el, x: r.left, y: r.top, r: r.right, b: r.bottom }]
+    }))
+    const commandes = vues(pile)
+    const fautes = []
+    if (coque.getAttribute('data-pile') !== 'masquee' && !commandes.some((c) => c.n === '« + » du zoom')) fautes.push(`${nom} : pile ${coque.getAttribute('data-pile')} mais « + » invisible, la garde n’a rien vérifié`)
+    const aire = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.y, c.y))
+    const autres = vues(pieces)
+    for (const c of commandes) {
+      for (const p of [...autres, ...commandes.filter((d) => d.el !== c.el && d.n > c.n)]) {
+        if (p.el.contains(c.el) || c.el.contains(p.el)) continue
+        const s = aire(c, p)
+        if (s > 0) fautes.push(`${nom} : « ${c.n} » et « ${p.n} » se recouvrent sur ${Math.round(s)} px² (${Math.round(Math.min(c.r, p.r) - Math.max(c.x, p.x))} × ${Math.round(Math.min(c.b, p.b) - Math.max(c.y, p.y))}, pile ${coque.getAttribute('data-pile')})`)
+      }
+      if (c.y < 0 || c.b > window.innerHeight) fautes.push(`${nom} : « ${c.n} » sort de l’écran (y ${Math.round(c.y)} → ${Math.round(c.b)})`)
+    }
+    return fautes
+  }, { pile: PILE_REJEU18, pieces: PIECES_REJEU18, nom })
+}
+
+async function jouerRejeu18(page, taille, ids) {
+  const context = page.context()
+  await carteRefusee(context)
+  await simulationParRoute(context, { simulation: 'perimee' })
+  const fautes = []
+  for (const [cas, id] of [['simulation périmée', ids.toit], ['simulation périmée et bandeau du brouillon', ids.brouillon]]) {
+    await ouvrirAtelier(page, id, taille)
+    await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/, { timeout: 120_000 })
+    for (const etape of ['toit', 'panneaux', 'electrique']) {
+      await page.getByTestId(`cal-etape-${etape}`).click()
+      await expect(page.getByTestId(`cal-etape-${etape}`)).toHaveAttribute('aria-current', 'step')
+      let derniere = []
+      try {
+        await expect.poll(async () => { derniere = await mesurerPileRejeu18(page, `${taille.cle}, ${cas}, ${etape}`); return derniere },
+          { timeout: 30_000, intervals: [250, 500, 1000] }).toEqual([])
+      } catch { /* la dernière lecture porte les fautes */ }
+      fautes.push(...derniere)
+    }
+  }
+  return fautes
+}
+
+for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '820x1180', largeur: 820, hauteur: 1180 }]) {
+  test(`Rejeu 18: pile de zoom, boussole et « + » / « − » à ${taille.largeur} × ${taille.hauteur}, simulation périmée — 0 px² avec les pièces, la consigne et le tiroir (Chromium puis WebKit)`, async ({ page, playwright, browserName }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'le cas lance WebKit lui-même après Chromium')
+    test.setTimeout(1_800_000)
+    await amorcerSession(page)
+    const ids = {
+      toit: await calepinageParApi(page.request, 'Rejeu18 Toit', { layout: true, cadre: true }),
+      brouillon: await calepinageParApi(page.request, 'Rejeu18 Brouillon', { layout: true, cadre: true }),
+    }
+    await brouillonDunAutrePoste(page.request, ids.brouillon)
+    const fautes = (await jouerRejeu18(page, taille, ids)).map((f) => `Chromium ${f}`)
+    let webkit = null
+    try { webkit = await playwright.webkit.launch() } catch { webkit = null }
+    if (!webkit) testInfo.annotations.push({ type: 'webkit', description: 'navigateur WebKit non installé : seul Chromium a été mesuré' })
+    else {
+      const telephone = taille.largeur < 640
+      const contexte = await webkit.newContext({
+        viewport: { width: taille.largeur, height: taille.hauteur }, deviceScaleFactor: 2, isMobile: telephone, hasTouch: true,
+        baseURL: testInfo.project.use.baseURL, storageState: testInfo.project.use.storageState,
+      })
+      try {
+        const pageWebkit = await contexte.newPage()
+        await amorcerSession(pageWebkit)
+        fautes.push(...(await jouerRejeu18(pageWebkit, taille, ids)).map((f) => `WebKit ${f}`))
+      } finally { await contexte.close(); await webkit.close() }
+    }
+    expect(fautes, 'commandes de la pile de zoom ou boussole qui recouvrent une pièce, la consigne ou le tiroir').toEqual([])
+  })
+}
+
 // ACAL2139 — à 820 × 1180 le bandeau du projet doit se lire. Le nom (`cal-projet-titre`) tient ENTIER (aucun texte coupé : pas de
 // débordement, boîte dans l'en-tête et dans la fenêtre) et porte son texte entier en `title` ; le sous-titre peut s'abréger (« … »)
 // mais alors son texte entier reste lu en `title`. Mesure DOM des boîtes, jamais un pixel. Le bandeau fixe du tri quotidien des
@@ -1418,6 +1558,44 @@ test('ACAL1819: liste à 390 × 664 — le nom de la première carte est dans le
   await expect(page.getByTestId('cal-liste-filtres-etat')).toBeHidden()
   await page.getByTestId('acal957-filtres-basculer').click()
   await expect(page.getByTestId('cal-liste-filtres-etat')).toBeVisible()
+})
+
+// Rejeu 19 (ACAL1825) — la maquette v2 de la liste n'a PAS de barre latérale d'ERP : ses cartes (435 × 334 à 1440 × 900) sont
+// mesurées sur une zone de 1 344 px. La cote équivalente de l'écran réel est CALCULÉE : même nombre de colonnes, même gouttière,
+// zone de la maquette réduite de la largeur de la barre lue sur l'écran (`.sidebar`, 240 px), jamais la constante 435.
+test('Rejeu 19: liste des calepinages — carte à la mesure équivalente de la maquette v2 avec la barre ERP de 240 px (1440 × 900)', async ({ page, browser }) => {
+  test.setTimeout(300_000)
+  const grille = () => {
+    const cartes = [...document.querySelectorAll('.cliste-carte, [data-carte-maquette]')]
+    const boite = (e) => e.getBoundingClientRect()
+    const rangee = cartes.filter((c) => Math.abs(boite(c).y - boite(cartes[0]).y) < 2)
+    const g = getComputedStyle(cartes[0].parentElement)
+    return {
+      colonnes: rangee.length, gouttiere: parseFloat(g.columnGap), zone: boite(cartes[0].parentElement).width,
+      largeur: boite(cartes[0]).width, hauteur: boite(cartes[0]).height, rayon: getComputedStyle(cartes[0]).borderTopLeftRadius,
+      barre: document.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0,
+    }
+  }
+  const maquette = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  await maquette.goto(pathToFileURL(join(here, '../../docs/audits/l5-calepinage/maquettes-v2/Liste.dc.html')).href)
+  await maquette.evaluate(() => document.querySelectorAll('main a[href="#"][style*="border-radius: 20px"]')
+    .forEach((a) => a.setAttribute('data-carte-maquette', '')))
+  const m = await maquette.evaluate(grille)
+  expect(m.colonnes, 'maquette : trois colonnes').toBe(3)
+  await amorcerSession(page)
+  for (let i = 0; i < 3; i += 1) await calepinageParApi(page.request, `Rejeu 19 Liste ${i}`)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/calepinage')
+  await expect(page.locator('.cliste-carte').nth(2)).toBeVisible({ timeout: 120_000 })
+  const r = await page.evaluate(grille)
+  expect(r.barre, 'la barre latérale de l’ERP est là (240 px)').toBeGreaterThan(200)
+  const equivalente = (m.zone - r.barre - (m.colonnes - 1) * m.gouttiere) / m.colonnes
+  test.info().annotations.push({ type: 'mesure', description: `réel ${r.largeur.toFixed(1)} × ${r.hauteur.toFixed(1)} ; équivalente ${equivalente.toFixed(1)} ; maquette ${m.largeur.toFixed(1)} × ${m.hauteur}` })
+  expect(r.colonnes, 'même nombre de colonnes que la maquette').toBe(m.colonnes)
+  expect(r.gouttiere, 'même gouttière que la maquette').toBe(m.gouttiere)
+  expect(r.rayon, 'même rayon que la maquette').toBe(m.rayon)
+  expect(Math.abs(r.largeur - equivalente), `largeur de carte ${r.largeur} contre l’équivalente ${equivalente}`).toBeLessThanOrEqual(4)
+  expect(r.hauteur, 'une carte n’est pas plus haute que celle de la maquette').toBeLessThanOrEqual(m.hauteur + 4)
 })
 })
 

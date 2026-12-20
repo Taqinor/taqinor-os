@@ -157,4 +157,14 @@ describe('Tuile de tête des Résultats — pastilles « Année basse » et « D
     expect(screen.queryByTestId('cal-resultats-heros-derniere')).toBeNull()
     expect(screen.queryByTestId('cal-resultats-heros-pastilles')).toBeNull()
   })
+
+  // Lot 50 (rejeu 17) — un calcul existe mais il est périmé : la bannière « simulation périmée » le dit ; la carte du héros ne
+  // redit pas « Production non calculée » (faux : il y a un calcul). Jamais calculé : la carte reste.
+  it('lot 50 — simulation périmée : le héros se tait (une seule phrase, celle de la bannière) ; jamais calculé : « non calculée » reste', () => {
+    const { rerender, container } = render(<ResultatHeros simule={false} perime motif="Simulation périmée depuis le calcul du 18/12." />)
+    expect(screen.queryByTestId('acal443-non-calcule')).toBeNull()
+    expect(container).not.toHaveTextContent(/non calculée|n'a encore été calculée/)
+    rerender(<ResultatHeros simule={false} />)
+    expect(screen.getByTestId('acal443-non-calcule')).toHaveTextContent('Production non calculée')
+  })
 })

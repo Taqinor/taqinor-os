@@ -202,9 +202,9 @@ def _watt_du_module_de_la_conception(calepinage, valeurs):
 
 
 def _pose_imposee(conception, valeurs):
-    """Vrai quand le compte de l'option retenue est celui d'une pose enregistrée, IMPOSÉ à la conception
-    (``valeurs[option].nb_panneaux`` de source ``impose`` et ``entrees_utilisees.pose``)."""
-    return ((valeurs.get('nb_panneaux') or {}).get('source') == 'impose'
+    """Vrai quand le compte de l'option retenue est celui d'une pose enregistrée : ajustée à la main (source
+    ``impose``) ou complète (source ``pose``, décision du 18/12/2026), avec ``entrees_utilisees.pose``."""
+    return ((valeurs.get('nb_panneaux') or {}).get('source') in ('impose', 'pose')
             and bool((conception.get('entrees_utilisees') or {}).get('pose')))
 
 

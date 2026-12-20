@@ -225,6 +225,13 @@ class PlanDeCablageTest(unittest.TestCase):
             r'\s+', ' ', re.sub(r'<[^>]+>', ' ',
                                 svg.split('consigne-dc')[1])))
         self.assertIn(consigne, visible)
+        # ACAL1717 — repliée à 44 caractères par ligne, relue entière.
+        lignes_imprimees = [html_.unescape(t) for t in re.findall(
+            r'<tspan[^>]*>([^<]*)</tspan>', svg.split('consigne-dc')[1])]
+        self.assertGreater(len(lignes_imprimees), 1)
+        self.assertTrue(all(len(t) <= 44 for t in lignes_imprimees),
+                        lignes_imprimees)
+        self.assertEqual(' '.join(lignes_imprimees), consigne)
         with mock.patch(cible, return_value={'electrique_societe': {}}):
             vide = _plan_du_calepinage(NU, affectation=AFFECTATION)
             svg_vide = _rendre_plan_cablage_svg(NU, moment=MOMENT,

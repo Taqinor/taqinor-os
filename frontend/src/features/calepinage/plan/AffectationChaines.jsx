@@ -316,6 +316,10 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   const obsoletes = useMemo(
     () => resultat?.electrique?.affectation_obsolete || [], [resultat],
   )
+  // Lot 50 (rejeu 18) — numéros d'onduleur / d'entrée MPPT hors du matériel
+  // désigné : « à revoir » avec la raison servie ; fiche muette : « non vérifié ».
+  const aRevoir = resultat?.electrique?.controle_affectation?.a_revoir || []
+  const nonVerifie = resultat?.electrique?.controle_affectation?.non_verifie || []
   useEffect(() => {
     if (!obsoletes.length) return undefined
     let monte = true
@@ -611,13 +615,14 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         ? (
           <section className="flex flex-col gap-1" data-testid="acal266-obsoletes">
             <p className="text-sm font-medium">Affectations obsolètes</p>
-            {obsoletes.map(({ module, motif }) => (
+            {/* Lot 50 (D-ACAL-228) — le panneau est nommé par le `libelle` servi, jamais par sa clé. */}
+            {obsoletes.map(({ module, motif, libelle = 'un panneau qui n’est plus posé' }) => (
               <div
                 key={module}
                 className="flex flex-wrap items-center gap-2 text-xs"
                 data-testid={`acal266-obsolete-${module}`}
               >
-                <span>{`${module} — ${motif}`}</span>
+                <span>{`${libelle.charAt(0).toUpperCase()}${libelle.slice(1)} — ${motif}`}</span>
                 {retirees.has(module)
                   ? <span className="text-muted-foreground">retirée (à enregistrer)</span>
                   : (
@@ -628,7 +633,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                       onClick={() => setRetirees((avant) => new Set(avant).add(module))}
                       data-testid={`acal266-retirer-${module}`}
                     >
-                      {`Retirer l’affectation obsolète ${module}`}
+                      {`Retirer l’affectation obsolète (${libelle})`}
                     </Button>
                   )}
               </div>
@@ -636,6 +641,20 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           </section>
         )
         : null}
+
+      {aRevoir.length
+        ? (
+          <section className="flex flex-col gap-1" data-testid="lot50-a-revoir">
+            <p className="text-sm font-medium text-destructive">Affectation à revoir</p>
+            {aRevoir.map((raison) => (
+              <p key={raison} className="text-xs text-destructive" data-testid="lot50-a-revoir-raison">{raison}</p>
+            ))}
+          </section>
+        )
+        : null}
+      {nonVerifie.map((raison) => (
+        <p key={raison} className="text-xs text-muted-foreground" data-testid="lot50-non-verifie">{raison}</p>
+      ))}
 
       {/* CALX53 — AVANT la grille et les bornes : ce que le serveur avertit
           sur les données qui ont servi à les calculer. RECOPIÉ mot pour mot. */}

@@ -29,6 +29,10 @@ MOTIF_ENTREE_REFUSEE = (
     "Le gain d'inclinaison n'a pas pu être calculé : la série horizontale "
     "n'a pas pu être demandée au service d'ensoleillement (PVGIS) avec les "
     "données de ce calepinage. La production publiée n'est pas touchée.")
+# Rejeu 18 — le balayage (``comparer=False``) ne demande pas la série à 0° : elle ne nourrit aucun
+# chiffre de la grille et coûtait un appel PVGIS de plus, en série, dans le temps permis.
+MOTIF_BALAYAGE = ("Point d'un balayage : la série horizontale PVGIS n'est pas "
+                  "demandée, le gain d'inclinaison n'est pas publié.")
 MOTIF_SANS_POINT = "La série horizontale PVGIS reçue ne porte aucun point."
 MOTIF_PLAN_INCOMPLET = ("L'irradiation du plan n'est pas connue pour les "
                         'douze mois : aucune somme partielle n\'est publiée.')
@@ -79,6 +83,8 @@ def demander(client, plan, decision, fichier, compteur, production):
 
     if fichier is not None:
         return _bloc_vide(MOTIF_FICHIER)
+    if client is None:
+        return _bloc_vide(MOTIF_BALAYAGE)
     debut, fin = (decision.get('fenetre_annees') or (None, None))
     try:
         reponse = client.serie_irradiance(

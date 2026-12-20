@@ -39,6 +39,17 @@ describe('ACAL2051 — lireConstructeur().ombre : la perte du retrait publiée',
     expect(ombre).not.toHaveProperty('heure')
   })
 
+  it('rejeu 18 — seuil publié (95, 92.5) : lu tel quel ; absent ou hors 0–100 : aucune clé', () => {
+    poserAvis({ data: { ombreSeuil: '95' } })
+    expect(lireConstructeur().ombre.seuil).toBe(95)
+    poserAvis({ data: { ombreSeuil: '92.5' } })
+    expect(lireConstructeur().ombre.seuil).toBe(92.5)
+    poserAvis({ data: { ombreSeuil: '150' } })
+    expect(lireConstructeur().ombre).not.toHaveProperty('seuil')
+    poserAvis()
+    expect(lireConstructeur().ombre).not.toHaveProperty('seuil')
+  })
+
   it('sans proposition de retrait (sans seuil) : la perte annuelle d’ACAL1532 reste, sans clé du retrait', () => {
     poserAvis({ bouton: false, data: { ombrePerte: '7', ombreRetrait: '12' } })
     const { ombre } = lireConstructeur()

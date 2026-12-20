@@ -610,6 +610,37 @@ class TitreDuBandeauRepliTest(SimpleTestCase):
         self.assertEqual(html.unescape(' '.join(lignes)), self.TITRE)
 
 
+class LignesLonguesDuBandeauRepliTest(SimpleTestCase):
+    """ACAL1717 — une consigne de société longue et la ligne « Pieds de
+    châssis : … (source) » se replient aux mots dans le bandeau : aucune ligne
+    ne dépasse sa largeur et chaque texte se relit entier."""
+
+    CONSIGNE = ("Les chaînes DC restent sous tension dès qu'elles sont "
+                "éclairées : couper l'AC avant le DC, puis consigner le "
+                "sectionneur et vérifier l'absence de tension avant toute "
+                "intervention sur les connecteurs.")
+    PIEDS = ('Pieds de châssis : 68 (portée saisie 2,4 m — notice du système '
+             'de fixation, tableau des portées admissibles, page 4)')
+
+    def test_consigne_et_source_des_pieds_longues_sont_repliees_et_relues(self):
+        from apps.calepinage.services.planche import (
+            CARACTERES_PAR_LIGNE_BANDEAU,
+        )
+
+        svg = svg_de_planche(geometrie_de_planche(LAYOUT), titre='Plan',
+                             contenu=CONTENU_POSE,
+                             bandeau=(self.PIEDS, self.CONSIGNE))
+        textes = [html.unescape(x) for x in re.findall(
+            r'<text[^>]*>([^<]*)</text>', svg)]
+        for texte in (self.PIEDS, self.CONSIGNE):
+            morceaux = textwrap.wrap(texte, CARACTERES_PAR_LIGNE_BANDEAU,
+                                     break_long_words=False)
+            self.assertGreater(len(morceaux), 1)
+            for morceau in morceaux:
+                self.assertIn(morceau, textes)
+                self.assertLessEqual(len(morceau), CARACTERES_PAR_LIGNE_BANDEAU)
+
+
 def pan_de_10_sur_6(pose='portrait'):
     """ACAL591 - un pan rectangulaire de 10 x 6 m (repere local, metres),
     plein sud, a plat, module 1,7 x 1,1 m dont la pose est ``pose``."""

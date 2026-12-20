@@ -40,7 +40,7 @@ from typing import Optional, Tuple
 from core.electrique.types import (
     NATURE_FONCTIONNELLE, NATURE_MATERIELLE, STATUT_ALERTE, STATUT_BLOQUANT,
     STATUT_NON_VERIFIABLE, STATUTS_ALERTANTS, Chaine, VerdictElectrique, fr,
-    fr_a, fr_v, libelles)
+    fr_a, fr_v, libelle_entree_mppt, libelles)
 
 __all__ = [
     "FenetreChaine", "RepartitionPan", "ResultatChaines",
@@ -1113,6 +1113,8 @@ def _verdicts_courant(chaines, onduleur, alertes, verdicts=None):
     isc_publie = onduleur.isc_max_mppt_a
     for entree_mppt in sorted(par_mppt):
         lot = par_mppt[entree_mppt]
+        # Lot 50 — le numéro global reste la CLÉ du regroupement ; la phrase dit l'entrée saisie.
+        nom = libelle_entree_mppt(entree_mppt, onduleur)
         courant_imp = sum(c.imp_a for c in lot)
         courant_isc = sum(c.isc_a for c in lot)
 
@@ -1122,13 +1124,13 @@ def _verdicts_courant(chaines, onduleur, alertes, verdicts=None):
             _verdict(
                 locaux, "CH_ISC_CUMULE_HORS_SPECIFICATION", NATURE_MATERIELLE,
                 STATUT_BLOQUANT,
-                "entrée MPPT %d : %d chaîne(s) en parallèle → Isc cumulé %s > "
-                "%s maxi admissible en court-circuit sur l'entrée MPPT %d "
+                "%s : %d chaîne(s) en parallèle → Isc cumulé %s > "
+                "%s maxi admissible en court-circuit sur l'%s "
                 "(fiche constructeur) — configuration hors spécification, "
                 "réduire le nombre de chaînes sur cette entrée ou prendre un "
                 "onduleur à entrées plus larges"
-                % (entree_mppt, len(lot), fr_a(courant_isc),
-                   fr_a(isc_publie), entree_mppt),
+                % (nom, len(lot), fr_a(courant_isc),
+                   fr_a(isc_publie), nom),
                 borne=float(isc_publie), valeur=float(courant_isc),
                 source=SOURCE_FICHE_ONDULEUR)
             continue
@@ -1140,16 +1142,16 @@ def _verdicts_courant(chaines, onduleur, alertes, verdicts=None):
             # dépasse, « répartir » serait un faux conseil. Le marqueur
             # « ÉCRÊTAGE permanent » (lu par ``ventes``) reste dans les deux.
             texte = (
-                "entrée MPPT %d : Imp %s > courant d'entrée admissible %s : ce "
+                "%s : Imp %s > courant d'entrée admissible %s : ce "
                 "panneau ne convient pas à cet onduleur — ÉCRÊTAGE permanent, "
                 "prendre un onduleur à entrées plus larges"
-                % (entree_mppt, fr_a(courant_imp), fr_a(onduleur.i_max_mppt_a))
+                % (nom, fr_a(courant_imp), fr_a(onduleur.i_max_mppt_a))
                 if len(lot) == 1 else
-                "entrée MPPT %d : %d chaînes en parallèle → Imp cumulé %s > "
+                "%s : %d chaînes en parallèle → Imp cumulé %s > "
                 "courant d'entrée admissible %s (Isc cumulé %s) — ÉCRÊTAGE "
                 "permanent, répartir une chaîne par entrée MPPT ou prendre un "
                 "onduleur à entrées plus larges"
-                % (entree_mppt, len(lot), fr_a(courant_imp),
+                % (nom, len(lot), fr_a(courant_imp),
                    fr_a(onduleur.i_max_mppt_a), fr_a(courant_isc)))
             _verdict(
                 locaux, "CH_IMP_CUMULE_ECRETAGE", NATURE_FONCTIONNELLE,
@@ -1167,10 +1169,10 @@ def _verdicts_courant(chaines, onduleur, alertes, verdicts=None):
             _verdict(
                 locaux, "CH_ISC_CUMULE_SUR_BORNE_DE_REPLI",
                 NATURE_MATERIELLE, STATUT_ALERTE,
-                "entrée MPPT %d : %d chaînes en parallèle → Isc cumulé %s > "
+                "%s : %d chaînes en parallèle → Isc cumulé %s > "
                 "courant d'entrée admissible %s — répartir les chaînes sur "
                 "d'autres entrées"
-                % (entree_mppt, len(lot), fr_a(courant_isc),
+                % (nom, len(lot), fr_a(courant_isc),
                    fr_a(onduleur.courant_isc_max_a)),
                 borne=float(onduleur.courant_isc_max_a),
                 valeur=float(courant_isc),

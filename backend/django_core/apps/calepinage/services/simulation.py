@@ -1407,13 +1407,13 @@ def _annoter_cascade(blocs, cascade, contexte):
 
 def _appels_complementaires_pvgis(blocs, client, reference, decision,
                                   fichier, compteur, document=None,
-                                  echeance=None):
+                                  echeance=None, comparer=True):
     """Les requêtes PVGIS posées APRÈS la chaîne, puis le compteur d'appels
     RÉELS : l'ordonnanceur compte ses demandes, le fournisseur compte ce qui
     est réellement parti sur le réseau."""
     from . import gain_inclinaison as _gain_inclinaison, meteo_comparee  # ACAL706 ; ACAL744 : l'AUTRE base
-    blocs['production']['gain_inclinaison'] = _gain_inclinaison.demander(
-        client, reference, decision, fichier, compteur, blocs['production'])
+    blocs['production']['gain_inclinaison'] = _gain_inclinaison.demander(  # rejeu 18 : None = balayage
+        client if comparer else None, reference, decision, fichier, compteur, blocs['production'])
     blocs['meteo']['comparaison_base'] = meteo_comparee.comparer_bases(
         client, reference, decision, document, fichier, compteur,
         echeance=echeance)
@@ -1586,7 +1586,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     # CALX58 — le MÊME client sert le plan optimal du site (un appel PVcalc
     # « optimalangles », cache et cadence compris). Absent, le TOF est omis
     # avec son motif plutôt que supposé à 1,0.
-    contexte[CLE_CLIENT_PVGIS] = client
+    contexte[CLE_CLIENT_PVGIS] = client if comparer else None  # rejeu 18 : TOF omis au balayage
 
     # ACAL1623 — ``avertissements`` toujours posé : une simulation SANS
     # avertissement efface ceux de la précédente (servis par GET resultat/).
@@ -1649,7 +1649,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     _ranger_la_tete_des_avertissements(blocs, entete, meta['non_raccordes'])
     _appels_complementaires_pvgis(blocs, client, reference, decision,
                                   fichier, compteur, meta['document'],
-                                  echeance=echeance)
+                                  echeance=echeance, comparer=comparer)
     _franchir(progression, 'comparaisons')
     identite = _relayer_fichier_meteo(blocs['meteo'], fichier, provenance)
 

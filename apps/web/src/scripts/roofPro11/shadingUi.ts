@@ -248,12 +248,14 @@ export function matriceOmbrageDesSources(
   roofHeightM: number,
   poses?: readonly { x: number; y: number }[],
 ): { factors: number[][] | null; entries: number } {
+  // Lane 50-i — un obstacle hors du toit GARDE son ombre (un objet haut à côté du toit ombre réellement la pose).
+  const obstacles = ctx.obstacles ?? [];
   const sources =
     (ctx.shadeObstructions ?? []).length > 0 ||
-    (ctx.obstacles ?? []).some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
+    obstacles.some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
     (ctx.environment ?? []).some((o) => typeof o.heightM === 'number' && o.heightM > 0);
   if (!sources || (ctx.vertices ?? []).length < 3) return { factors: null, entries: 0 };
-  const enu = unifiedShadeEntries(ctx.shadeObstructions, ctx.obstacles, ctx.environment, ctx.centroid, roofHeightM);
+  const enu = unifiedShadeEntries(ctx.shadeObstructions, obstacles, ctx.environment, ctx.centroid, roofHeightM);
   if (!enu.length) return { factors: null, entries: 0 };
   // ACAL1407 (D-ACAL-83) — la MOYENNE des matrices des panneaux posés ; sans panneau, d'une grille du pan.
   const grille = poses?.length ? poses : grilleDuPan(ctx.vertices, ctx.centroid, enu);
@@ -1014,7 +1016,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** CAL66/CAL67 — les obstructions vues de la zone active, TOUTES sources confondues
    *  (ombres tracées + obstacles de toiture à hauteur saisie + objets d'environnement). */
   const activeShadeEntries = (): ShadeObstructionENU[] =>
-    unifiedShadeEntries(ctx.shadeObstructions, ctx.obstacles, ctx.environment, ctx.centroid, roofHeightM());
+    unifiedShadeEntries(ctx.shadeObstructions, ctx.obstacles, ctx.environment, ctx.centroid, roofHeightM()); // hors du toit compris : il ombre
 
   /** CAL66/CAL67 — y a-t-il seulement quelque chose à ombrer ? (au moins une ombre tracée,
    *  un obstacle à hauteur saisie ou un objet d'environnement à hauteur saisie). */
@@ -1286,7 +1288,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const signales = pointsPosesDuPan(ctx).filter((_, i) => s.perModule[i] < seuil);
     if (!signales.length) return [];
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
-    return ctx.obstacles.filter((o) => {
+    return ctx.obstacles.filter((o) => { // hors du toit compris : son ombre est comptée
       const seul = roofObstacleShadeEntries([o], ctx.centroid);
       return seul.length > 0 && signales.some((p) => pointSolarAccess(ctx.centroidLat, seul, prod, p.x, p.y) < 1 - 1e-6);
     });
@@ -1301,6 +1303,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const perte = s && seuilRetrait() == null && ctx.shadeFactors ? pertePctOmbrageArrondie(ctx.shadeAnnualFactor) : 0; // ACAL1407 — le même arrondi
     if (perte >= 1) el.dataset.ombrePerte = String(perte); else delete el.dataset.ombrePerte;
     publierPerteDuRetrait(el, s);
+    const seuil = s ? seuilRetrait() : null; // rejeu 18 — le seuil de la proposition, en % (au dixième), pour la phrase de l'écran
+    if (seuil != null) el.dataset.ombreSeuil = String(Math.round(seuil * 1000) / 10); else delete el.dataset.ombreSeuil;
   }
 
   /** ACAL2051 — avec un seuil réglé et des modules à retirer : la part de production qu'ils portent (`data-ombre-retrait`,
@@ -1333,9 +1337,14 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const s = solarAccess();
     publierOmbrePourEcran(el, s);
     if (!s) {
-      el.textContent = hasShadeSources()
-        ? 'Accès solaire : non calculé (aucun module posé sur ce pan).'
-        : 'Accès solaire : non renseigné — aucune obstruction n’a été saisie et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.';
+      // Lane 50-i — `solarAccess()` est nul aussi quand des modules SONT posés mais qu'aucune obstruction saisie n'est
+      // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
+      const posesSansOmbre = ctx.vertices.length >= 3 && pointsPosesDuPan(ctx).length > 0 && activeShadeEntries().length === 0;
+      el.textContent = !hasShadeSources()
+        ? 'Accès solaire : non renseigné — aucune obstruction n’a été saisie et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.'
+        : posesSansOmbre
+          ? 'Accès solaire : non calculé — aucune obstruction saisie n’est retenue pour ce pan (plus basse que le toit, ou sans emprise saisie).'
+          : 'Accès solaire : non calculé (aucun module posé sur ce pan).';
       return;
     }
     const pct = (v: number) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
@@ -1720,7 +1729,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (lu.valeur == null) delete suivant.seuilAccesSolaire;
     else suivant.seuilAccesSolaire = lu.valeur;
     poserChoixOptimisation(Object.keys(suivant).length ? suivant : null);
-    deps.recalcDisplays(); // ACAL1900 — écarte des emplacements : re-résout, même une pose tenue
+    recalcDisplays(); // rejeu 18 — une pose tenue est GARDÉE : le seuil la fait proposer (Retirer / Garder), jamais retirer d'office
     renderSolarAccess();
     syncSeuilUi();
   });
