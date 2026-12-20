@@ -1272,6 +1272,27 @@ describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccorde
   }, 60_000)
 })
 
+/* Lot 64 — `?mode=expert` imposait l'expert pour toujours : « Guidé » ne faisait rien. Par la VRAIE coque. */
+describe('Lot 64 — « Guidé » fonctionne quand l’adresse porte ?mode=expert', () => {
+  it('le clic sur « Guidé » passe en Guidé, retire mode= de l’adresse et garde onglet=', async () => {
+    try { window.localStorage.clear() } catch { /* ignoré */ }
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=verdict-electrique&mode=expert']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} /><TemoinUrl /></>
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const guide = await screen.findByRole('button', { name: 'Guidé' }, { timeout: DELAI_PANNEAU })
+    expect(screen.getByRole('button', { name: 'Expert' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(guide)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guidé' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByRole('button', { name: 'Expert' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('temoin-url').textContent).toBe('?onglet=verdict-electrique')
+  }, 60_000)
+})
+
 /* ACAL1801 — Documents (comme Résultats) est un cadre PLEIN : la coque ne porte pas `data-cadre='carte'`, donc le bandeau et
    le rail restent opaques sur le papier (la règle de feuille est gardée par themeAtelier.test.mjs). Par la VRAIE coque. */
 describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, pièces opaques)', () => {

@@ -7,7 +7,7 @@ import {
   abonnerIssuesDevis, cleIssueDevis, estAtelierPompage, formaterHeureBrouillon, lireIssueDevis,
 } from '../contexteAtelier'
 import { ecouterResultat, publierPoseModifiee, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
-import { PARAM_MODE, useModeExpert } from '../modeExpert'
+import { useModeExpertParAdresse } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape' // T4-X5-017 — cadrage sorti tel quel (partagé avec le plein écran)
 import {
@@ -252,7 +252,7 @@ export default function CoqueAtelier({
   const [deplie, setDeplie] = useState(false)
   const [replie, setReplie] = useState(false) // ACAL2093 — panneau flottant replié par sa poignée (tablette)
   const [parametres, setParametres] = useSearchParams()
-  const [expert, basculerExpert] = useModeExpert(parametres.get(PARAM_MODE) === 'expert')
+  const [expert, basculerExpert] = useModeExpertParAdresse()
   const parcours = useParcours(calepinageId, enregistreLe) // T4-U1-023 — relu à chaque enregistrement
   // ACAL2143 (lot 51) — au téléphone, le rail ne montre plus ses « N à régler » (pictogrammes seuls) et l'alerte vit dans le
   // tiroir fermé : la poignée du tiroir porte le TOTAL du rail, par son calcul (`totalARegler`, celui de BoutonDevis). Compte en
