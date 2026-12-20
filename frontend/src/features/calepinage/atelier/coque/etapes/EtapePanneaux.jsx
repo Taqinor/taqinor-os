@@ -11,7 +11,7 @@ import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
-import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, gestes, phraseTaillesDeLaBande, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -697,7 +697,7 @@ function usePublierResume(valeurs) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -738,7 +738,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   usePublierResume(resumeTiroir)
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
-  const phrase = publiee ? null : figures.tailles
+  // R26-5 — le site compte plus que ce pan : TOTAL du site contre la conception, jamais ce pan seul (`phraseTaillesDeLaBande`).
+  const phrase = publiee ? null : phraseTaillesDeLaBande(figures, site, chiffrage)
   // T4-X2-002 — la simulation enregistrée est périmée : DIT, avec le geste pour la refaire (jamais un silence).
   // Reprise lot 22 — la VRAIE cause, comme le bandeau de Production : un fichier météo court dit sa période (le serveur y joint déjà
   // le geste « Relancez la simulation »), sinon le toit ou un réglage, avec le geste pour la refaire.
@@ -953,7 +954,7 @@ export default function EtapePanneaux({
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
           motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
-          partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} />
+          partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} chiffrage={contexte?.chiffrage ?? null} />
       </SurCarte>
     </div>
   )

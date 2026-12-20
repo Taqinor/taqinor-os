@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { formatNumber } from '../../../../../../lib/format'
 import { totalPose } from '../../../../surfacePose'
 import { useGardeReleve } from '../../../../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
+import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 
 /* ============================================================================
    ÉTAPE « PANNEAUX » — LA LECTURE DU CONSTRUCTEUR (22/11).
@@ -68,6 +69,21 @@ function lirePoseVivante() {
    la carte : la barre suit le document, pas seulement après un rechargement. Sans constructeur : la carte, comme avant.
    Lot 53 — le tic ne relit que si la garde du relevé le permet (`gardeReleve.js`), et rien ne se relit pendant un glissé. */
 const PERIODE_DOCUMENT_MS = 1500
+/** « 17,75 kWc » (la puissance du site, formatée par `lirePoseDocument`) → 17.75 ; `null` sans nombre (« module à choisir »). */
+const kwcDuTexte = (texte) => {
+  const n = Number(String(texte ?? '').replace(/[^\d,.-]/g, '').replace(',', '.'))
+  return /\d/.test(texte ?? '') && Number.isFinite(n) ? n : null
+}
+
+/** R26-5 — la phrase des deux tailles de la bande Panneaux. La carte du constructeur ne compte que le pan actif : sa phrase
+    opposait CE pan à la conception du site (« votre pose en compte 4,97 kWc » pour un site de 17,75 kWc), un faux écart.
+    Le site compte plus que ce pan (`site`, lu sur le document) : la comparaison se fait TOTAL contre TOTAL, par le prédicat
+    unique (`affichageErp.phraseTaillesDuChiffrage`), sinon aucune phrase. Le pan est le site : la phrase du constructeur. */
+export function phraseTaillesDeLaBande(figures, site, chiffrage) {
+  const autrePan = site?.panneaux > 0 && site.panneaux !== (figures?.panneaux || 0)
+  if (!autrePan) return figures?.tailles ?? null
+  return phraseTaillesDuChiffrage(chiffrage, kwcDuTexte(site.kwc)) || null
+}
 function lirePoseDocument(builderApi) {
   let layout = null
   try { layout = builderApi.serializeLayout() ?? null } catch { layout = null }

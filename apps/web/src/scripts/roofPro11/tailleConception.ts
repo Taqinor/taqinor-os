@@ -61,3 +61,29 @@ export function phraseTailles(grandeur: string, kwcConception: number, kwcPose: 
   return `${grandeur} ${pluriel ? 'calculées' : 'calculée'} pour la conception du lead : ${texteKwc(kwcConception)} — `
     + `votre pose en compte ${texteKwc(kwcPose)}.`;
 }
+
+/** Une surface de pose (champ au sol, ombrière, façade) lue pour son compte : modules rendus par le moteur, module posé. */
+type SurfaceComptee = { engine?: { modules?: unknown } | null; moduleWc?: unknown };
+const modulesDe = (s: SurfaceComptee): number => {
+  const n = s?.engine?.modules;
+  return nombre(n) && n > 0 ? n : 0;
+};
+
+/** R26-5 — la puissance du SITE, celle qui se compare à la conception du lead (TOTAL contre TOTAL) : les pans posés plus
+ *  chaque surface de pose (modules × Wc du module). `null` dès qu'une part est inconnue : aucune phrase plutôt qu'un faux écart. */
+export function kwcDuSite(kwcPans: number | null | undefined, surfaces: readonly SurfaceComptee[] | null | undefined): number | null {
+  if (!nombre(kwcPans)) return null;
+  let total = kwcPans;
+  for (const s of surfaces ?? []) {
+    const n = modulesDe(s);
+    if (n === 0) continue;
+    if (!nombre(s.moduleWc) || !(s.moduleWc > 0)) return null;
+    total += (n * s.moduleWc) / 1000;
+  }
+  return total;
+}
+
+/** R26-5 — la carte d'UN pan ne se compare à la conception que si ce pan EST le site (un seul pan, aucune surface posée) :
+ *  sinon elle opposait un pan au site entier, un faux écart. */
+export const cePanEstLeSite = (nPans: number, surfaces: readonly SurfaceComptee[] | null | undefined): boolean =>
+  nPans <= 1 && !(surfaces ?? []).some((s) => modulesDe(s) > 0);

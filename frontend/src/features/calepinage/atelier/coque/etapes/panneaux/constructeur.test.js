@@ -2,7 +2,7 @@
    script (`data-ombre-retrait`, `-saison`, `-heure`), lues telles quelles ; absentes, aucune clé (l'alerte garde son texte actuel). */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup } from '@testing-library/react'
-import { lireConstructeur, usePoseVivante } from './constructeur'
+import { lireConstructeur, phraseTaillesDeLaBande, usePoseVivante } from './constructeur'
 
 function poserAvis({ bouton = true, data = {} } = {}) {
   document.body.innerHTML = `<div id="rp9-solar-access">${bouton ? 'Proposition : retirer les 2 modules sous le seuil de votre société <button id="rp9-solar-access-apply">Retirer</button>' : ''}</div>`
@@ -129,5 +129,32 @@ describe('Lot 53 — usePoseVivante sur la garde du relevé', () => {
     fireEvent.pointerUp(document.body)
     await avancer(1600)
     expect(vue.result.current).toEqual({ panneaux: 13, kwc: '6,50 kWc' })
+  })
+})
+
+/* R26-5 — site à deux parts : un pan (7 × 710 W = 4,97 kWc) + un champ au sol (18 × 710 W) = 25 panneaux, 17,75 kWc. La phrase du
+   constructeur (sa carte ne compte que le pan) opposait CE pan à la conception du site : faux écart. TOTAL contre TOTAL. */
+describe('R26-5 — la phrase des deux tailles de la bande Panneaux : le total du site, jamais le pan seul', () => {
+  afterEach(() => { cleanup() })
+  const PHRASE_DU_PAN = 'Production et économie calculées pour la conception du lead : 17,75 kWc — votre pose en compte 4,97 kWc.'
+  const figures = { panneaux: 7, kwc: '4,97 kWc', tailles: PHRASE_DU_PAN }
+  const conception = (kwc) => ({ kwc: { valeur: kwc, etat: 'servi' } })
+  const siteLu = () => renderHook(() => usePoseVivante(true, { serializeLayout: () => ({
+    zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 7, kwc: 4.97 } }],
+    poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 18 }, moduleWc: 710 }],
+  }) })).result.current
+
+  it('total du site égal à la conception : aucune phrase d’écart', () => {
+    const site = siteLu()
+    expect(site).toEqual({ panneaux: 25, kwc: '17,75 kWc' })
+    expect(phraseTaillesDeLaBande(figures, site, conception(17.75))).toBeNull()
+  })
+  it('total différent : l’écart dit avec le TOTAL du site, jamais les 4,97 kWc du pan', () => {
+    expect(phraseTaillesDeLaBande(figures, siteLu(), conception(20)))
+      .toBe('Production et économie calculées pour la conception du lead : 20,00 kWc — votre pose en compte 17,75 kWc.')
+  })
+  it('conception inconnue : aucune phrase (jamais celle du pan) ; un seul pan, le site : la phrase du constructeur reste', () => {
+    expect(phraseTaillesDeLaBande(figures, siteLu(), null)).toBeNull()
+    expect(phraseTaillesDeLaBande(figures, { panneaux: 7, kwc: '4,97 kWc' }, conception(17.75))).toBe(PHRASE_DU_PAN)
   })
 })
