@@ -1184,3 +1184,40 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         avant, apres = self._figer_puis_relire('brouillon')
         self.assertEqual(apres[:3], avant[:3])
         self.assertNotEqual(apres[3], avant[3])
+
+    def test_r29_f_brouillon_compose_avant_la_phase_l_ecart_d_onduleur_est_dit(self):
+        """Rejeu 29 (f) — brouillon généré AVANT la phase saisie (monophasé 4 kW), puis client triphasé : la
+        conception du lead (l'étape Électrique) sert le 10 kW triphasé, le brouillon garde le sien (D-ACAL-148 :
+        jamais re-choisi, ni par le suivi R27-6 ni par « Mettre à jour »). L'aperçu ne se tait plus : l'écart est
+        dit avec sa raison et le geste qui le lève ; ce geste (désigner puis « Resynchroniser ») porte bien le
+        triphasé au brouillon. Mutant : écart tu sur un brouillon (``not brouillon``) ⇒ rouge."""
+        from apps.ventes.conception.brouillons import suivre_la_conception
+
+        from .test_acal_cible_lead import ranger_conception
+
+        self._poser()
+        reponse = self.api.post('/api/django/calepinage/calepinages/%s/dupliquer/' % self.calepinage.pk,
+                                {'lead': self.lead_2.pk}, format='json')
+        self.calepinage = Calepinage.objects.get(pk=reponse.data['calepinage'])
+        _reponse, devis = self._generer()
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        self.assertEqual(self.api.post(url + 'entree-electrique/', {'phases': 3}, format='json').status_code, 200)
+        tri10 = self._onduleur('Onduleur réseau Essai 10kW Triphasé', 'T10', ond_ac_kw=Decimal('10.00'), ond_phases=3)
+        suivre_la_conception(ranger_conception(lead=self.lead_2, nb=6, onduleur={
+            'produit': tri10.pk, 'designation': tri10.nom, 'quantite': 1}))
+        servi = self.api.get(url + 'entree-electrique/').data['materiel']['onduleur']['designation']
+        apercu = self.api.get(url + 'apercu-devis/').data
+        (porte,) = [o['onduleur'] for o in apercu['options']]
+        self.assertEqual((servi, porte), (tri10.nom, self.p4.nom))
+        ecarts = [e['message'] for e in apercu.get('ecarts') or () if e['champ'] == 'onduleur_produit']
+        self.assertEqual(len(ecarts), 1, apercu.get('ecarts'))
+        self.assertIn('« %s »' % tri10.nom, ecarts[0])
+        self.assertIn('« %s »' % self.p4.nom, ecarts[0])
+        self.assertIn('ce devis brouillon, composé avant, garde son onduleur', ecarts[0])
+        self.assertIn('Resynchroniser le devis', ecarts[0])
+        designe = {'onduleur_produit': tri10.pk, 'nombre_onduleurs': 1}
+        self.assertEqual(self.api.post(url + 'entree-electrique/', designe, format='json').status_code, 200)
+        self.api.post(url + 'sync-devis/', {}, format='json')
+        self.assertEqual(sorted({li.designation for li in devis.lignes.all()
+                                 if str(li.role_devis or '').startswith('onduleur_') and int(li.quantite or 0)}),
+                         [tri10.nom])
