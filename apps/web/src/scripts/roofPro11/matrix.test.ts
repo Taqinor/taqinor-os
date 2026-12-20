@@ -7,15 +7,20 @@
 // classait tout. Ces tests gardent trois choses : la puce existe même quand la page hôte
 // ne la fournit pas, un clic écrit `optimisation.cible` et RE-CLASSE la matrice, et la
 // phrase du classement est toujours affichée — y compris quand rien n'a été saisi.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMatrix } from './matrix';
 import { poserChoixOptimisation, cibleOptimisationSaisie, createOptimizer } from './optimizer';
 import { fineGridMatrixV6, matrixGroupKey } from '../../lib/estimatorBrainV6';
-import { billToAnnualKwh } from '../../lib/estimatorBrainV2'; // ACAL1505 — la cible de la carte
+import { billToAnnualKwh, viderCacheRecouvrement } from '../../lib/estimatorBrainV2'; // ACAL1505 — la cible de la carte ; lot 64
 import { type LngLat } from '../../lib/roof';
 import { type Ctx } from './context';
 import { rectRing } from './harnaisAtelier';
 import { PERIMETER_SETBACK_M, uniformSetbacks } from '../../lib/roofPro2'; // demande croisée (balayage)
+// Lot 64 — espion de l'appel COÛTEUX : sur le chemin du pavage, `ringBBox` n'est appelé que par la grille 110 × 110 de
+// `estimatorBrainV2::obstructionOverlapM2`, une fois par grille réellement calculée (vi.mock partiel : la vraie fonction derrière).
+const grilles = vi.hoisted(() => ({ contours: [] as string[] }));
+vi.mock('../../lib/roof', async (orig) => { const reel = await orig<typeof import('../../lib/roof')>(); return { ...reel,
+  ringBBox: (r: Parameters<typeof reel.ringBBox>[0]) => { grilles.contours.push(JSON.stringify(r)); return reel.ringBBox(r); } }; });
 
 const LAT = 33.59;
 const FACTURE = 5000;
@@ -301,6 +306,15 @@ describe('ACAL1902 / ACAL1752 — un clic sur une ligne pose exactement ce que l
     const pose = rows.map((r, i) => [r.label, r.margin, poses[i], neededPanels > 0 ? Math.min(neededPanels, poses[i]) : poses[i]]);
     expect(pose).toEqual(annonce);
   });
+  // Lot 64 — le recouvrement obstacles ∩ toit mémorisé : le balayage d'un toit déjà vu (anneaux NEUFS, comme
+  // `obstructionRings()`) rend au chiffre près celui calculé de zéro, cache vidé (le chemin d'avant).
+  it.each(cas)('lot 64 — $nom : balayage identique cache vidé puis cache plein', ({ toit, retraits, debord, obstacles, degagements }) => {
+    const balayer = () => fineGridMatrixV6(toit.map((p) => [p[0], p[1]] as LngLat), LAT, FACTURE, obstacles.map((o) => o.map((p) => [p[0], p[1]] as LngLat)),
+      { yieldFn: () => null, overhangM: debord, obstructionClearancesM: degagements, setbacksM: retraits, optimisation: null });
+    viderCacheRecouvrement();
+    const deZero = balayer();
+    expect(balayer()).toEqual(deZero);
+  });
 });
 
 describe('ACAL1514 — recomputeMatrix compte en kWc avec le module choisi', () => {
@@ -529,4 +543,43 @@ describe('ACAL546 — tri, filtre et clic de ligne du tableau comparatif', () =>
     expect(appels[0].rowId).toBe(cible.dataset.id);
     expect(ctx.useRecommended).toBe(false);
   });
+});
+
+// Lot 64 — activer la Zone 1 (30 obstacles) depuis la Zone 2 figeait l'écran 17 à 20 s : la grille 110 × 110 du recouvrement
+// obstacles ∩ toit était recalculée pour CHAQUE candidat du balayage, du solveur vivant et de la recommandation.
+describe('Lot 64 — activer un pan à 30 obstacles ne recalcule pas le recouvrement par candidat', () => {
+  it('Zone 1 → Zone 2 → Zone 1 : une grille par contour, aucune au retour, balayage et gagnant identiques', () => {
+    const m2lng = 1 / (111320 * Math.cos((LAT * Math.PI) / 180));
+    const zones = [
+      { id: 'z1', vertices: rectRing(24, 14, -7.6, LAT), anneaux: Array.from({ length: 30 }, (_, k) => rectRing(0.9, 0.7, -7.6 + (-10.5 + (k % 10) * 2.3) * m2lng, LAT + (-4 + Math.floor(k / 10) * 4) / 111320)) },
+      { id: 'z2', vertices: rectRing(12, 9, -7.6 + 40 * m2lng, LAT), anneaux: [0, 1, 2].map((i) => rectRing(1, 1, -7.6 + (36 + i * 3) * m2lng, LAT)) },
+    ].map((z) => ({ ...z, label: z.id, obstacles: [], roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, neededPanels: 0, neededAuto: true }));
+    let actif = zones[0];
+    const ctx = {
+      rec: { targetAnnualKwh: 12000 }, closed: true, vertices: actif.vertices, roofType: 'flat', areas: zones, activeAreaId: 'z1', activeArea: () => actif, opts: {}, dom: {},
+      centroid: actif.vertices[0], centroidLat: LAT, pinned: new Set(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+      v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
+      neededAuto: true, neededPanels: 0, layoutPlan: null, matrixSort: { key: 'annualKwh', dir: 'desc' }, matrixFilter: 'all',
+    } as unknown as Ctx & { liveResult: unknown };
+    // Anneaux NEUFS à chaque appel, comme `roof-tool-pro11::obstructionRings`.
+    const partage = { obstructionRings: () => actif.anneaux.map((o) => o.map((p) => [p[0], p[1]] as LngLat)), obstructionClearances: () => actif.anneaux.map(() => 0.3) };
+    const deps = { renderScene: () => {}, paintComparison: () => {}, highlightRow: () => {}, syncProductionWindow: () => {}, prefillLead: () => {}, syncChips: () => {},
+      renderMatrixOptimumCard: () => {}, monthlyBill: () => FACTURE, setStatus: () => {}, ...partage };
+    const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+    const m = createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => FACTURE, ...partage });
+    // Ce que `roof-tool-pro11::recompute` enchaîne à l'activation : matrice instantanée, solveur vivant, puis les deux phases PVGIS.
+    const activer = (z: typeof actif) => {
+      actif = z; Object.assign(ctx, { activeAreaId: z.id, vertices: z.vertices, centroid: z.vertices[0], matrixResult: null, liveResult: null, neededAuto: true });
+      grilles.contours.length = 0;
+      m.recomputeMatrix(); opt.liveResolveFlat(); opt.buildMatrix([...z.vertices], FACTURE); opt.buildMatrix([...z.vertices], FACTURE);
+      return { grilles: [...grilles.contours], resultat: JSON.stringify([ctx.matrixResult, ctx.liveResult]) };
+    };
+    const premiere = activer(zones[0]);
+    activer(zones[1]);
+    const retour = activer(zones[0]);
+    expect(premiere.grilles.length).toBeGreaterThan(0);
+    expect(premiere.grilles.length).toBe(new Set(premiere.grilles).size); // une grille par contour distinct, jamais par candidat
+    expect(retour.grilles).toEqual([]);
+    expect(retour.resultat).toBe(premiere.resultat);
+  }, 30_000); // trois activations réelles (pavage de 30 obstacles compris) : ~7 s sous jsdom
 });
