@@ -331,3 +331,30 @@ Aucune.
 
 ## Planches à juger
 Aucune (aucun écran de l'atelier jouable dans la pile).
+
+# ACAL1617 — Onglets de résultats Expert en pleine largeur — SHA 0dd23ff31
+
+| clause | passe 1 (cal 1, 8 pans) | passe 2 (cal 4, 10 panneaux) | preuve |
+|---|---|---|---|
+| C1 Expert 1440×900, Production / Pertes / Économie / Batterie prennent la pleine largeur | PASS : boîte 1440 px | PASS : boîte 1440 px | captures/coque/ACAL1617-{production,pertes,economie,batterie}-p{1,2}.png |
+| C2 aucun défilement horizontal | PASS : docScrollX=false, aucun conteneur défilant en x | PASS idem | mesure `p1617.js` |
+| C3 tuiles Production lues sans coupure | PASS (3 tuiles + P50, vues) | non revue à l'œil (mesures seules) | ACAL1617-production-p1.png |
+| C4 tuiles VAN/TRI/LCOE de l'Économie lisibles | PASS (vue, p1) | PASS : 5 tuiles « non fourni : le taux d'actualisation », TRI 8,48 %, Retour 9 ans | ACAL1617-economie-p2.png |
+| C5 tableau « Par pan » et graphe d'écrêtage sans coupure | poste partiel : hors vue des captures, aucun débordement mesuré | idem | test `PanneauProduction.test.jsx` « ACAL1617 — « Par pan » tient dans sa carte… » : 1 passé |
+| C6 onglets des autres étapes gardent la carte | PASS : toiture boîte 916 px | PASS : 916 px | mesure |
+| C7 test nommé par le plan « Expert + onglet production ⇒ cadre pleine largeur » dans EtapeResultats.test.jsx | REMPLACÉE | — | ce test n'existe pas ; livré autrement (voir amendement) |
+
+Valeur du mutant : retirer `width:auto; flex:1 1 auto` de la règle `.cal-coque[data-expert='1'][data-etape='resultats'] .cal-panneau-etape` (56-coque-responsive.css) fait échouer `ToitureDesign.calepinage.test.jsx` « ACAL1617 : Expert, étape Résultats… » (1 échec), puis annulé (git status propre).
+
+## À jouer sur le poste
+Production et écrêtage au bas de l'onglet (défilement), avec une carte MapTiler réelle (ici « Carte indisponible »).
+
+## Amendements proposés
+Décision D-ACAL-à numéroter, 2026-12-20 : la ligne dit « `CoqueAtelier` utilise `ecranCoque(…).cadre` » ; le livré garde `cadre = carte` en Expert et élargit le panneau par CSS (`data-expert='1'` + `data-etape='resultats'`, carte montée mais cachée dessous). Le test de preuve est `ToitureDesign.calepinage.test.jsx › « ACAL1617 : Expert, étape Résultats — le panneau prend la largeur utile… »` (lu : attend flex `1 1 auto`, width `auto`, centre `absolute`, carte toujours montée) — 4 passés avec le filtre.
+
+## Correction
+Aucune.
+
+## Planches à juger
+`captures/coque/ACAL1617-planche-p1.png` (108 Ko) : maquette `Resultats.dc.html` (gauche) | onglet Économie réel Expert cal 1 (droite).
+Notes : l'étiquette « Retour : 9 ans » du graphe d'économie chevauche les barres à 0 MAD (observation) ; `ToitureDesign.calepinage.test.jsx › ACAL1804 …` échoue seul sur la tête propre (`cal-barre-outils-carte` introuvable), hors périmètre.
