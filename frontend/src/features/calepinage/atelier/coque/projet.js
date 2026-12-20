@@ -69,6 +69,16 @@ export function phraseDevisFige(contexte) {
   return libelle ? `${libelle} : lecture seule` : null
 }
 
+/** Lot 55 (point 2) — sur un devis lié figé, le SEUL geste offert au bas de l'atelier : « Passer outre : resynchroniser le
+ * devis accepté » (refusé, expiré : la source de `phraseDevisFige`), au compte que le SERVEUR dit franchir le gel
+ * (`devis_lie.conception_franchissable`, le même verdict que `ToitureDesign.gelFranchiParDirecteur`) ; sinon `null`. */
+export function libellePasseOutreDevisFige(contexte) {
+  const lie = contexte?.calepinage?.devis_lie
+  const libelle = DEVIS_FIGES[lie?.statut]
+  if (!libelle || lie.conception_franchissable !== true) return null
+  return `Passer outre : resynchroniser le ${libelle.charAt(0).toLowerCase()}${libelle.slice(1)}`
+}
+
 /** R41-8 — le devis lié À JOUR, tel que le serveur le dit (`calepinage.devis_lie.a_jour`, LE prédicat des deux empreintes,
  * jamais recomparé ici) : `{id, reference}` pour un brouillon dont `a_jour` vaut `true`, sinon `null` (faux, inconnu, absent
  * d'un ancien serveur, devis envoyé ou figé : les règles d'avant). */

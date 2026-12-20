@@ -81,6 +81,7 @@ import BoutonDevis, {
 import { publierLecturePret } from './commun/lecturePretAEnvoyer'
 import { oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
+import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -440,30 +441,54 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
 
 /* ACAL351 S-H (lot 54, rejeu 23) — devis lié FIGÉ (`devis_lie.statut`, lu par `projet.phraseDevisFige`, la source du haut) :
    l'étape Documents ne l'offre plus en bouton principal, elle DIT « Devis … : lecture seule » (texte). Le chemin « Passer
-   outre » du Directeur reste le bouton à filet de l'Avancé. Un brouillon ou un envoyé garde son bouton doré. */
+   outre » du Directeur reste le bouton à filet de l'Avancé. Un brouillon ou un envoyé garde son bouton doré.
+   Lot 55 (point 2) — en Avancé, ce filet n'est offert qu'au compte que le serveur dit franchir le gel
+   (`devis_lie.conception_franchissable`) et se nomme « Passer outre : resynchroniser le devis … » ; aux autres, la phrase. */
 describe('ACAL351 S-H — étape Documents : un devis lié figé n’est jamais l’action principale', () => {
-  const rendreLie = (statut, recherche) => {
-    const lie = { ...CTX.calepinage.devis_lie, statut, conception_franchissable: true }
+  const rendreLie = (statut, recherche, { franchissable = true, enregistrerAvant } = {}) => {
+    const lie = { ...CTX.calepinage.devis_lie, statut, conception_franchissable: franchissable }
     calepinageApi.calepinages.get.mockResolvedValue({ data: { ...DETAIL, devis: { ...DETAIL.devis, statut } } })
     return render(
       <MemoryRouter initialEntries={[`/${recherche}`]}>
-        <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={{ ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } }} />
+        <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={{ ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } }}
+          enregistrerAvant={enregistrerAvant} />
       </MemoryRouter>,
     )
   }
   const resyncDansActions = () => screen.getByTestId('cal-atelier-actions').querySelector('[data-testid="cal-resynchroniser-devis"]')
+  const FIGES = [['accepte', 'Devis accepté', 'accepté'], ['refuse', 'Devis refusé', 'refusé'], ['expire', 'Devis expiré', 'expiré']]
 
-  it.each([['accepte', 'Devis accepté'], ['refuse', 'Devis refusé'], ['expire', 'Devis expiré']])(
-    'devis %s : la phrase à la place du bouton à Documents ; le filet « Passer outre » reste en Avancé', async (statut, libelle) => {
+  it.each(FIGES)(
+    'devis %s : la phrase à Documents ; en Avancé, le Directeur lit « Passer outre : … » et le dialogue commun passe avant toute écriture',
+    async (statut, libelle, etat) => {
       rendreLie(statut, '?onglet=documents')
       // L'écran de l'étape se remonte au premier rendu : la phrase est relue dans l'écran COURANT.
       await waitFor(() => expect(within(screen.getByTestId('cal-etape-documents-ecran'))
         .getByText(`${libelle} : lecture seule`)).toBeVisible(), { timeout: 15_000 })
       expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
       cleanup()
-      rendreLie(statut, '?onglet=documents&mode=expert')
+      const questions = []
+      onTestFinished(brancherDemandePasseOutre(async (message) => { questions.push(message); return false }))
+      // Le 1er pas du geste est l'écriture de la conception, que le serveur refuse (409 marqué `passe_outre`,
+      // `calepinage/services/verrou.py`) tant que le dialogue commun (`api/axios.js`) n'a pas dit oui : rejouée ici ainsi.
+      const enregistrerAvant = vi.fn(async () => ((await demanderPasseOutre(`${libelle} : son calepinage est figé.`))
+        ? { enregistre: true, passeOutre: true } : { enregistre: false, passeOutreDecline: true }))
+      rendreLie(statut, '?onglet=documents&mode=expert', { enregistrerAvant })
       await waitFor(() => expect(resyncDansActions()).not.toBeNull())
+      expect(resyncDansActions().textContent).toBe(`Passer outre : resynchroniser le devis ${etat}`)
       expect(resyncDansActions().classList.contains('cal-bouton-or')).toBe(false)
+      fireEvent.click(resyncDansActions())
+      await waitFor(() => expect(questions).toEqual([`${libelle} : son calepinage est figé.`]))
+      expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled()
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    }, 30_000)
+
+  it.each(FIGES)('devis %s, compte qui ne passe pas outre : en Avancé, aucun bouton de resynchronisation, la phrase seule',
+    async (statut, libelle) => {
+      rendreLie(statut, '?onglet=documents&mode=expert', { franchissable: false })
+      await waitFor(() => expect(within(screen.getByTestId('cal-atelier-actions'))
+        .getByText(`${libelle} : lecture seule`)).toBeVisible(), { timeout: 15_000 })
+      expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
     }, 30_000)
 
   it.each(['brouillon', 'envoye'])('devis %s : l’étape Documents garde « Resynchroniser le devis » en bouton doré', async (statut) => {
