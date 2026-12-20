@@ -82,6 +82,9 @@ from apps.calepinage.services import chaine_colonnes as _colonnes
 #: pas un défaut inventé, c'est la cadence de la source — une série qui porte
 #: son propre ``pas_minutes`` (CALX142) prime toujours.
 PAS_MINUTES_PVGIS = 60
+#: Lot 64 (rejeu 29) — clé du contexte d'une case de balayage (``comparer=False``) : le bloc
+#: ``serie_horaire`` (export CSV) n'est pas bâti, aucune case ne le lit ni ne l'écrit.
+SANS_SERIE_HORAIRE = 'sans_serie_horaire'
 
 #: Les colonnes de points qui portent une PUISSANCE, et leur facteur vers le
 #: kilowatt. Une colonne absente de cette table n'est pas une énergie.
