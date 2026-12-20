@@ -653,6 +653,23 @@ class MaterielRetenuParLeDevis(BaseMateriel):
         if calcul != 14:
             self.assertIn('calculée %s contre 14 à la conception' % calcul, texte)
 
+    def test_acal1953_pans_de_longueurs_differentes_jamais_none_dans_la_phrase(self):
+        """20/12 — pans de longueurs différentes : la phrase d'écart cite la plus longue, jamais « None »."""
+        from unittest import mock
+
+        from apps.calepinage.services import electrique
+
+        devis = self._devis(self.module_devis, self.onduleur)
+        calepinage = self._calepinage(devis=devis, entree={'onduleur_produit': self.onduleur.pk})
+        faux = {'longueur': None, 'origine': electrique.ORIGINE_LONGUEUR_FICHE, 'detail': '',
+                'par_pan': {'A': 8, 'B': 10}, 'longueur_dossier': 13, 'ecart': -3, 'hors_tolerance': True}
+        patch = mock.patch.object(electrique, '_longueur_chaine_retenue', return_value=faux)
+        patch.start()
+        self.addCleanup(patch.stop)
+        texte = json.dumps(electrique.resultat_calepinage(calepinage), ensure_ascii=False)
+        self.assertIn('longueur de chaîne calculée 10 contre 13', texte)
+        self.assertNotIn('calculée None', texte)
+
     def test_acal1953_calcul_egal_aucun_ecart_different_dit_sans_devis_aucun_16(self):
         """ACAL1953 — sans conception : aucune référence (jamais 16) et aucune phrase « contre » ; calcul =
         conception : aucun écart ni message ni journal ; calcul ≠ conception : « contre N à la conception »."""
