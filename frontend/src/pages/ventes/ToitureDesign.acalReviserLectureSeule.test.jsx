@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
@@ -78,6 +78,18 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
       .toHaveTextContent(CTX_ACCEPTE.calepinage.titre)
     expect(screen.queryByTestId('pv20-lecture-seule')).toBeNull()
     expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
+  })
+
+  // ACAL351 S-H — devis lié ACCEPTÉ, Directeur qui peut passer outre (`true`) ou non : « Devis accepté : lecture seule »
+  // se LIT dans le bandeau du projet et « Resynchroniser le devis » n'y est plus le bouton principal.
+  it.each([false, true])('ACAL351 — accepté (franchissable %s) : lecture seule dite, aucun bouton principal', async (franchi) => {
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { ...CTX_ACCEPTE, carte: CTX.carte, calepinage: {
+      ...CTX_ACCEPTE.calepinage, devis_lie: { ...CTX_ACCEPTE.calepinage.devis_lie, conception_franchissable: franchi } } } })
+    rendreCalepinage(CTX_ACCEPTE.calepinage.id)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    const barre = await screen.findByTestId('cal-barre-projet')
+    expect(within(barre).queryByTestId('cal-generer-devis-haut')).toBeNull()
+    expect(await within(barre).findByText('Devis accepté : lecture seule')).toBeVisible()
   })
 
   it('révision impossible : aucun bouton Réviser dans le bandeau', async () => {

@@ -59,6 +59,8 @@ export default function BarreProjet({
   devisAJour = null,
   // ACAL2112 — motif servi (`devis_refus_connu`) : le devis serait refusé ; bouton désactivé, motif dit à côté.
   refusDevis = null,
+  // ACAL351 S-H — la phrase du devis lié FIGÉ (« Devis accepté : lecture seule », `projet.phraseDevisFige`) ; sinon `null`.
+  devisFige = null,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -124,6 +126,8 @@ export default function BarreProjet({
       {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient
           de CE bouton (le bas se tait alors). R41-12 — posée JUSTE AVANT le bouton cliqué (elle était à ~486 px, contre
           l'espace libre) ; c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre du projet. */}
+      {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
+      {devisFige && <p className="cal-barre-attente" title={devisFige}>{devisFige}</p>}
       {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut">
           {PHRASE_ATTENTE_SIMULATION}
