@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 
 // Neutralise les dépendances réseau / contexte manquant.
 vi.mock('./Sidebar', () => ({
@@ -32,10 +32,13 @@ vi.mock('../../api/installationsApi', async (orig) => {
 })
 
 import Layout from './Layout'
+import { titleFor } from './routes.meta'
+import { I18nProvider, useI18n } from '../../i18n'
 import * as LayoutModule from './Layout'
 import installationsApi from '../../api/installationsApi'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
+import { markCoachmarksSeen, resetCoachmarks } from '../../features/onboarding/onboardingHelpers'
 
 // Store minimal (`auth` : droits du compte connecté, compte hérité par défaut).
 function makeStore(auth = {}) {
@@ -224,5 +227,112 @@ describe('ACAL1276 — menu latéral replié par défaut sur tablette portrait',
     window.localStorage.setItem('taqinor.sidebar.collapsed', '1')
     const { container } = renderLayout()
     expect(container.querySelector('.sidebar')).toHaveAttribute('data-collapsed', 'true')
+  })
+})
+
+/* Lot 58 — focus de navigation (RouteFocus, VX197) monté par la VRAIE coquille.
+   Constat CALX387 : sur /calepinage/nouveau, la liste « Rechercher un lead… »
+   ouverte se refermait, le focus sur <main>. Cause : l'effet de RouteFocus
+   dépendait de `t` ; `t` (I18nProvider) change d'identité quand les
+   surcharges de traduction arrivent (ServerLocaleSync → setOverrides, après
+   `/auth/me/`), l'effet se rejouait et reposait le focus sur <main> par-dessus
+   la saisie. Ici `setOverrides` est appelé comme ServerLocaleSync l'appelle. */
+describe('Lot 58 — focus de navigation : une fois par route, jamais sur une saisie', () => {
+  const NOUVEAU = '/calepinage/nouveau'
+
+  function Sonde() {
+    const naviguer = useNavigate()
+    const { setOverrides } = useI18n()
+    return (
+      <>
+        <button type="button" onClick={() => naviguer(NOUVEAU)}>Aller au calepinage</button>
+        <button type="button" onClick={() => setOverrides({ fr: { 'sonde.lot58': 'chargé' } })}>
+          Traductions chargées
+        </button>
+        <input role="combobox" aria-expanded="true" aria-label="Rechercher un lead…" />
+        <textarea aria-label="Note" />
+        <select aria-label="Choix"><option>a</option></select>
+        <div contentEditable suppressContentEditableWarning tabIndex={0} aria-label="Éditeur">x</div>
+        <div role="dialog" aria-label="Fenêtre"><button type="button">Dans la fenêtre</button></div>
+        <div role="menu" aria-label="Menu"><button type="button" role="menuitem">Entrée de menu</button></div>
+      </>
+    )
+  }
+
+  function monter() {
+    const vue = render(
+      <Provider store={makeStore()}>
+        <I18nProvider chargerSurcharges={false}>
+          <MemoryRouter initialEntries={['/crm']}>
+            <Layout><Sonde /></Layout>
+          </MemoryRouter>
+        </I18nProvider>
+      </Provider>,
+    )
+    const main = document.getElementById('contenu')
+    return { ...vue, main, focusMain: vi.spyOn(main, 'focus') }
+  }
+  const annonce = () => screen.getByText('Aller au contenu').nextElementSibling
+  const naviguer = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Aller au calepinage' })) })
+  const chargerTraductions = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Traductions chargées' })) })
+
+  // Guide d'accueil (FG16, vraie fenêtre modale de la coquille) déjà vu : sinon
+  // il est ouvert et, à juste titre, le focus ne part pas derrière lui.
+  beforeEach(() => { window.localStorage.clear(); markCoachmarksSeen() })
+  afterEach(() => { document.activeElement?.blur?.(); window.localStorage.clear() })
+
+  it('(a) `t` qui change d’identité après la navigation : aucun second focus, la saisie en cours garde le focus', () => {
+    const { main, focusMain } = monter()
+    naviguer()
+    expect(focusMain).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(main)
+    // Les traductions arrivent (nouvelle identité de `t`) : pas de second focus.
+    chargerTraductions()
+    expect(focusMain).toHaveBeenCalledTimes(1)
+    // L'utilisateur ouvre la liste et tape, puis les traductions changent encore.
+    const champ = screen.getByRole('combobox', { name: 'Rechercher un lead…' })
+    champ.focus()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Traductions chargées' })) })
+    expect(focusMain).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(champ)
+  })
+
+  it.each([
+    ['un champ dont la liste est ouverte', () => screen.getByRole('combobox', { name: 'Rechercher un lead…' })],
+    ['une zone de texte', () => screen.getByRole('textbox', { name: 'Note' })],
+    ['une liste déroulante', () => screen.getByRole('combobox', { name: 'Choix' })],
+    ['un éditeur contenteditable', () => screen.getByLabelText('Éditeur')],
+    ['une fenêtre ouverte', () => screen.getByRole('button', { name: 'Dans la fenêtre' })],
+    ['un menu ouvert', () => screen.getByRole('menuitem', { name: 'Entrée de menu' })],
+  ])('(b) focus utilisateur dans %s au moment de la navigation : il y reste, l’écran est quand même annoncé', (_nom, cible) => {
+    const { focusMain } = monter()
+    const el = cible()
+    el.focus()
+    expect(document.activeElement).toBe(el)
+    naviguer()
+    expect(document.activeElement).toBe(el)
+    expect(focusMain).not.toHaveBeenCalled()
+    expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
+  })
+
+  it('(b) fenêtre modale ouverte (guide d’accueil) sans focus dans un champ : le focus ne part pas derrière elle', () => {
+    resetCoachmarks()
+    const { focusMain } = monter()
+    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toHaveAttribute('aria-modal', 'true')
+    naviguer()
+    expect(focusMain).not.toHaveBeenCalled()
+    expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
+  })
+
+  it('(c) navigation sans focus utilisateur : focus sur <main> et nom de l’écran annoncé', () => {
+    const { main, focusMain } = monter()
+    expect(focusMain).not.toHaveBeenCalled() // premier montage : jamais
+    expect(annonce()).toHaveAttribute('aria-live', 'polite')
+    expect(document.activeElement).toBe(document.body)
+    naviguer()
+    expect(document.activeElement).toBe(main)
+    expect(focusMain).toHaveBeenCalledTimes(1)
+    expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
+    expect(titleFor(NOUVEAU)).not.toBe('')
   })
 })
