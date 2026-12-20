@@ -122,16 +122,15 @@ test('ACAL1745 : le bandeau « GPS du lead corrigé » tient en 390 px, boutons 
   expect(res.ok(), `GET /crm/leads/?search= (${res.status()})`).toBeTruthy()
   const body = await res.json()
   const lead = (Array.isArray(body) ? body : body.results)[0]
+  // Le cas réel : un lead QUI A un GPS, corrigé après le tracé. Sans GPS, l'atelier dit d'abord « Site non localisé » et la
+  // dérive (un GPS corrigé sur un lead sans GPS) est un état impossible.
+  const gps = await page.request.patch(`/api/django/crm/leads/${lead.id}/`, { data: { gps_lat: '33.573100', gps_lng: '-7.589800' } })
+  expect(gps.ok(), `PATCH lead GPS (${gps.status()})`).toBeTruthy()
   const cree = await page.request.post('/api/django/calepinage/calepinages/', { data: { lead: lead.id, titre: uniq('Tel ACAL1745') } })
   expect(cree.ok(), `POST calepinages (${cree.status()})`).toBeTruthy()
   const cal = await cree.json()
 
-  await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.geometrie = { ...(corps.geometrie || {}), derive: { etat: 'a_decider' } }
-    await route.fulfill({ response: reelle, json: corps })
-  })
+  await carteFactice(page, (corps) => ({ ...corps, geometrie: { ...(corps.geometrie || {}), derive: { etat: 'a_decider' } } }))
   await page.goto(`/calepinage/${cal.id}`)
   const recentrer = page.getByTestId('acal-derive-recentrer')
   const garder = page.getByTestId('acal-derive-garder')
