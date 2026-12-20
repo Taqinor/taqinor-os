@@ -214,6 +214,9 @@ jobs:
       - name: Start Django + run calepinage-mesures-ecran.spec.js (chromium, WebKit launched in-test)
         working-directory: backend/django_core
         run: |
+          # Rejeu 25 — la simulation lancée par chaque enregistrement passe par la file Celery : un worker, comme en production.
+          celery -A erp_agentique worker -l warning -Q default,scheduled,bulk,interactive --concurrency 2 \
+            --logfile /tmp/celery.log &
           gunicorn erp_agentique.wsgi:application \
             --bind 127.0.0.1:8000 --workers 3 --timeout 120 --worker-class sync \
             --access-logfile /tmp/gunicorn-access.log \
@@ -230,6 +233,7 @@ jobs:
           cd ../../frontend
           rc=0
           npx playwright test e2e/calepinage-parcours.spec.js --project=chromium --workers=1 -g "Rejeu 25" || rc=1
+          echo "--- journal Celery (erreurs) ---"; grep -iE "error|exception|traceback" /tmp/celery.log | tail -40 || true
           exit $rc
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
