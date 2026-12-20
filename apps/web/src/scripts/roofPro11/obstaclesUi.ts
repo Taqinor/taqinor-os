@@ -1781,7 +1781,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     }
     mv.moved = true;
     ctx.vertices[mv.idx] = [lng, lat];
-    redrawTrace(); // ligne + pastilles suivent le doigt en direct
+    redrawTrace(); ctx.dalleSuitContour?.(); // ligne + pastilles + dalle grise suivent le doigt en direct (re-pavage au relâché)
   }
   function endVertexMove() {
     const mv = ctx.moveVertex;

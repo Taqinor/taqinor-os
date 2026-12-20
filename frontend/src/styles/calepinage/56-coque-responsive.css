@@ -810,8 +810,9 @@
     max-height: calc(100% - 140px - 16px - 62px - 16px);
   }
   .cal-coque .cel-barre-message { max-width: min(420px, 100%); }
+  /* ACAL1804 (lot 65) — 5 px en haut et en bas : une rangée = 44 + 10 + 2 de bordure = 56 px, la maquette v2 (58 avant). */
   .cal-coque .cel-barre-outils {
-    height: auto; min-height: 56px; max-width: 100%; padding: 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
+    height: auto; min-height: 56px; max-width: 100%; padding: 5px 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
   }
 }
 
