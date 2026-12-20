@@ -1490,3 +1490,14 @@
    (`data-pl`), le calque monte juste au-dessus du bandeau (base + 20), toujours sous le tiroir (+ 30) et la barre des étapes
    (+ 40) ; la puce reste pour la refermer. */
 .cal-coque[data-pl='1']:has(.cal-carte-soleil[data-ouvert='1']) .cal-coque-sur-carte { z-index: calc(var(--z-base) + 20); }
+
+/* R26-6 — dès 640 px le bandeau tient sur UNE rangée de hauteur fixe : le nom du projet tient sur une ligne, coupé en « … »
+   (texte entier en infobulle, ACAL2139) ; ce qui ne tient pas passe dans « Plus » (BarreProjet.jsx). Remplace, pour le nom,
+   le retour à la ligne d'ACAL2131 (640-1 279 px), qui le réduisait à 0 px dès que la phrase d'attente était là. Le
+   téléphone (< 640 px) garde son bandeau sur plusieurs rangées et le nom entier (R41-25). */
+@media (min-width: 640px) {
+  .cal-coque .cal-barre-projet .cal-projet-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  /* Le nom réclame 6rem avant de céder (il tombait à 0 px, base 0, dès que la phrase d'attente était là) : la phrase
+     (facteur 8, R41-12) cède d'abord, et le repli dans « Plus » rend la place aux deux. */
+  .cal-coque .cal-barre-projet .cal-projet { flex: 1 1 6rem; min-width: 0; }
+}

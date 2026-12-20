@@ -2,7 +2,7 @@
    « Montrer au client » s'ouvre depuis la barre : l'entrée ne porte AUCUN chiffre et ne calcule AUCUNE estimation — elle ouvre la
    vue client (`/calepinage/:id/client`), qui lit la conception courante servie (client/VueClient.test.jsx, ACAL2023). */
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
@@ -481,4 +481,73 @@ describe('Lot 41 — la barre d’enregistrement pendant une relecture', () => {
     await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(appels))
     expect(barre().querySelector('button')).toHaveTextContent('Enregistrer le calepinage')
   }, 30_000)
+})
+
+/* R26-6 — le bandeau ne déborde jamais : le nom se coupe en « … » (une ligne, texte entier en infobulle) et ce qui ne tient pas
+   passe dans le menu « Plus », jamais caché. La largeur (scrollWidth = innerWidth) se mesure au navigateur ; ici, la
+   mise en page est simulée (largeurs lues par le bandeau). */
+describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
+  const simulerLargeurs = ({ bandeau, contenu, titre }) => {
+    const est = (el) => el?.dataset?.testid === 'cal-barre-projet'
+    const espions = [
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return est(this) ? bandeau : 0 }),
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return est(this) ? contenu : 0 }),
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+        const w = this.classList?.contains('cal-projet') ? titre : 300
+        return { x: 0, y: 0, top: 0, left: 0, bottom: 44, right: w, width: w, height: 44, toJSON: () => ({}) }
+      }),
+    ]
+    // Le bandeau se relit à chaque changement de taille : la doublure globale est muette, celle-ci se déclenche à la demande.
+    const RO = globalThis.ResizeObserver
+    const rappels = new Set()
+    globalThis.ResizeObserver = class { constructor(f) { this.f = f } observe() { rappels.add(this.f) } unobserve() {} disconnect() { rappels.delete(this.f) } }
+    relire = () => act(() => { rappels.forEach((f) => f([])) })
+    return () => { espions.forEach((e) => e.mockRestore()); globalThis.ResizeObserver = RO }
+  }
+  let relire = () => {}
+  const rendreLong = (onExpert = () => {}) => render(
+    <MemoryRouter initialEntries={['/calepinage/7']}>
+      <Routes><Route path="/calepinage/:id" element={(
+        <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa Les Orangers — Toiture Sud Est 40c"
+          onExpert={onExpert} onDevis={() => {}} attenteSimulation />
+      )} /></Routes>
+    </MemoryRouter>,
+  )
+
+  it('trop étroit : Guidé | Expert et l’entrée de visite passent dans « Plus », aucune action perdue, le nom en « … »', async () => {
+    const restaurer = simulerLargeurs({ bandeau: 600, contenu: 820, titre: 0 })
+    try {
+      const onExpert = vi.fn()
+      rendreLong(onExpert)
+      relire(); relire(); relire()
+      const bandeau = screen.getByTestId('cal-barre-projet')
+      const titre = screen.getByTestId('cal-projet-titre')
+      // Le « … » (une ligne, 56-coque-responsive.css) se mesure au navigateur ; ici : le nom entier reste lu en infobulle.
+      expect(titre).toHaveAttribute('title', 'Villa Les Orangers — Toiture Sud Est 40c')
+      await within(bandeau).findByText('Plus')
+      const menu = bandeau.querySelector('.cal-barre-plus > .cal-barre-plus-menu')
+      expect(menu).not.toBeNull()
+      expect(within(menu).getByTestId('cal-barre-montrer-client')).toHaveAttribute('href', '/calepinage/7/client')
+      expect(within(menu).getByRole('group', { name: 'Mode' })).toBeInTheDocument()
+      // Aucune action perdue : chacune est dans le bandeau, directement ou par « Plus », et une seule fois.
+      for (const id of ['cal-retour-liste', 'cal-barre-montrer-client', 'cal-generer-devis-haut']) {
+        expect(within(bandeau).getAllByTestId(id)).toHaveLength(1)
+      }
+      expect(within(bandeau).getAllByRole('button', { name: 'Expert' })).toHaveLength(1)
+      fireEvent.click(within(menu).getByRole('button', { name: 'Expert' }))
+      expect(onExpert).toHaveBeenCalledWith(true)
+    } finally { restaurer() }
+  })
+
+  it('assez large : aucun menu « Plus », tout reste dans le bandeau', () => {
+    const restaurer = simulerLargeurs({ bandeau: 1200, contenu: 1200, titre: 300 })
+    try {
+      rendreLong()
+      relire(); relire()
+      const bandeau = screen.getByTestId('cal-barre-projet')
+      expect(bandeau.querySelector('.cal-barre-plus')).toBeNull()
+      expect(within(bandeau).getByTestId('cal-barre-montrer-client')).toBeInTheDocument()
+      expect(within(bandeau).getByRole('button', { name: 'Expert' })).toBeInTheDocument()
+    } finally { restaurer() }
+  })
 })
