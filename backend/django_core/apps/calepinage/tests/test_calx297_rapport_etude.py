@@ -637,6 +637,27 @@ class PompageTest(unittest.TestCase):
         self.assertIn('Volumes mensuels : non calculés', page)
         self.assertNotIn('1\u202f441,3', page)
 
+    def test_lot66_serie_mensuelle_non_calculee_dit_sa_cause_sans_les_douze_mois_plats(self):
+        """Lot 66 — sans série physique (aucune variante retenue : kWc inconnu), la section n'imprime pas douze volumes
+        plats identiques ni leur couverture : « Volumes mensuels : non calculés — <cause> », la cause une seule fois."""
+        from apps.calepinage.services.rapport.pompage import _n
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        volumes = stocke['pompage_dernier']['volumes']
+        cause = 'kWc du champ ou puissance de plaque de la pompe inconnus — production heure par heure non calculée'
+        volumes.update(m3_mois_pvgis=None, motif_mensuel=cause, warnings=[cause])
+        stocke['pompage_dernier']['besoin'] = {'couverture_pct_mois': [192.9] * 12}
+        page = self.page(stocke)
+        self.assertIn('Volumes mensuels : non calculés — %s' % cause, page)
+        self.assertEqual(page.count(cause), 1)
+        self.assertNotIn(_n(volumes['m3_mois_plat'][0], 'fr'), page)
+        self.assertNotIn('192,9', page)
+        # le geste de l'équipe (« retenez une variante ») devient un fait pour le client, jamais une consigne
+        from apps.calepinage.views.pompage import SANS_VARIANTE
+        volumes.update(motif_mensuel=SANS_VARIANTE, warnings=[SANS_VARIANTE])
+        page = self.page(stocke)
+        self.assertIn('Volumes mensuels : non calculés — la puissance du champ solaire n’est pas encore arrêtée.', page)
+        self.assertNotIn('retenez', page)
+
     def test_sans_enregistrement_la_section_est_absente(self):
         for stocke in ({}, {'pompage_dernier': {}}, None):
             with self.subTest(stocke=stocke):

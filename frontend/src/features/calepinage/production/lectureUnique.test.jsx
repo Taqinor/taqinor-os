@@ -273,3 +273,34 @@ it('lot 65 — une ligne par geste : « désigner le module », « désigner l�
   expect(textes).toContain('Aucun cheminement n\'est tracé sur ce plan : il n\'y a pas de tronçon à mesurer.')
   expect(screen.getByText('× 2')).toBeInTheDocument()
 })
+
+/* Lot 66 — « Pertes totales » partiel : la mention servie sous la valeur, en guidé comme en expert ; rien si complet. */
+describe('PanneauProduction — total des pertes partiel (lot 66)', () => {
+  const servirTotal = (complete) => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    Object.assign(reponse.data.production.total, {
+      complete, mention_pertes: 'partiel — 7 pertes non renseignées, non comptées dans ce total',
+    })
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+  }
+  const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+  const rendre = () => render(<MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>)
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+
+  it('incomplet : la mention sous « Pertes totales », guidé et expert ; complet : rien', async () => {
+    servirTotal(false)
+    rendre()
+    expect(await screen.findByTestId('lot66-pertes-partielles'))
+      .toHaveTextContent('partiel — 7 pertes non renseignées, non comptées dans ce total')
+    cleanup()
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirTotal(false)
+    rendre()
+    expect(await screen.findByTestId('lot66-pertes-partielles')).toBeInTheDocument()
+    cleanup()
+    servirTotal(true)
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('lot66-pertes-partielles')).toBeNull()
+  })
+})
