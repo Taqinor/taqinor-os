@@ -311,3 +311,43 @@ Pièces en cause : `apps/web/src/scripts/roofPro11/etatVide.ts:86` (consigne `po
 - Specs : 1,1 à 1,6 min par lancement.
 - Taps mesurés : Relevé → /releve 46 / 54 ms ; « Relevé envoyé » ≈ 0,5 s après retour réseau ; envoi à la réouverture ≈ 1,1 s.
 
+## G6 — contrôle permanent des maquettes (relecteur B, lot 62)
+
+Pile : http://localhost:4173, compte du projet `setup` de la spec (auth.setup.js). Chromium headless (`/opt/pw-browsers/chromium_headless_shell`). WebKit sans objet (spec 1440 × 900 / 1180 × 820 / 390 × 844 sous Chromium).
+Commande (depuis `out-B/run/frontend`, liens vers le dépôt + config pointée sur la pile) :
+`CAL_MAQUETTES_SORTIE=<out-B>/run/maq-pN E2E_BASE_URL=http://localhost:4173 node node_modules/@playwright/test/cli.js test e2e/calepinage-maquettes.spec.js --project=chromium --workers=1 --reporter=line`
+Passe 1 → `run/maq-p1/` + `run/maq-p1.log` (banc : calepinage 2 « complet », relevé 12) ; passe 2 → `run/maq-p2/` + `run/g6-maq-p2.log` (banc neuf : calepinage 77, relevé 87).
+Mutant (copie `run/frontend/e2e/b62-maquettes-mutant.spec.js` lisant `b62-mutant.libelles.json` : « Ventes », présent dans la maquette Liste et absent de l'écran réel, passé d'`acceptes_absents` à `attendus` ; aucun fichier du produit touché) : `-g Liste` → `run/g6-mutant.log`, `run/g6-mutant-p2.log`.
+
+Réponse à la question du lot : **la spec existe (`frontend/e2e/calepinage-maquettes.spec.js`) et tourne sur la pile ; elle est ROUGE : 11 failed / 5 passed aux deux passes, mêmes listes de libellés manquants à l'identique.** Ce rouge est le contrôle qui fait son travail (il nomme les écarts maquette v2 → réel), pas une panne de la spec.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1315 | c0 la spec de comparaison existe et se lance contre la pile | PASS (16 tests, 12,4 min) | PASS (12,9 min) | run/maq-p1.log, run/g6-maq-p2.log |
+| ACAL1315 | c1 rendre chaque maquette en `file://` à sa taille et l'écran réel à la même taille — REMPLACÉE (D-ACAL-233, 15/12/2026, amendement dans la tâche : 14 maquettes v2 de `maquettes-v2/`, `<Nom>-v2.png`, `-reel.png`, `-planche.png`) | PASS 14 × (v2, réel, planche) + 13 v1 + trio | PASS idem | ACAL1315-c2-Main-planche-p1/p2, -TelephoneClient-planche-p1/p2, -Liste-planche-p1/p2 |
+| ACAL1315 | c2 `paires.json` (taille, écran, libellés trouvés / manquants) | PASS 14 paires | PASS 14 paires | run/maq-p1/paires.json, run/maq-p2/paires.json |
+| ACAL1315 | c3 la spec échoue en nommant chaque libellé fixe manquant | PASS (11 écrans rouges, chacun avec sa liste, `calepinage-maquettes.spec.js:403`) | PASS (mêmes 11 listes) | run/maq-p1.log, run/g6-maq-p2.log, run/g6-p1-resume.txt |
+| ACAL1315 | c4 elle passe quand tous les libellés fixes sont présents | PASS (Liste 7/7, Telephone 13/13 verts) | PASS | ACAL1315-c2-Liste-planche-p1/p2 |
+| ACAL1315 | c5 un libellé retiré du produit fait échouer la spec (mutant) | PASS échec nommé « Ventes » | PASS idem | ACAL1315-c4-mutant-Liste, run/g6-mutant*.log |
+| ACAL1315 | c6 état non atteignable écrit « NON ATTEINT » avec sa raison, sans échec | PASS (Resultats : « Du soleil au réseau » absent, réglages de la société de la pile) | PASS | run/maq-p*/Resultats.rapport.json |
+
+Verdict ACAL1315 : toutes clauses PASS ×2 (c1 REMPLACÉE par D-ACAL-233, jouée dans sa forme amendée). Aucun FAIL d'ACAL1315.
+
+## Écarts relevés par le contrôle (chiffres, aucune note de fidélité)
+Libellés fixes manquants par écran (identiques p1/p2) : Main 15/46, ToitSombre 15/46, Panneaux 11/40, Electrique 15/41, Schema 16/50, Documents 15/47, ResultatsIncomplet 3/34, DemarrageRapide 5/24, Tablette 9/29, Presentation 7/13, TelephoneClient 7/13 ; Liste 0/7, Telephone 0/13 ; Resultats NON ATTEINT (27 non évalués). Liste complète et rattachement au code : `run/g6-p1-resume.txt`, `run/g6-classement.txt`.
+Classement (lecture du texte réel + `git grep` du libellé dans `frontend/src` et `apps/web/src`, hors tests) :
+- **Banc** (pile sans clé MapTiler, sans PVGIS, rendu 3D headless) : « Zoomer » / « Dézoomer » (5 écrans) et « Remettre le nord en haut » (Electrique) — carte indisponible, « clé MapTiler manquante » ; Presentation / TelephoneClient : « Votre toit produirait », « kWh par an », « Estimation », « de votre facture », « Les montants figurent dans le devis » (le réel dit « Production : calculée à la mise à jour de la conception. ») et « Glissez … pour tourner autour » (le réel montre « La vue 3D se prépare… ») ; Resultats NON ATTEINT.
+- **Absents du code** (écart produit ↔ maquette v2, à juger par le relecteur des planches) : « Retour aux calepinages » (9 écrans ; le réel a un retour « Calepinages »), « Outils de dessin », « Tracer un pan », Documents 13/15 (« Télécharger le plan de pose », « … le schéma électrique », « … la note de calcul », « … le rapport d'étude », « … le plan DXF », « Calcul à jour », « Taille adaptée à la facture », « Ombres chiffrées », « Câbles et protections », « Production vérifiée avec PVGIS »…), Schema (« Chaîne 1 · entrée A », « Chaîne 2 · entrée B », « entrée B », « Terre : coffrets, onduleur et structure »), DemarrageRapide 4/5 noms de pertes, « Production · estimation », « dépasse la consommation », « Pente du toit à confirmer », « Panneaux pour l'onduleur », « Estimation pour une année moyenne à ».
+- **Dans le code mais absents de l'écran** (cause non établie → à vérifier) : « Enregistré à », « Surface du toit », « Pans », « Besoin d'après la facture », tuiles de forme « Plat / 2 pans / 4 pans / En L / En T / Tracé libre » (sur la planche Main, la rubrique « Forme » du réel est vide — vue sur ACAL1315-c2-Main-planche-p1/p2), « Chaîne 1/2 », « Déplacer l'onduleur », « Tension par temps froid », « Parafoudre », « Sectionneur », « Disjoncteur ».
+
+## À vérifier
+- « Contrôle permanent » : sans `CAL_MAQUETTES_SORTIE` les 14 planches sont sautées (`frontend/e2e/calepinage-maquettes.spec.js:270`, garde-fou expliqué l.26-31, daté du 24/11/2026) et rien dans `.github/` ne pose cette variable (`grep -rn CAL_MAQUETTES_SORTIE` : 0 hors spec) : le nocturne `release-verify` ne compare donc pas. La tâche dit « spec lancée par e2e-full de release-verify.yml » ; aucun amendement trouvé pour ce mode « à la demande ».
+- Rubrique « Forme » vide sur l'étape Toit (Main / ToitSombre) : effet de la carte indisponible (banc) ou défaut — non tranché.
+- Documents (banc des maquettes) : « le document annonce 14,40 kWc, la fiche des modules donne 8,64 kWc » — incohérence du banc posé par `calepinage-maquettes.banc.js`, hors périmètre.
+
+## Manques du banc
+- Clé MapTiler factice (carte indisponible), PVGIS injoignable (403 proxy, attendu), base sans migrations ; réglages de la société de la pile ⇒ Resultats NON ATTEINT ; 3D « se prépare » en headless.
+
+## Temps
+Passe 1 : 12,4 min ; passe 2 : 12,9 min (775 s horloge) ; mutant : 30,7 s puis 19,3 s.
+
