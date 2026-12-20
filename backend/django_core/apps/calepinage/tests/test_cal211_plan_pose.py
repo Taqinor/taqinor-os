@@ -1149,7 +1149,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
 
     def verifier_valeurs_hors_des_traits(self, svg):
         """Aucune valeur de cote de rive ne recoupe le trait d'une AUTRE cote (de rive ou de zone), une rive du pan,
-        ni une autre valeur."""
+        le contour (tirets orange) d'une zone interdite, un module, ni une autre valeur."""
         groupes = re.findall(r'<g data-cote="\w">.*?</g>', svg)
         self.assertEqual(len(groupes), 4)
         motif = r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"'
@@ -1157,6 +1157,16 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         points = [tuple(float(v) for v in p.split(',')) for p in
                   re.search(r'<polygon points="([^"]*)"', svg).group(1).split()]
         rives = list(zip(points, points[1:] + points[:1]))
+        for contour in re.findall(r'<polygon points="([^"]*)" fill="none" stroke="#ef6c00"', svg):
+            coins = [tuple(float(v) for v in p.split(',')) for p in contour.split()]
+            rives += list(zip(coins, coins[1:] + coins[:1]))
+        modules = []
+        for polygone in modules_dessines(svg):
+            coins = [tuple(float(v) for v in p.split(',')) for p in
+                     re.search(r'points="([^"]+)"', polygone).group(1).split()]
+            modules.append((min(p[0] for p in coins), min(p[1] for p in coins),
+                            max(p[0] for p in coins), max(p[1] for p in coins)))
+        self.assertTrue(modules)
         valeurs = []
         for groupe in groupes:
             propres = [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(motif, groupe)]
@@ -1166,6 +1176,9 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 valeurs.append(boite)
                 for a, b in [ligne for ligne in lignes if ligne not in propres] + rives:
                     self.assertFalse(le_trait_croise_la_boite(a, b, boite[:4], 0.0), (boite, a, b))
+                for m in modules:
+                    self.assertFalse(boite[0] < m[2] and m[0] < boite[2] and boite[1] < m[3] and m[1] < boite[3],
+                                     (boite, m))
         self.assertEqual(len(valeurs), 4)
         for i, a in enumerate(valeurs):
             for b in valeurs[i + 1:]:
