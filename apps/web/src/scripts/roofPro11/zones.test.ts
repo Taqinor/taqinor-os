@@ -1813,7 +1813,7 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     const dd = new JSDOM('').window.document.createElement('dd');
     for (const phrase of [`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`, 'production au prochain enregistrement', '—', `${(5000).toLocaleString('fr-FR')} kWh/an`]) {
       peindreTotalProduction(dd, phrase);
-      expect(dd.textContent).toBe(phrase);
+      expect(dd.textContent).toBe(phrase.startsWith('production') ? `—${phrase}` : phrase); // rejeu b — le tiret, texte du DOM caché au lecteur d'écran
     }
     peindreTotalProduction(dd, `${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
     expect(dd.children[0].textContent).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an`);
@@ -1821,8 +1821,8 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(dd.children[1].textContent).toBe(' · simulation');
     expect(dd.children[1].className).toContain('text-xs');
     peindreTotalProduction(dd, 'production au prochain enregistrement');
-    expect(dd.children).toHaveLength(1);
-    expect(dd.children[0].className).toContain('text-xs');
+    expect([dd.children.length, dd.children[0].getAttribute('aria-hidden'), dd.children[0].textContent]).toEqual([2, 'true', '—']);
+    expect(dd.children[1].className).toContain('text-xs');
   });
   it('Total (ACAL2022, T4-X2-006) : la simulation à jour remplace l’estimation ; sans simulation « production au prochain enregistrement » ; servi : la production servie', () => {
     const sim = { simulation: { p50_kwh: 5131, a_jour: true } };

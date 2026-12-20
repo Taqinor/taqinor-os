@@ -1528,7 +1528,7 @@ describe('étape Panneaux — sur la carte', () => {
   })
 
   it('ACAL2022 — pendant le dessin : « au prochain enregistrement » à la place de la production, jamais une estimation', async () => {
-    monterConstructeur({ prod: 'production au prochain enregistrement', cover: '—' })
+    monterConstructeur({ prod: '<span aria-hidden="true">—</span><span>production au prochain enregistrement</span>', cover: '—' }) // le DOM peint par `peindreTotalProduction`
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     expect(puce).toHaveTextContent('Production')
