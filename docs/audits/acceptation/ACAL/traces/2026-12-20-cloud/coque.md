@@ -143,3 +143,28 @@ Aucune (tâche sans maquette comparée).
 - Aucune.
 
 Non vérifié : tests vitest non relancés (assertions lues seulement) ; carte MapTiler simulée (clé factice, 403).
+
+# ACAL1754 — l'atelier passe le fournisseur d'imagerie choisi par la société — SHA 0dd23ff31
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| Given fournisseur_imagerie ≠ premier de la liste, Expert : la ligne « Image : » nomme le choisi | PASS : réglage {pays ma, choisi mapbox, autorisés [maptiler, mapbox]} → « Image : Mapbox Satellite (Maxar Vivid) — date et résolution non annoncées par le fournisseur » | PASS : {pays ma, choisi maptiler, autorisés [mapbox, maptiler]} → « Image : MapTiler — hybride satellite — date et résolution non annoncées par le fournisseur » | captures/coque/ACAL1754-image-p1.png, -p2.png (1440 × 900) |
+| Persistance : rouvrir ⇒ identique, lu sur GET parametres/ | PASS : GET après PUT = les mêmes clés ; 2 ouvertures, même ligne | PASS : idem | sorties p1754.js |
+| la carte utilise ses tuiles et son attribution | poste | poste | pas de vraie clé de carte ni de réseau : clés factices injectées (MapTiler et Mapbox), requêtes tuiles refusées 403 ; seule la ligne est vue |
+| test rouge d'abord / mutant | lu, non relancé | | useAtelierBoot.test.js::« le fournisseur choisi, les fournisseurs admis et l’attribution passent ; la carte prend le choisi » : assertions lues (imageryDesReglages toEqual 4 clés ; resolveImageryProvider id 'mapbox') |
+
+Écart observé (sans correction) : sans `imagerie.pays`, le choix du fournisseur est ignoré (ligne « Image : MapTiler » alors que mapbox est réglé, vu avant d'ajouter le pays). C'est voulu par le code (`contexteAtelier.js::imagerieReglee`, test « SANS pays : aucun contexte »), mais le Given du plan ne parle pas du pays.
+
+## À jouer sur le poste
+- Tuiles et attribution réelles à l'écran (clé de carte réelle).
+
+## Amendements proposés
+- ACAL1754, daté 20/12/2026 : « Given une société dont `imagerie.pays` ET `imagerie.fournisseur_imagerie` sont réglés (le fournisseur seul, sans pays, ne change pas le fond de carte) ».
+
+## Correction
+- Aucune.
+
+## Planches à juger
+- Aucune.
+
+Non vérifié : vitest non relancé ; clés de carte factices.
