@@ -1173,7 +1173,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       ctx.layoutState.occupied = new Set(s.layoutOccupied.filter((i) => i >= 0 && i < ctx.layoutState!.cells.length));
     }
     if (s.freeState) { ctx.freeState = { panels: s.freeState.panels.map((p) => ({ ...p })) }; panPoseLibre = ctx.activeAreaId ?? null; } // lot 22 — la photo rend la pose libre DE son pan actif
-    ctx.layoutSel = null;
+    if (typeof s.freeMode === 'boolean') ctx.freeMode = s.freeMode; ctx.layoutSel = null;
     pruneSelection();
   }
   /** Photographie TOUT l'atelier AVANT une mutation — à appeler par n'importe quel module
