@@ -63,6 +63,28 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(screen.queryByTestId('acal469-incomplet')).toBeNull()
   })
 
+  it('Lot 54 — la ligne `reference` du contrat est nommée « Pose actuelle », en tête ; aucune autre', async () => {
+    servir(exempleContrat('calepinage', 'calepinage_balayage', 'exemple_resultat_pose_actuelle'))
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.click(await lancerPret())
+    const table = await screen.findByTestId('acal469-grille')
+    const lignes = within(table).getAllByRole('row').slice(1)
+    expect(lignes[0]).toHaveTextContent('25')
+    expect(within(lignes[0]).getByTestId('lot54-pose-actuelle')).toHaveTextContent('Pose actuelle')
+    expect(screen.getAllByTestId('lot54-pose-actuelle')).toHaveLength(1)
+    expect(screen.getByTestId('acal469-optimum')).toHaveTextContent('(pose actuelle)')
+    expect(table).not.toHaveTextContent('reference')
+  })
+
+  it('Lot 54 — sans ligne `reference` (contrat d’avant) : aucun libellé « Pose actuelle »', async () => {
+    servir(resultat())
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.click(await lancerPret())
+    await screen.findByTestId('acal469-grille')
+    expect(screen.queryByTestId('lot54-pose-actuelle')).toBeNull()
+    expect(screen.getByTestId('acal469-optimum')).not.toHaveTextContent('pose actuelle')
+  })
+
   it('Appliquer l’optimum épingle inclinaison ET azimut par appliquerSection(choixConception)', async () => {
     servir({
       // Lot 52 — deux cases : à une seule, aucun optimum n'est dit.

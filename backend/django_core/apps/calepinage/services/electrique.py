@@ -1344,7 +1344,7 @@ def _fiches_modules_du_document(company, document, materiel):
 
 @_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
-                             materiel=None):
+                             materiel=None, reglages=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.
 
     ``entree`` remplace l'entrée enregistrée (évaluation À CHAUD, CAL128) ;
@@ -1354,7 +1354,8 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
     ``materiel`` court-circuite la résolution par le sélecteur du stock. Il est
     réservé aux APPELS INTERNES et aux tests : AUCUNE vue ne l'expose, pour
     qu'un corps de requête ne puisse jamais fournir des caractéristiques
-    électriques inventées à la place d'une fiche technique.
+    électriques inventées à la place d'une fiche technique. ``reglages`` : les
+    réglages société DÉJÀ lus (lot 54 : un balayage les lit une fois), sinon relus ici.
     """
     from .chaines import concevoir_par_pan, tolerance_orientation_societe
 
@@ -1395,7 +1396,7 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
         produits_sans_fiche=sans_fiche,
         # ACAL650 — tolérance d'orientation SAISIE (sourcée) ou None.
         tolerance_orientation_deg=tolerance_orientation_societe(
-            parametres_societe(calepinage)),
+            parametres_societe(calepinage) if reglages is None else reglages),
         **options_de_la_conception(_options_entree(donnees), calepinage, donnees, document),  # ACAL2013, E5 M4
         **_options_batterie(calepinage, donnees, materiel))
     return (_nommer_module_pose(conception, materiel, document), materiel, donnees, document)

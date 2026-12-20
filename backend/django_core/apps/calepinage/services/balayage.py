@@ -20,6 +20,7 @@ la fenêtre MPPT). ``ecretage_pct`` est celui de l'étape « écrêtage ».
 from __future__ import annotations
 
 import copy
+import functools
 import types
 
 from .pvgis_serie import CACHE_MAX
@@ -312,14 +313,35 @@ def simuler_a_blanc(cal, *, variante, client, **extra):
                               enregistrer=False, variante=variante, **extra)
 
 
-def _simuler_point(cal, *, variante, client, **extra):
+def _lectures_communes(cal, memoire):
+    """Lot 54 (ACAL2115, rejeu 23) — ce qu'une case ne change PAS (seuls l'inclinaison et l'azimut
+    du pan bougent) : le matériel du catalogue (la même résolution que
+    ``electrique.conception_du_calepinage``), les réglages société et la météo déposée. Lus à la
+    PREMIÈRE case dans ``memoire`` (locale à UN appel de :func:`balayer`, jamais un cache global),
+    puis rendus en COPIE à chaque case : une case ne peut pas altérer la suivante, chiffres inchangés."""
+    from . import electrique, simulation
+
+    if not memoire:
+        memoire.update(
+            materiel=electrique.resoudre_materiel(getattr(cal, 'company', None),
+                                                  dict(electrique.entree_stockee(cal)), calepinage=cal),
+            reglages=electrique.parametres_societe(cal), meteo=simulation._serie_meteo_deposee(cal))
+    meteo = copy.deepcopy(memoire['meteo'])
+    return {'materiel': copy.deepcopy(memoire['materiel']), 'reglages': copy.deepcopy(memoire['reglages']),
+            'lire_meteo': lambda _cal: meteo}
+
+
+def _simuler_point(cal, *, variante, client, communs=None, **extra):
     """R42-19 — UN point de balayage : :func:`simuler_a_blanc` SANS les
     comparaisons facultatives (l'autre base, PVcalc, NASA POWER), refaites à
     chaque point alors qu'aucune ne nourrit un chiffre de la grille. Elles
     coûtaient jusqu'à 3 appels réseau par point : la grille par défaut (12
-    points) dépassait le temps permis. Les chiffres rendus sont les mêmes."""
+    points) dépassait le temps permis. Les chiffres rendus sont les mêmes.
+    Lot 54 — ``communs`` (la mémoire du balayage) : les lectures sans angle,
+    faites une fois (:func:`_lectures_communes`) ; ``extra`` l'emporte (matériel au ratio)."""
+    partages = _lectures_communes(cal, communs) if communs is not None else {}
     return simuler_a_blanc(cal, variante=variante, client=client,
-                           comparer=False, **extra)
+                           comparer=False, **dict(partages, **extra))
 
 
 _LIBELLES_AXE = {'inclinaison_deg': 'inclinaison {}°', 'azimut_deg': 'azimut {}°',
@@ -376,6 +398,34 @@ def _ordre_depuis_la_pose(axes, ligne):
     return sorted(range(len(distances)), key=distances.__getitem__)
 
 
+def _pose_de_reference(axes, ligne):
+    """Lot 54 (ACAL2115, rejeu 23) — la case de la POSE ACTUELLE : sur chaque axe balayé, la valeur
+    du document (``pans_du_document`` : ``inclinaison_deg``, ``azimut_deg`` boussole). ``None`` quand
+    une valeur manque ou qu'un axe n'est pas une orientation (``ratio_dc_ac`` : rien de posé à lire) :
+    aucune valeur n'est devinée, l'ordre seul s'applique alors."""
+    point = {}
+    for nom, _valeurs in axes:
+        actuelle = ligne.get(nom) if nom in _BORNES else None
+        if isinstance(actuelle, bool) or not isinstance(actuelle, (int, float)):
+            return None
+        point[nom] = round(float(actuelle) % 360.0 if nom == 'azimut_deg' else float(actuelle), 6)
+    return point
+
+
+def _points_dans_l_ordre(axes, ligne):
+    """Lot 54 — ``(ordre, points, reference)`` : les cases dans l'ordre de CALCUL. La pose actuelle
+    passe EN PREMIER ; absente de la grille (25° avec un pas de 20 : 15 / 35), elle y est AJOUTÉE en
+    tête (indice ``-1`` de ``ordre``) : l'optimum se compare à ce qui est posé, même arrêté à une case."""
+    grille_entiere = _points_de_la_grille(axes)
+    ordre = _ordre_depuis_la_pose(axes, ligne)
+    points = [grille_entiere[i] for i in ordre]
+    reference = _pose_de_reference(axes, ligne)
+    if reference is not None and not (points and all(
+            _ecart_circulaire(nom, points[0][nom], reference[nom]) < 1e-6 for nom in reference)):
+        points, ordre = [reference] + points, [-1] + ordre
+    return ordre, points, reference
+
+
 def balayer(calepinage, corps, *, client=None, simuler=None,
             progression=None, materiel=None, arret=None, interruptions=()):
     """Le résultat au contrat : ``{grille, optimum, appels_pvgis, complete,
@@ -396,13 +446,11 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     pan, axes = valider_demande(layout, corps)
     mois = _mois_du_critere(corps)
     client = client if client is not None else ClientPvgis()
-    if simuler is None:
-        simuler = _simuler_point
+    if simuler is None:  # Lot 54 — la mémoire de CE balayage (lectures sans angle, une fois)
+        simuler = functools.partial(_simuler_point, communs={})
 
     grille, complete, socle = [], True, []
-    grille_entiere = _points_de_la_grille(axes)
-    ordre = _ordre_depuis_la_pose(axes, _cible(layout, pan, par_cle=True)[0])
-    points = [grille_entiere[i] for i in ordre]
+    ordre, points, reference = _points_dans_l_ordre(axes, _cible(layout, pan, par_cle=True)[0])
     avec_ratio = any(nom == 'ratio_dc_ac' for nom, _v in axes)
     if avec_ratio:
         base, kwc, nombre = _onduleur_au_ratio(calepinage, layout, materiel)
@@ -440,7 +488,9 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
                 socle.append(manque)
         if progression is not None:
             progression(5 + int(90 * (index + 1) / len(points)))
-    # Lot 52 — rendue dans l'ordre de la grille : complète, la même qu'avant (optimum compris).
+    if reference is not None and grille:  # Lot 54 — la 1re case calculée EST la pose actuelle
+        grille[0]['reference'] = True
+    # Lot 52 — rendue dans l'ordre de la grille (la pose actuelle ajoutée en tête), chiffres inchangés.
     grille = [ligne for _i, ligne in sorted(zip(ordre, grille), key=lambda paire: paire[0])]
     classables = [ligne for ligne in grille
                   if isinstance(ligne['rendement_specifique_kwh_kwc'],
