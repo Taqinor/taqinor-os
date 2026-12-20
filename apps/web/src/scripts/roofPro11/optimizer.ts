@@ -1440,7 +1440,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   }
 
   /** La résolution en pente du pan actif sous `locks` : LA même pour la pose et pour l'annonce de la carte « Le plus ». PV61, PV63, CALX95 (retrait par arête), CALX109 (cotes du module du pan). */
-  const entreesPente = () => ({ ring: [...ctx.vertices], lat: ctx.centroidLat, facture: monthlyBill(), pente: ctx.pitchDeg, face: ctx.facingAzimuthDeg, obstacles: obstructionRings(), options: { overhangM: ctx.overhangM, obstructionClearancesM: obstructionClearances(), setbacksM: keepSetbacks(), retraitsParAreteM: retraitsParArete(), module: cotesDuModuleDuPanActif() } });
+  const entreesPente = () => ({ ring: [...ctx.vertices], lat: ctx.centroidLat, facture: monthlyBill(), pente: ctx.pitchDeg, face: ctx.facingAzimuthDeg, obstacles: obstructionRings(), options: { overhangM: ctx.overhangM, obstructionClearancesM: obstructionClearances(), setbacksM: keepSetbacks(), retraitsParAreteM: retraitsParArete(),
+    module: cotesDuModuleDuPanActif(), // CALX109 — vraies cotes du module posé sur ce pan
+  } });
   const resoudrePente = (locks: ReturnType<typeof buildPitchedLocks>, e = entreesPente()): PitchedLiveResult =>
     solveLivePitched(e.ring, e.lat, e.facture, e.pente, e.face, e.obstacles, locks, { ...e.options, yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null });
   /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés.
