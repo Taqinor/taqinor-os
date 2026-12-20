@@ -134,12 +134,20 @@ async function mesurerGlisse(page, id, nb = NB) {
   await expect.poll(() => page.evaluate(() => { const m = window.__carte440(); return !!m && m.getPitch() < 0.5 && !m.isMoving() }),
     { timeout: 30_000, message: 'vue de dessus, carte immobile' }).toBe(true)
   // Le dernier module (coin nord-est) : son pixel par la projection de la carte, après cadrage du toit entier.
-  const cible = await page.evaluate(([bornes, ll]) => {
-    const m = window.__carte440()
-    m.fitBounds(bornes, { padding: 60, duration: 0 })
-    const [p, r, c] = [m.project(ll), m.getContainer().getBoundingClientRect(), m.getCenter()]
-    return { x: r.left + p.x, y: r.top + p.y, centre: [c.lng, c.lat], dedans: p.x > 0 && p.y > 0 && p.x < r.width && p.y < r.height }
-  }, [[O, N], versLngLat(...centre(nb - 1))])
+  // L53 — l'atelier recadre le toit au premier `idle` après le chargement (`cadrerToit`, sans geste de l'utilisateur) : un
+  // cadrage du test posé avant était écrasé et le geste tombait hors des panneaux. On recadre jusqu'à un `idle` sans recadrage.
+  let cible
+  await expect(async () => {
+    cible = await page.evaluate(async ([bornes, ll]) => {
+      const m = window.__carte440()
+      m.fitBounds(bornes, { padding: 60, duration: 0 })
+      const [p, r, c, z] = [m.project(ll), m.getContainer().getBoundingClientRect(), m.getCenter(), m.getZoom()]
+      await new Promise((ok) => { m.once('idle', ok); m.triggerRepaint() })
+      const stable = m.getCenter().lng === c.lng && m.getCenter().lat === c.lat && m.getZoom() === z
+      return { x: r.left + p.x, y: r.top + p.y, centre: [c.lng, c.lat], stable, dedans: p.x > 0 && p.y > 0 && p.x < r.width && p.y < r.height }
+    }, [[O, N], versLngLat(...centre(nb - 1))])
+    expect(cible.stable, 'cadrage du test intact après un idle de la carte').toBe(true)
+  }).toPass({ timeout: 60_000 })
   expect(cible.dedans, 'le module visé est dans la carte').toBe(true)
   await page.evaluate(() => {
     window.__acal440 = []
