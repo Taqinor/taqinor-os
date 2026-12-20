@@ -35,7 +35,10 @@ export function socleServi(total) {
   const socle = total?.socle_manquant
   return Array.isArray(socle) && socle.length > 0 ? socle : null
 }
-const duSocle = (champ, socle) => champ.etapes.some((e) => socle.includes(e.etape))
+/* Le serveur sert le socle en LIBELLÉS de poste (ACAL1928, `champs_lisibles._postes_lisibles`), son contrat en codes :
+   une ligne est du socle par son code d'étape OU son libellé. */
+const dansSocle = (ligne, socle) => socle.includes(ligne?.etape) || socle.includes(ligne?.libelle)
+const duSocle = (champ, socle) => champ.etapes.some((e) => dansSocle(e, socle))
 
 /** Les champs de la liste, ceux du socle d'abord (comptés), puis les facultatifs (listés, jamais comptés). */
 export function champsDuResultat(aRenseigner, socle) {
@@ -48,7 +51,7 @@ export function compteDuResultat(aRenseigner, socle = null) {
   const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []
   const { comptes: champs } = champsDuResultat(aRenseigner, socle)
   // L62A-G2-05 — socle servi : N = sa longueur ; « ici » = ses pertes qui ont une ligne. Sinon, l'ancien compte servi.
-  const ici = socle ? socle.filter((nom) => lignes.some((l) => l?.etape === nom)).length : lignes.length
+  const ici = socle ? socle.filter((nom) => lignes.some((l) => dansSocle(l, [nom]))).length : lignes.length
   const pertes = socle ? socle.length
     : Math.max((aRenseigner?.etapes_a_compter ?? 0) - (aRenseigner?.etapes_comptees ?? 0), lignes.length)
   // ACAL1934 — une ligne qui porte le `motif` servi est un réglage REMPLI que l'étape ne sait pas lire : pas un « vide ».
