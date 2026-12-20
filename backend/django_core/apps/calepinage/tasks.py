@@ -799,6 +799,7 @@ def _dernier_suivi(job):
     try:
         vu = cache_tenant.get(job.company_id, cle_suivi(job.pk))
     except Exception:  # noqa: BLE001 — cache muet = client présumé là
+        logger.warning('Suivi du balayage %s illisible : écran présumé présent', job.pk, exc_info=True)
         return None
     return vu if isinstance(vu, (int, float)) else None
 

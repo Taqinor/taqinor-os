@@ -2024,7 +2024,7 @@ describe('parcours pro-11 — ACAL470 : taper dans « Production visée » règl
     await taper(Math.round(2.5 * kwhUnPanneau));
     expect(zone().neededPanels).toBe(3);
     expect(zone().neededAuto, 'la saisie fige le besoin (persistance : neededAuto false)').toBe(false);
-    expect(txt('rp9-need-note')).toMatch(/^3 panneaux donnent [\d\s\u00a0\u202f]+ kWh\/an/);
+    expect(txt('rp9-need-note')).toMatch(/^3 panneaux en portrait donnent [\d\s\u00a0\u202f]+ kWh\/an/);
     // Aucune marge : 97 % de la production de 3 panneaux demande encore 3 panneaux (une marge de 10 % en demanderait 4).
     const [, produit3] = nombres(txt('rp9-need-note'));
     await taper(Math.floor(produit3 * 0.97));

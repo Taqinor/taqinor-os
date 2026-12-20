@@ -16,12 +16,15 @@ LECTURE SEULE : aucun calepinage, aucun devis n'est réécrit.
 """
 from __future__ import annotations
 
+import logging
 from collections import Counter
 
 from django.apps import apps as registre
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.calepinage.services.valeurs import nombre as _nombre
+
+logger = logging.getLogger(__name__)
 
 # Lecture par tranches courtes, chacune terminée AVANT le calcul : jamais un
 # curseur serveur tenu ouvert (le délai SQL le coupait sur une grosse base).
@@ -97,6 +100,7 @@ class Command(BaseCommand):
                         ligne['saisi'], ligne['face_aujourdhui'],
                         ligne['face_apres'], lie) for ligne in lignes]
                 except Exception as erreur:  # noqa: BLE001 — dit, puis la suite
+                    logger.warning('Calepinage %s écarté de la liste', calepinage.pk, exc_info=True)
                     ecartes += 1
                     ecrire('écarté : calepinage %s (devis %s) — %s' % (
                         calepinage.pk, calepinage.devis_id or '—', erreur))
