@@ -294,7 +294,7 @@ def repli_de_conception(serie, contexte, *, cle, poste, libelle, reference,
         'supposee': True,
         'pct': pct,
         'mention': ('supposé — valeur de départ du réglage « %s », remplacée '
-                    'dès que le calcul réel est possible' % cle),
+                    'dès que le calcul réel est possible' % libelle),  # 20/12 : en mots
         'champ_du_reglage': 'simulation.%s' % cle,
         'motif_du_calcul_reel': motif,
         'source_du_reglage': saisie.get('source'),
