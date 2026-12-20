@@ -92,8 +92,10 @@ def phase_supposee_du_lead(lead):
     ``PHASE_SUPPOSEE``), jamais recopiée ; ``None`` ailleurs (résidentiel, pompage, site isolé)."""
     from apps.ventes.compatibilites import est_site_isole, normaliser_phase
     from apps.ventes.domain.suppositions_ci import PHASE_SUPPOSEE, champs_supposes
+    # Le raccordement supposé ne dépend que du marché : la tension n'est pas lue (un lead résidentiel
+    # ne lit aucune colonne hors de ses entrées — ADEV133).
     if est_site_isole(getattr(lead, 'raccordement', None)) or 'raccordement' not in champs_supposes(
-            getattr(lead, 'type_installation', None), getattr(lead, 'tension_raccordement', None)):
+            getattr(lead, 'type_installation', None), None):
         return None
     return normaliser_phase(PHASE_SUPPOSEE)
 
