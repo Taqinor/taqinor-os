@@ -1,5 +1,6 @@
 // TEMPORAIRE (lot 53, lane A) — profil des appels serializeLayout par appelant (10 s au repos, pendant un glissé, après) et
 // pire interaction d'un glissé de 500 modules (ACAL1347). Imprime dans le log. Retiré après usage.
+// Nouveau fichier car : mesure temporaire du lot 53 (lane A), retirée dans un commit séparé, jamais lancée par la CI.
 import { test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -103,7 +104,9 @@ async function finPhase(page, cdp, nb, phase) {
     const p = parId.get(parent.get(n.id))
     const gp = parId.get(parent.get(p?.id))
     const cf = p?.callFrame ?? {}
-    const cle = `${cf.functionName || '(anonyme)'}@${(cf.url || '').split('/').pop()}:${cf.lineNumber}:${cf.columnNumber} < ${gp?.callFrame?.functionName || '(anonyme)'}`
+    const chaine = []
+    for (let a = parent.get(gp?.id); a != null && chaine.length < 4; a = parent.get(a)) chaine.push(parId.get(a).callFrame.functionName || '(anonyme)')
+    const cle = `${cf.functionName || '(anonyme)'}@${(cf.url || '').split('/').pop()}:${cf.lineNumber}:${cf.columnNumber} < ${gp?.callFrame?.functionName || '(anonyme)'} < ${chaine.join(' < ')}`
     const g = groupes.get(cle) ?? { ms: 0, cf }
     g.ms += total(n.id)
     groupes.set(cle, g)
@@ -126,6 +129,14 @@ async function finPhase(page, cdp, nb, phase) {
     const extrait = off >= 0 ? txt.slice(Math.max(0, off - 40), off + 80).replace(/\s+/g, ' ') : ''
     log(nb, `${phase} | appelant ${cle} | appels=${appels} | temps serializeLayout ${g.ms.toFixed(0)} ms | « ${extrait} »`)
   }
+  const parFonction = new Map()
+  for (const [id, ms] of propre) {
+    const cf = parId.get(id).callFrame
+    const k = `${cf.functionName || '(anonyme)'}@${(cf.url || '').split('/').pop()}:${cf.lineNumber}`
+    parFonction.set(k, (parFonction.get(k) || 0) + ms)
+  }
+  const top = [...parFonction].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, ms]) => `${k}=${ms.toFixed(0)}`)
+  log(nb, `${phase} | temps propre le plus lourd (ms) : ${top.join(' ; ')}`)
   const compte = result.flatMap((r) => r.functions.filter((f) => f.functionName === 'serializeLayout')
     .map((f) => `${r.url.split('/').pop()}@${f.ranges[0].startOffset}=${f.ranges[0].count}`))
   log(nb, `${phase} | TOTAL serializeLayout ${somme.toFixed(0)} ms ; compteurs des fonctions serializeLayout : ${compte.join(' ; ') || 'aucune'}`)
@@ -200,8 +211,9 @@ for (const nb of TAILLES) {
       const tg = Date.now()
       await page.mouse.move(x0, cible.y)
       await page.mouse.down()
+      await page.mouse.move(x0 + sens, cible.y) // le glissé est engagé (pointeur enfoncé qui a bougé)
       if (cdp && passe === 0) await debutPhase(cdp)
-      for (let i = 1; i <= 20; i += 1) {
+      for (let i = 2; i <= 20; i += 1) {
         await page.mouse.move(x0 + sens * i, cible.y)
         if (cdp && passe === 0) await page.waitForTimeout(100) // glissé tenu ~2 s : les minuteries ont le temps de tirer
       }

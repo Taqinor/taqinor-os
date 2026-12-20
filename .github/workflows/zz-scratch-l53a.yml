@@ -1,6 +1,6 @@
 name: ZZ scratch l53a profil serializeLayout (TEMPORAIRE)
 
-# TEMPORAIRE (lot 53 lane A, profil des releves serializeLayout et glisse ACAL1347) : retire apres usage. Aucun secret, rien vers la production.
+# TEMPORAIRE (lot 53 lane A, profil des releves serializeLayout et glisse ACAL1347) run 2 : apres T1 : retire apres usage. Aucun secret, rien vers la production.
 on:
   push:
     branches: [lot53/perf-repos-a]
@@ -104,12 +104,26 @@ jobs:
             echo "Attente Django ($i)..."; sleep 2
             if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
           done
-      - name: Profil serializeLayout par appelant (500 modules)
+      - name: Profil serializeLayout par appelant apres T1 (500 modules)
         working-directory: frontend
         continue-on-error: true
         env:
           ZZ_TAILLES: '500'
           ZZ_PROFIL: '1'
           ZZ_PASSES: '1'
+        run: |
+          npx playwright test --project=chromium --reporter=list e2e/zz-l53a-mesure.spec.js 2>&1 | grep -E "ZZL53A|✓|✘|passed|failed|Error|Timeout" | head -c 120000
+      - name: Build frontend minifie (mesure T3)
+        working-directory: frontend
+        env:
+          VITE_E2E: '1'
+        run: npm run build
+      - name: Mesure T3 ACAL1347 glisse 500 modules, cinq passes (mediane et pire)
+        working-directory: frontend
+        continue-on-error: true
+        env:
+          ZZ_TAILLES: '500'
+          ZZ_PROFIL: '0'
+          ZZ_PASSES: '5'
         run: |
           npx playwright test --project=chromium --reporter=list e2e/zz-l53a-mesure.spec.js 2>&1 | grep -E "ZZL53A|✓|✘|passed|failed|Error|Timeout" | head -c 120000
