@@ -1,0 +1,889 @@
+{
+ "debut": "2026-12-20T16:44:16.058Z",
+ "tailles": [
+  500,
+  2000,
+  5000,
+  10000
+ ],
+ "chargeAvant": "1.41 sur 4 cœurs",
+ "mesures": [
+  {
+   "modules": 500,
+   "passes": [
+    {
+     "pire": 272,
+     "n": 21,
+     "durees": [
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      272,
+      272,
+      240,
+      240,
+      240
+     ],
+     "note": "Relâchez pour poser — rive 73 cm, voisin 133 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "1.67 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       458
+      ],
+      [
+       "atelier prêt",
+       757
+      ],
+      [
+       "statut",
+       2348
+      ],
+      [
+       "posés",
+       2509
+      ],
+      [
+       "disposition",
+       6187
+      ],
+      [
+       "carte",
+       8230
+      ],
+      [
+       "cadrage",
+       9398
+      ],
+      [
+       "glissé",
+       12586
+      ]
+     ]
+    },
+    {
+     "pire": 216,
+     "n": 21,
+     "durees": [
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      152,
+      216,
+      216,
+      216,
+      216,
+      216
+     ],
+     "note": "Relâchez pour poser — rive 73 cm, voisin 133 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "1.80 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       469
+      ],
+      [
+       "atelier prêt",
+       791
+      ],
+      [
+       "statut",
+       2440
+      ],
+      [
+       "posés",
+       2627
+      ],
+      [
+       "disposition",
+       4153
+      ],
+      [
+       "carte",
+       6401
+      ],
+      [
+       "cadrage",
+       8633
+      ],
+      [
+       "glissé",
+       11918
+      ]
+     ]
+    },
+    {
+     "pire": 304,
+     "n": 21,
+     "durees": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      232,
+      232,
+      304,
+      304,
+      304
+     ],
+     "note": "Relâchez pour poser — rive 73 cm, voisin 133 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "1.91 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       395
+      ],
+      [
+       "atelier prêt",
+       635
+      ],
+      [
+       "statut",
+       1831
+      ],
+      [
+       "posés",
+       2003
+      ],
+      [
+       "disposition",
+       3756
+      ],
+      [
+       "carte",
+       5960
+      ],
+      [
+       "cadrage",
+       7438
+      ],
+      [
+       "glissé",
+       10625
+      ]
+     ]
+    }
+   ],
+   "echecs": [],
+   "calId": 117,
+   "creationMs": 574,
+   "passes_ms": [
+    272,
+    216,
+    304
+   ],
+   "inp_ms": 272,
+   "console": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   ]
+  },
+  {
+   "modules": 2000,
+   "passes": [
+    {
+     "pire": 264,
+     "n": 21,
+     "durees": [
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      176,
+      264,
+      264,
+      256,
+      256,
+      256
+     ],
+     "note": "Relâchez pour poser — rive 310 cm, voisin 20 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "2.50 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       492
+      ],
+      [
+       "atelier prêt",
+       1680
+      ],
+      [
+       "statut",
+       4491
+      ],
+      [
+       "posés",
+       4638
+      ],
+      [
+       "disposition",
+       8167
+      ],
+      [
+       "carte",
+       10675
+      ],
+      [
+       "cadrage",
+       12900
+      ],
+      [
+       "glissé",
+       17267
+      ]
+     ]
+    },
+    {
+     "pire": 312,
+     "n": 21,
+     "durees": [
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      184,
+      272,
+      272,
+      312,
+      312,
+      312
+     ],
+     "note": "Relâchez pour poser — rive 310 cm, voisin 20 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "4.04 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       524
+      ],
+      [
+       "atelier prêt",
+       1508
+      ],
+      [
+       "statut",
+       3340
+      ],
+      [
+       "posés",
+       3531
+      ],
+      [
+       "disposition",
+       4500
+      ],
+      [
+       "carte",
+       7408
+      ],
+      [
+       "cadrage",
+       10035
+      ],
+      [
+       "glissé",
+       14808
+      ]
+     ]
+    },
+    {
+     "pire": 352,
+     "n": 21,
+     "durees": [
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      288,
+      288,
+      352,
+      352,
+      352
+     ],
+     "note": "Relâchez pour poser — rive 310 cm, voisin 20 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "3.80 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       370
+      ],
+      [
+       "atelier prêt",
+       1436
+      ],
+      [
+       "statut",
+       1491
+      ],
+      [
+       "posés",
+       3962
+      ],
+      [
+       "disposition",
+       5336
+      ],
+      [
+       "carte",
+       7723
+      ],
+      [
+       "cadrage",
+       9641
+      ],
+      [
+       "glissé",
+       14157
+      ]
+     ]
+    }
+   ],
+   "echecs": [],
+   "calId": 120,
+   "creationMs": 594,
+   "passes_ms": [
+    264,
+    312,
+    352
+   ],
+   "inp_ms": 312,
+   "console": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ]
+  },
+  {
+   "modules": 5000,
+   "passes": [
+    {
+     "pire": 408,
+     "n": 21,
+     "durees": [
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      304,
+      408,
+      408,
+      400,
+      400,
+      400
+     ],
+     "note": "Relâchez pour poser — rive 310 cm, voisin 20 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "3.37 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       435
+      ],
+      [
+       "atelier prêt",
+       788
+      ],
+      [
+       "statut",
+       6495
+      ],
+      [
+       "posés",
+       6620
+      ],
+      [
+       "disposition",
+       11266
+      ],
+      [
+       "carte",
+       13054
+      ],
+      [
+       "cadrage",
+       14897
+      ],
+      [
+       "glissé",
+       20448
+      ]
+     ]
+    },
+    {
+     "pire": 496,
+     "n": 21,
+     "durees": [
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      200,
+      200,
+      496,
+      496,
+      496
+     ],
+     "note": "Relâchez pour poser — rive 310 cm, voisin 20 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "3.67 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       494
+      ],
+      [
+       "atelier prêt",
+       753
+      ],
+      [
+       "statut",
+       7683
+      ],
+      [
+       "posés",
+       8333
+      ],
+      [
+       "disposition",
+       10421
+      ],
+      [
+       "carte",
+       12277
+      ],
+      [
+       "cadrage",
+       15330
+      ],
+      [
+       "glissé",
+       20866
+      ]
+     ]
+    },
+    {
+     "pire": 544,
+     "n": 21,
+     "durees": [
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      376,
+      376,
+      544,
+      544,
+      544
+     ],
+     "note": "Relâchez pour poser — rive 310 cm, voisin 20 cm.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "3.15 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       362
+      ],
+      [
+       "atelier prêt",
+       579
+      ],
+      [
+       "statut",
+       5226
+      ],
+      [
+       "posés",
+       5638
+      ],
+      [
+       "disposition",
+       7396
+      ],
+      [
+       "carte",
+       8798
+      ],
+      [
+       "cadrage",
+       10863
+      ],
+      [
+       "glissé",
+       15677
+      ]
+     ]
+    }
+   ],
+   "echecs": [],
+   "calId": 127,
+   "creationMs": 1195,
+   "passes_ms": [
+    408,
+    496,
+    544
+   ],
+   "inp_ms": 496,
+   "console": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ]
+  },
+  {
+   "modules": 10000,
+   "passes": [
+    {
+     "pire": 584,
+     "n": 21,
+     "durees": [
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      584,
+      360,
+      360,
+      368,
+      368,
+      368
+     ],
+     "note": "Ici : le panneau sortirait du toit.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "3.17 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       314
+      ],
+      [
+       "atelier prêt",
+       562
+      ],
+      [
+       "statut",
+       10371
+      ],
+      [
+       "posés",
+       10727
+      ],
+      [
+       "disposition",
+       16842
+      ],
+      [
+       "carte",
+       18688
+      ],
+      [
+       "cadrage",
+       22684
+      ],
+      [
+       "glissé",
+       33001
+      ]
+     ]
+    },
+    {
+     "pire": 664,
+     "n": 21,
+     "durees": [
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      664,
+      400,
+      400,
+      384,
+      384,
+      384
+     ],
+     "note": "Ici : le panneau sortirait du toit.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "3.45 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       429
+      ],
+      [
+       "atelier prêt",
+       697
+      ],
+      [
+       "statut",
+       1812
+      ],
+      [
+       "posés",
+       15022
+      ],
+      [
+       "disposition",
+       20339
+      ],
+      [
+       "carte",
+       22274
+      ],
+      [
+       "cadrage",
+       26746
+      ],
+      [
+       "glissé",
+       39645
+      ]
+     ]
+    },
+    {
+     "pire": 584,
+     "n": 21,
+     "durees": [
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      432,
+      376,
+      376,
+      584,
+      584,
+      584
+     ],
+     "note": "Ici : le panneau sortirait du toit.",
+     "carteImmobile": true,
+     "valide": true,
+     "resume": "—",
+     "charge": "2.92 sur 4 cœurs",
+     "etapes": [
+      [
+       "goto",
+       535
+      ],
+      [
+       "atelier prêt",
+       790
+      ],
+      [
+       "statut",
+       11930
+      ],
+      [
+       "posés",
+       11985
+      ],
+      [
+       "disposition",
+       16633
+      ],
+      [
+       "carte",
+       18304
+      ],
+      [
+       "cadrage",
+       24021
+      ],
+      [
+       "glissé",
+       34309
+      ]
+     ]
+    }
+   ],
+   "echecs": [],
+   "calId": 132,
+   "creationMs": 946,
+   "passes_ms": [
+    584,
+    664,
+    584
+   ],
+   "inp_ms": 584,
+   "console": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ]
+  }
+ ],
+ "fin": "2026-12-20T16:48:26.593Z"
+}
