@@ -164,10 +164,10 @@ class VerdictUnique(BaseApiCalepinage):
                 self.assertGreater(bloc['valeur'], 1.35)  # la borne de ratio l'aurait refusé
 
     # ACAL616 — retenu + voisins de puissance, évalués à chaud, sans écrire.
-    def _onduleur(self, nom, ac_kw):
+    def _onduleur(self, nom, ac_kw, phases=3):
         champs = dict(ond_n_mppt=2, ond_mppt_v_min=120.0, ond_mppt_v_max=500.0,
                       ond_v_max_abs=600.0, ond_i_max_mppt_a=26.0,
-                      ond_phases=3)
+                      ond_phases=phases)
         if ac_kw is not None:
             champs['ond_ac_kw'] = ac_kw
         return self._produit(nom=nom, type_fiche='onduleur', **champs)
@@ -226,6 +226,31 @@ class VerdictUnique(BaseApiCalepinage):
                          ['retenue', 'moins_puissant'])
         self.assertEqual(servi['configurations'][1]['produit_id'], cinq.pk)
         self.assertIn('plus puissant', servi['motif_vide'])
+
+    def test_l_tri_jamais_un_voisin_monophase_chez_un_client_triphase(self):
+        # L-TRI (24/08) / D-ACAL-93 : la règle de la composition (``composition._vivier_onduleurs_par_phase``),
+        # sur la phase de la composition (fiche, saisie, triphasé supposé d'un C&I). Retenu : 10 kW tri.
+        from apps.crm.models import Lead
+        mono = self._onduleur('Onduleur 5 kW', 5.0, phases=1)
+        # Phase de la fiche, saisie « phases » du calepinage, triphasé supposé d'un C&I sans phase.
+        for raccordement, segment, phases in (('triphase', 'residentiel', None), (None, 'residentiel', 3),
+                                              (None, 'commercial', None)):
+            with self.subTest(raccordement=raccordement, segment=segment, phases=phases):
+                Lead.objects.filter(pk=self.lead.pk).update(raccordement=raccordement, type_installation=segment)
+                Calepinage.objects.filter(lead_id=self.lead.pk).delete()
+                servi = self._servi(self._calepinage(phases=phases))
+                self.assertEqual([ligne['role'] for ligne in servi['configurations']], ['retenue'])
+                self.assertIn('Aucun onduleur triphasé moins puissant', servi['motif_vide'])
+                self.assertIn('client triphasé', servi['motif_vide'])
+        # Jumeau hors règle : résidentiel sans phase (ni fiche, ni saisie), le monophasé reste comparable.
+        Lead.objects.filter(pk=self.lead.pk).update(raccordement=None, type_installation='residentiel')
+        Calepinage.objects.filter(lead_id=self.lead.pk).delete()
+        self.assertEqual(self._servi(self._calepinage(phases=None))['configurations'][1]['produit_id'], mono.pk)
+        # Client triphasé, un triphasé plus petit au catalogue : c'est lui le « moins puissant ».
+        Lead.objects.filter(pk=self.lead.pk).update(raccordement='triphase')
+        six = self._onduleur('Onduleur 6 kW', 6.0)
+        self.assertEqual([(ligne['role'], ligne['produit_id']) for ligne in self._servi(
+            self._calepinage())['configurations']], [('retenue', self.onduleur.pk), ('moins_puissant', six.pk)])
 
     def test_aucun_onduleur_designe(self):
         servi = self._servi(self._calepinage(onduleur_produit=None))

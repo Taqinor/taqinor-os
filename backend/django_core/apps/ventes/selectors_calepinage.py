@@ -1809,3 +1809,19 @@ def raison_calibre_onduleur(company, lead_id, onduleur_id, kwc, nom=None):
            and _has_price(p) for p in produits_qs(company).exclude(pk=int(onduleur_id))):
         return None
     return MESSAGE_TRIPHASE_SANS_PLUS_PETIT % (_nombre_fr(kw), _nombre_fr(kw), _nombre_fr(kwc))
+
+
+def onduleurs_au_raccordement_du_lead(company, lead_id, produits):
+    """Lot 67 — L-TRI (24/08/2026) hors composition : les onduleurs ``produits`` que la composition garderait
+    pour le client du lead (``composition._vivier_onduleurs_par_phase``, LA règle : jamais un monophasé chez
+    un triphasé), sur la phase de la composition (``taille.phase_et_isolement_pour_composer`` : fiche, saisie
+    du calepinage, triphasé supposé d'un C&I — D-ACAL-93). Rend ``(produits gardés, phase)`` ; sans lead ni
+    phase : ``(produits, None)``. Lecture seule."""
+    from apps.crm.selectors import get_company_lead
+    from apps.ventes.domain.composition import _vivier_onduleurs_par_phase
+    from apps.ventes.domain.taille import phase_et_isolement_pour_composer
+
+    produits = list(produits or [])
+    lead = get_company_lead(company, lead_id, avec_corbeille=True) if lead_id and produits else None
+    phase = phase_et_isolement_pour_composer(lead)[0] if lead is not None else None
+    return _vivier_onduleurs_par_phase(produits, phase)[0], phase
