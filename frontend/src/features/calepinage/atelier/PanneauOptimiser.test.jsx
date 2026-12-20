@@ -65,7 +65,9 @@ describe('PanneauOptimiser (ACAL469)', () => {
 
   it('Appliquer l’optimum épingle inclinaison ET azimut par appliquerSection(choixConception)', async () => {
     servir({
-      grille: [{ inclinaison_deg: 20, azimut_deg: 180, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 }],
+      // Lot 52 — deux cases : à une seule, aucun optimum n'est dit.
+      grille: [{ inclinaison_deg: 20, azimut_deg: 180, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 },
+        { inclinaison_deg: 10, azimut_deg: 180, p50_kwh: 1000, rendement_specifique_kwh_kwc: 1000 }],
       optimum: { inclinaison_deg: 20, azimut_deg: 180, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 },
       complete: true, socle_manquant: [],
     })
@@ -96,6 +98,33 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(await screen.findByTestId('acal2115-partiel')).toHaveTextContent(motif)
     expect(screen.getByTestId('acal469-grille')).toBeInTheDocument()
     expect(screen.queryByText(/interrompu/)).toBeNull()
+  })
+
+  /* Lot 52 (point 2) — partiel à UNE case (la pose actuelle, calculée d'abord) : rien à comparer, donc ni
+     « Optimum » ni écart du mois ni « Appliquer » ; l'écran dit le compte et le geste. À deux cases ou plus,
+     l'optimum est dit « parmi les K cases calculées » (la règle du motif servi, `balayage.py::_manque`). */
+  it.each([
+    [1, null, '1 case calculée sur 6'],
+    [2, 'Optimum parmi les 2 cases calculées', null],
+  ])('Lot 52 — partiel à %i case(s) : optimum « %s », compte « %s »', async (faites, optimum, compte) => {
+    const base = resultat()
+    const ligne = (i) => ({ ...base.grille[1], inclinaison_deg: 10 * i })
+    const grille = Array.from({ length: faites }, (_, i) => ligne(i))
+    servir({ ...base, grille, optimum: grille[0], optimum_mois: grille[0], ecart_mois_kwh: 0, etat: 'partiel',
+      manque: { cases: Array.from({ length: 6 - faites }, (_, i) => ({ inclinaison_deg: 50 + i })), raison: 'temps',
+        motif: `${faites} case(s) sur 6 calculée(s) : le temps permis est atteint.` } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    await screen.findByTestId('acal469-grille')
+    const panneau = screen.getByTestId('acal469-panneau')
+    if (optimum) expect(screen.getByTestId('acal469-optimum')).toHaveTextContent(optimum)
+    else {
+      expect(panneau.textContent).not.toMatch(/optimum|kWh en juillet/i)
+      expect(screen.queryByTestId('acal469-appliquer')).toBeNull()
+    }
+    if (compte) expect(screen.getByTestId('lot52-cases')).toHaveTextContent(`${compte} : il faut au moins deux cases calculées pour les comparer. Relancez le balayage (« Lancer »)`)
+    else expect(screen.queryByTestId('lot52-cases')).toBeNull()
   })
 
   it('ACAL2115 — résultat complet (`manque: null` du contrat) : aucune phrase de cases manquantes', async () => {

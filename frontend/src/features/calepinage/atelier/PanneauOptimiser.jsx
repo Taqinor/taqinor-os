@@ -148,7 +148,12 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   }
 
   const grille = Array.isArray(resultat?.grille) ? resultat.grille : []
-  const optimum = resultat?.optimum ?? null
+  /* Lot 52 (point 2) — moins de DEUX cases calculées : rien n'est comparé, donc ni optimum, ni écart, ni
+     « Appliquer » ; l'écran dit le compte servi (cases faites + `manque.cases`) et le geste. Partiel à deux cases
+     ou plus : l'optimum est celui des cases calculées (règle du motif servi, `balayage.py::_manque`). */
+  const comparable = grille.length >= 2
+  const casesDemandees = grille.length + (Array.isArray(resultat?.manque?.cases) ? resultat.manque.cases.length : 0)
+  const optimum = comparable ? (resultat?.optimum ?? null) : null
   const rendements = grille.map((l) => l.rendement_specifique_kwh_kwc)
   const bas = Math.min(...rendements)
   const haut = Math.max(...rendements)
@@ -309,13 +314,20 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         </table>
       )}
 
+      {resultat && !comparable && (
+        <p className="text-sm" role="status" data-testid="lot52-cases">
+          {grille.length} case calculée sur {casesDemandees} : il faut au moins deux cases calculées pour les comparer.
+          {' '}Relancez le balayage (« Lancer ») {casesDemandees > grille.length
+            ? 'pour calculer les autres.' : 'avec une grille d’au moins deux cases.'}
+        </p>
+      )}
       {optimum && (
         <p className="text-sm" data-testid="acal469-optimum">
-          Optimum : {colonnes.map((a) => `${a.libelle} ${formatNumber(optimum[a.nom], { decimals: 0 })}`).join(' · ')}
+          Optimum{resultat.manque ? ` parmi les ${grille.length} cases calculées` : ''} : {colonnes.map((a) => `${a.libelle} ${formatNumber(optimum[a.nom], { decimals: 0 })}`).join(' · ')}
           {' — '}{formatNumber(optimum.rendement_specifique_kwh_kwc, { decimals: 1 })} kWh/kWc
         </p>
       )}
-      <OptimumDuMois resultat={resultat} mois={moisLance} onAppliquer={appliquable ? appliquer : null} />
+      <OptimumDuMois resultat={comparable ? resultat : null} mois={moisLance} onAppliquer={appliquable ? appliquer : null} />
       {appliquable && (
         <Button onClick={() => appliquer()} data-testid="acal469-appliquer">Appliquer l’optimum</Button>
       )}

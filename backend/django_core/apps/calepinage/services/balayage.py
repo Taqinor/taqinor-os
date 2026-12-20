@@ -342,11 +342,38 @@ def _manque(points, faits, raison):
         return None
     cause = ("l'écran ne suivait plus le balayage, il a été arrêté" if raison == ARRET_SUIVI
              else 'le temps permis est atteint')
-    motif = ('%d case%s sur %d calculée%s : %s avant %s. L’optimum affiché est celui '
-             'des cases calculées ; réduisez la grille puis relancez pour les autres.') % (
+    # Lot 52 (point 2) — avec moins de deux cases, rien n'est comparé : jamais « optimum ».
+    suite = ('L’optimum affiché est celui des cases calculées ; réduisez' if faits > 1
+             else 'Il faut au moins deux cases calculées pour les comparer : réduisez')
+    motif = ('%d case%s sur %d calculée%s : %s avant %s. %s la grille puis relancez pour les autres.') % (
         faits, 's' if faits > 1 else '', len(points), 's' if faits > 1 else '', cause,
-        ' ; '.join(_libelle_point(p) for p in restes))
+        ' ; '.join(_libelle_point(p) for p in restes), suite)
     return {'cases': restes, 'raison': raison or ARRET_TEMPS, 'motif': motif}
+
+
+def _ecart_circulaire(nom, a, b):
+    ecart = abs(a - b)
+    return min(ecart, 360.0 - ecart) if nom == 'azimut_deg' else ecart
+
+
+def _ordre_depuis_la_pose(axes, ligne):
+    """Lot 52 (point 2) — l'ordre de CALCUL des cases : d'abord la case de la pose actuelle (sur
+    chaque axe, la valeur de la grille la plus proche de ``ligne[axe]`` du document ; un axe sans
+    valeur lue, comme ``ratio_dc_ac``, ne compte pas dans la distance), puis les cases les plus proches
+    d'elle (distance en pas de grille), à égalité dans l'ordre de la grille. Ainsi un balayage arrêté
+    avant la fin contient TOUJOURS la référence. Rend les indices de :func:`_points_de_la_grille`."""
+    rangs = []
+    for nom, valeurs in axes:
+        actuelle = ligne.get(nom) if nom in _BORNES else None
+        if isinstance(actuelle, bool) or not isinstance(actuelle, (int, float)):
+            rangs.append([0] * len(valeurs))
+            continue
+        proche = min(range(len(valeurs)), key=lambda i: _ecart_circulaire(nom, valeurs[i], actuelle))
+        rangs.append([i - proche for i in range(len(valeurs))])
+    distances = [0]
+    for decalages in rangs:  # même produit cartésien que _points_de_la_grille
+        distances = [d + k * k for d in distances for k in decalages]
+    return sorted(range(len(distances)), key=distances.__getitem__)
 
 
 def balayer(calepinage, corps, *, client=None, simuler=None,
@@ -373,7 +400,9 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
         simuler = _simuler_point
 
     grille, complete, socle = [], True, []
-    points = _points_de_la_grille(axes)
+    grille_entiere = _points_de_la_grille(axes)
+    ordre = _ordre_depuis_la_pose(axes, _cible(layout, pan, par_cle=True)[0])
+    points = [grille_entiere[i] for i in ordre]
     avec_ratio = any(nom == 'ratio_dc_ac' for nom, _v in axes)
     if avec_ratio:
         base, kwc, nombre = _onduleur_au_ratio(calepinage, layout, materiel)
@@ -411,6 +440,8 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
                 socle.append(manque)
         if progression is not None:
             progression(5 + int(90 * (index + 1) / len(points)))
+    # Lot 52 — rendue dans l'ordre de la grille : complète, la même qu'avant (optimum compris).
+    grille = [ligne for _i, ligne in sorted(zip(ordre, grille), key=lambda paire: paire[0])]
     classables = [ligne for ligne in grille
                   if isinstance(ligne['rendement_specifique_kwh_kwc'],
                                 (int, float))]
