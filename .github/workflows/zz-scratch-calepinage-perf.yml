@@ -110,6 +110,10 @@ jobs:
           if [ -f e2e/calepinage-perf.limite.json ]; then echo "limite deja committee : pas d'ecriture"; exit 0; fi
           CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=25 npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL890" 2>&1 | tee /tmp/perf-ecrire.log
           cat e2e/calepinage-perf.limite.json
+      - name: Contexte d'erreur (diagnostic)
+        if: ${{ !cancelled() }}
+        run: |
+          for f in $(find frontend/test-results -name error-context.md | head -2); do echo "##### $f"; head -c 9000 "$f"; done
       - name: Preparer l'artefact
         if: ${{ !cancelled() }}
         run: |
