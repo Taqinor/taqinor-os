@@ -173,6 +173,22 @@ class ChiffrerConceptionTest(SimpleTestCase):
         pdf = calculate_savings_roi(5.68, 60000.0, 80000.0, etude_horaire=bloc)['eco_s_ann']
         self.assertEqual([round(a) for a in atelier], [pdf, pdf])
 
+    def test_lot58_recalcul_en_cours_seulement_quand_une_relance_est_vraiment_en_file(self):
+        """Lot 58 (rejeu 25) — ``recalcul_en_cours`` dit à l'écran qu'une file recalcule la conception : il relit tant
+        que c'est vrai. ``perimee`` seul ne le dit pas (``_perimee`` rend vrai même quand ``mettre_en_file`` échoue) :
+        vrai seulement si la version est périmée ET qu'une relance est en file ou en cours (``relance_en_file``, le
+        marqueur du même porteur). Sans version : premier calcul parti. Mutant « perimee seul » : rouge."""
+        for perimee, en_file, attendu in ((True, True, True), (True, False, False), (False, True, False)):
+            with self.subTest(perimee=perimee, en_file=en_file), mock.patch(
+                    'apps.ventes.conception.receivers.relance_en_file', return_value=en_file) as marqueur:
+                bloc, _ = self._chiffrer(dict(_conception(), perimee=perimee))
+            self.assertIs(bloc['recalcul_en_cours'], attendu)
+            self.assertEqual(bloc['kwc']['valeur'], 19.25)  # valeurs rangées toujours servies
+            if perimee:
+                marqueur.assert_called_once_with(SOCIETE.pk, lead_id=3)
+        for en_cours in (True, False):
+            self.assertIs(self._chiffrer(None, en_cours=en_cours)[0]['recalcul_en_cours'], en_cours)
+
     def test_une_lecture_en_echec_est_indisponible_jamais_une_exception(self):
         with mock.patch('apps.ventes.conception.service.conception_ou_calcul', side_effect=RuntimeError('panne')), \
                 mock.patch('apps.crm.selectors.get_company_lead', return_value=N(type_installation=None)):

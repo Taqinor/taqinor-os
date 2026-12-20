@@ -1329,8 +1329,7 @@ describe('ACAL869 — le panneau « Personnaliser la disposition » en mode guid
 
 describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
   const amorcer = () => {
-    calepinageApi.calepinages.designContext.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
     calepinageApi.calepinages.envoyerImage.mockResolvedValue({ data: {} })
   }
   // Le bouton n'existe qu'après un vrai changement de scène (D-ACAL-180) : un geste, un document différent, puis « Enregistrer ».
@@ -1355,6 +1354,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     window.dispatchEvent(new Event('online'))
     await waitFor(() => expect(enregistrer).toHaveBeenCalledTimes(2))
     expect(enregistrer.mock.calls[1]).toEqual(enregistrer.mock.calls[0]) // même document, même empreinte
+    await waitFor(() => expect(calepinageApi.calepinages.designContext.mock.invocationCallOrder.at(-1)).toBeGreaterThan(enregistrer.mock.invocationCallOrder[1])) // lot 58 : relu APRÈS le renvoi
     window.dispatchEvent(new Event('online'))
     await waitFor(() => expect(screen.getByText(/enregistrée au retour du réseau/)).toBeInTheDocument())
     expect(enregistrer).toHaveBeenCalledTimes(2) // rejoué UNE fois
