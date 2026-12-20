@@ -149,3 +149,44 @@ describe('AlerteConceptionRefusee lit la clé servie conception_refusee (R42-1, 
     expect(alerte).toHaveClass('text-card-foreground')
   })
 })
+
+/* Lot 60 (point 3) — le suivi du job de fond se dit interrompu (relecture du job échouée, ici un 404 sur `moteur/resultat/`)
+   alors que la simulation peut être finie : le résultat est RELU une seule fois (`calepinages.resultat`) avant de parler.
+   Formes : accusé = `calepinage_simulation.exemple_accepte` ; résultats = `calepinage_resultat.exemple` (simulé, à jour),
+   `exemple_perime` (simulation périmée) et `exemple_vide` (jamais simulé), tels que le serveur les sert. */
+describe('Suivi interrompu : le résultat est relu avant de dire l’interruption (lot 60, point 3)', () => {
+  const PHRASE = 'Le suivi du calcul de fond a été interrompu.'
+  const lancerInterrompu = async (id, onTermine) => {
+    calepinageApi.calepinages.simuler.mockResolvedValue(reponseContrat('calepinage', 'calepinage_simulation', 'exemple_accepte'))
+    calepinageApi.moteur.resultat.mockRejectedValue({ response: { status: 404 } })
+    const { container } = render(<MemoryRouter><BoutonCalculer calepinageId={id} intervalleMs={5} onTermine={onTermine} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    return container
+  }
+
+  it('résultat servi à jour à la relecture : l’écran se rafraîchit, ni phrase ni « à refaire », une seule relecture', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    const onTermine = vi.fn()
+    const container = await lancerInterrompu(601, onTermine)
+    await waitFor(() => expect(onTermine).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText(PHRASE)).toBeNull()
+    expect(container.textContent).not.toMatch(/à refaire/)
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([['exemple_perime'], ['exemple_vide']])('résultat %s à la relecture : la phrase, comme avant, une seule relecture', async (variante) => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', variante))
+    const onTermine = vi.fn()
+    await lancerInterrompu(602, onTermine)
+    expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    expect(onTermine).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+  })
+
+  it('relecture elle-même en échec : la phrase', async () => {
+    calepinageApi.calepinages.resultat.mockRejectedValue({ response: { status: 500 } })
+    await lancerInterrompu(603, vi.fn())
+    expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+  })
+})
