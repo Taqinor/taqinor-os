@@ -6,6 +6,7 @@ import CarteDevisCree from './CarteDevisCree'
 import { destinationManque, lienEtape, lienManque } from './production/lienManque'
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
+import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import {
@@ -1119,7 +1120,7 @@ function BoutonDevisCalepinageRendu({
           <p className="text-xs font-semibold text-destructive">
             {libelleChamp(refus.champ)}
           </p>
-          <p className="mt-1 text-sm text-destructive" role="alert">{refus.message}</p>
+          <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
           {refus.reessayer && (
             <button type="button" onClick={() => generer(dernierCorps.current ?? {})} disabled={enCours}
               className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
@@ -1338,7 +1339,7 @@ function BoutonDevisCalepinageRendu({
           est celui du serveur ; l'écran choisit seulement d'offrir, ou non, la révision. */}
       {conflit && (
         <div className="border border-brass-400/40 p-3" data-testid="cal-devis-conflit">
-          <p className="text-sm text-foreground" role="status">{conflit.detail}</p>
+          <RefusReplie texte={conflit.detail} classe="text-sm text-foreground" role="status" testId="cal-devis-conflit-plus" />
           {conflit.revision_possible && (
             <button
               type="button"
