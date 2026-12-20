@@ -261,3 +261,18 @@ describe('Production de la conception — devis envoyé déjà révisé (R27-2),
     expect(document.querySelector('[data-zone="reviser-refus"]')).toHaveTextContent('choisissez une batterie')
   })
 })
+
+/* Lot 66 — la tuile « Pertes au total » de l'étape Résultats (guidé) : un total partiel le dit sous sa valeur. */
+describe('Tuile « Pertes au total » partielle (lot 66)', () => {
+  it('incomplet : la mention servie sous la valeur ; complet : rien', () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat')))
+    Object.assign(d.production.total, { complete: false, mention_pertes: 'partiel — 7 pertes non renseignées, non comptées dans ce total' })
+    const { unmount } = render(<MemoryRouter><TuilesResultat data={d} /></MemoryRouter>)
+    expect(document.querySelector('[data-tuile="pertes"]'))
+      .toHaveTextContent('partiel — 7 pertes non renseignées, non comptées dans ce total')
+    unmount()
+    d.production.total.complete = true
+    render(<MemoryRouter><TuilesResultat data={d} /></MemoryRouter>)
+    expect(document.querySelector('[data-tuile="pertes"]')).not.toHaveTextContent('partiel')
+  })
+})

@@ -25,7 +25,7 @@ import {
   bloquageElectrique, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
-import { usePoseModifiee } from './atelier/simulationFraiche'
+import { usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraiche'
 import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
@@ -1039,7 +1039,7 @@ function BoutonDevisCalepinageRendu({
         phraseServie === MESSAGE_DEVIS_SIGNE
           ? <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{phraseServie}</p> : null
       ) : devisAJour ? (
-        <EtatDevisAJour devis={devisLie} onResynchroniser={resynchroniserAJour} desactive={desactive} />
+        <EtatDevisAJour devis={devisLie} onResynchroniser={resynchroniserAJour} desactive={desactive} calepinageId={calepinageId} />
       ) : devisLie ? (
         <button
           type="button"
@@ -1363,14 +1363,22 @@ function BoutonDevisCalepinageRendu({
 
 /** R41-23 — « Devis à jour » : UN rendu pour le haut (BarreProjet, suffixe `-haut`) et le bas (ici) — coche + libellé,
     « Ouvrir le devis » toujours là, « Resynchroniser le devis » en lien discret. Les deux bandes ne peuvent plus diverger. */
-export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suffixe = '', gabarit = null }) {
+/** Lot 66 / relance — le devis porte la pose enregistrée, mais la simulation servie est périmée : la phrase entière. */
+export const PHRASE_DEVIS_SIMULATION_PERIMEE = ('La simulation de la pose n’est plus à jour : la production portée par le '
+  + 'devis ne vient pas d’une simulation de cette pose. Relancez la simulation.')
+
+export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suffixe = '', gabarit = null, calepinageId = null }) {
   // ACAL2099 — le libellé se tronque dans le bandeau (classe `cal-etat-texte`), le texte entier reste dans `title`.
   // R44-9 — c'est « Devis à jour · » qui cède, jamais le numéro du devis (`cal-etat-reference`, entier).
-  const libelle = devis.reference ? `Devis à jour · ${devis.reference}` : 'Devis à jour'
+  // Lot 66 / relance (calepinage 2366) — simulation servie périmée : jamais « Devis à jour » ni la coche.
+  const perimee = useSimulationPerimee(calepinageId)
+  const mot = perimee ? 'Simulation à relancer' : 'Devis à jour'
+  const libelle = perimee ? PHRASE_DEVIS_SIMULATION_PERIMEE : devis.reference ? `${mot} · ${devis.reference}` : mot
+  const classeEtat = perimee ? 'cal-etat-modifie' : 'cal-etat-ok'
   const etat = (
-    <span className="cal-etat-ok" role="status" title={libelle}>
-      <Icone nom="coche" taille={16} epaisseur={2.2} />
-      <span className="cal-etat-texte">{devis.reference ? 'Devis à jour ·' : libelle}</span>
+    <span className={classeEtat} role="status" title={libelle}>
+      {!perimee && <Icone nom="coche" taille={16} epaisseur={2.2} />}
+      <span className="cal-etat-texte">{devis.reference ? `${mot} ·` : mot}</span>
       {devis.reference && <>{' '}<span className="cal-etat-reference">{devis.reference}</span></>}
     </span>
   )
@@ -1397,10 +1405,10 @@ export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suf
       <div className="cal-devis-a-jour cal-devis-a-jour-borne text-sm" data-testid={`cal-devis-a-jour${suffixe}`}>
         <BoutonMarine className="cal-bouton-devis cal-devis-gabarit" aria-hidden="true" tabIndex={-1} disabled>{gabarit}</BoutonMarine>
         <div className="cal-devis-a-jour-corps">
-          <span className="cal-etat-ok cal-etat-bandeau" role="status" title={libelle}>
+          <span className={`${classeEtat} cal-etat-bandeau`} role="status" title={libelle}>
             <span className="cal-etat-ligne">
-              <Icone nom="coche" taille={14} epaisseur={2.2} />
-              <span className="cal-etat-texte">{devis.reference ? 'Devis à jour ·' : libelle}</span>
+              {!perimee && <Icone nom="coche" taille={14} epaisseur={2.2} />}
+              <span className="cal-etat-texte">{devis.reference ? `${mot} ·` : mot}</span>
             </span>
             <span className="cal-etat-ligne">
               {' '}

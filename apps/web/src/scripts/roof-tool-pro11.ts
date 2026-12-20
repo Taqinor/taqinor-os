@@ -238,7 +238,7 @@ import {
 } from './roofPro11/optimizer';
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
-import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, referenceContourRing, deserializeHorizonProfileFromLayout } from './roofPro11/prefill';
+import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
 import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
@@ -1400,7 +1400,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // beginDraw/moveDraw/endDraw/tryBeginMove/doMove/endMove.
   const obstaclesUi = createObstaclesUi(ctx, {
     map,
-    recalc: () => recalc(), selectArea: (id) => selectArea(id), // lot 65 — un obstacle rejoint le pan qui contient son centre
+    recalc: () => recalc(), selectArea: (id) => selectArea(id, true), // lot 65 — un obstacle rejoint le pan qui contient son centre ; Rejeu 32 — sans recadrer la caméra
     setStatus,
     // W92 — wrapper paresseux : `redrawTrace` (du module mapDraw) est assigné plus bas ;
     // référencé seulement à l'exécution d'un glissé-sommet, donc pas de TDZ.
@@ -1975,7 +1975,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // aucune cible vendue (`cibleVendue: false`) — sinon « Enregistrer » sans geste perdait
     // tous ses pans. Un lead sans document garde le boot historique (contour / pin).
     const docLead = (lead as { roof_layout?: import('./roofPro11/prefill').SerializedLayout | null }).roof_layout;
-    if (docLead && Array.isArray(docLead.zones) && docLead.zones.length) {
+    if (docLead && ((Array.isArray(docLead.zones) && docLead.zones.length) || documentPorteUnePose(docLead))) { // Lot 66 — surface de pose seule : document aussi
       return applyDevisHydration({
         id: null,
         geometrie: { roof_layout: docLead, roof_point: lead.roof_point ?? null },
@@ -2169,7 +2169,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       if (!opts.reducedMotion) map.easeTo({ ...target, duration: 600, essential: true });
       map.once('idle', landOnPin);
       planterClientPinMarker(h.center); // ACAL193 — déplaçable à la main
-      setStatus('Devis chargé — tracez le contour du toit pour lancer le calcul.');
+      setStatus(documentPorteUnePose(layout) ? 'Conception chargée telle qu’enregistrée.' : 'Devis chargé — tracez le contour du toit pour lancer le calcul.'); // Lot 66 — rien à tracer
       return true;
     }
     // Lot 11 (ACAL1331/ACAL1448) — ni pose, ni contour, ni épingle (lead sans position) : la cible servie s'impose
@@ -2615,7 +2615,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
 
   /** Charge l'enregistrement d'une zone dans l'état d'édition (géométrie + réglages),
    *  recompute le centroïde, et la rend en 3D via le pipeline mono-zone. */
-  function loadArea(a: AreaRecord) {
+  function loadArea(a: AreaRecord, garderCamera = false) {
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre du pan quitté reste à ce pan (enregistré sur lui), jamais reposé ici
     vertices = [...a.vertices];
     obstacles = a.obstacles.map((o) => ({ ...o }));
@@ -2675,7 +2675,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     updateAreaReadout();
     ctx.poseLibreFigee = poseLibreEnregistree(a.geometrieEnregistree, a.id); // ACAL1528 — avant le re-pavage du pan rouvert
     if (closed) {
-      go3DView();
+      if (!garderCamera) go3DView(); // Rejeu 32 — un pan choisi d'un geste sur la carte ne recadre pas
       recalc();
       // ACAL28 — un pan qui porte sa pose enregistrée est REPOSÉ à ses positions (comme le
       // boot pour la zone active), jamais re-pavé sur l'optimum.
@@ -2755,7 +2755,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
 
   /** « Voir » une zone : fige la zone active d'abord, puis charge la zone choisie. */
-  function selectArea(id: string) {
+  function selectArea(id: string, garderCamera = false) {
     if (id === activeAreaId) return;
     const target = areas.find((a) => a.id === id);
     if (!target) return;
@@ -2767,7 +2767,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       snapshotActiveAreaResult();
     }
     activeAreaId = id;
-    loadArea(target);
+    loadArea(target, garderCamera);
   }
 
   /** Supprime une zone. Si c'était l'active, on bascule sur la première restante (chargée),
@@ -3038,9 +3038,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // d'annonces) : un clic pendant un calage ne doit pas poser un sommet par surprise.
     if (calageFondUi.clicCarte(lngLat)) return; // CALX108 câblage
     if (coucheElectrique.clicCarte(lngLat)) return map.triggerRepaint(); // CALX222 — « Armer la pose » : le clic pose l'organe armé
-    if (closed) {
-      // sélection/désélection d'un obstacle existant
-      selectObstacle(obstacleAtPoint(e.point));
+    if (closed) { // sélection/désélection d'un obstacle existant ; Rejeu 32 — sinon un clic sur un AUTRE pan le choisit
+      // Rejeu 32 — un pan choisi d'un geste sur la carte : la caméra reste
+      const obs = obstacleAtPoint(e.point), pan = obstaclesUi.panDuClic(lngLat, obs != null); if (pan) selectArea(pan, true); else selectObstacle(obs);
       return;
     }
     // W77 — un nouveau clic pendant le délai anti-dblclick : s'il est LOIN du sommet en

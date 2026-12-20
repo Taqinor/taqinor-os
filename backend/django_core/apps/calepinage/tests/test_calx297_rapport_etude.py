@@ -637,6 +637,33 @@ class PompageTest(unittest.TestCase):
         self.assertIn('Volumes mensuels : non calculés', page)
         self.assertNotIn('1\u202f441,3', page)
 
+    def test_lot66_serie_mensuelle_non_calculee_dit_sa_cause_sans_les_douze_mois_plats(self):
+        """Lot 66 — sans série physique (aucune variante retenue : kWc inconnu), la section n'imprime pas douze volumes
+        plats identiques ni leur couverture : « Volumes mensuels : non calculés — <cause> », la cause une seule fois."""
+        from apps.calepinage.services.rapport.pompage import _n
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        volumes = stocke['pompage_dernier']['volumes']
+        cause = 'kWc du champ ou puissance de plaque de la pompe inconnus — production heure par heure non calculée'
+        volumes.update(m3_mois_pvgis=None, motif_mensuel=cause, warnings=[cause])
+        stocke['pompage_dernier']['besoin'] = {'couverture_pct_mois': [192.9] * 12}
+        page = self.page(stocke)
+        self.assertIn('Volumes mensuels : non calculés — %s' % cause, page)
+        self.assertEqual(page.count(cause), 1)
+        self.assertNotIn(_n(volumes['m3_mois_plat'][0], 'fr'), page)
+        self.assertNotIn('192,9', page)
+        # le geste de l'équipe (« retenez une variante ») devient un fait pour le client, jamais une consigne
+        from apps.calepinage.views.pompage import SANS_VARIANTE
+        volumes.update(motif_mensuel=SANS_VARIANTE, warnings=[SANS_VARIANTE])
+        page = self.page(stocke)
+        self.assertIn('Volumes mensuels : non calculés — la puissance du champ solaire n’est pas encore arrêtée.', page)
+        self.assertNotIn('retenez', page)
+        # les mois à 0 m³ nommés : en anglais une phrase anglaise, jamais le français ni la réserve générique
+        from apps.calepinage.services.rapport.pompage import _avertissement_lisible
+        mention = ('0 m³ en juin : à la puissance solaire de ce mois, la hauteur à élever dépasse le point d’arrêt de '
+                   'la pompe (elle ne monte plus l’eau)')
+        self.assertEqual(_avertissement_lisible(mention, 'fr'), mention)
+        self.assertIn('cut-off point', _avertissement_lisible(mention, 'en'))
+
     def test_sans_enregistrement_la_section_est_absente(self):
         for stocke in ({}, {'pompage_dernier': {}}, None):
             with self.subTest(stocke=stocke):
@@ -1110,6 +1137,20 @@ class SyntheseTest(unittest.TestCase):
             '<span class="detail">%s</span></td></tr>'
             % (nombre_tel_que_servi(total['p50_kwh']), mention),
             self.synthese(res))
+
+    def test_lot66_pertes_totales_partielles_le_disent_au_meme_endroit(self):
+        """Lot 66 — « Pertes totales 7,0 % » à côté de « 7 pertes non renseignées » : sur un résultat incomplet, la
+        ligne des pertes porte la mention SERVIE « partiel — … » ; sur un résultat complet, rien. Mutant : ne pas lire
+        ``mention_pertes`` ⇒ rouge."""
+        res = resultat()
+        total = res['production']['total']
+        mention = 'partiel — 7 pertes non renseignées, non comptées dans ce total'
+        total['mention_pertes'] = mention
+        self.assertNotIn('partiel', self.synthese(res))
+        total['complete'] = False
+        pertes = ('%.1f' % res['cascade']['total_pct']).replace('.', ',')
+        ligne = '<tr><th>Pertes totales</th><td>%s %%<span class="detail">%s</span></td></tr>' % (pertes, mention)
+        self.assertIn(ligne, self.synthese(res))
 
     def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
         """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :

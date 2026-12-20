@@ -47,7 +47,7 @@ export const LAYOUT_HISTORY_LIMIT = 50;
 
 import { type LngLat } from '../../lib/roof';
 import { type Obstacle } from '../../lib/obstacles';
-import { type AreaRecord, type RoofType } from './types';
+import { type AreaRecord, type RoofType, OBSTACLE_TYPES } from './types';
 import { type FreeLayoutState } from '../../lib/freeLayout';
 import { type Ctx } from './context';
 import { type EnvironmentObject } from './environment';
@@ -227,6 +227,32 @@ export function copyWorkshopSnapshot(s: WorkshopSnapshot): WorkshopSnapshot {
     neededPanels: s.neededPanels,
     neededAuto: s.neededAuto,
   };
+}
+
+/** Lot 66 (Rejeu 31) — ce qu'un Ctrl+Z / Ctrl+Y vient de changer aux OBSTACLES, en clair : la pile défait le dernier geste
+ *  RÉEL (un « Poser en série » sans effet n'y entre pas), et la hauteur d'une cheminée repassait de 8,0 m à « — » sans un mot.
+ *  `null` = aucun obstacle touché (le message générique reste). */
+export function decrireEcartObstacles(avant: WorkshopSnapshot, apres: WorkshopSnapshot): string | null {
+  const tous = (s: WorkshopSnapshot): Map<string, Obstacle> => {
+    const m = new Map<string, Obstacle>();
+    for (const o of [...s.obstacles, ...s.areas.flatMap((a) => a.obstacles)]) if (!m.has(o.id)) m.set(o.id, o);
+    return m;
+  };
+  const de = (o: Obstacle) => OBSTACLE_TYPES.find((t) => t.id === (o.type ?? 'autre'))?.de ?? 'de l’obstacle';
+  const nom = (o: Obstacle) => OBSTACLE_TYPES.find((t) => t.id === (o.type ?? 'autre'))?.label.toLowerCase() ?? 'obstacle';
+  const m1 = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
+  const h = (v?: number) => (typeof v === 'number' && Number.isFinite(v) ? m1(v) : 'non renseignée');
+  const [a, b] = [tous(avant), tous(apres)];
+  const dits: string[] = [];
+  for (const [id, o] of a) {
+    const n = b.get(id);
+    if (!n) { dits.push(`obstacle retiré (${nom(o)})`); continue; }
+    if (o.heightM !== n.heightM) dits.push(`hauteur ${de(n)} ${h(o.heightM)} → ${h(n.heightM)}`);
+    if (o.lengthM !== n.lengthM || o.widthM !== n.widthM) dits.push(`dimensions ${de(n)} ${m1(o.lengthM)} × ${m1(o.widthM)} → ${m1(n.lengthM)} × ${m1(n.widthM)}`);
+    if ((o.type ?? 'autre') !== (n.type ?? 'autre')) dits.push(`type de l’obstacle ${nom(o)} → ${nom(n)}`);
+  }
+  for (const [id, n] of b) if (!a.has(id)) dits.push(`obstacle remis (${nom(n)})`);
+  return dits.length ? dits.join(' ; ') : null;
 }
 
 /**

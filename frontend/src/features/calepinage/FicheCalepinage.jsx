@@ -506,13 +506,13 @@ export default function FicheCalepinage({ detail, onRelire }) {
             <div className="basis-full border border-brass-400/40 p-3"
               data-testid="cal-fiche-dupliquer-confirmation">
               <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
-                Ce que la copie NE reprend PAS
+                Ce que la copie ne reprend pas
               </p>
               <ul className="mt-1 list-disc pl-5 text-sm text-foreground">
                 <li>l’historique des versions (une version d’origine est déposée) ;</li>
                 <li>
                   {avecVariantes
-                    ? 'les variantes SUIVENT la copie (case cochée ci-dessous), mais aucune n’est retenue et aucune n’emporte sa simulation ;'
+                    ? 'les variantes suivent la copie (case cochée ci-dessous), mais aucune n’est retenue et aucune n’emporte sa simulation ;'
                     : 'les variantes ;'}
                 </li>
                 <li>la simulation et les saisies de site (à relancer sur la copie) ;</li>

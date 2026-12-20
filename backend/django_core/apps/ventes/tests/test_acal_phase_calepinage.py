@@ -49,6 +49,9 @@ LAYOUT = {
                'savings': 10000},
 }
 
+#: D-ACAL-93 — 6 × 710 W = 4,26 kWc : le plus petit onduleur ≥ 80 % du catalogue seedé est un monophasé.
+PETIT_LAYOUT = {**LAYOUT, 'result': {**LAYOUT['result'], 'panels': 6, 'kwc': 4.26}}
+
 
 def _norm(texte):
     return domaine_catalogue._sans_accents(texte or '')
@@ -93,23 +96,23 @@ class PhaseDuLeadSurLeLayout(TestCase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
         self.n = 0
 
-    def _lead(self, raccordement):
+    def _lead(self, raccordement, type_installation=None):
         from apps.calepinage.tests.test_acal_cible_lead import ranger_conception
 
         self.n += 1
         lead = Lead.objects.create(
             company=self.company, nom='ACAL32', prenom='Lead%d' % self.n,
             email='acal32-%d@example.test' % self.n,
-            raccordement=raccordement,
+            raccordement=raccordement, type_installation=type_installation,
             taille_souhaitee_kwc=Decimal('5'))  # ACAL922 : lead dimensionné
         # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
         ranger_conception(lead=lead, nb=9)
         return lead
 
-    def _generer_module(self, lead):
+    def _generer_module(self, lead, layout=LAYOUT):
         calepinage = Calepinage.objects.create(
             company=self.company, lead_id=lead.pk, titre='ACAL32',
-            roof_layout=dict(LAYOUT), layout_hash=layout_hash(LAYOUT))
+            roof_layout=dict(layout), layout_hash=layout_hash(layout))
         return self.api.post(
             f'/api/django/calepinage/calepinages/{calepinage.pk}/'
             'generer-devis/', {}, format='json')
@@ -135,6 +138,67 @@ class PhaseDuLeadSurLeLayout(TestCase):
         self.assertEqual(r.status_code, 201, r.data)
         devis = Devis.objects.get(pk=r.data['devis'])
         self._assert_jamais_mono(devis)
+
+    def test_lead_ci_sans_phase_triphase_suppose_jamais_mono(self):
+        # D-ACAL-93 (fondateur 23/11/2026, « supposer_tri ») — un lead commercial ou industriel sans
+        # phase (vide ou « je ne sais pas ») : triphasé supposé, comme l'étude C&I (``suppositions_ci``).
+        # 4,26 kWc : sans la règle, le plus petit onduleur ≥ 80 % du kWc est un monophasé de 5 kW.
+        from apps.ventes.domain.suppositions_ci import MESSAGE_PHASE_SUPPOSEE
+        from apps.ventes.domain.taille import phase_et_isolement_du_lead, phase_et_isolement_pour_composer
+        for segment, raccordement in (('commercial', None), ('industriel', 'inconnu')):
+            lead = self._lead(raccordement, segment)
+            self.assertEqual(phase_et_isolement_du_lead(lead), ('triphase', False))
+            self.assertEqual(phase_et_isolement_pour_composer(lead), ('triphase', False))
+            r = self._generer_module(lead, PETIT_LAYOUT)
+            self.assertEqual(r.status_code, 201, r.data)
+            self.assertIn(MESSAGE_PHASE_SUPPOSEE, r.data['avertissements'])
+            self._assert_jamais_mono(Devis.objects.get(pk=r.data['devis']))
+        # Jumeaux hors décision : résidentiel sans phase inchangé (aucun filtre : le monophasé de 5 kW reste
+        # coté), phase déclarée gardée, site isolé jamais « triphasé ».
+        r = self._generer_module(self._lead(None, 'residentiel'), PETIT_LAYOUT)
+        self.assertTrue(any('monophas' in _norm(o) for o in _onduleurs(Devis.objects.get(pk=r.data['devis']))))
+        self.assertNotIn(MESSAGE_PHASE_SUPPOSEE, r.data['avertissements'])
+        self.assertEqual(phase_et_isolement_du_lead(self._lead(None, 'residentiel')), (None, False))
+        self.assertEqual(phase_et_isolement_du_lead(self._lead('monophase', 'commercial')), ('monophase', False))
+        self.assertEqual(phase_et_isolement_du_lead(self._lead('aucun', 'industriel')), (None, True))
+
+    def test_devis_ci_mono_existant_jamais_reecrit_dans_son_dos(self):
+        # D-ACAL-93 sur l'existant : un devis composé AVANT la règle (monophasé) pour un lead devenu C&I
+        # sans phase. « Resynchroniser » une pose que l'onduleur sert encore : brouillon et envoyé gardent
+        # leur onduleur et aucune phrase ne nomme un triphasé absent du devis ; accepté et signé : refus
+        # (409), aucune ligne ne bouge.
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        devis = {}
+        for statut in ('brouillon', 'envoye', 'accepte', 'signe'):
+            lead = self._lead(None, 'residentiel')
+            r = self._generer_module(lead, PETIT_LAYOUT)
+            self.assertEqual(r.status_code, 201, r.data)
+            devis[statut] = Devis.objects.get(pk=r.data['devis'])
+            self.assertTrue(any('monophas' in _norm(o) for o in _onduleurs(devis[statut])))
+            Lead.objects.filter(pk=lead.pk).update(type_installation='commercial')
+            Devis.objects.filter(pk=devis[statut].pk).update(statut=statut if statut != 'signe' else 'accepte')
+            if statut == 'signe':
+                DevisSignature.objects.create(
+                    company=self.company, devis=devis[statut], signataire_nom='Signataire test',
+                    consentement_explicite=True, ip_address='10.0.0.1', signed_at=timezone.now())
+        pose = {**PETIT_LAYOUT, 'result': {**PETIT_LAYOUT['result'], 'panels': 7, 'kwc': 4.97}}
+        for statut, d in devis.items():
+            with self.subTest(statut=statut):
+                avant = [(li.produit_id, li.designation, li.quantite, li.prix_unitaire) for li in d.lignes.all()]
+                calepinage = Calepinage.objects.get(lead_id=d.lead_id)
+                Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout=pose, layout_hash=layout_hash(pose))
+                r = self.api.post(f'/api/django/calepinage/calepinages/{calepinage.pk}/sync-devis/', {}, format='json')
+                d.refresh_from_db()
+                if statut in ('brouillon', 'envoye'):
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self.assertEqual(_onduleurs(d), [a[1] for a in avant if 'onduleur' in _norm(a[1])])
+                    self.assertFalse([a for a in r.data['avertissements'] if 'triphas' in _norm(a)])
+                else:
+                    self.assertEqual(r.status_code, 409)
+                    self.assertEqual([(li.produit_id, li.designation, li.quantite, li.prix_unitaire)
+                                      for li in d.lignes.all()], avant)
 
     def test_from_layout_et_module_meme_onduleur(self):
         r_module = self._generer_module(self._lead('triphase'))

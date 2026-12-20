@@ -127,6 +127,14 @@ _RESERVES = (
     # tension), même mécanisme que « pas de prix renseigné » : à l'écran de
     # l'équipe, jamais dans le PDF.
     ('pompes compatibles existent dans l’autre tension', '', ''),
+    # Lot 66 (41-D) — les mois à 0 m³ nommés avec leur cause (le français servi reste tel quel).
+    ('point d’arrêt de la pompe', None,
+     'Some months show 0 m³: at the solar power available in those months, the head to lift exceeds the pump\'s '
+     'cut-off point (it no longer lifts water).'),
+    # Lot 66 — le geste de l'équipe (« retenez une variante ») ne va pas au client : la phrase dit le fait.
+    ('aucune variante du champ n’est retenue',
+     'la puissance du champ solaire n’est pas encore arrêtée',
+     'the solar array size is not yet set'),
     ('aucune pompe à courbe',
      "Aucune pompe n'est retenue pour ce débit à cette hauteur "
      "manométrique : aucun volume d'eau n'est publié.",
@@ -248,7 +256,13 @@ def _bloc_volumes(volumes, besoin, langue='fr'):
     if not volumes:
         return '<p class="motif">%s</p>' % libelle(
             'pmp_volumes_absents', langue)
-    serie = volumes.get('m3_mois_pvgis') or volumes.get('m3_mois_plat') or []
+    serie = volumes.get('m3_mois_pvgis') or []
+    if not serie:
+        # Lot 66 — sans série physique, jamais douze volumes plats (débit × heures) ni leur couverture : phrase + cause.
+        cause = _avertissement_lisible(str(volumes.get('motif_mensuel') or ''), langue)
+        return '<p class="motif">%s</p>' % (
+            libelle('pmp_volumes_non_calcules', langue) % escape(cause) if cause
+            else libelle('pmp_volumes_absents', langue))
     couverture = (besoin or {}).get('couverture_pct_mois') or []
     entete = '<tr><th>%s</th><th>%s</th>%s</tr>' % (
         libelle('gen_mois', langue), libelle('pmp_volume', langue),
@@ -287,10 +301,14 @@ def html_de_section(contexte):
     # l'écran : le PDF ne montre pourtant pas des volumes sans leur réserve. Elles
     # sont imprimées en langage lisible (sans clé technique ni formule), sans doublon.
     avertissements = []
+    volumes = bloc.get('volumes') or {}
+    # Lot 66 — la cause déjà dite avec « Volumes mensuels : non calculés » ne se répète pas dans les réserves.
+    deja_dite = _avertissement_lisible(str(volumes.get('motif_mensuel') or ''), langue) \
+        if not volumes.get('m3_mois_pvgis') else ''
     for brut in (list(bloc.get('avertissements') or ())
-                 + list((bloc.get('volumes') or {}).get('warnings') or ())):
+                 + list(volumes.get('warnings') or ())):
         texte = _avertissement_lisible(str(brut), langue)
-        if texte and texte not in avertissements:
+        if texte and texte != deja_dite and texte not in avertissements:
             avertissements.append(texte)
     if avertissements:
         corps.append('<ul>%s</ul>' % ''.join(

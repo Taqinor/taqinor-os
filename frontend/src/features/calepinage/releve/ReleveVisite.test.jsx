@@ -5,6 +5,7 @@ import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
 import { cotesDuToit, JOUR_JOINTIF_MAX_M } from './releveTelephone'
+import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
 /* Écran neuf « Relevé de visite » au téléphone (maquette Telephone) : structure, ordre et
@@ -84,6 +85,18 @@ beforeEach(async () => {
   capteurs.demarrerCapteurs.mockResolvedValue({ indisponible: true, motif: 'Capteurs absents : saisissez l’azimut et la hauteur à la main.' })
 })
 afterEach(() => { cleanup() })
+
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => Array.from(texte.matchAll(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu), (m) => m[0])
+
+describe('Lot 67 (point C) — le refus d’une chaîne à deux cotes manquantes', () => {
+  it('dit « qu’une seule » sans mot en capitales', () => {
+    const motif = validerAvantEnvoi([CHAINE_VIDE()], '', '')['chaines[0]']
+    expect(motif).toContain('peut en déduire qu’une seule par fermeture')
+    expect(motsEnCapitales(motif)).toEqual([])
+  })
+})
 
 describe('Relevé de visite — la maquette, dans son ordre', () => {
   it('en-tête, photos, mesures, pente, orientation, pied : libellés mot pour mot et dans l’ordre', async () => {

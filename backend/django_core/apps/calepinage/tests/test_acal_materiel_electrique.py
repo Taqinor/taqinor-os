@@ -348,6 +348,54 @@ class ConceptionSurUnePoseDAutreTaille(BaseMateriel):
         self.assertEqual({chaine.nb_modules for chaine in conception.chaines}, {6})
 
 
+class ConceptionEnRecalcul(BaseMateriel):
+    """Lot 67 (état intermédiaire) — après un enregistrement, la conception du lead est PÉRIMÉE et
+    sa relance est en file : ``GET resultat/`` sert encore l'onduleur de l'ANCIENNE version, puis
+    celui de la nouvelle sans autre enregistrement (« 1 onduleur 10 kW » puis « 15 kW » sur le
+    même état). La réponse le DIT (``conception.en_recalcul``) : l'en-tête ne présente jamais
+    l'onduleur d'une conception qu'une file recalcule comme celui de la pose."""
+
+    def _lire(self, calepinage):
+        reponse = self.api.get(f'{url_detail(calepinage.pk)}resultat/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_conception_perimee_en_file_dite_en_recalcul_puis_rangee(self):
+        from unittest import mock
+
+        from apps.calepinage.services import layout as _layout
+
+        self._conception()
+        calepinage = self._calepinage()
+        jeton = mock.patch.object(_layout, 'jeton_de_la_relance_du_moteur', return_value='jeton-1')
+        lire_jeton = jeton.start()
+        self.addCleanup(jeton.stop)
+        avant = self._lire(calepinage)
+        self.assertEqual([o['taille_kw'] for o in avant['electrique']['onduleurs']], [10.0])
+        self.assertIs(avant['conception']['en_recalcul'], True)
+        lire_jeton.return_value = None  # la relance est finie : sa nouvelle version est rangée
+        onduleur_15 = self._produit(
+            nom='Onduleur 15 kW', type_fiche='onduleur', ond_n_mppt=2, ond_mppt_v_min=160.0,
+            ond_mppt_v_max=950.0, ond_v_max_abs=1100.0, ond_i_max_mppt_a=26.0, ond_ac_kw=15.0, ond_phases=3)
+        self._conception(onduleur=onduleur_15)
+        apres = self._lire(Calepinage.objects.get(pk=calepinage.pk))
+        self.assertEqual([o['taille_kw'] for o in apres['electrique']['onduleurs']], [15.0])
+        self.assertIs(apres['conception']['en_recalcul'], False)  # aucune relance vivante : rien en recalcul
+
+    def test_conception_a_jour_jamais_dite_en_recalcul_meme_relance_vivante(self):
+        """Une relance vivante ne suffit pas : la version servie doit être périmée (mutant ⇒ rouge)."""
+        from unittest import mock
+
+        from apps.calepinage.services import layout as _layout
+
+        for patch in (mock.patch.object(_layout, 'jeton_de_la_relance_du_moteur', return_value='jeton-1'),
+                      mock.patch('apps.ventes.selectors_conception._perimee', return_value=False)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self._conception()
+        self.assertIs(self._lire(self._calepinage())['conception']['en_recalcul'], False)
+
+
 class MaterielExplicite(BaseMateriel):
 
     def test_designation_gagne_sur_la_conception(self):
@@ -1006,3 +1054,66 @@ class LibelleMarqueNomTest(SimpleTestCase):
                          'Deye Onduleur Deyeson 5kW')
         self.assertEqual(_designation(SimpleNamespace(marque='Huazei', nom='Onduleur injection 30kW')),
                          'Huazei Onduleur injection 30kW')
+
+
+class AffectationDUneConceptionEnRecalcul(BaseMateriel):
+    """L66R-G1-02 (lot 67) — juste après « Enregistrer le calepinage » (rien de désigné), la conception du
+    lead est PÉRIMÉE et sa relance (``ventes/conception/receivers.py::mettre_en_file`` →
+    ``task_relancer_conception``) tourne : ``resultat/`` câble encore la pose avec l'onduleur et la longueur
+    de l'ANCIENNE version (2 × 6), puis avec ceux de la nouvelle (1 × 12) sans aucun geste. Le DXF
+    téléchargé entre les deux ne porte AUCUNE chaîne (jamais celle d'une version qui va changer) ; une
+    fois la version rangée, il porte la nouvelle."""
+
+    def _relance(self, jeton):
+        from unittest import mock
+
+        from apps.calepinage.services import layout as _layout
+
+        patch = mock.patch.object(_layout, 'jeton_de_la_relance_du_moteur', return_value=jeton)
+        lu = patch.start()
+        self.addCleanup(patch.stop)
+        return lu
+
+    @staticmethod
+    def _chaines(lignes):
+        from collections import Counter
+
+        return dict(Counter(ligne.get('chaine') for ligne in lignes))
+
+    def test_dxf_sans_chaine_pendant_la_relance_puis_la_nouvelle_affectation(self):
+        from apps.calepinage.services.export_dxf import affectation_pour_dxf
+
+        self._conception(longueur=6)  # l'ancienne version : 2 chaînes de 6
+        calepinage = self._calepinage()
+        relance = self._relance('jeton-1')
+        servi = self.api.get(f'{url_detail(calepinage.pk)}resultat/')
+        self.assertEqual(servi.status_code, 200, servi.data)
+        # La cause : l'écran câble la pose avec l'ancienne version tant que la relance tourne.
+        self.assertEqual(self._chaines(servi.data['electrique']['affectation']), {1: 6, 2: 6})
+        self.assertEqual(affectation_pour_dxf(Calepinage.objects.get(pk=calepinage.pk)), ())
+        relance.return_value = None  # la relance a rangé sa version : 1 chaîne de 12
+        self._conception(longueur=12)
+        self.assertEqual(self._chaines(affectation_pour_dxf(Calepinage.objects.get(pk=calepinage.pk))), {1: 12})
+
+    def test_conception_a_jour_le_dxf_garde_ses_chaines_meme_relance_vivante(self):
+        """Une relance vivante ne suffit pas : seule une version PÉRIMÉE est provisoire (mutant ⇒ rouge)."""
+        from unittest import mock
+
+        from apps.calepinage.services.export_dxf import affectation_pour_dxf
+
+        self._relance('jeton-1')
+        patch = mock.patch('apps.ventes.selectors_conception._perimee', return_value=False)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self._conception(longueur=6)
+        self.assertEqual(self._chaines(affectation_pour_dxf(self._calepinage())), {1: 6, 2: 6})
+
+    def test_materiel_designe_le_dxf_garde_ses_chaines_pendant_la_relance(self):
+        """Onduleur ET module désignés : les chaînes ne lisent pas la conception, la relance ne les change pas."""
+        from apps.calepinage.services.export_dxf import affectation_pour_dxf
+
+        self._relance('jeton-1')
+        self._conception(longueur=6)
+        calepinage = self._calepinage(entree={'onduleur_produit': self.onduleur.pk,
+                                              'module_produit': self.module_devis.pk})
+        self.assertTrue(affectation_pour_dxf(calepinage))

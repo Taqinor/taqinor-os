@@ -12,6 +12,7 @@ import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import CarteBatterie from './CarteBatterie'
 import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import calepinageApi from '../../../api/calepinageApi'
 
 const RESULTAT = {
   pose: { total_modules: 12, kwc: 6.96 },
@@ -232,5 +233,39 @@ describe('nom du matériel de la carte : lisible en entier', () => {
     // Le bloc rétrécit dans la rangée (le chevron garde sa place) : `min-width: 0` sur le nom et sur son conteneur.
     expect(getComputedStyle(nom).minWidth).toBe('0px')
     expect(getComputedStyle(nom.parentElement).minWidth).toBe('0px')
+  })
+})
+
+/* Rejeu 31 (1, 3) — la provenance servie (`onduleur_provenance`, contrat) : l'onduleur repris de l'original est dit
+   « repris de l’original » comme au devis, jamais « choisi à la main » ; l'original écarté et rien de désigné, la carte
+   nomme l'onduleur que le devis prend, avec son mot servi — sans rien enregistrer (lecture seule). */
+describe('Rejeu 31 — d’où vient l’onduleur de la carte, dit comme le devis le dit', () => {
+  const RESULTAT_12 = { ...RESULTAT, electrique: { ...RESULTAT.electrique, chainage: { modules: 12 } } }
+  const rendreEtat = (etat, perime = false) => render(<CarteOnduleur id={1} perime={perime} configs={{ configurations: [] }}
+    resultat={RESULTAT_12} lectureSeule={false} onApplique={() => {}}
+    entree={{ candidats: { onduleurs: [] }, ...exempleContrat('calepinage', 'calepinage_entree_electrique', etat) }} />)
+
+  it('onduleur repris qui convient : le mot servi remplace « choisi à la main »', () => {
+    const servi = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_onduleur_repris')
+    rendreEtat('exemple_onduleur_repris')
+    expect(screen.getByText(servi.onduleur_provenance.designation)).toBeTruthy()
+    expect(screen.getByText(`${servi.onduleur_provenance.mot} pour 12 panneaux`)).toBeTruthy()
+    expect(screen.queryByText(/choisi à la main/)).toBeNull()
+  })
+
+  it('original écarté, rien de désigné : l’onduleur que le devis prend et son mot, sans aucune écriture', () => {
+    const servi = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_onduleur_catalogue')
+    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn(() => Promise.resolve({}))
+    rendreEtat('exemple_onduleur_catalogue')
+    expect(screen.getByText(servi.onduleur_provenance.designation)).toBeTruthy()
+    expect(screen.getByText('choisi au catalogue pour le devis, à confirmer')).toBeTruthy()
+    expect(screen.queryByText('Onduleur à désigner')).toBeNull()
+    expect(screen.getByTestId('cal-elec-onduleur').querySelector('select').value).toBe('')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+  })
+
+  it('pose changée depuis l’entrée servie : la provenance se tait', () => {
+    rendreEtat('exemple_onduleur_catalogue', true)
+    expect(screen.getByText('Onduleur à désigner')).toBeTruthy()
   })
 })

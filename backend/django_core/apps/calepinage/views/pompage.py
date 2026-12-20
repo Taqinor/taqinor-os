@@ -246,7 +246,7 @@ def _appoint_variateur(calepinage, variateur_id, serie, appoint):
 APPOINTS = ('reseau', 'groupe')
 
 
-def _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir):
+def _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir, motif_volumes=None):
     """ACAL1114 / ACAL815 — ``(bilan_reservoir, comparaison)`` : le bilan du réservoir jour par jour (production
     PVGIS ÷ jours du mois), puis le pompage direct (fenêtre de demande saisie) contre le réservoir déclaré
     (heures-pic de chaque profil PVGIS déjà lu), à production égale."""
@@ -258,7 +258,35 @@ def _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir):
         besoin_m3_jour_mois=besoin_jour_mois, production_m3_jour_mois=production_jour,
         heures_pic_mois=[heures_pic(p) for p in profils] if profils and len(profils) == 12 else None,
         heures_demande_h=_nombre(corps.get('heures_demande_h')), volume_reservoir_m3=reservoir)
+    if bilan_reservoir.get('motif') == 'production non calculée' and motif_volumes:  # Lot 66 — la vraie cause
+        bilan_reservoir['motif'] = 'production non calculée — ' + motif_volumes
+        avec = (comparaison or {}).get('avec_reservoir')  # relecture L66A : le bloc « Avec le réservoir » aussi
+        if isinstance(avec, dict) and avec.get('motif_bilan') == 'production non calculée':
+            avec['motif_bilan'] = bilan_reservoir['motif']
     return bilan_reservoir, comparaison
+
+
+#: Lot 66 — la cause qu'on peut corriger quand la série physique manque faute de champ : la variante à retenir.
+SANS_VARIANTE = ('aucune variante du champ n’est retenue : retenez-en une (ou saisissez la puissance du champ '
+                 'en kWc) pour calculer les volumes mois par mois')
+
+
+def _cause_sans_production(volumes, kwc, choix, erreurs):
+    """Lot 66 — la VRAIE cause d'une production mensuelle absente, servie une fois (``motif_volumes``) et reprise par
+    le bilan du réservoir : variante non retenue, pompe sans prix, aucune pompe sur sa courbe, saisie incomplète ;
+    ``None`` quand la série physique est calculée."""
+    if volumes is not None:
+        if volumes.get('m3_mois_pvgis') is not None:
+            return None
+        if kwc is None or kwc <= 0:
+            volumes['motif_mensuel'] = SANS_VARIANTE
+        return volumes.get('motif_mensuel')
+    if erreurs:
+        return 'la saisie est incomplète : ' + dim.phrase_des_erreurs(erreurs)  # relecture L66B : dit une fois
+    if choix.get('sans_prix'):
+        return ('des pompes conviennent mais n’ont pas de prix renseigné : '
+                + ', '.join(str(n) for n in choix['sans_prix'] if n))
+    return 'aucune pompe à courbe ne délivre le débit demandé à cette HMT'
 
 
 def _pompes_sur_variateur(corps, variateur_servi):
@@ -420,12 +448,8 @@ def pompage(self, request, pk=None):
     manquantes = hmt.pop('manquantes', None) or []
     for alerte in hmt.pop('alertes', None) or []:
         avertissements.append(alerte.get('message') or str(alerte))
-    if hmt['hmt_m'] is None:
-        noms = [dim.LIBELLES_COMPOSANTES_HMT.get(m, m) for m in manquantes]
-        erreurs['hmt_saisie'] = (
-            'Renseignez la HMT, ou toutes ses composantes pour qu’elle soit '
-            'calculée comme au devis'
-            + (' — manquant : ' + ', '.join(noms) if noms else '') + '.')
+    if hmt['hmt_m'] is None:  # Lot 66 — chaque erreur sous le champ qui manque
+        erreurs.update(dim.erreurs_hmt(saisie_puits, manquantes))
     if debit_souhaite is None or debit_souhaite <= 0:
         erreurs['debit_souhaite_m3h'] = (
             'Le débit souhaité (m³/h) est obligatoire : sans lui, '
@@ -515,8 +539,7 @@ def pompage(self, request, pk=None):
     # MÊME profil PVGIS du site (``ventes.domain.pompage.profils_horaires_site``),
     # pour le kWc du champ (saisi, sinon variante retenue) et la plaque de la
     # pompe retenue. Le calcul plat reste publié à côté.
-    volumes = None
-    profils = None
+    volumes = profils = kwc = None
     if pompe_servie is not None and choix['debit_hmt_m3h']:
         from apps.parametres.pvgis_profils import productible_mensuel
         from apps.ventes.domain.pompage import profils_horaires_site
@@ -550,7 +573,9 @@ def pompage(self, request, pk=None):
     besoin_jour_mois = [besoin_jour] * 12 if besoin_jour is not None else (
         [b / j if b is not None else None for b, j in zip(besoin_mois, dim.JOURS_PAR_MOIS)] if besoin_mois else None)
     pvgis = (volumes or {}).get('m3_mois_pvgis')
-    bilan_reservoir, comparaison = _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir)
+    motif_volumes = _cause_sans_production(volumes, kwc, choix, erreurs)
+    bilan_reservoir, comparaison = _bilans_reservoir(
+        corps, besoin_jour_mois, pvgis, profils, reservoir, motif_volumes)
 
     # ── 3 bis. ACAL810 — les chaînes du champ posé contre le variateur ──────
     serie = corps.get('modules_en_serie')
@@ -596,6 +621,7 @@ def pompage(self, request, pk=None):
         'pompe': pompe_servie,
         'variateur': variateur_servi,
         'volumes': volumes,
+        'motif_volumes': motif_volumes,
         'chaines_variateur': chaines,
         'besoin': besoin,
         'bilan_reservoir': bilan_reservoir,

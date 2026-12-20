@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, act, cleanup } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
@@ -36,6 +37,7 @@ vi.mock('../../design/theme-context', () => ({
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import Header from './Header'
 import { useLibelleFil } from './libelleFil'
+import { etatEntete, mesurerEntete, CHAMP_PLEIN_PX, ECART_MIN_PX } from './placeEntete'
 
 function makeStore() {
   return configureStore({
@@ -283,5 +285,166 @@ describe('Header — AVIS338', () => {
     expect(fallback).toBeInTheDocument()
     expect(fallback.className).toMatch(/text-primary-foreground/)
     expect(fallback.className).not.toMatch(/text-white/)
+  })
+})
+
+/* ── Lot 66 (fidélité) — l'en-tête commun ne superpose jamais rien ────────────
+   1280 × 720, compte « demo_admin » : la cloche chevauchait l'icône de langue, le titre touchait le champ de recherche dont
+   le texte était coupé (« Rechercher (l »). Une décision (placeEntete.js::etatEntete) sur les largeurs naturelles, publiée
+   sur `.header[data-entete]`, et la VRAIE feuille 02-coquille.css qui l'applique (règles sans média). jsdom ne dispose
+   rien : les boîtes sont posées à la main ; les pixels se mesurent sur la pile. */
+describe('Lot 66 — en-tête commun : rien ne se recouvre, le champ se replie derrière sa loupe', () => {
+  const M = { ecart: 12, gauche: 162, titre: 91, droite: 693, cmdk: 81, loupe: 40 }
+  const base = 162 + 91 + 12 + 693
+
+  it('etatEntete : le champ entier s’il tient, sinon la loupe, sinon compact ; jamais de va-et-vient au pixel', () => {
+    expect(etatEntete({ ...M, interieur: base + CHAMP_PLEIN_PX })).toBe('champ')
+    expect(etatEntete({ ...M, interieur: base + CHAMP_PLEIN_PX - 1 })).toBe('icone')
+    expect(etatEntete({ ...M, interieur: base - 81 + 40 })).toBe('icone')
+    expect(etatEntete({ ...M, interieur: base - 81 + 40 - 1 })).toBe('compact')
+    expect(etatEntete({ ...M, interieur: base + CHAMP_PLEIN_PX + 4 }, 'icone')).toBe('icone')
+    expect(etatEntete({ ...M, interieur: base + CHAMP_PLEIN_PX + 40 }, 'icone')).toBe('champ')
+    // La feuille ne pose aucun écart : la décision en garde ECART_MIN_PX quand même entre le titre et la droite.
+    const sansEcart = { ...M, ecart: 0 }
+    expect(etatEntete({ ...sansEcart, interieur: 162 + 91 + ECART_MIN_PX + 693 + CHAMP_PLEIN_PX })).toBe('champ')
+    expect(etatEntete({ ...sansEcart, interieur: 162 + 91 + ECART_MIN_PX + 693 + CHAMP_PLEIN_PX - 1 })).toBe('icone')
+  })
+
+  const poser = (el, w) => { el.getBoundingClientRect = () => ({ left: 0, top: 0, right: w, bottom: 36, width: w, height: w ? 36 : 0, x: 0, y: 0 }) }
+  function monterEntete(largeurEntete) {
+    const r = renderHeader('/calepinage')
+    const header = r.container.querySelector('header.header')
+    poser(header, largeurEntete)
+    for (const el of header.querySelectorAll('.header-left > :not(.header-heading)')) poser(el, el.classList.contains('header-menu-btn') ? 0 : 120)
+    Object.defineProperty(header.querySelector('.header-title'), 'scrollWidth', { configurable: true, value: 91 })
+    for (const grappe of header.querySelectorAll('.header-right > *')) {
+      poser(grappe, 100)
+      for (const el of grappe.children) poser(el, el.classList.contains('header-cmdk') ? 73 : el.classList.contains('header-usermenu-trigger') ? 432 : 33)
+    }
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    return header
+  }
+
+  it('la coque publie l’état : champ quand l’en-tête est large, loupe puis compact à mesure qu’il se resserre', () => {
+    const vus = []
+    for (const w of [3000, 1600, 1300, 1100, 1000, 900, 800, 600, 400]) {
+      const header = monterEntete(w)
+      vus.push(header.getAttribute('data-entete'))
+      cleanup()
+    }
+    expect(vus[0]).toBe('champ')
+    expect(vus).toContain('icone')
+    expect(vus[vus.length - 1]).toBe('compact')
+    const rang = { champ: 0, icone: 1, compact: 2 }
+    for (let i = 1; i < vus.length; i += 1) expect(rang[vus[i]]).toBeGreaterThanOrEqual(rang[vus[i - 1]])
+  })
+
+  // Sur la pile (1024 px, /crm/leads → /ventes/devis) l'en-tête basculait compact ↔ loupe à chaque mesure : la pastille,
+  // réutilisée d'une app à l'autre, gardait la largeur de « CRM » quand l'état compact taisait « VENTES ».
+  it('un nom tu par l’état compact compte pour SON texte, même jamais vu ou changé depuis la dernière mesure', () => {
+    const avant = globalThis.OffscreenCanvas
+    // 10 px par lettre dans la police calculée : la mesure de secours des noms tus.
+    globalThis.OffscreenCanvas = class { getContext() { return { font: '', measureText: (t) => ({ width: 10 * t.length }) } } }
+    try {
+      document.body.innerHTML = '<header class="header"><div class="header-left"><button class="header-app-pill" style="column-gap: 6px">'
+        + '<span class="header-app-pill-icon"></span><span class="header-app-pill-name">CRM</span></button>'
+        + '<div class="header-heading"><div class="header-title">Leads</div></div></div><div class="header-right"></div></header>'
+      const header = document.querySelector('header')
+      const pastille = header.querySelector('.header-app-pill')
+      const nom = header.querySelector('.header-app-pill-name')
+      poser(header, 1000)
+      const memoire = new WeakMap()
+      // Vu en entier : « CRM » fait 27 px, la pastille 72.
+      poser(pastille, 72); poser(nom, 27)
+      const plein = mesurerEntete(header, memoire).gauche
+      // L'état compact le tait : la pastille rétrécit, le nom compte toujours (27 px, de mémoire).
+      poser(pastille, 39); poser(nom, 0)
+      expect(mesurerEntete(header, memoire).gauche).toBeGreaterThanOrEqual(plein)
+      // Même pastille, autre app, nom toujours tu : « VENTES » compte pour ses 60 px, pas pour les 27 de « CRM ».
+      nom.textContent = 'VENTES'
+      expect(mesurerEntete(header, memoire).gauche).toBeGreaterThanOrEqual(39 + 60)
+      // Nom jamais vu (nouvelle pastille, mémoire vide) : jamais 0.
+      expect(mesurerEntete(header, new WeakMap()).gauche).toBeGreaterThanOrEqual(39 + 60)
+    } finally { globalThis.OffscreenCanvas = avant; document.body.innerHTML = '' }
+  })
+
+  it('au téléphone et à la tablette (≤ 900 px), rien n’est publié : les règles à média existantes gardent la main', () => {
+    const avant = window.matchMedia
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }))
+    try {
+      expect(monterEntete(600).hasAttribute('data-entete')).toBe(false)
+    } finally { window.matchMedia = avant; cleanup() }
+  })
+
+  describe('la vraie feuille 02-coquille.css applique l’état (règles sans média)', () => {
+    const styles = []
+    afterEach(() => { styles.splice(0).forEach((s) => s.remove()); cleanup() })
+    function monter(etat, { deplie = false } = {}) {
+      for (const f of ['deploy/02-coquille.css', 'deploy/16-p67-composants.css']) {
+        const s = document.createElement('style')
+        s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/${f}`, 'utf8')
+        document.head.appendChild(s)
+        styles.push(s)
+      }
+      const r = render(<header className="header" data-entete={etat}>
+        <div className="header-left"><button type="button" className="header-brand" />
+          <button type="button" className="header-app-pill"><span className="header-app-pill-name">CALEPINAGE</span></button>
+          <div className="header-heading"><div className="header-title">Calepinages</div></div></div>
+        <div className="header-right">
+          <div className="header-cluster header-cluster-search">
+            <div className={`gs-wrap${deplie ? ' gs-wrap-expanded' : ''}`}><button type="button" className="gs-mobile-toggle" />
+              <input className="gs-input gs-input-themed" /></div>
+            <button type="button" className="header-cmdk"><kbd className="header-cmdk-kbd">⌘K</kbd></button>
+            <button type="button" className="nb-btn">apps</button></div>
+          <div className="header-cluster header-cluster-comm"><button type="button" className="nb-btn">cloche</button></div>
+          <div className="header-user header-cluster header-cluster-account"><button type="button" className="nb-btn header-lang-btn">FR</button>
+            <button type="button" className="header-usermenu-trigger"><span className="header-user-name">demo_admin</span></button></div>
+        </div></header>)
+      const q = (s) => r.container.querySelector(s)
+      return { q, cs: (s) => getComputedStyle(q(s)) }
+    }
+    const px = (v) => (String(v).endsWith('rem') ? parseFloat(v) * 16 : parseFloat(v))
+
+    it('les grappes et leurs boutons ne rétrécissent jamais sous leur contenu ; un écart d’au moins 8 px sépare titre et droite', () => {
+      const { cs } = monter('champ')
+      expect(px(cs('.header').columnGap)).toBeGreaterThanOrEqual(ECART_MIN_PX)
+      for (const s of ['.header-cluster-comm', '.header-cluster-account', '.header-cluster-comm > .nb-btn',
+        '.header-cluster-search > .header-cmdk', '.header-lang-btn', '.header-usermenu-trigger', '.header-app-pill']) {
+        expect(cs(s).flexShrink, s).toBe('0')
+      }
+      expect(cs('.header-right').minWidth).toBe('auto')
+      expect(cs('.header-title').textOverflow).toBe('ellipsis')
+      expect(cs('.header-title').whiteSpace).toBe('nowrap')
+      expect(cs('.header-title').overflow).toBe('hidden')
+    })
+
+    it('champ : le champ est là, la loupe non ; icône : seule la loupe reste (ni champ ni ⌘K)', () => {
+      const champ = monter('champ')
+      expect(champ.cs('.gs-input').display).not.toBe('none')
+      expect(champ.cs('.gs-mobile-toggle').display).toBe('none')
+      expect(champ.cs('.header-cmdk').display).not.toBe('none')
+      cleanup()
+      const icone = monter('icone')
+      expect(icone.cs('.gs-input').display).toBe('none')
+      expect(icone.cs('.gs-mobile-toggle').display).toBe('flex')
+      expect(icone.cs('.header-cmdk').display).toBe('none')
+      expect(icone.cs('.header-user-name').display).not.toBe('none')
+    })
+
+    it('loupe touchée : le champ se déplie par-dessus l’en-tête, sur la surface du thème', () => {
+      const { cs } = monter('icone', { deplie: true })
+      expect(cs('.gs-input').display).toBe('block')
+      expect(cs('.gs-mobile-toggle').display).toBe('none')
+      expect(cs('.gs-wrap').position).toBe('absolute')
+      expect(cs('.gs-wrap').backgroundColor).toBe('var(--card)')
+    })
+
+    it('compact : le nom du compte, le nom de l’app et la touche ⌘K se taisent ; la loupe reste', () => {
+      const { cs } = monter('compact')
+      expect(cs('.header-user-name').display).toBe('none')
+      expect(cs('.header-app-pill-name').display).toBe('none')
+      expect(cs('.gs-input').display).toBe('none')
+      expect(cs('.gs-mobile-toggle').display).toBe('flex')
+    })
   })
 })

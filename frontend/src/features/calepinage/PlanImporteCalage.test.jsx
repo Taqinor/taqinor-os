@@ -61,7 +61,26 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('PlanImporteCalage (CALX39) — le dépôt d’un plan', () => {
+  it('lot 67 — la légende de l’échelle n’écrit aucun mot en capitales', async () => {
+    const utilisateur = userEvent.setup()
+    calepinageApi.calepinages.importerPlan
+      .mockResolvedValueOnce(reponse('exemple_sans_calque'))
+      .mockResolvedValueOnce(reponse('exemple'))
+    rendre()
+    await screen.findByTestId('cal-calage-sans-plan')
+    await deposer(utilisateur)
+    await screen.findByTestId('cal-calage-analyse')
+    await utilisateur.selectOptions(screen.getByTestId('cal-calage-calque'), contrat('exemple').calque)
+    await utilisateur.click(screen.getByTestId('cal-calage-proposer'))
+    const echelle = await screen.findByTestId('cal-calage-echelle')
+    expect(echelle).toHaveTextContent('la distance réelle entre eux')
+    expect(motsEnCapitales(echelle.textContent)).toEqual([])
+  })
+
   it('offre le dépôt même sans plan rattaché, et envoie le fichier au serveur', async () => {
     const utilisateur = userEvent.setup()
     calepinageApi.calepinages.importerPlan

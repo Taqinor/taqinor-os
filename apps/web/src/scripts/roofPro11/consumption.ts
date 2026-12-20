@@ -649,7 +649,8 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     if (!applListEl) return;
     const consAppliances = ctx.consAppliances;
     if (consAppliances.length === 0) {
-      applListEl.innerHTML = '<li class="text-xs text-lune-faint">Aucun appareil ajouté — votre courbe suit le type calé sur la facture.</li>';
+      const n = (ctx.consCharges ?? releireCharges(ctx.documentRelu?.consumption)).length; // Lot 66 : jamais « aucun » sous des charges listées
+      applListEl.innerHTML = `<li class="text-xs text-lune-faint">${n ? `Aucun appareil ajouté en plus ${n > 1 ? `des ${n} charges` : 'de la charge'} à venir.` : 'Aucun appareil ajouté — votre courbe suit le type calé sur la facture.'}</li>`;
       return;
     }
     applListEl.innerHTML = consAppliances
@@ -814,7 +815,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     if (!hote) return;
     const { rafraichir } = monterChargesAvenir(hote, {
       lire: () => ctx.consCharges ?? releireCharges(ctx.documentRelu?.consumption),
-      ecrire: (liste) => { ctx.consCharges = liste; },
+      ecrire: (liste) => { ctx.consCharges = liste; renderApplianceList(); },
     });
     rafraichirCharges = () => { poserVisibiliteCharges(hote); rafraichir(); };
     rafraichirCharges();

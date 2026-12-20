@@ -260,41 +260,58 @@ function CourbePompe({ pompe }) {
 }
 
 /** Les 12 volumes mensuels — ou la phrase qui dit pourquoi il n'y en a pas. */
-function VolumesMensuels({ volumes, besoin }) {
+function VolumesMensuels({ volumes, besoin, motif }) {
   if (!volumes) {
+    // Lot 66 — la cause SERVIE (`motif_volumes` : pompe sans prix, saisie incomplète…), jamais une cause supposée.
     return (
       <p className="mt-2 text-sm text-foreground" data-testid="cal-pompage-volumes-absents">
-        non calculé — pompe sans courbe<Pourquoi cle="pompage.volumes_omis" />
+        {motif ? `Volumes non calculés — ${motif}` : 'non calculé — pompe sans courbe'}
+        <Pourquoi cle="pompage.volumes_omis" />
       </p>
     )
   }
   const pvgis = volumes.m3_mois_pvgis
+  if (!pvgis) {
+    // Lot 66 — sans série mois par mois calculée, aucune série publiée (ni douze volumes plats ni leur couverture).
+    return (
+      <p className="mt-2 text-sm text-foreground" data-testid="lot66-volumes-non-calcules">
+        {`Volumes mensuels : non calculés — ${volumes.motif_mensuel ?? 'la production mois par mois n’est pas servie'}`}
+      </p>
+    )
+  }
   const plat = volumes.m3_mois_plat
   const couverture = besoin?.couverture_pct_mois ?? null
+  const entete = 'px-2 text-right align-bottom'
+  const cellule = 'fig whitespace-nowrap px-2 text-right text-foreground'
 
+  // Lot 66 — en-têtes sans majuscules forcées (elles se chevauchaient), un espace entre chaque colonne, et la table
+  // défile dans sa carte au lieu de déborder.
   return (
-    <table className="mt-2 w-full text-sm" data-testid="cal-pompage-volumes">
-      <thead>
-        <tr className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <th className="text-left">Mois</th>
-          <th className="text-right">m³ (plat)</th>
-          <th className="text-right">m³ (PVGIS)<Pourquoi cle="pompage.m3_mensuels" /></th>
-          <th className="text-right">Couverture<Pourquoi cle="pompage.couverture" /></th>
-        </tr>
-      </thead>
-      <tbody>
-        {MOIS.map((mois, i) => (
-          <tr key={mois} data-testid={`cal-pompage-mois-${i}`}>
-            <td className="text-left text-foreground">{mois}</td>
-            <td className="fig text-right text-foreground">{valeur(plat?.[i])}</td>
-            <td className="fig text-right text-foreground">{valeur(pvgis?.[i])}</td>
-            <td className="fig text-right text-foreground">
-              {valeur(couverture?.[i], ' %')}
-            </td>
+    <div className="mt-2 overflow-x-auto">
+      <table className="w-full text-sm" data-testid="cal-pompage-volumes">
+        <thead>
+          <tr className="text-xs font-semibold text-muted-foreground">
+            <th className="pr-2 text-left align-bottom">Mois</th>
+            <th className={entete}>m³ (plat)</th>
+            <th className={entete}>m³ (PVGIS)<Pourquoi cle="pompage.m3_mensuels" /></th>
+            <th className={entete}>Couverture<Pourquoi cle="pompage.couverture" /></th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {MOIS.map((mois, i) => (
+            <tr key={mois} data-testid={`cal-pompage-mois-${i}`}>
+              <td className="pr-2 text-left text-foreground">{mois}</td>
+              <td className={cellule}>{valeur(plat?.[i])}</td>
+              <td className={cellule}>{valeur(pvgis?.[i])}</td>
+              <td className={cellule}>{valeur(couverture?.[i], ' %')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {volumes.mention_mois_nuls && (
+        <p className="mt-1 text-xs text-foreground" data-testid="lot66-mois-nuls">{volumes.mention_mois_nuls}</p>
+      )}
+    </div>
   )
 }
 
@@ -337,12 +354,15 @@ function BilanReservoir({ bilan }) {
       <p>{`Jours où l'eau manque : ${valeur(bilan.jours_manque)} sur 365`}</p>
       <p>{`Jours où le réservoir est plein (la pompe s'arrête) : ${valeur(bilan.jours_plein)}`}</p>
       <p>{`Besoin couvert : ${valeur(bilan.besoin_couvert_pct, ' %')}`}</p>
-      <div className="mt-2 flex h-16 items-end gap-1" aria-label="Jours où l’eau manque, mois par mois">
+      {/* Lot 66 — douze colonnes qui se partagent la largeur de la carte (min-w-0) : l'initiale du mois s'affiche, le
+          nom entier reste lu par le lecteur d'écran et l'infobulle ; plus aucune barre ne déborde. */}
+      <div className="mt-2 grid h-16 grid-cols-12 items-end gap-0.5" aria-label="Jours où l’eau manque, mois par mois">
         {MOIS.map((nom, i) => (
-          <div key={nom} className="flex flex-1 flex-col items-center" data-mois-manque={parMois[i] ?? ''}
+          <div key={nom} className="flex min-w-0 flex-col items-center" data-mois-manque={parMois[i] ?? ''}
             title={`${nom} : ${valeur(parMois[i])} jour(s) de manque`}>
             <div className="w-full rounded-t bg-red-400/70" style={{ height: `${((parMois[i] ?? 0) / 31) * 48}px` }} />
-            <span className="text-xs text-muted-foreground">{nom}</span>
+            <span className="text-xs text-muted-foreground" aria-hidden="true">{nom.charAt(0)}</span>
+            <span className="sr-only">{nom}</span>
           </div>
         ))}
       </div>
@@ -680,6 +700,12 @@ export default function PompagePanel({ calepinageId: idPropose }) {
               <dd className="fig text-lg text-foreground">
                 {valeur(pompe?.debit_hmt_m3h, ' m³/h')}
               </dd>
+              {/* Lot 66 (41-D) — le débit de la courbe n'est pas celui retenu quand le forage le plafonne : le dire ici. */}
+              {resultat.volumes?.plafond_atteint && (
+                <p className="text-xs text-foreground" data-testid="lot66-debit-plafonne">
+                  {`retenu : ${valeur(resultat.volumes.plafond_forage_m3h, ' m³/h')}, plafonné par le forage`}
+                </p>
+              )}
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">Débit à cette HMT<Pourquoi cle="pompage.debit_hmt" valeurs={resultat} /></dt>
             </div>
             <div data-testid="cal-pompage-pompe">
@@ -713,7 +739,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
           <CourbePompe pompe={pompe} />
 
           <h3 className="text-xs font-semibold uppercase tracking-wide mt-5 text-muted-foreground">Volumes mensuels</h3>
-          <VolumesMensuels volumes={resultat.volumes} besoin={resultat.besoin} />
+          <VolumesMensuels volumes={resultat.volumes} besoin={resultat.besoin} motif={resultat.motif_volumes} />
 
           <h3 className="text-xs font-semibold uppercase tracking-wide mt-5 text-muted-foreground">
             Réservoir jour par jour

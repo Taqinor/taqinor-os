@@ -290,6 +290,19 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
             sorted((a['N'], a['PAN'], a['CHAINE']) for a in attributs),
             [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
 
+    def test_un_module_sans_emprise_porte_aussi_sa_chaine(self):
+        # L66R-G1-01 — la carte promet « avec sa chaîne » dès que
+        # l'affectation publiée en donne une (``cartesGuide.js::
+        # chainesDansLeDxf``) : le module dessiné en POINT (sans emprise
+        # sourcée) la porte donc dans son texte, comme le bloc l'a en CHAINE.
+        affectation = [{'module': 'area-1#7', 'chaine': 2}]
+        with mock.patch('apps.calepinage.services.planche.coins_du_module',
+                        return_value=None):
+            octets = exporter_dxf(self._objet(), affectation=affectation)
+        textes = sorted(e.dxf.text for e in relire_dxf(octets).modelspace()
+                        if e.dxftype() == 'TEXT' and e.dxf.layer == 'NUMEROS')
+        self.assertEqual(textes, ['N7 Pan Sud C2', 'N9 Pan Sud'])
+
     def test_les_blocs_des_modules_du_plan_portent_le_nom_module_pose(self):
         # ACAL1721 (D-ACAL-234) — le bloc du plan est « MODULE_POSE » : le
         # bloc « MODULE » reste celui du plan de câblage.

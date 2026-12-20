@@ -4,6 +4,7 @@ import {
 } from 'recharts'
 import calepinageApi from '../../../api/calepinageApi'
 import { lireCsvHoraire, texteDuFichier } from '../production/serieHoraire'
+import { formatNumber } from '../../../lib/format'
 import { Spinner } from '../../../ui'
 import { ChartFrame, ChartTooltip } from '../../../ui/charts'
 import { CHART_GRID_STYLE, CHART_TOKENS } from '../../../ui/charts/chart-theme.js'
@@ -82,6 +83,7 @@ export default function SemaineBatterie({ calepinageId }) {
           {MOIS.map((nom, i) => <option key={nom} value={i + 1}>{nom.charAt(0).toUpperCase() + nom.slice(1)}</option>)}
         </select>
       </div>
+      {!raison && <p className="text-sm text-foreground" data-testid="acal447-titre">{titre}</p>}
       {raison ? (
         <p className="text-xs text-muted-foreground" data-testid="acal447-motif">{raison}</p>
       ) : (
@@ -89,7 +91,7 @@ export default function SemaineBatterie({ calepinageId }) {
           label={titre}
           columns={[
             { key: 'rang', header: 'Heure' },
-            { key: 'soc', header: 'État de charge (%)', align: 'right', format: (v) => (v === null ? 'non calculé' : `${v} %`) },
+            { key: 'soc', header: 'État de charge (%)', align: 'right', format: (v) => (v === null ? 'non calculé' : `${formatNumber(v)} %`) },
           ]}
           rows={donnees}
           getRowKey={(row) => row.rang}
@@ -114,7 +116,6 @@ export default function SemaineBatterie({ calepinageId }) {
           </ResponsiveContainer>
         </ChartFrame>
       )}
-      {!raison && <p className="text-xs text-muted-foreground" data-testid="acal447-titre">{titre}</p>}
     </div>
   )
 }

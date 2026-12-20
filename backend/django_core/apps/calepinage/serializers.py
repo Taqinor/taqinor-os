@@ -249,10 +249,11 @@ def pans_optimisables(document):
 
 def optimiser_du_detail(calepinage, document):
     """Les clés « Optimiser » du détail : ``pans_optimisables`` (R42-12), ``devis_refus_connu``
-    (ACAL2112) et, Lot 63 (R27-8), ``dernier_balayage`` (``services.balayage.dernier_balayage_servi``)."""
+    (ACAL2112), Lot 63 : ``dernier_balayage`` (R27-8) et ``balayage_tour`` (``tasks.tour_de_balayage``)."""
     from .services.balayage import dernier_balayage_servi
+    from .tasks import tour_de_balayage
     return {'pans_optimisables': pans_optimisables(document), 'devis_refus_connu': devis_refus_connu(document),
-            'dernier_balayage': dernier_balayage_servi(calepinage)}
+            'dernier_balayage': dernier_balayage_servi(calepinage), 'balayage_tour': tour_de_balayage()}
 
 
 def surfaces_chiffrables(document, devis=None):

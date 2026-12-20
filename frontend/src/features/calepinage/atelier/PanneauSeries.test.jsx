@@ -261,7 +261,17 @@ describe('CALX6 — série absente : le bouton est désactivé, avec SON motif',
   })
 })
 
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('CALX62 — déposer une série météo de la société', () => {
+  it('lot 67 — la consigne du dépôt n’écrit en capitales que des sigles', () => {
+    rendre()
+    const carte = screen.getByTestId('cal-series-depot')
+    expect(carte).toHaveTextContent('irradiance dans le plan des modules')
+    expect(motsEnCapitales(carte.textContent).filter((m) => !['CSV', 'ISO'].includes(m))).toEqual([])
+  })
+
   const fichierCsv = () => new File(
     ['horodatage;gi_w_m2\r\n2021-01-15T13:00:00+01:00;780.0\r\n'],
     'meteo-2021.csv', { type: 'text/csv' })
@@ -328,6 +338,23 @@ describe('CALX62 — déposer une série météo de la société', () => {
     expect(bloc).toHaveTextContent('Contrôle fait au dépôt')
     expect(bloc.querySelector('button')).toBeNull() // aucun bouton bloquant
   })
+
+  it.each([[7296, 'heures'], [1, 'heure']])(
+    'ACAL764 — la provenance écrit %i heure(s) comme la ligne de couverture : espace des milliers et accord',
+    async (points, mot) => {
+      const attenduFormate = `${formatNumber(points)} ${mot}`
+      const q = CONTRAT_METEO.exemple.qualite
+      await deposerAvec({
+        ...CONTRAT_METEO.exemple,
+        serie: { ...CONTRAT_METEO.exemple.serie, points },
+        qualite: { ...q, couverture: { ...q.couverture, heures_lues: points } },
+      })
+      const provenance = screen.getByTestId('cal-series-depot-provenance').textContent
+      expect(provenance).toContain(` · ${attenduFormate}`)
+      expect(provenance).not.toContain('heure(s)')
+      expect(screen.getByTestId('acal764-couverture').textContent)
+        .toContain(`Couverture : ${attenduFormate} sur`)
+    })
 
   it('ACAL764 — « avant » si l’écart est négatif ; une ligne null dit « non calculé » et son motif', async () => {
     const q = CONTRAT_METEO.exemple.qualite

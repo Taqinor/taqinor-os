@@ -10,6 +10,7 @@ import {
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
 import { LIBELLE_LECTURE_PRET, reessayerRelecture } from './lecturePretAEnvoyer'
+import { EmplacementApercuDevis } from './emplacementApercuDevis'
 
 /* ACAL1193 — la présentation « par étape » de « Prêt à envoyer ? » (maquette `Documents.dc.html`,
    `PretAEnvoyer groupes`). Aucun état n'est calculé ici : chaque pastille, chaque phrase et chaque
@@ -432,6 +433,23 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
   )
 }
 
+/* Rejeu 31 (4) — « Le devis portera » (monté dans le `pied`, à côté du bouton) se rend dans l'emplacement posé ICI,
+   enfant direct de la carte entre les contrôles et le pied : pleine largeur, sous les contrôles, jamais serré dans la
+   colonne du bouton. Vide (aucun aperçu servi) : l'emplacement ne prend aucune place (`:empty`). */
+function PiedAvecApercu({ pied, toujours = false, children }) {
+  const [emplacement, setEmplacement] = useState(null)
+  if (!pied && !toujours) return null
+  return (
+    <>
+      {pied && <div ref={setEmplacement} className="cdoc-apercu-devis" />}
+      <div className="cdoc-pied">
+        {children}
+        <EmplacementApercuDevis.Provider value={emplacement}>{pied}</EmplacementApercuDevis.Provider>
+      </div>
+    </>
+  )
+}
+
 /* H3 — présentation par étape EN ATTENTE (aucune lecture servie encore) : le titre, des lignes grisées
    (ou l'avis « plus de temps que prévu ») et le `pied` ; aucun compte inventé. */
 function AttenteGroupes({ avis, attente, pied }) {
@@ -448,7 +466,7 @@ function AttenteGroupes({ avis, attente, pied }) {
           {[0, 1, 2, 3, 4].map((i) => <li key={i} className="cel-pret-ligne cel-pret-squelette"><span /></li>)}
         </ul>
       )}
-      {pied && <div className="cdoc-pied"><div className="cdoc-pied-texte" />{pied}</div>}
+      <PiedAvecApercu pied={pied}><div className="cdoc-pied-texte" /></PiedAvecApercu>
     </section>
   )
 }
@@ -541,7 +559,7 @@ function Groupes({
       <div ref={liste} className="cdoc-groupes" data-testid="cal-pret-groupes">
         {ranges.map((g) => <Groupe key={g.cle} groupe={g} onRegler={onRegler} serre={tous.length > 10} />)}
       </div>
-      <div className="cdoc-pied">
+      <PiedAvecApercu pied={pied} toujours>
         <div className="cdoc-pied-texte">
           {message && <span className="cdoc-note">{message}</span>}
           <div role="group" aria-label="Légende" className="cdoc-legende">
@@ -550,8 +568,7 @@ function Groupes({
             ))}
           </div>
         </div>
-        {pied}
-      </div>
+      </PiedAvecApercu>
     </section>
   )
 }

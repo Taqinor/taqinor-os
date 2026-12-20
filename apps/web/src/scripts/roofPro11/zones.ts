@@ -26,6 +26,7 @@ import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { anneeValide, motifPanExistant } from './panExistant'; // ACAL510, ACAL574
 import { appliquerReglagesAuxPans, pansReglesAMain } from './jeuReglages'; // ACAL554
 import { accesMoyenDuPan, mentionAcces, trierPansParAcces } from './triPans'; // ACAL728
+import { chiffreCote } from './cotesAretes'; // Lot 65 — un seul arrondi de cote
 import {
   centroideAnneau,
   dimensionsRectangleM,
@@ -785,6 +786,8 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   /** Nombre à la française (virgule décimale tolérée), comme partout dans l'atelier. */
   const nombreSaisi = (s: string | null | undefined): number =>
     parseFloat((s ?? '').replace(/\s/g, '').replace(',', '.'));
+  const coteSaisie = (el: HTMLInputElement | null): number => // Lot 65 — champ intact = cote exacte, retouché = le chiffre tapé
+    el && el.dataset.exact && el.value === el.dataset.affiche ? Number(el.dataset.exact) : nombreSaisi(el?.value);
 
   /** Nom du pan ACTIF, tel qu'il est écrit dans la liste des zones. */
   function nomDuPanActif(): string {
@@ -936,14 +939,15 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const anneeEl = document.getElementById('rp9-pan-annee') as HTMLInputElement | null;
     if (anneeEl && document.activeElement !== anneeEl) anneeEl.value = actif?.anneeMiseEnService != null ? String(actif.anneeMiseEnService) : '';
     const dims = dimensionsRectangleM(ctx.vertices);
-    const fmtDim = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+    // Lot 65 — l'arrondi des cotes de la carte ; la valeur exacte reste lue par « Appliquer » tant que le champ n'est pas retouché.
+    const fmtDim = (el: HTMLInputElement, v: number) => { el.dataset.exact = String(v); return (el.dataset.affiche = chiffreCote(v)); };
     if (panLargeurEl && document.activeElement !== panLargeurEl) {
-      panLargeurEl.value = dims ? fmtDim(dims.largeurM) : '';
+      panLargeurEl.value = dims ? fmtDim(panLargeurEl, dims.largeurM) : '';
       // Pan non rectangulaire : les cotes n'existent pas, on ne les invente pas.
       panLargeurEl.disabled = !dims;
     }
     if (panLongueurEl && document.activeElement !== panLongueurEl) {
-      panLongueurEl.value = dims ? fmtDim(dims.longueurM) : '';
+      panLongueurEl.value = dims ? fmtDim(panLongueurEl, dims.longueurM) : '';
       panLongueurEl.disabled = !dims;
     }
     if (!dims) {
@@ -956,7 +960,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   geometryPanelEl?.addEventListener('click', (e) => {
     const cible = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (cible?.id === 'rp9-pan-coter') {
-      redimensionnerPanActif(nombreSaisi(panLargeurEl?.value), nombreSaisi(panLongueurEl?.value));
+      redimensionnerPanActif(coteSaisie(panLargeurEl), coteSaisie(panLongueurEl));
     } else if (cible?.id === 'rp9-pan-pivoter') {
       pivoterPanActif(nombreSaisi(panRotationEl?.value));
     } else if (cible?.id === 'rp9-site-pivoter') {

@@ -247,6 +247,21 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
     expect(sousTitrePose(servi, { panneaux: 27, kwc: null }, { pompage: true }))
       .toBe('23 panneaux · 16,56 kWc · non enregistré : 27 panneaux')
   })
+
+  /* Lot 67 — à la station, sur le même état, « 1 onduleur 10 kW » puis « 1 onduleur 15 kW » : la conception du lead,
+     périmée par l'enregistrement, se recalculait en file et `resultat/` servait l'onduleur de l'ancienne version. Le
+     serveur le dit (`conception.en_recalcul`, contrat) : l'en-tête ne donne pas ce chiffre-là, il dit le recalcul. */
+  it('conception en recalcul : l’onduleur n’est pas chiffré, il est dit en recalcul ; à jour : le chiffre revient', () => {
+    const conception = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    const ancien = { ...servi, electrique: { onduleurs: [{ nombre: 1, taille_kw: 10 }] } }
+    const ligne = sousTitrePose({ ...ancien, conception: { ...conception, en_recalcul: true } }, null)
+    expect(ligne).toBe('23 panneaux · 16,56 kWc · onduleur en recalcul')
+    expect(ligne).not.toMatch(/10 kW/)
+    expect(sousTitrePose({ ...ancien, conception: { ...conception, en_recalcul: false } }, null))
+      .toBe('23 panneaux · 16,56 kWc · 1 onduleur 10 kW')
+    expect(sousTitrePose({ ...ancien, conception: { ...conception, en_recalcul: true } }, null, { pompage: true }))
+      .toBe('23 panneaux · 16,56 kWc')
+  })
 })
 
 /* ACAL2079 (R93 D6) — la VRAIE coque : le serveur tient 12 panneaux, 8,64 kWc, 1 onduleur 10 kW (contract_samples
@@ -297,6 +312,41 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     const vues = await parcourir(true)
     expect(vues.map(([, texte]) => texte)).toEqual(Array(6).fill(ligne))
   }, 60_000)
+
+  /* Lot 67 — même état, aucun enregistrement : la conception du lead se recalcule en file (`conception.en_recalcul`).
+     L'en-tête ne chiffre pas l'onduleur de l'ancienne version, relit seul le résultat et dit le nouveau une fois rangé. */
+  it('lot 67 — conception en recalcul : « onduleur en recalcul », puis relu seul, le nouvel onduleur', async () => {
+    const exemple = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const conception = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    let rangee = false
+    api.resultat.mockImplementation(async () => ({
+      data: rangee
+        ? { ...exemple, conception: { ...conception, en_recalcul: false },
+          electrique: { ...exemple.electrique, onduleurs: [{ ...exemple.electrique.onduleurs[0], taille_kw: 15 }] } }
+        : { ...exemple, conception: { ...conception, en_recalcul: true } },
+    }))
+    const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    api.get.mockResolvedValue({ data: detail })
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              enregistreLe={detail.versions.derniere_le} ecranProps={{}}
+              enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee: false, hydratee: true }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const sousTitre = () => screen.getByTestId('cal-projet-sous-titre').textContent
+    await waitFor(() => expect(sousTitre()).toBe('12 panneaux · 8,64 kWc · onduleur en recalcul'))
+    expect(sousTitre()).not.toMatch(/10 kW/)
+    rangee = true // la relance est finie : la nouvelle version est rangée, aucun enregistrement
+    await waitFor(() => expect(sousTitre()).toBe('12 panneaux · 8,64 kWc · 1 onduleur 15 kW'), { timeout: 8_000 })
+  }, 30_000)
 })
 
 /* R41-8 — le devis lié (brouillon) que le serveur dit à jour : le bouton du haut dit l'état (« Devis à jour » + référence,
@@ -328,6 +378,25 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(resync.className).toMatch(/underline/)
     fireEvent.click(resync)
     expect(onDevis).toHaveBeenCalledTimes(1)
+  })
+
+  // Lot 66 / relance (calepinage 2366) — le devis porte la pose enregistrée MAIS la simulation servie est périmée
+  // (`resultat/` › `simulation_perimee`) : jamais « Devis à jour », la phrase dit la simulation à relancer.
+  it('simulation périmée : « Simulation à relancer », jamais « Devis à jour », et la phrase entière dans title', async () => {
+    const { publierResultat } = await import('../simulationFraiche')
+    publierResultat('7', { simule: true, simulation_perimee: true })
+    try {
+      await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+      const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+      expect(bloc).not.toHaveTextContent('Devis à jour')
+      expect(bloc).toHaveTextContent('Simulation à relancer')
+      expect(within(bloc).getByRole('status').getAttribute('title')).toMatch(/simulation de la pose n’est plus à jour/)
+      expect(screen.getByTestId('cal-ouvrir-devis-haut')).toHaveAttribute('href', '/ventes/devis/3')
+      act(() => { publierResultat('7', { simule: true, simulation_perimee: false }) })
+      expect(screen.getByTestId('cal-devis-a-jour-haut')).toHaveTextContent('Devis à jour · DEV-2612-0003')
+    } finally {
+      publierResultat('7', { simule: true, simulation_perimee: false })
+    }
   })
 
   // ACAL2099 (rejeu 8) — « Devis à jour · DEV-… » ne pousse plus le segmenté Guidé / Expert : le libellé se tronque (points de
@@ -566,5 +635,65 @@ describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
       await within(bandeau).findByText('Plus')
       expect(within(bandeau.querySelector('.cal-barre-plus-menu')).getByRole('group', { name: 'Mode' })).toBeInTheDocument()
     } finally { restaurer() }
+  })
+})
+
+/* Lot 66 (B) — étape Toit, sous la VRAIE feuille 50-coque-atelier.css : le sous-titre du bandeau (« Lead · facture … MAD /
+   mois ») et la consigne du constructeur (« 1 · Localisez le toit… », posée dans la carte MapLibre qui impose « Helvetica
+   Neue ») prennent la police de l'atelier ; au repos, la carte d'adresse flottante n'étend plus d'aplat entre le champ et
+   « Localiser ». jsdom ne propage pas les polices : seule la règle posée sur l'élément lui-même compte. */
+describe('Lot 66 (B) — étape Toit : la police de l’atelier partout, pas de bande entre le champ d’adresse et « Localiser »', () => {
+  let style
+  const POLICE = 'var(--cal-police-texte, var(--font-brand))'
+  const monterFeuille = async () => {
+    const { readFileSync } = await import('node:fs')
+    style = document.createElement('style')
+    // La feuille de MapLibre pose sa police sur la carte : la consigne en héritait.
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+      + '\n.maplibregl-map { font-family: "Helvetica Neue", Arial, Helvetica, sans-serif; }'
+    document.head.appendChild(style)
+  }
+  afterEach(() => { style?.remove(); document.body.innerHTML = '' })
+
+  it('le sous-titre « Lead · facture 900 MAD / mois » est dans la police de l’atelier', async () => {
+    await monterFeuille()
+    const { container } = render(
+      <div className="cal-coque">
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Calepinage 7"
+              sousTitre="Lead · facture 900 MAD / mois" onExpert={() => {}} />
+          )} /></Routes>
+        </MemoryRouter>
+      </div>,
+    )
+    expect(getComputedStyle(within(container).getByTestId('cal-projet-sous-titre')).fontFamily).toBe(POLICE)
+  })
+
+  it('la consigne #rp9-etat-vide (posée dans la carte MapLibre) est dans la police de l’atelier', async () => {
+    await monterFeuille()
+    document.body.innerHTML = '<div class="rp9-host cal-coque" data-avance="0"><div id="rp9-map" class="maplibregl-map">'
+      + '<div id="rp9-etat-vide" style="position:absolute;left:50%;top:12px">1 · Localisez le toit</div></div></div>'
+    expect(getComputedStyle(document.getElementById('rp9-etat-vide')).fontFamily).toBe(POLICE)
+  })
+
+  it('carte d’adresse flottante : sans aplat au repos (champ et bouton ombrés), fond et filet seulement en saisie', async () => {
+    await monterFeuille()
+    document.body.innerHTML = '<div class="rp9-host cal-coque" data-avance="0" data-sans-toit="1"><div class="cal-coque-scene">'
+      + '<form id="rp9-search"><div class="relative"><input id="rp9-address"></div><button type="submit">Localiser</button></form></div></div>'
+    const carte = document.getElementById('rp9-search')
+    expect(getComputedStyle(carte).backgroundColor).toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/)
+    expect(getComputedStyle(carte).boxShadow).toBe('none')
+    expect(getComputedStyle(document.getElementById('rp9-address')).boxShadow).toBe('var(--shadow-md)')
+    expect(getComputedStyle(carte.querySelector('button[type="submit"]')).boxShadow).toBe('var(--shadow-md)')
+    // En saisie (jsdom garde ses styles calculés jusqu'à la prochaine mutation : la carte est reposée, puis le champ pris).
+    const repos = document.body.innerHTML
+    document.body.innerHTML = ''
+    document.body.innerHTML = repos
+    document.getElementById('rp9-address').focus()
+    const enSaisie = document.getElementById('rp9-search')
+    expect(enSaisie.matches(':focus-within')).toBe(true)
+    expect(getComputedStyle(enSaisie).boxShadow).toBe('0 0 0 1px var(--cal-filet-fort), var(--shadow-md)')
+    expect(getComputedStyle(enSaisie).backgroundColor).toBe('var(--card)')
   })
 })

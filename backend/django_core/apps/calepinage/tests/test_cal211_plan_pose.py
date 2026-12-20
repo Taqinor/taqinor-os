@@ -1052,6 +1052,62 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                     traverse = y0 < ay < y1 and min(ax, bx) < x1 and x0 < max(ax, bx)
                 self.assertFalse(traverse, ((x0, y0, x1, y1, texte), (ax, ay), (bx, by)))
 
+    def feuille_cotee(self, points, centres, zones=(), chaines=False):
+        """Un pan de contour ``points`` (m), modules portrait aux ``centres``, une chaîne par les modules si
+        ``chaines``, et les zones interdites ``zones``."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        pan = dict(pan_de_10_sur_6('portrait'), points=points)
+        modules = [dict(m, pan='z1', chaine=1 if chaines else None, couleur='#2e9e5b' if chaines else None,
+                        rang=None, module='z1#%d' % (i + 1))
+                   for i, m in enumerate(modules_aux_marges(pan, centres))]
+        entrees = [{'chaine': 1, 'modules': len(modules)}] if chaines else []
+        return _feuille_de_pan(pan, modules, entrees, [pan], '', list(zones))
+
+    def test_acal1935_pan_etroit_cote_courte_hors_des_modules_et_de_la_fleche(self):
+        """ACAL1935 (revue) — pan étroit, marge est 0,12 m : « 0,12 m » se posait en travers du module 1 et la
+        flèche de chaîne, dessinée après, passait sur son « 0 » (on lisait « ,12 m »). Aucune valeur ni lettre
+        de cote de rive ne recoupe un module ni le liseré d'une flèche ; tout reste dans la feuille."""
+        svg = self.feuille_cotee([(0.0, 0.0), (1.22, 0.0), (1.22, 6.0), (0.0, 6.0)],
+                                 [(0.55, 0.95), (0.55, 2.65), (0.55, 4.35)], chaines=True)
+        self.assertIn('>0,12 m</text>', svg)
+        cotes = [b for g in re.findall(r'<g data-cote="\w">.*?</g>', svg) for b in boites_de_textes(g)]
+        self.assertEqual(len(cotes), 8)
+        modules = []
+        for polygone in modules_dessines(svg):
+            points = [tuple(float(v) for v in p.split(',')) for p in
+                      re.search(r'points="([^"]+)"', polygone).group(1).split()]
+            modules.append((min(p[0] for p in points), min(p[1] for p in points),
+                            max(p[0] for p in points), max(p[1] for p in points)))
+        traits = [tuple(tuple(float(v) for v in p.split(',')) for p in trace.split()) for trace in fleches(svg)]
+        self.assertEqual(len(modules), 3)
+        self.assertEqual(len(traits), 1)
+        for x0, y0, x1, y1, texte in cotes:
+            self.assertGreaterEqual(x0, 0.0, texte)
+            for m in modules:
+                self.assertFalse(x0 < m[2] and m[0] < x1 and y0 < m[3] and m[1] < y1, (texte, (x0, y0, x1, y1), m))
+            for trace in traits:
+                for a, b in zip(trace, trace[1:]):
+                    self.assertFalse(le_trait_croise_la_boite(a, b, (x0, y0, x1, y1), 1.2), (texte, a, b))
+
+    def test_acal1935_lettre_s_hors_de_la_cote_d_une_zone_collee_aux_rives(self):
+        """ACAL1935 (revue) — modules collés au nord, zones interdites collées aux rives ouest et est : la lettre
+        « S » recoupait le « m » de la cote de zone « 1,49 m ». Aucune valeur ni lettre de cote de rive ne
+        recoupe un autre texte de la feuille (cote de zone, numéro, légende)."""
+        zones = [{'repere': 'Z%d' % k, 'libelle': 'Acrotère', 'nature': '',
+                  'points': [(x, 0.0), (x + 1.49, 0.0), (x + 1.49, 6.46), (x, 6.46)]}
+                 for k, x in ((1, 0.0), (2, 13.31))]
+        svg = self.feuille_cotee([(0.0, 0.0), (14.8, 0.0), (14.8, 6.46), (0.0, 6.46)],
+                                 [(0.63, 5.61), (1.75, 5.61), (13.05, 5.61), (14.17, 5.61)], zones)
+        self.assertEqual(svg.count('>1,49 m</text>'), 2)
+        cotes = [b for g in re.findall(r'<g data-cote="\w">.*?</g>', svg) for b in boites_de_textes(g)]
+        self.assertEqual(len(cotes), 8)
+        for a in cotes:
+            self.assertGreaterEqual(a[0], 0.0, a[4])
+            for b in boites_de_textes(svg):
+                if b not in cotes:
+                    self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+
     def feuille_large(self, largeur, hauteur, pose, centres):
         """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``,
         pan de ``largeur`` × ``hauteur`` m."""

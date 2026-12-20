@@ -12,6 +12,13 @@ import { formatNumber } from '../../../lib/format'
 const nb = (v, decimals = 0) => formatNumber(v, { decimals, locale: 'fr' })
 const estNombre = (v) => typeof v === 'number' && Number.isFinite(v)
 
+/** L66R-G1-02 (lot 67) — la conception servie est EN RECALCUL (`resultat/` › `conception.en_recalcul` : périmée ET sa
+    relance en file ou en cours) : les chaînes et l'onduleur servis sont ceux de l'ancienne version et vont changer sans
+    geste ; l'écran ne les montre pas. Clé absente ou illisible : faux (rien n'est supposé). */
+export function conceptionEnRecalcul(resultat) {
+  return resultat?.conception?.en_recalcul === true
+}
+
 /** Les chaînes de la table servie : `[{chaine, nombre, couleur, mppt}]`, rangées par numéro de chaîne
     (F3 : la table servie les donne dans l'ordre des modules — « Chaîne 3, 1, 4, 2 » sur la carte). */
 export function chainesServies(resultat) {

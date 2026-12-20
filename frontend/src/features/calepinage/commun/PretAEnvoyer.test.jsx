@@ -1156,3 +1156,52 @@ describe('Rejeu 29 (d) — la raison du calibre de l’onduleur, servie par l’
     expect(container.querySelector('[data-zone="apercu-onduleur-raison"]')).toBeNull()
   })
 })
+
+describe('Rejeu 31 (2) — « Le devis portera » ne double pas le mot du rôle', () => {
+  it('nom qui commence par le rôle : dit tel quel ; sinon le rôle le précède', async () => {
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { options: [
+      { option: 'a', libelle: 'Sans batterie', module: 'Module 710 Wc', onduleur: 'Onduleur réseau 6 kW' },
+      { option: 'b', libelle: 'Avec batterie', module: 'Jinko 710 Wc', onduleur: 'Huawei SUN2000-10KTL' },
+    ] } })
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    expect(await screen.findByText('Sans batterie : Module 710 Wc · Onduleur réseau 6 kW')).toBeTruthy()
+    expect(screen.getByText('Avec batterie : module Jinko 710 Wc · onduleur Huawei SUN2000-10KTL')).toBeTruthy()
+    expect(screen.queryByText(/onduleur onduleur|module module/i)).toBeNull()
+  })
+})
+
+/* Rejeu 31 (4) — « Le devis portera » n'est plus serré dans la colonne droite du pied (à côté de la légende) : il prend
+   toute la largeur de la carte, sous les contrôles, au-dessus du pied qui garde le bouton. */
+describe('Rejeu 31 (4) — « Le devis portera » en pleine largeur, sous les contrôles', () => {
+  it('la zone est un enfant direct de la carte, après la liste des contrôles et avant le pied du bouton', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue({ data: { ...pret, controles: ELECTRIQUES } })
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { options: [
+      { option: 'a', libelle: 'Sans batterie', module: 'Module 710 Wc', onduleur: 'Onduleur réseau 6 kW' },
+    ] } })
+    const pied = (
+      <div className="cdoc-devis" data-testid="pied-devis">
+        <ApercuMaterielDevis calepinageId={202} /><button type="button">Générer le devis</button>
+      </div>
+    )
+    render(<MemoryRouter><PretAEnvoyer calepinageId={202} groupes pied={pied} /></MemoryRouter>)
+    const zone = (await screen.findByText('Le devis portera :')).closest('[data-zone="apercu-materiel-devis"]')
+    const carte = screen.getByTestId('cal-pret-a-envoyer')
+    expect(screen.getByTestId('pied-devis').contains(zone)).toBe(false)
+    expect(zone.closest('.cdoc-pied')).toBeNull()
+    const enfant = zone.closest('.cdoc-apercu-devis')
+    expect(enfant.parentElement).toBe(carte)
+    const enfants = [...carte.children]
+    const ordre = (el) => enfants.indexOf(el)
+    expect(ordre(enfant)).toBeGreaterThan(ordre(screen.getByTestId('cal-pret-groupes')))
+    expect(ordre(enfant)).toBeLessThan(ordre(carte.querySelector(':scope > .cdoc-pied')))
+    expect(within(carte.querySelector(':scope > .cdoc-pied')).getByRole('button', { name: 'Générer le devis' })).toBeTruthy()
+  })
+
+  it('hors de la carte (aucun emplacement) : l’aperçu reste où il est monté', async () => {
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { options: [
+      { option: 'a', libelle: 'Sans batterie', module: 'Module 710 Wc', onduleur: 'Onduleur réseau 6 kW' },
+    ] } })
+    render(<div data-testid="ici"><ApercuMaterielDevis calepinageId={7} /></div>)
+    expect(screen.getByTestId('ici').contains(await screen.findByText('Le devis portera :'))).toBe(true)
+  })
+})

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber as formatNumberBrut } from '../../../lib/format'
@@ -160,6 +160,61 @@ describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {
   })
 })
 
+describe('Lot 66 — série mensuelle non calculée, débit plafonné, barres dans la carte', () => {
+  it('sans série PVGIS : « Volumes mensuels : non calculés — <cause servie> », aucun des douze volumes plats', async () => {
+    const motif = 'aucune variante du champ n’est retenue : retenez-en une'
+    pompage.mockResolvedValue({ data: { ...RESULTAT,
+      volumes: { ...RESULTAT.volumes, m3_mois_pvgis: null, motif_mensuel: motif } } })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('lot66-volumes-non-calcules'))
+      .toHaveTextContent(`Volumes mensuels : non calculés — ${motif}`)
+    expect(screen.queryByTestId('cal-pompage-volumes')).toBeNull()
+    expect(screen.queryByText(formatNumber(RESULTAT.volumes.m3_mois_plat[0]))).toBeNull()
+  })
+
+  it('mois à 0 m³ : la phrase servie sous la table ; aucun mois à zéro : rien', async () => {
+    const mention = '0 m³ en juin, juillet : à la puissance solaire de ces mois, la hauteur à élever dépasse le point'
+    pompage.mockResolvedValue({ data: { ...RESULTAT, volumes: { ...RESULTAT.volumes, mention_mois_nuls: mention } } })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('lot66-mois-nuls')).toHaveTextContent(mention)
+    cleanup()
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    await screen.findByTestId('cal-pompage-volumes')
+    expect(screen.queryByTestId('lot66-mois-nuls')).toBeNull()
+  })
+
+  it('forage plafonnant : le débit retenu est dit sous le débit lu sur la courbe ; sinon rien', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    expect(RESULTAT.volumes.plafond_atteint).toBe(true)
+    expect(await screen.findByTestId('lot66-debit-plafonne'))
+      .toHaveTextContent(`retenu : ${formatNumber(RESULTAT.volumes.plafond_forage_m3h)} m³/h, plafonné par le forage`)
+    cleanup()
+    pompage.mockResolvedValue({ data: { ...RESULTAT, volumes: { ...RESULTAT.volumes, plafond_atteint: false } } })
+    rendre()
+    calculer()
+    await screen.findByTestId('cal-pompage-volumes')
+    expect(screen.queryByTestId('lot66-debit-plafonne')).toBeNull()
+  })
+
+  it('les douze barres du réservoir se partagent la carte : initiale visible, nom entier pour le lecteur d’écran', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    const carte = await screen.findByTestId('cal-pompage-bilan')
+    const rangee = carte.querySelector('[aria-label="Jours où l’eau manque, mois par mois"]')
+    expect(rangee.className).toContain('grid-cols-12')
+    const barres = [...rangee.querySelectorAll('[data-mois-manque]')]
+    expect(barres.every((b) => b.className.includes('min-w-0'))).toBe(true)
+    expect(within(barres[7]).getByText('Août')).toHaveClass('sr-only')
+  })
+})
+
 describe('CAL159 — ce que le serveur ne sert PAS n’est jamais inventé', () => {
   it('sans pompe retenue : « non calculé — pompe sans courbe », jamais 0', async () => {
     pompage.mockResolvedValue({ data: RESULTAT_VIDE })
@@ -168,7 +223,9 @@ describe('CAL159 — ce que le serveur ne sert PAS n’est jamais inventé', () 
 
     expect(RESULTAT_VIDE.volumes).toBeNull()
     const absent = await screen.findByTestId('cal-pompage-volumes-absents')
-    expect(absent).toHaveTextContent('non calculé — pompe sans courbe')
+    // Lot 66 — la cause SERVIE (`motif_volumes`), jamais « pompe sans courbe » supposée.
+    expect(absent).toHaveTextContent(`Volumes non calculés — ${RESULTAT_VIDE.motif_volumes}`)
+    expect(absent).not.toHaveTextContent('pompe sans courbe')
     expect(screen.queryByTestId('cal-pompage-volumes')).toBeNull()
     expect(screen.queryByTestId('cal-pompage-courbe')).toBeNull()
     // La pompe et le variateur valent `null` au contrat : « — », pas « 0 ».
@@ -713,6 +770,17 @@ describe('AGR125 — la HMT calculée comme au devis (pertes singulières, press
     expect(await screen.findByTestId('cal-pompage-erreur-hmt_saisie'))
       .toHaveTextContent('manquant : pertes singulières, pression de service')
     expect(screen.getByTestId('cal-pompage-bandeau')).toBeInTheDocument()
+  })
+
+  it('lot 66 — une composante manquante : le message sous SON champ, le bandeau la nomme, rien sous « HMT saisie »', async () => {
+    const message = 'À renseigner pour calculer la HMT comme au devis (pertes singulières), ou saisissez la HMT.'
+    pompage.mockResolvedValue({ data: { ...RESULTAT_VIDE, erreurs: { pertes_singulieres_m: message } } })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-erreur-pertes_singulieres_m')).toHaveTextContent(message)
+    expect(screen.queryByTestId('cal-pompage-erreur-hmt_saisie')).toBeNull()
+    expect(screen.getByTestId('cal-pompage-bandeau')).toHaveTextContent('Pertes singulières (m)')
+    expect(screen.getByTestId('cal-pompage-bandeau')).not.toHaveTextContent('HMT saisie')
   })
 })
 /* T4-U3-012 — le panneau PART des valeurs de pompage déclarées sur le lead (`prefill_lead.pompage`, design-context),

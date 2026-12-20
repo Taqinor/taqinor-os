@@ -10,6 +10,7 @@ vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
+      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -272,4 +273,89 @@ it('lot 65 — une ligne par geste : « désigner le module », « désigner l�
   for (const t of textes) expect(t.charAt(0)).toBe(t.charAt(0).toLocaleUpperCase('fr'))
   expect(textes).toContain('Aucun cheminement n\'est tracé sur ce plan : il n\'y a pas de tronçon à mesurer.')
   expect(screen.getByText('× 2')).toBeInTheDocument()
+})
+
+/* Lot 66 / relance (calepinage 2366) — la relance finit en échec : le matériel du moteur n'est pas celui que lit le
+   calepinage (champ `simulation.materiel`, `tasks.py::CHAMP_POSE_NON_SIMULEE`). Un geste EXPLICITE reprend le matériel
+   que sert l'étape Électrique (celui du devis), le désigne, PUIS relance — jamais une écriture sans clic. */
+describe('Matériel du moteur divergent : « Reprendre le matériel du devis et relancer » (lot 66)', () => {
+  const motif = 'La simulation de la pose n’a pas pu être mise à jour : le matériel retenu par le moteur n’est pas celui '
+    + 'que lit le calepinage.'
+  const echec = (champ) => {
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 5, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce({
+      data: { job_id: 5, statut: 'failed', progress_pct: 100, resultat: null, message_erreur: motif,
+        elements: [{ statut: 'failed', champ, motif }] },
+    })
+    calepinageApi.moteur.resultat.mockResolvedValue({ data: { job_id: 5, statut: 'running', progress_pct: 10 } })
+  }
+
+  it('le clic désigne module et onduleur servis, puis relance la simulation forcée', async () => {
+    echec('simulation.materiel')
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: {
+      module: { produit_id: 11, provenance: 'moteur' }, onduleur: { produit_id: 22, provenance: 'moteur' } } } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    render(<MemoryRouter><BoutonCalculer calepinageId={42} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    const refus = await screen.findByTestId('calx48-refus')
+    const geste = within(refus).getByTestId('cal-reprendre-materiel')
+    expect(geste).toHaveTextContent('Reprendre le matériel du devis et relancer')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled() // rien sans le clic
+    fireEvent.click(geste)
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(2))
+    const enregistrer = calepinageApi.calepinages.enregistrerEntreeElectrique
+    expect(enregistrer).toHaveBeenCalledWith(42, { module_produit: 11, onduleur_produit: 22 }, expect.anything())
+    expect(enregistrer.mock.invocationCallOrder[0]).toBeLessThan(
+      calepinageApi.calepinages.simuler.mock.invocationCallOrder[1])
+    expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(42, { forcer: true })
+  })
+
+  it('sans matériel servi, rien n’est écrit ni relancé et la raison est dite', async () => {
+    echec('simulation.materiel')
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, onduleur: null } } })
+    render(<MemoryRouter><BoutonCalculer calepinageId={42} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    fireEvent.click(within(await screen.findByTestId('calx48-refus')).getByTestId('cal-reprendre-materiel'))
+    expect(await screen.findByText(/Désignez-les à l’étape Électrique/)).toBeInTheDocument()
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(1)
+  })
+
+  it('un autre refus « simulation » (pose jamais simulée) n’a pas ce geste', async () => {
+    echec('simulation')
+    render(<MemoryRouter><BoutonCalculer calepinageId={42} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    expect(within(await screen.findByTestId('calx48-refus')).queryByTestId('cal-reprendre-materiel')).toBeNull()
+  })
+})
+
+/* Lot 66 — « Pertes totales » partiel : la mention servie sous la valeur, en guidé comme en expert ; rien si complet. */
+describe('PanneauProduction — total des pertes partiel (lot 66)', () => {
+  const servirTotal = (complete) => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    Object.assign(reponse.data.production.total, {
+      complete, mention_pertes: 'partiel — 7 pertes non renseignées, non comptées dans ce total',
+    })
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+  }
+  const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+  const rendre = () => render(<MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>)
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+
+  it('incomplet : la mention sous « Pertes totales », guidé et expert ; complet : rien', async () => {
+    servirTotal(false)
+    rendre()
+    expect(await screen.findByTestId('lot66-pertes-partielles'))
+      .toHaveTextContent('partiel — 7 pertes non renseignées, non comptées dans ce total')
+    cleanup()
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirTotal(false)
+    rendre()
+    expect(await screen.findByTestId('lot66-pertes-partielles')).toBeInTheDocument()
+    cleanup()
+    servirTotal(true)
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('lot66-pertes-partielles')).toBeNull()
+  })
 })

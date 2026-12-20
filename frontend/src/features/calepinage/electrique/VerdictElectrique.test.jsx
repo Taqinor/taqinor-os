@@ -65,7 +65,6 @@ import {
   statutAbstention, statutRefuse, tonStatut,
 } from './VerdictElectrique.helpers'
 import LIBELLES_CODES from './libellesCodesVerdict.json'
-import { provenanceLiaisonDc } from './resumeRaccordement'
 import { pointsServis } from '../commun/PretAEnvoyer.helpers'
 
 const TERRE_SERVIE = 'prise de terre non fournie au marché : la justification de continuité de la terre existante reste à cocher'
@@ -1535,8 +1534,10 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       const o = getComputedStyle(outils)
       // Deux rangées de boutons + le padding haut et bas + l'écart entre rangées + la bordure (1 px de chaque côté).
       expect(o.flexWrap).toBe('wrap')
+      // ACAL1804 (lot 65) — maquette v2 (Electrique.dc.html) : la barre sur UNE rangée fait 56 px (vu en direct : 58).
+      expect(px(getComputedStyle(bouton).height) + px(o.paddingTop) + px(o.paddingBottom) + 2).toBe(56)
       const deuxRangees = 2 * px(getComputedStyle(bouton).height) + px(o.rowGap) + px(o.paddingTop) + px(o.paddingBottom) + 2
-      expect(deuxRangees).toBe(104)
+      expect(deuxRangees).toBe(102) // 2 × 44 + 2 + 5 + 5 + 2 (104 avant ACAL1804 : 6 px de marge haute et basse)
       expect(px(getComputedStyle(legende).bottom)).toBeGreaterThanOrEqual(px(barre.bottom) + deuxRangees)
       // Le bas de la légende n'est pas non plus poussé hors de sa borne : elle reste bornée sous la pastille de synthèse.
       expect(getComputedStyle(legende).maxHeight).toBe('calc(100% - 234px)') // 140 + 16 + 62 (pastille) + 16
@@ -1921,41 +1922,34 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const relue = await within(surCarte).findByTestId('cal-elec-cable-simulation')
     expect(relue).toHaveTextContent('La simulation comptera 33 m')
   })
-})
 
-/* Liaison DC tracée (suite ACAL1317) — la provenance de la longueur que la simulation compte, lue sur le fragment
-   COMMITTÉ du contrat (`calepinage_resultat.json` › `liaison_dc_tracee`), jamais sur une charge inventée. */
-describe('provenanceLiaisonDc — quelle longueur la simulation compte', () => {
-  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'liaison_dc_tracee'))
-
-  const parts = ' : 3 m module le plus éloigné → départ du tracé « chA » (plan) + 19 m tracé « chA » jusqu\'à '
-    + 'l\'onduleur « eq1 », à plat (plan) + 6 m descente verticale (saisie)'
-
-  it('tracé + descente saisie (le tracé tel que l’atelier l’écrit) : la longueur comptée, ses parts et leur source', () => {
-    // 28 m servis = 3 m dans le pan + 19 m de tracé (la pastille) + 6 m de descente : jamais la pastille seule.
-    // Sans simulation fraîche servie (le fragment n'en porte pas), c'est la PROCHAINE qui comptera.
-    expect(provenanceLiaisonDc(servi())).toBe('La simulation comptera 28 m (tracé du plan et longueurs saisies — une '
-      + `longueur saisie l’emporte sur le plan)${parts}`)
-    expect(provenanceLiaisonDc({ ...servi(), simule: true, simulation_perimee: false }))
-      .toMatch(/^La simulation compte 28 m \(/)
-  })
-
-  it('plan seul, longueurs saisies, aucune longueur, ou rien de servi', () => {
-    const plan = servi()
-    plan.longueurs.source_dc = 'trace'
-    expect(provenanceLiaisonDc(plan)).toBe(`La simulation comptera 28 m (relevée sur le plan)${parts}`)
-    const saisie = servi()
-    saisie.longueurs.source_dc = 'saisie'
-    expect(provenanceLiaisonDc(saisie)).toBe(`La simulation comptera 28 m (longueurs saisies)${parts}`)
-    const defaut = servi()
-    defaut.longueurs = { dc: null, ac: null, source_dc: 'defaut' }
-    expect(provenanceLiaisonDc(defaut))
-      .toBe('Longueur inconnue de la simulation : la perte de ce câble y est supposée, ou non comptée')
-    const inconnue = servi()
-    inconnue.longueurs.source_dc = 'toString'
-    expect(provenanceLiaisonDc(inconnue)).toBeNull()
-    expect(provenanceLiaisonDc({ troncons: servi().troncons })).toBeNull()
-    expect(provenanceLiaisonDc(null)).toBeNull()
+  it('L66R-G1-02 — conception en recalcul : ni chaînes ni onduleur de l’ancienne version, « en cours de calcul », puis le résultat relu seul', async () => {
+    // Juste après « Enregistrer » : la conception est périmée et sa relance tourne — l'affectation servie (2 chaînes) et
+    // l'onduleur « moteur » sont ceux de l'ANCIENNE version ; ils basculeraient seuls ~20 s plus tard.
+    const enRecalcul = resultat()
+    enRecalcul.conception = { ...(enRecalcul.conception ?? {}), en_recalcul: true }
+    const e = entree()
+    expect(e.materiel.onduleur.provenance).toBe('moteur')
+    servirEtape({ r: enRecalcul, e })
+    const builderApi = { setAffectationChaines: vi.fn() }
+    const carte = rendreEtape({ builderApi })
+    const statut = await screen.findByTestId('cal-elec-en-recalcul')
+    expect(statut).toHaveTextContent('Raccordement en cours de calcul : les chaînes et l’onduleur s’afficheront dès que le calcul sera fini.')
+    // Le NOM affiché (la liste des candidats du sélecteur et le devis lié, eux, ne viennent pas de la conception).
+    const nom = () => screen.getByTestId('cal-elec-onduleur').querySelector('.cel-choix-nom')
+    await waitFor(() => expect(nom()).toHaveTextContent('Onduleur en cours de calcul'))
+    expect(screen.getByTestId('cal-elec-onduleur').querySelector('.cel-choix-ligne')).toBeNull()
+    expect(within(carte).queryByTestId('cal-sur-carte-resume')).toBeNull()
+    expect(within(carte).queryByRole('group', { name: 'Couleurs des chaînes' })).toBeNull()
+    expect(builderApi.setAffectationChaines).toHaveBeenCalledWith(null, 'chaine')
+    expect(builderApi.setAffectationChaines.mock.calls.some(([lignes]) => Array.isArray(lignes))).toBe(false)
+    // La relance a rangé sa version : l'écran la relit SANS geste et montre enfin le raccordement servi.
+    const fini = resultat()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: fini })
+    await waitFor(() => expect(screen.queryByTestId('cal-elec-en-recalcul')).toBeNull(), { timeout: 4000 })
+    expect(await within(carte).findByTestId('cal-sur-carte-resume')).toBeTruthy()
+    await waitFor(() => expect(nom()).toHaveTextContent('Onduleur hybride 10 kW (exemple)'))
+    expect(builderApi.setAffectationChaines).toHaveBeenLastCalledWith(fini.electrique.affectation, 'chaine')
   })
 })
 

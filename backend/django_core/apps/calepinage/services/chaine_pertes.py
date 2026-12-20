@@ -567,7 +567,7 @@ def _publier(resultat, serie, contexte, cascade):
     resultat['production'] = _bloc_production(
         resultat, serie, contexte, cascade, decision, orientations)
     resultat['ombrage'] = _bloc_ombrage(contexte, orientations, cascade)
-    resultat['serie_horaire'] = _bloc_serie_horaire(serie)
+    resultat['serie_horaire'] = None if contexte.get(_etapes.SANS_SERIE_HORAIRE) else _bloc_serie_horaire(serie)
     # ACAL135 — un poste saisi HORS CHAÎNE (vieillissement…) n'agit pas sur
     # l'année 1 : il est publié comme tel, et DIT.
     for saisi in contexte.get('postes_saisis') or ():
@@ -1390,7 +1390,7 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
         # recalculent jamais.
         'complete': completude['complete'] and not partielle,
         'socle_manquant': completude['socle_manquant'],
-        'mention': completude['mention'],
+        **{c: completude[c] for c in ('mention', 'mention_pertes')},  # lot 66 : + le total des pertes partiel
         'performance_ratio_motif': masque,
         'p75_kwh_motif': _motif_quantile(masque, quantiles, 'p75_kwh'),
         'p90_kwh_motif': _motif_quantile(masque, quantiles, 'p90_kwh'),

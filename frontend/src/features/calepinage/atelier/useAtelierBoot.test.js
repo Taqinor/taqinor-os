@@ -9,6 +9,7 @@ import {
   ZOOM_MAX_CADRAGE_ATELIER, hauteurCouverteParTiroir,
   useAtelierBoot, imageryDesReglages, // ACAL1421
   demanderPlanSurfaceDepuis, // J1
+  pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
@@ -850,5 +851,24 @@ describe('demanderPlanSurfaceDepuis — la réponse dit si la demande a été to
     const { data, rendue } = await reponsePour({ ...CHAMP, kind: 'ombriere', rowAzimuthDeg: 90 })
     expect(rendue).toBe(data)
     expect(calepinageApi.moteur.pose.mock.calls[0][0].demande.contour).toEqual(CHAMP.contourM)
+  })
+})
+
+describe('L66R-G1-02 — la teinte des chaînes au démarrage de l’atelier', () => {
+  const servi = exempleContrat('calepinage', 'calepinage_resultat')
+  const pousser = async (data) => {
+    calepinageApi.calepinages.resultat = vi.fn(() => Promise.resolve({ data }))
+    const builder = { setAffectationChaines: vi.fn() }
+    await pousserAffectationAtelier(builder, 7)
+    return builder.setAffectationChaines
+  }
+
+  it('conception à jour : la table servie teinte les modules', async () => {
+    expect(await pousser(servi)).toHaveBeenCalledWith(servi.electrique.affectation, 'chaine')
+  })
+
+  it('conception en recalcul : aucune teinte tirée de chaînes qui vont changer seules', async () => {
+    const enRecalcul = { ...servi, conception: { ...(servi.conception ?? {}), en_recalcul: true } }
+    expect(await pousser(enRecalcul)).toHaveBeenCalledWith(null, 'chaine')
   })
 })

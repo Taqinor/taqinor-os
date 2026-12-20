@@ -501,7 +501,9 @@ MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'a pas pu être mise à jou
                           "moteur n'est pas celui que lit le calepinage, la simulation affichée reste celle "
                           "d'avant. Désignez le module et l'onduleur à l'étape Électrique, puis relancez "
                           "la simulation.")
-CHAMP_POSE_NON_SIMULEE = 'simulation'
+#: Lot 66 / relance — champ À LUI (jamais ``simulation``, partagé par d'autres refus) : l'écran y met le geste
+#: « Reprendre le matériel du devis et relancer » (``PanneauProduction.jsx::BoutonCalculer``).
+CHAMP_POSE_NON_SIMULEE = 'simulation.materiel'
 #: Lot 22 (simulation 534, R1) — la relance a fini sans qu'AUCUNE simulation soit rangée, sans
 #: manque ni refus nommé : jamais « terminé / déjà calculé » sur une simulation qui n'existe pas.
 MOTIF_POSE_JAMAIS_SIMULEE = ("La pose n'a pas été simulée : le moteur a recalculé la conception sans lire "
@@ -827,8 +829,8 @@ def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
-#: ACAL2115 — marge sous la limite douce de Celery (``CELERY_TASK_SOFT_TIME_LIMIT``, que la
-#: tâche hérite) pour publier les cases faites AVANT qu'elle ne tombe ; et le silence du
+#: ACAL2115 — marge sous la limite douce de la tâche (Lot 63 : ``LIMITE_DOUCE_SIMULATION_S``, qu'elle
+#: PORTE ; elle héritait des 120 s globales) pour publier les cases faites AVANT qu'elle ne tombe ; et le silence du
 #: suivi (l'écran interroge toutes les 2 s, délai réseau 20 s) au-delà duquel le client
 #: est parti : la grille s'arrête, plus aucun calcul ni appel PVGIS.
 MARGE_BALAYAGE_S = 15
@@ -837,6 +839,8 @@ SUIVI_PERDU_S = 45
 #: (même job, cases faites transmises) tant que chaque tour avance, au plus ``REPRISES_BALAYAGE_MAX`` fois.
 REPRISES_BALAYAGE_MAX = 10
 DELAI_REPRISE_BALAYAGE_S = 1
+#: Lot 63 — durée prévue d'une case (ACAL2115 : ~10 s observées, marge × 1,5) : les cases d'un tour, dites à l'écran.
+SECONDES_PAR_CASE_PREVUES = 15
 MOTIF_BALAYAGE_SUIVI_PERDU = ("Le balayage a été arrêté : l'écran ne le suivait plus. "
                               'Relancez-le depuis l’onglet Optimiser.')
 
@@ -872,15 +876,12 @@ def _dernier_suivi(job):
 
 def _arret_du_balayage(job):
     """ACAL2115 — ``arret()`` lu avant chaque case : ``temps`` si la case suivante (au pire
-    pas déjà vu) finirait après la limite douce moins la marge ; ``suivi`` si l'écran a
-    interrogé puis s'est tu plus de ``SUIVI_PERDU_S``. Jamais vu interroger = jamais « parti »."""
-    from django.conf import settings
-
+    pas déjà vu) finirait après la limite douce QUE PORTE LA TÂCHE moins la marge ; ``suivi`` si
+    l'écran a interrogé puis s'est tu plus de ``SUIVI_PERDU_S``. Jamais vu interroger = jamais « parti »."""
     from .services.balayage import ARRET_SUIVI, ARRET_TEMPS
 
     debut = _horloge()
-    echeance = debut + (getattr(settings, 'CELERY_TASK_SOFT_TIME_LIMIT', None)
-                        or LIMITE_DOUCE_SIMULATION_S) - MARGE_BALAYAGE_S
+    echeance = debut + LIMITE_DOUCE_SIMULATION_S - MARGE_BALAYAGE_S
     etat = {'avant': debut, 'pire': 0.0}
 
     def arret():
@@ -894,7 +895,15 @@ def _arret_du_balayage(job):
     return arret
 
 
-@shared_task(name='calepinage.balayer')
+def tour_de_balayage():
+    """Lot 63 — le tour que l'écran annonce (``balayage_tour`` du détail) : la limite douce que porte
+    ``calepinage.balayer`` et les cases qu'elle laisse calculer, des MÊMES constantes que ``arret()``."""
+    return {'limite_s': LIMITE_DOUCE_SIMULATION_S,
+            'cases': (LIMITE_DOUCE_SIMULATION_S - MARGE_BALAYAGE_S) // SECONDES_PAR_CASE_PREVUES}
+
+
+@shared_task(name='calepinage.balayer',  # Lot 63 — sa limite propre, celle qu'``arret()`` compte et que dit l'écran
+             soft_time_limit=LIMITE_DOUCE_SIMULATION_S, time_limit=LIMITE_DURE_SIMULATION_S)
 def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
                        corps=None, nature=NATURE_BALAYAGE, reprise=None):
     """ACAL468 — le BALAYAGE d'orientation hors requête (``nature`` =

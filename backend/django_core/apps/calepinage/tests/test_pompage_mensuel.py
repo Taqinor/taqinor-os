@@ -42,6 +42,41 @@ def _volumes(**kwargs):
 
 
 class VolumesMensuelsTest(unittest.TestCase):
+    def test_lot66_la_serie_non_calculee_porte_sa_cause(self):
+        """Lot 66 — sans série physique, la cause est servie UNE fois (``motif_mensuel``) ; sinon ``None``."""
+        self.assertIsNone(_volumes()['motif_mensuel'])
+        sans_kwc = _volumes(kwc=None)
+        self.assertIsNone(sans_kwc['m3_mois_pvgis'])
+        self.assertIn('kWc du champ', sans_kwc['motif_mensuel'])
+        sans_profil = _volumes(profils_horaires=None)
+        self.assertIn('irradiation PVGIS indisponible', sans_profil['motif_mensuel'])
+
+    def test_lot66_plafond_du_forage_sur_le_calcul_plat_aussi(self):
+        """Lot 66 (41-D) — forage à 6 m³/h : le calcul plat retient le MÊME débit plafonné que la série physique
+        (6 × 7 h × 31 j, jamais 30 × 7 × 31) ; sans profil PVGIS le plafond est quand même appliqué et dit."""
+        for avec_profil in (PROFILS, None):
+            resultat = _volumes(plafond_m3h=6.0, profils_horaires=avec_profil)
+            self.assertEqual(resultat['m3_jour_plat'], 42.0)
+            self.assertEqual(resultat['m3_mois_plat'][0], 42.0 * 31)
+            self.assertTrue(resultat['plafond_atteint'])
+            self.assertEqual(resultat['plafond_forage_m3h'], 6.0)
+        self.assertEqual(_volumes(plafond_m3h=40.0)['m3_jour_plat'], 210.0)   # forage plus large : rien d'écrêté
+        self.assertFalse(_volumes(plafond_m3h=40.0, profils_horaires=None)['plafond_atteint'])
+
+    def test_lot66_mois_a_zero_dits_avec_leur_cause(self):
+        """Lot 66 (41-D) — un mois dont la HMT dépasse ce que la pompe élève (point d'arrêt de la courbe, 91 m) publie
+        0 m³ : ce zéro est nommé (mois + cause) une fois, jamais laissé nu ; sans mois à zéro, ``None``."""
+        hmt_mois = [60] * 12
+        hmt_mois[5] = hmt_mois[6] = 95       # juin, juillet : au-delà des 91 m de la courbe
+        resultat = _volumes(hmt_m_mois=hmt_mois)
+        self.assertEqual(resultat['m3_mois_pvgis'][5], 0)
+        self.assertEqual(resultat['m3_mois_pvgis'][6], 0)
+        self.assertTrue(resultat['mention_mois_nuls'].startswith('0 m³ en juin, juillet'),
+                        resultat['mention_mois_nuls'])
+        self.assertIn('point d’arrêt', resultat['mention_mois_nuls'])
+        self.assertEqual(resultat['warnings'].count(resultat['mention_mois_nuls']), 1)
+        self.assertIsNone(_volumes()['mention_mois_nuls'])
+
     def test_valeurs_physiques_exactes_pleine_vitesse(self):
         # 1000 kWc × 100 W/m² = 100 kW ≫ 7,5 kW de plaque : n = 1 à chaque
         # heure ensoleillée ⇒ 30 m³/h × 13 h = 390 m³/jour.

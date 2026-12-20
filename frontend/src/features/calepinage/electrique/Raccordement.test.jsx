@@ -16,6 +16,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { provenanceLiaisonDc } from './resumeRaccordement'
 
 const CONTRAT = documentContrat('calepinage', 'calepinage_raccordement')
 
@@ -737,5 +739,41 @@ describe('Raccordement — branchement monophasé (Lot 20)', () => {
     expect(bulle).toHaveTextContent(MOTIF)
     expect(bulle.textContent).not.toContain('valeur non publiée')
     expect(bulle.textContent).not.toContain('Répartissez les onduleurs')
+  })
+})
+
+/* Liaison DC tracée (suite ACAL1317) — la provenance de la longueur que la simulation compte, lue sur le fragment
+   COMMITTÉ du contrat (`calepinage_resultat.json` › `liaison_dc_tracee`), jamais sur une charge inventée. */
+describe('provenanceLiaisonDc — quelle longueur la simulation compte', () => {
+  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'liaison_dc_tracee'))
+
+  const parts = ' : 3 m module le plus éloigné → départ du tracé « chA » (plan) + 19 m tracé « chA » jusqu\'à '
+    + 'l\'onduleur « eq1 », à plat (plan) + 6 m descente verticale (saisie)'
+
+  it('tracé + descente saisie (le tracé tel que l’atelier l’écrit) : la longueur comptée, ses parts et leur source', () => {
+    // 28 m servis = 3 m dans le pan + 19 m de tracé (la pastille) + 6 m de descente : jamais la pastille seule.
+    // Sans simulation fraîche servie (le fragment n'en porte pas), c'est la PROCHAINE qui comptera.
+    expect(provenanceLiaisonDc(servi())).toBe('La simulation comptera 28 m (tracé du plan et longueurs saisies — une '
+      + `longueur saisie l’emporte sur le plan)${parts}`)
+    expect(provenanceLiaisonDc({ ...servi(), simule: true, simulation_perimee: false }))
+      .toMatch(/^La simulation compte 28 m \(/)
+  })
+
+  it('plan seul, longueurs saisies, aucune longueur, ou rien de servi', () => {
+    const plan = servi()
+    plan.longueurs.source_dc = 'trace'
+    expect(provenanceLiaisonDc(plan)).toBe(`La simulation comptera 28 m (relevée sur le plan)${parts}`)
+    const saisie = servi()
+    saisie.longueurs.source_dc = 'saisie'
+    expect(provenanceLiaisonDc(saisie)).toBe(`La simulation comptera 28 m (longueurs saisies)${parts}`)
+    const defaut = servi()
+    defaut.longueurs = { dc: null, ac: null, source_dc: 'defaut' }
+    expect(provenanceLiaisonDc(defaut))
+      .toBe('Longueur inconnue de la simulation : la perte de ce câble y est supposée, ou non comptée')
+    const inconnue = servi()
+    inconnue.longueurs.source_dc = 'toString'
+    expect(provenanceLiaisonDc(inconnue)).toBeNull()
+    expect(provenanceLiaisonDc({ troncons: servi().troncons })).toBeNull()
+    expect(provenanceLiaisonDc(null)).toBeNull()
   })
 })

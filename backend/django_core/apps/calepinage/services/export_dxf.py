@@ -328,7 +328,9 @@ def _inserer_module(document, espace, module, blocs, attributs, *,
 def _calque_numeros(document, espace, modules):
     """ACAL1721 — un bloc ``MODULE_POSE`` par module dessiné : ``PAN``, ``N``
     (le numéro STABLE du document), ``CHAINE`` (vide si non affecté, jamais
-    devinée). Un module sans emprise sourcée porte un texte « N<n> <pan> »."""
+    devinée). Un module sans emprise sourcée porte un texte « N<n> <pan> »,
+    suivi de « C<chaîne> » quand l'affectation lui en donne une (L66R-G1-01 :
+    la carte promet la chaîne sur cette même affectation)."""
     document.layers.add(name=CALQUE_NUMEROS, color=COULEUR_CALQUE_NUMEROS)
     blocs = {}
     attributs = {'layer': CALQUE_NUMEROS}
@@ -337,8 +339,10 @@ def _calque_numeros(document, espace, modules):
                    'CHAINE': module.get('chaine')}
         if module.get('coins') is None:
             centre = module['centre']
+            chaine = valeurs['CHAINE']
             espace.add_text(
-                'N%s %s' % (valeurs['N'], valeurs['PAN']),
+                'N%s %s' % (valeurs['N'], valeurs['PAN'])
+                + ('' if chaine in (None, '') else ' C%s' % chaine),
                 height=HAUTEUR_REPERE_CHAINE_M,
                 dxfattribs=attributs).set_placement((centre[0], centre[1]))
             continue
@@ -492,13 +496,20 @@ def affectation_pour_dxf(calepinage):
     Refus tolérés : ceux de la vue ``resultat/`` (``_REFUS_DE_LECTURE``,
     données enregistrées invalides) et ``RapportRefuse`` du pare-feu de
     montants — le DXF ne lit que ``module`` et ``chaine`` de la table, aucune
-    grandeur de coût n'y entre : ce refus ne protège rien ici."""
+    grandeur de coût n'y entre : ce refus ne protège rien ici.
+
+    L66R-G1-02 (lot 67) — ``()`` aussi tant que la conception est EN RECALCUL
+    (``equipements.conception_en_recalcul``) : ses chaînes vont changer sans geste,
+    le DXF n'en porte donc aucune plutôt qu'une qui basculera."""
     from ..views.electrique import _REFUS_DE_LECTURE
     from .documents.plan_cablage import (
         PlanCablageRefuse, _affectation_publiee_du_calepinage,
     )
+    from .equipements import conception_en_recalcul
     from .rapport.contrat import RapportRefuse
 
+    if conception_en_recalcul(calepinage):
+        return ()
     try:
         return _affectation_publiee_du_calepinage(calepinage)
     except (PlanCablageRefuse, RapportRefuse, *_REFUS_DE_LECTURE):

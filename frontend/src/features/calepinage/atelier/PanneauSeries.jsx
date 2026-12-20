@@ -412,7 +412,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
       <p className="text-sm text-foreground">Série météo de la société</p>
       <p className="mt-1 text-xs text-muted-foreground">
         Un CSV à colonnes nommées : « horodatage » (ISO, avec son fuseau) et
-        « gi_w_m2 » (irradiance sur le PLAN) sont obligatoires ;
+        « gi_w_m2 » (irradiance dans le plan des modules) sont obligatoires ;
         « gb_i_w_m2 », « gd_i_w_m2 », « gr_i_w_m2 », « t2m_c » et « ws10m »
         entrent si elles sont là. Le serveur vérifie le fichier et refuse en
         nommant la colonne — rien n’est deviné ici.
@@ -507,7 +507,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
             ? ` · Fournisseur : ${depose.meteo.fournisseur}`
             : ''}
           {depose.serie?.points != null
-            ? ` · ${depose.serie.points} heure(s)`
+            ? ` · ${heures(depose.serie.points)}`
             : ''}
           {depose.meteo?.fenetre_annees
             ? ` · ${depose.meteo.fenetre_annees}`
@@ -522,6 +522,9 @@ function DepotMeteo({ calepinageId, onDepose }) {
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre']
 
+/** « 1 heure » · « 7 296 heures » : espace des milliers (`formatNumber`), singulier pour 0 et 1. */
+const heures = (n) => `${formatNumber(n)} heure${Math.abs(n) >= 2 ? 's' : ''}`
+
 /** ACAL764 — les quatre lignes de contrôle du fichier déposé (servies par le dépôt, ACAL763) :
     des nombres en mots simples, jamais un verdict ni un blocage. */
 function QualiteFichier({ qualite }) {
@@ -535,7 +538,7 @@ function QualiteFichier({ qualite }) {
   const plusPetite = Math.min(...colonnes.map((c) => c.plus_petite).filter((v) => v != null))
   const ecart = decalage?.ecart_median_min
   const lignes = [
-    ['couverture', `Couverture : ${formatNumber(couverture.heures_lues)} heures sur ${couverture.annees.join(', ')} ; `
+    ['couverture', `Couverture : ${heures(couverture.heures_lues)} sur ${couverture.annees.join(', ')} ; `
       + `mois sans mesure : ${absents.length ? absents.join(' ; ') : 'aucun'}`],
     ['decalage', decalage
       ? `Décalage horaire : le milieu des journées mesurées tombe ${formatNumber(Math.abs(ecart))} minutes `

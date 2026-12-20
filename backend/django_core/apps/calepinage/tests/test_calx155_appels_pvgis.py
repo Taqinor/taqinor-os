@@ -935,7 +935,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
     simulée. Ce qui est fait est publié avec ce qui manque ; abandonné, plus un appel."""
 
     def _lancer(self, *, suivi=None, leve_a=None, layout=None, vues=None, reprise=None, file=None,
-                empreinte='a' * 64):
+                empreinte='a' * 64, limite=120):
         import types
         from unittest import mock
 
@@ -974,6 +974,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                 ((tasks.balayer_calepinage, 'apply_async'), {
                     'side_effect': file or (lambda **envoi: self.suites.append(envoi))}),
                 ((tasks, '_horloge'), {'side_effect': lambda: horloge[0]}),
+                ((tasks, 'LIMITE_DOUCE_SIMULATION_S'), {'new': limite}),  # la limite que porte la tâche
                 ((tasks, '_dernier_suivi'), {'return_value': suivi}),
                 (('apps.calepinage.services.balayage._simuler_point',), {'side_effect': case}),
                 (('apps.calepinage.services.pvgis_serie.ClientPvgis',), {'return_value': client}),
@@ -988,7 +989,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
             elif cible[0] is modeles_calepinage.Calepinage:
                 double.filter.return_value.first.return_value = cal
                 self.calepinages = double  # R27-8 — le dernier balayage y est rangé (``update``)
-        with override_settings(CELERY_TASK_SOFT_TIME_LIMIT=120):
+        with override_settings(CELERY_TASK_SOFT_TIME_LIMIT=900):  # le réglage global n'est plus lu
             issue = tasks.balayer_calepinage(job_id=11, company_id=3, calepinage_id=7,
                                              corps=CORPS_ECRAN, reprise=reprise)
         return issue, publie, job, reseau
@@ -1090,6 +1091,25 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                          (1, CORPS_ECRAN['critere'], CORPS_ECRAN['axes'], 'a' * 64))
         self.assertEqual(rangee['resultat'], publie['resultat'])
         self.assertEqual(json.loads(json.dumps(rangee)), rangee)
+
+    def test_lot63_la_limite_appliquee_au_balayage_est_celle_qu_il_compte_et_que_dit_l_ecran(self):
+        """Lot 63 (R27-7 vu par le balayage) — ``calepinage.balayer`` n'avait aucune limite propre : il
+        héritait des 120 s globales. Il porte la limite douce de la simulation ; ``arret()`` compte
+        sur CETTE constante (un réglage global à 900 s n'y change rien) ; l'écran reçoit le même
+        tour (``tour_de_balayage``). Mutants : décorateur nu, ou échéance lue du réglage ⇒ rouge."""
+        from apps.calepinage import tasks
+
+        self.assertEqual((tasks.balayer_calepinage.soft_time_limit, tasks.balayer_calepinage.time_limit),
+                         (tasks.LIMITE_DOUCE_SIMULATION_S, tasks.LIMITE_DURE_SIMULATION_S))
+        # 20 s par case : 120 - 15 ⇒ 5 cases ; 180 - 15 ⇒ les 6 (+ la pose) dans le tour.
+        for limite, faites in ((120, 5), (180, 6)):
+            with self.subTest(limite=limite):
+                _, publie, _, _ = self._lancer(reprise={'tour': tasks.REPRISES_BALAYAGE_MAX}, limite=limite)
+                self.assertEqual(len(publie['resultat']['grille']), faites)
+        tour = tasks.tour_de_balayage()
+        self.assertEqual(tour, {'limite_s': tasks.LIMITE_DOUCE_SIMULATION_S,
+                                'cases': (tasks.LIMITE_DOUCE_SIMULATION_S - tasks.MARGE_BALAYAGE_S)
+                                // tasks.SECONDES_PAR_CASE_PREVUES})
 
     def test_lot63_un_tour_qui_n_avance_pas_ne_repart_pas(self):
         # 5 cases transmises, la limite douce tombe dès la 1re case nouvelle : rien de gagné, fin dite.
@@ -1253,11 +1273,13 @@ class AppelsPvgisAnticipesTest(unittest.TestCase):
 
     def _simuler(self, *, anticiper=True, pool=None):
         import copy
+        import datetime
         import pathlib
         import urllib.parse
         from unittest import mock
 
         from apps.calepinage.services import pvgis_serie, simulation
+        from core import cache as cache_systeme
         from apps.calepinage.tests import test_calx5_simulation as c5
 
         fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
@@ -1281,6 +1303,11 @@ class AppelsPvgisAnticipesTest(unittest.TestCase):
             # Les températures (année type) passent par LEUR client ; NASA POWER n'est pas appelé.
             mock.patch.object(pvgis_serie, '_transport_urllib', lambda url, timeout_s: transport(url, timeout_s)),
             mock.patch.object(pvgis_serie, '_maintenant_iso', lambda: '2026-01-01T00:00:00Z'),
+            # Chaque calcul part à froid : l'année type des températures n'est pas servie au 2e
+            # par le cache (partagé ou du processus) que le 1er a rempli, ni par un test précédent.
+            mock.patch.object(pvgis_serie, '_CACHE_PARTAGE', pvgis_serie._Cache()),
+            mock.patch.object(cache_systeme, 'get', lambda company_id, name, default=None: default),
+            mock.patch.object(cache_systeme, 'set', lambda *a, **k: None),
             mock.patch.object(simulation, 'appliquer_chaine', chaine),
             mock.patch.object(simulation, 'construire_contexte', lambda *a, **k: vrai_contexte(
                 *a, **dict(k, materiel=c5.MATERIEL, reglages=reglages)))]
@@ -1292,8 +1319,10 @@ class AppelsPvgisAnticipesTest(unittest.TestCase):
             rustine.start()
             self.addCleanup(rustine.stop)
         client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+        # Horloge figée : deux calculs à cheval sur une seconde ne diffèrent plus par ``calcule_le``.
         sortie = simulation.simuler_calepinage(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), forcer=True,
-                                               enregistrer=False, client=client)
+                                               enregistrer=False, client=client,
+                                               maintenant=datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
         for rustine in reversed(rustines):
             rustine.stop()
         return sortie, journal, client
@@ -1444,3 +1473,84 @@ class BalayageSeriesSuivantesAnticipeesTest(unittest.TestCase):
         self.assertTrue(all(future.done() for future in pool.futures), 'une série partirait après l arrêt')
         self.assertEqual(sum(future.cancelled() for future in pool.futures), balayage.CASES_ANTICIPEES)
         self.assertEqual(client._anticipees, {})
+
+
+class BalayageSansSerieHoraireTest(unittest.TestCase):
+    """Lot 64 (rejeu 29) — une case de balayage ne bâtit pas le bloc ``serie_horaire`` (l'export CSV
+    au pas horaire, agrégé au jour) : aucune case ne le lit, il était bâti DEUX fois par case (par la
+    chaîne puis après batterie). Compté par ``wraps`` ; les chiffres de la grille sont les mêmes au bit
+    que quand il est bâti ; une simulation complète le publie toujours."""
+
+    def setUp(self):
+        import copy
+        import pathlib
+        from unittest import mock
+
+        from apps.calepinage.services import chaine_pertes, electrique
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+        corps = {'seriescalc': 'seriescalc_casablanca_annee_2020_sud_20.json', 'tmy': 'tmy_casablanca.json',
+                 'printhorizon': 'printhorizon_casablanca.json', 'PVcalc': 'pvcalc_optimalangles_casablanca.json'}
+        self.transport = lambda url, timeout_s: (
+            200, (fixtures / corps[url.split('?')[0].rsplit('/', 1)[-1]]).read_text())
+        reglages = copy.deepcopy(c5.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        self.comptes = {}
+        for cible, nom, attrs in (
+                (electrique, 'resoudre_materiel', {'side_effect': lambda *a, **k: copy.deepcopy(c5.MATERIEL)}),
+                (electrique, 'parametres_societe', {'side_effect': lambda *a, **k: copy.deepcopy(reglages)}),
+                (chaine_pertes, '_bloc_serie_horaire', {'wraps': chaine_pertes._bloc_serie_horaire})):
+            rustine = mock.patch.object(cible, nom, **attrs)
+            self.comptes[nom] = rustine.start()
+            self.addCleanup(rustine.stop)
+
+    def _client(self):
+        from apps.calepinage.services import pvgis_serie
+
+        return pvgis_serie.ClientPvgis(transport=self.transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+
+    def _bati(self):
+        return self.comptes['_bloc_serie_horaire'].call_count  # le bloc public y passe aussi
+
+    def _balayer(self):
+        import copy
+
+        from apps.calepinage.services import balayage
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        return balayage.balayer(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), CORPS_ECRAN, client=self._client())
+
+    def test_lot64_aucune_case_ne_batit_la_serie_horaire(self):
+        sortie = self._balayer()
+        self.assertEqual(len(sortie['grille']), 6, sortie)
+        self.assertEqual(self._bati(), 0, 'série horaire bâtie %d fois pour 6 cases' % self._bati())
+
+    def test_lot64_memes_chiffres_au_bit_que_quand_elle_est_batie(self):
+        import json
+        from unittest import mock
+
+        from apps.calepinage.services import etapes, simulation
+
+        sans = self._balayer()
+        self.comptes['_bloc_serie_horaire'].reset_mock()
+        vrai = simulation.appliquer_chaine
+
+        def chaine_qui_la_batit(serie, contexte, *args, **kwargs):
+            contexte.pop(etapes.SANS_SERIE_HORAIRE, None)
+            return vrai(serie, contexte, *args, **kwargs)
+
+        with mock.patch.object(simulation, 'appliquer_chaine', side_effect=chaine_qui_la_batit):
+            avec = self._balayer()
+        self.assertEqual(self._bati(), 12, 'la référence doit bâtir la série deux fois par case')
+        self.assertEqual(json.dumps(sans, sort_keys=True), json.dumps(avec, sort_keys=True))
+
+    def test_lot64_la_simulation_complete_publie_toujours_la_serie_horaire(self):
+        import copy
+
+        from apps.calepinage.services import simulation
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        blocs = simulation.simuler_calepinage(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), forcer=True,
+                                              enregistrer=False, client=self._client())['blocs']
+        self.assertTrue((blocs.get('serie_horaire') or {}).get('points'), sorted(blocs))

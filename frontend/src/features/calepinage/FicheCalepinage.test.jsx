@@ -101,7 +101,8 @@ const ARCHIVABLE = {
 // et motif d'un pan non optimisable), pas par la fiche.
 const NON_RENDUES = ['id', 'statut', 'etat_conception', 'etat_conception_motif', 'responsable_sans_acces', 'pans_optimisables',
   'devis_refus_connu', // ACAL2112 — dit par le bouton du devis
-  'dernier_balayage'] // Lot 63 (R27-8) — relu par l'onglet « Optimiser » (`atelier/PanneauOptimiser.jsx`)
+  'dernier_balayage', // Lot 63 (R27-8) — relu par l'onglet « Optimiser » (`atelier/PanneauOptimiser.jsx`)
+  'balayage_tour'] // Lot 63 — la durée d'un tour de balayage, dite par l'onglet « Optimiser »
 const CLES = Object.keys(DOC.exemple).filter((cle) => !NON_RENDUES.includes(cle))
 
 const rendre = (detail) => render(
@@ -160,15 +161,15 @@ describe('FicheCalepinage — T4-X3-016 un responsable qui ne peut pas ouvrir le
 })
 
 describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
-  it('rend une clé du contrat, et le contrat en publie bien trente-deux (vingt-quatre rendues)', () => {
+  it('rend une clé du contrat, et le contrat en publie bien trente-trois (vingt-quatre rendues)', () => {
     // Garde de dérive : si le contrat grossit, la liste ci-dessous grossit avec
     // lui et le test suivant exigera le rendu de la nouvelle clé.
     // CIQ136 — `contraintes_site` ; ACAL6 — `custom_data` : 25 clés ; ACAL915 — `surfaces_chiffrables` : 26 ;
     // ACAL966 : 2 ne sont plus rendues (`id`, `statut`) ; lot 42 (R42-12) — `pans_optimisables` : 30 publiées,
     // 6 lues ailleurs (NON_RENDUES) ; ACAL2112 — `devis_refus_connu` : 31 publiées, 7 lues ailleurs ;
-    // lot 63 (R27-8) — `dernier_balayage` : 32 publiées, 8 lues ailleurs.
-    expect(Object.keys(DOC.exemple)).toHaveLength(32)
-    expect(NON_RENDUES).toHaveLength(8)
+    // lot 63 (R27-8) — `dernier_balayage` : 32 publiées, 8 lues ailleurs ; lot 63 — `balayage_tour` : 33, 9.
+    expect(Object.keys(DOC.exemple)).toHaveLength(33)
+    expect(NON_RENDUES).toHaveLength(9)
     expect(CLES.length).toBe(24)
   })
 
@@ -625,7 +626,19 @@ const choisirLeadCopie = async () => {
   await userEvent.click(await screen.findByText('Alami Sara'))
 }
 
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('CALX35 — dupliquer un calepinage depuis sa fiche', () => {
+  it('lot 67 — la confirmation dit ce qui reste derrière sans mot en capitales', async () => {
+    rendre(DETAIL)
+    await userEvent.click(screen.getByTestId('cal-fiche-dupliquer'))
+    expect(screen.getByTestId('cal-fiche-dupliquer-variantes')).toBeChecked()
+    const boite = screen.getByTestId('cal-fiche-dupliquer-confirmation')
+    expect(boite).toHaveTextContent('les variantes suivent la copie')
+    expect(motsEnCapitales(boite.textContent)).toEqual([])
+  })
+
   it('la confirmation ÉNUMÈRE ce que la copie laisse derrière elle', async () => {
     rendre(DETAIL)
 

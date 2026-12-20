@@ -93,3 +93,44 @@ describe('ACAL851 — carte : module sans puissance (pmaxWc null)', () => {
     expect(txt('rp9-reco-kwc')).toBe('—');
   });
 });
+
+// Lot 66 (H813-1) — un document qui porte déjà une pose (ici le modèle semé « Exemple — champ au sol » : une surface de
+// pose de 24 modules, aucun pan) ne reçoit jamais de pose automatique depuis le tracé client à l'ouverture ; un document
+// vraiment vide la reçoit toujours. Outil monté, boot de l'atelier ERP (payload `contexteCalepinageVersPayload`).
+describe('Lot 66 — pas de pose automatique sur un document déjà posé', () => {
+  const CHAMP = JSON.parse(readFileSync(
+    join(ICI, '../../../backend/django_core/apps/calepinage/exemples/champ_sol_sud.json'), 'utf8'));
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  const ouvrir = async (doc: Record<string, unknown>, contour: unknown) => {
+    let api: { serializeLayout: () => { zones: { vertices: unknown[] }[]; poseSurfaces?: unknown } } | null = null;
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a: never) => { api = a; },
+      hydrate: { devis: { id: null, geometrie: { roof_layout: doc as never, roof_point: doc.pin ?? null, roof_outline: contour },
+        cible: { panneaux: null, panel_watt: null, scenario: null }, cibleVendue: false } } } as Parameters<typeof init>[0]);
+    fakeMaps[0].fire('load', {});
+    return api!.serializeLayout();
+  };
+  const pansTraces = (s: { zones: { vertices: unknown[] }[] }) => s.zones.filter((z) => (z.vertices?.length ?? 0) >= 3).length;
+
+  it('surface de pose seule + tracé client : aucun pan ajouté, sérialisation identique à celle du document sans tracé', async () => {
+    const avecTrace = await ouvrir(CHAMP, CHAMP.outline);
+    expect(pansTraces(avecTrace)).toBe(0);
+    expect(avecTrace.poseSurfaces).toEqual(CHAMP.poseSurfaces);
+    vi.resetModules(); fakeMaps.length = 0; setupDom();
+    expect(avecTrace).toEqual(await ouvrir(CHAMP, null));
+  });
+
+  it('document vraiment vide + tracé client : la pose automatique reste', async () => {
+    const { poseSurfaces: _sans, ...vide } = CHAMP;
+    expect(pansTraces(await ouvrir(vide, CHAMP.outline))).toBe(1);
+  });
+});

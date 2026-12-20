@@ -51,7 +51,10 @@ PLAFONDS = {
     # R28-1 : +1 (44 -> 45) — ``services/simulation_auto.py`` remet en file la
     # relance du lead quand la consommation de sa conception a changé (porte
     # ``ventes.services.remettre_la_relance_en_file``) ; hors portes inchangé (5).
-    ('calepinage', 'ventes'): (45, 5),
+    # Lot 67 (L-TRI) : +1 (45 -> 46) — ``services/configurations_onduleur.py`` lit les voisins
+    # raccordables au client par la porte ``ventes.selectors_calepinage.onduleurs_au_raccordement_du_lead``
+    # (la règle de la composition, jamais recopiée) ; hors portes inchangé (5).
+    ('calepinage', 'ventes'): (46, 5),
 }
 
 PORTES = ('selectors', 'services')

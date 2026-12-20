@@ -33,6 +33,8 @@ export const MOTIF_SORTIES_ILLISIBLES = 'La liste des plans et exports n’a pas
     › `electrique.affectation` (le DXF lit `resultat_calepinage(...)['electrique']['affectation']`). Vrai dès qu'un module
     y a une chaîne ; résultat absent ou illisible : faux (la carte ne promet pas ce qu'elle ne sait pas). */
 export function chainesDansLeDxf(resultat) {
+  // L66R-G1-02 (lot 67) — conception en recalcul : `export_dxf.affectation_pour_dxf` n'écrit aucune chaîne.
+  if (resultat?.conception?.en_recalcul === true) return false
   const affectation = resultat?.electrique?.affectation
   return Array.isArray(affectation)
     && affectation.some((l) => typeof l?.module === 'string' && l.chaine != null && l.chaine !== '')

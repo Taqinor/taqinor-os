@@ -887,7 +887,7 @@ export default function Bibliotheque() {
                         data-testid={`cal-biblio-modele-depart-${modele.id}`}>
                         <p className="text-xs text-muted-foreground">
                           Le lead ou le client du modèle n’est jamais recopié :
-                          choisissez le NOUVEAU rattachement (le client d’un
+                          choisissez le nouveau rattachement (le client d’un
                           lead est repris).
                         </p>
                         <div className="mt-2 text-xs text-muted-foreground"
@@ -1126,7 +1126,7 @@ export default function Bibliotheque() {
                           {profil.provenance}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Ce profil n’est PAS une mesure : il n’est pas
+                          Ce profil est une hypothèse, pas une mesure : il n’est pas
                           modifiable ici et n’est jamais enregistré comme un
                           profil de votre société. Ajoutez le vôtre pour qu’il
                           prenne sa place.

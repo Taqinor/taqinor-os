@@ -200,7 +200,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
       id: 'south-max',
       // Densité = le plus de panneaux qui TIENNENT (fitCount, pas le nombre posé, plafonné au besoin). À égalité, le plus productif.
       row: pick((r) => r.family === 'south', (r) => r.fitCount),
-      reason: phraseDensiteMax, // ACAL1919 — un seul nombre, ou les deux nommés
+      reason: (r) => phraseDensiteMax({ ...r, placedCount: r.fitCount }), // lot 66 — la carte dit et pose ce qui TIENT : un seul nombre (ACAL1919)
     },
     {
       id: 'eastwest',
@@ -220,7 +220,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     const key = variantRowKey(c.row);
     if (seen.has(key)) continue;
     seen.add(key);
-    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.row.placedCount, k = c.row.placedCount > 0 ? n / c.row.placedCount : 0; // ACAL547 — son nombre, au rendement de la ligne ; lot 64 — ligne vide : 0, jamais 0 ÷ 0 (« NaN kWc »)
+    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.id === 'south-max' ? c.row.fitCount : c.row.placedCount, k = c.row.placedCount > 0 ? n / c.row.placedCount : 0; // ACAL547 — son nombre, au rendement de la ligne ; lot 64 — ligne vide : 0, jamais 0 ÷ 0 (« NaN kWc »)
     cards.push({ id: c.id, title: VARIANT_TITLES[c.id], reason: c.reason(c.row), count: n, kwc: c.row.kwc * k, annualKwh: c.row.annualKwh * k, row: c.row });
   }
   return cards;
@@ -1300,7 +1300,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       margin: c.row.margin,
     };
     for (const axe of ['family', 'tilt', 'orient', 'azimuth', 'margin'] as const) ctx.pinned.add(axe);
-    if (c.id === 'couvre-besoin') { ctx.neededPanels = c.count; ctx.neededAuto = false; } // lot 17 (ACAL547) — la carte pose SON nombre, comme « Panneaux nécessaires »
+    if (c.id === 'couvre-besoin' || c.id === 'south-max') { ctx.neededPanels = c.count; ctx.neededAuto = false; } // lot 17 (ACAL547), lot 66 — la carte pose SON nombre (Densité : ce qui tient), comme « Panneaux nécessaires »
     ctx.useRecommended = false;
     liveResolveFlat();
     renderVariantCards(); // reflète la carte désormais sélectionnée

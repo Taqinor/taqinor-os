@@ -58,7 +58,7 @@ import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL194
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
-import { geometrieJupe } from './jupePignon'; // ACAL1839
+import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
 import { type Ctx } from './context';
 import { poserEtiquettesNumeros } from './numerotation'; // CALX111
@@ -1335,7 +1335,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   const { map, lowEnd, shadowSize } = deps;
   // Absent (ERP) → false : toutes les branches gardées ci-dessous sont inertes.
   const readOnly = deps.readOnly === true;
-  const poignees3d = creerPoignees3d(map); // ACAL1185 — poignées des coins au haut des murs
+  const poignees3d = creerPoignees3d(map), dalleVivante = creerDalleVivante(ctx, map); // ACAL1185 — poignées des coins au haut des murs ; la dalle du pan actif suit le glissé d'un coin
   const opts = ctx.opts;
   const atelierErp = opts?.productionAtelier !== undefined; // ACAL1984 — `productionAtelier` : ERP seul (types.ts) ; site public : rendu inchangé
   const fmt1 = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1898,7 +1898,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // CAL61 — pan plat relevé : la dalle suit le mur étiré ci-dessus (même `ridgeLiftM`).
     // Pan en pente : inchangé (son relief est déjà porté par les sommets, pitchedDeckZ).
     deck.position.z = wallH + 0.02 + (flush ? 0 : ridgeLiftM);
-    deck.receiveShadow = true; deck.name = NOM_DALLE; // ACAL2143 — la surface où s'assoient les boîtes d'obstacle
+    deck.receiveShadow = true; deck.name = NOM_DALLE; if (!isOtherZone) dalleVivante.retenir(deck, building); // ACAL2143 — la surface où s'assoient les boîtes d'obstacle ; dalle vivante
     sceneRoot!.add(deck);
     /** z monde du dessus de dalle au point (x, y) — plan incliné en pente, plat sinon. */
     const dessusDalle = (x: number, y: number) => (flush ? wallH + 0.02 + pitchedDeckZ(x, y, pitchEaveCoord, ridgeLiftM, tiltDeg, pack.azimuthDeg) : deck.position.z);
@@ -1947,7 +1947,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       skirt.position.z = wallH; // base posée sur le toit plat du bâtiment
       skirt.receiveShadow = true;
       poserOmbreDeLaJupe(skirt, ring, deckRiseAt); // ACAL2069
-      sceneRoot!.add(skirt);
+      sceneRoot!.add(skirt); if (!isOtherZone) dalleVivante.retenirJupe(skirt); // lot 65 — la jupe suit aussi le glissé d'un coin
     }
 
     // CALX94 câblage — le CONTOUR du pan actif, peint segment par segment à la couleur de
@@ -1989,7 +1989,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
             new THREE.LineBasicMaterial({ color: couleur, transparent: true, opacity: 0.95 }),
           );
           ligne.renderOrder = 4;
-          sceneRoot!.add(ligne);
+          sceneRoot!.add(ligne); dalleVivante.retenirArete(ligne); // lot 66 — l'arête suit aussi le glissé d'un coin
         });
       }
     }

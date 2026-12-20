@@ -1177,6 +1177,7 @@ retiré plus un hook ajouté.
 | `cal-devis-etat` | état du dossier électrique servi (« À compléter : N points », mots de `etatVerdict.js`), dans le retour du bouton de devis et sur la carte « Devis créé ». Le N est le compte servi (`electrique.points`) ; seul un serveur qui ne sert pas encore `electrique.etat` laisse l’écran compter `manquantes.length` (repli de `BoutonDevis.jsx::titreEtatElectrique`). |
 | `cal-compte-reessayer` | « Prêt à envoyer ? » et rail des étapes (`commun/RailGuide.jsx`, hors des boutons d’étape) : bouton « Réessayer la lecture » quand le nombre de points à régler n’a pas pu être lu (`non_relu` ; aucun nombre n’est dit en attendant). |
 | `cal-elec-pose-changee` | étape Électrique : bandeau « La pose a changé (N panneaux) : le câblage ci-dessous date d’avant », quand le nombre de panneaux posés diffère de celui du câblage servi. |
+| `cal-elec-en-recalcul` | étape Électrique : bandeau « Raccordement en cours de calcul », tant que la conception du lead est recalculée après un enregistrement (`resultat/` › `conception.en_recalcul`) ; les chaînes et l’onduleur de l’ancienne version ne sont pas montrés, l’écran relit seul (plafond 90 s, puis « Relire »). |
 | `cal-periode-meteo` | bandeau de provenance de la production : phrase servie quand le fichier météo couvre moins de douze mois (mois manquants, geste à faire). |
 | `cal-periode-meteo-resultat` | résultat de production : carte portant cette même phrase servie à la place du résultat incomplet (le serveur ne publie alors aucune production annuelle). |
 | `cal-sur-non-raccordes` | carte « Ce qui est déjà sûr » (`CeQuiEstSur`), montée par le résultat incomplet ET par le résultat avant simulation (`ResultatAvantSimulation.jsx`) : phrase « N panneaux posés ne sont raccordés à aucune chaîne ». N est compté par l’écran dans la table servie `electrique.affectation` (lignes sans chaîne, `ResultatIncomplet.jsx::panneauxHorsChaine`, même garde que son jumeau serveur `chaines.py::bloc_electrique`) ; rien sans table servie, rien quand tout ou rien n’est raccordé. |
@@ -1185,6 +1186,7 @@ retiré plus un hook ajouté.
 | `cal-resynchroniser-devis-haut` | R41-8, devis lié à jour — bandeau : « Resynchroniser le devis » en lien discret. |
 | `cal-devis-a-jour` | R41-8, devis lié à jour — bloc du bas : état « Devis à jour · réf. ». |
 | `cal-ouvrir-devis` | R41-8, devis lié à jour — bloc du bas : lien « Ouvrir le devis ». |
+| `cal-reprendre-materiel` | Lot 66 — refus de simulation « le matériel retenu par le moteur n’est pas celui que lit le calepinage » (champ `simulation.materiel`) : bouton « Reprendre le matériel du devis et relancer », qui désigne le module et l’onduleur servis par l’étape Électrique puis relance la simulation. |
 | `cal-conception-refusee` | Lot 41 — simulation terminée, conception refusée par le moteur (`resultat.conception_refusee`) : alerte avec le motif servi et, quand l'écran sait où, le lien vers le champ. |
 
 ## Règle du dépôt : une tâche d'écran cochée d'après une maquette cite sa paire (ACAL1315)

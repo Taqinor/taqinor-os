@@ -53,12 +53,12 @@ async function enregistrer() {
 }
 
 describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
-  it('400 {approbation} : « Conception enregistrée — devis NON resynchronisé : <raison> »', async () => {
+  it('400 {approbation} : « Conception enregistrée — devis non resynchronisé : <raison> »', async () => {
     calepinageApi.calepinages.syncDevis.mockRejectedValue(
       { response: { status: 400, data: { approbation: [APPROBATION] } } })
     await enregistrer()
     expect(await screen.findByTestId('cal-erreur-enregistrement')).toHaveTextContent(
-      `Conception enregistrée — devis NON resynchronisé : ${APPROBATION}`)
+      `Conception enregistrée — devis non resynchronisé : ${APPROBATION}`)
   })
 
   it('panne réseau : resynchronisation impossible (réseau)', async () => {

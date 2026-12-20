@@ -57,6 +57,37 @@ LIBELLES_COMPOSANTES_HMT = {
     'pression_service_m': 'pression de service',
 }
 
+#: Lot 66 — le champ de l'écran où se saisit chaque composante manquante (le noyau nomme la composante, pas le champ).
+CHAMP_PAR_COMPOSANTE = {
+    'niveau_dynamique_m': 'niveau_dynamique_m', 'denivele_m': 'denivele_m',
+    'pertes_lineaires_m': 'longueur_tuyauterie_m', 'pertes_singulieres_m': 'pertes_singulieres_m',
+    'pression_service_m': 'pression_service_bar',
+}
+
+
+def erreurs_hmt(saisie_puits, manquantes):
+    """Lot 66 — les erreurs d'une HMT introuvable, chacune SOUS le champ qui manque : dès qu'une composante est
+    saisie, une erreur par composante manquante (sur son champ) ; rien de saisi, l'erreur reste sous « HMT saisie »."""
+    commence = any(v is not None for c, v in saisie_puits.items() if c not in ('hmt_saisie', 'debit_m3h'))
+    champs = {CHAMP_PAR_COMPOSANTE[m]: m for m in manquantes if m in CHAMP_PAR_COMPOSANTE}
+    if not commence or not champs:
+        noms = [LIBELLES_COMPOSANTES_HMT.get(m, m) for m in manquantes]
+        return {'hmt_saisie': ('Renseignez la HMT, ou toutes ses composantes pour qu’elle soit calculée comme au '
+                               'devis' + (' — manquant : ' + ', '.join(noms) if noms else '') + '.')}
+    return {champ: _A_RENSEIGNER % LIBELLES_COMPOSANTES_HMT[m] for champ, m in champs.items()}
+
+
+_A_RENSEIGNER = 'À renseigner pour calculer la HMT comme au devis (%s), ou saisissez la HMT.'
+
+
+def phrase_des_erreurs(erreurs):
+    """Relecture L66B — les erreurs en UNE phrase (cause des volumes) : les composantes de la HMT qui manquent sont
+    nommées ensemble, jamais le même message recopié une fois par champ."""
+    tete, queue = _A_RENSEIGNER.split('%s')
+    hmt = [m[len(tete):-len(queue)] for m in map(str, erreurs.values()) if m.startswith(tete) and m.endswith(queue)]
+    autres = [str(m) for m in erreurs.values() if not (str(m).startswith(tete) and str(m).endswith(queue))]
+    return ' '.join(([_A_RENSEIGNER % ', '.join(hmt)] if hmt else []) + autres)
+
 
 def hmt_du_puits(*, hmt_saisie=None, debit_m3h=None, niveau_statique_m=None,
                  niveau_dynamique_m=None, coefficient_rabattement_m_par_m3h=None,
@@ -135,12 +166,15 @@ def volumes_mensuels(*, debit_hmt_m3h, pumping_hours=None, courbe_pompe=None,
     plaque de la pompe manquent : jamais un volume pondéré inventé.
     """
     jours = list(jours_par_mois or JOURS_PAR_MOIS)
-    plat = pumping_cycle_yield(debit_hmt_m3h=debit_hmt_m3h,
+    # Lot 66 (41-D) — UN seul débit retenu : le plafond du forage borne aussi le calcul plat (et donc la couverture
+    # qui s'en sert à défaut de série physique), pas seulement la série heure par heure.
+    plafond = plafond_m3h if plafond_m3h is not None and plafond_m3h > 0 else None
+    ecrete = plafond is not None and debit_hmt_m3h is not None and debit_hmt_m3h > plafond
+    plat = pumping_cycle_yield(debit_hmt_m3h=plafond if ecrete else debit_hmt_m3h,
                                pumping_hours=pumping_hours,
                                days_in_month=jours_par_mois)
     warnings = list(plat['warnings'])
-    m3_mois = None
-    source = None
+    m3_mois = source = mention_nuls = None
     production = {}  # ACAL1114 — plafond du forage rendu par production_mensuelle
     if profils_horaires is None:
         warnings.append(
@@ -161,6 +195,9 @@ def volumes_mensuels(*, debit_hmt_m3h, pumping_hours=None, courbe_pompe=None,
             m3_mois = [round(journaliers[i] * jours[i], 1) for i in range(12)]
             source = source_irradiation
             warnings.extend(production['etiquettes'])
+            mention_nuls = _mention_mois_nuls(m3_mois, plat['monthly_m3'])
+            if mention_nuls:
+                warnings.append(mention_nuls)
 
     ecarts = None
     if plat['monthly_m3'] is not None and m3_mois is not None:
@@ -173,6 +210,23 @@ def volumes_mensuels(*, debit_hmt_m3h, pumping_hours=None, courbe_pompe=None,
         'source_irradiation': source,
         'ecart_m3_mois': ecarts,
         'warnings': warnings,
-        'plafond_forage_m3h': production.get('plafond_forage_m3h'),
-        'plafond_atteint': bool(production.get('plafond_atteint')),
+        'plafond_forage_m3h': production.get('plafond_forage_m3h') or plafond,
+        'plafond_atteint': bool(production.get('plafond_atteint')) or ecrete,
+        # Lot 66 — la cause de l'absence de série physique, servie une fois (la dernière réserve posée ci-dessus).
+        'motif_mensuel': None if m3_mois is not None else (warnings[-1] if warnings else None),
+        'mention_mois_nuls': mention_nuls,
     }
+
+
+_NOMS_MOIS = ('janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre',
+              'novembre', 'décembre')
+
+
+def _mention_mois_nuls(m3_mois, plat):
+    """Lot 66 (41-D) — les mois à 0 m³ alors que la pompe débite à pleine puissance : à la puissance solaire du mois,
+    la HMT dépasse son point d'arrêt (``hydraulique.debit_a_hmt`` rend 0). Le zéro est vrai ; il est dit, jamais nu."""
+    nuls = [_NOMS_MOIS[i] for i, v in enumerate(m3_mois) if v == 0 and plat and (plat[i] or 0) > 0]
+    if not nuls:
+        return None
+    return ('0 m³ en %s : à la puissance solaire de %s, la hauteur à élever dépasse le point d’arrêt de la pompe '
+            '(elle ne monte plus l’eau)' % (', '.join(nuls), 'ce mois' if len(nuls) == 1 else 'ces mois'))

@@ -810,8 +810,9 @@
     max-height: calc(100% - 140px - 16px - 62px - 16px);
   }
   .cal-coque .cel-barre-message { max-width: min(420px, 100%); }
+  /* ACAL1804 (lot 65) — 5 px en haut et en bas : une rangée = 44 + 10 + 2 de bordure = 56 px, la maquette v2 (58 avant). */
   .cal-coque .cel-barre-outils {
-    height: auto; min-height: 56px; max-width: 100%; padding: 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
+    height: auto; min-height: 56px; max-width: 100%; padding: 5px 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
   }
 }
 
@@ -1356,6 +1357,13 @@
    BandeauxCoque.jsx) et la coque défile. Rien ne se recouvre ; la consigne et la barre d'outils restent atteignables. */
 .rp9-host.cal-coque[data-pl-trop-petit='1'] { overflow-y: auto; }
 .cal-coque[data-pl-trop-petit='1'] .cal-coque-corps { flex: none; height: var(--cal-pl-corps); }
+
+/* B62-G5-F1 (ACAL1272 c4, Expert, 390 × 664 et 390 × 844, deux coins posés) — « Terminer le tracé » et « Annuler le dernier
+   point », remontés au-dessus du tiroir (règle « ACAL1808 » plus haut), couvraient la consigne du tracé (2 880 + 4 600 px²).
+   La barre est une pièce du placement (`trace`, cadrageZoneLibre.js::PIECES_HAUT) : posée au-dessus de la consigne. */
+.cal-coque[data-pl-trace='posee'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) {
+  top: calc(var(--cal-pl-trace) - var(--cal-statut-bande)) !important; bottom: auto !important;
+}
 
 /* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
    bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;

@@ -14,7 +14,9 @@ import {
   CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, totalARegler, useParcours,
   vueParcours,
 } from '../parcoursGuide'
-import { useAReglerPret, useEtatLecturePret, useLecturePretInitiale } from '../../commun/lecturePretAEnvoyer'
+import {
+  DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, suiteDeRelectures, useAReglerPret, useEtatLecturePret, useLecturePretInitiale,
+} from '../../commun/lecturePretAEnvoyer'
 import { useRefusPublie } from '../../production/refusPublie'
 import { BandeauAlertes } from './BandeauxCoque'
 import BarreProjet from './BarreProjet'
@@ -148,6 +150,24 @@ function useResultatServi(calepinageId, actif, relecture) {
   // (`etatPropre`) dit « Simulation à jour · HH:MM » du calcul qui vient de finir, sans recharger, et jamais celui d'avant.
   useEffect(() => (actif ? ecouterResultat(calepinageId, (resultat) => { if (resultat) setData(resultat) }) : undefined),
     [calepinageId, actif])
+  // Lot 67 — tant que le serveur dit la conception EN RECALCUL (`conception.en_recalcul`), le résultat est relu de lui-même
+  // (mêmes délais que le lot 58, jamais plus de 90 s) et publié : l'en-tête passe au nouvel onduleur sans autre geste. Une
+  // réponse arrivée après l'arrêt de la suite (démontage, nouvelle lecture sans recalcul) n'est jamais publiée.
+  const enRecalcul = actif && data?.conception?.en_recalcul === true
+  useEffect(() => {
+    if (!enRecalcul || !calepinageId) return undefined
+    let vivant = true
+    const delai = (k) => DELAIS_RELECTURE_MS[Math.min(k, DELAIS_RELECTURE_MS.length - 1)]
+    const arreter = suiteDeRelectures({
+      immediat: false,
+      delai,
+      relire: () => calepinageApi.calepinages.resultat(calepinageId).then((rep) => {
+        if (vivant && rep?.data) publierResultat(calepinageId, rep.data)
+      }),
+      continuer: (k, total) => total + delai(k + 1) <= PLAFOND_RECALCUL_MS,
+    })
+    return () => { vivant = false; arreter() }
+  }, [calepinageId, enRecalcul])
   return actif ? data : null
 }
 

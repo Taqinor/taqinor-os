@@ -182,6 +182,12 @@ export const MOTIF_POSE_NON_ENREGISTREE = (
   'Les modifications du calepinage ne sont pas enregistrées : la simulation lit la version enregistrée. '
   + 'Cliquez sur « Enregistrer le calepinage », puis relancez la simulation.')
 
+/* Lot 66 / relance (calepinage 2366) — le refus du matériel divergent (`tasks.py::CHAMP_POSE_NON_SIMULEE`) : le moteur
+   simule avec un autre matériel que celui que lit le calepinage, relancer tel quel referait la même simulation périmée. */
+export const CHAMP_MATERIEL_DIVERGENT = 'simulation.materiel'
+export const MOTIF_MATERIEL_ILLISIBLE = (
+  'Le module et l’onduleur du devis n’ont pas pu être lus. Désignez-les à l’étape Électrique, puis relancez la simulation.')
+
 export function BoutonCalculer({
   calepinageId, data = null, avertissements = [], manque: manqueServi = [], intervalleMs = 2000, onTermine,
   declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false, relectureArretee = false,
@@ -191,6 +197,7 @@ export function BoutonCalculer({
   const [refus, setRefus] = useState(null)
   const [rangement, setRangement] = useState(false) // la pose à l'écran est en cours d'enregistrement
   const [dejaAJour, setDejaAJour] = useState(null) // R27-4 — le 200 « déjà calculé » servi, dit tel quel
+  const [reprise, setReprise] = useState(false) // lot 66 — le matériel du devis est en cours de désignation
   // ACAL345 — le suivi du job de fond est l'UNIQUE copie partagée avec le
   // remplissage automatique (`useSuiviJob`).
   const suiviJob = useSuiviJob({
@@ -258,6 +265,26 @@ export function BoutonCalculer({
       if (range) simuler(forcerDemande)
       else setRefus({ champ: '', motif: MOTIF_POSE_NON_ENREGISTREE })
     })
+  }
+
+  // Lot 66 / relance — geste EXPLICITE (un clic) : le module et l'onduleur que sert l'étape Électrique (`GET
+  // entree-electrique/` › `materiel`, ceux du devis) sont DÉSIGNÉS (même écriture que l'étape), PUIS la simulation est
+  // relancée. Rien de lisible : rien n'est écrit, la raison est dite. Un devis figé refuse (409) : son motif est dit.
+  const reprendreMateriel = async () => {
+    setReprise(true)
+    try {
+      const { data: entree } = await calepinageApi.calepinages.entreeElectrique(calepinageId)
+      const moduleId = entree?.materiel?.module?.produit_id
+      const onduleurId = entree?.materiel?.onduleur?.produit_id
+      if (!moduleId || !onduleurId) { setRefus({ champ: '', motif: MOTIF_MATERIEL_ILLISIBLE }); return }
+      await calepinageApi.calepinages.enregistrerEntreeElectrique(
+        calepinageId, { module_produit: moduleId, onduleur_produit: onduleurId }, { suppressErrorToast: true })
+      lancer(true)
+    } catch (e) {
+      setRefus(refusDepuisErreur(e))
+    } finally {
+      setReprise(false)
+    }
   }
 
   const simuler = (forcerDemande) => {
@@ -391,6 +418,15 @@ export function BoutonCalculer({
               <Link to={lienReglage(refus.champ)} className="underline" data-testid="calx48-lien-reglages">
                 Ouvrir les réglages de simulation
               </Link>
+            </>
+          )}
+          {refus.champ === CHAMP_MATERIEL_DIVERGENT && (
+            <>
+              {' '}
+              <button type="button" onClick={reprendreMateriel} disabled={enCours || reprise}
+                className="inline-flex min-h-11 items-center font-semibold underline" data-testid="cal-reprendre-materiel">
+                {reprise ? 'Reprise du matériel du devis…' : 'Reprendre le matériel du devis et relancer'}
+              </button>
             </>
           )}
           {/* T4-V1-012 — une erreur du serveur (temps dépassé, erreur inattendue) se relance d'ici. */}

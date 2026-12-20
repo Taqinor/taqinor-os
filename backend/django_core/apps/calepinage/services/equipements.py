@@ -391,6 +391,25 @@ def options_de_la_conception(options, calepinage, donnees, document=None):
     return options
 
 
+def conception_en_recalcul(calepinage):
+    """L66R-G1-02 (lot 67) — vrai quand la conception COURANTE du porteur est PÉRIMÉE (sa pose a changé,
+    ``selectors_conception._perimee``) ET que sa relance est en file ou en cours
+    (``layout.jeton_de_la_relance_du_moteur``) : l'onduleur et les chaînes qu'elle donne vont changer
+    sans geste. Une version à jour, ou périmée sans relance vivante, n'est jamais « en recalcul » ; une pose
+    dont l'onduleur ET le module sont désignés non plus (ses chaînes ne lisent pas la conception)."""
+    from .devis_retenu import conception_du_calepinage
+    from .electrique import entree_stockee
+    from .layout import jeton_de_la_relance_du_moteur
+
+    if calepinage is not None and all(entree_stockee(calepinage).get(cle) not in (None, '')
+                                      for cle in ('onduleur_produit', 'module_produit')):
+        return False
+    conception = conception_du_calepinage(calepinage) if calepinage is not None else None
+    if not (conception or {}).get('perimee'):
+        return False
+    return jeton_de_la_relance_du_moteur(calepinage) is not None
+
+
 def autre_famille_d_onduleur(nom):
     """D-HYB-1 — la famille d'onduleur AUTRE qu'hybride (``'onduleur_offgrid'``,
     ``'micro_onduleur'``, ``''``) que le classifieur du CATALOGUE lit dans un nom (porte

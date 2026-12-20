@@ -523,7 +523,9 @@ class EchecDeJobStructureTest(_BaseApi):
 
         from apps.calepinage import tasks
 
-        self.assertIsNone(tasks.balayer_calepinage.soft_time_limit)
+        # Lot 66 : la tâche porte désormais SA limite (celle d'une simulation), au-dessus de la
+        # limite douce globale ; le temps dépassé reste publié sans reprise à grille réduite.
+        self.assertEqual(tasks.balayer_calepinage.soft_time_limit, tasks.LIMITE_DOUCE_SIMULATION_S)
         self.assertLess(settings.CELERY_TASK_SOFT_TIME_LIMIT, tasks.LIMITE_DOUCE_SIMULATION_S)
         job = self._job()
         with mock.patch('apps.calepinage.services.balayage.balayer',

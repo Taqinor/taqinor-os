@@ -104,6 +104,10 @@ LIBELLES_SUPPOSES = {'bt_patente': 'BT patenté', 'bt_force_motrice': 'BT force 
 #: ne sais pas ») : triphasé supposé pour tout commercial et industriel, dit.
 PHASE_SUPPOSEE = 'tri'
 PHASES_DECLAREES = ('mono', 'tri')
+#: D-ACAL-93 — la phrase au vendeur d'un devis composé hors étude C&I (calepinage) sur ce triphasé supposé.
+MESSAGE_PHASE_SUPPOSEE = ('Raccordement non renseigné sur la fiche : triphasé supposé pour un lead commercial ou '
+                          'industriel (décision du fondateur du 23/11/2026). Renseignez « Raccordement » sur la '
+                          'fiche pour le confirmer.')
 #: D-ACAL-92 — tensions DÉCLARÉES (``entrees_ci_du_lead`` sert « inconnue »
 #: pour « ne sait pas » et le défaut du site jamais touché).
 TENSIONS_DECLAREES = ('bt', 'mt')

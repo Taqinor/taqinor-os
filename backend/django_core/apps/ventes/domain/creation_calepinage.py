@@ -1250,6 +1250,7 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     # reçoit plus un onduleur monophasé, un site isolé jamais un onduleur
     # réseau.
     phase_lead, isole_lead = phase_et_isolement_pour_composer(lead)
+    phrase_phase = phrase_phase_supposee(lead) if phase is None else None  # D-ACAL-93 — dite au vendeur
     if phase is None:
         phase = phase_lead
     hors_reseau = isole_lead if hors_reseau is None else bool(hors_reseau)
@@ -1374,7 +1375,7 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     intention, annonces = _appliquer_les_designations(intention, designe, batterie_designee, scenario, journal,
                                                       marquer=marquer_designations)
     suppositions = phrases_des_suppositions(toiture)  # D-ACAL-149 (ii) / 168 — dites au vendeur
-    annonces += suppositions
+    annonces += suppositions + ([phrase_phase] if phrase_phase else [])
     if journal is not None and suppositions:  # la même phrase à l'aperçu (round 4)
         journal['suppositions_toit'] = suppositions
     if a_blanc:
@@ -1478,6 +1479,7 @@ from apps.ventes.domain.etape_composer import (  # noqa: E402 — fin de module 
 from apps.ventes.domain.taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     AutoDevisError,
     phase_et_isolement_pour_composer,
+    phrase_phase_supposee,
 )
 # ``_structure_demandee`` reste dans ``creation`` (aussi lu par le devis
 # automatique) ; ``creation`` ne lit ce module que pour le devis automatique.

@@ -976,6 +976,25 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
         with mock.patch.object(service, '_onduleur_non_repris_servi', return_value=['servie']):
             self.assertEqual(entree_electrique_servie(self._calepinage({}), {})['onduleur_non_repris'], ['servie'])
 
+    def test_r31_1_provenance_catalogue_une_seule_composition_et_jamais_deux_onduleurs_differents(self):
+        """Rejeu 31 (1) — repris écarté, rien de désigné : la carte sert l'onduleur unique que l'aperçu prend et sa
+        raison de calibre (celle de l'aperçu) ; deux options aux onduleurs différents ⇒ aucune provenance (rien
+        d'inventé) ; une seule composition à blanc par lecture. Mutant : ``len(pris) != 1`` retiré ⇒ rouge."""
+        from apps.calepinage.services import devis_apercu as service
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_NON_REPRIS
+
+        calepinage = self._calepinage({})
+        calepinage.resultat[CLE_ONDULEUR_NON_REPRIS] = {'calepinage': 11, 'onduleur_produit': 42, 'raison': 'r'}
+        une = [{'option': None, 'libelle': 'Devis', 'onduleur': 'Y', 'onduleur_note': 'n', 'onduleur_raison': 'R'}]
+        deux = une + [dict(une[0], option='avec', onduleur='Z')]
+        for options, attendu in ((une, ({'produit_id': None, 'designation': 'Y', 'mot': service.MOT_ONDULEUR_CATALOGUE},
+                                        'R')), (deux, (None, None))):
+            with mock.patch.object(service, '_apercu_complet', return_value=({'options': options}, None)) as compose, \
+                    mock.patch('apps.calepinage.services.equipements.raison_calibre_onduleur', return_value=None):
+                servi = service.notes_onduleur_servies(calepinage, {}, {'onduleur': None})
+            self.assertEqual((servi['onduleur_provenance'], servi['onduleur_raison']), attendu)
+            self.assertEqual(compose.call_count, 1)
+
 
 class OnduleurReprisCheminReelTest(BaseApiCalepinage):
     """ACAL2052 (rejeu 26, D-ACAL-217) — chemin RÉEL, rien de simulé sauf la simulation de production et le
@@ -1062,6 +1081,40 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(porte, self.p150.nom)
         self.assertNotIn('n’est pas repris', note)  # averti peut-être, jamais remplacé
         self.assertEqual(self._onduleurs_du_devis(), [self.p150.nom])
+
+    def _entree_lue_sans_ecrire(self):
+        """``GET entree-electrique/`` de la copie ; la ligne du calepinage relue avant et après est la même."""
+        avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+        reponse = self.api.get('/api/django/calepinage/calepinages/%s/entree-electrique/' % self.calepinage.pk)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(Calepinage.objects.filter(pk=self.calepinage.pk).values().get(), avant)
+        return reponse.data
+
+    def test_r31_3_l_onduleur_repris_qui_convient_est_dit_repris_de_l_original_comme_au_devis(self):
+        """Rejeu 31 (3) — copie dont l'onduleur repris convient : la carte disait « choisi à la main », le devis
+        « repris de l'original ». Une seule source : le mot servi (``devis_apercu.MOT_ONDULEUR_REPRIS``).
+        Mutant : provenance jamais servie ⇒ rouge."""
+        from apps.calepinage.services.devis_apercu import MOT_ONDULEUR_REPRIS
+
+        self._copie(self.p4)
+        servi = self._entree_lue_sans_ecrire()
+        self.assertEqual(servi['onduleur_provenance'], {
+            'produit_id': self.p4.pk, 'designation': self.p4.nom, 'mot': MOT_ONDULEUR_REPRIS})
+
+    def test_r31_1_onduleur_ecarte_la_carte_sert_celui_que_le_devis_prend_sans_rien_ecrire(self):
+        """Rejeu 31 (1) — copie dont l'onduleur de l'original ne convient pas : la carte disait « Onduleur à
+        désigner » quand le devis annonce le sien. Elle sert l'onduleur que le devis prend, avec sa provenance
+        en clair ; rien n'est écrit (la ligne du calepinage relue avant et après la lecture est la même, aucun
+        onduleur désigné). Mutant : provenance jamais servie ⇒ rouge."""
+        from apps.calepinage.services.devis_apercu import MOT_ONDULEUR_CATALOGUE
+
+        (porte, _note), = self._copie(self.p150)
+        servi = self._entree_lue_sans_ecrire()
+        self.assertEqual(servi['onduleur_provenance'], {'produit_id': None, 'designation': porte,
+                                                        'mot': MOT_ONDULEUR_CATALOGUE})
+        self.assertEqual(MOT_ONDULEUR_CATALOGUE, 'choisi au catalogue pour le devis, à confirmer')
+        self.assertIsNone(servi['entree'].get('onduleur_produit'))
+        self.assertEqual(self._onduleurs_du_devis(), [porte])
 
     def test_r29_sans_onduleur_repris_l_etape_electrique_lit_l_option_que_le_devis_porte(self):
         """Rejeu 29 — copie SANS onduleur repris, pose « réseau » : la conception du lead retient l'option

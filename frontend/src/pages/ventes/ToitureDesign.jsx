@@ -85,6 +85,7 @@ import { estRefusFranchissable } from '../../lib/passeOutre'
 // L-MAP (fondateur 26/08/2026) — le contour dessiné par le client, VISIBLE sur
 // la carte du calepinage 3D (voir ToitClientOverlay.jsx pour le pourquoi).
 import { contourExploitable } from '../../features/crm/workspace/traceToit'
+import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
 // VT13 — la photo réelle du toit calée en visite terrain (porte VT12).
 import { normaliserTextureToit } from '../../features/crm/workspace/photoToit'
 // CALX129 — bascule plein écran RÉVERSIBLE du conteneur de la scène 3D, MÊME
@@ -124,7 +125,7 @@ const MESSAGE_CATALOGUE_INDISPONIBLE = 'Catalogue des modules indisponible : rie
 /** Lot 2 critique #23 — la conception est enregistrée, la resynchro du devis
  *  est refusée : le motif SERVEUR, jamais un « données invalides » générique. */
 const messageResyncRefusee = (raison) => (
-  `Conception enregistrée — devis NON resynchronisé : ${raison}`)
+  `Conception enregistrée — devis non resynchronisé : ${raison}`)
 const MESSAGE_RESYNC_RESEAU = 'Conception enregistrée — resynchronisation du devis impossible (réseau)'
 /** Revue du 26/11 (D-ACAL-73) — un devis envoyé ne se corrige que par la carte d'aperçu. */
 // Vague 2 du passe-outre — même règle pour un devis accepté, refusé ou expiré dont le Directeur a passé outre le gel.
@@ -1287,7 +1288,9 @@ function AtelierToiture({
   // où la note doit s'éteindre.
   const layoutPoseAutomatiquement =
     contexte?.geometrie?.roof_layout?._origine_calepinage === 'contour_client'
+  // Lot 66 (H813-1) — une surface de pose (champ au sol) vaut conception : pas de note.
   const devisRoofLayoutSansZones = !(contexte?.geometrie?.roof_layout?.zones?.length > 0)
+    && !documentPorteUnePose(contexte?.geometrie?.roof_layout)
   const contourClientOuOutlinePourNote = contourExploitable(contexte?.geometrie?.contour_client)
     ? contexte?.geometrie?.contour_client
     : contexte?.geometrie?.outline
@@ -1630,7 +1633,7 @@ function AtelierToiture({
                 phrase="Atelier d’un lead de pompage : un outil de pose seulement. Il n’affiche ni économies ni énergie du réseau ; la pose est limitée au champ de panneaux du devis agricole." />
             )}
             {noteAuto}
-            <BandeauConceptionRapide calepinageId={calepinageId} rechargerLe={enregistreLe}
+            <BandeauConceptionRapide calepinageId={calepinageId} rechargerLe={enregistreLe} pret={builderReady && sceneHydratee}
               onVerifier={lectureSeule || varianteId ? null : enregistrerCalepinage} />
             {!lectureSeule && (
               <AlertesEnregistrement bloquageSync={bloquageSync} motifDerogation={motifDerogation}
