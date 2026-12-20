@@ -1584,6 +1584,29 @@ def brouillon_a_relever(devis):
                 or regles_au_moins(devis, REGLES_POSE_REELLE_2111))
 
 
+#: D-ACAL-275 (lot 53) — la pose est la même, seule la production de la conception a changé.
+MESSAGE_PRODUCTION_A_REPRENDRE = ("Aucune ligne ne change, mais la production de ce brouillon sera reprise "
+                                  "de la conception et ses études seront refaites.")
+MESSAGE_PRODUCTION_REPRISE = ("Aucune ligne n'a changé : la production du brouillon a été reprise de la "
+                              "conception et ses études ont été refaites.")
+
+
+def brouillon_production_a_reprendre(devis):
+    """D-ACAL-275 (lot 53) — Vrai quand un BROUILLON jamais envoyé porte la pose de son calepinage
+    (aucune ligne à changer) mais pas sa production : des modules posés passés hors chaîne ne
+    changent pas l'empreinte imprimée, et ``selectors_calepinage.devis_a_jour`` (LE ``a_jour`` des
+    écrans) dit faux. La resynchronisation refait alors ses études au lieu de répondre « rien à
+    changer ». Un devis envoyé, accepté ou signé : jamais (le client a reçu ses chiffres). Lecture seule."""
+    from apps.ventes.models import Devis
+    from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+    if (getattr(devis, 'pk', None) is None or devis.statut != Devis.Statut.BROUILLON
+            or getattr(devis, 'date_envoi', None) is not None):
+        return False
+    lie = calepinage_du_devis(devis)
+    return bool(lie) and lie.get('a_jour') is False
+
+
 def _relever_regles_du_brouillon(devis):
     """ACAL2054 / ACAL1709 — un BROUILLON resté aux règles d'avant la pose
     réelle passe au niveau courant AVANT le rafraîchissement des études (elles
@@ -1658,13 +1681,16 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
         # dont aucune ligne ne change passe lui aussi au niveau courant, et ses études
         # repartent de ce niveau : « Un seul chiffre de production » passe au vert, ou reste
         # orange avec sa phrase si un écart réel demeure. Un envoyé ou un accepté : rien.
-        if _relever_regles_du_brouillon(devis):
+        # D-ACAL-275 (lot 53) — même geste pour un brouillon dont SEULE la production diffère.
+        releve = _relever_regles_du_brouillon(devis)
+        if releve or brouillon_production_a_reprendre(devis):
             from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
             rafraichir_etudes_du_devis(devis)
             # Critique M (B1) — le niveau et les études ont été RÉÉCRITS : la réponse ne dit plus
             # « inchangé » (l'écran rechargerait sinon jamais) et nomme ce qui a été fait.
             return {**resultat, 'inchange': False, 'avertissements': list(
-                resultat.get('avertissements') or ()) + [MESSAGE_REGLES_RELEVEES]}
+                resultat.get('avertissements') or ()) + [
+                    MESSAGE_REGLES_RELEVEES if releve else MESSAGE_PRODUCTION_REPRISE]}
         return resultat
     # AGNR64 — TTC neuf : échéancier re-basé, ou gardé et signalé au chatter.
     from apps.ventes.domain.catalogue_events import (
