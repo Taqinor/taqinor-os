@@ -234,12 +234,12 @@ class BalayageEnCoursApiLibreTest(TransactionTestCase):
         job = BackgroundJob.objects.create(company=self.company, user=self.user, kind='calepinage')
         BackgroundJob.objects.filter(pk=job.pk).update(result_file_key=tasks.cle_job(job.pk, cal.pk))
         client, reseau = _client_enregistre()
-        en_case, fils = threading.Event(), set()
+        en_case, jamais, fils = threading.Event(), threading.Event(), set()
 
         def case(c, *, variante, client, **_extra):
             fils.add(threading.get_ident())
             en_case.set()
-            time.sleep(self.CASE_S)  # l'appel PVGIS lent
+            jamais.wait(self.CASE_S)  # l'appel PVGIS lent
             return _simuler_avec_mois(c, variante=variante, client=client)
 
         self._patcher('apps.calepinage.services.balayage._simuler_point', side_effect=case)
@@ -280,7 +280,7 @@ class BalayageEnCoursApiLibreTest(TransactionTestCase):
             suivi = chrono('suivi', lambda: self.api.get(url_resultat(job.pk)))
             if suivi['progress_pct'] >= 35 or suivi['statut'] not in ('queued', 'running'):
                 break
-            time.sleep(0.2)
+            jamais.wait(0.2)
         fil.join(30)
         self.assertFalse(fil.is_alive(), 'le balayage ne s’est pas arrêté')
         trois_requetes('après')
