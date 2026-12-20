@@ -18,6 +18,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })),
       get: vi.fn(),
       parcours: vi.fn(),
+      apercuDevis: vi.fn(),
     },
   },
 }))
@@ -27,6 +28,7 @@ import PretAEnvoyer from './PretAEnvoyer'
 import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
+import ApercuMaterielDevis from './ApercuMaterielDevis'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import {
@@ -1098,5 +1100,27 @@ describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL
     const li = await screen.findByTestId('cal-pret-ligne-un_seul_chiffre')
     expect(li).toHaveAttribute('data-etat', 'ok')
     expect(li.querySelector('svg.cdoc-ico[data-etat="ok"]')).not.toBeNull()
+  })
+})
+
+describe('Rejeu 29 (d) — la raison du calibre de l’onduleur, servie par l’aperçu du devis', () => {
+  it('dit la phrase servie à côté de l’onduleur de son option, rien sur une option sans raison', async () => {
+    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis')
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: apercu })
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    const raison = await screen.findByText(apercu.options[0].onduleur_raison)
+    expect(raison).toHaveAttribute('data-zone', 'apercu-onduleur-raison')
+    expect(raison).toHaveAttribute('role', 'status')
+    const lignes = screen.getAllByRole('listitem')
+    expect(within(lignes[0]).getByText(apercu.options[0].onduleur_raison)).toBeTruthy()
+    expect(lignes.slice(1).every((li) => !li.querySelector('[data-zone="apercu-onduleur-raison"]'))).toBe(true)
+  })
+
+  it('aucune raison servie : aucune phrase', async () => {
+    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis', 'exemple_brouillon')
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: apercu })
+    const { container } = render(<ApercuMaterielDevis calepinageId={7} />)
+    await screen.findByText('Le devis portera :')
+    expect(container.querySelector('[data-zone="apercu-onduleur-raison"]')).toBeNull()
   })
 })
