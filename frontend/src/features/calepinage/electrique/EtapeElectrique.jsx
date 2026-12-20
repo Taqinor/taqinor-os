@@ -14,14 +14,18 @@ import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { PARAM_CHAMP, attendreElement } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
-import { signalerPoseDifferente, usePhraseDuRefus } from '../commun/lecturePretAEnvoyer'
+import {
+  DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, signalerPoseDifferente, suiteDeRelectures, usePhraseDuRefus,
+} from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu from './DevisRetenu'
 import { ligneCalculSansModele, refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
-import { CASE_CABLE, casesPastille, chainesServies, libelleChaine, provenanceLiaisonDc } from './resumeRaccordement'
+import {
+  CASE_CABLE, casesPastille, chainesServies, conceptionEnRecalcul, libelleChaine, provenanceLiaisonDc,
+} from './resumeRaccordement'
 import { useOnduleurSurCarte } from './onduleurSurCarte'
 
 /* ============================================================================
@@ -110,7 +114,7 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null,
   ].filter(Boolean).join(' · ')
 }
 
-export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false }) {
+export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
   const [comparer, setComparer] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
@@ -153,7 +157,9 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
       <label htmlFor="cel-onduleur-choix" className="cel-libelle">Onduleur</label>
       <div className="cel-choix" data-vide={choisi ? '0' : '1'}>
         <span className="cel-choix-texte" aria-hidden="true">
-          <span className="cel-choix-nom">{choisi?.designation || catalogue?.designation || retenue?.libelle || 'Onduleur à désigner'}</span>
+          {/* L66R-G1-02 — conception en recalcul, onduleur non désigné à la main : son modèle va changer, il n'est pas nommé. */}
+          <span className="cel-choix-nom">{enRecalcul && !aLaMain ? 'Onduleur en cours de calcul'
+            : choisi?.designation || catalogue?.designation || retenue?.libelle || 'Onduleur à désigner'}</span>
           {ligne && <span className="cel-choix-ligne">{ligne}</span>}
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -301,9 +307,26 @@ export default function EtapeElectrique(props) {
   const poseVivante = poseLue && (poseLue.panneaux > 0 || aDesRetouches?.() === true) ? poseLue : null
   const panneauxServis = resultat?.electrique?.chainage?.modules
   const perime = typeof panneauxServis === 'number' && poseVivante != null && poseVivante.panneaux !== panneauxServis
+  // L66R-G1-02 (lot 67) — juste après « Enregistrer », la conception du lead est en recalcul : les chaînes et l'onduleur
+  // servis sont ceux de l'ANCIENNE version et basculeraient seuls ~20 s plus tard. Ils ne sont pas montrés (ni pastille,
+  // ni légende, ni teinte, ni modèle) : l'écran dit « en cours de calcul » et relit jusqu'au résultat (plafond 90 s).
+  const enRecalcul = conceptionEnRecalcul(resultat)
+  const masque = perime || enRecalcul
   useEffect(() => {
-    if (peutColorer && !perime && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
-  }, [peutColorer, builderApi, lignes, perime])
+    if (!peutColorer) return
+    if (enRecalcul) builderApi.setAffectationChaines(null, 'chaine')
+    else if (!perime && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
+  }, [peutColorer, builderApi, lignes, perime, enRecalcul])
+  const [attenteLongue, setAttenteLongue] = useState(false)
+  useEffect(() => {
+    if (!enRecalcul) return undefined
+    const dernier = DELAIS_RELECTURE_MS.length - 1
+    const arreter = suiteDeRelectures({
+      relire: () => setRelecture((n) => n + 1), delai: (k) => DELAIS_RELECTURE_MS[Math.min(k, dernier)],
+      continuer: (_k, total) => total < PLAFOND_RECALCUL_MS, fin: () => setAttenteLongue(true), immediat: false,
+    })
+    return () => { arreter(); setAttenteLongue(false) }
+  }, [enRecalcul])
   // Lot 22 (compte-pose-vivante) — la pose à l'écran n'est pas celle du compte lu : le rail et les cartes disent « à relire »
   // (aucun nombre) tant que dure l'écart ; l'étape démontée ne le signale plus.
   useEffect(() => {
@@ -362,7 +385,7 @@ export default function EtapeElectrique(props) {
   const calques = (
     <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
-      nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={perime}
+      nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={masque}
       atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
 
@@ -411,6 +434,17 @@ export default function EtapeElectrique(props) {
           </button>
         </section>
       )}
+      {enRecalcul && !perime && (
+        <section className="cel-schema" style={{ order: 0 }} data-testid="cal-elec-en-recalcul" role="status">
+          <span className="cel-schema-texte">
+            <span className="cel-schema-titre">
+              {attenteLongue ? 'Le calcul du raccordement prend plus de temps que prévu : les chaînes et l’onduleur ne sont pas encore connus.'
+                : 'Raccordement en cours de calcul : les chaînes et l’onduleur s’afficheront dès que le calcul sera fini.'}
+            </span>
+          </span>
+          {attenteLongue && <button type="button" className="cel-bouton-contour" onClick={relire}>Relire</button>}
+        </section>
+      )}
       {/* ACAL1830 — la carte « Prêt à envoyer ? » est EN TÊTE du panneau (maquette v2), avant l'onduleur. Muette quand la
           pose a changé : ses points sont ceux de l'ancienne pose (R73-elec). */}
       {!perime && (
@@ -418,7 +452,7 @@ export default function EtapeElectrique(props) {
           surRegler={reglerIci} />
       )}
       <CarteOnduleur id={id} entree={entree} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
-        onApplique={relire} perime={perime} />
+        onApplique={relire} perime={masque} enRecalcul={enRecalcul} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.8"

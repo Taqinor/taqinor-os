@@ -73,7 +73,8 @@ export async function pousserAffectationAtelier(builder, calepinageId) {
   let lignes = null
   try {
     const res = await calepinageApi.calepinages.resultat(calepinageId)
-    lignes = res?.data?.electrique?.affectation ?? null
+    // L66R-G1-02 (lot 67) — conception en recalcul : les chaînes servies vont changer seules, aucune teinte n'en est tirée.
+    lignes = res?.data?.conception?.en_recalcul === true ? null : res?.data?.electrique?.affectation ?? null
   } catch {
     lignes = null
   }

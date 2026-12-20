@@ -1923,6 +1923,35 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const relue = await within(surCarte).findByTestId('cal-elec-cable-simulation')
     expect(relue).toHaveTextContent('La simulation comptera 33 m')
   })
+
+  it('L66R-G1-02 — conception en recalcul : ni chaînes ni onduleur de l’ancienne version, « en cours de calcul », puis le résultat relu seul', async () => {
+    // Juste après « Enregistrer » : la conception est périmée et sa relance tourne — l'affectation servie (2 chaînes) et
+    // l'onduleur « moteur » sont ceux de l'ANCIENNE version ; ils basculeraient seuls ~20 s plus tard.
+    const enRecalcul = resultat()
+    enRecalcul.conception = { ...(enRecalcul.conception ?? {}), en_recalcul: true }
+    const e = entree()
+    expect(e.materiel.onduleur.provenance).toBe('moteur')
+    servirEtape({ r: enRecalcul, e })
+    const builderApi = { setAffectationChaines: vi.fn() }
+    const carte = rendreEtape({ builderApi })
+    const statut = await screen.findByTestId('cal-elec-en-recalcul')
+    expect(statut).toHaveTextContent('Raccordement en cours de calcul : les chaînes et l’onduleur s’afficheront dès que le calcul sera fini.')
+    // Le NOM affiché (la liste des candidats du sélecteur et le devis lié, eux, ne viennent pas de la conception).
+    const nom = () => screen.getByTestId('cal-elec-onduleur').querySelector('.cel-choix-nom')
+    await waitFor(() => expect(nom()).toHaveTextContent('Onduleur en cours de calcul'))
+    expect(screen.getByTestId('cal-elec-onduleur').querySelector('.cel-choix-ligne')).toBeNull()
+    expect(within(carte).queryByTestId('cal-sur-carte-resume')).toBeNull()
+    expect(within(carte).queryByRole('group', { name: 'Couleurs des chaînes' })).toBeNull()
+    expect(builderApi.setAffectationChaines).toHaveBeenCalledWith(null, 'chaine')
+    expect(builderApi.setAffectationChaines.mock.calls.some(([lignes]) => Array.isArray(lignes))).toBe(false)
+    // La relance a rangé sa version : l'écran la relit SANS geste et montre enfin le raccordement servi.
+    const fini = resultat()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: fini })
+    await waitFor(() => expect(screen.queryByTestId('cal-elec-en-recalcul')).toBeNull(), { timeout: 4000 })
+    expect(await within(carte).findByTestId('cal-sur-carte-resume')).toBeTruthy()
+    await waitFor(() => expect(nom()).toHaveTextContent('Onduleur hybride 10 kW (exemple)'))
+    expect(builderApi.setAffectationChaines).toHaveBeenLastCalledWith(fini.electrique.affectation, 'chaine')
+  })
 })
 
 /* Liaison DC tracée (suite ACAL1317) — la provenance de la longueur que la simulation compte, lue sur le fragment
