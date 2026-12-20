@@ -534,6 +534,25 @@ describe('ACAL1442 — ↶ ↷ de l’atelier : 44 × 44 et un nom qui dit le ge
     } finally { style.remove(); hote.remove() }
   })
 
+  /* Lot 65 — la carte de l'obstacle sélectionné, à 1440 × 900 : « Type d'obstacle » à côté de son sélecteur le réduisait à
+     196 px, « Climatiseur / groupe d… » ; « Provenance » de même (« Depuis un plan (bloque le compte) »). Intitulé au-dessus,
+     sélecteur sur toute la largeur. Ne mesure aucune boîte (jsdom) : la largeur rendue est relevée en direct. Mutant : remettre
+     la rangée (row) ⇒ rouge. */
+  it('« Type d’obstacle » et « Provenance » : intitulé au-dessus, sélecteur sur toute la largeur de la carte', () => {
+    const style = chargerFeuilles('51-etape-toit.css')
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="cal-coque"><div id="rp9-obs-edit">'
+      + '<label class="rp9-obs-type-row">Type d’obstacle <select id="rp9-obs-type"></select></label>'
+      + '<label class="rp9-obs-provenance-row">Provenance <select id="rp9-obs-provenance"></select></label></div></div>'
+    document.body.appendChild(hote)
+    try {
+      expect(['.rp9-obs-type-row', '.rp9-obs-provenance-row'].map((l) => {
+        const ligne = getComputedStyle(hote.querySelector(l))
+        return [l, ligne.flexDirection, ligne.alignItems, getComputedStyle(hote.querySelector(`${l} select`)).width]
+      })).toEqual([['.rp9-obs-type-row', 'column', 'stretch', '100%'], ['.rp9-obs-provenance-row', 'column', 'stretch', '100%']])
+    } finally { style.remove(); hote.remove() }
+  })
+
   /* Lot 52, point 5 — même mesure (820 × 1180, Expert, Toit) : « Masquer ce message » 28 × 44 (largeur 28 px de
      50-coque-atelier.css) et « Effacer la sélection » du VRAI Combobox 20 × 44 (`size-5`). Prouve la règle au doigt
      (44 de large bordure comprise) et la réserve sous le texte du champ ; ne mesure aucune boîte. La poignée « Replier »
