@@ -1414,6 +1414,14 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
     entetes = ("Repère", "Désignation",
                "" if standard else "Calibre / section", "Qté")
     colonnes = (x + 8, x + 58, x + 214, x + 296)
+    # L62A-G2-02 — la place RÉELLE d'une colonne : jusqu'à la prochaine
+    # colonne affichée (« Calibre / section » masquée en standard laisse sa
+    # place à la désignation), ou jusqu'au bord du tableau.
+    bornes = [colonnes[rang] for rang in range(1, 4) if entetes[rang]]
+    largeurs = tuple(
+        min([borne for borne in bornes if borne > colonne]
+            or [x + _TABLEAU_L - 4]) - colonne - _GOUTTIERE_COLONNE
+        for colonne in colonnes)
     ligne_y = y + 16 + hauteur_ligne
     for index, entete in enumerate(entetes):
         if not entete:
@@ -1442,7 +1450,7 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
             morceaux.append(
                 '<text x="%s" y="%s" font-size="8" fill="%s">%s</text>'
                 % (_n(colonnes[index]), _n(ligne_y), _TEXTE_SECONDAIRE,
-                   _esc(_tronquer(valeur, 34 if index == 1 else 20))))
+                   _esc(_ajuster(valeur, largeurs[index], 8.0))))
         morceaux.append('</g>')
     return "".join(morceaux)
 
@@ -1450,6 +1458,35 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
 def _tronquer(texte, taille):
     texte = str(texte)
     return texte if len(texte) <= taille else texte[:taille - 1] + "…"
+
+
+#: Convention de mise en page : l'écart laissé entre un texte du tableau et
+#: la colonne suivante (px), pour que deux textes ne se touchent jamais.
+_GOUTTIERE_COLONNE = 4.0
+
+
+def _ajuster(texte, largeur, taille):
+    """L62A-G2-02 — ``texte`` ENTIER s'il tient dans ``largeur`` px au corps
+    ``taille``, sinon coupé à la fin d'un MOT entier, suivi de « … ».
+
+    La mesure est celle des métriques Helvetica GRASSES (:func:`_largeur_titre`)
+    : un majorant pour un texte maigre, donc un texte déclaré « tient » tient
+    toujours. Compter les caractères coupait « Onduleur hybride Deye 10kW
+    Monophasé » à « Monoph… » alors que la colonne avait la place. Un seul mot
+    trop long pour la place est coupé à la lettre, en dernier recours.
+    """
+    texte = str(texte)
+    if _largeur_titre(texte, taille) <= largeur:
+        return texte
+    mots = texte.split(" ")
+    for nombre in range(len(mots) - 1, 0, -1):
+        debut = " ".join(mots[:nombre]).rstrip(" ,;:·—-")
+        if debut and _largeur_titre(debut + "…", taille) <= largeur:
+            return debut + "…"
+    for fin in range(len(texte) - 1, 0, -1):
+        if _largeur_titre(texte[:fin] + "…", taille) <= largeur:
+            return texte[:fin] + "…"
+    return "…"
 
 
 def _cartouche(entree, resultat, largeur, hauteur, cartouche):
@@ -1501,5 +1538,6 @@ def _cartouche(entree, resultat, largeur, hauteur, cartouche):
         morceaux.append(
             '<text x="%s" y="%s" font-size="8" font-weight="600" fill="%s">'
             '%s</text>' % (_n(x + 118), _n(ligne_y), _TRAIT,
-                           _esc(_tronquer(valeur, 30))))
+                           # L62A-G2-02 — mesuré : jusqu'au bord du cartouche.
+                           _esc(_ajuster(valeur, _TABLEAU_L - 118 - 8, 8.0))))
     return "".join(morceaux)
