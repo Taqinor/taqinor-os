@@ -181,6 +181,9 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(reservoir['bilan_reservoir']['motif'],
                          'production non calculée — ' + reservoir['motif_volumes'])
         self.assertIn('aucune variante du champ n’est retenue', reservoir['bilan_reservoir']['motif'])
+        # Relecture L66A (P3) — le bloc « Avec le réservoir » de la comparaison disait encore la phrase nue.
+        avec = reservoir['comparaison_reservoir']['avec_reservoir']
+        self.assertEqual(avec['motif_bilan'], reservoir['bilan_reservoir']['motif'])
 
     def test_corps_hors_schema_refuse_400(self):
         """api-fuzz : un choix texte qui n'est pas une chaîne (``0``) est un
@@ -237,6 +240,9 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(set(erreurs), {'pertes_singulieres_m', 'pression_service_bar'})
         self.assertIn('pertes singulières', erreurs['pertes_singulieres_m'])
         self.assertIn('ou saisissez la HMT', erreurs['pression_service_bar'])
+        # Relecture L66B (P4) — la cause des volumes reprenait le même message une fois par champ : dite une fois.
+        motif = self._calepinage(puits)['motif_volumes']
+        self.assertEqual(motif.count('ou saisissez la HMT'), 1, motif)
         rien = self._calepinage({'debit_souhaite_m3h': 8})['erreurs']
         self.assertEqual(set(rien), {'hmt_saisie'})
 
