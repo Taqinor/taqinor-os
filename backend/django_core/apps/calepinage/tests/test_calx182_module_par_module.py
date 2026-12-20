@@ -34,13 +34,19 @@ import copy
 import functools
 import hashlib
 import math
+import random
 from unittest import mock
 
+import numpy as np
 from django.test import SimpleTestCase
 
-from apps.calepinage.services import (chaine_pertes, chaine_reprise, etapes,
-                                      simulation, simulation_modules)
+from apps.calepinage.services import (chaine_colonnes, chaine_pertes,
+                                      chaine_reprise, etapes, simulation,
+                                      simulation_modules)
 from apps.calepinage.services.chaine_pertes import appliquer_chaine
+from apps.calepinage.services import thermique as thermique_modele
+from apps.calepinage.services.etapes import salissure as etapes_salissure
+from apps.calepinage.services.etapes import thermique as etapes_thermique
 from apps.calepinage.tests import test_calx389_budget_simulation as budget
 
 #: La méthode d'accès solaire que le document déclare (CALX158).
@@ -617,3 +623,279 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
             [point['p_w'] for point in bloc['serie_agregee']['points']],
             somme_horaire_d_avant(sorties, poids))
         self.assertEqual(bloc['entree']['motif_serie_agregee'], '')
+
+    # ── Lot 61 — la reprise en COLONNES, contre le point par point ──────────
+
+    def lire_en_ordre(self, nombre, obstacle, *, colonnes):
+        """``(blocs, énergies brutes dans l'ordre de lecture, séquences en
+        colonnes créées)`` — ``colonnes=True`` : le calcul de PRODUCTION, tel
+        que réglé ; ``colonnes=False`` : la RÉFÉRENCE point par point."""
+        lues = []
+        creees = []
+        reelle = etapes.energie_kwh
+        reel_init = chaine_colonnes.PointsColonnes.__init__
+
+        def lire(serie):
+            energie = reelle(serie)
+            lues.append(None if energie is None else energie.hex())
+            return energie
+
+        def creer(sequence, *args, **kwargs):
+            creees.append(1)
+            reel_init(sequence, *args, **kwargs)
+
+        rustines = []
+        a_rapiecer = [(etapes, 'energie_kwh', lire),
+                      (chaine_colonnes.PointsColonnes, '__init__', creer)]
+        reprendre = chaine_reprise.reprendre
+
+        def reprendre_et_relever(*args, **kwargs):
+            # Chaque série REPRISE, point par point, clés dans l'ordre et
+            # flottants au bit près (``repr``) — matérialisée si en colonnes.
+            serie, cascade = reprendre(*args, **kwargs)
+            points = chaine_colonnes.en_liste(serie.get('points'))
+            lues.append(('serie', hashlib.sha256(repr(
+                [list(point.items()) for point in points]).encode()).hexdigest()))
+            return serie, cascade
+
+        a_rapiecer.append((chaine_reprise, 'reprendre', reprendre_et_relever))
+        for module, nom in self.CUMULS_BRUTS:
+            a_rapiecer.append((module, nom, self.relever(
+                getattr(module, nom), lues, nom)))
+        if not colonnes:
+            a_rapiecer.append(
+                (simulation_modules, 'REPRISE_EN_COLONNES', False))
+        for cible, nom, valeur in a_rapiecer:
+            rustine = mock.patch.object(cible, nom, valeur)
+            rustine.start()
+            self.addCleanup(rustine.stop)
+            rustines.append(rustine)
+        try:
+            blocs = simuler_toit(nombre, obstacle=obstacle)
+        finally:
+            for rustine in rustines:
+                rustine.stop()
+        return blocs, lues, len(creees)
+
+    #: Les cumuls INTERMÉDIAIRES (avant arrondi) relevés en ``float.hex`` à
+    #: côté des énergies : une somme réordonnée y change un bit qu'aucun
+    #: chiffre arrondi ne montrerait. Colonnes et référence, au même rang.
+    CUMULS_BRUTS = (
+        (thermique_modele, 'cumuls_point_par_point'),
+        (etapes_thermique, '_cumuls_en_colonnes'),
+    )
+
+    @staticmethod
+    def relever(reelle, lues, nom):
+        def releve(*args, **kwargs):
+            rendu = reelle(*args, **kwargs)
+            lues.append(('cumuls', tuple(
+                valeur.hex() if isinstance(valeur, float) else valeur
+                for valeur in rendu)))
+            return rendu
+        return releve
+
+    #: Les calculs en colonnes que le toit à cheminée DOIT traverser.
+    ETAPES_EN_COLONNES = (
+        (etapes_thermique, '_appliquer_en_colonnes'),
+        (etapes_salissure, '_appliquer_en_colonnes'),
+    )
+
+    def test_les_colonnes_rendent_les_chiffres_du_point_par_point(self):
+        """Chaque énergie BRUTE lue (``float.hex``, dans l'ordre de lecture)
+        et chaque bloc publié : identiques en colonnes et point par point —
+        et la référence ne passe JAMAIS par les colonnes."""
+        for nombre, obstacle in self.FIGEES:
+            with self.subTest(modules=nombre, obstacle=obstacle):
+                passages = {}
+                for module, nom in self.ETAPES_EN_COLONNES:
+                    espion = mock.patch.object(
+                        module, nom, wraps=getattr(module, nom))
+                    passages[nom] = espion.start()
+                    self.addCleanup(espion.stop)
+                blocs, lues, creees = self.lire_en_ordre(
+                    nombre, obstacle, colonnes=True)
+                for nom, espion in list(passages.items()):
+                    passages[nom] = espion.call_count
+                mock.patch.stopall()
+                ref_blocs, ref_lues, ref_creees = self.lire_en_ordre(
+                    nombre, obstacle, colonnes=False)
+                self.assertGreater(creees, 0)
+                self.assertEqual(ref_creees, 0)
+                for etape, nombre_d_appels in passages.items():
+                    # Chaque étape en colonnes a VRAIMENT calculé en colonnes.
+                    self.assertGreater(nombre_d_appels, 0, etape)
+                self.assertEqual(lues, ref_lues)
+                self.assertEqual(blocs, ref_blocs)
+                self.assertEqual(self.chiffres(blocs), (
+                    self.FIGEES[nombre, obstacle],
+                    self.EMPREINTES[nombre, obstacle]))
+
+    def test_la_somme_en_colonnes_est_la_boucle_d_avant(self):
+        """``energie_kwh`` en colonnes : la boucle ``total += valeur`` au bit
+        près, zéros signés, ``None``, ``inf`` et ``nan`` compris ; une somme
+        par paires (``np.sum``) en diffère sur ces mêmes valeurs."""
+        tirage = random.Random(61)
+        valeurs = [tirage.uniform(-1.0, 1.0) * 10.0 ** tirage.randint(-6, 6)
+                   for _ in range(20000)]
+        cas = {
+            'tirage': valeurs,
+            'trous': [None if rang % 7 == 0 else valeur
+                      for rang, valeur in enumerate(valeurs)],
+            'zeros_negatifs': [-0.0, -0.0, None, -0.0],
+            'infini': [1.0, math.inf, 2.0],
+            'nan': [1.0, math.nan, 2.0],
+            'vide': [None, None],
+        }
+        for nom, colonne in cas.items():
+            with self.subTest(cas=nom):
+                points = [{'heure': rang, 'p_w': valeur}
+                          for rang, valeur in enumerate(colonne)]
+                serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                         'points': points}
+                en_colonnes = dict(serie, points=chaine_colonnes
+                                   .PointsColonnes(points))
+                self.assertEqual(etapes.energie_kwh(en_colonnes).hex(),
+                                 etapes.energie_kwh(serie).hex())
+        # Le garde-fou a des dents : sur ce tirage, la somme par paires de
+        # ``np.sum`` ne tombe pas sur les bits de la boucle séquentielle.
+        boucle = 0.0
+        for valeur in valeurs:
+            boucle += valeur
+        self.assertNotEqual(float(np.sum(valeurs)).hex(), boucle.hex())
+
+    def test_la_mise_a_l_echelle_en_colonnes_rend_les_memes_points(self):
+        """Points matérialisés : mêmes dicts, mêmes clés dans le même ordre,
+        mêmes bits — ``None`` et points sans la colonne laissés tels quels."""
+        points = [{'heure': 0, 'p_w': 1234.5678}, {'heure': 1, 'p_w': None},
+                  {'heure': 2}, {'heure': 3, 'p_w': -0.0, 'z': 1},
+                  {'heure': 4, 'p_w': 0.1}]
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                 'points': points}
+        attendue = etapes.mettre_a_l_echelle(
+            etapes.mettre_a_l_echelle(serie, 0.97), 1.0 / 3.0)
+        with chaine_colonnes.actives():
+            rendue = etapes.mettre_a_l_echelle(
+                etapes.mettre_a_l_echelle(serie, 0.97), 1.0 / 3.0)
+        self.assertIsInstance(rendue['points'], chaine_colonnes.PointsColonnes)
+        self.assertEqual(etapes.energie_kwh(rendue).hex(),
+                         etapes.energie_kwh(attendue).hex())
+        liste = chaine_colonnes.en_liste(rendue['points'])
+        self.assertEqual([list(point.items()) for point in liste],
+                         [list(point.items()) for point in attendue['points']])
+        self.assertEqual([repr(point.get('p_w')) for point in liste],
+                         [repr(point.get('p_w')) for point in attendue['points']])
+        self.assertIs(liste[1], points[1])
+        # Une valeur EXOTIQUE (entier) : la colonne n'est pas mise en
+        # colonnes, le point par point s'applique.
+        exotique = dict(serie, points=[{'p_w': 3}, {'p_w': 1.5}])
+        with chaine_colonnes.actives():
+            rendue = etapes.mettre_a_l_echelle(exotique, 2.0)
+        self.assertIsInstance(rendue['points'], list)
+        self.assertEqual(rendue['points'], [{'p_w': 6.0}, {'p_w': 3.0}])
+
+    def test_la_derate_thermique_en_colonnes_rend_les_memes_points(self):
+        """Lot 61 — ``_appliquer_en_colonnes`` contre la référence heure par
+        heure : températures arrondies par le ``round`` de Python (2.675 →
+        2.67, pas 2.68 comme ``np.round``), énergies au bit près, trous."""
+        tirage = random.Random(61)
+        points = []
+        for heure in range(400):
+            point = {'heure': heure, 'p_w': tirage.uniform(0.0, 900.0),
+                     'gi_w_m2': tirage.choice((0.0, tirage.uniform(0, 1100))),
+                     'gh_w_m2': tirage.uniform(0.0, 1000.0),
+                     # Des demis exacts au centième : là où les deux
+                     # arrondis divergent.
+                     't2m_c': tirage.choice((2.675, 1.005, 0.285, 1.115,
+                                             tirage.uniform(-5.0, 45.0))),
+                     'ws10m': tirage.choice((0.0, None,
+                                             tirage.uniform(0.0, 12.0)))}
+            if heure % 37 == 0:
+                point['gi_w_m2'] = None
+            if heure % 53 == 0:
+                point['t2m_c'] = float('nan')
+            if heure % 71 == 0:
+                point['p_w'] = None
+            points.append(point)
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                 'points': points}
+        for modele, parametres in (
+                (etapes_thermique.MODELE_FAIMAN,
+                 {'uc_w_m2k': 25.0, 'uv_w_m3sk': 6.84}),
+                (etapes_thermique.MODELE_NOCT, {'noct_c': 45.0})):
+            mesure = {'modele': modele, 'parametres': dict(
+                parametres, temp_coeff_pmax_pct_c=-0.35)}
+            attendue, sans = etapes_thermique._appliquer_heure_par_heure(
+                serie, points, mesure)
+            sequence = chaine_colonnes.en_colonnes(points)
+            temperatures = etapes_thermique._temperatures_en_colonnes(
+                sequence, modele, mesure['parametres'])
+            rendue, sans_colonnes = etapes_thermique._appliquer_en_colonnes(
+                serie, sequence, temperatures, mesure)
+            self.assertEqual(sans_colonnes, sans)
+            liste = chaine_colonnes.en_liste(rendue['points'])
+            self.assertEqual(
+                [repr(list(point.items())) for point in liste],
+                [repr(list(point.items())) for point in attendue['points']])
+
+    def test_les_colonnes_du_prefixe_sont_lues_une_fois_par_pan(self):
+        """Lot 61 — dans un même ``partage`` (un pan), la même liste de base
+        n'est lue qu'une fois ; une autre liste, ou pas de partage, relit."""
+        points = [{'p_w': 1.5}, {'p_w': 2.25}]
+        autres = [dict(point) for point in points]
+        lire = chaine_colonnes._lire_colonne
+        espion = mock.patch.object(chaine_colonnes, '_lire_colonne',
+                                   side_effect=lire)
+        compte = espion.start()
+        self.addCleanup(espion.stop)
+        partage = {}
+        chaine_colonnes.partager(partage, points)
+        for _groupe in range(3):
+            with chaine_colonnes.actives(partage):
+                rendue = chaine_colonnes.mettre_a_l_echelle(points, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 1)
+        self.assertEqual(rendue[1]['p_w'], 1.125)
+        with chaine_colonnes.actives(partage):
+            chaine_colonnes.mettre_a_l_echelle(autres, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 2)
+        # Une liste non inscrite (intermédiaire d'un groupe) n'est JAMAIS
+        # retenue par le partage : la mémoire d'un pan reste bornée.
+        with chaine_colonnes.actives(partage):
+            chaine_colonnes.mettre_a_l_echelle(autres, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 3)
+        self.assertEqual(list(partage), [id(points)])
+        with chaine_colonnes.actives():
+            chaine_colonnes.mettre_a_l_echelle(points, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 4)
+        self.assertEqual(points, [{'p_w': 1.5}, {'p_w': 2.25}])
+
+    def test_la_salissure_en_colonnes_rend_les_memes_points(self):
+        """Lot 61 — le facteur du mois en colonnes contre la référence heure
+        par heure ; un mois illisible repasse par la référence."""
+        tirage = random.Random(61)
+        points = []
+        for heure in range(500):
+            point = {'heure': heure, 'mois': heure % 12 + 1,
+                     'p_w': tirage.choice((None, -0.0, float('inf'),
+                                           tirage.uniform(0, 900))),
+                     'gi_w_m2': tirage.uniform(0, 1100)}
+            if heure % 7:
+                point['gb_i_w_m2'] = tirage.uniform(0, 800)
+            points.append(point)
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                 'points': points}
+        valeurs = [tirage.uniform(0.0, 9.0) for _mois in range(12)]
+        attendue = etapes_salissure._appliquer_par_mois(serie, valeurs)
+        with chaine_colonnes.actives():
+            rendue = etapes_salissure._appliquer_en_colonnes(
+                dict(serie, points=chaine_colonnes.en_colonnes(points)),
+                valeurs)
+        self.assertIsInstance(rendue['points'], chaine_colonnes.PointsColonnes)
+        self.assertEqual(rendue['points'].premier(), attendue['points'][0])
+        self.assertEqual(
+            [repr(list(point.items())) for point in rendue['points']],
+            [repr(list(point.items())) for point in attendue['points']])
+        for mois in ('3', 13, True):
+            illisible = [dict(points[0], mois=mois)] + points[1:]
+            self.assertIsNone(etapes_salissure._appliquer_en_colonnes(
+                dict(serie, points=illisible), valeurs))

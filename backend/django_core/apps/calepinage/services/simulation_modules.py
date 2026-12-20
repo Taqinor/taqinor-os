@@ -82,10 +82,15 @@ from __future__ import annotations
 import copy
 
 from apps.calepinage.services import annee_moyenne as _annee_moyenne
-from apps.calepinage.services import chaine_pertes, chaine_reprise, etapes
+from apps.calepinage.services import (chaine_colonnes, chaine_pertes,
+                                      chaine_reprise, etapes)
 from apps.calepinage.services.etapes.acces_module import CLE_ACCES_REDUIT
 from apps.calepinage.services.ombrage_chaines import acces_par_module
 from .valeurs import nombre as _nombre
+
+#: Lot 61 — la reprise de chaque groupe calcule en colonnes (mêmes chiffres
+#: au bit près, ``chaine_colonnes``) ; ``False`` : le point par point d'avant.
+REPRISE_EN_COLONNES = True
 
 #: La clé de réglage société qui porte le plafond (registre CALX145).
 CLE_PLAFOND = 'plafond_modules_simules'
@@ -210,6 +215,9 @@ def production_module_par_module(contexte, *, chaine=None):
         part = etapes.mettre_a_l_echelle(serie_pan, 1.0 / len(acces))
         memoire = {}
         commun = None
+        # Lot 61 — les colonnes lues du préfixe, partagées par les groupes
+        # du pan (lues une fois, pas une fois par groupe).
+        partage = {}
         for rang, valeur in enumerate(acces, start=1):
             groupe = memoire.get(valeur)
             if groupe is None:
@@ -225,13 +233,19 @@ def production_module_par_module(contexte, *, chaine=None):
                     # leur propre copie de travail ; chaque groupe reprend.
                     commun = commun or chaine_reprise.prefixe(
                         part, _contexte_du_module(contexte, plan, valeur, meteo))
-                    sortie, _cascade = chaine_reprise.reprendre(commun, travail)
+                    sortie, _cascade = chaine_reprise.reprendre(
+                        commun, travail, colonnes=REPRISE_EN_COLONNES,
+                        partage=partage)
                 else:
                     sortie, _cascade = appliquer(part, travail)
                 # Lot 59 — seule la PREMIÈRE série est gardée entière : des
                 # autres, la somme horaire ne lit que la colonne d'énergie,
                 # lue ici (des centaines de séries horaires ne restent plus
                 # en mémoire jusqu'à l'agrégation).
+                if not groupes:
+                    # Lot 61 — la série gardée est une ``list`` de dicts.
+                    sortie = dict(sortie, points=chaine_colonnes.en_liste(
+                        sortie.get('points')))
                 groupe = {'serie': None if groupes else sortie, 'modules': 0,
                           'kwh': etapes.energie_kwh(sortie)}
                 groupe['valeurs'] = _valeurs_alignees(
@@ -493,6 +507,13 @@ def _valeurs_alignees(sortie, reference):
     if 'index' not in reference:
         reference['index'] = [_horodatage(point) for point in points]
     index = reference['index']
+    en_colonnes = chaine_colonnes.valeurs(siens, colonne)
+    if en_colonnes is not None:
+        # Lot 61 — les horodatages sont ceux de la base (aucune étape ne les
+        # pose en colonnes) ; les énergies, lues sur la colonne.
+        if chaine_colonnes.horodatages(siens, _horodatage) != index:
+            return None
+        return [_nombre(valeur) for valeur in en_colonnes]
     valeurs = []
     for rang, point in enumerate(siens):
         if _horodatage(point) != index[rang]:

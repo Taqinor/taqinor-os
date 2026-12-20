@@ -75,6 +75,8 @@ from __future__ import annotations
 
 from importlib import import_module
 
+from apps.calepinage.services import chaine_colonnes as _colonnes
+
 #: Le pas de temps d'une série ``seriescalc`` : PVGIS la publie HEURE PAR
 #: HEURE (``services/pvgis_serie.py`` ne lit pas d'autre pas). Ce n'est donc
 #: pas un défaut inventé, c'est la cadence de la source — une série qui porte
@@ -173,8 +175,13 @@ def energie_kwh(serie):
     facteur = FACTEURS_KW[nom]
     pas_minutes = serie.get('pas_minutes') or PAS_MINUTES_PVGIS
     heures = float(pas_minutes) / 60.0
+    points = serie.get('points') or []
+    # Lot 61 — en colonnes, la même somme séquentielle (``chaine_colonnes``).
+    total = _colonnes.energie_brute(points, nom)
+    if total is not None:
+        return total * facteur * heures
     total = 0.0
-    for point in serie.get('points') or []:
+    for point in points:
         valeur = point.get(nom)
         if valeur is None:
             continue
@@ -198,6 +205,16 @@ def mettre_a_l_echelle(serie, facteur):
     if nom is None:
         return serie
     coefficient = float(facteur)
+    points = None
+    if _colonnes.est_actif():
+        # Lot 61 — dans une reprise en colonnes : la même multiplication.
+        points = _colonnes.mettre_a_l_echelle(serie.get('points'), nom,
+                                              coefficient)
+    if points is not None:
+        suite = dict(serie)
+        suite['points'] = points
+        suite['colonne_energie'] = nom
+        return suite
     points = []
     for point in serie.get('points') or []:
         valeur = point.get(nom)

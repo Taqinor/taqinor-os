@@ -21,6 +21,7 @@ import copy
 
 from apps.calepinage.services import etapes as _etapes
 
+from . import chaine_colonnes as _colonnes
 from . import chaine_pertes as _cp
 from . import irradiation_mensuelle as _irr
 
@@ -164,15 +165,29 @@ def prefixe(serie, modele):
     return etat, cles
 
 
-def reprendre(etat_prefixe, travail):
+def reprendre(etat_prefixe, travail, *, colonnes=False, partage=None):
     """``(serie, cascade)`` d'un groupe, repris après le préfixe du pan.
 
     ``etat_prefixe`` est le couple rendu par :func:`prefixe` ; il n'est
     JAMAIS modifié : l'état et les clés posées sont recopiés pour ce groupe.
+
+    Lot 61 — ``colonnes=True`` : les étapes qui savent calculer en colonnes
+    le font (``chaine_colonnes``), aux mêmes chiffres ; les points rendus
+    peuvent alors être une séquence paresseuse (``chaine_colonnes.en_liste``
+    en fait une ``list``). ``False`` : le calcul point par point, la RÉFÉRENCE.
+    ``partage`` : le ``dict`` d'un pan où les colonnes lues du préfixe sont
+    gardées d'une reprise à l'autre (``chaine_colonnes.actives``).
     """
     etat, cles = etat_prefixe
     travail.update(copy.deepcopy(cles))
     etat = dict(etat, publiees=copy.deepcopy(etat['publiees']))
     depuis = _cp.ORDRE_ETAPES.index(PREMIERE_ETAPE_DU_MODULE)
-    executer_etapes(_cp.ORDRE_ETAPES[depuis:], etat, travail, {})
+    if colonnes:
+        if partage is not None:
+            _colonnes.partager(partage, (etat.get('courante') or {}).get(
+                'points'))
+        with _colonnes.actives(partage):
+            executer_etapes(_cp.ORDRE_ETAPES[depuis:], etat, travail, {})
+    else:
+        executer_etapes(_cp.ORDRE_ETAPES[depuis:], etat, travail, {})
     return conclure_chaine(etat, travail)
