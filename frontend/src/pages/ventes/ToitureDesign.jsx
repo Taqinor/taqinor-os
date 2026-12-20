@@ -637,8 +637,10 @@ function AtelierToiture({
 
   // ACAL994 — après « Enregistrer », le contexte relu (rafraichirContexte) porte le chiffrage SERVI : la carte
   // Économies et le Total passent de l'estimation à la valeur du serveur. Mode lead : aucun chiffrage, rien à poser.
-  // ACAL2029 — retour du réseau, « Réessayer la lecture » ; lot 55 — reprises bornées tant que l'outil garde ses valeurs.
-  const relectureEnCours = useRelireAuRetour(estCalepinage ? calepinageId : null, () => rafraichirContexte(), () => valeursGardeesAffichees() != null)
+  // ACAL2029 — retour du réseau, « Réessayer la lecture » ; lot 55 — reprises bornées tant que l'outil garde ses valeurs ;
+  // lot 58 — prolongées (plafond dit) tant que le serveur dit qu'une file recalcule la conception.
+  const relectureEnCours = useRelireAuRetour(estCalepinage ? calepinageId : null, () => rafraichirContexte(),
+    () => valeursGardeesAffichees() != null, () => contexte?.chiffrage?.recalcul_en_cours === true)
   useEffect(() => {
     // R2-13 — le compte « · K au devis » suit le devis relu ; `cible.panneaux` n'est celui du DEVIS que si `source === 'devis'`.
     if (estCalepinage && contexte) {
@@ -1068,6 +1070,7 @@ function AtelierToiture({
       setEnregistreLe(res?.headers?.date || new Date().toISOString())
       setGenStatus(null)
       setStatus('Conception enregistrée au retour du réseau.')
+      await rafraichirContexte() // lot 58 — relu après l'écriture, comme `enregistrerUneFois` (ACAL83)
     } catch (err) {
       const data = err?.response?.data
       setGenStatus(null)

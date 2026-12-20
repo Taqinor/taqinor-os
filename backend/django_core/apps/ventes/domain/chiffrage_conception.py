@@ -46,7 +46,18 @@ def _bloc(marche, regles, valeurs, *, motif=MOTIF_FACTURE, etat='omis', option=N
     economie = sortie['economie_annee1_mad']
     economie['option'] = option if economie['valeur'] is not None else None
     sortie['omissions'] = omissions
+    sortie['recalcul_en_cours'] = False  # lot 58 — vrai seulement quand une file recalcule (``chiffrer_conception``)
     return sortie
+
+
+def _recalcul_en_cours(company, lead_id, conception):
+    """Lot 58 (rejeu 25) — une file recalcule-t-elle VRAIMENT la conception servie ? ``perimee`` seul ne le dit pas :
+    ``selectors_conception._perimee`` rend vrai même quand ``mettre_en_file`` a échoué (``'echec'``). Vrai seulement si
+    la version est périmée ET que le marqueur de relance du même porteur est posé (en file ou en cours)."""
+    if not conception.get('perimee'):
+        return False
+    from apps.ventes.conception.receivers import relance_en_file
+    return relance_en_file(company.pk, lead_id=lead_id)
 
 
 def _pct(fraction):
@@ -91,10 +102,11 @@ def chiffrer_conception(*, calepinage, company):
         if lead is None:
             return _bloc(marche, regles, {}, motif=MOTIF_SANS_LEAD, etat='non_servi')
         from apps.ventes.conception.service import conception_ou_calcul
-        conception, _en_cours = conception_ou_calcul(company, calepinage.lead_id)
+        conception, en_cours = conception_ou_calcul(company, calepinage.lead_id)
         if conception is None:  # première conception en file (ou impossible) : jamais un zéro
-            return _bloc(marche, regles, {}, motif=MOTIF_EN_COURS)
-        return _depuis_conception(conception, marche)
+            return dict(_bloc(marche, regles, {}, motif=MOTIF_EN_COURS), recalcul_en_cours=bool(en_cours))
+        return dict(_depuis_conception(conception, marche),
+                    recalcul_en_cours=_recalcul_en_cours(company, calepinage.lead_id, conception))
     except Exception:  # noqa: BLE001 — lecture servie à l'atelier, jamais bloquante (D-ENF22-BLE001)
         logger.warning('chiffrage de la conception indisponible (calepinage %s)',
                        getattr(calepinage, 'pk', None), exc_info=True)

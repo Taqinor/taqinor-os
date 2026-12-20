@@ -170,9 +170,11 @@ describe('ACAL2029 — le calcul de l’outil est relu au retour du réseau et s
 describe('Lot 55 — retour du réseau : reprises bornées jusqu’à la taille de la pose, puis la phrase honnête', () => {
   const POSE = 8.12 // kWc de la pose affichée ; le contexte du contrat sert le dernier calcul à 71 kWc
   const ID = CTX.calepinage.id
-  const contexte = (kwc) => () => {
+  // Lot 58 — `recalcul` : le serveur dit qu'une file recalcule la conception (`chiffrage.recalcul_en_cours`).
+  const contexte = (kwc, recalcul = false) => () => {
     const r = structuredClone(reponseContrat('calepinage', 'calepinage_design_context'))
     r.data.chiffrage.kwc.valeur = kwc
+    if (recalcul) r.data.chiffrage.recalcul_en_cours = true
     return Promise.resolve(r)
   }
   const echec = () => Promise.reject(new Error('réseau'))
@@ -186,9 +188,11 @@ describe('Lot 55 — retour du réseau : reprises bornées jusqu’à la taille 
   })
   const lectures = () => calepinageApi.calepinages.designContext.mock.calls.length
   // Le temps avance par pas de 500 ms, chacun dans son `act` : React peint entre deux minuteries, comme à l'écran.
-  const avancer = async (ms) => { for (let t = 0; t < ms; t += 500) await act(() => vi.advanceTimersByTimeAsync(500)) }
+  // `horloge` : le temps écoulé depuis `online` (seules les minuteries sont factices), lu par le serveur doublé.
+  let horloge = 0
+  const avancer = async (ms) => { for (let t = 0; t < ms; t += 500) { horloge += 500; await act(() => vi.advanceTimersByTimeAsync(500)) } }
 
-  async function retourDuReseau(suite) {
+  async function retourDuReseau(suite, serveur = null) {
     carte = document.createElement('dl')
     carte.innerHTML = '<dd id="rp9-reco-savings"></dd><p data-economie-etat></p>'
     document.body.appendChild(carte)
@@ -197,8 +201,10 @@ describe('Lot 55 — retour du réseau : reprises bornées jusqu’à la taille 
     rendreCalepinage(ID)
     await waitFor(() => expect(outil).toHaveBeenCalled())
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    if (serveur) calepinageApi.calepinages.designContext.mockImplementation(serveur)
     suite.forEach((reponse) => calepinageApi.calepinages.designContext.mockImplementationOnce(reponse))
     const avant = lectures()
+    horloge = 0
     await act(async () => { window.dispatchEvent(new Event('online')) })
     return avant
   }
@@ -242,5 +248,29 @@ describe('Lot 55 — retour du réseau : reprises bornées jusqu’à la taille 
     await act(async () => { arret() })
     await avancer(60_000)
     expect(lectures()).toBe(avant + 1)
+  })
+
+  // Lot 58 (rejeu 25) — la conception se recalcule EN FILE après l'écriture : la nouvelle taille n'est servie qu'à 25 s,
+  // après le verdict du calendrier fixe (22,5 s). Seul le bouton, plus tard, la trouvait. Attendu : tant que le serveur
+  // dit « recalcul en cours », les reprises continuent (12 s d'écart, plafond 90 s) ; signal jamais servi : le lot 55.
+  const recalculA25s = (signal) => () => (horloge < 25_000 ? contexte(71, signal) : contexte(POSE))()
+  it.each([
+    ['le serveur dit « recalcul en cours » : `online`, SANS geste, finit sur la taille de la pose', true, 'au dernier enregistrement', null],
+    ['signal jamais servi : le calendrier du lot 55, puis la phrase honnête', false, 'valeurs du dernier calcul, relecture impossible', 'non_relu'],
+  ])('Lot 58 — %s', async (_cas, signal, attendue, etat) => {
+    await retourDuReseau([], recalculA25s(signal))
+    await avancer(60_000)
+    expect(ligne().textContent).toBe(attendue)
+    expect(renderHook(() => useEtatLecturePret(ID)).result.current).toBe(etat)
+  })
+
+  it('Lot 58 — signal servi sans fin, taille jamais servie : le plafond arrête les reprises, puis la phrase honnête', async () => {
+    const avant = await retourDuReseau([], contexte(71, true))
+    await avancer(120_000)
+    expect(lectures()).toBe(avant + 9) // 0 ; 1,5 ; 4,5 ; 10,5 ; puis toutes les 12 s jusqu'à 70,5 s — verdict à 82,5 s (< 90 s)
+    expect(ligne().textContent).toBe('valeurs du dernier calcul, relecture impossible')
+    expect(renderHook(() => useEtatLecturePret(ID)).result.current).toBe('non_relu')
+    await avancer(60_000)
+    expect(lectures()).toBe(avant + 9) // jamais une boucle sans fin
   })
 })
