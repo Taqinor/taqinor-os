@@ -351,3 +351,130 @@ Classement (lecture du texte réel + `git grep` du libellé dans `frontend/src` 
 ## Temps
 Passe 1 : 12,4 min ; passe 2 : 12,9 min (775 s horloge) ; mutant : 30,7 s puis 19,3 s.
 
+## G2 — documents produits (relecteur A, lot 62, 2026-12-20)
+
+Même pile, même navigateur (Chromium headless shell 1243 par `executablePath`), 1440 × 900, demo_admin. Lecture des DXF par ezdxf 1.4.5 (venv62), des PDF par pdftotext / PyMuPDF.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1721 | c1 chaque module = bloc `MODULE_POSE` (D-ACAL-234) avec `PAN`, `N`, `CHAINE` | PASS (cal 36 : 12 INSERT, PAN « Zone 1 », N 15–18/22–29, CHAINE 1 ×6 et 2 ×6) | PASS (cal 47 : idem) | data/g2-1721-p{1,2}-chaine-1.dxf, `scripts/lire-dxf.py` |
+| ACAL1721 | c1b nom du bloc `MODULE` | REMPLACÉE (D-ACAL-234, decisions.yml:7340 : `MODULE_POSE`) | REMPLACÉE | — |
+| ACAL1721 | c2 sans chaîne affectée : `CHAINE` vide | NON JOUÉE (banc : voir plus bas) | NON JOUÉE | data/g2-1721-p*-sansChaine-1.dxf |
+| ACAL1721 | c2b la carte dit « avec son pan et sa chaîne » si le DXF porte les chaînes, « avec son pan » sinon | **FAIL** (DXF : CHAINE 1/2 ; carte : « …chaque panneau numéroté, avec son pan. ») | **FAIL** idem | captures/ACAL1721-c1-p{1,2}.png |
+| ACAL1721 | c3 le calque MODULES garde ses polylignes | PASS (12 LWPOLYLINE) | PASS (12) | lire-dxf |
+| ACAL1721 | c4 export pur : relire ⇒ identique, rien n'est écrit | PASS (2 téléchargements : même géométrie et mêmes attributs ; seuls les GUID et l'horodatage d'en-tête d'ezdxf changent ; modifie_le inchangé) | PASS | data/g2-1721-p*.json |
+| ACAL1721 | c5 carte DXF à 1440 × 900 | PASS (capturée, 262 × 174) | PASS | captures/ACAL1721-c{1,2}-p{1,2}.png |
+| ACAL1713 | c1 bandeau replié sur ≤ 3 lignes, lu entier | PASS (cal 56 : 3 `<text>` y 740/753/766, fins à x 602/550/473 sur 1 122 ; « …compteur du réseau) : il dépend de la norme. » lu dans la vue agrandie) | PASS (cal 61 : idem) | captures/ACAL1713-c2-planche-p{1,2}.png, ACAL1713-c1-agrandi-p{1,2}.png |
+| ACAL1713 | c2 nomenclature : panneaux, onduleur, coffrets, protections avec quantité | **FAIL** (4 lignes : Panneau 12 u, **Coffret DC sans quantité**, Onduleur 1 u, Barrette de terre 1 u ; **aucune protection** ; colonne Repère vide) | **FAIL** idem | data/g2-1713-p{1,2}.svg, mêmes captures |
+| ACAL1713 | c3 « Client » = nom du lead | PASS (« L62A Schema p1 mxw0u4880 » = lead 101, planche SVG et PDF) | PASS (« L62A Schema p2 mxw0z1860 » = lead 106) | data/g2-1713-p{1,2}.json, pdftotext |
+| ACAL1713 | c4 la planche reste dans sa feuille | PASS (49 textes, 0 hors de 1 122 × 794, 0 chevauchement, `getBBox`) | PASS (idem) | data/g2-1713b-p{1,2}.json |
+| ACAL1713 | c5 rendu pur : relire / rouvrir ⇒ identique | PASS (2 GET : SVG identique, 7 145 o ; « Télécharger le SVG » de l'écran = SVG serveur à l'octet) | PASS | data/g2-1713-p{1,2}-ecran.svg |
+| ACAL1713 | c6 l'écran Schéma ne rogne plus la planche | PASS (Expert : vignette 256 × 181 + « cliquez sur le schéma pour l'ouvrir » ; vue agrandie 1 408 × 814, planche entière) | PASS | captures/ACAL1713-c1-expert-p{1,2}.png, -agrandi- |
+| ACAL1713 | c7 la planche PDF téléchargée porte bandeau et nomenclature | REMPLACÉE (ACAL1507, plan:1573 : le PDF reprend les blocs, la légende et le cartouche) | REMPLACÉE | data/g2-1713-p{1,2}-schema.pdf, captures/ACAL1713-c0-pdf-p1-1.png |
+| ACAL1322 | c1 rapport rangé à jour : `POST pack-technique/` 201 en < 60 s | PASS (cal 69 : 201 en 14,2 s puis 16,0 s ; 19,1 s au rejeu) | PASS (cal 79 : 201 en 16,3 s puis 16,6 s) | data/g2-1322-p{1,2}.json, data/g2-remise-cal69.json |
+| ACAL1322 | c2 « Composer le dossier technique » à l'écran : fichier reçu en < 2 min | PASS (16,0 s, « Dossier technique — L62A Pack A p1 … — Ouvrir dans la GED ») | PASS (16,0 s) | captures/ACAL1322-c2-p{1,2}.png |
+| ACAL1322 | c3 mêmes pièces, avec ou sans rapport rangé | PASS (planche 1, note 3, toiture 1, pose 2, rapport 24, câblage 1 dans les deux cas ; 32 p. attendues) | PASS (idem) | idem |
+| ACAL1322 | c4 sans rapport rangé : comportement d'avant (le rapport est rendu) | PASS (cal 68 : 201 en 41,1 s et 49,7 s) | PASS (cal 78 : 38,4 s et 34,7 s) | idem |
+| ACAL1322 | c5 persistance : rangé en GED, recomposer / rouvrir ⇒ même document | PASS (cal 68 : document 1 deux fois ; cal 69 : document 2, écran, API et après rechargement) | PASS (documents 3 et 4) | idem |
+| ACAL2025 | c1 `_produits_du_devis` et `cible_de_l_option_retenue` supprimés d'apps/calepinage | PASS (grep : 0 occurrence ; seul reste `ventes/horaire/productible_pose.py:46,233`, autre module) | PASS (même grep sur HEAD 9d3b5c23d9) | grep, section ACAL2025 |
+| ACAL2025 | c2 la conception n'est lue dans le devis que par les lecteurs conservés (amendement 06/12, D-ACAL-235) | PASS (ecart_devis.py:59-69, devis_retenu.py:431/527/551/568, pret_a_envoyer.py:753) | PASS | grep ; deux lecteurs hors liste en « à vérifier » |
+| ACAL2025 | c3 générer le devis ne change ni la cible ni le matériel de l'atelier | PASS cal 81 / DEV-202612-0003 (27,96 s) : cible panneaux 7, 4,97 kWc, 710 W, source factures, option avec — identique ; matériel identique | PASS cal 83 / DEV-202612-0004 (27,37 s) : idem | captures/ACAL2025-c3-avant-p1.png, -apres-p1.png, -avant-p2.png, -apres-p2.png ; data/g2-2025-p{1,2}.json |
+| ACAL2025 | c4 suites calepinage vertes | NON JOUÉE (tests sur base, hors banc navigateur) | NON JOUÉE | — |
+| ACAL1755 | c1 le dossier client (devis + rapport d'étude) n'imprime qu'un chiffre de production (D-ACAL-86 `un_seul_chiffre`) | **FAIL** (cal 88, DEV-202612-0005 brouillon : devis PDF « 13 394 kWh/an Production estimée », rapport « Production annuelle P50 7 093,9 kWh ») | **FAIL** (cal 90, DEV-202612-0006 : mêmes valeurs) | captures/ACAL1755-c1-devis-page1-p2.png, ACAL1755-c2-rapport-synthese-p2-03.png ; data/g2-1755-p{1,2}-devis.txt, -rapport.txt |
+| ACAL1755 | c2 le rapport nomme le chiffre du devis (mention D-ACAL-96 / ACAL2092) | PASS (page 13 : « Production inscrite au devis DEV-202612-0005, encore en brouillon (kWh/an) 13 393,84 », « Écart simulation / devis −47,0 % », mention « Deux chiffres … le plus réaliste. ») | PASS (idem, DEV-202612-0006) | captures/ACAL1755-c2-rapport-production-p2-13.png |
+| ACAL1755 | c3 le devis nomme l'autre chiffre et la raison de l'écart | **FAIL** (aucune mention de l'étude ni de la simulation dans le texte du devis PDF) | **FAIL** (idem) | data/g2-1755-p{1,2}-devis.txt (grep « étude|simulation » : 0) |
+| ACAL1755 | c4 rendu pur : relire le rapport ⇒ identique | PASS (cal 88 : 2 GET, 1 133 lignes, 0 différence hors horodatage) | PASS (cal 90 : idem) | data/g2-relire-rapport-cal88.json, data/g2-1755-p2.json `rapport.relecture` |
+
+### ACAL1721 — numéro, pan et chaîne par panneau dans le DXF
+Verdict : PASS ×2 sur c1, c3, c4 et c5 ; **FAIL 1** (c2b) ; REMPLACÉE 1 ; c2 NON JOUÉE (banc).
+- Données : chaque passe crée deux calepinages par l'API (« chaîne » avec l'entrée électrique, « sans chaîne » sans elle : cal 36 et 41 en p1, 47 et 50 en p2). Chacun est ensuite enregistré dans l'atelier par l'utilisateur (Expert → « ~22° » → « Enregistrer le calepinage »), sans quoi les modules n'ont pas d'emprise. Téléchargement `GET …/export.dxf` : 200, 72 195 o, 0,1–0,3 s.
+- **FAIL c2b — valeur vue** : le DXF porte `CHAINE` = 1 ou 2 sur les 12 modules, mais la carte de l'étape Documents dit « Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan. » (texte « sans chaîne »). **Attendu** : la carte promet ce que porte le fichier. **Cause probable** : deux sources différentes. La carte teste la pièce `plan_cablage` disponible (`frontend/src/features/calepinage/documents/cartesGuide.js:45-46`) ; le DXF lit l'affectation PUBLIÉE (`backend/django_core/apps/calepinage/views/sorties.py:402-403` → `services/export_dxf.py:488 affectation_pour_dxf`). Sur un calepinage non simulé, le câblage est publié mais la pièce plan de câblage n'est pas prête. Le cas inverse se voit sur le banc G1 (cal 3 et 6, modules posés par l'API sans emprise) : carte « …avec son pan et sa chaîne. » (`captures/ACAL1726-c5-p1.png`) et un DXF sans aucune chaîne (12 TEXT « N1 Pan Sud »… au calque NUMEROS, `export_dxf.py:337-342`). Ce second cas est à classer banc, faute d'emprise.
+- c2 non jouée : même sans entrée électrique, l'enregistrement de l'atelier publie les chaînes 1 et 2 du document d'exemple. Le banc n'a donc pas su produire un calepinage dessiné sans affectation publiée.
+- Remarque : 12 modules numérotés 15–18 et 22–29. Le plan de pose du même calepinage (cal 36, `data/g2-pose-cal36.pdf`) imprime les mêmes numéros, donc les deux documents concordent ; la numérotation n'est pas 1–12 (à vérifier sur un calepinage dessiné à la main).
+
+### ACAL1713 — bandeau, nomenclature et cartouche du schéma unifilaire sans norme
+Verdict : PASS ×2 sur c1, c3, c4, c5 et c6 ; **FAIL 1** (c2) ; REMPLACÉE 1 (c7).
+- Données : un banc par passe (cal 56 / lead 101 en p1, cal 61 / lead 106 en p2), poserBanc simulé et aucune norme électrique : `entree-electrique` n'a aucune clé `norme`, et `schema_electrique.cote_reseau.etat` = `a_calculer`. Planche lue par `GET …/schema-unifilaire/` (champ `svg`, 1 122 × 794), affichée dans une page Chromium puis mesurée avec `getBBox`. À l'écran : onglet Schéma en Expert (`?mode=expert&onglet=schema`), clic sur la vignette, puis « Télécharger le SVG ».
+- **FAIL c2 — valeur vue** : la « Nomenclature des équipements » a 4 lignes : « Panneau Canadian Solar 710W 12 u », « Coffret DC » **sans quantité**, « Onduleur hybride Deye 10kW Monoph… 1 u », « Barrette de terre 1 u ». Elle ne liste **aucune protection** (fusible, parafoudre, sectionneur) et sa colonne Repère reste vide. **Attendu** : panneaux, onduleur, coffrets **et protections**, chacun avec sa quantité, sans calibre. **Cause probable** : sans norme, `backend/django_core/core/electrique/schema.py:563-567` ne garde que les équipements dessinés (`lignes_equipements`, :514-538). Le coffret DC y reçoit une quantité vide (`schema.py:532-533`, `(bloc.titre, "")`) alors que la planche en dessine un. Les protections ne viennent que de `resultat.protections` (:569), qui est vide tant qu'aucune norme n'est choisie.
+- c7 REMPLACÉE : ACAL1507 (`docs/plans/PLAN_AUDIT_CALEPINAGE.md:1573`, commit 7af7cb3744 du 2026-11-26) fait du PDF le « schéma dessiné », avec ses blocs, sa légende et son cartouche. Le PDF téléchargé (`schema-unifilaire.pdf`, carte « Schéma électrique » de Documents et bouton « Télécharger (PDF) » de l'étape guidée) n'a donc ni bandeau ni nomenclature. Son en-tête porte bien « Client : L62A Schema p2 mxw0z1860 ».
+- Temps : JSON du schéma 317 / 284 ms ; PDF 672 / 1 027 ms ; SVG téléchargé à l'écran < 1 s.
+
+### Constats nouveaux (G2)
+- **L62A-G2-01 (S3)** — Le PDF du schéma électrique dit trois fois « à calculer » (Réseau du distributeur, Compteur de production, Coffret côté réseau) sans dire pourquoi. Gestes : cal 61, étape guidée Schéma, « Télécharger (PDF) » (même route que `GET …/schema-unifilaire.pdf`), lecture par `pdftotext`. L'écran guidé donne pourtant la raison sous les blocs : « Le côté réseau n'est pas encore dimensionné : choisissez la norme électrique dans les réglages, puis lancez la simulation. » (`captures/ACAL1713-c1-guide-p1.png`). La planche SVG, elle, porte le bandeau. **Attendu** : le document imprimé garde la raison, comme l'écran. Celui qui reçoit le PDF ne sait pas si c'est un oubli ou une étape. Cause probable : `views/schema.py:200-230` (ACAL1507) rend les blocs sans `cote_reseau.motif`.
+- **L62A-G2-02 (S3)** — La désignation de l'onduleur est coupée alors que la place existe. La nomenclature écrit « Onduleur hybride Deye 10kW Monoph… », alors que sa colonne Désignation va de x 812 à x 1 050 (238 px en corps 8, assez pour le nom entier de 36 caractères). Le cartouche écrit « Onduleur hybride Deye 10kW Mo… ». Le mot qui distingue mono et triphasé est justement celui qui saute. Gestes et preuves : `captures/ACAL1713-c2-planche-p{1,2}.png`, `data/g2-1713-p{1,2}.svg`.
+
+### ACAL1322 — le dossier technique réutilise le rapport d'étude rangé
+Verdict : PASS ×2 sur les 5 clauses.
+- Données : chaque passe crée deux bancs simulés. Cas B, sans rapport remis : cal 68 en p1, 78 en p2. Cas A : cal 69 en p1, 79 en p2. Dans le cas A, l'utilisateur ouvre Expert → Documents, clique « Remettre » sur « Rapport d'étude », puis « Composer le dossier technique » (`cal-doc-bouton-pack_technique`). Le calepinage 9 du constat n'existe pas sur ce banc ; ses 21 pages sont ici 24, la même valeur avec ou sans réutilisation.
+- Temps : sans rapport rangé, 41,1 / 49,7 s (p1) et 38,4 / 34,7 s (p2). Avec rapport rangé, 14,2 / 16,0 / 19,1 s (p1) et 16,3 / 16,6 s (p2), à l'écran 16,0 s dans les deux passes. Le rapport rangé économise donc environ 20 à 30 s, ce qui correspond à un rendu évité. Tous les temps restent sous 60 s.
+- Deux signalements identiques dans les deux cas, propres au banc : pas de parcelle (plan de masse) et pas de matrice d'ombrage (rapport d'ombrage).
+
+- **L62A-G2-03 (S2) — « Remettre » le rapport d'étude affiche « Le serveur est resté injoignable. » alors que la remise a bien été enregistrée.**
+  - Gestes (p1, cal 69) : Expert → Documents → carte « Rapport d'étude » → « Remettre ».
+  - Valeur vue : sous la carte, en rouge, « Le serveur est resté injoignable. » (`captures/ACAL1322-c0-remise-p1.png`). Aucune réponse `remettre-document` n'arrive à la page.
+  - Rejeu : relancé une fois par l'API (`scripts/g2-remise.cjs`, `data/g2-remise-cal69.json`), il répond 200 `deja_remise: true` avec `produit_le` 15:58:40, c'est-à-dire l'heure du clic. La remise avait donc réussi. Chaque appel, même « déjà remise », prend 33,8 s et 31,3 s.
+  - En p2, la même remise a pris 17,2 s, et l'écran a affiché « Document remis : v1 est enregistrée. »
+  - Attendu : la remise aboutit à l'écran, ou l'écran dit qu'elle est encore en cours. Il ne doit jamais dire que le serveur est injoignable pour une remise faite. Sinon l'utilisateur recommence, ou croit le rapport non remis.
+  - Cause probable : `frontend/src/api/calepinageApi.js:317`. `remettreDocument` part avec le délai par défaut de 20 s (`frontend/src/api/axios.js:40`, `REQUEST_TIMEOUT_MS = 20000`), et non avec `OPTIONS_TELECHARGEMENT` (120 s) comme le pack. Cela s'ajoute à un rendu complet du rapport à chaque remise, même quand l'empreinte est déjà remise (`views/remise_document.py:91`, `rendre_document`). Le message vient de `features/calepinage/documents/telechargement.js:63`.
+
+### ACAL2025 — la conception ne vient plus du devis
+
+Verdict : c1, c2, c3 PASS ×2 ; c4 NON JOUÉE.
+
+- c1 (statique, rejoué deux fois sur HEAD 9d3b5c23d9) : `grep -rn "_produits_du_devis\|cible_de_l_option_retenue" backend/django_core/apps/calepinage` ne rend rien. Le seul `_produits_du_devis` restant est `apps/ventes/horaire/productible_pose.py:46,233` (module de vente, hors périmètre).
+- c2 : les lectures du devis restantes sont celles conservées par l'amendement du 06/12 (D-ACAL-235) : `ecart_devis.py:59-69`, `devis_retenu.bloc_devis_retenu:431`, les lecteurs du devis reçu `_devis_recu_*` (:527/551/568, `bloc_production_devis`) et l'état « reçu » de `pret_a_envoyer.py:753`. Deux lecteurs ne sont pas dans la liste énumérée (voir « à vérifier »).
+- c3 (en direct, deux passes, banc neuf à chaque passe) : poserBanc, lecture de `design-context` et `entree-electrique`, ouverture de l'atelier (capture « avant »), clic « Générer le devis » puis confirmation de la taille (aucun « Accepter », aucun envoi), nouveau contexte, réouverture de l'atelier (capture « après »), puis seconde lecture et diff.
+  - p1 : cal 81, DEV-202612-0003, 27,96 s.
+  - p2 : cal 83, DEV-202612-0004, 27,37 s.
+  - La cible est identique avant et après (panneaux 7, kwc 4,97, panel_watt 710, source factures, option avec). Seuls changent la version (1→2) et l'horodatage de la « raison ».
+  - Le matériel d'`entree-electrique` est identique, au libellé du pan près.
+  - L'écran après montre « Devis à jour · DEV-202612-000x » et « Repris du devis DEV-202612-000x (option avec batterie) : Onduleur hybride Deye 10kW Monophasé · 1 onduleur · chaînes de 6 modules. » L'onduleur est inchangé.
+  - Les changements de pose (8,64 → 8,52 kWc, « Pan Sud » → « Zone 1 », panneaux renumérotés 13–24) sont attribués à l'enregistrement automatique de l'atelier à l'ouverture, pas au devis : la capture « avant » montre encore 8,64 kWc, la capture « après » 8,52 kWc, et le même réétiquetage a été vu sans aucun devis en ACAL1713 et ACAL1721. Le diff ne sépare pas les deux causes (à vérifier). `zones[0].result.annualKwh` passe de 11 935 à 13 393,84.
+- c4 : les suites `apps/calepinage/tests` demandent la base de tests ; non lancées ici.
+
+### ACAL1755 — un seul chiffre de production dans le dossier client (D-ACAL-86)
+Verdict : **FAIL 2** (c1, c3) ; PASS ×2 sur c2 et c4.
+- Gestes (une passe = un banc neuf, `scripts/g2-1755.cjs`) :
+  - poserBanc simulé, puis atelier guidé → Résultats (capture), puis Documents → « Générer le devis » → confirmation de taille (jamais « Accepter » ni aucun envoi).
+  - Rechargement → Résultats (capture), puis fiche `/ventes/devis/<id>` (capture).
+  - Rendu interne du PDF du devis (`POST generer-pdf` → `etat-pdf` « pret » → `GET telecharger-pdf`), puis `GET rapport-etude.pdf` deux fois ; lecture par pdftotext.
+  - Données : p1 cal 88 / DEV-202612-0005 (devis 37) ; p2 cal 90 / DEV-202612-0006 (devis 38). Génération du devis 31,8 / 27,8 s ; PDF du devis 13,1 / 11,4 s ; rapport 18,0 / 17,6 s.
+- **FAIL c1 — valeurs vues, identiques dans les deux passes** :
+  - Le devis PDF (page 1) imprime « 13 394 kWh/an — Production estimée », « 99 % de votre consommation annuelle assurée par le solaire » et « facture réduite d'environ 95 % ».
+  - Le rapport d'étude imprime, en Synthèse (page 3), « Production annuelle P50 7 093,9 kWh — borne haute — 7 pertes non renseignées », « Couverture des besoins 52,5 % » et « Autoconsommation 21,67 % ». En page 13, il imprime aussi « Production inscrite au devis … 13 393,84 ».
+  - Le client lit donc deux productions (13 394 contre 7 094, +89 %) et deux couvertures (99 % contre 52,5 %). Le chiffre du devis dépasse même ce que l'écran Résultats appelle un plafond : « 7 094 kWh · au plus … C'est un plafond … Le chiffre réel sera plus bas. »
+  - Attendu (D-ACAL-86, decisions.yml:5599-5613) : « Un seul moteur calcule chaque valeur : un seul chiffre partout, le plus réaliste. »
+  - Cause probable : la simulation est incomplète (7 pertes non renseignées), donc `selectors_devis.py:88-91` la marque `perime` avec le motif « résultat incomplet ». Le devis retombe alors sur le standard de la ville (`design-context.chiffrage.production_annuelle_kwh.source` = `standard_ville`, valeur 13 393,84). Pendant ce temps, le rapport imprime la simulation.
+  - L'outil le sait : `GET pret-a-envoyer/` rend `un_seul_chiffre` « à régler », « Le devis retombera sur le standard de la ville », cause « résultat incomplet : 7 pertes non renseignées » (`data/g2-pret-cal88.json`). Rien n'empêche pourtant de produire le PDF du devis.
+  - Hors périmètre déclaré de la tâche (« le PDF `/proposal` et le moteur de devis sont HORS PÉRIMÈTRE du L5 ») : c'est bien le résultat que la décision vise qui n'est pas tenu.
+- **FAIL c3** : le texte du devis PDF ne contient ni « étude » ni « simulation ». Le devis ne nomme pas l'autre chiffre.
+- c2 : le rapport nomme bien le chiffre du devis et l'écart en page 13, mais pas la raison de méthode (standard de la ville contre simulation heure par heure). Le texte vient de `ecart_devis.py:21-23` (`MENTION_ECART_DEVIS_BROUILLON`). La Synthèse (page 3), première page de chiffres, ne cite que 7 093,9.
+- Réserve du banc : la série météo est synthétique (832,6 kWh/kWc, bas pour Casablanca), donc l'ampleur de l'écart est exagérée. L'existence de deux chiffres issus de deux moteurs ne dépend pas de la série.
+- Le cas « pertes renseignées ⇒ le devis porte la production de la pose ⇒ un seul chiffre » n'est pas joué : il demande de modifier les réglages de la société et la fiche du module (partagés) ; il relève d'ACAL2035 (plan:1971) (à vérifier).
+
+### Constats nouveaux (G2, suite)
+- **L62A-G2-04 (S2) — un devis brouillon prêt à partir et son rapport d'étude impriment deux productions et deux couvertures pour la même pose.**
+  - Ce constat reprend le FAIL c1 d'ACAL1755 (gestes, valeurs et captures ci-dessus) ; il n'est pas restreint au périmètre du L5.
+  - Côté client : 13 394 kWh/an et 99 % sur le devis, contre 7 093,9 kWh et 52,5 % dans le rapport.
+  - Côté écran, l'étape Résultats affiche « Production de la conception : 13 394 kWh par an » au-dessus de « 7 094 kWh · au plus » (`captures/ACAL1755-c1-resultats-apres-p1.png`). Elle appelle « de la conception » un chiffre qui vient du standard de la ville.
+- **L62A-G2-05 (S3) — le nombre de pertes manquantes change selon l'endroit, pour un même résultat.**
+  - Gestes : cal 88 puis cal 90, étape Résultats.
+  - Valeurs vues : la carte dit « C'est un plafond : 19 pertes ne sont pas encore comptées » et l'en-tête de la liste « Pour un résultat complet » dit « 8 à renseigner » (`captures/ACAL1755-c1-resultats-apres-p1.png`). Le rapport remis au client dit « borne haute — 7 pertes non renseignées », et « Prêt à envoyer ? » dit « Renseigner les 7 pertes manquantes ».
+  - 19, 8 et 7 : l'utilisateur ne sait pas combien il lui reste à faire.
+  - Cause probable : `production/ResultatIncomplet.jsx:47-49` compte `compte.pertes` (étapes de la cascade non comptées), alors que `selectors_devis.py:90` compte `socle_manquant`.
+
+## Manques du banc
+- Base `erp_sync` sans migrations, PVGIS injoignable : météo par série synthétique (poserBanc). Les productions simulées sont donc basses (≈ 830 kWh/kWc).
+- poserBanc pose le document d'exemple à 720 Wc : l'en-tête montre 8,64 kWc jusqu'au premier enregistrement de l'atelier (module 710 W, 8,52 kWc). Ce même enregistrement réétiquette « Pan Sud » en « Zone 1 » et renumérote les panneaux (13–24, 15–29).
+- Pas de parcelle (plan de masse) ni de matrice d'ombrage (rapport d'ombrage) : deux signalements constants dans le dossier technique.
+- ACAL1721 c2 non jouée : le banc ne sait pas produire un calepinage dessiné sans chaînes publiées.
+- Aucun calepinage 9, 1945 ni 2040 de la production sur ce banc ; leurs cas sont rejoués sur des bancs neufs.
+
+## À vérifier
+- ACAL2025 c2 : deux lecteurs du devis hors de la liste énumérée — `documents/presentation_compacte.py:234-237` (la taille du devis voyage avec sa production imprimée) et `selectors.py:1378-1385` `_module_du_devis` (← `entree_electrique_du_devis`, :1416/1449). Ils lisent le devis pour décrire le devis, ce qui semble conforme à D-ACAL-235 ; à confirmer par l'auteur de l'amendement.
+- ACAL2025 : `candidats.batterie_du_devis` (Batterie Dyness 5 kWh × 2) apparaît dans `entree-electrique` après le devis : c'est une proposition ou une source ?
+- ACAL2025 : le diff de pose (8,64 → 8,52 kWc, `annualKwh` 11 935 → 13 393,84) mêle l'enregistrement de l'atelier et le devis ; il est attribué à l'atelier par analogie avec ACAL1713/1721.
+- ACAL2025 c4 et ACAL1713 : les suites de tests du calepinage n'ont pas été lancées (base de tests).
+- ACAL1755 : le cas « productions égales ⇒ un seul chiffre » (ACAL2035) et le comportement après envoi réel (D-ACAL-96 « Réviser le devis ») ne sont pas joués ; aucun envoi n'est permis ici.
+- Numérotation 13–24 / 15–29 pour 12 panneaux sur un calepinage dessiné à la main.
+
