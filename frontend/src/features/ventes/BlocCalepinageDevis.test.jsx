@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -22,8 +22,12 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 vi.mock('../../api/ventesApi', () => ({
   default: { getDevisById: vi.fn() },
 }))
+vi.mock('../../api/calepinageApi', () => ({
+  default: { calepinages: { syncDevis: vi.fn() } },
+}))
 
 import ventesApi from '../../api/ventesApi'
+import calepinageApi from '../../api/calepinageApi'
 import BlocCalepinageDevis from './BlocCalepinageDevis'
 
 const APP = 'calepinage'
@@ -122,5 +126,67 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
 
     await waitFor(() => expect(ventesApi.getDevisById).toHaveBeenCalled())
     expect(screen.queryByTestId('cal-bloc-calepinage-devis')).toBeNull()
+  })
+
+  // Lot 53 — l'édition d'un BROUILLON qui ne porte plus sa conception le DIT en clair (la phrase vient du
+  // serveur, `ecart`) et offre LA resynchronisation de l'écran Résultats (`sync-devis`). Rien ailleurs.
+  describe('bandeau « la conception a changé » (lot 53)', () => {
+    const rendreStatut = (statut, props = {}) => render(
+      <MemoryRouter><BlocCalepinageDevis devisId={7} statut={statut} {...props} /></MemoryRouter>,
+    )
+
+    it('lot53_bandeau_brouillon_non_a_jour_dit_l_ecart_et_resynchronise', async () => {
+      const attendu = bloc('exemple_a_rejouer')
+      servirContrat('exemple_a_rejouer')
+      calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false } })
+      const onResynchronise = vi.fn()
+
+      rendreStatut('brouillon', { onResynchronise })
+
+      const bandeau = await screen.findByTestId('devis-bandeau-conception-changee')
+      expect(attendu.ecart).toMatch(/^La conception a changé/)
+      expect(bandeau).toHaveTextContent(attendu.ecart)
+      expect(bandeau.textContent).not.toMatch(/a_jour|ecart|layout_hash/)
+      fireEvent.click(screen.getByRole('button', { name: 'Resynchroniser' }))
+      await waitFor(() => expect(calepinageApi.calepinages.syncDevis)
+        .toHaveBeenCalledWith(attendu.id, {}, { suppressErrorToast: true }))
+      await waitFor(() => expect(onResynchronise).toHaveBeenCalled())
+      expect(ventesApi.getDevisById).toHaveBeenCalledTimes(2)
+    })
+
+    it('lot53_bandeau_garde_la_selection_de_surfaces_du_devis', async () => {
+      const attendu = bloc('exemple_a_rejouer')
+      ventesApi.getDevisById.mockResolvedValue({
+        data: { calepinage: attendu, roof_layout: { choixConception: { surfacesChiffrees: ['toit-1'] } } },
+      })
+      calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false } })
+
+      rendreStatut('brouillon')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
+      await waitFor(() => expect(calepinageApi.calepinages.syncDevis)
+        .toHaveBeenCalledWith(attendu.id, { surfaces_chiffrees: ['toit-1'] }, { suppressErrorToast: true }))
+    })
+
+    it.each(['envoye', 'accepte', 'refuse', 'expire'])(
+      'lot53_aucun_bandeau_sur_un_devis_%s', async (statut) => {
+        servirContrat('exemple_a_rejouer')
+
+        rendreStatut(statut)
+
+        expect(await screen.findByTestId('cal-badge-a-rejouer')).toBeInTheDocument()
+        expect(screen.queryByTestId('devis-bandeau-conception-changee')).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Resynchroniser' })).toBeNull()
+      })
+
+    it.each(['exemple', 'exemple_inconnu'])(
+      'lot53_aucun_bandeau_quand_le_brouillon_n_est_pas_perime (%s)', async (variante) => {
+        servirContrat(variante)
+
+        rendreStatut('brouillon')
+
+        expect(await screen.findByTestId('cal-bloc-calepinage-devis')).toBeInTheDocument()
+        expect(screen.queryByTestId('devis-bandeau-conception-changee')).toBeNull()
+      })
   })
 })

@@ -33,10 +33,12 @@ Run :
 """
 import json
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import Calepinage
+from apps.ventes import selectors_calepinage
 from apps.ventes.selectors import calepinage_du_devis
 from apps.ventes.serializers import DevisSerializer
 from testkit.factories import ClientFactory, CompanyFactory, DevisFactory
@@ -73,7 +75,7 @@ class ContratCalepinageDuDevisTest(SimpleTestCase):
 
     def test_les_quatre_etats_existent_et_partagent_la_meme_forme(self):
         doc = document()
-        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour'}
+        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart'}
         for variante, a_jour in (('exemple', True),
                                  ('exemple_a_rejouer', False),
                                  ('exemple_inconnu', None)):
@@ -100,18 +102,19 @@ class CalepinageDuDevisServiTest(TestCase):
         cls.voisine = CompanyFactory()
         cls.client_a = ClientFactory(company=cls.company)
 
-    def _devis(self, empreinte=EMPREINTE):
+    def _devis(self, empreinte=EMPREINTE, roof_layout=None):
         return DevisFactory(company=self.company, client=self.client_a,
-                            layout_hash=empreinte)
+                            layout_hash=empreinte, roof_layout=roof_layout or {})
 
-    def _calepinage(self, devis, empreinte=EMPREINTE, company=None):
+    def _calepinage(self, devis, empreinte=EMPREINTE, company=None, roof_layout=None):
         # CALX46 — la contrainte `calepinage_lead_ou_client` exige un lead OU un
         # client : la société voisine reçoit SON propre client (jamais `None`).
         societe = company or self.company
         client = self.client_a if company is None else ClientFactory(company=societe)
         return Calepinage.objects.create(
             company=societe, client=client,
-            devis=devis, titre="Toiture d'essai", layout_hash=empreinte)
+            devis=devis, titre="Toiture d'essai", layout_hash=empreinte,
+            roof_layout=roof_layout or {})
 
     def _servi(self, devis):
         return DevisSerializer(devis).data['calepinage']
@@ -184,3 +187,33 @@ class CalepinageDuDevisServiTest(TestCase):
 
     def test_le_champ_est_en_lecture_seule(self):
         self.assertTrue(DevisSerializer().fields['calepinage'].read_only)
+
+    # Lot 53 — l'écart dit en clair : la phrase du bandeau « la conception a changé » de l'édition.
+    def test_lot53_ecart_nul_quand_le_devis_est_a_jour_ou_inconnu(self):
+        devis = self._devis()
+        self._calepinage(devis)
+        self.assertIsNone(self._servi(devis)['ecart'])
+        inconnu = self._devis(empreinte='')
+        self._calepinage(inconnu)
+        self.assertIsNone(self._servi(inconnu)['ecart'])
+
+    def test_lot53_ecart_dit_le_nombre_de_panneaux_pose_contre_chiffre(self):
+        devis = self._devis(roof_layout={'result': {'count': 4}})
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE, roof_layout={'result': {'count': 11}})
+        servi = self._servi(devis)
+        self.assertIs(servi['a_jour'], False)
+        self.assertEqual(servi['ecart'], selectors_calepinage.ECART_PANNEAUX % (11, 4))
+        self.assertEqual(servi['ecart'], bloc_du_contrat('exemple_a_rejouer')['ecart'])
+
+    def test_lot53_ecart_pose_sans_compte_mesurable_reste_une_phrase_claire(self):
+        devis = self._devis()
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE)
+        self.assertEqual(self._servi(devis)['ecart'], selectors_calepinage.ECART_POSE)
+
+    def test_lot53_ecart_meme_pose_production_differente(self):
+        devis = self._devis()
+        self._calepinage(devis)
+        with mock.patch.object(selectors_calepinage, '_cablage_a_jour', return_value=False):
+            servi = self._servi(devis)
+        self.assertIs(servi['a_jour'], False)
+        self.assertEqual(servi['ecart'], selectors_calepinage.ECART_PRODUCTION)
