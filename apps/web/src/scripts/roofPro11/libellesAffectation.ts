@@ -72,17 +72,18 @@ export function identifiantsModulesParCellule(
   // clé (gris), jamais un rang qui pourrait être le numéro d'un autre module. L'ordre stocké ne compte plus.
   if (stockes.length && rendus && rendus.length === cellules.length) {
     const numeros = numerosStablesDuPan(stockes);
-    const parPlace = new Map<string, string>();
-    stockes.forEach((p, i) => {
-      const place = cleEmplacement(p.cx, p.cy);
-      if (!parPlace.has(place)) parPlace.set(place, `${libelle}#${numeros.length ? numeros[i] : i + 1}`);
-    });
-    cellules.forEach((cellule, k) => { ids[cellule] = parPlace.get(cleEmplacement(rendus[k].cx, rendus[k].cy)); });
-    // ACAL1299 — au rechargement le dossier est reposé sur la lattice fraîchement pavée (re-snap au plus proche) : un
-    // module rendu peut n'être qu'À QUELQUES CENTIMÈTRES de son centre stocké. Les modules restés sans clé sont alors
-    // appariés, un pour un, au panneau stocké non apparié le plus proche, sous un demi-pas de pose.
-    apparierAuPlusProche(stockes, rendus, cellules, ids, libelle, numeros);
-    return ids;
+    const memeRepere = apparierParEmplacement(stockes, rendus, cellules, libelle, numeros);
+    if (stockes.length !== rendus.length || cellules.every((c) => memeRepere[c])) return memeRepere;
+    // ACAL1641 (lot 53) — les centres stockés sont dans le repère `geometry.origin` du DOCUMENT ; les modules rendus dans
+    // celui du pavage (`pack.origin`, centroïde du toit). `hydrateLayout` translate la pose relue d'un repère à l'autre ;
+    // comparés sans cette translation, un document écrit ailleurs qu'au centroïde (coin du toit, autre outil) ne retrouvait
+    // AUCUN module : « câblage à refaire » partout, chaîne jamais nommée. On reprend l'appariement après la translation des
+    // centres (écart des barycentres, mêmes effectifs) et on ne le garde que s'il nomme TOUS les modules, un pour un : la
+    // pose est alors exactement celle du document. Un seul module déplacé ou en trop ⇒ rien de plus n'est dit (garde intacte).
+    const ecart = ecartDesBarycentres(stockes, rendus);
+    const translates = stockes.map((p) => ({ cx: p.cx + ecart.dx, cy: p.cy + ecart.dy }));
+    const autreRepere = apparierParEmplacement(translates, rendus, cellules, libelle, numeros);
+    return cellules.every((c) => autreRepere[c]) ? autreRepere : memeRepere;
   }
   // Sans rendu connu de ce pan : le rang trié porte le `n` du même rang (commit 4e058d760) ; sans document
   // (estimateur public), le rang — comportement d'avant, inchangé.
@@ -93,6 +94,37 @@ export function identifiantsModulesParCellule(
     ids[cellule] = `${libelle}#${stables ? stables[i] : i + 1}`;
   });
   return ids;
+}
+
+/** R3 point 2 + ACAL1299 — la clé serveur de chaque cellule, par emplacement puis au plus proche (sous un demi-pas). */
+function apparierParEmplacement(
+  stockes: readonly { cx: number; cy: number }[],
+  rendus: readonly { cx: number; cy: number }[],
+  cellules: readonly number[],
+  libelle: string,
+  numeros: readonly number[],
+): (string | undefined)[] {
+  const ids: (string | undefined)[] = [];
+  const parPlace = new Map<string, string>();
+  stockes.forEach((p, i) => {
+    const place = cleEmplacement(p.cx, p.cy);
+    if (!parPlace.has(place)) parPlace.set(place, `${libelle}#${numeros.length ? numeros[i] : i + 1}`);
+  });
+  cellules.forEach((cellule, k) => { ids[cellule] = parPlace.get(cleEmplacement(rendus[k].cx, rendus[k].cy)); });
+  // ACAL1299 — au rechargement le dossier est reposé sur la lattice fraîchement pavée (re-snap au plus proche) : un
+  // module rendu peut n'être qu'À QUELQUES CENTIMÈTRES de son centre stocké. Les modules restés sans clé sont alors
+  // appariés, un pour un, au panneau stocké non apparié le plus proche, sous un demi-pas de pose.
+  apparierAuPlusProche(stockes, rendus, cellules, ids, libelle, numeros);
+  return ids;
+}
+
+/** ACAL1641 (lot 53) — translation qui porte le barycentre des centres stockés sur celui des modules rendus (m). */
+function ecartDesBarycentres(
+  stockes: readonly { cx: number; cy: number }[],
+  rendus: readonly { cx: number; cy: number }[],
+): { dx: number; dy: number } {
+  const moyenne = (l: readonly { cx: number; cy: number }[], axe: 'cx' | 'cy') => l.reduce((s, p) => s + p[axe], 0) / l.length;
+  return { dx: moyenne(rendus, 'cx') - moyenne(stockes, 'cx'), dy: moyenne(rendus, 'cy') - moyenne(stockes, 'cy') };
 }
 
 /** Plus petite distance entre deux centres du pan (m), `null` s'il n'y en a pas deux : sert de pas de pose. */

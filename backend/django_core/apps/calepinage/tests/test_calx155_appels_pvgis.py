@@ -250,14 +250,16 @@ class BalayageAppelsPvgisTest(unittest.TestCase):
         from apps.calepinage.services.balayage import balayer
 
         client, reseau = _client_enregistre()
-        premier = balayer(self._cal(), CORPS_3X3, client=client,
+        # Lot 54 — pose DANS la grille (20° / 180°) : aucune case de référence ajoutée.
+        dans_la_grille = _layout_champ_au_sol(tiltDeg=20, rowAzimuthDeg=180)
+        premier = balayer(self._cal(dans_la_grille), CORPS_3X3, client=client,
                           simuler=_simuler_enregistre)
         self.assertEqual(len(premier['grille']), 9)
         self.assertEqual(len(reseau), 9)
         self.assertEqual(premier['appels_pvgis'], 9)
         client2, _ = _client_enregistre(cache=client.cache)
         client2.transport = client.transport
-        rejeu = balayer(self._cal(), CORPS_3X3, client=client2,
+        rejeu = balayer(self._cal(dans_la_grille), CORPS_3X3, client=client2,
                         simuler=_simuler_enregistre)
         self.assertEqual(len(reseau), 9, 'le rejeu ne doit rien appeler')
         self.assertEqual(rejeu['appels_pvgis'], 0)
@@ -286,9 +288,11 @@ class BalayageAppelsPvgisTest(unittest.TestCase):
         # Sans ``critere`` : les clés du critère (ACAL812) ne sortent pas.
         self.assertEqual(sorted(sortie), sorted(
             set(_contrat_balayage('exemple_resultat')) - CLES_CRITERE_RESULTAT))
+        # Lot 54 — la pose actuelle (15° / 90°, hors grille) en tête, seule à porter ``reference``.
+        self.assertEqual([ligne.get('reference') for ligne in sortie['grille']], [True] + [None] * 9)
         for ligne in sortie['grille']:
             self.assertEqual(
-                sorted(ligne),
+                sorted(set(ligne) - {'reference'}),
                 sorted(['inclinaison_deg', 'azimut_deg', 'p50_kwh',
                         'rendement_specifique_kwh_kwc']))
 
@@ -307,23 +311,24 @@ class BalayageAppelsPvgisTest(unittest.TestCase):
 
         cal = self._cal(_layout_champ_au_sol(tiltDeg=31, rowAzimuthDeg=205))
         complet = balayer(cal, CORPS_3X3, client=_client_enregistre()[0], simuler=simuler)
-        self.assertEqual(vues[:4], [(30.0, 210.0), (20.0, 210.0), (30.0, 180.0), (20.0, 180.0)])
+        # Lot 54 — la pose (31° / 205°, hors grille) ajoutée et calculée la première, puis ses voisines.
+        self.assertEqual(vues[:5], [(31.0, 205.0), (30.0, 210.0), (20.0, 210.0), (30.0, 180.0), (20.0, 180.0)])
         self.assertEqual([(ligne['inclinaison_deg'], ligne['azimut_deg']) for ligne in complet['grille']],
-                         [(i, a) for i in (10.0, 20.0, 30.0) for a in (150.0, 180.0, 210.0)])
+                         [(31.0, 205.0)] + [(i, a) for i in (10.0, 20.0, 30.0) for a in (150.0, 180.0, 210.0)])
         self.assertEqual(complet['optimum'], balayer(self._cal(), CORPS_3X3, client=_client_enregistre()[0],
                                                      simuler=_simuler_enregistre)['optimum'])
         partiel = balayer(cal, CORPS_3X3, client=_client_enregistre()[0], simuler=_simuler_enregistre,
                           arret=iter([None, ARRET_TEMPS]).__next__)
         self.assertEqual([(ligne['inclinaison_deg'], ligne['azimut_deg']) for ligne in partiel['grille']],
-                         [(30.0, 210.0)])
-        self.assertTrue(partiel['manque']['motif'].startswith('1 case sur 9 calculée'))
+                         [(31.0, 205.0)])
+        self.assertTrue(partiel['manque']['motif'].startswith('1 case sur 10 calculée'))
         self.assertNotIn('optimum', partiel['manque']['motif'].lower())
 
     def test_acal812_critere_mois_lit_l_index_du_mois_sans_appel_de_plus(self):
         from apps.calepinage.services.balayage import balayer
 
         client, reseau = _client_enregistre()
-        sortie = balayer(self._cal(), dict(CORPS_3X3, critere={
+        sortie = balayer(self._cal(_layout_champ_au_sol(tiltDeg=20, rowAzimuthDeg=180)), dict(CORPS_3X3, critere={
             'nom': 'mois', 'mois': 7}), client=client,
             simuler=_simuler_avec_mois)
         self.assertEqual(len(sortie['grille']), 9)
@@ -831,8 +836,8 @@ class GrilleParDefautCoutParPointTest(unittest.TestCase):
     def test_r4219_un_point_coute_une_simulation_et_un_seul_appel_meteo(self):
         mesure = self.mesures['balayage']
         points = len(mesure['sortie']['grille'])
-        self.assertEqual(points, 12)
-        self.assertEqual(mesure['compte'], {'simulations': 12, 'contextes': 12})
+        self.assertEqual(points, 13)  # Lot 54 — 12 cases + la pose actuelle (15°, hors grille)
+        self.assertEqual(mesure['compte'], {'simulations': 13, 'contextes': 13})
         # Une série par couple (inclinaison, orientation) ; rejeu 18 : plus la
         # série à 0° du gain d'inclinaison (aucun chiffre de la grille).
         self.assertEqual(mesure['reseau']['seriescalc'], points, mesure)
@@ -854,7 +859,7 @@ class GrilleParDefautCoutParPointTest(unittest.TestCase):
         apres = self.mesures['balayage']['sortie']
         self.assertTrue(all(ligne['p50_kwh'] for ligne in apres['grille']), apres['grille'])
         self.assertTrue(all(ligne['p50_mois_kwh'] for ligne in apres['grille']), apres['grille'])
-        self.assertEqual(len({ligne['p50_kwh'] for ligne in apres['grille']}), 12,
+        self.assertEqual(len({ligne['p50_kwh'] for ligne in apres['grille']}), 13,
                          'chaque point doit avoir SES chiffres')
         self.assertEqual(apres['grille'], avant['grille'])
         for cle in ('optimum', 'optimum_mois', 'complete', 'socle_manquant', 'etat'):
@@ -929,7 +934,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
     et ~6 s de calcul), 30 s au pire (``pvgis_serie.TIMEOUT_S``). Ici une case = 20 s d'horloge
     simulée. Ce qui est fait est publié avec ce qui manque ; abandonné, plus un appel."""
 
-    def _lancer(self, *, suivi=None, leve_a=None):
+    def _lancer(self, *, suivi=None, leve_a=None, layout=None, vues=None):
         import types
         from unittest import mock
 
@@ -947,12 +952,16 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
             if leve_a is not None and len(reseau) + 1 == leve_a:
                 client._appeler('seriescalc', {'angle': 0, 'aspect': len(reseau)})
                 raise SoftTimeLimitExceeded()
+            if vues is not None:  # Lot 54 — l'ordre de CALCUL réel, case par case
+                surface = variante.roof_layout['poseSurfaces'][0]
+                vues.append((surface['tiltDeg'], surface['rowAzimuthDeg']))
             sortie = _simuler_avec_mois(cal, variante=variante, client=client)
             horloge[0] += 20.0
             return sortie
 
         job = mock.Mock(pk=11, company_id=3)
-        cal = types.SimpleNamespace(pk=7, roof_layout=_layout_champ_au_sol())
+        # Lot 54 — par défaut la pose est DANS la grille de l'écran (15° / 150°) : aucune case ajoutée.
+        cal = types.SimpleNamespace(pk=7, roof_layout=layout or _layout_champ_au_sol(rowAzimuthDeg=150))
         for cible, attrs in (
                 ((modeles_core.BackgroundJob, 'objects'), {}),
                 ((modeles_calepinage.Calepinage, 'objects'), {}),
@@ -1004,3 +1013,122 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
         self.assertEqual(len(publie['resultat']['grille']), 2)
         self.assertEqual(publie['resultat']['manque']['raison'], 'temps')
         self.assertEqual(issue['statut'], 'done')
+
+    def test_lot54_pan_a_25_la_pose_actuelle_est_calculee_en_premier_ajoutee_en_tete(self):
+        """Rejeu 23 — pan enregistré à 25° / 180°, grille de l'écran (15 / 35 × 150 / 180 / 210) :
+        la 1re case calculée était 15° (égalité 15 / 35 tranchée vers le bas). La pose actuelle,
+        absente de la grille, est AJOUTÉE en tête et calculée la première, par la TÂCHE."""
+        vues = []
+        _issue, publie, _job, _reseau = self._lancer(
+            layout=_layout_champ_au_sol(tiltDeg=25, rowAzimuthDeg=180), vues=vues)
+        self.assertEqual(vues[0], (25.0, 180.0), vues)
+        resultat = publie['resultat']
+        self.assertEqual(resultat['grille'][0], dict(
+            {'inclinaison_deg': 25.0, 'azimut_deg': 180.0, 'reference': True},
+            **{cle: resultat['grille'][0][cle] for cle in (
+                'p50_kwh', 'rendement_specifique_kwh_kwc', 'p50_mois_kwh', 'rendement_mois_kwh_kwc')}))
+        self.assertEqual(len(resultat['grille']) + len(resultat['manque']['cases']), 7)
+        self.assertEqual([ligne for ligne in resultat['grille'][1:] if 'reference' in ligne], [])
+        self.assertTrue(resultat['manque']['motif'].startswith('5 cases sur 7 calculées'))
+        # Contrat lu par l'écran (``exemple_resultat_pose_actuelle``) : mêmes clés, la référence en tête.
+        contrat = _contrat_balayage('exemple_resultat_pose_actuelle')['grille']
+        self.assertTrue(contrat[0]['reference'])
+        self.assertLessEqual(set(contrat[0]), set(resultat['grille'][0]))
+        self.assertEqual([ligne for ligne in contrat[1:] if 'reference' in ligne], [])
+
+    def test_lot54_pose_dans_la_grille_calculee_en_premier_sans_case_de_plus(self):
+        vues = []
+        _issue, publie, _job, _reseau = self._lancer(
+            layout=_layout_champ_au_sol(tiltDeg=35, rowAzimuthDeg=210), vues=vues)
+        self.assertEqual(vues[0], (35.0, 210.0), vues)
+        resultat = publie['resultat']
+        self.assertEqual(len(resultat['grille']) + len(resultat['manque']['cases']), 6)
+        self.assertEqual([(ligne['inclinaison_deg'], ligne['azimut_deg']) for ligne in resultat['grille']
+                          if ligne.get('reference')], [(35.0, 210.0)])
+
+
+class BalayageLecturesCommunesUneFoisTest(unittest.TestCase):
+    """Lot 54 (ACAL2115, rejeu 23) — ce qui ne dépend PAS de l'angle d'une case (le matériel du
+    catalogue, les réglages société, la météo déposée) est lu UNE fois par balayage, jamais une fois
+    par case. Compté par ``wraps`` : aucune mesure de temps."""
+
+    def test_lot54_catalogue_reglages_meteo_lus_une_fois_pour_six_cases(self):
+        import copy
+        import pathlib
+        from unittest import mock
+
+        from apps.calepinage.services import balayage, electrique, pvgis_serie, simulation
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+        corps = {'seriescalc': 'seriescalc_casablanca_annee_2020_sud_20.json', 'tmy': 'tmy_casablanca.json',
+                 'printhorizon': 'printhorizon_casablanca.json', 'PVcalc': 'pvcalc_optimalangles_casablanca.json'}
+
+        def transport(url, timeout_s):
+            return 200, (fixtures / corps[url.split('?')[0].rsplit('/', 1)[-1]]).read_text()
+
+        reglages = copy.deepcopy(c5.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        comptes = {}
+        for cible, nom, attrs in (
+                (pvgis_serie, '_transport_urllib', {'side_effect': transport}),
+                (electrique, 'resoudre_materiel', {'side_effect': lambda *a, **k: copy.deepcopy(c5.MATERIEL)}),
+                (electrique, 'parametres_societe', {'side_effect': lambda *a, **k: copy.deepcopy(reglages)}),
+                (simulation, '_serie_meteo_deposee', {'wraps': simulation._serie_meteo_deposee})):
+            rustine = mock.patch.object(cible, nom, **attrs)
+            comptes[nom] = rustine.start()
+            self.addCleanup(rustine.stop)
+        client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+
+        sortie = balayage.balayer(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), CORPS_ECRAN, client=client)
+
+        self.assertEqual(len(sortie['grille']), 6, sortie)
+        self.assertTrue(all(ligne['p50_kwh'] for ligne in sortie['grille']), sortie['grille'])
+        for nom in ('resoudre_materiel', 'parametres_societe', '_serie_meteo_deposee'):
+            self.assertEqual(comptes[nom].call_count, 1, '%s relu à chaque case : %d lectures pour 6 cases'
+                             % (nom, comptes[nom].call_count))
+
+
+class BalayagePoseActuelleChiffresInchangesTest(unittest.TestCase):
+    """Lot 54 (rejeu 23) — la case de la pose actuelle ajoutée en tête ne change AUCUN chiffre des
+    cases de la grille : vraie simulation (PVGIS par les fixtures), mêmes cases à 15° et à 25°."""
+
+    def _balayer(self, inclinaison):
+        import copy
+        import pathlib
+        from unittest import mock
+
+        from apps.calepinage.services import balayage, electrique, pvgis_serie
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+        corps = {'seriescalc': 'seriescalc_casablanca_annee_2020_sud_20.json', 'tmy': 'tmy_casablanca.json',
+                 'printhorizon': 'printhorizon_casablanca.json', 'PVcalc': 'pvcalc_optimalangles_casablanca.json'}
+
+        def transport(url, timeout_s):
+            return 200, (fixtures / corps[url.split('?')[0].rsplit('/', 1)[-1]]).read_text()
+
+        reglages = copy.deepcopy(c5.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        for cible, nom, attrs in (
+                (pvgis_serie, '_transport_urllib', {'side_effect': transport}),
+                (electrique, 'resoudre_materiel', {'side_effect': lambda *a, **k: copy.deepcopy(c5.MATERIEL)}),
+                (electrique, 'parametres_societe', {'side_effect': lambda *a, **k: copy.deepcopy(reglages)})):
+            rustine = mock.patch.object(cible, nom, **attrs)
+            rustine.start()
+            self.addCleanup(rustine.stop)
+        layout = copy.deepcopy(c5.LAYOUT)
+        layout['zones'][0]['geometry']['tiltDeg'] = inclinaison
+        client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+        return balayage.balayer(c5._Calepinage(layout), CORPS_ECRAN, client=client)
+
+    def test_lot54_les_cases_communes_gardent_leurs_chiffres(self):
+        dans_la_grille, hors_grille = self._balayer(15.0), self._balayer(25.0)
+        self.assertEqual(hors_grille['grille'][0]['inclinaison_deg'], 25.0)
+        self.assertTrue(hors_grille['grille'][0]['reference'])
+        communes = [dict(ligne) for ligne in dans_la_grille['grille']]
+        for ligne in communes:
+            ligne.pop('reference', None)
+        self.assertEqual(len(communes), 6)
+        self.assertTrue(all(ligne['p50_kwh'] for ligne in communes), communes)
+        self.assertEqual(hors_grille['grille'][1:], communes)

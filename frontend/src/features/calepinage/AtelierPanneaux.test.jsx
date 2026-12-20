@@ -666,6 +666,9 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     expect(visibles).toEqual(PANNEAU_MAQUETTE)
     expect([...panneau.querySelectorAll(SEL)].filter(estVisible)).toHaveLength(PANNEAU_MAQUETTE.length)
     // Ni champ d'adresse ni rangée d'angles droits en Guidé : montés (ids inchangés), jamais à l'écran.
+    // L53 — l'étape relit le toit par minuterie (`useEtatToit`, 500 ms) : « toit fermé » (plus de `data-sans-toit`, ACAL1410,
+    // qui montre l'adresse) peut n'être lu qu'au tic suivant le rendu (rouge 1 fois sur 20 en CI).
+    await waitFor(() => expect(document.querySelector('.cal-coque')).not.toHaveAttribute('data-sans-toit'), { timeout: 5_000 })
     for (const id of ['rp9-address', 'rp9-snap-angle', 'rp9-snap-angle-pas']) {
       expect(document.getElementById(id), id).toBeInTheDocument()
       expect(estVisible(document.getElementById(id)), id).toBe(false)

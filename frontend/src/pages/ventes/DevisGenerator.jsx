@@ -1506,7 +1506,7 @@ export default function DevisGenerator({
     structureProduitId, recalcDimTick, setPompageAutoFilled, setOnduleursIncomplets,
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
     etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
-    recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
+    recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
   })
 
   const selectedClient = clientsConnus.find(c => String(c.id) === String(clientId))

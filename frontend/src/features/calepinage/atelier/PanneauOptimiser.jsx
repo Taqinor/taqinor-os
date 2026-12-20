@@ -192,6 +192,9 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const bas = Math.min(...rendements)
   const haut = Math.max(...rendements)
   const colonnes = AXES.filter((a) => grille.some((l) => l[a.nom] !== undefined))
+  /* Lot 54 (ACAL2115, rejeu 23) — la ligne `reference: true` est la POSE ACTUELLE du pan, servie en tête
+     et calculée la première (ajoutée quand elle n'est pas dans la grille) : nommée « Pose actuelle ». */
+  const aPoseActuelle = grille.some((l) => l.reference === true)
   const appliquable = !!optimum && !!builderApi?.appliquerSection && !lectureSeule
     && colonnes.length > 0
 
@@ -346,6 +349,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
               {colonnes.map((a) => <th key={a.nom} className="text-left">{a.libelle}</th>)}
               <th className="text-right">P50 (kWh)</th>
               <th className="text-right">kWh/kWc</th>
+              {aPoseActuelle && <th className="text-left" />}
             </tr>
           </thead>
           <tbody>
@@ -359,6 +363,11 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
                 >
                   {formatNumber(l.rendement_specifique_kwh_kwc, { decimals: 1 })}
                 </td>
+                {aPoseActuelle && (
+                  <td data-testid={l.reference ? 'lot54-pose-actuelle' : undefined}>
+                    {l.reference ? 'Pose actuelle' : ''}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -376,6 +385,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         <p className="text-sm" data-testid="acal469-optimum">
           Optimum{resultat.manque ? ` parmi les ${grille.length} cases calculées` : ''} : {colonnes.map((a) => `${a.libelle} ${formatNumber(optimum[a.nom], { decimals: 0 })}`).join(' · ')}
           {' — '}{formatNumber(optimum.rendement_specifique_kwh_kwc, { decimals: 1 })} kWh/kWc
+          {optimum.reference === true ? ' (pose actuelle)' : ''}
         </p>
       )}
       <OptimumDuMois resultat={comparable ? resultat : null} mois={moisLance} onAppliquer={appliquable ? appliquer : null} />

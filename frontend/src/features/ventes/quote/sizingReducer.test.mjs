@@ -96,6 +96,16 @@ test('un refus du moteur porte le motif FR VERBATIM, et aucun chiffre', () => {
   assert.equal(s.attenteMoteur, false)
 })
 
+test('Rejeu 23 — « Réessayer » après un moteur muet rouvre l’attente ; jamais sans motif ni par-dessus une frappe', () => {
+  const muet = sizingReducer({ ...ETAT_INITIAL, attenteMoteur: true }, { type: 'MOTEUR_A_REFUSE', motif: 'Aperçu indisponible — Réessayer' })
+  const relance = red(muet, { type: 'MOTEUR_RELANCE' })
+  assert.deepEqual([relance.attenteMoteur, relance.motifMoteur], [true, null])
+  assert.equal(red(relance, { type: 'MOTEUR_A_REPONDU', recommandation: { panneaux: 5 } }).nbPanneaux, '5')
+  assert.equal(red(ETAT_INITIAL, { type: 'MOTEUR_RELANCE' }), ETAT_INITIAL)
+  const frappe = { ...muet, touche: { ...muet.touche, nbPanneaux: true } }
+  assert.equal(red(frappe, { type: 'MOTEUR_RELANCE' }), frappe)
+})
+
 test('une réponse moteur hors attente ne touche à RIEN', () => {
   const s = sizingReducer(ETAT_INITIAL,
     { type: 'MOTEUR_A_REPONDU', recommandation: { panneaux: 21 } })

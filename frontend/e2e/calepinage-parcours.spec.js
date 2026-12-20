@@ -34,7 +34,8 @@ import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte } from './helpers'
+import { uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage } from './helpers'
+import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
 
@@ -955,7 +956,7 @@ const CONTROLES_52 = CONTROLES_R20.map((x) => (A_REGLER_52.has(x.code) && x.etat
   ? { ...x, etat: 'a_regler', valeur_texte: 'À compléter : le point n’est pas réglé, la valeur servie reste lisible en entier sous le titre de la ligne' }
   : x))
 
-test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune rangée coupée en bas, dernier point atteignable au-dessus du pied (1440 × 900)', async ({ page, context }) => {
+test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune rangée coupée en bas, dernier point atteignable au-dessus du pied (1440 × 900)', { tag: '@webkit' }, async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('L52 Lead'), facture: 900, ville: 'Casablanca' })
@@ -967,6 +968,9 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune 
   await page.locator('#cal-nouveau-nom').fill(uniq('L52 Toiture'))
   await page.getByRole('button', { name: 'Créer le calepinage' }).click()
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
+  // Lot 53 — la fiche créée finit de s'ouvrir AVANT qu'on la quitte (comme calepinage-horizon-telephone.spec.js) : sous
+  // WebKit le `goto` plus bas partait pendant la navigation de la création (« interrupted by another navigation »).
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   const id = page.url().match(/\/calepinage\/(\d+)/)[1]
   const nbARegler = CONTROLES_52.filter((x) => x.etat === 'a_regler').length
   expect(CONTROLES_52, 'quinze contrôles servis').toHaveLength(15)
@@ -1041,4 +1045,189 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune 
   expect(fin.coupees, 'aucune rangée coupée à moitié au bord bas, liste au bout').toEqual([])
   expect(fin.derniereBas, 'dernier point au-dessus du pied (px)').toBeLessThanOrEqual(fin.piedHaut + 1)
   expect(fin.defilePage, 'la page ne défile toujours pas').toBeLessThanOrEqual(0)
+})
+
+// ACAL1641 — LE GESTE, de bout en bout : en « Déplacer les panneaux », la bulle d'un module SURVOLÉ À LA VRAIE SOURIS
+// (`page.mouse.move`, jamais un événement synthétique) nomme sa chaîne (« chaîne N ») ; le module DÉCÂBLÉ dit « non raccordé ».
+// Banc posé PAR L'API (calepinage-maquettes.banc.js : un pan de 12 modules, module et onduleur à fiche complète désignés, l'affectation
+// automatique servie) ; UN module est décâblé PAR LE GESTE ÉCRAN (onglet « Affectation des chaînes » : le module sélectionné, les trois
+// numéros vides, « Affecter la sélection », « Enregistrer l'affectation manuelle »). Fond de repli de carte (clé factice, MapTiler 403).
+// La carte ne publie pas la position de ses modules : la souris balaie le toit (projeté par la carte) et lit la bulle à chaque point.
+const CHAINE_N = /chaîne \d+/
+test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « chaîne N » puis « non raccordé » (module décâblé à l’écran)', async ({ page, context }) => {
+  test.setTimeout(600_000)
+  const CAL = `${API_DJANGO}/calepinage`
+  const T = { timeout: 120_000 }
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    try {
+      const reelle = await route.fetch()
+      const corps = await reelle.json()
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal1641', mapboxToken: null }
+      await route.fulfill({ response: reelle, json: corps })
+    } catch { /* page fermée pendant la requête : rien à servir */ }
+  })
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+  await context.addInitScript(sondeCarte)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await assurerSessionPage(page)
+
+  // 1) Le banc : toit, 12 modules posés, matériel désigné ⇒ l'affectation automatique est SERVIE (une chaîne par module).
+  const exemple = JSON.parse(readFileSync(join(ICI, '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json'), 'utf8')).exemple
+  const banc = await poserBanc(page.request, { exemple, variante: 'complet', delaiSimulationMs: 120_000 })
+  console.log(`[ACAL1641] banc : calepinage ${banc.calId} · matériel ${JSON.stringify(banc.materiel)} · simulation ${banc.simulation.etat}`)
+  expect(banc.materiel?.ok, `matériel du banc : ${banc.materiel?.raison}`).toBe(true)
+  const id = banc.calId
+  // L'atelier repave le pan sur SA lattice : la pose du banc (posée par l'API, pas de 1,2 m pour un module de 1,3 m de large) n'est
+  // pas celle qu'il rend, et la table servie ne nomme alors aucun module rendu (« câblage à refaire », appariement refusé exprès :
+  // libellesAffectation.ts, lot 22). Comme un installateur, on retouche la pose (« − » puis « + ») et on ENREGISTRE le calepinage :
+  // la pose stockée est celle rendue, l'affectation servie la suit.
+  const ouvrirAtelier = async () => {
+    await page.goto(`/calepinage/${id}?mode=expert`)
+    await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+    await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+    const barre = page.getByTestId('cal-enregistrer-calepinage')
+    const enregistrer = barre.getByRole('button', { name: /Enregistrer le calepinage/ })
+    await expect(enregistrer.or(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok'))).toBeEnabled({ timeout: 240_000 })
+    return { barre, enregistrer }
+  }
+  const outilDeplacer = async () => {
+    if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
+      await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+    }
+    const bascule = page.locator('#rp9-layout-toggle')
+    await bascule.click()
+    await expect(bascule).toHaveAttribute('aria-pressed', 'true')
+  }
+  const { barre, enregistrer } = await ouvrirAtelier()
+  const aEnregistrer = await enregistrer.isVisible()
+  if (!aEnregistrer) {
+    await outilDeplacer()
+    await page.getByRole('button', { name: 'Retirer un panneau' }).click()
+    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
+  }
+  await expect(enregistrer).toBeVisible({ timeout: 60_000 })
+  await enregistrer.click()
+  await expect(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toBeVisible({ timeout: 120_000 })
+  const stockes = (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].geometry.panels
+  console.log(`[ACAL1641] atelier ouvert : modifié à l’ouverture ${aEnregistrer} · pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
+  const affectation = async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/resultat/`, T), 'résultat')).electrique?.affectation || []
+  const avant = await affectation()
+  console.log(`[ACAL1641] affectation servie avant : ${JSON.stringify(avant.map((l) => [l.module, l.chaine]))}`)
+  expect(avant.length, 'l’affectation automatique est servie pour les modules posés').toBeGreaterThan(1)
+  expect(avant.every((l) => Number.isInteger(l.chaine)), 'chaque module a une chaîne avant le décâblage').toBe(true)
+  const cible = avant[Math.floor(avant.length / 2)].module
+
+  // 2) LE GESTE ÉCRAN qui décâble UN module : sélection, numéros vides, « Affecter la sélection », « Enregistrer ».
+  await page.goto(`/calepinage/${id}?onglet=affectation&mode=expert`)
+  await expect(page.getByTestId('cal234-ecran')).toBeVisible({ timeout: 240_000 })
+  const bouton = page.getByTestId(`cal234-module-${cible}`)
+  await expect(bouton).toBeVisible({ timeout: 60_000 })
+  await bouton.click()
+  await expect(bouton).toHaveAttribute('aria-pressed', 'true')
+  for (const champ of ['chaine', 'mppt', 'onduleur']) await expect(page.getByTestId(`cal234-champ-${champ}`)).toHaveValue('')
+  const verdict = page.waitForResponse((r) => r.request().method() === 'POST' && /\/evaluer-electrique\/$/.test(new URL(r.url()).pathname)
+    && /affectation_manuelle/.test(r.request().postData() || ''), T)
+  await page.getByTestId('cal234-affecter').click()
+  await verdict
+  await expect(page.getByTestId('cal234-verdict-en-vol')).toBeHidden()
+  const bloquants = await page.getByTestId('cal234-bloquant').allInnerTexts()
+  expect(bloquants, 'aucun bloquant ne refuse le décâblage d’un module').toEqual([])
+  const ecrit = page.waitForResponse((r) => r.request().method() === 'POST' && /\/entree-electrique\/$/.test(new URL(r.url()).pathname), T)
+  await page.getByTestId('cal234-enregistrer').click()
+  expect((await ecrit).ok(), 'l’affectation manuelle est enregistrée par le serveur').toBe(true)
+  await expect(page.getByText('Affectation manuelle enregistrée.')).toBeVisible()
+  const apres = await affectation()
+  console.log(`[ACAL1641] affectation servie après : ${JSON.stringify(apres.map((l) => [l.module, l.chaine]))}`)
+  expect(apres.find((l) => l.module === cible)?.chaine ?? null, `${cible} est servi hors chaîne`).toBeNull()
+  expect(apres.filter((l) => l.module !== cible).every((l) => Number.isInteger(l.chaine)), 'les autres modules gardent leur chaîne').toBe(true)
+
+  // 3) L'atelier rouvert, outil « Déplacer les panneaux », carte vue de dessus cadrée sur le toit.
+  await ouvrirAtelier()
+  await outilDeplacer()
+  await page.evaluate(() => document.getElementById('rp9-map').scrollIntoView({ block: 'center' }))
+  let immobile = 0
+  await expect.poll(() => page.evaluate(() => { const m = window.__carte440(); return !!m && !m.isMoving() })
+    .then((ok) => { immobile = ok ? immobile + 1 : 0; return immobile }), { intervals: [500], timeout: 30_000, message: 'carte immobile' }).toBeGreaterThanOrEqual(2)
+  const toit = (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].vertices
+  // L'atelier peut encore recadrer la carte après son ouverture : on cadre, puis on attend que la caméra
+  // (centre, zoom, inclinaison, cap) soit IDENTIQUE sur plusieurs relevés avant de projeter le toit.
+  const signatureCamera = () => page.evaluate(() => {
+    const m = window.__carte440()
+    if (!m || m.isMoving()) return 'en mouvement'
+    const c = m.getCenter()
+    return [c.lng.toFixed(7), c.lat.toFixed(7), m.getZoom().toFixed(3), m.getPitch().toFixed(1), m.getBearing().toFixed(1)].join('/')
+  })
+  const cameraStable = async () => {
+    let precedente = null
+    let pareilles = 0
+    await expect.poll(async () => {
+      const s = await signatureCamera()
+      pareilles = s !== 'en mouvement' && s === precedente ? pareilles + 1 : 0
+      precedente = s
+      return pareilles
+    }, { intervals: [1000], timeout: 45_000, message: 'caméra stable' }).toBeGreaterThanOrEqual(3)
+    return precedente
+  }
+  await page.evaluate((sommets) => {
+    const m = window.__carte440()
+    const lng = sommets.map((p) => p[0])
+    const lat = sommets.map((p) => p[1])
+    m.jumpTo({ pitch: 0, bearing: 0 })
+    m.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 80, duration: 0 })
+  }, toit)
+  const camera = await cameraStable()
+  const cadre = await page.evaluate((sommets) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    const px = sommets.map((p) => m.project(p))
+    return { x0: r.left + Math.min(...px.map((p) => p.x)), x1: r.left + Math.max(...px.map((p) => p.x)),
+      y0: r.top + Math.min(...px.map((p) => p.y)), y1: r.top + Math.max(...px.map((p) => p.y)) }
+  }, toit)
+
+  // 4) La VRAIE souris balaie le toit ; la bulle est lue à chaque point.
+  const bulle = page.locator('#rp11-ombrage-bulle')
+  const lireBulle = () => page.evaluate(() => { const b = document.getElementById('rp11-ombrage-bulle'); return b && !b.hidden ? b.textContent : '' })
+  // Un point trouvé est retenu en coordonnées géographiques : il désigne le même module quel que soit le cadrage.
+  const versLieu = (x, y) => page.evaluate(([cx, cy]) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    return m.unproject([cx - r.left, cy - r.top]).toArray()
+  }, [x, y])
+  const versEcran = (lieu) => page.evaluate((l) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    const p = m.project(l)
+    return { x: r.left + p.x, y: r.top + p.y }
+  }, lieu)
+  const vus = new Set()
+  let raccorde = null
+  let horsChaine = null
+  for (let y = cadre.y0 + 6; y < cadre.y1 && !(raccorde && horsChaine); y += 18) {
+    for (let x = cadre.x0 + 6; x < cadre.x1 && !(raccorde && horsChaine); x += 18) {
+      await page.mouse.move(x, y)
+      const texte = await lireBulle()
+      if (texte) vus.add(texte.split(' · ')[0])
+      if (!raccorde && CHAINE_N.test(texte)) raccorde = await versLieu(x, y)
+      if (!horsChaine && texte.includes('non raccordé')) horsChaine = await versLieu(x, y)
+    }
+  }
+  console.log(`[ACAL1641] toit ${JSON.stringify(cadre)} · têtes de bulle lues : ${JSON.stringify([...vus])}`)
+  expect(raccorde, `un module raccordé survolé dit « chaîne N » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
+  expect(horsChaine, `le module décâblé ${cible} survolé dit « non raccordé » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
+
+  // 5) Le geste lu : survol du module raccordé, puis du module hors chaîne, une fois la caméra posée
+  //    (les lieux relevés sont reprojetés sur le cadrage du moment).
+  const cameraFinale = await cameraStable()
+  console.log(`[ACAL1641] caméra au balayage ${camera} · avant le geste ${cameraFinale}`)
+  const pointRaccorde = await versEcran(raccorde)
+  const pointHorsChaine = await versEcran(horsChaine)
+  await page.mouse.move(pointRaccorde.x, pointRaccorde.y)
+  await expect(bulle).toBeVisible()
+  await expect(bulle).toContainText(CHAINE_N)
+  await page.mouse.move(pointHorsChaine.x, pointHorsChaine.y)
+  await expect(bulle).toBeVisible()
+  await expect(bulle).toContainText('non raccordé')
+  await expect(bulle).not.toContainText(CHAINE_N)
 })

@@ -719,8 +719,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
 
     try:
         conception, materiel_resolu, donnees, document = (
-            conception_du_calepinage(calepinage, entree=entree,
-                                     layout=layout, materiel=materiel))
+            conception_du_calepinage(calepinage, entree=entree, layout=layout,
+                                     materiel=materiel, reglages=reglages))
     except TemperaturesInvalides as refus:
         # ACAL126 — une seule température saisie : 400 NOMMÉ, jamais 500.
         raise SimulationRefusee(str(refus),
@@ -1521,7 +1521,8 @@ def _avertissements_de_fin(blocs, projection, avertissements):
 
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
-                       reglages=None, variante=None, progression=None, comparer=True):
+                       reglages=None, variante=None, progression=None, comparer=True,
+                       lire_meteo=None):
     """Simule le calepinage et ÉCRIT le résultat — le seul chemin (D-CALX 4).
 
     Args:
@@ -1537,6 +1538,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             et tests) — rien n'est alors posé sur le calepinage.
         materiel / reglages: substitutions réservées aux APPELS INTERNES et
             aux tests, décrites par :func:`construire_contexte`.
+        lire_meteo: lot 54 — le lecteur de la météo déposée (défaut
+            :func:`_serie_meteo_deposee`) ; un balayage la lit UNE fois.
         variante: ACAL112 (D-ACAL-17) — une variante du calepinage : le
             contexte est construit sur ``variante.roof_layout`` avec les
             pertes et réglages du calepinage, et le résultat est écrit par
@@ -1573,7 +1576,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
 
     # 1. LE MODE MÉTÉO, AVANT LE MOINDRE APPEL RÉSEAU (CALX153) — et les
     # autres refus nommés, par LA fonction que la vue appelle aussi (ACAL126).
-    fichier = _serie_meteo_deposee(calepinage)
+    fichier = (lire_meteo or _serie_meteo_deposee)(calepinage)
     decision = verifier_simulable(contexte, meta,
                                   fichier_depose=fichier is not None)
     plans_equipes = meta['plans_equipes']
