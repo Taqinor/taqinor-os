@@ -1633,7 +1633,7 @@ function AtelierToiture({
                 phrase="Atelier d’un lead de pompage : un outil de pose seulement. Il n’affiche ni économies ni énergie du réseau ; la pose est limitée au champ de panneaux du devis agricole." />
             )}
             {noteAuto}
-            <BandeauConceptionRapide calepinageId={calepinageId} rechargerLe={enregistreLe}
+            <BandeauConceptionRapide calepinageId={calepinageId} rechargerLe={enregistreLe} pret={builderReady && sceneHydratee}
               onVerifier={lectureSeule || varianteId ? null : enregistrerCalepinage} />
             {!lectureSeule && (
               <AlertesEnregistrement bloquageSync={bloquageSync} motifDerogation={motifDerogation}

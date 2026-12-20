@@ -939,6 +939,14 @@ for (const taille of TAILLES_BANDEAU) {
       test.setTimeout(600_000)
       await carteRefusee(page.context())
       const id = await calepinageVide(page.request, { layout: true })
+      // Lot 66 (ACAL1346) — cause des 206,6 px contre 260,6 au téléphone : au PREMIER passage le calcul du serveur n'était
+      // pas fini, l'en-tête n'avait que « non enregistré : 146 panneaux » ; au second il portait le résumé servi
+      // (« 148 panneaux · 106,52 kWc · 1 onduleur… »), une ligne de plus. L'atelier ne relit ce résumé qu'à l'ouverture,
+      // à l'enregistrement ou depuis Résultats : le calcul est attendu AVANT la première mesure, même contenu aux deux.
+      await expect.poll(async () => {
+        const rep = await page.request.get(`${CAL}/calepinages/${id}/resultat/`, T120)
+        return rep.ok() ? Number((await rep.json())?.pose?.kwc) > 0 : false
+      }, { timeout: 300_000, intervals: [3_000] }).toBe(true)
       const lu = {}
       for (const etat of ['avec', 'sans']) {
         await page.unroute(/\/core\/health\/ready\//).catch(() => {})
@@ -951,6 +959,7 @@ for (const taille of TAILLES_BANDEAU) {
         await allerSansInterruption(page, `/calepinage/${id}`)
         await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
         await expect(page.getByTestId('cal-projet-titre')).toBeVisible()
+        await expect(page.locator('.cal-coque .cal-barre-projet .cal-projet')).toContainText('kWc') // le résumé servi, lu
         if (etat === 'avec') await expect(page.getByTestId('bandeau-tri-problemes'), 'le compte de recette est super-utilisateur : le bandeau paraît').toBeVisible()
         else await expect(page.getByTestId('bandeau-tri-problemes')).toHaveCount(0)
         // La hauteur du bandeau est publiée à l'effet, la mise en page suit : deux lectures de suite identiques.

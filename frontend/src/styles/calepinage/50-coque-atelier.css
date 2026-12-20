@@ -462,7 +462,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-alertes-contenu > * + * { border-top: 1px solid var(--border); }
 /* Repliée : UNE ligne — la première alerte, plus toute alerte bloquante (`role=alert` : conflit, blocage
    d'enregistrement), jamais cachée ; les autres attendent « En savoir plus ». */
-.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only) ~ :not(.sr-only):not(:has([role='alert'])):not([role='alert']) { display: none; }
+/* Lot 66 (ACAL1008) : « Conception rapide » (`.cal-alerte-entiere`) porte le geste qui débloque la planche, jamais caché. */
+.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only) ~ :not(.sr-only):not(:has([role='alert'])):not([role='alert']):not(.cal-alerte-entiere) { display: none; }
 .cal-coque .cal-coque-alertes-contenu p { margin: 0; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only) {
   display: flex;

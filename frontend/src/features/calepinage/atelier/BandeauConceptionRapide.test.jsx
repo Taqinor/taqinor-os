@@ -4,6 +4,7 @@
    l'enregistrement, le détail relu `complet` le fait disparaître. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -26,8 +27,7 @@ describe('BandeauConceptionRapide', () => {
     render(<BandeauConceptionRapide calepinageId={7} onVerifier={onVerifier} rechargerLe={null} />)
 
     const bandeau = await screen.findByTestId('cal-conception-rapide')
-    expect(bandeau).toHaveTextContent('Conception rapide — à vérifier sur place')
-    expect(bandeau).toHaveTextContent(RAPIDE.etat_conception_motif)
+    expect(bandeau).toHaveTextContent(`Conception rapide — ${RAPIDE.etat_conception_motif}`) // lot 66 : dit une fois
     expect(bandeau).toHaveClass('cal-alerte-entiere') // dans la bande d'alertes : le texte passe à la ligne
     fireEvent.click(screen.getByTestId('cal-conception-rapide-verifier'))
     await waitFor(() => expect(onVerifier).toHaveBeenCalledTimes(1))
@@ -99,5 +99,55 @@ describe('ACAL1733 — BandeauAlertes : « En savoir plus » seulement avec quel
     const texte = libelleCibleEstimee({ source: 'factures', panneaux: 4, refus: null })
     expect(texte).toBe('Estimation d’après les factures du lead : 4 panneaux')
     expect(texte).not.toMatch(/non vendue/)
+  })
+})
+
+/* Lot 66 (ACAL1008, relecture P3A1) — à 900 et 1440 px, quand une autre alerte précède le bandeau dans la bande
+   d'alertes repliée, « J'ai vérifié le toit » était masqué (display:none) jusqu'à « En savoir plus » ; et la phrase
+   disait deux fois « à vérifier sur place » (le motif servi le contient déjà). La VRAIE feuille 50. */
+describe('Lot 66 — conception rapide : jamais repliée derrière une autre alerte, dite une fois', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()) })
+  it('bande repliée, une autre alerte avant : le bandeau et son bouton restent affichés', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-coque-alertes" data-deplie="0">
+      <div class="cal-coque-alertes-contenu"><div data-testid="autre" role="status"><p>Une autre alerte</p></div>
+      <div class="cal-alerte-entiere" data-testid="cal-conception-rapide" role="status"><p>Conception rapide</p>
+      <button data-testid="cal-conception-rapide-verifier">J’ai vérifié le toit</button></div>
+      <div data-testid="troisieme" role="status"><p>Une troisième</p></div></div></div></div>`
+    const vu = (t) => getComputedStyle(document.querySelector(`[data-testid="${t}"]`)).display
+    expect(vu('cal-conception-rapide')).not.toBe('none')
+    expect(vu('cal-conception-rapide-verifier')).not.toBe('none')
+    expect(vu('troisieme')).toBe('none') // les autres alertes attendent toujours « En savoir plus »
+    document.body.innerHTML = ''
+  })
+
+  it('« à vérifier sur place » une seule fois, motif servi compris', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: RAPIDE })
+    render(<BandeauConceptionRapide calepinageId={7} onVerifier={vi.fn()} rechargerLe={null} />)
+    const bandeau = await screen.findByTestId('cal-conception-rapide')
+    expect(bandeau.textContent.match(/à vérifier sur place/g)).toHaveLength(1)
+    expect(bandeau).toHaveTextContent(`Conception rapide — ${RAPIDE.etat_conception_motif}`)
+  })
+
+  it('sans motif servi : « Conception rapide — à vérifier sur place »', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { ...RAPIDE, etat_conception_motif: null } })
+    render(<BandeauConceptionRapide calepinageId={7} onVerifier={vi.fn()} rechargerLe={null} />)
+    const bandeau = await screen.findByTestId('cal-conception-rapide')
+    expect(bandeau).toHaveTextContent('Conception rapide — à vérifier sur place')
+  })
+
+  // « Outil non prêt — ajustez la conception puis réessayez » (relecture P3A2) : le bouton répondait avant que la conception
+  // soit chargée. Tant qu'elle ne l'est pas, il attend et le dit ; aucun enregistrement n'est tenté.
+  it('conception pas encore chargée : le bouton attend et le dit, aucun enregistrement tenté', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: RAPIDE })
+    const onVerifier = vi.fn()
+    render(<BandeauConceptionRapide calepinageId={7} onVerifier={onVerifier} rechargerLe={null} pret={false} />)
+    const bouton = await screen.findByTestId('cal-conception-rapide-verifier')
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveTextContent('Conception en cours de chargement…')
+    fireEvent.click(bouton)
+    expect(onVerifier).not.toHaveBeenCalled()
   })
 })
