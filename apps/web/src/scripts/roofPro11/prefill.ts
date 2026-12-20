@@ -55,6 +55,7 @@ import {
 import { underlayPourDocument } from './underlay'; // CALX107
 import { emettrePourDocument } from './parcelle'; // ACAL233
 import { emettreSurfacesPose, lireSurfacesPose, type SurfacePose } from './poseSurfaces'; // CALX123 ; ACAL26 — relecture
+import { documentPorteUnePose } from './documentPose'; export { documentPorteUnePose }; // Lot 66 — une seule règle, trois entrées
 
 import {
   ecrireOptimisationDansDocument,
@@ -1816,7 +1817,9 @@ export function hydrateFromDevis(devis: DevisPayload | null | undefined): DevisH
   if (!vertices.length || !center) {
     // Repli lead-like : le devis n'a pas (encore) de design, ou pas de pin.
     const seed = hydrateFromLead({ roof_point: geo?.roof_point ?? null, roof_outline: geo?.roof_outline ?? null });
-    if (!vertices.length) vertices = seed.vertices;
+    // Lot 66 (H813-1) — un document qui porte déjà une pose (surface de pose seule, sans pan) n'est jamais repavé
+    // depuis le tracé client : il se rouvre tel qu'enregistré.
+    if (!vertices.length && !documentPorteUnePose(layout)) vertices = seed.vertices;
     if (!center) center = seed.center ?? (vertices.length ? centroidOf(vertices) && ([centroidOf(vertices)!.lng, centroidOf(vertices)!.lat] as LngLat) : null);
   }
 

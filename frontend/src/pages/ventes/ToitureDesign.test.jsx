@@ -1248,6 +1248,30 @@ describe('ToitureDesign — AP-F2 : note « calepinage automatique » + redo dep
     expect(await screen.findByTestId('rp9-calepinage-auto-note')).toBeInTheDocument()
   })
 
+  /* Lot 66 (H813-1) — une surface de pose (champ au sol) sans pan : le document
+     est déjà posé, il n'y a rien d'automatique à signaler. */
+  it('mode devis — un roof_layout à surface de pose seule + un contour exploitable : pas de note', async () => {
+    servirConceptionDevis({
+      data: {
+        ...CTX_CAL,
+        geometrie: {
+          ...CTX_CAL.geometrie,
+          contour_client: CONTOUR_CLIENT,
+          roof_layout: {
+            version: 2,
+            zones: [],
+            poseSurfaces: [{ id: 'champ-1', kind: 'sol', engine: { modules: 24 } }],
+          },
+        },
+      },
+    })
+
+    rendreDevis(DEVIS_ID)
+
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    expect(screen.queryByTestId('rp9-calepinage-auto-note')).toBeNull()
+  })
+
   it('cliquer « Recommencer depuis le tracé client » appelle la méthode dédiée de l’API du builder', async () => {
     rendreLead(88)
 
