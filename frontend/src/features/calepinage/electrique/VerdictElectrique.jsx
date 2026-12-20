@@ -271,7 +271,7 @@ function BlocDerogations({ calepinageId }) {
         <ul className="flex flex-col gap-1" data-testid="acal284-ecarts-longueur">
           {ecarts.map((e, i) => (
             <li key={i} className="text-xs text-muted-foreground">
-              {`Longueur de chaîne ${e.longueur} m — dossier ${e.longueur_dossier} m (écart ${e.ecart} m)`}
+              {`Longueur de chaîne ${e.longueur ?? Math.max(...Object.values(e.par_pan || {}))} modules — dossier ${e.longueur_dossier} modules (écart ${e.ecart} modules)`}
             </li>
           ))}
         </ul>

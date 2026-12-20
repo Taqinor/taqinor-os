@@ -231,3 +231,38 @@ describe('ACAL549 — pan plat 3 × 1,5 m, retraits 0,80 m, besoin 0 : la note n
     } finally { g.document = avant; semerMotifsDepuisDocument({}); }
   });
 });
+
+// Lot 64 — geste rejoué : pan plat 3 × 1,5 m, retraits latéral / extrémité / acrotère à 0,80 m, besoin 4. La note du besoin
+// (`motifPanActif`) dit 0,80 ; puis `roof-tool-pro11.ts::recompute` appelle `statutSurfaceTropPetite` avec `setbackOf()` = 0,50
+// (le retrait unique). La pastille et la clé rangée doivent reprendre la cause MONTRÉE, jamais un second calcul à 0,50.
+describe('lot 64 — la cause rangée et la barre d’état sont celles de la note du besoin', () => {
+  const geste = () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    semerMotifsDepuisDocument({});
+    try {
+      const ring = rectRing(3, 1.5);
+      const { ctx, deps } = montagePlat(ring, { chiffrage: null, rendementPvgis: null }, 4);
+      const retraits = { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
+      const statut = statutSurfaceTropPetite('z1', ring, ctx.centroidLat, 0.5);
+      const doc: Record<string, unknown> = { zones: [{ id: 'z1', geometry: { count: 0 } }] };
+      ecrireMotifsDansDocument(doc);
+      return { note, statut, motif: (doc.motifsPansVides as Record<string, { message: string; mesures: Record<string, number> }>).z1 };
+    } finally { g.document = avant; semerMotifsDepuisDocument({}); }
+  };
+  it('point 1 — la clé `motifsPansVides` rangée est la cause que la note montre (0,80 m), pas 0,50', () => {
+    const { note, motif } = geste();
+    expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large');
+    expect(note).toContain(motif.message);
+    expect(motif.mesures).toMatchObject({ retraitM: 0.8, largeurUtileM: 0 });
+  });
+  it('point 2 — la barre d’état (et le toast de la carte) dit la même cause que la note, avec 0,80 m', () => {
+    const { note, statut, motif } = geste();
+    expect(statut).toBe(`${motif.message}. Élargissez le tracé.`);
+    expect(note).toContain(statut.replace(' Élargissez le tracé.', ''));
+    expect(statut).not.toContain('0,50 m');
+  });
+});

@@ -10,7 +10,8 @@
   "ACAL1503",
   "ACAL1543",
   "ACAL1611",
-  "ACAL1617"
+  "ACAL1617",
+  "ACAL968"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -29,6 +30,28 @@
    "base_verdict": null,
    "corps": "PASS",
    "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/coque.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L64.DEVIS",
+   "taches": [
+    "ACAL968"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/devis-2.md",
    "oracles": {
     "1": "NA",
     "2": "NA",

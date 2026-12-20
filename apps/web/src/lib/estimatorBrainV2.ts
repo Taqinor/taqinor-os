@@ -33,7 +33,8 @@
  * vrai panneau Canadian Solar 720 W de roofPro2.ts, et la table PVGIS committée
  * (yieldTable.ts). JAMAIS un devis. Voir apps/web/ESTIMATOR_BRAIN_NOTES.md.
  */
-import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, ringBBox, type LngLat } from './roof';
+import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
+import { obstructionOverlapM2 } from './recouvrementObstacles';
 import { makeClearanceAt, makeHitsObstruction, makeCellInside, makeCellTests, latticeDims } from './estimatorBrainGeom';
 import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
 import { projectRingENU, ringUVBounds, uvToENU } from './roofGrid';
@@ -67,8 +68,6 @@ const EDGE_EPS_M = 1e-3; // tolérance flottante au retrait (anti-bruit sin(180�
  * et honnête (zone d'exclusion + dégagement) : moins de panneaux = moins de
  * production, jamais l'inverse. Réglable ici. */
 export const OBSTACLE_CLEARANCE_M = 0.3;
-/** Côté de l'échantillonnage du recouvrement obstacle∩toit (surface utile). */
-const OVERLAP_SAMPLES = 110;
 
 import {
   REGIE_TARIFF,
@@ -900,34 +899,7 @@ export function roofDominantAzimuthDeg(ring: LngLat[]): number {
   return 180 + theta;
 }
 
-/**
- * Surface (m²) du recouvrement obstacles ∩ toit, par échantillonnage régulier de
- * la boîte englobante du toit : la fraction de points DANS le toit ET dans au
- * moins un obstacle, multipliée par l'aire géodésique exacte du toit. Gère
- * naturellement l'UNION d'obstacles superposés (« dans au moins un ») et la part
- * d'un obstacle qui DÉBORDE du toit (« ET dans le toit ») — donc jamais de
- * double-comptage ni de retrait de surface hors toit. Sans dégagement ici : un
- * minorant honnête de la zone réellement perdue au calepinage.
- */
-export function obstructionOverlapM2(ring: LngLat[], obstructions: LngLat[][], roofAreaM2: number): number {
-  if (!obstructions.length || !Array.isArray(ring) || ring.length < 3 || roofAreaM2 <= 0) return 0;
-  const [minLng, minLat, maxLng, maxLat] = ringBBox(ring);
-  const n = OVERLAP_SAMPLES;
-  let inRoof = 0;
-  let blocked = 0;
-  for (let i = 0; i < n; i++) {
-    const lng = minLng + ((i + 0.5) / n) * (maxLng - minLng);
-    for (let j = 0; j < n; j++) {
-      const lat = minLat + ((j + 0.5) / n) * (maxLat - minLat);
-      const pt: [number, number] = [lng, lat];
-      if (!pointInPolygon(pt, ring)) continue;
-      inRoof++;
-      if (obstructions.some((o) => pointInPolygon(pt, o))) blocked++;
-    }
-  }
-  if (inRoof === 0) return 0;
-  return roofAreaM2 * (blocked / inRoof);
-}
+export { obstructionOverlapM2, viderCacheRecouvrement } from './recouvrementObstacles'; // lot 64 — grille mémorisée, sortie de ce fichier
 
 /** Pose d'UN panneau (grand côté dans le sens de la pente = portrait). */
 export type PanelLayoutOrient = 'portrait' | 'landscape';

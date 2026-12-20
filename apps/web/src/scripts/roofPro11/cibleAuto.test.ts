@@ -221,6 +221,24 @@ describe('ACAL1919 — un seul nombre de panneaux par carte de recommandation', 
   });
 });
 
+// Lot 64 (point 3) — un pan où AUCUN module ne tient, sur AUCUNE ligne du balayage (2 × 1 m, même pleine rive) : la carte « Densité maximale (plein sud) » disait
+// « 0 panneaux · NaN kWc · NaN kWh/an » (0 ÷ 0 dans `pickVariantCards`). Jamais « NaN » à l'écran.
+describe('lot 64 — pan vide : aucune carte de variante ne dit « NaN »', () => {
+  it('pan plat 2 × 1 m, module 710 Wc : chiffres finis, et le texte de la carte sans « NaN »', async () => {
+    const { fineGridMatrixV6 } = await import('../../lib/estimatorBrainV6');
+    const { pickVariantCards } = await import('./optimizer');
+    const { texteChiffresVariante } = await import('./chiffresVariante');
+    const { fmt, fmtKwc } = await import('./dom');
+    const res = fineGridMatrixV6(rectRing(2, 1), 33.59, 5000, [], { moduleWatt: 710 });
+    const cartes = pickVariantCards(res);
+    expect(cartes.find((c) => c.id === 'south-max')?.row.placedCount).toBe(0);
+    for (const c of cartes) {
+      expect([c.count, c.kwc, c.annualKwh].every(Number.isFinite)).toBe(true);
+      expect(`${texteChiffresVariante(c, null, null, fmt, fmtKwc)} ${c.reason}`).not.toContain('NaN');
+    }
+  });
+});
+
 // ACAL1903 (C3 + C4) — le sens de la pose une fois « + » au bout est celui que la phrase « au plus N » annonce ; cas du module 710 W.
 describe('ACAL1903 — sens de la pose après « + » = sens annoncé', () => {
   it.each([[undefined], [710]])('ACAL1903 — plat 12 × 8 m, cible 5, module %s W : après « + », sens et compte posés = ceux annoncés', (wc) => {

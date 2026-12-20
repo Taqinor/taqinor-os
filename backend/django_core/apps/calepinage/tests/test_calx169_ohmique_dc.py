@@ -204,6 +204,9 @@ class ValeurDeConceptionTest(unittest.TestCase):
         self.assertTrue(etape['entree']['supposee'])
         self.assertEqual(etape['entree']['mode'], 'valeur_de_conception')
         self.assertIn('supposé', etape['entree']['mention'])
+        # 20/12/2026 (preuve ACAL1928) : le réglage nommé en mots, jamais sa clé
+        self.assertIn('« Pertes ohmiques DC »', etape['entree']['mention'])
+        self.assertNotIn(ohmique_dc.CLE_CONCEPTION, etape['entree']['mention'])
         self.assertIn('métré du plan',
                       etape['entree']['motif_du_calcul_reel'])
         self.assertAlmostEqual(etapes.energie_kwh(serie), 10.0 * (1 - 0.012),
