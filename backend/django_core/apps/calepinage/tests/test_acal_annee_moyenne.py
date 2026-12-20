@@ -1145,3 +1145,45 @@ class HeureDeBordTest(SimpleTestCase):
             annees_couvertes({2021: 5.0, 2022: 6.0},
                              points({2021: 4000, 2022: 4760}), 1.0),
             {2021: 5.0, 2022: 6.0})
+
+    def test_serie_d_un_an_plus_une_heure_sans_fuseau(self):
+        # Lot 66 / relance — la même heure de trop, écrite TELLE QUELLE au
+        # 1er janvier suivant (aucun fuseau, aucune ré-indexation) : une
+        # année, un P50 plein, et l'énergie de cette heure reste comptée.
+        def production(heure_de_trop):
+            reponse = _reponse_annees((2021,))
+            reponse['meteo']['heure'] = dict(reponse['meteo']['heure'],
+                                             base=None)
+            if heure_de_trop:
+                midi = dict(reponse['points'][13], annee=2022, mois=1,
+                            jour=1, heure=0)
+                reponse['points'].append(midi)
+            return simuler_calepinage(
+                _Calepinage(layout=copy.deepcopy(LAYOUT)),
+                client=_ClientRejoue(reponse), materiel=MATERIEL,
+                reglages=_reglages((2021,)),
+                enregistrer=False)['blocs']['production']
+
+        sans, avec = production(False), production(True)
+        self._verifier_annees(avec, (2021,))
+        ecart = avec['total']['p50_kwh'] - sans['total']['p50_kwh']
+        self.assertGreater(ecart, 0.0)
+        self.assertLess(ecart, sans['total']['p50_kwh'] / 365)
+
+    def test_dix_annees_pvgis_identiques_au_bit(self):
+        # Dix années PVGIS pleines (``locale_standard``, Maroc) : le
+        # rattachement des heures de bord ne change aucun chiffre. Base de
+        # fuseaux : le paquet ``tzdata`` (``PYTHONTZPATH`` vide, comme la CI).
+        from unittest import mock
+        annees = tuple(range(2014, 2024))
+        corrige = _production_au_fuseau(annees, 'Africa/Casablanca',
+                                        'locale_standard')
+        neutre = mock.patch(
+            'apps.calepinage.services.chaine_decalage.annees_couvertes',
+            side_effect=lambda annuel, *_args: annuel)
+        neutre.start()
+        self.addCleanup(neutre.stop)
+        brut = _production_au_fuseau(annees, 'Africa/Casablanca',
+                                     'locale_standard')
+        self.assertEqual(corrige['total']['annees_fenetre'], 10)
+        self.assertEqual(repr(corrige), repr(brut))
