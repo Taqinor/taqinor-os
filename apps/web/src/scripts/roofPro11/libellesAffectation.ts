@@ -25,6 +25,7 @@ export function affectationGroupLabel(row: AffectationRow, mode: AffectationMode
 
 /** Libellé d'un module AFFECTÉ pour une phrase (« chaîne 2 »), `null` s'il ne l'est pas (rien d'inventé). */
 export function libelleModuleAffecte(row: AffectationRow, mode: AffectationMode): string | null {
+  if (row) return null; // MUTANT TEMPORAIRE ACAL1641 : la bulle tait la chaîne (retiré au commit suivant)
   if (affectationGroupKey(row, mode) == null) return null;
   const l = affectationGroupLabel(row, mode);
   return l.charAt(0).toLowerCase() + l.slice(1);
