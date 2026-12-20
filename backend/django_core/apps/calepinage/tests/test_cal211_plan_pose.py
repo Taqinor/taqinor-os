@@ -1108,6 +1108,69 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 if b not in cotes:
                     self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
+    def test_acal1935_valeur_hors_du_trait_d_une_autre_cote_pan_rive_zero_grille(self):
+        """ACAL1935 (revue L66) — pan « Rive zero grille » (données de revue, repère local) : quatre modules
+        collés au nord, zones contre les rives ouest et est ; la valeur « 0,08 m » se posait EN TRAVERS du trait
+        vertical de la cote « 4,07 m » (lisible mais barrée). Aucune valeur de cote ne recoupe le trait d'une
+        AUTRE cote (de rive ou de zone), ni une autre valeur."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        largeur, hauteur, y, zone = 14.759602944451279, 6.456530466319119, 5.265530466319118, 1.4852430635526543
+        pan = {'repere': 'z1', 'libelle': 'Rive zero grille', 'module_m': (2.384, 1.303), 'azimut_deg': 180.0,
+               'pente_deg': 0.0, 'orientation_modules': 'portrait', 'orientations_par_module': {}, 'modules': [],
+               'points': [(0.0, 0.0), (largeur, 0.0), (largeur, hauteur), (0.0, hauteur)]}
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
+                   for i, m in enumerate(modules_aux_marges(
+                       pan, [(0.572, y), (1.772, y), (14.18761146966923, y), (12.98761146966923, y)]))]
+        zones = [{'repere': 'zx-%d' % k, 'libelle': '', 'nature': '',
+                  'points': [(x, 0.0), (x + zone, 0.0), (x + zone, hauteur), (x, hauteur)]}
+                 for k, x in ((1, 0.0), (2, largeur - zone))]
+        svg = _feuille_de_pan(pan, modules, [], [pan], '', zones)
+        self.assertIn('>4,07 m</text>', svg)
+        self.assertEqual(svg.count('>0,08 m</text>'), 2)
+        self.verifier_valeurs_hors_des_traits(svg)
+
+    def test_acal1935_valeur_deplacee_jamais_en_travers_d_une_rive_pan_etroit(self):
+        """ACAL1935 (revue L66) — pan étroit « P3B2-Est » (données de revue, repère local, 1,42 × 10,60 m, modules
+        paysage) : la valeur « 0,00 m » barrée par le trait de la cote sud ne passe pas, pour l'éviter, en travers de
+        la rive ouest du pan."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        largeur, hauteur = 1.4229991780673323, 10.599999999329622
+        pan = {'repere': 'z1', 'libelle': 'P3B2-Est', 'module_m': (2.384, 1.303), 'azimut_deg': 90.0,
+               'pente_deg': 0.0, 'orientation_modules': 'landscape', 'orientations_par_module': {}, 'modules': [],
+               'points': [(0.0, 0.0), (largeur, 0.0), (largeur, hauteur), (0.0, hauteur)]}
+        centres = [(0.6515157966288712, y + 0.099999999664812) for y in (1.6, 4.0, 6.4, 8.8)]
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
+                   for i, m in enumerate(modules_aux_marges(pan, centres))]
+        svg = _feuille_de_pan(pan, modules, [], [pan], '', [])
+        self.assertIn('>0,00 m</text>', svg)
+        self.verifier_valeurs_hors_des_traits(svg)
+
+    def verifier_valeurs_hors_des_traits(self, svg):
+        """Aucune valeur de cote de rive ne recoupe le trait d'une AUTRE cote (de rive ou de zone), une rive du pan,
+        ni une autre valeur."""
+        groupes = re.findall(r'<g data-cote="\w">.*?</g>', svg)
+        self.assertEqual(len(groupes), 4)
+        motif = r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"'
+        lignes = [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(motif, svg)]
+        points = [tuple(float(v) for v in p.split(',')) for p in
+                  re.search(r'<polygon points="([^"]*)"', svg).group(1).split()]
+        rives = list(zip(points, points[1:] + points[:1]))
+        valeurs = []
+        for groupe in groupes:
+            propres = [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(motif, groupe)]
+            for boite in boites_de_textes(groupe):
+                if not boite[4].endswith(' m'):
+                    continue
+                valeurs.append(boite)
+                for a, b in [ligne for ligne in lignes if ligne not in propres] + rives:
+                    self.assertFalse(le_trait_croise_la_boite(a, b, boite[:4], 0.0), (boite, a, b))
+        self.assertEqual(len(valeurs), 4)
+        for i, a in enumerate(valeurs):
+            for b in valeurs[i + 1:]:
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+
     def feuille_large(self, largeur, hauteur, pose, centres):
         """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``,
         pan de ``largeur`` × ``hauteur`` m."""
