@@ -26,9 +26,9 @@ on the document that matters most: `facturation.Facture` (the single
 Same reading for `compta.CompteTresorerie` (AUD175): a `devise` column
 with no rate column at all — mono-MAD in practice.
 
-- Money-bearing models scanned: **82**
+- Money-bearing models scanned: **83**
 - Already carry an explicit devise/currency field: **5**
-- Assume mono-devise MAD implicitly (no devise field): **77**
+- Assume mono-devise MAD implicitly (no devise field): **78**
 
 ## Models WITHOUT an explicit devise field (assume MAD)
 
@@ -53,6 +53,7 @@ with no rate column at all — mono-MAD in practice.
 | crm | ForecastSnapshot | `apps/crm/models_clients.py:1647` | montant_total |
 | crm | LeadPompageMixin | `apps/crm/models_lead_pompage.py:37` | carburant_prix_declare_le, carburant_prix_unitaire_mad |
 | dataimport | ImportJob | `apps/dataimport/models.py:79` | total_lignes |
+| documents | ActeContractuel | `apps/documents/models.py:45` | sans_montant |
 | facturation | LigneFacture | `apps/facturation/models.py:833` | prix_unitaire, remise, taux_tva |
 | facturation | Paiement | `apps/facturation/models.py:900` | escompte_montant, montant |
 | facturation | Avoir | `apps/facturation/models.py:1124` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
