@@ -940,6 +940,26 @@ describe('ACAL533 — monterObjetsSite : lignes rendues et listes « Type » / �
     choisir('rp9-objets-type', 'climatiseur');
     expect(boutons()).toHaveLength(4);
   });
+
+  // Lot 64 (ACAL533, rejeu) — avec 30 lignes, « Obstacle sélectionné » s'ouvrait ~2 700 px sous la liste, hors écran.
+  it('ACAL533 — un clic sur une ligne amène « Obstacle sélectionné » à l’écran, sans lui donner le focus', () => {
+    document.body.innerHTML = '<div id="rp9-env-panel"></div><div id="rp9-obs-edit" hidden></div>';
+    const ramenee = vi.fn();
+    (Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = ramenee;
+    try {
+      const carte = document.getElementById('rp9-obs-edit')!;
+      const ctx = { activeAreaId: 'a1', obstacles: [obs('a', 'cheminee', 'RELEVE')], areas: [{ id: 'a1', label: 'x', obstacles: [] }] } as never;
+      monterObjetsSite(ctx, { selectArea: () => undefined, selectObstacle: () => { carte.hidden = false; } });
+      const ligneA = document.querySelector<HTMLButtonElement>('#rp9-objets-site [data-objet="a"]')!;
+      ligneA.focus();
+      ligneA.click();
+      expect(ramenee.mock.contexts).toEqual([carte]);
+      expect(ramenee).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
+      expect(document.activeElement).toBe(ligneA);
+    } finally {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
 });
 
 /* T4-U1-024 — une cheminée posée À CÔTÉ du toit était acceptée « le calepinage l'évite », sans avertissement. */
