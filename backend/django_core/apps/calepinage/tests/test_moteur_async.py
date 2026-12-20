@@ -339,6 +339,23 @@ class LivraisonSansBaseTest(SimpleTestCase):
         self.assertEqual(filtre['company_id'], 3)
 
 
+class LimiteDeTempsDeLaSimulationTest(SimpleTestCase):
+    """R27-7 — « Soft time limit (120s) exceeded for calepinage.relancer_moteur » alors que
+    l'écran disait « 170 secondes » : la tâche du bouton Simuler n'avait pas de limite propre et
+    héritait des 120 s globales. Toute tâche qui simule une pose porte la limite que DIT le
+    message, lue de la même constante."""
+
+    def test_r27_7_la_duree_dite_est_celle_appliquee_a_chaque_tache_qui_simule(self):
+        from apps.calepinage import tasks
+
+        self.assertIn(f'({tasks.LIMITE_DOUCE_SIMULATION_S} secondes)', tasks.MOTIF_TEMPS_DEPASSE)
+        for tache in (tasks.relancer_moteur_calepinage, tasks.simuler_calepinage,
+                      tasks.recalculer_pose_calepinage):
+            with self.subTest(tache=tache.name):
+                self.assertEqual(tache.soft_time_limit, tasks.LIMITE_DOUCE_SIMULATION_S)
+                self.assertEqual(tache.time_limit, tasks.LIMITE_DURE_SIMULATION_S)
+
+
 class CalculerEchecPublieSansBaseTest(SimpleTestCase):
     """ACAL1629 (suite) — sans base : ce que ``calculer_calepinage`` PUBLIE pour un élément en
     échec (``elements[i].motif``, lu par ``refusDepuisJob`` de l'écran, et ``message_erreur``) est
