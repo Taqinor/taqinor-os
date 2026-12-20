@@ -12,7 +12,8 @@
   "ACAL1903",
   "ACAL1705",
   "ACAL1318",
-  "ACAL1407"
+  "ACAL1407",
+  "ACAL1315"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -96,6 +97,28 @@
    "base_verdict": null,
    "corps": "PASS",
    "trace": "docs/audits/acceptation/ACAL/2026-12-20-67236ac02.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L62.MAQUETTES",
+   "taches": [
+    "ACAL1315"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/documents.md",
    "oracles": {
     "1": "NA",
     "2": "NA",
