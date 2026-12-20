@@ -1601,8 +1601,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     plans_chaine, avertissements_jambes = _plans_de_chaine(plans_equipes)
     for texte in avertissements_jambes:
         _ajouter_avertissement(blocs, texte)
-    reference = max(plans_chaine, key=lambda plan: plan.get('kwc') or 0.0)
-    reference = _plan_avec_le_site(reference, site)
+    reference = _plan_avec_le_site(max(plans_chaine, key=lambda plan: plan.get('kwc') or 0.0), site)
     getattr(client, 'anticiper', lambda *_: 0)(reference, plans_chaine, decision, meta['document'], fichier, comparer)
 
     # 1 bis. LA MÉTÉO DE RÉFÉRENCE, AVANT TOUTE CHAÎNE (ACAL53) : sa
