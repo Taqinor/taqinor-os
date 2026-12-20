@@ -122,8 +122,9 @@ def revoquer_liens_publics(devis):
 
 # ── ADEV97 (L3 lien public, 24/10/2026) — FIN DE VIE AUTOMATIQUE DU LIEN ────
 #
-# Un devis REFUSÉ, REMPLACÉ par une nouvelle version, ou dont le LEAD est
-# perdu ne se lit plus au jeton client (prix, identité) : ses liens publics
+# Un devis REFUSÉ, REMPLACÉ par une nouvelle version ENVOYÉE (décision de Reda
+# du 20/12/2026 : tant qu'elle est un brouillon, le lien se lit sans
+# signature), ou dont le LEAD est perdu ne se lit plus au jeton client (prix, identité) : ses liens publics
 # sont révoqués d'eux-mêmes, une note de chatter dit pourquoi. Un devis
 # ACCEPTÉ n'est JAMAIS révoqué ici (ADOC131 : son lien sert la page en
 # lecture seule et ``/suivi/`` jusqu'à la réception + 90 jours). Aucun statut
@@ -166,10 +167,21 @@ def on_devis_refused(sender, devis=None, **kwargs):
     revoquer_en_fin_de_vie(devis, MOTIF_REFUS)
 
 
-def on_devis_revise(sender, ancien=None, nouveau=None, **kwargs):
-    """Récepteur de ``core.events.devis_revise`` (ACAL91, après commit) : la
-    version REMPLACÉE perd son lien (la nouvelle version a le sien à l'envoi)."""
-    revoquer_en_fin_de_vie(ancien, MOTIF_REMPLACE)
+def on_devis_sent(sender, devis=None, **kwargs):
+    """Récepteur de ``core.events.devis_sent`` ET ``devis_accepted`` (décision
+    de Reda du 20/12/2026 : « Réviser » ne coupe plus le lien du client).
+    Tant que la nouvelle version est un brouillon, le lien de la version
+    remplacée reste lisible (sans signature : ``noyau.refus_en_preparation``) ;
+    dès qu'elle part chez le client, les liens des versions qu'elle remplace
+    sont révoqués comme avant (un accepté jamais, un lien déjà révoqué reste
+    tel quel)."""
+    if devis is None:
+        return
+    from apps.ventes.models import Devis
+    from apps.ventes.selectors import devis_predecesseurs_revision_ids
+    for ancien in Devis.objects.filter(
+            pk__in=devis_predecesseurs_revision_ids(devis)):
+        revoquer_en_fin_de_vie(ancien, MOTIF_REMPLACE)
 
 
 def on_lead_enregistre(sender, instance=None, **kwargs):

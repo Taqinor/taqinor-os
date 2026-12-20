@@ -373,6 +373,20 @@ def _refus_brouillon(link):
         status=status.HTTP_409_CONFLICT))
 
 
+def refus_en_preparation(link):
+    """Décision de Reda du 20/12/2026 — 409 ``{detail, code:
+    "version_remplacee"}`` sur la signature (et son code) d'une version dont
+    la nouvelle est encore en préparation ; ``None`` sinon. Posé AVANT tout
+    effet de bord : la page reste lisible, rien ne s'y engage."""
+    from ..domain.modifiabilite import (
+        CODE_VERSION_REMPLACEE, MESSAGE_EN_PREPARATION, en_preparation)
+    if not en_preparation(getattr(link, 'devis', None)):
+        return None
+    return _noindex(Response(
+        {'detail': MESSAGE_EN_PREPARATION, 'code': CODE_VERSION_REMPLACEE},
+        status=status.HTTP_409_CONFLICT))
+
+
 def pan_geometrique_public(pan, cles):
     """QJ26 / D-ACAL-168 (relecture round 4, point 3) — un pan de ``_pans_geometry`` réduit à la liste
     blanche ``cles`` de la page client, SANS ``inclinaison_deg`` quand c'est la valeur supposée de la

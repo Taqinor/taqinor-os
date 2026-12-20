@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from .noyau import (
     PublicLinkRateThrottle, _client_ip, _noindex, _not_found,
     _parse_client_ts, _refus_apercu_interne, _refus_brouillon,
+    refus_en_preparation,
     _resolve_proposal_link, _texte_du_corps,
 )
 from .paiement_views import _deposit_success_payload
@@ -273,7 +274,7 @@ def proposal_request_otp(request, token):
     # téléphone (ou dans la boîte mail) du client.
     if link.via_interne:
         return _refus_apercu_interne()
-    refus = _refus_brouillon(link)
+    refus = _refus_brouillon(link) or refus_en_preparation(link)
     if refus is None:  # CADV132 — pas de code de signature avant le devis final.
         refus = refus_visite_avant_signature(link.devis)
     if refus is not None:
@@ -413,7 +414,7 @@ def proposal_accept(request, token):
         return _not_found()
     # ADEV11 — un brouillon (jamais envoyé) ne se signe pas au jeton client :
     # 409 ``brouillon`` du contrat ``proposal_accept.json``, rien n'est écrit.
-    refus = _refus_brouillon(link)
+    refus = _refus_brouillon(link) or refus_en_preparation(link)
     if refus is not None:
         return refus
     # ── QJR132 / ES1 (audit du 30/08/2026) — SIGNER EST AU MOINS AUSSI GARDÉ
