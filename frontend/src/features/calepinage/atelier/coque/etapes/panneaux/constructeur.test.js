@@ -81,6 +81,12 @@ describe('Rejeu 25 — « le plus » se lit sur la pose, pas sur le seul besoin 
   it('5 posés quand 7 tiennent : pas « le plus », la carte chiffre les 7', () => {
     expect(lire(5, 7)).toEqual({ max: false, memoire: null, tiennent: 7 })
   })
+  // Lot 59 — mutant dit : la lecture rendue à « possible : N posés » (lireBesoin) ⇒ rouge.
+  it('lot 59 — sans `data-tiennent`, la note d’une pose plus petite dit le nombre de la carte (7), jamais les 5 posés', () => {
+    document.body.innerHTML = `<input id="rp9-need-input" value="400"><p id="rp9-need-note">Le plus de panneaux possible : 7 ; la pose dessinée : 5 posés.</p>
+      <p id="rp9-reco-panels">5 × 710 W</p><p id="rp9-reco-kwc">3,55 kWc</p>`
+    expect(lireConstructeur()).toMatchObject({ max: false, besoin: { tiennent: 7 } })
+  })
   it('7 posés quand 7 tiennent, ou capacité inconnue : « le plus »', () => {
     expect(lire(7, 7).max).toBe(true)
     expect(lire(5, null).max).toBe(true)
