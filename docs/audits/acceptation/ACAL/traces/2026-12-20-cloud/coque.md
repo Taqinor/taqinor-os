@@ -410,3 +410,27 @@ Aucune. Aucun mutant rejoué (non vérifié).
 
 ### Planches à juger
 Aucune (pas de maquette pour cette tâche).
+
+## ACAL1406 — Réouverture : poteau, arbre, haie et ombrage relus — SHA 0dd23ff31
+
+SHA rejoué : 0dd23ff3141ff976e8466c8986e63b61fb24aed5. Même contrainte que ACAL1404 : l'atelier de tracé exige la carte (MapTiler absente), et l'ombrage (accès solaire 93,9 % avec arbre non coupé) demande une simulation (Celery absent, jobs « queued » sans fin). Clauses « à jouer sur le poste », couvertes par un test nommé lu (D-ACAL-183).
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 `#rp9-env-list` relue après hydratation : 3 lignes (poteau, arbre, haie) | poste ; test `apps/web/src/scripts/roofPro11/obstaclesUi.test.ts` « ACAL1406 — environnement relu à la réouverture » : 0 ligne avant, 3 lignes `[data-env-row]` après `appliquerHydratationAuCtx` + `relireEnvironment()` | une seule jeu de données (poteau 8 m, arbre 8 m, haie 3 m) ; deuxième jeu non rejoué | vitest : 2 fichiers, 283 tests passés ; `-t "ACAL1404|ACAL1406"` 2 passés |
+| C2 valeurs relues | poste ; test : hauteur poteau `8,0`, diamètre `0,3`, couronne `4,0`, hauteur future `12,0`, case coupe cochée, épaisseur haie `0,5` | — | assertions lues |
+| C3 ombrage recalculé après le boot | poste ; test : `recomputeShading` pas appelé avant le microtâche, appelé 1 fois ensuite | — | lu |
+| C4 accès solaire 93,9 % minimum avec l'arbre non coupé | poste (simulation réelle requise : Celery + carte) ; non couvert par le test (qui n'assert pas le chiffre) | — | — |
+| C5 Expert | poste | — | — |
+
+### À jouer sur le poste
+Réouvrir un calepinage à environnement en Expert : 3 lignes, mêmes valeurs, ombrage relancé, accès solaire ≥ 93,9 % avec l'arbre non coupé.
+
+### Amendements proposés
+Le chiffre 93,9 % n'est asserté par aucun test nommé : en ajouter un (rejouer `environmentShadeEntries` sur ce jeu) ou amender le plan en « ombrage recalculé » (amendement daté 20/12/2026).
+
+### Correction
+Aucune. Aucun mutant rejoué (non vérifié).
+
+### Planches à juger
+Aucune.
