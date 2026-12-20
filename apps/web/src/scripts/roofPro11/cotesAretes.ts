@@ -15,9 +15,10 @@ const ARETE_MIN_M = 0.05;
 
 export interface CoteArete { milieu: LngLat; longueurM: number; texte: string; a?: LngLat; b?: LngLat }
 
-/** « 12,4 m » : une décimale, virgule. */
-export const texteCote = (m: number): string =>
-  `${m.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
+/** « 12,4 » : une décimale, virgule — le seul arrondi d'une cote, sur la carte comme dans les champs « du pan ». */
+export const chiffreCote = (m: number): string => m.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** « 12,4 m ». */
+export const texteCote = (m: number): string => `${chiffreCote(m)} m`;
 
 /** Les cotes d'un contour : fermé (≥ 3 sommets) ⇒ une par arête, dernière → première comprise ; en cours ⇒ n − 1. */
 export function cotesDesAretes(sommets: readonly LngLat[], ferme: boolean): CoteArete[] {

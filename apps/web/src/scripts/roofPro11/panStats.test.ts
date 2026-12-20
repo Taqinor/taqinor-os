@@ -293,3 +293,30 @@ describe('ACAL853 — deux pans : le Total reprend le kWh de la carte du pan act
     expect(totalProduction(null)).toContain('13000kWh/an');
   });
 });
+
+// Lot 65 — une cote, un arrondi : le champ « du pan » écrit la cote telle que la carte la dessine (une décimale),
+// et « Appliquer » sans retouche ne déplace pas le pan de l'écart d'arrondi (4,07 m reste 4,07 m).
+describe('Lot 65 : cotes du pan au panneau = cotes de la carte', () => {
+  it('12,4 × 4,07 m : champs « 12,4 » / « 4,1 » comme les cotes ; Appliquer sans retouche garde le pan intact', async () => {
+    const { cotesDesAretes } = await import('./cotesAretes');
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="rp9-areas-list"></ul></div></body>').window.document;
+    try {
+      const pan = zone('area-1', { vertices: rectRing(12.4, 4.07), roofType: 'flat' });
+      const ctx = { ...ctxDeBase([pan]), closed: true, activeArea: () => pan, vertices: pan.vertices,
+        liveResult: { winner: { placedCount: 5, kwc: 3.6, annualKwh: 6000, savingsLow: 1, savingsHigh: 2 }, target: 6000 },
+        shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list') } } as unknown as Ctx;
+      const zones = createZones(ctx, { setStatus: () => undefined });
+      zones.renderAreasPanel();
+      const champs = ['rp9-pan-longueur', 'rp9-pan-largeur'].map((id) => (document.getElementById(id) as HTMLInputElement).value);
+      const cotes = cotesDesAretes(pan.vertices, true).map((c) => c.texte.replace(/\s*m$/, ''));
+      expect(champs).toEqual(['12,4', '4,1']);
+      for (const v of champs) expect(cotes).toContain(v);
+      const sommets = JSON.stringify(ctx.vertices);
+      (document.getElementById('rp9-pan-coter') as HTMLButtonElement).click();
+      expect(JSON.stringify(ctx.vertices)).toBe(sommets);
+    } finally { g.document = avant; }
+  });
+});
