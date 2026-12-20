@@ -63,6 +63,8 @@ const SELECTEURS_PIECES = {
   statut: '#rp9-studio-scene > .cal-coque-statut',
   adresse: '#rp9-studio-scene > #rp9-search',
   consigne: '#rp9-studio-scene #rp9-etat-vide',
+  // B62-G5-F1 (ACAL1272 c4) — Expert seulement (lirePieces) : en guidé, la feuille 56 garde la barre au-dessus du tiroir (ACAL1808).
+  trace: ".rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish)",
   bulle: '.cal-coque-sur-carte .cal-toit-bulle',
   resume: '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille)',
   legende: '.cal-coque-sur-carte .cel-legende',
@@ -78,6 +80,7 @@ const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
 function lirePieces(coque, cache) {
   const pieces = {}
   for (const [nom, sel] of Object.entries(SELECTEURS_PIECES)) {
+    if (nom === 'trace' && coque.getAttribute('data-expert') !== '1') continue
     const el = [...coque.querySelectorAll(sel)].find((e) => !e.closest('[hidden]'))
     if (!el) continue
     if (nom === 'statut') {
