@@ -118,6 +118,9 @@ function FicheContenu({ d }) {
             </Link>
           )}
         </div>
+        {calepinage?.non_reprise && (
+          <p className="mt-2 text-sm text-warning-text" data-testid="calepinage-non-reprise">{calepinage.non_reprise}</p>
+        )}
       </EnteteVentes>
 
       <Card className="overflow-hidden">

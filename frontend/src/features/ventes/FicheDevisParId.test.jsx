@@ -29,6 +29,7 @@ import ventesReducer, { fetchDevis } from './store/ventesSlice'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { formatMAD } from '../../lib/format'
 import FicheDevisParId from './FicheDevisParId'
+import contratCalepinage from '../../../../backend/django_core/apps/calepinage/contract_samples/calepinage_du_devis.json'
 
 const SECRET = 7391.55
 
@@ -95,6 +96,18 @@ describe('FicheDevisParId — écran de détail d’un devis', () => {
     expect(screen.getByTestId('lien-calepinage')).toHaveAttribute('href', '/calepinage/14')
     expect(ventesApi.getDevisById).toHaveBeenCalledTimes(1)
     expect(ventesApi.getDevisById).toHaveBeenCalledWith(62)
+  })
+
+  it('rejeu 23 — devis envoyé dont la pose de l’atelier diffère : la page dit pourquoi elle n’a pas été reprise', async () => {
+    const { calepinage } = contratCalepinage.exemple_non_repris
+    ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ statut: 'envoye', calepinage }) })
+    rendre()
+    expect((await screen.findByTestId('calepinage-non-reprise')).textContent).toBe(calepinage.non_reprise)
+    cleanup()
+    ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ calepinage: contratCalepinage.exemple_a_rejouer.calepinage }) })
+    rendre()
+    expect(await screen.findByTestId('lien-calepinage')).toBeTruthy()
+    expect(screen.queryByTestId('calepinage-non-reprise')).toBeNull()
   })
 
   it('réutilise la liste des devis restreinte à CE devis : ses actions, sans charger la liste', async () => {

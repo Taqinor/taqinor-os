@@ -75,10 +75,11 @@ class ContratCalepinageDuDevisTest(SimpleTestCase):
 
     def test_les_quatre_etats_existent_et_partagent_la_meme_forme(self):
         doc = document()
-        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart'}
+        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise'}
         for variante, a_jour in (('exemple', True),
                                  ('exemple_a_rejouer', False),
-                                 ('exemple_inconnu', None)):
+                                 ('exemple_inconnu', None),
+                                 ('exemple_non_repris', False)):
             self.assertIn(variante, doc, variante)
             bloc = doc[variante]['calepinage']
             self.assertEqual(set(bloc), attendues, variante)
@@ -217,3 +218,49 @@ class CalepinageDuDevisServiTest(TestCase):
             servi = self._servi(devis)
         self.assertIs(servi['a_jour'], False)
         self.assertEqual(servi['ecart'], selectors_calepinage.ECART_PRODUCTION)
+
+    # Rejeu 23 — devis ENVOYÉ 0162 : la pose corrigée dans l'atelier, la resynchronisation refusée par le contrôle
+    # électrique. La page du devis le dit (la pose diffère, pourquoi elle n'a pas été reprise) ; le devis garde ses
+    # chiffres. Un brouillon a son bandeau « Resynchroniser » (lot 53) : pas cette phrase. À jour : rien.
+    def _bloquants(self, phrases):
+        patch = mock.patch('apps.ventes.conception.porte_calepinage.bloquants_electriques_en_mots', return_value=phrases)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_rejeu23_envoye_plus_a_jour_dit_pourquoi_la_pose_n_a_pas_ete_reprise(self):
+        self._bloquants(["Le courant des panneaux (18,6 A) dépasse ce qu'une entrée de cet onduleur accepte (18,0 A)"])
+        devis = self._devis(roof_layout={'result': {'count': 4}})
+        devis.statut = 'envoye'
+        devis.save(update_fields=['statut'])
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE, roof_layout={'result': {'count': 11}})
+        servi = self._servi(devis)
+        self._comparer_au_contrat(servi, 'exemple_non_repris')
+        self.assertEqual(servi['non_reprise'], bloc_du_contrat('exemple_non_repris')['non_reprise'])
+
+    def test_rejeu23_sans_bloquant_dit_seulement_que_la_pose_differe(self):
+        self._bloquants([])
+        devis = self._devis()
+        devis.statut = 'accepte'
+        devis.save(update_fields=['statut'])
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE)
+        self.assertEqual(self._servi(devis)['non_reprise'], selectors_calepinage.NON_REPRISE)
+
+    def test_rejeu23_brouillon_ou_a_jour_aucune_phrase(self):
+        self._bloquants(['une raison'])
+        brouillon = self._devis()
+        self._calepinage(brouillon, empreinte=EMPREINTE_AUTRE)
+        envoye_a_jour = self._devis()
+        envoye_a_jour.statut = 'envoye'
+        envoye_a_jour.save(update_fields=['statut'])
+        self._calepinage(envoye_a_jour)
+        self.assertEqual([self._servi(brouillon)['non_reprise'], self._servi(envoye_a_jour)['non_reprise']], [None, None])
+
+    def test_rejeu23_les_raisons_sont_les_bloquants_de_la_pose_en_mots_jamais_un_500(self):
+        from apps.ventes.conception.porte_calepinage import bloquants_electriques_en_mots as lire
+
+        verdict = mock.patch('apps.calepinage.services.electrique.verdict_de_conception').start()
+        self.addCleanup(mock.patch.stopall)
+        verdict.return_value = {'bloquants': [{'code': 'X', 'libelle': 'Une entrée déborde.'}]}
+        self.assertEqual(lire(object()), ['Une entrée déborde'])
+        verdict.side_effect = ValueError
+        self.assertEqual(lire(object()), [])
