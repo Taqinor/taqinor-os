@@ -65,6 +65,13 @@ const nombre = (v) => (v === '' || v === null ? NaN : Number(v))
 const nomDuMois = (m) => new Date(2000, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long' })
 const MOIS = Array.from({ length: 12 }, (_, i) => i + 1)
 const degres = (v) => `${formatNumber(v, { decimals: 0 })}°`
+/* Lot 66 (point 3) — un optimum dit son inclinaison ET, quand la grille balaie l'azimut, sa direction (rose à 8 vents,
+   comme la vue client) suivie des degrés servis : « 15° orienté sud-est (150°) ». */
+const ROSE_DES_VENTS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest']
+const versLaRose = (az) => ROSE_DES_VENTS[Math.round((((Number(az) % 360) + 360) % 360) / 45) % 8]
+const poseDite = (p) => (p.azimut_deg === undefined || p.azimut_deg === null || !Number.isFinite(Number(p.azimut_deg))
+  ? degres(p.inclinaison_deg)
+  : `${degres(p.inclinaison_deg)} orienté ${versLaRose(p.azimut_deg)} (${degres(p.azimut_deg)})`)
 
 function OptimumDuMois({ resultat, mois, onAppliquer }) {
   const duMois = resultat?.optimum_mois
@@ -75,7 +82,7 @@ function OptimumDuMois({ resultat, mois, onAppliquer }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm" data-testid="acal813-mois">
-        {degres(duMois.inclinaison_deg)} pour {nom}, {degres(annee.inclinaison_deg)} pour l’année
+        {poseDite(duMois)} pour {nom}, {poseDite(annee)} pour l’année
         {Number.isFinite(ecart) ? ` : ${ecart >= 0 ? '+' : '−'} ${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
       </p>
       {onAppliquer && (

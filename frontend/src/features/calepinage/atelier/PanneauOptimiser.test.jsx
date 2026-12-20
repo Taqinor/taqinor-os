@@ -306,6 +306,20 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', { tilt: mois.inclinaison_deg, epingles: ['tilt'] })
   })
 
+  /* Lot 66 (point 3) — la grille balaie aussi l'azimut : la phrase du mois dit l'inclinaison ET l'azimut de chaque
+     optimum (rose des vents + degrés servis). Mutant : l'azimut retiré de la phrase ⇒ échec. */
+  it('Lot 66 — azimut balayé : « 15° orienté sud-est (150°) pour juillet, 20° orienté sud (180°) pour l’année »', async () => {
+    const res = resultat()
+    const annee = { ...res.optimum, azimut_deg: 180 }
+    const mois = { ...res.optimum_mois, inclinaison_deg: 15, azimut_deg: 150 }
+    servir({ ...res, grille: [annee, mois], optimum: annee, optimum_mois: mois })
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    expect(await screen.findByTestId('acal813-mois')).toHaveTextContent(
+      `15° orienté sud-est (150°) pour juillet, ${annee.inclinaison_deg}° orienté sud (180°) pour l’année`)
+  })
+
   it('ACAL813 — « Toute l’année » par défaut : aucun critère posté, aucune phrase du mois', async () => {
     servir(resultat())
     render(<PanneauOptimiser calepinageId={7} />)
