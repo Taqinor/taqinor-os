@@ -1135,31 +1135,8 @@ function packMixedCells(
   const { uMin, uMax, vMin, vMax } = ringUVBounds(ringENU, u, s);
 
   const clearanceAt = makeClearanceAt(clearancesM, clearanceM);
-  // Boîte englobante de chaque obstruction : le balayage fin sonde surtout du toit LIBRE,
-  // et un point hors de la boîte élargie du dégagement ne peut pas toucher l'obstacle.
-  // Filtre EXACT (jamais un raccourci qui laisserait passer un panneau interdit).
-  const obsBox = obstructionsENU.map((o) => {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const [x, y] of o) {
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-    return { minX, minY, maxX, maxY };
-  });
-  const hitsObstruction = (probe: [number, number][]): boolean =>
-    obstructionsENU.some((o, i) => {
-      const cl = clearanceAt(i);
-      const b = obsBox[i];
-      return probe.some((c) => {
-        if (c[0] < b.minX - cl || c[0] > b.maxX + cl || c[1] < b.minY - cl || c[1] > b.maxY + cl) return false;
-        return pointInPolygon(c, o) || distToBoundary(c, o) <= cl;
-      });
-    });
+  // Lot 67 (d8) — le test partagé : boîte de portée, puis exact ; un rectangle sondé par ses coins compte en entier.
+  const hitsObstruction = makeHitsObstruction(obstructionsENU, clearanceAt);
   const cellInside = makeCellInside(ringENU, setbacks.parapetM, overhangM, EDGE_EPS_M); // PV63 — acrotère
   /** Rectangle (u0..u1 × v0..v1) posable : entièrement dans le toit ET hors obstacle. */
   const rectOk = (u0: number, u1: number, v0: number, v1: number): boolean => {
