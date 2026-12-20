@@ -9,6 +9,8 @@ Run :
     python manage.py test apps.calepinage.tests.test_acal_regle_de_copie -v2
 """
 import copy
+from decimal import Decimal
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -516,6 +518,7 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
                     mock.patch('apps.calepinage.services.equipements._produit_actif', return_value=actif) as lu, \
                     mock.patch('apps.calepinage.services.electrique.conception_du_calepinage',
                                return_value=(object(), None, None, None)), \
+                    mock.patch('apps.calepinage.services.electrique._verdicts_electriques', return_value=[]), \
                     mock.patch('apps.calepinage.services.chaines.evaluer_onduleurs',
                                **({'side_effect': evaluation} if isinstance(evaluation, Exception)
                                   else {'return_value': evaluation})):
@@ -852,10 +855,11 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
                 ep._ecrire_saisies(cible, saisies)
             self.assertEqual(cible.resultat.get('onduleur_repris'), attendu)
 
-    def test_acal2052_p1_un_150kw_de_l_original_sur_5_68_kwc_convient_le_ratio_n_est_qu_une_alerte(self):
-        """ACAL2052 (rejeu 24, P1) — ÉTABLI : le 150 kW de « Le devis portera » est l'onduleur DE L'ORIGINAL, repris
-        parce qu'il CONVIENT (D-ACAL-205/217 : aucun bloquant ; le ratio DC/AC 0,04 « onduleur surdimensionné » est
-        une ALERTE du noyau, jamais un bloquant) ; le moteur, lui, ne le choisit pas (``test_pvcompat_verdicts``)."""
+    def test_acal2052_p1_un_150kw_sur_5_68_kwc_ne_convient_pas_sous_le_seuil_bas_de_la_societe(self):
+        """ACAL2052 — rejeu 24 : le 150 kW était repris (le ratio 0,04 n'était qu'une ALERTE du noyau). Rejeu 26
+        (D-ACAL-217) : « convient » suit LA règle du contrôle « Prêt à envoyer » (``_alerte_du_ratio``) — sous le
+        seuil bas réglé par la société, il ne convient pas et la raison le dit ; sans seuil bas réglé, rien ne le
+        juge trop faible (la règle du devis n'a pas de borne basse). Mutant « ratio ignoré » : rouge."""
         from types import SimpleNamespace
         from unittest import mock
 
@@ -876,9 +880,18 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
         with mock.patch('apps.calepinage.services.equipements._produit_actif', return_value=SimpleNamespace()), \
                 mock.patch('apps.calepinage.services.electrique.conception_du_calepinage',
                            return_value=(object(), None, None, None)), \
-                mock.patch('apps.calepinage.services.chaines.evaluer_onduleurs', return_value=evaluation):
+                mock.patch('apps.calepinage.services.electrique._verdicts_electriques', return_value=[]), \
+                mock.patch('apps.calepinage.services.chaines.evaluer_onduleurs', return_value=evaluation), \
+                mock.patch('apps.calepinage.services.electrique._parametres_electriques', return_value={}):
             self.assertIsNone(devis.raison_onduleur_repris_inadapte(repris))
             self.assertEqual(devis._onduleur_designe(repris)['produit_id'], 42)
+            seuil = {'electrique_societe': {'seuil_bas_dc_ac': {'valeur': 1.0, 'source': 'réglages de la société'}}}
+            with mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=seuil):
+                self.assertEqual(devis.raison_onduleur_repris_inadapte(repris), (
+                    'il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : '
+                    "0,04, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne "
+                    'basse, 1,35 au plus)'))
+                self.assertIsNone(devis._onduleur_designe(repris))
 
     def _notes(self, options, raison, verdicts, decision=None):
         """``devis_apercu._noter_onduleurs`` sur ``options`` (copiées), le juge de compatibilité simulé par
@@ -962,3 +975,90 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             self.assertEqual(compose.call_count, 1)
         with mock.patch.object(service, 'onduleur_non_repris_servi', return_value=['servie']):
             self.assertEqual(entree_electrique_servie(self._calepinage({}), {})['onduleur_non_repris'], ['servie'])
+
+
+class OnduleurReprisCheminReelTest(BaseApiCalepinage):
+    """ACAL2052 (rejeu 26, D-ACAL-217) — chemin RÉEL, rien de simulé sauf la simulation de production et le
+    seuil bas réglé par la société (1,00, profil de départ) : vrais produits à fiche, pose de 6 × 710 W
+    ENREGISTRÉE, onduleur désigné à la main sur l'original, ``POST dupliquer`` vers un autre lead, ``GET
+    apercu-devis`` puis ``POST generer-devis`` sur la copie. L'aperçu et le devis disent LA MÊME chose : un
+    onduleur qui ne convient pas à la pose de la copie (ratio sous le seuil bas, Isc refusé) n'est pas repris
+    et la note dit pourquoi ; celui qui convient est porté ; celui que le vendeur choisit sur la copie reste le
+    sien. Mutants : jugement sans le ratio, ou sans le juge de raccordement ⇒ rouge."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from . import test_api_generer_devis as l49
+        from .test_acal_cible_lead import ranger_conception
+
+        cache.clear()  # marqueurs de relance du moteur : partent vides (comme le lot 49)
+        self.addCleanup(cache.clear)
+        modele = l49.AvertissementsDuDevisFinalTest
+        for nom in ('_produit', '_onduleur', '_poser', '_generer'):  # la fabrique du chemin réel du lot 49
+            setattr(self, nom, getattr(modele, nom).__get__(self))
+        self.p710 = self._produit('Panneau Canadien Solar 710W', 'P710', '1500', type_fiche='module', **{
+            cle: Decimal(v) for cle, v in (('noct_c', '45.0'), ('temp_coeff_voc_pct_c', '-0.270'),
+                                           ('temp_coeff_pmax_pct_c', '-0.350'), ('pmax_wc', '710.00'),
+                                           ('voc_v', '48.30'), ('vmp_v', '40.40'), ('isc_a', '18.59'),
+                                           ('imp_a', '17.59'))})
+        # Isc de 17 A au MPPT, sous les 18,59 A du 710 W : le panneau ne s'y raccorde pas (cas P2).
+        self.petit = self._onduleur('Onduleur réseau Petit 4kW Monophasé', 'O4', ond_ac_kw=Decimal('4.00'),
+                                    ond_n_mppt=1, ond_i_max_mppt_a=Decimal('16.0'), ond_isc_max_mppt_a=Decimal('17.0'))
+        self.p150 = self._onduleur('Onduleur réseau Gros 150kW Triphasé', 'O150', ond_ac_kw=Decimal('150.00'))
+        self.p4 = self._onduleur('Onduleur réseau Juste 4kW Monophasé', 'J4', ond_ac_kw=Decimal('4.00'))
+        for lead in (self.lead, self.lead_2):
+            Lead.objects.filter(pk=lead.pk).update(
+                roof_point=dict(CASA), taille_souhaitee_kwc=Decimal('4'), type_installation='residentiel')
+            ranger_conception(lead=lead, nb=6)  # taille décidée : aucune question (ACAL2091)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Original')
+        reglages = {'electrique_societe': {'seuil_bas_dc_ac': {'valeur': 1.0, 'source': 'réglages de la société'}}}
+        patch = mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=reglages)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _copie(self, onduleur):
+        self._poser({'onduleur_produit': onduleur.pk, 'nombre_onduleurs': 1})
+        reponse = self.api.post('/api/django/calepinage/calepinages/%s/dupliquer/' % self.calepinage.pk,
+                                {'lead': self.lead_2.pk}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.calepinage = Calepinage.objects.get(pk=reponse.data['calepinage'])
+        apercu = self.api.get('/api/django/calepinage/calepinages/%s/apercu-devis/' % self.calepinage.pk)
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        return [(o['onduleur'], o.get('onduleur_note')) for o in apercu.data['options']]
+
+    def _onduleurs_du_devis(self):
+        _reponse, devis = self._generer()
+        return sorted({li.designation for li in devis.lignes.all()
+                       if str(li.role_devis or '').startswith('onduleur_') and int(li.quantite or 0)})
+
+    def test_p1_le_150kw_sous_le_seuil_bas_n_est_pas_repris_et_l_apercu_dit_pourquoi(self):
+        (porte, note), = self._copie(self.p150)
+        self.assertNotEqual(porte, self.p150.nom)
+        self.assertTrue(note.startswith('L’onduleur « %s » de l’original n’est pas repris : il ne convient pas à '
+                                        'cette pose : ' % self.p150.nom), note)
+        self.assertIn('sous le seuil bas de 1,00', note)
+        self.assertEqual(self._onduleurs_du_devis(), [porte])
+
+    def test_p2_l_onduleur_que_le_panneau_ne_raccorde_pas_n_est_pas_repris(self):
+        (porte, note), = self._copie(self.petit)
+        self.assertNotEqual(porte, self.petit.nom)
+        self.assertIn('n’est pas repris : il ne se raccorde pas au panneau « %s »' % self.p710.nom, note)
+        self.assertEqual(self._onduleurs_du_devis(), [porte])
+
+    def test_l_onduleur_qui_convient_est_porte_sans_note_par_l_apercu_et_par_le_devis(self):
+        self.assertEqual(self._copie(self.p4), [(self.p4.nom, None)])
+        self.assertEqual(self._onduleurs_du_devis(), [self.p4.nom])
+
+    def test_l_onduleur_choisi_par_le_vendeur_sur_la_copie_reste_le_sien(self):
+        """« On avertit, on ne remplace pas » : un choix fait à la main SUR LA COPIE n'est jamais écarté."""
+        self._copie(self.p150)
+        reponse = self.api.post('/api/django/calepinage/calepinages/%s/entree-electrique/' % self.calepinage.pk,
+                                {'onduleur_produit': self.p150.pk, 'nombre_onduleurs': 1}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        apercu = self.api.get('/api/django/calepinage/calepinages/%s/apercu-devis/' % self.calepinage.pk)
+        (porte, note), = [(o['onduleur'], o.get('onduleur_note') or '') for o in apercu.data['options']]
+        self.assertEqual(porte, self.p150.nom)
+        self.assertNotIn('n’est pas repris', note)  # averti peut-être, jamais remplacé
+        self.assertEqual(self._onduleurs_du_devis(), [self.p150.nom])
