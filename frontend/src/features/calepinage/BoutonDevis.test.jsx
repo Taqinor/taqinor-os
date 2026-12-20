@@ -150,7 +150,7 @@ describe('Documents — forme compacte des surfaces et flèche du bouton doré',
 // T4-X5-007 — l'écran dit lui-même chaque refus : le toast global est coupé sur generer-devis / sync-devis.
 const SANS_TOAST = expect.objectContaining({ suppressErrorToast: true }) // ACAL1946 : + `idempotencyKey`
 
-/* Lane E9 (T4-X5-010) — avant « Générer le devis », ce que le devis PORTERA (dry-run servi, mot pour mot). */
+/* Lane E9 (T4-X5-010) — avant « Générer le devis », ce que le devis PORTERA (dry-run servi, mot pour mot ; rejeu 31 : jamais « onduleur Onduleur »). */
 describe('Lane E9 — le matériel que le devis portera, dit avant le bouton', () => {
   it('par option : module et onduleur servis, puis la phrase de l’écart à la désignation électrique', async () => {
     const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis')
@@ -158,7 +158,7 @@ describe('Lane E9 — le matériel que le devis portera, dit avant le bouton', (
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     const bloc = await screen.findByText('Le devis portera :')
     const zone = bloc.closest('[data-zone="apercu-materiel-devis"]')
-    const lignes = ['Sans batterie : module Module 710 Wc · onduleur Onduleur réseau 6 kW', 'Avec batterie : module Module 710 Wc · onduleur Onduleur hybride 6 kW'].map((t) => within(zone).getByText(t).closest('li'))
+    const lignes = ['Sans batterie : Module 710 Wc · Onduleur réseau 6 kW', 'Avec batterie : Module 710 Wc · Onduleur hybride 6 kW'].map((t) => within(zone).getByText(t).closest('li'))
     expect(lignes.map((li, i) => within(li).getByText(apercu.options[i].onduleur_note).getAttribute('role'))).toEqual(['alert', 'status']) // ACAL2052 — note À CÔTÉ de l’onduleur ; refusé (P2) ⇒ alerte
     expect(within(zone).getByText(apercu.ecarts[0].message)).toHaveAttribute('role', 'status')
     expect(calepinageApi.calepinages.apercuDevis).toHaveBeenCalledWith(DETAIL_VIDE.id, undefined)
