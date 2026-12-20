@@ -84,7 +84,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cal-coque .cal-projet-sous-titre { font-size: 0.75rem; color: var(--cal-texte-2); }
+/* Lot 66 (B) — le sous-titre (« Lead · facture … MAD / mois ») est dans le titre de page, qui prend la police d'affichage :
+   il reprend la police de l'atelier. */
+.cal-coque .cal-projet-sous-titre { font-size: 0.75rem; color: var(--cal-texte-2); font-family: var(--cal-police-texte, var(--font-brand)); }
 .cal-coque .cal-barre-espace { flex: 1; }
 /* R26-6 — le menu « Plus » du bandeau (BarreProjet.jsx) : ce qui ne tient pas dans la largeur s'y range, entier et actif
    (Guidé | Expert, puis l'entrée de visite). Bouton secondaire comme l'entrée de visite ; la liste tombe sous le bandeau,
@@ -347,8 +349,16 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search {
   display: flex; position: absolute; top: 12px; left: 12px; right: 72px; min-height: 44px; align-items: center;
   padding: 0; pointer-events: none;
-  border: 0; border-radius: 12px; box-shadow: var(--shadow-md); z-index: calc(var(--z-base) + 20);
+  border: 0; border-radius: 12px; z-index: calc(var(--z-base) + 20);
+  /* Lot 66 (B) — au repos, pas d'aplat : celui de la carte (--card) ne se voyait qu'entre le champ et « Localiser », bande
+     blanche sans bord. Le champ et le bouton portent chacun leur ombre ; en saisie, la carte reprend son fond, cerclée
+     d'un filet posé en anneau d'ombre (rien ne bouge d'un pixel). */
+  background-color: transparent; box-shadow: none;
 }
+.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:focus-within {
+  background-color: var(--card); box-shadow: 0 0 0 1px var(--cal-filet-fort), var(--shadow-md);
+}
+.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search :is(#rp9-address, button[type='submit']) { box-shadow: var(--shadow-md); }
 .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search :is(input, button, label, ul) { pointer-events: auto; }
 .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search :is(.rp9-geocode-country, .rp9-image-source, .rp9-image-capture) { display: none; }
 .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:has(#rp9-address:focus) .rp9-geocode-country,
@@ -365,6 +375,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-champ);
   background: var(--cal-surface); color: var(--cal-texte-1); font-size: 0.875rem; font-weight: 600;
 }
+/* Lot 66 (B) — la consigne du constructeur (#rp9-etat-vide, « 1 · Localisez le toit… ») est posée dans la carte MapLibre,
+   dont la feuille impose « Helvetica Neue » : elle reprend la police de l'atelier. */
+.cal-coque #rp9-etat-vide { font-family: var(--cal-police-texte, var(--font-brand)); }
 .cal-coque .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { flex: 1; min-height: 0; }
 .cal-coque .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-map { height: 100%; min-height: 0; }
 .cal-coque .cal-coque-sur-carte { position: absolute; inset: 0; pointer-events: none; z-index: calc(var(--z-base) + 10); }
