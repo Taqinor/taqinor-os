@@ -46,7 +46,8 @@ function SousDemarrage({ entree }) {
 
 /* ACAL1671 / ACAL1968 — la mention SERVIE d'une entrée, telle quelle : la pose retenue de l'échauffement des modules
    (ligne de la table société prise par correspondance) ou la phrase d'une valeur SUPPOSÉE (`entree.supposee === true` :
-   qualité des panneaux, LID, câbles, arrêts…). Jamais reformulée ; sans mention servie, aucune ligne. */
+   qualité des panneaux, LID, câbles, arrêts…), ou le calcul du niveau d'irradiance (ACAL464). Jamais reformulée ;
+   sans mention servie, aucune ligne. */
 function MentionEntree({ ligne }) {
   const entree = ligne.entree
   if (!entree || typeof entree !== 'object' || typeof entree.mention !== 'string' || !entree.mention) return null
@@ -54,6 +55,15 @@ function MentionEntree({ ligne }) {
     return (
       <div className="col-span-full" data-testid="acal1671-mention-thermique">
         <dt className="text-muted-foreground">Pose retenue</dt>
+        <dd className="break-words">{entree.mention}</dd>
+      </div>
+    )
+  }
+  // ACAL464 — le niveau d'irradiance servi par le modèle à une diode De Soto (aucune courbe publiée) : le calcul est dit.
+  if (ligne.poste === 'niveau_irradiance' && typeof entree.calcul === 'string') {
+    return (
+      <div className="col-span-full" data-testid="acal464-calcul-niveau_irradiance">
+        <dt className="text-muted-foreground">Calcul</dt>
         <dd className="break-words">{entree.mention}</dd>
       </div>
     )
