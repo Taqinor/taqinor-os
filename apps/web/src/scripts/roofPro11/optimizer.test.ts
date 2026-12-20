@@ -501,11 +501,11 @@ describe('ACAL1903 — « Production visée » : le maximum est celui que « + �
       expect(r.maxKwhAn).toBe(Math.round(a.opt.etatCarte()!.kwhParPanneau * atteint));
     } finally { a.fin(); }
   });
-  it('maxDuSolveur : la capacité laissée par le seuil borne le nombre, la production suit ; rien ne tient ⇒ null', () => {
+  it('maxDuSolveur : la pose du clic (re-pavage, seuil compris) fait le nombre, la production suit ; rien ne tient ⇒ null', () => {
     const w = { placedCount: 20, layout: 'portrait', annualKwh: 20000 };
     expect(maxDuSolveur(w, (g) => g.annualKwh)).toEqual({ n: 20, sens: 'portrait', kwhAn: 20000 });
     expect(maxDuSolveur(w, (g) => g.annualKwh, 15)).toEqual({ n: 15, sens: 'portrait', kwhAn: 15000 });
-    expect(maxDuSolveur({ ...w, layout: 'mixed' }, (g) => g.annualKwh, 30)).toEqual({ n: 20, kwhAn: 20000 });
+    expect(maxDuSolveur({ ...w, layout: 'mixed' }, (g) => g.annualKwh, 30)).toEqual({ n: 30, kwhAn: 30000 }); // rejeu 23 — le re-pavage peut tenir plus que le solveur
     expect(maxDuSolveur(w, (g) => g.annualKwh, 0)).toBeNull();
   });
   it.each(['portrait', 'landscape'] as const)('ACAL1618 — un objectif atteignable donne le plus petit N ; la phrase dit le sens de la pose dessinée (%s)', (verrou) => {
