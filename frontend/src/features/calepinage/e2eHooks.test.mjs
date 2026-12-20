@@ -914,7 +914,7 @@ export const ALL_HOOKS = [
   'cal-panneaux-ombre',
   'cal-carte-soleil',
   'cal-elec-devis-retenu',
-  'cal-elec-onduleur',
+  'cal-elec-onduleur', 'cal-elec-onduleur-raison',
   'cal-elec-onduleur-placer',
   'cal-elec-onduleur-deplacer',
   'cal-elec-onduleur-fleches',
