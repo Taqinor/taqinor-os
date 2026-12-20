@@ -117,7 +117,8 @@
           "source": "conception",
           "etat": "servi"
         },
-        "omissions": []
+        "omissions": [],
+        "recalcul_en_cours": false
       },
       "bankable": null,
       "onApiReady": "[fn]",
