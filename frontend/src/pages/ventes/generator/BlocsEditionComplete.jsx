@@ -62,7 +62,8 @@ export default function BlocsEditionComplete({
           <CardContent className="pt-4 space-y-3">
             <BadgePerime layoutStale={editDevis.layout_stale}
               layoutNbPanneaux={editDevis.layout_nb_panneaux} />
-            <BlocCalepinageDevis devisId={editDevis.id} />
+            <BlocCalepinageDevis devisId={editDevis.id} statut={editDevis.statut}
+              onResynchronise={rechargerDevisRecompose} />
             <AjouterBoqElectrique devisId={editDevis.id} modifiable={peutEditerDevis(editDevis, { estDirecteur })} onAjoute={rechargerDevisRecompose} />
             <LotsMultiSites devisId={editDevis.id} modifiable={peutEditerDevis(editDevis, { estDirecteur })} onChange={rechargerDevisRecompose} />
             <div>

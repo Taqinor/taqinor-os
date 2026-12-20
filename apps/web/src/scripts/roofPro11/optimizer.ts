@@ -107,7 +107,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtMad, renommerDt } from './dom';
-import { aDesValeurs, horsReseau, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, VALEURS_HORS_LIGNE, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -311,10 +311,10 @@ export function facteurDerateAnnuel(c: Pick<Ctx, 'shadeAnnualFactor' | 'horizonA
 
 /** ACAL994/2022 — l'économie de l'année 1 SERVIE (`opts.chiffrage`, relu après « Enregistrer » par `majChiffrage`) remplace l'estimation de la carte
  *  et du Total : LUE du bloc servi, jamais calculée ici (ERP : sinon « au prochain enregistrement »). Site public (`chiffrage` absent) : l'estimation. */
-const etatsEco = new WeakMap<object, { chiffrage: ChiffrageAtelier | null | undefined; estimes: Record<string, string>; kwcs: Record<string, number | null>; dernier: ChiffrageAtelier | null; horsLigne: boolean }>(); // T4-X9-003 — `kwcs` : le kWc posé de chaque case
+const etatsEco = new WeakMap<object, { chiffrage: ChiffrageAtelier | null | undefined; estimes: Record<string, string>; kwcs: Record<string, number | null>; dernier: ChiffrageAtelier | null; horsLigne: string }>(); // T4-X9-003 — `kwcs` : le kWc posé de chaque case
 const etatEco = (c: Pick<Ctx, 'opts'>) => {
   let e = etatsEco.get(c);
-  if (!e) etatsEco.set(c, (e = { chiffrage: c.opts?.chiffrage, estimes: {}, kwcs: {}, dernier: c.opts?.chiffrage ?? null, horsLigne: false }));
+  if (!e) etatsEco.set(c, (e = { chiffrage: c.opts?.chiffrage, estimes: {}, kwcs: {}, dernier: c.opts?.chiffrage ?? null, horsLigne: '' }));
   return e;
 };
 export function economieAffichee(c: Pick<Ctx, 'opts'>, id: 'carte' | 'total', estime: string, kwc?: number | null): string {
@@ -537,8 +537,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    * Aucun seuil saisi, seuil refusé, ou aucun emplacement sous le seuil ⇒ valeurs
    * STRICTEMENT identiques à aujourd'hui (`placedFor`, aucun jeu de cellules).
    */
-  function poseSousSeuil(grid: PanelGrid, annoncer = true): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } {
-    const plafond = placedFor(grid);
+  function poseSousSeuil(grid: PanelGrid, annoncer = true, besoin = ctx.neededPanels): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } { // rejeu 23 — `besoin` : celui d'un clic (« Le plus » = plafond)
+    const plafond = placedFor(grid, besoin);
     const f = poseAGarder(ctx) ? null : filtrageSeuil(grid.panels); // rejeu 18 — pose enregistrée/tenue : proposée, jamais retirée d'office
     if (!f) return { placed: plafond, ecartes: 0 };
     if (annoncer && (f.refuse || f.ecartes.length)) { // ACAL1533 — le chiffrage des deux sens n'annonce rien
@@ -552,7 +552,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // fabrique aucun ailleurs. Le plafond « besoin » s'applique ensuite à cette capacité
     // réduite, par la MÊME règle que partout (`placedFor`, qui ne lit que `count`).
     const capacite = Math.max(0, grid.panels.length - f.ecartes.length);
-    const placed = placedFor({ ...grid, count: capacite });
+    const placed = placedFor({ ...grid, count: capacite }, besoin);
     const ecartes = new Set(f.ecartes);
     const occupied = new Set<number>();
     for (let i = 0; i < grid.panels.length && occupied.size < placed; i++) {
@@ -608,13 +608,13 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte ; `null` en pente. */
   const maxSensCarte = (): MaxDuToit | null => {
     const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
-    const grille = w ? paveDuGagnant(w).grid : null;
-    const ecartes = grille ? poseSousSeuil(grille, false).ecartes : 0; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
-    return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), grille && ecartes ? grille.panels.length - ecartes : undefined);
+    const grille = w ? paveDuGagnant(w).grid : null; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur
+    const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
+    return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), pose);
   };
-  const placedFor = (grid: PanelGrid): number =>
-    ctx.neededPanels > 0
-      ? Math.max(0, Math.min(ctx.neededPanels, grid.count))
+  const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
+    besoin > 0
+      ? Math.max(0, Math.min(besoin, grid.count))
       : ctx.devisMode && ctx.cibleVendue
         ? 0
         : grid.count;
@@ -1117,16 +1117,16 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       hote.insertAdjacentElement('afterend', ligne);
     }
     const eco = chiffrage?.economie_annee1_mad;
-    ligne.textContent = etatEco(ctx).horsLigne ? VALEURS_HORS_LIGNE : eco?.etat === 'servi' && typeof eco.valeur === 'number'
+    ligne.textContent = etatEco(ctx).horsLigne || (eco?.etat === 'servi' && typeof eco.valeur === 'number'
       ? `au dernier enregistrement${eco.option ? ` · ${eco.option.replace(/_/g, ' ')}` : ''}`
-      : raisonSansValeur(chiffrage, derniereCarte?.kwc, 'économie').replace(/^—$/, ''); // T4-X9-007 (la phrase est sous les cartes) ; ACAL2022 + M5 (la vraie raison, avec les deux tailles) — l'estimation du navigateur n'est plus montrée en ERP
+      : raisonSansValeur(chiffrage, derniereCarte?.kwc, 'économie').replace(/^—$/, '')); // ACAL2029 — la phrase des valeurs gardées ; T4-X9-007 (la phrase est sous les cartes) ; ACAL2022 + M5 (la vraie raison, avec les deux tailles) — l'estimation du navigateur n'est plus montrée en ERP
   }
 
   /** ACAL994 — après « Enregistrer » : le bloc relu remplace le précédent ; la carte et le Total sont repeints à l'instant. */
   function majChiffrage(chiffrage: ChiffrageAtelier | null, panneauxDevis?: number | null) {
     if (panneauxDevis !== undefined) ctx.panneauxDevis = compteDevis(panneauxDevis); // R2-13 — le compte du devis relu avec le contexte
     const e = etatEco(ctx);
-    if (chiffrage) e.dernier = chiffrage; e.horsLigne = (chiffrage === null || horsReseau()) && aDesValeurs(e.dernier); e.chiffrage = e.horsLigne ? e.dernier : chiffrage; // ACAL2022 — hors ligne après un servi : dernier calcul, dit ; ACAL2029 — réseau coupé aussi (un bloc relu alors n'est pas un recalcul)
+    if (chiffrage) e.dernier = chiffrage; e.horsLigne = valeursGardees(chiffrage, e.dernier, e.horsLigne, derniereCarte?.kwc); e.chiffrage = e.horsLigne ? e.dernier : chiffrage; // ACAL2022 — hors ligne après un servi : dernier calcul, dit ; ACAL2029 — réseau coupé aussi (un bloc relu alors n'est pas un recalcul)
     if (ctx.opts) ctx.opts.chiffrage = e.chiffrage; // demande croisée — le Total (zones.ts) relit le bloc relu
     const cibles = [['carte', $('rp9-reco-savings')], ['total', ctx.dom.areasTotalSavingsEl]] as const;
     for (const [id, el] of cibles) if (el && e.estimes[id] !== undefined) el.textContent = economieAffichee(ctx, id, e.estimes[id]); // T4-X9-003 — le kWc mémorisé de chaque case (celui que la carte et le Total ont peint)

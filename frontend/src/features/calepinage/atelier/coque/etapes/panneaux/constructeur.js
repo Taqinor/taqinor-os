@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatNumber } from '../../../../../../lib/format'
 import { totalPose } from '../../../../surfacePose'
+import { useGardeReleve } from '../../../../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
 
 /* ============================================================================
    ÉTAPE « PANNEAUX » — LA LECTURE DU CONSTRUCTEUR (22/11).
@@ -45,12 +46,12 @@ function lireFigures() {
     tailles: valeurOuNull(texteDe('rp9-reco-tailles')),
     // Lot 11 — « N panneaux posés ne sont raccordés à aucune chaîne … », dite par la carte de pose (`chiffresVariante.ts`) ; `null` quand tous sont raccordés.
     nonRaccordes: valeurOuNull(texteDe('rp9-reco-non-raccordes')),
-    // ACAL2029 — « valeurs du dernier calcul, hors ligne », dite par le constructeur sous l'économie de sa carte
-    // (`optimizer.ts::etiquetteEconomie`), telle quelle ; `null` dès que le recalcul revient (la ligne dit autre chose).
+    // ACAL2029 — « valeurs du dernier calcul, hors ligne » (ou « …, recalcul en cours »), dite par le constructeur sous l'économie
+    // de sa carte (`optimizer.ts::etiquetteEconomie`), telle quelle ; `null` dès que le recalcul revient (la ligne dit autre chose).
     horsLigne: horsLigneDe($('rp9-reco-savings')?.parentElement?.querySelector('[data-economie-etat]')?.textContent),
   }
 }
-const horsLigneDe = (texte) => (/\bhors ligne\b/.test(texte ?? '') ? texte.trim() : null)
+const horsLigneDe = (texte) => (/^valeurs du dernier calcul, /.test(texte?.trim() ?? '') ? texte.trim() : null)
 
 /** La pose que la carte du constructeur AFFICHE (`{ panneaux, kwc }`), ou `null` tant qu'elle n'affirme rien (« — »). */
 function lirePoseVivante() {
@@ -62,7 +63,8 @@ function lirePoseVivante() {
     `actif` faux ⇒ `null` (l'en-tête garde alors la pose servie). Sert l'en-tête du projet tant que la scène est modifiée. */
 /* T4-U4-016 / T4-U4-024 — avec le constructeur, la pose se lit sur SON DOCUMENT (`totalPose` : pans tracés + champs au
    sol + ombrières — la carte « Recommandation » ne compte que les pans), relu toutes les 1,5 s et à chaque changement de
-   la carte : la barre suit le document, pas seulement après un rechargement. Sans constructeur : la carte, comme avant. */
+   la carte : la barre suit le document, pas seulement après un rechargement. Sans constructeur : la carte, comme avant.
+   Lot 53 — le tic ne relit que si la garde du relevé le permet (`gardeReleve.js`), et rien ne se relit pendant un glissé. */
 const PERIODE_DOCUMENT_MS = 1500
 function lirePoseDocument(builderApi) {
   let layout = null
@@ -76,6 +78,7 @@ export function usePoseVivante(actif, builderApi = null) {
   const parDocument = typeof builderApi?.serializeLayout === 'function'
   const lire = useCallback(() => (parDocument ? lirePoseDocument(builderApi) : lirePoseVivante()), [parDocument, builderApi])
   const [pose, setPose] = useState(() => (actif ? lire() : null))
+  const garde = useGardeReleve(actif && parDocument)
   useEffect(() => {
     if (!actif) return undefined
     const relire = () => setPose((avant) => {
@@ -83,17 +86,21 @@ export function usePoseVivante(actif, builderApi = null) {
       return JSON.stringify(suivante) === JSON.stringify(avant) ? avant : suivante
     })
     relire()
-    const observateur = new MutationObserver(relire)
+    const observateur = new MutationObserver(() => { if (!garde.current?.glisseEnCours()) relire() })
     for (const id of ['rp9-reco-panels', 'rp9-reco-kwc']) {
       const element = $(id)
       if (element) observateur.observe(element, { childList: true, characterData: true, subtree: true })
     }
-    const minuteur = parDocument ? window.setInterval(relire, PERIODE_DOCUMENT_MS) : null
+    const minuteur = parDocument ? window.setInterval(() => {
+      if (garde.current && !garde.current.aRelever()) return
+      garde.current?.noterReleve()
+      relire()
+    }, PERIODE_DOCUMENT_MS) : null
     return () => {
       observateur.disconnect()
       if (minuteur != null) window.clearInterval(minuteur)
     }
-  }, [actif, lire, parDocument])
+  }, [actif, lire, parDocument, garde])
   return actif ? pose : null
 }
 

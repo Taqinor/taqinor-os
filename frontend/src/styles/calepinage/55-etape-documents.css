@@ -94,6 +94,19 @@
 .cdoc-ligne[data-etat='a_regler'] .cdoc-ligne-detail, .cdoc-ligne[data-etat='bloquant'] .cdoc-ligne-detail {
   color: var(--cal-surveiller-texte);
 }
+/* Lot 54 (calepinage 1980) — le refus du devis (BoutonDevis, `RefusReplie`) est dans le pied, zone fixe de la carte : replié il
+   tient en deux lignes de 20 px ; « Voir le détail » le déplie DANS six lignes (120 px) qui défilent, jamais sous la liste. */
+.cdoc-refus-detail {
+  line-height: 20px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.cdoc-refus-detail[data-ouvert='oui'] {
+  display: block; -webkit-line-clamp: unset; line-clamp: unset; max-height: 120px; overflow-y: auto; overscroll-behavior: contain;
+}
+.cdoc-refus-plus {
+  display: block; min-height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer;
+  font-size: 12px; font-weight: 600; text-decoration: underline; color: var(--cal-texte-2);
+}
 .cdoc-ligne-geste { font-size: 12px; line-height: 1.35; font-weight: 500; color: var(--cal-texte-1); }
 .cdoc-ico { flex: none; }
 

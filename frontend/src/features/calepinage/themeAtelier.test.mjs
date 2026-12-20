@@ -523,8 +523,37 @@ test('ACAL1725 (lot 52) : avec un bandeau d’alerte, « Prêt à envoyer ? » t
   assert.equal(hauteur(120), 676)
   const liste = decl(' .cdoc-pret > .cdoc-groupes')
   assert.equal(liste['overflow-y'], 'auto')
-  assert.equal(liste['min-height'], '0')
+  assert.equal(liste['min-height'], 'calc(22px + 3 * 46px)') // lot 54 : trois rangées entières, comme sans bandeau
   assert.ok(px(liste['padding-bottom']) >= 8, 'marge basse sous le dernier point')
+})
+
+// Lot 54 (calepinage 1980) — à 1440 × 900 un refus LONG du devis (409 « onduleur », texte du serveur) est dans le pied de la carte,
+// zone fixe (`flex: none`) : la liste `.cdoc-groupes` (`min-height: 0`) prenait le reste, 688 px sans bandeau, 620 avec, moins le
+// bouton (52) et l'encadré (46 + 20 px par ligne) — vingt-six lignes la laissaient à ~70 px, une rangée et demie. Le refus replié
+// tient en deux lignes ; déplié il défile dans sa hauteur bornée ; la liste garde au moins trois rangées entières (46 px :
+// `.cdoc-ligne { min-height }`, 55-etape-documents.css). Prouve les règles et le calcul, pas les pixels (mesure à l'écran).
+// Mutant : retirer la borne du refus déplié ou la hauteur mini de la liste ⇒ échec.
+test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt à envoyer ? » garde trois rangées entières', () => {
+  const docs = feuille('calepinage/55-etape-documents.css')
+  const calcPx = (v) => Number(Function(`return (${String(v).replace(/^calc/, '').replace(/px/g, '')})`)())
+  const rangee = px(valeursFeuille(docs, '.cdoc-ligne')['min-height'])
+  const replie = valeursFeuille(docs, '.cdoc-refus-detail')
+  assert.deepEqual([replie['-webkit-line-clamp'], replie['line-clamp'], replie.overflow], ['2', '2', 'hidden'])
+  const deplie = valeursFeuille(docs, ".cdoc-refus-detail[data-ouvert='oui']")
+  assert.deepEqual([deplie['line-clamp'], deplie['overflow-y']], ['unset', 'auto'])
+  const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
+  const d = (sel) => Object.assign({}, ...dense.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
+  const mini = calcPx(d('.cdoc-ecran .cdoc-groupes')['min-height'])
+  assert.ok(mini >= 3 * rangee, `liste ${mini} px < trois rangées de ${rangee} px`)
+  // Zone fixe au pire, refus DÉPLIÉ : en-tête (titre 30 + 3 + sous-titre ≈ 53), filet + marge du pied, bouton doré (52), encadré
+  // (filet 2 + p-3 24 + libellé 16 + mt-1 4 + texte borné + « Réduire » + « Réessayer » 8 + 44). Constantes Tailwind nommées.
+  const carte = d('.cdoc-ecran .cdoc-pret')
+  const marges = carte.padding.split(' ').map(px)
+  const encadre = 2 + 24 + 16 + 4 + px(deplie['max-height']) + px(valeursFeuille(docs, '.cdoc-refus-plus')['min-height']) + 8 + 44
+  const fixe = marges[0] + marges[2] + 2 * px(carte.gap) + 53 + 1 + px(d('.cdoc-ecran .cdoc-pied')['padding-top']) + 52 + encadre
+  for (const cadre of [900 - 104, 900 - 104 - 68]) assert.ok(cadre - fixe >= mini, `cadre ${cadre} : liste ${cadre - fixe} px`)
+  // Avant : un encadré de vingt-six lignes non borné ne laissait pas deux rangées (la cause).
+  assert.ok(900 - 104 - (fixe - encadre) - (2 + 24 + 16 + 4 + 26 * px(replie['line-height'])) < 2 * rangee)
 })
 
 /** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */

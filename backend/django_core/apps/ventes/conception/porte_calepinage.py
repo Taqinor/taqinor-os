@@ -15,6 +15,7 @@ fichier de ``ventes`` en plus au cliquet ACAL1009) :
 Rien n'est écrit, sauf LA simulation de la pose (``simuler_la_pose`` : le détail rangé
 dans ``Calepinage.resultat`` comme le bouton), en tâche seulement (relecture E6).
 """
+import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
 from types import SimpleNamespace
@@ -149,6 +150,21 @@ def refus_du_couple_sur_la_pose(company, calepinage_id, panneau_id, onduleur_id)
     from apps.calepinage.services.pose_pour_moteur import refus_du_couple_sur_la_pose as lire
 
     return lire(company, calepinage_id, panneau_id, onduleur_id)
+
+
+def bloquants_electriques_en_mots(calepinage):
+    """Rejeu 23 — les bloquants électriques de la pose de l'atelier (``verdict_de_conception``), en mots de
+    métier (``en_mots``) : ce qui empêche de la reprendre sur un devis envoyé. ``[]`` si illisible."""
+    from apps.calepinage.services.bloquants_en_mots import en_mots
+    from apps.calepinage.services.electrique import verdict_de_conception
+
+    try:
+        bloquants = verdict_de_conception(calepinage).get('bloquants') or []
+    except Exception:  # une lecture de page : jamais un 500
+        logging.getLogger(__name__).warning('Bloquants électriques illisibles (calepinage %s)',
+                                            getattr(calepinage, 'pk', None), exc_info=True)
+        return []
+    return [str(en_mots(b).get('libelle') or '').rstrip('. ') for b in bloquants if en_mots(b).get('libelle')]
 
 
 class SimulationEnCours(AutoDevisError):

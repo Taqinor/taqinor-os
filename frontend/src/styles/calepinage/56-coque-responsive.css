@@ -198,7 +198,9 @@
   .cdoc-ecran { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; }
   .cdoc-ecran .cdoc-colonne > .cdoc-pret { flex: 0 1 auto; min-height: 0; }
-  .cdoc-ecran .cdoc-groupes { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; margin-inline: -2px; padding-inline: 2px; }
+  /* Lot 54 (calepinage 1980) — la liste prend le reste sous la zone fixe (en-tête, pied, refus du devis) mais jamais moins de trois
+     rangées entières : 3 × 46 px (`.cdoc-ligne { min-height }`, 55) + 22 px de titre de groupe (12 px × 1,5 + écart 3 + filet 1). */
+  .cdoc-ecran .cdoc-groupes { flex: 0 1 auto; min-height: calc(22px + 3 * 46px); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; margin-inline: -2px; padding-inline: 2px; }
   .cdoc-ecran .cdoc-groupes :is(.cdoc-groupe-titre, .cdoc-ligne + .cdoc-ligne, .cdoc-groupe-replie > summary) { scroll-snap-align: start; }
 }
 
@@ -210,7 +212,7 @@
     max-height: calc(100dvh - 104px - var(--cal-alertes-h, 0px));
   }
   .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret > .cdoc-groupes {
-    min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px;
+    min-height: calc(22px + 3 * 46px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px;
   }
 }
 

@@ -27,7 +27,7 @@ import { createShadingUi, matriceOmbrageDesSources } from './shadingUi'; // ACAL
 import * as shadingEngine from '../../lib/shadingEngine'; // ACAL2051 — l'accès par module rendu illisible
 import { hydrateFromDevis, serializeLayout } from './prefill'; // ACAL1532
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1532
-import { createOptimizer } from './optimizer'; import { montagePlat } from './montageOptimiseur.testutil'; import { rectRing } from './harnaisAtelier'; // rejeu 18
+import { createOptimizer } from './optimizer'; import { montagePlat } from './montageOptimiseur.testutil'; import { ptM, rectRing } from './harnaisAtelier'; // rejeu 18, rejeu 23
 import { remettreSurLePlan } from './panExistant'; import { createLayoutState } from '../../lib/layoutVariability'; // rejeu 18
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
@@ -900,5 +900,44 @@ describe('Lane 50-i — Accès solaire non calculé : la vraie raison, jamais «
   });
   it('aucun module posé : la phrase d’avant, inchangée', () => {
     expect(atelier(0)).toBe('Accès solaire : non calculé (aucun module posé sur ce pan).');
+  });
+});
+
+// Rejeu 23 (lane 54-k) — « Le plus de panneaux » annonçait 8 panneaux et en posait 9 une fois choisie. Cause : l'annonce
+// (`data-tiennent`, `maxSensCarte`) prenait le compte du SOLVEUR (`w.placedCount`, pavé sans l'écart entre modules ni
+// l'écart de rangées réglés) quand le clic pose le RE-PAVAGE du gagnant (`paveDuGagnant`, écarts compris). L'annonce lit
+// maintenant la pose du clic : `poseSousSeuil` sur ce re-pavage, au besoin plafond. Chaque carte : annonce = pose.
+describe('Rejeu 23 — chaque carte de l’étape Panneaux annonce ce que son clic pose', () => {
+  const ERP = { chiffrage: null, rendementPvgis: null };
+  afterEach(() => { document.body.innerHTML = ''; });
+  function toit(ring: number[][], reglages: Record<string, unknown>, cible: number, cheminee = false) {
+    document.body.innerHTML = '<input id="rp9-need-input" /><p id="rp9-need-note"></p>';
+    const { ctx, deps } = montagePlat(ring, ERP, cible);
+    Object.assign(ctx, reglages);
+    if (cheminee) (deps as { obstructionRings: () => unknown[] }).obstructionRings = () => [[ptM(2, 1), ptM(3, 1), ptM(3, 2), ptM(2, 2)]];
+    const opt = createOptimizer(ctx, deps);
+    opt.liveResolveFlat(); // l'ouverture : les cartes se chiffrent
+    const tiennent = Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
+    const cliquer = (besoin: number) => { ctx.neededPanels = besoin; opt.liveResolveFlat(); return ctx.layoutOptimalCount; };
+    // EtapePanneaux.jsx : « Le plus » = `tiennent` ; « Couvrir la facture » = min(cible, tiennent) (`ligneTaille`).
+    return { annonces: { max: tiennent, facture: Math.min(cible, tiennent) }, cliquer };
+  }
+  const L = [ptM(0, 0), ptM(12, 0), ptM(12, 4), ptM(5, 4), ptM(5, 10), ptM(0, 10)];
+  const toits = [
+    { nom: 'rectangle 6,6 × 5 m, modules jointifs', ring: rectRing(6.6, 5), reglages: { colGapM: 0 }, cible: 9, cheminee: false },
+    { nom: 'forme en L, écart entre modules 10 cm', ring: L, reglages: { colGapM: 0.1 }, cible: 19, cheminee: false },
+    { nom: 'rectangle 8 × 6 m avec une cheminée, rangées écartées de 30 cm', ring: [ptM(-1, -1), ptM(7, -1), ptM(7, 5), ptM(-1, 5)], reglages: { rowGapExtraM: 0.3 }, cible: 11, cheminee: true },
+  ];
+  for (const t of toits) {
+    it(`${t.nom} : « Le plus de panneaux » et « Couvrir la facture » posent leur annonce`, () => {
+      const { annonces, cliquer } = toit(t.ring, t.reglages, t.cible, t.cheminee);
+      expect(annonces.max).toBeGreaterThan(0);
+      expect(cliquer(t.cible)).toBe(annonces.facture);
+      expect(cliquer(400)).toBe(annonces.max);
+    });
+  }
+  it('la cheminée retire bien des emplacements (le troisième toit porte un obstacle réel)', () => {
+    const t = toits[2];
+    expect(toit(t.ring, {}, t.cible, true).annonces.max).toBeLessThan(toit(t.ring, {}, t.cible, false).annonces.max);
   });
 });

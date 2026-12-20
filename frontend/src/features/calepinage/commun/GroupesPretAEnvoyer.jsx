@@ -220,8 +220,34 @@ const libelleBouton = (controle, etape) => {
 /* ACAL1725 — au-delà de ce nombre de signes le détail est coupé à deux lignes et se déplie. */
 const DETAIL_LONG = 90
 
-function Ligne({ controle, onRegler }) {
+/* ACAL1725 — le repli d'un texte long : coupé à deux lignes (classe `classe`), un bouton le déplie puis « Réduire » le replie
+   (`aria-expanded`). Un texte court n'a pas de bouton : aucun contrôle de plus. */
+function DetailRepli({ texte, classe, classeBouton, testId, libelle = 'Tout voir', paragraphe = false, ...reste }) {
   const [deplie, setDeplie] = useState(false)
+  const attributs = { className: classe, 'data-ouvert': deplie ? 'oui' : 'non', ...reste }
+  return (
+    <>
+      {paragraphe ? <p {...attributs}>{texte}</p> : <span {...attributs}>{texte}</span>}
+      {String(texte ?? '').length > DETAIL_LONG ? (
+        <button type="button" className={classeBouton} aria-expanded={deplie} data-testid={testId}
+          onClick={() => setDeplie((v) => !v)}>
+          {deplie ? 'Réduire' : libelle}
+        </button>
+      ) : null}
+    </>
+  )
+}
+
+/* Lot 54 (calepinage 1980) — le refus du devis (409 « onduleur », texte du serveur) est dans le pied de la carte, zone fixe : long,
+   il écrasait la liste. Même repli, libellé « Voir le détail » ; déplié, il défile dans sa hauteur bornée (55-etape-documents.css). */
+export function RefusReplie({ texte, testId, classe = '', ...reste }) {
+  return (
+    <DetailRepli texte={texte} paragraphe classe={`cdoc-refus-detail ${classe}`.trim()} classeBouton="cdoc-refus-plus"
+      libelle="Voir le détail" testId={testId} {...reste} />
+  )
+}
+
+function Ligne({ controle, onRegler }) {
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
   const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet)
   const etape = libelleEtape(cible)
@@ -231,13 +257,8 @@ function Ligne({ controle, onRegler }) {
       <span className="cdoc-ligne-texte">
         <span className="cdoc-ligne-titre">{controle.libelle}</span>
         {controle.valeur_texte ? (
-          <span className="cdoc-ligne-detail" data-ouvert={deplie ? 'oui' : 'non'}>{valeurAffichee(controle)}</span>
-        ) : null}
-        {controle.valeur_texte && valeurAffichee(controle).length > DETAIL_LONG ? (
-          <button type="button" className="cdoc-ligne-plus" aria-expanded={deplie}
-            data-testid={`cal-pret-plus-${controle.code}`} onClick={() => setDeplie((v) => !v)}>
-            {deplie ? 'Réduire' : 'Tout voir'}
-          </button>
+          <DetailRepli texte={valeurAffichee(controle)} classe="cdoc-ligne-detail" classeBouton="cdoc-ligne-plus"
+            testId={`cal-pret-plus-${controle.code}`} />
         ) : null}
         {/* ACAL1971 — un obstacle précis est visé : la ligne dit le geste (« Sélectionnez l'obstacle … »), servi. */}
         {aRegler && cible?.champ && controle.geste ? (

@@ -33,10 +33,12 @@ Run :
 """
 import json
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import Calepinage
+from apps.ventes import selectors_calepinage
 from apps.ventes.selectors import calepinage_du_devis
 from apps.ventes.serializers import DevisSerializer
 from testkit.factories import ClientFactory, CompanyFactory, DevisFactory
@@ -73,10 +75,11 @@ class ContratCalepinageDuDevisTest(SimpleTestCase):
 
     def test_les_quatre_etats_existent_et_partagent_la_meme_forme(self):
         doc = document()
-        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour'}
+        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise'}
         for variante, a_jour in (('exemple', True),
                                  ('exemple_a_rejouer', False),
-                                 ('exemple_inconnu', None)):
+                                 ('exemple_inconnu', None),
+                                 ('exemple_non_repris', False)):
             self.assertIn(variante, doc, variante)
             bloc = doc[variante]['calepinage']
             self.assertEqual(set(bloc), attendues, variante)
@@ -100,18 +103,19 @@ class CalepinageDuDevisServiTest(TestCase):
         cls.voisine = CompanyFactory()
         cls.client_a = ClientFactory(company=cls.company)
 
-    def _devis(self, empreinte=EMPREINTE):
+    def _devis(self, empreinte=EMPREINTE, roof_layout=None):
         return DevisFactory(company=self.company, client=self.client_a,
-                            layout_hash=empreinte)
+                            layout_hash=empreinte, roof_layout=roof_layout or {})
 
-    def _calepinage(self, devis, empreinte=EMPREINTE, company=None):
+    def _calepinage(self, devis, empreinte=EMPREINTE, company=None, roof_layout=None):
         # CALX46 — la contrainte `calepinage_lead_ou_client` exige un lead OU un
         # client : la société voisine reçoit SON propre client (jamais `None`).
         societe = company or self.company
         client = self.client_a if company is None else ClientFactory(company=societe)
         return Calepinage.objects.create(
             company=societe, client=client,
-            devis=devis, titre="Toiture d'essai", layout_hash=empreinte)
+            devis=devis, titre="Toiture d'essai", layout_hash=empreinte,
+            roof_layout=roof_layout or {})
 
     def _servi(self, devis):
         return DevisSerializer(devis).data['calepinage']
@@ -184,3 +188,79 @@ class CalepinageDuDevisServiTest(TestCase):
 
     def test_le_champ_est_en_lecture_seule(self):
         self.assertTrue(DevisSerializer().fields['calepinage'].read_only)
+
+    # Lot 53 — l'écart dit en clair : la phrase du bandeau « la conception a changé » de l'édition.
+    def test_lot53_ecart_nul_quand_le_devis_est_a_jour_ou_inconnu(self):
+        devis = self._devis()
+        self._calepinage(devis)
+        self.assertIsNone(self._servi(devis)['ecart'])
+        inconnu = self._devis(empreinte='')
+        self._calepinage(inconnu)
+        self.assertIsNone(self._servi(inconnu)['ecart'])
+
+    def test_lot53_ecart_dit_le_nombre_de_panneaux_pose_contre_chiffre(self):
+        devis = self._devis(roof_layout={'result': {'count': 4}})
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE, roof_layout={'result': {'count': 11}})
+        servi = self._servi(devis)
+        self.assertIs(servi['a_jour'], False)
+        self.assertEqual(servi['ecart'], selectors_calepinage.ECART_PANNEAUX % (11, 4))
+        self.assertEqual(servi['ecart'], bloc_du_contrat('exemple_a_rejouer')['ecart'])
+
+    def test_lot53_ecart_pose_sans_compte_mesurable_reste_une_phrase_claire(self):
+        devis = self._devis()
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE)
+        self.assertEqual(self._servi(devis)['ecart'], selectors_calepinage.ECART_POSE)
+
+    def test_lot53_ecart_meme_pose_production_differente(self):
+        devis = self._devis()
+        self._calepinage(devis)
+        with mock.patch.object(selectors_calepinage, '_cablage_a_jour', return_value=False):
+            servi = self._servi(devis)
+        self.assertIs(servi['a_jour'], False)
+        self.assertEqual(servi['ecart'], selectors_calepinage.ECART_PRODUCTION)
+
+    # Rejeu 23 — devis ENVOYÉ 0162 : la pose corrigée dans l'atelier, la resynchronisation refusée par le contrôle
+    # électrique. La page du devis le dit (la pose diffère, pourquoi elle n'a pas été reprise) ; le devis garde ses
+    # chiffres. Un brouillon a son bandeau « Resynchroniser » (lot 53) : pas cette phrase. À jour : rien.
+    def _bloquants(self, phrases):
+        mock.patch('apps.ventes.conception.porte_calepinage.bloquants_electriques_en_mots',
+                   return_value=phrases).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_rejeu23_envoye_plus_a_jour_dit_pourquoi_la_pose_n_a_pas_ete_reprise(self):
+        self._bloquants(["Le courant des panneaux (18,6 A) dépasse ce qu'une entrée de cet onduleur accepte (18,0 A)"])
+        devis = self._devis(roof_layout={'result': {'count': 4}})
+        devis.statut = 'envoye'
+        devis.save(update_fields=['statut'])
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE, roof_layout={'result': {'count': 11}})
+        servi = self._servi(devis)
+        self._comparer_au_contrat(servi, 'exemple_non_repris')
+        self.assertEqual(servi['non_reprise'], bloc_du_contrat('exemple_non_repris')['non_reprise'])
+
+    def test_rejeu23_sans_bloquant_dit_seulement_que_la_pose_differe(self):
+        self._bloquants([])
+        devis = self._devis()
+        devis.statut = 'accepte'
+        devis.save(update_fields=['statut'])
+        self._calepinage(devis, empreinte=EMPREINTE_AUTRE)
+        self.assertEqual(self._servi(devis)['non_reprise'], selectors_calepinage.NON_REPRISE)
+
+    def test_rejeu23_brouillon_ou_a_jour_aucune_phrase(self):
+        self._bloquants(['une raison'])
+        brouillon = self._devis()
+        self._calepinage(brouillon, empreinte=EMPREINTE_AUTRE)
+        envoye_a_jour = self._devis()
+        envoye_a_jour.statut = 'envoye'
+        envoye_a_jour.save(update_fields=['statut'])
+        self._calepinage(envoye_a_jour)
+        self.assertEqual([self._servi(d)['non_reprise'] for d in (brouillon, envoye_a_jour)], [None, None])
+
+    def test_rejeu23_les_raisons_sont_les_bloquants_de_la_pose_en_mots_jamais_un_500(self):
+        from apps.ventes.conception.porte_calepinage import bloquants_electriques_en_mots as lire
+
+        verdict = mock.patch('apps.calepinage.services.electrique.verdict_de_conception').start()
+        self.addCleanup(mock.patch.stopall)
+        verdict.return_value = {'bloquants': [{'code': 'X', 'libelle': 'Une entrée déborde.'}]}
+        self.assertEqual(lire(object()), ['Une entrée déborde'])
+        verdict.side_effect = ValueError
+        self.assertEqual(lire(object()), [])
