@@ -135,6 +135,19 @@ const motifLectureDesPans = (err) => {
   return 'Les pans de ce calepinage n’ont pas pu être lus : rechargez la page puis réessayez.'
 }
 
+
+const renseigne = (v) => v !== undefined && v !== null && String(v).trim() !== ''
+
+/** Lot 67 — les grandeurs absentes d'un champ au sol, en mots (jamais un nom de champ). */
+function ceQuiManque(saisie, contourM) {
+  const manques = [
+    !contourM && !(renseigne(saisie.largeurM) && renseigne(saisie.profondeurM)) && 'la largeur et la profondeur du terrain',
+    !(renseigne(saisie.moduleLongM) && renseigne(saisie.moduleCourtM)) && 'le grand côté et le petit côté du module',
+    !renseigne(saisie.puissanceWc) && 'la puissance du module',
+  ].filter(Boolean)
+  return manques.length ? manques.join(', ').replace(/, ([^,]*)$/, ' et $1') : null
+}
+
 export default function PanneauOptimiser({ calepinageId, builderApi = null, lectureSeule = false }) {
   const peutGerer = useHasPermission('calepinage_gerer')
   // Même lecture du détail que les autres panneaux de l'atelier (`useResource`, cf. EtapeSchema, PanneauEconomie).
@@ -250,7 +263,8 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
      `choixConception` (qui règle les pans de toit). Un champ au sol est reposé par le moteur à l'inclinaison et à
      l'azimut servis puis remplacé à sa place ; rien n'est enregistré avant « Enregistrer le calepinage ». */
   const poserSurLeChamp = (point, surface) => {
-    const nom = `« ${surface.label || surface.id} »`
+    // D-ACAL-228 — la surface est nommée par son nom affiché, jamais par son identifiant interne.
+    const nom = surface.label ? `« ${surface.label} »` : (surface.kind === KIND_SOL ? 'ce champ au sol' : 'cette surface')
     if (surface.kind !== KIND_SOL) {
       setMessage(`L’optimum n’est pas appliqué : ${nom} n’est pas un champ au sol. Reportez l’inclinaison et l’azimut dans l’onglet de cette surface.`)
       return
@@ -261,7 +275,11 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     const contourM = contourTraceM(surface)
     const demande = demandeMoteur(saisie, { contourM })
     if (!demande) {
-      setMessage(`L’optimum n’est pas appliqué : les dimensions du terrain ou du module de ${nom} sont incomplètes. Complétez-les dans l’onglet Terrain.`)
+      // Lot 67 (e2-F1) — dire en clair CE qui manque et OÙ le saisir.
+      const manque = ceQuiManque(saisie, contourM)
+      setMessage(manque
+        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez-les dans l’onglet Terrain.`
+        : `L’optimum n’est pas appliqué : les dimensions saisies pour ${nom} ne sont pas lisibles. Corrigez-les dans l’onglet Terrain.`)
       return
     }
     const lat = latitudeLisible(builderApi.serializeLayout()?.pin?.lat, detail?.contexte_geographique?.pin?.lat)

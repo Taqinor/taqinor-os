@@ -249,6 +249,19 @@ class ExemplesDeBibliothequeTest(SimpleTestCase):
                 self.assertNotEqual(self._document(nom), PROJETS[nom])
                 self.assertGreaterEqual(len(self._document(nom)['outline']), 3)
 
+    def test_lot67_le_champ_au_sol_porte_ce_que_le_moteur_de_pose_exige(self):
+        """Lot 67 (e2-F1) — « Appliquer pour ce mois » repose le champ par le
+        moteur : contour en mètres, grand et petit côté et puissance du
+        module, sous un nom affiché (jamais un repère en capitales)."""
+        for nom in NOMS_EXEMPLES:
+            for surface in self._document(nom).get('poseSurfaces', []):
+                with self.subTest(exemple=nom, surface=surface['id']):
+                    self.assertGreaterEqual(len(surface.get('contourM', [])), 3)
+                    self.assertGreater(surface.get('areaM2') or 0, 0)
+                    for cle in ('moduleLongM', 'moduleCourtM', 'moduleWc'):
+                        self.assertGreater(surface.get(cle) or 0, 0, cle)
+                    self.assertFalse(surface['label'].isupper(), surface['label'])
+
     def test_se_simulent(self):
         for nom in NOMS_EXEMPLES:
             with self.subTest(exemple=nom):
