@@ -6,6 +6,7 @@ import { monterChargesAvenir, poserVisibiliteCharges, releireCharges, type Charg
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument';
 import { type Ctx } from './context';
 import { type SerializedLayout } from './prefill';
+import { createConsumption, type ConsumptionDom } from './consumption';
 
 const documentRiche = () => JSON.parse(JSON.stringify(exempleRoofLayoutV2())) as SerializedLayout;
 const monter = (c: Ctx) => {
@@ -137,5 +138,29 @@ describe('ACAL780 — panneau des charges à venir', () => {
     } finally {
       delete document.body.dataset.modeExpert;
     }
+  });
+});
+
+// Lot 66 — « Aucun appareil ajouté » s'affichait sous deux charges listées : la phrase tient compte des charges à venir.
+describe('Lot 66 — la liste des appareils ne dit pas « aucun » sous des charges listées', () => {
+  const rendre = (c: Ctx) => {
+    const applListEl = document.createElement('ul');
+    createConsumption(c, { applListEl } as unknown as ConsumptionDom, {
+      renderActive: () => {}, clampNeeded: (n) => n, monthlyBill: () => 0, fmt1: String,
+    }).renderApplianceList();
+    return applListEl.textContent ?? '';
+  };
+  it('deux charges, aucun appareil : la phrase nomme les charges ; sans charge, la phrase d’origine', () => {
+    const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
+    c.consAppliances = [];
+    c.consCharges = [
+      { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23] },
+      { type: 'pac', puissance_kw: 6, cop: 3.5, heures_fonctionnement: [6, 7, 8] },
+    ] as ChargeAvenir[];
+    expect(rendre(c)).toBe('Aucun appareil ajouté en plus des 2 charges à venir.');
+    c.consCharges = c.consCharges.slice(0, 1);
+    expect(rendre(c)).toBe('Aucun appareil ajouté en plus de la charge à venir.');
+    c.consCharges = [];
+    expect(rendre(c)).toBe('Aucun appareil ajouté — votre courbe suit le type calé sur la facture.');
   });
 });
