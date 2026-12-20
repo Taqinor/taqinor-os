@@ -192,7 +192,12 @@ def entrees_pour(lead, company, *, toit=None, phase_saisie=None):
         empreinte = _empreinte({'marche': marche, 'entrees': utilisees})
     empreinte = completer(empreinte, lead, company, utilisees, phase_saisie)
     if empreinte_pose:
-        empreinte = _empreinte({'entrees': empreinte, 'pose': empreinte_pose})
+        charge_pose = {'entrees': empreinte, 'pose': empreinte_pose}
+        # D-ACAL-275 — les panneaux posés hors chaîne (``porte_calepinage.toit_avec_hors_chaine``) :
+        # posés seulement quand il y en a, toute autre empreinte reste celle d'avant.
+        if getattr(toit, 'hors_chaine', 0):
+            charge_pose['hors_chaine'] = toit.hors_chaine
+        empreinte = _empreinte(charge_pose)
     return EntreesConception(marche=marche, moteur=moteur, resolution=resolution,
                              entrees_utilisees=utilisees, empreinte=empreinte,
                              empreinte_pose=empreinte_pose, toit=toit)

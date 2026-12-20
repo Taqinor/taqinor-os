@@ -138,6 +138,22 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(texte()).not.toContain('Taille reprise')
   })
 
+  it('D-ACAL-275 — panneaux posés hors chaîne : la production de la pose et LA phrase servie, telle quelle ; tous raccordés : rien', async () => {
+    const industriel = exempleContrat('ventes', 'conception_lead', 'exemple_industriel')
+    expect(industriel.production_comptee).toMatch(/^Production comptée sur \d+ des \d+ panneaux posés/)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: industriel })
+    const { unmount } = rendre()
+    await screen.findByTestId('carte-conception')
+    expect(sansEspaces(texte())).toContain(`${fr(industriel.valeurs.sans.production_annuelle.valeur)}kWh/an`)
+    expect(screen.getByTestId('carte-conception-production-comptee').textContent).toBe(industriel.production_comptee)
+    unmount()
+    expect(CONCEPTION.production_comptee).toBeNull()
+    ventesApi.getConceptionLead.mockResolvedValue({ data: CONCEPTION })
+    rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.queryByTestId('carte-conception-production-comptee')).toBeNull()
+  })
+
   it('« Recalcul en cours » quand la version est périmée, avec les valeurs gardées', async () => {
     ventesApi.getConceptionLead.mockResolvedValue({ data: { ...clone(CONCEPTION), perimee: true } })
     rendre({ delaiRelectureMs: 600000 }) // la relecture suivante n'a pas encore eu lieu : le recalcul est en cours
