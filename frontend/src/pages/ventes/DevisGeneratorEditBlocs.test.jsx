@@ -301,6 +301,33 @@ describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batt
     expect(composerDevis.mock.calls[0][0].kwc).toBe(3.55)
   })
 
+  // Rejeu 23 — serveur lent puis en échec : le clic retenu finit par une phrase claire et « Réessayer », qui relance le
+  // moteur, rouvre l'attente et rejoue le geste (avant : « en cours » s'effaçait, rien rempli, rien dit).
+  it('moteur lent puis en échec ⇒ phrase claire + « Réessayer » qui rejoue vraiment le clic', async () => {
+    const { render, fireEvent } = await import('@testing-library/react')
+    const { APERCU_INDISPONIBLE } = await import('./generator/hooks/useConceptionEcran')
+    const { etat, composerDevis, ctx, monte } = await bancAutoFill()
+    const lead = { id: 7, facture_hiver: '1000' }
+    const dispatchSizing = vi.fn()
+    const reessayer = vi.fn()
+    const base = { kwp: 0, selectedLead: lead, dispatchSizing }
+    const { result, rerender } = monte(ctx({ ...base, sizing: { nbPanneaux: '', attenteMoteur: true, touche: {} } }))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(etat.erreurs.autofill).toMatch(/Dimensionnement en cours/)
+    await act(async () => { rerender(ctx({ ...base, roi: { message: APERCU_INDISPONIBLE, reessayer },
+      sizing: { nbPanneaux: '', attenteMoteur: false, motifMoteur: APERCU_INDISPONIBLE, touche: {} } })) })
+    await waitFor(() => expect(JSON.stringify(etat.erreurs.autofill)).toMatch(/rien n’a été rempli/))
+    const { getByRole } = render(etat.erreurs.autofill)
+    fireEvent.click(getByRole('button', { name: 'Réessayer' }))
+    expect(reessayer).toHaveBeenCalledTimes(1)
+    expect(dispatchSizing).toHaveBeenCalledWith({ type: 'MOTEUR_RELANCE' })
+    expect(etat.erreurs.autofill).toMatch(/Dimensionnement en cours/)
+    await act(async () => { rerender(ctx({ ...base, sizing: { nbPanneaux: '', attenteMoteur: true, touche: {} } })) })
+    await act(async () => { rerender(ctx({ ...base, kwp: 3.55, sizing: { nbPanneaux: '5', attenteMoteur: false, touche: {} } })) })
+    await waitFor(() => expect(composerDevis).toHaveBeenCalledTimes(1))
+    expect(composerDevis.mock.calls[0][0].kwc).toBe(3.55)
+  })
+
   // Revue 4 — `chargement` repasse à vrai à CHAQUE changement des lignes (clé de l'aperçu = leur TTC) alors que
   // l'étude est déjà là : Auto-remplir, « Appliquer cette taille » et « Recalculer » (compteur de composition) composent.
   const etude = { dimensionnement: {

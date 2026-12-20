@@ -435,6 +435,15 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
       return { ...base, attenteMoteur: false, motifMoteur: action.motif ?? null }
     }
 
+    // ── Rejeu 23 — « Réessayer » après un moteur muet (délai, 5xx) : l'attente se rouvre ──
+    // Seulement si elle s'était close sur un motif et qu'aucune taille ne tient (frappe ou fiche) : la
+    // réponse de l'aperçu relancé remplira de nouveau, comme la première fois.
+    case 'MOTEUR_RELANCE': {
+      if (base.attenteMoteur || !base.motifMoteur) return base
+      if (base.touche.nbPanneaux || tailleDemandeeParLead(base) != null) return base
+      return { ...base, attenteMoteur: true, motifMoteur: null }
+    }
+
     // ── « Appliquer cette taille » d'une ligne de dimensionnement (:2586) ──
     case 'TAILLE_APPLIQUEE': {
       const ligne = action.ligne || {}

@@ -943,7 +943,9 @@ function AtelierToiture({
         if (!silencieux) toastInfo('Aucun changement')
         setGenStatus(null)
         setSending(false)
-        setStatus(`Conception inchangée — le calepinage n’a pas bougé.${suiteEnvoye}`)
+        // Rejeu 23 — l'enregistrement préalable de « Resynchroniser / Générer » (silencieux) suit souvent une pose
+        // tout juste rangée : « inchangé » ne vaut que depuis cet instant, jamais depuis le devis. Il ne parle pas.
+        if (!silencieux) setStatus(`Conception inchangée — le calepinage n’a pas bougé.${suiteEnvoye}`)
         marquerSceneEnregistree(layout) // ACAL85
         setEnregistreLe(heureReponse) // ACAL399
         await rafraichirContexte() // ACAL83

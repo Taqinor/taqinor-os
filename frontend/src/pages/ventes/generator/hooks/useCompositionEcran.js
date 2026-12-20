@@ -21,6 +21,7 @@ import {
   corpsCiDepuisProfil, lignesDepuisCompositionCi, avertissementsCompositionCi,
 } from '../../../../features/ventes/quote/profilCi'
 import { createElement, Fragment, useEffect, useRef } from 'react'
+import { APERCU_INDISPONIBLE } from './useConceptionEcran'
 import { Link } from 'react-router-dom'
 
 // ADEV84 — l'avertissement « devis incomplet » : chaque poste est un lien (Stock
@@ -56,6 +57,7 @@ export function refusAvecChamp(detail, champ, leadId) {
       createElement(Link, { to: `/crm/leads/${leadId}`, className: 'underline' }, 'ouvrir la fiche du lead')) : null, '.')
 }
 
+const MESSAGE_MOTEUR_MUET = 'Le serveur n’a pas rendu le dimensionnement à temps : '
 const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours… le remplissage suivra dès qu’il est prêt.'
 const MESSAGE_LEAD_EN_COURS = 'Lead en cours de chargement — réessayez dans un instant.'
 
@@ -66,7 +68,7 @@ export function useCompositionEcran(ctx) {
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
     etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
     recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard, sizing, lines,
-    editId, leadAttendu = null,
+    editId, leadAttendu = null, roi = null,
   } = ctx
   // D-ACAL-169 — le panneau par défaut de la société : UNE lecture à l'ouverture d'un devis NEUF
   // (jamais d'un devis rouvert), qui pose la puissance de départ (précédence : `ETAT_INITIAL.panelW`,
@@ -417,14 +419,30 @@ export function useCompositionEcran(ctx) {
   // changement de dépendance → drapeau laissé armé pour la frappe suivante) ;
   // un compteur, lui, avance toujours.
   useEffect(() => { relanceAutoFill.current = handleAutoFill })
+  // Rejeu 23 — l'attente close SANS taille parce que le moteur n'a pas répondu (délai, 5xx, réseau) : le clic retenu
+  // finit par une phrase claire et « Réessayer », qui relance l'aperçu, rouvre l'attente et garde le clic retenu.
+  const echecMoteur = useRef(null)
+  echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null
   useEffect(() => {
     if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
     autoFillEnAttente.current = false
+    const echec = tailleServie ? null : echecMoteur.current
     queueMicrotask(() => {
-      setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: null } : e))
+      setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: echec ? phraseEchec(echec) : null } : e))
       if (tailleServie) relanceAutoFill.current?.()
     })
-  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors])
+  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : lit des refs
+  function phraseEchec({ message, reessayer }) {
+    const rejouer = () => {
+      autoFillEnAttente.current = true
+      dispatchSizing({ type: 'MOTEUR_RELANCE' })
+      setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+      reessayer()
+    }
+    const motif = message && message !== APERCU_INDISPONIBLE ? `${message.replace(/[\s.]+$/, '')} : ` : MESSAGE_MOTEUR_MUET
+    return createElement(Fragment, null, `${motif}rien n’a été rempli. `,
+      createElement('button', { type: 'button', className: 'underline', onClick: rejouer }, 'Réessayer'))
+  }
 
   const appliquerTailleDimensionnement = (ligne) => {
     if (!ligne || !(ligne.panneaux > 0)) return
