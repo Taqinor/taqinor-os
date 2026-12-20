@@ -189,7 +189,7 @@ export default function PretAEnvoyer({
     suivants.set(PARAM_ONGLET, cible.onglet)
     if (cible.champ) suivants.set(PARAM_CHAMP, cible.champ)
     else suivants.delete(PARAM_CHAMP)
-    setParametres(suivants)
+    setParametres(suivants, cible.etapeSeule ? { state: { etapeChoisie: true } } : undefined) // ACAL864 : l'étape
   }
 
   if (court) {

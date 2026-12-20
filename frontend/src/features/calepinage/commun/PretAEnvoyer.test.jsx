@@ -28,6 +28,7 @@ import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ongletParCle } from '../atelier/onglets'
+import { premierOngletEtape } from '../atelier/parcoursGuide'
 import {
   ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
@@ -774,6 +775,26 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     expect(bouton).not.toHaveTextContent(/Régler dans/)
     await userEvent.click(bouton)
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/205?onglet=documents')
+  })
+
+  it('ACAL864 (20/12) — « Poser les panneaux » servi avec l’étape seule : le bouton est là et ouvre l’étape Panneaux', async () => {
+    const OuEtat = () => <output data-testid="etat">{String(useLocation().state?.etapeChoisie === true)}</output>
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...aRegler('pans_vides', { etape: 'panneaux', onglet: '', champ: '' }), geste: 'Poser les panneaux',
+    }]))
+    for (const groupes of [false, true]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/calepinage/206']}>
+          <Routes>
+            <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={206} groupes={groupes} /><Ou /><OuEtat /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await userEvent.click(await screen.findByTestId('cal-pret-regler-pans_vides'))
+      expect(screen.getByTestId('ou')).toHaveTextContent(`/calepinage/206?onglet=${premierOngletEtape('panneaux')}`)
+      expect(screen.getByTestId('etat')).toHaveTextContent('true') // l'étape, jamais la feuille « Avancé »
+      unmount()
+    }
   })
 })
 
