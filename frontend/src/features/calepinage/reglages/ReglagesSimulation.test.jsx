@@ -806,6 +806,37 @@ describe('ACAL405 — Démarrage rapide', () => {
     }
   })
 
+  // L62A-G3-03 — « Tout saisir à la main » et « Saisir » mènent à `#calx69-section-simulation`, une section plus haute que
+  // l'écran : centrée, elle s'ouvrait 3 200 px sous son titre. Plus haute que la fenêtre ⇒ alignée sur son début.
+  it('L62A-G3-03 — l’ancre d’une section plus haute que l’écran amène à son DÉBUT, un champ court reste centré', async () => {
+    const defile = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    const mesure = Element.prototype.getBoundingClientRect
+    Element.prototype.scrollIntoView = defile
+    Element.prototype.getBoundingClientRect = function rect() {
+      const haut = this.id === 'calx69-section-simulation' ? 6400 : 40
+      return { top: 0, left: 0, right: 600, bottom: haut, width: 600, height: haut, x: 0, y: 0 }
+    }
+    window.location.hash = '#calx69-section-simulation'
+    try {
+      mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+      servirReglages({})
+      rendre()
+      await screen.findByTestId(`acal405-etat-${CLE}`)
+      await waitFor(() => expect(defile).toHaveBeenCalled())
+      expect(defile.mock.contexts[0].id).toBe('calx69-section-simulation')
+      expect(defile).toHaveBeenLastCalledWith({ block: 'start' })
+    } finally {
+      Element.prototype.scrollIntoView = avant
+      Element.prototype.getBoundingClientRect = mesure
+      window.location.hash = ''
+    }
+    const { amenerDansLaVue } = await import('../atelier/ouvrirChamp')
+    const champ = { getBoundingClientRect: () => ({ height: 40 }), scrollIntoView: vi.fn() }
+    amenerDansLaVue(champ)
+    expect(champ.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  })
+
   it('l’état affiché est celui que le serveur sert, ligne par ligne', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     servirReglages({})
