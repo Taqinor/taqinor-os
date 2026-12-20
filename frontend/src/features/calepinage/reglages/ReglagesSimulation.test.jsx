@@ -1770,7 +1770,7 @@ describe('R26-9 — « Tracer le toit » d’un refus d’angle mène au pan NOM
 })
 
 /* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
-const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
+const motsEnCapitales = (texte) => Array.from(texte.matchAll(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu), (m) => m[0])
 
 describe('Lot 67 (point C) — une correspondance à moitié remplie', () => {
   it('dit « son repère et l’identifiant » sans mot en capitales', () => {

@@ -127,7 +127,7 @@ describe('Lot 66 — conception rapide : jamais repliée derrière une autre ale
     calepinageApi.calepinages.get.mockResolvedValue({ data: RAPIDE })
     render(<BandeauConceptionRapide calepinageId={7} onVerifier={vi.fn()} rechargerLe={null} />)
     const bandeau = await screen.findByTestId('cal-conception-rapide')
-    expect(bandeau.textContent.match(/à vérifier sur place/g)).toHaveLength(1)
+    expect(bandeau.textContent.split("à vérifier sur place").slice(1)).toHaveLength(1)
     expect(bandeau).toHaveTextContent(`Conception rapide — ${RAPIDE.etat_conception_motif}`)
   })
 
