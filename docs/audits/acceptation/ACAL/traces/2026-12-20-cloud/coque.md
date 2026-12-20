@@ -275,3 +275,31 @@ Aucune.
 
 ## Planches à juger
 Aucune (pas de maquette en jeu).
+
+# ACAL1611 — Nommer l'écart entre la production de la carte et celle de l'onglet Économie — SHA 0dd23ff31
+
+Rejoué sur 0dd23ff3141ff976e8466c8986e63b61fb24aed5 (pile 3, Expert › Économie, 1440 × 900). Devis de brouillon créés localement par `publier-devis` (jamais envoyés), données inventées. Météo : fixture `seriescalc_casablanca_annee_2020_sud_15.json` (année 2020 complète). Passe 1 : calepinage 1, devis DEV-202612-0001 ; passe 2 : calepinage 4 (10 modules, 7,10 kWc), devis DEV-202612-0002.
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 la ligne « Production année 1 » porte sa source « moteur du devis » | PASS : « 8 929 kWh — devis DEV-202612-0001 — production annuelle (moteur de devis) » | PASS : « 11 162 kWh — devis DEV-202612-0002 — production annuelle (moteur de devis) » | `captures/coque/ACAL1611-economie-p1.png`, `-p2.png` |
+| C2 écart > 1 % : une phrase nomme les deux chiffres et l'écart | PASS : « Production année 1 : 8 929 kWh/an (méthode du devis). La simulation de l'atelier (P50) estime 9 572 kWh/an (écart +7,2 %, méthode du devis). » | PASS : « 11 162 … 11 965 kWh/an (écart +7,2 %) » | idem |
+| C3 le pourcentage est `ecart_devis.ecart_pct` servi, jamais recalculé | PASS : API `resultat/` : `ecart_pct` 7,2, `production_devis_kwh` 8929,22, `p50_calepinage_kwh` 9572,1 ; l'écran dit +7,2 | PASS : 7,2 ; 11161,53 / 11965,1 | `js/r.js` |
+| C4 à l'égalité (≤ 1 %) aucune phrase | POSTE : pas de devis à moins de 1 % du P50 dans la pile ; test lu : `economie/PanneauEconomie.test.jsx::ACAL1611 — l'écart entre …::à l'égalité (à 1 % près) : aucune phrase` (P50 10 050 vs devis 10 000 ⇒ `queryByTestId('acal1611-ecart-production')` null) ; vitest -t 1611 : 6 passés | | |
+| C5 test rouge « production du devis ≠ P50 ⇒ écart nommé » + mutant | PASS (lu) : cas « devis 10 000 ≠ P50 13 000 » vérifie 10.000, 13.000, « écart +30,0 % », « méthode du devis » ; cas « Demande croisée » : `ecart_pct` 7,7 servi s'affiche tel quel, `ecart_devis` null ⇒ rien. Taire l'écart ⇒ ces `findByTestId` échouent | | `PanneauEconomie.test.jsx` l.252-322 |
+
+## À jouer sur le poste
+Rien de bloquant. Le rapprochement des deux moteurs est hors périmètre du plan.
+
+## Observation hors clause
+- Dans le tableau des hypothèses, la colonne « Valeur » touche la colonne « Source » (« 8929 kWhdevis DEV-… », « avecdevis … ») : pas de marge entre les deux (`captures/coque/ACAL1611-economie-p1.png`). Cosmétique, hors du fichier de la tâche à ma connaissance.
+- La liste des omissions répète trois fois « non publié : non fourni : le taux d'actualisation » (même capture).
+
+## Amendements proposés
+Aucun.
+
+## Correction
+Aucune.
+
+## Planches à juger
+- `captures/coque/ACAL1611-planche-p1.png` : gauche = `maquettes-v2/Resultats.dc.html` (1440 × 900) ; droite = onglet Économie réel (calepinage 1, 1440 × 900). Note : la maquette dessine l'étape Résultats guidée, l'onglet Expert › Économie n'y figure peut-être pas ; au juge de dire si la comparaison s'applique.
