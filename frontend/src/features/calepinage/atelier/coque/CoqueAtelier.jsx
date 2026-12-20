@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
@@ -226,6 +226,20 @@ function RangeeTrace() {
   )
 }
 
+/** ACAL2035 (rejeu 24) — « Réviser le devis » ouvre l'atelier du brouillon : la coque le DIT, avec le lien
+    (`state.versionCreee`, posé par la révision). Le devis envoyé, lui, n'est pas touché par la révision. */
+function VersionCreee({ creee }) {
+  if (creee?.id == null) return null
+  const version = Number.isInteger(creee.version) ? creee.version : 2
+  return (
+    <p role="status" data-zone="version-creee">
+      {`Version ${version} créée (brouillon `}
+      <Link to={`/ventes/devis/${creee.id}`}>{creee.reference || 'voir le devis'}</Link>
+      {'). Le devis envoyé n’a pas changé.'}
+    </p>
+  )
+}
+
 export default function CoqueAtelier({
   calepinageId, retour, titre, sousTitre, enregistrement = null, libelleDevis, devisPossible = true, devisAJour = null,
   devisFige = null,
@@ -440,7 +454,10 @@ export default function CoqueAtelier({
           devisFige={devisFige}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
-        <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>{alertes}</BandeauAlertes>
+        <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
+          <VersionCreee creee={lieu.state?.versionCreee} />
+          {alertes}
+        </BandeauAlertes>
         <div id="rp9-studio" className="cal-coque-corps">
           <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={cleEtape} parcours={parcours} onChoisir={allerA}
             avance={feuille || (expert && !tiroir)} onAvance={setAvanceOuvert} />

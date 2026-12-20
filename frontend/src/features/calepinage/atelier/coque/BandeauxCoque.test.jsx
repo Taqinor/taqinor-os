@@ -3,7 +3,7 @@
    `data-ton="a-regler"` par zones.ts::direRefusModule) est posé à la main, comme il l'écrit ; la bande est jugée sur
    ce qu'elle LIT et CLIQUE. */
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
@@ -924,5 +924,26 @@ describe('Rejeu 18 — placementPile : la pile de zoom et la boussole se posent 
     expect(css).toMatch(/\[data-pile='masquee'\] \.maplibregl-ctrl-top-right/)
     expect(css).toMatch(/\[data-pile-boussole='0'\] #rp9-compass/)
     expect(PILE_BOUSSOLE_DECALAGE_PX).toBe(141)
+  })
+})
+
+/* ACAL2035 (rejeu 24) — « Réviser le devis » (étape Résultats) ouvre l'atelier du brouillon avec `state.versionCreee` :
+   la coque le DIT dans sa bande, avec le lien, au lieu de lier l'atelier au brouillon sans prévenir. */
+describe('ACAL2035 — la coque dit la version créée par la révision', () => {
+  const monterApres = (state) => render(
+    <MemoryRouter initialEntries={[{ pathname: '/ventes/devis/94/design', state }]}>
+      <CoqueAtelier calepinageId={null} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+    </MemoryRouter>)
+
+  it('après la révision : « Version 2 créée (brouillon …). Le devis envoyé n’a pas changé. », avec le lien', () => {
+    monterApres({ versionCreee: { id: 94, reference: 'DEV-202612-0094', version: 2 } })
+    const phrase = document.querySelector('[data-zone="version-creee"]')
+    expect(phrase).toHaveTextContent('Version 2 créée (brouillon DEV-202612-0094). Le devis envoyé n’a pas changé.')
+    expect(within(phrase).getByRole('link', { name: 'DEV-202612-0094' })).toHaveAttribute('href', '/ventes/devis/94')
+  })
+
+  it('arrivée ordinaire (aucune révision) : rien n’est dit', () => {
+    monterApres(null)
+    expect(document.querySelector('[data-zone="version-creee"]')).toBeNull()
   })
 })
