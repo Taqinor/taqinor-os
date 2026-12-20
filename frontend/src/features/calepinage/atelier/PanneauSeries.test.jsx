@@ -329,6 +329,23 @@ describe('CALX62 — déposer une série météo de la société', () => {
     expect(bloc.querySelector('button')).toBeNull() // aucun bouton bloquant
   })
 
+  it.each([[7296, 'heures'], [1, 'heure']])(
+    'ACAL764 — la provenance écrit %i heure(s) comme la ligne de couverture : espace des milliers et accord',
+    async (points, mot) => {
+      const attenduFormate = `${formatNumber(points)} ${mot}`
+      const q = CONTRAT_METEO.exemple.qualite
+      await deposerAvec({
+        ...CONTRAT_METEO.exemple,
+        serie: { ...CONTRAT_METEO.exemple.serie, points },
+        qualite: { ...q, couverture: { ...q.couverture, heures_lues: points } },
+      })
+      const provenance = screen.getByTestId('cal-series-depot-provenance').textContent
+      expect(provenance).toContain(` · ${attenduFormate}`)
+      expect(provenance).not.toContain('heure(s)')
+      expect(screen.getByTestId('acal764-couverture').textContent)
+        .toContain(`Couverture : ${attenduFormate} sur`)
+    })
+
   it('ACAL764 — « avant » si l’écart est négatif ; une ligne null dit « non calculé » et son motif', async () => {
     const q = CONTRAT_METEO.exemple.qualite
     await deposerAvec({
