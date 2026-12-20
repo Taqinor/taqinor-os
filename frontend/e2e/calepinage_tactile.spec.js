@@ -953,8 +953,13 @@ for (const taille of TAILLES_BANDEAU) {
         await expect(page.getByTestId('cal-projet-titre')).toBeVisible()
         if (etat === 'avec') await expect(page.getByTestId('bandeau-tri-problemes'), 'le compte de recette est super-utilisateur : le bandeau paraît').toBeVisible()
         else await expect(page.getByTestId('bandeau-tri-problemes')).toHaveCount(0)
-        await page.waitForTimeout(800) // la hauteur du bandeau est publiée à l'effet, la mise en page suit
-        lu[etat] = await mesurerEnTete(page)
+        // La hauteur du bandeau est publiée à l'effet, la mise en page suit : deux lectures de suite identiques.
+        let precedente = null
+        await expect.poll(async () => {
+          const avant = precedente
+          precedente = JSON.stringify(lu[etat] = await mesurerEnTete(page))
+          return precedente === avant
+        }, { timeout: 15_000, intervals: [300] }).toBe(true)
       }
       const { avec, sans } = lu
       expect(sans.coque, 'sans bandeau : la coque est exactement la fenêtre').toMatchObject({ x: 0, y: 0, droite: taille.largeur, bas: taille.hauteur })
