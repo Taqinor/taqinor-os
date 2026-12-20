@@ -288,7 +288,7 @@ def _taille_avant_la_pose(calepinage, conception):
     même facture, même toit, même module. Avant le clic aucune pose n'existe, son ombre ne peut pas compter : elle ne
     compte donc jamais dans la cible (« un seul chiffre ») ; elle compte dans ce que la pose produit et couvre
     (Résultats). Lecture seule, une requête, seulement quand une pose est imposée."""
-    from apps.ventes.selectors_conception import versions_completes_anciennes
+    from .equipements import versions_completes_anciennes  # la porte de ventes, par un importateur existant
 
     courantes = _entrees_hors_pose(conception.get('entrees_utilisees'))
     if not courantes or not (conception.get('lead') or conception.get('calepinage')):
