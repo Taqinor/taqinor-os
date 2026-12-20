@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
-  PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
+  PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
   PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX } from './cadrageZoneLibre'
 import { PART_VOLUME_ATELIER } from '@roofpro/cadrageToit'
 import { CarteSoleil } from './etapes/EtapePanneaux'
@@ -530,6 +530,33 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
   })
 })
 
+/* Lot 52 (choix 2 de l'orchestrateur) — CI 50561184133 à 390 × 500 : boîte de 40 px au Toit (0/49 points du toit visibles), de
+   0 px sous « Site non localisé » (la rangée d'adresse et la consigne sous le tiroir). Le placement se DÉCLARE trop petit
+   (`tropPetit`) : avec un toit, moins de 24 px de zone libre une fois tout replié ; sans toit, des pièces qui débordent. La
+   coque grandit alors jusqu'à `hauteurSuffisante` et défile : rien ne se recouvre, consigne et barre restent atteignables. */
+describe('Lot 52 — le placement se déclare trop petit, et la boîte qui suffit', () => {
+  const sansToit = { statut: { present: true, hauteur: 44 }, adresse: { present: true, hauteur: 56 }, consigne: { present: true, hauteur: 48 },
+    outils: { present: true, hauteur: 56 } }
+  it('tropPetit : vrai à 390 × 500 (boîte de 40 px au Toit, 0 px sans site), faux à 390 × 664 même avec le brouillon', () => {
+    expect(placementTelephone({ hauteur: 40, pieces: TOIT, toit: true }).tropPetit).toBe(true)
+    expect(placementTelephone({ hauteur: 0, pieces: sansToit, toit: false }).tropPetit).toBe(true)
+    expect(placementTelephone({ hauteur: 128, pieces: TOIT, toit: true }).tropPetit).toBe(false) // brouillon à 390 × 664
+    for (const pieces of [TOIT, PANNEAUX, ELEC]) expect(placementTelephone({ hauteur: 390, pieces, toit: true }).tropPetit).toBe(false)
+    expect(placementTelephone({ hauteur: 390, pieces: sansToit, toit: false }).tropPetit).toBe(false)
+  })
+  it('hauteurSuffisante : la plus petite boîte où le toit garde sa zone, rien ne déborde et la barre d’outils reste', () => {
+    expect(hauteurSuffisante({ hauteur: 40, pieces: TOIT, toit: true })).toBe(214) // 8 + ZONE_TOIT_MIN_PX + 8 + 56 + 8
+    expect(placementTelephone({ hauteur: 213, pieces: TOIT, toit: true }).toitMinimal).toBe(false)
+    const h = hauteurSuffisante({ hauteur: 0, pieces: sansToit, toit: false })
+    const pl = placementTelephone({ hauteur: h, pieces: sansToit, toit: false })
+    expect(pl.tropPetit).toBe(false)
+    for (const nom of ['adresse', 'consigne', 'outils']) expect(pl.pieces[nom].etat, nom).toBe('posee')
+    expect(sansRecouvrement(pl, h)).toBe('')
+    expect(placementTelephone({ hauteur: h - 1, pieces: sansToit, toit: false }).pieces.outils.etat).toBe('masquee')
+    expect(hauteurSuffisante({ hauteur: 390, pieces: TOIT, toit: true })).toBe(390) // rien à ajouter
+  })
+})
+
 /* Lot 49 — la coque publie le placement (BandeauxCoque.jsx::usePlacementTelephone) : drapeaux par pièce, rangs en variables
    CSS, zone libre. Boîtes posées à la main (jsdom ne dispose rien). */
 describe('Lot 49 — la coque publie le placement au téléphone', () => {
@@ -539,14 +566,15 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
   function monterCoque({ brouillon = false, tiroirSurLeHaut = false, carte = false } = {}) {
     // `carte` : la carte MapLibre et sa pile de zoom, comme MapLibre les rend (le conteneur des commandes n'a AUCUNE hauteur :
     // ses coins sont posés en absolu sur `.maplibregl-map`).
-    const r = render(<div className="cal-coque" data-etape="toit" data-expert="0"><BandeauAlertes />
+    const r = render(<div className="cal-coque" data-etape="toit" data-expert="0"><BandeauAlertes /><div className="cal-coque-corps">
       <div id="rp9-studio-scene"><div className="cal-coque-statut" data-masque="0"><span id="rp9-status">Toit tracé.</span></div>
         {carte ? <div className="maplibregl-map"><div className="maplibregl-control-container"><div className="maplibregl-ctrl-top-right" /></div></div> : null}
         <div className="cal-coque-sur-carte"><div className="cal-sur-carte-resume" /><div className="cal-barre-outils-carte" /></div></div>
-      <aside className="cal-panneau-etape" data-tiroir="1" /></div>)
+      <aside className="cal-panneau-etape" data-tiroir="1" /></div></div>)
     const q = (s) => r.container.querySelector(s)
     const H = brouillon ? 128 : 390
     boite(q('#rp9-studio-scene'), [0, 100, 390, 100 + H + 96])
+    boite(q('.cal-coque-corps'), [0, 100, 390, 100 + H + 96 + 64]) // + le rail
     boite(q('.cal-panneau-etape'), tiroirSurLeHaut ? [0, 90, 390, 100 + H + 96] : [0, 100 + H, 390, 100 + H + 96])
     boite(q('.cal-sur-carte-resume'), [12, 0, 200, 62])
     boite(q('.cal-barre-outils-carte'), [12, 0, 378, 56])
@@ -572,6 +600,7 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.scene.style.getPropertyValue('--cal-pl-dessous')).toBe('96px')
     expect(t.coque.getAttribute('data-pl-libre')).toBe('122,318')
     expect(t.coque.getAttribute('data-pl-toit-min')).toBe('1')
+    expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
   })
 
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
@@ -582,6 +611,7 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
     expect(t.coque.getAttribute('data-pl-outils')).toBe('posee')
     expect(t.coque.getAttribute('data-pl-toit-min')).toBe('0')
+    expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : pas même avec le brouillon
   })
 
   // CI 50508888148 (390 × 664, brouillon) — le bandeau poussait le haut de la scène SOUS le haut du tiroir : le tiroir était
@@ -593,7 +623,15 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.scene.style.getPropertyValue('--cal-pl-dessous')).toBe(`${128 + 96}px`)
     expect(t.coque.getAttribute('data-pl-statut')).toBe('masquee')
     expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
-    expect(t.coque.getAttribute('data-pl-toit-min')).toBe('0')
+    expect(t.coque.getAttribute('data-pl-toit-min')).toBe('1') // Lot 52 : placée dans la boîte agrandie (avant : '0')
+    // Lot 52 : boîte brute de 90 − 100 = −10 px, suffisante à 214 px (TOIT) : la coque se déclare trop petite et le corps
+    // (100 → 388, 288 px) grandit de 224 px ; le placement publié est celui de la boîte agrandie.
+    expect(t.coque.getAttribute('data-pl-trop-petit')).toBe('1')
+    expect(t.coque.style.getPropertyValue('--cal-pl-corps')).toBe(`${288 + 224}px`)
+    expect(t.coque.getAttribute('data-pl-libre')).toBe('8,142')
+    t.unmount()
+    expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false)
+    expect(t.coque.style.getPropertyValue('--cal-pl-corps')).toBe('')
   })
 
   // Rejeu 16 (2030, 1980) — simulation PÉRIMÉE : le résumé gagne la ligne « Simulation à refaire… » et grandit ; le placement

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
 import {
-  ECART_PX, HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, placementPile, placementTelephone, sceneEstCourte,
+  ECART_PX, HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, hauteurSuffisante, placementPile, placementTelephone, sceneEstCourte,
 } from './cadrageZoneLibre'
 
 /* ============================================================================
@@ -103,6 +103,7 @@ function usePlacementTelephone(ref) {
     if (!coque) return undefined
     let image = 0
     let scene = null
+    let ajout = 0 // Lot 52 (choix 2) : les px ajoutés au corps quand la boîte se déclare trop petite
     const cache = {}
     const observees = new Set()
     const attribut = (nom, valeur) => {
@@ -114,6 +115,7 @@ function usePlacementTelephone(ref) {
     }
     const effacer = (el) => {
       attribut('data-pl', null); attribut('data-pl-libre', null); attribut('data-pl-toit-min', null)
+      attribut('data-pl-trop-petit', null); variable(coque, '--cal-pl-corps', null); ajout = 0
       for (const nom of NOMS_PIECES) { attribut(`data-pl-${nom}`, null); variable(el, `--cal-pl-${nom}`, null) }
       variable(el, '--cal-statut-bande', null); variable(el, '--cal-pl-dessous', null)
     }
@@ -168,10 +170,25 @@ function usePlacementTelephone(ref) {
       // CI 50508888148 — un tiroir qui couvre le HAUT de la scène (bandeau du brouillon) était ignoré : la boîte valait la
       // scène entière et la puce du soleil se posait sous le tiroir. Il borne désormais la boîte, jusqu'à 0 px.
       const fin = tiroir && tiroir.height > 0 ? Math.min(rs.bottom, Math.max(rs.top, tiroir.top)) : rs.bottom
+      const pieces = lirePieces(coque, cache)
+      const toit = coque.getAttribute('data-sans-toit') !== '1'
+      // Lot 52 (choix 2) — boîte trop petite (CI 50561184133, 390 × 500 : 40 px au Toit, rangée d'adresse sous le tiroir) :
+      // le placement le DÉCLARE (`data-pl-trop-petit`, jugé sur la boîte NATURELLE, sans l'agrandissement déjà posé) et le
+      // corps grandit de ce qui manque (`--cal-pl-corps`, feuille 56) : la coque défile, rien ne se recouvre, la consigne
+      // et la barre d'outils restent atteignables. Tiroir déplié : rien ne grandit.
+      const naturelle = (tiroir && tiroir.height > 0 ? Math.min(rs.bottom, tiroir.top) : rs.bottom) - rs.top
+        - (coque.getAttribute('data-pl-trop-petit') === '1' ? ajout : 0)
+      const deplie = Boolean(coque.querySelector('.cal-panneau-etape[data-tiroir="1"][data-deplie="1"]'))
+      const tropPetit = !deplie && placementTelephone({ hauteur: naturelle, pieces, toit }).tropPetit
+      const corps = scene.closest('.cal-coque-corps')?.getBoundingClientRect()
+      const corpsNaturel = corps ? corps.height - (coque.getAttribute('data-pl-trop-petit') === '1' ? ajout : 0) : 0
+      ajout = tropPetit ? hauteurSuffisante({ hauteur: naturelle, pieces, toit }) - naturelle : 0
+      attribut('data-pl-trop-petit', tropPetit ? '1' : null)
+      variable(coque, '--cal-pl-corps', tropPetit && corps ? `${Math.round(corpsNaturel + ajout)}px` : null)
       const pl = placementTelephone({
-        hauteur: fin - rs.top,
-        pieces: lirePieces(coque, cache),
-        toit: coque.getAttribute('data-sans-toit') !== '1',
+        hauteur: tropPetit ? naturelle + ajout : fin - rs.top,
+        pieces,
+        toit,
         soleilOuvert: Boolean(coque.querySelector('.cal-carte-soleil[data-ouvert="1"]')),
       })
       for (const nom of NOMS_PIECES) {
