@@ -84,7 +84,12 @@ class CibleDuLeadTest(BaseApiCalepinage):
                          round(cible['panneaux'] * cible['panel_watt']
                                / 1000, 2))
 
-    def test_lot59_couvrir_la_facture_ne_bouge_pas_quand_la_pose_est_enregistree(self):
+    def test_lot60_le_module_inscrit_par_la_pose_ne_change_pas_la_recommandation(self):
+        """Lot 60 (rejeu 26, lead 4023) — enregistrer inscrit aussi le module du calepinage (``module_designe``,
+        source ``calepinage``) : ce n'est pas une entrée du lead. Mutant « seule la pose mise à part » ⇒ rouge."""
+        self.test_lot59_couvrir_la_facture_ne_bouge_pas_quand_la_pose_est_enregistree(module_inscrit=True)
+
+    def test_lot59_couvrir_la_facture_ne_bouge_pas_quand_la_pose_est_enregistree(self, module_inscrit=False):
         """Lot 59 (lane n) — lead neuf, toit à cheminée : « Couvrir la facture » recommande N, l'utilisateur pose et
         enregistre N, la relance de la pose (moteur réel, D-ACAL-97) range une conception qui suit la pose. Avant :
         la cible relue devenait le dimensionnement de CETTE conception, refait sur la production de la pose ombrée
@@ -101,6 +106,7 @@ class CibleDuLeadTest(BaseApiCalepinage):
         with self.captureOnCommitCallbacks(execute=True):
             relancer(lead, company=self.company, declencheur={'origine': 'manuel', 'champs': []})
         calepinage = self._calepinage(lead)
+        designe = {'panneau_produit_id': Produit.objects.get(company=self.company, sku='A194-PAN').pk}
         avant = self.api.get(f'{url_detail(calepinage.pk)}cible-factures/').data['cible_factures']
         nombre, kwc = avant['panneaux'], avant['kwc']
         self.assertGreater(nombre, 0)
@@ -123,6 +129,7 @@ class CibleDuLeadTest(BaseApiCalepinage):
                         calcule_le='2026-12-01T10:00:00+01:00', cascade={})
 
         with mock.patch.object(P, 'pose_du_calepinage', return_value=pose), \
+                mock.patch.object(P, 'designations_du_calepinage', return_value=designe if module_inscrit else {}), \
                 mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=servi), \
                 self.captureOnCommitCallbacks(execute=True):
             relancer(lead, company=self.company, forcer=True, calepinage_id=calepinage.pk,
@@ -130,6 +137,7 @@ class CibleDuLeadTest(BaseApiCalepinage):
         rouvert = Calepinage.objects.get(pk=calepinage.pk)
         conception = conception_courante(self.company, lead.pk)
         self.assertEqual(conception['entrees_utilisees']['pose']['valeur'], nombre)  # la pose suit bien la conception
+        self.assertEqual('module_designe' in conception['entrees_utilisees'], module_inscrit)
         apres = self.api.get(f'{url_detail(rouvert.pk)}cible-factures/').data['cible_factures']
         self.assertEqual((apres['panneaux'], apres['kwc']), (nombre, kwc))
         cible = self._contexte(rouvert)['cible']

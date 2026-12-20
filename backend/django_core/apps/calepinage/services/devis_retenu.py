@@ -263,11 +263,23 @@ def taille_des_factures(calepinage, conception, watt=None):
     return taille_de_la_cible_au_module(kwc_factures, watt)
 
 
+#: Lot 60 (rejeu 26) — les entrées que le CALEPINAGE écrit avec la pose : son compte et le matériel qu'il porte.
+ENTREES_DE_LA_POSE = ('pose', 'module_designe', 'onduleur_designe')
+
+
+def _entrees_hors_pose(entrees):
+    """Les entrées du lead (facture, ville, réglages…) : ni la pose, ni le matériel inscrit par le calepinage."""
+    return {cle: valeur for cle, valeur in (entrees or {}).items()
+            if cle not in ENTREES_DE_LA_POSE or (cle != 'pose' and (valeur or {}).get('source') != 'calepinage')}
+
+
 def _taille_avant_la_pose(calepinage, conception):
     """Lot 59 (lane n) — ``(panneaux, kwc, watt)`` que les factures recommandaient AVANT que la pose ne soit imposée :
     l'option retenue de la dernière version complète du même porteur qui ne suit aucune pose, à la condition que ses
-    entrées (facture, ville, occupation, réglages, matériel désigné) soient celles de la version courante, la pose
-    mise à part. ``None`` sinon (aucune version d'avant la pose, ou une entrée a changé depuis : la facture relue
+    entrées (facture, ville, occupation, réglages) soient celles de la version courante, la pose et le matériel que
+    le calepinage inscrit avec elle mis à part (enregistrer 6 panneaux de 710 W ajoute « module désigné 710 W » :
+    la facture n'a pas changé). ``None`` sinon (aucune version d'avant la pose, ou une entrée a changé depuis : la
+    facture relue
     n'est plus la même, le dimensionnement rangé reprend la main).
 
     Pourquoi : la conception qui suit la pose redimensionne les factures sur la production de LA pose (ombre de la
@@ -278,7 +290,7 @@ def _taille_avant_la_pose(calepinage, conception):
     (Résultats). Lecture seule, une requête, seulement quand une pose est imposée."""
     from apps.ventes.selectors_conception import versions_completes_anciennes
 
-    courantes = {cle: valeur for cle, valeur in (conception.get('entrees_utilisees') or {}).items() if cle != 'pose'}
+    courantes = _entrees_hors_pose(conception.get('entrees_utilisees'))
     if not courantes or not (conception.get('lead') or conception.get('calepinage')):
         return None
     for version in versions_completes_anciennes(calepinage.company, conception.get('lead'),
@@ -287,7 +299,7 @@ def _taille_avant_la_pose(calepinage, conception):
         entrees = version['entrees_utilisees'] or {}
         if entrees.get('pose'):
             continue  # une autre pose enregistrée : sa conception suit la pose, comme la courante
-        if entrees != courantes:
+        if _entrees_hors_pose(entrees) != courantes:
             return None
         valeurs = (version['valeurs'] or {}).get(version['option_retenue']) or {}
         try:
