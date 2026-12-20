@@ -170,6 +170,10 @@ test('ACAL440: glissé de panneaux sur 500 modules — pire interaction sous le 
   consigner(`Atelier 500 modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${mesures.join(' / ')})`, pire,
     `plafond ${PLAFOND} ms, ${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'} de vitals.js`)
   expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms ; ${chargeBanc()}) reste sous le plafond`).toBeLessThanOrEqual(PLAFOND)
+  // ACAL1758 — la limite MESURÉE (calepinage-perf.limite.json) : un glissé plus lent qu'elle échoue en la nommant.
+  const tracee = existsSync(LIMITE) ? JSON.parse(readFileSync(LIMITE, 'utf8')).mesures.find((m) => m.modules === NB) : null
+  if (tracee) expect(pire, `${NB} modules : médiane ${pire} ms (${mesures.join(', ')}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)
+    .toBeLessThanOrEqual(tracee.limite_ms)
 })
 
 test('ACAL440: mode bas de gamme (deviceMemory 4) — mesure consignée sans plafond', async ({ page, context }) => {
@@ -184,7 +188,8 @@ test('ACAL440: mode bas de gamme (deviceMemory 4) — mesure consignée sans pla
 test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée', async ({ page, context }) => {
   test.setTimeout(3_600_000)
   // Une limite jamais relevée n'est pas une régression : le cas saute, en disant quoi lancer.
-  test.skip(!ECRIRE && !existsSync(LIMITE), 'calepinage-perf.limite.json absent : lancer une fois sur une pile '
+  test.skip(!ECRIRE && !(existsSync(LIMITE) && JSON.parse(readFileSync(LIMITE, 'utf8')).mesures.some((m) => TAILLES.includes(m.modules))),
+    'calepinage-perf.limite.json absent ou sans les tailles de ce cas : lancer une fois sur une pile '
     + 'qui tourne avec CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=<marge> (npx playwright test e2e/calepinage-perf.spec.js -g ACAL890), puis committer le JSON')
   // ACAL1758 — la marge est CHOISIE par l'orchestrateur à la mesure et écrite dans le fichier : aucun défaut tapé ici.
   const marge = Number(process.env.CAL_PERF_MARGE_PCT)
@@ -193,6 +198,7 @@ test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée'
   await carteRefusee(context)
   const mesures = []
   for (const nb of TAILLES) {
+    if (!ECRIRE && !trace?.mesures.some((m) => m.modules === nb)) continue // taille jamais tracée : rien à comparer
     const id = (await calepinageA500(page.request, nb)).id
     const passes = []
     for (let i = 0; i < NB_MESURES; i += 1) passes.push(await mesurerGlisse(page, id, nb))

@@ -103,16 +103,19 @@ jobs:
             echo "Attente Django ($i)..."; sleep 2
             if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
           done
-      - name: Diagnostic 2000 modules (copie jetable de la spec, non committee)
+      - name: Limite lue par la spec (doit passer)
+        working-directory: frontend
+        continue-on-error: true
+        run: npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | tee /tmp/perf-lire.log | grep -E "ACAL440\]|✓|✘|passed|failed"
+      - name: Limite basse injectee (doit ECHOUER en nommant la limite)
         working-directory: frontend
         continue-on-error: true
         run: |
-          cp e2e/calepinage-perf.spec.js e2e/zz-diag.spec.js
-          sed -i "s/^const TAILLES = .*/const TAILLES = [2000]/" e2e/zz-diag.spec.js
-          sed -i "0,/  await page.goto(\`\/calepinage\/\${id}\`)/s//  page.on('console', (m) => { if (m.type() === 'error') console.log('[DIAG-console] ' + m.text().slice(0, 300)) }); page.on('pageerror', (e) => console.log('[DIAG-pageerror] ' + String(e).slice(0, 300))); page.on('response', (r) => { if (r.status() >= 400) console.log('[DIAG-http] ' + r.status() + ' ' + r.url().slice(0, 200)) })\n  await page.goto(\`\/calepinage\/\${id}\`)\n  await page.waitForTimeout(60000); console.log('[DIAG-body] ' + JSON.stringify((await page.locator('body').innerText()).slice(0, 2500)))/" e2e/zz-diag.spec.js
-          grep -n "DIAG" e2e/zz-diag.spec.js | cut -c1-120
-          CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=25 npx playwright test --project=chromium --reporter=list e2e/zz-diag.spec.js -g "ACAL890" 2>&1 | grep -E "DIAG|✘|✓|passed|failed" | cut -c1-3200
-          rm -f e2e/zz-diag.spec.js e2e/calepinage-perf.limite.json
+          node -e "const f='e2e/calepinage-perf.limite.json';const j=JSON.parse(require('fs').readFileSync(f));j.mesures.forEach(m=>m.limite_ms=1);require('fs').writeFileSync(f,JSON.stringify(j))"
+          set +e
+          npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | tee /tmp/perf-injecte.log | grep -E "ACAL440\]|✓|✘|passed|failed|au-dessus de la limite"
+          echo "code de sortie = ${PIPESTATUS[0]}"
+          git checkout -- e2e/calepinage-perf.limite.json
       - name: Contexte d'erreur (diagnostic)
         if: ${{ !cancelled() }}
         run: |
