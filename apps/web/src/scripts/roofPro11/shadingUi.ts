@@ -19,7 +19,8 @@ import type * as maplibregl from 'maplibre-gl';
 import { directPerduParHeure, moisDuJour, phraseDirectPerdu, svgCourbeDirectPerdu } from './courbeDirectPerdu'; // ACAL717
 import { modeExpertActif } from './orientationOmbre'; // ACAL717
 import { dateImageCapturee, motifSaisieImageCapture } from './imageCapture'; // ACAL496 / ACAL509
-import { pertePctOmbrageArrondie, phraseVerdictOmbrage, textePerteOmbrage } from './verdictOmbrage'; // ACAL715, ACAL1407
+import { pertePctOmbrageArrondie, phraseVerdictOmbrage, textePerteOmbrage, textePerteServie } from './verdictOmbrage'; // ACAL715, ACAL1407
+import { ombreServie } from './affichageErp'; // ACAL2034 — le taux d'ombres proches de la simulation à jour
 import { choixOptimisationCourant, poserChoixOptimisation } from './optimizer'; // ACAL548 (usage dans les fonctions seulement : import circulaire sûr)
 import { identifiantsModulesParCellule } from './libellesAffectation'; // ACAL729
 import { clePanAffectation } from './scene3d'; // ACAL1947 — la clé de pan de la coloration par chaîne (ACAL1516)
@@ -1217,7 +1218,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   let cleAccesPublie: string | null = null;
   let planAccesPublie: unknown = null;
   function rafraichirAccesPublie() {
-    const cle = JSON.stringify([signatureSourcesOmbrage(ctx), hasShadeSources(), heatmapMonth, seuilRetrait(), ctx.vertices.length, ctx.layoutPlan?.grid.panels.length ?? 0, empreinteDesPoses(pointsPosesDuPan(ctx))]); // Lot 20 — + les modules POSÉS : retirer ou annuler change la carte sans changer le plan
+    const cle = JSON.stringify([signatureSourcesOmbrage(ctx), hasShadeSources(), heatmapMonth, seuilRetrait(), ctx.vertices.length, ctx.layoutPlan?.grid.panels.length ?? 0, empreinteDesPoses(pointsPosesDuPan(ctx)), ombreServieDuPan()]); // Lot 20 — + les modules POSÉS : retirer ou annuler change la carte sans changer le plan
     if (cle === cleAccesPublie && ctx.layoutPlan === planAccesPublie) return;
     cleAccesPublie = cle;
     planAccesPublie = ctx.layoutPlan;
@@ -1300,8 +1301,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   function publierOmbrePourEcran(el: HTMLElement, s: SolarAccessSummary | null) {
     const de = s ? designationDeLOmbre(obstaclesQuiOmbrent(s), ctx.shadeObstructions?.length ?? 0, ctx.environment) : null;
     if (de) el.dataset.ombreDe = de; else delete el.dataset.ombreDe;
-    const perte = s && seuilRetrait() == null && ctx.shadeFactors ? pertePctOmbrageArrondie(ctx.shadeAnnualFactor) : 0; // ACAL1407 — le même arrondi
-    if (perte >= 1) el.dataset.ombrePerte = String(perte); else delete el.dataset.ombrePerte;
+    // ACAL2034 — simulation à jour de la pose du pan : le taux SERVI (celui de Résultats), dit « simulation » ; sinon l'estimation.
+    const servie = s && seuilRetrait() == null ? ombreServieDuPan() : null;
+    const perte = servie ?? (s && seuilRetrait() == null && ctx.shadeFactors ? pertePctOmbrageArrondie(ctx.shadeAnnualFactor) : 0); // ACAL1407 — le même arrondi
+    if (servie != null ? servie > 0 : perte >= 1) el.dataset.ombrePerte = String(perte); else delete el.dataset.ombrePerte;
+    if (servie != null && servie > 0) el.dataset.ombreSource = 'simulation'; else delete el.dataset.ombreSource;
     publierPerteDuRetrait(el, s);
     const seuil = s ? seuilRetrait() : null; // rejeu 18 — le seuil de la proposition, en % (au dixième), pour la phrase de l'écran
     if (seuil != null) el.dataset.ombreSeuil = String(Math.round(seuil * 1000) / 10); else delete el.dataset.ombreSeuil;
@@ -1371,7 +1375,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       (s.lowCount && seuil != null ? `, dont ${s.lowCount} sous le seuil ${origineSeuil === 'dossier' ? 'de ce dossier' : 'de votre société'} (${esc(pct(seuil))})` : '') +
       '.</div>' +
       // ACAL715 ; ACAL1407 — la perte ANNUELLE du facteur qui dérate la production, la même que la note de la liste
-      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1, s.lowCount, ctx.opts?.reglagesAtelier))}</div>` : '') +
+      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1, s.lowCount, ctx.opts?.reglagesAtelier, ombreServieDuPan()))}</div>` : '') +
       `<div class="mt-1 opacity-80">${esc(s.method.description)}</div>` +
       `<ul class="mt-1 list-disc pl-4 opacity-80">${s.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` +
       proposalHtml;
@@ -1385,6 +1389,10 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!g || !g.panels.length || !Number.isFinite(g.kwc) || g.kwc <= 0) return 0;
     return g.kwc / g.panels.length;
   }
+
+  /** ACAL2034 — le taux d'ombres proches de la simulation À JOUR (relayé par la page hôte), seulement quand la pose du pan est
+   *  la pose simulée (même kWc) ; sinon `null` : l'estimation de l'atelier reste, dite comme telle. */
+  const ombreServieDuPan = (): number | null => ombreServie(ctx.opts?.chiffrage, panelKwcOfPlan() * pointsPosesDuPan(ctx).length || null);
 
   /** CALX122 — lecture géométrique par module du pan actif (cf. `moduleShadeReadingsForPanels`
    *  ci-dessus) : `null` tant qu'aucune source d'ombrage n'est saisie, ou tant qu'aucun
@@ -1541,11 +1549,12 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
         noteEl.textContent = '';
       } else {
         // ACAL1407 — LE libellé partagé avec le verdict ; « aucune heure masquée » seulement quand la perte est nulle.
-        const perte = textePerteOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1);
+        const servie = ombreServieDuPan(); // ACAL2034 — simulation à jour : son taux, sinon l'estimation, dite
+        const perte = servie != null ? textePerteServie(servie) : textePerteOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1);
         // R72 D11 — « affichée ci-dessus » seulement si la date ET l'heure de prise de vue sont réellement à l'écran (saisies, valides).
         const renvoiHypothese = imagerySun().ok ? ' Hypothèse de prise de vue affichée ci-dessus — pas une mesure.' : '';
         noteEl.textContent = perte
-          ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement), ${perte} (heures masquées ramenées à la part diffuse ~25 %).${renvoiHypothese}`
+          ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement), ${perte} (${servie != null ? 'simulation' : 'estimation : heures masquées ramenées à la part diffuse ~25 %'}).${renvoiHypothese}`
           : !lastEntryCount
             ? 'Obstruction(s) renseignée(s) sous le niveau du toit : aucune heure masquée pour ce champ.'
             : 'Obstruction(s) renseignée(s) : aucune heure masquée pour ce champ.';

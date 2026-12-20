@@ -1039,11 +1039,11 @@ describe('étape Panneaux — panneau de droite', () => {
     expect([screen.getByTestId('cal-panneaux-ombre').textContent, zone.innerHTML, { ...zone.dataset }]).toEqual([lu, ...publie])
   })
 
-  it('ACAL1532 alerte d’ombrage : sans seuil réglé, dit la perte annuelle servie, sans bouton Retirer', () => {
-    monterConstructeur(); Object.assign(document.getElementById('rp9-solar-access').dataset, { ombreDe: 'de la cheminée', ombrePerte: '7' })
-    rendre(); const alerte = screen.getByTestId('cal-panneaux-ombre')
-    expect(alerte).toHaveTextContent('L’ombre de la cheminée retire ≈ 7 % de la production'); expect(within(alerte).queryByRole('button')).toBeNull()
-  })
+  it.each([['estimation de l’atelier', { ombrePerte: '7' }, 'L’ombre de la cheminée retire ≈ 7 % de la production · estimation'], // ACAL2034 — simulation à jour : le taux de Résultats
+    ['simulation à jour', { ombrePerte: '4.7', ombreSource: 'simulation' }, 'L’ombre de la cheminée retire 4,7 % de la production']])('ACAL1532 alerte d’ombrage sans seuil réglé (%s) : la perte annuelle, sans bouton Retirer', (_cas, data, phrase) => {
+    monterConstructeur(); Object.assign(document.getElementById('rp9-solar-access').dataset, { ombreDe: 'de la cheminée', ...data })
+    rendre(); const alerte = screen.getByTestId('cal-panneaux-ombre'); expect(alerte).toHaveTextContent(phrase); expect(within(alerte).queryByRole('button')).toBeNull()
+    expect([alerte.textContent.includes('estimation'), alerte.textContent.includes('≈')]).toEqual([!data.ombreSource, !data.ombreSource]) })
 
   // ACAL2051 — la perte du RETRAIT publiée par le script ; saison + heure seulement si les deux existent ; jamais « coûte peu ».
   it.each([

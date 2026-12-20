@@ -273,6 +273,15 @@ export function p50ADate(chiffrage: ChiffrageAtelier | null | undefined, kwc: nu
   return sim?.a_jour === true && typeof sim.p50_kwh === 'number' && sim.p50_kwh > 0 ? sim.p50_kwh : null;
 }
 
+/** ACAL2034 — le taux d'ombres proches SERVI par la simulation À JOUR (`chiffrage.simulation.ombres_proches_pct`, relayé par la
+ *  page hôte : le « Ombres proches : 4,7 % » de l'étape Résultats), seulement à côté de la pose simulée (`kwc` connu des DEUX
+ *  côtés et égal : ce taux est celui de toute la pose) ; sinon `null` et l'atelier dit son estimation, comme telle. */
+export function ombreServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
+  const sim = (chiffrage as { simulation?: { a_jour?: boolean; kwc?: number | null; ombres_proches_pct?: unknown } | null } | null | undefined)?.simulation;
+  const pct = sim?.ombres_proches_pct;
+  return sim?.a_jour === true && typeof pct === 'number' && Number.isFinite(pct) && pct >= 0 && memeTaille(sim.kwc, kwc) ? pct : null;
+}
+
 /** ACAL2022 / ACAL2023 — la part « production ÷ consommation » SERVIE (`chiffrage.couverture_pct`, % de la conception), à kWc égal. */
 export function couvertureServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
   const pct = serviNb(chiffrage?.couverture_pct);

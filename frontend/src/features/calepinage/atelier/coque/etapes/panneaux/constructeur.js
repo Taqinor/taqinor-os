@@ -150,7 +150,10 @@ function lireOmbre() {
   // ACAL1532 — l'obstacle (`data-ombre-de`) et, SANS seuil réglé, la perte annuelle (`data-ombre-perte`) sont PUBLIÉS par
   // le script (jamais parsés dans le texte) ; sans seuil il n'y a pas de proposition, mais l'ombre se dit quand même.
   const de = zone?.dataset?.ombreDe || null
-  const perte = Number(zone?.dataset?.ombrePerte) >= 1 ? Number(zone.dataset.ombrePerte) : null
+  // ACAL2034 — simulation à jour (`data-ombre-source="simulation"`) : le taux SERVI, celui de Résultats (au dixième) ; sinon
+  // l'estimation de l'atelier (% entier ≥ 1), dite comme telle par l'écran.
+  const simulation = zone?.dataset?.ombreSource === 'simulation'
+  const perte = Number(zone?.dataset?.ombrePerte) >= (simulation ? Number.MIN_VALUE : 1) ? Number(zone.dataset.ombrePerte) : null
   const bouton = $('rp9-solar-access-apply')
   const texte = texteDe('rp9-solar-access')
   const retirer = bouton ? /retirer les (\d+) module/.exec(texte) : null
@@ -170,7 +173,7 @@ function lireOmbre() {
       ...(seuil != null ? { seuil } : {}),
     }
   }
-  return perte ? { n: 0, origine: null, de, perte } : null
+  return perte ? { n: 0, origine: null, de, perte, ...(simulation ? { simulation: true } : {}) } : null
 }
 
 function lireSoleil() {
