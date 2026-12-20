@@ -2,6 +2,7 @@ import { Fragment, useCallback, useContext, useEffect, useRef, useState } from '
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
+import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber, formatPercent } from '../../../../../lib/format'
@@ -739,7 +740,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   // R26-5 — le site compte plus que ce pan : TOTAL du site contre la conception, jamais ce pan seul (`phraseTaillesDeLaBande`).
-  const phrase = publiee ? null : phraseTaillesDeLaBande(figures, site, chiffrage)
+  const phrase = publiee ? null : phraseTaillesDeLaBande(figures, site, chiffrage, phraseTaillesDuChiffrage)
   // T4-X2-002 — la simulation enregistrée est périmée : DIT, avec le geste pour la refaire (jamais un silence).
   // Reprise lot 22 — la VRAIE cause, comme le bandeau de Production : un fichier météo court dit sa période (le serveur y joint déjà
   // le geste « Relancez la simulation »), sinon le toit ou un réglage, avec le geste pour la refaire.

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { formatNumber } from '../../../../../../lib/format'
 import { totalPose } from '../../../../surfacePose'
 import { useGardeReleve } from '../../../../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
-import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 
 /* ============================================================================
    ÉTAPE « PANNEAUX » — LA LECTURE DU CONSTRUCTEUR (22/11).
@@ -78,11 +77,12 @@ const kwcDuTexte = (texte) => {
 /** R26-5 — la phrase des deux tailles de la bande Panneaux. La carte du constructeur ne compte que le pan actif : sa phrase
     opposait CE pan à la conception du site (« votre pose en compte 4,97 kWc » pour un site de 17,75 kWc), un faux écart.
     Le site compte plus que ce pan (`site`, lu sur le document) : la comparaison se fait TOTAL contre TOTAL, par le prédicat
-    unique (`affichageErp.phraseTaillesDuChiffrage`), sinon aucune phrase. Le pan est le site : la phrase du constructeur. */
-export function phraseTaillesDeLaBande(figures, site, chiffrage) {
+    unique (`affichageErp.phraseTaillesDuChiffrage`, passé par l'appelant : ce module est lu par la vue client, qui n'évalue
+    pas le moteur du toit tant qu'on ne le demande pas — ACAL1353), sinon aucune phrase. Le pan est le site : sa phrase. */
+export function phraseTaillesDeLaBande(figures, site, chiffrage, phraseDuChiffrage) {
   const autrePan = site?.panneaux > 0 && site.panneaux !== (figures?.panneaux || 0)
   if (!autrePan) return figures?.tailles ?? null
-  return phraseTaillesDuChiffrage(chiffrage, kwcDuTexte(site.kwc)) || null
+  return (typeof phraseDuChiffrage === 'function' && phraseDuChiffrage(chiffrage, kwcDuTexte(site.kwc))) || null
 }
 function lirePoseDocument(builderApi) {
   let layout = null

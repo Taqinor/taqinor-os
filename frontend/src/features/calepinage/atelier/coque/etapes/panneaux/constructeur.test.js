@@ -2,6 +2,7 @@
    script (`data-ombre-retrait`, `-saison`, `-heure`), lues telles quelles ; absentes, aucune clé (l'alerte garde son texte actuel). */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup } from '@testing-library/react'
+import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
 import { lireConstructeur, phraseTaillesDeLaBande, usePoseVivante } from './constructeur'
 
 function poserAvis({ bouton = true, data = {} } = {}) {
@@ -147,14 +148,14 @@ describe('R26-5 — la phrase des deux tailles de la bande Panneaux : le total d
   it('total du site égal à la conception : aucune phrase d’écart', () => {
     const site = siteLu()
     expect(site).toEqual({ panneaux: 25, kwc: '17,75 kWc' })
-    expect(phraseTaillesDeLaBande(figures, site, conception(17.75))).toBeNull()
+    expect(phraseTaillesDeLaBande(figures, site, conception(17.75), phraseTaillesDuChiffrage)).toBeNull()
   })
   it('total différent : l’écart dit avec le TOTAL du site, jamais les 4,97 kWc du pan', () => {
-    expect(phraseTaillesDeLaBande(figures, siteLu(), conception(20)))
+    expect(phraseTaillesDeLaBande(figures, siteLu(), conception(20), phraseTaillesDuChiffrage))
       .toBe('Production et économie calculées pour la conception du lead : 20,00 kWc — votre pose en compte 17,75 kWc.')
   })
   it('conception inconnue : aucune phrase (jamais celle du pan) ; un seul pan, le site : la phrase du constructeur reste', () => {
-    expect(phraseTaillesDeLaBande(figures, siteLu(), null)).toBeNull()
-    expect(phraseTaillesDeLaBande(figures, { panneaux: 7, kwc: '4,97 kWc' }, conception(17.75))).toBe(PHRASE_DU_PAN)
+    expect(phraseTaillesDeLaBande(figures, siteLu(), null, phraseTaillesDuChiffrage)).toBeNull()
+    expect(phraseTaillesDeLaBande(figures, { panneaux: 7, kwc: '4,97 kWc' }, conception(17.75), phraseTaillesDuChiffrage)).toBe(PHRASE_DU_PAN)
   })
 })
