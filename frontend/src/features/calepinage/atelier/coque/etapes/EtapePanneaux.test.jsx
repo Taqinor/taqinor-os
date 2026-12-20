@@ -861,10 +861,7 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('Recommandé'))
     expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByTestId('cal-panneaux-option-max')).toHaveAttribute('aria-pressed', 'false')
-    expect(document.querySelector('[data-zone="pose-actuelle"]')).toHaveTextContent('Pose actuelle : 30 panneaux · 17,40 kWc')
-     // Lot 64 (ACAL1296 / ACAL1829) — la mention vit sur la ligne du titre (maquette v2 : aucune ligne sous les cartes).
-    expect(document.querySelector('[data-zone="pose-actuelle"]').parentElement).toBe(screen.getByRole('heading', { name: 'Combien de panneaux ?' }).parentElement)
-    expect(document.querySelector('[data-zone="pose-actuelle"]').parentElement).toHaveClass('cal-pan-titre-ligne')
+    expect(document.querySelector('.cal-pan-titre-ligne > .cal-pan-titre + [data-zone="pose-actuelle"]')).toHaveTextContent('Pose actuelle : 30 panneaux · 17,40 kWc')
   })
 
   /* ACAL1613 / ACAL1917 — la part de chaque carte (servie à SA taille, `cible_factures.couverture_pct` et `couverture/?kwc=`,
@@ -1009,9 +1006,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const groupe = within(screen.getByTestId('cal-panneaux-sens-pose'))
     expect(groupe.getByRole('button', { name: 'Au mieux' })).toHaveAttribute('aria-pressed', 'true')
     expect(groupe.getByRole('button', { name: 'Paysage' })).toHaveAttribute('aria-pressed', 'false')
-    expect(document.querySelector('[data-zone="sens-retenu"]')).toHaveTextContent('Au mieux · paysage retenu')
-     expect(document.querySelector('[data-zone="sens-retenu"]').parentElement).toBe(screen.getByRole('heading', { name: 'Sens de pose' }).parentElement)
-    expect(document.querySelector('[data-zone="sens-retenu"]').parentElement).toHaveClass('cal-pan-titre-ligne')
+    expect(document.querySelector('.cal-pan-titre-ligne > .cal-pan-titre + [data-zone="sens-retenu"]')).toHaveTextContent('Au mieux · paysage retenu')
   })
 
   it('sens de pose : un sens épinglé n’affiche pas de « retenu »', () => {
