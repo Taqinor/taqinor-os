@@ -657,7 +657,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (needPlusEl) needPlusEl.disabled = !editable || ctx.neededPanels >= 400;
     if (!needNoteEl) return; // ACAL1514 — `data-tiennent` = le compte de la carte « Le plus » (re-résolu à chaque nouvelle pose seulement)
     if (ctx.roofType === 'flat' && (maxMemo?.pack !== pack || maxMemo.garde !== poseAGarder(ctx))) maxMemo = { pack, garde: poseAGarder(ctx), n: pack && ctx.closed ? maxSensCarte()?.n ?? null : null };
-    const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : ctx.closed ? plusEnPente() : null; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente aussi la carte « Le plus » se chiffre dès l'ouverture, par ce que SON clic pose (`plusEnPente`)
+    const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : ctx.closed ? capacite : null; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente aussi la carte « Le plus » se chiffre dès l'ouverture, par ce que SON clic pose (`plusEnPente`)
     if (!active) {
       // CAL37 — trois situations DISTINCTES, jamais la phrase d'une autre : un devis
       // sans ligne panneau (cible vendue de zéro), un calepinage sans cible du tout
@@ -1371,7 +1371,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const p = ctx.pitchedRec.planes[0];
     const yld = ctx.pitchedPvgisPerKwc != null ? Math.round(ctx.pitchedPvgisPerKwc) : Math.round(p.perPanelYield);
     const src = ctx.pitchedPvgisPerKwc != null ? 'PVGIS, pose « building »' : 'table committée (PVGIS indisponible)';
-    return `Inclinaison ${Math.round(p.pitchDeg)}° = pente · azimut ${Math.round(p.facingAzimuthDeg)}° = face (imposés, non balayés). Rendement ${src} : ~${yld} kWh/kWc/an. ${phrasePanneauxTiennent(tiennentSurPan(ctx.closed ? plusEnPente() : p.fitCount, p.northFacing), p.northFacing, motifPan, ' sur ce pan')}`;
+    return `Inclinaison ${Math.round(p.pitchDeg)}° = pente · azimut ${Math.round(p.facingAzimuthDeg)}° = face (imposés, non balayés). Rendement ${src} : ~${yld} kWh/kWc/an. ${phrasePanneauxTiennent(tiennentSurPan(p.fitCount, p.northFacing), p.northFacing, motifPan, ' sur ce pan')}`;
   }
 
   function renderPitched() {
@@ -1509,10 +1509,10 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       w.yieldSource === 'pvgis' ? '(production PVGIS · pose affleurante « building »)' : '(production estimée · table committée — PVGIS indisponible)',
     );
     const motifPan = noterMotifPanVide(ctx.activeAreaId, motifPenteNord(res.northFacing, w.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, ctx.pitchDeg)); // ACAL1970
-    syncNeedControl(tiennentSurPan(w.grid.count, res.northFacing), 'pente', motifPan); // R58 — le même compte que la note du pan, ci-dessous
+    const tient = tiennentSurPan(plusEnPente(), res.northFacing); syncNeedControl(tient, 'pente', motifPan); // R58, rejeu 25 — UN compte : note du besoin, note du pan, carte « Le plus »
     if (pitchValueEl) pitchValueEl.textContent = tiltTxt;
     if (pitchedNoteEl) {
-      pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. ${phrasePanneauxTiennent(tiennentSurPan(plusEnPente(), res.northFacing), res.northFacing, motifPan)}`;
+      pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. ${phrasePanneauxTiennent(tient, res.northFacing, motifPan)}`;
     }
     highlightRow(null);
     if (optimumNoteEl) {

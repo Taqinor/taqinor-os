@@ -395,10 +395,13 @@ def verdicts_pour_le_calepinage(company, conception, pose):
     # ACAL2016 — option retenue sans conception électrique (``non_calcule`` : bâtie pour l'autre option) :
     # la pose est jugée par la même porte, même à compte égal.
     sans_verdict = bool(verdicts.get('non_calcule'))
-    if not posees or nombre is None or (meme_pose and not sans_verdict) or (pose or {}).get('ratio') is None:
-        return verdicts, '', False
     onduleurs = (valeurs.get('onduleurs') or {}).get('valeur') or []
-    produit = pose.get('onduleur_produit')
+    produit = (pose or {}).get('onduleur_produit')
+    # Lot 59 (rejeu 25) — l'onduleur désigné à la main n'est pas celui que le moteur a gardé (décision E6 B2) :
+    # le verdict rangé est celui de l'onduleur du moteur, la pose est jugée sur LE SIEN.
+    moteur = _onduleur_du_moteur(onduleurs, produit)
+    if not posees or nombre is None or (meme_pose and not sans_verdict and not moteur) or pose.get('ratio') is None:
+        return verdicts, '', False
     lignes = ([o for o in onduleurs if o.get('produit') == produit]
               or ([{'produit': produit, 'designation': None, 'quantite': 1}] if produit else onduleurs))
     design = {'ratio_dc_ac': pose['ratio'], 'chaines': pose.get('chaines') or [],
@@ -406,11 +409,19 @@ def verdicts_pour_le_calepinage(company, conception, pose):
     jugees = verdicts_electriques(company, design, lignes, pose.get('kwc'))
     if jugees is None:
         return verdicts, '', False
-    if meme_pose:
-        return dict(jugees, non_calcule=None), '', False
-    return (dict(jugees, non_calcule=None),
-            'jugé pour la pose : %d panneaux — la conception du lead en compte %s'
-            % (posees, _compte_de_la_conception(nombre, kwc_conception)), False)
+    notes = [] if meme_pose else ['jugé pour la pose : %d panneaux — la conception du lead en compte %s'
+                                  % (posees, _compte_de_la_conception(nombre, kwc_conception))]
+    if moteur:
+        notes.append('jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « %s »' % moteur)
+    return dict(jugees, non_calcule=None), ' ; '.join(notes), False
+
+
+def _onduleur_du_moteur(onduleurs, produit):
+    """Lot 59 — le nom de l'onduleur de la conception quand la pose en porte un AUTRE (désigné à la main,
+    écarté par le moteur), ``''`` sinon : sans onduleur résolu ou sans ligne servie, rien n'est comparé."""
+    if not produit or not onduleurs or any(o.get('produit') == produit for o in onduleurs):
+        return ''
+    return onduleurs[0].get('designation') or 'un autre onduleur'
 
 
 def _autre_puissance(kwc_conception, kwc_pose):
