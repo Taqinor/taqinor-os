@@ -552,6 +552,40 @@ class ProductionDeLaConceptionSurLaFicheTest(*_bases_de_la_fiche(), TestCase):
         self.assertTrue(corps['production_comptee'].startswith('Production comptée sur 14 des 15 panneaux posés'),
                         corps['production_comptee'])
 
+    def test_rejeu25_pose_a_zero_kwh_la_fiche_porte_les_raisons_de_resultats(self):
+        """Lot 59 (rejeu 25) — la pose simulée donne 0 kWh (chaînes sous la plage de l'onduleur) : la fiche garde ses
+        chiffres et sert ``production_nulle`` = les raisons MÊMES des verdicts que lit Résultats (``resultat/``,
+        ``electrique.verdicts[].raison`` non conformes) ; pose qui produit : ``null``."""
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+        from apps.ventes.tests.test_conception_lead import URL_CONCEPTION, _declencheur
+
+        company, lead = self._cas('res_batterie_sans')
+        _reglages_de_la_societe(company)
+        api = self._api(self._utilisateur(company))
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit')
+        pose = {'nb_panneaux': 15, 'kwc': None, 'complete': True, 'a_la_main': False,
+                'empreinte_pose': 'c' * 64, 'manquants': [], 'module_produit': None}
+        for patch in (mock.patch.object(P, 'pose_du_calepinage', return_value=pose),
+                      mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=self._servi)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        raison = 'par forte chaleur, la tension des panneaux (105,4 V) tombe sous la plage de travail de cet onduleur'
+        self._toit(calepinage, 9.0, hors=0)
+        self._relancer(lead, company, _declencheur('pose_enregistree'), forcer=True)
+        self.assertIsNone(api.get(URL_CONCEPTION % lead.pk).json()['production_nulle'])
+        resultat = self._resultat(9.0, hors=0)
+        resultat['production']['total']['p50_kwh'] = 0.0
+        resultat['electrique'] = {'verdicts': [
+            {'code': 'vmp_hot_over_mppt_min', 'conforme': False, 'raison': raison},
+            {'code': 'vmp_hot_over_mppt_min', 'conforme': False, 'raison': raison},
+            {'code': 'voc_cold_under_vmax', 'conforme': True, 'raison': None}]}
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat=resultat)
+        corps = api.get(URL_CONCEPTION % lead.pk).json()
+        self.assertEqual(corps['production_nulle'], {'raisons': [raison]})
+        self.assertIsNotNone(corps['valeurs'][corps['option_retenue']]['production_annuelle'])
+
 
 class LaFicheSuitLaPoseTest(*_bases_de_la_fiche(), TestCase):
     """Lot 55 (rejeu 24) — la fiche du lead suit la DERNIÈRE pose enregistrée, jamais une de retard.
