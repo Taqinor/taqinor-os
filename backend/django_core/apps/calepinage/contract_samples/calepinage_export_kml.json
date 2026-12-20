@@ -6,6 +6,6 @@
     "corps": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n<Document>\n…</Document>\n</kml>\n"
   },
   "exemple_sans_geometrie": {
-    "roof_layout": "Aucune géométrie enregistrée : la planche se compose du contour et des pans STOCKÉS, jamais d'un tracé reconstitué. Enregistrez la conception avant de demander la planche."
+    "roof_layout": "Aucun toit tracé dans la conception : tracez le contour du toit et ses pans (ou une surface de pose) — les plans se dessinent depuis le tracé enregistré, jamais reconstitué."
   }
 }

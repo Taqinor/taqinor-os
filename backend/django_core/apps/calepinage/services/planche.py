@@ -357,9 +357,9 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
         if surfaces:
             return _geometrie_sans_toit(roof_layout, surfaces)
         raise PlancheRefusee(
-            "Aucune géométrie enregistrée : la planche se compose du contour "
-            "et des pans STOCKÉS, jamais d'un tracé reconstitué. Enregistrez "
-            "la conception avant de demander la planche.",
+            "Aucun toit tracé dans la conception : tracez le contour du toit "
+            "et ses pans (ou une surface de pose) — les plans se "
+            "dessinent depuis le tracé enregistré, jamais reconstitué.",
             champ='roof_layout')
 
     def local(lat, lng):
