@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { store } from '../../../store'
 import { ContextePresentation } from './coque/contexteCoque'
 
@@ -81,4 +82,21 @@ export function useModeExpert(forceUrl = false) {
     return () => { if (abonnes.size === 0) delete corps.dataset.modeExpert }
   }, [expert])
   return [expert, basculer]
+}
+
+/** `[expert, basculer]` pour un écran qui lit `?mode=expert` : le choix de l'utilisateur l'emporte sur l'adresse — basculer
+    retire `mode=` de l'adresse (sans recharger, les autres paramètres restent), sinon l'adresse ré-imposerait l'expert. */
+export function useModeExpertParAdresse() {
+  const [parametres, setParametres] = useSearchParams()
+  const [expert, basculer] = useModeExpert(parametres.get(PARAM_MODE) === 'expert')
+  const basculerEtAdresse = useCallback((valeur) => {
+    basculer(valeur)
+    setParametres((p) => {
+      if (!p.has(PARAM_MODE)) return p
+      const suivants = new URLSearchParams(p)
+      suivants.delete(PARAM_MODE)
+      return suivants
+    }, { replace: true })
+  }, [basculer, setParametres])
+  return [expert, basculerEtAdresse]
 }

@@ -12,7 +12,7 @@ import { PARAM_ONGLET, ongletParCle, resoudreOnglet } from './onglets'
 // Le bandeau d'étapes du mode guidé n'est pas un onglet : il vit hors d'atelier/ (CALX383).
 import RailGuide from '../commun/RailGuide'
 import OutilPosePompage from '../commun/OutilPosePompage'
-import { PARAM_MODE, useModeExpert } from './modeExpert'
+import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
 import {
   ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
@@ -161,8 +161,7 @@ export default function Rail(props = {}) {
 }
 
 function RailAutonome(props) {
-  const [parametres] = useSearchParams()
-  const [expert, basculer] = useModeExpert(parametres.get(PARAM_MODE) === 'expert')
+  const [expert, basculer] = useModeExpertParAdresse()
   return <RailCorps {...props} expert={expert} onBasculerExpert={basculer} />
 }
 
