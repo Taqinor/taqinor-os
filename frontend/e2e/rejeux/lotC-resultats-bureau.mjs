@@ -166,7 +166,7 @@ await rejeu('lotC-resultats-bureau', { taille: 'bureau' }, async ({ page, preuve
   const socleServi = Array.isArray(socle) && socle.length > 0 ? socle : null
   const pertes = socleServi ? socleServi.length
     : Math.max((nombre(aRenseigner?.etapes_a_compter) ?? 0) - (nombre(aRenseigner?.etapes_comptees) ?? 0), lignesServies.length)
-  const ici = socleServi ? socleServi.filter((nom) => lignesServies.some((l) => l?.etape === nom || l?.libelle === nom)).length // socle servi en libellés (ACAL1928) : lignesServies.length
+  const ici = socleServi ? socleServi.filter((nom) => lignesServies.some((l) => l?.etape === nom || l?.libelle === nom)).length : lignesServies.length // socle servi en libellés (ACAL1928)
   const autresAttendus = pertes - ici
   const bloc = INCOMPLET ? (await ouvrir(`/calepinage/${INCOMPLET}?onglet=pertes`), await page.getByTestId('acal700-incomplet').first().waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false)) : false
   const nonPret = () => (!INCOMPLET ? sansDossier('resultat_incomplet')
