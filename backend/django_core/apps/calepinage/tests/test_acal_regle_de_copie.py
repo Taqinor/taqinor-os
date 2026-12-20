@@ -1062,3 +1062,28 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(porte, self.p150.nom)
         self.assertNotIn('n’est pas repris', note)  # averti peut-être, jamais remplacé
         self.assertEqual(self._onduleurs_du_devis(), [self.p150.nom])
+
+    def test_r29_sans_onduleur_repris_l_etape_electrique_lit_l_option_que_le_devis_porte(self):
+        """Rejeu 29 — copie SANS onduleur repris, pose « réseau » : la conception du lead retient l'option
+        « avec batterie » (hybride). La carte Électrique servait l'hybride de cette option quand le devis
+        porte le réseau : elle lit désormais l'option que la pose fait porter au devis (``scenario_du_layout``,
+        la lecture de « Générer le devis »). Mutant : relire ``option_retenue`` seule ⇒ rouge."""
+        from .test_acal_cible_lead import ranger_conception
+
+        hybride = self._onduleur('Onduleur hybride Essai 5kW Monophasé', 'H5', ond_ac_kw=Decimal('5.00'),
+                                 ond_bat_aucune=False)
+        self._poser()
+        reponse = self.api.post('/api/django/calepinage/calepinages/%s/dupliquer/' % self.calepinage.pk,
+                                {'lead': self.lead_2.pk}, format='json')
+        self.calepinage = Calepinage.objects.get(pk=reponse.data['calepinage'])
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        (porte, _note), = [(o['onduleur'], o['option']) for o in self.api.get(url + 'apercu-devis/').data['options']]
+        reseau = next(p for p in (self.petit, self.p4, self.p150) if p.nom == porte)
+        ranger_conception(lead=self.lead_2, nb=6, option='avec', avec=6, onduleur={
+            'produit': reseau.pk, 'designation': reseau.nom, 'quantite': 1}, par_avec={'onduleur': {
+                'produit': hybride.pk, 'designation': hybride.nom, 'quantite': 1}})
+        servi = self.api.get(url + 'entree-electrique/').data['materiel']['onduleur']
+        apercu = self.api.get(url + 'apercu-devis/').data
+        self.assertEqual([o['onduleur'] for o in apercu['options']], [servi['designation']])
+        self.assertEqual(servi['designation'], reseau.nom)
+        self.assertFalse([e for e in apercu.get('ecarts') or () if e['champ'] == 'onduleur_produit'])

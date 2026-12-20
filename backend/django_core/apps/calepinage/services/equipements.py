@@ -297,6 +297,24 @@ def _designation_gardee(valeurs, role, identifiant):
     return ''
 
 
+def option_que_le_devis_porte(calepinage, conception):
+    """Rejeu 29 (un seul choix d'onduleur) — l'option de la conception que l'étape Électrique lit : celle que
+    la pose fait porter au devis (« Générer le devis » lit le scénario de la pose, D-ACAL-109 pour une pose
+    muette : ``ventes.selectors_calepinage.option_du_devis_pour_la_pose``) quand la conception la range ;
+    sinon (devis à deux options, option absente) l'option qu'elle retient. Avant : toujours l'option retenue,
+    d'où l'hybride de « avec batterie » servi à l'étape Électrique quand le devis d'une pose « réseau »
+    porte un onduleur réseau."""
+    from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+
+    retenue = (conception or {}).get('option_retenue')
+    valeurs = (conception or {}).get('valeurs') or {}
+    if calepinage is None or len(valeurs) < 2:
+        return retenue
+    option = option_du_devis_pour_la_pose(getattr(calepinage, 'company', None), getattr(calepinage, 'lead_id', None),
+                                          getattr(calepinage, 'roof_layout', None))
+    return option if option in valeurs else retenue
+
+
 def materiel_de_la_conception(calepinage):
     """ACAL2013 (D-ACAL-97) — le matériel que la conception COURANTE retient (option du
     moteur), DÉFAUT du calcul électrique quand rien n'est désigné : ``{produits: {module?,
@@ -314,7 +332,7 @@ def materiel_de_la_conception(calepinage):
     conception = conception_du_calepinage(calepinage) if calepinage is not None else None
     if not conception or conception.get('etat') != 'complet':
         return {}
-    valeurs = (conception.get('valeurs') or {}).get(conception.get('option_retenue')) or {}
+    valeurs = (conception.get('valeurs') or {}).get(option_que_le_devis_porte(calepinage, conception)) or {}
     company = getattr(calepinage, 'company', None)
     produits, avertissements, sans_fiche = {}, [], {}
     for role, cle, type_fiche, libelle in _PRODUITS_DE_LA_CONCEPTION:
@@ -338,7 +356,7 @@ def _panneaux_de_la_conception(calepinage):
     from .devis_retenu import conception_du_calepinage
 
     conception = conception_du_calepinage(calepinage) or {}
-    valeurs = (conception.get('valeurs') or {}).get(conception.get('option_retenue')) or {}
+    valeurs = (conception.get('valeurs') or {}).get(option_que_le_devis_porte(calepinage, conception)) or {}
     return (valeurs.get('nb_panneaux') or {}).get('valeur')
 
 

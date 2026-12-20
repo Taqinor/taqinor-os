@@ -157,12 +157,14 @@ def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_sc
     quand les deux coïncident. Les comptes (pose du ``layout`` composé, ``nb_panneaux`` de la conception) ne sont
     dits que lus tous les deux et différents."""
     from .devis_retenu import conception_du_calepinage
-    from .equipements import _panneaux_de_la_conception, _panneaux_poses, materiel_de_la_conception
+    from .equipements import (
+        _panneaux_de_la_conception, _panneaux_poses, materiel_de_la_conception, option_que_le_devis_porte,
+    )
 
     onduleur = (materiel_de_la_conception(calepinage).get('produits') or {}).get('onduleur')
     if onduleur in (None, ''):
         return []
-    retenue = (conception_du_calepinage(calepinage) or {}).get('option_retenue') or None
+    retenue = option_que_le_devis_porte(calepinage, conception_du_calepinage(calepinage)) or None
     autres = [o for o in options if o['option'] in (None, retenue) and str(o['onduleur_produit']) != str(onduleur)]
     if not autres:
         return []
