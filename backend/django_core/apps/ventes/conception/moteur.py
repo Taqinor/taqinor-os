@@ -603,9 +603,12 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         elif module_du_moteur and not imposes.get('panneau_produit_id'):
             module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
             imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))
+        from apps.ventes.conception.autre_option import option_de_la_pose
+        option = option_de_la_pose(lead, demande or demande_option)  # D-ACAL-109 : la pose garde les options
         imposition, alertes, _phase, _isole = preparer_imposition(
-            company=company, lead=lead, imposes=imposes, scenario=demande, pose_cablee=pose_cablee)
-        scenario = imposition.scenario
+            company=company, lead=lead, imposes=imposes, scenario=None if option == 'les_deux' else option,
+            pose_cablee=pose_cablee)
+        scenario = 'les_deux' if option == 'les_deux' and imposition.scenario == 'sans' else imposition.scenario
         for alerte in alertes:
             _alerter(journal.setdefault('alertes', []), alerte['code'], alerte['message'], alerte.get('champ'))
     decision = decider_taille_residentielle(
