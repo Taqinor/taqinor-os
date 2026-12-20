@@ -107,10 +107,12 @@ jobs:
       - name: Mesure ACAL890 (500, 2000, 5000, 10000 modules)
         working-directory: frontend
         continue-on-error: true
+        env:
+          ZZ_TAILLES: '500'
         run: |
           npx playwright test --project=chromium --reporter=list e2e/zz-l52p-mesure.spec.js 2>&1 | grep -E "ZZL52P|✓|✘|passed|failed|Error|Timeout" | head -c 120000
       - name: Mesure calepinage-perf (glisse 500, mediane de 3)
         working-directory: frontend
         continue-on-error: true
         run: |
-          npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | grep -E "ACAL440\]|✓|✘|passed|failed"
+          npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | grep -vE "^\s*$" | head -c 60000
