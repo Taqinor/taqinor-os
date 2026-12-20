@@ -134,8 +134,10 @@ async function mesurerGlisse(page, id, nb = NB) {
   await expect.poll(() => page.evaluate(() => { const m = window.__carte440(); return !!m && m.getPitch() < 0.5 && !m.isMoving() }),
     { timeout: 30_000, message: 'vue de dessus, carte immobile' }).toBe(true)
   // Le dernier module (coin nord-est) : son pixel par la projection de la carte, après cadrage du toit entier.
-  // L53 — l'atelier recadre le toit au premier `idle` après le chargement (`cadrerToit`, sans geste de l'utilisateur) : un
-  // cadrage du test posé avant était écrasé et le geste tombait hors des panneaux. On recadre jusqu'à un `idle` sans recadrage.
+  // L53 — tant que la carte n'est pas touchée, la coque recadre le toit (usePlanALEntreeDEtape : 0 / 1,5 / 4 / 8 s après
+  // l'entrée de l'étape) et le moteur au `idle` suivant (`cadrerToit`) : le cadrage du test était écrasé, le geste tombait hors
+  // des panneaux. Le test touche la carte comme l'utilisateur, puis recadre jusqu'à un `idle` sans recadrage.
+  await page.locator('#rp9-map').dispatchEvent('pointerdown')
   let cible
   await expect(async () => {
     cible = await page.evaluate(async ([bornes, ll]) => {
