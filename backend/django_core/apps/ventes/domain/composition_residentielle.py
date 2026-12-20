@@ -370,26 +370,32 @@ def _plus_petit_au_seuil(candidats, seuil, phase_client):
     return retenu, meilleure < seuil
 
 
-def _incompatible_avec(onduleur, panneaux, froid, pose_cablee):
-    """Lot 56 — l'onduleur refuse-t-il l'un des panneaux vendus ? LE juge du couple
+def _statuts_du_couple(onduleur, panneaux, froid, pose_cablee):
+    """Lot 56 — les verdicts de l'onduleur face à chacun des panneaux vendus : LE juge du couple
     (``compatibilites.verdict_du_couple``, via :func:`_statut_couple_panneau`), celui de l'atelier."""
-    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE
-    return any(_statut_couple_panneau(p, [onduleur], froid, pose_cablee)[0] == STATUT_INCOMPATIBLE
-               for p in panneaux if p is not None)
+    return {_statut_couple_panneau(p, [onduleur], froid, pose_cablee)[0] for p in panneaux if p is not None}
 
 
 def _onduleur_du_couple(candidats, actuel, panneaux, seuil, phase_client, froid, pose_cablee):
-    """Lot 56 (rejeu 24) — le choix automatique ne vend jamais un couple que l'atelier refuse.
+    """Lot 56 (rejeu 24), lot 61 — le choix automatique ne vend jamais un couple que l'atelier refuse.
 
     ``candidats`` : le vivier TRIÉ de :func:`composition_residentielle` (complétude, raccordement, RSIZ2,
-    marque déjà appliqués). Rend ``None`` quand ``actuel`` se raccorde aux panneaux vendus ; sinon le
-    candidat ``(kw, id, produit)`` retenu par la MÊME règle des 80 % (:func:`_plus_petit_au_seuil`)
-    parmi ceux qui s'y raccordent, ou ``()`` quand aucun onduleur du vivier ne s'y raccorde."""
-    if not _incompatible_avec(actuel, panneaux, froid, pose_cablee):
+    marque déjà appliqués : la phase déclarée n'y est jamais contredite). Rend ``None`` quand ``actuel`` se
+    raccorde aux panneaux vendus ; sinon, jusqu'à la taille SUIVANTE de l'actuel au plus (jamais 150 kW pour
+    8 panneaux), par la MÊME règle des 80 % (:func:`_plus_petit_au_seuil`) : a) un onduleur sans réserve ;
+    b) sinon un onduleur sous réserve ; c) sinon ``()`` — l'actuel reste, bloquant, et c'est dit."""
+    from apps.ventes.compatibilites import STATUT_COMPATIBLE, STATUT_INCOMPATIBLE
+    if STATUT_INCOMPATIBLE not in _statuts_du_couple(actuel, panneaux, froid, pose_cablee):
         return None
-    compatibles = [c for c in candidats
-                   if c[2] is not actuel and not _incompatible_avec(c[2], panneaux, froid, pose_cablee)]
-    return _plus_petit_au_seuil(compatibles, seuil, phase_client)[0] if compatibles else ()
+    kw_actuel = next((c[0] for c in candidats if c[2] is actuel), 0)
+    borne = min([c[0] for c in candidats if c[0] > kw_actuel] or [kw_actuel])
+    juges = [(c, _statuts_du_couple(c[2], panneaux, froid, pose_cablee)) for c in candidats
+             if c[2] is not actuel and c[0] <= borne]
+    for admis in (lambda statuts: statuts <= {STATUT_COMPATIBLE}, lambda statuts: STATUT_INCOMPATIBLE not in statuts):
+        retenus = [c for c, statuts in juges if admis(statuts)]
+        if retenus:
+            return _plus_petit_au_seuil(retenus, seuil, phase_client)[0]
+    return ()
 
 
 _ETAT_ONDULEURS = ('kw_reseau', 'onduleur_reseau', 'kw_hybride', 'onduleur_hybride', 'kw_onduleur', 'onduleur',
