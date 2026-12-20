@@ -229,8 +229,8 @@ jobs:
           done
           cd ../../frontend
           rc=0
-          npx playwright test e2e/calepinage-mesures-ecran.spec.js e2e/calepinage-parcours.spec.js --project=chromium --grep @webkit --repeat-each=2 --reporter=list || rc=1
-          npx playwright test --project=calepinage-webkit --repeat-each=2 --reporter=list || rc=1
+          npx playwright test e2e/calepinage-mesures-ecran.spec.js e2e/calepinage-parcours.spec.js --project=chromium --grep @webkit --repeat-each=3 --reporter=list || rc=1
+          npx playwright test --project=calepinage-webkit --repeat-each=3 --reporter=list || rc=1
           # MUTANT (lot 53) : le calque des pièces de la carte soleil ouverte repasse SOUS le bandeau d'alerte (+18 < +19).
           sed -i "/data-ouvert='1']) .cal-coque-sur-carte/s/var(--z-base) + 20)/var(--z-base) + 18)/" src/styles/calepinage/56-coque-responsive.css
           grep -n "data-ouvert='1']) .cal-coque-sur-carte" src/styles/calepinage/56-coque-responsive.css
