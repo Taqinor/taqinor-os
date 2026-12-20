@@ -491,7 +491,11 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail')['-webkit-line-clamp'], 'unset')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail').overflow, 'visible')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus').display, 'none')
-  assert.equal(decl('.cdoc-ecran')['grid-template-columns'], 'minmax(0, 700px) minmax(0, 1fr)')
+  // Lot 64 (ACAL1834) : la colonne de gauche garde ses 580 px (55) — à 700 px, les cartes de documents passaient à 262 px de large à
+  // 1440 × 900 et la DXF tombait sous la ligne ; la hauteur rendue aux six points vient du pied (légende sur une rangée, devis à 48 %).
+  assert.deepEqual(dense.filter((r) => r.sel === '.cdoc-ecran').map((r) => declarations(r.corps)['grid-template-columns']), [undefined, undefined])
+  assert.equal(decl('.cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis')['max-width'], '48%')
+  assert.equal(decl('.cdoc-ecran .cdoc-legende').gap, '4px 10px')
   assert.equal(pied['flex-wrap'], 'nowrap')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child')['align-self'], 'stretch')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child').height, 'auto')
