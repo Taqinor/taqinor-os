@@ -160,8 +160,8 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
   const tailleInconnue = calculEnCours || (contexte.etat !== 'echec' && taille.etat === 'chargement'
     && (taille.precedentes ? taille.precedentes.calcul_en_cours === true : aDeQuoi))
   // En cours de calcul, relecture en vol comprise (la dernière réponse le disait) : la suite ne s'arrête pas à chaque relecture.
-  const enCalcul = contexte.etat !== 'echec' && taille.etat !== 'echec'
-    && (taille.etat === 'ok' ? taille.donnees : taille.precedentes)?.calcul_en_cours === true
+  const derniere = taille.etat === 'ok' ? taille.donnees : taille.precedentes
+  const enCalcul = contexte.etat !== 'echec' && taille.etat !== 'echec' && derniere?.calcul_en_cours === true
   const calculTropLong = useRelireTantQueCalcul(enCalcul, () => {
     relireTaille()
     return lireServi('cible', calepinageId)
@@ -172,11 +172,17 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
   const relue = taille.donnees?.cible_factures
   const recalculee = etat === 'ok' && Number.isInteger(ouverte) && Number.isInteger(relue?.version)
     && relue.version !== ouverte ? { raison: relue.raison || '' } : null
+  // Lot 61 (R26-1, cause 2) — la conception relue n'est pas celle de l'ouverture (parue ou recalculée depuis) : sa version
+  // SERVIE, que l'étape Panneaux suit pour relire sa liste de modules (`panneaux_selon_watt` en dépend). Gardée pendant une
+  // relecture de la taille (la dernière réponse), pour ne pas relire la liste à chaque relecture.
+  const versionLue = derniere?.cible_factures?.version
+  const conceptionLue = contexte.etat === 'ok' && Number.isInteger(versionLue) && versionLue !== ouverte ? versionLue : null
   return {
     recalculee,
     calculEnCours,
     tailleInconnue,
     calculTropLong,
+    conceptionLue,
     actualiser: relireTaille,
     etat,
     cible: etat === 'ok' ? cibleFactures(taille.donnees) : null,

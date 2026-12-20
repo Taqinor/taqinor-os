@@ -101,7 +101,12 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Toit (trois états ; le design-context de l'atelier,
   // `ecranProps.contexte`, prime — relu ici seulement sans lui, REP-995).
   const facture = useCibleFactures(calepinageId, servi, { attendre })
-  const catalogue = useResource((id) => calepinageApi.calepinages.modulesDisponibles(id), calepinageId, selectData).data
+  // Lot 61 (R26-1, cause 2) — la liste et sa table `panneaux_selon_watt` (vide sans conception) : relue quand la conception
+  // PARAÎT ou change (`conceptionLue`, la version servie) ; l'ancienne liste reste affichée pendant la relecture.
+  const lu = useResource((p) => calepinageApi.calepinages.modulesDisponibles(p.id)
+    .then((r) => ({ data: r?.data, conception: p.conception })), { id: calepinageId, conception: facture.conceptionLue }).data
+  const catalogue = lu?.data
+  const tableEnRelecture = facture.conceptionLue != null && lu?.conception !== facture.conceptionLue
   const entree = useResource((id) => calepinageApi.calepinages.entreeElectrique(id), calepinageId, selectData).data
   const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
     selectData)
@@ -140,6 +145,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     departExplication: catalogue?.module_de_depart?.explication ?? null,
     // Lane E9 — la taille de la conception comptée dans chaque puissance de la liste (`modules-disponibles/`).
     panneauxSelonWatt: catalogue?.panneaux_selon_watt ?? {},
+    tableEnRelecture, // R26-1 — la carte dit « calcul en cours », jamais muette
     kwcSelonWatt: catalogue?.kwc_selon_watt ?? {}, // T4-X8-011 — le kWc de ce compte dans ce module, servi
     servis: modulesServis(entree),
     publiee: productionPubliee(resultat),
@@ -431,8 +437,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} /></span>}
         {/* T4-X8-011 — la conception, dite en entier : une phrase qui se replie, jamais coupée au bord de la carte. */}
         {cible?.conception && <span className="cal-pan-option-phrase" data-zone="conception-du-lead">{cible.conception}</span>}
-        {/* Relecture E5 B1 — la conception se calcule : jamais « 0 panneau », la cible est dite en cours. */}
-        {!ligneFacture && servi.facture.calculEnCours && (
+        {/* Relecture E5 B1 — la conception se calcule (ou, R26-1, sa table de modules se relit) : jamais « 0 panneau ». */}
+        {!ligneFacture && (servi.facture.calculEnCours || servi.tableEnRelecture) && (
           <span className="cal-pan-option-ligne" data-zone="cible-en-calcul">calcul en cours</span>
         )}
       </button>
