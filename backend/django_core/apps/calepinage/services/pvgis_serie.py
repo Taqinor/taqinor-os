@@ -63,6 +63,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from .valeurs import nombre as _flottant
 
 import logging
@@ -131,11 +132,15 @@ ECHEANCE_REPRISES_S = 140
 #: rendu à l'autre (même TTL que le Worker du site public).
 CACHE_TTL_S = 6 * 60 * 60
 CACHE_MAX = 200
-#: ACAL2044 — lignes horaires gardées au plus (une réponse de 10 ans décodée
-#: ≈ 45 Mo ; sans borne : +182 Mo par pose, mesuré le 25/11/2026) : UNE
-#: simulation à la fenêtre plafond (10 ans × 8 784 h) = 4 séries PVGIS (plan,
-#: horizontal, ERA5, PVcalc) + NASA POWER.
-CACHE_LIGNES_MAX = 5 * 10 * 8784
+#: Lot 67 (cache) — OCTETS gardés au plus. Le cache garde le texte JSON de la
+#: réponse compressé (zlib niveau 1), jamais l'objet décodé : une série de
+#: 10 ans pèse ≈ 40 Mo décodée, ≈ 8,5 Mo en texte, ≈ 1,4 Mo compressée
+#: (mesuré sur le banc du lot 67). L'ancienne borne (ACAL2044, 5 séries de
+#: 10 ans en lignes ≈ 200 Mo d'objets) évinçait une grille Optimiser de
+#: 7 cases avant son 2e passage ; 64 Mio en gardent des dizaines, pour moins
+#: de mémoire que les 5 d'avant.
+CACHE_OCTETS_MAX = 64 * 2 ** 20
+NIVEAU_COMPRESSION = 1
 
 #: CALX59 — LES TROIS BASES HORAIRES qu'une série peut déclarer, et il n'y
 #: en a pas d'autre. ``meteo.heure.base`` dit LAQUELLE, pour que la chaîne
@@ -390,73 +395,86 @@ class _Limiteur:
 
 
 class _Cache:
-    """Cache borné en taille ET en durée (jamais une fuite de mémoire)."""
+    """Cache borné en nombre, en OCTETS et en durée (jamais une fuite de mémoire).
+
+    Lot 67 — une entrée est le texte JSON de la réponse, compressé : chaque
+    lecture rend un objet NEUF, décodé du même texte (mêmes flottants au bit,
+    ``repr`` aller-retour), qu'un lecteur peut modifier sans abîmer le cache.
+    Les seules marques posées APRÈS coup (``_obtenue_le``, CALX143) vivent à
+    côté, par :meth:`marquer`, et sont reposées sur chaque lecture.
+    """
 
     def __init__(self, ttl_s=CACHE_TTL_S, taille_max=CACHE_MAX, horloge=None,
-                 lignes_max=CACHE_LIGNES_MAX):
+                 octets_max=CACHE_OCTETS_MAX):
         self.ttl_s = ttl_s
         self.taille_max = taille_max
-        self.lignes_max = lignes_max
+        self.octets_max = octets_max
         self._horloge = horloge or time.monotonic
+        #: clé → ``(posée à, octets compressés, marques)``.
         self._entrees = {}
-        self._lignes = {}
         # Partagé par les fils d'un worker (gunicorn --threads) : UN verrou
-        # garde les deux dicts, jamais tenu pendant un appel réseau.
+        # garde le dict, jamais tenu pendant un appel réseau ni un décodage.
         self._verrou = threading.RLock()
 
-    def lignes_gardees(self):
-        """ACAL2044 — les lignes horaires que le cache retient en ce moment."""
+    def octets_gardes(self):
+        """Lot 67 — les octets (compressés) que le cache retient en ce moment."""
         with self._verrou:
-            return sum(self._lignes.values())
+            return sum(len(octets) for _pose, octets, _marques in self._entrees.values())
+
+    def _valide(self, cle):
+        entree = self._entrees.get(cle)
+        if entree is not None and self._horloge() - entree[0] > self.ttl_s:
+            self._retirer(cle)
+            return None
+        return entree
+
+    def contient(self, cle):
+        """Présente et pas expirée — SANS la décoder (une série de 10 ans ≈ 0,1 s)."""
+        with self._verrou:
+            return self._valide(cle) is not None
 
     def lire(self, cle):
         with self._verrou:
-            entree = self._entrees.get(cle)
+            entree = self._valide(cle)
             if entree is None:
                 return None
-            pose_a, valeur = entree
-            if self._horloge() - pose_a > self.ttl_s:
-                self._retirer(cle)
-                return None
-            return valeur
+            _pose, octets, marques = entree
+            marques = dict(marques)
+        valeur = json.loads(zlib.decompress(octets))
+        if isinstance(valeur, dict):
+            valeur.update(marques)
+        return valeur
+
+    def marquer(self, cle, nom, valeur):
+        """La marque ``nom`` de l'entrée : la PREMIÈRE posée reste (``setdefault``) ;
+        ``valeur`` telle quelle si l'entrée n'est pas (ou plus) en cache."""
+        with self._verrou:
+            entree = self._valide(cle)
+            return valeur if entree is None else entree[2].setdefault(nom, valeur)
 
     def _retirer(self, cle):
         with self._verrou:
             self._entrees.pop(cle, None)
-            self._lignes.pop(cle, None)
 
-    def poser(self, cle, valeur):
-        lignes = _lignes_horaires(valeur)
+    def poser(self, cle, valeur, *, texte=None):
+        """``texte`` : le corps JSON EXACT dont ``valeur`` est le décodage (évite de le
+        ré-encoder) ; à défaut, ``valeur`` est encodée (aller-retour exact)."""
+        if texte is None:
+            texte = json.dumps(valeur)
+        if isinstance(texte, str):
+            texte = texte.encode('utf-8')
+        octets = zlib.compress(texte, NIVEAU_COMPRESSION)
         with self._verrou:
             self._retirer(cle)
             while self._entrees and (
                     len(self._entrees) >= self.taille_max
-                    or self.lignes_gardees() + lignes > self.lignes_max):
+                    or self.octets_gardes() + len(octets) > self.octets_max):
                 self._retirer(next(iter(self._entrees)))
-            self._entrees[cle] = (self._horloge(), valeur)
-            self._lignes[cle] = lignes
+            self._entrees[cle] = (self._horloge(), octets, {})
 
     def vider(self):
         with self._verrou:
             self._entrees.clear()
-            self._lignes.clear()
-
-
-def _lignes_horaires(charge):
-    """Les heures d'une charge mise en cache : PVGIS (``outputs.hourly``) ou
-    NASA POWER (``properties.parameter``) ; 0 pour une réponse sans série."""
-    if not isinstance(charge, dict):
-        return 0
-    sorties, proprietes = charge.get('outputs'), charge.get('properties')
-    lignes = sorties.get('hourly') if isinstance(sorties, dict) else None
-    if isinstance(lignes, list):
-        return len(lignes)
-    parametres = (proprietes.get('parameter')
-                  if isinstance(proprietes, dict) else None)
-    if isinstance(parametres, dict):
-        return max((len(v) for v in parametres.values()
-                    if isinstance(v, dict)), default=0)
-    return 0
 
 
 #: Le cache PARTAGÉ du processus (un client neuf ne repart pas de zéro).
@@ -615,7 +633,7 @@ class ClientPvgis:
 
     def _partir(self, client, service, params):
         cle = cle_de_cache(service, params)
-        if cle not in self._anticipees and self.cache.lire(cle) is None:
+        if cle not in self._anticipees and not self.cache.contient(cle):
             self._anticipees[cle] = _fils_d_anticipation().submit(
                 client._appeler_sans_anticipation, service, dict(params))
 
@@ -675,7 +693,7 @@ class ClientPvgis:
                 raise PvgisIndisponible(
                     'La réponse de PVGIS est illisible : aucune production '
                     'n\'est publiée.')
-            self.cache.poser(cle, charge)
+            self.cache.poser(cle, charge, texte=corps)
             return charge, False
 
         raise PvgisIndisponible(
@@ -743,7 +761,8 @@ class ClientPvgis:
         # sur la charge MISE EN CACHE, donc une réponse servie par le cache
         # reconduit la date de la RÉPONSE, jamais celle de la lecture
         # (CALX143).
-        horodatage_reponse = _horodatage_reponse(charge, obtenue_le)
+        horodatage_reponse = self.cache.marquer(
+            cle_de_cache('seriescalc', params), '_obtenue_le', _horodatage_reponse(charge, obtenue_le))
 
         lignes = (((charge or {}).get('outputs') or {}).get('hourly'))
         if not isinstance(lignes, list) or not lignes:
@@ -881,7 +900,7 @@ class ClientPvgis:
         # AGQ24 — coupe-circuit RÉSEAU seulement (un transport injecté par
         # un test n'est jamais court-circuité) ; une réponse en cache sert.
         reseau = self.transport is _transport_urllib
-        if (reseau and self.cache.lire(cle_de_cache('tmy', params)) is None
+        if (reseau and not self.cache.contient(cle_de_cache('tmy', params))
                 and _panne_tmy()):
             raise PvgisIndisponible(
                 "PVGIS (année météo type) a échoué il y a moins de 5 min : "
