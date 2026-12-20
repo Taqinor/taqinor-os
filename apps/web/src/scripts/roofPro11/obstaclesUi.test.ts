@@ -1739,6 +1739,29 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     (document.querySelector(`[data-area-select="${p2}"]`) as HTMLElement).click();
     expect(comparable()).toEqual(enregistre);
   });
+  // Lot 67 (d7) — un pan posé à un AUTRE pas entre rangées (site localisé après sa pose : la latitude du calcul a changé),
+  // relu avec l'autre pan actif : « Voir » ce pan ne le repave pas (rangée basse, numéros, besoin de l'autre pan inchangés).
+  it('activer un pan à plusieurs rangées posé à un autre pas ne le repave pas : document identique, aller et retour', async () => {
+    outilMonte.plan = true;
+    const { p1 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    const panneaux = doc.zones.find((z) => z.id === p1)!.geometry!.panels;
+    const basse = Math.min(...panneaux.map((p) => p.cy));
+    expect(new Set(panneaux.map((p) => p.cy.toFixed(3))).size).toBeGreaterThan(1); // plusieurs rangées
+    for (const p of panneaux) if (Math.abs(p.cy - basse) < 1e-6) p.cy -= 0.12; // la rangée basse 12 cm plus bas : un pas plus long
+    fakeMaps.length = 0; outilMonte.ctx = null; setupDom(); vi.resetModules();
+    const relu = await deuxPans({ devis: { id: 7, geometrie: { roof_layout: doc }, cibleVendue: false } });
+    expect(relu.ctx.activeAreaId).toBe(relu.p2);
+    const comparable = () => JSON.parse(JSON.stringify(api.doc(), (k, v) => (['activeAreaId', 'outline', 'pin', 'result', 'computedAt', 'scene'].includes(k) ? undefined : v)));
+    const enregistre = comparable();
+    expect(enregistre.zones.find((z: { id: string }) => z.id === p1).geometry.panels).toEqual(JSON.parse(JSON.stringify(panneaux)));
+    for (const id of [p1, relu.p2, p1]) {
+      (document.querySelector(`[data-area-select="${id}"]`) as HTMLElement).click();
+      expect(relu.ctx.activeAreaId).toBe(id);
+      relu.ctx.areas.find((a) => a.id === id)!.renderPlan = null; // la scène (non montée ici) le remplace par la grille vivante (scene3d.ts)
+      expect(comparable()).toEqual(enregistre);
+    }
+  });
 });
 
 // Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le

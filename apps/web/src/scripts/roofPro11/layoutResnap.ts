@@ -196,6 +196,35 @@ export function resnapEnMasse(
   return retenus;
 }
 
+/** Lot 67 (d7) — au-delà de cet écart (m), une case reprise n'est plus « à sa place » : le millimètre, loin d'un pas. */
+const ECART_REPOSE_M = 1e-3;
+
+/**
+ * Lot 67 (d7) — REJOUER UNE POSE ENREGISTRÉE NE LA DÉPLACE PAS. Le pavage refait à l'activation d'un pan peut tomber à
+ * un autre pas entre rangées que celui de la pose (le pas tient l'ombre d'hiver à la latitude du calcul, qui passe du
+ * lieu de repli au lieu tracé quand le site est localisé après la pose) : le re-snap au plus proche reposait alors une
+ * rangée entière 12 cm plus loin (renumérotée, sortie des chaînes, production en baisse) et le document changeait sans
+ * geste. Chaque case reprise loin de son centre enregistré y est ramenée, dans la lattice et dans la grille d'un plan
+ * COPIÉ (jamais modifié sur place : il peut venir d'un cache). Une pose déjà sur la lattice rend le même plan.
+ */
+export function ramenerAuxCentres<L extends { grid: { panels: P[] } }, P extends { cx: number; cy: number }>(
+  plan: L,
+  cells: { cx: number; cy: number }[],
+  centres: readonly CentreASnapper[],
+  reposes: readonly number[],
+): L {
+  let panels: P[] | null = null;
+  reposes.forEach((idx, k) => {
+    const c = centres[k];
+    const cell = cells[idx];
+    if (!c || !cell || Math.hypot(cell.cx - c.cx, cell.cy - c.cy) <= ECART_REPOSE_M) return;
+    panels ??= plan.grid.panels.slice();
+    cells[idx] = { ...cell, cx: c.cx, cy: c.cy };
+    if (panels[idx]) panels[idx] = { ...panels[idx], cx: c.cx, cy: c.cy };
+  });
+  return panels ? { ...plan, grid: { ...plan.grid, panels } } : plan;
+}
+
 /* ════════════════════════════════════════════════════════════════════════════
    R75 — « Appliquer ce plan » (Remplir automatiquement) : le bandeau dit ce qui
    est posé, combien le plan en annonçait, et pourquoi il en manque.
