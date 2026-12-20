@@ -10,7 +10,7 @@ const abonnes = new Set()
 const completes = new Set() // ids dont la lecture publiée couvre TOUTES les étapes (une lecture sans `filtre` a eu lieu)
 const tentees = new Set() // ids dont la relecture complète a déjà été lancée (une seule, réussie ou non)
 const phrasesUnSeulChiffre = new Map() // id → `valeur_texte` SERVIE du contrôle `un_seul_chiffre` (D-ACAL-223 : la phrase d'un devis signé)
-const pointsLus = new Map() // id → [{ code, etape }] : les points à régler / bloquants de la dernière lecture servie
+const pointsLus = new Map() // id → [{ code, etape, texte? }] : les points à régler / bloquants de la dernière lecture servie (`texte` : la phrase SERVIE d'un refus jugé)
 /* Reprise R42 — la lecture publiée n'était jamais périmée : un point corrigé puis enregistré restait « 1 à régler » sur le
    rail, qui la préfère au parcours. Chaque lecture porte un RANG (horloge croissante, sans date) : une publication est
    rangée à son arrivée, une relecture complète et le parcours à leur DEMANDE. Quand un parcours demandé APRÈS une
@@ -24,6 +24,11 @@ export function rangDeLecture() {
   horloge += 1
   return horloge
 }
+
+/** R26-7 — la phrase SERVIE d'un point refusé PAR UN SEUIL (`seuil_source` servi) : c'est la phrase du bandeau, reprise telle quelle.
+    Un « Non calculé : … » (aucun seuil jugeant) n'est pas un refus : pas de phrase. */
+const texteDuRefus = (c) => (c.etat === 'a_regler' && c.seuil_source && typeof c.valeur_texte === 'string' && c.valeur_texte
+  ? { texte: c.valeur_texte } : {})
 
 /** Publie une lecture servie : `filtre` null = toutes les étapes ; sinon seule l'étape filtrée est remplacée. */
 export function publierLecturePret(calepinageId, filtre, controles) {
@@ -41,7 +46,7 @@ export function publierLecturePret(calepinageId, filtre, controles) {
   const rang = rangDeLecture()
   rangs.set(cle, { ...(filtre ? rangs.get(cle) : {}), ...Object.fromEntries(Object.keys(comptes).map((e) => [e, rang])) })
   const points = controles.filter((c) => (c.etat === 'a_regler' || c.etat === 'bloquant')
-    && (!filtre || groupeDuControle(c) === filtre)).map((c) => ({ code: c.code, etape: groupeDuControle(c) }))
+    && (!filtre || groupeDuControle(c) === filtre)).map((c) => ({ code: c.code, etape: groupeDuControle(c), ...texteDuRefus(c) }))
   if (!filtre) completes.add(cle)
   const pointsAvant = JSON.stringify(pointsLus.get(cle) ?? [])
   pointsLus.set(cle, [...(filtre ? (pointsLus.get(cle) ?? []).filter((p) => p.etape !== filtre) : []), ...points])
@@ -71,7 +76,7 @@ export function completerLecturePret(calepinageId, controles, rang = rangDeLectu
       phrasesUnSeulChiffre.set(cle, typeof c.valeur_texte === 'string' ? c.valeur_texte : null)
     }
     comptes[etape] = (comptes[etape] ?? 0) + (ouvert ? 1 : 0)
-    if (ouvert) points.push({ code: c.code, etape })
+    if (ouvert) points.push({ code: c.code, etape, ...texteDuRefus(c) })
   }
   completes.add(cle)
   pointsLus.set(cle, [...(pointsLus.get(cle) ?? []), ...points])
@@ -346,4 +351,14 @@ export function usePointARegler(calepinageId, code) {
   const lu = useSyncExternalStore(abonner,
     () => (cle ? lectures.get(cle) ?? null : null), () => null)
   return Boolean(lu && (pointsLus.get(cle) ?? []).some((p) => p.code === code))
+}
+
+/** R26-7 — la phrase que « Prêt à envoyer ? » SERT pour le refus de CE contrôle (`null` : pas refusé par un seuil, pas lu, ou lecture
+    périmée — pose changée, relecture en cours). Jamais recomposée à l'écran : la carte de l'onduleur dit la même phrase que le bandeau. */
+export function usePhraseDuRefus(calepinageId, code) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  const etat = useEtatLecturePret(calepinageId)
+  const phrase = useSyncExternalStore(abonner, () => (cle && lectures.has(cle)
+    ? (pointsLus.get(cle) ?? []).find((p) => p.code === code)?.texte ?? null : null), () => null)
+  return etat ? null : phrase
 }
