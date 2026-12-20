@@ -1345,7 +1345,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;
     if (layoutFreeEl) layoutFreeEl.textContent = fmt(free);
     const besoinCouv = cibleOuABesoin(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); const cover = ctx.neededPanels > 0 && !lePlusErp(ctx) ? Math.round((count / besoinCouv) * 100) : 0; // T4-X8-012 — jamais contre le plafond « le plus »
-    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, `Posés ÷ ${motDeLaCible(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc)}`);
+    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, `Posés ÷ ${motDeLaCible(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc)}`, true);
     if (layoutCoverEl) layoutCoverEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) ? `${cover} %` : '—';
     if (layoutMinusEl) layoutMinusEl.disabled = count <= 0;
     // PV30 — en libre, « + » n'est jamais bloqué par un stock de cellules : c'est la

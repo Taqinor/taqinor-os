@@ -1221,8 +1221,8 @@ describe('Demande croisée — l\'historique de l\'atelier rend le pan actif et 
 
 // R2-09 / R2-05 — LE formateur de puissance (virgule, 2 décimales) et le libellé « Posés ÷ cible » (atelier ERP seulement).
 describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posés ÷ cible » en ERP seulement', () => {
-  const rendre = (opts: Record<string, unknown>) => {
-    document.body.innerHTML = '<div id="hote"><dd id="rp9-layout-cover">—</dd><dt id="dt-cover">Couverture besoin</dt></div>';
+  const rendre = (opts: Record<string, unknown>, pourquoi = '') => {
+    document.body.innerHTML = `<div id="hote"><dd id="rp9-layout-cover">—</dd><dt id="dt-cover">Couverture besoin${pourquoi}</dt></div>`;
     const { map } = makeMap();
     const plan = makePlan(40);
     (plan.grid as unknown as { panels: unknown[] }).panels = [{ cx: 0, cy: 0 }];
@@ -1260,6 +1260,14 @@ describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posé
     const sans = rendre({ chiffrage: null }).dt;
     expect(sans).not.toMatch(/cible/);
     expect(sans).toBe('Posés ÷ à poser');
+  });
+
+  // ACAL876 — le « ? » (Pourquoi ce chiffre ?) du 4e compteur survit au changement de libellé.
+  it('ACAL876 — le libellé « Posés ÷ … » ne retire pas le « ? » du compteur', () => {
+    const bouton = '<button type="button" data-grandeur="toit.pose_couverture">?</button>';
+    rendre({ chiffrage: null }, bouton);
+    expect(document.querySelectorAll('#dt-cover button[data-grandeur="toit.pose_couverture"]')).toHaveLength(1);
+    expect(document.getElementById('dt-cover')?.firstChild?.nodeValue).toBe('Posés ÷ à poser');
   });
 
   // ACAL1520 — la puissance du bandeau suit le module DÉSIGNÉ du pan (comme la pastille), pas le 720 Wc par défaut.

@@ -64,7 +64,7 @@ function CoupeSvg({ coupe }) {
     <svg
       viewBox={`0 0 ${largeurPx} ${hauteurPx}`}
       role="img"
-      aria-label={`Coupe transversale de deux rangées consécutives, inclinaison ${coupe.tiltDeg}°, pas ${coupe.rowPitchM.toFixed(2)} m`}
+      aria-label={`Coupe transversale de deux rangées consécutives, inclinaison ${coupe.tiltDeg}°, pas ${formatNumber(coupe.rowPitchM, { decimals: 2 })} m`}
       className="w-full max-w-2xl"
       data-testid="cal-coupe-svg"
     >
@@ -96,7 +96,7 @@ function CoupeSvg({ coupe }) {
         fontSize="11" fill="#8f9bb8" textAnchor="middle"
         data-testid="cal-coupe-cote-pas"
       >
-        {`pas ${coupe.rowPitchM.toFixed(2)} m`}
+        {`pas ${formatNumber(coupe.rowPitchM, { decimals: 2 })} m`}
       </text>
 
       {/* Rayon solaire de conception, arrivant sur le bord arrière (haut) de
@@ -119,7 +119,7 @@ function CoupeSvg({ coupe }) {
             x={(xPx(rangee1.xArriere) + xPx(xOmbre)) / 2} y={yPx(0) - 6}
             fontSize="10" fill="#f4d35e" textAnchor="middle"
           >
-            {`ombre ${coupe.longueurOmbreM.toFixed(2)} m`}
+            {`ombre ${formatNumber(coupe.longueurOmbreM, { decimals: 2 })} m`}
           </text>
         </>
       )}
