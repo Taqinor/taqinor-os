@@ -3126,7 +3126,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
 
   // — Plafond « panneaux nécessaires » : +/− et saisie directe (Change A) —
   function setNeeded(n: number) {
-    neededPanels = clampNeeded(n);
+    neededPanels = clampNeeded(n); freeMode = false; freeState = null; // rejeu 24 — un besoin est un geste RÉSEAU : la pose libre tenue cède la place à la pose que la carte annonce (sens figé gardé), enregistrée telle qu'affichée
     neededAuto = false; // figé sur le choix de l'utilisateur jusqu'au prochain changement de facture/tracé
     renderActive();
   }

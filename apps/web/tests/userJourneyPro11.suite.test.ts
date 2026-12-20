@@ -1067,3 +1067,71 @@ describe('suite pro-11 — ACAL2081 : la tuile « Plat » répond sur un pan fer
     dansCoque = false;
   }, 300000);
 });
+
+describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE rouverte — annonce = pose = enregistré = rouvert', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; banc.plan = true; carteAtelier = true; setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => { banc.plan = false; carteAtelier = false; vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); });
+  type DocPans = Doc & { activeAreaId?: string; zones: Array<Record<string, unknown> & { id: string; vertices: [number, number][]; geometry?: Record<string, unknown> & { panels?: unknown[] } }> };
+  const posesDu = (d: unknown) => (d as DocPans).zones.map((z) => z.geometry?.panels?.length ?? null);
+  const besoin = (n: string) => { const b = document.getElementById('rp9-need-input') as HTMLInputElement; b.value = n; b.dispatchEvent(new Event('input', { bubbles: true })); };
+  const ouvrirErp = (d: unknown, id: number) => bootSuite({ devis: { id, geometrie: { roof_layout: copie(d) }, cibleVendue: false } }, { chiffrage: null });
+  /** Un toit plat neutre L × W m (données de démonstration), posé à `n` panneaux et enregistré. */
+  async function docUnPan(L: number, W: number, n: string): Promise<DocPans> {
+    const api = await bootSuite(undefined, { chiffrage: null });
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!, champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of [String(L), String(W), '0'].entries()) { champs[i].value = v; champs[i].dispatchEvent(new Event('input', { bubbles: true })); }
+    document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush(); besoin(n); await flush();
+    return copie(api().serializeLayout()) as DocPans;
+  }
+  const libre = (z: DocPans['zones'][number], patch: Record<string, unknown> = {}) => ({ ...z, geometry: { ...z.geometry, ...patch, mode: 'free' } });
+  /** Rouvre `doc` (ERP), clique « Le plus » (besoin au plafond) : annonce de la carte, pose affichée, document enregistré, document rouvert. */
+  async function verifier(doc: DocPans, actif: number) {
+    const api = await ouvrirErp(doc, 71); await flush();
+    const annonce = Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
+    besoin('400'); await flush();
+    const pose = Number(txt('rp9-reco-panels').split(' ')[0]);
+    const enregistre = copie(api().serializeLayout()) as DocPans;
+    const api2 = await ouvrirErp(enregistre, 72); await flush();
+    const rouvert = posesDu(api2().serializeLayout());
+    return { annonce, pose, enregistre: posesDu(enregistre)[actif], rouvert: rouvert[actif], autres: posesDu(enregistre).filter((_, i) => i !== actif) };
+  }
+  it('un pan en pose libre enregistrée (5 panneaux) : le clic pose, enregistre et rouvre ce que la carte annonce', async () => {
+    const d = await docUnPan(6.6, 5, '5');
+    const r = await verifier({ ...d, zones: [libre(d.zones[0])] }, 0);
+    expect(r.annonce).toBeGreaterThan(5);
+    expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
+  }, 120000);
+  it('une pose libre figée en portrait : l’annonce (sens figé) reste ce que le clic pose et ce qui rouvre', async () => {
+    const d = await docUnPan(6.6, 5, '5');
+    const r = await verifier({ ...d, zones: [libre(d.zones[0], { panelOrientation: 'portrait' })] }, 0);
+    expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
+  }, 120000);
+  it('deux pans en pose libre, le second actif : le pan actif suit l’annonce, l’autre garde ses 5', async () => {
+    const base = await docUnPan(10, 7, '5');
+    const pan = base.zones[0], lat0 = pan.vertices[0][1], mx = Math.min(...pan.vertices.map((v) => v[0]));
+    const dLng = 20 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+    const autre = { ...copie(pan), id: 'pan-b', vertices: pan.vertices.map(([x, y]) => [mx + (x - mx) * 0.6 + dLng, y] as [number, number]) };
+    const r = await verifier({ ...base, activeAreaId: 'pan-b', zones: [libre(pan), libre(autre)] }, 1);
+    expect(r.annonce).toBeGreaterThan(5);
+    expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce, autres: [5] });
+  }, 120000);
+  it('la taille automatique de l’ERP (EtapePanneaux, sans geste) ne part jamais sur une pose libre enregistrée rouverte : elle reste entière', async () => {
+    const d = await docUnPan(6.6, 5, '5');
+    const api = await ouvrirErp({ ...d, zones: [libre(d.zones[0])] }, 71); await flush();
+    expect(api().tailleAutoPermise?.()).toBe(false); // l'effet d'EtapePanneaux n'appelle `besoin` que si elle vaut `true`
+    const relu = copie(api().serializeLayout()) as DocPans;
+    expect({ poses: posesDu(relu), mode: relu.zones[0].geometry?.mode }).toEqual({ poses: [5], mode: 'free' });
+  }, 120000);
+  it('témoin : une pose réseau déjà au maximum reste égale partout', async () => {
+    const d = await docUnPan(6.6, 5, '400');
+    const r = await verifier(d, 0);
+    expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
+  }, 120000);
+});
