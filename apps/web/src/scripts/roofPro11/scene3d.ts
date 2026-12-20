@@ -8,7 +8,7 @@
  * libère TOUTES les ressources GPU — garde W70 conservée à l'identique), les
  * utilitaires de scène (`disposeObject`/`disposeScene`/`makeIM`/`setOrigin`),
  * la texture/photo de toit (`setDeckUVs`/`applyRoofPhoto`), l'étiquette de
- * taille (`makeDimSprite`), le chemin de construction d'une zone
+ * taille (`coteBoite`, obstacle3d.ts), le chemin de construction d'une zone
  * (`buildZoneMeshes`), le re-rendu des autres zones (`appendOtherZones`) et le
  * rendu complet d'une zone active (`renderScene`).
  *
@@ -53,7 +53,7 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées)
+import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, coteBoite, poserCotesBoites } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées) ; Lot 52 (cote face à l'écran)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
@@ -1618,7 +1618,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       if (!renderer || !scene || !threeCamera || !modelMatrix) return;
       const m = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix)).multiply(modelMatrix)
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
-      poignees3d.suivre(m.elements); matriceEcran = m.elements;
+      poignees3d.suivre(m.elements); matriceEcran = m.elements; if (glCanvas) poserCotesBoites(ctx.obstacleMeshes.values(), m.elements, glCanvas.clientWidth, glCanvas.clientHeight); // Lot 52 — cote collée au haut de la boîte
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
       renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
       renderer.render(scene, threeCamera); liberation.apresRendu(); // ACAL1347
@@ -1789,59 +1789,6 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     };
     img.onerror = () => relancePhoto.echec(key, () => { if (roofTexKey === key && renderer) img.src = url; }); // indisponible : deck gris ; quelques essais espacés et plafonnés (relancePhoto.ts)
     img.src = url;
-  }
-
-  /** Étiquette de taille (« L × l m ») dessinée sur un canevas → sprite 3D posé SUR
-   *  la boîte d'obstacle (Change B). Enfant du mesh : suit la boîte quand on la
-   *  déplace. Toujours face caméra, sans test de profondeur (lisible par-dessus la
-   *  3D, jamais masquée par le bâtiment), dimensionnée en mètres réels (lisible sur
-   *  mobile sans écraser la boîte ni les panneaux). */
-  function makeDimSprite(text: string): THREE.Sprite {
-    const fontPx = 60;
-    const padX = 26;
-    const padY = 16;
-    const font = `bold ${fontPx}px "Inter", system-ui, -apple-system, Segoe UI, sans-serif`;
-    const measure = document.createElement('canvas').getContext('2d');
-    if (measure) measure.font = font;
-    const textW = measure ? measure.measureText(text).width : text.length * fontPx * 0.55;
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(textW + padX * 2);
-    canvas.height = fontPx + padY * 2;
-    const ctx2d = canvas.getContext('2d');
-    if (ctx2d) {
-      ctx2d.font = font;
-      ctx2d.textAlign = 'center';
-      ctx2d.textBaseline = 'middle';
-      const r = 18;
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx2d.beginPath();
-      ctx2d.moveTo(r, 0);
-      ctx2d.arcTo(w, 0, w, h, r);
-      ctx2d.arcTo(w, h, 0, h, r);
-      ctx2d.arcTo(0, h, 0, 0, r);
-      ctx2d.arcTo(0, 0, w, 0, r);
-      ctx2d.closePath();
-      ctx2d.fillStyle = 'rgba(7, 11, 29, 0.84)';
-      ctx2d.fill();
-      ctx2d.lineWidth = 2;
-      ctx2d.strokeStyle = 'rgba(243, 204, 102, 0.7)'; // teinte laiton (GOLD) discrète
-      ctx2d.stroke();
-      ctx2d.lineWidth = 6;
-      ctx2d.strokeStyle = 'rgba(7, 11, 29, 0.95)';
-      ctx2d.strokeText(text, w / 2, h / 2 + 2);
-      ctx2d.fillStyle = '#ffffff';
-      ctx2d.fillText(text, w / 2, h / 2 + 2);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
-    const worldW = 1.9; // largeur ~1,9 m → lisible sans masquer la boîte/les panneaux
-    sprite.scale.set(worldW, (worldW * canvas.height) / canvas.width, 1);
-    sprite.renderOrder = 20;
-    return sprite;
   }
 
   /** CHEMIN DE CONSTRUCTION UNIQUE d'une zone : bâtiment + dalle (deck) + panneaux
@@ -2554,7 +2501,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         // VISIONNEUSE : aucune étiquette de cote — c'est une aide au PLACEMENT
         // (l'obstacle lui-même reste visible, à sa vraie taille).
         if (!readOnly && !client) {
-          const label = makeDimSprite(dimsLabel(o)); label.position.set(0, 0, boxH / 2 + 0.6); mesh.add(label);
+          mesh.add(coteBoite(dimsLabel(o))); // Lot 52 — posée face à l'écran à chaque image (poserCotesBoites)
         }
         sceneRoot.add(mesh);
         ctx.obstacleMeshes.set(o.id, mesh);

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OBSTACLE_BOX_H_M } from './constants';
 import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
 import { CALQUE_COTE_OBSTACLE } from './cotesAretes'; // ACAL2143
+import { ECART_ETIQUETTES_PX, NOM_COTE_BOITE } from './etiquettesEcran'; // Lot 52
 export { obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143 — hors du toit : aucun volume
 
 export interface PoseObstacle {
@@ -54,7 +55,110 @@ export function boiteObstacle(o: { widthM: number; lengthM: number; heightM?: nu
 /** obstacle 3D — une cote par vue : en vue Plan (inclinaison 0, `cibleVue('dessus')`), la carte pose la cote « L × l m » à côté
  *  de l'obstacle (couche rp9-obs-label) ; l'étiquette 3D de la boîte n'apparaît qu'en vue inclinée. */
 export function cotesObstaclesSelonVue(boites: Iterable<THREE.Object3D>, penteDeg: number): void {
-  for (const b of boites) for (const c of b.children) if ((c as THREE.Sprite).isSprite) c.visible = penteDeg > 0;
+  for (const b of boites) for (const c of b.children) if (c.name === NOM_COTE_BOITE) c.visible = penteDeg > 0;
+}
+
+/** Lot 52 — hauteur à l'écran (px CSS) de la cote d'une boîte : lisible de 390 à 1440 de large, à toute pente et tout zoom. */
+export const COTE_BOITE_HAUTEUR_PX = 22;
+
+/** Étiquette de taille (« L × l m ») dessinée sur un canevas, posée SUR la boîte d'obstacle (Change B), enfant du mesh : suit la
+ *  boîte au glissé ; sans test de profondeur (lisible par-dessus la 3D). Lot 52 (2046) — un plan unité [0, 1]² que
+ *  `poserCotesBoites` pose face à l'écran à chaque image, et non plus un THREE.Sprite : la scène n'a qu'une matrice de projection
+ *  (scene3d.ts), et le sprite s'y couchait dans le plan est/nord — en vue rasante (60–80°), 0,1 à 3 px de haut. */
+export function coteBoite(text: string): THREE.Mesh {
+  const fontPx = 60;
+  const padX = 26;
+  const padY = 16;
+  const font = `bold ${fontPx}px "Inter", system-ui, -apple-system, Segoe UI, sans-serif`;
+  const measure = document.createElement('canvas').getContext('2d');
+  if (measure) measure.font = font;
+  const textW = measure ? measure.measureText(text).width : text.length * fontPx * 0.55;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(textW + padX * 2);
+  canvas.height = fontPx + padY * 2;
+  const ctx2d = canvas.getContext('2d');
+  if (ctx2d) {
+    ctx2d.font = font;
+    ctx2d.textAlign = 'center';
+    ctx2d.textBaseline = 'middle';
+    const r = 18;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx2d.beginPath();
+    ctx2d.moveTo(r, 0);
+    ctx2d.arcTo(w, 0, w, h, r);
+    ctx2d.arcTo(w, h, 0, h, r);
+    ctx2d.arcTo(0, h, 0, 0, r);
+    ctx2d.arcTo(0, 0, w, 0, r);
+    ctx2d.closePath();
+    ctx2d.fillStyle = 'rgba(7, 11, 29, 0.84)';
+    ctx2d.fill();
+    ctx2d.lineWidth = 2;
+    ctx2d.strokeStyle = 'rgba(243, 204, 102, 0.7)'; // teinte laiton (GOLD) discrète
+    ctx2d.stroke();
+    ctx2d.lineWidth = 6;
+    ctx2d.strokeStyle = 'rgba(7, 11, 29, 0.95)';
+    ctx2d.strokeText(text, w / 2, h / 2 + 2);
+    ctx2d.fillStyle = '#ffffff';
+    ctx2d.fillText(text, w / 2, h / 2 + 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  mat.addEventListener('dispose', () => tex.dispose()); // texture canvas unique : libérée avec son matériau
+  const cote = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0), mat);
+  cote.name = NOM_COTE_BOITE;
+  cote.userData.rapport = canvas.width / canvas.height;
+  cote.matrixAutoUpdate = false; // posée par poserCotesBoites
+  cote.frustumCulled = false;
+  cote.renderOrder = 20;
+  return cote;
+}
+
+const _clip = new THREE.Matrix4();
+const _versMonde = new THREE.Matrix4();
+const _versBoite = new THREE.Matrix4();
+const _v4 = new THREE.Vector4();
+
+/** Lot 52 (2046, rejeu 21) — appelée à chaque image : la cote visible de chaque boîte se pose FACE À L'ÉCRAN, à
+ *  `COTE_BOITE_HAUTEUR_PX` de haut, centrée sur le milieu de l'arête haute de la boîte projetée (celle du DESSUS de la boîte : toit
+ *  + hauteur de l'obstacle, la plus haute à l'écran), son bord bas à `ECART_ETIQUETTES_PX` au-dessus du bout le plus haut de cette
+ *  arête ; poussée dans le cadre. `m` : matrice ENU → clip de la scène (colonne-major) ; `largeur`, `hauteur` : le cadre (px). */
+export function poserCotesBoites(boites: Iterable<THREE.Object3D>, m: ArrayLike<number>, largeur: number, hauteur: number): void {
+  _clip.fromArray(Array.from(m));
+  _versMonde.copy(_clip).invert();
+  for (const b of boites) {
+    const cote = b.children.find((c) => c.name === NOM_COTE_BOITE && c.visible);
+    const g = (b as THREE.Mesh).geometry;
+    if (!cote || !g || !(largeur > 0 && hauteur > 0)) continue;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    b.updateWorldMatrix(true, false);
+    const dessus = [[min.x, min.y], [max.x, min.y], [max.x, max.y], [min.x, max.y]].map(([x, y]) => {
+      _v4.set(x, y, max.z, 1).applyMatrix4(b.matrixWorld).applyMatrix4(_clip);
+      return { x: (_v4.x / _v4.w * 0.5 + 0.5) * largeur, y: (0.5 - _v4.y / _v4.w * 0.5) * hauteur, z: _v4.z / _v4.w, w: _v4.w };
+    });
+    if (dessus.some((p) => !(p.w > 0))) continue; // derrière la caméra
+    const i = [0, 1, 2, 3].reduce((k, j) => (dessus[j].y + dessus[(j + 1) % 4].y < dessus[k].y + dessus[(k + 1) % 4].y ? j : k), 0);
+    const [a, c] = [dessus[i], dessus[(i + 1) % 4]];
+    const bout = a.y <= c.y ? a : c;
+    const h = COTE_BOITE_HAUTEUR_PX;
+    const w = h * ((cote.userData.rapport as number) || 4);
+    const gauche = Math.min(Math.max((a.x + c.x) / 2 - w / 2, 0), largeur - w);
+    const bas = Math.max(bout.y - ECART_ETIQUETTES_PX, h);
+    const monde = (x: number, y: number) => {
+      _v4.set((x / largeur) * 2 - 1, 1 - (y / hauteur) * 2, bout.z, 1).applyMatrix4(_versMonde);
+      return new THREE.Vector3(_v4.x / _v4.w, _v4.y / _v4.w, _v4.z / _v4.w);
+    };
+    const origine = monde(gauche, bas);
+    const ax = monde(gauche + w, bas).sub(origine);
+    const ay = monde(gauche, bas - h).sub(origine);
+    const pose = new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay).normalize()).setPosition(origine);
+    cote.matrix.copy(_versBoite.copy(b.matrixWorld).invert()).multiply(pose);
+    cote.matrixWorldNeedsUpdate = true;
+  }
 }
 
 /** ACAL2069 + obstacle 3D — appelée à chaque image : en vue Plan (pente < `PENTE_HAUTEURS_PLEINES_DEG`), les porteurs d'ombre

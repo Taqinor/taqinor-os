@@ -11,19 +11,31 @@ const HAUTEUR_LIGNE = 1.2;
 
 export interface BoiteEcran { texte: string; x: number; y: number; largeur: number; hauteur: number }
 
+/** Lot 52 — nom de la cote « L × l m » de la boîte d'un obstacle en 3D (obstacle3d.ts::coteBoite). */
+export const NOM_COTE_BOITE = 'cote-boite';
+/** Lot 52 — les quatre coins (monde) de la cote telle qu'elle est dessinée : le plan unité [0, 1]² posé par sa matrice. */
+export function coinsCoteBoite(cote: THREE.Object3D): THREE.Vector3[] {
+  cote.updateWorldMatrix(true, false);
+  return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(cote.matrixWorld));
+}
+
 /** Boîte écran d'un sprite posé à plat dans le plan est/nord (un Sprite à caméra identité s'étale en ENU avant la matrice
  *  `m`, colonne-major ENU → clip) : enveloppe des quatre coins projetés. null derrière la caméra. */
 export function projeterEtiquette3d(texte: string, c: { x: number; y: number; z: number }, largeurM: number, hauteurM: number,
   m: ArrayLike<number>, largeur: number, hauteur: number): BoiteEcran | null {
+  return projeterCoins(texte, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => ({ x: c.x + (sx * largeurM) / 2, y: c.y + (sy * hauteurM) / 2, z: c.z })),
+    m, largeur, hauteur);
+}
+/** Boîte écran (enveloppe) de points du monde projetés par `m` ; null si l'un est derrière la caméra. */
+export function projeterCoins(texte: string, coins: readonly { x: number; y: number; z: number }[], m: ArrayLike<number>, largeur: number,
+  hauteur: number): BoiteEcran | null {
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const x = c.x + (sx * largeurM) / 2;
-    const y = c.y + (sy * hauteurM) / 2;
-    const w = m[3] * x + m[7] * y + m[11] * c.z + m[15];
+  for (const { x, y, z } of coins) {
+    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
     if (!(w > 0)) return null;
-    xs.push((((m[0] * x + m[4] * y + m[8] * c.z + m[12]) / w) * 0.5 + 0.5) * largeur);
-    ys.push((0.5 - ((m[1] * x + m[5] * y + m[9] * c.z + m[13]) / w) * 0.5) * hauteur);
+    xs.push((((m[0] * x + m[4] * y + m[8] * z + m[12]) / w) * 0.5 + 0.5) * largeur);
+    ys.push((0.5 - ((m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * 0.5) * hauteur);
   }
   const x = Math.min(...xs);
   const y = Math.min(...ys);
@@ -51,7 +63,8 @@ export function ecarterDesBandes(b: BoiteEcran, autres: readonly BoiteEcran[], e
   return { ...b, y };
 }
 
-export interface SpriteEcran { texte: string; x: number; y: number; z: number; largeurM: number; hauteurM: number }
+/** `coins` (Lot 52) : les coins monde de la cote telle qu'elle est dessinée (`coinsCoteBoite`) ; sans eux, un sprite à plat. */
+export interface SpriteEcran { texte: string; x: number; y: number; z: number; largeurM: number; hauteurM: number; coins?: readonly { x: number; y: number; z: number }[] }
 
 export interface EntreeEtiquettes {
   obstacles: readonly { id: string | number; centerLng: number; centerLat: number; lengthM: number; widthM: number }[];
@@ -76,7 +89,7 @@ export function etiquettesObstaclesEcran(e: EntreeEtiquettes): BoiteEcran[] {
     const texte = e.dims(o);
     let b: BoiteEcran | null = null;
     const s = e.sprites.get(o.id);
-    if (e.penteDeg > 0 && s && e.m) b = projeterEtiquette3d(s.texte, s, s.largeurM, s.hauteurM, e.m, width, height);
+    if (e.penteDeg > 0 && s && e.m) b = s.coins ? projeterCoins(s.texte, s.coins, e.m, width, height) : projeterEtiquette3d(s.texte, s, s.largeurM, s.hauteurM, e.m, width, height);
     else if (e.penteDeg <= 0) {
       const r0 = Math.hypot(o.lengthM / 2, o.widthM / 2) / metresParPixel(o.centerLat, 0);
       b = boiteCotePlan(texte, e.projeter([o.centerLng, o.centerLat]), r0, e.zoom, ancreCoteObstacle(o.centerLat, e.toit as LngLat[]), e.largeurTexte(texte));
@@ -105,12 +118,11 @@ export function installerCroche(source: () => SourceCroche): void {
     if (mesure) mesure.font = `bold ${TAILLE_TEXTE_PX}px sans-serif`;
     const sprites = new Map<string | number, SpriteEcran>();
     for (const [id, mesh] of s.boites) {
-      const sp = mesh.children.find((c) => (c as THREE.Sprite).isSprite && c.visible) as THREE.Sprite | undefined;
+      const sp = mesh.children.find((c) => c.name === NOM_COTE_BOITE && c.visible); // Lot 52
       const o = s.obstacles.find((x) => x.id === id);
       if (!sp || !o) continue;
-      mesh.updateWorldMatrix(true, false);
-      const p = sp.getWorldPosition(new THREE.Vector3());
-      sprites.set(id, { texte: s.dims(o), x: p.x, y: p.y, z: p.z, largeurM: sp.scale.x, hauteurM: sp.scale.y });
+      const coins = coinsCoteBoite(sp);
+      sprites.set(id, { texte: s.dims(o), ...coins[0], largeurM: 0, hauteurM: 0, coins });
     }
     return etiquettesObstaclesEcran({ obstacles: s.obstacles, sprites, penteDeg: s.map.getPitch(), m: s.m, zoom: s.map.getZoom(), toit: s.toit,
       cadre: s.map.getCanvas().getBoundingClientRect(), projeter: (p) => s.map.project(p as [number, number]),
