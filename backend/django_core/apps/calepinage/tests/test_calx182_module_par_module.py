@@ -433,36 +433,40 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
 
     Les valeurs FIGÉES ont été relevées sur le code d'AVANT le lot 59 (tête
     ``db9e8c1a65`` de ``lot59/simulation-rapide``), avec ce même harnais.
+    Relevées dans l'image de production (Python 3.11, pvlib 0.16.1) : un autre
+    environnement peut donner un autre total.
     """
 
     #: ``(total, mensuel, par pan, perte d'accès solaire, Σ par module,
     #: modules distincts)`` relevés AVANT, par ``(modules, obstacle)``.
     FIGEES = {
-        (8, True): (287.1, [20.8, 23.4, 13.3, 25.4, 20.5, 34.0, 32.3, 32.3,
-                            28.6, 20.7, 17.9, 17.9], [287.1], [20.041],
+        (8, True): (292.0, [21.3, 24.2, 13.4, 25.5, 20.4, 34.3, 32.6, 32.9,
+                            29.0, 21.5, 18.4, 18.5], [292.0], [20.041],
                     304.126, 8),
-        (64, True): (1107.7, [81.5, 83.5, 74.6, 101.2, 95.8, 113.3, 109.5,
-                              105.9, 98.7, 84.9, 81.2, 77.6], [1107.7],
+        (64, True): (1125.5, [83.0, 87.1, 74.8, 101.4, 95.1, 114.1, 110.6,
+                              107.5, 101.1, 86.6, 83.8, 80.4], [1125.5],
                      [66.971], 2502.461, 62),
-        (200, True): (1263.1, [90.9, 96.2, 103.1, 113.3, 109.2, 126.0, 123.6,
-                               115.3, 109.2, 100.0, 88.5, 87.8], [1263.1],
+        (200, True): (1272.8, [94.9, 96.5, 103.8, 113.7, 108.7, 125.4, 123.6,
+                               117.2, 109.8, 102.4, 89.0, 87.8], [1272.8],
                       [70.529], 7923.028, 109),
-        (64, False): (1109.4, [81.8, 83.6, 74.7, 101.3, 96.0, 113.5, 109.6,
-                               105.9, 98.9, 84.9, 81.4, 77.8], [1109.4],
+        (64, False): (1127.6, [83.1, 87.2, 74.9, 101.5, 95.3, 114.4, 110.7,
+                               107.7, 101.3, 86.7, 84.1, 80.7], [1127.6],
                       [0.0], 2552.064, 1),
     }
     #: L'empreinte (SHA-256) des chiffres servis au bit près — chaque
     #: ``p50_kwh`` par module et chaque ligne de la cascade du pan — relevée
-    #: sur le code d'AVANT la mémoire du préfixe (tête ``d3699349c5``).
+    #: sur le code d'AVANT la mémoire du préfixe (tête ``d3699349c5``), avec la
+    #: base de fuseaux du paquet ``tzdata`` (``PYTHONTZPATH`` vide, comme
+    #: l'image de production).
     EMPREINTES = {
-        (8, True): '6aef1d576aac585602cdc3daf401ea26'
-                   'edc68f47ef6194a7f9b9a3175fe66d14',
-        (64, True): '98fff007ffc26173b163b4e7a02560ca'
-                    '3e38064ab384130375a7e8accc28b885',
-        (200, True): 'bb155b3b2d20563cb2f6e20a82c9ebd8'
-                     '064b704afe3162918cc89a56b8c42e25',
-        (64, False): 'bac153a02b434c75c3aa5cd38d87780c'
-                     '3720ea1fd20d13a292670ab026ca2c71',
+        (8, True): 'ab46d19648a240345eb4e979c338a04c'
+                   'aaa23d94b224cf8c49840fead2346377',
+        (64, True): '7d748ae45798b567136f416483aad7ac'
+                    'b5bc7b093c892b9fcd583d20536d1602',
+        (200, True): 'af0e4d9db0efe32a40f4b5792584c8c6'
+                     'f67496b09670fab9ee9960d73ca90433',
+        (64, False): 'a1ccd089bd3d210693239a90ebebaf0f'
+                     '514b5b25a6f86fb5a4700e49e2fd991e',
     }
 
     def chiffres(self, blocs):

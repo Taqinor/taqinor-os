@@ -113,7 +113,7 @@ function lireBesoin() {
   // « … seuls 55 tiennent … » (besoin > ce qui tient) ou « on pose ce qui tient (55) » (aucune cible) — optimizer.ts ;
   // T4-X8-012 — « … le plus de panneaux possible : 9 posés. » (affichageErp.ts::noteLePlus).
   const tiennent = /(\d[\d\s]*)\s+tiennent/.exec(note) ?? /ce qui tient \((\d[\d\s]*)\)/.exec(note)
-    ?? /possible : (\d[\d\s]*) posés/.exec(note)
+    ?? /possible : (\d[\d\s]*)/.exec(note) // lot 59 — « Le plus de panneaux possible : 7 ; la pose dessinée : 5 posés. » : le 7
   // T4-X8-012 — sur « le plus de panneaux », le champ AFFICHE le besoin de la facture et le script le marque
   // `data-le-plus="1"` (affichageErp.ts::peindreChampBesoin) : le choix reste le plafond, jamais ce nombre affiché.
   const lePlus = champ.dataset?.lePlus === '1'

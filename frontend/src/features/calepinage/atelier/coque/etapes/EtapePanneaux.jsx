@@ -283,7 +283,7 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
-function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null }) {
+function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
@@ -377,9 +377,17 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
     panneaux: besoin.tiennent,
     kwc: figures.watt ? fmtKwc((besoin.tiennent * figures.watt) / 1000) : null,
   } : null
-  const figuresMax = max ? figures : (memoire.max ?? parTenue)
+  // Lot 59 — la carte EST la pose et sa simulation est à jour : ses chiffres et sa part sont ceux de la pose SIMULÉE (la taille de
+  // Résultats, `resultat.pose`) ; le DOM compte le pan actif au watt du document, le serveur tous les pans à la fiche du stock.
+  const r = servi.resultat
+  const poseServie = max && !poseModifiee && r?.simule === true && r.simulation_perimee === false
+    && r.pose?.total_modules > 0 && r.pose.kwc > 0 ? r.pose : null
+  const figuresMax = poseServie ? { panneaux: poseServie.total_modules, kwc: fmtKwc(poseServie.kwc) }
+    : max ? figures : (memoire.max ?? parTenue)
   // ACAL1917 — sa part : `couverture/?kwc=` à SON kWc, posée ou non.
-  const kwcMax = figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
+  // En attendant `resultat/`, la carte posée ne demande rien (jamais une part du DOM dite puis remplacée).
+  const kwcMax = poseServie ? poseServie.kwc : max && !poseModifiee && servi.resultatEnAttente ? null
+    : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
   const lueMax = useCouvertureALaTaille(calepinageId, kwcMax)
   const partMax = partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
@@ -902,7 +910,8 @@ export default function EtapePanneaux({
     <div className="cal-pan">
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
-      <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi} />
+      <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi}
+        poseModifiee={poseModifiee} />
       <section className="cal-pan-section">
         <h2 className="cal-pan-titre">Sens de pose</h2>
         <div data-testid="cal-panneaux-sens-pose">

@@ -834,12 +834,13 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
       <p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p><p id="rp9-reco-cover">${cover}</p>`
     document.body.appendChild(racine)
   }
-  function ouvrir(reponseCible, reponseCouverture) {
+  function ouvrir(reponseCible, reponseCouverture, resultat = null) {
     const api = calepinageApi.calepinages
     api.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900 } } })
     api.cibleFactures.mockResolvedValue({ data: reponseCible })
     api.couverture.mockReturnValue(reponseCouverture)
-    for (const nom of ['modulesDisponibles', 'entreeElectrique', 'resultat']) api[nom].mockResolvedValue({ data: null })
+    for (const nom of ['modulesDisponibles', 'entreeElectrique']) api[nom].mockResolvedValue({ data: null })
+    api.resultat.mockResolvedValue({ data: resultat })
     api.explications.mockResolvedValue({ data: { entrees: [] } })
     const surCarte = document.createElement('div')
     document.body.appendChild(surCarte)
@@ -867,6 +868,18 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     await waitFor(() => expect(rouverte.facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
     await waitFor(() => expect(rouverte.max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
     expect(rouverte.max).not.toHaveTextContent('105')
+  })
+
+  // Lot 59 (44 % / 48 %) — la carte EST la pose : le constructeur compte le pan ACTIF au watt du DOCUMENT (`chiffresDeLaPose`),
+  // le serveur tous les pans au watt de la fiche du stock (`chaines.bloc_pose`, que `mesures` reprend). Sa part et ses chiffres
+  // sont donc ceux de la pose SIMULÉE (`resultat.pose`, la taille de Résultats), jamais le produit du DOM.
+  it('la carte posée « Le plus de panneaux » lit la part à la taille de la pose simulée, pas au kWc du DOM', async () => {
+    constructeur({ besoin: '45', lePlus: true, panneaux: '37 × 580 W', kwc: '21,46 kWc', cover: '40 %' })
+    const resultat = { simule: true, simulation_perimee: false, pose: { total_modules: 45, kwc: 32.4 } }
+    const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture', 32.4) }), resultat)
+    await waitFor(() => expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 32.4))
+    expect(calepinageApi.calepinages.couverture).not.toHaveBeenCalledWith(7, 21.46)
+    await waitFor(() => expect(max).toHaveTextContent('45 panneaux · 32,40 kWc · ≈ 68 % de la consommation'))
   })
 
   // Rejeu 24 (ACAL2028, maquette v2) — omise, la carte garde sa ligne de chiffres : un tiret à la place de la part ; la raison

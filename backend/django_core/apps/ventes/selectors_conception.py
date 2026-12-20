@@ -58,6 +58,16 @@ def conception_courante(company, lead_id=None, *, calepinage_id=None, suivi_des_
     return None if version is None else _forme(version, suivi_des_devis=suivi_des_devis, peremption=peremption)
 
 
+def versions_completes_anciennes(company, lead_id=None, *, calepinage_id=None, sauf_version=None):
+    """Lot 59 — les versions COMPLÈTES du porteur, la plus récente d'abord, ``sauf_version`` exclue :
+    ``option_retenue``, ``valeurs``, ``entrees_utilisees`` (lecture seule, itérée par paquets de 20)."""
+    versions = _versions(company, lead_id, calepinage_id).filter(etat='complet')
+    if sauf_version is not None:
+        versions = versions.exclude(version=sauf_version)
+    return (versions.order_by('-version').values('option_retenue', 'valeurs', 'entrees_utilisees')
+            .iterator(chunk_size=20))
+
+
 def kwc_de_la_conception_courante(company, lead_id):
     """ACAL2021 — le kWc de l'option retenue de la conception COURANTE d'un lead, lu en UNE
     requête de trois colonnes (la pastille de la fiche du lead n'a besoin ni du payback, ni de
