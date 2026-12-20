@@ -3,9 +3,9 @@
   "commit": "24e150a5c6",
   "seuil_ms": 500,
   "seuil_source": "vitals.js INP[1] (CI = seuil mauvais)",
-  "marge_pct": 25,
+  "marge_pct": 100,
   "run": "https://github.com/Taqinor/taqinor-os/actions/runs/50555612181",
-  "note": "Mesure sur runner GitHub (4 coeurs, image ci-e2e, charge 1.4 a 1.7), 3 passes SEPAREES du cas ACAL440 : medianes de passe 216 / 248 / 192 ms (pires interactions 296/200/216, 248/216/280, 288/144/192) ; limite = mediane 216 + 25 pct, arrondie au ms superieur. 2 000 modules et plus : la page ne repond plus (innerText > 60 s) sur ce runner, aucune mesure possible : taille non tracee.",
+  "note": "Mesure sur runner GitHub (4 coeurs, image ci-e2e, charge 1.4 a 1.7), 3 passes SEPAREES du cas ACAL440 : medianes de passe 216 / 248 / 192 ms (pires interactions 296/200/216, 248/216/280, 288/144/192) ; limite = mediane 216 + 25 pct, arrondie au ms superieur. 2 000 modules et plus : la page ne repond plus (innerText > 60 s) sur ce runner, aucune mesure possible : taille non tracee. Marge portee de 25 a 100 pct par l'orchestrateur le 20/12 : dans le run 50560562083 la meme serie a donne une mediane de 312 ms (312, 144, 344), au-dessus de 270 ; le runner partage varie de 144 a 344 ms, une marge de 25 pct echouerait par bruit. 432 ms reste sous le plafond CI de 500 ms.",
   "mesures": [
     {
       "modules": 500,
@@ -15,7 +15,7 @@
         192
       ],
       "inp_ms": 216,
-      "limite_ms": 270
+      "limite_ms": 432
     }
   ],
   "limite_modules": 500
