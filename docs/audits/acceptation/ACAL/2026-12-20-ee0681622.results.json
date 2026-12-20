@@ -7,7 +7,8 @@
   "ACAL506",
   "ACAL547",
   "ACAL533",
-  "ACAL869"
+  "ACAL869",
+  "ACAL891"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -60,6 +61,28 @@
    "taches": [
     "ACAL533",
     "ACAL869"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/courtes.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L64.LIMITE",
+   "taches": [
+    "ACAL891"
    ],
    "verdict": "PASS",
    "base_verdict": null,
