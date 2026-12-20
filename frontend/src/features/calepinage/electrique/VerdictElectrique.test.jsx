@@ -1535,8 +1535,10 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       const o = getComputedStyle(outils)
       // Deux rangées de boutons + le padding haut et bas + l'écart entre rangées + la bordure (1 px de chaque côté).
       expect(o.flexWrap).toBe('wrap')
+      // ACAL1804 (lot 65) — maquette v2 (Electrique.dc.html) : la barre sur UNE rangée fait 56 px (vu en direct : 58).
+      expect(px(getComputedStyle(bouton).height) + px(o.paddingTop) + px(o.paddingBottom) + 2).toBe(56)
       const deuxRangees = 2 * px(getComputedStyle(bouton).height) + px(o.rowGap) + px(o.paddingTop) + px(o.paddingBottom) + 2
-      expect(deuxRangees).toBe(104)
+      expect(deuxRangees).toBe(102) // 2 × 44 + 2 + 5 + 5 + 2 (104 avant ACAL1804 : 6 px de marge haute et basse)
       expect(px(getComputedStyle(legende).bottom)).toBeGreaterThanOrEqual(px(barre.bottom) + deuxRangees)
       // Le bas de la légende n'est pas non plus poussé hors de sa borne : elle reste bornée sous la pastille de synthèse.
       expect(getComputedStyle(legende).maxHeight).toBe('calc(100% - 234px)') // 140 + 16 + 62 (pastille) + 16
