@@ -25,7 +25,7 @@ import types
 
 from .pvgis_serie import CACHE_MAX
 
-__all__ = ['AXES_PRIS_EN_CHARGE', 'BalayageInvalide', 'balayer', 'valider_demande']
+__all__ = ['AXES_PRIS_EN_CHARGE', 'BalayageInvalide', 'balayer', 'suite_du_balayage', 'valider_demande']
 
 AXES_PRIS_EN_CHARGE = ('inclinaison_deg', 'azimut_deg', 'ratio_dc_ac')
 _BORNES = {'inclinaison_deg': (0.0, 90.0), 'azimut_deg': (0.0, 360.0)}
@@ -427,7 +427,7 @@ def _points_dans_l_ordre(axes, ligne):
 
 
 def balayer(calepinage, corps, *, client=None, simuler=None,
-            progression=None, materiel=None, arret=None, interruptions=()):
+            progression=None, materiel=None, arret=None, interruptions=(), deja=None):
     """Le résultat au contrat : ``{grille, optimum, appels_pvgis, complete,
     socle_manquant, etat}``. Aucune écriture.
 
@@ -439,6 +439,8 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     ``ARRET_SUIVI``) arrête la grille, plus aucun calcul ni appel PVGIS ; une
     exception de ``interruptions`` levée PENDANT une case l'arrête aussi (temps).
     Les cases faites sont rendues (``etat: 'partiel'``) et ``manque`` dit le reste.
+    Lot 63 — ``deja`` (:func:`suite_du_balayage` d'un tour précédent) : ses cases sont REPRISES
+    telles quelles (ni calcul ni appel PVGIS), le calcul reprend à la première case manquante.
     """
     from .pvgis_serie import ClientPvgis
 
@@ -449,13 +451,18 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     if simuler is None:  # Lot 54 — la mémoire de CE balayage (lectures sans angle, une fois)
         simuler = functools.partial(_simuler_point, communs={})
 
-    grille, complete, socle = [], True, []
+    deja = deja if isinstance(deja, dict) else {}
+    grille, complete, socle = [], deja.get('complete', True) is not False, list(deja.get('socle_manquant') or ())
     ordre, points, reference = _points_dans_l_ordre(axes, _cible(layout, pan, par_cle=True)[0])
     avec_ratio = any(nom == 'ratio_dc_ac' for nom, _v in axes)
     if avec_ratio:
         base, kwc, nombre = _onduleur_au_ratio(calepinage, layout, materiel)
     raison = None
     for index, point in enumerate(points):
+        reprise = _ligne_deja_faite(deja.get('grille'), point) if len(grille) == index else None
+        if reprise is not None:  # Lot 63 — case faite au tour d'avant : reprise telle quelle
+            grille.append(reprise)
+            continue
         raison = arret() if arret is not None else None
         if raison:
             break
@@ -499,13 +506,37 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
                    key=lambda ligne: ligne['rendement_specifique_kwh_kwc'])
                if classables else None)
     resultat = {'grille': grille, 'optimum': optimum,
-                'appels_pvgis': _appels_irradiance(client),
+                'appels_pvgis': _appels_irradiance(client) + int(deja.get('appels_pvgis') or 0),
                 'complete': complete, 'socle_manquant': socle,
                 'etat': 'partiel' if len(grille) < len(points) else 'done',
                 'manque': _manque(points, len(grille), raison)}
     if mois is not None:
         resultat.update(_optimum_du_mois(grille, optimum))
     return resultat
+
+
+def _ligne_deja_faite(lignes, point):
+    """Lot 63 — la ligne publiée de ``point`` au tour d'avant (copie, sans ``reference`` : la
+    référence est reposée sur la 1re case), ou ``None``."""
+    for ligne in lignes or ():
+        if isinstance(ligne, dict) and all(
+                isinstance(ligne.get(nom), (int, float)) and _ecart_circulaire(nom, ligne[nom], valeur) < 1e-6
+                for nom, valeur in point.items()):
+            return {cle: valeur for cle, valeur in ligne.items() if cle != 'reference'}
+    return None
+
+
+def suite_du_balayage(resultat):
+    """Lot 63 (ACAL2115) — ce qu'un balayage arrêté au temps permis transmet au tour suivant
+    (``deja`` de :func:`balayer`) : ses cases publiées, ``complete``, ``socle_manquant`` et ses
+    appels PVGIS. La phrase de ``manque`` dit que le balayage se POURSUIT (rien à relancer)."""
+    manque = resultat['manque']
+    faits, restes = len(resultat['grille']), len(manque['cases'])
+    manque['motif'] = ('%d case%s sur %d calculée%s : le balayage se poursuit pour %s, '
+                       'elles s’affichent ici à mesure.') % (
+        faits, 's' if faits > 1 else '', faits + restes, 's' if faits > 1 else '',
+        'les %d autres' % restes if restes > 1 else 'la dernière')
+    return {cle: resultat[cle] for cle in ('grille', 'complete', 'socle_manquant', 'appels_pvgis')}
 
 
 def valider_objectif(calepinage, corps):

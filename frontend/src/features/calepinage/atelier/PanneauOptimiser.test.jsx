@@ -184,6 +184,36 @@ describe('PanneauOptimiser (ACAL469)', () => {
     }
   })
 
+  /* Lot 63 (ACAL2115) — le temps permis atteint, le serveur POURSUIT le balayage dans le même job (resté
+     « running ») et publie les cases faites : l'écran les affiche pendant qu'il relit le job, sans « Relancez »
+     ni « Appliquer » tant qu'il court, puis la grille complète. Mutant : n'afficher que le résultat final ⇒ échec. */
+  it('Lot 63 — balayage poursuivi par le serveur : les cases faites s’affichent en cours, puis la grille complète', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const base = resultat()
+      const motif = '1 case sur 2 calculée : le balayage se poursuit pour la dernière, elles s’affichent ici à mesure.'
+      const partiel = { ...base, grille: base.grille.slice(0, 1), etat: 'partiel',
+        manque: { cases: base.grille.slice(1, 2), raison: 'temps', motif } }
+      calepinageApi.calepinages.balayer.mockResolvedValue({ data: accuse() })
+      calepinageApi.moteur.resultat.mockResolvedValueOnce({ data: { ...accuse(), statut: 'running', progress_pct: 50, resultat: partiel } })
+      calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse(), statut: 'done', progress_pct: 100, resultat: base } })
+      render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+      const lancer = await lancerPret()
+      await act(async () => { fireEvent.click(lancer) })
+      expect(await screen.findByTestId('acal2115-partiel')).toHaveTextContent(motif)
+      expect(screen.getAllByTestId('acal469-case')).toHaveLength(1)
+      expect(screen.queryByTestId('lot52-cases')).toBeNull()
+      expect(screen.queryByTestId('acal469-appliquer')).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(screen.getAllByTestId('acal469-case')).toHaveLength(base.grille.length)
+      expect(screen.queryByTestId('acal2115-partiel')).toBeNull()
+      expect(calepinageApi.moteur.resultat).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      calepinageApi.moteur.resultat.mockReset()
+    }
+  })
+
   it('ACAL2115 — résultat complet (`manque: null` du contrat) : aucune phrase de cases manquantes', async () => {
     servir(resultat())
     render(<PanneauOptimiser calepinageId={7} />)

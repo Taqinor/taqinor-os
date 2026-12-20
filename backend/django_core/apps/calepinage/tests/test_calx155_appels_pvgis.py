@@ -934,7 +934,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
     et ~6 s de calcul), 30 s au pire (``pvgis_serie.TIMEOUT_S``). Ici une case = 20 s d'horloge
     simulée. Ce qui est fait est publié avec ce qui manque ; abandonné, plus un appel."""
 
-    def _lancer(self, *, suivi=None, leve_a=None, layout=None, vues=None):
+    def _lancer(self, *, suivi=None, leve_a=None, layout=None, vues=None, reprise=None, file=None):
         import types
         from unittest import mock
 
@@ -945,6 +945,9 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
         from apps.calepinage import tasks
         from core import models as modeles_core
 
+        for rustine in getattr(self, 'rustines', ()):  # Lot 63 — un 2e tour : les doubles du 1er retirés
+            rustine.stop()
+        self.rustines, self.suites = [], []  # les poursuites mises en file (``apply_async``), sans broker
         horloge, publie = [1000.0], {}
         client, reseau = _client_enregistre()
 
@@ -966,6 +969,8 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                 ((modeles_core.BackgroundJob, 'objects'), {}),
                 ((modeles_calepinage.Calepinage, 'objects'), {}),
                 ((tasks, '_livraison_de_trop'), {'return_value': ''}),
+                ((tasks.balayer_calepinage, 'apply_async'), {
+                    'side_effect': file or (lambda **envoi: self.suites.append(envoi))}),
                 ((tasks, '_horloge'), {'side_effect': lambda: horloge[0]}),
                 ((tasks, '_dernier_suivi'), {'return_value': suivi}),
                 (('apps.calepinage.services.balayage._simuler_point',), {'side_effect': case}),
@@ -975,17 +980,22 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                        else mock.patch(cible[0], **attrs))
             double = rustine.start()
             self.addCleanup(rustine.stop)
+            self.rustines.append(rustine)
             if cible[0] is modeles_core.BackgroundJob:
                 double.filter.return_value.first.return_value = job
             elif cible[0] is modeles_calepinage.Calepinage:
                 double.filter.return_value.first.return_value = cal
         with override_settings(CELERY_TASK_SOFT_TIME_LIMIT=120):
             issue = tasks.balayer_calepinage(job_id=11, company_id=3, calepinage_id=7,
-                                             corps=CORPS_ECRAN)
+                                             corps=CORPS_ECRAN, reprise=reprise)
         return issue, publie, job, reseau
 
     def test_acal2115_depassement_publie_les_cases_faites_et_dit_ce_qui_manque(self):
-        issue, publie, job, reseau = self._lancer()
+        # Lot 63 — poursuites ÉPUISÉES (dernier tour permis) : les cases faites, la phrase, le job terminé.
+        from apps.calepinage import tasks
+
+        issue, publie, job, reseau = self._lancer(reprise={'tour': tasks.REPRISES_BALAYAGE_MAX})
+        self.assertEqual(self.suites, [])
         self.assertEqual(issue['statut'], 'done')
         resultat = publie['resultat']
         self.assertEqual((resultat['etat'], len(resultat['grille']), len(reseau)), ('partiel', 5, 5))
@@ -1012,7 +1022,69 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
         self.assertEqual(len(reseau), 3, 'aucun appel après la limite douce')
         self.assertEqual(len(publie['resultat']['grille']), 2)
         self.assertEqual(publie['resultat']['manque']['raison'], 'temps')
+        self.assertEqual(issue['statut'], 'suite')  # Lot 63 — la case coupée est refaite au tour suivant
+        self.assertEqual(len(self.suites[0]['kwargs']['reprise']['grille']), 2)
+
+    def test_lot63_temps_atteint_le_balayage_se_poursuit_seul_jusqu_au_bout(self):
+        """ACAL2115 (lot 63) — 7 cases (pose à 25° ajoutée), juillet, 20 s par case : le 1er tour
+        s'arrête à 5 cases et REPART seul (même job, cases faites transmises, ``apply_async``) ;
+        le 2e tour ne calcule que les 2 manquantes. Grille finale = balayage sans arrêt, au bit."""
+        import json
+        import types
+
+        from apps.calepinage.services.balayage import balayer
+
+        pose = dict(layout=_layout_champ_au_sol(tiltDeg=25, rowAzimuthDeg=180))
+        issue, publie, job, reseau = self._lancer(**pose)
+        self.assertEqual((issue['statut'], len(reseau)), ('suite', 5))
+        job.marquer_termine.assert_not_called()
+        job.marquer_echec.assert_not_called()
+        partiel = publie['resultat']
+        self.assertEqual((partiel['etat'], len(partiel['grille'])), ('partiel', 5))
+        self.assertEqual(partiel['manque']['motif'], '5 cases sur 7 calculées : le balayage se poursuit pour '
+                         'les 2 autres, elles s’affichent ici à mesure.')
+        self.assertEqual(len(self.suites), 1)
+        envoi = self.suites[0]
+        self.assertGreater(envoi['countdown'], 0)
+        self.assertEqual({cle: envoi['kwargs'][cle] for cle in ('job_id', 'company_id', 'calepinage_id', 'corps')},
+                         {'job_id': 11, 'company_id': 3, 'calepinage_id': 7, 'corps': CORPS_ECRAN})
+        reprise = json.loads(json.dumps(envoi['kwargs']['reprise']))  # le broker sérialise en JSON
+        self.assertEqual(reprise['tour'], 1)
+
+        issue, publie, job, reseau = self._lancer(reprise=reprise, **pose)
+        self.assertEqual((issue['statut'], len(reseau), self.suites), ('done', 2, []))
+        job.marquer_termine.assert_called_once()
+        final = publie['resultat']
+        self.assertEqual((final['etat'], final['manque'], len(final['grille'])), ('done', None, 7))
+        client, _reseau = _client_enregistre()
+        d_un_trait = balayer(types.SimpleNamespace(pk=7, roof_layout=pose['layout']), CORPS_ECRAN,
+                             client=client, simuler=_simuler_avec_mois)
+        for publiee, attendue in zip(final['grille'], d_un_trait['grille'], strict=True):
+            self.assertEqual({k: v.hex() if isinstance(v, float) else v for k, v in publiee.items()},
+                             {k: v.hex() if isinstance(v, float) else v for k, v in attendue.items()})
+        for cle in ('optimum', 'optimum_mois', 'ecart_mois_kwh', 'appels_pvgis', 'complete', 'socle_manquant'):
+            self.assertEqual(final[cle], d_un_trait[cle], cle)
+
+    def test_lot63_un_tour_qui_n_avance_pas_ne_repart_pas(self):
+        # 5 cases transmises, la limite douce tombe dès la 1re case nouvelle : rien de gagné, fin dite.
+        premier = self._lancer(layout=_layout_champ_au_sol(tiltDeg=25, rowAzimuthDeg=180))
+        reprise = self.suites[0]['kwargs']['reprise']
+        issue, publie, job, _reseau = self._lancer(
+            reprise=reprise, leve_a=1, layout=_layout_champ_au_sol(tiltDeg=25, rowAzimuthDeg=180))
+        self.assertEqual((issue['statut'], self.suites), ('done', []))
+        self.assertEqual(publie['resultat']['grille'], premier[1]['resultat']['grille'])
+        self.assertIn('réduisez la grille', publie['resultat']['manque']['motif'])
+        job.marquer_termine.assert_called_once()
+
+    def test_lot63_file_injoignable_les_cases_faites_publiees_comme_avant(self):
+        def panne(**_envoi):
+            raise ConnectionError('broker')
+
+        issue, publie, job, _reseau = self._lancer(file=panne)
         self.assertEqual(issue['statut'], 'done')
+        self.assertIn('réduisez la grille', publie['resultat']['manque']['motif'])
+        self.assertEqual(publie['elements'][0]['statut'], 'done')
+        job.marquer_termine.assert_called_once()
 
     def test_lot54_pan_a_25_la_pose_actuelle_est_calculee_en_premier_ajoutee_en_tete(self):
         """Rejeu 23 — pan enregistré à 25° / 180°, grille de l'écran (15 / 35 × 150 / 180 / 210) :
