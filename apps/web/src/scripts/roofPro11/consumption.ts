@@ -166,6 +166,8 @@ export interface Consumption {
   renderConsumption: () => void;
   renderApplianceList: () => void;
   renderConsumptionSummaryOnly: () => void;
+  /** ACAL780 (lot 62) — relit les charges à venir du document rouvert dans leur liste (panneau replié compris). */
+  rafraichirCharges: () => void;
   /** Attache tous les écouteurs d'événements du panneau de consommation. */
   wire: () => void;
   /** ACAL311 — kWh/an SERVIS (barème société) : ceux de la dernière proposition de la
@@ -1152,6 +1154,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     renderConsumption,
     renderApplianceList,
     renderConsumptionSummaryOnly,
+    rafraichirCharges: () => rafraichirCharges?.(), // ACAL780 (lot 62)
     wire,
     kwhServi, // ACAL311
     proposer, // ACAL311
