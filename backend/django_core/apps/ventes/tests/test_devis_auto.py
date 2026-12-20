@@ -703,7 +703,7 @@ class PhaseSansRaccordementTest(TestCase):
                                    prix_achat=Decimal('1'), quantite_stock=100)
 
     def _concevoir(self, saisie=None, **fiche):
-        """``(onduleurs réseau retenus, {code: supposition} du champ « raccordement »)``."""
+        """``(phases de TOUS les onduleurs composés, {code: supposition} du champ « raccordement »)``."""
         from apps.calepinage.models import Calepinage
         from apps.ventes.conception.moteur import calculer_conception
 
@@ -713,12 +713,12 @@ class PhaseSansRaccordementTest(TestCase):
                                       resultat={'entree_electrique': {'phases': saisie}})
         resultat = calculer_conception(lead, self.company, imposes={'nb_panneaux': 12, 'scenario': 'sans'})
         self.assertIsNone(resultat.refus, resultat.refus)
-        onduleurs = {ligne.designation for ligne in resultat.lignes if 'Onduleur' in ligne.designation}
+        onduleurs = {ligne.designation.split()[-1] for ligne in resultat.lignes if 'Onduleur' in ligne.designation}
         return onduleurs, {sup['code']: sup for sup in resultat.suppositions if sup['champ'] == 'raccordement'}
 
     def test_la_phase_saisie_au_calepinage_compose_l_onduleur_et_cite_sa_source(self):
         onduleurs, dites = self._concevoir(saisie=1)
-        self.assertEqual(onduleurs, {self.MONO})
+        self.assertEqual(onduleurs, {'Monophasé'})
         self.assertEqual(list(dites), ['phase_du_calepinage'])
         self.assertEqual(dites['phase_du_calepinage']['valeur'], 'monophase')
         self.assertEqual(dites['phase_du_calepinage']['message'], (
@@ -727,14 +727,14 @@ class PhaseSansRaccordementTest(TestCase):
 
     def test_la_fiche_renseignee_reste_prioritaire(self):
         onduleurs, dites = self._concevoir(saisie=1, raccordement='triphase')
-        self.assertEqual(onduleurs, {self.TRI})
+        self.assertEqual(onduleurs, {'Triphasé'})
         self.assertEqual(dites, {})
 
     def test_ni_fiche_ni_calepinage_le_triphase_suppose_est_dit(self):
         from apps.ventes.domain.composition import avertissement_phase_supposee_triphasee
 
         onduleurs, dites = self._concevoir()
-        self.assertEqual(onduleurs, {self.TRI})
+        self.assertEqual(onduleurs, {'Triphasé'})
         self.assertEqual(list(dites), ['suppose_triphase'])
         self.assertEqual(dites['suppose_triphase']['valeur'], 'triphase')
         self.assertEqual(dites['suppose_triphase']['message'], avertissement_phase_supposee_triphasee())
@@ -753,11 +753,11 @@ class PhaseSansRaccordementTest(TestCase):
             rendu = relancer(lead, company=self.company, declencheur={'champs': [], 'origine': 'pose_enregistree'},
                              imposes={'nb_panneaux': 12, 'scenario': 'sans'})
             lignes = rendu.resultat.lignes if rendu.resultat is not None else ()
-            return rendu, {ligne.designation for ligne in lignes if 'Onduleur' in ligne.designation}
+            return rendu, {ligne.designation.split()[-1] for ligne in lignes if 'Onduleur' in ligne.designation}
 
         premiere, onduleurs = relance()
         self.assertTrue(premiere.ecrite)
-        self.assertEqual(onduleurs, {self.MONO})
+        self.assertEqual(onduleurs, {'Monophasé'})
         self.assertEqual(premiere.conception.entrees_utilisees['raccordement'],
                          {'valeur': 'monophase', 'source': 'calepinage'})
         self.assertFalse(relance()[0].ecrite)  # même phase : rien n'est rangé
@@ -765,7 +765,7 @@ class PhaseSansRaccordementTest(TestCase):
         Calepinage.objects.filter(pk=pose.pk).update(resultat={'entree_electrique': {'phases': 3}})
         suivante, onduleurs = relance()
         self.assertTrue(suivante.ecrite)
-        self.assertEqual((suivante.conception.version, onduleurs), (2, {self.TRI}))
+        self.assertEqual((suivante.conception.version, onduleurs), (2, {'Triphasé'}))
         # La phrase « pourquoi » dit d'où vient la phase, jamais « Raccordement Monophasé → Triphasé ».
         self.assertTrue(suivante.conception.declencheur['raison'].endswith(
             ' : Raccordement triphasé, lu dans les Saisies électriques du calepinage'),

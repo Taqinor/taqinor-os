@@ -89,8 +89,9 @@ def garder_l_autre_option(resultat, calcul, porteur, toit, imposes, designes):
         if module:
             calcul(autre, *porteur, toit=toit, imposes=dict(imposes or {}, **module), completer=True,
                    scenario=autre_option)
-        else:
-            calcul(autre, *porteur, toit=toit, imposes=imposes)
+        else:  # D-ACAL-289 : sous une pose, l'onduleur désigné n'ajoute pas l'option que sa famille ne sert pas
+            pose = (imposes or {}).get('nb_panneaux')
+            calcul(autre, *porteur, toit=toit, imposes=imposes, scenario='sans' if pose else None)
     except SimulationEnCours:
         raise
     except AutoDevisError as exc:
