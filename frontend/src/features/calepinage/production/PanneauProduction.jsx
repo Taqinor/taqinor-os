@@ -33,7 +33,7 @@ import {
   useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -197,7 +197,15 @@ export function BoutonCalculer({
         else setRefus(issue.refus)
       }
     },
-    surInterruption: () => setRefus({ champ: '', motif: 'Le suivi du calcul de fond a été interrompu.' }),
+    // Lot 60 (point 3) — avant de dire l'interruption, le résultat est RELU une fois (lecture partagée, publiée) : la
+    // simulation a pu finir. Servi simulé et à jour pour cette pose (`p50Frais`, le signal de fraîcheur de l'atelier), il
+    // s'affiche comme à la fin normale d'un job ; sinon, ou si la relecture échoue, la phrase d'avant.
+    surInterruption: () => {
+      const phrase = () => setRefus({ champ: '', motif: 'Le suivi du calcul de fond a été interrompu.' })
+      relireResultatPartage(calepinageId)
+        .then((rep) => { if (p50Frais(rep?.data) != null) onTermine?.(); else phrase() })
+        .catch(phrase)
+    },
   })
   // Lot 24 / O-7 — la simulation partie seule par le chemin du moteur n'a pas de job : le SERVEUR la dit en cours
   // (`serveurEnCours`) ; le bouton le dit aussi et ne relance rien (un second calcul).

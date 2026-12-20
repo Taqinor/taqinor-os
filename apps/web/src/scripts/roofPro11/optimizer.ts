@@ -115,7 +115,7 @@ import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orien
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
-import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
+import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
@@ -605,8 +605,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   let dernierFit = 0; let maxMemo: { pack: PackResult | null; garde: boolean; n: number | null } | null = null; // rejeu 19 — `garde` = `poseAGarder` du calcul
   let derniereNote: { fit: number; famille: string; motif?: MotifPanVide | null; ecartes?: number; pack?: PackResult | null } | null = null; // R2-13, ACAL1618
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
-   *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte ; `null` en pente. */
+   *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte. */
   const maxSensCarte = (): MaxDuToit | null => {
+    if (ctx.roofType === 'pitched') return ctx.closed ? maxDuSolveur(gagnantPlus(), (g) => g.annualKwh * facteurDerateAnnuel(ctx)) : null; // lot 59 — en pente, LE gagnant du clic « Le plus » (`plusEnPente`) : l'objectif en kWh se borne à l'annonce de la carte
     const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
     const grille = w ? paveDuGagnant(w).grid : null; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur
     const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
@@ -685,7 +686,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
         : `${fmt(ctx.neededPanels)} couvrent votre facture (+10 %) — il reste de la place sur le toit, laissée libre.`;
     } else {
       needNoteEl.textContent = ctx.devisMode ? `${surDevis(placed)}.` : `On pose ${fmt(placed)} panneaux.`;
-    } needNoteEl.textContent = modeErp() && estLePlus(ctx.neededPanels) && !motif ? noteLePlus(placed, besoinFacture()) : noteTailleAuto(ctx, placed, derniereCarte, needNoteEl.textContent ?? '', surDevis(placed)); // ACAL1331, T4-X8-012 — le choix dit en mots
+    } needNoteEl.textContent = modeErp() && estLePlus(ctx.neededPanels) && !motif ? noteLePlus(placed, besoinFacture(), tient) : noteTailleAuto(ctx, placed, derniereCarte, needNoteEl.textContent ?? '', surDevis(placed)); // ACAL1331, T4-X8-012 — le choix dit en mots
   }
 
   // WJ19 — dérate d'ombrage tracé appliqué aux chiffres ANNUELS affichés (1 = aucun
@@ -1159,7 +1160,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-kwc', kwc == null ? '—' : `${fmtKwc(kwc)} kWc`);
     set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} panneaux`);
     // R2-17 — à kWc égal, la production SERVIE (celle du PDF) remplace l'estimation du navigateur (`prodServieAuKwc`).
-    const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 11 — la servie × part raccordée */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwcLu(kwc)) : null;
+    const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 60 — à la taille POSÉE, jamais celle des valeurs gardées */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
     set('rp9-reco-prod', modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—');
     renommerDt($('rp9-reco-cover'), modeErp() ? 'De la consommation' : null, true); // R2-05 — l'ERP : jamais « couverture » (mot du PDF) ; T4-X7-002 — la part servie (`couverture_pct`) est l'énergie autoconsommée ÷ consommation : le nom des Résultats
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
@@ -1438,18 +1439,16 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     return locks;
   }
 
-  /** La résolution en pente du pan actif sous `locks` : LA même pour la pose et pour l'annonce de la carte « Le plus ». */
-  const resoudrePente = (locks: ReturnType<typeof buildPitchedLocks>): PitchedLiveResult =>
-    solveLivePitched([...ctx.vertices], ctx.centroidLat, monthlyBill(), ctx.pitchDeg, ctx.facingAzimuthDeg, obstructionRings(), locks, {
-      yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null,
-      overhangM: ctx.overhangM,
-      obstructionClearancesM: obstructionClearances(), // PV61
-      setbacksM: keepSetbacks(), // PV63
-      retraitsParAreteM: retraitsParArete(), // CALX95 — retrait propre à chaque arête saisie
-      module: cotesDuModuleDuPanActif(), // CALX109 — vraies cotes du module posé sur ce pan
-    });
-  /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés. */
-  const plusEnPente = (): number => resoudrePente({ ...buildPitchedLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner.placedCount;
+  /** La résolution en pente du pan actif sous `locks` : LA même pour la pose et pour l'annonce de la carte « Le plus ». PV61, PV63, CALX95 (retrait par arête), CALX109 (cotes du module du pan). */
+  const entreesPente = () => ({ ring: [...ctx.vertices], lat: ctx.centroidLat, facture: monthlyBill(), pente: ctx.pitchDeg, face: ctx.facingAzimuthDeg, obstacles: obstructionRings(), options: { overhangM: ctx.overhangM, obstructionClearancesM: obstructionClearances(), setbacksM: keepSetbacks(), retraitsParAreteM: retraitsParArete(),
+    module: cotesDuModuleDuPanActif(), // CALX109 — vraies cotes du module posé sur ce pan
+  } });
+  const resoudrePente = (locks: ReturnType<typeof buildPitchedLocks>, e = entreesPente()): PitchedLiveResult =>
+    solveLivePitched(e.ring, e.lat, e.facture, e.pente, e.face, e.obstacles, locks, { ...e.options, yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null });
+  /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés.
+   *  Lot 59 — ≈ 30 ms par résolution sur un grand pan : mémorisée sur ce qui change sa réponse (contour, réglages, obstacles, module, verrous, rendement), jamais sur le besoin. */
+  const verrousPlus = () => ({ ...buildPitchedLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false });
+  const gagnantPlus = memoParCle(() => [entreesPente(), verrousPlus(), ctx.pitchedYieldCache.get(pitchedKey(ctx.pitchDeg, ctx.facingAzimuthDeg))], () => resoudrePente(verrousPlus()).winner); const plusEnPente = (): number => gagnantPlus().placedCount;
 
   function liveResolvePitched(annoncer = true) {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'pitched' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL574, ACAL1404, ACAL1900

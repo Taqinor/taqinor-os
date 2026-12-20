@@ -1344,3 +1344,260 @@ test('ACAL2038: un second « Enregistrer » pendant l’enregistrement en vol es
   await expect(enregistre).toBeVisible({ timeout: 120_000 })
   await expect(page.getByText(/Reprendre le brouillon/)).toHaveCount(0)
 })
+
+// Rejeu 25 — un onglet de l'atelier a planté une fois (« Page crashed ») avec 68 panneaux pendant une seconde simulation.
+// MESURE de la mémoire de l'atelier (Chromium, CDP) : à 64 puis 200 panneaux, 5 cycles « un panneau de moins (le bouton
+// du constructeur) → Enregistrer → la simulation que le serveur lance jusqu'à son état final (relu sur `resultat/`) ».
+// À chaque cycle, après deux ramasse-miettes forcés : tas JS (`Runtime.getHeapUsage`), nœuds et écouteurs
+// (`Memory.getDOMCounters`), et côté Three.js `renderer.info` (géométries, textures, programmes) du rendu capturé à sa
+// construction (`isWebGLRenderer`, posé par le constructeur de three). Le tableau est écrit dans le journal.
+// Critère : une FUITE est une croissance stricte d'un compteur à CHAQUE cycle du 2ᵉ au 5ᵉ (la pose, elle, rétrécit d'un
+// panneau par cycle), au-delà de la tolérance de ce compteur (TOLERANCES_25) ; les deux premiers cycles chauffent les caches.
+// Et une étiquette three ORPHELINE (sprite sorti de la scène, texture ni libérée ni ramassée) en est une, à tout cycle.
+// Le même piège recense aussi chaque texture three (`isTexture`, posé par son constructeur), tenue FAIBLEMENT (WeakRef) et
+// marquée à son `dispose` : le journal dit QUELLES textures restent quand le compteur monte.
+function sondeRendu() {
+  window.__rendus25 = []
+  window.__textures25 = []
+  window.__sprites25 = []
+  const pieger = (cle, saisir) => Object.defineProperty(Object.prototype, cle, {
+    configurable: true,
+    get() { return undefined },
+    set(v) {
+      Object.defineProperty(this, cle, { value: v, writable: true, configurable: true, enumerable: true })
+      saisir(this)
+    },
+  })
+  pieger('isWebGLRenderer', (rendu) => window.__rendus25.push(rendu))
+  pieger('isTexture', (texture) => {
+    const fiche = { ref: new WeakRef(texture), liberee: false }
+    texture.addEventListener?.('dispose', () => { fiche.liberee = true })
+    window.__textures25.push(fiche)
+  })
+  pieger('isSprite', (sprite) => window.__sprites25.push(new WeakRef(sprite)))
+}
+// Recensement des textures vivantes (jamais libérées, envoyées au moins une fois) : genre et taille de l'image.
+const texturesVivantes25 = () => {
+  const genre = (t) => (t.isCanvasTexture ? 'canvas' : t.isDataTexture ? 'data' : t.isCompressedTexture ? 'compressée' : t.isFramebufferTexture ? 'tampon' : 'image')
+  const parGenre = {}
+  const vivantes = new Set()
+  for (const fiche of window.__textures25 || []) {
+    const t = !fiche.liberee && fiche.ref.deref()
+    if (!t || !(t.version > 0)) continue
+    vivantes.add(t)
+    const cle = `${genre(t)} ${t.image?.width ?? '?'}×${t.image?.height ?? '?'}`
+    parGenre[cle] = (parGenre[cle] || 0) + 1
+  }
+  // Les étiquettes (sprites) dont la texture est vivante : rattachées à une scène ou orphelines, et sous quel groupe.
+  const etiquettes = {}
+  const groupes = new Set()
+  let orphelines = 0
+  for (const ref of window.__sprites25 || []) {
+    const sprite = ref.deref()
+    if (!sprite || !vivantes.has(sprite.material?.map)) continue
+    let racine = sprite
+    while (racine.parent) racine = racine.parent
+    if (racine.isScene) groupes.add(sprite.parent)
+    else orphelines += 1
+    const cle = `${racine.isScene ? 'dans la scène' : 'hors scène'} · ${sprite.parent?.userData?.role || sprite.parent?.type || 'sans parent'}`
+    etiquettes[cle] = (etiquettes[cle] || 0) + 1
+  }
+  return { parGenre, etiquettes, groupes: groupes.size, orphelines }
+}
+// Instantané du tas (CDP) agrégé par constructeur : nombre d'objets et octets propres, pour dire CE qui grandit.
+const tasParConstructeur25 = async (cdp) => {
+  const morceaux = []
+  const recevoir = (e) => morceaux.push(e.chunk)
+  cdp.on('HeapProfiler.addHeapSnapshotChunk', recevoir)
+  await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+  cdp.off('HeapProfiler.addHeapSnapshotChunk', recevoir)
+  const { snapshot: { meta }, nodes, strings } = JSON.parse(morceaux.join(''))
+  const largeur = meta.node_fields.length
+  const [iType, iNom, iTaille] = ['type', 'name', 'self_size'].map((c) => meta.node_fields.indexOf(c))
+  const agregat = new Map()
+  for (let k = 0; k < nodes.length; k += largeur) {
+    const type = meta.node_types[0][nodes[k + iType]]
+    const cle = type === 'object' || type === 'closure' || type === 'native' ? `${type} ${strings[nodes[k + iNom]].slice(0, 60)}` : type
+    const e = agregat.get(cle) || { objets: 0, octets: 0 }
+    e.objets += 1
+    e.octets += nodes[k + iTaille]
+    agregat.set(cle, e)
+  }
+  return agregat
+}
+const ecartTas25 = (avant, apres) => [...apres].map(([cle, e]) => {
+  const a = avant.get(cle) || { objets: 0, octets: 0 }
+  return { cle, objets: e.objets - a.objets, octets: e.octets - a.octets }
+}).sort((x, y) => y.octets - x.octets).slice(0, 15)
+// Tolérance relative à la valeur du cycle 2. Nœuds et écouteurs : ± 0,2 % d'un cycle à l'autre sur 4 passages CI, 5 % ne
+// mord que sur une vraie dérive. Géométries et programmes de three : des entiers exacts (16 et 15 à chaque cycle) — toute
+// hausse à chaque cycle est une fuite. Le TAS JS et les TEXTURES de three sont écrits au journal mais pas jugés ici :
+// le tas monte de 0,3 à 0,6 Mo par cycle, et l'instantané du tas l'attribue au code compilé par V8 (+0,85 à 0,94 Mo du
+// cycle 2 au 5) et aux tampons du navigateur (chronologie Performance, rejeu réseau de DevTools ouvert par la mesure),
+// pas aux objets de l'atelier — sa pente frôle 5 % (+5,4 %, +4,3 %, puis non monotone) : un seuil y serait instable. Les
+// textures suivent le nombre d'étiquettes « Chaîne n » montrées (une par chaîne servie : 7 → 6 → 6 → 10 → 6 à 64
+// panneaux) ; ce qui y serait une fuite, l'étiquette orpheline, a sa propre assertion, exacte.
+const TOLERANCES_25 = { noeuds: 0.05, ecouteurs: 0.05, geometries: 0, programmes: 0 }
+const fuites25 = (lignes) => Object.entries(TOLERANCES_25).filter(([cle, tol]) => {
+  const v = lignes.slice(1, 5).map((l) => l[cle])
+  if (v.some((x) => typeof x !== 'number')) return false
+  return v[1] > v[0] && v[2] > v[1] && v[3] > v[2] && v[3] - v[0] > tol * v[0]
+}).map(([cle]) => `${cle} ${lignes.slice(1, 5).map((l) => l[cle]).join(' → ')}`)
+
+// Sur demande seulement (E2E_MESURE_MEMOIRE=1, avec un worker Celery) : sans worker la simulation ne finit jamais et chaque
+// cycle attend 15 min ; la CI des PR n'en lance pas. Dernière mesure : aucune fuite (run 50612905336).
+for (const N of process.env.E2E_MESURE_MEMOIRE === '1' ? [64, 200] : []) {
+  test(`Rejeu 25: mémoire de l’atelier à ${N} panneaux — 5 cycles pose → simulation, sans croissance cycle après cycle`, async ({ page, context }) => {
+    test.setTimeout(2_400_000)
+    const CAL = `${API_DJANGO}/calepinage`
+    const T = { timeout: 120_000 }
+    // Même fond de repli que calepinage-mesures-ecran.spec.js::carteRefusee : clé factice, tuiles refusées.
+    await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+      try {
+        const reelle = await route.fetch()
+        const corps = await reelle.json()
+        corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-rejeu25', mapboxToken: null }
+        await route.fulfill({ response: reelle, json: corps })
+      } catch { /* page fermée pendant la requête : rien à servir */ }
+    })
+    await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+      status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+    }))
+    await context.addInitScript(sondeCarte)
+    await context.addInitScript(sondeRendu)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await assurerSessionPage(page)
+    page.on('crash', () => console.log(`[Rejeu25] N=${N} : PAGE CRASHED`))
+
+    // La simulation exige le mode météo et sa fenêtre, réglages de la SOCIÉTÉ (refus 409 sinon) : posés le temps du test sur
+    // la série synthétique 2020 du banc, comme acceptation/acal8.spec.js::METEO_2020, puis remis comme ils étaient.
+    const reglages = await lireJson(await page.request.get(`${API_DJANGO}/calepinage/parametres/`, { timeout: 120_000 }), 'réglages')
+    const anciens = { mode_meteo: reglages.simulation?.mode_meteo ?? null, fenetre_annees: reglages.simulation?.fenetre_annees ?? null }
+    const reference = 'banc Rejeu 25 — série synthétique 2020 (pas une mesure)'
+    const pose = await page.request.put(`${API_DJANGO}/calepinage/parametres/`, { timeout: 120_000, data: { simulation: {
+      mode_meteo: { valeur: 'pluriannuel', source: 'societe', reference }, fenetre_annees: { valeur: '2020-2020', source: 'societe', reference },
+    } } })
+    console.log(`[Rejeu25] N=${N} réglages météo de la société : HTTP ${pose.status()} (avant : ${JSON.stringify(anciens)})${pose.ok() ? '' : ` ${(await pose.text()).slice(0, 300)}`}`)
+    try {
+      // Banc complet (matériel désigné, série météo déposée), puis la pose portée à N modules par l'API sur un toit assez grand.
+      const exemple = JSON.parse(readFileSync(join(ICI, '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json'), 'utf8')).exemple
+      const banc = await poserBanc(page.request, { exemple, variante: 'complet', delaiSimulationMs: 180_000 })
+      const id = banc.calId
+      console.log(`[Rejeu25] N=${N} banc : matériel ${JSON.stringify(banc.materiel)} · simulation ${JSON.stringify(banc.simulation)}`)
+      const lu = await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')
+      const doc = lu.roof_layout
+      const zone = doc.zones[0]
+      const [lng0, lat0] = zone.geometry.origin
+      const dLat = 1 / 111_320
+      const dLng = dLat / Math.cos((lat0 * Math.PI) / 180)
+      const coin = (x, y) => [lng0 + x * dLng, lat0 + y * dLat]
+      const cols = N === 64 ? 8 : 20
+      const rows = Math.ceil(N / cols)
+      const [largeur, hauteur] = [1.3 * cols + 4, 2.8 * rows + 4]
+      zone.vertices = [coin(0, 0), coin(largeur, 0), coin(largeur, hauteur), coin(0, hauteur)]
+      doc.outline = zone.vertices.map(([lng, lat]) => [lat, lng])
+      delete zone.geometry.solarAccess // l'accès solaire de l'exemple ne vaut que pour ses modules
+      zone.geometry = { ...zone.geometry, count: N, panels: Array.from({ length: N }, (_, i) => ({
+        n: i + 1, cx: 2.6 + 1.3 * (i % cols), cy: 3.2 + 2.8 * Math.floor(i / cols), rangee: String.fromCharCode(65 + Math.floor(i / cols)),
+      })) }
+      zone.neededPanels = N
+      await lireJson(await page.request.post(`${CAL}/calepinages/${id}/layout/`, {
+        ...T, headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: doc },
+      }), `écriture de la pose à ${N} modules`)
+
+      const resultat = () => page.request.get(`${CAL}/calepinages/${id}/resultat/`, T).then((r) => lireJson(r, 'résultat'))
+      const posesServies = async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].geometry.panels.length
+      // Fin de la simulation : `simulation_automatique.en_cours` faux sur le résultat servi ; l'issue est relue (nouveau calcul,
+      // pose incomplète, ou aucun calcul neuf) et écrite dans le tableau, jamais supposée.
+      const finSimulation = async (avant) => {
+        let issue = null
+        let vu = false
+        await expect.poll(async () => {
+          const r = await resultat()
+          const auto = r.simulation_automatique || {}
+          if (auto.en_cours) { vu = true; return false }
+          // Juste après l'enregistrement, le marqueur peut ne pas être encore posé : la fin, c'est un calcul neuf, un manque
+          // nommé, ou (sans référence d'avant) l'absence de calcul en cours.
+          if (avant !== null && !(r.calcule_le && r.calcule_le !== avant) && !(auto.manquants || []).length) return false
+          issue = r.calcule_le && r.calcule_le !== avant
+            ? (r.simulation_perimee === false ? 'nouveau calcul à jour' : 'nouveau calcul, périmé')
+            : ((auto.manquants || []).length ? `incomplète : ${auto.manquants.map((m) => m.champ || m.libelle || JSON.stringify(m)).join(', ').slice(0, 120)}` : 'aucun calcul neuf')
+          return true
+        }, { intervals: [2_000], timeout: 900_000, message: 'fin de la simulation lancée par l’enregistrement' }).toBe(true)
+        await expect(page.getByTestId('cal-puce-simulation-en-cours')).toHaveCount(0, { timeout: 120_000 })
+        return `${issue}${vu ? '' : ' (jamais vue en cours)'}`
+      }
+
+      const barre = page.getByTestId('cal-enregistrer-calepinage')
+      const enregistre = barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')
+      const enregistrer = barre.getByRole('button', { name: /Enregistrer le calepinage/ })
+      await page.goto(`/calepinage/${id}?mode=expert`)
+      await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+      await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+      await expect(enregistrer.or(enregistre)).toBeEnabled({ timeout: 240_000 })
+      await finSimulation(null)
+      const bascule = page.locator('#rp9-layout-toggle')
+      if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
+        await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+      }
+      if ((await bascule.getAttribute('aria-pressed')) !== 'true') await bascule.click()
+      await expect(bascule).toHaveAttribute('aria-pressed', 'true')
+
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Performance.enable')
+      await cdp.send('HeapProfiler.enable')
+      let tasCycle2 = null
+      const lignes = []
+      for (let cycle = 1; cycle <= 5; cycle += 1) {
+        const avant = (await resultat()).calcule_le || null
+        const debut = Date.now()
+        await page.locator('#rp9-layout-minus').click()
+        await expect(enregistrer).toBeEnabled({ timeout: 120_000 })
+        await enregistrer.click()
+        await expect(enregistre).toBeVisible({ timeout: 240_000 })
+        const issue = await finSimulation(avant)
+        const duree = Math.round((Date.now() - debut) / 1000)
+        // Deux images rendues avant la mesure : la libération différée de la scène (après l'image suivante) a eu lieu.
+        for (let image = 0; image < 2; image += 1) {
+          await page.evaluate(() => new Promise((rendue) => {
+            const carte = window.__carte440?.()
+            if (!carte) { rendue(); return }
+            carte.once('render', () => requestAnimationFrame(() => rendue()))
+            carte.triggerRepaint()
+          }))
+        }
+        await cdp.send('HeapProfiler.collectGarbage')
+        await cdp.send('HeapProfiler.collectGarbage')
+        const { usedSize } = await cdp.send('Runtime.getHeapUsage')
+        const dom = await cdp.send('Memory.getDOMCounters')
+        const metriques = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]))
+        const rendus = await page.evaluate(() => (window.__rendus25 || []).map((r) => ({
+          geometries: r.info?.memory?.geometries ?? null, textures: r.info?.memory?.textures ?? null, programmes: r.info?.programs?.length ?? null,
+        })))
+        const dernier = rendus.at(-1) || {}
+        const textures = await page.evaluate(texturesVivantes25)
+        const ligne = {
+          cycle, panneaux: await posesServies(), tasMo: Math.round(usedSize / 1e4) / 100, noeuds: dom.nodes, ecouteurs: dom.jsEventListeners,
+          documents: dom.documents, geometries: dernier.geometries ?? null, textures: dernier.textures ?? null, programmes: dernier.programmes ?? null,
+          rendus: rendus.length, tasMetriqueMo: Math.round((metriques.JSHeapUsedSize || 0) / 1e4) / 100, issue, duree,
+          orphelines: textures.orphelines, groupesEtiquettes: textures.groupes,
+        }
+        lignes.push(ligne)
+        console.log(`[Rejeu25] N=${N} | cycle ${cycle} | panneaux ${ligne.panneaux} | tas ${ligne.tasMo} Mo (métrique ${ligne.tasMetriqueMo}) | nœuds ${ligne.noeuds} | écouteurs ${ligne.ecouteurs} | documents ${ligne.documents} | géométries ${ligne.geometries} | textures ${ligne.textures} | programmes ${ligne.programmes} | rendus three ${ligne.rendus} | simulation : ${issue} | ${duree} s`)
+        console.log(`[Rejeu25] N=${N} | cycle ${cycle} | textures vivantes ${JSON.stringify(textures)}`)
+        if (cycle === 2) tasCycle2 = await tasParConstructeur25(cdp)
+        if (cycle === 5) {
+          for (const e of ecartTas25(tasCycle2, await tasParConstructeur25(cdp))) {
+            console.log(`[Rejeu25] N=${N} | tas cycle 2 → 5 | ${e.cle} | ${e.objets >= 0 ? '+' : ''}${e.objets} objets | ${e.octets >= 0 ? '+' : ''}${Math.round(e.octets / 1024)} Ko`)
+          }
+        }
+      }
+      const fuites = fuites25(lignes)
+      console.log(`[Rejeu25] N=${N} verdict : ${fuites.length ? `CROISSANCE ${fuites.join(' ; ')}` : 'stable (aucune croissance stricte du cycle 2 au cycle 5 au-delà des tolérances)'}`)
+      expect(fuites, `croissance cycle après cycle à ${N} panneaux (tableau [Rejeu25] dans le journal)`).toEqual([])
+      expect(lignes.map((l) => l.orphelines), `étiquettes three orphelines à ${N} panneaux, par cycle`).toEqual([0, 0, 0, 0, 0])
+    } finally {
+      if (pose.ok()) await page.request.put(`${API_DJANGO}/calepinage/parametres/`, { timeout: 120_000, data: { simulation: anciens } })
+    }
+  })
+}

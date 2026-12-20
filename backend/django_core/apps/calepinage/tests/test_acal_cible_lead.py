@@ -84,6 +84,65 @@ class CibleDuLeadTest(BaseApiCalepinage):
                          round(cible['panneaux'] * cible['panel_watt']
                                / 1000, 2))
 
+    def test_lot60_le_module_inscrit_par_la_pose_ne_change_pas_la_recommandation(self):
+        """Lot 60 (rejeu 26, lead 4023) — enregistrer inscrit aussi le module du calepinage (``module_designe``,
+        source ``calepinage``) : ce n'est pas une entrée du lead. Mutant « seule la pose mise à part » ⇒ rouge."""
+        self.test_lot59_couvrir_la_facture_ne_bouge_pas_quand_la_pose_est_enregistree(module_inscrit=True)
+
+    def test_lot59_couvrir_la_facture_ne_bouge_pas_quand_la_pose_est_enregistree(self, module_inscrit=False):
+        """Lot 59 (lane n) — lead neuf, toit à cheminée : « Couvrir la facture » recommande N, l'utilisateur pose et
+        enregistre N, la relance de la pose (moteur réel, D-ACAL-97) range une conception qui suit la pose. Avant :
+        la cible relue devenait le dimensionnement de CETTE conception, refait sur la production de la pose ombrée
+        et pour l'option que la pose fait retenir (8 → 7 ici, 6 → 3 sur l'écran) — même facture, même toit, même
+        module. La recommandation reste celle des factures, mêmes entrées avant le clic, après, à la réouverture.
+        Mutant « la cible relue dans ``blocs.dimensionnement`` de la conception posée » ⇒ rouge (7)."""
+        from unittest import mock
+
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.selectors_conception import conception_courante
+        from apps.ventes.services import relancer
+
+        lead = self._lead(facture_hiver=Decimal('900'))
+        with self.captureOnCommitCallbacks(execute=True):
+            relancer(lead, company=self.company, declencheur={'origine': 'manuel', 'champs': []})
+        calepinage = self._calepinage(lead)
+        designe = {'panneau_produit_id': Produit.objects.get(company=self.company, sku='A194-PAN').pk}
+        avant = self.api.get(f'{url_detail(calepinage.pk)}cible-factures/').data['cible_factures']
+        nombre, kwc = avant['panneaux'], avant['kwc']
+        self.assertGreater(nombre, 0)
+        # La pose enregistrée : N panneaux, une cheminée ombre le pan (le quart de la production perdu).
+        p50 = round(kwc * 1650 * 0.75, 1)
+        mensuel = [0.06, 0.065, 0.08, 0.09, 0.1, 0.1, 0.105, 0.1, 0.09, 0.08, 0.06, 0.07]
+        Calepinage.objects.filter(pk=calepinage.pk).update(
+            layout_hash='c' * 64,
+            roof_layout={'version': 2, 'panelWatt': 550, 'zones': [{'id': 'zA', 'label': 'zA', 'geometry': {
+                'count': nombre, 'kwc': kwc, 'azimuthDeg': 180.0, 'tiltDeg': 25.0}}]},
+            resultat={'pose': {'total_modules': nombre, 'kwc': kwc},
+                      'production': {'total': {'kwc': kwc, 'p50_kwh': p50, 'complete': True},
+                                     'hors_chaine': {'modules': 0, 'p50_kwh': 0},
+                                     'mensuel': [{'p50_kwh': round(p50 * m, 1)} for m in mensuel]}})
+        pose = {'nb_panneaux': nombre, 'kwc': None, 'complete': True, 'a_la_main': False,
+                'empreinte_pose': 'c' * 64, 'manquants': [], 'module_produit': None}
+
+        def servi(lu, variante=None):
+            return dict(Calepinage.objects.get(pk=lu.pk).resultat, simule=True, simulation_perimee=False,
+                        calcule_le='2026-12-01T10:00:00+01:00', cascade={})
+
+        with mock.patch.object(P, 'pose_du_calepinage', return_value=pose), \
+                mock.patch.object(P, 'designations_du_calepinage', return_value=designe if module_inscrit else {}), \
+                mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=servi), \
+                self.captureOnCommitCallbacks(execute=True):
+            relancer(lead, company=self.company, forcer=True, calepinage_id=calepinage.pk,
+                     declencheur={'origine': 'pose_enregistree', 'champs': []})
+        rouvert = Calepinage.objects.get(pk=calepinage.pk)
+        conception = conception_courante(self.company, lead.pk)
+        self.assertEqual(conception['entrees_utilisees']['pose']['valeur'], nombre)  # la pose suit bien la conception
+        self.assertEqual('module_designe' in conception['entrees_utilisees'], module_inscrit)
+        apres = self.api.get(f'{url_detail(rouvert.pk)}cible-factures/').data['cible_factures']
+        self.assertEqual((apres['panneaux'], apres['kwc']), (nombre, kwc))
+        cible = self._contexte(rouvert)['cible']
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['source']), (nombre, kwc, 'factures'))
+
     def test_taille_souhaitee_souveraine(self):
         lead = self._lead(facture_hiver=Decimal('1800'),
                           taille_souhaitee_kwc=Decimal('6.5'))

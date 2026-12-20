@@ -350,7 +350,10 @@ export function peindreChampBesoin(el: HTMLInputElement, besoin: number, erp: bo
   if (ecrire) el.value = lePlus ? (facture ? fmt(facture) : '—') : besoin > 0 ? fmt(besoin) : '—';
 }
 
-/** La note du nombre de panneaux sur « le plus de panneaux » : le choix dit en mots, puis le besoin de la facture s'il est servi. */
-export function noteLePlus(poses: number, facture: number | null): string {
-  return `Vous avez choisi le plus de panneaux possible : ${fmt(poses)} posés.${facture ? ` Le besoin de la facture : ${fmt(facture)}.` : ''}`;
+/** La note du nombre de panneaux sur « le plus de panneaux » : le choix dit en mots, puis le besoin de la facture s'il est servi.
+ *  Lot 59 — `tient` = le compte de la carte « Le plus » (`data-tiennent`) : une pose dessinée plus petite (pose libre rouverte
+ *  au plafond) n'est jamais dite « le plus possible » ; la note dit le nombre de la carte, puis la pose telle qu'elle est. */
+export function noteLePlus(poses: number, facture: number | null, tient: number | null = null): string {
+  const choix = tient != null && poses < tient ? `Le plus de panneaux possible : ${fmt(tient)} ; la pose dessinée : ${fmt(poses)} posés.` : `Vous avez choisi le plus de panneaux possible : ${fmt(poses)} posés.`;
+  return `${choix}${facture ? ` Le besoin de la facture : ${fmt(facture)}.` : ''}`;
 }

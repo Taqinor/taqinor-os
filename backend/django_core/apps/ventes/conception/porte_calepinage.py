@@ -464,6 +464,14 @@ def production_comptee_lue(calepinage):
     return production_comptee_du_calepinage(calepinage)
 
 
+def production_nulle_lue(calepinage):
+    """Lot 59 (rejeu 25) — ``calepinage.selectors_devis.production_nulle_du_calepinage`` d'un
+    calepinage DÉJÀ lu : ``None``, ou les raisons de l'étape Résultats quand la pose ne produit rien."""
+    from apps.calepinage.selectors_devis import production_nulle_du_calepinage
+
+    return production_nulle_du_calepinage(calepinage) if calepinage is not None else None
+
+
 def toit_avec_hors_chaine(toit, calepinage):
     """D-ACAL-275 — le ``toit`` d'une relance ou d'une lecture, portant le nombre de panneaux
     posés HORS CHAÎNE du calepinage déjà lu (``hors_chaine``) : décâbler un module ne change pas

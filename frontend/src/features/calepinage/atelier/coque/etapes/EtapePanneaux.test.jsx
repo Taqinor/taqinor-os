@@ -116,6 +116,14 @@ function servir({
 }
 
 beforeEach(() => servir())
+/** La puce de la carte une fois le résultat servi lu. */
+async function puceAvec(resultat) {
+  servir({ resultat })
+  monterConstructeur()
+  rendre()
+  await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+  return within(noeudCarte).getByTestId('cal-sur-carte-resume')
+}
 afterEach(() => {
   cleanup()
   document.getElementById('faux-constructeur')?.remove()
@@ -1430,12 +1438,8 @@ describe('étape Panneaux — sur la carte', () => {
   }))
 
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: false,
-      production: { total: { p50_kwh: 52695, complete: false } }, pose: { total_modules: 36 } } })
-    monterConstructeur()
-    rendre()
-    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
-    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    const puce = await puceAvec({ simule: true, simulation_perimee: false,
+      production: { total: { p50_kwh: 52695, complete: false } }, pose: { total_modules: 36 } })
     expect(puce).toHaveTextContent('Production · conception')
     expect(puce).not.toHaveTextContent('Production la première année')
     await waitFor(() => expect(within(puce).getByTestId('cal-puce-simulation-incomplete')).toHaveTextContent('La simulation dit 52 695 kWh'))
@@ -1445,33 +1449,32 @@ describe('étape Panneaux — sur la carte', () => {
   })
 
   it('puce : résultat incomplet AVEC panneaux non raccordés servis → la phrase dit combien, et que l’estimation ne compte que les raccordés', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: false,
-      production: { total: { p50_kwh: 52695, complete: false }, hors_chaine: { modules: 2 } }, pose: { total_modules: 36 } } })
-    monterConstructeur()
-    rendre()
-    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    const puce = await puceAvec({ simule: true, simulation_perimee: false,
+      production: { total: { p50_kwh: 52695, complete: false }, hors_chaine: { modules: 2 } }, pose: { total_modules: 36 } })
     const phrase = await waitFor(() => within(puce).getByTestId('cal-puce-simulation-incomplete'))
-    expect(phrase).toHaveTextContent('La simulation dit 52 695 kWh')
-    expect(phrase).toHaveTextContent('2 panneaux posés non raccordés')
-    expect(phrase).toHaveTextContent('ne compte que les panneaux raccordés')
+    for (const t of ['La simulation dit 52 695 kWh', '2 panneaux posés non raccordés', 'ne compte que les panneaux raccordés']) expect(phrase).toHaveTextContent(t)
+  })
+
+  // Lot 59 (rejeu 25) — 0 kWh simulé (chaînes sous la plage de l'onduleur) : la puce garde la conception et dit LA réserve de Résultats.
+  it('rejeu 25 — puce : pose simulée à 0 kWh → la réserve de Résultats (cause servie, geste), les chiffres de la conception gardés', async () => {
+    const raison = 'par forte chaleur, la tension des panneaux (105,4 V) tombe sous la plage de travail de cet onduleur (150,0 V)'
+    const puce = await puceAvec({ simule: true, simulation_perimee: false, production: { total: { p50_kwh: 0, complete: true } },
+      electrique: { verdicts: [{ code: 'vmp_hot_over_mppt_min', conforme: false, raison }] }, pose: { total_modules: 36 } })
+    const reserve = await waitFor(() => { const z = puce.querySelector('[data-zone="production-nulle"]'); expect(z).not.toBeNull(); return z })
+    for (const t of ['La simulation ne trouve aucune production pour cette pose.', 'Cause : Par forte chaleur, la tension des panneaux (105,4 V)', 'à l’étape Électrique']) expect(reserve).toHaveTextContent(t)
+    expect(puce).toHaveTextContent('Production · conception')
   })
 
   it('puce : résultat périmé ou complet → aucune phrase « la simulation dit » (ACAL1914)', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: true,
-      production: { total: { p50_kwh: 52695, complete: false } }, pose: { total_modules: 36 } } })
-    monterConstructeur()
-    rendre()
-    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
-    expect(within(noeudCarte).queryByTestId('cal-puce-simulation-incomplete')).toBeNull()
+    const puce = await puceAvec({ simule: true, simulation_perimee: true,
+      production: { total: { p50_kwh: 52695, complete: false } }, pose: { total_modules: 36 } })
+    expect(within(puce).queryByTestId('cal-puce-simulation-incomplete')).toBeNull()
+    expect(puce.querySelector('[data-zone="production-nulle"]')).toBeNull()
   })
 
   it('puce : résultat périmé → l’estimation du constructeur, nommée « estimation »', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: true,
-      production: { total: { p50_kwh: 52695, complete: true } }, pose: { total_modules: 36 } } })
-    monterConstructeur()
-    rendre()
-    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
-    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    const puce = await puceAvec({ simule: true, simulation_perimee: true,
+      production: { total: { p50_kwh: 52695, complete: true } }, pose: { total_modules: 36 } })
     expect(puce).toHaveTextContent('Production · conception')
     expect(puce).toHaveTextContent('11 480 kWh / an')
     expect(puce).not.toHaveTextContent('52 695')

@@ -58,6 +58,16 @@ def conception_courante(company, lead_id=None, *, calepinage_id=None, suivi_des_
     return None if version is None else _forme(version, suivi_des_devis=suivi_des_devis, peremption=peremption)
 
 
+def versions_completes_anciennes(company, lead_id=None, *, calepinage_id=None, sauf_version=None):
+    """Lot 59 — les versions COMPLÈTES du porteur, la plus récente d'abord, ``sauf_version`` exclue :
+    ``option_retenue``, ``valeurs``, ``entrees_utilisees`` (lecture seule, itérée par paquets de 20)."""
+    versions = _versions(company, lead_id, calepinage_id).filter(etat='complet')
+    if sauf_version is not None:
+        versions = versions.exclude(version=sauf_version)
+    return (versions.order_by('-version').values('option_retenue', 'valeurs', 'entrees_utilisees')
+            .iterator(chunk_size=20))
+
+
 def kwc_de_la_conception_courante(company, lead_id):
     """ACAL2021 — le kWc de l'option retenue de la conception COURANTE d'un lead, lu en UNE
     requête de trois colonnes (la pastille de la fiche du lead n'a besoin ni du payback, ni de
@@ -102,6 +112,15 @@ def _phrase_production_comptee(lu):
     return production_comptee_lue(lu)['phrase'] or None
 
 
+def _production_nulle(lu):
+    """Lot 59 (rejeu 25) — ``None``, ou ``{raisons}`` quand la pose du calepinage ne produit rien :
+    la fiche dit la réserve de l'étape Résultats, à partir du même verdict, et garde ses chiffres."""
+    if lu is _NON_LU:
+        return None
+    from .conception.porte_calepinage import production_nulle_lue
+    return production_nulle_lue(lu)
+
+
 def _forme(version, suivi_des_devis=True, peremption=True):
     from .conception.moteur import CLES_SORTIE
     forme = {cle: getattr(version, cle) for cle in CLES_SORTIE}
@@ -117,6 +136,7 @@ def _forme(version, suivi_des_devis=True, peremption=True):
         empreinte_pose=version.empreinte_pose, declencheur=version.declencheur, version=version.version,
         calcule_le=version.calcule_le.isoformat(), perimee=_perimee(version, lu) if peremption else False,
         production_comptee=_phrase_production_comptee(lu) if pose else None,
+        production_nulle=_production_nulle(lu),
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
     forme['valeurs'], forme['payback_devis'] = _payback_servi(version, forme['valeurs'])
