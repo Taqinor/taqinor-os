@@ -244,6 +244,15 @@ def devis_a_jour(devis, calepinage):
     poses = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
     if not (base and base.get('source') == SOURCE_POSE and isinstance(retires, int) and poses):
         return verdict
+    # D-ACAL-275 — depuis ACAL2023, la pose rangée AVEC des modules hors chaîne (productible = P50 sur
+    # le kWc posé) : le brouillon resynchronisé sur elle est à jour, celui rangé tous raccordés (17 533
+    # pour 16 364) ne l'est pas. Le productible de la base comparé à celui de la pose actuelle, même
+    # tolérance ; illisible : la règle du compte d'avant (sinon « à rejouer » à jamais après resync).
+    from apps.calepinage.selectors_devis import production_comptee_du_calepinage
+    courant = production_comptee_du_calepinage(calepinage)['kwh_kwc_annuel'] if retires else None
+    rangee = base.get('kwh_kwc_annuel')
+    if courant and isinstance(rangee, (int, float)) and not isinstance(rangee, bool):
+        return abs(rangee - courant) / courant <= TOLERANCES['kwc_calepinage_ratio']
     return retires / poses <= TOLERANCES['kwc_calepinage_ratio']
 
 
