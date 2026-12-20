@@ -7,16 +7,19 @@ import { createRoofTypeSelect } from '../src/lib/roofTypeSelect';
 import { zoomToFitRing } from '../src/lib/roof';
 import { PITCH_VIEW } from '../src/scripts/roofPro11/constants';
 import { memoParCle } from '../src/scripts/roofPro11/memoParCle';
+import * as THREE from 'three';
 
 // ACAL1620 — sans WebGL la scène ne mémorise jamais le plan de pose (`renderScene` sort avant) : `ctx.layoutPlan` reste nul et
 // aucun module n'existe à ombrer. Pour les cas qui le demandent (`banc.plan`), le banc mémorise le plan que l'optimiseur
 // REND à la scène — les quatre écritures que `scene3d.ts::renderScene` fait en tête d'un rendu de l'optimiseur, rien d'autre.
-const banc = { plan: false };
+// R26-4 — `banc.racine` : la racine Three est montée (onAdd sans moteur GL) pour lire le VRAI maillage des modules.
+const banc = { plan: false, racine: false, scenes: [] as Array<{ setCoucheElectrique(g: unknown): void }> };
 vi.mock('../src/scripts/roofPro11/scene3d', async (orig) => {
   const reel = await orig<typeof import('../src/scripts/roofPro11/scene3d')>();
   type Scene = ReturnType<typeof reel.createScene3d>;
   return { ...reel, createScene3d: (ctx: Record<string, unknown>, ...r: unknown[]) => {
     const scene = (reel.createScene3d as (...x: unknown[]) => Scene)(ctx, ...r);
+    if (banc.racine) { banc.scenes.push(scene); try { scene.customLayer.onAdd?.(r[0] && (r[0] as { map: never }).map, {} as never); } catch { /* aucun moteur GL : la racine, elle, est montée */ } }
     const rendre = scene.renderScene;
     scene.renderScene = (pack, grid, tiltDeg, family, maxCount, flush, occupe) => {
       if (banc.plan && !occupe) Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush: !!flush }, layoutOptimalCount: Math.max(0, Math.min(grid.panels.length, Math.round(maxCount))), layoutState: null, layoutSel: null });
@@ -297,6 +300,7 @@ function setupDom() {
   root.appendChild(diag);
   root.appendChild(el('div', 'simulateur'));
   if (dansCoque) root.classList.add('cal-coque');
+  if (banc.racine) root.appendChild(el('button', 'rp9-heatmap-toggle')); // R26-4 — la bascule de la carte d'accès
   document.body.appendChild(root);
 }
 
@@ -1021,6 +1025,64 @@ describe('suite pro-11 — ACAL1620 : rouvert avec un obstacle de 3 × 3 × 8 m,
     expect(txt('rp9-solar-access'), 'le chiffre tient après les calculs différés').toContain('moyenne du pan');
     const relu = api().serializeLayout() as Doc & { zones: Array<{ obstacles: unknown[] }> };
     expect(relu.zones[0].obstacles, 'rien n’est réécrit à l’ouverture').toEqual(pan.obstacles);
+  }, 300000);
+});
+
+// R26-4 (suite) — parcours du relecteur : toit plat posé, « Couvrir la facture » (6 modules), enregistré, ROUVERT. La carte
+// d'accès est allumée à l'entrée de l'étape, AVANT que le plan n'existe (`useEnsoleillementALEntree`) : la teinte était
+// figée sur « aucun plan » (null) et les 6 modules reconstruits restaient sans teinte sous la légende allumée.
+describe('suite pro-11 — R26-4 : après reconstruction, les modules ACTUELS portent la teinte d’accès', () => {
+  beforeEach(() => { fakeMaps.length = 0; banc.plan = true; banc.racine = true; banc.scenes.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network')))); Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } }); });
+  afterEach(() => { banc.plan = false; banc.racine = false; vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); });
+  /** Le maillage des modules du pan actif : le premier InstancedMesh porteur d'`instanceColor` sous la racine de la scène. */
+  const modules = () => {
+    const g = new THREE.Group();
+    banc.scenes.at(-1)!.setCoucheElectrique(g);
+    return (g.parent?.children ?? []).find((o) => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).instanceColor) as THREE.InstancedMesh;
+  };
+  it('R26-4 — toit plat 10 × 8 m, carte allumée, « Couvrir la facture » (6), enregistré, rouvert : chaque module ACTUEL porte sa teinte ; sans teinte, 1,1,1 sur le verre sombre', async () => {
+    const api = await bootSuite();
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['10', '8', '0'].entries()) { champs[i].value = v; champs[i].dispatchEvent(new Event('input', { bubbles: true })); }
+    document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const { couleurAccesActive } = await import('../src/lib/shadingEngine');
+    const { srgbVersLineaire, GAIN_TEINTE_PANNEAU } = await import('../src/scripts/roofPro11/scene3d');
+    const c = couleurAccesActive(1); // aucune obstruction : accès 1 partout (calcul), jamais une valeur choisie
+    const teinte = [c.r, c.g, c.b].map((v) => srgbVersLineaire(v) * GAIN_TEINTE_PANNEAU);
+    /** Le VRAI maillage : `n` modules, chacun à `attendu` (instanceColor), sur le verre de travail (base blanche × texture sombre). */
+    const lire = (n: number, attendu: number[], etape: string) => {
+      const mesh = modules();
+      expect(mesh.count, etape).toBe(n);
+      Array.from((mesh.instanceColor as THREE.InstancedBufferAttribute).array).slice(0, n * 3)
+        .forEach((v, i) => expect(v, `${etape} — module ${Math.floor(i / 3)}`).toBeCloseTo(attendu[i % 3], 4));
+      const verre = (mesh.material as THREE.Material[]).find((m) => (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) as THREE.MeshPhysicalMaterial;
+      expect([verre.color.getHex(), verre.map?.colorSpace], `${etape} — verre : base blanche, texture de travail sombre (non sRGB)`).toEqual([0xffffff, THREE.NoColorSpace]);
+    };
+    const n0 = modules().count;
+    expect(n0, 'toit plat 10 × 8 m : 24 modules proposés').toBe(24);
+    document.getElementById('rp9-heatmap-toggle')!.click();
+    lire(n0, teinte, 'proposés, carte allumée');
+    const besoin = document.getElementById('rp9-need-input') as HTMLInputElement;
+    besoin.value = '6'; // « Couvrir la facture » (g.besoin)
+    besoin.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    lire(6, teinte, 'Couvrir la facture');
+    const doc = copie(api().serializeLayout()); // « Enregistrer »
+    document.getElementById('rp9-heatmap-toggle')!.click();
+    lire(6, [1, 1, 1], 'carte éteinte : aucun module blanc');
+    setupDom();
+    fakeMaps.length = 0;
+    vi.resetModules();
+    document.body.append(el('button', 'rp9-shade-add'), el('div', 'rp9-solar-access'));
+    (await loadTool())({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), hydrate: { devis: { id: 64, geometrie: { roof_layout: doc }, cibleVendue: false } } as never });
+    document.getElementById('rp9-heatmap-toggle')!.click(); // l'entrée de l'étape allume la carte : aucun plan encore
+    fakeMaps[0].fire('load', {});
+    await flush();
+    lire(6, teinte, 'rouvert');
   }, 300000);
 });
 
