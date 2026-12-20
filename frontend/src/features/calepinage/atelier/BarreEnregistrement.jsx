@@ -1,5 +1,6 @@
 import { formaterHeureBrouillon } from './contexteAtelier'
 import { Icone } from './coque/primitives'
+import { LIBELLE_ENREGISTREMENT_EN_COURS } from '../BoutonDevis'
 
 /* ACAL399 — l'enregistrement du calepinage et l'état de la scène (« Modifications non
    enregistrées » / « Enregistré à HH:MM »). État d'écran seulement : l'heure vient de la réponse
@@ -40,9 +41,10 @@ export default function BarreEnregistrement({
   const etatSeul = propre && hydratee && !!textePropre && !erreur
   return (
     <div className="cal-barre-enregistrement" data-testid="cal-enregistrer-calepinage">
-      {(modifiee || refus) && (
+      {/* Lot 56 — pendant l'enregistrement (et son rejeu), l'en-tête le dit jusqu'à la fin RÉELLE de la dernière écriture. */}
+      {(enCours || modifiee || refus) && (
         <p className="cal-etat-modifie" role="status" data-testid="cal-etat-enregistrement">
-          {refus || 'Modifications non enregistrées'}
+          {enCours ? LIBELLE_ENREGISTREMENT_EN_COURS : (refus || 'Modifications non enregistrées')}
         </p>
       )}
       {etatSeul ? (
