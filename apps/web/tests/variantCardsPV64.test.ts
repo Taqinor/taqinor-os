@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fineGridMatrixV6, type MatrixEvalV6, type MatrixV6Result } from '../src/lib/estimatorBrainV6';
 import { createOptimizer, phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
 import { texteTotalProduction } from '../src/scripts/roofPro11/affichageErp';
-import { fmt } from '../src/scripts/roofPro11/dom';
+import { fmt, fmtKwc } from '../src/scripts/roofPro11/dom';
 import { montagePlat } from '../src/scripts/roofPro11/montageOptimiseur.testutil'; // lot 17 — le clic sur la carte
 import { type LngLat } from '../src/lib/roof';
 
@@ -46,9 +46,9 @@ describe('PV64 — extraction des trois variantes', () => {
   it('chaque carte REFLÈTE sa ligne de balayage (« Couvre le besoin » : son nombre, au rendement de la ligne)', () => {
     for (const c of pickVariantCards(MATRIX)) {
       if (c.id === 'couvre-besoin') { expect(c.annualKwh).toBeCloseTo((c.row.annualKwh * c.count) / c.row.placedCount, 6); continue; }
-      expect(c.count).toBe(c.row.placedCount);
-      expect(c.kwc).toBe(c.row.kwc);
-      expect(c.annualKwh).toBe(c.row.annualKwh);
+      const k = (c.id === 'south-max' ? c.row.fitCount : c.row.placedCount) / c.row.placedCount; // lot 66 — Densité : ce qui TIENT, au rendement de la ligne
+      expect(c.count).toBeCloseTo(c.row.placedCount * k, 9);
+      expect([c.kwc, c.annualKwh]).toEqual([c.row.kwc * k, c.row.annualKwh * k]);
       expect(MATRIX.rows).toContain(c.row); // la MÊME ligne, pas une copie
     }
   });
@@ -202,6 +202,26 @@ describe('ACAL547 — cliquer « Couvre le besoin » pose SON nombre', () => {
   });
 });
 
+describe('lot 66 (ACAL547) — chaque carte dit SES chiffres, quelle que soit la carte appliquée', () => {
+  it('besoin 7, toit qui en tient bien plus : « Densité maximale » lit ce qui tient et SA puissance, « Couvre » garde son nombre, dans les deux sens', () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(20, 10, 0);
+    const { ctx, deps } = montagePlat(vertices, {}, 7);
+    createOptimizer(ctx, deps).buildMatrix(vertices as never, 900);
+    const dense = pickVariantCards(ctx.matrixResult).find((c) => c.id === 'south-max')!.row;
+    const carte = (id: string) => document.querySelector<HTMLButtonElement>(`button[data-variant="${id}"]`)!;
+    const lire = (id: string) => [carte(id).getAttribute('aria-pressed'), carte(id).querySelector('.rp9-variant-figures')!.textContent];
+    const n = Number(/^(\d+) panneaux suffisent/.exec(carte('couvre-besoin').title)![1]);
+    const sienne = `${fmt(dense.fitCount)} panneaux · ${fmtKwc((dense.kwc * dense.fitCount) / dense.placedCount)} kWc · ${fmt(Math.round((dense.annualKwh * dense.fitCount) / dense.placedCount))} kWh/an`;
+    expect([dense.placedCount, dense.fitCount > 7]).toEqual([7, true]); // la ligne du balayage est plafonnée au besoin
+    carte('couvre-besoin').click();
+    expect([lire('couvre-besoin')[0], lire('south-max')]).toEqual(['true', ['false', `Estimation : ${sienne}`]]);
+    carte('south-max').click(); // l'autre sens : la carte pose SON nombre, « Couvre » garde le sien
+    expect([ctx.neededPanels, lire('south-max')[0], lire('couvre-besoin')]).toEqual([dense.fitCount, 'true', ['false', expect.stringMatching(new RegExp(`^Estimation : ${n} panneaux · `))]]);
+    expect(lire('south-max')[1]).toMatch(new RegExp(`^${fmt(dense.fitCount)} panneaux · `));
+  });
+});
+
 describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une autre pose', () => {
   it('clic sur une carte d’une autre inclinaison, même kWc : la carte et le Total ne gardent pas le chiffre servi ; retour à la pose servie : il revient', () => {
     document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div><dl><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd></dl></div><p id="rp9-need-note"></p>';
@@ -216,7 +236,7 @@ describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une
     const posee = () => document.querySelector<HTMLButtonElement>('button[data-variant][aria-pressed="true"]')!;
     const depart = posee().dataset.variant!;
     expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`);
-    const autre = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-variant]')).find((b) => b.dataset.variant !== depart && b.title.match(/à (\d+)°/)?.[1] !== posee().title.match(/à (\d+)°/)?.[1])!;
+    const autre = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-variant]')).find((b) => ![depart, 'south-max'].includes(b.dataset.variant!) && b.title.match(/à (\d+)°/)?.[1] !== posee().title.match(/à (\d+)°/)?.[1])!;
     autre.click();
     expect([posee().dataset.variant, lire('rp9-reco-kwc')]).toEqual([autre.dataset.variant, kwc]); // une autre inclinaison, le MÊME kWc
     expect(lire('rp9-reco-prod')).toBe('—production au prochain enregistrement');
