@@ -1353,17 +1353,63 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   // construction (`isWebGLRenderer`, posé par le constructeur de three). Le tableau est écrit dans le journal.
   // Critère : une FUITE est une croissance stricte d'un compteur à CHAQUE cycle du 2ᵉ au 5ᵉ (la pose, elle, rétrécit d'un
   // panneau par cycle), au-delà de la tolérance de ce compteur (TOLERANCES_25) ; les deux premiers cycles chauffent les caches.
+  // Le même piège recense aussi chaque texture three (`isTexture`, posé par son constructeur), tenue FAIBLEMENT (WeakRef) et
+  // marquée à son `dispose` : le journal dit QUELLES textures restent quand le compteur monte.
   function sondeRendu() {
     window.__rendus25 = []
-    Object.defineProperty(Object.prototype, 'isWebGLRenderer', {
+    window.__textures25 = []
+    const pieger = (cle, saisir) => Object.defineProperty(Object.prototype, cle, {
       configurable: true,
       get() { return undefined },
       set(v) {
-        Object.defineProperty(this, 'isWebGLRenderer', { value: v, writable: true, configurable: true, enumerable: true })
-        window.__rendus25.push(this)
+        Object.defineProperty(this, cle, { value: v, writable: true, configurable: true, enumerable: true })
+        saisir(this)
       },
     })
+    pieger('isWebGLRenderer', (rendu) => window.__rendus25.push(rendu))
+    pieger('isTexture', (texture) => {
+      const fiche = { ref: new WeakRef(texture), liberee: false }
+      queueMicrotask(() => texture.addEventListener?.('dispose', () => { fiche.liberee = true }))
+      window.__textures25.push(fiche)
+    })
   }
+  // Recensement des textures vivantes (jamais libérées, envoyées au moins une fois) : genre et taille de l'image.
+  const texturesVivantes25 = () => {
+    const genre = (t) => (t.isCanvasTexture ? 'canvas' : t.isDataTexture ? 'data' : t.isCompressedTexture ? 'compressée' : t.isFramebufferTexture ? 'tampon' : 'image')
+    const parGenre = {}
+    for (const fiche of window.__textures25 || []) {
+      const t = !fiche.liberee && fiche.ref.deref()
+      if (!t || !(t.version > 0)) continue
+      const cle = `${genre(t)} ${t.image?.width ?? '?'}×${t.image?.height ?? '?'}`
+      parGenre[cle] = (parGenre[cle] || 0) + 1
+    }
+    return parGenre
+  }
+  // Instantané du tas (CDP) agrégé par constructeur : nombre d'objets et octets propres, pour dire CE qui grandit.
+  const tasParConstructeur25 = async (cdp) => {
+    const morceaux = []
+    const recevoir = (e) => morceaux.push(e.chunk)
+    cdp.on('HeapProfiler.addHeapSnapshotChunk', recevoir)
+    await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+    cdp.off('HeapProfiler.addHeapSnapshotChunk', recevoir)
+    const { snapshot: { meta }, nodes, strings } = JSON.parse(morceaux.join(''))
+    const largeur = meta.node_fields.length
+    const [iType, iNom, iTaille] = ['type', 'name', 'self_size'].map((c) => meta.node_fields.indexOf(c))
+    const agregat = new Map()
+    for (let k = 0; k < nodes.length; k += largeur) {
+      const type = meta.node_types[0][nodes[k + iType]]
+      const cle = type === 'object' || type === 'closure' || type === 'native' ? `${type} ${strings[nodes[k + iNom]].slice(0, 60)}` : type
+      const e = agregat.get(cle) || { objets: 0, octets: 0 }
+      e.objets += 1
+      e.octets += nodes[k + iTaille]
+      agregat.set(cle, e)
+    }
+    return agregat
+  }
+  const ecartTas25 = (avant, apres) => [...apres].map(([cle, e]) => {
+    const a = avant.get(cle) || { objets: 0, octets: 0 }
+    return { cle, objets: e.objets - a.objets, octets: e.octets - a.octets }
+  }).sort((x, y) => y.octets - x.octets).slice(0, 15)
   // Tolérance relative à la valeur du cycle 2 : le tas après ramasse-miettes forcé bouge de quelques % (caches JIT, chaînes
   // internées) ; les compteurs GPU de three sont des entiers exacts : toute hausse à chaque cycle est une fuite.
   const TOLERANCES_25 = { tasMo: 0.05, noeuds: 0.05, ecouteurs: 0.05, geometries: 0, textures: 0, programmes: 0 }
@@ -1443,6 +1489,9 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
           const r = await resultat()
           const auto = r.simulation_automatique || {}
           if (auto.en_cours) { vu = true; return false }
+          // Juste après l'enregistrement, le marqueur peut ne pas être encore posé : la fin, c'est un calcul neuf, un manque
+          // nommé, ou (sans référence d'avant) l'absence de calcul en cours.
+          if (avant !== null && r.calcule_le === avant && !(auto.manquants || []).length) return false
           issue = r.calcule_le && r.calcule_le !== avant
             ? (r.simulation_perimee === false ? 'nouveau calcul à jour' : 'nouveau calcul, périmé')
             : ((auto.manquants || []).length ? `incomplète : ${auto.manquants.map((m) => m.champ || m.libelle || JSON.stringify(m)).join(', ').slice(0, 120)}` : 'aucun calcul neuf')
@@ -1469,6 +1518,8 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
 
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Performance.enable')
+      await cdp.send('HeapProfiler.enable')
+      let tasCycle2 = null
       const lignes = []
       for (let cycle = 1; cycle <= 5; cycle += 1) {
         const avant = (await resultat()).calcule_le || null
@@ -1497,13 +1548,21 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
           geometries: r.info?.memory?.geometries ?? null, textures: r.info?.memory?.textures ?? null, programmes: r.info?.programs?.length ?? null,
         })))
         const dernier = rendus.at(-1) || {}
+        const textures = await page.evaluate(texturesVivantes25)
         const ligne = {
           cycle, panneaux: await posesServies(), tasMo: Math.round(usedSize / 1e4) / 100, noeuds: dom.nodes, ecouteurs: dom.jsEventListeners,
           documents: dom.documents, geometries: dernier.geometries ?? null, textures: dernier.textures ?? null, programmes: dernier.programmes ?? null,
           rendus: rendus.length, tasMetriqueMo: Math.round((metriques.JSHeapUsedSize || 0) / 1e4) / 100, issue, duree,
         }
         lignes.push(ligne)
-        console.log(`[Rejeu25] N=${N} | cycle ${cycle} | panneaux ${ligne.panneaux} | tas ${ligne.tasMo} Mo (métrique ${ligne.tasMetriqueMo}) | nœuds ${ligne.noeuds} | écouteurs ${ligne.ecouteurs} | documents ${ligne.documents} | géométries ${ligne.geometries} | textures ${ligne.textures} | programmes ${ligne.programmes} | rendus three ${ligne.rendus} ${JSON.stringify(rendus)} | simulation : ${issue} | ${duree} s`)
+        console.log(`[Rejeu25] N=${N} | cycle ${cycle} | panneaux ${ligne.panneaux} | tas ${ligne.tasMo} Mo (métrique ${ligne.tasMetriqueMo}) | nœuds ${ligne.noeuds} | écouteurs ${ligne.ecouteurs} | documents ${ligne.documents} | géométries ${ligne.geometries} | textures ${ligne.textures} | programmes ${ligne.programmes} | rendus three ${ligne.rendus} | simulation : ${issue} | ${duree} s`)
+        console.log(`[Rejeu25] N=${N} | cycle ${cycle} | textures vivantes ${JSON.stringify(textures)}`)
+        if (cycle === 2) tasCycle2 = await tasParConstructeur25(cdp)
+        if (cycle === 5) {
+          for (const e of ecartTas25(tasCycle2, await tasParConstructeur25(cdp))) {
+            console.log(`[Rejeu25] N=${N} | tas cycle 2 → 5 | ${e.cle} | ${e.objets >= 0 ? '+' : ''}${e.objets} objets | ${e.octets >= 0 ? '+' : ''}${Math.round(e.octets / 1024)} Ko`)
+          }
+        }
       }
       const fuites = fuites25(lignes)
       console.log(`[Rejeu25] N=${N} verdict : ${fuites.length ? `CROISSANCE ${fuites.join(' ; ')}` : 'stable (aucune croissance stricte du cycle 2 au cycle 5 au-delà des tolérances)'}`)
