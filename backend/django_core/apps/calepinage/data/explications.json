@@ -1084,9 +1084,9 @@
     {
       "cle": "toit.pose_couverture",
       "famille": "toit",
-      "phrase": "Part de la consommation de l'année que couvre la production estimée des panneaux posés : elle compare la production à la consommation.",
+      "phrase": "Rapport, en pour cent, entre les panneaux posés et le nombre à poser : la cible servie quand il y en a une, sinon le nombre de panneaux que demande le besoin.",
       "valeurs": {},
-      "geste": "Ajoutez ou retirez des panneaux pour l'approcher du besoin.",
+      "geste": "Ajoutez ou retirez des panneaux pour approcher le nombre à poser.",
       "lexique": null,
       "ecrans": []
     },
