@@ -610,6 +610,19 @@ describe('ACAL412 — Ctrl+Z hors mode disposition restaure le sommet et redessi
     expect(a.annuler()).toBe(true); // la photo est restée intacte
   });
 
+  // Lot 66 (Rejeu 31) — Ctrl+Z après « Poser en série » sans effet défait le geste RÉEL d'avant (la hauteur tapée) : il le dit.
+  it('Ctrl+Z qui défait une hauteur d’obstacle nomme l’obstacle et les deux valeurs', () => {
+    const { ctx, a, statuts } = monter();
+    const o = { id: 'c1', centerLng: 0, centerLat: 0, lengthM: 0.6, widthM: 0.6, type: 'cheminee' as const };
+    (ctx as unknown as { obstacles: unknown[] }).obstacles = [{ ...o }];
+    ctx.pushWorkshopHistory?.(); // photo AVANT la saisie de la hauteur
+    (ctx as unknown as { obstacles: unknown[] }).obstacles = [{ ...o, heightM: 8 }];
+    expect(a.surFrappe({ key: 'z', ctrlKey: true, target: document.body })).toBe(true);
+    expect(statuts.at(-1)).toBe('Action annulée : hauteur de la cheminée 8,0 m → non renseignée.');
+    expect(a.surFrappe({ key: 'y', ctrlKey: true, target: document.body })).toBe(true);
+    expect(statuts.at(-1)).toBe('Action rétablie : hauteur de la cheminée non renseignée → 8,0 m.');
+  });
+
   // ACAL1901 (T3-POSE-001) — le bouton Annuler de la barre (#rp9-layout-undo, cliqué par la coque) défait COMME Ctrl+Z.
   it('clic sur Annuler hors mode disposition : sommet restauré ET redessiné ; Rétablir de même', () => {
     document.body.innerHTML = ''; // ids uniques : les boutons sont ceux de CET éditeur

@@ -15,6 +15,8 @@
  */
 import type { LayoutEditor } from './layoutEditor';
 import { estChampDeSaisie } from './clavier';
+import { decrireEcartObstacles, photoAtelierDepuisCtx } from './layoutHistory';
+import type { Ctx } from './context';
 
 export interface AnnulerAtelierDeps {
   /** Le bouton « Effacer » : les deux boutons se posent juste avant. */
@@ -43,10 +45,15 @@ export function creerAnnulerAtelier(deps: AnnulerAtelierDeps): {
   retablir: () => boolean;
   surFrappe: (e: Frappe) => boolean;
 } {
+  // Lot 66 (Rejeu 31) — la photo d'avant / d'après dit CE QUI a été défait (ctx réel seulement : il porte les obstacles).
+  const photo = () => (deps.ctx && 'obstacles' in deps.ctx ? photoAtelierDepuisCtx(deps.ctx as unknown as Ctx) : null);
   const geste = (agir: () => boolean, fait: string, rien: string): boolean => {
+    const avant = photo();
     const ok = agir();
     if (ok) deps.apres();
-    deps.setStatus(ok ? fait : rien);
+    const apres = ok ? photo() : null;
+    const ecart = avant && apres ? decrireEcartObstacles(avant, apres) : null;
+    deps.setStatus(ok ? (ecart ? `${fait.slice(0, -1)} : ${ecart}.` : fait) : rien);
     return ok;
   };
   const annuler = () => geste(deps.editeur.undo, 'Action annulée.', 'Rien à annuler.');
