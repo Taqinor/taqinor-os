@@ -1160,7 +1160,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-kwc', kwc == null ? '—' : `${fmtKwc(kwc)} kWc`);
     set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} panneaux`);
     // R2-17 — à kWc égal, la production SERVIE (celle du PDF) remplace l'estimation du navigateur (`prodServieAuKwc`).
-    const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 11 — la servie × part raccordée */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwcLu(kwc)) : null;
+    const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 60 — à la taille POSÉE, jamais celle des valeurs gardées */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
     set('rp9-reco-prod', modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—');
     renommerDt($('rp9-reco-cover'), modeErp() ? 'De la consommation' : null, true); // R2-05 — l'ERP : jamais « couverture » (mot du PDF) ; T4-X7-002 — la part servie (`couverture_pct`) est l'énergie autoconsommée ÷ consommation : le nom des Résultats
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
