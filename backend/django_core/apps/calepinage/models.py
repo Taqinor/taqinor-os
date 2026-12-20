@@ -227,6 +227,14 @@ class Calepinage(TenantModel):
     #: (ni ``updated_at`` ni version). ``None`` = jamais lu.
     dernier_verdict = models.JSONField('Dernier verdict « Prêt à envoyer ? »',
                                        null=True, blank=True)
+    #: Lot 63 (R27-8) — le DERNIER balayage « Optimiser » mené à son terme
+    #: (``{le, pan, critere, axes, empreinte, resultat}``, empreinte =
+    #: ``layout_hash`` lu au 1er tour) : relu tel quel à la réouverture, dit
+    #: périmé quand la pose a changé depuis. Seul écrivain :
+    #: ``services.balayage.ranger_balayage`` par ``update()`` (ni
+    #: ``updated_at`` ni version). ``None`` = jamais balayé.
+    dernier_balayage = models.JSONField('Dernier balayage « Optimiser »',
+                                        null=True, blank=True)
 
     class Meta:
         verbose_name = 'Calepinage'
