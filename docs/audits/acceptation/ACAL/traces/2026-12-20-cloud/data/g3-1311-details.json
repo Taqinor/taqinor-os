@@ -1,0 +1,16 @@
+[
+ {
+  "P": 1,
+  "n": 1,
+  "txts": [
+   "Fenêtres d’arrêt de l’installation (début, fin, motif) — PVsyst « Unavailability loss » (lue le 20/11/2026) ne publie aucune fenêtre par défaut : propre à chaque installation. Le forfait de 2 % (`indisponibilite_forfait_pct`) tient la place tant qu'aucune fenêtre datée n'est saisie."
+  ]
+ },
+ {
+  "P": 2,
+  "n": 1,
+  "txts": [
+   "Fenêtres d’arrêt de l’installation (début, fin, motif) — PVsyst « Unavailability loss » (lue le 20/11/2026) ne publie aucune fenêtre par défaut : propre à chaque installation. Le forfait de 2 % (`indisponibilite_forfait_pct`) tient la place tant qu'aucune fenêtre datée n'est saisie."
+  ]
+ }
+]

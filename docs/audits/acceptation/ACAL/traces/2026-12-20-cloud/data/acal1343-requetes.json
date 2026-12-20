@@ -1,0 +1,71 @@
+{
+ "prefixe": "/api/django",
+ "mesures": [
+  {
+   "page_size": 1,
+   "status": 200,
+   "lignes": 1,
+   "count": 103,
+   "requetes": 4,
+   "ms": 23,
+   "par_table": {
+    "\"calepinage_calepinage\"": 3,
+    "\"crm_lead\"": 1
+   }
+  },
+  {
+   "page_size": 10,
+   "status": 200,
+   "lignes": 10,
+   "count": 103,
+   "requetes": 4,
+   "ms": 26,
+   "par_table": {
+    "\"calepinage_calepinage\"": 3,
+    "\"crm_lead\"": 1
+   }
+  },
+  {
+   "page_size": 50,
+   "status": 200,
+   "lignes": 50,
+   "count": 103,
+   "requetes": 6,
+   "ms": 756,
+   "par_table": {
+    "\"calepinage_calepinage\"": 3,
+    "\"ventes_lignedevis\"": 1,
+    "\"stock_produit\"": 1,
+    "\"crm_lead\"": 1
+   }
+  },
+  {
+   "page_size": 300,
+   "status": 200,
+   "lignes": 103,
+   "count": 103,
+   "requetes": 6,
+   "ms": 766,
+   "par_table": {
+    "\"calepinage_calepinage\"": 3,
+    "\"ventes_lignedevis\"": 1,
+    "\"stock_produit\"": 1,
+    "\"crm_lead\"": 1
+   }
+  },
+  {
+   "page_size": 300,
+   "status": 200,
+   "lignes": 103,
+   "count": 103,
+   "requetes": 6,
+   "ms": 987,
+   "par_table": {
+    "\"calepinage_calepinage\"": 3,
+    "\"ventes_lignedevis\"": 1,
+    "\"stock_produit\"": 1,
+    "\"crm_lead\"": 1
+   }
+  }
+ ]
+}

@@ -478,3 +478,170 @@ Verdict : **FAIL 2** (c1, c3) ; PASS ×2 sur c2 et c4.
 - ACAL1755 : le cas « productions égales ⇒ un seul chiffre » (ACAL2035) et le comportement après envoi réel (D-ACAL-96 « Réviser le devis ») ne sont pas joués ; aucun envoi n'est permis ici.
 - Numérotation 13–24 / 15–29 pour 12 panneaux sur un calepinage dessiné à la main.
 
+## G3 — liste, démarrage rapide, performance, mémoire (relecteur A, lot 62, 2026-12-20)
+
+Même pile, même navigateur (Chromium headless shell 1243 par `executablePath`, l'exécutable 1254 attendu est absent), 1440 × 900, deviceScaleFactor 1, demo_admin. D'autres relecteurs créent des calepinages sur la même pile : les comptes bougent entre les passes (90 → 93).
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1310 | c1 en-tête : titre « Calepinages », compteur « N projets », recherche, bouton or « + Nouveau calepinage » | PASS (h1 34 px, « 90 projets », recherche, bouton or) | PASS (« 93 projets ») | captures/ACAL1310-c1-liste-p{1,2}.png, data/g3-liste-p{1,2}.json |
+| ACAL1310 | c2 pastilles d'état avec leurs comptes + « Mes calepinages » | PASS (Tous 90, Brouillon 90, Validé 0, Périmé 0, Refusé 0 = `compteurs_statut` ; « Mes calepinages » ⇒ `?responsable=1`, 47 projets) | PASS (idem à 93) | mêmes captures, JSON |
+| ACAL1310 | c3 grille de 3 colonnes à 1440 | PASS (x 288 / 663 / 1037, largeur 355 px) | PASS | JSON `ecran.colonnes` |
+| ACAL1310 | c4 carte : vignette, nom, ville, kWc, « 12 panneaux · 7 094 kWh/an », pied « Modifié … » + initiales du responsable | PASS sur le contenu ; **mise en page fautive, voir L62A-G3-01** | PASS sur le contenu ; **37 cartes sur 50 portant « N points à régler » renvoient les initiales seules sur une ligne, à gauche** | captures/ACAL1310-c4-pieds-p2.png, c1-liste-p{1,2}.png, JSON `pieds` |
+| ACAL1310 | c5 valeurs nulles masquées (pas de « — kWc », pas de « 0 kWh ») | PASS (carte K2 sans production : « 12 panneaux » seul) | PASS | JSON `ecran.cartes` |
+| ACAL1310 | c6 « Filtres » replié ; déplié ⇒ Statut, Modifié depuis le, Lead, Client, Responsable, Tri + étiquettes ; pastille ⇒ URL ⇒ rechargement garde le filtre | PASS (7 contrôles ; Brouillon ⇒ `?statut=brouillon`, actif après rechargement) | PASS | captures/ACAL1310-c6-filtres-p{1,2}.png, c6-pastille-p{1,2}.png |
+| ACAL1310 | c7 fidèle à la maquette `maquettes-v2/Liste.dc.html` | **FAIL** (PROCHE : initiales en bas à gauche sur leur propre ligne au lieu d'en bas à droite ; ligne supplémentaire du nom « propre » sous le nom, en partie due au banc) | **FAIL** idem | captures/ACAL1310-c7-maquette.png vs c1-liste-p{1,2}.png |
+| ACAL1343 | c1 l'API liste répond en < 5 s | PASS sur le banc (page_size=300, 90 lignes : 761 / 754 / 855 ms) | PASS sur le banc (93 lignes : 724 / 674 / 695 ms) | JSON `temps` |
+| ACAL1343 | c2 même contenu qu'avant | PASS (les 50 id de la page par défaut = les 50 premiers de page_size=300) | PASS | JSON `pageDefaut` |
+| ACAL1343 | c3 l'écran affiche ses cartes en < 8 s | PASS (premières cartes 1 844 ms ; réseau au repos 4,2 s) | PASS (1 936 ms ; 4,8 s) | JSON `temps`, `requetes` |
+| ACAL1343 | c4 bas de liste : toutes les fiches atteignables | PASS (« 50 calepinage(s) affiché(s) sur 93 », Précédent / Suivant ; le front ne demande plus `page_size=300`, il pagine par 50) | PASS | captures/ACAL1343-c2-bas-p2.png |
+| ACAL1343 | c5 profil de requêtes : nombre fixe, jamais une par ligne | PASS (`CaptureQueriesContext`, base erp_sync en lecture : page_size 1 ⇒ 4 requêtes, 10 ⇒ 4, 50 ⇒ 6, 300 (103 lignes) ⇒ 6, deuxième lecture ⇒ 6) | PASS (même script, deux lectures à 300 : 6 et 6) | scripts/acal1343_requetes.py, data/acal1343-requetes.json |
+| ACAL1311 | c1 page propre `/calepinage/reglages/demarrage-rapide`, fil d'Ariane, lien depuis Réglages | PASS (lien « Démarrage rapide » de /calepinage/reglages ⇒ la page ; fil « Réglages / Calepinage / Démarrage rapide » ; tableau lu en 596 ms) | PASS (681 ms) | captures/ACAL1311-c1-page-p{1,2}.png, data/g3-1311-p{1,2}.json |
+| ACAL1311 | c2 tableau « Remplir · Réglage · Valeur proposée · Source · État » | PASS (en-tête lu : les 5 colonnes) | PASS | idem |
+| ACAL1311 | c3 cases cochées pour les vides, décochées et grisées pour les déjà saisis | PASS (14 cochées ; mismatch_fabricant_pct 1,7 % et ohmique_ac 0,8 % saisis par l'API : décochées, désactivées, bord gris soutenu, « Déjà renseigné par vous (1,7 %) — conservé ») ; voir L62A-G3-02 | PASS (salissure 2,5 % et indisponibilité 1,2 % : idem) | captures/ACAL1311-c3-case-saisie-p2.png, c3-case-active-decochee-p2.png |
+| ACAL1311 | c4 noms en clair, aucune clé ni JSON brut | PASS dans le tableau (16 noms français, 0 clé, 0 accolade) ; **FAIL** dans la liste dépliable « 60 réglages sans valeur publiée » : `indisponibilite_forfait_pct` lu à l'écran (L62A-G3-04) | **FAIL** idem | captures/ACAL1311-c4-cle-brute-p{1,2}.png, data/g3-1311-details.json |
+| ACAL1311 | c5 source courte cliquable (« PVsyst · ouvrir ») | PASS (PVsyst / PVGIS / PV*SOL / « Valeur supposée » + lien « ouvrir » vers la page, nouvel onglet ; citation entière en infobulle) | PASS | c1-page |
+| ACAL1311 | c6 « Saisir » sur la ligne sans valeur publiée | PASS (« 60 autres réglages — Aucune valeur publiée — à saisir par vous — À saisir — Saisir ») ; destination : L62A-G3-03 | PASS | captures/ACAL1311-c4-bas-p2.png |
+| ACAL1311 | c7 pied « Tout saisir à la main » + « Remplir les N réglages vides » (N lu) | PASS (« Remplir les 14 réglages vides » ; décocher une case ⇒ « Remplir les 13 réglages cochés », recocher ⇒ 14) | PASS | captures/ACAL1311-c5-decoche-p1.png |
+| ACAL1311 | c8 « Remplir » applique les N sans toucher aux saisis | PASS (POST `cles` = les 14, « 14 valeurs appliquées » en 100 ms ; les 2 saisis restent « conservé ») | PASS (93 ms) | captures/ACAL1311-c6-rempli-p{1,2}.png |
+| ACAL1311 | c9 persistance : rouvrir ⇒ valeurs appliquées, saisis intacts | PASS (rechargement : 14 « Posée par le profil (retirable) » ; API : 1,7 / 0,8 avec ma référence) | PASS (2,5 / 1,2) | captures/ACAL1311-c7-rouvert-p{1,2}.png |
+| ACAL890 | c1 l'atelier s'ouvre et se manipule à 2 000, 5 000 et 10 000 modules (méthode de la spec jouée jusqu'au bout) | PASS (9 passes valides sur 9, aucun échec ; ouverture plus glissé en 14,2 à 17,3 s à 2 000, 15,7 à 20,9 s à 5 000, 33,0 à 39,6 s à 10 000) | PASS (9 sur 9 ; 14,7 à 16,4 s, 21,2 à 22,0 s, 35,6 à 41,1 s) | captures/ACAL890-c2-{2000,5000,10000}-p{1,2}.png, data/ACAL890-mesures-p{1,2}.json |
+| ACAL890 | c2 pour chaque taille, la pire interaction mesurée (Event Timing, 3 passes, médiane) | PASS (500 : 272 ; 2 000 : 312 ; 5 000 : 496 ; 10 000 : 584 ms) | PASS (500 : 280 ; 2 000 : 400 ; 5 000 : 384 ; 10 000 : 760 ms) | ACAL890-limite.json |
+| ACAL890 | c3 limite = la plus grande taille sous le seuil, mesurée, datée, dans un fichier | **FAIL** : le fichier committé `frontend/e2e/calepinage-perf.limite.json` ne trace que 500 (`limite_modules` 500, l. 21) et affirme que 2 000 et plus « ne répond plus » (l. 8) ; sur le banc, la limite mesurée est 5 000 au seuil de 500 ms du fichier | **FAIL** (même fichier ; seconde série : 5 000 aussi) | ACAL890-limite.json (écrit hors du dépôt, sans CAL_PERF_ECRIRE) |
+| ACAL890 | c4 la spec d'ACAL440 (500 modules) reste verte : plafond local 200 ms (`vitals.js` INP[0], spec l. 24) | **FAIL sur ce banc** (médiane 272 ms : 272 / 216 / 304) | **FAIL sur ce banc** (280 ms : 408 / 240 / 280) | data/ACAL890-mesures-p{1,2}.json |
+| ACAL890 | c5 hors CAL_PERF_ECRIRE, une taille tracée qui ralentit fait échouer la spec (mutant) | NON JOUÉE (le mutant demande de modifier le dépôt) | NON JOUÉE | — |
+| ACAL2044 | c1 vingt simulations de plans différents (20 points, 20 inclinaisons, 10 à 29 modules) dans UN processus : écart de mémoire résidente 1re → 20e sous le plafond du test (300 Mo) | PASS (+231 Mo : 494 → 725 Mo, sans tracemalloc) | PASS (+229 Mo : 496 → 725 Mo) | data/acal2044-p2.json, data/acal2044-p3.json |
+| ACAL2044 | c2 la croissance s'arrête (borne) | PASS (cache 438 360 lignes ≤ CACHE_LIGNES_MAX 439 200, 5 entrées dès la 2e ; RSS 718 → 725 Mo de la 7e à la 20e) | PASS (438 360 lignes, 5 entrées ; 718 → 725 Mo de la 7e à la 20e) | data/acal2044-p{2,3}.log |
+| ACAL2044 | c3 cause nommée (fichier et ligne) dans le message de commit | PASS (dd4486800 : `pvgis_serie.py` `_CACHE_PARTAGE` l. 385, `_Cache.poser` l. 375-378, borne en nombre seule) | PASS (même lecture) | `git log -1 dd4486800` |
+| ACAL2044 | c4 aucun résultat de simulation ne change (goldens verts sans retouche) | NON JOUÉE (lancer les tests créerait une base de test sur le serveur de la pile) | NON JOUÉE | — |
+| ACAL2044 | c5 preuve en direct : `remplir_conceptions --ecarts-sans-toit --limite 60` dans un conteneur de 1 500 Mo | NON JOUÉE (pas de `docker` permis ; la commande écrit des conceptions) | NON JOUÉE | — |
+
+Aucune erreur console sur les deux passes (JSON `consoleErreurs` vide).
+
+### ACAL1310 — liste des calepinages
+
+Script : `scripts/g3-liste.cjs <passe>`, passes 1 et 2 dans des contextes neufs.
+
+- Le titre mesure 34 px alors que la tâche dit 28 px ; la maquette v2 a le même rendu que l'écran, je ne le compte pas comme un écart.
+- La référence et le responsable sont présents en `sr-only` : ils sont lus par un lecteur d'écran sans encombrer la carte.
+
+### Constat L62A-G3-01 (S3) — les initiales du responsable tombent seules sur une ligne dès qu'une carte porte « N points à régler »
+
+Gestes : /calepinage à 1440 × 900, faire défiler la grille. Vu : sur les cartes au pied « Modifié il y a … · 7 points à régler », la pastille d'initiales « D » passe sous le pied, seule, à gauche ; les cartes sans signal ou avec « À relire » la gardent sur la ligne, à droite. 37 cartes sur 50 en passe 2. Ces cartes mesurent 355 px de haut contre 316 pour les autres, si bien que la grille est en dents de scie (capture ACAL1310-c4-pieds-p2.png). Attendu (maquette Liste.dc.html) : une seule ligne de pied, initiales en bas à droite.
+Cause probable : `frontend/src/styles/calepinage/57-liste.css:82`. `.cliste-pied { display:flex; flex-wrap:wrap; gap:6px 10px }` : à 355 px de large, « Modifié … » + le signal + l'espaceur flex-1 + l'avatar ne tiennent pas, et l'avatar passe à la ligne (CalepinageList.jsx:240-280).
+
+### Ligne « propre » sous le nom
+
+`helpers.js:72-77` affiche le nom propre du calepinage quand il diffère du nom du lead. Sur le banc, chaque nom porte un suffixe, donc la ligne apparaît partout. En exploitation réelle, elle ne s'afficherait que pour les noms modifiés : à vérifier sur des données réelles, ce n'est pas un constat.
+
+### ACAL1343 — temps de la liste
+
+Script : `scripts/g3-liste.cjs` (même script ; trois lectures API chronométrées par passe).
+
+- **Réserve du banc** : la tâche parle de 238 calepinages, le banc en a 90 à 93. Les temps sont donc mesurés sur un volume de 38 %.
+- Depuis la tâche, le front ne charge plus `page_size=300` : il demande `/calepinage/calepinages/` sans page_size (50 par page, Précédent / Suivant). L'écran ne paie donc plus le coût de la liste entière.
+- Requêtes SQL, mesurées en processus par `scripts/acal1343_requetes.py` (APIClient authentifié demo_admin, base erp_sync, GET seulement) :
+  - de 1 à 103 lignes, le nombre reste 4 à 6 ; les 2 requêtes de plus (`ventes_lignedevis`, `stock_produit`) arrivent dès qu'une ligne de la page porte un devis, pas une par ligne ;
+  - le temps n'est pas linéaire : 26 ms pour 10 lignes, puis 756 ms pour 50 et 766 ms pour 103. Le coût vient d'un calcul en Python lié aux lignes de devis, pas du nombre de requêtes ; il reste sous 5 s.
+
+### ACAL1311 — démarrage rapide
+
+Script : `scripts/g3-1311.cjs <passe>`. Chaque passe pose deux réglages « déjà saisis » par `PUT parametres/` (référence « banc relecteur A lot 62 — passe n (à retirer) »), lit la page, décoche puis recoche une case, clique « Remplir », recharge, puis suit « Tout saisir à la main ». **Restauration** dans un `finally` : `DELETE profil-depart/` (retire les 14 valeurs posées, et seulement elles), puis `PUT` à `null` des deux réglages saisis. Relu après coup : sections `simulation` et `electrique_societe` identiques à l'instantané d'avant (`restauration.identique: true`) et 16 lignes revenues à `a_appliquer`, aux deux passes.
+
+Le banc publie 16 valeurs, pas 6 : N vaut 14 (16 moins les 2 saisis) au lieu des « 6 » de l'exemple de la tâche.
+
+À 390 px (indication, la tâche ne le demande pas) : capture ACAL1311-c9-390-p1.png. Le tableau tient dans une fenêtre d'environ 180 px de haut, soit 2 lignes sur 16, et il défile aussi en largeur (`min-w-[760px]`). Aucun débordement de page (scrollWidth 390).
+
+### Constat L62A-G3-02 (S3) — une case « Remplir » active et décochée est presque invisible, plus pâle que la case désactivée d'un réglage déjà saisi
+
+Gestes : sur la page, décocher « Reflets du verre », puis éloigner la souris. Vu : la case active décochée a un bord rgb(221,227,240) sur fond blanc, soit un contraste d'environ 1,3:1 ; elle se lit à peine. Juste en dessous, la case désactivée d'un réglage déjà saisi garde un bord gris soutenu, bien visible. La case qu'on peut cliquer paraît donc éteinte, et celle qu'on ne peut pas cliquer paraît active (captures ACAL1311-c3-case-active-decochee-p2.png et c3-case-saisie-p2.png, c5-decoche-p1.png). Attendu : une case active au moins aussi lisible qu'une case éteinte (3:1 pour le bord d'un contrôle).
+Cause : `frontend/src/features/calepinage/reglages/DemarrageRapide.jsx:117`. `actif ? 'border-border' : BORD_CASE_EN_PLACE` donne le jeton le plus pâle au cas actif (BORD_CASE_EN_PLACE défini à :97).
+
+### Constat L62A-G3-03 (S3) — « Tout saisir à la main » (et « Saisir ») ouvrent les réglages 3 200 px plus bas que le début de la section Simulation
+
+Gestes : cliquer « Tout saisir à la main ». Vu : l'URL `/calepinage/reglages#calx69-section-simulation` s'ouvre sur « Atténuation appliquée au profil d'horizon / Salissure, mois par mois… », au milieu du formulaire. Le haut de la section (« Simulation », « Fenêtre d'années météo ») est à −3 198 px, et la position ne bouge pas après 0,5, 2 et 5 s, aux deux passes (capture ACAL1311-c8-saisir-main-p1.png). Pour commencer sa saisie, l'utilisateur doit remonter de plusieurs écrans. « Saisir » porte le même lien : vu par son `href`, non cliqué. Attendu : arriver en haut de la section.
+Cause : `frontend/src/features/calepinage/atelier/ouvrirChamp.js:17-18`. `amenerDansLaVue` fait `scrollIntoView({ block: 'center' })`, ce qui centre une carte de 7 348 px de haut ; appelé par ReglagesSimulation.jsx:616 avec le id de la section.
+
+### Constat L62A-G3-04 (S3) — la liste « 60 réglages sans valeur publiée » montre une clé technique, un numéro de tâche interne et des citations anglaises
+
+Gestes : en bas du tableau, déplier « 60 réglages sans valeur publiée (à saisir par vous) ». Vu, aux deux passes :
+- « Le forfait de 2 % (`indisponibilite_forfait_pct`) tient la place… » : clé brute entre accents graves ;
+- « Décision fondateur 21/09/2026 (mesurée par CALX389) » : numéro de tâche interne ;
+- « la fenêtre par défaut va de « the first year of the DB » à « the last year of the DB » » : citation en anglais.
+
+Capture : ACAL1311-c4-cle-brute-p{1,2}.png. Attendu par la tâche : « aucune clé brute n'est affichée », et pas de longues citations anglaises.
+Cause : les motifs sont servis tels quels par `backend/django_core/apps/calepinage/data/profil_depart.json:202, :247 et :287`, puis affichés bruts par `DemarrageRapide.jsx:388` (`{s.motif}`).
+
+### ACAL2044 — mémoire d'un processus qui simule vingt poses
+
+Banc : `scripts/acal2044_memoire.py`, lancé dans venv62 avec env62.sh, `sync_settings` et la base erp_sync. Il fait vingt appels à `simuler_calepinage(..., enregistrer=False)`, donc la base est lue et jamais écrite. Les vingt plans sont à des points différents. Il passe par le VRAI cache du processus (`pvgis_serie._CACHE_PARTAGE`, un `ClientPvgis` neuf par simulation, sans cache injecté). PVGIS étant injoignable, le transport rejoue la série 2020 sur 2011–2020 : la fenêtre plafond de 10 ans, 87 672 lignes par réponse, 80 appels seriescalc. Mémoire résidente lue dans /proc/self/statm après `gc.collect()`.
+
+| passe | tracemalloc | avant | après la 1re | après la 20e | écart 1re → 20e | pic | durée / simulation |
+|---|---|---|---|---|---|---|---|
+| 1 | actif | 219 Mo | 974 Mo | 1 319 Mo | +345 Mo | — (tracemalloc 167 → 207 Mo, pic 524) | 26 à 33 s |
+| 2 | non | 214 Mo | 494 Mo | 725 Mo | **+231 Mo** | 767 Mo | 3,1 à 5,1 s |
+| 3 | non | — | 496 Mo | 725 Mo | **+229 Mo** | 767 Mo | 70,7 s en tout |
+
+- La passe 1 ne compte pas pour le verdict. tracemalloc garde une trace par allocation et gonfle la mémoire résidente, mais il montre que les objets Python ne grossissent plus de la 2e à la 20e simulation : 207 Mo à chaque relevé.
+- Les passes 2 et 3 sont stables : +231 et +229 Mo, sous le plafond de 300 Mo du test, avec un palier dès la 7e simulation. Le commit annonçait 404 → 670 Mo et un palier à la 9e. Le banc mesure 494 → 725 Mo, du même ordre, sur une autre machine.
+- Le pic de 767 Mo est la moitié du conteneur de 1 500 Mo de la preuve en direct. C'est une indication seulement : la preuve elle-même n'est pas jouée (c5).
+
+### ACAL890 — limite de taille de l'atelier
+
+Le script `scripts/g3-890.cjs` recopie hors du dépôt la méthode de `frontend/e2e/calepinage-perf.spec.js` (`mesurerGlisse`) :
+- grille `documentA500(nb)` : 25 colonnes à 500 modules, `ceil(√nb)` au-delà ;
+- calepinage créé par l'API, sur un lead « L62A Perf890 » ;
+- 1600 × 1000, Expert, mode disposition ;
+- carte immobile vue de dessus, `fitBounds` ;
+- glissé de 20 px sur le dernier module ;
+- pire durée Event Timing (seuil 16 ms) ;
+- une passe compte seulement si la note dit « Relâchez pour poser » ou « Ici : » et si la carte n'a pas bougé.
+
+Deux séries indépendantes ont été jouées (nouveau navigateur, nouveaux calepinages), de 3 passes chacune par taille. CAL_PERF_ECRIRE n'a pas été utilisé. Le résultat est dans `/tmp/claude-0/s/247262319513/scratchpad/l62/out-A/ACAL890-limite.json`, avec la date, le commit 9d3b5c23d9, la machine (4 cœurs, 15 Go, Chromium headless shell 1243, pas de GPU) et la charge relevée à chaque passe.
+
+| modules | série 1 (ms) | médiane | série 2 (ms) | médiane | retenu (la pire des deux) |
+|---|---|---|---|---|---|
+| 500 | 272 / 216 / 304 | 272 | 408 / 240 / 280 | 280 | 280 |
+| 2 000 | 264 / 312 / 352 | 312 | 384 / 464 / 400 | 400 | 400 |
+| 5 000 | 408 / 496 / 544 | 496 | 448 / 384 / 376 | 384 | 496 |
+| 10 000 | 584 / 664 / 584 | 584 | 760 / 792 / 736 | 760 | 760 |
+
+- Avec le seuil local de 200 ms (`vitals.js` INP[0]), aucune taille ne tient, pas même 500 modules.
+- Avec le seuil de 500 ms du fichier committé (INP[1]), la limite est **5 000 modules**. Elle tient de justesse (496 ms en série 1). 10 000 modules échouent dans les deux séries.
+- Le bruit est fort : charge de 1,7 à 4,0 sur 4 cœurs, car d'autres relecteurs partagent la machine. En série 2, 5 000 mesure moins que 2 000.
+- Ce que le fichier committé contredit sur ce banc : à 2 000 modules et plus, la page répond. Les 2 000, 5 000 et 10 000 modules sont posés (« N posés » lu) et le glissé est mesuré à chaque passe.
+- À 10 000 modules, le glissé donne « Ici : le panneau sortirait du toit. ». C'est une note valide selon la règle de la spec.
+
+Cause probable du FAIL c3 : `frontend/e2e/calepinage-perf.limite.json` a été écrit sur le runner GitHub, où 2 000 modules ne se mesuraient pas (note l. 8). Les trois tailles n'y sont donc pas tracées, et la limite publiée (l. 21) reste à 500. Le FAIL c4 est une mesure du banc (rendu WebGL logiciel, machine chargée), pas une preuve sur un poste réel.
+
+## Manques du banc
+
+- La base erp_sync n'a pas de migrations, et il y a 90 à 103 calepinages au lieu des 238 de la tâche ACAL1343 : les temps de liste sont pris à cette taille.
+- PVGIS est injoignable, d'où les choix suivants :
+  - ACAL2044 rejoue la série 2020 sur 10 ans ;
+  - l'atelier tourne avec poserBanc et des réglages météo de banc (mode pluriannuel, fenêtre 2020–2020, référence « banc relecteur A lot 62 ») ;
+  - ces réglages ont été retirés en fin de lot (voir la fin du rapport) ;
+  - le message « Plan optimal PVGIS omis » du banc 2044 vient du transport simulé : il répond 404 à tout ce qui n'est pas seriescalc.
+- Il n'y a pas de GPU : le rendu WebGL est logiciel, et les INP d'ACAL890 sont plus hauts qu'un poste réel. La machine est aussi partagée avec d'autres relecteurs (charge de 1,4 à 4,0).
+- WebKit ne s'installe pas : la vue 390 px d'ACAL1311 est faite dans Chromium, à titre d'indication.
+
+## À vérifier
+
+- L'atelier de perf affiche « Composition imposée : 200 panneaux au plus » alors que 2 000 à 10 000 modules sont posés. Aucune alerte n'est visible sur la capture (captures/ACAL890-c2-5000-p2.png). Le plan vient de l'API, ce qui n'est pas un geste d'utilisateur. Il reste à voir si un utilisateur qui pose au-delà de la composition est averti.
+- Après le glissé, l'infobulle d'un module commence par une minuscule : « câblage à refaire · Ombrage : aucune heure masquée pour ce module. » (captures/ACAL890-c2-2000-p1.png et 5000-p2). On dirait un début de phrase perdu. Je ne l'ai pas rejoué en geste d'utilisateur.
+- Console de l'atelier de perf : des 403 (tuiles refusées par `carteRefusee`, attendu) et des 409 (Conflict) à chaque ouverture. Je n'ai pas cherché l'URL du 409.
+- ACAL2044 c4 : les goldens de simulation n'ont pas été lancés (voir le tableau).
+
+## Restauration des réglages météo de la société
+
+Fin du lot, le 2026-12-20 :
+- envoi de `PUT /api/django/calepinage/parametres/ {simulation: {mode_meteo: null, fenetre_annees: null}}` ;
+- avant l'envoi, les deux clés avaient la valeur que j'avais posée, avec ma référence « banc relecteur A lot 62 » ;
+- après, `GET` ne renvoie plus aucune des deux clés, comme avant mes réglages.
+
+Preuve : `data/g3-meteo-restauree.json`.
+
+Les objets que j'ai créés restent en place :
+- calepinages et leads « L62A … », dont les 8 calepinages « L62A Perf 500/2000/5000/10000 » ;
+- devis 35 à 38, en brouillon.
+

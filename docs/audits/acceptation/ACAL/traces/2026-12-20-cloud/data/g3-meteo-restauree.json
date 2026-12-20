@@ -1,0 +1,18 @@
+{
+ "avant": {
+  "mode_meteo": {
+   "source": "societe",
+   "valeur": "pluriannuel",
+   "reference": "banc relecteur A lot 62 — série synthétique 2020 (pas une mesure)"
+  },
+  "fenetre_annees": {
+   "source": "societe",
+   "valeur": [
+    2020,
+    2020
+   ],
+   "reference": "banc relecteur A lot 62 — série synthétique 2020 (pas une mesure)"
+  }
+ },
+ "apres": {}
+}
