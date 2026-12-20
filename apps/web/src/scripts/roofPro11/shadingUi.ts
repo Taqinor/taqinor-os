@@ -38,6 +38,7 @@ import {
   proposeShadedRemoval,
   DIFFUSE_FRACTION_WHEN_SHADED, // ACAL500 : part masquée d'une heure partielle
   couleurAccesActive, // maquette Panneaux : palette choisie par l'hôte (site = solarAccessColorRGB)
+  choisirPaletteAcces, // L62A-G1-01 — l'image du rapport d'ombrage en palette du site
   type SolarAccessSummary,
   type ShadeRemovalProposal,
   type ShadeObstruction,
@@ -1475,12 +1476,27 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
 
   // ACAL1621 — sans source d'ombrage OU sans module à teinter (aucun plan, aucun panneau : `buildHeatmapColorFn` rendrait
   // null), rien n'est capturé : `null`, comme sans source — jamais la vue 3D ordinaire présentée comme une carte de chaleur.
-  const avecCarteDAcces = <T,>(fn: (periode: string) => Promise<T>) => executerAvecCarte(
+  const capturerCarte = <T,>(fn: (periode: string) => Promise<T>) => executerAvecCarte(
     { on: heatmapOn, mois: heatmapMonth },
     (on, mois) => { heatmapMonth = mois; setHeatmap(on); },
     hasShadeSources() && carteChiffrable(),
     () => fn(heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth]), // ACAL1621 — période de la légende
   );
+  // L62A-G1-01 (ACAL726 c2b) — l'image jointe sert le RAPPORT D'OMBRAGE, dont l'échelle est `solarAccessColorRGB` (rouge → vert) :
+  // le temps de la capture, la palette du site teinte les modules ET la légende incrustée (`ajouterLegendeAuPng` lit la palette
+  // active) ; l'atelier reprend ensuite la sienne (bleu nuit → or, D-ACAL-193), carte rallumée avec elle si elle l'était.
+  const avecCarteDAcces = async <T,>(fn: (periode: string) => Promise<T>) => {
+    const surSite = JSON.stringify(couleurAccesActive(0)) === JSON.stringify(couleurAccesActive(0, 'site'));
+    if (surSite) return capturerCarte(fn);
+    choisirPaletteAcces('site');
+    if (heatmapOn) setHeatmap(true);
+    try {
+      return await capturerCarte(fn);
+    } finally {
+      choisirPaletteAcces('atelier');
+      if (heatmapOn) setHeatmap(true);
+    }
+  };
 
   const metaTableOmbrage: ShadingUi['metaTableOmbrage'] = (g) => {
     const points = (g?.panels ?? []).map((p) => ({ x: p.cx, y: p.cy }));

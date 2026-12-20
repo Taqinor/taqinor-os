@@ -182,14 +182,14 @@
   .cdoc-ecran .cdoc-ligne-detail { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
   /* Pied : le devis (bouton + « Devis lié ») se range À DROITE du texte et de la légende au lieu de s'empiler dessous (trois rangées
      devenaient une) ; le lien « Devis lié » garde 24 px de haut utile, le bouton ses 52 px. */
-  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { min-width: 0; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 60%; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { min-width: 0; gap: 4px; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 48%; }
   .cdoc-ecran .cdoc-devis > [data-testid='cal-bouton-devis'] { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
   .cdoc-ecran .cdoc-devis a { min-height: 28px; }
   /* Bandeau de carte au-dessus du cadre (728 px au lieu de 796) : la colonne de droite suivait la FENÊTRE (100dvh − 104 px) et gardait
      796 px dans un cadre de 728, soit 68 px de défilement. Elle prend maintenant la hauteur de la rangée, que l'écran remplit jusqu'en
      bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
-  .cdoc-ecran { flex: 1 0 auto; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); }
+  .cdoc-ecran { flex: 1 0 auto; }
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
   /* Lot 52 (téléphone court, ACAL1725) — au-delà de six points (≈ 46 px par point déplié), la carte ne grandit plus : l'écran
      garde la hauteur du cadre, la liste des groupes défile DANS la carte et le pied (devis) reste en vue sous elle. La hauteur de
@@ -202,6 +202,11 @@
      rangées entières : 3 × 46 px (`.cdoc-ligne { min-height }`, 55) + 22 px de titre de groupe (12 px × 1,5 + écart 3 + filet 1). */
   .cdoc-ecran .cdoc-groupes { flex: 0 1 auto; min-height: calc(22px + 3 * 46px); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; margin-inline: -2px; padding-inline: 2px; }
   .cdoc-ecran .cdoc-groupes :is(.cdoc-groupe-titre, .cdoc-ligne + .cdoc-ligne, .cdoc-groupe-replie > summary) { scroll-snap-align: start; }
+  /* Lot 64 — Documents (ACAL1834) : la colonne de gauche garde ses 580 px (55-etape-documents.css) au lieu des 700 px du rejeu 20 ;
+     à 1440 × 900 les cartes de documents reprennent 386 px (titres sur une ligne, DXF au-dessus de la ligne). La hauteur que les
+     détails lus en entier prennent de plus à 580 px est rendue par le pied : son devis s'arrête à 48 % au lieu de 60 % (bouton et
+     « Devis lié » tiennent, règle « Pied » ci-dessus), le texte s'élargit et sa légende tient sur une rangée. Aucun texte n'est retiré ni coupé. */
+  .cdoc-ecran .cdoc-legende { gap: 4px 10px; }
 }
 
 /* ACAL1725 (lot 52, dossier 1969) — un bandeau d'alerte (« Site non localisé », `--cal-alertes-h`, BandeauxCoque.jsx) ôte 68 px au

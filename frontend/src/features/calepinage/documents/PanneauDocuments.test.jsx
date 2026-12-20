@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
+import { formatDateTime } from '../../../lib/format'
 import { join } from 'node:path'
 
 /* ============================================================================
@@ -534,10 +535,12 @@ describe('PanneauDocuments — joindre la carte de chaleur (CALX302)', () => {
     rendreAvecBuilder({ renderCarteAccesHd })
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-joindre-ombrage'))
 
+    // L62A-G1-03 — l'heure se lit en heure locale (formatDateTime, comme la liste dessous), jamais l'ISO brut du serveur.
     await waitFor(() => {
       expect(screen.getByTestId('cal-doc-images-confirmation'))
-        .toHaveTextContent('2026-09-23T10:00:00Z')
+        .toHaveTextContent(`Carte de chaleur jointe (${formatDateTime('2026-09-23T10:00:00Z')}).`)
     })
+    expect(screen.getByTestId('cal-doc-images-confirmation')).not.toHaveTextContent('T10:00:00Z')
     expect(renderCarteAccesHd).toHaveBeenCalledWith(2)
     expect(calepinageApi.calepinages.deposerImageDocument).toHaveBeenCalledWith(
       1, { genre: 'ombrage', fichier: expect.stringContaining('data:') },

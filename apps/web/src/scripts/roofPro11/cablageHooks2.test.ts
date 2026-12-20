@@ -712,6 +712,29 @@ describe('ACAL726 — avecCarteDAcces sur la vraie interface : la carte déjà a
     expect(teintes.at(-1)).toBeNull();
     expect(bouton.getAttribute('aria-pressed')).toBe('false');
   });
+
+  // L62A-G1-01 (ACAL726 c2b) — UNE échelle par page du rapport d'ombrage : l'image jointe (et sa légende, `ajouterLegendeAuPng`
+  // lit la palette active) est teintée rouge → jaune → vert (`solarAccessColorRGB`) ; l'écran de l'atelier garde bleu nuit → or.
+  type Teinte = (i: number) => { r: number; g: number; b: number } | null;
+  const duRapport = (c: { r: number; g: number; b: number } | null) => c !== null && c.b === 0 && (c.r === 1 || c.g === 1);
+  it.each([['allumée', true], ['éteinte', false]])('atelier bleu → or, carte %s : la capture est en palette du rapport, l’écran reprend la sienne après', async (_n, allumee) => {
+    shadingEngine.choisirPaletteAcces('atelier');
+    try {
+      const { ui, teintes, bouton } = atelierAvecBouton();
+      if (allumee) { bouton.click(); expect(duRapport((teintes.at(-1) as Teinte)(0))).toBe(false); }
+      const avant = teintes.length; // la scène écrit la teinte à l'application : elle doit être RÉAPPLIQUÉE pour la capture
+      const pendant = await ui.avecCarteDAcces(async () => ({
+        reappliquee: teintes.length > avant,
+        cellules: [0, 1].map((i) => (teintes.at(-1) as Teinte)(i)),
+        legende: [0, 0.5, 1].map((a) => shadingEngine.couleurAccesActive(a)),
+      }));
+      expect(pendant?.reappliquee).toBe(true);
+      expect(pendant?.cellules.every(duRapport)).toBe(true);
+      expect(pendant?.legende).toEqual([0, 0.5, 1].map((a) => shadingEngine.solarAccessColorRGB(a)));
+      expect(shadingEngine.couleurAccesActive(0)).toEqual(shadingEngine.couleurAccesActive(0, 'atelier'));
+      if (allumee) expect((teintes.at(-1) as Teinte)(0)?.b).toBeGreaterThan(0); else expect(teintes.at(-1)).toBeNull();
+    } finally { shadingEngine.choisirPaletteAcces('site'); }
+  });
 });
 
 // ACAL1532 (persistance) — « relire / rouvrir ⇒ identique » : un dossier ENREGISTRÉ (cheminée, matrice, seuil du dossier)

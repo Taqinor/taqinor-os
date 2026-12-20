@@ -487,7 +487,7 @@ function SectionImages({
       )}
       {deposeLe?.genre === 'ombrage' && (
         <p role="status" className="mt-2 text-xs text-foreground" data-testid="cal-doc-images-confirmation">
-          Carte de chaleur jointe ({deposeLe.deposeLe}).
+          Carte de chaleur jointe ({formatDateTime(deposeLe.deposeLe)}).
         </p>
       )}
       <ErreursSortie erreurs={erreurs} />
