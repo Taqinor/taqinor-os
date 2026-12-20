@@ -229,14 +229,8 @@ jobs:
           done
           cd ../../frontend
           rc=0
-          # Avant : la spec de la base (CAL107 sauté faute de clé de carte), puis la spec de la branche, deux fois.
-          git fetch --depth=1 origin lot53/assemblage
-          git show FETCH_HEAD:frontend/e2e/calepinage_tactile.spec.js > e2e/zz-base-tactile.spec.js
-          echo "=== BASE (origin/lot53/assemblage) : CAL107 ==="
-          PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-base npx playwright test e2e/zz-base-tactile.spec.js --project=chromium -g CAL107 --reporter=list || true
-          rm -f e2e/zz-base-tactile.spec.js
-          echo "=== BRANCHE : spec entière, --repeat-each=2 ==="
-          npx playwright test e2e/calepinage_tactile.spec.js --project=chromium --repeat-each=2 --reporter=list || rc=1
+          echo "=== MUTANT : carte plus haute que la fenêtre, CAL107 seul ==="
+          npx playwright test e2e/calepinage_tactile.spec.js --project=chromium -g CAL107 --retries=0 --reporter=list || rc=1
           exit $rc
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
