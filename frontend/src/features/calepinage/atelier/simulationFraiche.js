@@ -96,12 +96,12 @@ export function dureeFraiche(resultat) {
 }
 
 /** ACAL2034 — le taux d'ombres proches SERVI par la simulation FRAÎCHE (`cascade.postes_lisibles`, poste `ombres_proches`
-    compté : le « Ombres proches : 4,7 % » de l'étape Résultats), sinon `null`. Aucun calcul : relayé à l'atelier, qui le dit
+    compté, même en partie : le « Ombres proches : 4,7 % » de l'étape Résultats), sinon `null`. Aucun calcul : relayé à l'atelier, qui le dit
     à la place de son estimation (feuille « Avancé », alerte de l'étape Panneaux). */
 export function ombresFraiches(resultat) {
   if (p50Frais(resultat) == null) return null
   const postes = resultat?.cascade?.postes_lisibles?.postes
-  const ombres = Array.isArray(postes) ? postes.find((p) => p?.poste === 'ombres_proches' && p?.statut === 'compte') : null
+  const ombres = Array.isArray(postes) ? postes.find((p) => p?.poste === 'ombres_proches' && p?.statut !== 'non_compte') : null
   return nombre(ombres?.perte_pct)
 }
 

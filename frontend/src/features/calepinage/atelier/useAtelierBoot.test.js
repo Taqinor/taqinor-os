@@ -633,6 +633,8 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     const { ombresFraiches } = await import('./simulationFraiche')
     const avec = (p) => ({ ...frais, cascade: { postes_lisibles: { postes: [{ poste: 'chaleur', statut: 'compte', perte_pct: 3 }, p] } } })
     expect(ombresFraiches(avec({ poste: 'ombres_proches', statut: 'compte', perte_pct: 4.7 }))).toBe(4.7)
+    // Rejeu 25 : une vraie simulation sert ce poste « partiel » (un de ses étages n'est pas compté), avec le taux que Résultats montre.
+    expect(ombresFraiches(avec({ poste: 'ombres_proches', statut: 'partiel', perte_pct: 8.066 }))).toBe(8.066)
     expect(ombresFraiches(avec({ poste: 'ombres_proches', statut: 'non_compte', perte_pct: null }))).toBeNull()
     expect(ombresFraiches({ ...avec({ poste: 'ombres_proches', statut: 'compte', perte_pct: 4.7 }), simulation_perimee: true })).toBeNull()
     expect(chiffrageAvecSimulation(sansLead, 27197, null, 2.5, 4.7).simulation).toEqual({ p50_kwh: 27197, a_jour: true, kwc: 2.5, ombres_proches_pct: 4.7 })
