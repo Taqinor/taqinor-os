@@ -32,8 +32,19 @@ def lisible(acte, voit_montants):
     """D-ACAL-165 — le RENDU de l'acte (contenu, aperçu, PDF, éditeur, lien
     remis au client) se sert à l'utilisateur : toujours pour qui voit les
     prix de vente ; sans ce droit, seulement un acte sans montant
-    (``T.TYPES_A_MONTANTS``)."""
-    return bool(voit_montants) or acte.type not in T.TYPES_A_MONTANTS
+    (``T.TYPES_A_MONTANTS``) ou qui a une version sans montant
+    (``T.TYPES_SANS_MONTANT``, D-CHL5-18 : livraison et réception, servies
+    alors dans cette version)."""
+    return (bool(voit_montants) or acte.type not in T.TYPES_A_MONTANTS
+            or acte.type in T.TYPES_SANS_MONTANT)
+
+
+def servi_sans_montant(acte, voit_montants):
+    """D-CHL5-18 — l'acte est-il servi (contenu, PDF, lien) dans sa
+    version sans montant ? Toujours quand c'est la version en vigueur ;
+    sinon pour qui ne voit pas les prix de vente."""
+    return acte.type in T.TYPES_SANS_MONTANT and (
+        bool(acte.sans_montant) or not voit_montants)
 
 
 def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
@@ -48,6 +59,9 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
     jumelle = any(a.pk != acte.pk and a.type == T.LIVRAISON == acte.type
                   and a.statut in (T.EMIS, T.SIGNE) for a in actes_du_chantier)
     peut_emettre = False
+    # D-CHL5-18 : sans les prix de vente, l'éditeur ne s'ouvre pas (il
+    # réécrirait les articles de paiement de la version du bureau).
+    modifiable = _voit_montants(droits)
     if not annule and acte.statut == T.BROUILLON and not jumelle:
         # La règle même de l'émission : l'écran ne propose jamais un geste
         # que le serveur refusera.
@@ -56,7 +70,8 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
                                             jumelle=False) is None
     return {
         'ecarte': jumelle,
-        'peut_modifier': not annule and acte.statut == T.BROUILLON,
+        'peut_modifier': (not annule and modifiable
+                          and acte.statut == T.BROUILLON),
         'peut_emettre': peut_emettre,
         'peut_signer': (not annule and acte.statut == T.EMIS
                         and acte.type != T.CLOTURE),
@@ -73,13 +88,18 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
     document = (document_ged(acte) if acte.statut in (T.EMIS, T.SIGNE)
                 else None)
     drapeaux = _drapeaux(acte, lecture, actes_du_chantier, droits)
-    ouvert = lisible(acte, _voit_montants(droits))
+    voit = _voit_montants(droits)
+    ouvert = lisible(acte, voit)
+    sans_montant = servi_sans_montant(acte, voit)
     return {
         'id': acte.pk,
         'type': acte.type,
         'variante': acte.variante or '',
         'rang': T.RANGS[acte.type],
-        'titre': K.titre_acte(acte.type, acte.variante, lecture.vente()),
+        # Le titre d'une tranche cite sa part de la vente : le titre seul.
+        'titre': (T.TITRES[acte.type] if sans_montant and not voit
+                  else K.titre_acte(acte.type, acte.variante,
+                                    lecture.vente())),
         'reference': acte.reference,
         'statut': acte.statut,
         'version': acte.version,
@@ -102,8 +122,12 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         # un acte que l'utilisateur ne peut pas lire ; son PDF figé en GED
         # n'est pas désigné non plus.
         'lisible': ouvert,
+        # D-CHL5-18 : servi dans sa version sans montant (contenu, PDF, lien).
+        'sans_montant': sans_montant,
+        # Sans les prix de vente : seul le PDF rangé d'un acte en vigueur
+        # sans montant est désigné (celui à montants reste caché en GED).
         'document_ged_id': (document.pk if document is not None and ouvert
-                            else None),
+                            and (voit or acte.sans_montant) else None),
     }
 
 
@@ -202,7 +226,8 @@ def detail_acte(acte, langue='fr', *, droits=None):
         'garanties_du_contrat': K.origine_des_garanties(acte, lecture),
         # D-ACAL-165 : la réponse d'un geste permis (émettre, signer…) à qui
         # ne lit pas l'acte ne porte pas son contenu chiffré.
-        'contenu': contenu if detail['lisible'] else None,
+        'contenu': ((K.sans_montant(contenu) if detail['sans_montant']
+                     else contenu) if detail['lisible'] else None),
     })
     return detail
 
@@ -239,17 +264,19 @@ _TITRES_IMPRIMES = {T.CONTRAT: 'h1_contrat', T.LIVRAISON: 'h1_livraison',
                     T.RECEPTION: 'h1_reception', T.CLOTURE: 'h1_cloture'}
 
 
-def etat_public(acte, langue):
+def etat_public(acte, langue, sans_montant=False):
     """Ce que la page publique affiche autour du PDF de l'acte, dans la
     langue du lien (forme : contract_samples/acte_public.json). Lecture
     pure, depuis le contenu FIGÉ : rien du chantier vivant, rien d'interne.
 
     ``empreinte`` : celle du document que le client lit — le contenu figé
     tant que l'acte est émis, puis celle que la preuve a gardée à la
-    signature (le contenu porte ensuite la signature)."""
+    signature (le contenu porte ensuite la signature). ``sans_montant`` :
+    lien remis sans montant (D-CHL5-18) — l'empreinte est celle de la
+    version sans montant que la page affiche."""
     from .rendu.libelles import libelle
-    from .services import empreinte
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    from .services import contenu_du_lien, empreinte
+    contenu = contenu_du_lien(acte, langue, sans_montant)
     societe = contenu.get('societe') or {}
     client = contenu.get('client') or {}
     cle = 'empreinte_sha256_ar' if langue == 'ar' else 'empreinte_sha256'

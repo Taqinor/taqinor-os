@@ -196,9 +196,14 @@ def pv_livraison(contenu):
     systeme = contenu.get('systeme') or {}
     livraison = contenu.get('livraison') or {}
 
+    # D-CHL5-18 : la version sans montant ne fait pas le point sur le
+    # paiement (ni chapeau, ni frise, ni encadré).
+    sans_montant = bool(contenu.get('sans_montant'))
     corps = c.titre(
         'pv_livraison', contenu.get('titre') or libelle('h1_livraison', langue),
-        libelle('chapeau_livraison', langue), contenu.get('reference'), langue)
+        libelle('chapeau_livraison_sans_montant' if sans_montant
+                else 'chapeau_livraison', langue),
+        contenu.get('reference'), langue)
     corps += c.cartes(
         c.carte(libelle('livre_le', langue),
                 c.esc(c.date_longue(livraison.get('date'), langue)
@@ -222,10 +227,12 @@ def pv_livraison(contenu):
         + (c.paragraphes(contenu.get('reserves'))
            if contenu.get('reserves') else c.lignes_a_ecrire(3)), 'net')
 
-    corps += c.bloc_insecable(
-        c.h2(libelle('paiement_cette_etape', langue))
-        + c.frise(contenu.get('echeancier'), avec_etats=True, langue=langue)
-        + _encadre_paiement_livraison(contenu))
+    if not sans_montant:
+        corps += c.bloc_insecable(
+            c.h2(libelle('paiement_cette_etape', langue))
+            + c.frise(contenu.get('echeancier'), avec_etats=True,
+                      langue=langue)
+            + _encadre_paiement_livraison(contenu))
 
     # Le titre ne porte plus le nom de la société (revue 1, R9 : il était
     # échappé deux fois, « L&amp;#x27;… » à l'impression).
@@ -276,6 +283,14 @@ def pv_reception(contenu):
          'cochee': bool(reception.get('prononcee')) and not sans},
     ])
     delai = reception.get('delai_levee_reserves')
+    if contenu.get('sans_montant'):
+        # D-CHL5-18 : ni part du solde retenue, ni solde à régler.
+        corps += c.encadre(
+            libelle('reserves', langue)
+            + (libelle('a_lever_sous', langue, delai=delai) if delai else ''),
+            (c.paragraphes(contenu.get('reserves')) if contenu.get('reserves')
+             else c.lignes_a_ecrire(4)), 'net')
+        return _fin_de_reception(contenu, corps, langue)
     # Quatre lignes pour écrire les réserves, puis la part du solde retenue
     # jusqu'à leur levée, chiffrée à la main (revue 1, R1 ; texte T2).
     corps += c.encadre(
@@ -309,7 +324,10 @@ def pv_reception(contenu):
             _montant_du(du, paiement.get('exigible_en_lettres'), langue),
             explication)
     corps += c.bloc_insecable(solde)
+    return _fin_de_reception(contenu, corps, langue)
 
+
+def _fin_de_reception(contenu, corps, langue):
     corps += c.h2(libelle('ce_que_reception_change', langue))
     corps += c.articles(contenu.get('articles'), langue)
     corps += _conditions_particulieres(contenu)

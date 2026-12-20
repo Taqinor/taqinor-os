@@ -104,6 +104,10 @@ class ActeContractuel(TenantModel):
     statut_avant_annulation = models.CharField(
         max_length=20, blank=True, default='')
     motif_annulation = models.CharField(max_length=255, blank=True, default='')
+    # D-CHL5-18 — l'acte en vigueur est la version SANS MONTANT (émis ou
+    # signé par un profil qui ne voit pas les prix de vente) : ``contenu`` et
+    # ``contenu_ar`` sont alors les contenus sans montant.
+    sans_montant = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, related_name='actes_contractuels_crees',

@@ -128,6 +128,9 @@ LIBELLES = {
             'Le matériel de votre installation est arrivé chez vous. Ce '
             'document constate ce qui a été livré, dans quel état, et fait le '
             'point sur votre paiement à cette étape.'),
+        'chapeau_livraison_sans_montant': (
+            'Le matériel de votre installation est arrivé chez vous. Ce '
+            'document constate ce qui a été livré et dans quel état.'),
         'livre_le': 'Livré le',
         'etape_suivante': 'Étape suivante',
         'la_pose': 'La pose',
@@ -327,6 +330,9 @@ LIBELLES = {
         'chapeau_livraison': (
             'وصلت معدات منظومتكم إلى منزلكم. تثبت هذه الوثيقة ما تم تسليمه '
             'وفي أي حالة، وتبيّن وضعية أدائكم في هذه المرحلة.'),
+        'chapeau_livraison_sans_montant': (
+            'وصلت معدات منظومتكم إلى منزلكم. تثبت هذه الوثيقة ما تم تسليمه '
+            'وفي أي حالة.'),
         'livre_le': 'تاريخ التسليم',
         'etape_suivante': 'المرحلة الموالية',
         'la_pose': 'التركيب',

@@ -1515,6 +1515,57 @@ def contenu_de(acte, langue='fr', lecture=None):
     return contenu
 
 
+#: Un montant écrit (« 12 500,00 DH », « 12 500,00 درهم », « 1 000 MAD ») ou
+#: en lettres (« … dirhams ») : le paragraphe qui en porte un est retiré de la
+#: version sans montant (texte personnalisé, conditions, réserves).
+_MONTANT_ECRIT = re.compile(
+    r'\d[\d\s.,\u00a0\u202f]*(?:DH\b|MAD\b|Dhs\b|درهم|دراهم)'
+    r'|dirhams?|درهم|دراهم',
+    re.IGNORECASE)
+
+
+def _sans_paragraphe_chiffre(paragraphes):
+    return [p for p in paragraphes or []
+            if not (isinstance(p, str) and _MONTANT_ECRIT.search(p))]
+
+
+def sans_montant(contenu):
+    """D-CHL5-18 — la version SANS MONTANT d'un contenu de livraison ou de
+    réception : mêmes textes, matériel, quantités, réserves et signatures ;
+    toute valeur monétaire (prix, total, réglé, reste, exigible, tranches,
+    acompte) et toute phrase qui n'en parle que sont RETIRÉES — jamais
+    remplacées par 0 ou « — ». Le titre redevient celui du type (le titre
+    de la livraison « tranche réglée » cite la part du prix réglée).
+    Idempotent ; ne modifie pas ``contenu``."""
+    if not contenu:
+        return contenu
+    sortie = copy.deepcopy(contenu)
+    for cle in T.SECTIONS_MONETAIRES:
+        sortie.pop(cle, None)
+    (sortie.get('options') or {}).pop('penalite_retard_pct', None)
+    sortie['titre'] = ''
+    retirees = T.ARTICLES_MONETAIRES.get(sortie.get('type'), ())
+    articles = []
+    for article in sortie.get('articles') or []:
+        if article.get('cle') in retirees:
+            continue
+        article['paragraphes'] = _sans_paragraphe_chiffre(
+            article.get('paragraphes'))
+        if article['paragraphes']:
+            articles.append(article)
+    sortie['articles'] = articles
+    if sortie.get('reserves'):
+        # Une réserve reste une réserve (la case « avec réserves » en
+        # dépend) : seul le montant qu'elle citerait en est ôté.
+        sortie['reserves'] = [
+            _MONTANT_ECRIT.sub('', r) if isinstance(r, str) else r
+            for r in sortie['reserves']]
+    if _MONTANT_ECRIT.search(sortie.get('conditions_particulieres') or ''):
+        sortie['conditions_particulieres'] = ''
+    sortie['sans_montant'] = True
+    return sortie
+
+
 #: Sections stockées en gabarit, alignées sur ce que l'écran affichait.
 SECTIONS_GABARIT = ('articles', 'quitus')
 

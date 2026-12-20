@@ -54,6 +54,22 @@ TITRE_TRANCHE_REGLEE_SANS_DEVIS = (
 #: (``chantiers/<pk>/bon-livraison/``, ``builders``), hors du dossier.
 TYPES_A_MONTANTS = frozenset(TYPES)
 
+#: D-CHL5-18 (19/12/2026) — les actes qui existent AUSSI en version sans
+#: montant (``contenu.sans_montant``) : la livraison (ses deux variantes) et
+#: la réception. Qui ne voit pas les prix de vente les lit, les émet, les
+#: envoie et les fait signer dans cette version ; le contrat et le quitus lui
+#: restent fermés.
+TYPES_SANS_MONTANT = frozenset({LIVRAISON, RECEPTION})
+
+#: Les articles qui ne parlent que du paiement, retirés de la version sans
+#: montant (``cle`` stable des textes par défaut).
+ARTICLES_MONETAIRES = {LIVRAISON: ('paiement',),
+                       RECEPTION: ('solde', 'retard')}
+
+#: Les sections du contenu qui ne portent que des montants (prix, échéancier
+#: et ses tranches, réglé, reste, exigible, modalités de paiement).
+SECTIONS_MONETAIRES = ('prix', 'echeancier', 'paiement', '_modalites')
+
 #: Préfixe de référence de chaque acte ; la suite est la référence du
 #: chantier sans son propre préfixe (CHT-2026-11-0007 → CTR-2026-11-0007).
 PREFIXES = {CONTRAT: 'CTR', LIVRAISON: 'LIV', RECEPTION: 'REC', CLOTURE: 'CLO'}
@@ -61,6 +77,9 @@ PREFIXES = {CONTRAT: 'CTR', LIVRAISON: 'LIV', RECEPTION: 'REC', CLOTURE: 'CLO'}
 #: Source GED d'un acte figé (``source_id`` = l'id de l'acte).
 SOURCE_GED = 'documents.acte_{type}'
 SOURCE_GED_AR = 'documents.acte_{type}_ar'
+#: Le PDF d'un acte émis ou signé dans sa version sans montant : rangé à part
+#: (la GED le montre à qui ne voit pas les prix ; l'autre, jamais).
+SUFFIXE_SANS_MONTANT = '_sans_montant'
 
 #: Sections modifiables, dans l'ordre du contrat d'API
 #: (contract_samples/acte_contractuel.json).

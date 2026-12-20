@@ -1,16 +1,16 @@
 {
   "endpoint": "GET /api/django/documents/actes/<int:pk>/",
   "endpoints": {
-    "GET /api/django/documents/actes/<int:pk>/": "le détail ci-dessous (résumé + contenu) ; ?langue=fr|ar (défaut fr) choisit la langue du contenu servi ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir)",
-    "PATCH /api/django/documents/actes/<int:pk>/": "corps_patch ; rend le détail dans la langue du corps ; 409 acte_fige hors brouillon",
-    "GET /api/django/documents/actes/<int:pk>/pdf/": "le PDF (application/pdf) — vivant pour un brouillon, figé ensuite ; ?langue=fr|ar (défaut fr) : ar = la traduction arabe qui accompagne l'acte (loi n° 31-08, art. 206) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir)",
-    "POST /api/django/documents/actes/<int:pk>/emettre/": "fige le contenu et le PDF (statut emis) ; rend le détail",
+    "GET /api/django/documents/actes/<int:pk>/": "le détail ci-dessous (résumé + contenu) ; ?langue=fr|ar (défaut fr) choisit la langue du contenu servi ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir) ; D-CHL5-18 : livraison et réception sont lisibles sans ce droit (lisible true) et servies dans leur version SANS MONTANT (sans_montant true : aucun prix, total, réglé, reste, échéance, acompte, ni phrase qui n'en parle)",
+    "PATCH /api/django/documents/actes/<int:pk>/": "corps_patch ; rend le détail dans la langue du corps ; 409 acte_fige hors brouillon ; 403 sur un acte à montants sans le droit des prix de vente, version sans montant comprise (peut_modifier false)",
+    "GET /api/django/documents/actes/<int:pk>/pdf/": "le PDF (application/pdf) — vivant pour un brouillon, figé ensuite ; ?langue=fr|ar (défaut fr) : ar = la traduction arabe qui accompagne l'acte (loi n° 31-08, art. 206) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir) ; D-CHL5-18 : livraison et réception sont lisibles sans ce droit (lisible true) et servies dans leur version SANS MONTANT (sans_montant true : aucun prix, total, réglé, reste, échéance, acompte, ni phrase qui n'en parle)",
+    "POST /api/django/documents/actes/<int:pk>/emettre/": "fige le contenu et le PDF (statut emis) ; rend le détail ; D-CHL5-18 : une livraison ou une réception émise (ou signée, signer/ et marquer-signe/) par qui ne voit pas les prix de vente est figée dans sa version sans montant, dont le PDF rangé en GED lui est visible ; une émission par le bureau remet en vigueur la version à montants",
     "POST /api/django/documents/actes/<int:pk>/rouvrir/": "retour au brouillon d'un acte émis non signé ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/regenerer/": "refait un acte émis non signé avec les textes et les données du jour (version suivante), tout ou rien ; rend le détail ; 409 etat_invalide sur un brouillon, deja_signe sur un acte signé",
     "POST /api/django/documents/actes/<int:pk>/signer/": "corps_signer ; signature tracée sur place ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/marquer-signe/": "corps_marquer_signe ; signature sur papier ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/modele/": "enregistre les sections texte de l'acte comme modèle de la société (Directeur) ; rend {detail}",
-    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp, dont le lien ouvre la page publique /acte/<jeton> où le client lit l'acte et, s'il est émis et signable à distance, le signe (acte_public.json) ; 409 etat_invalide sur un brouillon ou un acte annulé, sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir)",
+    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp, dont le lien ouvre la page publique /acte/<jeton> où le client lit l'acte et, s'il est émis et signable à distance, le signe (acte_public.json) ; 409 etat_invalide sur un brouillon ou un acte annulé, sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir) ; D-CHL5-18 : livraison et réception remises par qui ne voit pas les prix de vente : le lien ouvre leur version sans montant (page, PDF, signature)",
     "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte que nomme le jeton du lien préparé par whatsapp/ (un acte, une langue, 30 jours) ; 404 {detail} neutre si le jeton est altéré ou expiré, si l'acte est rouvert ou annulé, ou si le chantier est annulé ; la page publique, l'état et la signature à distance du même jeton : acte_public.json"
   },
   "pourquoi": "Un acte du dossier contractuel et son CONTENU : le dictionnaire que l'écran modifie et que le PDF imprime, à l'identique. Pour un brouillon le contenu est recalculé à chaque lecture (données vivantes de la vente + modèle de la société + personnalisations de l'acte) ; à l'émission il est figé avec le PDF. Aucun montant n'est modifiable ici : l'échéancier se corrige sur la vente (PUT ventes/devis/<id>/echeancier/), l'acte n'en personnalise que les mots (echeancier_textes).",
@@ -82,6 +82,7 @@
     "peut_rouvrir": false,
     "peut_envoyer": false,
     "lisible": true,
+    "sans_montant": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -460,6 +461,7 @@
     "peut_rouvrir": false,
     "peut_envoyer": false,
     "lisible": true,
+    "sans_montant": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -710,6 +712,7 @@
     "peut_rouvrir": false,
     "peut_envoyer": false,
     "lisible": true,
+    "sans_montant": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -958,6 +961,7 @@
     "peut_rouvrir": false,
     "peut_envoyer": false,
     "lisible": true,
+    "sans_montant": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -1211,6 +1215,7 @@
     "peut_rouvrir": false,
     "peut_envoyer": false,
     "lisible": true,
+    "sans_montant": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
