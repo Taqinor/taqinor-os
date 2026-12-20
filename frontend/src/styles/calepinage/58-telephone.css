@@ -20,7 +20,7 @@
   overflow: hidden;
   background: var(--cal-papier);
   color: var(--cal-texte-1);
-  font-family: var(--font-brand);
+  font-family: var(--cal-police-texte); /* ACAL1941 — Hanken en tête (maquette v2), Noto en repli pour l'arabe */
   font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
