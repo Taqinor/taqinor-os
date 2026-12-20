@@ -780,3 +780,191 @@ class RafaleJobJoueTest(TestCase):
         self.assertEqual(modules, calx5.LAYOUT['zones'][0]['geometry']['count'] + 9)
         production = Calepinage.objects.get(pk=self.calepinage.pk).resultat['production']
         self.assertEqual(len(production['par_module']), modules)
+
+
+class _ClientCoupe(calx5._ClientRejoue):
+    """R27-1 — le VRAI client PVGIS (ses reprises comprises) devant un transport qui coupe
+    (``transport``, sans réseau ; attentes notées dans ``attentes``, jamais dormies), puis la météo rejouée."""
+
+    transport = None
+    attentes = None
+
+    def serie_irradiance(self, **parametres):
+        from apps.calepinage.services.pvgis_serie import ClientPvgis, _Cache, _Limiteur
+
+        ClientPvgis(type(self).transport, cache=_Cache(), dormir=type(self).attentes.append,
+                    limiteur=_Limiteur(dormir=type(self).attentes.append))._appeler('seriescalc', {'lat': 33.5})
+        return super().serie_irradiance(**parametres)
+
+
+class RepriseQuandPvgisCoupeTest(TestCase):
+    """R27-1 — PVGIS coupe la simulation de la pose enregistrée : le client retente deux fois, puis
+    la simulation est reprise seule (1 min, puis 5 min), une seule fois par pose ; une pose changée
+    entre-temps abandonne la reprise."""
+
+    setUp = calx5.SimulationAutomatiqueTest.setUp
+    _enregistrer = calx5.SimulationAutomatiqueTest._enregistrer
+    _niveau = calx5.SimulationParLeMoteurTest._niveau
+    _hash_servi = calx5.SimulationParLeMoteurTest._hash_servi
+
+    def _enregistrer_pendant_que_pvgis(self, *issues):
+        """Enregistre la pose au niveau 15 et JOUE la relance en file, PVGIS rendant ``issues``
+        dans l'ordre (la dernière ensuite) ; la reprise mise en file est interceptée (``self.reprise``)."""
+        import http.client
+        from types import SimpleNamespace
+
+        from django.core.cache import cache
+
+        from apps.calepinage import tasks
+        from apps.ventes import tasks as taches_ventes
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        from .acal_livrables_helpers import patch_materiel
+        from .test_pvgis_serie import TransportEnSequence
+
+        base_de_la_pose = moteur._base_de_la_pose
+
+        def calcul_du_marche(resultat, lead, company, entrees, **_options):
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.coupure = http.client.RemoteDisconnected('Remote end closed connection without response')
+        self.transport = TransportEnSequence(*[self.coupure if issue == 'coupe' else issue for issue in issues])
+        self.attentes = []
+        client = type('ClientCoupe', (_ClientCoupe,), {'transport': self.transport, 'attentes': self.attentes})
+        for gestionnaire in (self._niveau(15), patch_materiel(),
+                             mock.patch.object(calx5.service, 'ClientPvgis', client),
+                             mock.patch.object(moteur, 'refus_localisation', return_value=None),
+                             mock.patch.object(moteur, '_residentiel', calcul_du_marche),
+                             mock.patch.object(moteur, '_ci', calcul_du_marche)):
+            self.enterContext(gestionnaire)
+        self.reprise = self.enterContext(mock.patch.object(tasks.relancer_moteur_calepinage, 'apply_async'))
+        relance = self.enterContext(mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'))
+        self._enregistrer(calx5.LAYOUT)
+        relance.assert_called_once()
+        taches_ventes.task_relancer_conception(**relance.call_args.kwargs['kwargs'])
+        self.calepinage.refresh_from_db()
+
+    def _simulee(self):
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        self.calepinage.refresh_from_db()
+        return ((self.calepinage.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree')
+
+    def _etat_reprise(self):
+        from apps.calepinage.services.simulation_auto import reprise_pvgis
+
+        return reprise_pvgis(self.societe.pk, self.calepinage.pk)
+
+    def _jouer_la_reprise(self, rang=-1):
+        """Joue la reprise mise en file (la dernière par défaut), comme le ferait Celery à l'échéance."""
+        from apps.calepinage import tasks
+
+        return tasks.relancer_moteur_calepinage(**self.reprise.call_args_list[rang].kwargs['kwargs'])
+
+    def _delais(self):
+        return [appel.kwargs['countdown'] for appel in self.reprise.call_args_list]
+
+    def test_r27_1_coupe_une_fois_puis_repond_simulee_au_deuxieme_essai_sans_reprise(self):
+        self._enregistrer_pendant_que_pvgis('coupe', (200, {}))
+        self.assertEqual(self._simulee(), self._hash_servi())
+        self.assertEqual(self.attentes[:1], [2.0])  # la reprise du client, attente injectée
+        self.reprise.assert_not_called()
+        self.assertIsNone(self._etat_reprise())
+
+    def test_r27_1_coupe_trois_fois_puis_repond_a_la_reprise_d_une_minute(self):
+        self._enregistrer_pendant_que_pvgis('coupe', 'coupe', 'coupe', (200, {}))
+        self.assertIsNone(self._simulee())
+        self.assertEqual(self.attentes[:2], [2.0, 5.0])
+        self.assertEqual(self._delais(), [60])
+        kwargs = self.reprise.call_args.kwargs['kwargs']
+        self.assertEqual((kwargs['company_id'], kwargs['calepinage_id']), (self.societe.pk, self.calepinage.pk))
+        self.assertEqual(kwargs['reprise']['essai'], 1)
+        self.assertEqual(self._etat_reprise()['etat'], 'en_attente')
+
+        self.assertEqual(self._jouer_la_reprise(), {'statut': 'done'})
+        self.assertEqual(self._simulee(), self._hash_servi())
+        self.assertEqual(self._delais(), [60])  # aucune autre reprise
+        self.assertIsNone(self._etat_reprise())
+
+    def test_r27_1_coupe_toujours_reprise_a_une_puis_cinq_minutes_puis_abandon(self):
+        self._enregistrer_pendant_que_pvgis('coupe')
+        self.assertEqual(self._delais(), [60])
+        self.assertEqual(self._jouer_la_reprise(), {'statut': 'programmee'})
+        self.assertEqual(self._delais(), [60, 300])
+        self.assertEqual(self.reprise.call_args.kwargs['kwargs']['reprise']['essai'], 2)
+        self.assertEqual(self._jouer_la_reprise(), {'statut': 'abandon'})
+        self.assertEqual(self._delais(), [60, 300])
+        self.assertEqual(self._etat_reprise()['etat'], 'abandon')
+        self.assertIsNone(self._simulee())
+
+    def test_r27_1_un_refus_400_n_est_ni_retente_ni_repris(self):
+        self._enregistrer_pendant_que_pvgis((400, {}))
+        self.assertEqual(len(self.transport.appels), 1)
+        self.assertEqual(self.attentes, [])
+        self.reprise.assert_not_called()
+        self.assertIsNone(self._etat_reprise())
+
+    def test_r27_1_pose_changee_avant_la_reprise_l_abandonne(self):
+        from apps.calepinage.models import Calepinage
+
+        self._enregistrer_pendant_que_pvgis('coupe')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='f' * 64)
+        appels = len(self.transport.appels)
+        self.assertEqual(self._jouer_la_reprise(), {'statut': 'abandonnee'})
+        self.assertEqual(len(self.transport.appels), appels)  # rien n'est simulé pour l'ancienne pose
+        self.assertIsNone(self._etat_reprise())
+
+    def test_r27_1_une_reprise_en_double_est_refusee(self):
+        from apps.calepinage.services.simulation_auto import programmer_reprise_pvgis
+
+        self._enregistrer_pendant_que_pvgis('coupe')
+        jeton = self._etat_reprise()['jeton']
+        self.assertEqual(programmer_reprise_pvgis(self.calepinage, 'h'), 'deja_en_file')
+        self.assertEqual(self._delais(), [60])
+        self.assertEqual(self._etat_reprise()['jeton'], jeton)
+        perimee = dict(self.reprise.call_args.kwargs['kwargs'])
+        perimee['reprise'] = dict(perimee['reprise'], jeton='autre')
+        from apps.calepinage import tasks
+
+        self.assertEqual(tasks.relancer_moteur_calepinage(**perimee), {'statut': 'ignoree'})
+
+    def _etat_servi(self):
+        """``simulation_automatique`` tel que ``GET resultat/`` le sert pour la pose actuelle."""
+        from apps.calepinage.services.simulation_auto import etat_simulation_automatique
+
+        return etat_simulation_automatique(self.calepinage, self._hash_servi())
+
+    def test_r27_1_resultat_dit_l_attente_avec_sa_raison_puis_la_reprise_reussie(self):
+        import json
+        import pathlib
+
+        echantillon = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                                  / 'calepinage_resultat.json').read_text(encoding='utf-8'))
+        self._enregistrer_pendant_que_pvgis('coupe', 'coupe', 'coupe', (200, {}))
+        etat = self._etat_servi()
+        self.assertEqual(sorted(etat), sorted(echantillon['r27_1_reprise_pvgis']))
+        self.assertEqual(etat, echantillon['r27_1_reprise_pvgis'])
+        self.assertEqual(etat['raison'], 'PVGIS ne répond pas, nouvel essai automatique dans quelques minutes.')
+        self._jouer_la_reprise()
+        self.assertEqual(self._etat_servi(), {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None})
+
+    def test_r27_1_resultat_dit_l_abandon_apres_la_derniere_reprise(self):
+        self._enregistrer_pendant_que_pvgis('coupe')
+        self.assertTrue(self._etat_servi()['en_cours'])
+        self._jouer_la_reprise()
+        self.assertTrue(self._etat_servi()['en_cours'])
+        self._jouer_la_reprise()
+        self.assertEqual(self._etat_servi(), {'en_cours': False, 'job_id': None, 'raison': None, 'manquants': [
+            {'champ': 'simulation', 'motif': 'PVGIS ne répond pas. Relancez la simulation dans quelques minutes.',
+             'cible': None}]})
+
+    def test_r27_1_une_reprise_d_une_autre_pose_n_est_pas_dite(self):
+        from apps.calepinage.models import Calepinage
+
+        self._enregistrer_pendant_que_pvgis('coupe')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='f' * 64)
+        self.assertEqual(self._etat_servi()['raison'], None)

@@ -34,9 +34,9 @@ function controlesSansPendant(reels, pendants) {
 const CLES = ['controles_visibles', 'tailles_texte_distinctes', 'cibles_sous_44px', 'gestes_lead_production']
 // D-ACAL-291 (ratifiée par le fondateur le 19/12/2026) : la base relevée — dont Panneaux 7 → 15 et Électrique 16 → 18, contrôles
 // ajoutés fin novembre — est la LIMITE et ne peut que BAISSER ; elle ne remonte jamais sans son accord. Les hausses non ratifiées
-// (tailles de texte 4 → 7, Résultats 10 → 34) restent refusées. Constante figée : seule une baisse de la base ne la touche pas.
+// (Résultats 10 → 34) restent refusées ; tailles de texte : 7, accord du fondateur du 20/12/2026 (D-ACAL-306). Constante figée : seule une baisse de la base ne la touche pas.
 const LIMITE_RATIFIEE = {
-  controles_visibles: 34, tailles_texte_distinctes: 4, cibles_sous_44px: 7, gestes_lead_production: 7,
+  controles_visibles: 34, tailles_texte_distinctes: 7, cibles_sous_44px: 7, gestes_lead_production: 7,
   controles_premier_ecran: 34,
   par_etape: { toit: 11, panneaux: 15, electrique: 18, resultats: 10, documents: 28 },
 }
@@ -1935,7 +1935,7 @@ test('ACAL1286+D-ACAL-291: au-dessus de la base la spec échoue, en dessous elle
   const relevee = lireBase()
   const remontee = { ...relevee, mode_guide: { ...relevee.mode_guide, par_etape: { ...relevee.mode_guide.par_etape, panneaux: { onglets: 0, controles_panneau: 16 } } } }
   expect(ecartsLimiteRatifiee(remontee)).toEqual(['étape « panneaux » controles_panneau : 16 dépasse la limite ratifiée 15 (D-ACAL-291 : la base ne remonte pas sans l’accord du fondateur)'])
-  expect(ecartsLimiteRatifiee({ ...relevee, tailles_texte_distinctes: 7 })).toHaveLength(1)
+  expect(ecartsLimiteRatifiee({ ...relevee, tailles_texte_distinctes: 8 })).toHaveLength(1)
 })
 
 // Le plafond figé est celui de la maquette v2 du dépôt, recompté par la même règle (aucune pile, aucune écriture).

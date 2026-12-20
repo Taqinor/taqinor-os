@@ -32,7 +32,9 @@ LES RÈGLES POSÉES ICI
 """
 from __future__ import annotations
 
+import hashlib
 import inspect
+import json
 import math
 
 __all__ = ['AVIS_KWH_NON_CONVERTIS', 'ImportCourbeInvalide',
@@ -1434,8 +1436,12 @@ def document_avec_conso_de_la_conception(calepinage, document):
     courbe24, annuel, _saisons, _avis, methode = _depuis_la_conception(lu, lead)
     jour_moyen = annuel / sum(JOURS_DU_MOIS)
     facteurs = [round(kwh / jours / jour_moyen, 4) for kwh, jours in zip(lu[0], JOURS_DU_MOIS)]
-    return dict(document, consumption=dict(conso, courbe24=courbe24, methode=methode, saisons={'mois': facteurs},
-                                           source={'origine': 'conception', 'version': lu[3]}))
+    lue = {'courbe24': courbe24, 'methode': methode, 'saisons': {'mois': facteurs}}
+    # R27-5 — l'empreinte de CE que la simulation lit (pas du numéro de version : une conception
+    # recalculée à consommation égale ne périme rien) ; hors de ``hash_entree``, relue au service.
+    empreinte = hashlib.sha256(json.dumps(lue, sort_keys=True).encode('utf-8')).hexdigest()
+    source = {'origine': 'conception', 'version': lu[3], 'empreinte': empreinte}
+    return dict(document, consumption=dict(conso, **lue, source=source))
 
 
 #: Les champs de la fiche d'où la facture du lead tire un chiffre (kWh déclaré, factures).

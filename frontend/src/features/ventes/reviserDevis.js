@@ -33,13 +33,15 @@ export function conflitDevis(data) {
  * @param {object}   p.devis     ligne devis (id, reference, chantier?)
  * @param {Function} p.navigate  react-router navigate
  * @param {Function} [p.onApres] appelé après une révision réussie (rechargement)
+ * @param {Function} [p.onRefus] R27-3 — reçoit la phrase d'un refus qui ne nomme aucun autre devis, pour
+ *   la garder affichée dans la page (le toast passe)
  * @param {Function} [p.onConflit] VNT80 — reçoit `{conflit, successeur}` quand le
  *   serveur nomme un autre devis : l'appelant montre l'erreur sous la carte et
  *   propose « Ouvrir <ref> » (aucun toast alors)
  * @returns {Promise<object|null>} le devis V2 ; `{conflit, successeur}` sur un
  *   refus qui nomme un autre devis ; null sur tout autre échec
  */
-export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, surLaConception = false }) {
+export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onRefus, surLaConception = false }) {
   if (chantierEnCours(devis?.chantier)) {
     toast.warning(
       `Le chantier ${devis.chantier.reference} lié à ${devis.reference} est en cours — sa nomenclature est gelée.`,
@@ -65,7 +67,9 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, sur
       })
       return { conflit: c.conflit, successeur: c.successeur }
     }
-    toast.error((typeof data?.detail === 'string' && data.detail) || (err?.response ? MESSAGE_ECHEC : MESSAGE_SANS_REPONSE))
+    const phrase = (typeof data?.detail === 'string' && data.detail) || (err?.response ? MESSAGE_ECHEC : MESSAGE_SANS_REPONSE)
+    toast.error(phrase)
+    onRefus?.(phrase)
     return null
   }
   if (onApres) onApres(nouveau)

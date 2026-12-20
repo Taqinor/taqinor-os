@@ -8144,6 +8144,39 @@ decisions:
     date: "2026-12-20"
     source: "décision prise par l'orchestrateur en l'absence du fondateur (20/12/2026, lot 52), à confirmer, réversible"
     taches: [ACAL464]
+  - id: D-ACAL-306
+    question: "Étape Toit du calepinage : la règle autorise 4 tailles de texte, les écrans et la maquette v2 en utilisent 7 ; que fait-on ?"
+    options:
+      - cle: sept
+        texte: "Passer la règle à 7, la valeur mesurée sur la maquette v2 qui fait foi"
+      - cle: quatre
+        texte: "Garder 4 et réduire les écrans"
+    reponse: sept
+    date: "2026-12-20"
+    source: "fondateur, 20/12/2026, « Oui, les trois »"
+    taches: [ACAL385, ACAL1286]
+  - id: D-ACAL-307
+    question: "Niveau 15 : la production compte 162 devis envoyés ou expirés sous le niveau 15, au-dessus des 147 de D-ACAL-297 ; les monte-t-on ?"
+    options:
+      - cle: oui
+        texte: "Oui, par la commande de D-ACAL-297 ; devis acceptés, refusés ou signés jamais touchés ; réversible"
+      - cle: non
+        texte: "Non"
+    reponse: oui
+    date: "2026-12-20"
+    source: "fondateur, 20/12/2026, « Oui, les trois » ; fait le même jour en production : 147 devis montés (142 expirés, 5 envoyés), les 15 autres écartés par la commande (13 signés électroniquement, 1 signé autrement, 1 sans onduleur) ; ancien niveau tracé dans l'historique de chaque devis"
+    taches: [ACAL2065, ACAL2071]
+  - id: D-ACAL-308
+    question: "« Réviser » un devis envoyé révoque tout de suite le lien du client (ADEV97) ; que voit le client jusqu'à l'envoi de la version 2 ?"
+    options:
+      - cle: lisible_sans_signature
+        texte: "Le devis envoyé reste lisible, sans signature possible, jusqu'à l'envoi de la version 2"
+      - cle: revoquer
+        texte: "Le lien est coupé dès la révision"
+    reponse: lisible_sans_signature
+    date: "2026-12-20"
+    source: "fondateur, 20/12/2026, « Oui, les trois »"
+    taches: [ADEV97]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

@@ -936,8 +936,8 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
     expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(3)
   })
 
-  it('ACAL2086 — un échec réseau pendant « Simulation en cours… » ne fige pas la relecture : elle continue jusqu’au résultat', async () => {
-    const enCours = avecAuto({ en_cours: true, job_id: 7 })
+  it('ACAL2086 / R27-1 — un échec réseau pendant « Simulation en cours… » (PVGIS muet : sa raison servie) ne fige pas la relecture', async () => {
+    const enCours = avecAuto(exempleContrat('calepinage', 'calepinage_resultat', 'r27_1_reprise_pvgis'))
     calepinageApi.calepinages.resultat
       .mockResolvedValueOnce({ data: enCours })
       .mockRejectedValueOnce(new Error('Network Error'))
@@ -945,7 +945,7 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
       .mockResolvedValueOnce({ data: enCours })
       .mockResolvedValue({ data: COMPLET() })
     rendre({ intervalleMs: 5 })
-    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument()
+    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument(); expect(screen.getByText(enCours.simulation_automatique.raison)).toBeInTheDocument()
     expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
     expect(screen.queryByText('Simulation en cours…')).toBeNull()
   })

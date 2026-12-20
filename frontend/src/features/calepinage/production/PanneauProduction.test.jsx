@@ -599,7 +599,7 @@ describe('PanneauProduction — bouton de calcul (CALX48, ACAL125)', () => {
       .toHaveAttribute('href', '/calepinage/reglages')
   })
 
-  it('frais : « Recalculer » est visible et envoie forcer:true', async () => {
+  it('frais : « Recalculer » est visible et demande sans forcer (R27-4 : le serveur dit « déjà calculé »)', async () => {
     servir('exemple')
     calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })
     calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse, statut: 'running' } })
@@ -611,7 +611,7 @@ describe('PanneauProduction — bouton de calcul (CALX48, ACAL125)', () => {
     fireEvent.click(bouton)
 
     await waitFor(() => expect(calepinageApi.calepinages.simuler)
-      .toHaveBeenCalledWith(1, { forcer: true }))
+      .toHaveBeenCalledWith(1))
   })
 
   it('périmé sans cause prouvée : « Relancer la simulation » (aucune cause nommée)', async () => {

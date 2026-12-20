@@ -178,3 +178,8 @@ Aucune n'a été dite par le fondateur ; détail et options : `docs/audits/decis
 - D-ACAL-292 : un contour de champ au sol illisible est refusé en clair ; lisible, jamais refusé.
 - D-ACAL-293 : OUVERTE (kW de la pompe tiré des CV : champ rempli, ou laissé vide avec le kW dérivé dessous).
 - D-ACAL-294 : un `@after` qui n'est qu'un ordre de preuve ne bloque pas une coche. D-ACAL-295 : une clause injouable ou caduque s'amende, datée. D-ACAL-296 : plafonds de contrôles en Guidé, 36 (Toit) et 31 (Panneaux).
+
+## 20/12/2026 (D-ACAL-306 à 308) : réponses de Reda, « Oui, les trois »
+- D-ACAL-306 : la limite passe à 7 tailles de texte à l'étape Toit (valeur de la maquette v2).
+- D-ACAL-307 : niveau 15 FAIT en production le 20/12 : 147 devis montés (142 expirés, 5 envoyés) ; 15 écartés (14 signés, 1 sans onduleur) ; retour possible par `acal_dryrun_niveau_15_seul --retour-arriere`.
+- D-ACAL-308 : « Réviser » ne coupe plus le lien du client : devis envoyé lisible, sans signature, jusqu'à l'envoi de la version 2.

@@ -254,6 +254,25 @@ class EcartDevisTest(BaseApiCalepinage):
         sans['conception']['devis_envoye'] = None
         self.assertNotIn('Production de la conception', html_de_section({'resultat': sans}))
 
+    def test_r27_2_brouillon_lie_le_rapport_nomme_aussi_le_devis_envoye(self):
+        """R27-2 — « Réviser le devis » a re-lié le calepinage à la V2 brouillon : le rapport ne
+        nommait que le brouillon. Voulu : le devis ENVOYÉ (V1, même chaîne de révision) nommé
+        avec sa production, et la version plus récente dite. Lu dans la réponse du serveur."""
+        from apps.ventes.domain.revision import reviser_devis
+
+        self._r27_devis_envoye_d_une_autre_conception()
+        calepinage = Calepinage.objects.get(company=self.company, titre='ACAL104')
+        with self.captureOnCommitCallbacks(execute=True):
+            v2 = reviser_devis(self.devis, user=self.user)
+        calepinage.refresh_from_db()
+        self.assertEqual(calepinage.devis_id, v2.pk)
+        servi = resultat_calepinage(calepinage, materiel=MATERIEL)
+        html = html_de_section({'resultat': servi}).replace('&#x27;', "'")
+        self.assertIn('Devis DEV-202610-0648 envoyé le 14/12/2026 (kWh/an)', html)
+        self.assertIn('10\u202f340,0', html)
+        self.assertIn('Une version plus récente de ce devis existe déjà : %s.' % v2.reference, html)
+        self.assertNotIn('resynchronis', html)
+
     def test_rapport_etude_imprime_ecart(self):
         exemple = CONTRAT['exemple_ecart_devis']
         html = html_de_section({'resultat': exemple})

@@ -350,8 +350,8 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
     await waitFor(() => expect(calepinageApi.moteur.resultat).toHaveBeenCalledTimes(3))
     await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2))
     expect(screen.queryByTestId('calx48-refus')).toBeNull()
-    // Résultat frais : « Recalculer » envoie forcer:true.
-    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1, { forcer: true })
+    // Résultat frais : « Recalculer » demande sans forcer (R27-4 : le serveur juge s'il y a à refaire).
+    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1)
   })
 
   it('« Enregistrer et relancer » enchaîne la relance de la simulation (forcer: true)', async () => {

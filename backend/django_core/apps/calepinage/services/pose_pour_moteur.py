@@ -99,7 +99,8 @@ def simuler_pose(calepinage, *, materiel=None, client=None):
     production_annuelle, production_mensuelle, hash_entree}``."""
     from .devis_retenu import lecture_de_liste
     from .electrique import entree_stockee, resoudre_materiel
-    from .simulation import CLE_SIMULATION, simuler_calepinage
+    from .simulation import CLE_SIMULATION, SimulationRefusee, simuler_calepinage
+    from .simulation_auto import coupure_pvgis, oublier_reprise_pvgis, programmer_reprise_pvgis
 
     entree = entree_stockee(calepinage) or {}
     # ACAL1666 — un rôle DÉSIGNÉ à l'étape Électrique garde la main, comme à la relecture
@@ -119,7 +120,13 @@ def simuler_pose(calepinage, *, materiel=None, client=None):
         _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu)
         if manquants:
             return {'complete': False, 'manquants': manquants}
-        rendu = simuler_calepinage(calepinage, materiel=resolu, client=client)
+        try:
+            rendu = simuler_calepinage(calepinage, materiel=resolu, client=client)
+        except SimulationRefusee as refus:
+            if coupure_pvgis(refus):  # R27-1 — PVGIS muet : la simulation est reprise seule, plus tard
+                programmer_reprise_pvgis(calepinage, (_meta or {}).get('hash_entree'))
+            raise
+    oublier_reprise_pvgis(calepinage.company_id, calepinage.pk)
     calepinage.refresh_from_db(fields=['resultat'])
     production = (calepinage.resultat or {}).get('production') or {}
     return {'complete': True, 'hash_entree': rendu.get('hash_entree')

@@ -314,3 +314,59 @@ class MarquerRetoucheSousVerrouTests(TestCase):
         self.assertEqual(devis.conception_source, attendu)
         devis.refresh_from_db()
         self.assertEqual(devis.conception_source, attendu)
+
+
+class ReviserHybrideDesigneTests(TestCase):
+    """R27-3 — « Réviser le devis » (atelier, ``sur_la_conception``) sur un devis ENVOYÉ à onduleur
+    hybride Deye 5 kW + batterie, l'onduleur DÉSIGNÉ à la main (marqueur d'imposition de la
+    version, sans batterie) : la recomposition refaisait l'imposition sans batterie et refusait
+    (409 « … indiquez la capacité de la batterie … »), aucune version créée. Voulu : la batterie
+    de la V1 reprise ; le devis envoyé intact au dirham près. Fabriques empruntées à l'appel."""
+
+    _tcl = staticmethod(EnregistrerUneRetoucheCiTests._tcl)
+    __getattr__ = EnregistrerUneRetoucheCiTests.__getattr__
+
+    def setUp(self):
+        EnregistrerUneRetoucheCiTests.setUp(self)
+
+    def test_r27_3_la_v2_reprend_la_batterie_de_la_v1(self):
+        from django.utils import timezone
+
+        from apps.ventes.domain.composition_imposee import CLE_MARQUEUR
+        from apps.ventes.models import ConceptionLead, Devis
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas('res_batterie_avec')
+        self._tcl()._reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        with self.captureOnCommitCallbacks(execute=True):
+            v1 = build_devis_auto(lead=lead, user=user, company=company)
+        hybride = Produit.objects.get(company=company, nom='Onduleur hybride Deye 5kW Monophasé')
+        designations = [li.designation for li in v1.lignes.all()]
+        self.assertIn(hybride.nom, designations)
+        batterie = next(li.produit_id for li in v1.lignes.all() if 'atterie' in li.designation)
+        version = ConceptionLead.objects.filter(company=company, lead_id=lead.pk).order_by('-version').first()
+        blocs = dict(version.blocs or {})
+        table = (version.valeurs or {}).get('avec') or next(iter((version.valeurs or {}).values()))
+        blocs[CLE_MARQUEUR] = {'demande': {'onduleur_produit_id': hybride.pk,  # désigné à la main, sans batterie
+                                           'nb_panneaux': table['nb_panneaux']['valeur'],
+                                           'panneau_produit_id': next(li.produit_id for li in v1.lignes.all()
+                                                                      if 'anneau' in li.designation)},
+                               'produits': {}}
+        # Les deux options rangées, comme au rejeu (l'hybride désigné sert l'option avec batterie).
+        valeurs = {'sans': dict(table), 'avec': dict(table), **(version.valeurs or {})}
+        ConceptionLead.objects.filter(pk=version.pk).update(blocs=blocs, valeurs=valeurs)
+        Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
+
+        def figes():  # le devis envoyé, au dirham près : ses lignes et ses montants rangés
+            return (list(v1.lignes.order_by('ordre', 'pk').values_list(
+                'designation', 'quantite', 'prix_unitaire', 'remise')),
+                Devis.objects.filter(pk=v1.pk).values_list('remise_globale', 'total_affiche_range').get())
+        avant = figes()
+        reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % v1.pk,
+                                       {'sur_la_conception': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        v2 = Devis.objects.get(pk=reponse.data['id'])
+        self.assertIn(batterie, [li.produit_id for li in v2.lignes.all()])
+        self.assertIn(hybride.pk, [li.produit_id for li in v2.lignes.all()])
+        self.assertEqual(figes(), avant)

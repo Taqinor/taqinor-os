@@ -263,6 +263,31 @@ def simuler_la_pose(company, calepinage_id, materiel):
     return simuler_pose(calepinage, materiel=materiel) if calepinage is not None else None
 
 
+def resimuler_si_la_conso_a_change(company, calepinage_id):
+    """R27-5 — une version de la conception vient d'être rangée : si la simulation rangée de la pose
+    a lu la consommation d'une AUTRE conception (facture du lead corrigée : la relance a simulé la
+    pose AVANT de ranger la nouvelle version), la pose est re-simulée ICI, dans la tâche
+    (``contexte_de_pose(simuler=True)``), sur la consommation du jour ; la production n'en dépend pas.
+    Une requête ne simule jamais : la lecture sert alors la simulation périmée, dite. Rend vrai si
+    la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée."""
+    if not calepinage_id or not (_CONTEXTE_POSE.get() or {}).get('simuler'):
+        return False
+    from apps.calepinage.services.etapes.autoconsommation import motif_conso_de_la_conception_changee
+    from apps.ventes.selectors_calepinage import calepinage_de_societe
+
+    calepinage = calepinage_de_societe(calepinage_id, company)
+    if calepinage is None or not motif_conso_de_la_conception_changee(
+            calepinage.resultat, calepinage.roof_layout, calepinage):
+        return False
+    try:
+        simuler_la_pose(company, calepinage_id, None)
+    except Exception:  # noqa: BLE001 — la conception rangée ne se perd pas (D-ENF22-BLE001) ; lue « périmée »
+        logging.getLogger(__name__).warning('R27-5 : pose du calepinage #%s non re-simulée', calepinage_id,
+                                            exc_info=True)
+        return False
+    return True
+
+
 def rendements_par_inclinaison(devis, inclinaisons):
     """Fondateur 05/12/2026 — ``{inclinaison: kWh/kWc/an (P50)}`` de la pose RÉELLE du calepinage
     du devis : la simulation complète À BLANC du balayage, mêmes positions, rien n'est écrit

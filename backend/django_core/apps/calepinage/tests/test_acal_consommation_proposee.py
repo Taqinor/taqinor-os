@@ -960,7 +960,9 @@ class ConsoDeLaConceptionDansLaSimulationTest(SimpleTestCase):
 
         document = self._document(dict(self.ESTIMEE))
         conso = document['consumption']
-        self.assertEqual(conso['source'], {'origine': 'conception', 'version': 4})
+        self.assertEqual(conso['source'], {'origine': 'conception', 'version': 4,  # R27-5 : + ce qui est lu
+                                           'empreinte': conso['source'].get('empreinte') or 'absente'})
+        self.assertEqual(len(conso['source']['empreinte']), 64)
         points = [{'mois': mois, 'heure': heure} for mois in (1, 7) for heure in range(24)]
         courbe = _repeter_courbe24(points, conso['courbe24'], conso['saisons'], 'test', 'test', [])
         janvier, juillet = sum(courbe[:24]) * JOURS_DU_MOIS[0], sum(courbe[24:]) * JOURS_DU_MOIS[6]
@@ -1205,3 +1207,70 @@ class LireFactureTest(BaseApiCalepinage):
                          MOTIF_OCR_DESACTIVE)
         self.assertEqual(self.contrat['refus_400_fichier']['fichier'],
                          REFUS_FICHIER)
+
+
+class FactureCorrigeeApresLaSimulationTest(_Base):
+    """R27-5 (rejeu 27) — la facture du lead corrigée APRÈS la simulation : la relance de la conception
+    simule la pose AVANT de ranger la nouvelle version (consommation encore l'ancienne) et estampille
+    l'empreinte du jour ; ``hash_entree`` ne compte pas la consommation de la conception. Jamais
+    l'ancienne consommation ni l'ancienne part sous « à jour » (``GET resultat/`` : l'étape Résultats
+    et la page client) ; la tâche de la relance re-simule la pose sur la consommation du jour."""
+
+    _ranger = ProposerTest._ranger
+    _simuler_et_relire = FactureDuLeadDansLaSimulationTest._simuler_et_relire
+
+    def _blocs(self, facteur):
+        from apps.ventes.courbes_journalieres import OCCUPATION_PRESENCE
+
+        return {'etude_horaire': {'occupation': OCCUPATION_PRESENCE, 'mois': [
+            {'mois': rang + 1, 'consommation_kwh': kwh * facteur}
+            for rang, kwh in enumerate(ProposerTest.KWH_CONCEPTION)]}}
+
+    def _relire(self):
+        lecture = self.api.get(f'{BASE}{self.calepinage.pk}/resultat/')
+        self.assertEqual(lecture.status_code, 200, lecture.content[:300])
+        return lecture.data
+
+    def _hash_entree(self):
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        self.calepinage.refresh_from_db()
+        return (self.calepinage.resultat or {})[CLE_SIMULATION]['hash_entree']
+
+    def test_r27_5_facture_corrigee_jamais_l_ancienne_conso_a_jour_puis_re_simulee(self):
+        from unittest import mock
+
+        from apps.ventes.conception.porte_calepinage import contexte_de_pose, resimuler_si_la_conso_a_change
+
+        from . import test_calx5_simulation as calx5
+
+        reglages = dict(calx5.REGLAGES, imagerie={'fuseau': 'Africa/Casablanca'})
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=calx5.MATERIEL), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=reglages), \
+                mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue):
+            self._ranger('residentiel', self._blocs(1.0))
+            avant = self._simuler_et_relire()
+            self.assertFalse(avant['simulation_perimee'], avant['motif'])
+            self.assertIsNotNone(avant['consommation'], avant['avertissements'])
+            # La facture d'hiver corrigée : la relance simule la pose (conception encore v1)…
+            self.lead.facture_hiver = Decimal('520')
+            self.lead.save()
+            self._simuler_et_relire()
+            hash_v1 = self._hash_entree()
+            # … puis range la nouvelle conception (consommation × 0,8).
+            self._ranger('residentiel', self._blocs(0.8))
+            servi = self._relire()
+            self.assertTrue(servi['simulation_perimee'])  # rouge : l'ancienne conso servie « à jour »
+            self.assertIn('consommation de la conception', servi['motif'])
+            self.assertIsNone(servi['consommation'])
+            with contexte_de_pose(simuler=True):
+                self.assertTrue(resimuler_si_la_conso_a_change(self.company, self.calepinage.pk))
+                self.assertFalse(resimuler_si_la_conso_a_change(self.company, self.calepinage.pk))  # sans boucle
+            apres = self._relire()
+        # La preuve : l'empreinte d'entrée ne compte pas la consommation de la conception.
+        self.assertEqual(self._hash_entree(), hash_v1)
+        self.assertFalse(apres['simulation_perimee'], apres['motif'])
+        self.assertAlmostEqual(apres['consommation']['total_kwh'], 0.8 * avant['consommation']['total_kwh'], delta=0.05)
+        self.assertAlmostEqual(apres['autoconsommation']['energie']['consommation_kwh'],
+                               apres['consommation']['total_kwh'], delta=0.05)
+        self.assertEqual(apres['production'], avant['production'])  # la production ne dépend pas de la facture

@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { formatNumber, formatPercent } from '../../../lib/format'
+import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
 import RetourAtelier from '../atelier/RetourAtelier'
@@ -116,7 +116,7 @@ export function BandeauPerime({ motif, calepinageId = null }) {
    Un seul bouton, toujours visible pour qui peut gérer (`calepinage_gerer`),
    dont le libellé dit l'état RÉEL du résultat servi : « Lancer » (jamais
    simulé), « Relancer la simulation » (périmé ; « Relancer (réglages modifiés) » quand le serveur prouve la cause), « Recalculer »
-   (frais → `forcer: true`). Il suit le travail de fond par
+   (frais ; R27-4 : sans `forcer`, le serveur dit « déjà calculé » sur-le-champ). Il suit le travail de fond par
    `moteur/resultat/<job_id>/` avec les statuts réels du serveur
    (`suiviSimulation.js` : queued/running = attente, done = succès, failed =
    refus structuré nommant le champ) et la liste NOMMÉE de ce qui manque,
@@ -181,6 +181,7 @@ export function BoutonCalculer({
   const peutGerer = useHasPermission('calepinage_gerer')
   const [refus, setRefus] = useState(null)
   const [rangement, setRangement] = useState(false) // la pose à l'écran est en cours d'enregistrement
+  const [dejaAJour, setDejaAJour] = useState(null) // R27-4 — le 200 « déjà calculé » servi, dit tel quel
   // ACAL345 — le suivi du job de fond est l'UNIQUE copie partagée avec le
   // remplissage automatique (`useSuiviJob`).
   const suiviJob = useSuiviJob({
@@ -240,6 +241,7 @@ export function BoutonCalculer({
   const lancer = (forcerDemande = false) => {
     if (!calepinageId) return
     setRefus(null)
+    setDejaAJour(null)
     publierConceptionRefusee(calepinageId, null) // la simulation suivante dira le sien, ou aucun
     // Rien à ranger : la simulation part au clic même (aucune attente ajoutée).
     if (!aRanger()) { simuler(forcerDemande); return }
@@ -250,14 +252,15 @@ export function BoutonCalculer({
   }
 
   const simuler = (forcerDemande) => {
-    const forcer = forcerDemande || etat === 'frais'
-    const appel = forcer
+    // R27-4 — « Recalculer » (frais) ne force plus : forcé, le moteur passait 12 à 16 s en file pour conclure « déjà
+    // calculé » en silence ; sans `forcer`, la vue rend ce 200 avant toute file. Seules les relances explicites forcent.
+    const appel = forcerDemande
       ? calepinageApi.calepinages.simuler(calepinageId, { forcer: true })
       : calepinageApi.calepinages.simuler(calepinageId)
     suiviJob.lancer(appel, {
-      // 200 « déjà calculé » (hash inchangé) : rien à recalculer, mais
-      // l'écran se rafraîchit quand même.
-      surSynchrone: () => onTermine?.(),
+      // 200 « déjà calculé » (contrat `exemple_deja_calcule`) : rien n'a bougé, il est DIT, sans relecture (elle
+      // démonterait le bouton et sa phrase) ; un autre 200 : l'écran se rafraîchit.
+      surSynchrone: (donnees) => (donnees?.deja_calcule === true ? setDejaAJour(donnees) : onTermine?.()),
       surErreur: (e) => setRefus(refusDepuisErreur(e)),
     })
   }
@@ -320,6 +323,14 @@ export function BoutonCalculer({
           {job.progress_pct === null || job.progress_pct === undefined
             ? 'avancement non publié'
             : `${job.progress_pct} %`}
+        </p>
+      )}
+
+      {dejaAJour && (
+        <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-card-foreground' : 'text-sm text-muted-foreground'}
+          role="status" data-testid="r27-deja-a-jour">
+          {`Simulation déjà à jour, rien n’a changé depuis ${dejaAJour.calcule_le
+            ? `le ${formatDate(dejaAJour.calcule_le)}` : 'le dernier calcul'}.`}
         </p>
       )}
 

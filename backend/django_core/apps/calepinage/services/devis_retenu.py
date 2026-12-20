@@ -508,11 +508,15 @@ def _devis_envoye_lie(calepinage):
     devis, ecart = devis_et_ecart(lu['devis'], lu, getattr(calepinage, 'company_id', None))
     if devis is None:
         return None
+    from .equipements import version_plus_recente
+
     envoi = getattr(devis, 'date_envoi', None)
     return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut,
             'envoye_le': envoi.isoformat() if envoi else None, 'option': lu.get('option'),
             'production_annuelle_kwh': lu.get('production_annuelle_kwh'),
-            'ecart_devis': ecart}
+            'ecart_devis': ecart,
+            # R27-2 — la version qui le remplace déjà (« Réviser le devis » n'est plus proposé).
+            'version_plus_recente': version_plus_recente(devis)}
 
 
 def _devis_recu_du_calepinage(calepinage):
@@ -523,6 +527,13 @@ def _devis_recu_du_calepinage(calepinage):
     lu = conception_du_devis_lie(calepinage)
     if lu and lu.get('recu'):
         return lu
+    # R27-2 — le devis lié est une révision encore en brouillon : le devis REÇU de CE
+    # calepinage est la version qu'elle remplace (chaîne de révision, jamais le seul lead).
+    devis_id = getattr(calepinage, 'devis_id', None)
+    recu = (_devis_recu_de_la_chaine(calepinage)
+            if isinstance(devis_id, int) and devis_id and not _EN_LISTE.get() else None)
+    if recu:
+        return recu
     lead_id = getattr(calepinage, 'lead_id', None)
     if not lead_id or getattr(calepinage, 'company', None) is None or _EN_LISTE.get():
         return None
@@ -535,6 +546,19 @@ def _devis_recu_du_calepinage(calepinage):
     except AttributeError:  # double de test sans attributs libres : relu à chaque appel
         pass
     return valeur
+
+
+def _devis_recu_de_la_chaine(calepinage):
+    """R27-2 — la conception retenue de la plus proche version REÇUE que le devis lié remplace
+    par révision (la V1 envoyée d'une V2 brouillon), ou ``None``."""
+    from .equipements import conception_retenue_par_id, predecesseurs_de_revision
+
+    company = getattr(calepinage, 'company', None)
+    for devis_id in predecesseurs_de_revision(getattr(calepinage, 'devis_id', None), company):
+        lu = conception_retenue_par_id(devis_id, company)
+        if lu and lu.get('recu'):
+            return lu
+    return None
 
 
 #: Coût des requêtes (lot 4) — le devis reçu du lead lu, posé sur l'instance (une requête).
