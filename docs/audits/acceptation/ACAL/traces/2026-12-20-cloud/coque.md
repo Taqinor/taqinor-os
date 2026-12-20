@@ -386,3 +386,27 @@ Aucune.
 
 ### Planches à juger
 captures/coque/ACAL1312-tablette-p1.png (maquette Tablette.dc.html | écran passe 1, 1180 × 820, 131 Ko) ; captures/coque/ACAL1312-tablette-p2.png (passe 2, 130 Ko).
+
+## ACAL1404 — Réouverture d'un calepinage avec « Pan existant » — SHA 0dd23ff31
+
+SHA rejoué : 0dd23ff3141ff976e8466c8986e63b61fb24aed5. Le code est dans l'atelier de tracé (`apps/web/src/scripts/roofPro11/`), qui ne s'ouvre que sur une carte MapTiler : la clé est absente de la pile (« Carte indisponible »), donc ni le toit ni le pan existant ne se dessinent en direct. Toutes les clauses de réouverture sont « à jouer sur le poste » ; elles sont couvertes par un test nommé dont j'ai lu les assertions (D-ACAL-183).
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 toit dessiné fermé à la réouverture (pan `existant:true`, `anneeMiseEnService` 2019, 5 modules) | poste (carte absente) ; test : `apps/web/src/scripts/roofPro11/zones.test.ts` « ACAL1404 — document à pan existant : hydratation fermée, aucun refus à l'ouverture » : `opt.liveResolveFlat()` produit un plan de ≥ 5 panneaux (`toBeGreaterThanOrEqual(5)`), `hydrateLayout(...)` rend `true`, `occupiedCount` = 5 | idem : le test n'a qu'un jeu de données (carré 10 m, 5 panneaux) ; deuxième jeu non rejoué | vitest : zones.test.ts + obstaclesUi.test.ts : 2 fichiers, 283 tests passés ; `-t "ACAL1404|ACAL1406"` : 2 passés |
+| C2 barre d'état sans refus à l'ouverture (ACAL1920) | poste ; test : `setStatus` jamais appelé avec `motifPanExistant(pan)` après hydratation ET après `redessinerSansReposer` (redessin appelé 1 fois) | — | assertions lues l.1630-1635 |
+| C3 le document n'est pas modifié par le chargement | poste ; test : `JSON.stringify(pan)` identique avant/après | — | lu |
+| C4 un geste ensuite reste refusé (ACAL574) | poste ; test : `liveResolveFlat()` après coup ⇒ `setStatus` appelé avec `motifPanExistant(pan)` | — | lu |
+| C5 dimensions, compteur, liste des pans, case décochable | poste (non couvert par ce test : dimensions et liste ne sont pas assertées) | — | — |
+
+### À jouer sur le poste
+Enregistrer avec « Pan existant » + 2019, recharger en Guidé puis en Expert : toit fermé, dimensions, compteur, liste des pans, case décochable, barre d'état vide.
+
+### Amendements proposés
+Le plan renvoie au test `zones.test.ts` seul ; C5 (dimensions, liste, case) n'a aucun test nommé : ajouter une assertion ou un cas Playwright avec carte (amendement daté 20/12/2026). Le plan cite aussi ACAL1920 pour le message : la clause « barre d'état sans refus » est ainsi portée par ACAL1920.
+
+### Correction
+Aucune. Aucun mutant rejoué (non vérifié).
+
+### Planches à juger
+Aucune (pas de maquette pour cette tâche).
