@@ -886,7 +886,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
         expect(texte('cal-resume-kwc')).toMatch(/14,40 kWc/)
         expect(texte('cal-resume-production')).toBe('—')
 
-        serializeLayout.mockReturnValue({ ...LAYOUT, result: { ...RESULT, panels: 19 } })
+        serializeLayout.mockReturnValue({ ...LAYOUT, result: { ...RESULT, panels: 19 } }); fireEvent.pointerDown(document.body); fireEvent.pointerUp(document.body) // lot 53 : un geste ⇒ relu
         await waitFor(() => expect(texte('cal-resume-panneaux')).toContain('19 panneaux'),
           { timeout: 3000 })
       })

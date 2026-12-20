@@ -66,7 +66,8 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { construireCle, creerGestionnaireBrouillon, effacerBrouillon, estPanneReseau, memoriserReprise } from '../../features/calepinage/brouillon'
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
-import { creerStockageMiroir, sansVue, empreinteSansVue, suivreGestes, EVENEMENTS_DE_GESTE } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
+import { creerStockageMiroir, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
+import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
 import { toastInfo } from '../../lib/toast'
 // L2 — confirmation maison (APX17 : jamais une popup système) avant une écriture qui
@@ -115,37 +116,7 @@ function gesteDeVueCarte(e) {
   if (cible.closest('#rp9-compass, .maplibregl-ctrl')) return true
   return e.type === 'pointerdown' && e.button === 2
 }
-/* ACAL1347 — LA GARDE DU RELEVÉ « modifié ? » : `serializeLayout` + empreinte coûte 111-150 ms à 500 modules, et le sondage
-   tournait toutes les 1,5 s, glissé compris, scène immobile comprise. Le constructeur n'expose aucun signal de changement :
-   la VERSION bouge donc à chaque geste de l'utilisateur (ceux d'ACAL1661, plus le relâchement du pointeur), et un geste
-   garde le relevé ouvert `FENETRE_EFFETS_MS` (ce qu'il déclenche en différé : recalcul, réponse serveur appliquée). Un
-   battement (`BATTEMENT_RELEVE_MS`) relève de toute façon ce qui changerait sans aucun geste. Pendant un GLISSÉ (pointeur
-   enfoncé qui a bougé), aucun relevé : il se fait au relâchement. « Fermer », l'enregistrement et la coque relisent
-   toujours la scène (`sceneEstModifiee` direct) : leur réponse reste exacte à l'instant. */
-const FENETRE_EFFETS_MS = 10000
-const BATTEMENT_RELEVE_MS = 15000
-function creerGardeReleve(cible, vue, maintenant = () => Date.now()) {
-  let version = 1
-  let versionRelevee = 0
-  let ouvertJusqua = 0
-  let dernierReleve = -Infinity
-  let enfonce = false
-  let glisse = false
-  const bouger = () => { version += 1; ouvertJusqua = maintenant() + FENETRE_EFFETS_MS }
-  const relacher = () => { if (!enfonce) return; enfonce = false; glisse = false; bouger() }
-  const surGeste = (e) => { if (e.type === 'pointerdown') enfonce = true; bouger() }
-  const surDeplacement = (e) => { if (!enfonce) return; if (e.buttons === 0) relacher(); else glisse = true } // relâché hors fenêtre
-  const ecoutes = [...EVENEMENTS_DE_GESTE.map((nom) => [cible, nom, surGeste]), [cible, 'pointermove', surDeplacement],
-    [cible, 'pointerup', relacher], [cible, 'pointercancel', relacher], [vue, 'blur', relacher]]
-  ecoutes.forEach(([c, nom, f]) => c?.addEventListener(nom, f, { capture: true }))
-  return {
-    glisseEnCours: () => glisse,
-    aRelever: () => !glisse && (version !== versionRelevee || maintenant() < ouvertJusqua
-      || maintenant() - dernierReleve >= BATTEMENT_RELEVE_MS),
-    noterReleve: () => { versionRelevee = version; dernierReleve = maintenant() },
-    arreter: () => ecoutes.forEach(([c, nom, f]) => c?.removeEventListener(nom, f, { capture: true })),
-  }
-}
+// ACAL1347 — la garde du relevé « modifié ? » (glissé en cours, version de la scène) : `gardeReleve.js`, partagée (lot 53).
 // T4-U4-027 — la phrase de l'écran quand le serveur n'en sert aucune (une seule phrase, en entier).
 const MESSAGE_DOCUMENT_MODIFIE = 'La conception a été modifiée ailleurs (onglet, autre navigateur) : rien n’est écrasé — rechargez avant d’enregistrer.'
 const MESSAGE_CATALOGUE_INDISPONIBLE = 'Catalogue des modules indisponible : rien n’est enregistré. « Réessayer » le relit sans perdre votre tracé.'
