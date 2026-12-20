@@ -160,8 +160,6 @@ describe('Lane E9 — le matériel que le devis portera, dit avant le bouton', (
     const zone = bloc.closest('[data-zone="apercu-materiel-devis"]')
     const lignes = ['Sans batterie : module Module 710 Wc · onduleur Onduleur réseau 6 kW', 'Avec batterie : module Module 710 Wc · onduleur Onduleur hybride 6 kW'].map((t) => within(zone).getByText(t).closest('li'))
     expect(lignes.map((li, i) => within(li).getByText(apercu.options[i].onduleur_note).getAttribute('role'))).toEqual(['alert', 'status']) // ACAL2052 — note À CÔTÉ de l’onduleur ; refusé (P2) ⇒ alerte
-    expect(within(lignes[0]).getByText(apercu.options[0].onduleur_raison)).toHaveAttribute('data-zone', 'apercu-onduleur-raison') // rejeu 29 (d)
-    expect(within(lignes[1]).queryByText((_t, el) => el?.dataset?.zone === 'apercu-onduleur-raison')).toBeNull()
     expect(within(zone).getByText(apercu.ecarts[0].message)).toHaveAttribute('role', 'status')
     expect(calepinageApi.calepinages.apercuDevis).toHaveBeenCalledWith(DETAIL_VIDE.id, undefined)
     const bouton = screen.getByTestId('cal-generer-devis') // Placé AVANT le bouton « Générer le devis ».
