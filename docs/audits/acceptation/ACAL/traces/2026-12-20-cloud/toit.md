@@ -58,3 +58,31 @@
 | ACAL1032 | pas vide / ≤ 0, colonnes ou lignes < 1 : rien posé, champ fautif marqué et focalisé | PASS | PASS | ACAL1032_c3_invalide_p2.png |
 | ACAL1032 | copies enregistrées puis relues à la réouverture | PASS (6 relus) | PASS (7 relus, 0 erreur console) | ACAL1032_c6_p2.png |
 | ACAL1032 | après Dupliquer puis Annuler, la carte se replie (aucune sélection fantôme) | **FAIL** — carte ouverte, Dupliquer et Poser en série répondent « Sélectionnez d'abord… » | **FAIL** (rejoué 2 fois) | **corrigé** : commit « ACAL1032 — après Dupliquer puis Annuler, la carte de l'obstacle se replie » (test `obstacleCommitClampW81.test.ts` « après Dupliquer puis Annuler… », rouge `expected 'obs-2' to be null`, mutant sans repli rouge) ; **rejeu en direct PASS** : Annuler → 7 objets, carte repliée, « Action annulée. » ; nouveau clic sur l'obstacle → carte ouverte, Dupliquer → 8 — ACAL1032_fix_annule.png, ACAL1032_fix_reselection.png |
+
+## Groupe 3 — ACAL384, ACAL385, ACAL1804, ACAL1827, ACAL2042
+
+Specs du dépôt rejouées sans le toucher (config Playwright hors dépôt, bases et sorties redirigées). Planches : maquette v2 à gauche, écran réel à droite, 1440 × 900, jugées par un relecteur neuf (sans les mesures des passes).
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL384 | spec `@visual` du module : liste, atelier, production, documents, clair et sombre | PASS — 8 captures produites, 0 saut | PASS — 9/9 vert sur des bases jetables, 46 s, déterministe | — |
+| ACAL384 | chaque écran a sa capture de référence | **FAIL** — `frontend/e2e/calepinage-visuel.spec.js-snapshots/` n'existe pas dans le dépôt : sur un dépôt vierge le premier test échoue (« A snapshot doesn't exist »), les autres ne tournent pas | **FAIL** — idem | à générer par le workflow `calepinage-visuel-images.yml` (rien généré ni committé ici) |
+| ACAL384 | saut nommé quand la carte n'est pas servie | NON JOUÉ | NON JOUÉ | — |
+| ACAL385 | quatre mesures égales à la base (contrôles 34, tailles de texte 7 — limite D-ACAL-306 —, cibles < 44 px 7, gestes 7) | PASS | PASS | `calepinage-mesures-ecran.baseline.json` non réécrite |
+| ACAL385 | la spec entière passe | **FAIL** — 42/44 | **FAIL** — 42/44 : « ACAL2139 » (nom coupé, scrollWidth 382 > 212, cause produit) et « Rejeu 20, Expert à 820 » (Expert rangé dans « Plus », le test ne l'ouvrait pas) | ACAL385_c6_rouge_acal2139_p2.png, ACAL385_c5_rouge_rejeu20_p2.png — **corrigé** : commit « ACAL2139 — le nom du calepinage n'est plus coupé en « … » dans le bandeau » (cause : R26-6 avait remplacé le retour à la ligne d'ACAL2131 par une coupure) ; test `BarreProjet.test.jsx` « ACAL2139 : un nom qui ne tient pas sur deux lignes… » rouge puis vert, mutant joué ; **rejeu : 44/44** |
+| ACAL1804 | barre d'outils 56 px rayon 18, boutons 44 × 44 ; pile de zoom rayon 14 ; pilule rayon 16 à 16 px du rail et du bandeau, fond blanc 90 % / bleu nuit 82 % flouté | PASS (pilule à 16 px du bandeau ; distance au rail à relire) | PASS (pilule à 16 px du rail et du bandeau) | ACAL1804_planche_clair_p1.png |
+| ACAL1804 | ombre `--cal-ombre-flottante` sur les quatre pièces ; bulle fond `--cal-actif` | FAIL (barre : `--cal-ombre-outils`) ; partiel (bulle sombre `rgba(26,35,80,.94)`) | barre `0 16px 40px` .24 = valeur de la maquette ; bulle sombre = maquette (le jeton `--cal-actif` vaut l'or en sombre) | REMPLACÉES : la maquette v2 fait foi (D-ACAL-233) — amendement proposé : « barre d'outils : ombre de la maquette (`0 16px 40px` .24) ; bulle : fond bleu nuit de la maquette (`rgba(12,19,53,.9)` clair, `rgba(26,35,80,.94)` sombre) » |
+| ACAL1804 | fidélité (relecteur neuf) | — | — | **PROCHE** (Toit et Panneaux fidèles ; Électrique : boutons de la barre sans icône, hors des mesures de la clause) |
+| ACAL1827 | « Obstacles · 2 », lignes « Cheminée 0,6 × 0,6 m · 1,2 m » ; carte pente `#fbf6e6` / `#efdfae`, cadran à gauche, pastille « À confirmer », « Confirmer » et « Je ne la connais pas » 1:1 sur une ligne ; champs 44 px rayon 10 suffixe « m » | PASS | PASS | ACAL1827_planche_clair_p1.png |
+| ACAL1827 | bloc « Pan sélectionné » | — | REMPLACÉ par D-ACAL-226 (06/12) | — |
+| ACAL1827 | fidélité (relecteur neuf) | — | — | **FIDÈLE** ; écarts chiffrés restants : champs 44 → 46 px, carte pente 98 → 92 px (−3 px au-dessus du titre, −3 px entre titre et description) |
+| ACAL2042 | contour du toit choisi or 2 px plein, quatre poignées rondes (fond de surface, filet or), clair et sombre | PASS — `#e2b54a` 2 px, 4 poignées rayon 6, filet 2,5 px | PASS — idem ; glisser un coin ne déplace que ce sommet (≈ 1,4 / 1,0 m), relu après enregistrement | ACAL2042_planche_clair_p1.png, ACAL2042_planche_sombre_p1.png |
+| ACAL2042 | aucun sommet ne bouge sans geste | PASS (4 sommets identiques serveur / document) | PASS (API avant / après, deux thèmes) | — |
+| ACAL2042 | fidélité (relecteur neuf) | — | — | **FIDÈLE** clair et sombre |
+
+### Défauts et points relevés (groupe 3)
+- ACAL384 : la base visuelle du module n'existe pas dans le dépôt ; la tâche n'est pas finie tant que le workflow `calepinage-visuel-images.yml` ne l'a pas produite et committée.
+- ACAL385 : la spec des mesures ne tourne pas dans la CI par fusion (`ci.yml` ne la cite pas) : c'est pourquoi la régression d'ACAL2139 venue de R26-6 n'a pas été vue.
+- ACAL385 (fixture) : le calepinage d'exemple du contrat donne ses sommets en mètres lus en degrés, d'où des cotes de pan de l'ordre de 1 110 138 m sur les captures ; l'écran n'alerte pas sur une cote pareille.
+- ACAL1827 : à 1440 × 900, la ligne « cote du pan » (D-ACAL-226) pousse « Confirmer » et « Obstacles » sous le pli (la maquette montre tout sans défiler) ; cote « 4,0 m » sur la carte contre « 4,05 » dans le panneau (même valeur, deux arrondis) ; libellé « Climatiseur / groupe de clim » coupé ; le type « Chauffe-eau solaire » n'existe pas.
+- ACAL2042 : pendant le glissement d'un coin, la dalle grise garde l'ancien rectangle jusqu'au relâchement ; sur un toit à deux pans, seul le pan choisi est contouré (la maquette contoure tout le toit).

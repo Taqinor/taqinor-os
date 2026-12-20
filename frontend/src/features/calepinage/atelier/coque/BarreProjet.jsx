@@ -18,7 +18,7 @@ import { BoutonMarine, Icone, Segmente } from './primitives'
 // R41-11 — au plus le temps que la coque attend le bouton de l'étape Documents (3 s) : au-delà, rien n'est parti.
 const FENETRE_CLIC_MS = 5000
 const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
-// R26-6 — en deçà, le nom du projet (coupé en « … ») ne se lit plus : la pièce suivante passe dans « Plus ».
+// R26-6 — en deçà, le nom du projet ne se lit plus : la pièce suivante passe dans « Plus » (ACAL2139 : il passe à la ligne).
 const TITRE_MIN_PX = 96
 // R26-6 — et la phrase d'attente (deux lignes au plus, `.cal-barre-attente`) garde au moins cette largeur avant tout repli.
 const ATTENTE_MIN_PX = 160
@@ -35,7 +35,14 @@ function prochainRepli(el, n, repliables, largeurs) {
   // La place du nom : la sienne et l'espace libre qui le suit ; il n'en demande pas plus que son texte entier.
   const largeur = (sel) => el.querySelector(sel)?.getBoundingClientRect().width ?? 0
   const place = largeur(':scope > .cal-projet') + largeur(':scope > .cal-barre-espace')
-  const besoin = Math.min(TITRE_MIN_PX, el.querySelector('.cal-projet-titre')?.scrollWidth ?? 0)
+  // ACAL2139 — le nom passe à la ligne (deux lignes au plus, jamais coupé) : il réclame la moitié de sa largeur sur une ligne
+  // (lue en `nowrap` le temps de la mesure), plus une marge pour la coupure, et au moins TITRE_MIN_PX.
+  const t = el.querySelector('.cal-projet-titre')
+  const avant = t?.style.whiteSpace ?? ''
+  if (t) t.style.whiteSpace = 'nowrap'
+  const naturel = t?.scrollWidth ?? 0
+  if (t) t.style.whiteSpace = avant
+  const besoin = Math.min(naturel, Math.max(TITRE_MIN_PX, Math.ceil(naturel / 2) + 16))
   const attente = el.querySelector(':scope > .cal-barre-attente')
   const attenteSerree = attente != null && attente.getBoundingClientRect().width < ATTENTE_MIN_PX
   const deborde = el.scrollWidth > el.clientWidth + 1
