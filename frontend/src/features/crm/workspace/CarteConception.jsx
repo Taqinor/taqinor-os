@@ -39,7 +39,9 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
   const retour = lire(table, 'payback')
   // Rejeu lot 40 — sans retour chiffré, la phrase servie nomme déjà le retour (« retour sur investissement : après un
   // premier devis ») : elle se lit seule sous la liste, jamais derrière le libellé « Retour » (mot doublé).
-  const motifSeul = table?.payback !== undefined && retour == null && !!payback?.motif
+  // Rejeu 22 — le motif de CETTE colonne (`motifs[option]`), jamais celui de l'autre option ; `motif` seul sans `motifs`.
+  const motif = payback?.motifs ? payback.motifs[option] : payback?.motif
+  const motifSeul = table?.payback !== undefined && retour == null && !!motif
   return (
     <div className="min-w-0 flex-1" data-testid={`carte-conception-option-${option}`}>
       {titre && (
@@ -95,13 +97,13 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
                   </span>
                 )}
               </>
-              : <span className="text-xs text-muted-foreground">{payback?.motif || '—'}</span>}
+              : <span className="text-xs text-muted-foreground">{motif || '—'}</span>}
           </Ligne>
         )}
       </dl>
       {motifSeul && (
         <p className="m-0 mt-1 text-xs text-muted-foreground first-letter:uppercase"
-          data-testid={`carte-conception-retour-motif-${option}`}>{payback.motif}</p>
+          data-testid={`carte-conception-retour-motif-${option}`}>{motif}</p>
       )}
     </div>
   )

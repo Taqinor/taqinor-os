@@ -2005,8 +2005,11 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertTrue(panneaux)
         LigneDevis.objects.filter(pk__in=[li.pk for li in panneaux]).update(quantite=1)
         lue = conception_courante(company, lead.pk)
-        self.assertEqual(lue['payback_devis']['devis_ref'], devis.reference)
-        self.assertIn('le devis %s porte' % devis.reference, lue['payback_devis']['motif'])
+        # Rejeu 22 — chaque option a SON motif (sa colonne), comparé à SA conception, jamais à celle de l'autre.
+        for option, table in lue['valeurs'].items():
+            self.assertRegex(lue['payback_devis']['motifs'][option], r'le devis %s porte \d+ panneaux, '
+                             r'la conception %d \(%s batterie\)' % (
+                                 devis.reference, table['nb_panneaux']['valeur'], option))
         self.assertTrue(all(v['payback']['valeur'] is None for v in lue['valeurs'].values()))
 
     def test_t4x9016_le_payback_servi_porte_son_montant_et_son_economie(self):

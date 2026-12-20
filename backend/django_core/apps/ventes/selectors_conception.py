@@ -134,7 +134,7 @@ def _forme(version, suivi_des_devis=True, peremption=True):
 MOTIF_PAYBACK_SANS_DEVIS = 'retour sur investissement : après un premier devis'
 #: ACAL2029 — le devis de référence porte une autre taille que l'option de la conception.
 MOTIF_PAYBACK_AUTRE_TAILLE = ('retour sur investissement non chiffré : le devis %s porte %d panneaux, '
-                              'la conception %d')
+                              'la conception %d (%s batterie)')
 
 
 def _devis_de_reference(version):
@@ -188,7 +188,7 @@ def _payback_servi(version, valeurs):
     # option lue sur un devis à deux options sommait les lignes des deux (97 400 MAD pour 7 987 MAD/an).
     # Budget de requêtes : les lignes DÉJÀ lues ci-dessus, jamais relues pour ce prédicat.
     deux_au_devis = len(servies) > 1 or deux_options_declarees(devis, lignes=lignes)
-    motif = None
+    motif, motifs = None, {}  # rejeu 22 : un motif PAR option (sa colonne), jamais celui de l'autre
     for option, table in servies.items():
         if 'payback' not in table:
             continue
@@ -200,7 +200,7 @@ def _payback_servi(version, valeurs):
         # son prix sur l'économie de la conception mêlerait deux installations ; le retour est tu et dit.
         nb_devis, nb_option = panneaux_et_watt_lu(portees)[0], (table.get('nb_panneaux') or {}).get('valeur')
         if nb_devis and nb_option and nb_devis != int(nb_option):
-            motif = MOTIF_PAYBACK_AUTRE_TAILLE % (devis.reference, nb_devis, nb_option)
+            motif = motifs[option] = MOTIF_PAYBACK_AUTRE_TAILLE % (devis.reference, nb_devis, nb_option, option)
             continue
         # Lane E6d — LA provision d'onduleur des cartes (``offres_tailles._cout_onduleur_ttc``),
         # rôles du classifieur catalogue, remise du devis : un seul calcul. Lecteurs en aval
@@ -220,7 +220,7 @@ def _payback_servi(version, valeurs):
                                  'unite': 'ans', 'source': 'devis'},
                                 **entrees_du_payback(investissement, economie, cout,
                                                      stockage=option == 'avec' and version.marche != 'residentiel'))
-    return servies, {'devis_ref': devis.reference, 'motif': motif}
+    return servies, dict({'devis_ref': devis.reference, 'motif': motif}, **({'motifs': motifs} if motifs else {}))
 
 
 def _payback_ci(devis, option, deux_options):
