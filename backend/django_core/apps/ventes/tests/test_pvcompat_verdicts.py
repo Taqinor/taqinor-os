@@ -843,6 +843,15 @@ def _onduleur_reseau_mono(pk, kw, isc_max, i_max='22.0'):
                      ond_bat_aucune=True, ond_bat_v_min=None, ond_bat_v_max=None)
 
 
+def huawei_tri(pk, kw, n_mppt, v_min, v_max, i_max, **fiche):
+    """Onduleur RÉSEAU triphasé de TEST aux fiches du catalogue de démonstration (``seed_catalogue``)."""
+    return _onduleur(pk, 'Onduleur réseau Huawei %dkW Triphasé' % kw, ond_ac_kw=Decimal(kw), ond_phases=3,
+                     ond_n_mppt=n_mppt, ond_mppt_v_min=Decimal(v_min), ond_mppt_v_max=Decimal(v_max),
+                     ond_v_max_abs=Decimal('1100.0'), ond_v_demarrage_v=Decimal(v_min),
+                     ond_i_max_mppt_a=Decimal(i_max), ond_bat_aucune=True, ond_bat_v_min=None,
+                     ond_bat_v_max=None, **fiche)
+
+
 class OnduleurSuitLeCoupleTest(SimpleTestCase):
     """Lot 56 (rejeu 24) — le choix AUTOMATIQUE de l'onduleur ne propose jamais un couple que l'atelier
     refuse : le 710 Wc (Isc 18,59 A) et un 5 kW mono à 18,0 A d'Isc publiés par MPPT. LE juge est
@@ -902,13 +911,6 @@ class OnduleurSuitLeCoupleTest(SimpleTestCase):
         """ACAL2052 (rejeu 24, P1) — 8 × 710 Wc = 5,68 kWc, fiches du catalogue de démonstration (Huawei 10 kW
         et 150 kW triphasés, ``seed_catalogue``) : le moteur compose le 10 kW, jamais le 150 kW. Le 150 kW que
         l'aperçu annonçait est donc l'onduleur REPRIS de l'original (``test_acal_regle_de_copie``)."""
-        def huawei_tri(pk, kw, n_mppt, v_min, v_max, i_max, **fiche):
-            return _onduleur(pk, 'Onduleur réseau Huawei %dkW Triphasé' % kw, ond_ac_kw=Decimal(kw), ond_phases=3,
-                             ond_n_mppt=n_mppt, ond_mppt_v_min=Decimal(v_min), ond_mppt_v_max=Decimal(v_max),
-                             ond_v_max_abs=Decimal('1100.0'), ond_v_demarrage_v=Decimal(v_min),
-                             ond_i_max_mppt_a=Decimal(i_max), ond_bat_aucune=True, ond_bat_v_min=None,
-                             ond_bat_v_max=None, **fiche)
-
         catalogue = [_panneau_710(), _onduleur_reseau_mono(41, 5, '18.0'),
                      huawei_tri(42, 10, 2, '140.0', '980.0', '13.5', ond_dc_max_kwc=Decimal('15.0')),
                      huawei_tri(43, 150, 7, '200.0', '1000.0', '48.0'), _batterie()]
@@ -917,6 +919,34 @@ class OnduleurSuitLeCoupleTest(SimpleTestCase):
                 designations, _ = self._composer(catalogue, kwc=5.68, nb_panneaux=8, phase=phase)
                 self.assertIn('Onduleur réseau Huawei 10kW Triphasé', designations)
                 self.assertNotIn('Onduleur réseau Huawei 150kW Triphasé', designations)
+
+    def test_lot61_sans_reserve_puis_sous_reserve_a_la_taille_suivante_au_plus(self):
+        """Lot 61 — l'ordre de la règle unique : a) sans réserve, b) sinon sous réserve, c) sinon l'onduleur
+        au seuil, bloquant, dit par la phrase claire ; jamais au-delà de la taille suivante."""
+        panneau, refuse = _panneau_710(), _onduleur_reseau_mono(41, 5, '18.0')
+        reserve = huawei_tri(42, 10, 2, '140.0', '980.0', '13.5', ond_dc_max_kwc=Decimal('15.0'))
+        loin = huawei_tri(44, 15, 2, '200.0', '1000.0', '20.0', ond_dc_max_kwc=Decimal('22.5'))
+        self.assertEqual(cp.verdict_panneau_onduleur(panneau, reserve)['statut'], cp.STATUT_RESERVE)
+        phrase = ('Aucun onduleur du catalogue ne se raccorde au panneau « Panneau Canadien Solar 710W » : '
+                  'choisissez un autre panneau ou ajoutez au catalogue un onduleur compatible.')
+        cas = (('a) le sans-réserve passe avant le sous-réserve', [reserve, _onduleur_reseau_mono(43, 10, '22.0')],
+                None, 'Onduleur réseau Huawei 10kW Monophasé', False),
+               ('c) au-delà de la taille suivante, l\'onduleur au seuil reste et c\'est dit',
+                [_onduleur_reseau_mono(43, 10, '18.0'), loin], None, 'Onduleur réseau Huawei 5kW Monophasé', True),
+               # Le cas réel (710 Wc, sans batterie, 8 panneaux : 5 kW mono INCOMPATIBLE, 10 kW tri SOUS
+               # RÉSERVE, 15 kW tri bon) : b) le 10 kW tri ; le 15 kW est hors de la taille suivante.
+               ('b) cas réel, phase non déclarée', [reserve, loin], None, 'Onduleur réseau Huawei 10kW Triphasé',
+                False),
+               ('b) cas réel, triphasé déclaré', [reserve, loin], 'triphase', 'Onduleur réseau Huawei 10kW Triphasé',
+                False),
+               ('c) cas réel, monophasé déclaré : la phase n\'est jamais contredite', [reserve, loin], 'monophase',
+                'Onduleur réseau Huawei 5kW Monophasé', True))
+        for nom, autres, phase, attendu, dit in cas:
+            with self.subTest(nom):
+                designations, avertissements = self._composer([panneau, refuse, *autres, _batterie()], kwc=5.68,
+                                                              nb_panneaux=8, phase=phase)
+                self.assertEqual([d for d in designations if d.startswith('Onduleur')], [attendu])
+                self.assertEqual(phrase in avertissements, dit, avertissements)
 
 
 class DevisEnvoyeGardeSonOnduleurTest(
