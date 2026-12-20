@@ -39,7 +39,7 @@ export function HistogrammeEcretageVue({ etape }) {
   }
   const borne = dist.borne_kw
   const lignes = dist.classes.map((c) => ({
-    classe: `${formatNumber(c.de_kw)} – ${formatNumber(c.a_kw)} kW`,
+    classe: `${formatNumber(c.de_kw)} – ${formatNumber(c.a_kw)} kW`, de: formatNumber(c.de_kw),
     energie: c.energie_kwh,
     position: c.de_kw >= borne ? 'au-dessus de la borne' : '',
   }))
@@ -62,15 +62,16 @@ export function HistogrammeEcretageVue({ etape }) {
         getRowKey={(r) => r.classe}
       >
         <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={lignes} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+        <BarChart data={lignes} margin={{ top: 22, right: 8, bottom: 8, left: 0 }}>
           <CartesianGrid {...CHART_GRID_STYLE} />
-          <XAxis dataKey="classe" interval={0} tick={{ fontSize: 12, fill: CHART_TOKENS.axis }} tickLine={false} />
-          <YAxis tick={{ fontSize: 12, fill: CHART_TOKENS.axis }} tickLine={false} axisLine={false} unit=" kWh" />
+          {/* 20/12 : une étiquette sur quatre (borne basse seule, la classe entière est au tableau et à l'infobulle) */}
+          <XAxis dataKey="classe" interval={Math.max(0, Math.ceil(lignes.length / 8) - 1)} tickFormatter={(v) => lignes.find((l) => l.classe === v)?.de ?? v} tick={{ fontSize: 12, fill: CHART_TOKENS.axis }} tickLine={false} />
+          <YAxis width={72} tick={{ fontSize: 12, fill: CHART_TOKENS.axis }} tickLine={false} axisLine={false} unit=" kWh" />
           <Tooltip content={<ChartTooltip format={kwhTexte} />} />
           <Bar dataKey="energie" name="Énergie" fill={CHART_TOKENS.primary}
             isAnimationActive={dur > 0} animationDuration={dur} />
-          {surBorne && <ReferenceLine x={surBorne} stroke={CHART_TOKENS.warning} strokeDasharray="4 3"
-            label={{ value: 'Borne', fontSize: 12, fill: CHART_TOKENS.axis }} />}
+          {surBorne && <ReferenceLine x={surBorne} position="start" stroke={CHART_TOKENS.warning} strokeDasharray="4 3"
+            label={{ value: 'Borne', position: 'top', fontSize: 12, fill: CHART_TOKENS.axis }} />}
         </BarChart>
         </ResponsiveContainer>
       </ChartFrame>

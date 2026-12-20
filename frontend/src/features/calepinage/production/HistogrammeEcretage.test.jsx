@@ -62,6 +62,30 @@ describe('HistogrammeEcretageVue (ACAL737)', () => {
     expect(g.querySelector('.recharts-reference-line')).not.toBeNull()
   })
 
+  it('ACAL737 (20/12) — 25 classes : une étiquette d\'axe sur quatre, la ligne au bord de sa classe', async () => {
+    const e = ecretage()
+    e.distribution.classes = Array.from({ length: 25 }, (_, i) => ({
+      de_kw: i * 0.25, a_kw: (i + 1) * 0.25, energie_kwh: 10 + i }))
+    render(<HistogrammeEcretageVue etape={etape(e)} />)
+    const g = screen.getByTestId('acal737-histogramme')
+    await waitFor(() => expect(g.querySelectorAll('.recharts-bar-rectangle path')).toHaveLength(25))
+    const ticks = [...g.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')]
+      .map((t) => t.textContent)
+    expect(ticks).toHaveLength(7)
+    expect(ticks.every((t) => !t.includes('–'))).toBe(true)
+    expect(ticks[0]).toBe('0')
+    const xBarre = (i) => Number(g.querySelectorAll('.recharts-bar-rectangle path')[i]
+      .getAttribute('d').match(/^M\s*([\d.]+)/)[1])
+    const ligne = g.querySelector('.recharts-reference-line line')
+    const x = Number(ligne.getAttribute('x1'))
+    expect(x).toBeLessThan(xBarre(20)) // borne 5 kW = classe 20
+    expect(x).toBeGreaterThan(xBarre(19))
+    const yHaut = Math.min(...[...g.querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick-value')]
+      .map((t) => Number(t.getAttribute('y')))) // haut de la zone des barres
+    const etiquette = g.querySelector('.recharts-reference-line .recharts-label')
+    expect(Number(etiquette.getAttribute('y'))).toBeLessThan(yHaut) // « Borne » au-dessus des barres
+  })
+
   it('ACAL1617 — le tracé prend la largeur de son conteneur (384 px), sans largeur fixe de 640 px', async () => {
     render(<HistogrammeEcretageVue etape={etape(ecretage())} />)
     const g = screen.getByTestId('acal737-histogramme')
