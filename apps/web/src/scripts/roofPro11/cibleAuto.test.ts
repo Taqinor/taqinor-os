@@ -197,21 +197,19 @@ describe('ACAL1331 — la taille de la cible posée d’elle-même sur un calepi
 // ACAL1919 — la carte « Densité maximale (plein sud) » ne cite pas un second nombre sans le nommer.
 describe('ACAL1919 — un seul nombre de panneaux par carte de recommandation', () => {
   const grandToit = rectRing(10, 7);
-  it('cible posée à 5 : l’en-tête dit 5, la raison nomme ce qui tient ET les 5 posés', async () => {
+  it('cible posée à 5, ligne plafonnée à 5 : lot 66 — l’en-tête dit ce qui TIENT (ce que la carte pose), la raison ce seul nombre', async () => {
     const { fineGridMatrixV6 } = await import('../../lib/estimatorBrainV6');
     const { pickVariantCards } = await import('./optimizer');
     const res = fineGridMatrixV6(grandToit, 33.59, 5000, [], { neededPanelsPose: 5 });
     const carte = pickVariantCards(res).find((c) => c.id === 'south-max');
     expect(carte).toBeDefined();
-    expect(carte!.count).toBe(5);
+    expect([carte!.row.placedCount, carte!.row.fitCount > 5]).toEqual([5, true]);
+    expect(carte!.count).toBe(carte!.row.fitCount); // jamais les 5 de la ligne plafonnée au besoin
     const nombres = carte!.reason.match(/\d+(?=\s+(panneaux|tiennent|posés))/g) ?? [];
-    expect(carte!.row.fitCount).toBeGreaterThan(5);
-    expect(carte!.reason).toContain(`${carte!.row.fitCount} tiennent au total`);
-    // R74-O4 — « cible » désigne la cible servie (les factures du lead, la note sous le champ) ; les 5 posés sont le nombre
-    // DE PANNEAUX À POSER (D-ACAL-155) : la carte le nomme ainsi, jamais « cible » pour un autre nombre que la cible.
-    expect(carte!.reason).toContain('5 posés, le nombre de panneaux à poser');
-    expect(carte!.reason).not.toMatch(/cible/i);
-    expect(nombres.length).toBe(2);
+    expect(carte!.reason).toContain(`${carte!.row.fitCount} panneaux tiennent`);
+    // R74-O4 — « cible » désigne la cible servie (les factures du lead, la note sous le champ) : jamais pour un autre nombre.
+    expect(carte!.reason).not.toMatch(/cible|posés/i);
+    expect(nombres).toEqual([String(carte!.row.fitCount)]);
   });
 
   it('quand tout ce qui tient est posé, la phrase ne dit qu’un nombre', async () => {
