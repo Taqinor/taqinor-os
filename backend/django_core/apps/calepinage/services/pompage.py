@@ -74,8 +74,19 @@ def erreurs_hmt(saisie_puits, manquantes):
         noms = [LIBELLES_COMPOSANTES_HMT.get(m, m) for m in manquantes]
         return {'hmt_saisie': ('Renseignez la HMT, ou toutes ses composantes pour qu’elle soit calculée comme au '
                                'devis' + (' — manquant : ' + ', '.join(noms) if noms else '') + '.')}
-    return {champ: 'À renseigner pour calculer la HMT comme au devis (%s), ou saisissez la HMT.'
-            % LIBELLES_COMPOSANTES_HMT[m] for champ, m in champs.items()}
+    return {champ: _A_RENSEIGNER % LIBELLES_COMPOSANTES_HMT[m] for champ, m in champs.items()}
+
+
+_A_RENSEIGNER = 'À renseigner pour calculer la HMT comme au devis (%s), ou saisissez la HMT.'
+
+
+def phrase_des_erreurs(erreurs):
+    """Relecture L66B — les erreurs en UNE phrase (cause des volumes) : les composantes de la HMT qui manquent sont
+    nommées ensemble, jamais le même message recopié une fois par champ."""
+    tete, queue = _A_RENSEIGNER.split('%s')
+    hmt = [m[len(tete):-len(queue)] for m in map(str, erreurs.values()) if m.startswith(tete) and m.endswith(queue)]
+    autres = [str(m) for m in erreurs.values() if not (str(m).startswith(tete) and str(m).endswith(queue))]
+    return ' '.join(([_A_RENSEIGNER % ', '.join(hmt)] if hmt else []) + autres)
 
 
 def hmt_du_puits(*, hmt_saisie=None, debit_m3h=None, niveau_statique_m=None,

@@ -240,6 +240,9 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(set(erreurs), {'pertes_singulieres_m', 'pression_service_bar'})
         self.assertIn('pertes singulières', erreurs['pertes_singulieres_m'])
         self.assertIn('ou saisissez la HMT', erreurs['pression_service_bar'])
+        # Relecture L66B (P4) — la cause des volumes reprenait le même message une fois par champ : dite une fois.
+        motif = self._calepinage(puits)['motif_volumes']
+        self.assertEqual(motif.count('ou saisissez la HMT'), 1, motif)
         rien = self._calepinage({'debit_souhaite_m3h': 8})['erreurs']
         self.assertEqual(set(rien), {'hmt_saisie'})
 

@@ -282,7 +282,7 @@ def _cause_sans_production(volumes, kwc, choix, erreurs):
             volumes['motif_mensuel'] = SANS_VARIANTE
         return volumes.get('motif_mensuel')
     if erreurs:
-        return 'la saisie est incomplète : ' + ' '.join(str(m) for m in erreurs.values())
+        return 'la saisie est incomplète : ' + dim.phrase_des_erreurs(erreurs)  # relecture L66B : dit une fois
     if choix.get('sans_prix'):
         return ('des pompes conviennent mais n’ont pas de prix renseigné : '
                 + ', '.join(str(n) for n in choix['sans_prix'] if n))
