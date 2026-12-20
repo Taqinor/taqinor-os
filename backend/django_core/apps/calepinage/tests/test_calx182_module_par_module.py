@@ -31,11 +31,15 @@ Run :
 from __future__ import annotations
 
 import copy
+import math
+from unittest import mock
 
 from django.test import SimpleTestCase
 
-from apps.calepinage.services import chaine_pertes, etapes, simulation_modules
+from apps.calepinage.services import (chaine_pertes, etapes, simulation,
+                                      simulation_modules)
 from apps.calepinage.services.chaine_pertes import appliquer_chaine
+from apps.calepinage.tests import test_calx389_budget_simulation as budget
 
 #: La méthode d'accès solaire que le document déclare (CALX158).
 METHODE = {'horizon': False, 'rangees': False,
@@ -349,3 +353,102 @@ class PureteEtDeterminisme(SimpleTestCase):
         self.assertEqual(
             [point['p_w'] for point in fournisseur.serie['points']],
             [4000.0, 2000.0])
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# LOT 59 — accélérer SANS changer un seul chiffre (toit à cheminée)
+# ═══════════════════════════════════════════════════════════════════════════
+
+def toit_a_cheminee(nombre):
+    """UN pan de ``nombre`` modules (8 par rangée) au pied d'une cheminée.
+
+    Chaque module a un accès solaire DISTINCT (décroissance exponentielle
+    avec la distance à la cheminée, décentrée) : le pire cas de la simulation
+    module par module — une passe de chaîne par module. Le reste est le cas
+    d'essai CALX389 (météo figée, réglages et postes de TEST).
+    """
+    acces = [round(1.0 - 0.18 * math.exp(
+        -math.hypot(rang % 8 - 3.3, rang // 8 + 1.0) / 2.5), 6)
+        for rang in range(nombre)]
+    document = budget.document(1)
+    document['zones'][0]['geometry'].update(
+        count=nombre, solarAccess={'values': acces, 'method': dict(METHODE)})
+    document['zones'][0]['obstacles'] = [
+        {'id': 'cheminee', 'kind': 'chimney', 'heightM': 1.2,
+         'lengthM': 0.6, 'widthM': 0.6}]
+    return document
+
+
+def simuler_toit(nombre, *, comme_avant=False):
+    """Les ``blocs`` de la simulation complète (sans ``duree_s``, mesurée).
+
+    ``comme_avant`` rejoue le contrôle d'étape omise d'AVANT le lot 59 :
+    ``_executer`` ne reçoit pas l'énergie déjà lue et la relit.
+    """
+    reelle = chaine_pertes._executer
+
+    def sans_energie_connue(nom, serie, contexte, energie=None):
+        return reelle(nom, serie, contexte)
+
+    executer = sans_energie_connue if comme_avant else reelle
+    with mock.patch.object(chaine_pertes, '_executer', executer):
+        rendu = simulation.simuler_calepinage(
+            budget.CalepinageEssai(toit_a_cheminee(nombre)),
+            client=budget.ClientFixture(), materiel=budget.MATERIEL,
+            reglages=budget.REGLAGES, enregistrer=False,
+            maintenant=budget.MAINTENANT)
+    blocs = rendu['blocs']
+    blocs['simulation'].pop('duree_s', None)
+    return blocs
+
+
+class Lot59MemesChiffresPlusVite(SimpleTestCase):
+    """Les accélérations du lot 59 ne changent AUCUN chiffre publié.
+
+    Les valeurs FIGÉES ont été relevées sur le code d'AVANT le lot 59 (tête
+    ``db9e8c1a65`` de ``lot59/simulation-rapide``), avec ce même harnais.
+    """
+
+    #: ``(total, mensuel, par pan, perte d'accès solaire, Σ par module,
+    #: modules distincts)`` relevés AVANT, par nombre de modules.
+    FIGEES = {
+        8: (287.1, [20.8, 23.4, 13.3, 25.4, 20.5, 34.0, 32.3, 32.3, 28.6,
+                    20.7, 17.9, 17.9], [287.1], [20.041], 304.126, 8),
+        64: (1107.7, [81.5, 83.5, 74.6, 101.2, 95.8, 113.3, 109.5, 105.9,
+                      98.7, 84.9, 81.2, 77.6], [1107.7], [66.971], 2502.461,
+             62),
+    }
+
+    def test_toit_a_cheminee_memes_chiffres_qu_avant(self):
+        for nombre in (8, 64):
+            with self.subTest(modules=nombre):
+                blocs = simuler_toit(nombre)
+                self.assertEqual(blocs, simuler_toit(nombre, comme_avant=True))
+                production = blocs['production']
+                etapes_pan = blocs['ombrage']['par_pan'][0]['cascade']['etapes']
+                par_module = [ligne['p50_kwh']
+                              for ligne in production['par_module']]
+                self.assertEqual((
+                    production['total']['p50_kwh'],
+                    [mois['p50_kwh'] for mois in production['mensuel']],
+                    [pan['p50_kwh'] for pan in production['par_pan']],
+                    [etape['perte_kwh'] for etape in etapes_pan
+                     if etape['etape'] == 'acces_module'],
+                    round(sum(par_module), 3), len(set(par_module)),
+                ), self.FIGEES[nombre])
+
+    def test_l_energie_deja_lue_n_est_pas_relue(self):
+        """Le contrôle d'une étape omise ne relit plus la série d'entrée."""
+        lectures = {}
+        reelle = etapes.energie_kwh
+        for comme_avant in (True, False):
+            compte = []
+
+            def lire(serie, compte=compte):
+                compte.append(1)
+                return reelle(serie)
+
+            with mock.patch.object(etapes, 'energie_kwh', lire):
+                simuler_toit(8, comme_avant=comme_avant)
+            lectures[comme_avant] = len(compte)
+        self.assertLess(lectures[False], lectures[True])
