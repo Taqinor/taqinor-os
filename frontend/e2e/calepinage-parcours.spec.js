@@ -1353,6 +1353,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   // construction (`isWebGLRenderer`, posé par le constructeur de three). Le tableau est écrit dans le journal.
   // Critère : une FUITE est une croissance stricte d'un compteur à CHAQUE cycle du 2ᵉ au 5ᵉ (la pose, elle, rétrécit d'un
   // panneau par cycle), au-delà de la tolérance de ce compteur (TOLERANCES_25) ; les deux premiers cycles chauffent les caches.
+  // Et une étiquette three ORPHELINE (sprite sorti de la scène, texture ni libérée ni ramassée) en est une, à tout cycle.
   // Le même piège recense aussi chaque texture three (`isTexture`, posé par son constructeur), tenue FAIBLEMENT (WeakRef) et
   // marquée à son `dispose` : le journal dit QUELLES textures restent quand le compteur monte.
   function sondeRendu() {
@@ -1389,15 +1390,19 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
     }
     // Les étiquettes (sprites) dont la texture est vivante : rattachées à une scène ou orphelines, et sous quel groupe.
     const etiquettes = {}
+    const groupes = new Set()
+    let orphelines = 0
     for (const ref of window.__sprites25 || []) {
       const sprite = ref.deref()
       if (!sprite || !vivantes.has(sprite.material?.map)) continue
       let racine = sprite
       while (racine.parent) racine = racine.parent
+      if (racine.isScene) groupes.add(sprite.parent)
+      else orphelines += 1
       const cle = `${racine.isScene ? 'dans la scène' : 'hors scène'} · ${sprite.parent?.userData?.role || sprite.parent?.type || 'sans parent'}`
       etiquettes[cle] = (etiquettes[cle] || 0) + 1
     }
-    return { parGenre, etiquettes }
+    return { parGenre, etiquettes, groupes: groupes.size, orphelines }
   }
   // Instantané du tas (CDP) agrégé par constructeur : nombre d'objets et octets propres, pour dire CE qui grandit.
   const tasParConstructeur25 = async (cdp) => {
@@ -1424,9 +1429,15 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
     const a = avant.get(cle) || { objets: 0, octets: 0 }
     return { cle, objets: e.objets - a.objets, octets: e.octets - a.octets }
   }).sort((x, y) => y.octets - x.octets).slice(0, 15)
-  // Tolérance relative à la valeur du cycle 2 : le tas après ramasse-miettes forcé bouge de quelques % (caches JIT, chaînes
-  // internées) ; les compteurs GPU de three sont des entiers exacts : toute hausse à chaque cycle est une fuite.
-  const TOLERANCES_25 = { tasMo: 0.05, noeuds: 0.05, ecouteurs: 0.05, geometries: 0, textures: 0, programmes: 0 }
+  // Tolérance relative à la valeur du cycle 2. Nœuds et écouteurs : ± 0,2 % d'un cycle à l'autre sur 4 passages CI, 5 % ne
+  // mord que sur une vraie dérive. Géométries et programmes de three : des entiers exacts (16 et 15 à chaque cycle) — toute
+  // hausse à chaque cycle est une fuite. Le TAS JS et les TEXTURES de three sont écrits au journal mais pas jugés ici :
+  // le tas monte de 0,3 à 0,6 Mo par cycle, et l'instantané du tas l'attribue au code compilé par V8 (+0,85 à 0,94 Mo du
+  // cycle 2 au 5) et aux tampons du navigateur (chronologie Performance, rejeu réseau de DevTools ouvert par la mesure),
+  // pas aux objets de l'atelier — sa pente frôle 5 % (+5,4 %, +4,3 %, puis non monotone) : un seuil y serait instable. Les
+  // textures suivent le nombre d'étiquettes « Chaîne n » montrées (une par chaîne servie : 7 → 6 → 6 → 10 → 6 à 64
+  // panneaux) ; ce qui y serait une fuite, l'étiquette orpheline, a sa propre assertion, exacte.
+  const TOLERANCES_25 = { noeuds: 0.05, ecouteurs: 0.05, geometries: 0, programmes: 0 }
   const fuites25 = (lignes) => Object.entries(TOLERANCES_25).filter(([cle, tol]) => {
     const v = lignes.slice(1, 5).map((l) => l[cle])
     if (v.some((x) => typeof x !== 'number')) return false
@@ -1505,7 +1516,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
           if (auto.en_cours) { vu = true; return false }
           // Juste après l'enregistrement, le marqueur peut ne pas être encore posé : la fin, c'est un calcul neuf, un manque
           // nommé, ou (sans référence d'avant) l'absence de calcul en cours.
-          if (avant !== null && r.calcule_le === avant && !(auto.manquants || []).length) return false
+          if (avant !== null && !(r.calcule_le && r.calcule_le !== avant) && !(auto.manquants || []).length) return false
           issue = r.calcule_le && r.calcule_le !== avant
             ? (r.simulation_perimee === false ? 'nouveau calcul à jour' : 'nouveau calcul, périmé')
             : ((auto.manquants || []).length ? `incomplète : ${auto.manquants.map((m) => m.champ || m.libelle || JSON.stringify(m)).join(', ').slice(0, 120)}` : 'aucun calcul neuf')
@@ -1567,6 +1578,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
           cycle, panneaux: await posesServies(), tasMo: Math.round(usedSize / 1e4) / 100, noeuds: dom.nodes, ecouteurs: dom.jsEventListeners,
           documents: dom.documents, geometries: dernier.geometries ?? null, textures: dernier.textures ?? null, programmes: dernier.programmes ?? null,
           rendus: rendus.length, tasMetriqueMo: Math.round((metriques.JSHeapUsedSize || 0) / 1e4) / 100, issue, duree,
+          orphelines: textures.orphelines, groupesEtiquettes: textures.groupes,
         }
         lignes.push(ligne)
         console.log(`[Rejeu25] N=${N} | cycle ${cycle} | panneaux ${ligne.panneaux} | tas ${ligne.tasMo} Mo (métrique ${ligne.tasMetriqueMo}) | nœuds ${ligne.noeuds} | écouteurs ${ligne.ecouteurs} | documents ${ligne.documents} | géométries ${ligne.geometries} | textures ${ligne.textures} | programmes ${ligne.programmes} | rendus three ${ligne.rendus} | simulation : ${issue} | ${duree} s`)
@@ -1581,6 +1593,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
       const fuites = fuites25(lignes)
       console.log(`[Rejeu25] N=${N} verdict : ${fuites.length ? `CROISSANCE ${fuites.join(' ; ')}` : 'stable (aucune croissance stricte du cycle 2 au cycle 5 au-delà des tolérances)'}`)
       expect(fuites, `croissance cycle après cycle à ${N} panneaux (tableau [Rejeu25] dans le journal)`).toEqual([])
+      expect(lignes.map((l) => l.orphelines), `étiquettes three orphelines à ${N} panneaux, par cycle`).toEqual([0, 0, 0, 0, 0])
     } finally {
       if (pose.ok()) await page.request.put(`${API_DJANGO}/calepinage/parametres/`, { timeout: 120_000, data: { simulation: anciens } })
     }
