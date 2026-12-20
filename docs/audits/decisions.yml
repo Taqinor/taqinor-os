@@ -8787,3 +8787,30 @@ decisions:
     date: "2026-12-19"
     source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers, rejeux directs 3 et 4 (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un garde de droits à relâcher ou une version d'acte sans montant à bâtir ; aucun prix n'est montré dans les deux cas"
     taches: [ACHT1432]
+
+  - id: D-CHL5-19
+    question: "Le Technicien (même technicien responsable) peut-il modifier, annuler ou faire avancer la fiche d'un chantier ?"
+    options:
+      - cle: remplir_les_cases
+        texte: "Non : il ne modifie, n'annule ni n'avance la fiche (champs, dates, équipe, statut, étape, réception, clôture) ; il remplit les cases de terrain (checklist, photos, n° de série, arrivée/départ, fin de journée, matériel manquant, réserves, notes)"
+      - cle: retirer_installation_gerer
+        texte: "Retirer `installation_gerer` du rôle Technicien du registre (ferme aussi les cases de terrain et les actes)"
+      - cle: statu_quo
+        texte: "Laisser le technicien responsable modifier et annuler"
+    reponse: remplir_les_cases
+    date: "2026-12-19"
+    source: "fondateur (Reda), 19/12/2026 : « non pas annuler ni modifier, juste remplir les cases » ; construit par garde serveur nommée (FicheReserveeAuBureau), registre des rôles inchangé"
+    taches: [ACHT1426, ACHT1432]
+  - id: D-CHL5-20
+    question: "Le Commercial peut-il lire les chantiers (son rôle n'a pas `installation_voir`) ?"
+    options:
+      - cle: lecture_etat
+        texte: "Oui, en lecture seule restreinte à l'état de SES chantiers : référence, client, ville, étape et frise, date de pose, retard, lien vers le devis / lead ; jamais l'argent, le matériel, les coûts, les actes, les photos, la checklist, les réserves, le fil, l'équipe, le planning, les interventions ni les coordonnées du site ; aucune écriture"
+      - cle: installation_voir
+        texte: "Lui donner `installation_voir` complet"
+      - cle: statu_quo
+        texte: "Ne rien lui ouvrir"
+    reponse: lecture_etat
+    date: "2026-12-19"
+    source: "fondateur (Reda), 19/12/2026 : « oui ouvre la lecture des chantiers au commercial mais restreinte juste l'état » ; construit par l'octroi existant `ventes_voir` (registre inchangé), garde serveur LectureDeLEtatSeulement et forme dédiée `vue: \"etat\"` ; la création du chantier depuis le devis (ASEC11) est gardée ; Admin Ventes garde tous ses accès — Reda, 19/12/2026 (distingué par le périmètre `ventes` de son rôle) ; « à facturer » reste servi aux rôles de vente (outil de facturation, servi avant ACHT1427)"
+    taches: [ACHT1427]

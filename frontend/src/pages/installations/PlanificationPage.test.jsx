@@ -176,6 +176,18 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.queryByText(/planifiee|confirmee|materiel\b/)).toBeNull()
   })
 
+  it('ACHT1426 · `peut_modifier` servi faux : ni « Régler le conflit » ni « Planifier »', async () => {
+    const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
+    const fige = JSON.parse(JSON.stringify(data))
+    fige.equipes.forEach((e) => e.jours.forEach((j) => j.cartes.forEach((c) => { c.peut_modifier = false })))
+    fige.a_placer.forEach((p) => { p.peut_modifier = false })
+    api.getPlanningSemaine.mockResolvedValue({ data: fige })
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Semaine du 21 décembre')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Régler le conflit/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Planifier' })).toBeNull()
+  })
+
   it('régler le conflit passe par planifier-pose et dit le refus en clair', async () => {
     api.planifierPose.mockRejectedValue({ response: { status: 409, data: { detail: "L'acompte n'est pas encaissé.", field: 'date_prevue', code: 'acompte_non_encaisse' } } })
     renderPage('responsable', droits)

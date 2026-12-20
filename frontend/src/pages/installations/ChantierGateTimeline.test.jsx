@@ -90,6 +90,16 @@ describe('ChantierGateTimeline (CH6)', () => {
       expect(screen.getByTestId('ch6-blocked-reasons')).toHaveTextContent('Checklist incomplète.'))
   })
 
+  // ACHT1432 — décision fondateur 19/12/2026 : le Technicien n'avance pas la
+  // fiche (`peutAvancer` servi depuis `peut_modifier`), il voit l'étape suivante.
+  it('peutAvancer faux : prochaine étape lisible, aucun bouton « Avancer »', async () => {
+    render(<ChantierGateTimeline installationId={1} peutAvancer={false} />)
+    await waitFor(() => expect(api.getEtapesChantier).toHaveBeenCalled())
+    expect(screen.getByTestId('ch6-next-action')).toHaveTextContent('Mise en service')
+    expect(screen.queryByTestId('ch6-avancer-btn')).toBeNull()
+    expect(api.avancerEtape).not.toHaveBeenCalled()
+  })
+
   it('met en avant la recette CH3 et le pack de remise CH4', async () => {
     render(<ChantierGateTimeline installationId={1} />)
     await waitFor(() => expect(api.getRecette).toHaveBeenCalledWith(1))

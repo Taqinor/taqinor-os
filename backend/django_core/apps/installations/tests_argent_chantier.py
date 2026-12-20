@@ -100,11 +100,13 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(set(r.data), set(CONTRAT['exemple_sans_cout_pour_non_directeur']))
         self.assertNotIn('cout', r.data)
 
-    def test_commercial_sans_cout(self):
+    def test_commercial_refuse_lecture_restreinte_a_l_etat(self):
+        # ACHT1427 — Décision fondateur 19/12/2026 : aucun montant au Commercial,
+        # même avec ses droits ventes ; il ne lit que l'état du chantier.
         r = self._argent(self.commercial)
-        self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(set(r.data), set(CONTRAT['exemple_sans_cout_pour_non_directeur']))
-        self.assertNotIn('cout', r.data)
+        self.assertEqual(r.status_code, 403)
+        for cle in ('vendu_ttc', 'encaisse_ttc', 'reste_ttc', 'cout'):
+            self.assertNotIn(cle, r.data)
 
     def test_technicien_refus_en_clair(self):
         r = self._argent(self.technicien)
@@ -195,6 +197,7 @@ class LecturesGreffeesParRoleTests(TestCase):
             vue = InstallationViewSet()
             vue.action = action
             vue.request = SimpleNamespace(method='GET', user=self.technicien)
+            # ACHT1427 — la garde de l'état est posée dans check_permissions.
             self.assertEqual([type(p) for p in vue.get_permissions()],
                              [LectureDuModule], action)
 
@@ -207,14 +210,13 @@ class LecturesGreffeesParRoleTests(TestCase):
             self.assertEqual(set(self._get(user, 'materiel').data),
                              set(_MATERIEL['exemple']))
 
-    def test_commercial_lit_les_sept_et_le_materiel_a_charger_seulement(self):
+    def test_commercial_refuse_sur_les_sept_lecture_restreinte_a_l_etat(self):
+        # ACHT1427 — Décision fondateur 19/12/2026 : le Commercial lit l'état
+        # (liste, détail) seulement ; les sept lectures greffées → 403.
         for action in _ROUTES:
             with self.subTest(action=action):
                 r = self._get(self.commercial, action)
-                self.assertEqual(r.status_code, 200, (action, getattr(r, 'data', None)))
-        # Ni ``stock_modifier`` ni ``achats_commander`` : pas la vue d'appro.
-        self.assertEqual(set(self._get(self.commercial, 'materiel').data),
-                         {'date', 'a_charger'})
+                self.assertEqual(r.status_code, 403, (action, getattr(r, 'data', None)))
 
     def test_technicien_aucun_montant_de_vente_et_argent_refuse_en_clair(self):
         from apps.installations.argent_chantier import MESSAGE_REFUS

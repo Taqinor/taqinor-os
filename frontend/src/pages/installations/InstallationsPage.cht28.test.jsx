@@ -9,6 +9,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import crmApi from '../../api/crmApi'
 import installationsReducer from '../../features/installations/store/installationsSlice'
 import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
+import VUE_ETAT from '../../../../backend/django_core/apps/installations/contract_samples/chantier_vue_etat.json'
 
 /* ============================================================================
    CHT28 — InstallationsPage.jsx n'avait AUCUN test unitaire : (1) rendu liste
@@ -33,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   updateInstallation: vi.fn(),
   toastWithUndo: vi.fn(),
   getChantiersSynthese: vi.fn(),
+  getInstallation: vi.fn(),
   dnd: null,
 }))
 
@@ -56,6 +58,7 @@ vi.mock('../../api/installationsApi', async () => ({
     getInstallations: (...args) => mocks.getInstallations(...args),
     updateInstallation: (...args) => mocks.updateInstallation(...args),
     getChantiersSynthese: (...args) => mocks.getChantiersSynthese(...args),
+    getInstallation: (...args) => mocks.getInstallation(...args),
     // Appelés au montage de InstallationDetail (deep-link) — voir
     // InstallationDetail.cht20/21/22.test.jsx pour le même patron.
   },
@@ -392,5 +395,45 @@ describe('InstallationsPage (CHT28)', () => {
     expect(within(screen.getByRole('region', { name: /^Signé/ })).getByText('Villa Refus')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: /^Matériel commandé/ })).queryByText('Villa Refus')).toBeNull()
     await waitFor(() => expect(mocks.getInstallations.mock.calls.length).toBeGreaterThan(appels))
+  })
+
+  // ACHT1427 — Décision fondateur 19/12/2026 : lecture ouverte au commercial,
+  // restreinte à l'état. L'écran lit la `vue` SERVIE (contrat chantier_vue_etat).
+  it('vue servie « etat » : cartes sans action, aucune route 403 appelée, rail retiré', async () => {
+    const { frise: _frise, ...ligne } = VUE_ETAT.exemple
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, vue: 'etat', results: [{ ...ligne, frise: null, etape_rang: null, etape_total: null }] },
+    })
+    mocks.getInstallation.mockResolvedValue({ data: VUE_ETAT.exemple })
+    mocks.dnd = null // gardé d'un test précédent sinon
+    const signalerVueEtat = vi.fn()
+    const sonde = nouvelleSonde()
+    renderPage('/chantiers', undefined, { signalerVueEtat }, sonde)
+
+    const carte = await screen.findByRole('button', { name: `Voir l'état de ${VUE_ETAT.exemple.reference}` })
+    expect(within(carte).getByText(VUE_ETAT.exemple.client_nom)).toBeInTheDocument()
+    expect(within(carte).getByText(VUE_ETAT.exemple.statut_display)).toBeInTheDocument()
+    expect(within(carte).getByText('Pose le 23/12/2026')).toBeInTheDocument()
+    expect(signalerVueEtat).toHaveBeenLastCalledWith(true)
+    // Aucune autre vue, aucun export, aucun glisser ; aucune route 403 appelée.
+    expect(screen.queryByText(/Exporter Excel/i)).toBeNull()
+    expect(mocks.dnd).toBeNull()
+    expect(mocks.getChantiersSynthese).not.toHaveBeenCalled()
+
+    fireEvent.click(carte)
+    await waitFor(() => expect(sonde.loc.search).toBe(`?id=${VUE_ETAT.exemple.id}`))
+    expect(await screen.findByText("Vous voyez l'état du chantier. Le détail est suivi par le bureau.")).toBeInTheDocument()
+    const frise = await screen.findByRole('region', { name: 'Où en est ce chantier' })
+    expect(within(frise).getAllByRole('listitem')).toHaveLength(VUE_ETAT.exemple.etape_total)
+    expect(mocks.getInstallation).toHaveBeenCalledWith(String(VUE_ETAT.exemple.id))
+    expect(mocks.getChantiersSynthese).not.toHaveBeenCalled()
+    expect(mocks.updateInstallation).not.toHaveBeenCalled()
+  })
+
+  it('vue servie « etat » et liste vide : phrase et état vide, synthèse jamais appelée', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, vue: 'etat', results: [] } })
+    renderPage()
+    expect(await screen.findByText('Aucun chantier')).toBeInTheDocument()
+    expect(mocks.getChantiersSynthese).not.toHaveBeenCalled()
   })
 })

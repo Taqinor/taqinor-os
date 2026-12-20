@@ -30,6 +30,7 @@ appelée depuis ``InstallationsConfig.ready()``.
 """
 from __future__ import annotations
 
+from apps.installations.permissions import peut_modifier_la_fiche
 from apps.agent.registry import (
     AgentAction, LOT_COPILOTE, RISK_INTERNAL, RISK_OUTWARD, register,
 )
@@ -367,6 +368,9 @@ PLANIFIER_POSE = AgentAction(
     carte='fiche_chantier',
     lot=LOT_COPILOTE,
     objets={'id': 'chantier', 'technicien': 'utilisateur'},
+    # ACHT1426 — le serveur refuse ``planifier-pose`` au Technicien : même
+    # garde partagée, l'assistant ne la lui propose plus.
+    garde_compte=peut_modifier_la_fiche,
 )
 
 
