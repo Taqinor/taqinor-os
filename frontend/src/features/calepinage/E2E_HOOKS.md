@@ -1059,7 +1059,6 @@ retiré plus un hook ajouté.
 | `cal-elec-onduleur-deplacer` | étape Électrique, barre de la carte : « Déplacer l’onduleur » (le prochain toucher de la carte le déplace, son tracé proposé suit — ACAL1317). |
 | `cal-elec-onduleur-fleches` | étape Électrique, barre de la carte : les flèches qui poussent l’onduleur d’un pas (clavier et toucher), « Terminer » (ACAL1317). |
 | `cal-elec-onduleur-retirer` | étape Électrique, barre de la carte : « Retirer l’onduleur » (avec ses tracés proposés ; les autres tracés restent — ACAL1317). |
-| `cal-elec-onduleur-raison` | étape Électrique, sous la carte de l’onduleur : pourquoi l’onduleur retenu est plus gros que la pose (triphasé imposé ; rejeu 29 d). |
 | `cal-elec-onduleur-annuler` | étape Électrique, barre de la carte : « Annuler » le dernier geste du raccordement (historique de la couche électrique ; Ctrl+Z dans la barre fait de même — ACAL1317). |
 | `cal-elec-onduleur-choix` | étape Électrique, barre de la carte : l’onduleur visé quand le document en porte plusieurs (ACAL1317). |
 | `cal-elec-onduleur-message` | étape Électrique, barre de la carte : ce que le geste sur l’onduleur a fait (tracé suivi, tracé enregistré décalé, refus — ACAL1317). |
