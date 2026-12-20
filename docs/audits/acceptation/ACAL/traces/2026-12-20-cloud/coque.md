@@ -502,3 +502,26 @@ Rejeu : `E2E_BASE_URL=http://localhost:4220 CAL_MAQUETTES_SORTIE=<dossier> node 
 - captures/coque/ACAL1806-ToitSombre-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/ToitSombre.dc.html
 
 Non vérifié : états « NON ATTEINT » des planches (légendes) non lus un à un ; aucune simulation météo vérifiée ; planches faites avant la correction de police du téléphone (ACAL1941).
+
+# ACAL1941 — Archivo en tête du titre, Hanken Grotesk en tête des boutons — SHA 0dd23ff31 (corrigé en baa0ecb4b8)
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| titre de la coque : Archivo en tête, clair et sombre | PASS : `.cal-projet-titre` = Archivo, « Noto Sans Arabic » (h1 enveloppe `.cal-projet` : Noto en tête, ce n'est pas le titre) | PASS idem | t7.js ; p1941.js |
+| boutons de la coque : Hanken en tête, clair et sombre | PASS : 6 boutons « Hanken Grotesk » | PASS | captures/coque/ACAL1941-coque-light-p1.png, -coque-dark-p1.png |
+| `.cal-tel` (relevé, 390 × 844) : titre Archivo | PASS clair et sombre (`.cal-tel-projet-titre`) | PASS | captures/coque/ACAL1941-tel-light-p1.png, -tel-dark-p1.png |
+| `.cal-tel` : boutons Hanken en tête | FAIL avant correction : « Noto Sans Arabic » en tête (Mesurer, Boussole, Terminer le relevé) ; PASS après baa0ecb4b8 : seule « Hanken Grotesk » en tête, clair et sombre | idem | sorties p1941.js avant / après |
+| `.cal-client` | PASS par la coque : la vue client (/calepinage/<id>/client) se rend DANS `.cal-coque` (aucun nœud `.cal-client` racine), mêmes valeurs que la coque | idem | t7.js |
+
+## À jouer sur le poste
+- Rien d'impossible ici ; le téléphone a été joué en Chromium (émulation tactile), pas sur un vrai appareil ni WebKit.
+
+## Amendements proposés
+- ACAL1941 : la ligne parle de la portée `.cal-client` ; la vue client vit dans `.cal-coque` (présentation) : préciser « et la route /client » (daté 20/12/2026).
+
+## Correction
+- Défaut réel, petit : `58-telephone.css` posait `.cal-tel`, `.cal-tel-bouton`, `.cal-tel-pied-or`, `.cal-tel-provenance` avec `var(--font-brand)` (Noto d'abord). Remplacé par `var(--cal-police-texte)`. `.cal-tel-cote` (valeur mesurée) et `.cal-client-marine-*` (chiffres) laissés tels quels.
+- Commits 730c7fe094 puis baa0ecb4b8 (test rouge d'abord : `themeAtelier.test.mjs::ACAL1941 : le texte et les boutons du téléphone lisent --cal-police-texte` 104 pass / 1 fail avant, 105 / 0 après ; mutant : remettre var(--font-brand) échoue). Guards check_forme_code et check_test_placement OK ; flake8 / eslint non concernés (CSS et test .mjs).
+
+## Planches à juger
+- Aucune.
