@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import unittest
 
+from django.test import override_settings
+
 from apps.calepinage.services import etapes
 from apps.calepinage.services.chaine_pertes import appliquer_chaine
 from apps.calepinage.services.etapes import niveau_irradiance
@@ -282,6 +284,113 @@ class MotifServiAcal1655Test(unittest.TestCase):
         self.assertIn('Module PV 550 Wc', servi)
         self.assertIn('fiche_module.rendement_par_irradiance',
                       etape['motif_omission'])
+
+
+# ── ACAL464 — le second chemin : le modèle à une diode De Soto ajusté sur la fiche ──
+
+#: ACAL464 — la fiche COMPLÈTE d'un module du dépôt : ET SOLAR ET-M772BH550GL, lue sur
+#: ``apps/stock/contract_samples/pvsyst/ET-M772BH550GL.PAN`` (fichier constructeur réel, CALX339) :
+#: Vmp 41,96 V, Imp 13,110 A, Voc 49,90 V, Isc 14,000 A, NCelS 72, muISC 7,28 mA/°C et
+#: muVocSpec −128,0 mV/°C convertis comme l'import (ACAL658/CALX356) : ÷ (Isc ou Voc × 10).
+FICHE_COMPLETE = {
+    'vmp_v': 41.96, 'imp_a': 13.11, 'voc_v': 49.90, 'isc_a': 14.0,
+    'temp_coeff_isc_pct_c': 7.28 / (14.0 * 10), 'temp_coeff_voc_pct_c': -128.0 / (49.90 * 10),
+    'cellules_serie': 72,
+}
+UNE_DIODE_ALLUMEE = {niveau_irradiance.REGLAGE_UNE_DIODE: True}
+
+
+def _rendement_pvlib(fiche, irradiance):
+    """La référence : pvlib appelé ICI, fit_desoto → calcparams_desoto → singlediode, 25 °C."""
+    from pvlib import pvsystem
+    from pvlib.ivtools.sdm import fit_desoto
+    p, _ = fit_desoto(
+        v_mp=fiche['vmp_v'], i_mp=fiche['imp_a'], v_oc=fiche['voc_v'], i_sc=fiche['isc_a'],
+        alpha_sc=fiche['temp_coeff_isc_pct_c'] / 100 * fiche['isc_a'],
+        beta_voc=fiche['temp_coeff_voc_pct_c'] / 100 * fiche['voc_v'],
+        cells_in_series=fiche['cellules_serie'], root_kwargs={'method': 'lm'})
+
+    def p_mp(g):
+        return float(pvsystem.singlediode(*pvsystem.calcparams_desoto(
+            g, 25.0, p['alpha_sc'], p['a_ref'], p['I_L_ref'], p['I_o_ref'], p['R_sh_ref'],
+            p['R_s']))['p_mp'])
+    return (p_mp(irradiance) / irradiance) / (p_mp(1000.0) / 1000.0) * 100.0
+
+
+def _contexte_une_diode(fiche, courbe=None):
+    return {'fiche_module': dict(fiche, rendement_par_irradiance=courbe),
+            'designations': {'module': 'ET-M772BH550GL'}}
+
+
+SERIE_200 = {'pas_minutes': 60, 'points': [{'heure': 9, 'gi_w_m2': 200.0, 'p_w': 1000.0}]}
+
+
+class UneDiodeTest(unittest.TestCase):
+    """ACAL464 — sans courbe publiée, fiche complète, interrupteur allumé : De Soto à 25 °C."""
+
+    def test_acal464_rendement_a_200_egale_singlediode_de_pvlib(self):
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            rendue, etape = seule(_contexte_une_diode(FICHE_COMPLETE), SERIE_200)
+        self.assertEqual(etape['motif_omission'], '')
+        attendu = 1000.0 * _rendement_pvlib(FICHE_COMPLETE, 200.0) / 100.0
+        self.assertAlmostEqual(rendue['points'][0]['p_w'], attendu, places=9)
+        self.assertLess(attendu, 1000.0)
+
+    def test_acal464_la_sortie_dit_le_calcul_et_publie_la_courbe_deduite(self):
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            etape = cascade(_contexte_une_diode(FICHE_COMPLETE))
+        entree = etape['entree']
+        self.assertEqual(entree['calcul'], niveau_irradiance.CALCUL_UNE_DIODE)
+        self.assertIn('De Soto', etape['reference'])
+        point = next(p for p in entree['courbe_deduite'] if p['w_m2'] == 200)
+        self.assertAlmostEqual(point['rendement_relatif_pct'],
+                               _rendement_pvlib(FICHE_COMPLETE, 200.0), places=3)
+        self.assertIn('ET-M772BH550GL', entree['mention'])
+
+    def test_acal464_la_forme_servie_est_celle_du_contrat(self):
+        import json
+        import pathlib
+        echantillon = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                                  / 'calepinage_pertes_cascade.json').read_text(encoding='utf-8'))
+        servie = echantillon['exemple_niveau_irradiance_une_diode']['cascade']['etapes'][0]
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            etape = cascade(_contexte_une_diode(FICHE_COMPLETE))
+        self.assertEqual(set(etape), set(servie))
+        self.assertEqual(set(etape['entree']), set(servie['entree']))
+        self.assertEqual(servie['entree']['calcul'], etape['entree']['calcul'])
+
+    def test_acal464_fiche_incomplete_nomme_chaque_champ_manquant(self):
+        fiche = {k: v for k, v in FICHE_COMPLETE.items()
+                 if k not in ('cellules_serie', 'temp_coeff_isc_pct_c')}
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            rendue, etape = seule(_contexte_une_diode(fiche))
+        for champ in ('fiche_module.cellules_serie', 'fiche_module.temp_coeff_isc_pct_c'):
+            self.assertIn(champ, etape['motif_omission'])
+        self.assertNotIn('fiche_module.vmp_v', etape['motif_omission'])
+        self.assertEqual(rendue, SERIE)
+
+    def test_acal464_une_courbe_publiee_garde_la_priorite(self):
+        contexte = _contexte_une_diode(FICHE_COMPLETE, COURBE_REELLE)
+        eteint = seule(contexte)
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            allume = seule(contexte)
+        self.assertEqual(allume, eteint)
+        self.assertEqual(allume[1]['entree'], 'rendement_par_irradiance')
+
+    def test_acal464_interrupteur_eteint_par_defaut_rien_ne_change(self):
+        self.assertFalse(niveau_irradiance.une_diode_active())
+        rendue, etape = seule(_contexte_une_diode(FICHE_COMPLETE))
+        self.assertEqual(rendue, SERIE)
+        self.assertEqual(etape, seule(contexte_avec(None, produit='ET-M772BH550GL'))[1])
+
+    def test_acal464_le_chemin_retenu_n_est_dit_que_pour_une_fiche_complete(self):
+        incomplete = dict(FICHE_COMPLETE, cellules_serie=None)
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            self.assertTrue(niveau_irradiance.une_diode_retenue(FICHE_COMPLETE))
+            self.assertFalse(niveau_irradiance.une_diode_retenue(incomplete))
+            self.assertFalse(niveau_irradiance.une_diode_retenue(
+                dict(FICHE_COMPLETE, rendement_par_irradiance=COURBE_REELLE)))
+        self.assertFalse(niveau_irradiance.une_diode_retenue(FICHE_COMPLETE))
 
 
 if __name__ == '__main__':

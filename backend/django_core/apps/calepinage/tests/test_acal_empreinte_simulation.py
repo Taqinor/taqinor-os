@@ -31,7 +31,7 @@ import sys
 import urllib.parse
 from unittest import mock
 
-from django.test import SimpleTestCase, TestCase, tag
+from django.test import SimpleTestCase, TestCase, override_settings, tag
 
 from apps.calepinage.services import simulation as service
 from apps.calepinage.services.electrique import (
@@ -303,6 +303,35 @@ class EmpreinteSimulationTest(SimpleTestCase):
             empreinte_simulation(pivot, document=LAYOUT, **commun),
             empreinte_simulation(pivot, document=copy.deepcopy(LAYOUT),
                                  **commun))
+
+    # ACAL464 — le modèle à une diode ne périme QUE les toits dont la fiche le déclenche.
+    def test_acal464_fiche_incomplete_meme_empreinte_memes_chiffres_interrupteur_allume(self):
+        pivot = _pivot_simule()
+        avant_hash = pivot.resultat['simulation']['hash_entree']
+        avant = json.dumps(_servi(pivot)['production'], sort_keys=True)
+
+        with override_settings(CALEPINAGE_NIVEAU_IRRADIANCE_UNE_DIODE=True):
+            servi = _servi(pivot)
+            _simuler(pivot, forcer=True)
+            apres = json.dumps(_servi(pivot)['production'], sort_keys=True)
+
+        self.assertFalse(servi['simulation_perimee'])
+        self.assertEqual(servi['hash_entree'], avant_hash)
+        self.assertEqual(apres, avant)
+
+    def test_acal464_fiche_complete_perime_la_simulation_rangee_sans_la_reecrire(self):
+        materiel = copy.deepcopy(MATERIEL)
+        materiel['module'].update(cellules_serie=132, temp_coeff_isc_pct_c=0.046)
+        pivot = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        _simuler(pivot, materiel=materiel)
+        range_avant = json.dumps(pivot.resultat, sort_keys=True, default=str)
+
+        with override_settings(CALEPINAGE_NIVEAU_IRRADIANCE_UNE_DIODE=True):
+            servi = _servi(pivot, materiel=materiel)
+
+        self.assertTrue(servi['simulation_perimee'])
+        self.assertIsNone(servi['production'])
+        self.assertEqual(json.dumps(pivot.resultat, sort_keys=True, default=str), range_avant)
 
 
 class SimulerApresModificationApiTest(TestCase):
