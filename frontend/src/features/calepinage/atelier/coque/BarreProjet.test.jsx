@@ -483,17 +483,21 @@ describe('Lot 41 — la barre d’enregistrement pendant une relecture', () => {
   }, 30_000)
 })
 
-/* R26-6 — le bandeau ne déborde jamais : le nom se coupe en « … » (une ligne, texte entier en infobulle) et ce qui ne tient pas
+/* R26-6 — le bandeau ne déborde jamais : le nom passe à la ligne sans être coupé (ACAL2139) et ce qui ne tient pas
    passe dans le menu « Plus », jamais caché. La largeur (scrollWidth = innerWidth) se mesure au navigateur ; ici, la
    mise en page est simulée (largeurs lues par le bandeau). */
 describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
-  const simulerLargeurs = ({ bandeau, contenu, titre }) => {
+  // `naturel` : largeur du nom sur UNE ligne (lue en `nowrap`) ; `espace` : l'espace libre qui suit le nom.
+  const simulerLargeurs = ({ bandeau, contenu, titre, naturel = 0, espace = 300 }) => {
     const est = (el) => el?.dataset?.testid === 'cal-barre-projet'
     const espions = [
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return est(this) ? bandeau : 0 }),
-      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return est(this) ? contenu : 0 }),
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () {
+        if (this.dataset?.testid === 'cal-projet-titre') return this.style.whiteSpace === 'nowrap' ? naturel : Math.min(naturel, titre)
+        return est(this) ? contenu : 0
+      }),
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
-        const w = this.classList?.contains('cal-projet') ? titre : 300
+        const w = this.classList?.contains('cal-projet') ? titre : this.classList?.contains('cal-barre-espace') ? espace : 300
         return { x: 0, y: 0, top: 0, left: 0, bottom: 44, right: w, width: w, height: 44, toJSON: () => ({}) }
       }),
     ]
@@ -514,7 +518,7 @@ describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
     </MemoryRouter>,
   )
 
-  it('trop étroit : Guidé | Expert et l’entrée de visite passent dans « Plus », aucune action perdue, le nom en « … »', async () => {
+  it('trop étroit : Guidé | Expert et l’entrée de visite passent dans « Plus », aucune action perdue, le nom entier en infobulle', async () => {
     const restaurer = simulerLargeurs({ bandeau: 600, contenu: 820, titre: 0 })
     try {
       const onExpert = vi.fn()
@@ -522,7 +526,7 @@ describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
       relire(); relire(); relire()
       const bandeau = screen.getByTestId('cal-barre-projet')
       const titre = screen.getByTestId('cal-projet-titre')
-      // Le « … » (une ligne, 56-coque-responsive.css) se mesure au navigateur ; ici : le nom entier reste lu en infobulle.
+      // Le retour à la ligne du nom (56-coque-responsive.css, ACAL2139) se mesure au navigateur ; ici : le nom entier reste lu en infobulle.
       expect(titre).toHaveAttribute('title', 'Villa Les Orangers — Toiture Sud Est 40c')
       await within(bandeau).findByText('Plus')
       const menu = bandeau.querySelector('.cal-barre-plus > .cal-barre-plus-menu')
@@ -548,6 +552,19 @@ describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
       expect(bandeau.querySelector('.cal-barre-plus')).toBeNull()
       expect(within(bandeau).getByTestId('cal-barre-montrer-client')).toBeInTheDocument()
       expect(within(bandeau).getByRole('button', { name: 'Expert' })).toBeInTheDocument()
+    } finally { restaurer() }
+  })
+
+  // ACAL2139 (rejeu des mesures, lot 62, deux passes) — à 820 × 1 180 le nom se lisait coupé en « … » (382 px dans 212) : il passe
+  // à la ligne (deux lignes au plus) et réclame la place qui le tient sur deux lignes ; sinon Guidé | Expert passe dans « Plus ».
+  it('ACAL2139 : un nom qui ne tient pas sur deux lignes fait passer Guidé | Expert dans « Plus »', async () => {
+    const restaurer = simulerLargeurs({ bandeau: 780, contenu: 780, titre: 150, naturel: 382, espace: 0 })
+    try {
+      rendreLong()
+      relire(); relire(); relire()
+      const bandeau = screen.getByTestId('cal-barre-projet')
+      await within(bandeau).findByText('Plus')
+      expect(within(bandeau.querySelector('.cal-barre-plus-menu')).getByRole('group', { name: 'Mode' })).toBeInTheDocument()
     } finally { restaurer() }
   })
 })
