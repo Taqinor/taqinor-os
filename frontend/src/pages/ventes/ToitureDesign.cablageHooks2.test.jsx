@@ -30,6 +30,7 @@ import {
 import api from '../../api/axios'
 import crmApi from '../../api/crmApi'
 import calepinageApi from '../../api/calepinageApi'
+import { reessayerRelecture } from '../../features/calepinage/commun/lecturePretAEnvoyer'
 
 stubberEmpreinteOsm()
 
@@ -122,5 +123,28 @@ describe('CALX132 câblage — la hauteur OSM est PROPOSÉE au panneau Bâtiment
 
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     expect(setBatimentOsmPropose).not.toHaveBeenCalled()
+  })
+})
+
+describe('ACAL2029 — le calcul de l’outil est relu au retour du réseau et sur « Réessayer la lecture »', () => {
+  const majChiffrage = vi.fn()
+  const relu = () => Promise.resolve(structuredClone(reponseContrat('calepinage', 'calepinage_design_context')))
+
+  it.each([
+    ['le retour du réseau (événement online)', () => window.dispatchEvent(new Event('online'))],
+    ['« Réessayer la lecture »', () => reessayerRelecture(CTX.calepinage.id)],
+  ])('%s relit le contexte et passe le bloc relu à l’outil', async (_cas, geste) => {
+    reinitialiserBootMinimal({ setBatimentOsmPropose, majChiffrage })
+    calepinageApi.calepinages.designContext.mockImplementation(relu)
+    rendreCalepinage(CTX.calepinage.id)
+    await waitFor(() => expect(majChiffrage).toHaveBeenCalled())
+    const lectures = calepinageApi.calepinages.designContext.mock.calls.length
+    const passes = majChiffrage.mock.calls.length
+
+    geste()
+
+    await waitFor(() => expect(calepinageApi.calepinages.designContext.mock.calls.length).toBeGreaterThan(lectures))
+    await waitFor(() => expect(majChiffrage.mock.calls.length).toBeGreaterThan(passes))
+    expect(majChiffrage.mock.calls.at(-1)[0]).toEqual(CTX.chiffrage ?? null)
   })
 })

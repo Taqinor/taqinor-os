@@ -98,6 +98,7 @@ import {
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
+import { useRelireAuRetour } from '../../features/calepinage/commun/lecturePretAEnvoyer'
 import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues.js'
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
@@ -659,6 +660,7 @@ function AtelierToiture({
       console.warn('ToitureDesign.rafraichirContexte : contexte non relu', err)
     }
   }
+  useRelireAuRetour(estCalepinage ? calepinageId : null, rafraichirContexte) // ACAL2029 — retour du réseau, « Réessayer la lecture »
 
   // ACAL87 — capture (asynchrone : lue APRÈS un rendu réel, null si l'image est
   // entièrement transparente) puis téléversement de l'aperçu. Rend le message à

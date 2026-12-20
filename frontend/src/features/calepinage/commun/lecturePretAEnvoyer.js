@@ -1,7 +1,7 @@
 // T4-B4-010 — la DERNIÈRE lecture de « Prêt à envoyer ? » par calepinage, rangée par étape : le rail des étapes la lit
 // pour dire « N à régler » sur la MÊME liste que la colonne (plus de tuile « fait » quand la liste a des points à
 // régler dans cette étape). Aucun appel réseau ici : PretAEnvoyer publie ce qu'il a lu ; sans lecture, `null`.
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { groupeDuControle } from './PretAEnvoyer.helpers'
 
@@ -181,6 +181,25 @@ export function reessayerRelecture(calepinageId) {
 export function useRelanceRelecture(calepinageId) {
   const cle = calepinageId == null ? null : String(calepinageId)
   return useSyncExternalStore(abonner, () => (cle ? relances.get(cle) ?? 0 : 0), () => 0)
+}
+
+/** ACAL2029 — `relire` (la relecture du calcul de l'outil) part TOUTE SEULE au retour du réseau (événement `online`) et
+    à chaque geste « Réessayer la lecture » : sans elle, l'outil gardait « hors ligne » jusqu'au prochain enregistrement. */
+export function useRelireAuRetour(calepinageId, relire) {
+  const relances = useRelanceRelecture(calepinageId)
+  const vu = useRef(relances)
+  const relireMaintenant = useEffectEvent(() => relire())
+  useEffect(() => {
+    if (relances === vu.current) return
+    vu.current = relances
+    relireMaintenant()
+  }, [relances])
+  useEffect(() => {
+    if (calepinageId == null) return undefined
+    const auRetour = () => relireMaintenant()
+    window.addEventListener('online', auRetour)
+    return () => window.removeEventListener('online', auRetour)
+  }, [calepinageId])
 }
 
 /** `null` (le compte lu est celui de la pose), `'en_cours'` (relecture d'après enregistrement), `'a_relire'` (pose changée
