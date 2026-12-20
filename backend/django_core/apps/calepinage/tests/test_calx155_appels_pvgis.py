@@ -935,7 +935,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
     simulée. Ce qui est fait est publié avec ce qui manque ; abandonné, plus un appel."""
 
     def _lancer(self, *, suivi=None, leve_a=None, layout=None, vues=None, reprise=None, file=None,
-                empreinte='a' * 64):
+                empreinte='a' * 64, limite=120):
         import types
         from unittest import mock
 
@@ -974,6 +974,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                 ((tasks.balayer_calepinage, 'apply_async'), {
                     'side_effect': file or (lambda **envoi: self.suites.append(envoi))}),
                 ((tasks, '_horloge'), {'side_effect': lambda: horloge[0]}),
+                ((tasks, 'LIMITE_DOUCE_SIMULATION_S'), {'new': limite}),  # la limite que porte la tâche
                 ((tasks, '_dernier_suivi'), {'return_value': suivi}),
                 (('apps.calepinage.services.balayage._simuler_point',), {'side_effect': case}),
                 (('apps.calepinage.services.pvgis_serie.ClientPvgis',), {'return_value': client}),
@@ -988,7 +989,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
             elif cible[0] is modeles_calepinage.Calepinage:
                 double.filter.return_value.first.return_value = cal
                 self.calepinages = double  # R27-8 — le dernier balayage y est rangé (``update``)
-        with override_settings(CELERY_TASK_SOFT_TIME_LIMIT=120):
+        with override_settings(CELERY_TASK_SOFT_TIME_LIMIT=900):  # le réglage global n'est plus lu
             issue = tasks.balayer_calepinage(job_id=11, company_id=3, calepinage_id=7,
                                              corps=CORPS_ECRAN, reprise=reprise)
         return issue, publie, job, reseau
@@ -1090,6 +1091,25 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                          (1, CORPS_ECRAN['critere'], CORPS_ECRAN['axes'], 'a' * 64))
         self.assertEqual(rangee['resultat'], publie['resultat'])
         self.assertEqual(json.loads(json.dumps(rangee)), rangee)
+
+    def test_lot63_la_limite_appliquee_au_balayage_est_celle_qu_il_compte_et_que_dit_l_ecran(self):
+        """Lot 63 (R27-7 vu par le balayage) — ``calepinage.balayer`` n'avait aucune limite propre : il
+        héritait des 120 s globales. Il porte la limite douce de la simulation ; ``arret()`` compte
+        sur CETTE constante (un réglage global à 900 s n'y change rien) ; l'écran reçoit le même
+        tour (``tour_de_balayage``). Mutants : décorateur nu, ou échéance lue du réglage ⇒ rouge."""
+        from apps.calepinage import tasks
+
+        self.assertEqual((tasks.balayer_calepinage.soft_time_limit, tasks.balayer_calepinage.time_limit),
+                         (tasks.LIMITE_DOUCE_SIMULATION_S, tasks.LIMITE_DURE_SIMULATION_S))
+        # 20 s par case : 120 - 15 ⇒ 5 cases ; 180 - 15 ⇒ les 6 (+ la pose) dans le tour.
+        for limite, faites in ((120, 5), (180, 6)):
+            with self.subTest(limite=limite):
+                _, publie, _, _ = self._lancer(reprise={'tour': tasks.REPRISES_BALAYAGE_MAX}, limite=limite)
+                self.assertEqual(len(publie['resultat']['grille']), faites)
+        tour = tasks.tour_de_balayage()
+        self.assertEqual(tour, {'limite_s': tasks.LIMITE_DOUCE_SIMULATION_S,
+                                'cases': (tasks.LIMITE_DOUCE_SIMULATION_S - tasks.MARGE_BALAYAGE_S)
+                                // tasks.SECONDES_PAR_CASE_PREVUES})
 
     def test_lot63_un_tour_qui_n_avance_pas_ne_repart_pas(self):
         # 5 cases transmises, la limite douce tombe dès la 1re case nouvelle : rien de gagné, fin dite.

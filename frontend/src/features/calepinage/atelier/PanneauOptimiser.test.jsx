@@ -512,19 +512,33 @@ describe('ACAL2115 — grille par défaut bornée par le temps permis', () => {
     return n * (Math.floor((v('max') - v('min')) / v('pas') + 1e-9) + 1)
   }, 1)
 
-  it('ACAL2115 grille par défaut ⇒ nombre de cases sous la borne du temps permis', () => {
+  /* Lot 63 — la borne vient du serveur (`balayage_tour` du détail : la limite que PORTE la tâche et les cases d'un tour,
+     `tasks.py::tour_de_balayage`), jamais d'un « 8 » écrit ici. Mutant : borne écrite en dur ⇒ échec. */
+  const TOUR = () => DETAIL().balayage_tour
+
+  it('ACAL2115 grille par défaut ⇒ nombre de cases dans un tour servi', async () => {
     render(<PanneauOptimiser calepinageId={7} />)
-    expect(cases()).toBeLessThanOrEqual(8)
+    await lancerPret()
+    expect(cases() + 1).toBeLessThanOrEqual(TOUR().cases) // + la pose actuelle, calculée en premier
     expect(screen.queryByTestId('acal2115-grille-longue')).toBeNull()
   })
 
-  it('ACAL2115 grille trop grande ⇒ la phrase le dit avant « Lancer » et propose la grille qui tient', () => {
+  it('ACAL2115 grille trop grande ⇒ la phrase dit le tour servi avant « Lancer » et propose la grille qui tient', async () => {
     render(<PanneauOptimiser calepinageId={7} />)
+    await lancerPret()
     fireEvent.change(document.querySelector('#acal469-inclinaison_deg-pas'), { target: { value: '5' } })
     const phrase = screen.getByTestId('acal2115-grille-longue')
-    expect(phrase.textContent).toMatch(/temps permis/)
+    expect(phrase.textContent).toContain(`au-delà de ${TOUR().cases} cases, un tour de ${TOUR().limite_s} s ne suffit pas`)
+    expect(phrase.textContent).toMatch(/se poursuit seul/)
     fireEvent.click(within(phrase).getByRole('button'))
-    expect(cases()).toBeLessThanOrEqual(8)
     expect(screen.queryByTestId('acal2115-grille-longue')).toBeNull()
+  })
+
+  it('Lot 63 — un autre tour servi ⇒ l’écran dit CE tour (même la grille par défaut le dépasse)', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { ...DETAIL(), balayage_tour: { limite_s: 300, cases: 3 } } })
+    render(<PanneauOptimiser calepinageId={7} />)
+    await lancerPret()
+    expect(screen.getByTestId('acal2115-grille-longue').textContent)
+      .toContain('au-delà de 3 cases, un tour de 300 s ne suffit pas')
   })
 })
