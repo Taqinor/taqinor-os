@@ -1148,12 +1148,35 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   await expect.poll(() => page.evaluate(() => { const m = window.__carte440(); return !!m && !m.isMoving() })
     .then((ok) => { immobile = ok ? immobile + 1 : 0; return immobile }), { intervals: [500], timeout: 30_000, message: 'carte immobile' }).toBeGreaterThanOrEqual(2)
   const toit = (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].vertices
-  const cadre = await page.evaluate((sommets) => {
+  // L'atelier peut encore recadrer la carte après son ouverture : on cadre, puis on attend que la caméra
+  // (centre, zoom, inclinaison, cap) soit IDENTIQUE sur plusieurs relevés avant de projeter le toit.
+  const signatureCamera = () => page.evaluate(() => {
+    const m = window.__carte440()
+    if (!m || m.isMoving()) return 'en mouvement'
+    const c = m.getCenter()
+    return [c.lng.toFixed(7), c.lat.toFixed(7), m.getZoom().toFixed(3), m.getPitch().toFixed(1), m.getBearing().toFixed(1)].join('/')
+  })
+  const cameraStable = async () => {
+    let precedente = null
+    let pareilles = 0
+    await expect.poll(async () => {
+      const s = await signatureCamera()
+      pareilles = s !== 'en mouvement' && s === precedente ? pareilles + 1 : 0
+      precedente = s
+      return pareilles
+    }, { intervals: [1000], timeout: 45_000, message: 'caméra stable' }).toBeGreaterThanOrEqual(3)
+    return precedente
+  }
+  await page.evaluate((sommets) => {
     const m = window.__carte440()
     const lng = sommets.map((p) => p[0])
     const lat = sommets.map((p) => p[1])
     m.jumpTo({ pitch: 0, bearing: 0 })
     m.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 80, duration: 0 })
+  }, toit)
+  const camera = await cameraStable()
+  const cadre = await page.evaluate((sommets) => {
+    const m = window.__carte440()
     const r = m.getContainer().getBoundingClientRect()
     const px = sommets.map((p) => m.project(p))
     return { x0: r.left + Math.min(...px.map((p) => p.x)), x1: r.left + Math.max(...px.map((p) => p.x)),
@@ -1163,6 +1186,18 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   // 4) La VRAIE souris balaie le toit ; la bulle est lue à chaque point.
   const bulle = page.locator('#rp11-ombrage-bulle')
   const lireBulle = () => page.evaluate(() => { const b = document.getElementById('rp11-ombrage-bulle'); return b && !b.hidden ? b.textContent : '' })
+  // Un point trouvé est retenu en coordonnées géographiques : il désigne le même module quel que soit le cadrage.
+  const versLieu = (x, y) => page.evaluate(([cx, cy]) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    return m.unproject([cx - r.left, cy - r.top]).toArray()
+  }, [x, y])
+  const versEcran = (lieu) => page.evaluate((l) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    const p = m.project(l)
+    return { x: r.left + p.x, y: r.top + p.y }
+  }, lieu)
   const vus = new Set()
   let raccorde = null
   let horsChaine = null
@@ -1171,19 +1206,24 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
       await page.mouse.move(x, y)
       const texte = await lireBulle()
       if (texte) vus.add(texte.split(' · ')[0])
-      if (!raccorde && CHAINE_N.test(texte)) raccorde = { x, y }
-      if (!horsChaine && texte.includes('non raccordé')) horsChaine = { x, y }
+      if (!raccorde && CHAINE_N.test(texte)) raccorde = await versLieu(x, y)
+      if (!horsChaine && texte.includes('non raccordé')) horsChaine = await versLieu(x, y)
     }
   }
   console.log(`[ACAL1641] toit ${JSON.stringify(cadre)} · têtes de bulle lues : ${JSON.stringify([...vus])}`)
   expect(raccorde, `un module raccordé survolé dit « chaîne N » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
   expect(horsChaine, `le module décâblé ${cible} survolé dit « non raccordé » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
 
-  // 5) Le geste lu : survol du module raccordé, puis du module hors chaîne.
-  await page.mouse.move(raccorde.x, raccorde.y)
+  // 5) Le geste lu : survol du module raccordé, puis du module hors chaîne, une fois la caméra posée
+  //    (les lieux relevés sont reprojetés sur le cadrage du moment).
+  const cameraFinale = await cameraStable()
+  console.log(`[ACAL1641] caméra au balayage ${camera} · avant le geste ${cameraFinale}`)
+  const pointRaccorde = await versEcran(raccorde)
+  const pointHorsChaine = await versEcran(horsChaine)
+  await page.mouse.move(pointRaccorde.x, pointRaccorde.y)
   await expect(bulle).toBeVisible()
   await expect(bulle).toContainText(CHAINE_N)
-  await page.mouse.move(horsChaine.x, horsChaine.y)
+  await page.mouse.move(pointHorsChaine.x, pointHorsChaine.y)
   await expect(bulle).toBeVisible()
   await expect(bulle).toContainText('non raccordé')
   await expect(bulle).not.toContainText(CHAINE_N)
