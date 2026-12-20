@@ -568,3 +568,63 @@ describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
     } finally { restaurer() }
   })
 })
+
+/* Lot 66 (B) — étape Toit, sous la VRAIE feuille 50-coque-atelier.css : le sous-titre du bandeau (« Lead · facture … MAD /
+   mois ») et la consigne du constructeur (« 1 · Localisez le toit… », posée dans la carte MapLibre qui impose « Helvetica
+   Neue ») prennent la police de l'atelier ; au repos, la carte d'adresse flottante n'étend plus d'aplat entre le champ et
+   « Localiser ». jsdom ne propage pas les polices : seule la règle posée sur l'élément lui-même compte. */
+describe('Lot 66 (B) — étape Toit : la police de l’atelier partout, pas de bande entre le champ d’adresse et « Localiser »', () => {
+  let style
+  const POLICE = 'var(--cal-police-texte, var(--font-brand))'
+  const monterFeuille = async () => {
+    const { readFileSync } = await import('node:fs')
+    style = document.createElement('style')
+    // La feuille de MapLibre pose sa police sur la carte : la consigne en héritait.
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+      + '\n.maplibregl-map { font-family: "Helvetica Neue", Arial, Helvetica, sans-serif; }'
+    document.head.appendChild(style)
+  }
+  afterEach(() => { style?.remove(); document.body.innerHTML = '' })
+
+  it('le sous-titre « Lead · facture 900 MAD / mois » est dans la police de l’atelier', async () => {
+    await monterFeuille()
+    const { container } = render(
+      <div className="cal-coque">
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Calepinage 7"
+              sousTitre="Lead · facture 900 MAD / mois" onExpert={() => {}} />
+          )} /></Routes>
+        </MemoryRouter>
+      </div>,
+    )
+    expect(getComputedStyle(within(container).getByTestId('cal-projet-sous-titre')).fontFamily).toBe(POLICE)
+  })
+
+  it('la consigne #rp9-etat-vide (posée dans la carte MapLibre) est dans la police de l’atelier', async () => {
+    await monterFeuille()
+    document.body.innerHTML = '<div class="rp9-host cal-coque" data-avance="0"><div id="rp9-map" class="maplibregl-map">'
+      + '<div id="rp9-etat-vide" style="position:absolute;left:50%;top:12px">1 · Localisez le toit</div></div></div>'
+    expect(getComputedStyle(document.getElementById('rp9-etat-vide')).fontFamily).toBe(POLICE)
+  })
+
+  it('carte d’adresse flottante : sans aplat au repos (champ et bouton ombrés), fond et filet seulement en saisie', async () => {
+    await monterFeuille()
+    document.body.innerHTML = '<div class="rp9-host cal-coque" data-avance="0" data-sans-toit="1"><div class="cal-coque-scene">'
+      + '<form id="rp9-search"><div class="relative"><input id="rp9-address"></div><button type="submit">Localiser</button></form></div></div>'
+    const carte = document.getElementById('rp9-search')
+    expect(getComputedStyle(carte).backgroundColor).toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/)
+    expect(getComputedStyle(carte).boxShadow).toBe('none')
+    expect(getComputedStyle(document.getElementById('rp9-address')).boxShadow).toBe('var(--shadow-md)')
+    expect(getComputedStyle(carte.querySelector('button[type="submit"]')).boxShadow).toBe('var(--shadow-md)')
+    // En saisie (jsdom garde ses styles calculés jusqu'à la prochaine mutation : la carte est reposée, puis le champ pris).
+    const repos = document.body.innerHTML
+    document.body.innerHTML = ''
+    document.body.innerHTML = repos
+    document.getElementById('rp9-address').focus()
+    const enSaisie = document.getElementById('rp9-search')
+    expect(enSaisie.matches(':focus-within')).toBe(true)
+    expect(getComputedStyle(enSaisie).boxShadow).toBe('0 0 0 1px var(--cal-filet-fort), var(--shadow-md)')
+    expect(getComputedStyle(enSaisie).backgroundColor).toBe('var(--card)')
+  })
+})
