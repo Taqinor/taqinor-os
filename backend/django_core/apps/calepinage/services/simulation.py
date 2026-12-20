@@ -1587,7 +1587,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         client=client, decision=decision,
         document=meta['document'], fichier=fichier, compteur=compteur,
         contexte=contexte)
-    contexte[CLE_FOURNISSEUR_METEO] = fournisseur
+    contexte[CLE_FOURNISSEUR_METEO], contexte[_etapes.SANS_SERIE_HORAIRE] = fournisseur, not comparer  # lot 64
     # CALX58 — le MÊME client sert le plan optimal du site (un appel PVcalc « optimalangles »,
     # cache et cadence compris). Absent, le TOF est omis avec son motif plutôt que supposé à 1,0.
     contexte[CLE_CLIENT_PVGIS] = client if comparer else None  # rejeu 18 : TOF omis au balayage
@@ -1698,7 +1698,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     # autoconsommation et hors réseau : elle porte charge_kwh,
     # batterie_soc_pct, reseau_import_kwh et reseau_export_kwh (l'export CSV
     # les promet « pour refaire le calcul »), sous la MÊME borne de volume.
-    blocs['serie_horaire'] = bloc_serie_horaire(serie_site)
+    blocs['serie_horaire'] = None if contexte.get(_etapes.SANS_SERIE_HORAIRE) else bloc_serie_horaire(serie_site)
     _franchir(progression, 'module_et_batterie')
 
     # 5. INCERTITUDE, PERFORMANCE, ÉCART PVGIS, PROJECTION.
