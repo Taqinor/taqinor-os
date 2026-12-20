@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
 
 /* ============================================================================
    CALX18 — L'ÉDITEUR DES POSTES DE PERTES.
@@ -120,6 +120,37 @@ describe('CALX18 — le refus 400 du serveur atterrit SOUS le bon poste', () => 
     expect(await screen.findByTestId('cal-pertes-erreur-iam'))
       .toHaveTextContent('illisible')
     expect(enregistrerPertes).toHaveBeenCalledTimes(1)
+  })
+})
+
+/* Lot 62 (point 2) — un refus du serveur dont la clé ne nomme aucun poste affiché n'était dit QUE par la notification
+   passagère (le bandeau montrait la clé brute) : il reste sous le bouton, en clair, jusqu'au geste suivant réussi.
+   Le corps est celui du contrat (`contract_samples/calepinage_pertes.json › enregistrer_pertes.refus_sans_source`). */
+describe('Lot 62 (point 2) — le refus du serveur qui ne nomme aucun poste reste DANS la page', () => {
+  const REFUS = documentContrat('calepinage', 'calepinage_pertes').enregistrer_pertes.refus_sans_source
+  const [[CLE, PHRASE]] = Object.entries(REFUS)
+
+  it('dit la phrase servie sous le bouton après la notification, jamais la clé ; la réussite suivante l’efface', async () => {
+    pertes.mockResolvedValue({ data: REPONSE_VIDE })
+    enregistrerPertes.mockRejectedValueOnce({ response: { status: 400, data: REFUS } })
+      .mockResolvedValueOnce({ data: {} })
+    rendre()
+    await screen.findByTestId('cal-pertes-poste-iam')
+    fireEvent.change(champPct('iam'), { target: { value: '3.5' } })
+    fireEvent.change(champSource('iam'), { target: { value: 'pvgis' } })
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+
+    const refus = await screen.findByRole('alert')
+    vi.useFakeTimers()
+    vi.advanceTimersByTime(10_000) // la notification passagère (8 s) est partie
+    vi.useRealTimers()
+    expect(refus).toHaveAttribute('data-zone', 'pertes-refus')
+    expect(refus).toHaveTextContent(PHRASE)
+    expect(document.body).not.toHaveTextContent(CLE)
+
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+    expect(await screen.findByTestId('cal-pertes-message')).toHaveTextContent('Postes de pertes enregistrés.')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
 

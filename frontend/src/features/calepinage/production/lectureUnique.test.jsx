@@ -1,9 +1,10 @@
 /* ACAL2075 — à l'entrée en Expert, les trois lectures de `resultat/` de l'étape Résultats (onglet Production, bandeau de
    provenance, diagramme de pertes) passent par la lecture partagée : UNE requête pour les trois, pas trois. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { formatDate } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -188,5 +189,35 @@ describe('Suivi interrompu : le résultat est relu avant de dire l’interruptio
     calepinageApi.calepinages.resultat.mockRejectedValue({ response: { status: 500 } })
     await lancerInterrompu(603, vi.fn())
     expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+  })
+})
+
+/* R27-4 — « Recalculer » sur une simulation déjà à jour : `POST simuler/` répond 200 `deja_calcule` (sans job). L'écran le
+   dit TOUT DE SUITE, daté du calcul existant (même format que la date de simulation de Résultats), sans suivre de file, et
+   le bouton reste actif. Formes : `calepinage_resultat.exemple` (simulé, à jour) ; réponses `calepinage_simulation`
+   `exemple_deja_calcule` et `exemple_accepte` (202, inchangé : le job est suivi), telles que le serveur les sert. */
+describe('Simulation déjà à jour : la phrase immédiate, aucun suivi de file (R27-4)', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const phrase = (date) => `Simulation déjà à jour, rien n’a changé depuis le ${formatDate(date)}.`
+  it.each([
+    ['exemple_deja_calcule', true, 0, false],
+    ['exemple_accepte', false, 1, true],
+  ])('réponse %s : phrase dite = %s, relectures du job = %s, bouton désactivé = %s', async (variante, dite, suivis, bloque) => {
+    vi.useFakeTimers()
+    const reponse = reponseContrat('calepinage', 'calepinage_simulation', variante)
+    calepinageApi.calepinages.simuler.mockResolvedValue(reponse)
+    calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...reponse.data, statut: 'running' } })
+    const onTermine = vi.fn()
+    render(<MemoryRouter><BoutonCalculer calepinageId={627} intervalleMs={5}
+      data={exempleContrat('calepinage', 'calepinage_resultat', 'exemple')} onTermine={onTermine} /></MemoryRouter>)
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await act(async () => {}) // les promesses seules : l'horloge n'avance pas
+    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(627) // « Recalculer » ne force pas : le serveur juge
+    const dit = screen.queryByTestId('r27-deja-a-jour')
+    expect(dit?.textContent ?? null).toBe(dite ? phrase(reponse.data.calcule_le) : null)
+    if (dite) expect(dit).toHaveAttribute('role', 'status')
+    expect(calepinageApi.moteur.resultat).toHaveBeenCalledTimes(suivis)
+    expect(screen.getByTestId('calx48-lancer-bouton').disabled).toBe(bloque)
+    expect(onTermine).not.toHaveBeenCalled()
   })
 })
