@@ -3,7 +3,8 @@ la simulation de la pose, ou la phrase qui dit pourquoi il manque.
 
 Extrait de ``services/electrique.py`` (ACAL1915 : le module dépasse 2 000
 lignes). LECTURE PURE : la figure du devis est LUE par
-``apps.ventes.selectors.production_attendue_pour_devis`` — jamais un rendu du
+``apps.ventes.selectors_calepinage.conception_retenue_du_devis`` (la même que
+l'étape Résultats cite, lot 57) — jamais un rendu du
 devis (boucle devis → ombrage servi → ce résultat ; profil créé, ACON87) —, et
 le devis ne lit jamais le P50 (D-ACAL-6).
 """
@@ -50,10 +51,12 @@ def _ecart_devis_et_motif(calepinage, p50):
         return None, ''
     if not isinstance(p50, (int, float)) or isinstance(p50, bool):
         return None, MOTIFS_ECART_DEVIS['simulation']
-    from apps.ventes.selectors import get_devis_by_pk, production_attendue_pour_devis
+    from apps.ventes.selectors import get_devis_by_pk
     from apps.ventes.selectors_calepinage import (
         STATUTS_DEVIS_RECU, _conception_a_jour, figure_stockee_imprimee,
     )
+
+    from .devis_retenu import conception_du_devis_lie
 
     devis = get_devis_by_pk(devis_id)
     if devis is None or devis.company_id != getattr(calepinage, 'company_id', None):
@@ -62,7 +65,10 @@ def _ecart_devis_et_motif(calepinage, p50):
         return None, MOTIFS_ECART_DEVIS['a_resynchroniser']
     if not figure_stockee_imprimee(devis):  # ACAL1274
         return None, MOTIFS_ECART_DEVIS['production_recalculee_au_rendu']
-    production = production_attendue_pour_devis(devis_id)
+    # Lot 57 (rejeu 24) — LA production que l'étape Résultats cite pour ce devis (« Devis … envoyé le … :
+    # N kWh par an ») : ``conception_retenue_du_devis`` (étude horaire rangée, à défaut la figure recalée,
+    # ACAL101), lue une fois par instance. Un ancien devis qui ne la range que dans son étude a son écart.
+    production = (conception_du_devis_lie(calepinage) or {}).get('production_annuelle_kwh')
     if production is None or production <= 0:
         return None, MOTIFS_ECART_DEVIS['sans_production']
     production, p50 = float(production), float(p50)

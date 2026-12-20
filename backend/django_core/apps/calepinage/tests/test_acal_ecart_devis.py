@@ -5,8 +5,8 @@ au client) et le P50 de l'étude technique — jamais l'inverse.
 * ``resultat.ecart_devis`` = ``{devis, reference, production_devis_kwh,
   p50_calepinage_kwh, ecart_pct, mention}`` (contrat
   ``calepinage_resultat.json``, ``exemple_ecart_devis``) ; la production du
-  devis est LUE par ``apps.ventes.selectors.production_attendue_pour_devis``
-  (figure recalée, ACAL101) — jamais un RENDU du devis : le rendu relit ce
+  devis est LUE par ``apps.ventes.selectors_calepinage.conception_retenue_du_devis``
+  (celle que l'étape Résultats cite, lot 57) — jamais un RENDU du devis : le rendu relit ce
   résultat (ombrage servi, D-RES-2710-1) et crée le profil société (ACON87) ;
 * ``null`` sans devis lié, sans simulation, ou simulation périmée ;
 * la section « Production » du rapport d'étude imprime les deux chiffres et
@@ -290,15 +290,15 @@ class EcartDevisSansRenduTest(SimpleTestCase):
 
     def _ecart(self, production):
         devis = SimpleNamespace(pk=71, company_id=3, reference='DEV-202611-0071', roof_layout={})
-        calepinage = SimpleNamespace(devis_id=71, company_id=3)
+        calepinage = SimpleNamespace(devis_id=71, company_id=3, company=SimpleNamespace(pk=3))
         with mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=devis), \
                 mock.patch('apps.ventes.selectors_calepinage._conception_a_jour', return_value=True), \
-                mock.patch('apps.ventes.selectors.production_attendue_pour_devis',
-                           return_value=production) as lue, \
+                mock.patch('apps.ventes.selectors_calepinage.conception_retenue_du_devis_id',
+                           return_value={'production_annuelle_kwh': production}) as lue, \
                 mock.patch('apps.ventes.quote_engine.builder.build_quote_data') as rendu:
             ecart = _ecart_devis(calepinage, 4808.0)
         rendu.assert_not_called()
-        lue.assert_called_once_with(71)
+        lue.assert_called_once_with(71, calepinage.company)
         return ecart
 
     def test_la_phrase_porte_la_figure_du_devis_sans_rendu(self):
@@ -371,11 +371,12 @@ class EcartDevisMotifTest(SimpleTestCase):
             imprimee=True, production=Decimal('3628')):
         trouve = (SimpleNamespace(pk=71, company_id=societe, reference='DEV-202611-0071')
                   if devis else None)
-        calepinage = SimpleNamespace(devis_id=devis_id, company_id=3)
+        calepinage = SimpleNamespace(devis_id=devis_id, company_id=3, company=SimpleNamespace(pk=3))
         with mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=trouve), \
                 mock.patch('apps.ventes.selectors_calepinage._conception_a_jour', return_value=a_jour), \
                 mock.patch('apps.ventes.selectors_calepinage.figure_stockee_imprimee', return_value=imprimee), \
-                mock.patch('apps.ventes.selectors.production_attendue_pour_devis', return_value=production), \
+                mock.patch('apps.ventes.selectors_calepinage.conception_retenue_du_devis_id',
+                           return_value={'production_annuelle_kwh': production}), \
                 mock.patch('apps.ventes.quote_engine.builder.build_quote_data') as rendu:
             lu = _ecart_devis_et_motif(calepinage, p50)
         rendu.assert_not_called()
@@ -426,6 +427,54 @@ class EcartDevisMotifTest(SimpleTestCase):
         fragment = CONTRAT['acal1915_ecart_devis_motif']
         self.assertIsNone(fragment['ecart_devis'])
         self.assertIn(fragment['ecart_devis_motif'], self.MOTIFS.values())
+
+
+class EcartDevisUneSourceTest(SimpleTestCase):
+    """Lot 57 (rejeu 24) — la production du devis comparée au P50 est CELLE que l'étape Résultats cite
+    (« Devis … envoyé le … : N kWh par an », ``conception_retenue_du_devis``) : un ANCIEN devis qui la range
+    dans son étude horaire, champ ``production_annuelle`` vide, a son écart ; sans production nulle part, le
+    motif « non calculé » et aucune phrase ne cite de kWh ; un devis récent est inchangé. Sans base : devis
+    double, sélecteurs de ventes réels."""
+
+    def _servi(self, etude_params, p50=5771.0):
+        from apps.ventes.selectors_calepinage import conception_retenue_du_devis
+
+        devis = SimpleNamespace(pk=71, company_id=3, reference='DEV-202611-0071', statut='envoye',
+                                mode_installation='residentiel', etude_params=etude_params,
+                                roof_layout={}, electrical_design=None)
+        calepinage = SimpleNamespace(devis_id=71, company_id=3, company=SimpleNamespace(pk=3))
+        en_base = mock.MagicMock()
+        en_base.filter.return_value.first.return_value = devis
+        with mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=devis), \
+                mock.patch('apps.ventes.selectors_calepinage._conception_a_jour', return_value=True), \
+                mock.patch.object(Devis, 'objects', en_base), \
+                mock.patch('apps.ventes.selectors_calepinage.conception_retenue_du_devis_id',
+                           side_effect=lambda *_: conception_retenue_du_devis(devis, lignes=[])), \
+                mock.patch('apps.ventes.quote_engine.builder.build_quote_data') as rendu:
+            ecart, motif = _ecart_devis_et_motif(calepinage, p50)
+            cite = conception_retenue_du_devis(devis, lignes=[])['production_annuelle_kwh']
+        rendu.assert_not_called()
+        return ecart, motif, cite
+
+    def test_ancien_devis_production_dans_l_etude_l_ecart_est_calcule(self):
+        ecart, motif, cite = self._servi({'etude_horaire': {'annuel': {'production_kwh': 6157}}})
+        self.assertEqual(cite, 6157.0)
+        self.assertEqual(motif, '')
+        self.assertEqual((ecart['production_devis_kwh'], ecart['p50_calepinage_kwh']), (cite, 5771.0))
+        self.assertEqual(ecart['ecart_pct'], round((5771 - 6157) / 6157 * 100, 1))
+
+    def test_sans_production_nulle_part_non_calcule_et_aucun_chiffre(self):
+        ecart, motif, cite = self._servi({})
+        self.assertIsNone(ecart)
+        self.assertIsNone(cite)
+        self.assertEqual(motif, MOTIFS_ECART_DEVIS['sans_production'])
+        self.assertFalse(any(c.isdigit() for c in motif))
+
+    def test_devis_recent_champ_rempli_inchange(self):
+        ecart, motif, cite = self._servi({'production_annuelle': PRODUCTION_DEVIS, 'production_source': 'saisie'})
+        self.assertEqual(motif, '')
+        self.assertEqual(ecart['production_devis_kwh'], float(PRODUCTION_DEVIS))
+        self.assertEqual(cite, float(PRODUCTION_DEVIS))
 
 
 class PariteLead1742Test(BaseMateriel):
