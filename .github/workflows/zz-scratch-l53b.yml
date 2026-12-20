@@ -22,12 +22,12 @@ jobs:
         id: tag
         run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
 
-  diag:
+  verif:
     needs: etiquette
     strategy:
       fail-fast: false
       matrix:
-        sha: ['${{ github.sha }}']
+        variante: [correctif, mutant, sans-toucher]
     runs-on: ubuntu-latest
     timeout-minutes: 240
     permissions:
@@ -69,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -108,13 +108,15 @@ jobs:
             echo "Attente Django ($i)..."; sleep 2
             if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
           done
-      - name: Diagnostic ACAL440
+      - name: ACAL440 glisse, variante ${{ matrix.variante }} (repete 3 fois)
         working-directory: frontend
         run: |
+          set -o pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
-          git show ${{ github.sha }}:frontend/e2e/zz-l53b-diag.spec.js > e2e/zz-l53b-diag.spec.js
-          git log --oneline -1 || true
-          npx playwright test --project=chromium --reporter=list e2e/zz-l53b-diag.spec.js -g "ACAL440: glissé" 2>&1 | grep -vE "^\s*$" | head -c 120000
+          if [ "${{ matrix.variante }}" = mutant ]; then git show 596ea74568:frontend/e2e/calepinage-perf.spec.js > e2e/calepinage-perf.spec.js; fi
+          if [ "${{ matrix.variante }}" = sans-toucher ]; then git show a06c97241b:frontend/e2e/calepinage-perf.spec.js > e2e/calepinage-perf.spec.js; fi
+          git log --oneline -1 || true; grep -c "triggerRepaint\|dispatchEvent(.pointerdown"  e2e/calepinage-perf.spec.js || true
+          npx playwright test --project=chromium --reporter=list --repeat-each=3 e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | grep -vE "^\s*$" | head -c 60000
 
   onglets:
     needs: etiquette
