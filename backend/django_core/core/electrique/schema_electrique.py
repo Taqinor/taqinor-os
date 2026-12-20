@@ -983,8 +983,19 @@ def _geometrie(doc, langue):
     return rangees_svg, fils, coffret_h, h_dc
 
 
+def _motif_cote_reseau(doc):
+    """L62A-G2-01 — la raison du « à calculer » côté réseau, telle que le
+    document servi la porte (``cote_reseau.motif``), coupée en mots entiers ;
+    ``[]`` quand le côté réseau n'est pas à calculer ou n'a pas de raison."""
+    cote = doc.get("cote_reseau") or {}
+    motif = str(cote.get("motif") or "").strip()
+    if cote.get("etat") != ETAT_A_CALCULER or not motif:
+        return []
+    return _couper(motif, int((_X_ONDULEUR - 32.0) / 5.0), 4)
+
+
 def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
-                                 traits_distincts=False):
+                                 traits_distincts=False, motif_cote_reseau=False):
     """SCHEL-B4 — le dessin en blocs du document, en SVG (texte), ou ``""``.
 
     Même dessin que l'écran du calepinage : bande « Côté panneaux · courant
@@ -997,6 +1008,9 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
     affichée (le ``viewBox`` ne change pas). ``traits_distincts`` (ACAL1337) :
     chaque fil de chaîne prend aussi son épaisseur et ses tirets, pour le PDF
     imprimé en noir et blanc ; faux par défaut (annexe du devis inchangée).
+    ``motif_cote_reseau`` (L62A-G2-01) : sous les blocs « à calculer », la
+    raison servie à l'écran (``cote_reseau.motif``) ; faux par défaut (annexe
+    du devis inchangée).
     """
     if not isinstance(doc, dict) or not doc.get("onduleurs"):
         return ""
@@ -1004,6 +1018,9 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
     rangees_svg, fils, coffret_h, h_dc = _geometrie(doc, langue)
     y_ac = h_dc + 16.0
     bas_ac = y_ac + 44.0 + _hauteur_bande_ac(doc)
+    motif = _motif_cote_reseau(doc) if motif_cote_reseau else []
+    y_motif = bas_ac + 14.0
+    bas_ac += len(motif) * 12.0 + (8.0 if motif else 0.0)
     y_terre = bas_ac + 30.0
     legende_svg, bas = _legende(doc, y_terre + (30.0 if doc.get("terre") else 0.0),
                                 langue, traits_distincts)
@@ -1026,6 +1043,10 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
     if doc.get("batterie"):
         morceaux.append(_carte_batterie(doc["batterie"], 44.0, langue))
     morceaux.append(_cote_ac_svg(doc, y_ac, langue))
+    if motif:
+        morceaux.append('<g data-motif="cote_reseau">%s</g>' % "".join(
+            _t(16.0, y_motif + k * 12.0, ligne, 9.0, couleur=_SECONDAIRE)
+            for k, ligne in enumerate(motif)))
     if doc.get("terre"):
         morceaux.append(_ligne(16.0, y_terre, _X_ONDULEUR + _L_ONDULEUR, y_terre,
                                _TRAIT, 1.2, "4 3"))
