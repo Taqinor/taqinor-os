@@ -231,6 +231,21 @@ describe('Production de la conception — devis envoyé déjà révisé (R27-2),
     expect(document.body).toHaveTextContent(`Devis ${bloc(null).devis_envoye.reference} envoyé le 10/11/2026`)
   })
 
+  it('R28-3 — la raison de l’écart SERVIE (`devis_envoye.raison_ecart.phrase`) est dite, version plus récente ou non', () => {
+    const raison = exempleContrat('calepinage', 'calepinage_resultat', 'r28_3_raison_ecart')
+    const v2 = exempleContrat('calepinage', 'calepinage_resultat', 'r27_2_version_plus_recente')
+    const b = bloc(v2)
+    montrer({ ...b, devis_envoye: { ...b.devis_envoye, raison_ecart: raison } })
+    expect(document.querySelector('[data-zone="raison-ecart"]')).toHaveTextContent(raison.phrase)
+    expect(screen.getByText(/Une version plus récente de ce devis existe déjà/)).toBeInTheDocument()
+  })
+
+  it('R28-3 — sans raison servie (comptes égaux ou inconnus) : aucune phrase inventée', () => {
+    montrer(bloc(null))
+    expect(document.querySelector('[data-zone="raison-ecart"]')).toBeNull()
+    expect(document.body).not.toHaveTextContent('Pourquoi les chiffres diffèrent')
+  })
+
   it('aucune version plus récente : « Réviser le devis » est proposé', () => {
     montrer(bloc(null))
     expect(screen.getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
