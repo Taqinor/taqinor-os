@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
@@ -9,6 +9,7 @@ import { cibleAuModule } from '../../cibleAuModule'
 import { libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
+import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
@@ -638,6 +639,17 @@ function AlerteOmbre({ ombre, g }) {
   )
 }
 
+/** ACAL2138 — publie à la coque (poignée du tiroir) les valeurs de la carte résumé ; retirées au démontage. */
+function usePublierResume(valeurs) {
+  const publier = useContext(ContexteCoque)?.publierResume
+  const cle = JSON.stringify(valeurs)
+  useEffect(() => {
+    if (!publier) return undefined
+    publier(JSON.parse(cle))
+    return () => publier(null)
+  }, [publier, cle])
+}
+
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
@@ -668,6 +680,10 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
+  // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
+  const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
+    .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}` : valeur }))
+  usePublierResume(resumeTiroir)
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   const phrase = publiee ? null : figures.tailles

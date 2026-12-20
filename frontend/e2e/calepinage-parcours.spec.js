@@ -485,15 +485,16 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   await moduleSelect.selectOption({ label: nomModule })
   await expect(page.locator('#rp9-status')).toContainText('repavé à ses cotes', { timeout: 10_000 })
 
-  // ── 8. ENREGISTRER le calepinage (CAL37, bouton unique posé par
-  // `AtelierPanneaux`, JAMAIS un statut ni un devis touché — règle #4). ─────
-  const enregistrer = page.getByRole('button', { name: 'Enregistrer le calepinage' })
+  // ── 8. ENREGISTRER le calepinage (CAL37, bouton unique du BANDEAU du projet
+  // depuis la coque — ACAL1286 —, JAMAIS un statut ni un devis touché — règle #4). ─────
+  const bandeau = page.getByTestId('cal-barre-projet')
+  const enregistrer = bandeau.getByRole('button', { name: 'Enregistrer le calepinage' })
   await expect(enregistrer).toBeVisible()
   await enregistrer.click()
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0, { timeout: 15_000 })
   // Enregistré : le bouton disparaît, l'état « ✓ Enregistré … » le remplace (rien n'a changé depuis).
-  await expect(page.getByTestId('cal-etat-enregistrement')).toContainText(/Enregistré/, { timeout: 15_000 })
-  await expect(enregistrer).toHaveCount(0)
+  await expect(bandeau.getByTestId('cal-etat-enregistrement')).toContainText(/Enregistré/, { timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Enregistrer le calepinage' })).toHaveCount(0) // nulle part sur la page
 
   // ── 9. RELU À L'IDENTIQUE, PAR LE DOCUMENT SERVEUR — la preuve la plus
   // stable : le document `roof_layout` enregistré porte la forme réelle de

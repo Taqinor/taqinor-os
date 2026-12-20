@@ -39,7 +39,8 @@ test('ACAL402: à 1 440 × 900 la page ne défile plus, carte et bouton d’enre
   }))
   expect(hauteurs.document).toBeLessThanOrEqual(hauteurs.fenetre + 1)
   await expect(page.locator('#rp9-map')).toBeVisible()
-  await expect(page.getByTestId('cal-enregistrer-calepinage')).toBeVisible()
+  // ACAL1286 — l'enregistrement est dans le bandeau du projet (coque), plus en bas de page.
+  await expect(page.getByTestId('cal-barre-projet').getByTestId('cal-enregistrer-calepinage')).toBeVisible()
   // Coque : aucune mise en page de l'ERP ; bandeau, rail et panneau aux mesures de la maquette Main.
   await expect(page.locator('.layout')).toHaveCount(0)
   const barre = await page.getByTestId('cal-barre-projet').boundingBox()
