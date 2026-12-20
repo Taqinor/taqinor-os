@@ -57,11 +57,16 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import functools
 import re
 
+import numpy as np
+
+from apps.calepinage.services import chaine_colonnes as _colonnes
 from apps.calepinage.services import etapes as _etapes
 from apps.calepinage.services.thermique import (
-    MODELE_FAIMAN, MODELE_NOCT, TEMPERATURE_STC_C, perte_thermique,
+    MODELE_FAIMAN, MODELE_NOCT, NOCT_IRRADIANCE_W_M2, NOCT_TEMPERATURE_AIR_C,
+    TEMPERATURE_STC_C, cumuls_point_par_point, perte_thermique,
     temperature_cellule)
 from ..valeurs import nombre as _nombre
 
@@ -417,8 +422,18 @@ def appliquer(serie, contexte):
 
     specs = dict(fiche)
     specs.update(coefficients)
-    points = list((serie or {}).get('points') or ())
-    mesure = perte_thermique(specs, points)
+    sequence = (_colonnes.en_colonnes((serie or {}).get('points'))
+                if _colonnes.est_actif() else None)
+    lu = {}
+    if sequence is not None:
+        # Lot 61 — dans une reprise en colonnes : les mêmes températures et
+        # les mêmes cumuls, calculés colonne par colonne.
+        mesure = perte_thermique(specs, sequence, cumuls=functools.partial(
+            _cumuls_en_colonnes, sequence, lu))
+        points = sequence
+    else:
+        points = list((serie or {}).get('points') or ())
+        mesure = perte_thermique(specs, points)
     if not mesure['calculable']:
         # ACAL1607 — sans poste « thermique » saisi, aucun forfait n'est
         # conservé : le motif ne le dit pas. ACAL1655 — une phrase courte.
@@ -436,8 +451,11 @@ def appliquer(serie, contexte):
     # ``ligne_table`` au moment de servir (:func:`_mention_dite`).
     mention = _joindre(MENTIONS[provenance], ecart_societe)
 
-    rendue, sans_temperature = _appliquer_heure_par_heure(
-        serie, points, mesure)
+    rendu = (_appliquer_en_colonnes(serie, sequence, lu['temperatures'],
+                                    mesure)
+             if lu.get('temperatures') is not None else None)
+    rendue, sans_temperature = rendu or _appliquer_heure_par_heure(
+        serie, list(points), mesure)
     entree = {
         'modele': mesure['modele'],
         'provenance': provenance,
@@ -842,3 +860,91 @@ def _est_un_gain(avant, apres):
     if depart is None or arrivee is None:
         return False
     return arrivee > depart
+
+
+# ── Lot 61 — la même dérate, en colonnes (reprise ``chaine_colonnes``) ──
+
+def _cumuls_en_colonnes(sequence, lu, _points, gamma, modele, parametres):
+    """Les six cumuls de ``perte_thermique``, au bit près, en colonnes.
+
+    Les sommes restent SÉQUENTIELLES (``somme_sequentielle``), le maximum est
+    celui de Python ; ``lu['temperatures']`` garde les températures pour la
+    dérate. Une colonne illisible en colonnes ⇒ la boucle de référence.
+    """
+    temperatures = _temperatures_en_colonnes(sequence, modele, parametres)
+    lu['temperatures'] = temperatures
+    if temperatures is None:
+        return cumuls_point_par_point(list(sequence), gamma, modele,
+                                      parametres)
+    irradiance, temperature, calculee, avec_vent = temperatures
+    retenue = calculee & (irradiance > 0)
+    t_retenues = temperature[retenue]
+    g_retenues = irradiance[retenue]
+    perte_pct = -gamma * (t_retenues - TEMPERATURE_STC_C)
+    somme = _colonnes.somme_sequentielle
+    return (somme(perte_pct * g_retenues), somme(g_retenues),
+            somme(t_retenues), int(retenue.sum()),
+            int((retenue & avec_vent).sum()),
+            max(t_retenues.tolist()) if t_retenues.size else None)
+
+
+def _temperatures_en_colonnes(sequence, modele, parametres):
+    """``(irradiance, température, calculée, vent lu)`` — ``temperature_cellule``
+    point par point, mêmes opérations dans le même ordre ; ``None`` si une
+    colonne porte une valeur que les colonnes ne lisent pas."""
+    lues = [sequence.colonne(nom) for nom in
+            ('gi_w_m2', 'gh_w_m2', 't2m_c', 'ws10m')]
+    if any(lue is None for lue in lues):
+        return None
+    (gi, gi_lue), (gh, gh_lue), (t_air, t_lue), (vent, vent_lu) = lues
+    gi_lue = gi_lue & np.isfinite(gi)
+    gh_lue = gh_lue & np.isfinite(gh)
+    t_lue = t_lue & np.isfinite(t_air)
+    vent_lu = vent_lu & np.isfinite(vent)
+    irradiance = np.where(gi_lue, gi, gh)
+    calculee = (gi_lue | gh_lue) & t_lue & (irradiance >= 0)
+    with np.errstate(all='ignore'):
+        if modele == MODELE_FAIMAN:
+            uc = _nombre(parametres.get('uc_w_m2k'))
+            if uc is None or uc <= 0:
+                calculee = calculee & False
+                uc = 1.0
+            uv = _nombre(parametres.get('uv_w_m3sk')) or 0.0
+            vent_retenu = np.where(vent_lu, vent, 0.0)
+            echange = uc + uv * np.where(vent_retenu > 0.0, vent_retenu, 0.0)
+            calculee = calculee & (echange > 0)
+            temperature = t_air + irradiance / echange
+        elif modele == MODELE_NOCT and _nombre(parametres.get('noct_c')) \
+                is not None:
+            pente = ((_nombre(parametres.get('noct_c')) - NOCT_TEMPERATURE_AIR_C)
+                     / NOCT_IRRADIANCE_W_M2)
+            temperature = t_air + pente * irradiance
+        else:
+            calculee = calculee & False
+            temperature = t_air
+    return irradiance, temperature, calculee, vent_lu
+
+
+def _appliquer_en_colonnes(serie, sequence, temperatures, mesure):
+    """``_appliquer_heure_par_heure`` en colonnes, ou ``None`` (référence)."""
+    _irradiance, temperature, calculee, _vent = temperatures
+    colonne = _etapes.colonne_energie(serie)
+    energie = sequence.colonne(colonne) if colonne is not None else None
+    if colonne is not None and energie is None:
+        return None
+    arrondies = np.zeros(len(temperature), dtype=np.float64)
+    arrondies[calculee] = [round(valeur, 2)
+                           for valeur in temperature[calculee].tolist()]
+    suite = sequence.avec(COLONNE_TEMPERATURE, arrondies, calculee)
+    if colonne is not None:
+        gamma = mesure['parametres']['temp_coeff_pmax_pct_c']
+        valeurs, lue = energie
+        with np.errstate(all='ignore'):
+            facteur = 1.0 + gamma * (temperature - TEMPERATURE_STC_C) / 100.0
+            suite = suite.avec(colonne, valeurs * facteur,
+                               calculee & lue & np.isfinite(valeurs))
+    rendue = dict(serie)
+    rendue['points'] = suite
+    if colonne is not None:
+        rendue['colonne_energie'] = colonne
+    return rendue, len(sequence) - int(calculee.sum())

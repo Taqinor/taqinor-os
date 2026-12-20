@@ -46,6 +46,9 @@ Module PUR : aucune base, aucun réseau.
 """
 from __future__ import annotations
 
+import numpy as np
+
+from apps.calepinage.services import chaine_colonnes as _colonnes
 from apps.calepinage.services import etapes as _etapes
 from apps.calepinage.services.pertes import MOIS_LIBELLES
 from apps.calepinage.services.pvgis_serie import COLONNES_COMPOSANTES
@@ -127,15 +130,20 @@ def appliquer(serie, contexte):
         return serie, _etapes.etape_omise(
             LIBELLE, motif, champ=f'simulation.{CLE_REGLAGE}')
 
-    mois_absents = _mois_absents(serie)
-    if mois_absents:
-        return serie, _etapes.etape_omise(
-            LIBELLE,
-            'La série horaire ne porte pas le mois de chacune de ses heures : '
-            'la salissure du mois ne peut être attribuée à aucune heure.',
-            champ='serie_horaire.mois')
-
-    rendue = _appliquer_par_mois(serie, valeurs)
+    # Lot 61 — dans une reprise en colonnes, la même multiplication par le
+    # facteur du mois, colonne par colonne ; sinon (ou colonne illisible),
+    # la référence heure par heure.
+    rendue = (_appliquer_en_colonnes(serie, valeurs)
+              if _colonnes.est_actif() else None)
+    if rendue is None:
+        if _mois_absents(serie):
+            return serie, _etapes.etape_omise(
+                LIBELLE,
+                'La série horaire ne porte pas le mois de chacune de ses '
+                'heures : la salissure du mois ne peut être attribuée à '
+                'aucune heure.',
+                champ='serie_horaire.mois')
+        rendue = _appliquer_par_mois(serie, valeurs)
     entree = {
         'mode': mode,
         'valeurs_pct': list(valeurs),
@@ -258,7 +266,11 @@ def _colonnes_touchees(serie):
     if energie is not None:
         colonnes.append(energie)
     points = (serie or {}).get('points') or []
-    premier = points[0] if points and isinstance(points[0], dict) else {}
+    if isinstance(points, _colonnes.PointsColonnes):
+        premier = points.premier()  # Lot 61 — sans matérialiser la série
+    else:
+        premier = points[0] if points else {}
+    premier = premier if isinstance(premier, dict) else {}
     for nom in (COLONNE_IRRADIANCE,) + COLONNES_COMPOSANTES:
         if nom in premier and nom not in colonnes:
             colonnes.append(nom)
@@ -302,6 +314,36 @@ def _appliquer_par_mois(serie, valeurs):
         rendus.append(copie)
     rendue = dict(serie)
     rendue['points'] = rendus
+    energie = _etapes.colonne_energie(serie)
+    if energie is not None:
+        rendue['colonne_energie'] = energie
+    return rendue
+
+
+def _appliquer_en_colonnes(serie, valeurs):
+    """``_appliquer_par_mois`` en colonnes, ou ``None`` (la référence).
+
+    ``None`` dès qu'une heure ne porte pas un mois ``int`` de 1 à 12, ou
+    qu'une colonne touchée porte autre chose qu'un ``float`` ou ``None`` :
+    la référence lit alors chaque point (et omet l'étape si un mois manque).
+    """
+    sequence = _colonnes.en_colonnes((serie or {}).get('points'))
+    if sequence is None:
+        return None
+    mois = _colonnes.entiers(sequence, 'mois')
+    if mois is None or int(mois.min()) < 1 or int(mois.max()) > 12:
+        return None
+    facteurs = np.array([1.0 - valeur / 100.0 for valeur in valeurs],
+                        dtype=np.float64)[mois - 1]
+    suite = sequence
+    for nom in _colonnes_touchees(serie):
+        lue = suite.colonne(nom)
+        if lue is None:
+            return None
+        tableau, est_float = lue
+        suite = suite.avec(nom, tableau * facteurs, est_float)
+    rendue = dict(serie)
+    rendue['points'] = suite
     energie = _etapes.colonne_energie(serie)
     if energie is not None:
         rendue['colonne_energie'] = energie

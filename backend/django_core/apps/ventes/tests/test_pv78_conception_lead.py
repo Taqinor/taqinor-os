@@ -763,6 +763,103 @@ class LaFicheSuitLaPoseTest(*_bases_de_la_fiche(), TestCase):
         self.assertFalse(corps['perimee'])
         self.assertEqual(self._servie(corps), attendu)
 
+    def _meteo_d_une_annee_selon_le_pan(self):
+        """Douze mois rejoués (2020-2021, la fenêtre du cas), le socle de pertes saisi et le module de la conception
+        (550 Wc) : la simulation est COMPLÈTE, la conception porte SA production (source « pose »). Un pan à 60° reçoit
+        20 % de moins : deux poses de même taille ont deux productions distinctes."""
+        import copy
+        import datetime
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.tests import test_calx5_simulation as calx5
+        from apps.calepinage.tests.test_acal_completude_simulation import SOCLE_SAISI
+
+        pleine, moment, points = calx5._reponse_meteo(), datetime.datetime(2020, 1, 1), []
+        while moment.year < 2022:
+            globale = max(0.0, 900.0 - abs(moment.hour - 13) * 130.0)
+            points.append({'annee': moment.year, 'mois': moment.month, 'jour': moment.day, 'heure': moment.hour,
+                           'gi_w_m2': globale, 'gb_i_w_m2': globale * 0.8, 'gd_i_w_m2': globale * 0.18,
+                           'gr_i_w_m2': globale * 0.02, 't2m_c': 18.0, 'ws10m': 2.5,
+                           'h_sun_deg': max(0.0, 60.0 - abs(moment.hour - 13) * 8.0)})
+            moment += datetime.timedelta(hours=1)
+        pleine['points'] = pleine['serie_horaire']['points'] = points
+        faible = copy.deepcopy(pleine)
+        for point in faible['points']:
+            for cle in ('gi_w_m2', 'gb_i_w_m2', 'gd_i_w_m2', 'gr_i_w_m2'):
+                point[cle] *= 0.8
+        faible['serie_horaire']['points'] = faible['points']
+
+        def serie(client, **demande):
+            client.demandes.append(demande)
+            return faible if abs((demande.get('inclinaison_deg') or 0) - 60) < 1 else pleine
+        creer = Calepinage.objects.create
+        for patch in (mock.patch.object(calx5._ClientRejoue, 'serie_irradiance', serie),
+                      mock.patch.dict(calx5.MODULE, pmax_wc=550.0), mock.patch.dict(calx5.LAYOUT, panelWatt=550),
+                      mock.patch.object(Calepinage.objects, 'create',
+                                        side_effect=lambda **champs: creer(**{'pertes': SOCLE_SAISI, **champs}))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_r26_8_pose_enregistree_pendant_la_simulation_la_fiche_suit_la_derniere(self):
+        """R26-8 — calepinage neuf : la relance de la pose A SIMULE A ; PENDANT sa chaîne, l'atelier enregistre
+        la pose B (même taille, autre pan) et sa relance part ; A finit — sa simulation est périmée (la pose a
+        changé sous elle) ; puis la relance de B simule B et finit. Avant : A rangeait quand même, sur la
+        production de la ville (sa simulation ne valait plus pour la pose), un SECOND chiffre de la même pose que
+        la fiche et l'atelier lisaient. Maintenant A ne range rien : la seule conception rangée est celle de B,
+        production de SA simulation. Mutant « porte_calepinage : la pose changée pendant la simulation non relue »
+        ⇒ après A, la fiche porte la production de la ville — rouge."""
+        from datetime import timedelta
+
+        from django.core.cache import cache
+        from django.utils import timezone
+        from freezegun import freeze_time
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.tests import test_calx5_simulation as calx5
+        from apps.ventes.models import ConceptionLead
+
+        self._meteo_d_une_annee_selon_le_pan()
+        attendu = self._preparer(8)  # la pose B jouée seule, puis le calepinage remis à neuf
+        ConceptionLead.objects.filter(lead=self.lead).delete()
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={}, roof_layout={}, layout_hash='')
+        cache.clear()
+        pose_b = self._layout
+
+        def pose_a(nombre):
+            layout = pose_b(nombre)
+            layout['zones'][0]['geometry'] = dict(layout['zones'][0]['geometry'], azimuthDeg=90.0, tiltDeg=60.0)
+            return layout
+        horloge = freeze_time(timezone.now())
+        pas = horloge.start()
+        self.addCleanup(horloge.stop)
+        t0 = timezone.now()
+        with mock.patch.object(self, '_layout', pose_a):
+            (relance_a,) = self._enregistrer(8)
+        chaine, depart = calx5.service.appliquer_chaine, {}
+
+        def chaine_pendant_laquelle_l_atelier_enregistre(*args, **kwargs):
+            if 'b' not in depart:
+                pas.move_to(t0 + timedelta(seconds=1))
+                (depart['b'],) = self._enregistrer(8)
+                pas.move_to(t0 + timedelta(seconds=2))
+            return chaine(*args, **kwargs)
+        with mock.patch.object(calx5.service, 'appliquer_chaine',
+                               side_effect=chaine_pendant_laquelle_l_atelier_enregistre):
+            self._jouer(relance_a)  # fin de A, périmée
+        self.assertIn('b', depart)
+        rangees = [v.valeurs[v.option_retenue]['production_annuelle']['valeur']
+                   for v in ConceptionLead.objects.filter(lead=self.lead)]
+        self.assertEqual(rangees, [])  # mutant : [production de la ville] — un second chiffre
+        pas.move_to(t0 + timedelta(seconds=3))
+        self._jouer(depart['b'])  # simulation de B, fin de B
+        self.assertEqual(self._courante(), attendu)
+        self.assertEqual(ConceptionLead.objects.get(lead=self.lead, courante=True).valeurs[
+            ConceptionLead.objects.get(lead=self.lead, courante=True).option_retenue]['production_annuelle']['source'],
+            'pose')
+        corps = self._fiche()
+        self.assertFalse(corps['perimee'])
+        self.assertEqual(self._servie(corps), attendu)
+
 
 def _fabriques_de_la_pose():
     from apps.ventes.tests import test_conception_lead as c

@@ -56,7 +56,7 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
   const onduleurs = () => {
     const texte = pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs)
     const couple = texte ? etatCoupleServi(resultat) : null
-    return couple ? `${texte} ${couple.texte}${couple.raison ? ` (${couple.raison})` : ''}` : texte
+    return couple ? `${texte} ${couple.texte}` : texte // la raison est sur la carte Électrique : l'en-tête tient sur une ligne
   }
   const mots = (n) => `${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`
   // ACAL2079 — la ligne dit la pose ENREGISTRÉE (panneaux, kWc, onduleur : tous lus sur le résultat servi, jamais mêlés au

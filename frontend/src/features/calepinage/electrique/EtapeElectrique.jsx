@@ -14,7 +14,7 @@ import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { PARAM_CHAMP, attendreElement } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
-import { signalerPoseDifferente } from '../commun/lecturePretAEnvoyer'
+import { signalerPoseDifferente, usePhraseDuRefus } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
@@ -87,22 +87,25 @@ function motifInadapte(retenue, resultat) {
 }
 
 /** La ligne sous le nom de l'onduleur : puissance et entrées de la configuration RETENUE servie,
-    nombre de panneaux du chaînage servi — chaque morceau seulement s'il est servi. */
-function ligneOnduleur(retenue, resultat) {
+    nombre de panneaux du chaînage servi — chaque morceau seulement s'il est servi.
+    R26-7 — `aLaMain` (provenance servie « explicite ») : l'onduleur est CHOISI, jamais « proposé » ; refusé par le ratio, il dit la
+    phrase servie du bandeau (`phraseRefus`), la même, sans la recomposer. */
+function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null } = {}) {
   const kw = retenue?.puissance_ac_totale_kw
   const entrees = retenue?.mppt_disponibles
   const panneaux = resultat?.electrique?.chainage?.modules
-  const motif = motifInadapte(retenue, resultat)
+  const motif = motifInadapte(retenue, resultat) || (aLaMain ? phraseRefus : null)
   const nPanneaux = typeof panneaux === 'number' && panneaux > 0 ? `${panneaux} panneau${panneaux > 1 ? 'x' : ''}` : null
   // Lot 61 — un couple SOUS RÉSERVE servi n'est pas « proposé » : il est « à vérifier », avec sa raison (même source que l'en-tête).
   const reserve = motif ? null : etatCoupleServi(resultat)
   return [
     typeof kw === 'number' ? `${nb(kw, Number.isInteger(kw) ? 0 : 1)} kW` : null,
     typeof entrees === 'number' ? `${entrees} entrée${entrees > 1 ? 's' : ''}` : null,
+    aLaMain ? `choisi à la main${!motif && nPanneaux ? ` pour ${nPanneaux}` : ''}` : null,
     motif
       ? `ne convient pas${nPanneaux ? ` pour ${nPanneaux}` : ''} : ${motif} — comparez avec un autre onduleur`
-      : reserve?.raison ? `à vérifier${nPanneaux ? ` pour ${nPanneaux}` : ''} : ${reserve.raison}`
-        : nPanneaux ? `proposé pour ${nPanneaux}` : null,
+      : reserve?.raison ? `à vérifier${nPanneaux && !aLaMain ? ` pour ${nPanneaux}` : ''} : ${reserve.raison}`
+        : nPanneaux && !aLaMain ? `proposé pour ${nPanneaux}` : null,
   ].filter(Boolean).join(' · ')
 }
 
@@ -118,7 +121,9 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
   const retenue = configurations.find((c) => c.role === 'retenue') ?? null
   // R73-elec — la comparaison et la ligne (panneaux, motif) sont calculées sur la pose SERVIE : muettes quand elle a changé.
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
-  const ligne = perime ? null : (ligneOnduleur(retenue, resultat) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
+  const aLaMain = choisi?.provenance === 'explicite'
+  const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
+  const ligne = perime ? null : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus }) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.

@@ -402,6 +402,48 @@ def onduleur_repris_valide(resultat):
     return repris if repris.get('onduleur_produit') == entree.get('onduleur_produit') else None
 
 
+#: ACAL2052 (rejeu 26, D-ACAL-217) — l'onduleur de l'original ÉCARTÉ à la copie parce qu'il ne convient pas à la
+#: pose de la copie (:func:`_ecarter_l_onduleur_inadapte`) : ``{calepinage, onduleur_produit, raison}`` à côté de
+#: ``entree_electrique`` ; dit par l'aperçu et l'étape Électrique tant que la copie ne désigne aucun onduleur.
+CLE_ONDULEUR_NON_REPRIS = 'onduleur_non_repris'
+
+
+def onduleur_non_repris_valide(resultat):
+    """ACAL2052 — le marqueur :data:`CLE_ONDULEUR_NON_REPRIS` tant que l'entrée ne porte AUCUN onduleur (un choix
+    fait ensuite sur la copie le rend caduc), sinon ``None``. Pure."""
+    from .electrique import CLE_ENTREE
+
+    if not isinstance(resultat, dict):
+        return None
+    marque, entree = resultat.get(CLE_ONDULEUR_NON_REPRIS), resultat.get(CLE_ENTREE) or {}
+    if not isinstance(marque, dict) or not isinstance(entree, dict) or entree.get('onduleur_produit') not in (None, ''):
+        return None
+    return marque
+
+
+def _ecarter_l_onduleur_inadapte(copie):
+    """ACAL2052 (rejeu 26, D-ACAL-217) — juste après la copie : l'onduleur repris de l'original qui ne convient pas
+    à la pose de la copie (``devis.raison_onduleur_repris_inadapte``) n'entre pas dans son entrée électrique. Le
+    schéma, le verdict électrique, l'aperçu et la génération du devis lisent alors TOUS la même chose (le devis
+    choisit son onduleur) et la raison reste dite (:data:`CLE_ONDULEUR_NON_REPRIS`). Seule la POSE l'écarte ici
+    (non conforme, non raccordé) : non évalué ou hors catalogue, rien n'est écarté, la lecture le juge à chaque
+    aperçu, comme avant."""
+    from .devis import RAISON_REPRIS_HORS_CATALOGUE, RAISON_REPRIS_NON_EVALUE, raison_onduleur_repris_inadapte
+    from .electrique import CLE_ENTREE
+
+    resultat = getattr(copie, 'resultat', None)
+    marque = onduleur_repris_valide(resultat)
+    raison = raison_onduleur_repris_inadapte(copie) if marque is not None else None
+    if raison in (None, RAISON_REPRIS_NON_EVALUE, RAISON_REPRIS_HORS_CATALOGUE):
+        return
+    entree = {cle: valeur for cle, valeur in (resultat.get(CLE_ENTREE) or {}).items()
+              if cle not in ('onduleur_produit',) + CLES_DE_POSE_DE_L_ONDULEUR}
+    nouveau = {cle: valeur for cle, valeur in resultat.items() if cle != CLE_ONDULEUR_REPRIS}
+    nouveau.update({CLE_ENTREE: entree, CLE_ONDULEUR_NON_REPRIS: {**marque, 'raison': raison}})
+    type(copie).objects.filter(pk=copie.pk).update(resultat=nouveau)
+    copie.resultat = nouveau
+
+
 def onduleur_designe_a_la_main(calepinage):
     """L'onduleur de l'entrée électrique est-il une désignation DU VENDEUR ? Faux sans onduleur, et faux
     quand il est « repris de l'original » (:func:`onduleur_repris_valide`) : la copie n'a pas choisi cet
@@ -704,6 +746,7 @@ def dupliquer(calepinage, *, user=None, titre='', avec_variantes=True,
             cree_par=user,
             **copies,
         )
+        _ecarter_l_onduleur_inadapte(copie)  # ACAL2052 (D-ACAL-217) : jugé sur la pose de la copie
         sources = ((CalepinageVariante.objects
                     .filter(calepinage=calepinage).order_by('id'))
                    if avec_variantes else CalepinageVariante.objects.none())

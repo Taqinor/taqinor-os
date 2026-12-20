@@ -2644,20 +2644,16 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   }
 
   /** W88 — surligne (or) l'instance de panneau dont la cellule de lattice est `cellIndex`,
-   *  toutes les autres à leur teinte d'origine (blanc = pas de modification). `cellIndex`
-   *  null → tout remis à blanc (aucun panneau sélectionné). No-op sans mesh de panneaux. */
+   *  toutes les autres à la teinte du canal (carte d'accès, chaînes, sinon d'origine). `cellIndex`
+   *  null → aucun panneau surligné (R26-4 : la carte d'accès reste). No-op sans mesh de panneaux. */
   function setPanelHighlight(cellIndex: number | null) {
     const mesh = ctx.activePanelMesh;
     if (!mesh || !mesh.instanceColor) return;
     const col = mesh.instanceColor as THREE.InstancedBufferAttribute;
     const map = ctx.activePanelCellIndex;
+    ecrireTeintesPanneaux(col, map, canal.teinte(couleurAffectation), !readOnly); // R26-4 — sous le surlignage, la teinte du canal (carte d'accès, chaînes), jamais 1,1,1
     for (let i = 0; i < map.length; i++) {
-      if (cellIndex != null && map[i] === cellIndex) {
-        // teinte laiton (GOLD) : panneau sélectionné/survolé bien visible.
-        setTint(col, i, TINT_SELECTED);
-      } else {
-        col.setXYZ(i, 1, 1, 1); // teinte d'origine (instanceColor neutre)
-      }
+      if (cellIndex != null && map[i] === cellIndex) setTint(col, i, TINT_SELECTED); // teinte laiton (GOLD) : panneau sélectionné/survolé bien visible.
     }
     col.needsUpdate = true;
     map3dRepaint();
@@ -2675,7 +2671,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
    *                 groupe déjà doré) ;
    *  - `refused`  : true → la sélection vire au ROUGE (refus visible d'un déplacement
    *                 impossible ; l'appelant la remet à sa teinte normale après un délai).
-   * Tout le reste revient à blanc (teinte d'origine). No-op sans mesh de panneaux.
+   * Tout le reste reprend la teinte du canal (R26-4). No-op sans mesh de panneaux.
    */
   function setPanelSelection(
     selected: readonly number[] | null,
@@ -2687,6 +2683,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     const col = mesh.instanceColor as THREE.InstancedBufferAttribute;
     const map = ctx.activePanelCellIndex;
     const sel = new Set(selected ?? []);
+    // R26-4 — sous la sélection, la teinte du canal (carte d'accès, chaînes), jamais 1,1,1 : `renderCustomLayout` repeint ici
+    ecrireTeintesPanneaux(col, map, canal.teinte(couleurAffectation), !readOnly);
     for (let i = 0; i < map.length; i++) {
       const cell = map[i];
       if (sel.has(cell)) {
@@ -2694,9 +2692,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         setTint(col, i, refused ? TINT_REFUSED : TINT_SELECTED);
       } else if (hover != null && cell === hover) {
         setTint(col, i, TINT_HOVER); // laiton clair = survol
-      } else {
-        col.setXYZ(i, 1, 1, 1); // teinte d'origine (instanceColor neutre)
-      }
+      } // sinon : la teinte du canal, écrite juste avant (R26-4)
     }
     col.needsUpdate = true;
     map3dRepaint();

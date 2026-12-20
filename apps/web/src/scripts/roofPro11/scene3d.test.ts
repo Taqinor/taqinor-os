@@ -1442,6 +1442,20 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
     expect(client).toBeGreaterThan(atelier * 2);
   });
 
+  // R26-4 — calepinage personnalisé : `renderCustomLayout` repeint la sélection APRÈS le rendu (`paintScene`) ; le
+  // repeint écrivait 1,1,1 sur tout panneau non sélectionné et effaçait la carte d'accès que la légende annonce.
+  it('R26-4 — la teinte de la légende (accès 0,88–0,96) survit au repeint de la sélection et du survol', () => {
+    const { scene, mesh } = monter(true, false);
+    const acces = [0.88, 0.92, 0.96, 0.9];
+    scene.setSolarAccessHeatmap((cellule) => couleurAccesActive(acces[cellule], 'atelier'));
+    const legende = acces.flatMap((a) => Object.values(couleurAccesActive(a, 'atelier')).map((v) => srgbVersLineaire(v) * GAIN_TEINTE_PANNEAU));
+    const peinte = () => Array.from((mesh.instanceColor as THREE.InstancedBufferAttribute).array);
+    for (const repeindre of [() => scene.setPanelSelection([], null), () => scene.setPanelHighlight(null), () => scene.setPanelSelection([2], 1)]) {
+      repeindre();
+      peinte().forEach((v, i) => { if (Math.floor(i / 3) < 1 || Math.floor(i / 3) > 2) expect(v).toBeCloseTo(legende[i], 5); });
+    }
+  });
+
   it('case cochée : « Chaîne 1 » et la teinte ; case décochée : ni l’un ni l’autre ; recochée : les deux reviennent', () => {
     const { scene, couche, mesh } = monter(true);
     scene.rafraichirAffectation();
