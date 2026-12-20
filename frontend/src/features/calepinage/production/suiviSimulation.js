@@ -96,11 +96,17 @@ export function cibleHorsReglages(champ) {
 // aucun pan → `toit`, pan sans module → `panneaux`) prime sur la table par champ ; cible nulle ou absente : la table.
 const GESTES_ETAPE = { toit: 'Tracer le toit', panneaux: 'Poser les panneaux' }
 
-/** `{etape, libelle}` quand la cible servie nomme une étape connue, sinon `cibleHorsReglages(champ)`. */
-export function cibleDuManque(champ, cible) {
+// R26-9 — un angle vide d'un pan équipé (`manquants_simulation.py::_manques_d_angle`) : la ligne nomme le pan dans son
+// motif servi (« Pan « Champ au sol 1 » … ») ; le lien emporte CE nom et l'angle, l'étape Toit ouvre ce pan-là.
+const ANGLES_DU_PAN = { 'plans.orientation': 'orientation', 'plans.inclinaison': 'inclinaison' }
+
+/** `{etape, libelle}` (+ `{pan, angle}` pour un angle vide d'un pan nommé) quand la cible servie nomme une étape connue,
+    sinon `cibleHorsReglages(champ)`. */
+export function cibleDuManque(champ, cible, motif = '') {
   const etape = cible?.etape
-  return typeof etape === 'string' && Object.hasOwn(GESTES_ETAPE, etape)
-    ? { etape, libelle: GESTES_ETAPE[etape] } : cibleHorsReglages(champ)
+  if (!(typeof etape === 'string' && Object.hasOwn(GESTES_ETAPE, etape))) return cibleHorsReglages(champ)
+  const pan = Object.hasOwn(ANGLES_DU_PAN, champ) && typeof motif === 'string' ? motif.match(/^Pan « (.+?) »/)?.[1] : null
+  return pan ? { etape, libelle: GESTES_ETAPE[etape], pan, angle: ANGLES_DU_PAN[champ] } : { etape, libelle: GESTES_ETAPE[etape] }
 }
 
 /** L'issue d'un sondage `moteur/resultat/<job>/` :

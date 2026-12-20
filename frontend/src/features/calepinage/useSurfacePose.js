@@ -11,8 +11,9 @@
    genre de surface, le repère par défaut, le placeur chargé et les libellés.
    ========================================================================== */
 import { useEffect, useState, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
+import { PARAM_CHAMP, useOuvrirChamp } from './atelier/ouvrirChamp'
 import useDocumentCalepinage, { ecrireSection } from './useDocumentCalepinage'
 import {
   documentSurfacePose, saisieDepuisSurface, reponseDepuisSurface,
@@ -71,9 +72,15 @@ export default function useSurfacePose({
   // RELECTURE — une surface déjà enregistrée revient telle quelle (une fois par
   // lecture serveur, jamais à une application locale d'une section écrite).
   const [lectureHydratee, setLectureHydratee] = useState(null)
+  const [parametres] = useSearchParams()
+  const surfaceDemandee = parametres.get('surface')
+  // R26-9 — `?champ=` : le champ de l'angle à renseigner prend le focus marqué (`data-champ-vise`), même en Guidé.
+  useOuvrirChamp(parametres.get(PARAM_CHAMP), kind)
   if (persister && doc.etat === 'ok' && lectureHydratee !== doc.generation) {
     setLectureHydratee(doc.generation)
-    const premiere = surfacesDuGenre(doc.document?.poseSurfaces, kind)[0]
+    const duGenre = surfacesDuGenre(doc.document?.poseSurfaces, kind)
+    // R26-9 — `?surface=<id>` (le lien d'un refus qui nomme ce champ) : CETTE surface, sinon la première.
+    const premiere = duGenre.find((s) => String(s.id) === surfaceDemandee) ?? duGenre[0]
     if (premiere) {
       setSaisie((s) => ({ ...s, ...saisieDepuisSurface(premiere) }))
       // Le plan RECHARGÉ est celui du moteur : on le réaffiche sans le refaire.

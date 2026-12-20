@@ -127,10 +127,11 @@ export function BandeauPerime({ motif, calepinageId = null }) {
 // ACAL774 — le lien d'un refus qui ne se corrige pas dans les réglages (`plans`, `site.pin`).
 // ACAL1639 — la cible SERVIE qui nomme une étape (Toit, Panneaux) ouvre CETTE étape (son écran, jamais la feuille
 // « Avancé » : `state.etapeChoisie`, comme le clic sur l'étape) ; cible nulle ou absente : la table par champ.
-function LienHorsReglages({ calepinageId, champ, cible = null }) {
-  const ou = cibleDuManque(champ, cible)
+function LienHorsReglages({ calepinageId, champ, cible = null, motif = '' }) {
+  const ou = cibleDuManque(champ, cible, motif) // R26-9 — `motif` : le pan nommé d'un refus d'angle
   if (!ou) return null
-  const vers = ou.etape ? lienManque(calepinageId, { onglet: premierOngletEtape(ou.etape) }) : lienManque(calepinageId, ou.cible)
+  const vers = ou.etape ? lienManque(calepinageId, { onglet: premierOngletEtape(ou.etape), pan: ou.pan, angle: ou.angle })
+    : lienManque(calepinageId, ou.cible)
   return (
     <>
       {' '}
@@ -353,7 +354,7 @@ export function BoutonCalculer({
                   </>
                 )}
                 {(!ligne.cible || ligne.cible.etape) && (
-                  <LienHorsReglages calepinageId={calepinageId} champ={ligne.champ} cible={ligne.cible} />
+                  <LienHorsReglages calepinageId={calepinageId} champ={ligne.champ} cible={ligne.cible} motif={ligne.motif} />
                 )}
               </li>
             ))}
@@ -363,7 +364,7 @@ export function BoutonCalculer({
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}
           role="alert" data-testid="calx48-refus">
           {refus.motif}
-          <LienHorsReglages calepinageId={calepinageId} champ={refus.champ} cible={refus.cible} />
+          <LienHorsReglages calepinageId={calepinageId} champ={refus.champ} cible={refus.cible} motif={refus.motif} />
           {refusRenvoieAuxReglages(refus) && (
             <>
               {' '}

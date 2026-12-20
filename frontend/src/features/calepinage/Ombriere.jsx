@@ -185,6 +185,7 @@ export default function Ombriere({ calepinageId: idPropose = null, persister = t
                 natif
                 value={saisie[cle]}
                 onValeur={(v) => majChamp(cle, v)}
+                id={`cal-ombriere-${cle}`}
                 data-testid={`cal-ombriere-${cle}`}
                 className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1 text-foreground"
               />
