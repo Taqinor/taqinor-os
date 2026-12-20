@@ -912,6 +912,24 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     }
   })
 
+  // Lot 64 (ACAL1296 / ACAL1829) — les deux cartes omises pour la MÊME raison : une seule ligne, après les deux cartes, qui
+  // dit qu'elle vaut pour les deux (le motif servi toujours replié derrière) ; deux raisons différentes gardent deux lignes.
+  it('omises pour la même raison, les deux cartes partagent une seule ligne « Les deux cartes : part non calculée »', async () => {
+    constructeur()
+    const cible = cibleServie('exemple_cible_couverture_omise')
+    const motif = cible.cible_factures.couverture_pct.motif
+    const { facture, max } = ouvrir(cible, Promise.resolve({ data: { ...couvertureServie('exemple_couverture_omise'), motif } }))
+    await waitFor(() => expect(max).toHaveTextContent('— de la consommation'))
+    expect(facture).toHaveTextContent('— de la consommation')
+    const commune = await screen.findByTestId('cal-panneaux-part-omise-commune')
+    expect(commune.querySelector('summary')).toHaveTextContent(/^Les deux cartes : part non calculée$/)
+    expect(commune).toHaveTextContent(motif)
+    expect(commune.open).toBe(false)
+    expect(max.nextElementSibling).toBe(commune)
+    expect(screen.queryByTestId('cal-panneaux-part-omise-facture')).toBeNull()
+    expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
+  })
+
   // ACAL1613 — la carte recommandée (≈ 62 %) dit le pourcentage du devis (`couverture_devis`, servi au premier niveau) quand
   // l'écart dépasse 1 point ; à 1 point ou sans devis : rien. Le nombre vient du serveur, jamais recalculé ici.
   it.each([

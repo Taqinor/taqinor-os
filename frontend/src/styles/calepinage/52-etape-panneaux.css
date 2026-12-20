@@ -8,6 +8,10 @@
 /* Intitulés de section : 13 px demi-gras en texte 2 (maquette « Panneau », « Combien de panneaux ? », « Sens de pose »). */
 .cal-coque .cal-pan-titre { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
 .cal-coque .cal-pan-note { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--cal-texte-3); }
+/* Lot 64 — un titre de section et sa mention courte (pose actuelle, sens retenu) sur une seule ligne ; trop longs ensemble, la
+   mention passe dessous, entière : aucun des deux ne se coupe au milieu. */
+.cal-coque .cal-pan-titre-ligne { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; min-width: 0; }
+.cal-coque .cal-pan-titre-ligne > * { white-space: nowrap; }
 .cal-coque .cal-pan-erreur { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--destructive); }
 .cal-coque .cal-pan-lien { color: var(--cal-lien); text-decoration: underline; }
 /* L'unité d'un chiffre dessiné (« kWc », « m² », « % ») : plus petite, grise, même ligne de base. */
