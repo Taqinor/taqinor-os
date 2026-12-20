@@ -114,7 +114,7 @@
 @media (max-width: 520px) {
   /* Téléphone : « Régler dans … » passe sous le texte de la ligne, qui garde toute sa largeur. */
   .cdoc-ligne[data-etat='a_regler'], .cdoc-ligne[data-etat='bloquant'] { flex-wrap: wrap; }
-  .cdoc-ligne .cdoc-ligne-texte { flex: 1 1 140px; }
+  .cdoc-ligne .cdoc-ligne-texte { flex: 1 1 0; }
   .cdoc-ligne .cdoc-regler { flex: 1 0 100%; margin: 0 8px 4px 0; }
   .cdoc-ecran .cdoc-pret { padding: 18px 16px 16px; }
 }

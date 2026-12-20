@@ -38,7 +38,7 @@
 .cdoc-pret { container-type: inline-size; }
 @container (max-width: 460px) {
   .cdoc-ligne[data-etat='a_regler'], .cdoc-ligne[data-etat='bloquant'] { flex-wrap: wrap; }
-  .cdoc-ligne .cdoc-ligne-texte { flex: 1 1 140px; }
+  .cdoc-ligne .cdoc-ligne-texte { flex: 1 1 0; } /* lot 65 : base 0 — le « ? » reste à droite du titre, « Régler » seul dessous */
   .cdoc-ligne .cdoc-regler { flex: 1 0 100%; margin: 0 8px 4px 0; white-space: normal; height: auto; min-height: 44px; }
   .cdoc-pret-tete { gap: 8px; }
 }

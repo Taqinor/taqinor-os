@@ -956,6 +956,38 @@ describe('PretAEnvoyer — le « ? » au clavier (ACAL1729)', () => {
     expect(bouton).toHaveAttribute('aria-expanded', 'true')
     cleanup()
   })
+
+  /* Lot 65 (images) — feuille Expert étroite (aside de 384 px à 1280 × 2400, ligne mesurée 240 px dans Chromium) : le texte
+     réclamait 140 px avant de rétrécir, pastille + texte + « ? » ne tenaient plus sur une rangée et le « ? » tombait seul sur
+     la sienne, au-dessus de « Régler dans … ». jsdom ignore les requêtes de conteneur : le bloc `@container (max-width: 460px)`
+     est posé à plat et la première rangée se calcule sur les valeurs CALCULÉES ; la position à l'écran reste à mesurer.
+     Mutant : rendre `flex: 1 1 140px` au texte ⇒ 248 px > 240, échec. */
+  it('lot 65 — feuille étroite : le « ? » reste sur la rangée du titre, « Régler dans … » passe seul dessous', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/55-etape-documents.css`, 'utf8')
+      .replace(/@container \(max-width: 460px\) \{([\s\S]*?)\n\}/, '$1')
+    document.head.appendChild(style)
+    try {
+      const bouton = await monterClavier()
+      const rangee = screen.getByTestId('cal-pret-ligne-taille_clavier')
+      expect([...rangee.children].map((n) => n.getAttribute('class')))
+        .toEqual(['cdoc-ico', 'cdoc-ligne-texte', 'cdoc-aide', 'cdoc-regler'])
+      expect(rangee.children[2]).toBe(bouton)
+      const px = (v) => Number.parseFloat(v) || 0
+      const r = getComputedStyle(rangee)
+      const texte = getComputedStyle(rangee.querySelector('.cdoc-ligne-texte'))
+      expect(r.flexWrap).toBe('wrap')
+      expect(px(texte.minWidth)).toBe(0)
+      const premiere = px(r.paddingLeft) + px(r.paddingRight) + px(rangee.children[0].getAttribute('width'))
+        + 2 * px(r.gap) + px(texte.flexBasis) + px(getComputedStyle(bouton).width)
+      expect(premiere).toBeLessThanOrEqual(240)
+      expect(getComputedStyle(rangee.querySelector('.cdoc-regler')).flexBasis).toBe('100%')
+    } finally {
+      style.remove()
+      cleanup()
+    }
+  })
 })
 
 // Critique O (K1) — un contrôle servi « Non calculé » / « Non évalué » (état `info`) n'a pas été joué : aucune carte ne dit
