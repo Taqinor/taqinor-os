@@ -117,3 +117,197 @@ Verdict : PASS ×2 sur 6 clauses, **FAIL 1** (c2b teinte), REMPLACÉE 1 (texte d
 - 409 `module_substitue` impossible à produire sur cette base (aucun produit substitué) : ACAL1439 c3 non jouée.
 - PVGIS injoignable (403 du proxy vers re.jrc.ec.europa.eu, appels du serveur) : série météo synthétique. Les réglages météo de la société sont posés par mes scripts (mode_meteo pluriannuel, fenêtre 2020-2020) et seront remis en fin de mission.
 - Console : seuls les 403 attendus de api.maptiler.com (clé factice), les 409 voulus et `ERR_INTERNET_DISCONNECTED` (coupure voulue).
+## G4 — relevé de visite et « Montrer au client » (relecteur B, lot 62)
+
+Pile : http://localhost:4173 (vite preview → Django :8000), compte demo_admin. Navigateur : Chromium headless (Playwright 1.65, `/opt/pw-browsers/chromium_headless_shell`), profil iPhone 13 à 390 × 844 dsf 1 (téléphone), 1440 × 900 souris (bureau).
+**WebKit iPhone 13 : NON JOUÉE pour toutes les clauses** (WebKit non installable sur la pile, note du coordinateur) ; les verdicts téléphone ci-dessous sont ceux de Chromium iPhone 13 (indicatifs pour WebKit).
+Capteurs (pente, boussole) : simulés comme `e2e/calepinage-horizon-telephone.spec.js` (`DeviceOrientationEvent.requestPermission → granted`, alpha 22,5 / beta 24).
+Bancs (tous Casablanca, panneau Canadian Solar 710 W, `scripts/banc.mjs`) : relevé p1 = cal 15, p2 = cal 19 ; client 4 panneaux p1 = cal 17, p2 = cal 20 ; scène 30 panneaux p1 = cal 22, p2 = cal 23. Chaque passe = nouveau contexte navigateur + nouveau calepinage.
+Scripts : `scripts/releve.mjs`, `scripts/client.mjs`, `scripts/atelier3d.mjs`, `scripts/maquette.mjs`, `scripts/banc.mjs` ; mesures JSON dans `run/`.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1313 | c0 Given : réseau coupé, relevé ouvert (joué : ouvert en ligne depuis l'atelier `cal-barre-releve` 44×44, puis `setOffline(true)`) | PASS (joué ainsi) | PASS (joué ainsi) | ACAL1313-c8-atelier-p1/p2, run/releve-p1/p2.json |
+| ACAL1313 | c1 pastille « Hors ligne » dans l'en-tête | PASS (96×30, r15) | PASS | ACAL1313-c1-horsligne-p1/p2 |
+| ACAL1313 | c2 « Photos N sur M » + barre à M traits (amendement 15/12/2026, D-ACAL-68) | PASS « 2 sur 3 », 3 traits dont 2 or | PASS idem | ACAL1313-c1-horsligne-p1/p2 |
+| ACAL1313 | c3 vignettes prises (« en attente d'envoi ») + pointillé pour les manquantes | PASS | PASS | ACAL1313-c1-horsligne-p1/p2 |
+| ACAL1313 | c4 Longueur / Largeur saisies (12,6 / 8,4) | PASS | PASS | idem |
+| ACAL1313 | c5 « 24° · mesurée » après « Mesurer encore » | PASS (capteur simulé) | PASS | idem |
+| ACAL1313 | c6 « Sud-sud-est » après « Boussole » | PASS (capteur simulé) | PASS | idem |
+| ACAL1313 | c7 la note lit les vrais comptes (file + mesures locales) | PASS texte « 2 photos gardées… / 4 mesures gardées… » — mais hors de l'écran (B62-G4-F2) | PASS idem, note à y 808 sous le pied (758) | ACAL1313-c5-note-p2 (après défilement), ACAL1313-c1-horsligne-p1 (note invisible) |
+| ACAL1313 | c8 chaque cible ≥ 44 px | PASS (seuls des `input[type=file]` 1×1 cachés dans des vignettes 114×64) | PASS | run/releve-p1/p2.json `cibles` |
+| ACAL1313 | c9 retour du réseau : photos envoyées par la file existante | PASS (2 POST photos à +0,85 s / +0,94 s) | PASS | ACAL1313-c6-retour-reseau-p1/p2 |
+| ACAL1313 | c10 rouvrir ⇒ mêmes valeurs | PASS (12,6 / 8,4 / 24° / Sud-sud-est / 2 photos) | PASS | ACAL1313-c6-rouvert-p1/p2 |
+| ACAL1313 | c11 rien n'est écrit hors gestes (5 s sans geste) | PASS 0 écriture | PASS 0 écriture | run/releve-p1/p2.json `ecritures` (2 = les 2 photos) |
+| ACAL1836 | c1 planche v2 ↔ réel 390×844, écarts mesurés des deux côtés | FAIT (liste ci-dessous, sans verdict de fidélité) | FAIT | run/maq-v2/Telephone-v2.png + .json, ACAL1836-c0-enligne-p1/p2, ACAL1313-c1-horsligne-p1/p2 |
+| ACAL1836 | c2 donnée non servie ⇒ absente ou « à renseigner », jamais fabriquée | PASS (cotes reprises du dessin + « ? » qui le dit ; pas de 6 vignettes inventées : 3 catégories servies) | PASS | ACAL1836-c0-enligne-p1/p2 |
+| ACAL1836 | c3 rien n'est écrit au document | PASS | PASS | run/releve-p*.json |
+| ACAL1314 | c1a la 3D occupe l'écran (canvas 390×392 sous la pastille, feuille en bas) | PASS — maison petite, voir B62-G4-F1 | PASS — idem | ACAL1314-pret-p1/p2 |
+| ACAL1314 | c1b tourne au doigt (un doigt, CDP touch, 168 px) | PASS (vue tournée ≈ 20°) | PASS | ACAL1837-pret/tourne-p2 (agrandi : run/rot-1837-p2-zoom.png), ACAL1314-tourne-p1/p2 |
+| ACAL1314 | c2 le curseur et Hiver/Été pilotent le soleil | PASS (5 h…19 h ; Hiver « 21 décembre », 8–16 h ; rendu change) | PASS | ACAL1314-soleil-min/max-p*, -saison-hiver/ete-p* |
+| ACAL1314 | c3 les tuiles lisent les valeurs ENREGISTRÉES | REMPLACÉE (D-ACAL-88, 23/11/2026 : « estimation de la pose ») | REMPLACÉE | « 4 465 kWh par an · Estimation de la pose », « 4 panneaux » |
+| ACAL1314 | c3b une valeur absente est omise (% de facture non servi) | PASS | PASS | ACAL1314-pret-p1/p2 |
+| ACAL1314 | c4 « Retour au relevé » ramène au relevé | PASS → /calepinage/17/releve | PASS → /calepinage/20/releve | run/ACAL1314-p1/p2.json |
+| ACAL1314 | c5 « Envoyer le lien » : devis absent ⇒ bouton non proposé | REMPLACÉE (D-ACAL-69, 22/11/2026 : « bouton désactivé avec son motif sinon ») — vu : désactivé + « Aucun devis n'est lié à ce calepinage : le lien de la page client se crée avec le devis. » ; non cliqué (interdit) | REMPLACÉE idem | ACAL1314-pret-p1/p2 |
+| ACAL1314 | c6 rien n'est écrit, aucun lien créé | PASS 0 écriture, 0 popup | PASS | run/ACAL1314-p*.json |
+| ACAL1837 | c1 planche v2 ↔ réel 390×844, écarts mesurés | FAIT (liste ci-dessous) | FAIT | run/maq-v2/TelephoneClient-v2.png + .json, ACAL1837-pret-p1/p2 |
+| ACAL1837 | c2 donnée non servie absente, jamais fabriquée (% facture omis) | PASS | PASS | ACAL1837-pret-p1/p2 |
+| ACAL1837 | c3 rien n'est écrit ; aucun prix | PASS | PASS | run/ACAL1837-p*.json |
+| ACAL1838 | c1 planche v2 ↔ réel 1440×900 souris, écarts mesurés | FAIT (liste ci-dessous) | FAIT | run/maq-v2/Presentation-v2.png + .json, ACAL1838-pret-p1/p2 |
+| ACAL1838 | c2 donnée non servie absente (% facture omis) | PASS | PASS | ACAL1838-pret-p1/p2 |
+| ACAL1838 | c3 rien n'est écrit ; aucun prix ; glisser à la souris tourne | PASS (vue tournée, captures différentes) | PASS | ACAL1838-tourne-p1/p2 |
+| ACAL1839 | c1 murs clairs (tél. puis 1440×900) | PASS | PASS | ACAL1839-tel-pret-p1/p2, ACAL1839-bureau-pret-p1/p2 |
+| ACAL1839 | c2 toit coloré selon le type servi (`roofType: pitched` ⇒ tuile) | PASS (tuile) | PASS | idem |
+| ACAL1839 | c3 panneaux bleu nuit à cellules visibles, cadre clair | PASS | PASS | idem |
+| ACAL1839 | c4 ciel dégradé | PASS (haut rgb 188,202,243 → rgb 230,228,223 à y 300) | PASS | idem |
+| ACAL1839 | c5 l'atelier garde ses matériaux de travail | PASS (murs bleu-gris, toit gris, cotes, poignées) | PASS | ACAL1839-atelier-toit3d-p1/p2 |
+| ACAL1839 | c6 teinte d'ensoleillement (ACAL1408) avec la légende allumée | PASS (panneaux teintés or, légende « accès solaire 93 % · plein soleil 100 % ») | PASS | ACAL1839-atelier-panneaux-p1/p2 |
+| toutes | WebKit iPhone 13 | NON JOUÉE | NON JOUÉE | WebKit non installable |
+
+## Verdicts par tâche
+- ACAL1313 : toutes clauses PASS deux fois (Chromium) ; 1 constat B62-G4-F2 (note hors de l'écran) ; WebKit NON JOUÉE.
+- ACAL1314 : PASS deux fois sauf 2 REMPLACÉES (c3 par D-ACAL-88, c5 par D-ACAL-69) ; 1 constat B62-G4-F1 ; WebKit NON JOUÉE.
+- ACAL1836 / ACAL1837 / ACAL1838 : planches faites deux fois, écarts listés en chiffres, pas de verdict de fidélité (brief) ; clauses « jamais fabriqué » et « rien écrit » PASS deux fois.
+- ACAL1839 : toutes clauses PASS deux fois ; WebKit NON JOUÉE.
+
+## Constats prouvés
+### B62-G4-F1 (moyen) — « Montrer au client » : la maison est petite au milieu d'un grand fond vide
+Gestes : ouvrir `/calepinage/20/client` à 390×844 (ou via « Voir en 3D » du relevé), attendre la 3D ; ouvrir `/calepinage/17/client` à 1440×900.
+Vu : téléphone, la maison tient dans ≈ 121 × 135 px d'un canvas de 390 × 392 (≈ 31 % de la largeur ; boîte de différence entre deux vues tournées : x 137–258, y 148–283) ; bureau, ≈ 362 × 394 px sur 1440 × 900 (≈ 25 % de la largeur, zone libre à gauche de la carte 0–1040 px). Même chose avec 30 panneaux (ACAL1839-tel/bureau-pret).
+Attendu : maquettes v2 — la maison remplit la scène (TelephoneClient : maison sur presque toute la largeur ; Presentation : maison ≈ 690 × 480 px), et le code dit lui-même viser cela (`frontend/src/features/calepinage/client/HabillageClient.jsx:45-51`, « la maison remplit la scène comme sur la maquette », part 0,8 téléphone / 0,62 bureau). Le client voit une petite boîte ; c'est l'écran qu'on lui montre.
+Cause probable (non vérifiée dans le code) : le cadrage `cadrageClient` (`HabillageClient.jsx:49-51`, `zoomMax: 22`) plafonne le zoom pour un toit de 12,4 × 8,6 m.
+Preuves : captures/ACAL1837-pret-p1/p2, ACAL1838-pret-p1/p2, ACAL1839-tel-pret-p1/p2, ACAL1839-bureau-pret-p1/p2 ; run/maq-v2/Presentation-v2.png, TelephoneClient-v2.png.
+
+### B62-G4-F2 (mineur) — relevé hors ligne : la note « … gardées sur ce téléphone » est sous le pied, invisible sans défiler
+Gestes : ouvrir le relevé à 390×844, couper le réseau, déposer 2 photos, « Mesurer encore », « Boussole ».
+Vu (p1 et p2) : premier écran = Photos, Mesures, Pente, Boussole, Précision, « Notes de terrain » ; la note `releve-note-hors-ligne` (358×99) commence à y 808, sous le haut du pied (y 758) : il faut faire défiler la feuille pour lire « 2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau. 4 mesures gardées… ».
+Attendu : maquette v2 Telephone, note à y 694, visible au-dessus du pied sans défiler ; c'est l'information qui rassure l'installateur hors ligne.
+Preuves : captures/ACAL1313-c1-horsligne-p1.png, ACAL1313-c1-horsligne-p2.png (note absente de l'écran), ACAL1313-c5-note-p2.png (après défilement) ; run/releve-p2.json `etapes.noteVisible` (y 617 une fois la feuille défilée).
+
+## Écarts des planches (chiffres, maquette v2 → réel ; aucun verdict de fidélité)
+### ACAL1836 — Telephone (390×844)
+- En-tête : 366×58 r18, fond blanc 0,88 / ombre 0 10 30 0,18 → 366×58 r18, 0,86 / 0 10 … 0,16. Titre 16/600, sous-titre 12 : identiques ; sous-titre tronqué « … — C… » hors ligne.
+- Pastille « Hors ligne » : 101×30 @268 fond rgb(243,227,168) texte rgb(111,84,7) → 96×30 @273 fond rgb(251,246,230) texte rgb(91,74,18).
+- Carte : svg 390×270 → plan neutre (clé MapTiler factice, pas de photo aérienne : banc). Cotes 59×26 / 52×26 r13 → identiques (fond 0,92 → 0,90).
+- Feuille : 390×614 @230 r26 fond rgb(245,244,240) → identique.
+- Photos : « 4 sur 6 », 6 traits 57×5 → « N sur 3 », 3 traits (D-ACAL-68 : catégories servies). Vignettes 114×64 r12 : identiques (3 au lieu de 6, pointillé pour les manquantes).
+- Champs 175×50 r12 valeur 20/600 → identiques. Carte pente 358×131 r14 → 358×119 en ligne, 358×195 hors ligne après « Boussole » (ajout du champ « Précision de la boussole (±) » absent de la maquette).
+- « mesurée » 13/600 rgb(30,122,87) + icône → identique. « Mesurer encore » 134×44 r11 → 130×44 ; « Boussole » 113×44 → 107×44.
+- En ligne : « ? » des cotes reprises seul à droite (explication repliée) — ajout, la maquette n'en a pas.
+- Note : 358×81 @694 fond rgb(238,242,253) 13 px → 358×99 @808 (sous le pied, voir F2).
+- Pied 390×86 @758 : « Voir en 3D » 111×56 → 108×54 r15 ; « Terminer le relevé » 239×54 r15 16/700 or, ombre 0 8 20 0,38 → 242×54 identique.
+### ACAL1837 — TelephoneClient (390×844)
+- Pastille projet 190×53 r16 → 307–313×54 r16 (titre réel plus long) ; icône 34×34 r10 bleu nuit : identique.
+- Aide « Glissez un doigt pour tourner autour » 252×32 @16,80 → 241×32 @16,80.
+- Scène : svg 390×470, grande maison, halo de soleil, collines → canvas 390×392, petite maison (F1), pas de soleil visible ni de collines.
+- Feuille 390×418 @426 → @366 (390×344 de contenu). Carte soleil 358×66 @442 → 358×75 @382 ; lecture 48×48 r14 ; Hiver 55×44, Été 44×44 : identiques ; curseur 166×6 → 165 (zone 44).
+- Carte bleu nuit 358×177 @520 r22 → 358×181 @469 r22. Gros chiffre 46/700 : identique (« 11 480 » maquette → « 4 465 » / « 33 485 » réels du banc). Pastille « ● Estimation » 93×24 → « ● Estimation de la pose » 148×24 (D-ACAL-88). « 82 % de votre facture » : absent (non servi, PASS).
+- Mention 12 px @709 « Estimation pour une année moyenne à Casablanca… » → @662 « Estimation de la pose : pertes par défaut. Les montants figurent dans le devis. »
+- Pied @758 → boutons @722 + ligne de motif 390×48 @796 (« Aucun devis n'est lié… »). « Retour au relevé » 172×56 (entrée par le relevé) / « Retour à l'atelier » 167×54 (entrée directe). « Envoyer le lien » 178×54 or ombre 0,38 → 183–184×54 désactivé, sans ombre.
+### ACAL1838 — Presentation (1440×900 souris)
+- Pastille projet 220×66 @28 r18 → 357–360×66 r18 ; icône 40×40 r12 : identique.
+- Aide 222×36 @600,34 → 212×36 @614,34 centrée.
+- « Retour à l'atelier » 173×48 @1063 → 169×48 @1073 ; « Envoyer le lien » 166×48 @1246 ombre 0 10 26 0,42 → 160×48 @1252 désactivé sans ombre ; + carte de motif 372×54 @1040,88 (ajout).
+- Carte héros 372×379 @1040,196 r24 bleu nuit 0,9 → 372×386 identique ; « 11 480 » 72/700 → « 4 465 » 72/700 ; « kWh par an » 18/500 ; pastille 95×26 → 150×26 « Estimation de la pose ». Bloc « 82 % de votre facture » absent (non servi).
+- Barre soleil 1384×76 @28,796 r22 fond 0,88 → 0,90 ; lecture 50×50 r16 ; « 21 juin · 12 h » 17/600 ; repères 6 h…21 h → 5 h / 9 h / 12 h / 16 h / 19 h (lever → coucher, D-ACAL-280) ; Hiver 69×42 / Été.
+- Scène : grande villa, arbres, collines, soleil → maison ≈ 362×394 sur fond uni (F1), ciel dégradé en haut seulement.
+
+## À vérifier (vu, non prouvé comme défaut)
+- Trait violet au pied de la maison dans la vue client (bureau x 572–617, y 597–622) : c'est la zone « Bande technique — INTERDITE » (#8b5cf6, `apps/web/src/scripts/roofPro11/zones.ts:1381`), placée HORS du contour du toit dans mon document de banc ; probablement artefact du banc. À rejouer avec une zone posée dans l'atelier.
+- Ouvrir le relevé alors que le réseau est DÉJÀ coupé (Given littéral de ACAL1313) : un rechargement hors ligne donne la page d'erreur du navigateur (net::ERR_INTERNET_DISCONNECTED) sur la pile `vite preview` ; joué dans G5 (ACAL1810).
+
+## Notes hors périmètre
+- Atelier des calepinages 22/23 (30 panneaux enregistrés) : à l'ouverture, sans geste, l'en-tête dit « non enregistré : 25 panneaux » et « Modifications non enregistrées » ; aucune écriture. Peut venir de mon document de banc (panneaux posés sans tenir les retraits) ; la vue client, elle, lit l'enregistré (30).
+
+## Manques du banc
+- Pas de clé MapTiler (factice, tuiles 403) : carte neutre au lieu de la photo aérienne ; seules erreurs console vues = ces 403.
+- PVGIS injoignable : simulation de banc sur série synthétique (« borne haute », résultat incomplet) ⇒ la vue client passe toujours par « Estimation de la pose » ; le chemin « simulation complète » n'a pas pu être joué.
+- Aucun devis lié aux bancs : « Envoyer le lien » toujours désactivé ; son ouverture n'est pas jouable (et interdite).
+
+## Temps mesurés (ms depuis le début du script)
+- Relevé : atelier chargé 2 621 / 1 641 ; relevé prêt 0,9 s / 1,0 s après le tap ; retour du réseau → photos envoyées < 1 s.
+- Client téléphone : 3D prête 2,9 s (1837 p1), 3,2 s (1837 p2), 3,9 s / 3,5 s (1314 via relevé), 3,4 s / 3,4 s (1839).
+- Client bureau : 3D prête 3,2 s / 5,3 s (1838), 3,4 s / 3,1 s (1839).
+
+## G5 — gestes et téléphone (relecteur B, lot 62)
+
+Pile : http://localhost:4173 (vite preview → Django :8000), compte demo_admin. Chromium headless (Playwright 1.65, `/opt/pw-browsers/chromium_headless_shell`), profil iPhone 13 (pointeur grossier, tactile) forcé à dsf 1.
+**WebKit iPhone 13 : NON JOUÉE pour toutes les clauses** (WebKit non installable sur la pile, note du coordinateur) ; les verdicts « téléphone » sont ceux de Chromium iPhone 13 (indicatifs pour WebKit). La clause d'ACAL521 « le premier cas affirme `browserName === 'webkit'` » est NON JOUÉE (test sauté ×2).
+Chaque passe = nouveau contexte + nouveau calepinage (bancs : `scripts/lib.mjs::documentDuBanc`, Casablanca 33.5731 / -7.5898).
+Scripts : `scripts/g5.mjs <passe>` (1807, 1809, 1906, 1810 → `run/g5-p1.json`, `run/g5-p2.json`), `scripts/g5-1272.mjs` (1272, deux passes → `run/g5-1272.json`), `scripts/lire-pente.mjs`, specs copiées dans `run/frontend/e2e/b62-*.spec.js` (captures en plus, aucune assertion changée).
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1272 | c1 390 × 664 : « Terminer le tracé » une ligne, entier dans la carte, ≥ 44 × 44 | PASS 139×44 (31,345), une ligne | PASS idem | ACAL1272-c1-trace-390x664-p1/p2, run/g5-1272.json |
+| ACAL1272 | c1b 390 × 664 : « Annuler le dernier point » idem | PASS 181×44 (178,345) | PASS | idem |
+| ACAL1272 | c2 820 × 1180 : les deux boutons une ligne, entiers, ≥ 44 | PASS 139×44 / 181×44 (y 541) | PASS | ACAL1272-c1-trace-820x1180-p1/p2 |
+| ACAL1272 | c3 un tap dans le bas de la carte pose un coin (390 : y 490, bas carte 504 ; 820 : y 735) | PASS (canvas changé, coin posé) | PASS | ACAL1272-c2-coin-bas-*-p1/p2 |
+| ACAL1272 | c4 aucune puce d'aide n'est sur la carte | **FAIL** : consigne #rp9-etat-vide SUR la carte aux deux tailles ; à 390 couverte par les deux boutons (B62-G5-F1) | **FAIL** idem | ACAL1272-c1-trace-390x664-p1/p2, ACAL1272-c1-trace-820x1180-p1/p2 |
+| ACAL1272 | spec tactile (copie b62-tactile) | 5 passed | (même run, --repeat-each non utilisé ; rejouée 2×) | run/g5-1272.log, ACAL1272-spec-390/820-p1/p2 |
+| ACAL1807 | c1 390 × 664 étape Toit : carte visible, toit entier | PASS 304 px | PASS 304 px | ACAL1807-c1-toit-664-p1/p2 |
+| ACAL1807 | c2 390 × 664 étape Panneaux : carte visible ≥ 299 px, toit entier, rien au centre du toit | PASS 320 px | PASS 320 px | ACAL1807-c1-panneaux-664-p1/p2, run/g5-p*.json |
+| ACAL1807 | c2b 390 × 844 | PASS 415 (Toit) / 431 (Panneaux) | PASS | ACAL1807-c1-*-844-p1/p2 |
+| ACAL1807 | c3 tiroir réduit : poignée, « Étape n sur 5 · titre », bouton or | PASS data-deplie 0, h 96, poignée ≥ 44 de haut, « Étape 2 sur 5 / Les panneaux », bouton rgb(226,181,74) h 48 « Raccorder les panneaux » | PASS | idem |
+| ACAL1807 | c4 bande de chiffres sur une ligne | PASS h 16 « 4 panneaux · 2,84 kWc · au prochain enregistrement » | PASS | idem |
+| ACAL1807 | c5 la poignée bascule réduit ↔ pleine hauteur | PASS 0 → 1 (y 172, h 428) → 0 | PASS | ACAL1807-c4-deplie-664/844-p1/p2 |
+| ACAL1807 | c6 `#cal-pan-module` 64 px de haut (D-ACAL-281, 18/12/2026) | PASS 358×64 | PASS | run/g5-p*.json |
+| ACAL1807 | spec calepinage-atelier-telephone (copie b62) | 11 passed | idem (2 passes) | run/g5-tel.log, ACAL1807-spec-*-p1/p2 |
+| ACAL1809 | c1 au doigt 390 × 844 : « Relevé » ≥ 44 × 44 dans le premier écran | PASS 44×44 en haut à droite | PASS | ACAL1809-c1-tel-p1/p2 |
+| ACAL1809 | c2 un toucher depuis l'étape Panneaux ouvre /calepinage/id/releve | PASS (46 ms) | PASS (54 ms) | ACAL1809-c2-ouvert-tel-p1/p2 |
+| ACAL1809 | c3 tablette 1180 × 820 tactile : « Relevé » ouvre le relevé | PASS 100×44 | PASS | ACAL1809-c1/c2-*-tablette-p1/p2 |
+| ACAL1809 | c4 bureau 1440 × 900 souris : « Montrer au client » ouvre /client | PASS 167×44 | PASS | ACAL1809-c1/c2-*-bureau-p1/p2 |
+| ACAL1809 | c5 compte de contrôles du premier écran ≤ base | PASS (spec ACAL478 : 34 = base 34) | PASS | run/g5-mesures.log |
+| ACAL1809 | c6 les liens d'« Avancé » restent | PASS « Relevé de visite » + « Montrer au client » | PASS | ACAL1809-c4-avance-*-p1/p2 |
+| ACAL1810 | c1 hors ligne, « Terminer » ⇒ « Relevé gardé sur ce téléphone : il partira au retour du réseau » en vue | PASS (y 661–760, pied à 760) | PASS | ACAL1810-c1-garde-p1/p2 |
+| ACAL1810 | c2 retour réseau, 6 s sans geste ⇒ `GET releve/` le rend, « Relevé envoyé » | PASS (message ≈ 0,5 s ; GET 0 → 1 à 6 s ; azimut 160, précision 10, source boussole) | PASS | ACAL1810-c2-envoye-p1/p2, run/g5-p*.json |
+| ACAL1810 | c3 un rechargement hors ligne garde le relevé en attente | NON JOUABLE sur ce banc (pas de service worker : ERR_INTERNET_DISCONNECTED) ; joué à la place : page fermée hors ligne, réseau rendu SANS page 6 s ⇒ GET 0 ; réouverture ⇒ envoi seul ≈ 1,1 s, écran restauré 22° / Sud-sud-est / 10 | idem | ACAL1810-c3-recharge-horsligne-p1/p2 (page d'erreur), ACAL1810-c4-reouvert-p1/p2 |
+| ACAL1810 | c4 part une seule fois | PASS (1 POST, GET 1, encore 1 après rechargement) | PASS | run/g5-p*.json |
+| ACAL1810 | spec ACAL1810 (pile) | passed | passed | ACAL1810-spec-*-p1/p2 |
+| ACAL1906 | c1 atelier 390 × 844 : zone qui reçoit le doigt ≥ 44 px, piste 6 px | PASS 45 px (elementFromPoint y 585→629), boîte 116×44, piste 6 px (padding 19/19, content-box) | PASS | ACAL1906-c1-atelier-p1/p2 |
+| ACAL1906 | c2 vue client `.cal-client-soleil` : idem | PASS 45 px, boîte 165×44, piste 6 px | PASS | ACAL1906-c2-client-p1/p2 |
+| ACAL1906 | c2b un tap au bord haut de la zone agit | PASS (12 → 19) | PASS | run/g5-p*.json |
+| ACAL521 | c1 `browserName === 'webkit'` | NON JOUÉE (sauté) | NON JOUÉE | run/g5-521.log |
+| ACAL521 | c2 12 visées ⇒ profil relu par l'API : 12 points, source saisie, releve.mode telephone, precisionDeg 10 | PASS {n:12, source:"saisie", mode:"telephone", precisionDeg:10} | PASS idem | ACAL521-c2-profil-p1/p2, run/g5-521b.log |
+| ACAL521 | c3 permission refusée ⇒ « saisissez l'azimut et la hauteur à la main », ajout manuel utilisable | PASS (point 45 ajouté) | PASS | ACAL521-c3-refus-p1/p2 |
+| ACAL521 | c4 aucun défilement horizontal | PASS (débord 0) | PASS | run/g5-521b.log |
+
+## Verdicts par tâche
+- ACAL1272 : **FAIL 1** (c4, deux passes, deux tailles) — B62-G5-F1. Autres clauses PASS ×2.
+- ACAL1807 : toutes clauses PASS ×2 (Chromium) ; WebKit NON JOUÉE.
+- ACAL1809 : toutes clauses PASS ×2 (Chromium) ; WebKit NON JOUÉE.
+- ACAL1810 : PASS ×2 sauf c3 « rechargement hors ligne » NON JOUABLE sur ce banc (pas de SW) — remplacée par fermeture/réouverture, PASS ×2.
+- ACAL1906 : toutes clauses PASS ×2 (Chromium 390 × 844 ; pas WebKit).
+- ACAL521 : PASS ×2 sous Chromium ; c1 (affirmation WebKit) NON JOUÉE.
+
+## Constats prouvés
+**B62-G5-F1 (moyen) — ACAL1272, consigne de tracé sur la carte, cachée par les boutons à 390.**
+Gestes : lead localisé (33.5731 / -7.5898) + calepinage vierge, atelier `?mode=expert` à 390 × 664 tactile, deux coins posés au doigt. Vu : « Terminer le tracé » (31,345 139×44) et « Annuler le dernier point » (178,345 181×44) se posent SUR la consigne « 2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer » (#rp9-etat-vide, 98,289 195×96, 4 lignes) : recouvrements 2 880 + 4 600 px², la fin de la consigne (« touchez le premier coin pour fermer ») est cachée ; « Terminer » couvre aussi le bouton carré de la carte à gauche. À 820 × 1180 la consigne est sur la carte (276,401 352×56) sans recouvrement. Attendu (clause) : aucune puce d'aide sur la carte ; au minimum, boutons et consigne ne se couvrent pas. La palette du bas (« Coin 2 placé… ») est, elle, bien rangée sous la carte à 820.
+Pièces en cause : `apps/web/src/scripts/roofPro11/etatVide.ts:86` (consigne `position:absolute; top:12px`, max-width 90 %) et `frontend/src/features/calepinage/atelier/BuilderCarte.jsx:118` (bandeau `absolute bottom-10 left-1/2 … w-max`). Preuves : captures/ACAL1272-c1-trace-390x664-p1/p2.png, ACAL1272-c2-coin-bas-390x664-p1/p2.png, ACAL1272-c1-trace-820x1180-p1/p2.png, run/g5-1272.json. Aussi dans G5-constats.txt.
+
+## Amendements appliqués
+- ACAL1807 c6 : D-ACAL-281 (18/12/2026, reste d'ACAL423) — `#cal-pan-module` 64 px, inscrit dans la clause même.
+- ACAL1810 c3 : pas d'amendement ; clause non jouable sur ce banc (voir Manques du banc).
+
+## À vérifier (vu, non prouvé comme défaut)
+- Spec ACAL478 (`calepinage-mesures-ecran.spec.js:723`) : étape « electrique », `controles_panneau` 19 contre base 18 — hors clause 1809 (qui mesure le premier écran, 34 = 34) ; peut tenir au banc (base sans migrations).
+- ACAL1810 : `pitchDeg` du layout = 21.999999999999996 après envoi ; le banc portait peut-être déjà 22, donc l'écriture de la pente mesurée n'est pas distinguée.
+- ACAL1807 : la lecture du soleil flottante et le bouton « Soleil » couvrent le bas de la carte (≈ y 388→495 à 664) ; à 844 la carte des indicateurs couvre aussi le haut. Le toit reste découvert (cohérent avec le test « centre du toit » de la spec), mais « sans pièce qui la couvre » est lu au sens du toit.
+- ACAL1272 : en mode guidé à l'arrivée, la consigne « 1 · Localisez le toit… » est aussi sur la carte à 390 (y 260–316) (ACAL1272-c0-guide-390x664-p1/p2).
+- Captures ACAL521-c2-profil : le bandeau « Site non localisé » prend une grande part de l'écran (lead de spec sans GPS — banc).
+
+## Manques du banc
+- Build VITE_E2E sans service worker (`vite.config.js:112-133`) : aucun rechargement hors ligne possible (ACAL1810 c3).
+- WebKit non installable : toutes les clauses WebKit NON JOUÉES.
+- PVGIS injoignable (403 proxy, attendu) : « Calcul de la conception du lead en cours » ; pas de photo aérienne (clé MapTiler factice).
+- Leads des specs sans GPS (« Site non localisé »).
+
+## Commandes des specs (depuis `out-B/run/frontend`, liens vers le dépôt + config pointée sur la pile)
+- `E2E_BASE_URL=http://localhost:4173 node node_modules/@playwright/test/cli.js test e2e/<spec> --project=chromium --workers=1 --reporter=line`
+- ACAL521 : `E2E_MOTEUR_TELEPHONE=chromium E2E_BASE_URL=http://localhost:4173 node node_modules/@playwright/test/cli.js test e2e/calepinage-horizon-telephone.spec.js --project=chromium --workers=1 --repeat-each=2 --reporter=line` ⇒ 7 passed, 2 skipped (run/g5-521.log). Sans `E2E_MOTEUR_TELEPHONE`, la spec réclame WebKit (non installé). Copie à captures `e2e/b62-horizon.spec.js -g ACAL521` ⇒ 5 passed, 2 skipped (run/g5-521b.log).
+
+## Temps mesurés
+- `scripts/g5.mjs` : ≈ 2 min 40 s par passe (1807 + 1809 + 1906 + 1810).
+- `scripts/g5-1272.mjs` : ≈ 1 min 05 s pour les deux passes.
+- Specs : 1,1 à 1,6 min par lancement.
+- Taps mesurés : Relevé → /releve 46 / 54 ms ; « Relevé envoyé » ≈ 0,5 s après retour réseau ; envoi à la réouverture ≈ 1,1 s.
+
