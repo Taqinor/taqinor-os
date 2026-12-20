@@ -7,6 +7,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoun
 import { SurCarte } from '../atelier/coque/emplacements'
 import { usePoseVivante } from '../atelier/coque/etapes/panneaux/constructeur'
 import { estAtelierPompage } from '../atelier/contexteAtelier'
+import { publierResultat } from '../atelier/simulationFraiche'
 import OutilPosePompage from '../commun/OutilPosePompage'
 import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
@@ -255,9 +256,9 @@ export default function EtapeElectrique(props) {
   const cle = { id, relecture, enregistreLe, lectureSaisie } // ACAL1317 — un enregistrement de l'atelier relit la longueur mesurée
   // ACAL1317 — le résultat garde l'enregistrement de l'atelier pour lequel il a été LU : la longueur mesurée n'est
   // montrée que lue après le dernier enregistrement (relecture en cours ⇒ « à mesurer »).
-  const { data: resultatLu, loading: resultatEnCours } = useResource(
-    (p) => Promise.resolve(calepinageApi.calepinages.resultat(p.id)).then((r) => ({ data: r?.data ?? null, le: p.enregistreLe })),
-    cle)
+  // Lot 59 (rejeu 25) — le résultat relu (onduleur désigné, raccordement) est PUBLIÉ : l'en-tête de la coque le reprend.
+  const { data: resultatLu, loading: resultatEnCours } = useResource((p) => Promise.resolve(calepinageApi.calepinages.resultat(p.id))
+    .then((r) => { if (r?.data) publierResultat(p.id, r.data); return { data: r?.data ?? null, le: p.enregistreLe } }), cle)
   const resultat = resultatLu?.data ?? null
   const resultatAJour = !resultatEnCours && String(resultatLu?.le ?? null) === String(enregistreLe ?? null)
   const { data: entree } = useResource((p) => calepinageApi.calepinages.entreeElectrique(p.id), cle, { select: (r) => r?.data ?? null })

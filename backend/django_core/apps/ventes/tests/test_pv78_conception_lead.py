@@ -12,6 +12,7 @@ Run :
     DB_NAME=erp_ventes python manage.py test \
         apps.ventes.tests.test_pv78_conception_lead -v 2
 """
+from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -362,6 +363,59 @@ class VerdictsPoseSansConceptionElectriqueTest(SimpleTestCase):
         self.assertEqual(rendus['ratio_dc_ac']['valeur'], 0.85)
         self.assertIsNone(rendus['non_calcule'])
         self.assertEqual((note, a_recalculer), ('', False))
+
+
+class OnduleurDesigneJugeApresEnregistrementTest(SimpleTestCase):
+    """Lot 59 (rejeu 25) — 8 × 710 W (5,68 kWc), onduleur 5 kW désigné à la main, le moteur garde son 10 kW
+    (décision E6 B2) : « Prêt à envoyer ? » juge l'onduleur DÉSIGNÉ (1,14), jamais le verdict rangé du 10 kW
+    (0,57 sous le seuil bas) ; le choix du moteur est nommé à part. Sans désignation : le verdict rangé, tel quel.
+    Formes : la conception du contrat ``conception_lead.json`` (``exemple``), les verdicts par la vraie règle
+    (``porte_calepinage.verdicts_electriques``), la ligne par ``pret_a_envoyer._ratio_de_la_conception``."""
+
+    REGLAGES = {'seuil_bas_dc_ac': {'valeur': 1.0, 'source': 'réglage société'},
+                'borne_usuelle_dc_ac': {'valeur': 1.3, 'source': 'réglage société'}}
+    FICHES = {10: ({'ac_kw': 10.0}, SimpleNamespace(nom='Onduleur triphasé 10 kW', role_devis=None)),
+              5: ({'ac_kw': 5.0}, SimpleNamespace(nom='Onduleur triphasé 5 kW', role_devis=None))}
+
+    def _lignes(self, pose):
+        import json
+        from pathlib import Path
+
+        from apps.calepinage.services.pret_a_envoyer import _ratio_de_la_conception
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.selectors_conception import verdicts_pour_le_calepinage
+
+        with mock.patch.object(P, '_onduleur_lu', side_effect=lambda _c, pk: self.FICHES[pk]), \
+                mock.patch.object(P, '_reglages_electriques', return_value=self.REGLAGES):
+            ligne = {'produit': 10, 'designation': 'Onduleur triphasé 10 kW', 'quantite': 1}
+            range_ = P.verdicts_electriques(None, {'ratio_dc_ac': 0.57, 'chaines': []}, [ligne], 5.68)
+            contrat = json.loads((Path(P.__file__).resolve().parents[1] / 'contract_samples'
+                                  / 'conception_lead.json').read_text(encoding='utf-8'))['exemple']
+            valeurs = contrat['valeurs'][contrat['option_retenue']]
+            valeurs.update(nb_panneaux=dict(valeurs['nb_panneaux'], valeur=8),
+                           puissance_kwc=dict(valeurs['puissance_kwc'], valeur=5.68),
+                           onduleurs=dict(valeurs['onduleurs'], valeur=[ligne]),
+                           verdicts=dict(valeurs['verdicts'], valeur=dict(range_, non_calcule=None)))
+            with mock.patch.object(P, 'verdicts_electriques', wraps=P.verdicts_electriques) as regle:
+                jugement = verdicts_pour_le_calepinage(None, contrat, pose)
+        return jugement, _ratio_de_la_conception(jugement), regle
+
+    def test_l_onduleur_designe_est_juge_et_le_moteur_nomme_a_part(self):
+        pose = {'nb_panneaux': 8, 'kwc': 5.68, 'ratio': 1.14, 'onduleur_produit': 5, 'chaines': []}
+        (jugees, note, _r), controle, _regle = self._lignes(pose)
+        self.assertEqual((jugees['ratio_dc_ac']['valeur'], jugees['ratio_dc_ac']['conforme']), (1.14, True))
+        self.assertEqual(note, 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu '
+                               '« Onduleur triphasé 10 kW »')
+        self.assertEqual(controle['etat'], 'ok')
+        self.assertIn('1,14', controle['valeur_texte'])
+        self.assertNotIn('0,57', controle['valeur_texte'])
+
+    def test_sans_designation_le_verdict_range_tel_quel(self):
+        pose = {'nb_panneaux': 8, 'kwc': 5.68, 'ratio': 0.57, 'onduleur_produit': 10, 'chaines': []}
+        (jugees, note, _r), controle, regle = self._lignes(pose)
+        regle.assert_not_called()
+        self.assertEqual((jugees['ratio_dc_ac']['valeur'], note, controle['etat']), (0.57, '', 'a_regler'))
+        self.assertIn('0,57, sous le seuil bas de 1,00', controle['valeur_texte'])
 
 
 def _bases_de_la_fiche():
