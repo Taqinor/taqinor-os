@@ -216,3 +216,34 @@ Les cartes 4 et 5 ne sont pas montrées : on ne voit pas leur pastille.
 - Pas de banc simulé : la carte kWh (1837, 1838), l'état d'attente de la 3D (1837), le préremplissage des cotes (1836) et
   les cartes 4 et 5 de Documents ne sont pas jugés.
 - Aucun rejeu ; aucun test lancé.
+
+## ACAL1272 clause 4 — rejeu indépendant (relecteur neuf, front 55d1c3334d)
+
+### G-1272 — relecteur neuf L67 (clause 4 d'ACAL1272), front http://localhost:4180 (build 55d1c3334d, VITE_E2E=1)
+Chromium headless (/opt/pw-browsers/chromium_headless_shell), tactile, compte demo_admin. WebKit non installable ici : NON TESTE. Tuiles de carte refusées (clé factice) : fond gris, sans effet sur les boîtes mesurées.
+Script : /tmp/claude-0/s/247262319513/scratchpad/l67/r1272/r.mjs ; mesures : resultats.json ; chaque passe = un nouveau calepinage vide + nouveau contexte.
+Mesure « couverture » : aire d'intersection entre #rp9-etat-vide et tout bouton/lien visible (dont #rp9-finish, #rp9-undo-point) hors marqueurs de carte.
+
+| clause | cadre | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| consigne visible à vide (boîte dans l'écran) | expert 390×844 | OUI (98,488 195×76) | OUI (identique) | expert-390x844-p1-0vide.png |
+| idem | expert 390×664 | OUI (98,307 195×76) | OUI | resultats.json |
+| idem | expert 820×1180 | OUI (276,401 352×56) | OUI | resultats.json |
+| aucun bouton de la barre ne couvre la consigne après 1/2/3 touches (aire boutons = 0) | expert 390×844 | OUI : barre 470–514, consigne 522–618 ; aire boutons 0 (1,2,3) | OUI | expert-390x844-p1-{1,2,3}touche.png, p2-2touche.png |
+| idem | expert 390×664 | OUI : barre 289–333, consigne 341–437 ; aire 0 | OUI | expert-390x664-p1-3touche.png |
+| idem | expert 820×1180 | OUI : aire 0 | OUI | expert-820x1180-p1-3touche.png |
+| 3 touches = 3 points | expert 390×844 / 390×664 / 820×1180 | OUI : statuts « Coin 1 », « Coin 2 », puis Terminer actif (3 points) ; 3 anneaux visibles | OUI | captures *-3touche.png |
+| 2e touche n'efface pas le 1er point | les 3 cadres expert | OUI : statut « Coin 2 » et 1er anneau toujours présent | OUI | expert-390x844-p2-2touche.png |
+| guidé ne régresse pas | guidé 390×844 | OUI : tracé 1→2→3 coins, Terminer actif à la 3e, barre 684–728 dans l'écran, pas de consigne (statut en haut), aire 0 | OUI | guide-390x844-p1-3touche.png |
+Erreurs de page JS : 0 dans les 8 cadres.
+
+### Constats
+- L67R-1272-01 (S3, mineur, téléphone Expert) : après la 1re touche la consigne (texte « 2 · Touchez la carte pour poser chaque coin… ») descend sous la barre (y 522–618 à 390×844 ; 341–437 à 390×664) et se pose sur la zone de tracé : le 2e anneau (~135,605) est à moitié sous la boîte sombre et le repère jaune du centre disparait derrière (expert-390x844-p1-3touche.png, expert-390x664-p1-3touche.png ; p2-2touche.png). Le point est bien posé (statut « Coin 2 »), mais l'utilisateur ne le voit pas bien. Ce n'est PAS un bouton de la barre (clause respectée) ; à arbitrer par le propriétaire.
+- Remarque instrument : dans ma mesure, seul un marqueur de carte (maplibregl-marker, 27×44) recoupe la consigne, aire 1134, ce n'est pas un bouton.
+
+### À vérifier / non essayé
+- WebKit/Safari iOS : non installable, non testé.
+- « 3 points » prouvé par le statut, l'activation de Terminer (≥ 3 points) et les 3 anneaux vus sur capture ; je n'ai pas lu le nombre de sommets dans le modèle.
+- Je n'ai cliqué ni Terminer, ni Accepter, ni aucun envoi.
+
+Mutant ACAL890 c5 (joué dans un worktree, non committé) : un ralentissement au relâcher du glissé rend la spec rouge ; un ralentissement dans le pointermove reste vert (Event Timing ne rapporte pas les pointermove) : trou de la spec, non corrigé.
