@@ -501,7 +501,9 @@ MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'a pas pu être mise à jou
                           "moteur n'est pas celui que lit le calepinage, la simulation affichée reste celle "
                           "d'avant. Désignez le module et l'onduleur à l'étape Électrique, puis relancez "
                           "la simulation.")
-CHAMP_POSE_NON_SIMULEE = 'simulation'
+#: Lot 66 / relance — champ À LUI (jamais ``simulation``, partagé par d'autres refus) : l'écran y met le geste
+#: « Reprendre le matériel du devis et relancer » (``PanneauProduction.jsx::BoutonCalculer``).
+CHAMP_POSE_NON_SIMULEE = 'simulation.materiel'
 #: Lot 22 (simulation 534, R1) — la relance a fini sans qu'AUCUNE simulation soit rangée, sans
 #: manque ni refus nommé : jamais « terminé / déjà calculé » sur une simulation qui n'existe pas.
 MOTIF_POSE_JAMAIS_SIMULEE = ("La pose n'a pas été simulée : le moteur a recalculé la conception sans lire "
