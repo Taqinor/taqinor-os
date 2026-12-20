@@ -955,7 +955,7 @@ const CONTROLES_52 = CONTROLES_R20.map((x) => (A_REGLER_52.has(x.code) && x.etat
   ? { ...x, etat: 'a_regler', valeur_texte: 'À compléter : le point n’est pas réglé, la valeur servie reste lisible en entier sous le titre de la ligne' }
   : x))
 
-test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune rangée coupée en bas, dernier point atteignable au-dessus du pied (1440 × 900)', async ({ page, context }) => {
+test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune rangée coupée en bas, dernier point atteignable au-dessus du pied (1440 × 900)', { tag: '@webkit' }, async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('L52 Lead'), facture: 900, ville: 'Casablanca' })

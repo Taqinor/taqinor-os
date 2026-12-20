@@ -1159,7 +1159,7 @@ async function mesurerScene(page, ecran, taille, { toit = true, minimum = 1 } = 
   ]
 }
 
-test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664 et 500, aucune pièce ne se recouvre, la moitié du toit reste visible sauf placement déclaré trop petit', async ({ page }) => {
+test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664 et 500, aucune pièce ne se recouvre, la moitié du toit reste visible sauf placement déclaré trop petit', { tag: '@webkit' }, async ({ page }) => {
   test.setTimeout(1_200_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
@@ -1201,7 +1201,7 @@ async function brouillonDunAutrePoste(request, id) {
   }), 'brouillon serveur')
 }
 
-test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 664 et 390 × 500, et avec un toit cadré à 664 — aucune pièce ne se recouvre, la rangée d’adresse ne recouvre ni la barre d’outils ni le bandeau', async ({ page }) => {
+test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 664 et 390 × 500, et avec un toit cadré à 664 — aucune pièce ne se recouvre, la rangée d’adresse ne recouvre ni la barre d’outils ni le bandeau', { tag: '@webkit' }, async ({ page }) => {
   test.setTimeout(1_200_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
@@ -1235,7 +1235,7 @@ test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 
 // Lot 48 — « Site non localisé » : le lead n'a pas de coordonnées et personne n'a localisé le site (bandeau `pv-sans-gps` au-dessus
 // de la carte, bande d'imagerie sous lui) ; à 390 × 664 il ne reste que ~128 px de carte. L'état est posé par l'API (lead sans
 // coordonnées, `siteLocalise: null`), jamais par un numéro de calepinage. 0 px² entre pièces ; avec un toit, moitié du toit (7 × 7) à découvert.
-test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390 × 500 — aucune pièce ne se recouvre, la moitié du toit reste visible sauf placement déclaré trop petit', async ({ page }) => {
+test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390 × 500 — aucune pièce ne se recouvre, la moitié du toit reste visible sauf placement déclaré trop petit', { tag: '@webkit' }, async ({ page }) => {
   test.setTimeout(900_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
@@ -1294,7 +1294,7 @@ test('ACAL2118: poignée du tiroir à 390 × 664 — aucun toucher capté au-des
 // peints sur la scène (0 px²), l'étiquette n'a plus rien au-dessus d'elle que la puce. Mesure DOM des boîtes de la carte du soleil.
 // Lot 49 — la puce n'est plus liée à une hauteur d'écran mais au placement : la scène est rendue courte par le bandeau du
 // brouillon à 390 × 664 (128 px de boîte), où le placement replie la carte du soleil (`data-pl-soleil="puce"`).
-test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient qu’un coin de 44 px de la carte', async ({ page }) => {
+test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient qu’un coin de 44 px de la carte', { tag: '@webkit' }, async ({ page }) => {
   test.setTimeout(600_000)
   await carteRefusee(page.context())
   await amorcerSession(page)
