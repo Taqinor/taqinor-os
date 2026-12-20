@@ -23,8 +23,11 @@ export function creerGardeReleve(cible, vue, maintenant = () => Date.now()) {
   const relacher = () => { if (!enfonce) return; enfonce = false; glisse = false; bouger() }
   const surGeste = (e) => { if (e.type === 'pointerdown') enfonce = true; bouger() }
   const surDeplacement = (e) => { if (!enfonce) return; if (e.buttons === 0) relacher(); else glisse = true } // relâché hors fenêtre
+  // en capture, `blur` de la fenêtre voit aussi celui de chaque élément (le glissé de la carte ôte le focus d'un champ) :
+  // seule la fenêtre qui perd le focus relâche le glissé
+  const surFocusPerdu = (e) => { if (!e.target?.nodeType) relacher() } // la fenêtre n'est pas un nœud
   const ecoutes = [...EVENEMENTS_DE_GESTE.map((nom) => [cible, nom, surGeste]), [cible, 'pointermove', surDeplacement],
-    [cible, 'pointerup', relacher], [cible, 'pointercancel', relacher], [vue, 'blur', relacher]]
+    [cible, 'pointerup', relacher], [cible, 'pointercancel', relacher], [vue, 'blur', surFocusPerdu]]
   ecoutes.forEach(([c, nom, f]) => c?.addEventListener(nom, f, { capture: true }))
   return {
     glisseEnCours: () => glisse,

@@ -70,6 +70,25 @@ describe('ResumeAtelier — sur la garde du relevé (lot 53)', () => {
     expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('9 panneaux')
   })
 
+  it("glissé qui ôte le focus d'un champ (blur d'un élément, pas de la fenêtre) : toujours aucune lecture", async () => {
+    vi.useFakeTimers()
+    const { lireLayout, changer } = monter()
+    await avancer(1100)
+    const champ = document.createElement('input')
+    document.body.appendChild(champ)
+    fireEvent.pointerDown(document.body)
+    fireEvent.blur(champ) // mesuré au navigateur (run 3) : le glissé de la carte ôte le focus d'un champ
+    fireEvent.pointerMove(document.body, { buttons: 1 })
+    lireLayout.mockClear()
+    changer(9)
+    await avancer(5000)
+    expect(lireLayout).not.toHaveBeenCalled()
+    fireEvent.blur(window) // la fenêtre perd le focus : le glissé est relâché, la pose relue
+    await avancer(1100)
+    expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('9 panneaux')
+    champ.remove()
+  })
+
   it('scène pas encore hydratée (aucun document) : relue au tic suivant, sans attendre un geste', async () => {
     vi.useFakeTimers()
     const { changer } = monter()
