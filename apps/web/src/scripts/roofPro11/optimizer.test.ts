@@ -1105,7 +1105,7 @@ describe('ACAL1504 — la note sans besoin dit la cause quand 0 module tient (ch
   // ACAL549 (lot 24, tâche 4) — l'autre chemin : `renderConfig`, appelé par `matrix.ts::renderMatrixRow` (clic sur une ligne de la
   // matrice). Il passait `retraitM = null` à `motifPanActif` : un pan vidé par le retrait uniforme disait « les obstacles et zones
   // couvrent… » (faux : il n'y a aucun obstacle), jamais le retrait qui a vidé le pan.
-  const noteRenderConfig = (setbackM: number | undefined) => {
+  const noteRenderConfig = (setbackM: number | undefined, retraits?: Record<string, number>) => { // lot 64 — `retraits` : les retraits saisis (setbacksOf)
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
@@ -1114,7 +1114,7 @@ describe('ACAL1504 — la note sans besoin dit la cause quand 0 module tient (ch
       const { ctx, deps } = montagePlat(ring, { chiffrage: null, rendementPvgis: null }, 0);
       Object.assign(ctx, { devisMode: false });
       const pack = packConfig(ring, ctx.centroidLat, { family: 'south', tiltDeg: 13, setbackM: setbackM ?? 0 });
-      createOptimizer(ctx, deps).renderConfig({
+      createOptimizer(ctx, retraits ? { ...deps, setbacksOf: () => retraits } as typeof deps : deps).renderConfig({
         pack, grid: pack.landscape, family: 'south', tiltDeg: 13, azimuthDeg: 180, isReco: false, title: 't', why: 'w', rowId: null,
         ...(setbackM === undefined ? {} : { setbackM }),
       });
@@ -1122,8 +1122,8 @@ describe('ACAL1504 — la note sans besoin dit la cause quand 0 module tient (ch
     } finally { g.document = avant; }
   };
 
-  it('renderConfig (ligne de la matrice) : un pan vidé par le retrait uniforme de 0,80 m NOMME le retrait, pas « les obstacles et zones »', () => {
-    const { note, vide } = noteRenderConfig(0.8);
+  it.each([[0.8, undefined], [PERIMETER_SETBACK_M, { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 }]])('renderConfig (ligne de la matrice, retrait unique %s, saisis %o) : un pan vidé par le retrait de 0,80 m NOMME ce retrait, pas « les obstacles et zones »', (setbackM, retraits) => {
+    const { note, vide } = noteRenderConfig(setbackM, retraits);
     expect(vide).toBe(true);
     expect(note).toMatch(/^Aucun module : le retrait de rive \(0,80 m de chaque côté\) ne laisse/);
     expect(note).not.toContain('obstacles');

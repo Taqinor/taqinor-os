@@ -6,7 +6,7 @@ import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import { supplementsParArete } from '../../lib/roofSetbackEdge';
 import type { LngLat } from '../../lib/roof';
-import { causeDuPanVide, contourPanENU, mesurerPanVide, noterMotifPanVide, retraitApplique } from './motifPanVide';
+import { causeDuPanVide, contourPanENU, mesurerPanVide, motifMontre, noterMotifPanVide, retraitApplique } from './motifPanVide';
 
 export const STATUT_PAN_TROP_PETIT = 'Surface trop petite pour une rangée — élargissez le tracé.';
 
@@ -18,7 +18,10 @@ export function statutSurfaceTropPetite(panId: string | null | undefined, sommet
   const retraitsParArete = supplementsParArete(aretes, retraitM);
   const anneau = anneauPosableParArete([...sommets], retraitsParArete);
   const pack = packConfig(anneau, latDeg, { family: 'south', tiltDeg: 13, setbackM: retraitM });
-  const motif = noterMotifPanVide(panId, causeDuPanVide(mesurerPanVide(pack, pack.best, retraitApplique(undefined, retraitM),
-    cotesDePavage(undefined), null, contourPanENU(sommets), retraitsParArete)));
+  const calcule = causeDuPanVide(mesurerPanVide(pack, pack.best, retraitApplique(undefined, retraitM),
+    cotesDePavage(undefined), null, contourPanENU(sommets), retraitsParArete));
+  // Lot 64 — la note du besoin a déjà montré (et rangé) la cause de ce pan, mesurée avec les retraits saisis : ce calcul au
+  // retrait unique ne l'écrase pas (la clé rangée = la note).
+  const motif = motifMontre(panId) ? calcule : noterMotifPanVide(panId, calcule);
   return motif && motif.code !== 'inconnue' ? `${motif.message}. Élargissez le tracé.` : STATUT_PAN_TROP_PETIT;
 }

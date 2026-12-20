@@ -629,7 +629,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // ACAL1504 — sans besoin fixé, la cause est aussi MESURÉE dès que 0 module tient (pour la note), sans être notée au document
     const mesure = placed === 0 && (ctx.neededPanels > 0 || grid.count === 0)
       ? causeDuPanVide(mesurerPanVide(pack, grid, retraitM, cotesDePavage(module), filtrageSeuil(grid.panels), contourPanENU(ctx.vertices), retraitsParArete()), () => autreSensDe(pack, grid, (g) => poseSousSeuil(g, false).placed)) : null; // lot 13 — l'autre sens sous le même seuil
-    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 ? mesure : null);
+    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 ? mesure : null, mesure); // lot 64 — la cause MONTRÉE, relue par la pastille
     return mesure;
   };
   /** R2-13/22/23 — l'atelier ERP (`opts.chiffrage` défini, `null` compris) dit « cible » pour LA cible servie (`cibleServie`) — sans cible servie, pour le nombre MODIFIABLE comme avant — et « au devis » que pour un devis lié (compte réel de CE devis). Site public : libellé d'avant. */
@@ -746,7 +746,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       },
       o.sourceLabel,
     );
-    syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, o.setbackM != null ? retraitApplique(undefined, o.setbackM) : null), ecartes, o.pack); // ACAL549 : le retrait UNIFORME réellement passé au pavage par l'appelant (matrix.ts) ; absent → pas de retrait cité ; ACAL1526, ACAL1618
+    syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, o.setbackM != null ? retraitApplique(setbacksForMargin(o.setbackM > 0 ? 'keep' : 'remove'), o.setbackM) : null), ecartes, o.pack); // ACAL549 : le retrait UNIFORME réellement passé au pavage par l'appelant (matrix.ts) ; absent → pas de retrait cité ; lot 64 : les retraits SAISIS passés au pavage de la ligne (paveLigneMatrice) ; ACAL1526, ACAL1618
     syncTiltControl(o.tiltDeg, o.isReco);
     if (o.isReco) paintMaxLine();
     highlightRow(o.rowId);
