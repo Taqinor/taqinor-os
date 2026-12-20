@@ -95,10 +95,10 @@ describe('PanneauEconomie (CALX289)', () => {
     const lignes = within(omissions).getAllByTestId('calx289-omission')
     expect(lignes).toHaveLength(2)
     expect(lignes[0]).toHaveTextContent(
-      'non publié : aucune charge annuelle saisie — aucune n\'est portée au flux',
+      'Aucune charge annuelle saisie — aucune n\'est portée au flux',
     )
     expect(lignes[1]).toHaveTextContent(
-      'non publié : aucun remplacement d\'équipement saisi (retirer, remplacer ou prolonger) — aucun n\'est porté au flux',
+      'Aucun remplacement d\'équipement saisi (retirer, remplacer ou prolonger) — aucun n\'est porté au flux',
     )
 
     // Le flux importé du contrat est rendu tel quel (11 lignes, année 0 à 10).
@@ -138,7 +138,7 @@ describe('PanneauEconomie (CALX289)', () => {
     rendre()
     const bloc = await screen.findByTestId('calx289-bloc')
     expect(bloc.textContent).not.toMatch(/[a-z]+_(mad|pct|ans|kwh)\b/)
-    expect(bloc).toHaveTextContent("non publié : horizon non saisi ; taux non fourni : taux d'actualisation")
+    expect(bloc).toHaveTextContent("Horizon non saisi ; taux non fourni : taux d'actualisation")
   })
 
   it('R3-07 — une entrée de remplacement est nommée « Remplacement n° N », jamais « remplacements[0] »', async () => {
@@ -173,20 +173,42 @@ describe('PanneauEconomie (CALX289)', () => {
     // là — jamais doublé ici), jamais une valeur numérique inventée.
     const vanMad = within(indicateurs).getByTestId('calx289-indicateur-van_mad')
     expect(vanMad).toHaveTextContent(
-      "non publié : l'horizon : non saisi ; non fourni : le taux d'actualisation, l'indexation tarifaire, la dégradation annuelle",
+      '—',
     )
-    expect(vanMad.textContent).not.toMatch(/non publié : non publié/)
+    expect(vanMad.textContent).not.toMatch(/non publié|non fourni/)
 
     const lcoe = within(indicateurs).getByTestId('calx289-indicateur-lcoe_mad_kwh')
-    expect(lcoe.textContent).not.toMatch(/non publié : non publié/)
+    expect(lcoe.textContent).not.toMatch(/non publié|non fourni/)
+    // B2 — la phrase du taux manquant n'est dite qu'UNE fois, sans double préfixe, nommant les indicateurs.
+    const phrases = within(within(bloc).getByTestId('calx289-omissions')).getAllByTestId('calx289-omission').map((l) => l.textContent)
+    expect(new Set(phrases).size).toBe(phrases.length)
+    expect(phrases.join(' ')).not.toMatch(/non publié|non publié : non fourni/)
+    expect(phrases.some((t) => /^LCOE, VAN.*non calculés\. L'horizon : non saisi/.test(t))).toBe(true)
 
     // Aucun tableau de flux (le flux est vide) — mais les onze omissions
     // (les cinq indicateurs + les six grandeurs d'entrée) restent visibles.
     expect(within(bloc).queryByTestId('calx289-flux')).not.toBeInTheDocument()
     const omissions = within(bloc).getByTestId('calx289-omissions')
-    expect(within(omissions).getAllByTestId('calx289-omission')).toHaveLength(11)
+    expect(within(omissions).getAllByTestId('calx289-omission')).toHaveLength(8)
 
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+  })
+
+  it("B1/B3 — le tableau « Valeur / Source » sépare ses colonnes dans le texte lu, et l'option est nommée en clair", async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_detail', 'exemple') })
+    const reponse = reponseContrat('ventes', 'ventes_economie', 'exemple')
+    ventesApi.getEconomieDevis.mockResolvedValue(reponse)
+    rendre()
+    const tableau = await screen.findByTestId('calx289-hypotheses')
+    expect(tableau.querySelector('thead').textContent).toMatch(/Grandeur\s+Valeur\s+Source\s+Saisie le/)
+    tableau.querySelectorAll('tbody tr').forEach((tr) => {
+      const [, valeur, source] = [...tr.children].map((c) => c.textContent)
+      expect(valeur).toMatch(/\s$/)
+      expect(source).toMatch(/\s$/)
+    })
+    const option = reponse.data.hypotheses.find((h) => h.cle === 'option_devis')
+    const ligne = [...tableau.querySelectorAll('tbody tr')].find((tr) => /Option retenue/.test(tr.textContent))
+    expect(ligne.children[1].textContent.trim()).toBe(`${option.valeur} batterie`)
   })
 
   it("ACAL875 — « horizon retenu » nomme l'horizon servi dans son « ? » et le tableau du flux porte le sien", async () => {
@@ -228,6 +250,10 @@ describe('PanneauEconomie (CALX289)', () => {
     expect(graphique.querySelectorAll('.recharts-bar-rectangle path')).toHaveLength(11)
     expect(graphique.querySelector('.recharts-line')).not.toBeNull()
     expect(graphique.querySelector('.recharts-reference-line')).not.toBeNull()
+    // B4 — l'étiquette du retour se place À GAUCHE de la ligne pointillée (là où le cumul est négatif), jamais à cheval dessus.
+    const etiquette = graphique.querySelector('.recharts-reference-line .recharts-label')
+    expect(etiquette.textContent).toMatch(/Retour : \d+ ans/)
+    expect(etiquette.getAttribute('text-anchor')).toBe('end')
     // La table du flux reste telle quelle.
     expect(screen.getAllByTestId('calx289-flux-ligne')).toHaveLength(11)
     cleanup()

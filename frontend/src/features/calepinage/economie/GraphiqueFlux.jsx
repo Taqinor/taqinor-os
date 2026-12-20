@@ -53,7 +53,7 @@ export default function GraphiqueFlux({ flux, retourAns = null }) {
               <ReferenceLine
                 x={retourAns}
                 {...CHART_REFERENCE_LINE_STYLE}
-                label={{ value: `Retour : ${retourAns} ans`, fontSize: 11, fill: CHART_TOKENS.axis }}
+                label={{ value: `Retour : ${retourAns} ans`, fontSize: 11, fill: CHART_TOKENS.axis, position: 'insideTopRight' }}
               />
             )}
           </ComposedChart>
