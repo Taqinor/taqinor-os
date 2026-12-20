@@ -446,8 +446,37 @@ def _conso_de_la_conception_simulee(contexte):
     declaration = (contexte or {}).get('consommation')
     source = declaration.get('source') if isinstance(declaration, dict) else None
     if isinstance(source, dict) and source.get('origine') == 'conception':
-        return {'version': source.get('version')}
+        simulee = {'version': source.get('version')}
+        if source.get('empreinte'):  # R27-5 : ce qui a été lu, relu au service
+            simulee['empreinte'] = source['empreinte']
+        return simulee
     return None
+
+
+#: R27-5 — la consommation de la conception du lead a changé depuis la simulation (facture corrigée) :
+#: ses énergies, sa consommation et sa part ne sont plus servies « à jour ».
+MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE = (
+    'simulation périmée : la consommation de la conception du lead a changé depuis le calcul '
+    '(version {simulee} simulée, version {courante} aujourd’hui) ; la simulation est refaite.')
+
+
+def motif_conso_de_la_conception_changee(resultat, document, porteur):
+    """R27-5 — ``''`` tant que la consommation que la simulation RANGÉE a lue sur la conception du
+    lead (:data:`CLE_CONSO_SIMULEE`, son ``empreinte``) est celle que la simulation lirait aujourd'hui
+    (``consommation.document_avec_conso_de_la_conception``, même fonction), sinon le motif. Un
+    résultat rangé sans empreinte, ou un porteur sans lead, n'est jamais périmé ici. Lecture pure."""
+    bloc = (resultat or {}).get('autoconsommation') if isinstance(resultat, dict) else None
+    simulee = bloc.get(CLE_CONSO_SIMULEE) if isinstance(bloc, dict) else None
+    if not isinstance(simulee, dict) or not simulee.get('empreinte') or not getattr(porteur, 'lead_id', None):
+        return ''
+    from apps.calepinage.services.consommation import document_avec_conso_de_la_conception
+
+    lu = document_avec_conso_de_la_conception(porteur, document if isinstance(document, dict) else {})
+    source = ((lu or {}).get('consumption') or {}).get('source') or {}
+    if source.get('empreinte') == simulee['empreinte']:
+        return ''
+    return MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE.format(simulee=simulee.get('version'),
+                                                       courante=source.get('version') or '—')
 
 
 def _soutirage_publie(soutirage, imports, annees):

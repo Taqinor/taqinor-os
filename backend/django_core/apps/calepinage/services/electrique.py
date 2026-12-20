@@ -1616,7 +1616,7 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
     from .simulation import motif_resultat_a_relancer
 
     motif_a_relancer = motif_resultat_a_relancer(
-        stocke, getattr(calepinage, 'roof_layout', None))
+        stocke, getattr(calepinage, 'roof_layout', None), calepinage)
     if motif_a_relancer:
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
