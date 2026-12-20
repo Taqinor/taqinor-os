@@ -1,0 +1,29 @@
+Rejeu « actes sans montant » - sha d81a7f6867da288abe0b1e18d72e0a8358f6872c (branche dev-actes-sans-montant) - 2026-12-20 - pile locale 127.0.0.1 (front 5173 servi = dist de ce sha, md5 index 4a25f9c3...)
+
+MONTANT VU PAR LE TECHNICIEN : AUCUN (0 occurrence sur JSON, PDF fr/ar, lien WhatsApp, page publique, PDF signé, GED liste + aperçus ; bal_tech1/bilan.json, bal_tech2/bilan.json, pub7_pdf.txt, pub9_pdf.txt, pub12_tech_*.txt, j11_pdf_1.txt).
+GESTE DEMANDÉ QUI NE MARCHE PAS : AUCUN (émettre, lien WhatsApp, signature à distance livraison + PV, signature sur place, aperçu arabe : tous 200).
+
+C-1 S2 (hors périmètre de la branche, base sans dev-chantiers-roles) - à 390 px, le technicien voit la barre basse collante « Mettre à jour / Fermer / Marquer réceptionné / Annuler le chantier » qui recouvre le contenu de l'onglet Contrats. Gestes : demo_tech, /chantiers?id=2 puis onglet Contrats. Preuves : j1_01_contrats.png, j2_03_final.png, j11_02_sur_place_rempli.png (la barre passe sous la fenêtre de signature). PATCH {} du technicien sur le chantier 2 -> 200 (peut_modifier true). Attendu : aucun geste bureau pour le technicien (acquis de dev-chantiers-roles 6c7f2353de, qui n'est pas ancêtre de ce sha). Risque au merge : à vérifier que la fusion avec dev-chantiers-roles le retire.
+C-2 S3 - PV de livraison signé à distance : « LIVRÉ LE - Date à porter » (ar « دون التاريخ ») reste vide, alors que personne ne peut la remplir dans la signature à distance. Preuves : pub7_pdf.txt, pub7_02_apres.png, j11_05_ar_apercu.png. Attendu : date de livraison remplie (date de signature ou de livraison réelle) ou case remplissable.
+C-3 S3 - Deux cartes « Livraison du matériel » de même référence (variantes 7 et 8) chez le technicien sur le chantier 2 ; la seconde n'a pas de bouton Émettre puis s'affiche « Écartée ». Preuve : j1_01_contrats.png, recon.json. Le technicien peut hésiter sur la bonne carte.
+C-4 S3 - Ancien lien public du technicien (jeton d'avant régénération, acte 12 v1) toujours servi après la régénération par l'admin (v2) : il sert le PDF sans montant v1 (pub12_tech_avant_regen.txt, 0 montant). Pas de fuite de montant ; à noter pour la cohérence de version signée.
+C-5 S4 - Page publique après signature : console.warn « PdfCanvas.run : ignore TypeError: o.destroy is not a function » (pub7.json, pub9.json). Invisible pour le client ; pas de console.error.
+C-6 S4 (artefact de configuration locale) - le lien WhatsApp pointe vers http://127.0.0.1:8000/acte/<jeton> (404 Django : /acte est une route du front). URL du front non configurée en local ; le même jeton sur 5173 fonctionne. Non imputé au produit.
+C-7 info - le paramètre de langue du PDF est ?langue=fr|ar ; ?lang=ar est ignoré et rend le FR (bal_tech1). L'UI utilise bien langue.
+
+À VÉRIFIER (non vu à l'écran)
+- Acte 12 : régénéré par l'admin (v2 avec montants, GED 7/8) puis signé sur place par le technicien sur la version sans montant (GED 5). Quelle version le bureau voit comme « signée » et si l'empreinte signée correspond au PDF qu'il archive : non contrôlé à l'écran admin après signature.
+- Libellé « Prochaine action » du technicien sur le chantier 2 lorsqu'il désigne le contrat qu'il ne peut pas ouvrir : non capturé (sur le ch3 il affiche « Terminer la pose », j11_00).
+- Régénération « Passer outre en tant que directeur » sur l'acte signé 7 : dialogue vu (j10_ch2_dialog.png), non exercé volontairement.
+
+DONNÉES ÉCRITES (erp_revue)
+- Migration documents.0002_actecontractuel_sans_montant appliquée.
+- Acte 7 (LIV-202612-0002, ch2) émis par demo_tech (sans montant v1) puis signé à distance « Salma Bennani ».
+- Acte 9 (PV de réception, ch2) émis par demo_tech puis signé à distance.
+- Acte 12 (LIV-202612-0003, ch3) émis par demo_tech (v1 sans montant), régénéré par demo_admin (v2, avec montants), signé sur place par demo_tech « Karim Alaoui », lieu Marrakech.
+- Tentative de régénération admin de l'acte 7 : 409 (rien écrit).
+- GED documents 1 à 8 créés (sans montant : 1-6 ; avec montants : 7, 8) dans l'émulateur S3 moto 127.0.0.1:9000.
+- Liens WhatsApp préparés plusieurs fois (actes 7, 9, 12) -> entrées du fil du chantier.
+- PATCH {} de demo_tech sur le chantier 2 (aucun champ, date_modification touchée).
+- Traceurs d'usage et appareils-équipe (POST automatiques).
+- Processus : Django et vite preview relancés (pids dans pile/logs/django.pid, vite.pid) ; moto (pid 8115) laissé tel quel.

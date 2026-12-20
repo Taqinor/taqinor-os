@@ -1,0 +1,97 @@
+{
+ "sha": "d81a7f6867da288abe0b1e18d72e0a8358f6872c",
+ "date": "2026-12-20",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "A-TECH-ECRAN",
+   "verdict": "PASS",
+   "trace": "j1.json j1_01_contrats.png j1_02_apres_apercu.png j1_pdf_1.txt",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "demo_tech 390x844 ch2 : contrat et quitus « Ce document porte des montants : il n'est pas visible avec votre profil. » sans bouton ; livraison et PV badge « Version sans montant », Aperçu/Émettre/Télécharger ; aperçu PDF : matériel 20/1/2, constatations, blocs de signature client + TAQINOR, 0 montant. Constats hors oracle : C-1 barre bureau visible au technicien (base sans dev-chantiers-roles), C-3 deux cartes Livraison de même réf."
+  },
+  {
+   "id": "A-TECH-SIGNATURE",
+   "verdict": "PASS",
+   "trace": "j2.json j3.json j6.json pub7.json pub9.json j11.json pub7_02_apres.png j11_03_apres_signature.png",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Acte 7 livraison : Émettre 200 émis, lien WhatsApp, page publique sans cookie 200, signature nom + doigt (touch) 200 signé distance ; PDF signé côté technicien « Signé le 20 décembre 2026 par Salma Bennani · signé à distance », 0 montant. Acte 9 PV : idem 200 signé. Acte 12 : Faire signer sur place 200 signé sur_place. Seul message console : console.warn PdfCanvas (C-5). C-2 date de livraison vide."
+  },
+  {
+   "id": "A-BALAYAGE",
+   "verdict": "PASS",
+   "trace": "bal_tech1/bilan.json bal_tech2/bilan.json pub12_tech_avant_regen.txt pub12_tech_apres_regen.txt",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Actes 1,5,6,10,11,15 (contrat, quitus) : 403 détail et PDF fr/ar pour demo_tech. Contrats JSON : prix_ttc/regle_ttc/reste_ttc null. 0 montant sur actes/<id>/, /pdf/?langue=fr|ar (et ?lang), réponse WhatsApp, page publique, PDF public, PDF signé, GED liste + chaque aperçu de version. 403 attendus, pas d'action légitime refusée."
+  },
+  {
+   "id": "A-BUREAU",
+   "verdict": "PASS",
+   "trace": "j9.json j10.json adm_acte2.txt adm_acte7.txt adm_acte12.txt bal_tech2/bilan.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Admin acte 2 (non émis par le technicien) : 7 montants DH + « 99 360,00 DH restent à encaisser ». Acte 7 émis par le technicien vu par l'admin : badge « Version sans montant », signé à distance. Régénérer acte 7 signé : 409 « Cet acte est signé : il ne se régénère pas. » + dialogue Passer outre (refus voulu, non exercé). Acte 12 régénéré par l'admin : 200 v2 avec montants (GED 7, 8). Ensuite demo_tech : acte 12 200 sans_montant true (pas 403), PDF 0 montant, GED 7/8 absents de sa liste."
+  },
+  {
+   "id": "A-ARABE",
+   "verdict": "PASS",
+   "trace": "j11.json j11_04_ar.png j11_05_ar_apercu.png j11_pdf_1.txt",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "demo_tech ch3 : bouton العربية puis Aperçu : PDF LIV-202612-0003 « محضر تسليم المعدات » ouvert, mise en page droite à gauche (titres, tableau, blocs alignés à droite), 0 montant (aucun DH/درهم/nombre décimal dans le texte extrait)."
+  }
+ ]
+}
