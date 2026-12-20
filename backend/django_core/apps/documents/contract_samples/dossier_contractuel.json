@@ -41,6 +41,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": true,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": 412
       },
       {
@@ -67,6 +68,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       },
       {
@@ -93,6 +95,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       },
       {
@@ -117,6 +120,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       },
       {
@@ -143,6 +147,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       }
     ]
@@ -185,6 +190,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       },
       {
@@ -211,6 +217,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       },
       {
@@ -237,6 +244,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       },
       {
@@ -263,6 +271,7 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
         "document_ged_id": null
       },
       {
@@ -289,6 +298,152 @@
         "peut_rouvrir": false,
         "peut_envoyer": false,
         "lisible": true,
+        "sans_montant": false,
+        "document_ged_id": null
+      }
+    ]
+  },
+  "exemple_technicien": {
+    "chantier": {
+      "id": 12,
+      "reference": "CHT-2026-11-0007",
+      "annule": false,
+      "devis_id": 5,
+      "devis_reference": "DEV-202611-0042"
+    },
+    "client": "M. Youssef EL EXEMPLE",
+    "prix_ttc": null,
+    "regle_ttc": null,
+    "reste_ttc": null,
+    "prochaine_action": {
+      "acte_id": 32,
+      "type": "pv_livraison",
+      "libelle": "Faire signer la livraison du matériel"
+    },
+    "actes": [
+      {
+        "id": 31,
+        "type": "contrat_installation",
+        "variante": "",
+        "rang": 1,
+        "titre": "Contrat d'installation",
+        "reference": "CTR-2026-11-0007",
+        "statut": "signe",
+        "version": 1,
+        "personnalise": false,
+        "ecarte": false,
+        "emis_le": "2026-11-24T10:12:00Z",
+        "signe_le": "2026-11-24T17:40:00Z",
+        "signataire_nom": "Youssef EL EXEMPLE",
+        "mode_signature": "sur_place",
+        "avertissements": [],
+        "peut_modifier": false,
+        "peut_emettre": false,
+        "peut_signer": false,
+        "peut_rouvrir": false,
+        "peut_envoyer": false,
+        "lisible": false,
+        "sans_montant": false,
+        "document_ged_id": null
+      },
+      {
+        "id": 32,
+        "type": "pv_livraison",
+        "variante": "reste_a_regler",
+        "rang": 2,
+        "titre": "Livraison du matériel",
+        "reference": "LIV-2026-11-0007",
+        "statut": "brouillon",
+        "version": 1,
+        "personnalise": false,
+        "ecarte": false,
+        "emis_le": null,
+        "signe_le": null,
+        "signataire_nom": "",
+        "mode_signature": "",
+        "avertissements": [],
+        "peut_modifier": false,
+        "peut_emettre": true,
+        "peut_signer": false,
+        "peut_rouvrir": false,
+        "peut_envoyer": false,
+        "lisible": true,
+        "sans_montant": true,
+        "document_ged_id": null
+      },
+      {
+        "id": 33,
+        "type": "pv_livraison",
+        "variante": "tranche_reglee",
+        "rang": 2,
+        "titre": "Livraison du matériel",
+        "reference": "LIV-2026-11-0007",
+        "statut": "brouillon",
+        "version": 1,
+        "personnalise": false,
+        "ecarte": false,
+        "emis_le": null,
+        "signe_le": null,
+        "signataire_nom": "",
+        "mode_signature": "",
+        "avertissements": [],
+        "peut_modifier": false,
+        "peut_emettre": true,
+        "peut_signer": false,
+        "peut_rouvrir": false,
+        "peut_envoyer": false,
+        "lisible": true,
+        "sans_montant": true,
+        "document_ged_id": null
+      },
+      {
+        "id": 34,
+        "type": "pv_reception",
+        "variante": "",
+        "rang": 3,
+        "titre": "Réception des travaux",
+        "reference": "REC-2026-11-0007",
+        "statut": "emis",
+        "version": 1,
+        "personnalise": false,
+        "ecarte": false,
+        "emis_le": "2026-12-18T10:00:00Z",
+        "signe_le": null,
+        "signataire_nom": "",
+        "mode_signature": "",
+        "avertissements": [],
+        "peut_modifier": false,
+        "peut_emettre": false,
+        "peut_signer": true,
+        "peut_rouvrir": false,
+        "peut_envoyer": true,
+        "lisible": true,
+        "sans_montant": true,
+        "document_ged_id": null
+      },
+      {
+        "id": 35,
+        "type": "cloture_garanties",
+        "variante": "",
+        "rang": 4,
+        "titre": "Quitus et certificat de garantie",
+        "reference": "CLO-2026-11-0007",
+        "statut": "brouillon",
+        "version": 1,
+        "personnalise": false,
+        "ecarte": false,
+        "emis_le": null,
+        "signe_le": null,
+        "signataire_nom": "",
+        "mode_signature": "",
+        "avertissements": [],
+        "peut_modifier": false,
+        "peut_emettre": false,
+        "peut_signer": false,
+        "peut_rouvrir": false,
+        "peut_envoyer": false,
+        "lisible": false,
+        "sans_montant": false,
         "document_ged_id": null
       }
     ]
@@ -299,6 +454,7 @@
     "prochaine_action = le premier acte non terminé dans l'ordre des rangs, null quand tout est fait ou que le chantier est annulé.",
     "Montants en chaîne décimale « 98500.00 » (jamais un nombre flottant) ; null quand le chantier n'a pas de devis.",
     "peut_envoyer = vrai pour un acte émis ou signé d'un chantier non annulé, quand l'utilisateur a les droits d'écriture des actes (ceux du geste « Émettre ») : le geste « Envoyer par WhatsApp » (acte_contractuel.json, exemple_whatsapp), libellé « Faire signer par WhatsApp » tant que peut_signer est vrai (le client signe depuis le lien : acte_public.json).",
-    "mode_signature ∈ \"\" | sur_place | papier | distance ; distance = signé par le client depuis le lien public, signataire_nom = le nom qu'il a tapé."
+    "mode_signature ∈ \"\" | sur_place | papier | distance ; distance = signé par le client depuis le lien public, signataire_nom = le nom qu'il a tapé.",
+    "D-CHL5-18 (19/12/2026) : sans le droit des prix de vente (technicien), livraison et réception sont servies `lisible: true`, `sans_montant: true`, titre sans chiffre, `peut_modifier: false` et les autres `peut_*` de sa portée d'écriture ; contrat et quitus restent `lisible: false`, sans geste (exemple_technicien). `sans_montant: true` sur un acte émis : la version en vigueur (PDF, lien, GED) ne porte aucun montant."
   ]
 }

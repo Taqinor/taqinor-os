@@ -40,7 +40,8 @@ logger = logging.getLogger(__name__)
 
 def _acte_du_jeton(token):
     """``(acte, langue)`` que nomme le jeton, ou ``(None, None)`` quand le
-    lien ne montre plus rien."""
+    lien ne montre plus rien. ``liens.jeton_sans_montant`` dit ensuite si le
+    lien ouvre la version sans montant (D-CHL5-18)."""
     lu = liens.lire_jeton(token)
     acte = selectors.acte_du_lien_public(lu[0]) if lu else None
     return (acte, lu[1]) if acte is not None else (None, None)
@@ -77,7 +78,9 @@ class ActePublicPdfView(_VueDuLienPublic):
         acte, langue = _acte_du_jeton(token)
         if acte is None:
             return _lien_mort()
-        pdf = services.pdf_de_l_acte(acte, langue, deposer=False)
+        pdf = services.pdf_de_l_acte(
+            acte, langue, deposer=False,
+            sans_montant=liens.jeton_sans_montant(token))
         nom = (acte.reference or f'acte-{acte.pk}') + (
             '-ar' if langue == 'ar' else '')
         reponse = HttpResponse(pdf, content_type='application/pdf')
@@ -94,7 +97,8 @@ class ActePublicEtatView(_VueDuLienPublic):
         acte, langue = _acte_du_jeton(token)
         if acte is None:
             return _lien_mort()
-        return Response(selectors.etat_public(acte, langue))
+        return Response(selectors.etat_public(
+            acte, langue, sans_montant=liens.jeton_sans_montant(token)))
 
 
 class ActePublicSignerView(_VueDuLienPublic):
@@ -113,6 +117,7 @@ class ActePublicSignerView(_VueDuLienPublic):
         if not corps.is_valid():
             return _corps_invalide(corps)
         valide = corps.validated_data
+        sans_montant = liens.jeton_sans_montant(token)
         if not valide['consentement']:
             return _refus(T.CODE_CONTENU_INVALIDE,
                           "Cochez la case « J'ai lu ce document » pour signer.")
@@ -121,13 +126,14 @@ class ActePublicSignerView(_VueDuLienPublic):
                 acte, signature_client=valide['signature_client'],
                 signataire_nom=valide['signataire_nom'], langue=langue,
                 empreinte_lue=valide['empreinte'], ip=_ip(request),
-                agent=_agent(request))
+                agent=_agent(request), sans_montant=sans_montant)
         except services.LienPublicMort:
             return _lien_mort()
         except services.ErreurActe as exc:
             return _refus(exc.code, exc.detail, exc.statut_http)
         _tracer_au_chantier(acte)
-        return Response(selectors.etat_public(acte, langue))
+        return Response(selectors.etat_public(acte, langue,
+                                              sans_montant=sans_montant))
 
 
 def _tracer_au_chantier(acte):

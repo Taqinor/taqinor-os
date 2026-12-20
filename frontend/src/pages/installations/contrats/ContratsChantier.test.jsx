@@ -451,4 +451,30 @@ describe('Onglet Contrats', () => {
       expect(ouvrir).not.toHaveBeenCalled()
     })
   })
+
+  it('D-CHL5-18 — technicien : livraison et réception « Version sans montant » avec les gestes servis ; contrat et quitus fermés', async () => {
+    const d = dossier('exemple_technicien')
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByText("Contrat d'installation")
+    expect(screen.getAllByText('Version sans montant')).toHaveLength(3)
+    expect(within(carte('Réception des travaux')).getByRole('button', { name: 'Faire signer par WhatsApp' })).toBeInTheDocument()
+    expect(within(carte('Réception des travaux')).getByRole('button', { name: 'Aperçu (PDF)' })).toBeInTheDocument()
+    expect(within(carte('Réception des travaux')).queryByRole('button', { name: 'Modifier' })).toBeNull()
+    for (const titre of ["Contrat d'installation", 'Quitus et certificat de garantie']) {
+      expect(within(carte(titre)).queryAllByRole('button')).toHaveLength(0)
+      expect(within(carte(titre)).getByText(/Ce document porte des montants/)).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: 'Émettre cet acte' })).toBeInTheDocument()
+    expect(screen.queryByText(/DH|à préciser/)).toBeNull()
+  })
+
+  it('D-CHL5-18 — prochaine action sur le contrat : « Le contrat est suivi par le bureau. »', async () => {
+    const d = dossier('exemple_technicien')
+    d.prochaine_action = { acte_id: d.actes[0].id, type: d.actes[0].type, libelle: 'Faire signer le contrat' }
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    expect(await screen.findByText('Le contrat est suivi par le bureau.')).toBeInTheDocument()
+    expect(screen.getAllByText('Version sans montant')).toHaveLength(3)
+  })
 })

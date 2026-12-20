@@ -69,9 +69,15 @@ def signable_a_distance(acte):
             and acte.type in T.TYPES_SIGNABLES_A_DISTANCE)
 
 
-def jeton_public(acte, langue=T.LANGUE_DEFAUT):
-    """Jeton du lien public de ``acte`` dans ``langue``."""
-    brut = signing.dumps({'a': acte.pk, 'l': langue}, salt=_SEL)
+def jeton_public(acte, langue=T.LANGUE_DEFAUT, sans_montant=False):
+    """Jeton du lien public de ``acte`` dans ``langue``. ``sans_montant``
+    (D-CHL5-18, lien remis par qui ne voit pas les prix de vente) : la page,
+    le PDF et la signature du lien sont ceux de la version sans montant ; la
+    marque n'est posée que dans ce cas (les autres jetons sont inchangés)."""
+    donnees = {'a': acte.pk, 'l': langue}
+    if sans_montant and acte.type in T.TYPES_SANS_MONTANT:
+        donnees['s'] = 1
+    brut = signing.dumps(donnees, salt=_SEL)
     # ``:`` (séparateur de django.core.signing) → ``.`` : le jeton reste un
     # seul segment d'URL, rendu cliquable en entier par les messageries. Le
     # corps, l'horodatage et la signature n'emploient jamais de point.
@@ -91,6 +97,17 @@ def lire_jeton(jeton):
     if langue not in T.LANGUES:
         return None
     return acte_id, langue
+
+
+def jeton_sans_montant(jeton):
+    """Le jeton (déjà lu valide par ``lire_jeton``) ouvre-t-il la version
+    sans montant de l'acte ?"""
+    try:
+        donnees = signing.loads(str(jeton or '').replace('.', ':'),
+                                salt=_SEL, max_age=_AGE_MAX_S)
+    except signing.BadSignature:
+        return False
+    return isinstance(donnees, dict) and donnees.get('s') == 1
 
 
 def telephone_du_client(chantier):

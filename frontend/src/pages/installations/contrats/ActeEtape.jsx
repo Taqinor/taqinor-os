@@ -54,6 +54,9 @@ export default function ActeEtape({
       <div className="contrats-acte__etat">
         <Badge tone={tonStatut(acte)}>{libelleStatut(acte)}</Badge>
         {acte.personnalise && <Badge tone="outline">Texte personnalisé</Badge>}
+        {/* D-CHL5-18 : sans le droit des prix, livraison et réception sont
+            servies (aperçu, lien, PDF signé) sans aucun montant — drapeau du serveur. */}
+        {lisible && acte.sans_montant && <Badge tone="outline">Version sans montant</Badge>}
         {acte.ecarte && <Badge tone="outline">Écartée : l’autre version est retenue</Badge>}
         {acte.version > 1 && <span className="contrats-acte__version">Version {acte.version}</span>}
       </div>
