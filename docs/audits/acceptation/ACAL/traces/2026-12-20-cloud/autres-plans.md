@@ -229,3 +229,79 @@ Aucune : pas de FAIL réel, donc ni commit ni push.
 - ACAL1220 / règle 5 : le devis 25 (niveau 15, sans facture, sans conso) rendu en premium avec `?include_etude=1` imprime « ÉCONOMIES ESTIMÉES / AN 11 449 MAD – 14 324 MAD » et « ÉCONOMIES MENSUELLES ESTIMÉES ». Ce sont des économies sans ancrage. Sans `include_etude`, aucun chiffre n'est imprimé.
 - from-layout sans raccordement choisit un onduleur triphasé, avec l'avertissement « Imp 17,6 A > 13,5 A » (Canadian 710 W / Huawei 10 kW Tri).
 - Un dialogue d'accueil (welcome-moment) couvre l'atelier du calepinage. Pour la capture, il a été retiré du DOM, sans clic ni préférence enregistrée.
+
+# Lot 63 — preuves en direct, groupe chantiers-stock (lane 01)
+
+Branche `lot63/preuves-chantiers-stock` (tête a7135ffff9, aucun commit : aucun FAIL réel). Données inventées, sociétés `l1-soc-a` / `l1-soc-b` (créées pour la lane, seules touchées). Aucun réglage partagé (ParametresCalepinage) écrit ; seul `recette_isolement_min_mohm` a été écrit, sur MES deux sociétés. Captures : `captures/chantiers-stock/`.
+
+## ACAL1172 — PLAN_AUDIT_STOCK — kit de fixation toiture inclinée semé sans prix
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| seed_catalogue crée UN KIT-FIX-INCL, prix 0, stock 0, catégorie « Structures & fixation » | PASS (l1-soc-a, 2 exécutions, 1 produit) | PASS (l1-soc-b) | shell ORM |
+| rejoué sans doublon, catégorie stable | PASS | PASS | idem |
+| produit de même nom déjà présent (77/50/3) intact, pas de KIT-FIX-INCL | PASS (société c) | — | shell ORM |
+| /stock affiche « prix à renseigner » | PASS demo_admin | PASS l1_admin_a | ACAL1172-catalogue-p1/p2.png |
+| jamais chiffré automatiquement par le devis | PASS `_has_price`=False, `_kit_de_fixation`=None (3 sociétés) | idem | shell |
+| clause « test nommé » (mutant : table CATEGORIE_IMPOSEE retirée) | non rejouée | | à nommer : `apps/stock/test_agr620_sku_pompage.py::SkuPompageTests::test_seed_deux_fois_quatre_sku_sans_doublon_ni_prix_touche` (assertion lue seulement en tête, pas en détail) |
+
+## ACAL589 — PLAN_AUDIT_CHANTIERS — plan de pose lisible hors ligne par le technicien
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| GET chantiers/<id>/plan-pose/ : svg + empreinte, sans montant | PASS (chantier 2, calepinage 11) | PASS (chantier 3, cal. 12) | API |
+| chantier sans calepinage : svg null + motif « aucun calepinage retenu… » | PASS | PASS (UI) | ACAL589-sans-calepinage-p2.png |
+| autre société : 404 | PASS | | API |
+| onglet Plan de « Ma journée » : plan affiché | PASS | PASS | ACAL589-plan-en-ligne-p1/p2.png |
+| hors ligne : « Données hors-ligne, dernière synchro à 15:50 », plan toujours affiché | PASS | PASS | ACAL589-plan-hors-ligne-p1/p2.png |
+| zoom au pincement | non vu | | à jouer sur le poste (écran tactile réel) |
+| nombre de requêtes de ma-tournee inchangé | non vu en direct | | test à nommer `tests_aud324_n1_dispatch.py::test_ma_tournee_compte_fixe` (non lu) |
+
+## ACAL597 — PLAN_AUDIT_CHANTIERS — points de pose du calepinage dans la checklist du chantier
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 8 étapes du modèle puis `cal_systeme_fixation` puis `cal_chaine_N`, non cochées | PASS (chantier 2 : 10 lignes ; chantier 6 : 12 lignes, 3 chaînes MPPT 1/1/2) | PASS (chantier 3 : 10 lignes) | API checklist |
+| relecture sans doublon | PASS | PASS | API |
+| sans calepinage : checklist d'aujourd'hui (8 lignes) | PASS (ch. 4) | PASS (ch. 5) | API |
+| garde « checklist complète » exige aussi les points cal_ | PASS (8/12 = 67 %, garde nomme Système de fixation + 3 chaînes ; 12/12 = 100 %, garde None) | | API + `_gate_check_checklist` |
+| calepinage modifié ensuite : checklist inchangée | PASS (systeme_fixation retiré ensuite, 12 lignes identiques) | | API |
+| cochage visible côté chantier | PASS | PASS (2/10 = 20 %) | ACAL597-checklist-p1/p2.png (fil du chantier) |
+| libellé tronqué à 120 car. | non vu (libellés de 69 à 117) | | `tests_acht78_propagation_checklist.py::...::test_items_cal_apres_les_etapes_du_modele` (assertion lue : `len(items[4][1]) == 120`) |
+| chantier clôturé/réceptionné intact | non rejoué | | à jouer |
+
+## ACAL670 — PLAN_AUDIT_CHANTIERS — isolement jugé contre le seuil société
+Seuil société A = 1 MΩ, B = 5 MΩ (via /parametres/update/).
+| clause | passe 1 (A) | passe 2 (B) | preuve |
+|---|---|---|---|
+| mesure < seuil, isolement_ok saisi vrai ⇒ faux, résultat non conforme | 0,5 ⇒ False / non_conforme ; 0,99 ⇒ False | 3,0 ⇒ False / non_conforme | API recettes-commissioning |
+| mesure ≥ seuil (inclusif) ⇒ vrai, saisi faux ignoré | 1,0 ⇒ True ; 250 ⇒ True | 5 ⇒ True ; 800 (faux saisi) ⇒ True | idem |
+| pas de mesure : la saisie reste | True gardé, en_cours | | idem |
+| seuil absent : la saisie reste | | seuil remis à null, 0,1 + vrai ⇒ True | idem |
+
+## ACAL903 — PLAN_AUDIT_CHANTIERS — bouton « Plan de pose (PDF) » sur la fiche chantier
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| bloc calepinage porte `plan_pose_pdf_url`, lien 3D inchangé | PASS | PASS | API |
+| clic ⇒ PDF téléchargé (200, application/pdf) | PASS `calepinage-11-…pose.pdf` | PASS `calepinage-12-…pose.pdf` | ACAL903-bouton-pdf-p1/p2.png |
+| PDF lu en image : plan A3, échelle, légende, chaînes, sans prix | PASS (p1 vu en PNG) | PDF produit, non relu | pdftoppm |
+| bloc absent sans calepinage | PASS (null chantiers 4 et 5) | | API |
+| autre société : 404 | PASS | | API |
+| refus serveur affiché sous le bouton | non rejoué en direct | | `CalepinageRetenuCard.test.jsx` « un refus du serveur s'affiche sous le bouton » (lu : attend `acal903-erreur-pdf`) |
+
+## ACAL663 — PLAN_AUDIT_STOCK — champs électriques de la fiche produit
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| module : 144 « Cellules en série » enregistré (144), champ voisin vide reste null | PASS (produit 214, fiche_technique.cellules_serie = 144, coeff Isc None) | PASS (produit 403) | ACAL663-fiche-module-p1/p2.png |
+| vide jamais 0 | PASS (None en base) | PASS | ORM |
+| MPPT indépendants Oui/Non/non renseigné ; liste SKU optimiseur ; onduleurs | non rejoué (le champ n'est pas un `<select>`, script non adapté) | | `FicheChampsElectriques.test.jsx` (assertions lues : `'oui'` ⇒ true, `'__none'` ⇒ null, SKU « ONDU-1, ONDU-2 » ⇒ tableau, vide ⇒ null) |
+
+## À jouer sur le poste
+- Zoom au pincement du plan de pose (ACAL589) ; clôture/réception d'un chantier avec checklist (ACAL597) ; widget MPPT/SKU de ACAL663 à la main ; mutant de ACAL1172.
+
+## Amendements proposés
+Aucun.
+
+## Observations (hors périmètre, non modifiées)
+- Le PDF de plan de pose dessine les points d'ancrage et les rangs (R1, R2) mais pas de rectangle « Module posé » pour mes calepinages générés ; le pied de page dit « depuis le date non enregistrée » quand la date de verrouillage manque. À vérifier sur un calepinage réel.
+- Carte « Calepinage retenu » : kWc et modules affichés « — » pour mes devis de test.
+
+## Corrections
+Aucune (aucun FAIL réel, aucun commit).
