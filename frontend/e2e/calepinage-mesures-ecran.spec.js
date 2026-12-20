@@ -1111,8 +1111,8 @@ async function diagnosticPlacement(page) {
       + `carte ${r('#rp9-map')}, tiroir ${r('.cal-panneau-etape[data-tiroir="1"]')}, fenêtre ${window.innerHeight}, défilement ${Math.round(window.scrollY)}/${document.documentElement.scrollHeight}`
   })
 }
-// Le toit cadré (contour de l'API) échantillonné sur une grille 7 × 7 : la part des points dont l'élément au-dessus est la
-// carte elle-même (ni pièce posée dessus, ni hors fenêtre). Rend `{ visibles, total }`.
+// Le toit cadré (contour de l'API), grille 7 × 7 : `visibles` (la carte elle-même au-dessus), `sousLaCarte` (sous la légende ou le
+// lecteur de la carte du soleil OUVERTE d'un toucher, rien d'autre : lot 52, choix 3), `autres` (ce qui cache le reste, nommé).
 async function partDuToitVisible(page) {
   const contour = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple.outline
   await expect.poll(() => page.evaluate(() => { const m = window.__carte440?.(); return Boolean(m) && !m.isMoving() }),
@@ -1121,25 +1121,25 @@ async function partDuToitVisible(page) {
     const m = window.__carte440()
     const zone = m.getContainer()
     const cadre = zone.getBoundingClientRect()
-    const lats = points.map((p) => p[0])
-    const lngs = points.map((p) => p[1])
-    const n = 7
-    let visibles = 0
+    const [lats, lngs, n] = [points.map((p) => p[0]), points.map((p) => p[1]), 7]
+    const vu = { visibles: 0, sousLaCarte: 0, total: n * n, autres: [] }
     for (let i = 0; i < n; i += 1) {
       for (let j = 0; j < n; j += 1) {
         const lat = Math.min(...lats) + ((Math.max(...lats) - Math.min(...lats)) * (i + 0.5)) / n
         const lng = Math.min(...lngs) + ((Math.max(...lngs) - Math.min(...lngs)) * (j + 0.5)) / n
         const p = m.project([lng, lat])
         const dessus = document.elementFromPoint(cadre.left + p.x, cadre.top + p.y)
-        if (dessus && zone.contains(dessus)) visibles += 1
+        if (dessus && zone.contains(dessus)) vu.visibles += 1
+        else if (dessus?.closest('.cal-carte-soleil[data-ouvert="1"] > :is(.cal-pan-legende, .cal-pan-lecteur)')) vu.sousLaCarte += 1
+        else vu.autres.push(dessus ? `${dessus.tagName.toLowerCase()}.${dessus.getAttribute('class') ?? ''}` : 'hors fenêtre')
       }
     }
-    return { visibles, total: n * n }
+    return { ...vu, autres: [...new Set(vu.autres)].join(' ; ') }
   }, contour)
 }
-// Lot 52 (choix 2) — SI la coque porte `data-pl-trop-petit="1"` (le placement se déclare trop petit : 390 × 500 ; elle
-// grandit et défile), ALORS seulement la garde « moitié du toit visible » ne s'applique pas ; « aucune pièce ne recouvre
-// l'autre » et « consigne et barre d'outils atteignables » (amenées dans la fenêtre) restent exigées. Jamais à 664 ni 844.
+// Lot 52 — « moitié du toit visible » : un point sous la carte du soleil OUVERTE par le test compte comme vu, tout autre cache compte.
+// SI la coque porte `data-pl-trop-petit="1"` (390 × 500, elle grandit et défile), ALORS seulement cette garde saute ; 0 px² entre
+// pièces (carte ouverte ∩ barre d'outils ou tiroir compris) et consigne et barre atteignables restent exigés. Jamais à 664 ni 844.
 async function mesurerScene(page, ecran, taille, { toit = true, minimum = 1 } = {}) {
   const lieu = `${ecran} à ${taille.cle}`
   const { fautes, mesures } = await piecesQuiSeRecouvrent(page)
@@ -1149,13 +1149,13 @@ async function mesurerScene(page, ecran, taille, { toit = true, minimum = 1 } = 
     el?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     return el && (el.getBoundingClientRect().top < 0 || el.getBoundingClientRect().bottom > window.innerHeight)
   }))
-  const vu = toit && !tropPetit ? await partDuToitVisible(page) : { visibles: 1, total: 1 }
+  const vu = toit && !tropPetit ? await partDuToitVisible(page) : { visibles: 1, sousLaCarte: 0, total: 1 }
   return [
     ...(mesures < minimum ? [`${lieu} : ${mesures} pièce(s) mesurée(s), la garde n’a rien vérifié`] : []),
     ...fautes.map((f) => `${lieu} : ${f}`),
     ...(tropPetit && !taille.courte ? [`${lieu} : le placement se déclare trop petit (data-pl-trop-petit), jamais permis à 390 × 664 ni 390 × 844`] : []),
     ...horsDAtteinte.map((css) => `${lieu} : « ${css} » hors d’atteinte, coque trop petite défilée`),
-    ...(vu.visibles * 2 < vu.total ? [`${lieu} : ${vu.visibles}/${vu.total} points du toit visibles (moins de la moitié, et le placement ne se déclare pas trop petit) — ${await diagnosticPlacement(page)}`] : []),
+    ...((vu.visibles + vu.sousLaCarte) * 2 < vu.total ? [`${lieu} : ${vu.visibles}/${vu.total} points du toit visibles + ${vu.sousLaCarte} sous la carte du soleil ouverte (moins de la moitié, placement pas déclaré trop petit), le reste sous ${vu.autres} — ${await diagnosticPlacement(page)}`] : []),
   ]
 }
 
