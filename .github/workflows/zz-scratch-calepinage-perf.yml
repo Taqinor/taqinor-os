@@ -103,19 +103,6 @@ jobs:
             echo "Attente Django ($i)..."; sleep 2
             if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
           done
-      - name: Perf trois passes separees (ACAL1347)
-        working-directory: frontend
-        continue-on-error: true
-        run: |
-          for p in 1 2 3; do
-            echo "=== PASSE $p ==="
-            npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | tee -a /tmp/perf-passes.log || true
-          done
-          grep -hE "ACAL440\]|ACAL440-diag|passed|failed|skipped" /tmp/perf-passes.log || true
-      - name: Perf bas de gamme (consigne)
-        working-directory: frontend
-        continue-on-error: true
-        run: npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "bas de gamme" 2>&1 | tee /tmp/perf-bas.log
       - name: Limite - ecriture si absente (ACAL890, marge 25 pct)
         working-directory: frontend
         continue-on-error: true
@@ -123,26 +110,6 @@ jobs:
           if [ -f e2e/calepinage-perf.limite.json ]; then echo "limite deja committee : pas d'ecriture"; exit 0; fi
           CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=25 npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL890" 2>&1 | tee /tmp/perf-ecrire.log
           cat e2e/calepinage-perf.limite.json
-      - name: Limite - lecture par la spec (doit passer)
-        working-directory: frontend
-        continue-on-error: true
-        run: npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL890" 2>&1 | tee /tmp/perf-lire.log
-      - name: Limite - injection d'une limite basse (doit ECHOUER en nommant la limite)
-        working-directory: frontend
-        continue-on-error: true
-        run: |
-          cp e2e/calepinage-perf.limite.json /tmp/limite.orig.json
-          node -e "const f='e2e/calepinage-perf.limite.json';const j=JSON.parse(require('fs').readFileSync(f));j.mesures.forEach(m=>m.limite_ms=1);require('fs').writeFileSync(f,JSON.stringify(j))"
-          set +e
-          npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL890" 2>&1 | tee /tmp/perf-injecte.log
-          code=${PIPESTATUS[0]}
-          cp /tmp/limite.orig.json e2e/calepinage-perf.limite.json
-          echo "code de sortie avec limite 1 ms = $code (attendu non nul)"
-          grep -c "au-dessus de la limite 1 ms de calepinage-perf.limite.json" /tmp/perf-injecte.log
-      - name: Tactile chromium (ACAL1346)
-        working-directory: frontend
-        continue-on-error: true
-        run: npx playwright test --project=chromium --reporter=list e2e/calepinage_tactile.spec.js 2>&1 | tee /tmp/tactile.log
       - name: Preparer l'artefact
         if: ${{ !cancelled() }}
         run: |
@@ -154,6 +121,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: calepinage-perf-mesures
-          path: /tmp/sortie
+          path: |
+            /tmp/sortie
+            frontend/test-results
           retention-days: 7
           if-no-files-found: ignore
