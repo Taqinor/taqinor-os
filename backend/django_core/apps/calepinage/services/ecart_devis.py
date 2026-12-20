@@ -33,10 +33,15 @@ MOTIFS_ECART_DEVIS = {
         'ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage '
         "C&I ou agricole) ; l'atelier ne la lit pas sans rendre le devis."),
     'sans_production': _PREFIXE + 'le devis ne porte aucune production annuelle.',
+    # Lot 67 (L66R-G2-01) — pertes de la société non renseignées : le P50 n'est qu'une borne haute, jamais
+    # « le plus réaliste » ; deux chiffres sortent, le dossier dit lequel est retenu et pourquoi.
+    'simulation_incomplete': _PREFIXE + (
+        "la simulation de la pose est incomplète (pertes de la société non renseignées), sa production n'est "
+        "qu'une borne haute. La production du devis est retenue."),
 }
 
 
-def _ecart_devis_et_motif(calepinage, p50):
+def _ecart_devis_et_motif(calepinage, p50, complete=True):
     """``(ecart_devis, ecart_devis_motif)``.
 
     ``ecart_devis`` = ``{devis, reference, production_devis_kwh,
@@ -75,6 +80,8 @@ def _ecart_devis_et_motif(calepinage, p50):
         return None, MOTIFS_ECART_DEVIS['production_recalculee_au_rendu']
     if production is None or production <= 0:
         return None, MOTIFS_ECART_DEVIS['sans_production']
+    if complete is False:  # lot 67 : la borne haute n'est jamais comparée comme « le plus réaliste »
+        return None, MOTIFS_ECART_DEVIS['simulation_incomplete']
     production, p50 = float(production), float(p50)
     recu = getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU  # ACAL2092 : envoyé ou accepté
     return {
@@ -88,13 +95,13 @@ def _ecart_devis_et_motif(calepinage, p50):
     }, ''
 
 
-def cles_ecart_devis(calepinage, p50):
+def cles_ecart_devis(calepinage, p50, complete=True):
     """Les clés racine du résultat servi (``GET resultat/``) : l'écart, son motif, et la
     référence du devis LIÉ (``devis_lie_reference``, ``''`` sans devis lié) : servie même sans
     conception complète, où ``conception.devis_lie`` n'existe pas, pour que l'écran nomme le devis."""
     from .equipements import devis_lie_et_pose
 
-    ecart, motif = _ecart_devis_et_motif(calepinage, p50)
+    ecart, motif = _ecart_devis_et_motif(calepinage, p50, complete)
     lie = devis_lie_et_pose(calepinage)
     return {'ecart_devis': ecart, 'ecart_devis_motif': motif,
             'devis_lie_reference': (lie or {}).get('reference') or ''}
