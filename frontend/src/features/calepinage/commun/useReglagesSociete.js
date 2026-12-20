@@ -14,3 +14,8 @@ export function usePeutReglerSociete() {
 /** L'unique phrase, en mots d'utilisateur, de tous les écrans de réglages en lecture seule. */
 export const PHRASE_REGLAGES_LECTURE_SEULE = 'Ces réglages de la société se lisent ici : seules les personnes '
   + 'qui peuvent approuver un calepinage peuvent les changer.'
+
+/** D-ACAL-61 (= b) — pourquoi « Tout recalculer » n'est pas proposé : le recalcul en masse est un geste de la
+    société (serveur : même phrase dans le 403 de `parametres/recalculer-simulations/`). */
+export const PHRASE_RECALCUL_RESERVE = 'Relancer le calcul de toutes les simulations de la société est réservé aux '
+  + 'personnes qui peuvent approuver un calepinage.'

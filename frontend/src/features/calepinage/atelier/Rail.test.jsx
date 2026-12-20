@@ -54,6 +54,7 @@ import config from '../module.config.jsx'
 import Rail from './Rail'
 import CoqueAtelier from './coque/CoqueAtelier'
 import RailGuide from '../commun/RailGuide'
+import { mockMatchMedia } from '../../../test/matchMedia'
 import { BoutonCalculer } from '../production/PanneauProduction'
 import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } from './coque/primitives'
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
@@ -1308,5 +1309,63 @@ describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement
     rerender(arbre('2026-11-23T12:41:30'))
     await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
     expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
+  }, 60_000)
+})
+
+/* ACAL2143 (lot 51) — au téléphone (< 640 px), l'alerte du Toit vit dans le tiroir FERMÉ et le rail n'a que ses pictogrammes :
+   la poignée du tiroir porte le total « N à régler » du rail, lu par le lecteur d'écran, absent à 0. Par la VRAIE coque. */
+describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du tiroir fermé', () => {
+  it.each([
+    ['un point au Toit', 'acal2143-un', [{ code: 'obstacle_hors_toit', message: 'L’obstacle est hors du toit.', etape: 'toit', gravite: 'a_regler', nombre: 1 }], '1 à régler'],
+    ['rien à régler', 'acal2143-zero', [], null],
+  ])('ACAL2143 — %s : poignée du tiroir fermé', async (_cas, id, manque, attendu) => {
+    const avant = window.matchMedia
+    mockMatchMedia(true)
+    mocks.pretAEnvoyer.mockImplementation(() => Promise.reject(new Error('réseau'))) // liste illisible : le rail lit le parcours
+    mocks.parcours.mockResolvedValue({ data: { etapes: [{ cle: 'toit', etat: 'en_cours' }], manque } })
+    try {
+      render(
+        <MemoryRouter initialEntries={[`/calepinage/${id}`]}>
+          <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId={id} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />} /></Routes>
+        </MemoryRouter>,
+      )
+      const poignee = screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
+      expect(poignee).toHaveAttribute('aria-expanded', 'false')
+      await waitFor(() => expect(screen.getByTestId('cal-rail-etapes')).not.toHaveAttribute('aria-busy'))
+      if (attendu) {
+        await waitFor(() => expect(poignee).toHaveAccessibleDescription(attendu))
+        expect(within(poignee).getByText(attendu)).toBeVisible()
+      } else {
+        expect(poignee).not.toHaveAttribute('aria-describedby')
+        expect(poignee).not.toHaveTextContent(/à régler/)
+      }
+    } finally {
+      window.matchMedia = avant
+      mocks.pretAEnvoyer.mockImplementation(() => Promise.resolve({ data: {} }))
+    }
+  }, 60_000)
+
+  // ACAL2138 — à l'étape Panneaux, la carte résumé est repliée au téléphone : ses trois valeurs se lisent sur la poignée FERMÉE.
+  it('ACAL2138 — Panneaux : les trois valeurs de la carte résumé sur la poignée du tiroir fermé, nommées', async () => {
+    const avant = window.matchMedia
+    mockMatchMedia(true)
+    mocks.parcours.mockResolvedValue({ data: { etapes: [{ cle: 'panneaux', etat: 'en_cours' }], manque: [] } })
+    const reco = document.createElement('div')
+    reco.innerHTML = '<p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p><p id="rp9-reco-prod">11 480 kWh/an</p>'
+    document.body.appendChild(reco)
+    try {
+      render(
+        <MemoryRouter initialEntries={['/calepinage/acal2138?onglet=fiches']}>
+          <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId="acal2138" titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />} /></Routes>
+        </MemoryRouter>,
+      )
+      const poignee = screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
+      expect(poignee).toHaveAttribute('aria-expanded', 'false')
+      await waitFor(() => expect(within(poignee).getByText('12 panneaux · 6,96 kWc · 11 480 kWh / an')).toBeVisible(), { timeout: DELAI_PANNEAU })
+      expect(poignee).toHaveAccessibleDescription('Panneaux : 12 ; Puissance : 6,96 kWc ; Production · conception : 11 480 kWh / an')
+    } finally {
+      reco.remove()
+      window.matchMedia = avant
+    }
   }, 60_000)
 })

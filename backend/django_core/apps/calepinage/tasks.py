@@ -765,6 +765,69 @@ def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
+#: ACAL2115 — marge sous la limite douce de Celery (``CELERY_TASK_SOFT_TIME_LIMIT``, que la
+#: tâche hérite) pour publier les cases faites AVANT qu'elle ne tombe ; et le silence du
+#: suivi (l'écran interroge toutes les 2 s, délai réseau 20 s) au-delà duquel le client
+#: est parti : la grille s'arrête, plus aucun calcul ni appel PVGIS.
+MARGE_BALAYAGE_S = 15
+SUIVI_PERDU_S = 45
+MOTIF_BALAYAGE_SUIVI_PERDU = ("Le balayage a été arrêté : l'écran ne le suivait plus. "
+                              'Relancez-le depuis l’onglet Optimiser.')
+
+
+def _horloge():
+    import time
+    return time.time()
+
+
+def cle_suivi(job_id):
+    """ACAL2115 — la clé du dernier passage du suivi (``GET moteur/resultat``)."""
+    return 'calepinage:job:%s:suivi' % job_id
+
+
+def noter_suivi(job):
+    """ACAL2115 — l'écran suit encore ce job (best-effort : une panne du cache n'arrête rien)."""
+    from core import cache as cache_tenant
+    try:
+        cache_tenant.set(job.company_id, cle_suivi(job.pk), _horloge(), timeout=600)
+    except Exception:  # noqa: BLE001 — le suivi ne casse jamais la lecture
+        logger.info('calepinage : suivi du job #%s non noté', job.pk)
+
+
+def _dernier_suivi(job):
+    from core import cache as cache_tenant
+    try:
+        vu = cache_tenant.get(job.company_id, cle_suivi(job.pk))
+    except Exception:  # noqa: BLE001 — cache muet = client présumé là
+        logger.warning('Suivi du balayage %s illisible : écran présumé présent', job.pk, exc_info=True)
+        return None
+    return vu if isinstance(vu, (int, float)) else None
+
+
+def _arret_du_balayage(job):
+    """ACAL2115 — ``arret()`` lu avant chaque case : ``temps`` si la case suivante (au pire
+    pas déjà vu) finirait après la limite douce moins la marge ; ``suivi`` si l'écran a
+    interrogé puis s'est tu plus de ``SUIVI_PERDU_S``. Jamais vu interroger = jamais « parti »."""
+    from django.conf import settings
+
+    from .services.balayage import ARRET_SUIVI, ARRET_TEMPS
+
+    debut = _horloge()
+    echeance = debut + (getattr(settings, 'CELERY_TASK_SOFT_TIME_LIMIT', None)
+                        or LIMITE_DOUCE_SIMULATION_S) - MARGE_BALAYAGE_S
+    etat = {'avant': debut, 'pire': 0.0}
+
+    def arret():
+        maintenant = _horloge()
+        etat['pire'] = max(etat['pire'], maintenant - etat['avant'])
+        etat['avant'] = maintenant
+        if maintenant + etat['pire'] > echeance:
+            return ARRET_TEMPS
+        vu = _dernier_suivi(job)
+        return ARRET_SUIVI if vu is not None and maintenant - vu > SUIVI_PERDU_S else None
+    return arret
+
+
 @shared_task(name='calepinage.balayer')
 def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
                        corps=None, nature=NATURE_BALAYAGE):
@@ -776,11 +839,13 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
     calepinage ; le résultat vit dans le cache du job (``cle_job``, 24 h).
     Un refus est publié comme celui d'une simulation (champ nommé).
     """
+    from celery.exceptions import SoftTimeLimitExceeded
+
     from core import cache as cache_tenant
     from core.models import BackgroundJob
 
     from .models import Calepinage
-    from .services.balayage import BalayageInvalide, balayer, balayer_objectif
+    from .services.balayage import ARRET_SUIVI, BalayageInvalide, balayer, balayer_objectif
     from .services.chaine_pertes import MeteoIndecise
     from .services.simulation import SimulationRefusee
 
@@ -804,9 +869,11 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
     job.marquer_progression(5)
     try:
         # ACAL835 : un objectif de couverture cherche N sur la série stockée.
-        cherche = balayer_objectif if 'objectif' in (corps or {}) else balayer
-        resultat = cherche(calepinage, corps,
-                           progression=job.marquer_progression)
+        if 'objectif' in (corps or {}):
+            resultat = balayer_objectif(calepinage, corps, progression=job.marquer_progression)
+        else:  # ACAL2115 — arrêtée au temps permis ou au départ du client, les cases faites rendues
+            resultat = balayer(calepinage, corps, progression=job.marquer_progression,
+                               arret=_arret_du_balayage(job), interruptions=(SoftTimeLimitExceeded,))
     except BalayageInvalide as refus:
         _publier_echec(job, calepinage, refus.champ or 'balayage', str(refus))
         return {'statut': 'failed', 'champ': refus.champ}
@@ -821,8 +888,17 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
         _publier_echec(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
 
+    manque = resultat.get('manque')
+    if manque:
+        logger.info('calepinage.balayer : job #%s arrêté (%s), %s case(s) faite(s), %s manquante(s)',
+                    job.pk, manque['raison'], len(resultat['grille']), len(manque['cases']))
+        if not resultat['grille']:
+            motif = (MOTIF_BALAYAGE_SUIVI_PERDU if manque['raison'] == ARRET_SUIVI
+                     else MOTIF_BALAYAGE_TEMPS_DEPASSE)
+            _publier_echec(job, calepinage, '', motif)
+            return {'statut': 'failed', 'champ': '', 'motif': motif}
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk),
-                            'statut': 'done', 'motif': '',
+                            'statut': 'done', 'motif': (manque or {}).get('motif', ''),
                             'resultat': resultat}],
               'resultat': resultat}
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge,

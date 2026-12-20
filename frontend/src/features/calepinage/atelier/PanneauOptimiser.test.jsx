@@ -86,6 +86,26 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(await screen.findByTestId('acal469-incomplet')).toHaveTextContent('pvgis')
   })
 
+  it('ACAL2115 — balayage arrêté au temps permis : les cases faites affichées, la phrase de ce qui manque', async () => {
+    const motif = '1 case sur 2 calculée : le temps permis est atteint avant inclinaison 20°, rapport DC/AC 1,2.'
+    const base = resultat()
+    servir({ ...base, grille: base.grille.slice(0, 1), optimum: base.grille[0], etat: 'partiel',
+      manque: { cases: [{ inclinaison_deg: 20, ratio_dc_ac: 1.2 }], raison: 'temps', motif } })
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.click(await lancerPret())
+    expect(await screen.findByTestId('acal2115-partiel')).toHaveTextContent(motif)
+    expect(screen.getByTestId('acal469-grille')).toBeInTheDocument()
+    expect(screen.queryByText(/interrompu/)).toBeNull()
+  })
+
+  it('ACAL2115 — résultat complet (`manque: null` du contrat) : aucune phrase de cases manquantes', async () => {
+    servir(resultat())
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.click(await lancerPret())
+    await screen.findByTestId('acal469-grille')
+    expect(screen.queryByTestId('acal2115-partiel')).toBeNull()
+  })
+
   /* ACAL813 — le critère « mois » (ACAL812). L'exemple du contrat porte un
      optimum du mois identique à celui de l'année : il est décalé ici pour que
      lire `optimum` au lieu de `optimum_mois` se voie (mutant). */

@@ -24,6 +24,7 @@ import { createClavier } from './clavier'; // Lot 15
 import * as THREE from 'three'; // obstacle 3D
 import { boiteObstacle, cotesObstaclesSelonVue, NOM_DALLE, selonLaVue } from './obstacle3d'; // obstacle 3D ; ACAL2069 (dalles nommées) ; ACAL2143
 import { featureFilter, type FilterSpecification } from '@maplibre/maplibre-gl-style-spec'; // ACAL2143 — le filtre réel de la couche, évalué
+import { metresParPixel } from './snap'; // Lot 51 — l'échelle de l'écran de la carte
 import {
   newEnvironmentObject,
   environmentShadeEntries,
@@ -1143,21 +1144,59 @@ describe('obstacle 3D — la boîte s’assoit sur la pente, une seule cote par 
   // ACAL2143 (2046) — « deux étiquettes » : en vue inclinée, l'étiquette de la boîte s'allumait ET la cote de la carte
   // (couche rp9-obs-label, posée au sol) restait affichée : deux « 1,3 × 1,3 m » pour un obstacle. On compte, par obstacle et par
   // vue, les étiquettes réellement montrées : la cote de la carte si le filtre de SA couche la laisse passer, plus le sprite visible.
-  it('ACAL2143 — une seule étiquette par obstacle et par vue (Plan et 3D), comptée sur la carte ET sur la boîte', () => {
+  /** Une carte qui garde le filtre posé sur la couche rp9-obs-label, des boîtes sur un mur de 6 m (avec sprite à boxH/2 + 0,6 m
+   *  comme scene3d.ts, ou sans : lecture seule / client), et les étiquettes réellement montrées d'un obstacle (points du monde) :
+   *  la cote de la carte, posée à l'altitude 0 sous le centre, si le filtre de SA couche la laisse passer, plus le sprite visible. */
+  function carteEtBoites(avecSprite: string[], sansSprite: string[]) {
     let filtre: unknown = null;
     const carte = { getLayer: (id: string) => (id === 'rp9-obs-label' ? {} : undefined), setFilter: (id: string, f: unknown) => { if (id === 'rp9-obs-label') filtre = f; } };
     const boites = new Map<string, THREE.Object3D>();
-    for (const id of ['a', 'b']) { const b = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true }); b.add(new THREE.Sprite()); boites.set(id, b); }
-    const sansSprite = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true }); // lecture seule / client
-    boites.set('c', sansSprite);
-    const compte = (id: string) => {
-      const surCarte = featureFilter((filtre ?? undefined) as FilterSpecification | undefined, 'filter').filter({ zoom: 20 }, { type: 1, properties: { id }, geometry: [] } as never) ? 1 : 0;
-      const surBoite = boites.get(id)!.children.filter((c) => (c as THREE.Sprite).isSprite && c.visible).length;
-      return surCarte + surBoite;
+    for (const id of [...avecSprite, ...sansSprite]) {
+      const b = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true });
+      if (avecSprite.includes(id)) { const s = new THREE.Sprite(); s.position.z = cheminee.heightM / 2 + 0.6; b.add(s); }
+      boites.set(id, b);
+    }
+    const montrees = (id: string): THREE.Vector3[] => {
+      const b = boites.get(id)!;
+      b.updateMatrixWorld(true);
+      const surCarte = featureFilter((filtre ?? undefined) as FilterSpecification | undefined, 'filter').filter({ zoom: 20 }, { type: 1, properties: { id }, geometry: [] } as never);
+      return [...(surCarte ? [new THREE.Vector3(0, 0, 0)] : []), ...b.children.filter((c) => (c as THREE.Sprite).isSprite && c.visible).map((c) => c.getWorldPosition(new THREE.Vector3()))];
     };
+    const vue = (pente: number) => selonLaVue(null, boites.values(), pente, { map: carte, boites });
+    return { boites, montrees, vue };
+  }
+  it('ACAL2143 — une seule étiquette par obstacle et par vue (Plan et 3D), comptée sur la carte ET sur la boîte', () => {
+    const { montrees, vue } = carteEtBoites(['a', 'b'], ['c']);
     for (const pente of [0, 60, 0]) {
-      selonLaVue(null, boites.values(), pente, { map: carte, boites });
-      expect(['a', 'b', 'c'].map(compte)).toEqual([1, 1, 1]);
+      vue(pente);
+      // Lot 51 — en 3D, la boîte sans sprite (lecture seule, client : aucune cote voulue) ne garde plus la cote posée au sol
+      expect(['a', 'b', 'c'].map((id) => montrees(id).length)).toEqual([1, 1, pente > 0 ? 0 : 1]);
+    }
+  });
+  // Lot 51 (2046, 2012) — « en vue 3D rasante, l'étiquette d'un obstacle se détache d'environ 95 px SOUS son empreinte ». Par le
+  // calcul : une caméra perspective comme celle de la carte (champ vertical 36,87°, distance 1,5 × hauteur d'écran, 1280 × 800),
+  // qui vise l'obstacle. Chaque étiquette montrée est projetée ; son écart au rectangle écran de la boîte reste sous 1 m à
+  // l'échelle de l'écran (16 px au zoom 20, 32 px au zoom 21 ; le sprite, 0,6 m au-dessus du dessus, y tient). La cote de la carte,
+  // posée à l'altitude 0 sous une boîte relevée de 6 m, tombait à 52 px (30°) puis 88 à 96 px (60 à 75°) sous sa base au zoom 20.
+  it.each([20, 21])('Lot 51 — vue rasante, zoom %s : chaque étiquette montrée reste accrochée à la boîte (écart ≤ 1 m à l’écran) de 0 à 75°', (zoom) => {
+    const { boites, montrees, vue } = carteEtBoites(['a'], ['c']);
+    const [L, H] = [1280, 800];
+    const pxParM = 1 / metresParPixel(33.6, zoom);
+    for (const pente of [0, 30, 60, 75]) {
+      vue(pente);
+      const d = (1.5 * H) / pxParM;
+      const cam = new THREE.PerspectiveCamera(36.87, L / H, 0.1, 1e4);
+      cam.position.set(0, -d * Math.sin(pente * DEG2RAD), d * Math.cos(pente * DEG2RAD)); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+      const ecran = (v: THREE.Vector3) => { const n = v.clone().project(cam); return [((n.x + 1) / 2) * L, ((1 - n.y) / 2) * H]; };
+      for (const [id, b] of boites) {
+        const g = (b as THREE.Mesh).geometry; g.computeBoundingBox();
+        const bb = g.boundingBox!.clone().applyMatrix4(b.matrixWorld);
+        const coins = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ecran(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z)));
+        const [x0, x1, y0, y1] = [Math.min(...coins.map((c) => c[0])), Math.max(...coins.map((c) => c[0])), Math.min(...coins.map((c) => c[1])), Math.max(...coins.map((c) => c[1]))];
+        const ecarts = montrees(id).map((p) => { const [x, y] = ecran(p); return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)); });
+        expect(ecarts.length, `${id} à ${pente}°`).toBe(id === 'a' || pente === 0 ? 1 : 0);
+        for (const e of ecarts) expect(e, `${id} à ${pente}°, zoom ${zoom}`).toBeLessThanOrEqual(pxParM);
+      }
     }
   });
 });

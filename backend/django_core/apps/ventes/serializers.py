@@ -656,14 +656,18 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             # garde le résultat complet.
             import contextlib
             from .horaire.productible_pose import productible_de_liste
+            from .quote_engine.etude_chiffrage import liste_sans_roi
             donnees = {}
             # ACAL2085 — les devis de la page (déjà chargés) : leurs
             # calepinages lus en une requête, jamais relus un à un.
             page = getattr(self.parent, 'instance', None)
             page = list(page) if isinstance(
                 self.parent, serializers.ListSerializer) and page is not None else [obj]
+            # ACAL2085 (option a) — en LISTE, ``comparaison_options.roi`` vaut ``None`` :
+            # ni productible ni pose relus (``liste_sans_roi``).
             with (productible_de_liste(page, obj.company)
-                  if self.parent is not None else contextlib.nullcontext()):
+                  if self.parent is not None else contextlib.nullcontext()), \
+                    (liste_sans_roi() if self.parent is not None else contextlib.nullcontext()):
                 obj._display_totals_cache = display_totals(
                     obj, lignes_prechargees=self.parent is not None,
                     donnees=donnees)
@@ -896,7 +900,8 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         FG48 — expose les totaux des deux options (sans/avec batterie) et le
         ROI pour la carte de comparaison interactive dans DevisGenerator/detail.
         Données calculées par build_quote_data (même source que le PDF) — aucun
-        nouveau calcul.
+        nouveau calcul. ACAL2085 (option a) — en LISTE (``self.parent``), ``roi``
+        vaut ``None`` : « non calculé ici », comme ``layout_stale`` ; le détail le sert.
         """
         d = self._display(obj)
         if d.get('nb_options', 1) != 2:
@@ -925,7 +930,7 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
                     'ht_net': ta.get('ht_net'),
                     'remise': ta.get('remise'),
                 },
-                'roi': {
+                'roi': None if self.parent is not None else {
                     'prod_kwh': data.get('prod_kwh'),
                     # ERR-QAH-FIG-EDITION-ETUDE-LIVE-VS-DOCUMENT — champs PV
                     # divergents : ``prod_kwh`` est celle de l'option AVEC ;
@@ -962,8 +967,9 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
                 'avec': {'ttc': _f(repli['avec'].get('ttc')),
                          'ht_net': _f(repli['avec'].get('ht')),
                          'remise': _f(repli['avec'].get('remise'))},
-                'roi': {'prod_kwh': None, 'eco_s_ann': None,
-                        'eco_a_ann': None, 'roi_s': None, 'roi_a': None},
+                'roi': None if self.parent is not None else {
+                    'prod_kwh': None, 'eco_s_ann': None,
+                    'eco_a_ann': None, 'roi_s': None, 'roi_a': None},
             }
 
     # QJ22 — État de signature électronique (loi 53-05). Lecture seule.

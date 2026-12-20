@@ -167,6 +167,73 @@ def construire(devis, options=None):
     return build_quote_data(devis, dict(options or OPTIONS_DOCUMENT))
 
 
+#: Le refus du moteur pour un devis sans onduleur (``quote_engine.builder``).
+REFUS_SANS_ONDULEUR = "aucune option ne contient d'onduleur"
+LIBELLE_ECARTE = "écarté : aucune option ne contient d'onduleur, le document à options ne se rend pas"
+
+
+class DevisSansOnduleur(Exception):
+    """Le moteur refuse le document à options : aucune option ne contient d'onduleur."""
+
+
+def construire_ou_ecarter(devis, options=None):
+    """:func:`construire` ; le refus du moteur pour un devis sans onduleur lève
+    :class:`DevisSansOnduleur` (le devis est « écarté », dit en clair)."""
+    try:
+        return construire(devis, options)
+    except ValueError as exc:
+        if REFUS_SANS_ONDULEUR in str(exc):
+            raise DevisSansOnduleur(str(exc)) from exc
+        raise
+
+
+class _SansTraceSansOnduleur(logging.Filter):
+    """Un devis écarté est dit dans le bilan : pas de trace d'erreur dans le journal."""
+
+    def filter(self, record):
+        return not (record.exc_info and isinstance(record.exc_info[1], DevisSansOnduleur))
+
+
+@contextlib.contextmanager
+def ecartes_sans_trace():
+    """Le temps du bloc, un devis écarté ne laisse aucune trace d'erreur au journal
+    (une trace complète se lit comme un arrêt de la commande)."""
+    filtre = _SansTraceSansOnduleur()
+    logger.addFilter(filtre)
+    try:
+        yield
+    finally:
+        logger.removeFilter(filtre)
+
+
+def nommer_ecartes(bilan):
+    """Dit en clair les devis écartés parmi les rendus impossibles du ``bilan`` ;
+    rend leurs identifiants internes."""
+    nom = DevisSansOnduleur.__name__
+    ecartes = [d.pk for d, erreur in bilan.impossibles if erreur == nom]
+    bilan.impossibles = [(d, LIBELLE_ECARTE if erreur == nom else erreur) for d, erreur in bilan.impossibles]
+    return ecartes
+
+
+def ligne_ecartes(nombre):
+    return f"devis écartés (aucune option ne contient d'onduleur) : {nombre}"
+
+
+def reserve_du_verdict(bilan):
+    """La réserve d'un verdict final tiré des seuls devis comparés : vide si tous les candidats ont
+    été évalués, sinon le nombre de devis non évalués et pourquoi (impossible sans PVGIS, rendu
+    impossible, rendu incomplet, coupés par --limit). Un devis écarté (sans onduleur, déjà nommé et
+    compté à part) n'a pas de document à comparer : il ne fait pas réserve."""
+    causes = (('impossible sans PVGIS', len(bilan.sans_pvgis)),
+              ('rendu impossible', sum(1 for _, erreur in bilan.impossibles if erreur != LIBELLE_ECARTE)),
+              ('rendu incomplet', len(bilan.incomplets)), ('non rendus (--limit)', len(bilan.non_rendus)))
+    nombre = sum(n for _, n in causes)
+    if not nombre:
+        return ''
+    detail = ', '.join(f'{libelle} : {n}' for libelle, n in causes if n)
+    return f' — SOUS RÉSERVE : {nombre} devis non évalué(s) ({detail}) ; aucune conclusion pour eux'
+
+
 def _aplatir(data):
     out = {}
     for cle, valeur in (data or {}).items():

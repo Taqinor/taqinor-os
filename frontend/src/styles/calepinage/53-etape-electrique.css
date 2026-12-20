@@ -15,7 +15,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 60px;
-  padding: 0 14px;
+  padding: 8px 14px; /* le nom sur deux lignes ne touche pas le bord de la carte */
   border: 1px solid var(--cal-filet-fort);
   border-radius: var(--cal-rayon-pile);
   background: var(--cal-surface);
@@ -32,7 +32,10 @@
 }
 .cel-choix select:disabled { cursor: not-allowed; }
 .cel-choix-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cel-choix-nom { font-weight: 600; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Lot 51 (point 2) — le nom du modèle (onduleur, batterie) se lit EN ENTIER : il passe à la ligne au lieu d'être coupé par des
+   points de suspension (à 820 px, 256 px de texte pour 248 px de place ; pas de survol sur tablette pour le lire en bulle).
+   `min-width: 0` laisse le bloc rétrécir dans la rangée, le chevron (`flex: none`) garde sa place à droite. */
+.cel-choix-nom { font-weight: 600; font-size: 0.875rem; line-height: 1.3; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .cel-choix-ligne { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cel-choix[data-vide='1'] .cel-choix-nom { color: var(--cal-texte-2); }
 .cel-choix-chevron { flex: none; color: var(--cal-texte-3); }

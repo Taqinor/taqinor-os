@@ -1,7 +1,7 @@
 {
   "endpoint": "POST /api/django/calepinage/calepinages/<int:pk>/balayage/",
   "forme_serveur": "partielle",
-  "pourquoi": "ACAL388 (M0, PACT10) — le BALAYAGE paramétrique d'un pan (inclinaison, azimut, ratio DC/AC), posé SEUL avant le serveur (ACAL468, ACAL477) et l'écran « Optimiser » (ACAL469) qui reprennent CETTE forme sans la redire. `exemple_corps` = {pan, axes[]}, chaque axe {nom parmi `inclinaison_deg`, `azimut_deg`, `ratio_dc_ac`, min, max, pas} ; le pas inter-rangées n'est PAS un axe (il change le nombre de modules posés, hors périmètre d'ACAL468). `exemple` = l'ACCUSÉ 202, même enveloppe que `calepinage_simulation.json::exemple_accepte` : kind `calepinage` (un seul kind de travail de fond, D-CALX 12) et `nature: 'balayage'`, suivi sur `GET moteur/resultat/<job_id>/`. `exemple_resultat` = le résultat lu par ce mécanisme existant : `grille[]` (par ligne : une clé par axe demandé, `p50_kwh`, `rendement_specifique_kwh_kwc`, et `ecretage_pct` quand l'axe `ratio_dc_ac` est demandé), `optimum` (mêmes clés que la grille), `appels_pvgis`, `complete`, `socle_manquant`, `etat`. Les valeurs sont ILLUSTRATIVES (placeholders) : aucune n'est une mesure, un seuil produit ni un chiffre client.",
+  "pourquoi": "ACAL388 (M0, PACT10) — le BALAYAGE paramétrique d'un pan (inclinaison, azimut, ratio DC/AC), posé SEUL avant le serveur (ACAL468, ACAL477) et l'écran « Optimiser » (ACAL469) qui reprennent CETTE forme sans la redire. `exemple_corps` = {pan, axes[]}, chaque axe {nom parmi `inclinaison_deg`, `azimut_deg`, `ratio_dc_ac`, min, max, pas} ; le pas inter-rangées n'est PAS un axe (il change le nombre de modules posés, hors périmètre d'ACAL468). `exemple` = l'ACCUSÉ 202, même enveloppe que `calepinage_simulation.json::exemple_accepte` : kind `calepinage` (un seul kind de travail de fond, D-CALX 12) et `nature: 'balayage'`, suivi sur `GET moteur/resultat/<job_id>/`. `exemple_resultat` = le résultat lu par ce mécanisme existant : `grille[]` (par ligne : une clé par axe demandé, `p50_kwh`, `rendement_specifique_kwh_kwc`, et `ecretage_pct` quand l'axe `ratio_dc_ac` est demandé), `optimum` (mêmes clés que la grille), `appels_pvgis`, `complete`, `socle_manquant`, `etat`, `manque` (ACAL2115 : `null` quand toutes les cases sont calculées ; sinon `etat: 'partiel'` et `{cases[], raison: 'temps'|'suivi', motif}`, la phrase lue telle quelle par l'écran). Les valeurs sont ILLUSTRATIVES (placeholders) : aucune n'est une mesure, un seuil produit ni un chiffre client.",
   "exemple_corps": {
     "pan": 1,
     "critere": {
@@ -76,7 +76,8 @@
     "appels_pvgis": 2,
     "complete": true,
     "socle_manquant": [],
-    "etat": "done"
+    "etat": "done",
+    "manque": null
   },
   "exemple_corps_objectif": {
     "objectif": {

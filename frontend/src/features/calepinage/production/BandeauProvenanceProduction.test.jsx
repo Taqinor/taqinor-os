@@ -1039,6 +1039,19 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     expect(lignes[0].closest('[data-zone="etape-resultats"]')).not.toBeNull()
   })
 
+  it('ACAL2110 — le motif SERVI par le contrat (option « avec batterie » non proposée, réseau désigné) est dit dans le pavé de la conception', async () => {
+    servirSansDevis()
+    const r = await calepinageApi.calepinages.resultat()
+    const servi = exempleContrat('calepinage', 'calepinage_resultat', 'acal2110_conception')
+    const motif = servi.designations[0]
+    expect(motif).toMatch(/^Option avec batterie non proposée : /)
+    r.data.conception = servi
+    const { container } = render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={contexte} /></MemoryRouter>)
+    await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 4000 })
+    const pave = container.querySelector('[data-zone="production-conception"]')
+    expect(pave.textContent.replace(/\s+/g, ' ')).toContain(motif)
+  })
+
   it('ACAL1822 — résultat complet avec pavé de la conception et phrase d’écart : la carte bleu nuit est le premier bloc, ils viennent dessous', async () => {
     servirSansDevis()
     const r = await calepinageApi.calepinages.resultat()

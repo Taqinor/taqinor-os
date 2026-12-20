@@ -457,7 +457,7 @@ describe('ACAL470 : objectif de production tapé', () => {
 // jamais les deux sens de la seule pose affichée ; la production annoncée est celle de CE maximum.
 describe('ACAL1903 — « Production visée » : le maximum est celui que « + » atteint', () => {
   /** Plat 12 × 8 m, cible 5 (la pose affichée) ; `plus()` pousse « + » jusqu'au bout et rend le compte dessiné. */
-  const atelier = (verrou: 'portrait' | null, reglagesAtelier?: unknown, sansChiffrage = false) => {
+  const atelier = (verrou: 'portrait' | 'landscape' | null, reglagesAtelier?: unknown, sansChiffrage = false) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-prod"></dd><p id="rp9-need-note"></p></body>').window.document;
@@ -471,8 +471,8 @@ describe('ACAL1903 — « Production visée » : le maximum est celui que « + �
     let dessinee = -1;
     const opt = createOptimizer(ctx, depsQuiNotent((n) => { dessinee = n; }));
     opt.liveResolveFlat(); // la pose affichée : 5 panneaux
-    const plus = () => { ctx.neededPanels = clampNeeded(Number.MAX_SAFE_INTEGER); opt.liveResolveFlat(); return dessinee; };
-    return { opt, plus, fin: () => { g.document = avant; } };
+    const poser = (n: number) => { ctx.neededPanels = n; opt.liveResolveFlat(); return dessinee; }, plus = () => poser(clampNeeded(Number.MAX_SAFE_INTEGER));
+    return { opt, plus, poser, fin: () => { g.document = avant; } };
   };
   it('12 × 8 m, cible 5 : « au plus N » = le compte que « + » pose, avec la production de CETTE pose', () => {
     const a = atelier(null);
@@ -517,13 +517,13 @@ describe('ACAL1903 — « Production visée » : le maximum est celui que « + �
     expect(maxDuSolveur({ ...w, layout: 'mixed' }, (g) => g.annualKwh, 30)).toEqual({ n: 20, kwhAn: 20000 });
     expect(maxDuSolveur(w, (g) => g.annualKwh, 0)).toBeNull();
   });
-  it('un objectif atteignable donne toujours le plus petit N, sans sens imposé', () => {
-    const a = atelier(null);
+  it.each(['portrait', 'landscape'] as const)('ACAL1618 — un objectif atteignable donne le plus petit N ; la phrase dit le sens de la pose dessinée (%s)', (verrou) => {
+    const a = atelier(verrou);
     try {
-      const e = a.opt.etatCarte()!;
-      const r = cibleDepuisCarte(Math.round(4.5 * e.kwhParPanneau), e, clampNeeded)!;
+      const e = a.opt.etatCarte()!, r = cibleDepuisCarte(Math.round(4.5 * e.kwhParPanneau), e, clampNeeded)!;
       expect(r).toMatchObject({ panneaux: 5, plafonne: false });
-      expect(phraseCible(r)).not.toMatch(/portrait|paysage/);
+      a.poser(r.panneaux); // ce que fait la saisie : le nombre posé, puis la phrase lue sur la pose redessinée
+      expect(phraseCible(r, a.opt.etatCarte()!.sens)).toBe(`5 panneaux en ${verrou === 'portrait' ? 'portrait' : 'paysage'} donnent ${r.maxKwhAn.toLocaleString('fr-FR')} kWh/an${r.estimation ? ' (estimation)' : ''}.`);
     } finally { a.fin(); }
   });
   it('portrait verrouillé : le maximum est celui que « + » atteint en portrait, jamais plus que sans verrou', () => {

@@ -68,13 +68,15 @@ export function selonLaVue(racine: THREE.Object3D | null, boites: Iterable<THREE
 }
 
 /** ACAL2143 (2046) — deux étiquettes : en vue inclinée, la cote de la carte (rp9-obs-label, au sol) restait sous le sprite de la
- *  boîte. Elle se tait alors pour chaque obstacle qui porte un sprite (atelier) ; sans sprite (lecture seule, client) ou sans
- *  boîte (hors du toit), elle reste la seule. Filtre posé seulement quand il change. */
+ *  boîte. Lot 51 (2046, 2012) — la carte pose cette cote à l'altitude 0 : sous une boîte relevée sur le toit (mur 6 m), elle tombe
+ *  à 88–96 px SOUS l'empreinte en vue rasante (zoom 20, 60–75°). Elle se tait donc pour CHAQUE obstacle qui a une boîte, sprite
+ *  ou non (sans sprite : lecture seule, client — aucune cote voulue) ; sans boîte (hors du toit, posé au sol) elle reste.
+ *  Filtre posé seulement quand il change. */
 export interface CoteCarte { map: { getLayer?(id: string): unknown; setFilter?(id: string, f: unknown): unknown }; boites: ReadonlyMap<string | number, THREE.Object3D> }
 const filtresPoses = new WeakMap<object, string>();
 export function coteCarteSelonVue({ map, boites }: CoteCarte, penteDeg: number): void {
   if (!map.getLayer?.(CALQUE_COTE_OBSTACLE)) return;
-  const ids = penteDeg > 0 ? [...boites].filter(([, b]) => b.children.some((c) => (c as THREE.Sprite).isSprite)).map(([id]) => id) : [];
+  const ids = penteDeg > 0 ? [...boites.keys()] : [];
   const cle = JSON.stringify(ids);
   if (filtresPoses.get(map) === cle) return;
   filtresPoses.set(map, cle);

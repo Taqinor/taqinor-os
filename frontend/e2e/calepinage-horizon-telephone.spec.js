@@ -30,6 +30,18 @@ const simulerCapteurs = (page, permission) => page.addInitScript((reponse) => {
 
 /** Un lead, un calepinage créé comme dans `calepinage-onglets.spec.js`, l'onglet `horizon` ouvert. */
 async function ouvrirHorizon(page) {
+  // Le runner n'a pas de clé MapTiler : sans elle la carte n'existe pas, ni la pastille « Caler le fond » que mesure
+  // ACAL1815. La carte est rendue disponible avec une clé factice, tuiles refusées (fond neutre), comme
+  // `calepinage-mesures-ecran.spec.js::carteRefusee`.
+  await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal521', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: corps })
+  })
+  await page.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('ACAL521 Lead'), facture: 700, ville: 'Casablanca' })
   await page.goto('/calepinage/nouveau')
@@ -41,6 +53,9 @@ async function ouvrirHorizon(page) {
   await page.locator('#cal-nouveau-nom').fill(uniq('ACAL521 Toiture'))
   await page.getByRole('button', { name: 'Créer le calepinage' }).click()
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
+  // La fiche créée finit de s'ouvrir AVANT qu'on la quitte : sous WebKit, `goto` partait pendant la navigation de la
+  // création et était interrompu (« interrupted by another navigation to /calepinage/<id> »).
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   const id = /\/calepinage\/(\d+)/.exec(new URL(page.url()).pathname)[1]
   // Coque (22/11) : le panneau d'onglet « horizon » est celui du mode expert (en guidé, pas de rail d'onglets).
   await page.goto(`/calepinage/${id}?onglet=horizon&mode=expert`)

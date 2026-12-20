@@ -445,7 +445,7 @@ class MoteurResultatView(APIView):
         from core.models import BackgroundJob
 
         from ..selectors import calepinages_visibles
-        from ..tasks import KIND_CALEPINAGE, cible_du_job, resultat_du_job
+        from ..tasks import KIND_CALEPINAGE, cible_du_job, noter_suivi, resultat_du_job
 
         company = getattr(request.user, 'company', None)
         job = BackgroundJob.objects.filter(
@@ -478,6 +478,8 @@ class MoteurResultatView(APIView):
                             status=status.HTTP_404_NOT_FOUND)
         if charge is None:
             charge = resultat_du_job(job) or {}
+        if job.statut in (job.STATUT_QUEUED, job.STATUT_RUNNING):
+            noter_suivi(job)  # ACAL2115 — l'écran suit encore : le balayage continue
         return Response({
             'job_id': job.pk,
             'kind': job.kind,

@@ -33,9 +33,27 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   // ACAL1824 / R42-16 — au téléphone (rail en barre du bas) la pastille s'empile sur la barre d'outils (56-coque-responsive.css).
   const pastilleSurBarre = Boolean(rail && rail.width > rail.height && barreOutils?.height > 0)
   if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre)
+  marges.droite = Math.max(marges.droite, colonneDeLaPile(racine, carte))
   garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
+}
+
+/* Lot 50 (CI 50534152399, ACAL1824 à 820 × 1180) — à la tablette, la pile publiée (`data-pile`, BandeauxCoque.jsx) descend
+   sous les pièces et sa boussole couvrait un sommet du toit cadré. Le toit se cadre à GAUCHE de la colonne de la pile (zoom,
+   plein écran et, publiée, la boussole) : la colonne ne dépend pas de la hauteur où la pile se pose. 0 sans pile publiée. */
+function colonneDeLaPile(racine, carte) {
+  const coque = racine.querySelector('.cal-coque[data-pile]')
+  if (!coque || coque.getAttribute('data-pile') === 'masquee') return 0
+  const pieces = ['.maplibregl-ctrl-top-right']
+  if (coque.getAttribute('data-pile-boussole') === '1') pieces.push('#rp9-compass')
+  let gauche = Infinity
+  for (const sel of pieces) {
+    const el = coque.querySelector(sel)
+    const r = el && !el.closest('[hidden]') ? el.getBoundingClientRect() : null
+    if (r && r.width > 0 && r.height > 0 && r.left < carte.right && r.right > carte.left) gauche = Math.min(gauche, r.left)
+  }
+  return Number.isFinite(gauche) ? pixels(carte.right - gauche + ECART_PX) : 0
 }
 
 /* Lot 48 (ACAL1982) — SCÈNE COURTE : au téléphone (390 × 664) un bandeau (alerte, « Brouillon d'un autre poste », site non
@@ -44,9 +62,12 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
    posées SUR la carte ne dépendent plus de ce drapeau, mais du placement (placementTelephone, plus bas).
    Hystérésis : une fois courte, la scène l'est jusqu'à SCENE_COURTE_RETOUR_PX. Le resserrement des bandeaux lui rend quelques
    dizaines de pixels : sans écart, le drapeau basculerait à chaque mesure. Mesuré sur la SCÈNE (`#rp9-studio-scene`), non sur
-   la carte, que les pièces repliées font grandir. Tout ce que le retour compacté peut gagner (≈ 160 px) tient dans l'écart. */
-export const SCENE_COURTE_PX = 330
-export const SCENE_COURTE_RETOUR_PX = 490
+   la carte, que les pièces repliées font grandir. Tout ce que le retour compacté peut gagner (≈ 160 px) tient dans l'écart.
+   Lot 51 (ACAL1807) : 330 → 400 px. À 390 × 664 la scène mesurait 368 px (bandeau du projet, une alerte, la ligne d'état) :
+   non courte, elle laissait 228 px de carte visible au-dessus du tiroir réduit, sous les 45 % de la hauteur. À 390 × 844
+   la scène dépasse 400 px : rien n'y change. */
+export const SCENE_COURTE_PX = 400
+export const SCENE_COURTE_RETOUR_PX = 560
 export function sceneEstCourte(hauteur, deja = false, telephone = true) {
   if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
   return deja ? hauteur < SCENE_COURTE_RETOUR_PX : hauteur < SCENE_COURTE_PX

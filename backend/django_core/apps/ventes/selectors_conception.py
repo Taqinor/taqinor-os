@@ -81,14 +81,42 @@ def historique_conception(company, lead_id=None, *, calepinage_id=None):
             for v in _versions(company, lead_id, calepinage_id).order_by('-version')]
 
 
+#: Le calepinage de la version n'a pas encore été lu (``None`` = lu, introuvable).
+_NON_LU = object()
+
+
+def _production_de_la_pose(valeurs):
+    """D-ACAL-275 — ``True`` quand une option chiffre sa production sur la pose du calepinage."""
+    return any(isinstance(v, dict) and isinstance(v.get('production_annuelle'), dict)
+               and v['production_annuelle'].get('source') == 'pose'
+               for v in (valeurs or {}).values())
+
+
+def _phrase_production_comptee(lu):
+    """D-ACAL-275 — LA phrase de « Montrer au client » quand des panneaux posés sont hors chaîne
+    (``calepinage/services/rapport/synthese.py::phrase_production_comptee``, une seule source de
+    texte), ``None`` sinon : la production servie est le P50 de la pose, comptée sans eux."""
+    if lu is _NON_LU:
+        return None
+    from .conception.porte_calepinage import production_comptee_lue
+    return production_comptee_lue(lu)['phrase'] or None
+
+
 def _forme(version, suivi_des_devis=True, peremption=True):
     from .conception.moteur import CLES_SORTIE
     forme = {cle: getattr(version, cle) for cle in CLES_SORTIE}
     suivi = suivi_des_devis and version.lead_id
+    pose = _production_de_la_pose(forme.get('valeurs'))
+    # D-ACAL-275 — la ligne du calepinage de la version lue UNE fois : le filet et la phrase.
+    lu = _NON_LU
+    if version.calepinage_id and (peremption or pose):
+        from .selectors_calepinage import calepinage_de_societe
+        lu = calepinage_de_societe(version.calepinage_id, version.company)
     forme.update(
         option_retenue=version.option_retenue or None, lead=version.lead_id, calepinage=version.calepinage_id,
         empreinte_pose=version.empreinte_pose, declencheur=version.declencheur, version=version.version,
-        calcule_le=version.calcule_le.isoformat(), perimee=_perimee(version) if peremption else False,
+        calcule_le=version.calcule_le.isoformat(), perimee=_perimee(version, lu) if peremption else False,
+        production_comptee=_phrase_production_comptee(lu) if pose else None,
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
     forme['valeurs'], forme['payback_devis'] = _payback_servi(version, forme['valeurs'])
@@ -259,7 +287,7 @@ def _brouillons_a_mettre_a_jour(version):
     return brouillons_a_mettre_a_jour(version.company_id, version.lead_id, version.version)
 
 
-def _empreinte_des_entrees(version):
+def _empreinte_des_entrees(version, lu=_NON_LU):
     """L'empreinte des entrées ACTUELLES du porteur de ``version`` (la pose
     qu'elle a utilisée comprise), par les mêmes fonctions que l'écrivain —
     aucune seconde comparaison, aucun calcul, aucune écriture."""
@@ -277,7 +305,8 @@ def _empreinte_des_entrees(version):
     # chacune sinon) : le même objet sert les trois, ``None`` (introuvable / autre société)
     # laisse ``_porteur`` refuser comme avant.
     porte = None if version.lead_id else version.calepinage_id
-    lu = calepinage_de_societe(version.calepinage_id, company) if version.calepinage_id else None
+    if lu is _NON_LU:
+        lu = calepinage_de_societe(version.calepinage_id, company) if version.calepinage_id else None
     lead, _filtre, refus = _porteur(version.lead, company, porte, calepinage=lu if porte else None)
     if refus is not None or lead is None:
         return None
@@ -293,6 +322,8 @@ def _empreinte_des_entrees(version):
         from .conception.porte_calepinage import calepinage_et_toit_du_lead
         calepinage_id, toit, lu = calepinage_et_toit_du_lead(company, lead, None, toit)
     if calepinage_id:
+        from .conception.porte_calepinage import toit_avec_hors_chaine
+        toit = toit_avec_hors_chaine(toit, lu)  # D-ACAL-275 : les panneaux hors chaîne, comme l'écrivain
         from .conception.moteur import consommation_imposee
         from .conception.porte_calepinage import designations_du_calepinage
         imposes = designations_du_calepinage(company, calepinage_id, lu) or None
@@ -305,7 +336,7 @@ def _empreinte_des_entrees(version):
                                     imposes)
 
 
-def _perimee(version):
+def _perimee(version, lu=_NON_LU):
     """ADEV140 — ``True`` quand les entrées du porteur ne sont plus celles de
     la version ; la relance (``conception/receivers.py::mettre_en_file``,
     dédupliquée) part alors une fois. Une lecture illisible ne dit rien."""
@@ -314,7 +345,7 @@ def _perimee(version):
     from .conception.receivers import mettre_en_file
 
     try:
-        actuelle = _empreinte_des_entrees(version)
+        actuelle = _empreinte_des_entrees(version, lu)
     except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour le filet (D-ENF22-BLE001)
         logging.getLogger(__name__).warning('ADEV140 : empreinte des entrées illisible (conception #%s)',
                                             version.pk, exc_info=True)

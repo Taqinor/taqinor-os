@@ -24,6 +24,34 @@ const sansDebordement = (page) =>
     return ecart
   })
 
+// Le runner n'a pas de clé MapTiler : sans elle l'atelier dit « Carte indisponible » (alerte en tête du bandeau) et la
+// carte n'existe pas. Les cas qui mesurent la CARTE la rendent disponible avec une clé factice ; le fournisseur refuse
+// les tuiles (fond neutre), comme `calepinage-mesures-ecran.spec.js::carteRefusee`. `modifier` ajuste la même réponse.
+async function carteFactice(page, modifier = (corps) => corps) {
+  await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal1807', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: modifier(corps) })
+  })
+  await page.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+}
+
+// Capteurs du téléphone SIMULÉS (même mécanisme que `calepinage-horizon-telephone.spec.js`) : la permission est
+// accordée ; `window.__viser(cap)` émet une orientation (téléphone debout, cap iOS `webkitCompassHeading`).
+const simulerBoussole = (page) => page.addInitScript(() => {
+  window.DeviceOrientationEvent = class extends Event {
+    static requestPermission() { return Promise.resolve('granted') }
+  }
+  window.__viser = (cap) => {
+    const evt = new Event('deviceorientation')
+    Object.assign(evt, { webkitCompassHeading: cap, beta: 90, gamma: 0, alpha: 0 })
+    window.dispatchEvent(evt)
+  }
+})
+
 test('ACAL482 : le navigateur joué est bien WebKit', async ({ browserName }) => {
   expect(browserName, 'la surcharge d’appareil n’a pas lancé WebKit').toBe('webkit')
 })
@@ -35,11 +63,15 @@ test('ACAL482 : liste, fiche et onglet releve à 390 px — sans défilement hor
   page.on('pageerror', (err) => erreurs.push(err))
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('Tel ACAL482'), facture: 700, ville: 'Casablanca' })
+  // WebKit rejette les requêtes encore en vol quand on QUITTE la page (« … due to access control checks ») : chaque
+  // écran finit ses lectures avant d'être quitté, pour que `pageerror` ne compte que les vraies erreurs de l'écran.
+  await page.waitForLoadState('networkidle')
 
   await page.goto('/calepinage')
   await expect(page.getByRole('heading', { name: 'Calepinages' })).toBeVisible()
   expect(await sansDebordement(page), 'liste : défilement horizontal (px)').toBeLessThanOrEqual(0)
 
+  await page.waitForLoadState('networkidle')
   await page.goto('/calepinage/nouveau')
   await expect(page.getByRole('heading', { name: 'Nouveau calepinage' })).toBeVisible()
   await page.getByRole('tab', { name: 'Lead' }).click()
@@ -47,10 +79,15 @@ test('ACAL482 : liste, fiche et onglet releve à 390 px — sans défilement hor
   await page.getByRole('searchbox').fill(nomLead)
   await page.getByRole('option', { name: new RegExp(nomLead) }).first().click()
   await page.locator('#cal-nouveau-nom').fill(uniq('Tel ACAL482 Toiture'))
+  const modulesLus = page.waitForResponse((r) => /\/calepinages\/\d+\/modules-disponibles\//.test(r.url()))
   await page.getByRole('button', { name: 'Créer le calepinage' }).click()
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   expect(await sansDebordement(page), 'fiche : défilement horizontal (px)').toBeLessThanOrEqual(0)
+  // La fiche lit son catalogue de modules APRÈS le premier repos du réseau (run 50557589151 : seule lecture coupée) :
+  // on attend cette réponse, puis le repos, avant de quitter la fiche.
+  await modulesLus
+  await page.waitForLoadState('networkidle')
 
   const url = new URL(page.url())
   url.searchParams.set('onglet', 'releve')
@@ -107,16 +144,15 @@ test('ACAL1745 : le bandeau « GPS du lead corrigé » tient en 390 px, boutons 
   expect(res.ok(), `GET /crm/leads/?search= (${res.status()})`).toBeTruthy()
   const body = await res.json()
   const lead = (Array.isArray(body) ? body : body.results)[0]
+  // Le cas réel : un lead QUI A un GPS, corrigé après le tracé. Sans GPS, l'atelier dit d'abord « Site non localisé » et la
+  // dérive (un GPS corrigé sur un lead sans GPS) est un état impossible.
+  const gps = await page.request.patch(`/api/django/crm/leads/${lead.id}/`, { data: { gps_lat: '33.573100', gps_lng: '-7.589800' } })
+  expect(gps.ok(), `PATCH lead GPS (${gps.status()})`).toBeTruthy()
   const cree = await page.request.post('/api/django/calepinage/calepinages/', { data: { lead: lead.id, titre: uniq('Tel ACAL1745') } })
   expect(cree.ok(), `POST calepinages (${cree.status()})`).toBeTruthy()
   const cal = await cree.json()
 
-  await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.geometrie = { ...(corps.geometrie || {}), derive: { etat: 'a_decider' } }
-    await route.fulfill({ response: reelle, json: corps })
-  })
+  await carteFactice(page, (corps) => ({ ...corps, geometrie: { ...(corps.geometrie || {}), derive: { etat: 'a_decider' } } }))
   await page.goto(`/calepinage/${cal.id}`)
   const recentrer = page.getByTestId('acal-derive-recentrer')
   const garder = page.getByTestId('acal-derive-garder')
@@ -155,6 +191,7 @@ async function calepinageDeTest(page, prefixe) {
 // carte au haut du tiroir) mesure au moins 45 % de la hauteur ; au centre de cette zone, aucune pièce flottante.
 test('ACAL1807 : carte visible ≥ 45 % de la hauteur à 390 × 664, tiroir réduit, aucune pièce au centre du toit', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 })
+  await carteFactice(page)
   const cal = await calepinageDeTest(page, 'Atelier tel ACAL1807')
   await page.goto(`/calepinage/${cal.id}`)
   const tiroir = page.getByTestId('cal-panneau-etape')
@@ -190,26 +227,24 @@ test('ACAL1809 : « Relevé » dans le bandeau, 44 × 44 dans le premier écran,
   await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}/releve$`))
 })
 
-// ACAL1812 — « Terminer le relevé » répond EN VUE : le refus (orientation sans précision) pose le focus sur le champ
+// ACAL1812 — « Terminer le relevé » répond EN VUE : le refus (boussole lue sans précision) pose le focus sur le champ
 // fautif et s'écrit dans une bannière entièrement au-dessus de la barre du bas ; la réserve « aucun pan » idem.
+// ACAL1814 (après ACAL1812) : une orientation TAPÉE est une saisie à la main, sans précision exigée ; seule une LECTURE de
+// la boussole exige sa précision. Le refus se joue donc avec la boussole (capteurs simulés), la réserve avec la saisie.
 test('ACAL1812 : la réponse de « Terminer le relevé » est visible, au-dessus de la barre fixe du bas', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 })
+  await simulerBoussole(page)
   const cal = await calepinageDeTest(page, 'Atelier tel ACAL1812')
   await page.goto(`/calepinage/${cal.id}/releve`)
-  await page.getByTestId('releve-orientation-bouton').tap()
-  await page.getByTestId('releve-azimut-main').fill('160')
-  await page.getByTestId('releve-terminer').tap()
   const message = page.getByTestId('releve-message')
-  await expect(message).toBeVisible()
-  await expect(page.locator('#releve-precision')).toBeFocused()
   const dessus = async () => page.evaluate(() => {
     const m = document.querySelector('[data-testid="releve-message"]').getBoundingClientRect()
     const p = document.querySelector('.cal-tel-pied').getBoundingClientRect()
     return { basMessage: m.bottom, hautPied: p.top }
   })
-  let m = await dessus()
-  expect(m.basMessage, 'le refus est sous la barre du bas').toBeLessThanOrEqual(m.hautPied + 0.5)
-  await page.getByTestId('releve-precision').fill('10')
+  // Aucune lecture du capteur (aucun événement émis) : l'écran propose la saisie à la main, qu'on tape.
+  await page.getByTestId('releve-orientation-bouton').tap()
+  await page.getByTestId('releve-azimut-main').fill('160')
   await page.getByTestId('releve-longueur').fill('12,4')
   await page.getByTestId('releve-largeur').fill('8,6')
   await page.getByTestId('releve-terminer').tap()
@@ -217,10 +252,24 @@ test('ACAL1812 : la réponse de « Terminer le relevé » est visible, au-dessus
   // ouvert et le dit (ACAL1319 : on ne quitte pas l'écran sur une réserve). Ce message-là reste en vue, au-dessus de la barre.
   await expect(message).toHaveText(/Relevé (enregistré|corrigé)\..*aucun pan dessiné/)
   await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}/releve$`))
-  m = await dessus()
+  let m = await dessus()
   expect(m.basMessage, 'la réserve « aucun pan dessiné » est sous la barre du bas').toBeLessThanOrEqual(m.hautPied + 0.5)
-  // ACAL1319 / D-ACAL-68 — sans orientation tapée, rien ne reste à dire : « Terminer » enregistre puis revient à la fiche.
-  await page.getByTestId('releve-azimut-main').fill('')
+
+  // La boussole LIT une orientation : sa précision est exigée. « Terminer » sans précision est refusé, le champ fautif
+  // est ramené et focalisé, le refus est en vue.
+  await page.evaluate(() => window.__viser(160))
+  await page.getByTestId('releve-orientation-bouton').tap()
+  const precision = page.locator('#releve-precision')
+  await expect(precision, 'la lecture de la boussole demande sa précision').toBeVisible()
+  await page.getByTestId('releve-terminer').tap()
+  await expect(message).toBeVisible()
+  await expect(precision).toBeFocused()
+  m = await dessus()
+  expect(m.basMessage, 'le refus est sous la barre du bas').toBeLessThanOrEqual(m.hautPied + 0.5)
+  await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}/releve$`))
+
+  // ACAL1319 / D-ACAL-68 — précision donnée, rien ne reste à dire : « Terminer » enregistre puis revient à la fiche.
+  await page.getByTestId('releve-precision').fill('10')
   await page.getByTestId('releve-terminer').tap()
   await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}$`))
 })

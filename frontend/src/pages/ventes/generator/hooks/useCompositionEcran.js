@@ -20,7 +20,7 @@ import { formatKwc, formatNumber } from '../../../../lib/format'
 import {
   corpsCiDepuisProfil, lignesDepuisCompositionCi, avertissementsCompositionCi,
 } from '../../../../features/ventes/quote/profilCi'
-import { createElement, Fragment, useEffect } from 'react'
+import { createElement, Fragment, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 // ADEV84 — l'avertissement « devis incomplet » : chaque poste est un lien (Stock
@@ -56,7 +56,7 @@ export function refusAvecChamp(detail, champ, leadId) {
       createElement(Link, { to: `/crm/leads/${leadId}`, className: 'underline' }, 'ouvrir la fiche du lead')) : null, '.')
 }
 
-const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours — réessayez dans un instant.'
+const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours… le remplissage suivra dès qu’il est prêt.'
 const MESSAGE_LEAD_EN_COURS = 'Lead en cours de chargement — réessayez dans un instant.'
 
 export function useCompositionEcran(ctx) {
@@ -191,11 +191,10 @@ export function useCompositionEcran(ctx) {
   // ACAL1205 — taille de départ d'un lead à factures encore attendue du moteur (`kwp` nul, `attenteMoteur`).
   const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur && !(kwp > 0)
   const tailleServie = tailleAvecServie || kwp > 0
-  useEffect(() => {
-    if (attendEtudeAvec || attendTailleMoteur) return
-    const suite = tailleServie ? DIMENSIONNEMENT_PRET : null
-    queueMicrotask(() => setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: suite } : e)))
-  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors])
+  // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
+  // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
+  const autoFillEnAttente = useRef(false)
+  const relanceAutoFill = useRef(null)
 
   // ACAL1212 (revue 4) — la recherche du lead terminée, « en cours de chargement » ne reste jamais affiché :
   // effacé quand le lead est appliqué, sinon il dit qu'aucun lead n'est appliqué (Auto-remplir compose sans lui).
@@ -266,6 +265,7 @@ export function useCompositionEcran(ctx) {
         // ACAL1205 — lead À FACTURES : le moteur serveur n'a pas encore rendu la taille (`attenteMoteur`) ;
         // « Aucune taille : saisissez la facture » serait faux. On dit d'attendre, sans rien composer.
         if (attendTailleMoteur) {
+          autoFillEnAttente.current = true
           setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
           return
         }
@@ -282,6 +282,7 @@ export function useCompositionEcran(ctx) {
       // Revue 4 — jamais sur le seul `chargement` : il repasse à vrai à chaque changement des lignes,
       // l'étude déjà servie restant valable (Auto-remplir, « Appliquer cette taille », « Recalculer »).
       if (attendEtudeAvec) {
+        autoFillEnAttente.current = true
         setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
         return
       }
@@ -408,6 +409,16 @@ export function useCompositionEcran(ctx) {
   // repartait PAS quand la ligne choisie retombait sur le compte courant (aucun
   // changement de dépendance → drapeau laissé armé pour la frappe suivante) ;
   // un compteur, lui, avance toujours.
+  useEffect(() => { relanceAutoFill.current = handleAutoFill })
+  useEffect(() => {
+    if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
+    autoFillEnAttente.current = false
+    queueMicrotask(() => {
+      setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: null } : e))
+      if (tailleServie) relanceAutoFill.current?.()
+    })
+  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors])
+
   const appliquerTailleDimensionnement = (ligne) => {
     if (!ligne || !(ligne.panneaux > 0)) return
     // QJR570 — confirmation (quantités figées seulement) AVANT la transition.

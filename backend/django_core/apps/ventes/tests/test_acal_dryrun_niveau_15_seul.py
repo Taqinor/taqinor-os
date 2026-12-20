@@ -791,6 +791,163 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertEqual(dict(Devis.objects.values_list('pk', 'statut')), statuts)
         self.assertEqual(mail.outbox, [])  # aucun envoi au client
 
+    def _lignes(self):
+        from apps.ventes.models import LigneDevis
+        return list(LigneDevis.objects.order_by('pk').values())
+
+    def test_seul_le_niveau_change_lignes_comprises_et_second_passage_le_dit(self):
+        """Seule la colonne du niveau change : la ligne du devis champ par champ
+        (PDF rangé, verrou, dates), chacune de ses lignes (quantités, prix,
+        remises) ; la sortie dit chaque devis « niveau avant -> après » ; un
+        second passage n'écrit rien et compte les deux devis déjà au niveau 15."""
+        e, x = self.dev['E'].pk, self.dev['X'].pk
+        avant, lignes = self._devis(), self._lignes()
+        self.assertTrue(lignes)
+        out = self._appliquer()
+        self.assertIn(f'  devis {e} (envoye) : niveau 12 -> 15\n', out)
+        self.assertIn(f'  devis {x} (expire) : niveau 12 -> 15\n', out)
+        apres = self._devis()
+        self.assertEqual(self._lignes(), lignes)
+        for pk in avant:
+            attendu = dict(avant[pk], regles_calcul=15) if pk in (e, x) else avant[pk]
+            self.assertEqual(apres[pk], attendu)
+        out = self._appliquer()
+        self.assertIn('devis montés au niveau 15 : 0\n', out)
+        self.assertIn('déjà au niveau 15 par cette commande (rien à faire) : 2\n', out)
+        self.assertEqual(self._devis(), apres)
+        self.assertEqual(self._lignes(), lignes)
+
+    def _signes_autrement(self):
+        """Quatre devis ENVOYÉS au niveau 12, signés autrement qu'en ligne :
+        acceptation datée, nom de l'acceptant, signature archivée (vente
+        dés-acceptée), bon de commande."""
+        import datetime
+        from apps.ventes.models import BonCommande
+        from apps.ventes.models_preuves import DevisSignatureArchivee
+        signes = {}
+        for nom in 'PNVC':
+            devis = make_devis(self.co, self.user, self.client_devis, f'DEV-ACAL2065W-{nom}')
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye', regles_calcul=12)
+            signes[nom] = devis.pk
+        Devis.objects.filter(pk=signes['P']).update(date_acceptation=datetime.date(2026, 12, 1))
+        Devis.objects.filter(pk=signes['N']).update(accepte_par_nom='Acceptant')
+        DevisSignatureArchivee.objects.create(company=self.co, devis_id=signes['V'], preuve={})
+        BonCommande.objects.create(company=self.co, reference='BC-ACAL2065', devis_id=signes['C'],
+                                   client=self.client_devis)
+        return signes
+
+    def test_signe_autrement_jamais_monte_ni_ramene(self):
+        """Un devis envoyé mais signé autrement (acceptation notée, signature
+        archivée, bon de commande) n'est jamais candidat à blanc, refuse la
+        liste qui le contient, n'est pas monté s'il l'est devenu entre la
+        relecture et le verrou, et n'est pas ramené s'il l'est devenu depuis."""
+        from django.core.management.base import CommandError
+        from apps.ventes.management.commands import acal_dryrun_niveau_15_seul as commande
+        signes = self._signes_autrement()
+        out = self._jouer()
+        self.assertIn('candidats non signés : 2\n', out)
+        self.assertIn('signés autrement (acceptation notée, signature archivée ou bon de commande), jamais '
+                      'candidats (intouchés) : 4 (identifiants internes : '
+                      + ', '.join(str(pk) for pk in sorted(signes.values())) + ')', out)
+        avant, journal = self._devis(), self._activites()
+        for nom, pk in signes.items():
+            with self.subTest(nom=nom), self.assertRaisesMessage(CommandError, f'devis {pk} : signé'):
+                self._appliquer(ids=str(pk))
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+        e, x = self.dev['E'].pk, self.dev['X'].pk
+        vrai = commande.monter_un_devis
+
+        def monter(devis, *args):
+            if devis.pk == e:  # accepté par son nom entre la relecture et le verrou
+                Devis.objects.filter(pk=e).update(accepte_par_nom='Acceptant')
+            return vrai(devis, *args)
+        with mock.patch.object(commande, 'monter_un_devis', side_effect=monter):
+            out = self._appliquer()
+        self.assertIn(f'  devis {e} (envoye) : changé entre-temps, non touché\n', out)
+        self.assertEqual(Devis.objects.get(pk=e).regles_calcul, 12)
+        self.assertEqual(Devis.objects.get(pk=x).regles_calcul, 15)
+        Devis.objects.filter(pk=x).update(date_acceptation=timezone.now().date())
+        out = self._jouer('--retour-arriere', '--appliquer', '--ids', str(x))
+        self.assertIn(f'  devis {x} : signé autrement depuis la montée, intouché\n', out)
+        self.assertEqual(Devis.objects.get(pk=x).regles_calcul, 15)
+
+    def test_plafond_depasse_refus_sans_rien_ecrire(self):
+        """D-ACAL-297 : au-delà du plafond (147 par défaut, ``--max``), la
+        commande refuse à la montée comme au retour, avec un code de sortie non
+        nul, et n'écrit RIEN (ni niveau, ni journal, ni fichier) ; à blanc, elle
+        rend la liste et dit que rien ne pourra être écrit (lot 51, niveau 15)."""
+        import os
+        from django.core.management.base import CommandError
+        avant, journal = self._devis(), self._activites()
+        self.assertIn('rien ne pourra être écrit', self._jouer('--max', '1'))
+        appels = (('--appliquer', '--sauvegarde', self.sauvegarde, '--ids', self._liste_relue(),
+                   '--max', '1'),
+                  ('--appliquer', '--sauvegarde', self.sauvegarde,
+                   '--ids', ','.join(str(10 ** 6 + n) for n in range(148))))
+        for args in appels:
+            with self.subTest(args=args[:2]), self.assertRaises(CommandError) as refus:
+                self._jouer(*args)
+            self.assertIn("Rien n'a été écrit.", str(refus.exception))
+            self.assertIn('plafond', str(refus.exception))
+            self.assertNotEqual(refus.exception.returncode, 0)
+        self.assertIn('148 devis', str(refus.exception))
+        self.assertIn('plafond de 147', str(refus.exception))
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+        self.assertFalse(os.path.exists(self.sauvegarde))
+        self.assertIn('devis montés au niveau 15 : 2', self._appliquer('--max', '2'))
+        monte, journal = self._devis(), self._activites()
+        for args in (('--max', '1'), ('--appliquer', '--ids', self._liste_relue(), '--max', '1')):
+            with self.subTest(args=args), self.assertRaisesMessage(CommandError, 'plafond'):
+                self._jouer('--retour-arriere', *args)
+        self.assertEqual(self._devis(), monte)
+        self.assertEqual(self._activites(), journal)
+        self.assertIn("devis revenus à leur niveau d'avant : 2", self._ramener('--max', '2'))
+
+    def test_max_au_dela_de_147_refuse_meme_demande(self):
+        """Relecture lot 51, point 2 — D-ACAL-297 autorise 147 devis en tout : ``--max 500`` est
+        refusé (à blanc comme à l'écriture), code non nul, rien d'écrit. Mutant : ``--max`` libre ⇒ rouge."""
+        import os
+        from django.core.management.base import CommandError
+        avant, journal = self._devis(), self._activites()
+        for args in (('--max', '500'), ('--appliquer', '--sauvegarde', self.sauvegarde, '--ids',
+                                        self._liste_relue(), '--max', '148')):
+            with self.subTest(args=args), self.assertRaises(CommandError) as refus:
+                self._jouer(*args)
+            self.assertIn('147', str(refus.exception))
+            self.assertIn("Rien n'a été écrit.", str(refus.exception))
+        self.assertEqual((self._devis(), self._activites()), (avant, journal))
+        self.assertFalse(os.path.exists(self.sauvegarde))
+
+    def test_plafond_compte_les_devis_deja_montes_toutes_societes(self):
+        """Relecture lot 51, point 2 — plusieurs passages ne dépassent pas 147 au total : les devis
+        déjà montés par la commande (toutes sociétés) comptent dans le plafond ; un devis de la liste
+        déjà monté ne compte qu'une fois. Mutant : plafond sur la seule sélection ⇒ rouge."""
+        from django.core.management.base import CommandError
+        self.assertIn('devis montés au niveau 15 : 1', self._jouer(
+            '--appliquer', '--sauvegarde', f'{self.dossier}/autre.json', '--ids', str(self.etranger.pk),
+            '--max', '1', company=self.autre.pk))
+        avant, journal = self._devis(), self._activites()
+        a_blanc = self._jouer('--max', '2')
+        self.assertIn('déjà montés par cette commande : 1', a_blanc)
+        self.assertIn('rien ne pourra être écrit', a_blanc)
+        with self.assertRaises(CommandError) as refus:
+            self._appliquer('--max', '2')
+        self.assertIn('déjà montés par cette commande : 1', str(refus.exception))
+        self.assertEqual((self._devis(), self._activites()), (avant, journal))
+        self.assertIn('devis montés au niveau 15 : 2', self._appliquer('--max', '3'))
+        self.assertIn('rien à faire', self._appliquer('--max', '3'))  # E et X déjà montés : comptés une fois
+
+    def test_trace_cite_la_decision_du_19_12(self):
+        """Relecture lot 51, point 4 — la ligne d'historique de la montée cite la décision du
+        fondateur du 19/12/2026 (147 devis au plus), en clair, sans numéro de décision."""
+        from apps.ventes.models import DevisActivity
+        self._appliquer()
+        textes = set(DevisActivity.objects.filter(company=self.co).values_list('body', flat=True))
+        self.assertEqual(len(textes), 1)
+        self.assertIn('19/12/2026', textes.pop())
+
     def test_chatter_sans_code_interne_ni_nom_technique(self):
         """F3 : le commercial lit le chatter ; ni code interne (« ACAL2065 »), ni
         nom technique (``regles_calcul``, option ``--…``) dans le texte, à la
@@ -1094,3 +1251,85 @@ class AcalDryrunEcartsNiveau15Tests(TestCase):
         self.assertNotIn('prod_kwh,', out)
         self.assertIn('TOTAL nb_panneaux : -1.0', out)
         self.assertIn('TOTAL totaux_all.ttc : -5000.0', out)
+
+
+class AcalNiveau15SansOnduleurTests(TestCase):
+    """Un devis envoyé sans onduleur (le VRAI moteur refuse son document à
+    options) au milieu de deux autres : à blanc, il est nommé « écarté », les
+    deux autres sont rendus, il est compté et jamais proposé à --appliquer ;
+    passé dans --ids, --appliquer le refuse en clair sans rien écrire. Mutant :
+    l'exception relancée ⇒ la liste s'arrête ⇒ rouge."""
+
+    def setUp(self):
+        import tempfile
+        from apps.parametres.models_tariff import TariffSettings
+        from apps.ventes.models import LigneDevis
+        self.co = make_company('acal2065o')
+        TariffSettings.get(self.co)  # réglages présents : le rendu n'a rien à créer
+        user, client = make_user(self.co), make_client(self.co)
+        self.e, self.x, self.y = (make_devis(self.co, user, client, f'DEV-ACAL2065O-{n}') for n in 'EXY')
+        Devis.objects.filter(pk__in=[self.e.pk, self.x.pk, self.y.pk]).update(regles_calcul=12)
+        LigneDevis.objects.filter(devis=self.x, designation__startswith='Onduleur').delete()
+        self.dossier = tempfile.mkdtemp()
+        self.addCleanup(__import__('shutil').rmtree, self.dossier, True)
+
+    def test_a_blanc_ecarte_nomme_compte_et_jamais_propose(self):
+        buf = StringIO()
+        call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), stdout=buf)
+        out = buf.getvalue()
+        self.assertIn(f"  devis {self.x.pk} (réf. DEV-ACAL2065O-X, envoye, niveau 12) : écarté : aucune option ne "
+                      "contient d'onduleur, le document à options ne se rend pas\n", out)
+        self.assertIn('rendus comparés : 3 ;', out)
+        self.assertIn('rendu impossible : 1 ;', out)
+        self.assertIn("devis écartés (aucune option ne contient d'onduleur) : 1\n", out)
+        self.assertNotIn('ValueError', out)
+        self.assertNotIn('Client', out)  # aucun nom de client
+        for ligne in out.splitlines():
+            if '--appliquer --ids' in ligne:
+                ids = ligne.rsplit(' ', 1)[1].split(',')
+                self.assertNotIn(str(self.x.pk), ids)
+        self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.e.pk},{self.y.pk}\n', out)
+
+    def test_a_blanc_au_dela_du_plafond_liste_complete_rien_ne_pourra_etre_ecrit(self):
+        """Lot 51, niveau 15 (copie : 161 devis pour un plafond de 147) — à blanc, la commande rend
+        TOUJOURS la liste complète, puis dit « au-delà du plafond : rien ne pourra être écrit » ; seul
+        --appliquer est bloqué. Le plafond se compte sur la liste à écrire, sans les écartés : 3
+        candidats dont 1 écarté sous un plafond de 2 ⇒ aucun dépassement. Mutants : refus à blanc ⇒
+        rouge ; plafond sur les candidats ⇒ rouge."""
+        def a_blanc(plafond):
+            buf = StringIO()
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--max', plafond, stdout=buf)
+            return buf.getvalue()
+        avant = list(Devis.objects.filter(company=self.co).order_by('pk').values())
+        out = a_blanc('1')
+        self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.e.pk},{self.y.pk}\n', out)
+        self.assertIn('au-delà du plafond : 2 devis à écrire (déjà montés par cette commande : 0) pour un plafond '
+                      'de 1 ; rien ne pourra être écrit', out)
+        self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 2'))
+        self.assertNotIn('au-delà du plafond', a_blanc('2'))  # l'écarté ne compte pas
+        self.assertEqual(list(Devis.objects.filter(company=self.co).order_by('pk').values()), avant)
+
+    def test_marche_non_renseigne_reste_dans_la_liste(self):
+        """Lot 51, niveau 15, point 2 — aucun filtre sur le marché : un devis envoyé dont le marché
+        n'est pas renseigné est candidat et listé comme les autres (jamais retiré du compte).
+        Mutant : exclure le marché vide ⇒ rouge."""
+        Devis.objects.filter(pk=self.y.pk).update(mode_installation='')
+        buf = StringIO()
+        call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), stdout=buf)
+        self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.e.pk},{self.y.pk}\n',
+                      buf.getvalue())
+
+    def test_appliquer_refuse_un_ecarte_sans_rien_ecrire(self):
+        from django.core.management.base import CommandError
+        avant = list(Devis.objects.filter(company=self.co).order_by('pk').values())
+        sauvegarde = f'{self.dossier}/sauvegarde.json'
+        with self.assertRaises(CommandError) as refus:
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--appliquer',
+                         '--sauvegarde', sauvegarde, '--ids', f'{self.e.pk},{self.x.pk},{self.y.pk}',
+                         stdout=StringIO())
+        texte = str(refus.exception)
+        self.assertIn(f"devis {self.x.pk} : écarté : aucune option ne contient d'onduleur", texte)
+        self.assertIn("Rien n'a été écrit.", texte)
+        self.assertNotIn('ValueError', texte)
+        self.assertEqual(list(Devis.objects.filter(company=self.co).order_by('pk').values()), avant)
+        self.assertFalse(__import__('os').path.exists(sauvegarde))

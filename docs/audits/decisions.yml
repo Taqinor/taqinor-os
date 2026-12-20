@@ -8098,6 +8098,17 @@ decisions:
     date: "2026-12-19"
     source: "fondateur, 19/12/2026, question interactive, option recommandée"
     taches: [ACAL486]
+  - id: D-ACAL-302
+    question: "Liste des devis (ACAL2085) : la liste cesse-t-elle de calculer le retour sur investissement de chaque option (relecture de la pose par ligne à deux options, aucun écran de liste ne le lit) ?"
+    options:
+      - cle: roi_null_en_liste
+        texte: "Oui (option a) : la liste sert le retour à null, « non calculé ici » ; la fiche du devis et le PDF le gardent ; les tests qui exigeaient la parité du retour entre la liste et la fiche sont amendés"
+      - cle: ranger_les_valeurs
+        texte: "Non (option b) : ranger le nombre d'options et le TTC de chaque option avec le devis (migration)"
+    reponse: roi_null_en_liste
+    date: "2026-12-19"
+    source: "fondateur, 19/12/2026 vers 21 h 15 UTC, réponse tapée « Yes, option a » à la question posée dans la session cloud du lot 43-F (devis, lead, PDF une page), option recommandée"
+    taches: [ACAL2085]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

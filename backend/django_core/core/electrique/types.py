@@ -366,14 +366,16 @@ def onduleur_et_entree(mppt, par_onduleur):
     return (mppt - 1) // par_onduleur + 1, (mppt - 1) % par_onduleur + 1
 
 
-def libelle_entree_mppt(mppt, onduleur):
+def libelle_entree_mppt(mppt, onduleur, courte=False):
     """« entrée MPPT m de l'onduleur o » (plusieurs onduleurs) ou « entrée MPPT m » : le numéro SAISI,
-    jamais le numéro global, clé interne du regroupement des chaînes en parallèle."""
+    jamais le numéro global, clé interne du regroupement des chaînes en parallèle. ``courte`` (lot 51) : la
+    forme de l'amorce du schéma, « Ond. o · MPPT m » ou « MPPT m » — LA seule étiquette, deux longueurs."""
     par = getattr(onduleur, 'mppt_par_onduleur', None)
     if not par or int(onduleur.n_mppt) <= par:
-        return "entrée MPPT %d" % mppt
+        return ("MPPT %d" if courte else "entrée MPPT %d") % mppt
     numero, entree = onduleur_et_entree(mppt, par)
-    return "entrée MPPT %d de l'onduleur %d" % (entree, numero)
+    return ("Ond. %d · MPPT %d" % (numero, entree) if courte
+            else "entrée MPPT %d de l'onduleur %d" % (entree, numero))
 
 
 def spec_onduleur_pour_empreinte(onduleur):

@@ -380,6 +380,13 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
     { x: cx + demi, y: haut + h },
     { x: cx - demi, y: haut + h },
   ]
+  // Les coins en coordonnées de la carte : le contour fermé, l'atelier RECADRE le toit dans la zone libre (ACAL1801), les
+  // pixels cliqués ne sont plus ceux du toit — le milieu de l'arête se relit par la carte après le recadrage.
+  const coinsGeo = await page.evaluate((cs) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    return cs.map((c) => m.unproject([c.x - r.left, c.y - r.top]).toArray())
+  }, corners)
   const undoPoint = page.locator('#rp9-undo-point')
   for (const pt of corners) {
     await page.mouse.click(pt.x, pt.y)
@@ -398,7 +405,13 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // ── 4. CALX91 — INSÉRER UN SOMMET au milieu du premier côté : double-clic
   // sur l'arête (projeté orthogonal, `obstaclesUi.ts insererSommetAu`), actif
   // uniquement une fois le contour fermé. ──────────────────────────────────
-  const milieuArete = { x: (corners[0].x + corners[1].x) / 2, y: (corners[0].y + corners[1].y) / 2 }
+  await expect.poll(() => page.evaluate(() => !window.__carte440().isMoving()), { timeout: 30_000 }).toBe(true)
+  const milieuArete = await page.evaluate((geo) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    const [p, q] = [m.project(geo[0]), m.project(geo[1])]
+    return { x: r.left + (p.x + q.x) / 2, y: r.top + (p.y + q.y) / 2 }
+  }, coinsGeo)
   await page.mouse.dblclick(milieuArete.x, milieuArete.y)
   await expect(page.locator('#rp9-status')).toContainText('Sommet inséré', { timeout: 5_000 })
 
@@ -472,15 +485,16 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   await moduleSelect.selectOption({ label: nomModule })
   await expect(page.locator('#rp9-status')).toContainText('repavé à ses cotes', { timeout: 10_000 })
 
-  // ── 8. ENREGISTRER le calepinage (CAL37, bouton unique posé par
-  // `AtelierPanneaux`, JAMAIS un statut ni un devis touché — règle #4). ─────
-  const enregistrer = page.getByRole('button', { name: 'Enregistrer le calepinage' })
+  // ── 8. ENREGISTRER le calepinage (CAL37, bouton unique du BANDEAU du projet
+  // depuis la coque — ACAL1286 —, JAMAIS un statut ni un devis touché — règle #4). ─────
+  const bandeau = page.getByTestId('cal-barre-projet')
+  const enregistrer = bandeau.getByRole('button', { name: 'Enregistrer le calepinage' })
   await expect(enregistrer).toBeVisible()
   await enregistrer.click()
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0, { timeout: 15_000 })
   // Enregistré : le bouton disparaît, l'état « ✓ Enregistré … » le remplace (rien n'a changé depuis).
-  await expect(page.getByTestId('cal-etat-enregistrement')).toContainText(/Enregistré/, { timeout: 15_000 })
-  await expect(enregistrer).toHaveCount(0)
+  await expect(bandeau.getByTestId('cal-etat-enregistrement')).toContainText(/Enregistré/, { timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Enregistrer le calepinage' })).toHaveCount(0) // nulle part sur la page
 
   // ── 9. RELU À L'IDENTIQUE, PAR LE DOCUMENT SERVEUR — la preuve la plus
   // stable : le document `roof_layout` enregistré porte la forme réelle de
@@ -766,8 +780,14 @@ test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d�
 // Rejeu 19 (ACAL1725) — « Prêt à envoyer ? » à 1440 × 900 : la coque (`.cal-coque-plein`) est le seul cadre qui défile ;
 // l'écran Documents (quinze contrôles, plis des groupes sans point) doit y tenir SANS défilement interne, avec ≥ 16 px de
 // marge sous la colonne des contrôles, et la ligne « Ombrage proche chiffré » doit se lire en entier (titre non tronqué).
-// Mesuré sur la pile réelle ; en l'absence de simulation le serveur sert tout de même ses contrôles (a_regler compris).
-test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page }) => {
+// Le cas du constat ACAL1725 (« 9 contrôles sur 15 sont bons », « 6 points à régler ») est servi par lecture fixée, les mêmes
+// quinze contrôles que le Rejeu 20 (`CONTROLES_R20`, défini plus bas) : le serveur du runner, sans simulation, rend un nombre de
+// points à régler qui n'est pas celui du constat, chaque point de plus déplie une ligne (≈ 46 px) et fait défiler le cadre de
+// 796 px (CI 50553316939 : 36 px, sans bandeau de carte). Seuils inchangés : 0 px de défilement, ≥ 16 px de marge.
+test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page, context }) => {
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
+    json: { calepinage: 0, etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: 6, controles: CONTROLES_R20 },
+  }))
   await page.setViewportSize({ width: 1440, height: 900 })
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('R19 Lead'), facture: 900, ville: 'Casablanca' })
@@ -810,8 +830,116 @@ test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 90
   expect(m.margeSousColonne, `marge sous la colonne des contrôles (scrollHeight ${m.scrollHeight} / clientHeight ${m.clientHeight})`)
     .toBeGreaterThanOrEqual(16)
   expect(m.titresTronques, 'titre(s) de contrôle tronqué(s)').toEqual([])
-  const ombrage = page.getByTestId('cal-pret-ligne-ombrage_proche')
-  if (await ombrage.count()) {
-    await expect(ombrage.locator('.cdoc-ligne-titre')).toContainText('Ombrage proche chiffré')
+  const ombrage = page.getByTestId('cal-pret-ligne-ombrage_chiffre')
+  await expect(ombrage.locator('.cdoc-ligne-titre')).toContainText('Ombrage proche chiffré')
+})
+
+// Rejeu 20 (ACAL1725) — « Prêt à envoyer ? » avec SIX points à régler et un devis lié, à 1440 × 900 : 0 px de défilement interne, au
+// cadre normal (796 px) comme sous le bandeau « Carte indisponible » (cadre de 728 px), la dernière ligne de la liste ENTIÈREMENT
+// au-dessus du pied collé, aucun titre ni note tronqués. Les lectures servies sont fixées (quinze contrôles dont six à régler aux
+// détails longs, devis brouillon lié) : la mesure ne dépend ni du jeu de données ni de la simulation du runner.
+const c20 = (code, libelle, etat, valeur, etape, onglet) => ({
+  code, libelle, etat, valeur_texte: valeur, cause: '', geste: '', cible: { etape, onglet, champ: '' }, seuil_source: null, points: [],
+})
+const CONTROLES_R20 = [
+  c20('pentes_confirmees', 'Pentes et faces confirmées', 'ok', 'Confirmées', 'toit', 'pente'),
+  c20('obstacle_hors_pan', 'Obstacles dans leur pan', 'ok', 'Tous dans leur pan', 'toit', 'pente'),
+  c20('taille_sans_facture', 'Facture ou taille souhaitée renseignée', 'ok', 'Facture lue', 'toit', 'pente'),
+  c20('visite_validee', 'Visite technique validée', 'ok', 'Validée', 'toit', 'releve'),
+  c20('kwc_coherent', 'Puissance annoncée cohérente avec les modules', 'ok', 'Cohérente', 'panneaux', 'panneaux'),
+  c20('pans_vides', 'Pans garnis de panneaux', 'ok', 'Tous garnis', 'panneaux', 'panneaux'),
+  c20('verdict_electrique', 'Dossier électrique', 'a_regler', 'À compléter : 3 points', 'electrique', 'verdict'),
+  c20('materiel_designe', 'Matériel électrique désigné', 'a_regler',
+    'Fiche incomplète : tension au point de puissance maximale (Vmp) du module, tension maximale de l’onduleur (Vdc max)', 'electrique', 'materiel-electrique'),
+  c20('chutes_tension', 'Chutes de tension des câbles', 'a_regler',
+    'Non évaluées : aucun cheminement de câble posé entre le champ, le coffret DC et l’onduleur, donc aucune chute chiffrée', 'electrique', 'schema'),
+  c20('terre_protections', 'Terre et protections', 'a_regler',
+    'À compléter : ni prise de terre, ni parafoudre, ni sectionneur DC posés sur le schéma unifilaire du dossier', 'electrique', 'schema'),
+  c20('tension_froid', 'Tension des chaînes par grand froid', 'ok', 'Sous la tension maximale de l’onduleur', 'electrique', 'schema'),
+  c20('simulation_fraiche', 'Simulation à jour', 'a_regler',
+    'Périmée : le document ou un réglage de la société a changé depuis le calcul précédent de la simulation', 'resultats', 'production'),
+  c20('ombrage_chiffre', 'Ombrage proche chiffré', 'a_regler',
+    'Omis : aucun obstacle ni horizon renseigné, la perte par ombrage proche n’est pas chiffrée dans la production', 'resultats', 'production'),
+  c20('ecart_pvgis', 'Écart avec PVGIS', 'ok', 'Écart de 3,1 %', 'resultats', 'production'),
+  c20('dossier_pieces', 'Pièces du dossier réglementaire', 'ok', 'Complet', 'resultats', 'production'),
+]
+
+test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un devis lié, bandeau compris, dernière ligne au-dessus du pied (1440 × 900)', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await gotoLeads(page)
+  const nomLead = await createLead(page, { nom: uniq('R20 Lead'), facture: 900, ville: 'Casablanca' })
+  await page.goto('/calepinage/nouveau')
+  await page.getByRole('tab', { name: 'Lead' }).click()
+  await page.locator('#cal-nouveau-lead').getByRole('combobox').click()
+  await page.getByRole('searchbox').fill(nomLead)
+  await page.getByRole('option', { name: new RegExp(nomLead) }).first().click()
+  await page.locator('#cal-nouveau-nom').fill(uniq('R20 Toiture'))
+  await page.getByRole('button', { name: 'Créer le calepinage' }).click()
+  await expect(page).toHaveURL(/\/calepinage\/\d+/)
+  const id = page.url().match(/\/calepinage\/(\d+)/)[1]
+
+  // Lectures fixées pour tout le contexte : six points à régler, un devis brouillon lié.
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
+    json: { calepinage: Number(id), etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: 6, controles: CONTROLES_R20 },
+  }))
+  await context.route(new RegExp(`/calepinage/calepinages/${id}/$`), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.devis = { id: 987654, reference: 'DEV-2026-0412', statut: 'brouillon', signe: false }
+    return route.fulfill({ response: reelle, json: corps })
+  })
+
+  const mesure = (p) => p.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+    const cadre = el.closest('.cal-coque-plein')
+    const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
+    const lignes = [...el.querySelectorAll('.cdoc-pret [data-testid^="cal-pret-ligne-"]')].filter((l) => l.offsetParent)
+    const derniere = lignes[lignes.length - 1]
+    const plis = [...el.querySelectorAll('.cdoc-groupe-replie > summary')]
+    const dernierPli = plis[plis.length - 1]
+    const bas = Math.max(derniere?.getBoundingClientRect().bottom ?? 0, dernierPli?.getBoundingClientRect().bottom ?? 0)
+    return {
+      scroll: cadre.scrollHeight - cadre.clientHeight,
+      cadre: cadre.clientHeight,
+      jeuAuPied: pied.getBoundingClientRect().top - bas,
+      tronques: [...el.querySelectorAll('.cdoc-ligne-titre, .cdoc-groupe-titre, .cdoc-note')]
+        .filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent),
+      detailsTronques: [...el.querySelectorAll('.cdoc-ligne-detail')]
+        .filter((t) => t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1 || getComputedStyle(t).textOverflow === 'ellipsis')
+        .map((t) => t.textContent),
+      devisLie: Boolean(el.querySelector('[data-testid="cal-devis-lie-lien"], [data-testid="cal-ouvrir-devis"]')),
+    }
+  })
+  const ouvrir = async (p, { fondDeRepli }) => {
+    if (fondDeRepli) {
+      // Même fond de repli que calepinage-mesures-ecran.spec.js::carteRefusee : sans clé de carte, pas de bandeau.
+      await p.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+        const reelle = await route.fetch()
+        const corps = await reelle.json()
+        corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal1725', mapboxToken: null }
+        await route.fulfill({ response: reelle, json: corps })
+      })
+      await p.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+        status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+      }))
+    }
+    await p.setViewportSize({ width: 1440, height: 900 })
+    await p.goto(`/calepinage/${id}`)
+    await expect(p.getByTestId('cal-rail-etapes')).toBeVisible()
+    await p.getByTestId('cal-etape-documents').click()
+    await expect(p.getByTestId('cal-docs-controles').locator('[data-testid="cal-pret-ligne-ombrage_chiffre"]')).toBeVisible()
+    await expect.poll(async () => (await mesure(p)).devisLie, { message: 'devis lié du pied' }).toBe(true)
+  }
+
+  for (const [nom, p, fondDeRepli] of [
+    ['cadre normal (796 px)', page, true],
+    ['bandeau « Carte indisponible » compris (cadre de 728 px)', await context.newPage(), false],
+  ]) {
+    await ouvrir(p, { fondDeRepli })
+    await expect.poll(async () => (await mesure(p)).scroll, { message: `défilement interne, ${nom} (px)` }).toBeLessThanOrEqual(0)
+    const m = await mesure(p)
+    expect(m.jeuAuPied, `${nom} : la dernière ligne est entièrement au-dessus du pied (px entre les deux)`).toBeGreaterThanOrEqual(0)
+    expect(m.tronques, `${nom} : titre(s) ou note tronqués`).toEqual([])
+    expect(m.detailsTronques, `${nom} : aucun détail tronqué`).toEqual([])
   }
 })

@@ -236,6 +236,22 @@ class ContratProductiblePoseTest(SimpleTestCase):
         dans = self._contrat(_servi_pose(), kwc_document=71.5)
         self.assertFalse(dans['perime'])
 
+    def test_acal2023_quatorze_raccordes_sur_quinze_poses_un_seul_chiffre(self):
+        """ACAL2023 — replay 20 : 15 panneaux posés, 14 raccordés. Le P50 servi ne compte que
+        les raccordés ; le contrat le rapporte au kWc POSÉ (jamais un faux « surface non
+        simulée ») : le devis et la fiche du lead remultiplient par le kWc posé et relisent
+        le P50 de l'écran, pas le rendement de la ville."""
+        servi = _servi_pose(kwc=14 * 0.71, p50=16364.0)
+        servi['production']['hors_chaine'] = {'modules': 1, 'p50_kwh': 1100.0}
+        rendu = self._contrat(servi, kwc_document=15 * 0.71)
+        self.assertFalse(rendu['perime'])
+        self.assertEqual(rendu['kwc_simule'], 15 * 0.71)
+        self.assertEqual(round(rendu['kwh_kwc_annuel'] * 15 * 0.71), 16364)
+        self.assertAlmostEqual(sum(rendu['kwh_kwc_mensuel']) * 15 * 0.71, 16364.0, places=6)
+        # Sans panneau hors chaîne, un kWc simulé plus court reste une surface non simulée.
+        del servi['production']['hors_chaine']
+        self.assertEqual(self._contrat(servi, kwc_document=15 * 0.71)['motif'], MOTIF_SURFACES)
+
     def test_simulation_perimee_rend_le_contrat_perime(self):
         rendu = self._contrat({'simulation_perimee': True,
                                'motif': 'toit changé'})

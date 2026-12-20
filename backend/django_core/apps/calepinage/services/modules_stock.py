@@ -287,8 +287,7 @@ def _tailles_selon_watt(calepinage, entrees):
     pour que l'atelier n'affiche jamais un compte d'un module à côté du kWc d'un autre. ``{}`` sans
     conception complète. Aucune lecture de plus : la conception est celle que
     ``_module_de_la_conception`` a déjà lue."""
-    from .devis_retenu import conception_du_calepinage, taille_des_factures
-    from .equipements import panneaux_pour_la_meme_puissance
+    from .devis_retenu import conception_du_calepinage, taille_de_la_cible_au_module, taille_des_factures
 
     conception = conception_du_calepinage(calepinage) or {}
     # ACAL1900 — la puissance des FACTURES, jamais celle d'une pose imposée à la conception par son enregistrement.
@@ -296,9 +295,11 @@ def _tailles_selon_watt(calepinage, entrees):
     panneaux, puissances = {}, {}
     for entree in entrees:
         watt = entree['module'].get('pmaxWc')
-        nombre = panneaux_pour_la_meme_puissance(kwc, watt) if conception.get('etat') == 'complet' else None
+        # Lot 51 — LA fonction que la porte de génération lit aussi (``devis._question_pose_sur_cible``).
+        nombre, kwc_module = (taille_de_la_cible_au_module(kwc, watt) if conception.get('etat') == 'complet'
+                              else (None, None))
         if nombre is not None:
             cle = '{:g}'.format(float(watt))
             panneaux[cle] = nombre
-            puissances[cle] = round(nombre * float(watt) / 1000, 2)
+            puissances[cle] = kwc_module
     return {'panneaux_selon_watt': panneaux, 'kwc_selon_watt': puissances}

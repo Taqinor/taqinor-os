@@ -708,21 +708,19 @@ describe('PanneauProduction — geometriePresente (ERR-QAH-CALEPINAGE-EXPORT-CSV
   })
 })
 
-/* ACAL218 — simulation périmée : le tapis horaire n'est pas monté, la porte
-   d'export n'est pas appelée, le motif SERVI est affiché. */
+/* ACAL218 + lot 51 (point 2) — périmé, avec la ligne de péremption servie dans `parcours.manque` (N6) : la phrase
+   datée UNE fois (le bandeau), UN geste de relance (le bouton) ; ni tapis ni porte d'export. */
 describe('PanneauProduction — simulation périmée (ACAL218)', () => {
-  it('ne monte pas le tapis horaire quand simulation_perimee est vrai', async () => {
+  it('une phrase datée, un bouton de relance, aucun tapis horaire', async () => {
     servir('exemple_perime')
-    rendre()
-
-    await screen.findByTestId('cal236-panneau')
-    const tapis = await screen.findByTestId('cal-tapis-perime')
-    // ACAL990 : le motif servi est dit UNE fois (le bandeau) ; le tapis dit sa propre phrase.
-    expect(screen.getByTestId('calx48-perime')).toHaveTextContent(
-      'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
-    )
-    expect(tapis).toHaveTextContent('relancez-la')
-    expect(screen.queryByTestId('cal-tapis')).toBeNull()
+    const { motif } = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+    const divers = exempleContrat('calepinage', 'calepinage_parcours_guide', 'exemple').manque.at(-1)
+    const { container } = render(<MemoryRouter><PanneauProduction calepinageId={1}
+      parcours={{ etats: {}, manque: [{ ...divers, code: 'simulation_perimee', message: motif }] }} /></MemoryRouter>)
+    expect(await screen.findByTestId('calx48-perime')).toHaveTextContent(motif)
+    const feuilles = [...container.querySelectorAll('*')].filter((el) => el.children.length === 0)
+    expect(feuilles.filter((el) => /périm/i.test(el.textContent)).map((el) => el.textContent)).toEqual([motif])
+    expect(screen.getAllByRole('button', { name: /lancer|relanc|réessayer/i })).toHaveLength(1)
     expect(calepinageApi.calepinages.exportCsv).not.toHaveBeenCalled()
   })
 })
@@ -2184,8 +2182,8 @@ describe('ACAL1905 — lecture lente du résultat', () => {
 })
 
 /* ACAL1958 (T3-VAGUEC2, point 12) — le bouton de pied de l'étape Résultats : 340 × 52 comme les autres étapes quand il est
-   SEUL (résultat incomplet ou avant simulation : aucune phrase de durée) ; la maquette Resultats.dc.html garde son
-   330 × 104 à côté de la phrase quand le résultat est complet. Le CSS réel du module est posé dans le DOM de test. */
+   SEUL (résultat incomplet ou avant simulation : aucune phrase de durée) ET à côté de la phrase de durée (Rejeu 20 : un seul
+   gabarit, 340 × 52, dans tous les états ; la phrase garde sa carte). Le CSS réel du module est posé dans le DOM de test. */
 describe('ACAL1958 — gabarit du bouton de pied de l’étape Résultats', () => {
   const mesures = (production) => {
     render(<MemoryRouter><PiedResultats production={production} /></MemoryRouter>)
@@ -2205,12 +2203,12 @@ describe('ACAL1958 — gabarit du bouton de pied de l’étape Résultats', () =
     expect(mesures(null)).toEqual({ phrase: '', largeur: '340px', hauteur: '52px' })
   })
 
-  it('résultat complet, motif de durée servi : la maquette Resultats garde son 330 × 104 (la phrase est dans la tuile de tête)', () => {
+  it('Rejeu 20: motif de durée servi (dossiers 2156, 2291) : le bouton reste 340 × 52, la phrase reste lisible dans sa carte voisine', () => {
     const production = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat').production))
     production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
     const m = mesures(production)
     expect(m.phrase).toMatch(/dégradation/)
-    expect([m.largeur, m.hauteur]).toEqual(['330px', '104px'])
+    expect([m.largeur, m.hauteur]).toEqual(['340px', '52px'])
   })
 })
 

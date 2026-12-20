@@ -373,7 +373,8 @@ async function tracerContour(page, coins, poser, { doubleClic = false } = {}) {
 async function contourEnregistre(page, id) {
   // On attend la réponse de l'écriture du document (sinon la relecture rendrait l'enregistrement précédent).
   const ecriture = page.waitForResponse((r) => /\/calepinages\/\d+\/layout\/$/.test(r.url()) && r.request().method() === 'POST', { timeout: 60_000 })
-  await page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }).click({ timeout: 90_000 })
+  await page.getByTestId('cal-barre-projet').getByTestId('cal-enregistrer-calepinage') // ACAL1286 : dans le bandeau du projet
+    .getByRole('button', { name: /Enregistrer le calepinage/ }).click({ timeout: 90_000 })
   expect((await ecriture).status(), 'écriture du document de conception').toBeLessThan(300)
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0, { timeout: 30_000 })
   let contour = null

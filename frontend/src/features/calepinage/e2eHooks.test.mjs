@@ -592,6 +592,7 @@ export const ALL_HOOKS = [
   'cal-resume-kwc',
   'cal-resume-panneaux',
   'cal-resume-production',
+  'cal-tiroir-resume',
   // ── documents/PanneauDocuments.jsx ──
   'cal-doc-bouton',
   'cal-doc-bouton-export-layout',

@@ -104,14 +104,15 @@ MESSAGE_REGLAGES_SOCIETE = (
     "approuver un calepinage.")
 
 
-def exiger_droit_reglages_societe(user):
+def exiger_droit_reglages_societe(user, message=MESSAGE_REGLAGES_SOCIETE):
     """403 NOMMÉ (``{reglages_societe: phrase}``, même forme que les refus du profil de
     départ) quand ``user`` ne porte pas ``calepinage_approuver``. Appelé AVANT toute
-    écriture : le serveur est la serrure, l'écran ne fait que la suivre."""
+    écriture : le serveur est la serrure, l'écran ne fait que la suivre. ``message`` :
+    la phrase du geste refusé (D-ACAL-61 — le recalcul en masse dit le sien)."""
     from rest_framework.exceptions import PermissionDenied
 
     if not _user_has_or_legacy(user, CAL_APPROUVER):
-        raise PermissionDenied({'reglages_societe': MESSAGE_REGLAGES_SOCIETE})
+        raise PermissionDenied({'reglages_societe': message})
 
 
 # ── CAL16 — les DEUX gardes DRF par action (jamais un littéral en viewset) ──

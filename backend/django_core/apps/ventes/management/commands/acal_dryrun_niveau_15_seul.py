@@ -25,7 +25,11 @@ devis est rangé à part, « même rendu », compté et nommé. La LISTE porte
 chaque candidat (« niveau N » actuel → 15) et les figures qui changeraient,
 avec la sortie quand elles ne changent pas dans les trois. Un devis « même
 rendu » reste dans la LISTE relue : ``--appliquer --ids`` le monte comme les
-autres.
+autres. Un devis dont aucune option ne contient d'onduleur (le moteur refuse
+son document à options, souvent un devis de démonstration) est « écarté » : dit
+en clair, compté à la fin, hors de la LISTE et jamais proposé à ``--appliquer`` ;
+les suivants sont rendus. ``--appliquer`` refuse, sans rien écrire, un devis
+de ``--ids`` dont aucune ligne ne porte d'onduleur.
 LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 
 ``--appliquer`` (``--company`` et ``--sauvegarde`` obligatoires ; en
@@ -65,7 +69,8 @@ fichier doit dire le même ancien niveau que la base (sinon le devis n'est pas
 touché), et son entrée est marquée ``retour_le``.
 
     python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--reseau]
-        [--statuts envoye,expire]
+        [--statuts envoye,expire] [--max 147 : au-delà, refus, rien écrit (toutes les formes) ;
+         jamais plus de 147 en tout, devis déjà montés compris, toutes sociétés]
     python manage.py acal_dryrun_niveau_15_seul --company ID --appliquer --ids 1,2 --sauvegarde CHEMIN.json
         [--confirmer-production]
     python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere [--ids 1,2] [--sauvegarde CHEMIN.json]
@@ -88,8 +93,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.ventes.management.acal_dryrun_commun import (
-    Bilan, ajouter_options, construire, devis_du_perimetre, est_drapeau_regles, etat_en_memoire,
-    figures_qui_changent, lecture_seule,
+    LIBELLE_ECARTE, Bilan, ajouter_options, construire_ou_ecarter, devis_du_perimetre, ecartes_sans_trace,
+    est_drapeau_regles, etat_en_memoire, figures_qui_changent, lecture_seule, ligne_ecartes, nommer_ecartes,
 )
 
 #: Décision du fondateur du 15/12/2026 : les seuls statuts qui montent.
@@ -101,6 +106,9 @@ FORMAT_SAUVEGARDE = 'acal2065-niveau-15/1'
 #: Libellés des statuts qui ne reviennent jamais en arrière (refus en clair).
 LIBELLES_STATUT = {'accepte': 'accepté', 'refuse': 'refusé', 'brouillon': 'brouillon'}
 RIEN_ECRIT = " Rien n'a été écrit."
+#: D-ACAL-297 : plafond de la sélection (au-delà : refus, nouvelle question au fondateur).
+PLAFOND = 147
+SIGNES_AUTREMENT = 'signés autrement (acceptation notée, signature archivée ou bon de commande)'
 
 logger = logging.getLogger(__name__)
 
@@ -239,7 +247,7 @@ def rendre_sortie(devis, libelle, options):
     en valeurs (pour nommer un « même rendu ») ; ce qui est lu est le texte
     du document."""
     def tout():
-        data = construire(devis, options)
+        data = construire_ou_ecarter(devis, options)
         if libelle == SORTIES[2]:
             return valeurs_publiques(devis, data), None
         drapeaux = {k: v for k, v in (data or {}).items() if est_drapeau_regles(k)}
@@ -394,13 +402,55 @@ class Sauvegarde:
 def texte_montee(cible):
     """F3 : texte du chatter lu par le commercial, sans code interne ni nom
     technique (l'ancien et le nouveau niveau sont dans la ligne elle-même)."""
-    return (f'Niveau des règles de calcul monté à {cible} (décision du fondateur du 15/12/2026), '
-            "sans recalcul de l'étude ; aucun envoi, statut inchangé.")
+    return (f'Niveau des règles de calcul monté à {cible} (décisions du fondateur du 15/12/2026 et du '
+            "19/12/2026, 147 devis au plus), sans recalcul de l'étude ; aucun envoi, statut inchangé.")
+
+
+def textes_montee(cible):
+    """Les textes de montée relus en base : l'actuel et celui d'avant la décision du 19/12/2026
+    (une montée déjà tracée reste lisible au retour arrière et au compte du plafond)."""
+    return (texte_montee(cible), f'Niveau des règles de calcul monté à {cible} (décision du fondateur du '
+            "15/12/2026), sans recalcul de l'étude ; aucun envoi, statut inchangé.")
 
 
 #: F3 : texte du chatter au retour arrière (mêmes règles que ``texte_montee``).
 TEXTE_RETOUR = ("Niveau des règles de calcul remis à son niveau d'avant (retour arrière de la montée "
                 'décidée le 15/12/2026) ; aucun envoi, statut inchangé.')
+
+
+def q_signe_autrement():
+    """Devis signés autrement qu'en ligne : acceptation datée ou nommée, signature
+    archivée (vente dés-acceptée), bon de commande. Jamais montés ni ramenés."""
+    from django.db.models import Q
+    return (Q(date_acceptation__isnull=False) | ~Q(accepte_par_nom='') | Q(signatures_archivees__isnull=False)
+            | Q(bon_commande__isnull=False))
+
+
+def signes_autrement(qs):
+    return set(qs.filter(q_signe_autrement()).values_list('pk', flat=True))
+
+
+def refuser_au_dela_du_plafond(nombre, plafond, deja=0):
+    """Refus (code de sortie non nul) d'une sélection qui, avec les ``deja`` devis déjà montés par
+    la commande ailleurs que dans elle, dépasse ``--max`` (147 au plus, D-ACAL-297)."""
+    if plafond > PLAFOND:
+        raise CommandError(f'Plafond de {plafond} devis demandé : la décision du fondateur du 19/12/2026 '
+                           f'autorise {PLAFOND} devis au plus, en tout.{RIEN_ECRIT}')
+    if nombre + deja > plafond:
+        raise CommandError(f'Sélection de {nombre} devis (déjà montés par cette commande : {deja}) au-delà du '
+                           f'plafond de {plafond} (--max) : la commande refuse.{RIEN_ECRIT} Au-delà de '
+                           f'{PLAFOND} devis en tout, reposez la question au fondateur.')
+
+
+def montes_par_la_commande(cible):
+    """Devis de TOUTES les sociétés dont la dernière trace de cette commande est une montée vers
+    ``cible`` (pas encore revenus) : ils comptent dans le plafond de 147 en tout."""
+    from apps.ventes.models import DevisActivity
+    montees = textes_montee(cible)
+    dernieres = dict(DevisActivity.objects.filter(
+        kind=DevisActivity.Kind.MODIFICATION, field='regles_calcul', user__isnull=True,
+        body__in=(*montees, TEXTE_RETOUR)).order_by('devis_id', 'pk').values_list('devis_id', 'body'))
+    return {pk for pk, corps in dernieres.items() if corps in montees}
 
 
 def _journaliser(devis, ancien, nouveau, texte):
@@ -415,13 +465,16 @@ def monter_un_devis(devis, statuts, cible):
     """Une transaction : relit le devis sous verrou (même société, toujours sous
     ``cible``, statut visé, non signé), pose ``cible`` par ``update()`` et
     journalise. Rend l'ancien niveau, ou ``None`` si le devis a changé."""
+    from django.db.models import Q
+
     from apps.ventes.models import Devis
     with transaction.atomic():
         verrou = (Devis.objects.select_for_update()
                   .filter(pk=devis.pk, company_id=devis.company_id, regles_calcul__lt=cible,
                           statut__in=statuts)
                   .values('regles_calcul').first())
-        if verrou is None or Devis.objects.filter(pk=devis.pk, signature__isnull=False).exists():
+        signe = Devis.objects.filter(pk=devis.pk).filter(Q(signature__isnull=False) | q_signe_autrement())
+        if verrou is None or signe.exists():
             return None
         Devis.objects.filter(pk=devis.pk).update(regles_calcul=cible)
         _journaliser(devis, verrou['regles_calcul'], cible, texte_montee(cible))
@@ -441,10 +494,9 @@ def traces_en_base(societe, cible, ids=None):
     l'ancien niveau (ancienne valeur, entier sous ``cible``, nouvelle valeur
     ``cible``) ; ``REVENU`` : déjà revenu ; ``ILLISIBLE`` : jamais utilisé."""
     from apps.ventes.models import DevisActivity
-    montee = texte_montee(cible)
     qs = DevisActivity.objects.filter(
         company_id=societe, devis__company_id=societe, kind=DevisActivity.Kind.MODIFICATION,
-        field='regles_calcul', user__isnull=True, body__in=(montee, TEXTE_RETOUR))
+        field='regles_calcul', user__isnull=True, body__in=(*textes_montee(cible), TEXTE_RETOUR))
     if ids is not None:
         qs = qs.filter(devis_id__in=ids)
     dernieres = {}
@@ -498,6 +550,8 @@ def ramener_un_devis(pk, societe, cible, entree=None, ecrire=True):
                     'seuls envoyé et expiré reviennent, non touché'), None
         if Devis.objects.filter(pk=pk, signature__isnull=False).exists():
             return 'signé électroniquement depuis la montée, intouché', None
+        if signes_autrement(Devis.objects.filter(pk=pk)):
+            return 'signé autrement depuis la montée, intouché', None
         if ecrire:
             Devis.objects.filter(pk=pk).update(regles_calcul=ancien)
             _journaliser(Devis(pk=pk, company_id=societe), cible, ancien, TEXTE_RETOUR)
@@ -531,7 +585,18 @@ def exiger_liste_relue(opts):
     return list(dict.fromkeys(ids))
 
 
-def controler_liste_relue(ids, trouves, traces, statuts, cible, societe):
+def sans_onduleur(devis):
+    """Vrai si aucune ligne du devis ne porte d'onduleur (réseau, hybride ou
+    autonome), hors pompage agricole : le moteur refuse alors toujours son
+    document à options (familles lues par les briques qu'il importe)."""
+    from apps.ventes.utils.options import familles_des_lignes, lignes_avec_produit
+    if str(devis.mode_installation or '').strip().lower() == 'agricole':
+        return False
+    familles = familles_des_lignes(lignes_avec_produit(devis))
+    return not (familles['has_reseau'] or familles['has_hybride'] or familles['has_offgrid'])
+
+
+def controler_liste_relue(ids, trouves, traces, statuts, cible, societe, autrement=()):
     """F1 : relit chaque devis de la liste AVANT toute écriture. Rend les devis
     déjà montés par cette commande (reprise : rien à faire) ; refuse TOUT le lot,
     en nommant chaque devis et la raison, si l'un a changé depuis la relecture
@@ -543,6 +608,9 @@ def controler_liste_relue(ids, trouves, traces, statuts, cible, societe):
             refus.append(f'devis {pk} : introuvable dans la société {societe}')
         elif devis.signe_electroniquement:
             refus.append(f'devis {pk} : signé électroniquement : un devis signé ne monte jamais')
+        elif pk in autrement:
+            refus.append(f'devis {pk} : signé autrement (acceptation notée, signature archivée ou bon de '
+                         'commande) : un devis signé ne monte jamais')
         elif devis.regles_calcul >= cible:
             if devis.regles_calcul == cible and traces.get(pk, (None,))[0] == MONTE:
                 deja.append(pk)
@@ -554,6 +622,8 @@ def controler_liste_relue(ids, trouves, traces, statuts, cible, societe):
         elif devis.statut not in statuts:
             refus.append(f'devis {pk} : statut « {devis.statut} » : hors des statuts demandés '
                          f'(--statuts {",".join(statuts)})')
+        elif sans_onduleur(devis):
+            refus.append(f'devis {pk} : {LIBELLE_ECARTE}')
     if refus:
         nombre = (f'{len(refus)} devis ne peut pas monter' if len(refus) == 1
                   else f'{len(refus)} devis ne peuvent pas monter')
@@ -594,6 +664,8 @@ class Command(BaseCommand):
         parser.add_argument('--sauvegarde', default=None,
                             help='fichier JSON des anciennes valeurs (obligatoire pour monter ; copie en '
                                  'plus, facultative au retour)')
+        parser.add_argument('--max', type=int, default=PLAFOND,
+                            help=f'plafond de la sélection (défaut {PLAFOND}) : au-delà, refus et rien n\'est écrit')
         parser.add_argument('--confirmer-production', action='store_true',
                             help='requis pour écrire sur un environnement de production (D-ACAL-42)')
 
@@ -616,22 +688,41 @@ class Command(BaseCommand):
         self.stdout.write(f'À BLANC (rien n\'est écrit) ; statuts visés : {", ".join(statuts)} ; '
                           f'chaque devis de la LISTE passerait de son niveau au niveau {cible}')
         self.stdout.write(f'sorties comparées (valeurs rendues au client) : {", ".join(SORTIES)}')
-        with lecture_seule() as etat:
+        autres = []
+        with ecartes_sans_trace(), lecture_seule() as etat:
+            autrement = signes_autrement(devis_du_perimetre(opts))
             for devis in devis_du_perimetre(opts).iterator():
+                if (devis.pk in autrement and devis.regles_calcul < cible and devis.statut in statuts
+                        and not devis.signe_electroniquement):
+                    bilan.perimetre += 1
+                    autres.append(devis.pk)
+                    continue
                 bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
+            refuser_au_dela_du_plafond(0, opts['max'])  # seul un --max au-delà de 147 est refusé à blanc
             bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
+        ecartes = nommer_ecartes(bilan)  # jamais dans la LISTE relue ni proposés à l'écriture
+        liste = [d for d in bilan.candidats if d.pk not in ecartes]
         # F1 : l'écriture ne prend que la liste relue ; elle est donnée prête à copier.
-        pied = []
-        if bilan.candidats:
-            pied.append('pour monter toute la LISTE relue : --appliquer --ids '
-                        + ','.join(str(d.pk) for d in bilan.candidats))
+        pied = [f'{SIGNES_AUTREMENT}, jamais candidats (intouchés) : {len(autres)}'
+                + (f' (identifiants internes : {", ".join(str(pk) for pk in sorted(autres))})' if autres else '')]
+        if liste:
+            pied.append('pour monter toute la LISTE relue : --appliquer --ids ' + ','.join(str(d.pk) for d in liste))
         if bilan.changent:
             pied.append('pour ne monter que les devis qui changent : --appliquer --ids '
                         + ','.join(str(d.pk) for d, _ in bilan.changent))
         if bilan.meme_rendu:
             pied.append('devis au même rendu (dans la LISTE relue, montés avec elle) : '
                         + ','.join(str(d.pk) for d, _ in bilan.meme_rendu))
-        bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=bilan.candidats,
+        if ecartes:  # sans écarté, la sortie reste celle d'avant (D-ACAL-243 : aucun mot « écart »)
+            pied.append(ligne_ecartes(len(ecartes)))
+        # Lot 51 : la liste est TOUJOURS rendue ; le plafond se compte sur la liste à écrire (sans les
+        # écartés) et les devis déjà montés hors d'elle ; au-delà, seul --appliquer sera refusé.
+        deja = len(montes_par_la_commande(cible) - {d.pk for d in liste})
+        if len(liste) + deja > opts['max']:
+            pied.append(f'au-delà du plafond : {len(liste)} devis à écrire (déjà montés par cette commande : '
+                        f'{deja}) pour un plafond de {opts["max"]} ; rien ne pourra être écrit, reposez la '
+                        'question au fondateur avec cette liste')
+        bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=liste,
                        montants=False, pied=pied)  # D-ACAL-243 : liste sans montant
 
     def _ecrire(self, statuts, opts):
@@ -641,12 +732,14 @@ class Command(BaseCommand):
                                'valeurs (obligatoire pour monter).' + RIEN_ECRIT)
         exiger_societe(opts)
         ids = exiger_liste_relue(opts)
+        refuser_au_dela_du_plafond(len(ids), opts['max'], len(montes_par_la_commande(niveau_cible()) - set(ids)))
         if checks.environnement_de_production() and not opts.get('confirmer_production'):
             raise CommandError('Environnement de production : ajoutez --confirmer-production pour écrire.'
                                + RIEN_ECRIT)
         societe, cible = opts['company'], niveau_cible()
         trouves = {devis.pk: devis for devis in devis_du_perimetre(opts).iterator()}
-        deja = controler_liste_relue(ids, trouves, traces_en_base(societe, cible, ids), statuts, cible, societe)
+        deja = controler_liste_relue(ids, trouves, traces_en_base(societe, cible, ids), statuts, cible, societe,
+                                     signes_autrement(devis_du_perimetre(opts).filter(pk__in=ids)))
         bilan = Bilan('tri', libelle_hors_statut='hors statut')
         for pk in ids:
             if pk not in deja:
@@ -684,6 +777,7 @@ class Command(BaseCommand):
             ecrire(f'  devis {devis.pk} ({devis.statut}) : niveau {ancien} -> {cible}')
         ecrire(f'signés électroniquement, intouchés : {len(bilan.signes)} ; statut non visé, intouchés : '
                f'{len(bilan.hors_statut)}')
+        ecrire(f'déjà au niveau {cible} par cette commande (rien à faire) : {len(deja)}')
         ecrire(f'devis montés au niveau {cible} : {montes}')
         signaler_echecs(ecrire, echecs)
 
@@ -710,6 +804,7 @@ class Command(BaseCommand):
         traces = traces_en_base(societe, cible, ids)
         deja = sorted(pk for pk, (etat, _) in traces.items() if etat == REVENU)
         a_voir = sorted({pk for pk, (etat, _) in traces.items() if etat != REVENU} | (set(ids or ()) - set(traces)))
+        refuser_au_dela_du_plafond(len(a_voir), opts['max'])
         revenus, echecs = [], []
         with (contextlib.nullcontext() if ecrire_en_base else lecture_seule()):
             for pk in a_voir:

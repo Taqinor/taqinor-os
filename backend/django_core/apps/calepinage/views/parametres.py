@@ -495,13 +495,22 @@ class CalepinageRecalculSimulationsDemandeSerializer(serializers.Serializer):
 FORME_RECALCUL_DEMANDE = CalepinageRecalculSimulationsDemandeSerializer
 
 
+#: D-ACAL-61 / D-ACAL-228 — le refus du recalcul en masse, en mots d'utilisateur.
+MESSAGE_RECALCUL_SOCIETE = (
+    "Relancer le calcul de toutes les simulations de la société est réservé aux "
+    "personnes qui peuvent approuver un calepinage.")
+
+
 class RecalculerSimulationsView(APIView):
     """ACAL134 — ``POST /calepinage/parametres/recalculer-simulations/``.
 
     Après un changement de réglage société, relance en tâche de fond chaque
     simulation PÉRIMÉE de la société de l'appelant (et d'elle seule), sans
-    forcer : une simulation fraîche se court-circuite. Même droit que le PUT
-    des réglages (``calepinage_gerer``).
+    forcer : une simulation fraîche se court-circuite. D-ACAL-61 (= b,
+    fondateur 19/12/2026) : même droit que le PUT des réglages société,
+    ``calepinage_approuver`` (Directeur, Administrateur, Commercial
+    responsable) — un porteur de ``calepinage_gerer`` seul reçoit un 403
+    NOMMÉ (``{reglages_societe: phrase}``) et rien n'est mis en file.
     """
 
     permission_classes = [ScopedPermission]
@@ -512,6 +521,7 @@ class RecalculerSimulationsView(APIView):
     def post(self, request, *args, **kwargs):
         from ..services.simulation import recalculer_simulations_societe
 
+        exiger_droit_reglages_societe(request.user, message=MESSAGE_RECALCUL_SOCIETE)  # D-ACAL-61
         demande = FORME_RECALCUL_DEMANDE(data=request.data or {})
         demande.is_valid(raise_exception=True)
         rendu = recalculer_simulations_societe(

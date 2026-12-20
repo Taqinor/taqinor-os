@@ -192,6 +192,20 @@ class MiseEnPagePage2Test(unittest.TestCase):
         self.assertIn('Production : celle du devis DEV-ACON42 (9100 kWh/an)',
                       html)
 
+    def test_acal2023_devis_lie_dit_aussi_les_raccordes_sur_les_poses(self):
+        """ACAL2023 (replay 20) — devis lié et pose comptant 8 raccordés sur 12 posés : la page 2
+        dit la production du devis ET « 8 des 12 panneaux posés » ; rien de plus quand tout est raccordé."""
+        donnees = resultat()
+        donnees['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': None}
+        donnees['production']['total']['kwc'] = 5.76
+        devis = {'reference': 'DEV-ACAL2023', 'kwh': 9100}
+        for servi, attendu in ((donnees, True), (resultat(), False)):
+            with self.subTest(attendu=attendu):
+                html = _html_de_presentation(dict(presentation(resultat=servi), production_devis=devis))
+                self.assertIn('celle du devis DEV-ACAL2023 (9100 kWh/an)', html)
+                self.assertEqual('Production comptée sur 8 des 12 panneaux posés '
+                                 '(5,76 kWc sur 8,64 kWc).' in html, attendu)
+
     #: Un devis « les deux » aux champs PV divergents : le PDF imprime « sans · avec », deux kWh.
     DEVIS_DIVERGENT = {'mode_installation': 'residentiel', 'prod_kwh': 6000, 'deux_options': True,
                        'panneaux_divergents': True, 'prod_kwh_sans': 5000, 'prod_kwh_avec': 6000}

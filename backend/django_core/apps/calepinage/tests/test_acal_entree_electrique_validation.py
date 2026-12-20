@@ -461,6 +461,47 @@ class Lecture(BaseValidation):
             self.assertTrue(any(re.match(debut, texte) for texte in textes), debut)
         self.assertEqual([(n, t) for n, t in _numeros_cites(textes, (r'entrées? MPPT (\d+)',)) if n > 2], [])
 
+    def test_deux_onduleurs_chaine_ond2_entree1_verdict_schema_pdf_export_disent_la_meme_entree(self):
+        """Lot 51 (rejeu 20) — 2 onduleurs × 2 entrées, 32 modules, chaîne 2 SAISIE sur l'onduleur 2 / entrée 1 : le
+        verdict, l'amorce du schéma, la planche du PDF et l'export disent tous onduleur 2 / entrée 1 ; le schéma ne
+        dessine plus la répartition automatique du noyau (« Ond. 1 · MPPT 2 »), mais le câblage que le verdict juge."""
+        from unittest import mock
+
+        from apps.calepinage.services.export_tableur import _table_modules
+        from apps.calepinage.services.rapport.electrique import bloc_schema_unifilaire
+
+        FicheTechnique.objects.filter(company=self.company, type_fiche='onduleur').update(
+            ond_i_max_mppt_a=Decimal('18'))  # Isc 18,59 A > 18 A (borne de repli) : une ALERTE nomme l'entrée
+        layout = json.loads(json.dumps(LAYOUT))
+        layout['zones'][0].update(neededPanels=32, result={'count': 32})
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_layout=layout, resultat={CLE_ENTREE: dict(
+            self.entree_initiale, nombre_onduleurs=2, affectation_manuelle=[
+                {'module': 'z1#%d' % rang, 'chaine': 1 + (rang > 16), 'mppt': 1, 'onduleur': 1 + (rang > 16)}
+                for rang in range(1, 33)])})
+        lecture = self.api.get(url_resultat(self.calepinage.pk))
+        evaluation = self.api.post(f'{url_detail(self.calepinage.pk)}evaluer-electrique/', {}, format='json')
+        schema = self.api.get(f'{url_detail(self.calepinage.pk)}schema-unifilaire/')
+        self.assertEqual((lecture.status_code, evaluation.status_code, schema.status_code), (200, 200, 200))
+        verdict = _textes_servis([lecture.data, evaluation.data])
+        self.assertTrue(any(t.startswith("entrée MPPT 1 de l'onduleur 2 : 1 chaînes en parallèle") for t in verdict))
+        amorces = re.findall(r'>(Ond\. \d+ · MPPT \d+|MPPT \d+) · \d+ chaîne', schema.data['svg'] or '')
+        self.assertEqual(amorces, ['Ond. 1 · MPPT 1', 'Ond. 2 · MPPT 1'])
+        doc_chaines = schema.data['schema_electrique']['chaines']
+        self.assertEqual([(c['numero'], c['onduleur'], c['entree']) for c in doc_chaines], [(1, 1, 1), (2, 2, 1)])
+        rendu = mock.patch('core.pdf.render_pdf', return_value=b'%PDF')
+        planche = rendu.start()
+        self.addCleanup(rendu.stop)
+        self.calepinage.refresh_from_db()
+        bloc_schema_unifilaire(self.calepinage)
+        self.assertEqual(re.findall(r'>(Ond\. \d+ · MPPT \d+) · ', planche.call_args.kwargs['html']), amorces)
+        geometrie = {'pans': [{'repere': 'z1', 'libelle': 'Sud', 'batiment': '', 'azimut_deg': 180.0, 'pente_deg': 15.0,
+                               'modules': [(float(rang), 0.0) for rang in range(32)]}]}
+        entetes, lignes = _table_modules(geometrie, lecture.data)
+        self.assertEqual({tuple(ligne[-3:]) for ligne in lignes}, {(1, 1, 1), (2, 2, 1)})
+        self.assertEqual(entetes[-2:], ['Onduleur', 'MPPT'])
+        servis = verdict + [schema.data['svg'], planche.call_args.kwargs['html']]
+        self.assertEqual([t for t in servis if 'Ond. 1 · MPPT 2' in t or 'MPPT 3' in t or 'MPPT 4' in t], [])
+
     def test_resultat_reste_200_apres_saisie_ancienne(self):
         entree = dict(self.entree_initiale, protections='oops',
                       terre={'continuite_structure_barrette_ohm': 0.2})

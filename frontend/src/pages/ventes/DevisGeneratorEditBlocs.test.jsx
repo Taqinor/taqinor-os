@@ -268,8 +268,7 @@ describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batt
       rerender(ctx({ etudeHoraireDonnees: { dimensionnement: {
         recommandation: { panneaux: 6, kwc: 4.26 }, recommandation_avec: { panneaux: 8, kwc: 5.68 } } } }))
     })
-    await act(async () => { await result.current.handleAutoFill() })
-    expect(composerDevis).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(composerDevis).toHaveBeenCalledTimes(1))
     expect(composerDevis.mock.calls[0][0].dimensionnement_avec).toMatchObject({ nb_panneaux: 8, kwc: 5.68 })
   })
 
@@ -286,9 +285,7 @@ describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batt
     await act(async () => {
       rerender(ctx({ kwp: 4.26, selectedLead: { id: 7, facture_hiver: '1200' }, sizing: { nbPanneaux: '6', attenteMoteur: false, touche: {} } }))
     })
-    await waitFor(() => expect(etat.erreurs.autofill).toMatch(/Dimensionnement prêt/))
-    await act(async () => { await result.current.handleAutoFill() })
-    expect(composerDevis).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(composerDevis).toHaveBeenCalledTimes(1))
   })
 
   // Revue 4 — `chargement` repasse à vrai à CHAQUE changement des lignes (clé de l'aperçu = leur TTC) alors que
@@ -308,14 +305,19 @@ describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batt
       expect(appel[0].dimensionnement_avec).toMatchObject({ nb_panneaux: 8, kwc: 5.68 })
     }
   })
-  it('étude vraiment absente ⇒ Auto-remplir attend ; son arrivée remplace « en cours » par « prêt — réessayez »', async () => {
+  // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul attend, puis remplit (une requête), sans « réessayez ».
+  it('un seul clic pendant le calcul ⇒ « en cours », puis les lignes se remplissent seules (une requête), jamais « réessayez »', async () => {
     const { etat, composerDevis, ctx, monte } = await bancAutoFill()
     const { result, rerender } = monte(ctx({ etudeHoraireChargement: true }))
     await act(async () => { await result.current.handleAutoFill() })
     expect(composerDevis).not.toHaveBeenCalled()
     expect(etat.erreurs.autofill).toMatch(/Dimensionnement en cours/)
     await act(async () => { rerender(ctx({ etudeHoraireDonnees: etude, etudeHoraireChargement: false })) })
-    await waitFor(() => expect(etat.erreurs.autofill).toMatch(/Dimensionnement prêt/))
+    await waitFor(() => expect(composerDevis).toHaveBeenCalledTimes(1))
+    expect(composerDevis.mock.calls[0][0].dimensionnement_avec).toMatchObject({ nb_panneaux: 8, kwc: 5.68 })
+    expect(JSON.stringify(etat.erreurs.autofill)).not.toMatch(/réessayez/)
+    await act(async () => { rerender(ctx({ etudeHoraireDonnees: etude, etudeHoraireChargement: false })) })
+    expect(composerDevis).toHaveBeenCalledTimes(1)
   })
 })
 

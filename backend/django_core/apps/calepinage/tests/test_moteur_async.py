@@ -20,7 +20,7 @@ Run :
 import copy
 from unittest import mock
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, TransactionTestCase
 
 from core.models import BackgroundJob
 
@@ -180,6 +180,118 @@ class TacheDeFondTest(BaseApiCalepinage):
             company=self.company, user=self.user, kind='calepinage')
         reponse = self.api_sans.get(url_resultat(job.pk))
         self.assertEqual(reponse.status_code, 403)
+
+    def test_acal2115_le_suivi_d_un_job_en_cours_est_note_pas_celui_d_un_job_fini(self):
+        # Le balayage s'arrête quand l'écran ne l'interroge plus : la lecture d'un job en file
+        # ou en cours note son passage ; un job fini, non. Mutant : la note retirée ⇒ échec.
+        from apps.calepinage import tasks
+
+        en_cours = BackgroundJob.objects.create(
+            company=self.company, user=self.user, kind='calepinage',
+            statut=BackgroundJob.STATUT_RUNNING)
+        fini = BackgroundJob.objects.create(
+            company=self.company, user=self.user, kind='calepinage',
+            statut=BackgroundJob.STATUT_DONE)
+        for job in (en_cours, fini):
+            self.assertEqual(self.api.get(url_resultat(job.pk)).status_code, 200)
+        self.assertIsInstance(tasks._dernier_suivi(en_cours), float)
+        self.assertIsNone(tasks._dernier_suivi(fini))
+
+
+class BalayageEnCoursApiLibreTest(TransactionTestCase):
+    """ACAL2115 (rejeu 20, suite) — après un balayage arrêté, l'API n'a pas répondu pendant plus de
+    30 s. Ici la VRAIE tâche ``balayer_calepinage`` tourne dans un fil (PVGIS simulé lent : une
+    case = ``CASE_S``) sur une vraie base : pendant le balayage puis après son arrêt (l'écran ne
+    suit plus), le suivi, le détail et une écriture du MÊME calepinage répondent sans attendre —
+    aucun verrou de ligne n'est tenu, aucun calcul ne tourne dans une requête.
+    Mutant : la tâche tient ``select_for_update`` sur le calepinage pendant la grille ⇒ échec."""
+
+    CASE_S = 1.5
+    _client = staticmethod(BaseApiCalepinage._client)
+
+    def setUp(self):
+        BaseApiCalepinage.setUp(self)
+
+    def _patcher(self, *args, **kwargs):
+        rustine = mock.patch(*args, **kwargs)
+        self.addCleanup(rustine.stop)
+        return rustine.start()
+
+    def test_acal2115_pendant_et_apres_le_balayage_l_api_repond_sans_attendre(self):
+        import threading
+        import time
+
+        from django.db import connections
+
+        from apps.calepinage import tasks
+        from apps.calepinage.models import Calepinage
+
+        from .test_calx155_appels_pvgis import (
+            CORPS_ECRAN, _client_enregistre, _layout_champ_au_sol, _simuler_avec_mois)
+
+        cal = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk,
+                                        titre='Champ 2115', roof_layout=_layout_champ_au_sol())
+        job = BackgroundJob.objects.create(company=self.company, user=self.user, kind='calepinage')
+        BackgroundJob.objects.filter(pk=job.pk).update(result_file_key=tasks.cle_job(job.pk, cal.pk))
+        client, reseau = _client_enregistre()
+        en_case, jamais, fils = threading.Event(), threading.Event(), set()
+
+        def case(c, *, variante, client, **_extra):
+            fils.add(threading.get_ident())
+            en_case.set()
+            jamais.wait(self.CASE_S)  # l'appel PVGIS lent
+            return _simuler_avec_mois(c, variante=variante, client=client)
+
+        self._patcher('apps.calepinage.services.balayage._simuler_point', side_effect=case)
+        self._patcher('apps.calepinage.services.pvgis_serie.ClientPvgis', return_value=client)
+        self._patcher('apps.calepinage.tasks.SUIVI_PERDU_S', 1.0)
+        issue = {}
+
+        def travail():
+            try:
+                issue.update(tasks.balayer_calepinage(job_id=job.pk, company_id=self.company.pk,
+                                                      calepinage_id=cal.pk, corps=CORPS_ECRAN))
+            finally:
+                connections.close_all()
+
+        fil = threading.Thread(target=travail, daemon=True)
+        fil.start()
+        self.addCleanup(fil.join, 60)
+        self.assertTrue(en_case.wait(10), 'le balayage n’a pas démarré')
+        detail = f'/api/django/calepinage/calepinages/{cal.pk}/'
+        durees = {}
+
+        def chrono(nom, appel):
+            debut = time.monotonic()
+            reponse = appel()
+            durees[nom] = round(time.monotonic() - debut, 3)
+            self.assertEqual(reponse.status_code, 200, (nom, getattr(reponse, 'data', None)))
+            return reponse.data
+
+        def trois_requetes(moment):
+            chrono(moment + ' suivi', lambda: self.api.get(url_resultat(job.pk)))
+            chrono(moment + ' détail', lambda: self.api.get(detail))
+            chrono(moment + ' écriture', lambda: self.api.patch(
+                detail, {'titre': 'Champ 2115 ' + moment}, format='json'))
+
+        trois_requetes('pendant')
+        limite = time.monotonic() + 20  # l'écran suit jusqu'à deux cases faites, puis se tait
+        while time.monotonic() < limite:
+            suivi = chrono('suivi', lambda: self.api.get(url_resultat(job.pk)))
+            if suivi['progress_pct'] >= 35 or suivi['statut'] not in ('queued', 'running'):
+                break
+            jamais.wait(0.2)
+        fil.join(30)
+        self.assertFalse(fil.is_alive(), 'le balayage ne s’est pas arrêté')
+        trois_requetes('après')
+
+        lentes = {nom: duree for nom, duree in durees.items() if duree >= self.CASE_S / 2}
+        self.assertEqual(lentes, {}, f'requête en attente du balayage : {durees}')
+        self.assertEqual(fils, {fil.ident}, 'un calcul a tourné dans une requête')
+        self.assertEqual(issue.get('statut'), 'done', issue)
+        resultat = self.api.get(url_resultat(job.pk)).data['resultat']
+        self.assertEqual((resultat['etat'], resultat['manque']['raison']), ('partiel', 'suivi'))
+        self.assertEqual(len(resultat['grille']), len(reseau), 'un appel PVGIS après l’arrêt')
 
 
 class LivraisonSansBaseTest(SimpleTestCase):

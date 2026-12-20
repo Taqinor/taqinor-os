@@ -76,6 +76,13 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     if not servi.get('simule') or not kwc or p50 is None:
         return None
     complete = total.get('complete') is True
+    # ACAL2023 — le P50 ne compte que les panneaux RACCORDÉS ; les autres, simulés hors chaîne,
+    # sont posés : le productible est rapporté au kWc POSÉ (le devis remultiplie le kWc posé et
+    # relit le P50 de l'écran), jamais un faux « surface non simulée » sur 14 des 15 panneaux.
+    hors = production.get('hors_chaine')
+    if (isinstance(hors, dict) and (_f(hors.get('modules')) or 0) > 0
+            and kwc_document and kwc < kwc_document):
+        kwc = kwc_document
     ecart = abs(kwc - kwc_document) / kwc_document if kwc_document else 1.0
     couvre = ecart <= tolerance_kwc_ratio
     motif = ''
@@ -305,6 +312,32 @@ def phase_saisie_du_lead(company, lead_id):
     from .selectors import calepinage_ouvert_du_lead
 
     return phase_saisie_du_calepinage(calepinage_ouvert_du_lead(company, lead_id))
+
+
+def production_comptee_du_calepinage(calepinage):
+    """D-ACAL-275 — ``{'hors_chaine', 'phrase', 'kwh_kwc_annuel'}`` de la production RANGÉE d'un
+    calepinage DÉJÀ lu, aucune requête : le nombre de panneaux posés hors chaîne (0 : tous
+    raccordés), LA phrase de « Montrer au client » (``rapport.synthese.phrase_production_comptee``,
+    ``''`` sans panneau hors chaîne) et le productible que le contrat sert (P50 sur le kWc POSÉ
+    quand des panneaux sont hors chaîne, règle de :func:`contrat_depuis_servi` ; ``None`` sans
+    P50 ni surface posée lisibles : le contrat ne servirait rien). Le câblage n'entre pas dans
+    ``layout_hash`` : la conception et le devis lisent ici ce qu'un module décâblé change."""
+    from .services.agregation_electrique import non_raccordes_servis
+    from .services.rapport.synthese import phrase_production_comptee
+
+    resultat = getattr(calepinage, 'resultat', None)
+    resultat = resultat if isinstance(resultat, dict) else {}
+    production = resultat.get('production') if isinstance(resultat.get('production'), dict) else {}
+    servis = non_raccordes_servis(production)
+    if not servis:
+        return {'hors_chaine': 0, 'phrase': '', 'kwh_kwc_annuel': None}
+    total = production.get('total') if isinstance(production.get('total'), dict) else {}
+    p50, kwc, kwc_document = _f(total.get('p50_kwh')), _f(total.get('kwc')), _kwc_document(calepinage)
+    if kwc_document and (kwc or 0) < kwc_document:
+        kwc = kwc_document  # la règle ACAL2023 du contrat : le P50 rapporté au kWc POSÉ
+    return {'hors_chaine': servis['modules'],
+            'phrase': phrase_production_comptee(resultat, resultat.get('pose')),
+            'kwh_kwc_annuel': round(p50 / kwc, 1) if p50 and kwc and kwc_document else None}
 
 
 def puissance_et_modules_du_servi(servi):

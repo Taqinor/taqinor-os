@@ -663,16 +663,26 @@ def _question_pose_sur_cible(devis, cible):
     """R2-17 — ``{'refus', 'poses', 'cible'}`` quand les panneaux vendus
     dépassent ``FACTEUR_POSE_SUR_CIBLE`` × la cible tirée des factures ;
     ``None`` sans cible des factures (taille souhaitée, C&I, agricole, refus :
-    ACAL922 ou rien)."""
+    ACAL922 ou rien). Lot 51 — la cible est comptée dans le module que le devis VEND par LA fonction de la carte
+    « Couvrir la facture » (``devis_retenu.taille_de_la_cible_au_module``) : l'écran et la porte disent le même N.
+    Un devis à plusieurs puissances de panneau garde la cible de la conception (aucun module unique où la compter,
+    comme l'atelier sans module choisi)."""
     from core.electrique.types import fr
+
+    from .devis_retenu import taille_de_la_cible_au_module
 
     if not cible or cible.get('source') != 'factures' or not cible.get('panneaux'):
         return None
-    attendus = int(cible['panneaux'])
+    watts = {float(w) for _n, w in _paires_composees(devis) if w}
+    attendus, kwc_cible = taille_de_la_cible_au_module(
+        cible.get('kwc'), watts.pop() if len(watts) == 1 else None,
+        panneaux=int(cible['panneaux']), watt_cible=cible.get('panel_watt'))
+    if attendus is None:
+        attendus, kwc_cible = int(cible['panneaux']), cible.get('kwc')
     poses = _panneaux_du_devis(devis)
     if poses <= FACTEUR_POSE_SUR_CIBLE * attendus:
         return None
-    kwc = f" ({fr(float(cible['kwc']), 2)} kWc)" if cible.get('kwc') else ''
+    kwc = f" ({fr(float(kwc_cible), 2)} kWc)" if kwc_cible else ''
     return {'poses': poses, 'cible': attendus,
             'refus': (f'Cible tirée des factures du lead (dimensionnement du devis '
                       f'automatique) : {attendus} panneaux{kwc}.')}

@@ -84,7 +84,7 @@ describe('ChantierGateTimeline (CH6)', () => {
     })
     render(<ChantierGateTimeline installationId={1} />)
     await waitFor(() => expect(api.getEtapesChantier).toHaveBeenCalled())
-    fireEvent.click(screen.getByTestId('ch6-avancer-btn'))
+    fireEvent.click(await screen.findByTestId('ch6-avancer-btn'))
     await waitFor(() => expect(api.avancerEtape).toHaveBeenCalledWith(1, 'mise_en_service'))
     await waitFor(() =>
       expect(screen.getByTestId('ch6-blocked-reasons')).toHaveTextContent('Checklist incomplète.'))
