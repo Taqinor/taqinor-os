@@ -1477,6 +1477,3 @@
   .cal-coque :is(.cal-coque-statut-fermer, button[aria-label='Effacer la sélection']) { box-sizing: border-box; min-width: 44px; }
   .cal-coque div:has(> button[aria-label='Effacer la sélection']) > [role='combobox'] > span:first-child { padding-right: 42px; }
 }
-
-/* MUTANT TEMPORAIRE (lot 53, CAL107) — carte plus haute que la fenêtre : CAL107 doit rougir. Annulé au commit suivant. */
-.rp9-host #rp9-map { min-height: 130vh !important; }
