@@ -605,8 +605,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   let dernierFit = 0; let maxMemo: { pack: PackResult | null; garde: boolean; n: number | null } | null = null; // rejeu 19 — `garde` = `poseAGarder` du calcul
   let derniereNote: { fit: number; famille: string; motif?: MotifPanVide | null; ecartes?: number; pack?: PackResult | null } | null = null; // R2-13, ACAL1618
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
-   *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte ; `null` en pente. */
+   *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte. */
   const maxSensCarte = (): MaxDuToit | null => {
+    if (ctx.roofType === 'pitched') return ctx.closed ? maxDuSolveur(gagnantPlus(), (g) => g.annualKwh * facteurDerateAnnuel(ctx)) : null; // lot 59 — en pente, LE gagnant du clic « Le plus » (`plusEnPente`) : l'objectif en kWh se borne à l'annonce de la carte
     const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
     const grille = w ? paveDuGagnant(w).grid : null; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur
     const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose

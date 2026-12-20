@@ -1178,6 +1178,17 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     besoin('400'); await flush();
     expect(Number(txt('rp9-reco-panels').split(' ')[0])).toBe(annonce);
   }, 120000);
+  // (c) Mutant dit : la branche pente de `maxSensCarte` retirée (`tiennent` = capacité au besoin courant) ⇒ rouge.
+  it('(c) pan EN PENTE : un objectif en kWh au-delà du toit se borne à l’annonce de la carte, et la pose la suit', async () => {
+    const d = await docUnPan(10, 5, '5');
+    await ouvrirErp({ ...d, zones: [enPente(d.zones[0])] }, 71); await flush();
+    const annonce = annonceOuverte(), champ = document.getElementById('rp9-cible-kwh') as HTMLInputElement;
+    champ.value = '900000000'; champ.dispatchEvent(new Event('input', { bubbles: true })); await flush();
+    const m = /au plus [\d\s  ]+ kWh\/an avec ([\d\s  ]+) panneaux/.exec(txt('rp9-need-note'));
+    expect(m, txt('rp9-need-note')).not.toBeNull();
+    expect(Number(m![1].replace(/\D/g, ''))).toBe(annonce);
+    expect(Number(txt('rp9-reco-panels').split(' ')[0])).toBe(annonce);
+  }, 120000);
   /* Lot 59 (d) — `plusEnPente` (≈ 30 ms par résolution sur un pan de 30 × 15 m) est mémorisé : une mise à jour du besoin ne
      relance pas la résolution au plafond ; un réglage qui change sa réponse (la pente) la relance, et l'annonce suit.
      Mutant dit : `memoParCle` rendu à un appel direct (`() => calcul()`) ⇒ rouge (une résolution au plafond par mise à jour). */
