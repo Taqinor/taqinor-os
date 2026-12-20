@@ -1,8 +1,9 @@
 import { estSansSource } from '../reglages/profilDepart'
 
 /* T4-B4-003 — LA source unique des nombres de l'écran (R3-06 : celui du serveur). Toutes les phrases la lisent :
-   - `pertes`        : pertes pas encore comptées = `etapes_a_compter − etapes_comptees` (même ensemble que la mention
-                       « borne haute »), jamais moins que les lignes listées ;
+   - `pertes`        : pertes manquantes = la longueur du socle servi `socle_manquant` (L62A-G2-05 : le nombre de la
+                       mention « borne haute », du rapport et de « Prêt à envoyer ? ») ; sans socle servi, l'ancien
+                       compte `etapes_a_compter − etapes_comptees`, jamais moins que les lignes listées ;
    - `lignes`        : la part de ces pertes rattachable à un réglage ICI (la liste) ; `autres` = pertes − lignes ;
    - `reglagesVides` : les lignes qui sont des réglages VIDES de la SOCIÉTÉ (ni une donnée de la fiche du panneau, ni un
                        réglage rempli dont le serveur donne la cause : `motif`) ;
@@ -25,16 +26,38 @@ export function regrouperParChamp(lignes) {
   return groupes
 }
 
-export function compteDuResultat(aRenseigner) {
+/** L62A-G2-05 — le socle servi (`production.total.socle_manquant`) : les pertes dont l'absence fait du résultat un
+    plafond. C'est LE nombre que disent la mention « borne haute — N pertes non renseignées », le rapport et « Prêt à
+    envoyer ? » (« Renseigner les N pertes manquantes ») : l'écran dit le même. Une ligne est « du socle » si l'une de ses
+    étapes y est ; les autres lignes sont facultatives (le résultat est complet sans elles). Rien de servi (ou un socle
+    vide, qui ne fait pas un plafond) : `null`, et l'écran garde l'ancien compte servi. */
+export function socleServi(total) {
+  const socle = total?.socle_manquant
+  return Array.isArray(socle) && socle.length > 0 ? socle : null
+}
+const duSocle = (champ, socle) => champ.etapes.some((e) => socle.includes(e.etape))
+
+/** Les champs de la liste, ceux du socle d'abord (comptés), puis les facultatifs (listés, jamais comptés). */
+export function champsDuResultat(aRenseigner, socle) {
+  const champs = regrouperParChamp(aRenseigner?.lignes)
+  if (!socle) return { comptes: champs, facultatifs: [] }
+  return { comptes: champs.filter((c) => duSocle(c, socle)), facultatifs: champs.filter((c) => !duSocle(c, socle)) }
+}
+
+export function compteDuResultat(aRenseigner, socle = null) {
   const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []
-  const champs = regrouperParChamp(lignes)
-  const pertes = Math.max((aRenseigner?.etapes_a_compter ?? 0) - (aRenseigner?.etapes_comptees ?? 0), lignes.length)
+  const { comptes: champs } = champsDuResultat(aRenseigner, socle)
+  // L62A-G2-05 — socle servi : N = sa longueur ; « ici » = ses pertes qui ont une ligne. Sinon, l'ancien compte servi.
+  const ici = socle ? socle.filter((nom) => lignes.some((l) => l?.etape === nom)).length : lignes.length
+  const pertes = socle ? socle.length
+    : Math.max((aRenseigner?.etapes_a_compter ?? 0) - (aRenseigner?.etapes_comptees ?? 0), lignes.length)
   // ACAL1934 — une ligne qui porte le `motif` servi est un réglage REMPLI que l'étape ne sait pas lire : pas un « vide ».
   const societe = champs.filter((l) => l.nature === 'reglage_societe' && !l.motif)
   return {
     pertes,
-    lignes: lignes.length,
-    autres: pertes - lignes.length,
+    lignes: ici,
+    champs: champs.length,
+    autres: pertes - ici,
     reglagesVides: societe.length,
     remplissables: societe.filter((l) => !estSansSource(l.cle)).map((l) => l.cle),
   }

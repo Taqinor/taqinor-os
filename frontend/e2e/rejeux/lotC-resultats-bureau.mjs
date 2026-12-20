@@ -161,13 +161,18 @@ await rejeu('lotC-resultats-bureau', { taille: 'bureau' }, async ({ page, preuve
   let champsSansCle = 0
   for (const l of lignesServies) { if (l?.cle) champs.add(`${l.section ?? ''}|${l.cle}`); else champsSansCle += 1 }
   const nbChamps = champs.size + champsSansCle
-  const pertes = Math.max((nombre(aRenseigner?.etapes_a_compter) ?? 0) - (nombre(aRenseigner?.etapes_comptees) ?? 0), lignesServies.length)
-  const autresAttendus = pertes - lignesServies.length
+  // L62A-G2-05 — même compte que l'écran (ResultatIncomplet.helpers.js::compteDuResultat) : le socle servi, sinon l'ancien compte.
+  const socle = resI?.production?.total?.socle_manquant
+  const socleServi = Array.isArray(socle) && socle.length > 0 ? socle : null
+  const pertes = socleServi ? socleServi.length
+    : Math.max((nombre(aRenseigner?.etapes_a_compter) ?? 0) - (nombre(aRenseigner?.etapes_comptees) ?? 0), lignesServies.length)
+  const ici = socleServi ? socleServi.filter((nom) => lignesServies.some((l) => l?.etape === nom)).length : lignesServies.length
+  const autresAttendus = pertes - ici
   const bloc = INCOMPLET ? (await ouvrir(`/calepinage/${INCOMPLET}?onglet=pertes`), await page.getByTestId('acal700-incomplet').first().waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false)) : false
   const nonPret = () => (!INCOMPLET ? sansDossier('resultat_incomplet')
     : lignesServies.length === 0 ? { verdict: 'NON_PROUVE', texte_lu: null, note: `${INCOMPLET} ne sert aucune ligne a_renseigner : résultat complet, pas le dossier « resultat_incomplet »` }
       : !bloc ? { verdict: 'NON_PROUVE', texte_lu: null, note: 'bloc « Pour un résultat complet » (acal700-incomplet) absent alors que des lignes sont servies' } : null)
-  await preuve('ACAL1619', 'le nombre annoncé (« N pertes ne sont pas encore comptées ») = lignes servies + « et K autres » ; lignes à l’écran = champs servis', async () => {
+  await preuve('ACAL1619', 'le nombre annoncé (« N pertes manquantes ») = socle servi = compteur ; « et K autres » = socle sans ligne ; lignes à l’écran = champs servis', async () => {
     const attente = nonPret()
     if (attente) return attente
     const plafond = await lire(page.getByTestId('acal700-plafond'))
@@ -179,8 +184,8 @@ await rejeu('lotC-resultats-bureau', { taille: 'bureau' }, async ({ page, preuve
     const voir = autres ? await page.getByRole('button', { name: 'Voir les étapes' }).count() : 0
     const nCompteur = compteur ? Number((compteur.match(/\d+/) || [])[0]) : NaN
     const lu = `servi : ${lignesServies.length} ligne(s) en ${nbChamps} champ(s), ${pertes} perte(s) à compter ; écran : phrase « ${plafond} » ; compteur « ${compteur} » ; ${lignes} ligne(s) ; autres « ${autres} » ; « Voir les étapes » ×${voir}`
-    const bon = annonce === pertes && lignes === nbChamps && nCompteur === nbChamps && k === autresAttendus && (k === 0 || voir > 0)
-    return { verdict: bon ? 'PASS' : 'FAIL', texte_lu: lu, note: 'le compteur compte les champs (une ligne par champ) ; la phrase du plafond annonce le total des pertes ; « et K autres » = total − lignes servies' }
+    const bon = annonce === pertes && lignes === nbChamps && nCompteur === pertes && k === autresAttendus && (k === 0 || voir > 0)
+    return { verdict: bon ? 'PASS' : 'FAIL', texte_lu: lu, note: 'L62A-G2-05 : la phrase et le compteur disent le socle servi (`socle_manquant`) ; les lignes = champs servis (facultatifs compris) ; « et K autres » = socle sans ligne' }
   })
   await preuve('ACAL1619', '« Démarrage rapide » : phrase du décompte lue (à comparer à la page Démarrage rapide)', async () => {
     const attente = nonPret()

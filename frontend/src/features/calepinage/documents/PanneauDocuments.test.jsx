@@ -38,6 +38,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       pretAEnvoyer: vi.fn(), // ACAL1193
       explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })), // ACAL1193
       sldPdf: vi.fn(), // ACAL1723
+      resultat: vi.fn(() => Promise.resolve({ data: null })), // ACAL1721 c2b — l'affectation publiée que lit le DXF
     },
   },
 }))
@@ -70,7 +71,7 @@ import { OPTIONS_TELECHARGEMENT } from './telechargement'
 import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
-import { cartesGuide } from './cartesGuide'
+import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
 
 const APP = 'calepinage'
 const NOM = 'calepinage_documents'
@@ -612,7 +613,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
         expect.objectContaining({ timeout: 120000 })))
     await utilisateur.click(await screen.findByTestId('cal-doc-remettre-rapport_etude'))
     await waitFor(() => expect(calepinageApi.calepinages.remettreDocument)
-      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'en' }))
+      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'en' }, OPTIONS_TELECHARGEMENT))
   })
 
   it('appelle POST pour une carte methode POST et affiche les signalements', async () => {
@@ -692,7 +693,27 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
 
     await waitFor(() => expect(calepinageApi.calepinages.documents).toHaveBeenCalledTimes(2))
     expect(calepinageApi.calepinages.remettreDocument)
-      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'fr' })
+      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'fr' }, OPTIONS_TELECHARGEMENT)
+  })
+
+  // L62A-G2-03 — la remise rend le rapport (≈ 17 à 34 s) : elle part avec le délai des téléchargements (120 s), jamais
+  // la coupure générale de 20 s qui affichait « Le serveur est resté injoignable » pour une remise faite ; pendant
+  // l'attente, l'écran dit qu'elle est en cours.
+  it('Remettre : délai des téléchargements et « en cours » dit à l’écran pendant l’attente (L62A-G2-03)', async () => {
+    servirInventaire('exemple')
+    let finir
+    calepinageApi.calepinages.remettreDocument.mockReturnValue(new Promise((r) => { finir = r }))
+    const utilisateur = userEvent.setup()
+
+    rendre()
+    await utilisateur.click(await screen.findByTestId('cal-doc-remettre-rapport_etude'))
+    expect(calepinageApi.calepinages.remettreDocument.mock.calls[0][2]).toEqual(OPTIONS_TELECHARGEMENT)
+    expect(await screen.findByTestId('cal-doc-remise-retour-rapport_etude'))
+      .toHaveTextContent('Remise en cours')
+    expect(screen.queryByText('Le serveur est resté injoignable.')).toBeNull()
+    await act(async () => { finir({ data: { numero: 1 } }) })
+    await waitFor(() => expect(screen.getByTestId('cal-doc-remise-retour-rapport_etude'))
+      .toHaveTextContent('Document remis : v1 est enregistrée.'))
   })
 
   it('Remettre dit à l’écran la version créée, puis « déjà remise » au second clic', async () => {
@@ -948,7 +969,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-remettre-planche_pdf'))
     await waitFor(() => expect(calepinageApi.calepinages.remettreDocument)
-      .toHaveBeenCalledWith(1, { code: 'planche_pdf' }))
+      .toHaveBeenCalledWith(1, { code: 'planche_pdf' }, OPTIONS_TELECHARGEMENT))
     expect(screen.queryByTestId('cal-doc-remettre-dxf')).toBeNull()
   })
 
@@ -1643,35 +1664,55 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
 
 describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL1721)', () => {
   const sorties = [{ code: 'dxf', disponible: true, format: 'dxf' }]
-  const carteDxf = (documents) => cartesGuide(documents, sorties).find((c) => c.cle === 'dxf')
+  const carteDxf = (documents, chaines) => cartesGuide(documents, sorties, { chainesDansLeDxf: chaines })
+    .find((c) => c.cle === 'dxf')
+  // La MÊME donnée servie que l'export : `GET resultat/` › `electrique.affectation` (le DXF lit `resultat_calepinage`).
+  const resultatServi = exempleContrat(APP, 'calepinage_resultat', 'exemple')
+  const sansAffectation = { ...resultatServi, electrique: { ...resultatServi.electrique, affectation: [] } }
 
-  it('avec un câblage publié, la carte promet le pan ET la chaîne', () => {
-    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }])
+  it('chainesDansLeDxf : vrai seulement si l’affectation publiée donne une chaîne à un module', () => {
+    expect(chainesDansLeDxf(resultatServi)).toBe(true)
+    expect(chainesDansLeDxf(sansAffectation)).toBe(false)
+    expect(chainesDansLeDxf({ electrique: { affectation: [{ module: 'z1#1', chaine: null }] } })).toBe(false)
+    expect(chainesDansLeDxf(null)).toBe(false)
+  })
+
+  it('avec des chaînes publiées, la carte promet le pan ET la chaîne', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }], true)
     expect(description.includes('son pan et sa chaîne')).toBe(true)
   })
 
-  it('sans câblage publié, la carte promet le numéro et le pan, jamais la chaîne', () => {
-    const { description } = carteDxf([{ code: 'plan_cablage', disponible: false }])
+  it('sans chaîne publiée, la carte promet le numéro et le pan, jamais la chaîne', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }], false)
     expect(description.includes('chaîne')).toBe(false)
     expect(description.includes('avec son pan')).toBe(true)
   })
 
-  // L'écran monté (l'appelant réel de `cartesGuide`) : la carte lit `plan_cablage.disponible` de l'inventaire servi.
+  // L62A ACAL1721 c2b — le constat : pièce `plan_cablage` pas prête, mais le câblage est publié (le DXF porte CHAINE).
+  it('plan de câblage indisponible mais chaînes publiées : la carte promet la chaîne que le fichier porte', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: false }], true)
+    expect(description.includes('son pan et sa chaîne')).toBe(true)
+  })
+
+  // L'écran monté (l'appelant réel de `cartesGuide`) : la carte lit l'affectation de `resultat/`, pas `plan_cablage`.
   it.each([
-    [false, 'chaque panneau numéroté, avec son pan.', false],
-    [true, 'chaque panneau numéroté, avec son pan et sa chaîne.', true],
-  ])('écran guidé monté, câblage publié = %s : la carte DXF dit « %s »', async (publie, phrase, chaine) => {
+    [true, false, 'chaque panneau numéroté, avec son pan et sa chaîne.', true],
+    [false, true, 'chaque panneau numéroté, avec son pan.', false],
+  ])('écran guidé monté, chaînes publiées = %s (plan_cablage prêt = %s) : la carte DXF dit « %s »', async (publiees, pret, phrase, chaine) => {
     const inventaire = exempleContrat(APP, NOM, 'exemple')
     calepinageApi.calepinages.documents.mockResolvedValue({
-      data: { ...inventaire, documents: inventaire.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: publie } : d)) },
+      data: { ...inventaire, documents: inventaire.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: pret } : d)) },
     })
     calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat(APP, 'calepinage_sorties', 'exemple'))
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(reponseContrat(APP, 'calepinage_pret_a_envoyer', 'exemple'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: publiees ? resultatServi : sansAffectation })
     render(<MemoryRouter><EtapeDocuments calepinageId={1} actionDevis={<button type="button">Générer le devis</button>} /></MemoryRouter>)
     const liste = await screen.findByTestId('cal-docs-liste')
-    const carte = within(liste).getAllByTestId('cal-docs-carte').find((c) => c.dataset.document === 'dxf')
-    expect(carte).toHaveTextContent(phrase)
-    expect(carte.textContent.includes('chaîne')).toBe(chaine)
+    await waitFor(() => {
+      const carte = within(liste).getAllByTestId('cal-docs-carte').find((c) => c.dataset.document === 'dxf')
+      expect(carte).toHaveTextContent(phrase)
+      expect(carte.textContent.includes('chaîne')).toBe(chaine)
+    })
   })
 })
 
