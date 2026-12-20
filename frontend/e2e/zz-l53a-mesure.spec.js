@@ -210,6 +210,17 @@ for (const nb of TAILLES) {
       const debut = await page.evaluate(() => performance.now())
       const tg = Date.now()
       await page.mouse.move(x0, cible.y)
+      await page.evaluate(() => {
+        window.__evts = {}
+        const noter = (ou) => (e) => {
+          const k = `${ou}:${e.type}${e.type === 'pointermove' ? `(buttons=${e.buttons},${e.pointerType})` : ''}${e.type === 'pointerdown' ? `(${e.pointerType},cible=${e.target?.id || e.target?.tagName})` : ''}`
+          window.__evts[k] = (window.__evts[k] || 0) + 1
+        }
+        for (const nom of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'keydown', 'touchstart', 'input', 'change', 'paste', 'drop', 'blur', 'lostpointercapture']) {
+          window.addEventListener(nom, noter('window'), { capture: true })
+          document.addEventListener(nom, noter('document'), { capture: true })
+        }
+      })
       await page.mouse.down()
       await page.mouse.move(x0 + sens, cible.y) // le glissé est engagé (pointeur enfoncé qui a bougé)
       if (cdp && passe === 0) await debutPhase(cdp)
@@ -219,6 +230,7 @@ for (const nb of TAILLES) {
       }
       if (cdp && passe === 0) await finPhase(page, cdp, nb, 'PENDANT LE GLISSÉ (bouton enfoncé)')
       const note = await page.locator('#rp9-layout-note').innerText()
+      if (passe === 0) log(nb, `événements pendant le glissé : ${JSON.stringify(await page.evaluate(() => window.__evts))}`)
       if (cdp && passe === 0) await debutPhase(cdp)
       await page.mouse.up()
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
