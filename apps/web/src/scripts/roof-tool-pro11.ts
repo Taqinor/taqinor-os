@@ -1400,7 +1400,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // beginDraw/moveDraw/endDraw/tryBeginMove/doMove/endMove.
   const obstaclesUi = createObstaclesUi(ctx, {
     map,
-    recalc: () => recalc(), selectArea: (id) => selectArea(id), // lot 65 — un obstacle rejoint le pan qui contient son centre
+    recalc: () => recalc(), selectArea: (id) => selectArea(id, true), // lot 65 — un obstacle rejoint le pan qui contient son centre ; Rejeu 32 — sans recadrer la caméra
     setStatus,
     // W92 — wrapper paresseux : `redrawTrace` (du module mapDraw) est assigné plus bas ;
     // référencé seulement à l'exécution d'un glissé-sommet, donc pas de TDZ.
@@ -2615,7 +2615,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
 
   /** Charge l'enregistrement d'une zone dans l'état d'édition (géométrie + réglages),
    *  recompute le centroïde, et la rend en 3D via le pipeline mono-zone. */
-  function loadArea(a: AreaRecord) {
+  function loadArea(a: AreaRecord, garderCamera = false) {
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre du pan quitté reste à ce pan (enregistré sur lui), jamais reposé ici
     vertices = [...a.vertices];
     obstacles = a.obstacles.map((o) => ({ ...o }));
@@ -2675,7 +2675,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     updateAreaReadout();
     ctx.poseLibreFigee = poseLibreEnregistree(a.geometrieEnregistree, a.id); // ACAL1528 — avant le re-pavage du pan rouvert
     if (closed) {
-      go3DView();
+      if (!garderCamera) go3DView(); // Rejeu 32 — un pan choisi d'un geste sur la carte ne recadre pas
       recalc();
       // ACAL28 — un pan qui porte sa pose enregistrée est REPOSÉ à ses positions (comme le
       // boot pour la zone active), jamais re-pavé sur l'optimum.
@@ -2755,7 +2755,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
 
   /** « Voir » une zone : fige la zone active d'abord, puis charge la zone choisie. */
-  function selectArea(id: string) {
+  function selectArea(id: string, garderCamera = false) {
     if (id === activeAreaId) return;
     const target = areas.find((a) => a.id === id);
     if (!target) return;
@@ -2767,7 +2767,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       snapshotActiveAreaResult();
     }
     activeAreaId = id;
-    loadArea(target);
+    loadArea(target, garderCamera);
   }
 
   /** Supprime une zone. Si c'était l'active, on bascule sur la première restante (chargée),
@@ -3040,7 +3040,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (coucheElectrique.clicCarte(lngLat)) return map.triggerRepaint(); // CALX222 — « Armer la pose » : le clic pose l'organe armé
     if (closed) { // sélection/désélection d'un obstacle existant ; Rejeu 32 — sinon un clic sur un AUTRE pan le choisit
       const obs = obstacleAtPoint(e.point), pan = panDuClic(lngLat, ctx as never, obs != null);
-      if (pan) selectArea(pan); else selectObstacle(obs);
+      if (pan) selectArea(pan, true); else selectObstacle(obs); // Rejeu 32 — choisi d'un geste sur la carte : la caméra reste
       return;
     }
     // W77 — un nouveau clic pendant le délai anti-dblclick : s'il est LOIN du sommet en

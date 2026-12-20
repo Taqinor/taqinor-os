@@ -1668,6 +1668,31 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(compte(ctx, p2)).toBe(avant2);
   });
 
+  // Rejeu 32 (point 2) — le pan choisi par un GESTE sur la carte (obstacle glissé vers l'autre pan, clic sur l'autre pan)
+  // ne recadre plus la caméra : le fond de carte restait sous le doigt mais bougeait. « Voir » (la liste) recadre toujours.
+  it('glissé vers l’autre pan, puis clic sur un pan : la caméra ne bouge pas ; « Voir » la recadre', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    dessiner(map, CENTRES[1]);
+    const id = ctx.selectedObsId!;
+    const cadrages = () => map.jumpToCalls.length + map.easeToCalls.length + map.flyToCalls.length;
+    const avant = cadrages();
+    map.queryHits['rp9-obs'] = [{ properties: { id } }];
+    const [[l0, b0], [l1, b1]] = CENTRES;
+    map.fire('mousedown', { lngLat: { lng: l1, lat: b1 }, point: { x: 0, y: 0 }, originalEvent: {}, preventDefault() {} });
+    map.fire('mousemove', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } });
+    map.fire('mouseup', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } });
+    expect(ctx.activeAreaId).toBe(p1);
+    map.fire('click', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } }); // le `click` qui suit le relâché (navigateur) : avalé
+    expect(cadrages()).toBe(avant);
+    map.queryHits['rp9-obs'] = [];
+    map.fire('click', { lngLat: { lng: l1, lat: b1 }, point: { x: 0, y: 0 } });
+    expect(ctx.activeAreaId).toBe(p2);
+    expect(cadrages()).toBe(avant);
+    (document.querySelector(`[data-area-select="${p1}"]`) as HTMLElement).click();
+    expect(ctx.activeAreaId).toBe(p1);
+    expect(cadrages()).toBeGreaterThan(avant);
+  });
+
   it('une trame à cheval sur deux pans : chaque copie rejoint le pan qui contient son centre', async () => {
     const { map, ctx, p1, p2 } = await deuxPans();
     const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
