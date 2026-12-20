@@ -269,6 +269,7 @@ def _ecart_au_devis_range(devis, option, table, retour):
     conso = (table.get('consommation_annuelle') or {}).get('valeur')
     cause = ('Avec la nouvelle facture' if conso is not None and rangee[5] is not None
              and round(float(conso)) != round(float(rangee[5])) else 'Avec la conception à jour')
+
     def dit(ans):
         return 'un retour de %s ans' % ('%.1f' % ans).replace('.', ',') if ans is not None else 'aucun retour chiffré'
 

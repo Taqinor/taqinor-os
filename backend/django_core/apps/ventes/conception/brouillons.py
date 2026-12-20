@@ -460,7 +460,8 @@ def _rafraichir_les_brouillons_sans_pointeur(version):
     rafraichis = []
     for pk in Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id, is_active=True,
                                    statut=Devis.Statut.BROUILLON, conception_source__isnull=True).filter(
-            Q(mode_installation__isnull=True) | Q(mode_installation__in=('', 'residentiel'))).values_list('pk', flat=True):
+            Q(mode_installation__isnull=True)
+            | Q(mode_installation__in=('', 'residentiel'))).values_list('pk', flat=True):
         try:
             with transaction.atomic():
                 verrou = Devis.objects.select_for_update().filter(
