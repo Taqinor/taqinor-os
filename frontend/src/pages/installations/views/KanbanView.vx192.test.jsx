@@ -157,3 +157,16 @@ describe('kanbanA11y · annonces FR partagées (VX192)', () => {
     expect(pas).toContain('déposée dans la colonne installe')
   })
 })
+
+describe('KanbanView chantiers · ACHT1426 peut_modifier servi', () => {
+  it('carte `peut_modifier: false` : ni sélecteur d’étape ni réaffectation ; `true` : les deux', () => {
+    const items = [
+      { ...inst, id: 1, reference: 'CH-A', peut_modifier: true },
+      { ...inst, id: 2, reference: 'CH-B', peut_modifier: false },
+    ]
+    render(<KanbanView items={items} users={[]} onOpen={vi.fn()} onChangeStatus={vi.fn()} onReassign={vi.fn()} />)
+    expect(screen.getByLabelText(/Changer le statut du chantier CH-A/)).toBeTruthy()
+    expect(screen.queryByLabelText(/Changer le statut du chantier CH-B/)).toBeNull()
+    expect(screen.getAllByLabelText('Installateur')).toHaveLength(1)
+  })
+})

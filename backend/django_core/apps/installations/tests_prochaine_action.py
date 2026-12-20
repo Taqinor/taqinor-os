@@ -359,9 +359,26 @@ class ComplementsDetailTests(TestCase):
             company=self.company, installation=self.inst,
             type_intervention='pose', created_by=self.user, technicien=tech)
         self.assertIs(self._detail(_auth(tech))['peut_modifier'], False)
+        # ACHT1426 — le Technicien est refusé AVANT la recherche de l'objet :
+        # 403 nommé (« Seul le bureau modifie la fiche du chantier. »).
         r = _auth(tech).patch(f'{BASE}{self.inst.id}/', {'notes': 'x'},
                               format='json')
-        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.status_code, 403)
+        # ACHT1432 — responsable du chantier : toujours pas de fiche, mais
+        # les cases de terrain restent ouvertes (`peut_remplir`).
+        self.inst.technicien_responsable = tech
+        self.inst.save(update_fields=['technicien_responsable'])
+        data = self._detail(_auth(tech))
+        self.assertIs(data['peut_modifier'], False)
+        self.assertIs(data['peut_remplir'], True)
+        self.assertIs(self._detail()['peut_remplir'], True)
         rows = self.api.get(BASE).data
         rows = rows['results'] if isinstance(rows, dict) else rows
-        self.assertNotIn('peut_modifier', rows[0])
+        # ACHT1426 — la LISTE sert `peut_modifier` (garde du compte seule),
+        # jamais `peut_remplir` (calcul par chantier).
+        self.assertIs(rows[0]['peut_modifier'], True)
+        self.assertNotIn('peut_remplir', rows[0])
+        rows = _auth(tech).get(BASE).data
+        rows = rows['results'] if isinstance(rows, dict) else rows
+        self.assertTrue(rows)
+        self.assertEqual({r['peut_modifier'] for r in rows}, {False})

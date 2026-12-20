@@ -177,8 +177,17 @@ def refus_declare(cible, utilisateur):
     vue.args, vue.kwargs, vue.format_kwarg = (), route.kwargs, None
     vue.request = Request(APIRequestFactory().get(cible))
     vue.request.user = utilisateur
-    return any(not p.has_permission(vue.request, vue)
-               for p in vue.get_permissions())
+    if any(not p.has_permission(vue.request, vue)
+           for p in vue.get_permissions()):
+        return True
+    # ACHT1427 — une garde posée dans ``check_permissions`` (le chemin réel de
+    # DRF) est tout aussi déclarée que celles de ``get_permissions``.
+    from rest_framework.exceptions import APIException
+    try:
+        vue.check_permissions(vue.request)
+    except APIException:
+        return True
+    return False
 
 
 def balayer(api, routes, utilisateur, fixtures=None, attendues=None):

@@ -253,22 +253,27 @@ export default function ListView({
 
   // L10 — actions groupées : changement de statut + réassignation en lot.
   const bulkActions = canBulk
-    ? (rows, _keys, clear) => [
-      // VX246(c) — « Copier » la sélection en TSV (colle en colonnes dans Excel).
-      buildCopyTSVAction({ rows, filteredRows: rows, columns }),
-      {
-        id: 'statut',
-        label: 'Changer le statut',
-        icon: GitBranch,
-        onClick: () => setBulk({ kind: 'statut', rows, clear }),
-      },
-      ...(peutReaffecter ? [{
-        id: 'technicien',
-        label: "Réassigner l'installateur",
-        icon: UserCog,
-        onClick: () => setBulk({ kind: 'technicien', rows, clear }),
-      }] : []),
-    ]
+    ? (rows, _keys, clear) => {
+      // ACHT1426 — seules les lignes dont le serveur sert `peut_modifier` (≠ faux)
+      // entrent dans un changement de statut ou de technicien.
+      const modifiables = rows.filter((r) => r.peut_modifier !== false)
+      return [
+        // VX246(c) — « Copier » la sélection en TSV (colle en colonnes dans Excel).
+        buildCopyTSVAction({ rows, filteredRows: rows, columns }),
+        ...(modifiables.length ? [{
+          id: 'statut',
+          label: 'Changer le statut',
+          icon: GitBranch,
+          onClick: () => setBulk({ kind: 'statut', rows: modifiables, clear }),
+        }] : []),
+        ...(peutReaffecter && modifiables.length ? [{
+          id: 'technicien',
+          label: "Réassigner l'installateur",
+          icon: UserCog,
+          onClick: () => setBulk({ kind: 'technicien', rows: modifiables, clear }),
+        }] : []),
+      ]
+    }
     : undefined
 
   // ACHT64 — variantes strictes (rejettent avec la raison) quand fournies.

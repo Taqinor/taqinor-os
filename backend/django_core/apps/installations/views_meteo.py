@@ -26,6 +26,8 @@ from rest_framework.response import Response
 
 from authentication.permissions import IsAnyRole
 
+from .permissions import LectureDeLEtatSeulement  # ACHT1427 — route du module fermée au lecteur de l'état
+
 from . import weather
 
 # Une heure, comme demandé : la météo du jour ne bouge pas assez vite pour
@@ -92,7 +94,7 @@ def _message(forecast):
     'windgusts_kmh': drf_serializers.FloatField(required=False, allow_null=True),
 }))
 @api_view(['GET'])
-@permission_classes([IsAnyRole])
+@permission_classes([IsAnyRole, LectureDeLEtatSeulement])
 def meteo_terrain(request):
     """``GET installations/meteo/?lat=&lon=`` — prévision du jour au point.
 

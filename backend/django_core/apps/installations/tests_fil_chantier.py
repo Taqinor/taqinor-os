@@ -96,10 +96,18 @@ class FilChantierTests(TestCase):
     def _genres(self, r):
         return [e['genre'] for e in r.data['entrees']]
 
-    def test_commercial_voit_le_paiement_et_suit_le_contrat(self):
+    def test_commercial_refuse_lecture_restreinte_a_l_etat(self):
+        # ACHT1427 — Décision fondateur 19/12/2026 : le Commercial lit l'état
+        # du chantier seulement ; le fil (paiements, notes) lui est refusé.
+        from apps.installations.permissions import PHRASE_VUE_ETAT
+        r = self._fil(self.commercial)
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(str(r.data['detail']), PHRASE_VUE_ETAT)
+
+    def test_directeur_voit_le_paiement_et_suit_le_contrat(self):
         a, b = _avec_un_acompte()
         with a, b:
-            r = self._fil(self.commercial)
+            r = self._fil(self.directeur)
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(set(r.data), set(CONTRAT['exemple']))
         self.assertEqual(set(r.data['compteurs']), set(CONTRAT['exemple']['compteurs']))

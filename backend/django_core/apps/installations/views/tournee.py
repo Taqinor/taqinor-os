@@ -22,13 +22,16 @@ from rest_framework.views import APIView
 
 from authentication.permissions import IsAnyRole
 
+from ..permissions import LectureDeLEtatSeulement  # ACHT1427
+
 from .. import selectors
 
 
 class TourneeLivraisonView(APIView):
     """FG332 — tournée de livraison optimisée pour un jour. Lecture tout rôle ;
-    aucune écriture. Société posée serveur."""
-    permission_classes = [IsAnyRole]
+    aucune écriture. Société posée serveur. ACHT1427 — fermée au lecteur de
+    l'état (arrêts, adresses et GPS des chantiers)."""
+    permission_classes = [IsAnyRole, LectureDeLEtatSeulement]
 
     @extend_schema(
         parameters=[

@@ -3704,6 +3704,24 @@ def scoper_chantiers(qs, user):
     return scope_queryset(qs, user, CHAMPS_PORTEE_CHANTIER)
 
 
+def scoper_chantiers_etat(qs, user):
+    """ACHT1427 — portée du lecteur de l'ÉTAT (Commercial) : la règle même de
+    ses devis (``ventes/views/devis.py::DevisViewSet.get_queryset``) — les
+    chantiers d'un devis créé dans sa portée, ou d'un devis / lead dont il est
+    le responsable (``crm.selectors.lead_ids_du_responsable``). Portée 'all'
+    (Commercial responsable, ASEC 19/11) → tous les chantiers de la société."""
+    from django.db.models import Q
+    from core.scoping import visible_user_ids
+    visibles = visible_user_ids(user)
+    if visibles is None:
+        return qs
+    from apps.crm.selectors import lead_ids_du_responsable
+    leads = lead_ids_du_responsable(user)
+    return qs.filter(
+        Q(devis__created_by__in=visibles) | Q(devis__lead_id__in=leads)
+        | Q(lead_id__in=leads))
+
+
 def scoper_chantiers_du_technicien(qs, user):
     """Rejeu C7 — la portée de ``scoper_chantiers`` PLUS les chantiers où
     ``user`` est le technicien d'une intervention NON annulée de SA société :
