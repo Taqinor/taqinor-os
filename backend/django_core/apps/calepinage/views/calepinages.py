@@ -1615,18 +1615,15 @@ def _raison_lecture_seule(contexte_devis):
     return contexte_devis.get('raison_lecture_seule') or ''
 
 
-#: Le début de la phrase de ``ventes.selectors_calepinage.contexte_conception_devis`` : le DEVIS n'a aucune géométrie.
-_GEOMETRIE_DU_DEVIS_ABSENTE = 'Aucune géométrie de toiture connue pour ce devis'
-
-
 def _avertissements(geometrie, cible, contexte_devis):
     """Ce qui manque, DIT en français — jamais tu.
 
     ACAL351 S-H — l'avertissement « pas de géométrie » du DEVIS lié parle du layout du devis (vide pour un devis
     d'avant la conception) : ici la géométrie est celle du CALEPINAGE, qui le dit elle-même plus bas, et seulement
-    quand elle n'a rien (jamais sur une pose dessinée)."""
+    quand elle n'a rien (jamais sur une pose dessinée). La phrase écartée est celle de
+    ``ventes.selectors_calepinage.contexte_conception_devis``."""
     messages = [m for m in (contexte_devis or {}).get('avertissements') or []
-                if not str(m).startswith(_GEOMETRIE_DU_DEVIS_ABSENTE)]
+                if not str(m).startswith('Aucune géométrie de toiture connue pour ce devis')]
     derive = avertissement_derive(geometrie)  # ACAL191
     if derive:
         messages.append(derive)
