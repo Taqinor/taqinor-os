@@ -422,8 +422,8 @@ describe('BoutonDevis (CAL38)', () => {
     expect(vue.container).not.toHaveTextContent(PHRASE)
     for (const faux of [MESSAGE_GENERATION_NON_CONFIRMEE, EN_COURS.detail]) expect(vue.container).not.toHaveTextContent(faux)
     expect(nombreErreursEmises()).toBe(avant) // aucun toast « La réponse n'est pas arrivée » pendant l'attente
-    const cles = calepinageApi.calepinages.genererDevis.mock.calls.slice(1).map((c) => c[2].idempotencyKey)
-    expect(new Set(cles).size).toBe(1) // la MÊME demande à chaque relance : jamais un second devis
+    // la MÊME demande à chaque relance : jamais un second devis
+    expect(new Set(calepinageApi.calepinages.genererDevis.mock.calls.slice(1).map((c) => c[2].idempotencyKey)).size).toBe(1)
     expect(screen.queryByTestId('cal-devis-attente-simulation')).toBeNull()
   })
 
