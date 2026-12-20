@@ -111,8 +111,8 @@ jobs:
           sed -i "s/^const TAILLES = .*/const TAILLES = [2000]/" e2e/zz-diag.spec.js
           sed -i "0,/  await page.goto(\`\/calepinage\/\${id}\`)/s//  page.on('console', (m) => { if (m.type() === 'error') console.log('[DIAG-console] ' + m.text().slice(0, 300)) }); page.on('pageerror', (e) => console.log('[DIAG-pageerror] ' + String(e).slice(0, 300))); page.on('response', (r) => { if (r.status() >= 400) console.log('[DIAG-http] ' + r.status() + ' ' + r.url().slice(0, 200)) })\n  await page.goto(\`\/calepinage\/\${id}\`)\n  await page.waitForTimeout(60000); console.log('[DIAG-body] ' + JSON.stringify((await page.locator('body').innerText()).slice(0, 2500)))/" e2e/zz-diag.spec.js
           grep -n "DIAG" e2e/zz-diag.spec.js | cut -c1-120
-          npx playwright test --project=chromium --reporter=list e2e/zz-diag.spec.js -g "ACAL890" 2>&1 | grep -E "DIAG|✘|✓|passed|failed" | cut -c1-3200
-          rm -f e2e/zz-diag.spec.js
+          CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=25 npx playwright test --project=chromium --reporter=list e2e/zz-diag.spec.js -g "ACAL890" 2>&1 | grep -E "DIAG|✘|✓|passed|failed" | cut -c1-3200
+          rm -f e2e/zz-diag.spec.js e2e/calepinage-perf.limite.json
       - name: Contexte d'erreur (diagnostic)
         if: ${{ !cancelled() }}
         run: |
