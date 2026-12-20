@@ -106,7 +106,8 @@ jobs:
       - name: Limite lue par la spec (doit passer)
         working-directory: frontend
         continue-on-error: true
-        run: npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | tee /tmp/perf-lire.log | grep -E "ACAL440\]|✓|✘|passed|failed"
+        run: |
+          npx playwright test --project=chromium --reporter=list e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | tee /tmp/perf-lire.log | grep -E "ACAL440\]|✓|✘|passed|failed"
       - name: Limite basse injectee (doit ECHOUER en nommant la limite)
         working-directory: frontend
         continue-on-error: true
