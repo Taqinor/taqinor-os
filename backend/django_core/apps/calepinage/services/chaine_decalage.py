@@ -68,3 +68,40 @@ def point_decale(point, moment, minutes, decalage_utc=None):
     copie['jour'] = cible.day
     copie['heure'] = cible.hour
     return copie
+
+
+#: ACAL780 D-P2-1 — le plus d'heures qu'un décalage de fuseau peut faire
+#: passer d'une année à l'autre : les décalages IANA vont de −12 h à +14 h,
+#: une journée les couvre tous.
+HEURES_DE_BORD_MAX = 24.0
+
+
+def annees_couvertes(annuel, points, heures_par_point):
+    """``{annee: kwh}`` des seules années COUVERTES par la série.
+
+    Ré-indexer sur l'heure légale déplace les heures du bord d'une année : à
+    UTC+1, la dernière heure du 31 décembre devient le 1er janvier suivant. Ce
+    seau d'au plus :data:`HEURES_DE_BORD_MAX` heures n'est pas une année : il
+    est rattaché à l'année qu'il termine (l'année précédente, couverte), à
+    défaut à celle qu'il commence (la suivante, décalage négatif). Le nombre
+    d'années — le diviseur de l'année moyenne — ne compte donc que des années
+    couvertes, et l'énergie de l'heure de bord n'est ni perdue ni comptée
+    deux fois. Sans seau de bord : les mêmes années, les mêmes valeurs.
+    """
+    if len(annuel) < 2:
+        return annuel
+    heures = {}
+    for point in points or ():
+        annee = point.get('annee') if isinstance(point, dict) else None
+        heures[annee] = heures.get(annee, 0.0) + heures_par_point
+    couvertes = {annee for annee in annuel
+                 if heures.get(annee, 0.0) > HEURES_DE_BORD_MAX}
+    rendu = {annee: kwh for annee, kwh in annuel.items() if annee in couvertes}
+    for annee in sorted(set(annuel) - couvertes):
+        voisine = next((cible for cible in (annee - 1, annee + 1)
+                        if cible in couvertes), None) if isinstance(annee, int) else None
+        if voisine is None:
+            rendu[annee] = annuel[annee]
+        else:
+            rendu[voisine] = rendu[voisine] + annuel[annee]
+    return rendu

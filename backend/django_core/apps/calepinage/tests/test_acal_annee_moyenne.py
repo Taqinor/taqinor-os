@@ -1065,3 +1065,83 @@ class GardeAnneeMoyenneTest(SimpleTestCase):
             1514.0)
         self.assertEqual(
             ecretage['etapes[0].entree.distribution.heures_ecretees'], 87.0)
+
+
+# ── ACAL780 D-P2-1 — une heure de bord ne fait pas une année ────────────
+
+def _production_au_fuseau(annees, fuseau, base):
+    """La production d'une série de ``annees`` années pleines, déclarée dans
+    l'heure ``base`` et ré-indexée sur l'heure légale de ``fuseau``."""
+    reponse = _reponse_annees(annees)
+    reponse['meteo']['heure'] = dict(reponse['meteo']['heure'], base=base)
+    reglages = _reglages(annees)
+    reglages['imagerie'] = {'fuseau': fuseau}
+    return simuler_calepinage(
+        _Calepinage(layout=copy.deepcopy(LAYOUT)),
+        client=_ClientRejoue(reponse), materiel=MATERIEL,
+        reglages=reglages, enregistrer=False)['blocs']['production']
+
+
+class HeureDeBordTest(SimpleTestCase):
+    """ACAL780 D-P2-1 — le décalage UTC→heure légale pousse la dernière heure
+    du 31 décembre au 1er janvier suivant : cette heure seule comptait pour
+    une année, et le P50 (comme l'énergie des charges, qui lit le même N)
+    était divisé par N + 1. L'heure de bord est rattachée à l'année qu'elle
+    termine ; seules les années couvertes comptent."""
+
+    def _verifier_annees(self, production, annees):
+        total = production['total']
+        self.assertEqual(total['annees_fenetre'], len(annees))
+        self.assertEqual([ligne['annee'] for ligne in production['annees']],
+                         list(annees))
+        moyenne = sum(ligne['kwh'] for ligne in production['annees']) / len(annees)
+        self.assertAlmostEqual(total['p50_kwh'], moyenne, delta=0.1)
+
+    def test_fichier_en_utc_d_une_annee_reste_une_annee(self):
+        # Le cas relevé : un fichier DÉPOSÉ d'une année, écrit en UTC, sur un
+        # site à UTC+1 (2021) — 2022 n'y porte qu'une heure de nuit.
+        self._verifier_annees(
+            _production_au_fuseau((2021,), 'Africa/Casablanca', 'utc'), (2021,))
+
+    def test_serie_pvgis_pluriannuelle_a_heure_d_ete_au_bord(self):
+        # Une VRAIE forme PVGIS (``locale_standard``) est touchée quand le
+        # fuseau est à l'heure d'été le 31 décembre (hémisphère sud).
+        self._verifier_annees(
+            _production_au_fuseau((2018, 2019), 'Australia/Sydney',
+                                  'locale_standard'), (2018, 2019))
+
+    def test_serie_pvgis_au_maroc_inchangee(self):
+        # Au Maroc la part saisonnière est nulle au 31 décembre (2005-2023) :
+        # aucune heure ne passe d'une année à l'autre.
+        self._verifier_annees(
+            _production_au_fuseau((2018, 2019), 'Africa/Casablanca',
+                                  'locale_standard'), (2018, 2019))
+
+    def test_heures_de_bord_rattachees_a_leur_annee(self):
+        from apps.calepinage.services.chaine_decalage import annees_couvertes
+
+        def points(compte):
+            return [{'annee': annee} for annee, n in compte.items()
+                    for _rang in range(n)]
+
+        # Décalage positif : la dernière heure de 2019 étiquetée 2020.
+        self.assertEqual(
+            annees_couvertes({2018: 10.0, 2019: 20.0, 2020: 1.0},
+                             points({2018: 8759, 2019: 8760, 2020: 1}), 1.0),
+            {2018: 10.0, 2019: 21.0})
+        # Décalage négatif (Ramadan au 1er janvier) : la première heure de
+        # 2031 étiquetée 2030, rattachée à 2031.
+        self.assertEqual(
+            annees_couvertes({2030: 2.0, 2031: 30.0},
+                             points({2030: 1, 2031: 8759}), 1.0),
+            {2031: 32.0})
+        # Sans heure de bord : les mêmes années, les mêmes valeurs.
+        sans_bord = {2018: 10.0, 2019: 20.0}
+        self.assertEqual(
+            annees_couvertes(sans_bord, points({2018: 8760, 2019: 8760}), 1.0),
+            sans_bord)
+        # Une année courte qui n'est pas un bord de décalage reste comptée.
+        self.assertEqual(
+            annees_couvertes({2021: 5.0, 2022: 6.0},
+                             points({2021: 4000, 2022: 4760}), 1.0),
+            {2021: 5.0, 2022: 6.0})
