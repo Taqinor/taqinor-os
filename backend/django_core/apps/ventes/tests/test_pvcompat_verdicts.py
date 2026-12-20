@@ -40,7 +40,6 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.ventes import compatibilites as cp
 from apps.ventes import services as sv
-from apps.ventes.domain.composition_residentielle import avertissement_aucun_onduleur_compatible as _aucun_compatible
 from apps.ventes import solar_design as sd
 # Lot 56 — les fabriques du suivi des brouillons (le MODULE, jamais ses classes : le chargeur les rejouerait).
 from apps.ventes.tests import test_conception_lead as _conception
@@ -883,9 +882,8 @@ class OnduleurSuitLeCoupleTest(SimpleTestCase):
         self.assertIn('Onduleur réseau Huawei 5kW Monophasé', designations)
 
     def test_aucun_onduleur_compatible_est_dit_une_fois(self):
-        phrase = ('Aucun onduleur du catalogue à cette taille ne se raccorde sans réserve au panneau « Panneau '
-                  'Canadien Solar 710W » : choisissez un autre panneau ou ajoutez au catalogue un onduleur '
-                  "compatible. L'onduleur affiché ne convient pas à ce panneau.")
+        phrase = ('Aucun onduleur du catalogue ne se raccorde au panneau « Panneau Canadien Solar 710W » : '
+                  'choisissez un autre panneau ou ajoutez au catalogue un onduleur compatible.')
         designations, avertissements = self._composer(
             [_panneau_710(), _onduleur_reseau_mono(41, 5, '18.0'), _onduleur_isc_etroit_fictif(), _batterie()],
             deux_options=True)
@@ -903,9 +901,7 @@ class OnduleurSuitLeCoupleTest(SimpleTestCase):
     def test_acal2052_le_moteur_ne_propose_jamais_un_150kw_pour_5_68_kwc(self):
         """ACAL2052 (rejeu 24, P1) — 8 × 710 Wc = 5,68 kWc, fiches du catalogue de démonstration (Huawei 10 kW
         et 150 kW triphasés, ``seed_catalogue``) : le moteur compose le 10 kW, jamais le 150 kW. Le 150 kW que
-        l'aperçu annonçait est donc l'onduleur REPRIS de l'original (``test_acal_regle_de_copie``).
-        Lot 61 (rejeu 26) : le 10 kW (13,5 A par entrée, Imp 17,59 A) écrête un seul 710 Wc — il n'est plus
-        proposé à la place ; aucun remplaçant à cette taille, c'est dit (mutant « réserve admise » : rouge)."""
+        l'aperçu annonçait est donc l'onduleur REPRIS de l'original (``test_acal_regle_de_copie``)."""
         def huawei_tri(pk, kw, n_mppt, v_min, v_max, i_max, **fiche):
             return _onduleur(pk, 'Onduleur réseau Huawei %dkW Triphasé' % kw, ond_ac_kw=Decimal(kw), ond_phases=3,
                              ond_n_mppt=n_mppt, ond_mppt_v_min=Decimal(v_min), ond_mppt_v_max=Decimal(v_max),
@@ -918,12 +914,9 @@ class OnduleurSuitLeCoupleTest(SimpleTestCase):
                      huawei_tri(43, 150, 7, '200.0', '1000.0', '48.0'), _batterie()]
         for phase in ('triphase', None):
             with self.subTest(phase=phase):
-                designations, dits = self._composer(catalogue, kwc=5.68, nb_panneaux=8, phase=phase)
+                designations, _ = self._composer(catalogue, kwc=5.68, nb_panneaux=8, phase=phase)
+                self.assertIn('Onduleur réseau Huawei 10kW Triphasé', designations)
                 self.assertNotIn('Onduleur réseau Huawei 150kW Triphasé', designations)
-                # Triphasé déclaré : le 10 kW est le choix du seuil (sous réserve, jamais un remplaçant).
-                self.assertEqual('Onduleur réseau Huawei 10kW Triphasé' in designations, phase == 'triphase')
-                self.assertEqual([d for d in dits if d.startswith('Aucun onduleur du catalogue à cette taille')],
-                                 [] if phase else [_aucun_compatible(catalogue[0])], dits)
 
 
 class DevisEnvoyeGardeSonOnduleurTest(

@@ -370,13 +370,11 @@ def _plus_petit_au_seuil(candidats, seuil, phase_client):
     return retenu, meilleure < seuil
 
 
-def _incompatible_avec(onduleur, panneaux, froid, pose_cablee, ou_sous_reserve=False):
+def _incompatible_avec(onduleur, panneaux, froid, pose_cablee):
     """Lot 56 — l'onduleur refuse-t-il l'un des panneaux vendus ? LE juge du couple
-    (``compatibilites.verdict_du_couple``, via :func:`_statut_couple_panneau`), celui de l'atelier.
-    ``ou_sous_reserve`` (lot 61) : une réserve (écrêtage, courant d'entrée dépassé) compte aussi."""
-    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE, STATUT_RESERVE
-    refus = (STATUT_INCOMPATIBLE, STATUT_RESERVE) if ou_sous_reserve else (STATUT_INCOMPATIBLE,)
-    return any(_statut_couple_panneau(p, [onduleur], froid, pose_cablee)[0] in refus
+    (``compatibilites.verdict_du_couple``, via :func:`_statut_couple_panneau`), celui de l'atelier."""
+    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE
+    return any(_statut_couple_panneau(p, [onduleur], froid, pose_cablee)[0] == STATUT_INCOMPATIBLE
                for p in panneaux if p is not None)
 
 
@@ -386,16 +384,11 @@ def _onduleur_du_couple(candidats, actuel, panneaux, seuil, phase_client, froid,
     ``candidats`` : le vivier TRIÉ de :func:`composition_residentielle` (complétude, raccordement, RSIZ2,
     marque déjà appliqués). Rend ``None`` quand ``actuel`` se raccorde aux panneaux vendus ; sinon le
     candidat ``(kw, id, produit)`` retenu par la MÊME règle des 80 % (:func:`_plus_petit_au_seuil`)
-    parmi ceux qui s'y raccordent, ou ``()`` quand aucun onduleur du vivier ne s'y raccorde.
-    Lot 61 (rejeu 26) — le remplaçant se raccorde SANS réserve (jamais un 10 kW dont l'entrée écrête un seul
-    710 Wc) et ne dépasse pas la taille suivante du vivier (jamais un 150 kW pour 8 panneaux)."""
+    parmi ceux qui s'y raccordent, ou ``()`` quand aucun onduleur du vivier ne s'y raccorde."""
     if not _incompatible_avec(actuel, panneaux, froid, pose_cablee):
         return None
-    taille = next((c[0] for c in candidats if c[2] is actuel), None)
-    suivante = min((c[0] for c in candidats if taille is None or c[0] > taille), default=taille)
     compatibles = [c for c in candidats
-                   if c[2] is not actuel and (suivante is None or c[0] <= suivante)
-                   and not _incompatible_avec(c[2], panneaux, froid, pose_cablee, ou_sous_reserve=True)]
+                   if c[2] is not actuel and not _incompatible_avec(c[2], panneaux, froid, pose_cablee)]
     return _plus_petit_au_seuil(compatibles, seuil, phase_client)[0] if compatibles else ()
 
 
@@ -458,11 +451,9 @@ def avertissement_onduleur_remplace(ancien, panneau, nouveau):
 
 
 def avertissement_aucun_onduleur_compatible(panneau):
-    """Lot 56 — aucun onduleur du catalogue ne se raccorde au panneau vendu : dit UNE fois, en clair.
-    Lot 61 — « à cette taille » : un onduleur bien plus gros ou sous réserve n'est jamais proposé à la place."""
-    return ('Aucun onduleur du catalogue à cette taille ne se raccorde sans réserve au panneau « %s » : '
-            "choisissez un autre panneau ou ajoutez au catalogue un onduleur compatible. L'onduleur affiché "
-            "ne convient pas à ce panneau." % (getattr(panneau, 'nom', '') or '?'))
+    """Lot 56 — aucun onduleur du catalogue ne se raccorde au panneau vendu : dit UNE fois, en clair."""
+    return ('Aucun onduleur du catalogue ne se raccorde au panneau « %s » : choisissez un autre panneau '
+            'ou ajoutez au catalogue un onduleur compatible.' % (getattr(panneau, 'nom', '') or '?'))
 
 
 class _Recueil(list):
