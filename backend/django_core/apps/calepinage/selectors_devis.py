@@ -314,6 +314,23 @@ def phase_saisie_du_lead(company, lead_id):
     return phase_saisie_du_calepinage(calepinage_ouvert_du_lead(company, lead_id))
 
 
+def _pose_rangee(calepinage, resultat):
+    """D-ACAL-275 (lot 53) — ``{'total_modules', 'kwc'}`` de la pose d'un calepinage DÉJÀ lu, aucune
+    requête : le bloc ``pose`` du résultat quand il y est, sinon la pose du document (``roof_layout``).
+    La simulation ne range JAMAIS de bloc ``pose`` (``services.electrique.resultat_calepinage`` le
+    pose à la lecture) : sans ce repli, la phrase « 14 des 15 » n'était jamais dite sur une ligne lue."""
+    from .services.production import _pans_du_layout
+
+    pose = resultat.get('pose')
+    if isinstance(pose, dict) and pose.get('kwc') is not None:
+        return pose
+    pans = _pans_du_layout(getattr(calepinage, 'roof_layout', None))
+    if not pans or any(pan['kwc'] is None for pan in pans):
+        return {}
+    return {'total_modules': sum(pan['modules'] for pan in pans),
+            'kwc': round(sum(pan['kwc'] for pan in pans), 3)}
+
+
 def production_comptee_du_calepinage(calepinage):
     """D-ACAL-275 — ``{'hors_chaine', 'phrase', 'kwh_kwc_annuel'}`` de la production RANGÉE d'un
     calepinage DÉJÀ lu, aucune requête : le nombre de panneaux posés hors chaîne (0 : tous
@@ -336,7 +353,7 @@ def production_comptee_du_calepinage(calepinage):
     if kwc_document and (kwc or 0) < kwc_document:
         kwc = kwc_document  # la règle ACAL2023 du contrat : le P50 rapporté au kWc POSÉ
     return {'hors_chaine': servis['modules'],
-            'phrase': phrase_production_comptee(resultat, resultat.get('pose')),
+            'phrase': phrase_production_comptee(resultat, _pose_rangee(calepinage, resultat)),
             'kwh_kwc_annuel': round(p50 / kwc, 1) if p50 and kwc and kwc_document else None}
 
 
