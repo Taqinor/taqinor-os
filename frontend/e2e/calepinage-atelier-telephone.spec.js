@@ -39,6 +39,19 @@ async function carteFactice(page, modifier = (corps) => corps) {
   }))
 }
 
+// Capteurs du téléphone SIMULÉS (même mécanisme que `calepinage-horizon-telephone.spec.js`) : la permission est
+// accordée ; `window.__viser(cap)` émet une orientation (téléphone debout, cap iOS `webkitCompassHeading`).
+const simulerBoussole = (page) => page.addInitScript(() => {
+  window.DeviceOrientationEvent = class extends Event {
+    static requestPermission() { return Promise.resolve('granted') }
+  }
+  window.__viser = (cap) => {
+    const evt = new Event('deviceorientation')
+    Object.assign(evt, { webkitCompassHeading: cap, beta: 90, gamma: 0, alpha: 0 })
+    window.dispatchEvent(evt)
+  }
+})
+
 test('ACAL482 : le navigateur joué est bien WebKit', async ({ browserName }) => {
   expect(browserName, 'la surcharge d’appareil n’a pas lancé WebKit').toBe('webkit')
 })
@@ -205,26 +218,24 @@ test('ACAL1809 : « Relevé » dans le bandeau, 44 × 44 dans le premier écran,
   await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}/releve$`))
 })
 
-// ACAL1812 — « Terminer le relevé » répond EN VUE : le refus (orientation sans précision) pose le focus sur le champ
+// ACAL1812 — « Terminer le relevé » répond EN VUE : le refus (boussole lue sans précision) pose le focus sur le champ
 // fautif et s'écrit dans une bannière entièrement au-dessus de la barre du bas ; la réserve « aucun pan » idem.
+// ACAL1814 (après ACAL1812) : une orientation TAPÉE est une saisie à la main, sans précision exigée ; seule une LECTURE de
+// la boussole exige sa précision. Le refus se joue donc avec la boussole (capteurs simulés), la réserve avec la saisie.
 test('ACAL1812 : la réponse de « Terminer le relevé » est visible, au-dessus de la barre fixe du bas', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 })
+  await simulerBoussole(page)
   const cal = await calepinageDeTest(page, 'Atelier tel ACAL1812')
   await page.goto(`/calepinage/${cal.id}/releve`)
-  await page.getByTestId('releve-orientation-bouton').tap()
-  await page.getByTestId('releve-azimut-main').fill('160')
-  await page.getByTestId('releve-terminer').tap()
   const message = page.getByTestId('releve-message')
-  await expect(message).toBeVisible()
-  await expect(page.locator('#releve-precision')).toBeFocused()
   const dessus = async () => page.evaluate(() => {
     const m = document.querySelector('[data-testid="releve-message"]').getBoundingClientRect()
     const p = document.querySelector('.cal-tel-pied').getBoundingClientRect()
     return { basMessage: m.bottom, hautPied: p.top }
   })
-  let m = await dessus()
-  expect(m.basMessage, 'le refus est sous la barre du bas').toBeLessThanOrEqual(m.hautPied + 0.5)
-  await page.getByTestId('releve-precision').fill('10')
+  // Aucune lecture du capteur (aucun événement émis) : l'écran propose la saisie à la main, qu'on tape.
+  await page.getByTestId('releve-orientation-bouton').tap()
+  await page.getByTestId('releve-azimut-main').fill('160')
   await page.getByTestId('releve-longueur').fill('12,4')
   await page.getByTestId('releve-largeur').fill('8,6')
   await page.getByTestId('releve-terminer').tap()
@@ -232,10 +243,24 @@ test('ACAL1812 : la réponse de « Terminer le relevé » est visible, au-dessus
   // ouvert et le dit (ACAL1319 : on ne quitte pas l'écran sur une réserve). Ce message-là reste en vue, au-dessus de la barre.
   await expect(message).toHaveText(/Relevé (enregistré|corrigé)\..*aucun pan dessiné/)
   await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}/releve$`))
-  m = await dessus()
+  let m = await dessus()
   expect(m.basMessage, 'la réserve « aucun pan dessiné » est sous la barre du bas').toBeLessThanOrEqual(m.hautPied + 0.5)
-  // ACAL1319 / D-ACAL-68 — sans orientation tapée, rien ne reste à dire : « Terminer » enregistre puis revient à la fiche.
-  await page.getByTestId('releve-azimut-main').fill('')
+
+  // La boussole LIT une orientation : sa précision est exigée. « Terminer » sans précision est refusé, le champ fautif
+  // est ramené et focalisé, le refus est en vue.
+  await page.evaluate(() => window.__viser(160))
+  await page.getByTestId('releve-orientation-bouton').tap()
+  const precision = page.locator('#releve-precision')
+  await expect(precision, 'la lecture de la boussole demande sa précision').toBeVisible()
+  await page.getByTestId('releve-terminer').tap()
+  await expect(message).toBeVisible()
+  await expect(precision).toBeFocused()
+  m = await dessus()
+  expect(m.basMessage, 'le refus est sous la barre du bas').toBeLessThanOrEqual(m.hautPied + 0.5)
+  await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}/releve$`))
+
+  // ACAL1319 / D-ACAL-68 — précision donnée, rien ne reste à dire : « Terminer » enregistre puis revient à la fiche.
+  await page.getByTestId('releve-precision').fill('10')
   await page.getByTestId('releve-terminer').tap()
   await expect(page).toHaveURL(new RegExp(`/calepinage/${cal.id}$`))
 })
