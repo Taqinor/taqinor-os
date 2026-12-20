@@ -725,7 +725,6 @@ class LesTextesTiennentDansLeursBoites(unittest.TestCase):
     invisible à tout test qui se contente de chercher une sous-chaîne.
     """
 
-
     def test_l62a_g2_02_une_designation_qui_tient_reste_entiere(self):
         """L62A-G2-02 — « Onduleur hybride Deye 10kW Monophasé » tient dans
         la colonne Désignation d'une planche sans norme (de « Désignation » à
@@ -754,6 +753,7 @@ class LesTextesTiennentDansLeursBoites(unittest.TestCase):
         self.assertIn(texte[len(coupe[:-1].rstrip())], " ,")
         self.assertLessEqual(_largeur_titre(coupe, 8.0), 120.0)
         self.assertEqual(_ajuster("Onduleur", 120.0, 8.0), "Onduleur")
+
     def test_le_detail_se_repartit_sur_deux_lignes_au_plus(self):
         from core.electrique.schema import (_CARACTERES_SOUS_TITRE,
                                             _LIGNES_SOUS_TITRE,
