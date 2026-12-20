@@ -215,6 +215,9 @@ def production_module_par_module(contexte, *, chaine=None):
         part = etapes.mettre_a_l_echelle(serie_pan, 1.0 / len(acces))
         memoire = {}
         commun = None
+        # Lot 61 — les colonnes lues du préfixe, partagées par les groupes
+        # du pan (lues une fois, pas une fois par groupe).
+        partage = {}
         for rang, valeur in enumerate(acces, start=1):
             groupe = memoire.get(valeur)
             if groupe is None:
@@ -231,7 +234,8 @@ def production_module_par_module(contexte, *, chaine=None):
                     commun = commun or chaine_reprise.prefixe(
                         part, _contexte_du_module(contexte, plan, valeur, meteo))
                     sortie, _cascade = chaine_reprise.reprendre(
-                        commun, travail, colonnes=REPRISE_EN_COLONNES)
+                        commun, travail, colonnes=REPRISE_EN_COLONNES,
+                        partage=partage)
                 else:
                     sortie, _cascade = appliquer(part, travail)
                 # Lot 59 — seule la PREMIÈRE série est gardée entière : des

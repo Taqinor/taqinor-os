@@ -40,20 +40,31 @@ from collections.abc import Sequence
 import numpy as np
 
 __all__ = ['PointsColonnes', 'actives', 'est_actif', 'en_colonnes', 'en_liste',
-           'energie_brute', 'horodatages', 'mettre_a_l_echelle',
+           'energie_brute', 'entiers', 'horodatages', 'mettre_a_l_echelle',
            'somme_sequentielle', 'valeurs']
 
 _ACTIF = contextvars.ContextVar('calepinage_chaine_en_colonnes',
                                 default=False)
+_PARTAGE = contextvars.ContextVar('calepinage_colonnes_partagees',
+                                  default=None)
 
 
 @contextlib.contextmanager
-def actives():
-    """Le temps du bloc, les mises à l'échelle rendent des colonnes."""
+def actives(partage=None):
+    """Le temps du bloc, les mises à l'échelle rendent des colonnes.
+
+    ``partage`` (un ``dict`` vide que l'appelant garde le temps d'un pan) :
+    les colonnes LUES d'une même liste de base (les points du préfixe, la
+    même ``list`` pour chaque groupe du pan) ne sont lues qu'une fois. Les
+    étapes ne modifient jamais un point reçu (elles rendent des copies) :
+    une lecture vaut pour toutes les reprises du pan.
+    """
     jeton = _ACTIF.set(True)
+    jeton_partage = _PARTAGE.set(partage)
     try:
         yield
     finally:
+        _PARTAGE.reset(jeton_partage)
         _ACTIF.reset(jeton)
 
 
@@ -121,6 +132,17 @@ class PointsColonnes(Sequence):
             self._liste = liste
         return self._liste
 
+    def premier(self):
+        """Le PREMIER point tel que matérialisé, sans matérialiser le reste."""
+        if self._liste is not None:
+            return self._liste[0]
+        point = self._base[0]
+        for nom, (tableau, posee) in self._posees.items():
+            if posee[0]:
+                point = dict(point) if point is self._base[0] else point
+                point[nom] = float(tableau[0])
+        return point
+
     # ── les colonnes ────────────────────────────────────────────────────
 
     def _de_la_base(self, nom):
@@ -167,11 +189,44 @@ def _lire_colonne(base, nom):
     return valeurs, np.array(est_float, dtype=bool)
 
 
+def _lire_entiers(base, nom):
+    try:
+        brutes = [point.get(nom) for point in base]
+    except AttributeError:
+        return None
+    if any(type(valeur) is not int for valeur in brutes):
+        return None
+    try:
+        return np.array(brutes, dtype=np.int64)
+    except OverflowError:
+        return None
+
+
+def entiers(points, nom):
+    """Les ``int`` de ``nom`` (``int64``), ou ``None`` dès qu'un point n'en
+    porte pas un (absent, texte, booléen…) : l'appelant garde sa référence."""
+    if not isinstance(points, PointsColonnes) or nom in points._posees:
+        return None
+    cle = ('entiers', nom)
+    if cle not in points._lues:
+        points._lues[cle] = _lire_entiers(points._base, nom)
+    return points._lues[cle]
+
+
 def en_colonnes(points):
     if isinstance(points, PointsColonnes):
         return points
     if isinstance(points, list) and points:
-        return PointsColonnes(points)
+        partage = _PARTAGE.get()
+        if partage is None:
+            return PointsColonnes(points)
+        # La liste est gardée dans l'entrée : son ``id`` ne peut pas être
+        # repris par une autre liste tant que ``partage`` vit.
+        entree = partage.get(id(points))
+        if entree is None or entree[0] is not points:
+            entree = (points, {})
+            partage[id(points)] = entree
+        return PointsColonnes(points, lues=entree[1])
     return None
 
 

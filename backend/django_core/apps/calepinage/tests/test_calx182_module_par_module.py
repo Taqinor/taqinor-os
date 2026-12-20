@@ -45,6 +45,7 @@ from apps.calepinage.services import (chaine_colonnes, chaine_pertes,
                                       simulation_modules)
 from apps.calepinage.services.chaine_pertes import appliquer_chaine
 from apps.calepinage.services import thermique as thermique_modele
+from apps.calepinage.services.etapes import salissure as etapes_salissure
 from apps.calepinage.services.etapes import thermique as etapes_thermique
 from apps.calepinage.tests import test_calx389_budget_simulation as budget
 
@@ -697,6 +698,7 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
     #: Les calculs en colonnes que le toit à cheminée DOIT traverser.
     ETAPES_EN_COLONNES = (
         (etapes_thermique, '_appliquer_en_colonnes'),
+        (etapes_salissure, '_appliquer_en_colonnes'),
     )
 
     def test_les_colonnes_rendent_les_chiffres_du_point_par_point(self):
@@ -835,3 +837,58 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
             self.assertEqual(
                 [repr(list(point.items())) for point in liste],
                 [repr(list(point.items())) for point in attendue['points']])
+
+    def test_les_colonnes_du_prefixe_sont_lues_une_fois_par_pan(self):
+        """Lot 61 — dans un même ``partage`` (un pan), la même liste de base
+        n'est lue qu'une fois ; une autre liste, ou pas de partage, relit."""
+        points = [{'p_w': 1.5}, {'p_w': 2.25}]
+        autres = [dict(point) for point in points]
+        lire = chaine_colonnes._lire_colonne
+        espion = mock.patch.object(chaine_colonnes, '_lire_colonne',
+                                   side_effect=lire)
+        compte = espion.start()
+        self.addCleanup(espion.stop)
+        partage = {}
+        for _groupe in range(3):
+            with chaine_colonnes.actives(partage):
+                rendue = chaine_colonnes.mettre_a_l_echelle(points, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 1)
+        self.assertEqual(rendue[1]['p_w'], 1.125)
+        with chaine_colonnes.actives(partage):
+            chaine_colonnes.mettre_a_l_echelle(autres, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 2)
+        with chaine_colonnes.actives():
+            chaine_colonnes.mettre_a_l_echelle(points, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 3)
+        self.assertEqual(points, [{'p_w': 1.5}, {'p_w': 2.25}])
+
+    def test_la_salissure_en_colonnes_rend_les_memes_points(self):
+        """Lot 61 — le facteur du mois en colonnes contre la référence heure
+        par heure ; un mois illisible repasse par la référence."""
+        tirage = random.Random(61)
+        points = []
+        for heure in range(500):
+            point = {'heure': heure, 'mois': heure % 12 + 1,
+                     'p_w': tirage.choice((None, -0.0, float('inf'),
+                                           tirage.uniform(0, 900))),
+                     'gi_w_m2': tirage.uniform(0, 1100)}
+            if heure % 7:
+                point['gb_i_w_m2'] = tirage.uniform(0, 800)
+            points.append(point)
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                 'points': points}
+        valeurs = [tirage.uniform(0.0, 9.0) for _mois in range(12)]
+        attendue = etapes_salissure._appliquer_par_mois(serie, valeurs)
+        with chaine_colonnes.actives():
+            rendue = etapes_salissure._appliquer_en_colonnes(
+                dict(serie, points=chaine_colonnes.en_colonnes(points)),
+                valeurs)
+        self.assertIsInstance(rendue['points'], chaine_colonnes.PointsColonnes)
+        self.assertEqual(rendue['points'].premier(), attendue['points'][0])
+        self.assertEqual(
+            [repr(list(point.items())) for point in rendue['points']],
+            [repr(list(point.items())) for point in attendue['points']])
+        for mois in ('3', 13, True):
+            illisible = [dict(points[0], mois=mois)] + points[1:]
+            self.assertIsNone(etapes_salissure._appliquer_en_colonnes(
+                dict(serie, points=illisible), valeurs))

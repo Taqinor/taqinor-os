@@ -165,7 +165,7 @@ def prefixe(serie, modele):
     return etat, cles
 
 
-def reprendre(etat_prefixe, travail, *, colonnes=False):
+def reprendre(etat_prefixe, travail, *, colonnes=False, partage=None):
     """``(serie, cascade)`` d'un groupe, repris après le préfixe du pan.
 
     ``etat_prefixe`` est le couple rendu par :func:`prefixe` ; il n'est
@@ -175,13 +175,15 @@ def reprendre(etat_prefixe, travail, *, colonnes=False):
     le font (``chaine_colonnes``), aux mêmes chiffres ; les points rendus
     peuvent alors être une séquence paresseuse (``chaine_colonnes.en_liste``
     en fait une ``list``). ``False`` : le calcul point par point, la RÉFÉRENCE.
+    ``partage`` : le ``dict`` d'un pan où les colonnes lues du préfixe sont
+    gardées d'une reprise à l'autre (``chaine_colonnes.actives``).
     """
     etat, cles = etat_prefixe
     travail.update(copy.deepcopy(cles))
     etat = dict(etat, publiees=copy.deepcopy(etat['publiees']))
     depuis = _cp.ORDRE_ETAPES.index(PREMIERE_ETAPE_DU_MODULE)
     if colonnes:
-        with _colonnes.actives():
+        with _colonnes.actives(partage):
             executer_etapes(_cp.ORDRE_ETAPES[depuis:], etat, travail, {})
     else:
         executer_etapes(_cp.ORDRE_ETAPES[depuis:], etat, travail, {})
