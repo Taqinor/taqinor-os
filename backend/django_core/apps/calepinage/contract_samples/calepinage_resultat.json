@@ -1211,7 +1211,7 @@
       "calcule_le": "2026-09-21T10:15:00Z",
       "duree_s": 12.4
     },
-    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": []},
+    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": [], "raison": null},
     "panneaux_non_raccordes": null,
     "production_devis": null,
     "conception": null,
@@ -1468,7 +1468,7 @@
       "calcule_le": "2026-09-21T10:15:00Z",
       "duree_s": 12.4
     },
-    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": []},
+    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": [], "raison": null},
     "panneaux_non_raccordes": null,
     "production_devis": null,
     "conception": null,
@@ -1652,7 +1652,7 @@
       "calcule_le": null,
       "duree_s": null
     },
-    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": []},
+    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": [], "raison": null},
     "panneaux_non_raccordes": null,
     "production_devis": null,
     "conception": null,
@@ -2845,7 +2845,7 @@
       "calcule_le": "2026-09-21T10:15:00Z",
       "duree_s": 12.4
     },
-    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": []},
+    "simulation_automatique": {"en_cours": false, "job_id": null, "manquants": [], "raison": null},
     "panneaux_non_raccordes": null,
     "production_devis": {"devis": 412, "reference": "DEV-202610-0042", "statut": "envoye", "production_annuelle_kwh": 12600.0, "production_origine": "production_annuelle"},
     "conception": {"production_annuelle_kwh": 12100.0, "option": "sans", "puissance_kwc": 8.64, "nb_panneaux": 12, "version": 3, "calcule_le": "2026-11-24T10:00:00+01:00", "designations": [], "devis_envoye": {"devis": 412, "reference": "DEV-202610-0042", "statut": "envoye", "envoye_le": "2026-10-20T09:30:00+01:00", "option": "sans", "production_annuelle_kwh": 12600.0, "ecart_devis": [{"valeur": "production_annuelle", "devis": 12600, "conception": 12100, "devis_ref": "DEV-202610-0042", "reviser_possible": true, "mise_a_jour_proposee": false, "courante_refusee": false}]}, "devis_lie": {"devis": 412, "reference": "DEV-202610-0042", "statut": "envoye", "a_jour": true}},
@@ -2895,7 +2895,9 @@
   "lot42_conception_refusee": {"conception_refusee": {"champ": "panneau_produit_id", "motif": "Le moteur n'a pas pu recalculer cette conception : le panneau et l'onduleur désignés ne sont pas compatibles."}, "conception": null},
   "e5_m2_note": "Relecture E5 M2 (25/11) — `conception.devis_envoye.option` et `.production_annuelle_kwh` : l'option et la production annuelle que le DEVIS ENVOYÉ a rangées (`conception_retenue_du_devis`, aucun recalcul ; `production_annuelle_kwh` vaut `null` quand le devis n'en range aucune). L'étape Résultats compare CE chiffre à celui qu'elle affiche : égaux ⇒ « Le devis envoyé porte le même chiffre » ; différents ⇒ les deux chiffres nommés et « Réviser le devis » ; `null` ⇒ « Le devis envoyé ne porte pas de production enregistrée ». Le devis n'est jamais modifié.",
   "acal1956_note": "ACAL1956 (D-ACAL-90) — `production_devis` : pour un calepinage lié à un devis ENVOYÉ ou ACCEPTÉ, la production annuelle RETENUE PAR LE DEVIS (`conception_retenue_du_devis`, contrat `calepinage_conception_retenue.json` : `production_annuelle_kwh`, `production_origine`, `null` quand la clé manque — jamais recalculée) avec `devis`/`reference`/`statut` ; servie même sans simulation (l'étape Résultats n'est jamais vide), et à côté du P50 quand la simulation existe. `null` sans devis lié ou devis brouillon.",
-  "acal1987_simulation_automatique": {"en_cours": false, "job_id": null, "manquants": [{"champ": "materiel.onduleur", "motif": "Aucun onduleur n'est désigné pour cette pose : choisissez l'onduleur.", "cible": null}]},
+  "acal1987_simulation_automatique": {"en_cours": false, "job_id": null, "manquants": [{"champ": "materiel.onduleur", "motif": "Aucun onduleur n'est désigné pour cette pose : choisissez l'onduleur.", "cible": null}], "raison": null},
+  "r27_1_note": "R27-1 : PVGIS ne répond pas (coupure passagère) — la simulation de la pose est reprise seule à 1 min puis 5 min. Pendant l'attente, en_cours est vrai et raison dit pourquoi en mots simples ; après la dernière reprise, un manquant « simulation » invite à relancer.",
+  "r27_1_reprise_pvgis": {"en_cours": true, "job_id": null, "manquants": [], "raison": "PVGIS ne répond pas, nouvel essai automatique dans quelques minutes."},
   "acal1608_note": "ACAL1608 — `consommation.courbe_origine` NOMME la source de la courbe de BASE de la simulation, première disponible dans cet ordre (`services/courbe_charge.py::ORIGINES`) : `layout` (courbe saisie dans l'atelier), `import_intervalle` (relevé importé), `profil_mensuel` (douze mois saisis), `profil_type` (profil type de la société), `facture_lead` (repli quand RIEN n'est saisi dans l'atelier : la courbe que `services/consommation.py` propose pour la facture du lead, même conversion que la carte, barème société ; lead RÉSIDENTIEL seulement — un lead C&I ou agricole sans profil garde l'omission motivée). L'origine est publiée dans le résultat, le document n'est pas réécrit. L'écran dit sa source par cette valeur (libellé « facture du lead »). L'exemple `acal1608_consommation` est un FRAGMENT du résultat servi.",
   "acal1608_consommation": {"consommation": {"courbe_origine": "facture_lead", "pas_minutes": 60}},
   "acal1915_note": "ACAL1915 — Lot 22 : `devis_lie_reference` (clé racine TOUJOURS présente, chaîne : la référence du devis lié, `''` sans devis lié) nomme le devis MÊME quand `conception` vaut `null` (conception incomplète) ; sources : `services/ecart_devis.py::cles_ecart_devis` via `services/equipements.py::devis_lie_et_pose`. `ecart_devis_motif` (clé racine TOUJOURS présente, chaîne) dit, en UNE phrase, pourquoi `ecart_devis` vaut `null` alors qu'un devis est LIÉ : jamais un silence. `''` quand il n'y a rien à dire : aucun devis lié, ou écart servi. Sinon la phrase de la PREMIÈRE garde en cause, dans cet ordre (`services/ecart_devis.py`) : `simulation` (aucun P50 servi : jamais simulé, ou simulation périmée), `devis_introuvable` (devis absent ou d'une autre société), `a_resynchroniser` (`_conception_a_jour` faux : le devis décrit une autre conception), `production_recalculee_au_rendu` (`figure_stockee_imprimee` faux : règles corrigées, ou chiffrage C&I/agricole), `sans_production` (aucune production au devis). Les phrases sont celles de `acal1915_motifs`, mot pour mot ; l'onglet Économie les affiche telles quelles. Lecture pure : aucun rendu du devis, rien n'est rangé.",

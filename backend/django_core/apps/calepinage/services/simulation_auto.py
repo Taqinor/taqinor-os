@@ -116,8 +116,11 @@ def etat_simulation_automatique(calepinage, empreinte):
     l'efface. ACAL1501 (O-7) — au niveau 15, ``en_cours`` est aussi vrai tant
     que la relance du moteur rangée pour CETTE empreinte est en file ou en
     cours (``job_id`` reste ``None`` : aucun ``BackgroundJob`` sur ce chemin).
-    Lecture pure (deux caches, au plus une requête) ; ne lève jamais."""
-    rendu = {'en_cours': False, 'job_id': None, 'manquants': []}
+    R27-1 — PVGIS n'a pas répondu à la simulation de CETTE pose : reprise en attente ⇒
+    ``en_cours`` vrai et ``raison`` dit pourquoi (sinon ``None``) ; reprises épuisées ⇒ un
+    manquant dit de relancer plus tard, ``en_cours`` faux.
+    Lecture pure (trois caches, au plus une requête) ; ne lève jamais."""
+    rendu = {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None}
     if (calepinage is None or not getattr(calepinage, 'pk', None)
             or getattr(calepinage, 'company_id', None) is None):
         return rendu
@@ -129,6 +132,7 @@ def etat_simulation_automatique(calepinage, empreinte):
                                     _cle_marqueur(calepinage))
         en_cours = job_id is not None or _travail_du_moteur_en_cours(
             calepinage, marqueur, empreinte)
+        reprise = _reprise_de_cette_pose(calepinage, empreinte)
     except Exception:  # noqa: BLE001 — une lecture d'état ne fait jamais tomber GET resultat/ (D-ENF22-BLE001)
         logger.exception('ACAL1987 : état de la simulation automatique '
                          'illisible (calepinage %s)', calepinage.pk)
@@ -138,8 +142,14 @@ def etat_simulation_automatique(calepinage, empreinte):
             and marqueur.get('etat') == ETAT_INCOMPLETE
             and marqueur.get('hash_entree') == empreinte):
         manquants = list(marqueur.get('manquants') or [])
+    raison = None
+    if reprise is not None and job_id is None:
+        if reprise.get('etat') == REPRISE_EN_ATTENTE:
+            en_cours, raison = True, RAISON_REPRISE_PVGIS
+        elif reprise.get('etat') == REPRISE_ABANDONNEE and not en_cours:
+            manquants = manquants + [{'champ': 'simulation', 'motif': MOTIF_PVGIS_MUET, 'cible': None}]
     return dict(rendu, en_cours=en_cours, job_id=job_id,
-                manquants=manquants)
+                manquants=manquants, raison=raison)
 
 
 def lancer_simulation_automatique(calepinage, *, user, emettre_pose=True):
@@ -424,10 +434,15 @@ def relancer_sur_designation(calepinage, avant, apres):
 # ── R27-1 : PVGIS ne répond pas, la simulation de la pose est reprise seule ──────────────
 #: Les reprises, en secondes après l'échec : une après 1 min, puis une après 5 min.
 DELAIS_REPRISE_PVGIS_S = (60, 300)
-#: L'état d'une reprise (``{layout_hash, hash_entree, essai, etat, jeton}``) vit une heure.
+#: L'état d'une reprise ABANDONNÉE (``{layout_hash, hash_entree, essai, etat}``) vit une heure.
 DUREE_REPRISE_PVGIS_S = 3600
 REPRISE_EN_ATTENTE = 'en_attente'
 REPRISE_ABANDONNEE = 'abandon'
+#: Une reprise en attente n'est plus dite au-delà de son délai plus cette marge (tâche perdue).
+MARGE_REPRISE_PVGIS_S = 900
+#: Les phrases de l'écran (``GET resultat/`` › ``simulation_automatique``), en clair.
+RAISON_REPRISE_PVGIS = 'PVGIS ne répond pas, nouvel essai automatique dans quelques minutes.'
+MOTIF_PVGIS_MUET = 'PVGIS ne répond pas. Relancez la simulation dans quelques minutes.'
 
 
 def _cle_reprise(calepinage_id):
@@ -452,6 +467,17 @@ def reprise_pvgis(company_id, calepinage_id):
 
     etat = cache_tenant.get(company_id, _cle_reprise(calepinage_id))
     return etat if isinstance(etat, dict) else None
+
+
+def _reprise_de_cette_pose(calepinage, empreinte):
+    """La reprise rangée si elle porte sur la pose ACTUELLE (même ``layout_hash``, même empreinte
+    de simulation quand les deux sont connues), sinon ``None``."""
+    reprise = reprise_pvgis(calepinage.company_id, calepinage.pk)
+    if reprise is None or reprise.get('layout_hash') != (getattr(calepinage, 'layout_hash', '') or ''):
+        return None
+    if empreinte and reprise.get('hash_entree') and reprise.get('hash_entree') != empreinte:
+        return None
+    return reprise
 
 
 def oublier_reprise_pvgis(company_id, calepinage_id):
@@ -491,10 +517,10 @@ def programmer_reprise_pvgis(calepinage, hash_entree, *, essai=1):
                     and rangee.get('etat') == REPRISE_EN_ATTENTE):
                 return 'deja_en_file'
             cache.delete(cle)  # celle d'une AUTRE pose : abandonnée par sa tâche
-            if not cache.add(cle, etat, DUREE_REPRISE_PVGIS_S):
+            if not cache.add(cle, etat, DELAIS_REPRISE_PVGIS_S[0] + MARGE_REPRISE_PVGIS_S):
                 return 'deja_en_file'
         else:
-            cache.set(cle, etat, DUREE_REPRISE_PVGIS_S)
+            cache.set(cle, etat, DELAIS_REPRISE_PVGIS_S[essai - 1] + MARGE_REPRISE_PVGIS_S)
         from ..tasks import relancer_moteur_calepinage
         try:
             relancer_moteur_calepinage.apply_async(

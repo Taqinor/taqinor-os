@@ -490,8 +490,9 @@ function RendementHorsPlage({ parcours }) {
 /** ACAL1987 (D-ACAL-90 renversée : « Simulation must start by itself ») — la simulation PARTIE SEULE à l'enregistrement
     d'une pose complète (`simulation_automatique` de `GET resultat/`). En file ou en cours : « Simulation en cours… », sans
     bouton ; `GET resultat/` est relu en silence toutes les `intervalleMs` jusqu'à la fin, puis `onTermine` relit l'écran
-    (le résultat s'affiche sans clic). La relecture d'attente ne passe pas par l'état de chargement de l'écran. */
-function SimulationEnCours({ calepinageId, intervalleMs, onTermine }) {
+    (le résultat s'affiche sans clic). La relecture d'attente ne passe pas par l'état de chargement de l'écran. R27-1 — une
+    `raison` servie (PVGIS ne répond pas, nouvel essai automatique) remplace la phrase d'attente, telle quelle. */
+function SimulationEnCours({ calepinageId, intervalleMs, onTermine, raison }) {
   useEffect(() => {
     // ACAL2086 — une relecture à la fois (lecture PARTAGÉE), sans plafond de durée : un échec réseau ou un 5xx allonge
     // l'attente (×2 à chaque échec, jusqu'à ×16) mais ne l'arrête pas. Seule la fin servie, ou une erreur définitive, relit l'écran.
@@ -522,7 +523,8 @@ function SimulationEnCours({ calepinageId, intervalleMs, onTermine }) {
     <section className="cal-res-carte flex flex-col gap-1" data-zone="simulation-en-cours" role="status">
       <h2 className="cal-res-titre">Simulation en cours…</h2>
       <p className="cal-res-sourdine m-0">
-        La pose enregistrée est complète : la simulation est partie d’elle-même. Le résultat s’affichera ici.
+        {typeof raison === 'string' && raison
+          ? raison : 'La pose enregistrée est complète : la simulation est partie d’elle-même. Le résultat s’affichera ici.'}
       </p>
     </section>
   )
@@ -673,7 +675,7 @@ export default function EtapeResultats({
       {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
-      {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} />}
+      {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison} />}
       {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
         <ResultatAvantSimulation calepinageId={id} data={dataAvant} parcours={parcours}

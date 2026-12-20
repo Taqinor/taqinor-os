@@ -931,3 +931,40 @@ class RepriseQuandPvgisCoupeTest(TestCase):
         from apps.calepinage import tasks
 
         self.assertEqual(tasks.relancer_moteur_calepinage(**perimee), {'statut': 'ignoree'})
+
+    def _etat_servi(self):
+        """``simulation_automatique`` tel que ``GET resultat/`` le sert pour la pose actuelle."""
+        from apps.calepinage.services.simulation_auto import etat_simulation_automatique
+
+        return etat_simulation_automatique(self.calepinage, self._hash_servi())
+
+    def test_r27_1_resultat_dit_l_attente_avec_sa_raison_puis_la_reprise_reussie(self):
+        import json
+        import pathlib
+
+        echantillon = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                                  / 'calepinage_resultat.json').read_text(encoding='utf-8'))
+        self._enregistrer_pendant_que_pvgis('coupe', 'coupe', 'coupe', (200, {}))
+        etat = self._etat_servi()
+        self.assertEqual(sorted(etat), sorted(echantillon['r27_1_reprise_pvgis']))
+        self.assertEqual(etat, echantillon['r27_1_reprise_pvgis'])
+        self.assertEqual(etat['raison'], 'PVGIS ne répond pas, nouvel essai automatique dans quelques minutes.')
+        self._jouer_la_reprise()
+        self.assertEqual(self._etat_servi(), {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None})
+
+    def test_r27_1_resultat_dit_l_abandon_apres_la_derniere_reprise(self):
+        self._enregistrer_pendant_que_pvgis('coupe')
+        self.assertTrue(self._etat_servi()['en_cours'])
+        self._jouer_la_reprise()
+        self.assertTrue(self._etat_servi()['en_cours'])
+        self._jouer_la_reprise()
+        self.assertEqual(self._etat_servi(), {'en_cours': False, 'job_id': None, 'raison': None, 'manquants': [
+            {'champ': 'simulation', 'motif': 'PVGIS ne répond pas. Relancez la simulation dans quelques minutes.',
+             'cible': None}]})
+
+    def test_r27_1_une_reprise_d_une_autre_pose_n_est_pas_dite(self):
+        from apps.calepinage.models import Calepinage
+
+        self._enregistrer_pendant_que_pvgis('coupe')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='f' * 64)
+        self.assertEqual(self._etat_servi()['raison'], None)
