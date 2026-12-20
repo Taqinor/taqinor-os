@@ -302,6 +302,8 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(calepinageApi.calepinages.balayer.mock.calls[0][1].critere).toEqual({ nom: 'mois', mois: 7 })
     expect(phrase).toHaveTextContent(
       `${mois.inclinaison_deg}° pour juillet, ${res.optimum.inclinaison_deg}° pour l’année : + 12 kWh en juillet`)
+    // Lot 66 (point 5) — cible tactile de 44 px (`min-h-11`), comme la liste des mois. Mutant : classe retirée ⇒ échec.
+    expect(screen.getByTestId('acal813-appliquer')).toHaveClass('min-h-11')
     fireEvent.click(screen.getByTestId('acal813-appliquer'))
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', { tilt: mois.inclinaison_deg, epingles: ['tilt'] })
   })

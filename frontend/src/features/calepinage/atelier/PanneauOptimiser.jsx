@@ -86,7 +86,7 @@ function OptimumDuMois({ resultat, mois, onAppliquer }) {
         {Number.isFinite(ecart) ? ` : ${ecart >= 0 ? '+' : '−'} ${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
       </p>
       {onAppliquer && (
-        <Button variant="outline" onClick={() => onAppliquer(duMois)} data-testid="acal813-appliquer">
+        <Button variant="outline" className="min-h-11" onClick={() => onAppliquer(duMois)} data-testid="acal813-appliquer">
           Appliquer pour ce mois
         </Button>
       )}
