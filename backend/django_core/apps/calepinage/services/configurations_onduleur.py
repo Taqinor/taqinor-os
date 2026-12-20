@@ -23,6 +23,10 @@ __all__ = ['configurations_onduleur']
 
 GESTE_ONDULEUR = ("Aucun onduleur désigné : choisissez un onduleur dans "
                   "l'onglet Matériel électrique pour comparer ses voisins.")
+#: Lot 67 — L-TRI : le voisin manque parce que la phase du client écarte ceux du catalogue.
+MOTIF_VOISIN_PHASE = ("Aucun onduleur %s %s puissant dans le catalogue de la société "
+                      "(client %s : un onduleur %s ne se raccorde pas à son compteur).")
+_MOTS_PHASE = {'triphase': ('triphasé', 'monophasé'), 'monophase': ('monophasé', 'triphasé')}
 
 
 def _libelle(produit):
@@ -138,6 +142,14 @@ def configurations_onduleur(calepinage):
                 'champs_manquants': list(manquants) or ['puissance AC']})
         elif produit.pk != retenu.pk:
             catalogue.append((produit, specs, _ac_kw(specs)))
+    # Lot 67 — L-TRI : les voisins suivent la règle de la composition (jamais un monophasé chez un triphasé).
+    from apps.ventes.selectors_calepinage import onduleurs_au_raccordement_du_lead
+
+    gardes, phase = onduleurs_au_raccordement_du_lead(
+        company, getattr(calepinage, 'lead_id', None), [c[0] for c in catalogue])
+    gardes = {produit.pk for produit in gardes}
+    ecartes = [c for c in catalogue if c[0].pk not in gardes]
+    catalogue = [c for c in catalogue if c[0].pk in gardes]
     reglages = _reglages_electrique_societe(calepinage)
     specs_retenu = specs_for_produit(retenu) or {}
     lignes = [_configuration(calepinage, retenu, specs_retenu, 'retenue',
@@ -150,12 +162,17 @@ def configurations_onduleur(calepinage):
     else:
         dessus = [c for c in catalogue if c[2] > puissance]
         dessous = [c for c in catalogue if c[2] < puissance]
-        for role, choix, texte in (
+        for role, choix, texte, ecarte in (
                 ('plus_puissant', min(dessus, key=lambda c: c[2],
-                                      default=None), 'plus'),
+                                      default=None), 'plus',
+                 any(c[2] > puissance for c in ecartes)),
                 ('moins_puissant', max(dessous, key=lambda c: c[2],
-                                       default=None), 'moins')):
-            if choix is None:
+                                       default=None), 'moins',
+                 any(c[2] < puissance for c in ecartes))):
+            if choix is None and ecarte and phase in _MOTS_PHASE:
+                garde, autre = _MOTS_PHASE[phase]
+                motifs.append(MOTIF_VOISIN_PHASE % (garde, texte, garde, autre))
+            elif choix is None:
                 motifs.append("Aucun onduleur %s puissant dans le catalogue "
                               "de la société." % texte)
             else:
