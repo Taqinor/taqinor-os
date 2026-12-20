@@ -416,7 +416,8 @@ def _bloc_devis_envoye(resultat, total, langue='fr'):
     titre = (libelle('prod_devis_envoye_le', langue) % (reference, date, suffixe) if date
              else libelle('prod_devis_envoye', langue) % (reference, suffixe))
     return ('<table class="production-devis-envoye generique">%s%s</table>'
-            % (_ligne('prod_de_la_conception', nombre_tel_que_servi(conception.get('production_annuelle_kwh'), langue), langue),
+            % (_ligne('prod_de_la_conception', nombre_tel_que_servi(
+                conception.get('production_annuelle_kwh'), langue), langue),
                _ligne_devis(titre, nombre_tel_que_servi(envoye['production_annuelle_kwh'], langue))))
 
 
