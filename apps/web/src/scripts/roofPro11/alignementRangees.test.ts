@@ -154,6 +154,14 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     expect(note).not.toMatch(/rangée \d/);
   });
 
+  // Lot 65 (rejeu c3) — deux tronçons bloqués d'une MÊME rangée : la phrase n'est écrite qu'une fois.
+  it('deux tronçons retenus de la même rangée : une seule phrase pour cette rangée', () => {
+    const { choisir } = monter([{ cx: -4, cy: 2 }, { cx: -2, cy: 2 }, { cx: -9.5, cy: 0 }, { cx: 9.5, cy: 0 }]);
+    choisir('centre');
+    const note = document.getElementById('rp9-alignement-note')!.textContent ?? '';
+    expect(note.split('rangée B : ne peut pas bouger').length - 1).toBe(1);
+  });
+
   it('une pose centrée rouverte (hydrateLayout) : la liste montre « Centre »', () => {
     const { editor, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }]);
     choisir('centre');
