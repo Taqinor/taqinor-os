@@ -14,7 +14,7 @@ export const PDF_MIME = 'application/pdf'
 // CHIFFRÉE (le moteur la retire sinon — quote_engine/legacy_etude.etude_rendue) ;
 // la phrase est dite AVANT de générer, au dialogue de la liste et au panneau du lead.
 export const CONDITION_ETUDE = 'La page d’étude n’est ajoutée que si le devis porte une étude chiffrée '
-  + '(production, consommation, économies) ; sinon le PDF garde ses 3 pages.'
+  + '(production, consommation, économies) ; sinon, aucune page d’étude n’est ajoutée au PDF.'
 
 // Params attendus par GET /ventes/devis/<id>/proposal/ (whitelist serveur).
 // include_etude n'est pertinent qu'en Premium ; en 1 page on l'omet (0).
