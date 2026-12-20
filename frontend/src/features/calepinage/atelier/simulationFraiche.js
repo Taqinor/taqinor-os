@@ -95,12 +95,23 @@ export function dureeFraiche(resultat) {
   }
 }
 
+/** ACAL2034 — le taux d'ombres proches SERVI par la simulation FRAÎCHE (`cascade.postes_lisibles`, poste `ombres_proches`
+    compté : le « Ombres proches : 4,7 % » de l'étape Résultats), sinon `null`. Aucun calcul : relayé à l'atelier, qui le dit
+    à la place de son estimation (feuille « Avancé », alerte de l'étape Panneaux). */
+export function ombresFraiches(resultat) {
+  if (p50Frais(resultat) == null) return null
+  const postes = resultat?.cascade?.postes_lisibles?.postes
+  const ombres = Array.isArray(postes) ? postes.find((p) => p?.poste === 'ombres_proches' && p?.statut === 'compte') : null
+  return nombre(ombres?.perte_pct)
+}
+
 /** Le bloc `chiffrage` servi, complété de la simulation fraîche de la pose (`simulation: {p50_kwh, a_jour: true}` et, quand
-    elles sont connues, `duree` et `kwc`, la puissance simulée), lue par `affichageErp.ts` ; sans simulation fraîche : le bloc
-    tel quel. */
-export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null) {
+    elles sont connues, `duree`, `kwc`, la puissance simulée, et `ombres_proches_pct`, le taux d'ombres proches servi), lue par
+    `affichageErp.ts` ; sans simulation fraîche : le bloc tel quel. */
+export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null, ombres = null) {
   if (p50 == null) return chiffrage ?? null
-  return { ...(chiffrage ?? {}), simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}) } }
+  return { ...(chiffrage ?? {}), simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}),
+    ...(ombres != null ? { ombres_proches_pct: ombres } : {}) } }
 }
 
 /* T4-X8-013 — UN chiffre de production pour une pose : le résultat que l'étape Résultats relit (`GET resultat/`) est
@@ -199,10 +210,10 @@ export function useSimulationEtDuree(calepinageId, rechargerLe) {
   useEffect(() => { sourceRef.current = source })
   // La version de la pose que cet écran affiche devient celle que toutes les relectures servent (`declarerSource`).
   useEffect(() => { declarerSource(calepinageId, source) }, [calepinageId, source])
-  const [etat, setEtat] = useState({ p50: null, duree: null, kwc: null, cle: null, source: null })
+  const [etat, setEtat] = useState({ p50: null, duree: null, kwc: null, ombres: null, cle: null, source: null })
   // Un résultat publié par un autre écran vaut pour la version de la pose que cet écran affiche.
   useEffect(() => ecouterResultat(calepinageId, (resultat) => setEtat({
-    p50: p50Frais(resultat), duree: dureeFraiche(resultat), kwc: kwcFrais(resultat), cle: calepinageId, source: sourceRef.current,
+    p50: p50Frais(resultat), duree: dureeFraiche(resultat), kwc: kwcFrais(resultat), ombres: ombresFraiches(resultat), cle: calepinageId, source: sourceRef.current,
   })), [calepinageId])
   const [enCours, setEnCours] = useState({ source, vrai: false })
   const lire = useCallback(async () => {
@@ -210,14 +221,14 @@ export function useSimulationEtDuree(calepinageId, rechargerLe) {
     // Une réponse reçue pour une version dépassée de la pose (enregistrement survenu entre-temps) n'est jamais rangée comme fraîche.
     if (sourceRef.current !== source) return
     const d = rep?.data
-    setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), kwc: kwcFrais(d), cle: calepinageId, source })
+    setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), kwc: kwcFrais(d), ombres: ombresFraiches(d), cle: calepinageId, source })
     setEnCours({ source, vrai: p50Frais(d) == null && d?.simulation_automatique?.en_cours === true })
   }, [calepinageId, source])
   useEffect(() => {
     if (!calepinageId) return undefined
     let annule = false
     Promise.resolve().then(() => lire()).catch(() => {
-      if (!annule && sourceRef.current === source) setEtat({ p50: null, duree: null, kwc: null, cle: calepinageId, source })
+      if (!annule && sourceRef.current === source) setEtat({ p50: null, duree: null, kwc: null, ombres: null, cle: calepinageId, source })
     })
     return () => { annule = true }
   }, [calepinageId, lire, source])
@@ -227,4 +238,4 @@ export function useSimulationEtDuree(calepinageId, rechargerLe) {
   // Le chiffre affiché est celui de la version de la pose affichée : après un enregistrement, l'ancien ne reste pas « à jour ».
   return etat.cle === calepinageId && etat.source === source && !modifiee ? etat : SANS_SIMULATION
 }
-const SANS_SIMULATION = { p50: null, duree: null, kwc: null, cle: null }
+const SANS_SIMULATION = { p50: null, duree: null, kwc: null, ombres: null, cle: null }

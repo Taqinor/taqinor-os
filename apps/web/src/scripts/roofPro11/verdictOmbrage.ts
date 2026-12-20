@@ -35,6 +35,10 @@ export function textePerteOmbrage(facteurAnnuel: number): string | null {
   return `perte : ${pct >= 1 ? pct : 'moins de 1'} % de la production annuelle`;
 }
 
+/** ACAL2034 — LE libellé du taux d'ombres proches SERVI par la simulation à jour, au dixième comme l'étape Résultats (« 4,7 % »). */
+export const textePerteServie = (pct: number): string =>
+  `perte : ${pct.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} % de la production annuelle`;
+
 /** L'étiquette de la perte (en %) selon les bornes société, ou `null` : bornes absentes ou inversées. */
 export function etiquetteOmbrage(pertePct: number, courant: number | null, importante: number | null): string | null {
   if (courant === null || importante === null || !(courant < importante)) return null;
@@ -43,17 +47,20 @@ export function etiquetteOmbrage(pertePct: number, courant: number | null, impor
 }
 
 /** Le verdict d'un pan : la perte annuelle de `facteurAnnuel` (`ctx.shadeAnnualFactor`), son étiquette société, et le
- *  nombre de modules sous le seuil de retrait (`lowCount` de l'accès solaire, `null` sans seuil). */
+ *  nombre de modules sous le seuil de retrait (`lowCount` de l'accès solaire, `null` sans seuil). ACAL2034 — `servie` (taux
+ *  d'ombres proches de la simulation à jour, `affichageErp.ts::ombreServie`) remplace l'estimation : un seul chiffre. */
 export function phraseVerdictOmbrage(
   facteurAnnuel: number,
   lowCount: number | null | undefined,
   reglages: { simulation?: unknown } | null | undefined,
+  servie: number | null = null,
 ): string {
   const sim = reglages?.simulation as Record<string, Reglage> | null | undefined;
-  const texte = textePerteOmbrage(facteurAnnuel);
-  const etiquette = texte ? etiquetteOmbrage(pertePctOmbrageArrondie(facteurAnnuel), borne(sim?.ombrage_borne_courant_pct), borne(sim?.ombrage_borne_importante_pct)) : null;
+  const texte = servie != null ? textePerteServie(servie) : textePerteOmbrage(facteurAnnuel);
+  const pct = servie ?? pertePctOmbrageArrondie(facteurAnnuel);
+  const etiquette = texte ? etiquetteOmbrage(pct, borne(sim?.ombrage_borne_courant_pct), borne(sim?.ombrage_borne_importante_pct)) : null;
   const n = lowCount;
-  return `Ombrage du pan, ${texte ?? 'aucune perte sur la production annuelle'} (estimation de l’atelier)`
+  return `Ombrage du pan, ${texte ?? 'aucune perte sur la production annuelle'} (${servie != null ? 'simulation' : 'estimation de l’atelier'})`
     + (etiquette ? `, lecture « ${etiquette} »` : '')
     + (n == null ? '' : ` — ${n} module${n > 1 ? 's' : ''} sous le seuil de votre société`)
     + '.';

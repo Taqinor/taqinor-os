@@ -4,7 +4,7 @@ import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
-import { formatKwc, formatNumber } from '../../../../../lib/format'
+import { formatKwc, formatNumber, formatPercent } from '../../../../../lib/format'
 import { cibleAuModule } from '../../cibleAuModule'
 import { libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
@@ -600,14 +600,15 @@ function AvisOmbresNonComptees({ manque }) {
 function AlerteOmbre({ ombre, g }) {
   const [garde, setGarde] = useState(false)
   if (!ombre || garde) return null
-  const { n, origine, de, perte, perteRetrait, saison, heure, seuil } = ombre
-  // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte SERVIE (`shadeAnnualFactor`) est dite, avec son obstacle.
+  const { n, origine, de, perte, perteRetrait, saison, heure, seuil, simulation } = ombre
+  // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte est dite, avec son obstacle. ACAL2034 — simulation à jour :
+  // le taux servi, comme Résultats (« 4,7 % ») ; sinon l'estimation de l'atelier (`shadeAnnualFactor`), dite « estimation ».
   if (!n) {
     return (
       <section className="cal-pan-alerte" data-testid="cal-panneaux-ombre" role="status">
         <h2 className="cal-pan-alerte-titre">
           <span className="cal-pan-alerte-pastille" aria-hidden="true"><span /><span /></span>
-          {`L’ombre ${de ?? 'des obstacles'} retire ≈ ${perte} % de la production`}
+          {`L’ombre ${de ?? 'des obstacles'} retire ${simulation ? formatPercent(perte, { decimals: 1 }) : `≈ ${perte} %`} de la production${simulation ? '' : ' · estimation'}`}
         </h2>
       </section>
     )

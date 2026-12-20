@@ -56,6 +56,16 @@ describe('ACAL2051 — lireConstructeur().ombre : la perte du retrait publiée',
     const { ombre } = lireConstructeur()
     expect(ombre).toEqual({ n: 0, origine: null, de: null, perte: 7 })
   })
+
+  // ACAL2034 (rejeu 24) — simulation à jour : le script publie le taux SERVI (celui de Résultats, au dixième) et sa source.
+  it('ACAL2034 — taux servi par la simulation (4.7, 0.6) : lu tel quel, dit « simulation » ; sans source : l’estimation', () => {
+    poserAvis({ bouton: false, data: { ombrePerte: '4.7', ombreSource: 'simulation' } })
+    expect(lireConstructeur().ombre).toEqual({ n: 0, origine: null, de: null, perte: 4.7, simulation: true })
+    poserAvis({ bouton: false, data: { ombrePerte: '0.6', ombreSource: 'simulation' } })
+    expect(lireConstructeur().ombre).toMatchObject({ perte: 0.6, simulation: true })
+    poserAvis({ bouton: false, data: { ombrePerte: '0.6' } }) // une estimation sous 1 % reste tue, comme avant
+    expect(lireConstructeur().ombre).toBeNull()
+  })
 })
 
 /* Lot 53 (ACAL1347, suite) — la pose vivante relisait `serializeLayout` toutes les 1,5 s, au repos comme pendant un glissé
