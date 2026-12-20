@@ -1208,6 +1208,36 @@ describe('ACAL1650 — le refus météo est nommé par la liste et par le rail',
   })
 })
 
+/* Lot 65 (images) — « Ce qui manque encore » (panneau Production) sur un calepinage sans matériel, tel que la pile locale
+   le sert (20/12) : « module PV non désigné » deux fois, « onduleur non désigné » trois fois sous trois formes (la phrase du
+   contrôle « Matériel électrique désigné » qui les joint par « ; », trois avertissements `divers`), en minuscule. Une ligne
+   par geste, la cible du point le plus grave, une majuscule ; les autres lignes restent. Mutant : clé au seul texte, ou
+   phrase jointe non coupée ⇒ échec. (Ici et non dans PanneauProduction.test.jsx : fichier mur de plus de 2 000 lignes.) */
+describe('lot 65 — « Ce qui manque encore » : une ligne par geste, avec une majuscule', () => {
+  it('« désigner le module » et « désigner l’onduleur » une fois chacun, vers Matériel électrique', () => {
+    mocks.hasPermission.mockImplementation(() => true)
+    const geste = 'désignez-le dans l\'onglet Matériel électrique'
+    const elec = { etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'materiel-electrique', champ: '' } }
+    const divers = { etape: 'resultats', gravite: 'info', nombre: 1, code: 'divers', cible: { onglet: 'production', champ: '' } }
+    const manque = [
+      { ...elec, code: 'norme_absente', nombre: 2, cible: { onglet: 'reglages', champ: 'norme' }, message: 'Aucune norme n’est choisie.' },
+      { ...elec, code: 'materiel_designe', message: `module PV non désigné — ${geste} ; onduleur non désigné — ${geste}` },
+      { ...elec, code: 'chutes_tension', cible: { onglet: 'cheminement-cables', champ: '' }, message: 'aucun cheminement n’est tracé.' },
+      { ...divers, message: `onduleur : aucun onduleur désigné — ${geste}` },
+      { ...divers, message: `module PV non désigné — ${geste}` },
+      { ...divers, message: `onduleur non désigné — ${geste}` },
+      { ...divers, code: 'coefficients_non_sources', cible: { onglet: 'reglages', champ: '' }, message: 'températures supposées' },
+    ]
+    render(<MemoryRouter><BoutonCalculer calepinageId={1} data={null} manque={manque} /></MemoryRouter>)
+    const lignes = screen.getAllByTestId('calx48-manque-ligne')
+    const textes = lignes.map((l) => l.textContent)
+    expect(textes).toEqual(['Aucune norme n’est choisie.', `Module PV non désigné — ${geste}`, `Onduleur non désigné — ${geste}`,
+      'Aucun cheminement n’est tracé.', 'Températures supposées'])
+    expect(lignes.slice(1, 3).map((l) => l.getAttribute('href'))).toEqual(Array(2).fill('/calepinage/1?onglet=materiel-electrique'))
+    expect(screen.getByText('× 2')).toBeInTheDocument()
+  })
+})
+
 /* ACAL1727 (D-ACAL-179) — les cadres pleins Résultats et Documents n'ont AUCUNE tête visible : « Étape N sur 5 » et le
    titre ne sont lus que par les lecteurs d'écran. Par la VRAIE coque. */
 describe('ACAL1727 — la position de l’étape est annoncée aux lecteurs d’écran, sans tête visible', () => {

@@ -305,8 +305,10 @@ describe('CalepinageList (CAL35)', () => {
   })
 
   // ACAL1825 (R48) — la bande de 32 px (le padding haut de `.layout-content`, 2 rem) restait au fond de l'ERP au-dessus du
-  // titre : le papier se prolonge d'autant, en haut comme en bas (feuille réelle chargée dans le DOM de test).
-  it('ACAL1825 — le papier de la liste couvre aussi les 2 rem de padding de la colonne, en haut et en bas', async () => {
+  // titre : le papier se prolonge d'autant, en haut. Lot 65 — en bas, une liste courte (page de 84 à 540 px à 1280 × 720)
+  // laissait le fond de l'ERP de 572 px au bas de la colonne (720) : le papier descend jusqu'au bas de la colonne, qui rogne.
+  // Valeur calculée de la feuille réelle ; la couleur des pixels se mesure dans le navigateur. Mutant : `-2rem` en bas ⇒ échec.
+  it('ACAL1825 / lot 65 — le papier de la liste couvre les 2 rem du haut et descend jusqu’au bas de la colonne', async () => {
     const { readFileSync } = await import('node:fs')
     const { container } = rendre()
     await screen.findByTestId('liste-compteur')
@@ -314,7 +316,7 @@ describe('CalepinageList (CAL35)', () => {
     feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/57-liste.css`, 'utf8')
     document.head.appendChild(feuille)
     try {
-      expect(getComputedStyle(container.querySelector('.cliste-page')).clipPath).toBe('inset(-2rem -100vmax)')
+      expect(getComputedStyle(container.querySelector('.cliste-page')).clipPath).toBe('inset(-2rem -100vmax -100vmax)')
     } finally {
       feuille.remove()
     }

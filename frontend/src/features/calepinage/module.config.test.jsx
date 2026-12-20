@@ -172,6 +172,16 @@ describe('calepinage — module.config (CAL34)', () => {
       }
     }
   })
+
+  /* Lot 65 (images) — à 1280 px l'en-tête de la liste disait « Calepinage — Calepinages » (200 px, sous le fil « Calepinage »
+     qui nomme déjà le module) : la recherche de la coquille tombait à 26 px (case vide collée au titre) et la cloche
+     chevauchait « FR ». Le titre de la liste est court comme ceux des autres modules (Leads, Devis) ; la largeur se mesure
+     dans le navigateur. Mutant : rendre « Calepinage — Calepinages » ⇒ échec. */
+  it('lot 65 — l’en-tête de la liste dit « Calepinages », sans répéter le module ; l’atelier garde son titre', async () => {
+    const { titleFor } = await import('../../components/layout/routes.meta.js')
+    expect(titleFor('/calepinage')).toBe('Calepinages')
+    expect(titleFor('/calepinage/7')).toBe('Calepinage — Atelier')
+  })
 })
 
 // R2-20 (Q4) — l'app n'est visible que pour qui peut la LIRE (`calepinage_voir`).

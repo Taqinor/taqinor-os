@@ -193,7 +193,7 @@ const config = {
     ['/calepinage/reglages', 'Calepinage — Réglages simulation'],
     ['/calepinage/comparaison', 'Calepinage — Comparaison'],
     ['/calepinage/', 'Calepinage — Atelier'],
-    ['/calepinage', 'Calepinage — Calepinages'],
+    ['/calepinage', 'Calepinages'], // lot 65 : le fil de la coquille dit déjà « Calepinage » ; un titre court laisse sa place à la recherche
   ],
   sectionLabels: { calepinage: 'Calepinage' },
   routes: [
