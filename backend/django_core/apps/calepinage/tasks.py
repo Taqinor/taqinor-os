@@ -208,7 +208,8 @@ MOTIF_INTERROMPU = (
 #: simulation simple, donc trop près des 120 s / 180 s globaux de
 #: ``settings/base.py``, laissés intacts). La dure reste sous le
 #: ``stop_grace_period`` de 200 s. Une seule source pour le décorateur et les
-#: messages.
+#: messages. R27-7 : ``calepinage.relancer_moteur`` (le bouton Simuler au niveau
+#: 15) la porte aussi — sans elle il héritait des 120 s globaux, l'écran disant 170.
 LIMITE_DOUCE_SIMULATION_S = 170
 LIMITE_DURE_SIMULATION_S = 180
 DUREE_ALLOUEE_TEXTE = f'{LIMITE_DOUCE_SIMULATION_S} secondes'
@@ -608,7 +609,8 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
             else ('simulation', MOTIF_POSE_JAMAIS_SIMULEE))
 
 
-@shared_task(name='calepinage.relancer_moteur')
+@shared_task(name='calepinage.relancer_moteur',
+             soft_time_limit=LIMITE_DOUCE_SIMULATION_S, time_limit=LIMITE_DURE_SIMULATION_S)
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
                                nature=NATURE_SIMULATION, reprise=None):
     """ACAL2019 (niveau de règles 15) — le bouton « Relancer le moteur » hors requête :
