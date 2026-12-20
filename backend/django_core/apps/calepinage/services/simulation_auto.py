@@ -46,7 +46,8 @@ __all__ = ['ETAT_A_JOUR', 'ETAT_EN_FILE', 'ETAT_IGNOREE', 'ETAT_INCOMPLETE',
            'ETAT_LANCEE', 'calepinages_en_file', 'etat_simulation_automatique', 'simuler_sans_attendre_la_file',
            'lancer_simulation_automatique', 'par_le_moteur', 'relancer_pour_tout_recalculer',
            'relancer_sur_designation',
-           'simulation_automatique_en_cours', 'soumettre_relance_du_moteur']
+           'simulation_automatique_en_cours', 'soumettre_relance_du_moteur',
+           'coupure_pvgis', 'oublier_reprise_pvgis', 'programmer_reprise_pvgis', 'reprise_pvgis']
 
 ETAT_LANCEE = 'lancee'
 ETAT_A_JOUR = 'a_jour'
@@ -418,3 +419,92 @@ def relancer_sur_designation(calepinage, avant, apres):
 
     _emettre_pose_enregistree(calepinage, getattr(calepinage, 'layout_hash', '') or '')
     return True
+
+
+# ── R27-1 : PVGIS ne répond pas, la simulation de la pose est reprise seule ──────────────
+#: Les reprises, en secondes après l'échec : une après 1 min, puis une après 5 min.
+DELAIS_REPRISE_PVGIS_S = (60, 300)
+#: L'état d'une reprise (``{layout_hash, hash_entree, essai, etat, jeton}``) vit une heure.
+DUREE_REPRISE_PVGIS_S = 3600
+REPRISE_EN_ATTENTE = 'en_attente'
+REPRISE_ABANDONNEE = 'abandon'
+
+
+def _cle_reprise(calepinage_id):
+    return 'calepinage:reprise_pvgis:%s' % calepinage_id
+
+
+def coupure_pvgis(refus):
+    """Vrai quand ``refus`` est le refus d'une simulation que PVGIS a laissée sans réponse (le
+    client a épuisé ses propres reprises, ``pvgis_serie.ClientPvgis._appeler``) ; un vrai refus
+    de PVGIS (4xx) n'est jamais repris."""
+    from .pvgis_serie import PvgisIndisponible
+    from .simulation import SimulationRefusee
+
+    cause = getattr(refus, '__cause__', None)
+    return (isinstance(refus, SimulationRefusee) and isinstance(cause, PvgisIndisponible)
+            and bool(cause.passager))
+
+
+def reprise_pvgis(company_id, calepinage_id):
+    """L'état rangé de la reprise de ce calepinage, ou ``None``. Lecture pure."""
+    from core import cache as cache_tenant
+
+    etat = cache_tenant.get(company_id, _cle_reprise(calepinage_id))
+    return etat if isinstance(etat, dict) else None
+
+
+def oublier_reprise_pvgis(company_id, calepinage_id):
+    """La reprise de ce calepinage est finie (réussie, abandonnée) : son état part."""
+    from core import cache as cache_tenant
+
+    cache_tenant.invalidate(company_id, [_cle_reprise(calepinage_id)])
+
+
+def programmer_reprise_pvgis(calepinage, hash_entree, *, essai=1):
+    """R27-1 — PVGIS n'a pas répondu à la simulation de la pose : la tâche
+    ``tasks.relancer_moteur_calepinage`` (``reprise=…``, sans job) est mise en file
+    ``DELAIS_REPRISE_PVGIS_S[essai - 1]`` secondes plus tard ; au-delà du dernier délai, la
+    reprise est ABANDONNÉE (l'écran le dit).
+    Une seule reprise par pose : une autre déjà rangée pour la MÊME pose ⇒
+    ``deja_en_file``.
+    Rend ``programmee``, ``deja_en_file``, ``abandon`` ou ``ignoree`` ; ne lève jamais."""
+    import uuid
+
+    from django.core.cache import cache
+
+    from core.cache import tenant_key
+
+    if not getattr(calepinage, 'pk', None) or not par_le_moteur(calepinage):
+        return 'ignoree'  # hors du moteur, le job du bouton dit l'échec lui-même
+    try:
+        cle = tenant_key(calepinage.company_id, _cle_reprise(calepinage.pk))
+        pose = getattr(calepinage, 'layout_hash', '') or ''
+        etat = {'layout_hash': pose, 'hash_entree': hash_entree, 'essai': essai}
+        if essai > len(DELAIS_REPRISE_PVGIS_S):
+            cache.set(cle, dict(etat, etat=REPRISE_ABANDONNEE), DUREE_REPRISE_PVGIS_S)
+            return 'abandon'
+        etat.update(etat=REPRISE_EN_ATTENTE, jeton=uuid.uuid4().hex)
+        if essai == 1:
+            rangee = cache.get(cle)
+            if (isinstance(rangee, dict) and rangee.get('layout_hash') == pose
+                    and rangee.get('etat') == REPRISE_EN_ATTENTE):
+                return 'deja_en_file'
+            cache.delete(cle)  # celle d'une AUTRE pose : abandonnée par sa tâche
+            if not cache.add(cle, etat, DUREE_REPRISE_PVGIS_S):
+                return 'deja_en_file'
+        else:
+            cache.set(cle, etat, DUREE_REPRISE_PVGIS_S)
+        from ..tasks import relancer_moteur_calepinage
+        try:
+            relancer_moteur_calepinage.apply_async(
+                kwargs={'company_id': calepinage.company_id, 'calepinage_id': calepinage.pk,
+                        'reprise': {'layout_hash': pose, 'essai': essai, 'jeton': etat['jeton']}},
+                countdown=DELAIS_REPRISE_PVGIS_S[essai - 1])
+        except Exception:
+            cache.delete(cle)  # rien en file : la prochaine coupure reprogramme
+            raise
+        return 'programmee'
+    except Exception:  # noqa: BLE001 — une reprise manquée ne fait rien tomber (D-ENF22-BLE001)
+        logger.exception('R27-1 : reprise de la simulation non programmée (calepinage %s)', calepinage.pk)
+        return 'ignoree'

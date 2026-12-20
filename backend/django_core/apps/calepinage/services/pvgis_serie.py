@@ -209,10 +209,13 @@ class PvgisIndisponible(RuntimeError):
     français à afficher tel quel.
     """
 
-    def __init__(self, message, *, champ='production'):
+    def __init__(self, message, *, champ='production', passager=False):
         super().__init__(message)
         self.champ = champ
         self.motif = message
+        # R27-1 — vrai quand PVGIS n'a pas RÉPONDU (coupure, délai, 429/5xx, surcharge) après
+        # les reprises du client : la simulation peut être reprise plus tard ; faux pour un refus.
+        self.passager = passager
 
 
 class EntreeInvalide(ValueError):
@@ -581,7 +584,7 @@ class ClientPvgis:
                     'PVGIS est injoignable ou trop lent à répondre : '
                     'aucune production n\'est publiée — le module ne '
                     'remplace jamais une mesure manquante par une estimation '
-                    'de repli.')
+                    'de repli.', passager=True)
             if statut == 529:
                 dernier_motif = 'PVGIS est surchargé'
                 if tentative < self.retentatives_529:
@@ -606,7 +609,7 @@ class ClientPvgis:
 
         raise PvgisIndisponible(
             f'{dernier_motif} après {self.retentatives_529 + 1} tentatives : '
-            'aucune production n\'est publiée.')
+            'aucune production n\'est publiée.', passager=True)
 
     # ── l'irradiance NUE, celle que la chaîne de pertes consomme ────────
     def serie_irradiance(self, *, lat, lon, inclinaison_deg, aspect_deg,

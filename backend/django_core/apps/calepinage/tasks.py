@@ -609,7 +609,7 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
 
 @shared_task(name='calepinage.relancer_moteur')
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
-                               nature=NATURE_SIMULATION):
+                               nature=NATURE_SIMULATION, reprise=None):
     """ACAL2019 (niveau de règles 15) — le bouton « Relancer le moteur » hors requête :
     UNE relance FORCÉE du moteur unique (``services.layout.relancer_le_moteur``), qui
     exécute la simulation de la pose (ADEV149) et écrit ``Calepinage.resultat`` ; le job
@@ -623,6 +623,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from .services.layout import porte_de_la_tache_qui_simule, relancer_le_moteur
     from .services.simulation import CLE_SIMULATION, SimulationRefusee
 
+    if job_id is None and reprise:  # R27-1 — la reprise automatique : aucun job, aucun auteur
+        return _reprendre_simulation_pvgis(company_id, calepinage_id, **reprise)
     porte = porte_de_la_tache_qui_simule()  # cliquet ACAL1009 : la vente lue par services/layout
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
@@ -682,6 +684,48 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
     _publier_succes(job, calepinage, nature, entete_avant, entete, conception_refusee=_refus_du_moteur(relance))
     return {'statut': 'done', 'calepinage': calepinage.pk}
+
+
+def _reprendre_simulation_pvgis(company_id, calepinage_id, layout_hash='', essai=1, jeton=None):
+    """R27-1 — la reprise AUTOMATIQUE d'une simulation de pose que PVGIS a laissée sans réponse
+    (programmée par ``simulation_auto.programmer_reprise_pvgis``, 1 min puis 5 min après, comme
+    ``relancer_moteur_calepinage(reprise=…)`` SANS job). Le chemin du bouton : la relance
+    du moteur unique simule la pose et range la conception du lead. Abandonnée si la pose a
+    changé entre-temps ou si une autre reprise l'a remplacée (jeton) ; PVGIS encore muet ⇒ la
+    reprise suivante, sinon l'abandon dit."""
+    from django.db import transaction
+
+    from .models import Calepinage
+    from .services import simulation_auto
+    from .services.layout import porte_de_la_tache_qui_simule, relancer_le_moteur
+    from .services.simulation import CLE_SIMULATION
+
+    reprise = simulation_auto.reprise_pvgis(company_id, calepinage_id)
+    if not reprise or not jeton or reprise.get('jeton') != jeton:
+        return {'statut': 'ignoree'}
+    calepinage = Calepinage.objects.filter(pk=calepinage_id, company_id=company_id).first()
+    if calepinage is None or (calepinage.layout_hash or '') != (layout_hash or ''):
+        simulation_auto.oublier_reprise_pvgis(company_id, calepinage_id)
+        return {'statut': 'abandonnee'}
+    porte = porte_de_la_tache_qui_simule()
+    entete_avant = _entete_de_simulation(calepinage, CLE_SIMULATION)
+    try:
+        with transaction.atomic(), porte.contexte() as etat:
+            relance = relancer_le_moteur(calepinage, user=None)
+            if _simulee_avant_la_conception(calepinage, relance, etat):
+                relance = relancer_le_moteur(calepinage, user=None)
+            coupure = simulation_auto.coupure_pvgis(etat.get('refus_pose'))
+            if coupure and entete_avant.get('hash_entree'):
+                transaction.set_rollback(True)  # Lot 42 (S3-1) : la simulation d'avant reste servie
+    except Exception:  # noqa: BLE001 — pose changée pendant, refus nommé : la reprise s'arrête (D-ENF22-BLE001)
+        logger.exception('R27-1 : reprise de la simulation du calepinage #%s en échec', calepinage_id)
+        simulation_auto.oublier_reprise_pvgis(company_id, calepinage_id)
+        return {'statut': 'abandonnee'}
+    if coupure:
+        return {'statut': simulation_auto.programmer_reprise_pvgis(
+            calepinage, reprise.get('hash_entree'), essai=essai + 1)}
+    simulation_auto.oublier_reprise_pvgis(company_id, calepinage_id)
+    return {'statut': 'done'}
 
 
 def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_refusee=None):
