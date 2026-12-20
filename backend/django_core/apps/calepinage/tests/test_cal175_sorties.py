@@ -166,3 +166,12 @@ class MotifsAlignesSurLaConceptionTest(SimpleTestCase):
         with mock.patch.object(vue_sorties, '_motif_note', return_value=MOTIF_SANS_SIMULATION_DOCUMENT):
             reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage(roof_layout=None, resultat=None))
         self.assertEqual(self._sortie(reponse, 'note_calcul_pdf')['motif_indisponible'], SANS_RESULTAT)
+
+    def test_conception_enregistree_sans_toit_trace_ne_renvoie_pas_a_enregistrer(self):
+        """Tour 3 (P3D1, cal 90) — enregistrée sans contour : la carte demande de TRACER le toit, jamais
+        « Enregistrez la conception » (elle l'est), ni un mot en majuscules."""
+        reponse = inventaire_des_sorties(FauxCalepinage(roof_layout={'schema_version': 1}))
+        motif = self._sortie(reponse, 'plan_pose_pdf')['motif_indisponible']
+        self.assertNotIn('Enregistrez la conception', motif)
+        self.assertNotIn('STOCKÉS', motif)
+        self.assertIn('tracez', motif.lower())
