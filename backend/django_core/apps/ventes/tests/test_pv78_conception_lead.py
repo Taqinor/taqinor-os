@@ -763,36 +763,6 @@ class LaFicheSuitLaPoseTest(*_bases_de_la_fiche(), TestCase):
         self.assertFalse(corps['perimee'])
         self.assertEqual(self._servie(corps), attendu)
 
-<<<<<<< HEAD
-
-def _fabriques_de_la_pose():
-    from apps.ventes.tests import test_conception_lead as c
-    return (c._emprunt(c.PoseReelleTests, '_servi', '_pose', '_calculer', 'KWH_KWC'),
-            c._emprunt(c.FigeageDevisAutoTests, *c._FABRIQUES))
-
-
-class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
-    """D-ACAL-109 — la conception d'un lead dont la pose complète impose le compte de panneaux."""
-
-    def test_dacal109_une_pose_n_enleve_jamais_une_option(self):
-        """D-ACAL-109 (fondateur 25/11, « Keep both options ») — la pose impose le compte : un lead sans
-        choix de batterie garde ses DEUX options, chacune au compte de la pose, la retenue d'avant la pose ;
-        le choix explicite du lead reste seul. Mutant « la pose prend l'option de l'imposition » : rouge."""
-        from apps.crm.models import Lead
-        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as quinze
-
-        company, lead = self._cas('res_facture_dirhams')
-        for souhait, attendues in (('', {'sans', 'avec'}), ('avec', {'avec'}), ('sans', {'sans'})):
-            with self.subTest(souhait=souhait):
-                Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee=souhait)
-                lead.refresh_from_db()
-                temoin = self._calculer(company, lead, niveau=quinze, calepinage_id=None)[0]
-                resultat = self._calculer(company, lead, niveau=quinze, pose=self._pose(12))[0]
-                self.assertEqual(resultat.etat, 'complet', resultat.refus)
-                self.assertEqual(set(resultat.valeurs), attendues)
-                self.assertEqual(resultat.option_retenue, temoin.option_retenue)
-                self.assertEqual({resultat.valeurs[o]['nb_panneaux']['valeur'] for o in attendues}, {12})
-=======
     def _meteo_d_une_annee_selon_le_pan(self):
         """Douze mois rejoués (2020-2021, la fenêtre du cas), le socle de pertes saisi et le module de la conception
         (550 Wc) : la simulation est COMPLÈTE, la conception porte SA production (source « pose »). Un pan à 60° reçoit
@@ -889,4 +859,32 @@ class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
         corps = self._fiche()
         self.assertFalse(corps['perimee'])
         self.assertEqual(self._servie(corps), attendu)
->>>>>>> origin/lot61/fiche-suit-la-simulation
+
+
+def _fabriques_de_la_pose():
+    from apps.ventes.tests import test_conception_lead as c
+    return (c._emprunt(c.PoseReelleTests, '_servi', '_pose', '_calculer', 'KWH_KWC'),
+            c._emprunt(c.FigeageDevisAutoTests, *c._FABRIQUES))
+
+
+class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
+    """D-ACAL-109 — la conception d'un lead dont la pose complète impose le compte de panneaux."""
+
+    def test_dacal109_une_pose_n_enleve_jamais_une_option(self):
+        """D-ACAL-109 (fondateur 25/11, « Keep both options ») — la pose impose le compte : un lead sans
+        choix de batterie garde ses DEUX options, chacune au compte de la pose, la retenue d'avant la pose ;
+        le choix explicite du lead reste seul. Mutant « la pose prend l'option de l'imposition » : rouge."""
+        from apps.crm.models import Lead
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as quinze
+
+        company, lead = self._cas('res_facture_dirhams')
+        for souhait, attendues in (('', {'sans', 'avec'}), ('avec', {'avec'}), ('sans', {'sans'})):
+            with self.subTest(souhait=souhait):
+                Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee=souhait)
+                lead.refresh_from_db()
+                temoin = self._calculer(company, lead, niveau=quinze, calepinage_id=None)[0]
+                resultat = self._calculer(company, lead, niveau=quinze, pose=self._pose(12))[0]
+                self.assertEqual(resultat.etat, 'complet', resultat.refus)
+                self.assertEqual(set(resultat.valeurs), attendues)
+                self.assertEqual(resultat.option_retenue, temoin.option_retenue)
+                self.assertEqual({resultat.valeurs[o]['nb_panneaux']['valeur'] for o in attendues}, {12})
