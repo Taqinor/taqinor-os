@@ -71,6 +71,16 @@ Verdicts : PASS, FAIL, TEST (clause que l'écran ne peut pas montrer : test nomm
 | ACAL869 | les ids `rp9-*` restent dans le DOM | PASS — 21 boutons présents, masqués | PASS — présents, `hidden` | lu dans le DOM |
 | ACAL869 | l'état du volet n'est pas mémorisé | non jouée | PASS — refermé après rechargement | lu dans le DOM |
 | ACAL869 | la spec : 5 boutons hors du volet | TEST — `frontend/src/pages/ventes/ToitureDesign.calepinage.test.jsx::ACAL869 guidé : 5 boutons visibles hors du volet…` (vert sur le DOM historique, que le Guidé ne montre plus) | non jouée | — |
+| ACAL876 | coupe des rangées : inclinaison, pas, hauteur hors-tout, longueur d'ombre portent un « ? » | PASS — 5 « ? » de 44 × 44 px (inclinaison 5,0°, pas 2,79 m, hauteur 0,21 m, rayon solaire 27,8°, ombre 0,18 m), chaque bulle lue (calepinage 46) | PASS — 5 « ? », bulles lues (30,0°, 4,19 m, 0,75 m, 27,8°, 1,06 m ; calepinage 56) | `captures/ACAL876-p2-coupe.jpg` |
+| ACAL876 | la phrase du pas | PASS — « Distance entre deux rangées, calculée pour que la rangée avant ne fasse pas d'ombre à celle de derrière à l'heure de conception servie. », mot pour mot | PASS — même phrase, sans chiffre | `captures/ACAL876-p1-coupe-pas.jpg` |
+| ACAL876 | carte « Recommandation » : chaque grandeur porte un « ? » | PASS — 5 « ? », 5 bulles sans chiffre écrit | PASS — 5 « ? » | `captures/ACAL876-p2-couverture.jpg` |
+| ACAL876 | la phrase de la couverture dit ce qu'elle compare, sans chiffre | PASS — « Part de la consommation de l'année couverte par l'installation… l'énergie produite et consommée sur place, divisée par la consommation. … » | PASS — même phrase | idem |
+| ACAL876 | carte « Total » : « ? » sur panneaux, puissance, production, économies | PASS — 4 « ? » | PASS — 4 « ? » | `captures/ACAL876-p2-total.jpg` |
+| ACAL876 | hauteur maxi d'horizon | PASS — « Angle le plus haut de l'horizon lointain saisi (relief, immeubles)… » | PASS — même phrase | `captures/ACAL876-p2-horizon.jpg` |
+| ACAL876 | panneau de pose : les QUATRE compteurs portent leur « ? » | **FAIL** — 3 « ? » ; le 4e libellé est réécrit « Posés ÷ cible » et perd son « ? » (calepinage 46) | **FAIL** — 3 « ? » sur 4, lu avant et après rechargement et sur un second calepinage (49, 50) | `captures/ACAL876-p1-pose.jpg` ; voir note 6 |
+| ACAL876 | les ids `rp9-*` restent inchangés | PASS | PASS | lu dans le DOM |
+| ACAL876 | niveau : carte en essentiel, au plus 9 « ? » au premier écran | PASS en Guidé — 4 « ? » au premier écran ; Expert non compté | PASS — 4 « ? » visibles en Guidé | `captures/ACAL876-p1-guide.jpg` |
+| ACAL876 | garde du registre (`explications.garde.test.js`) et mutant | non jouable à l'écran, test non relu | non jouée | — |
 
 ## Notes
 
@@ -79,6 +89,7 @@ Verdicts : PASS, FAIL, TEST (clause que l'écran ne peut pas montrer : test nomm
 3. **ACAL549, FAIL réel** : la cause RANGÉE au document (`motifsPansVides`) et la barre d'état gardent les chiffres d'avant le changement de retrait (0,50 m) alors que la note sous le champ est à jour (0,80 m). Correction lancée à part (branche dite au rapport). Désaccords entre passes : « retrait latéral seul » (la passe 2 a raison sur le fond, la phrase ne dit pas QUEL retrait borne) ; « besoin à 0 » (Tab le ramène à 7, Entrée le garde : à revoir).
 4. **ACAL584, Ctrl+Z : les deux passes divergent.** Passe 1 (2 rangées de 8, toit 11,3 × 6 m) : restauré. Passe 2 (1 rangée de 7, toit 9,37 × 3 m, trois calepinages) : jamais restauré, la note « Ctrl+Z restaure » promet alors quelque chose de faux. Condition du défaut non isolée : reproduction et correction lancées à part (piste de la passe 2 : `alignementRangees.ts::monterAlignementRangees`, `poser` passe par une relecture qui vide l'historique).
 5. **ACAL869, Guidé** : les deux passes voient la même chose. Depuis la coque guidée (ACAL1728, lot 42), l'étape Panneaux en Guidé ne montre plus le panneau `#rp9-layout-panel` mais un bloc « Personnaliser la disposition » à 7 boutons (alignement, Annuler, Rétablir, Retirer un panneau). « Remplir automatiquement », « Sélectionner » et « Effacer la sélection » n'y sont plus atteignables. La clause d'ACAL869 est contredite par un dessin postérieur ; son test nommé reste vert parce qu'il lit le DOM historique caché. NON corrigé : à trancher (amender ACAL869 vers le bloc de la coque, ou remettre « Remplir » en Guidé). En Expert la tâche tient.
+6. **ACAL876, FAIL réel** : le 4e compteur du panneau de pose perd son « ? » quand son libellé est réécrit en « Posés ÷ cible » (`layoutEditor.ts` vers l.1348, `renommerDt` remplace tout le texte du `<dt>`, bouton compris). Correction lancée à part.
 
 ## Défauts vus hors clause (non corrigés, à router)
 
@@ -104,3 +115,6 @@ Verdicts : PASS, FAIL, TEST (clause que l'écran ne peut pas montrer : test nomm
 - Étape Panneaux : après « Poser les panneaux » la carte reste au niveau du pays, le toit est un point minuscule (passe 1, deux tâches ; peut tenir au site non localisé de la pile).
 - ACAL869 : avec `?mode=expert` dans l'adresse, le clic « Guidé » de l'en-tête ne fait rien (bouton non enfoncé, adresse inchangée) — passe 2, vu sur deux calepinages.
 - ACAL869 : en Expert le bouton s'appelle « Déplacer les panneaux » (la tâche dit « Personnaliser la disposition ») et « Sélection multiple » (la tâche dit « Sélectionner ») — passe 1.
+- ACAL876 : les étiquettes du schéma de la coupe écrivent « pas 4.19 m », « ombre 1.06 m » (point décimal) alors que les valeurs dessous disent « 4,19 m », « 1,06 m » ; le schéma est très petit dans le panneau de 300 px (passe 2).
+- ACAL876 : le « ? » de 44 px passe à la ligne sous son libellé dans la grille de la coupe et les cartes (passe 1).
+- ACAL876, à vérifier : la coupe apparaît en Guidé quand on arrive par `?onglet=coupe` (passe 1) ; sur un toit à une seule rangée `?onglet=coupe` n'a pas montré la coupe (passe 2, non rejoué).
