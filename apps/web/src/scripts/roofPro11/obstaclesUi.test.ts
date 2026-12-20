@@ -941,6 +941,19 @@ describe('ACAL533 — monterObjetsSite : lignes rendues et listes « Type » / �
     expect(boutons()).toHaveLength(4);
   });
 
+  // Lot 64 (ACAL533, rejeu) — un filtre sans résultat vidait la liste sans un mot ; le résumé, en flex, perdait son triangle.
+  it('ACAL533 — un filtre sans résultat le dit ; le résumé garde le signe d’ouverture de « Poser en série »', () => {
+    const { boutons, choisir } = monter();
+    const vide = () => document.querySelector('#rp9-objets-site [data-objets-vide]')?.textContent ?? null;
+    expect(vide()).toBeNull();
+    choisir('rp9-objets-prov', 'DEVINE');
+    choisir('rp9-objets-type', 'climatiseur');
+    expect(boutons()).toHaveLength(0);
+    expect(vide()).toBe('Aucun objet pour ces filtres.');
+    const resume = document.querySelector('#rp9-objets-site > summary')!;
+    expect([...resume.classList].filter((c) => c === 'flex' || c === 'list-none')).toEqual([]);
+  });
+
   // Lot 64 (ACAL533, rejeu) — avec 30 lignes, « Obstacle sélectionné » s'ouvrait ~2 700 px sous la liste, hors écran.
   it('ACAL533 — un clic sur une ligne amène « Obstacle sélectionné » à l’écran, sans lui donner le focus', () => {
     document.body.innerHTML = '<div id="rp9-env-panel"></div><div id="rp9-obs-edit" hidden></div>';

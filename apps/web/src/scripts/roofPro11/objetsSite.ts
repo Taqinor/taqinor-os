@@ -125,15 +125,17 @@ export function monterObjetsSite(
       ...new Map(toutes.map((l) => [l[cle], l[label]] as [string, string])).entries(),
     ];
     const lignes = lignesObjetsSite(ctx, filtres);
+    // Lot 64 — résumé sans flex : il garde le triangle natif d'ouverture, comme « Poser en série » ; un filtre vide le dit.
+    const vide = lignes.length === 0 ? '<p role="status" class="text-sm" data-objets-vide>Aucun objet pour ces filtres.</p>' : '';
     bloc.innerHTML =
-      `<summary class="cursor-pointer min-h-11 flex items-center font-semibold">Objets du site (${toutes.length})</summary>` +
+      `<summary class="min-h-11 cursor-pointer py-2 font-semibold">Objets du site (${toutes.length})</summary>` +
       `<div class="flex flex-wrap gap-2 my-2">` +
       `<label class="inline-flex items-center gap-1" for="rp9-objets-type">Type` +
       `<select id="rp9-objets-type" class="rp9-input">${options(uniques('type', 'typeLabel'), filtres.type, 'Tous')}</select></label>` +
       `<label class="inline-flex items-center gap-1" for="rp9-objets-prov">Provenance` +
       `<select id="rp9-objets-prov" class="rp9-input">${options(uniques('provenance', 'provenanceLabel'), filtres.provenance, 'Toutes')}</select></label></div>` +
       `<ul class="flex flex-col gap-1">${lignes.map((l) => `<li><button type="button" class="rp9-btn w-full text-left" data-objet="${esc(l.id)}" data-pan="${esc(l.panId)}">` +
-        `${esc(l.typeLabel)} · ${esc(l.cotes)} · hauteur ${esc(l.hauteur)} · ${esc(l.provenanceLabel)} · ${esc(l.pan)}</button></li>`).join('')}</ul>`;
+        `${esc(l.typeLabel)} · ${esc(l.cotes)} · hauteur ${esc(l.hauteur)} · ${esc(l.provenanceLabel)} · ${esc(l.pan)}</button></li>`).join('')}</ul>${vide}`;
   }
 
   // Lot 64 — avec 30 lignes, la carte « Obstacle sélectionné » s'ouvrait bien plus bas, hors écran : on la fait défiler
