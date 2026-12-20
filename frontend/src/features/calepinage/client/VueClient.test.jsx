@@ -607,6 +607,19 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(attente.find((t) => t.cle === 'kwh')).toBeUndefined()
   })
 
+  it('R28-1 — facture du lead corrigée, simulation de la pose en train de se refaire : « calcul en cours », jamais l’estimation ni la part d’avant', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const document = { zones: [ZONE] }
+    const refaite = { ...INCOMPLET, simulation_perimee: true,
+      simulation_automatique: { en_cours: true, raison: 'La consommation du lead a changé : la simulation de la pose se refait.' } }
+    const attente = tuilesClient(document, refaite, CHIFFRAGE)
+    expect(attente.map((t) => t.cle)).toEqual(['panneaux', 'calcul', 'kwc'])
+    expect(attente.find((t) => t.cle === 'calcul').valeur).toBe('calcul en cours')
+    // la re-simulation finie ou abandonnée (plus en cours) : l'estimation de la conception servie, dite comme telle
+    const finie = { ...refaite, simulation_automatique: { en_cours: false } }
+    expect(tuilesClient(document, finie, CHIFFRAGE).find((t) => t.cle === 'kwh').etiquette).toBe('Estimation de la pose')
+  })
+
   it('T4-X7-002 — écart réel trouvé par la simulation (`autre_installation`, batterie) : jamais la part de la conception ; la part de la pose simulée quand l’atelier la dit', async () => {
     const { tuilesClient } = await tuilesAvecMoteur()
     const document = { zones: [ZONE] }

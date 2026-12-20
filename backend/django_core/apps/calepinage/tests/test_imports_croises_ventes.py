@@ -48,7 +48,10 @@ PLAFONDS = {
     # ``services/documents/gabarit_document.py`` lit le logo du devis par la
     # porte ``ventes.selectors.logos_societe_html`` (jamais le moteur, règle
     # n° 4) ; hors portes inchangé (5).
-    ('calepinage', 'ventes'): (44, 5),
+    # R28-1 : +1 (44 -> 45) — ``services/simulation_auto.py`` remet en file la
+    # relance du lead quand la consommation de sa conception a changé (porte
+    # ``ventes.services.remettre_la_relance_en_file``) ; hors portes inchangé (5).
+    ('calepinage', 'ventes'): (45, 5),
 }
 
 PORTES = ('selectors', 'services')

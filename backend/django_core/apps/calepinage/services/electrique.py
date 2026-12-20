@@ -2040,7 +2040,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         CLE_SIMULATION: _entete_servie(calepinage, empreinte),
         # ACAL1987 — la simulation PARTIE SEULE : en file/en cours, ou ce qui
         # manque à la dernière pose enregistrée (« Il manque … »).
-        'simulation_automatique': (_simulation_auto.etat_simulation_automatique(calepinage, empreinte)
+        'simulation_automatique': (_simulation_auto.etat_simulation_automatique(calepinage, empreinte, motif)
                                    if publication_croisee else None),
         # ACAL1623 (revue lot 6) — la phrase des panneaux non raccordés sur SA clé.
         'panneaux_non_raccordes': _agregation_electrique.non_raccordes_servis(blocs['production']),

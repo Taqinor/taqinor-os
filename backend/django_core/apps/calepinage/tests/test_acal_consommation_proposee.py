@@ -1274,3 +1274,76 @@ class FactureCorrigeeApresLaSimulationTest(_Base):
         self.assertAlmostEqual(apres['autoconsommation']['energie']['consommation_kwh'],
                                apres['consommation']['total_kwh'], delta=0.05)
         self.assertEqual(apres['production'], avant['production'])  # la production ne dépend pas de la facture
+
+    def test_r28_1_version_deja_rangee_ailleurs_la_tache_re_simule_quand_meme(self):
+        """R28-1 (rejeu 28) — la facture corrigée par la fiche, la nouvelle conception déjà RANGÉE par un autre
+        chemin (une requête : « Générer le devis », ou une relance sœur) : la tâche de la fiche n'écrit plus
+        rien (même empreinte) et sortait SANS re-simuler la pose (R27-5 n'était appelé qu'après sa propre
+        écriture) — l'ancienne consommation restait servie « Calcul à refaire » jusqu'au bouton."""
+        from unittest import mock
+
+        from apps.ventes.conception import moteur
+        from apps.ventes.conception.receivers import executer_relance
+
+        from . import test_calx5_simulation as calx5
+
+        def calcul(*_a, **_k):  # le calcul du jour : celui que l'autre chemin a déjà rangé
+            return moteur.ResultatConception(marche='residentiel', entrees_utilisees={}, empreinte='c' * 64,
+                                             niveau_regles=14, option_retenue='sans', valeurs={'sans': {}},
+                                             blocs=self._blocs(0.8))
+        reglages = dict(calx5.REGLAGES, imagerie={'fuseau': 'Africa/Casablanca'})
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=calx5.MATERIEL), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=reglages), \
+                mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue), \
+                mock.patch.object(moteur, 'calculer_conception', side_effect=calcul):
+            self._ranger('residentiel', self._blocs(1.0))
+            avant = self._simuler_et_relire()
+            self.lead.facture_hiver = Decimal('520')
+            self.lead.save()
+            self._ranger('residentiel', self._blocs(0.8))  # rangée hors de la tâche : aucune simulation
+            rendu = executer_relance(self.company.pk, lead_id=self.lead.pk, origine='lead_entrees_modifiees',
+                                     champs=[{'champ': 'facture_hiver', 'avant': '650', 'apres': '520'}])
+            apres = self._relire()
+        self.assertEqual(rendu and rendu['ecrite'], False, rendu)  # la tâche n'a rien rangé…
+        self.assertFalse(apres['simulation_perimee'], apres['motif'])  # … et la pose est re-simulée quand même
+        self.assertAlmostEqual(apres['consommation']['total_kwh'], 0.8 * avant['consommation']['total_kwh'],
+                               delta=0.05)
+
+    def test_r28_1_la_lecture_dit_l_attente_et_remet_la_relance_en_file_une_fois(self):
+        """R28-1 — la simulation servie périmée parce que la consommation de la conception a changé :
+        ``GET resultat/`` dit l'attente (``simulation_automatique.en_cours``, sa raison) et, sans relance
+        vivante, en remet UNE en file (sa tâche re-simule la pose) ; une seule fois par motif."""
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.calepinage.services.simulation_auto import RAISON_CONSO_DU_LEAD
+        from apps.ventes import tasks as taches_ventes
+        from apps.ventes.conception.receivers import oublier_relance
+
+        from . import test_calx5_simulation as calx5
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        reglages = dict(calx5.REGLAGES, imagerie={'fuseau': 'Africa/Casablanca'})
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=calx5.MATERIEL), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=reglages), \
+                mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue):
+            self._ranger('residentiel', self._blocs(1.0))
+            avant = self._simuler_et_relire()
+            self.assertFalse(avant['simulation_automatique']['en_cours'])
+            self._ranger('residentiel', self._blocs(0.8))
+            cache.clear()  # aucune relance vivante (tâche finie, re-simulation ratée)
+            # La version du jour suit les entrées du lead (aucun filet ADEV140) : seule la pose est en retard.
+            with mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as relance, \
+                    mock.patch('apps.ventes.selectors_conception._perimee', return_value=False):
+                servi = self._relire()
+                encore = self._relire()  # la relance vit (marqueur en file) : rien de plus
+                oublier_relance(self.company.pk, lead_id=self.lead.pk)  # sa tâche finie, la pose non re-simulée
+                apres_echec = self._relire()
+            self.assertEqual(relance.call_count, 1)  # jamais une boucle de relances
+        self.assertTrue(servi['simulation_perimee'])
+        self.assertEqual(servi['simulation_automatique']['en_cours'], True)
+        self.assertEqual(servi['simulation_automatique']['raison'], RAISON_CONSO_DU_LEAD)
+        self.assertTrue(encore['simulation_automatique']['en_cours'])
+        self.assertFalse(apres_echec['simulation_automatique']['en_cours'])  # « Calcul à refaire » et le bouton

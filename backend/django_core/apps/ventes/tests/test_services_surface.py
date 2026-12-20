@@ -302,6 +302,8 @@ SURFACE_PUBLIQUE = (
     "regler_envoi_gamme",
     "rejeter_paiement",
     "relancer",
+    # R28-1 — la relance du lead remise en file (lue par calepinage, services/simulation_auto.py).
+    "remettre_la_relance_en_file",
     "renouveler_devis",
     "request_esign_otp",
     "request_otp_lecture",
