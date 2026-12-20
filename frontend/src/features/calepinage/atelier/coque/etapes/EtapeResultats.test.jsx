@@ -599,8 +599,8 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
     const data = { ...base, production: borne.production, simulation: borne.simulation, cascade: JSON.parse(JSON.stringify(borne.cascade)) }
-    data.production = { ...data.production, total: { ...data.production.total, socle_manquant: ['salissure', 'mismatch_fabricant', 'lid', 'ohmique_dc', 'ohmique_ac', 'qualite_module', 'indisponibilite'] } }
-    data.cascade.a_renseigner.etapes_a_compter = 22 // L62A-G2-05 : 7 pertes au socle servi (pas 22 − 1), 3 lignes ici
+    data.production = { ...data.production, total: { ...data.production.total, socle_manquant: ['Salissure', 'Dispersion de fabrication (mismatch)', 'LID (première exposition)', 'Pertes ohmiques DC', 'Pertes ohmiques AC', 'Qualité module', 'Indisponibilité'] } }
+    data.cascade.a_renseigner.etapes_a_compter = 22 // L62A-G2-05 : 7 pertes au socle SERVI EN LIBELLÉS (ACAL1928, comme la pile), 3 lignes ici
     servir(data)
     rendre()
     const phrase = await screen.findByTestId('acal700-plafond')
