@@ -359,6 +359,17 @@ class UneDiodeTest(unittest.TestCase):
         self.assertEqual(set(etape['entree']), set(servie['entree']))
         self.assertEqual(servie['entree']['calcul'], etape['entree']['calcul'])
 
+    def test_acal464_un_gain_net_se_declare_gain(self):
+        # Vers 700 W/m², le rendement De Soto de ce module dépasse celui du STC : la chaîne
+        # refuse une étape qui rend plus qu'elle ne reçoit sans se déclarer gain.
+        serie = {'pas_minutes': 60, 'points': [{'heure': 12, 'gi_w_m2': 700.0, 'p_w': 1000.0}]}
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            etape = cascade(_contexte_une_diode(FICHE_COMPLETE), serie)
+        self.assertTrue(etape['gain'])
+        self.assertLess(etape['perte_pct'], 0)
+        with override_settings(**UNE_DIODE_ALLUMEE):
+            self.assertFalse(cascade(_contexte_une_diode(FICHE_COMPLETE))['gain'])
+
     def test_acal464_fiche_incomplete_nomme_chaque_champ_manquant(self):
         fiche = {k: v for k, v in FICHE_COMPLETE.items()
                  if k not in ('cellules_serie', 'temp_coeff_isc_pct_c')}
@@ -378,7 +389,7 @@ class UneDiodeTest(unittest.TestCase):
         self.assertEqual(allume[1]['entree'], 'rendement_par_irradiance')
 
     def test_acal464_interrupteur_eteint_par_defaut_rien_ne_change(self):
-        self.assertFalse(niveau_irradiance.une_diode_active())
+        self.assertFalse(niveau_irradiance._une_diode_active())
         rendue, etape = seule(_contexte_une_diode(FICHE_COMPLETE))
         self.assertEqual(rendue, SERIE)
         self.assertEqual(etape, seule(contexte_avec(None, produit='ET-M772BH550GL'))[1])

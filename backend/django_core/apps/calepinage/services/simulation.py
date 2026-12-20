@@ -632,9 +632,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     materiel = materiel if isinstance(materiel, dict) else {}
     site = _site_du_calepinage(calepinage, document,
                                dict(reglages.get('imagerie') or {}))
-    for cle in ('lat', 'lon'):
-        if site.get(cle) is not None:
-            site[cle] = round(float(site[cle]), 5)
+    site.update({cle: round(float(site[cle]), 5) for cle in ('lat', 'lon') if site.get(cle) is not None})
     charge = {
         'version_simulation': VERSION_SIMULATION,
         # ACAL921 (D-ACAL-300) — la face, si une surface de pose la lit : une simulation rangée

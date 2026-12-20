@@ -120,7 +120,7 @@ MOTIF_UNE_DIODE_ECHEC = (
 
 __all__ = ['CHAMP_COURBE', 'CHAMP_AFFICHE', 'COLONNE_IRRADIANCE', 'CLE_ABSCISSE', 'CLE_ORDONNEE',
            'REFERENCE', 'REGLAGE_UNE_DIODE', 'CALCUL_UNE_DIODE', 'CHAMPS_UNE_DIODE', 'appliquer',
-           'une_diode_active', 'une_diode_retenue']
+           'une_diode_retenue']
 
 
 def appliquer(serie, contexte):
@@ -142,9 +142,9 @@ def appliquer(serie, contexte):
     une_diode = None
     if not courbe:
         manquants = _champs_une_diode_manquants(fiche_module)
-        if not une_diode_active() or manquants:
+        if not _une_diode_active() or manquants:
             suite_motif = (MOTIF_UNE_DIODE_INCOMPLET.format(champs=', '.join(manquants))
-                           if une_diode_active() else '')
+                           if _une_diode_active() else '')
             return serie, etapes.etape_omise(
                 libelle, MOTIF_COURBE_ABSENTE.format(produit=produit) + suite_motif,
                 champ=CHAMP_AFFICHE)
@@ -171,8 +171,11 @@ def appliquer(serie, contexte):
             champ=COLONNE_IRRADIANCE)
 
     if une_diode is not None:
+        # Entre ~500 et ~900 W/m² le modèle peut rendre PLUS que le STC : un bilan net
+        # positif se déclare gain (convention de signe de la chaîne), jamais se tronque.
         return suite, etapes.etape_appliquee(
             libelle, source='fiche', entree=_entree_une_diode(une_diode, produit),
+            gain=_somme(suite, colonne) > _somme(serie, colonne),
             reference=f'Aucune courbe publiée sur la fiche de {produit}. {REFERENCE_DE_SOTO}')
     return suite, etapes.etape_appliquee(
         libelle,
@@ -183,7 +186,7 @@ def appliquer(serie, contexte):
 
 # ── ACAL464 : le modèle à une diode De Soto, ajusté sur la fiche ─────────
 
-def une_diode_active():
+def _une_diode_active():
     """L'interrupteur ACAL464 — éteint tant que le réglage ne l'allume pas."""
     from django.conf import settings
     return bool(getattr(settings, REGLAGE_UNE_DIODE, False))
@@ -191,7 +194,7 @@ def une_diode_active():
 
 def une_diode_retenue(fiche_module):
     """Vrai si CETTE fiche passerait par le modèle à une diode (lu par l'empreinte)."""
-    return bool(une_diode_active() and fiche_module and not _courbe_publiee(fiche_module)
+    return bool(_une_diode_active() and fiche_module and not _courbe_publiee(fiche_module)
                 and not _champs_une_diode_manquants(fiche_module))
 
 
@@ -248,6 +251,10 @@ def _lecteur_une_diode(params, serie):
             if isinstance(p, dict)]
     relatifs = _relatifs_une_diode(params, [g for g in lues if g is not None])
     return lambda g: (relatifs.get(g, 100.0), 'dans')
+
+
+def _somme(serie, colonne):
+    return sum(_nombre(p.get(colonne)) or 0.0 for p in serie.get('points') or [] if isinstance(p, dict))
 
 
 def _entree_une_diode(params, produit):
