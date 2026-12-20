@@ -76,14 +76,17 @@ function PertesAvance({ calepinageId, lectureSeule, onEnregistre, sourcesOuverte
 function useReviser(devis, { surLaConception = false } = {}) {
   const navigate = useNavigate()
   const [enCours, setEnCours] = useState(false)
+  const [refus, setRefus] = useState('')  // R27-3 — le refus reste dans la page (le toast passe)
   const reviser = async () => {
     if (enCours) return
     setEnCours(true)
+    setRefus('')
     let v2 = null
     try {
       await reviserEtOuvrir({
         devis: { id: devis.devis, reference: devis.reference },
         surLaConception,
+        onRefus: setRefus,
         onApres: (nouveau) => { v2 = nouveau },
         // ACAL2035 (rejeu 24) — l'atelier du brouillon DIT la version créée (`versionCreee`, lu par la coque).
         navigate: () => {
@@ -97,13 +100,17 @@ function useReviser(devis, { surLaConception = false } = {}) {
       setEnCours(false)
     }
   }
-  return [enCours, reviser]
+  return [enCours, reviser, refus]
 }
+
+/** R27-3 — la phrase d'un refus de « Réviser le devis » (raison et geste, servis), gardée sous le bouton. */
+const RefusDeRevision = ({ refus }) => (refus
+  ? <p role="alert" className="cal-res-sourdine text-red-700" data-zone="reviser-refus">{refus}</p> : null)
 
 /** Rejeu 24 — exportée pour son test (le module de test de l'étape dépasse 2 000 lignes). Un P50 de 0 pour une pose qui a
     des panneaux (`pose`) n'est pas un chiffre : la ligne dit la raison, jamais « 0 kWh ». */
 export function ProductionDuDevis({ bloc, p50, incomplet = false, pose = null }) {
-  const [enCours, reviser] = useReviser(bloc)
+  const [enCours, reviser, refus] = useReviser(bloc)
   if (!bloc) return null
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const lien = <Link to={`/ventes/devis/${bloc.devis}`} className="cal-res-lien-devis">{bloc.reference || 'voir le devis'}</Link>
@@ -150,6 +157,7 @@ export function ProductionDuDevis({ bloc, p50, incomplet = false, pose = null })
           </button>
         </>
       )}
+      <RefusDeRevision refus={refus} />
     </section>
   )
 }
@@ -222,7 +230,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   const plusRecente = envoye?.version_plus_recente ?? null
   const reviserPossible = !plusRecente && (ecarts.length === 0 || ecarts.some((e) => e?.reviser_possible))
   const option = different && envoye?.option && envoye.option !== bloc.option ? ` (${LIBELLE_OPTION[envoye.option] ?? envoye.option})` : ''
-  const [enCours, reviser] = useReviser(envoye, { surLaConception: true })  // T4-X5-011 : V2 sur la conception
+  const [enCours, reviser, refus] = useReviser(envoye, { surLaConception: true })  // T4-X5-011 : V2 sur la conception
   const lien = envoye ? <Link to={`/ventes/devis/${envoye.devis}`} className="cal-res-lien-devis">{envoye.reference || 'voir le devis'}</Link> : null
   const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
@@ -283,6 +291,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
               </>
             )}
           </p>
+          <RefusDeRevision refus={refus} />
         </>
       )}
       {/* T4-X7-006 — le devis LIÉ (la V2 brouillon après une révision) qui ne porte pas la pose enregistrée : l'écart

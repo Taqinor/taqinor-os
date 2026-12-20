@@ -226,19 +226,42 @@ def _meme_contenu(devis, version):
     return source is not None and _contenu_compose(source) == _contenu_compose(version)
 
 
-def _imposition_de_la_version(version, lead, company):
+def _imposition_de_la_version(version, lead, company, devis=None):
     """Relecture E6 M5 — l'imposition avec laquelle ``version`` a été calculée (matériel
     désigné, pose ajustée : le marqueur rangé dans ses blocs), refaite par la MÊME
     préparation que le moteur (``composition_imposee.preparer_imposition``) ; ``None``
-    sans imposition. Une option unique rangée = le scénario imposé."""
+    sans imposition. Une option unique rangée = le scénario imposé.
+
+    R27-3 — un onduleur HYBRIDE désigné sans batterie (le moteur le range « avec
+    batterie ») reprend la batterie que ``devis`` porte déjà (la V2 clonée de la V1) :
+    sans elle, la préparation refusait « indiquez la capacité de la batterie »."""
     from apps.ventes.domain.composition_imposee import CLE_MARQUEUR, preparer_imposition
 
     demande = ((version.blocs or {}).get(CLE_MARQUEUR) or {}).get('demande')
     if not demande:
         return None
+    demande = dict(demande, **_batterie_du_devis_pour_l_hybride(demande, devis, company))
     options = list(version.valeurs or {})
     scenario = options[0] if len(options) == 1 else None
-    return preparer_imposition(company=company, lead=lead, imposes=dict(demande), scenario=scenario)[0]
+    return preparer_imposition(company=company, lead=lead, imposes=demande, scenario=scenario)[0]
+
+
+def _batterie_du_devis_pour_l_hybride(demande, devis, company):
+    """R27-3 — ``{'batterie_produit_id': …}`` de la batterie du devis quand la demande
+    impose un onduleur hybride sans batterie ; ``{}`` sinon (rien n'est deviné)."""
+    from apps.ventes.domain import resolution_catalogue as rc
+    from apps.ventes.domain.catalogue import classer_produit
+
+    if devis is None or not demande.get('onduleur_produit_id') or (
+            demande.get('batterie_produit_id') or demande.get('batterie_kwh')):
+        return {}
+    entree = rc.entree_du_produit(company, demande['onduleur_produit_id'])
+    if getattr(entree, 'famille', None) != rc.FAMILLE_HYBRIDE:
+        return {}
+    for ligne in devis.lignes.filter(produit__isnull=False).order_by('ordre', 'pk'):
+        if classer_produit(ligne.designation or '') == 'batterie':
+            return {'batterie_produit_id': ligne.produit_id}
+    return {}
 
 
 def _verrouiller(devis, version, *, a_la_demande):
@@ -315,7 +338,7 @@ def _recomposer_residentiel(devis, version, user):
 
     lead, company = devis.lead, devis.company
     # Relecture E6 M5 — l'imposition de la version (matériel désigné) passe à la recomposition.
-    imposition = _imposition_de_la_version(version, lead, company)
+    imposition = _imposition_de_la_version(version, lead, company, devis)
     decision = decider_taille_residentielle(
         lead=lead, company=company, scenario=getattr(imposition, 'scenario', None), imposition=imposition,
         plafond_toit=None, dimensionner=R.dimensionneur_de_la_conception(version))
