@@ -193,6 +193,18 @@
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
 }
 
+/* ACAL1725 (lot 52, dossier 1969) — un bandeau d'alerte (« Site non localisé », `--cal-alertes-h`, BandeauxCoque.jsx) ôte 68 px au
+   cadre (728 au lieu de 796) : la carte gardait sa hauteur et son pied collé coupait la dernière ligne de son filet. Avec un bandeau
+   SEULEMENT, la carte prend la hauteur du cadre moins le bandeau et sa liste défile jusqu'au dernier point (marge basse). */
+@media (min-width: 1301px) {
+  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret {
+    max-height: calc(100dvh - 104px - var(--cal-alertes-h, 0px));
+  }
+  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret > .cdoc-groupes {
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
@@ -636,9 +648,13 @@
   .cal-coque[data-expert='1'] .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] :is(.cal-panneau-etape-controle, .cal-panneau-etape-corps) {
     display: none;
   }
-  .cal-coque[data-expert='1'] .cal-coque-centre { overflow-y: auto; padding-bottom: var(--cal-tiroir); }
+  .cal-coque[data-expert='1'] .cal-coque-centre { overflow-y: auto; }
+  /* Lot 52 (rejeu 21, dossier 1980, 390 × 664) — la place gardée sous le tiroir est une CALE dans le contenu défilant, plus un
+     `padding-bottom` du centre : un rembourrage ne se comprime pas, le centre restait à 300 px dans un corps de 332 et poussait la
+     barre des étapes 32 px sous la fenêtre (332 + 300 + 64 = 696). Comme en Guidé, le centre prend ce que la barre laisse. */
+  .cal-coque[data-expert='1'] .cal-coque-centre::after { content: ''; flex: none; height: var(--cal-tiroir); }
   /* ACAL1815 — tiroir DÉPLIÉ (300 px) : le bas du panneau (message, bouton) défile au-dessus de lui, jamais dessous. */
-  .cal-coque[data-expert='1']:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1']) .cal-coque-centre { padding-bottom: 300px; }
+  .cal-coque[data-expert='1']:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1']) .cal-coque-centre::after { height: 300px; }
   .cal-coque[data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
   .cal-coque[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { min-height: 300px; }
   .cal-coque .cal-rail { position: relative; z-index: calc(var(--z-base) + 40); }
@@ -1423,4 +1439,14 @@
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) { --cal-tiroir: 44px; }
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0']:not([hidden]) { padding: 0 16px; }
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] .cal-tiroir-poignee { margin: 0; }
+}
+
+/* Lot 52, point 5 (ACAL1442, 820 × 1180 Expert, Toit) — au doigt, « Masquer ce message » (28 de large, 50-coque-atelier.css)
+   et la croix « Effacer la sélection » du Combobox (`size-5`, 20 de large) ont 44 px de large bordure comprise ; la croix
+   garde son pictogramme et grandit vers la gauche, le texte du champ s'arrête avant elle (sa gauche est à 32 + 44 = 76 px
+   du bord ; le texte finissait à 10 à 14 + 16 de flèche + 8 d'écart : 42 de plus au pire).
+   La poignée « Replier » garde ses 28 × 64 (ACAL2093, Tablette.dc.html). */
+@media (pointer: coarse) {
+  .cal-coque :is(.cal-coque-statut-fermer, button[aria-label='Effacer la sélection']) { box-sizing: border-box; min-width: 44px; }
+  .cal-coque div:has(> button[aria-label='Effacer la sélection']) > [role='combobox'] > span:first-child { padding-right: 42px; }
 }

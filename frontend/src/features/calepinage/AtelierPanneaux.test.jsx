@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { feuilleAuDoigt } from './__tests__/feuilleAuDoigt'
+import { Combobox } from '../../ui/Combobox'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* ============================================================================
@@ -73,6 +74,7 @@ import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
 import BuilderCarte from './atelier/BuilderCarte'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
+import { creerAnnulerAtelier } from '@roofpro/annulerAtelier' // ACAL1442 (lot 52)
 import BoutonDevis, {
   MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
 } from './BoutonDevis'
@@ -443,6 +445,48 @@ describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () =>
     try {
       expect(getComputedStyle(hote.querySelector('a')).minHeight).toBe('44px')
     } finally { style.remove(); hote.remove() }
+  })
+})
+
+/* ACAL1442 (lot 52) — à 820 × 1180 en Expert, étape Toit, les ↶ ↷ que `creerAnnulerAtelier` pose devant « Effacer » mesuraient
+   42 × 44 : ils copient la classe `rp9-chip` de l'ancre (rembourrage 14 px de chaque côté autour d'un seul glyphe) et seul le
+   plancher tactile de l'ERP leur donnait 44 de haut. Le test joue le VRAI module et la VRAIE feuille de l'étape : il prouve le nom
+   accessible et la règle 44 × 44 bordure comprise ; il ne mesure aucune boîte (jsdom ne pose rien) ni ne prouve que la rangée ne
+   bouge pas. Mutant : retirer la règle (ou le crochet `data-geste-atelier`) ⇒ rouge. */
+describe('ACAL1442 — ↶ ↷ de l’atelier : 44 × 44 et un nom qui dit le geste', () => {
+  it('les deux boutons posés devant « Effacer » portent leur geste et une cible de 44 × 44 px', () => {
+    const style = chargerFeuilles('51-etape-toit.css')
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="cal-coque" data-expert="1" data-etape="toit"><div><button type="button" id="rp9-clear" class="rp9-chip">Effacer</button></div></div>'
+    document.body.appendChild(hote)
+    try {
+      creerAnnulerAtelier({ ancre: hote.querySelector('#rp9-clear'), editeur: { undo: () => false, redo: () => false },
+        modeDisposition: () => true, apres: () => {}, setStatus: () => {} })
+      expect(['Annuler la dernière action', 'Rétablir l’action annulée'].map((nom) => {
+        const cs = getComputedStyle(within(hote).getByRole('button', { name: nom }))
+        return [nom, cs.minWidth, cs.minHeight, cs.boxSizing]
+      })).toEqual([['Annuler la dernière action', '44px', '44px', 'border-box'], ['Rétablir l’action annulée', '44px', '44px', 'border-box']])
+    } finally { style.remove(); hote.remove() }
+  })
+
+  /* Lot 52, point 5 — même mesure (820 × 1180, Expert, Toit) : « Masquer ce message » 28 × 44 (largeur 28 px de
+     50-coque-atelier.css) et « Effacer la sélection » du VRAI Combobox 20 × 44 (`size-5`). Prouve la règle au doigt
+     (44 de large bordure comprise) et la réserve sous le texte du champ ; ne mesure aucune boîte. La poignée « Replier »
+     garde 28 × 64 (ACAL2093, Tablette.dc.html). Mutant : retirer la règle ⇒ rouge. */
+  it('au doigt, « Masquer ce message » et « Effacer la sélection » font 44 px de large', () => {
+    const style = feuilleAuDoigt('src/styles/calepinage/56-coque-responsive.css')
+    const hote = document.createElement('div')
+    document.body.appendChild(hote)
+    hote.innerHTML = '<div class="cal-coque" data-expert="1" data-etape="toit"><div class="cal-coque-statut">'
+      + '<button type="button" class="cal-coque-statut-fermer" aria-label="Masquer ce message">×</button></div><div id="c"></div></div>'
+    const { unmount } = render(<Combobox options={[{ value: '1', label: 'Lead 1' }]} value="1" />, { container: hote.querySelector('#c') })
+    try {
+      expect(['Masquer ce message', 'Effacer la sélection'].map((nom) => {
+        const cs = getComputedStyle(within(hote).getByRole('button', { name: nom }))
+        return [nom, cs.minWidth, cs.boxSizing]
+      })).toEqual([['Masquer ce message', '44px', 'border-box'], ['Effacer la sélection', '44px', 'border-box']])
+      expect(getComputedStyle(within(hote).getByRole('combobox').firstElementChild).paddingRight).toBe('42px')
+    } finally { unmount(); style.remove(); hote.remove() }
   })
 })
 
