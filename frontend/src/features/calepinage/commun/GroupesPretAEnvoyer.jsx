@@ -422,7 +422,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
         // Maquette : TOUTES les lignes sont à l'écran, les bonnes comprises — la section est dépliée (un tap la replie).
         <details className="cel-pret-bons" data-testid="cal-pret-bons" open>
           <summary>{/* Décision 15/12 : un seul compte visible (la pastille « N à régler ») ; ici, aucun second chiffre. */}
-          {nbBons > 0 ? 'Détail des contrôles' : 'Autres contrôles'}</summary>
+          {nbBons > 0 ? 'Contrôles' : 'Autres contrôles'}</summary>
           <ul className="cel-pret-lignes">
             {autres.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
           </ul>
