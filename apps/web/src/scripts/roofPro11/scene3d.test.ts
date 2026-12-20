@@ -642,6 +642,10 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
     const erp = materiauVerre(null, true);
     expect(lum(rendu(erp, [or.r, or.g, or.b]))).toBeGreaterThan(0.3);
     expect(erp.clearcoat).toBe(0);
+    // F28-5 — pan incliné de 30° face au soleil d'hiver (≈ 33°), vue du dessus : l'œil est au MIROIR (N·H = 1). Le pic GGX
+    // du verre (α = rugosité², D = 1/(π α²), F0 = mélange(0,04 × specularIntensity, blanc, metalness)) × soleil 2,5 noyait la teinte en blanc.
+    const reflet = (m: typeof erp) => ((0.04 * m.specularIntensity * (1 - m.metalness) + m.metalness) / (4 * Math.PI * m.roughness ** 4)) * 2.5;
+    expect(reflet(erp)).toBeLessThan(lum(rendu(erp, [or.r, or.g, or.b])));
     // Site public : le verre garde son vernis (son rendu ne change pas).
     const pub = materiauVerre(null, false);
     expect([pub.clearcoat, pub.clearcoatRoughness, pub.roughness, pub.metalness]).toEqual([1, 0.08, 0.22, 0.1]);
@@ -658,7 +662,7 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
     expect(params(materiauVerre(null, verreEtOeilAtelier({})))).toEqual([1, 0.08, 0.22, 0.1]);
     // Visionneuse au soleil qui teinte : le verre de l'atelier, la teinte devient lisible.
     expect(verreEtOeilAtelier({ teinteAccesVisible: true })).toBe(true);
-    expect(params(materiauVerre(null, verreEtOeilAtelier({ teinteAccesVisible: true })))).toEqual([0, 0.08, 0.22, 0.1]);
+    expect(params(materiauVerre(null, verreEtOeilAtelier({ teinteAccesVisible: true })))).toEqual([0, 0.08, 0.22, 0]); // F28-5 : sans reflet
     // ERP : inchangé (toujours le verre de l'atelier, avec ou sans le drapeau).
     expect(verreEtOeilAtelier({ productionAtelier: null })).toBe(true);
   });
