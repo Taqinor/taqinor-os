@@ -29,8 +29,8 @@ C9 : carte réelle (clé MapTiler) remplissant le centre ; simulation (Celery ab
 Aucune.
 
 ### Planches à juger
-- `captures/coque/ACAL1282-planche-p1.png` : gauche = maquettes-v2/Main.dc.html (1440 × 900) ; droite = écran réel `/calepinage/1` Guidé, étape Toit (1440 × 900). Planche entière 2892 × 920.
-- `captures/coque/ACAL1282-planche-p2.png` : idem avec `/calepinage/2`.
+- `captures/coque/ACAL1282-planche-p1.png` : gauche = maquettes-v2/Main.dc.html (1440 × 900) ; droite = écran réel `/calepinage/1?onglet=pente` Guidé, étape Toit (1440 × 900 ; étape lue dans le DOM : `cal-etape-toit` porte `aria-current="step"`, « Étape 1 sur 5 », « Le toit »). Planche entière 2892 × 920. Refaite le 20/12 : la première capture montrait l'étape 3 Électrique (l'atelier rouvre la dernière étape ouverte), relevé par le relecteur neuf ; la mention « étape Toit » était alors fausse.
+- `captures/coque/ACAL1282-planche-p2.png` : idem avec `/calepinage/2?onglet=pente` (même lecture du DOM).
 Carte vide dans l'écran réel (MapTiler absent) : écart d'environnement, à ne pas juger.
 
 ## ACAL1284 — Rail vertical d'étapes — SHA 0dd23ff31
@@ -90,7 +90,7 @@ C7 : le plan dit « bouton or de pied = ETAPES[].action » ; sur Résultats (cad
 Aucune.
 
 ### Planches à juger
-captures/coque/ACAL1285-panneaux-p1.png (maquette Panneaux | écran passe 1, 130 Ko) ; ACAL1285-panneaux-p2.png (passe 2, 129 Ko) ; ACAL1285-electrique-p1.png (119 Ko) ; ACAL1285-resultats-p1.png (125 Ko) ; ACAL1285-resultats-p2.png (127 Ko) ; ACAL1285-documents-p1.png (143 Ko).
+captures/coque/ACAL1285-panneaux-p1.png (maquette Panneaux | écran passe 1, 130 Ko) ; ACAL1285-panneaux-p2.png (passe 2, 129 Ko) ; ACAL1285-electrique-p1.png (119 Ko) ; ACAL1285-resultats-p1.png et -p2.png (refaites le 20/12 contre la maquette ResultatsIncomplet.dc.html — l'écran réel est l'état « Production pas encore calculée », d'abord comparé à tort à Resultats ; `/calepinage/1` et `/2?onglet=production`, « Étape 4 sur 5 » lue dans le DOM, 108 et 111 Ko) ; ACAL1285-documents-p1.png (143 Ko).
 
 ## ACAL1503 — un plat étroit qui reçoit les retraits de la société se rouvre fermé — SHA 0dd23ff31
 
