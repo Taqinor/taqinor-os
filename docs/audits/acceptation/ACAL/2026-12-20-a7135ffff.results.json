@@ -14,7 +14,12 @@
   "ACAL1033",
   "ACAL911",
   "ACAL901",
-  "ACAL2021"
+  "ACAL2021",
+  "ACAL597",
+  "ACAL670",
+  "ACAL903",
+  "ACAL1172",
+  "ACAL663"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -95,6 +100,32 @@
     "ACAL911",
     "ACAL901",
     "ACAL2021"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/autres-plans.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L63.CHANTIERS",
+   "taches": [
+    "ACAL597",
+    "ACAL670",
+    "ACAL903",
+    "ACAL1172",
+    "ACAL663"
    ],
    "verdict": "PASS",
    "base_verdict": null,
