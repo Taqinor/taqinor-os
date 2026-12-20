@@ -145,6 +145,42 @@ export function monterStyleCoteObstacle(map: Pick<CarteCotes, 'on' | 'getLayer' 
   });
 }
 
+/** ACAL2042 (lot 65) — maquette v2 `Main` : le contour or entoure TOUT le toit choisi, pas son seul pan. Le toit = le pan actif
+ *  et les pans fermés qui lui sont reliés par une arête commune (faîtage, noue) ; une arête commune est intérieure et se tait,
+ *  les autres se chaînent en lignes. Un bâtiment voisin, sans arête commune, n'est pas contouré. Sommets jamais modifiés. */
+export function contourDuToit(contours: ReadonlyArray<{ sommets: readonly LngLat[]; ferme: boolean; actif?: boolean }>): LngLat[][] {
+  const pans = contours.filter((c) => c.ferme && c.sommets.length >= 3);
+  const actif = pans.findIndex((c) => c.actif);
+  if (actif < 0) return [];
+  const cle = (p: LngLat) => `${p[0].toFixed(9)},${p[1].toFixed(9)}`;
+  const aretes = pans.map((c) => c.sommets.map((a, i) => [a, c.sommets[(i + 1) % c.sommets.length]] as [LngLat, LngLat]));
+  const nom = ([a, b]: [LngLat, LngLat]) => [cle(a), cle(b)].sort().join('|');
+  const noms = aretes.map((l) => new Set(l.map(nom)));
+  const toit = new Set([actif]);
+  for (let ajoute = true; ajoute;) {
+    ajoute = false;
+    for (let j = 0; j < pans.length; j++) {
+      if (toit.has(j) || ![...toit].some((i) => [...noms[j]].some((n) => noms[i].has(n)))) continue;
+      toit.add(j);
+      ajoute = true;
+    }
+  }
+  const compte = new Map<string, number>();
+  for (const i of toit) for (const e of aretes[i]) compte.set(nom(e), (compte.get(nom(e)) ?? 0) + 1);
+  const restantes = [...toit].flatMap((i) => aretes[i]).filter((e) => compte.get(nom(e)) === 1);
+  const lignes: LngLat[][] = [];
+  while (restantes.length) {
+    const ligne = [...restantes.shift()!];
+    for (let i = restantes.findIndex((e) => cle(e[0]) === cle(ligne[ligne.length - 1]) || cle(e[1]) === cle(ligne[ligne.length - 1])); i >= 0;
+      i = restantes.findIndex((e) => cle(e[0]) === cle(ligne[ligne.length - 1]) || cle(e[1]) === cle(ligne[ligne.length - 1]))) {
+      const [a, b] = restantes.splice(i, 1)[0];
+      ligne.push(cle(a) === cle(ligne[ligne.length - 1]) ? b : a); // enroulements opposés : l'arête se lit dans l'un ou l'autre sens
+    }
+    lignes.push(ligne);
+  }
+  return lignes;
+}
+
 /** Monte le calque (si `demande`) : re-pose des sommets (`rp9-pts`) ⇒ cotes recalculées ; pente ⇒ visibilité. */
 export function monterCotesAretes(map: CarteCotes, contours: () => Array<{ sommets: readonly LngLat[]; ferme: boolean; actif?: boolean }>, demande: boolean): void {
   if (!demande) return;
@@ -170,8 +206,8 @@ export function monterCotesAretes(map: CarteCotes, contours: () => Array<{ somme
     }] : [])),
   });
   map.addSource(CALQUE_COTES, { type: 'geojson', data: donnees() as never });
-  const contour = () => ({ type: 'FeatureCollection', features: contours().filter((c) => c.actif && c.ferme && c.sommets.length >= 3).map((c) => ({
-    type: 'Feature', geometry: { type: 'LineString', coordinates: [...c.sommets, c.sommets[0]] }, properties: {},
+  const contour = () => ({ type: 'FeatureCollection', features: contourDuToit(contours()).map((ligne) => ({
+    type: 'Feature', geometry: { type: 'LineString', coordinates: ligne }, properties: {},
   })) });
   map.addSource(CONTOUR, { type: 'geojson', data: contour() as never }); // ACAL2042
   map.addLayer({ id: CONTOUR, type: 'line', source: CONTOUR, layout: { 'line-join': 'round' }, paint: { 'line-color': 'rgb(226, 181, 74)', 'line-width': 2 } });

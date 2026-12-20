@@ -808,6 +808,25 @@ describe('ACAL2121 — les cotes d’obstacle à l’écran (window.__rp9Etiquet
     idle();
     expect(cote().length).toBe(1); // la cote se tait, seule l'arête opposée garde la sienne ; la pastille reste
   });
+  // ACAL2042 (lot 65) — maquette v2 Main : le toit à deux pans (faîtage commun) est contouré EN ENTIER, faîtage compris dans
+  // l'intérieur ; un autre bâtiment, sans arête commune, n'est pas contouré. Vu en direct : seul le pan choisi l'était.
+  it('ACAL2042 — deux pans à faîtage commun : le contour or entoure tout le toit, sans le faîtage ni le bâtiment voisin', async () => {
+    const { monterCotesAretes, CALQUE_CONTOUR } = await import('./cotesAretes');
+    const q = (x: number, y: number): LngLat => [-7.5 + x * 1e-4, 33.5 + y * 1e-4];
+    const nord = [q(0, 1), q(2, 1), q(2, 0.5), q(0, 0.5)];
+    const sud = [q(0, 0), q(0, 0.5), q(2, 0.5), q(2, 0)]; // enroulement opposé : l'arête commune se lit dans les deux sens
+    const voisin = [q(5, 0), q(6, 0), q(6, 1), q(5, 1)];
+    const donnees = new Map<string, { features: Array<{ geometry: { coordinates: LngLat[] } }> }>();
+    const carte = {
+      addSource: (id: string, s: { data: never }) => { donnees.set(id, s.data); }, getSource: () => ({ setData: () => {} }),
+      addLayer: () => {}, getLayer: () => ({}), getLayoutProperty: () => 'visible', setLayoutProperty: () => {}, getPitch: () => 0, on: () => {},
+    };
+    monterCotesAretes(carte as never, () => [{ sommets: nord, ferme: true, actif: true }, { sommets: sud, ferme: true }, { sommets: voisin, ferme: true }], true);
+    const segments = (donnees.get(CALQUE_CONTOUR)?.features ?? []).flatMap((f) => f.geometry.coordinates.slice(1).map((p, i) => [f.geometry.coordinates[i], p]));
+    const long = segments.reduce((t, [a, b]) => t + Math.hypot(b[0] - a[0], b[1] - a[1]) / 1e-4, 0);
+    expect(long).toBeCloseTo(6, 6); // périmètre du toit entier (2 × 1), jamais 5 (pan seul) ni 10 (pans + voisin)
+    expect(segments.some(([a, b]) => Math.abs(a[1] - q(0, 0.5)[1]) < 1e-9 && Math.abs(b[1] - q(0, 0.5)[1]) < 1e-9)).toBe(false); // pas le faîtage
+  });
   it('ACAL2121 — la cote et le texte de bande montent au-dessus de la 3D, la cote tout en haut ; un seul écart', async () => {
     const { remonterEtiquettes, REGLAGE_ECART_TEXTE, ECART_ETIQUETTES_PX } = await import('./etiquettesEcran');
     const ordre: string[] = [];
