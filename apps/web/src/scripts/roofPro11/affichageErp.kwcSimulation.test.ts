@@ -2,7 +2,7 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { couvertureServie, p50ADate, productionServie, productionSansServie, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS } from './affichageErp';
+import { couvertureServie, p50ADate, productionServie, productionSansServie, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
@@ -71,7 +71,8 @@ describe('ACAL2082 — total « Toutes les zones » après un changement de pose
 describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du dernier calcul, dites', () => {
   const calcul = (kwc: number, eco: number, kwh: number) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: kwh, etat: 'servi' },
     economie_annee1_mad: { valeur: eco, etat: 'servi', option: 'sans_batterie' } });
-  it.each([['relecture en échec', false], ['réseau coupé', true]])('ACAL2029 — pose changée puis %s : valeurs du dernier calcul, hors ligne, jamais « — »', (_cas, coupe) => {
+  // Point 3 — relecture seule en échec, réseau présent : « hors ligne » serait faux ; la phrase dit « relecture impossible ».
+  it.each([['relecture en échec', false, VALEURS_RELECTURE_IMPOSSIBLE], ['réseau coupé', true, VALEURS_HORS_LIGNE]])('ACAL2029 — pose changée puis %s : valeurs du dernier calcul, dites, jamais « — »', (_cas, coupe, phrase) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     const reseau = { onLine: true }, fenetre = new EventTarget();
@@ -90,7 +91,7 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
         fenetre.dispatchEvent(new Event('offline'));
         opt.majChiffrage(calcul(2, 8123, 9100) as never); // la page hôte repasse le bloc qu'elle avait : ce n'est pas un recalcul
       } else opt.majChiffrage(null);
-      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_HORS_LIGNE]);
+      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, phrase]);
       reseau.onLine = true;
       opt.majChiffrage(calcul(2, 8123, 9100) as never); // point 2 — réseau revenu, le bloc relu n'a pas encore la taille de la pose
       expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RECALCUL_EN_COURS]); // jamais « — »

@@ -40,6 +40,8 @@ const DERNIER_CALCUL = 'valeurs du dernier calcul';
 export const VALEURS_HORS_LIGNE = `${DERNIER_CALCUL}, hors ligne`;
 /** ACAL2029 (point 2) — réseau revenu, le bloc relu n'a pas encore la taille de la pose : les dernières valeurs restent, dites. */
 export const VALEURS_RECALCUL_EN_COURS = `${DERNIER_CALCUL}, recalcul en cours`;
+/** ACAL2029 (point 3) — réseau présent, la relecture du calcul a échoué (serveur muet) : « hors ligne » serait faux. */
+export const VALEURS_RELECTURE_IMPOSSIBLE = `${DERNIER_CALCUL}, relecture impossible`;
 
 /** Une grandeur SERVIE (`etat: 'servi'` + nombre), sinon `null`. */
 export const serviNb = (g: { valeur: number | null; etat: string } | null | undefined): number | null =>
@@ -58,7 +60,8 @@ export const horsReseau = (): boolean => typeof navigator !== 'undefined' && nav
  *  `gardees` : la phrase d'avant (les valeurs étaient déjà gardées) ; `kwcPose` : le kWc de la pose affichée. */
 export function valeursGardees(chiffrage: ChiffrageAtelier | null, dernier: ChiffrageAtelier | null, gardees: string, kwcPose: number | null | undefined): string {
   if (!aDesValeurs(dernier)) return '';
-  if (chiffrage === null || horsReseau()) return VALEURS_HORS_LIGNE;
+  if (horsReseau()) return VALEURS_HORS_LIGNE;
+  if (chiffrage === null) return VALEURS_RELECTURE_IMPOSSIBLE;
   return gardees && tailleDifferente(serviNb(chiffrage?.kwc), kwcPose) ? VALEURS_RECALCUL_EN_COURS : '';
 }
 

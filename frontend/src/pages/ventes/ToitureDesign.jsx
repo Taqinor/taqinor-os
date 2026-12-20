@@ -656,8 +656,8 @@ function AtelierToiture({
         setEmpreinteEcrite(null)
       }
     } catch (err) {
-      // Best-effort : le contexte précédent reste affiché.
-      console.warn('ToitureDesign.rafraichirContexte : contexte non relu', err)
+      // Best-effort : le contexte précédent reste affiché ; ACAL2029 — l'outil garde ses dernières valeurs et le DIT.
+      console.warn('ToitureDesign.rafraichirContexte : contexte non relu', err); builderApi.current?.majChiffrage?.(null)
     }
   }
   useRelireAuRetour(estCalepinage ? calepinageId : null, rafraichirContexte) // ACAL2029 — retour du réseau, « Réessayer la lecture »

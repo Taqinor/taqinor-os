@@ -147,4 +147,18 @@ describe('ACAL2029 — le calcul de l’outil est relu au retour du réseau et s
     await waitFor(() => expect(majChiffrage.mock.calls.length).toBeGreaterThan(passes))
     expect(majChiffrage.mock.calls.at(-1)[0]).toEqual(CTX.chiffrage ?? null)
   })
+
+  it('relecture en échec (réseau présent, serveur muet) : l’outil reçoit le signal `majChiffrage(null)` et garde ses valeurs, dites', async () => {
+    reinitialiserBootMinimal({ setBatimentOsmPropose, majChiffrage })
+    calepinageApi.calepinages.designContext.mockImplementation(relu)
+    rendreCalepinage(CTX.calepinage.id)
+    await waitFor(() => expect(majChiffrage).toHaveBeenCalled())
+    calepinageApi.calepinages.designContext.mockRejectedValue(new Error('réseau'))
+    const avertir = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    reessayerRelecture(CTX.calepinage.id)
+
+    await waitFor(() => expect(majChiffrage).toHaveBeenLastCalledWith(null))
+    avertir.mockRestore()
+  })
 })

@@ -1416,7 +1416,7 @@ describe('ACAL994 — économie servie, étiquette, majChiffrage', () => {
     }
   });
 
-  it('après enregistrement : la valeur servie remplace « au prochain enregistrement » ; hors ligne ensuite : les valeurs du dernier calcul, dites (ACAL2022)', () => {
+  it('après enregistrement : la valeur servie remplace « au prochain enregistrement » ; relecture en échec ensuite : les valeurs du dernier calcul, dites (ACAL2022)', () => {
     const { ctx, opt, doc, fin } = monter(null);
     try {
       const carte = doc.getElementById('rp9-reco-savings') as HTMLElement;
@@ -1428,10 +1428,10 @@ describe('ACAL994 — économie servie, étiquette, majChiffrage', () => {
       expect(carte.textContent).not.toContain('100');
       expect(total.textContent).toBe(carte.textContent);
       expect(ligne(doc)).toBe('au dernier enregistrement · sans batterie');
-      opt.majChiffrage(null); // la relecture échoue (hors ligne) : les valeurs du dernier calcul restent, et c'est dit
+      opt.majChiffrage(null); // la relecture échoue, réseau présent (ACAL2029) : les valeurs du dernier calcul restent, et c'est dit
       expect(carte.textContent).toBe(`${fmtMad(8123)}/an`);
       expect(total.textContent).toBe(`${fmtMad(8123)}/an`);
-      expect(ligne(doc)).toBe('valeurs du dernier calcul, hors ligne');
+      expect(ligne(doc)).toBe('valeurs du dernier calcul, relecture impossible');
       opt.majChiffrage(servi(null, 'non_servi') as never); // le serveur retire la valeur : plus d'estimation du navigateur
       expect(carte.textContent).toBe('économie au prochain enregistrement');
       expect(total.textContent).toBe('économie au prochain enregistrement');
