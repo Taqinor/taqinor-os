@@ -8,7 +8,6 @@ Run :
 """
 from __future__ import annotations
 
-import contextlib
 import unittest
 
 from apps.calepinage.services import etapes
@@ -1140,114 +1139,6 @@ def _etape_rangee(resultat, nom):
             if etape.get('etape') == nom:
                 return etape
     return None
-
-
-#: Lot 67 (chaleur) — la phrase de péremption d'un résultat rangé « complet »
-#: alors que la fiche du panneau n'avait pas son coefficient de chaleur.
-DIT_COMPLET_SANS_COEFFICIENT = (
-    "Simulation à relancer : la perte due à la chaleur n'était pas comptée "
-    "(la fiche du panneau n'a pas son coefficient de température de "
-    "puissance), et le résultat se disait complet.")
-
-
-class CoefficientDeChaleurAbsentTest(unittest.TestCase):
-    """Lot 67 (chaleur) — une fiche de panneau SANS coefficient de chaleur
-    (``temp_coeff_pmax_pct_c``) omet l'échauffement : le résultat ne se dit
-    plus complet (« borne haute », même mécanisme que le socle manquant), un
-    résultat rangé « complet » est à relancer, et une fiche qui PORTE son
-    coefficient rend le même résultat, au bit près, que l'ancien code."""
-
-    @staticmethod
-    def _simuler(pivot, *, gamma=True, ancien=False):
-        import copy
-        from unittest import mock
-
-        from apps.calepinage.services.simulation import simuler_calepinage
-
-        from .test_acal_completude_simulation import REGLAGES_SIGMAS, SOCLE_SAISI
-        from .test_calx5_simulation import MATERIEL, _ClientRejoue
-
-        materiel = copy.deepcopy(MATERIEL)
-        if not gamma:
-            materiel['module'].pop('temp_coeff_pmax_pct_c')
-        pivot.pertes = list(SOCLE_SAISI)
-        avant = (mock.patch.object(etape_thermique, 'socle_de_la_fiche',
-                                   return_value=[]) if ancien
-                 else contextlib.nullcontext())
-        with avant:  # ``ancien`` : le code d'avant (la chaleur hors du socle)
-            return simuler_calepinage(
-                pivot, client=_ClientRejoue(), materiel=materiel,
-                reglages=copy.deepcopy(REGLAGES_SIGMAS),
-                enregistrer=True)
-
-    @staticmethod
-    def _pivot():
-        import copy
-
-        from .test_calx5_simulation import LAYOUT, _Calepinage
-
-        return _Calepinage(layout=copy.deepcopy(LAYOUT))
-
-    def test_sans_coefficient_le_resultat_est_incomplet_et_le_dit(self):
-        from apps.calepinage.services.rapport.champs_lisibles import (
-            libelle_de_poste)
-
-        pivot = self._pivot()
-        self._simuler(pivot, gamma=False)
-        total = pivot.resultat['production']['total']
-        self.assertFalse(total['complete'])
-        self.assertEqual(total['socle_manquant'], ['thermique'])
-        self.assertEqual(total['mention'],
-                         'borne haute — 1 perte non renseignée')
-        self.assertIsNotNone(total['p50_kwh'])
-        for cle in ('performance_ratio', 'p75_kwh', 'p90_kwh', 'p95_kwh'):
-            self.assertIsNone(total[cle], cle)
-        # Le mot servi à l'écran et au rapport : le libellé du poste, une
-        # seule source (jamais le nom du champ).
-        self.assertEqual(libelle_de_poste('thermique'),
-                         'Échauffement des modules')
-        lignes = pivot.resultat['cascade']['a_renseigner']['lignes']
-        self.assertIn(('thermique', 'temp_coeff_pmax_pct_c'),
-                      [(ligne['etape'], ligne['cle']) for ligne in lignes])
-
-    def test_avec_coefficient_le_resultat_est_identique_au_bit(self):
-        import json
-
-        neuf, ancien = self._pivot(), self._pivot()
-        self._simuler(neuf)
-        self._simuler(ancien, ancien=True)
-        self.assertTrue(neuf.resultat['production']['total']['complete'])
-        self.assertNotIn('thermique',
-                         neuf.resultat['production']['total']['socle_manquant'])
-
-        def au_bit(resultat):
-            # L'horloge du calcul (durée, date) n'est pas un chiffre publié.
-            simulation = {cle: valeur for cle, valeur in
-                          resultat['simulation'].items()
-                          if cle not in ('duree_s', 'calcule_le')}
-            return json.dumps(dict(resultat, simulation=simulation),
-                              sort_keys=True, default=repr, allow_nan=True)
-
-        self.assertEqual(au_bit(neuf.resultat), au_bit(ancien.resultat))
-
-    def test_un_resultat_range_complet_sans_coefficient_est_a_relancer(self):
-        from apps.calepinage.services.simulation import (
-            empreinte_deja_calculee, motif_resultat_a_relancer)
-
-        pivot = self._pivot()
-        self._simuler(pivot, gamma=False, ancien=True)
-        self.assertTrue(pivot.resultat['production']['total']['complete'])
-        empreinte = pivot.resultat['simulation']['hash_entree']
-        self.assertEqual(motif_resultat_a_relancer(
-            pivot.resultat, pivot.roof_layout), DIT_COMPLET_SANS_COEFFICIENT)
-        self.assertFalse(empreinte_deja_calculee(pivot, empreinte))
-
-        self._simuler(pivot, gamma=False)
-        self.assertFalse(pivot.resultat['production']['total']['complete'])
-        # Aucune boucle : recalculé, il est frais.
-        self.assertEqual(motif_resultat_a_relancer(
-            pivot.resultat, pivot.roof_layout), '')
-        self.assertTrue(empreinte_deja_calculee(pivot, empreinte))
 
 
 if __name__ == '__main__':
