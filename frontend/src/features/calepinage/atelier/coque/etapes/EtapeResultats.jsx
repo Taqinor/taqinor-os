@@ -541,7 +541,7 @@ function SimulationEnAttente({ calepinageId, manquants }) {
         {lignes.map((m) => (
           <li key={m.motif}>
             {m.motif}
-            {(!m.cible || m.cible.etape) && <LienHorsReglages calepinageId={calepinageId} champ={m.champ} cible={m.cible} />}
+            {(!m.cible || m.cible.etape) && <LienHorsReglages calepinageId={calepinageId} champ={m.champ} cible={m.cible} motif={m.motif} />}
           </li>
         ))}
       </ul>

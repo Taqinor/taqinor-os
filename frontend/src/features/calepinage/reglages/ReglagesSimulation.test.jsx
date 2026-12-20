@@ -1691,3 +1691,19 @@ describe('R44-8 / ACAL2103 — la ligne « fiche du panneau à compléter »', (
       .toBe('/calepinage/2206?onglet=materiel-electrique')
   })
 })
+
+describe('R26-9 — « Tracer le toit » d’un refus d’angle mène au pan NOMMÉ par le refus', () => {
+  it('cible servie étape Toit + pan nommé dans le motif : le lien porte ce pan et l’angle à renseigner ; sans pan nommé, rien de plus', async () => {
+    const { cibleDuManque } = await import('../production/suiviSimulation')
+    const { lienManque } = await import('../production/lienManque')
+    const cible = { etape: 'toit', onglet: '', champ: '' }
+    const motif = 'Pan « Champ au sol 1 » (champ au sol) : renseignez l’orientation à l’étape Toit — une orientation ne se suppose pas.'
+    const ou = cibleDuManque('plans.orientation', cible, motif)
+    expect(ou).toEqual({ etape: 'toit', libelle: 'Tracer le toit', pan: 'Champ au sol 1', angle: 'orientation' })
+    expect(cibleDuManque('plans.inclinaison', cible, motif.replace('l’orientation', 'l’inclinaison')).angle).toBe('inclinaison')
+    expect(lienManque(1, { onglet: 'pente', pan: ou.pan, angle: ou.angle }))
+      .toBe('/calepinage/1?onglet=pente&pan=Champ+au+sol+1&angle=orientation')
+    expect(cibleDuManque('plans', cible, 'Aucun pan de ce calepinage ne porte de modules.')).toEqual({ etape: 'toit', libelle: 'Tracer le toit' })
+    expect(lienManque(1, { onglet: 'pente' })).toBe('/calepinage/1?onglet=pente')
+  })
+})

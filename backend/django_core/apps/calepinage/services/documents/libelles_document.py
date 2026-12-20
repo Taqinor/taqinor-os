@@ -295,6 +295,29 @@ LIBELLES = {
     'prod_simulee': {
         'fr': 'Production la première année (kWh/an)',
         'en': 'First-year production (kWh/year)'},
+    # Rejeu 27 (ACAL2035, cas 1) — le devis ENVOYÉ d'une autre conception : les deux
+    # chiffres nommés comme l'étape Résultats, et pourquoi, sans mot interne.
+    'prod_de_la_conception': {
+        'fr': 'Production de la conception (kWh/an)',
+        'en': 'Design yield (kWh/year)'},
+    'prod_devis_envoye_le': {
+        'fr': 'Devis %s envoyé le %s%s (kWh/an)',
+        'en': 'Quote %s sent on %s%s (kWh/year)'},
+    'prod_devis_envoye': {
+        'fr': 'Devis %s envoyé%s (kWh/an)',
+        'en': 'Quote %s sent%s (kWh/year)'},
+    'prod_option_sans': {'fr': ', option sans batterie', 'en': ', option without battery'},
+    'prod_option_avec': {'fr': ', option avec batterie', 'en': ', option with battery'},
+    'prod_devis_envoye_autre_conception': {
+        'fr': "Le devis envoyé a été chiffré sur une autre conception que cette pose : il "
+              "n'est pas modifié. « Réviser le devis » en crée une nouvelle version.",
+        'en': 'The sent quote was priced on a different design than this layout: it is '
+              'not changed. "Revise the quote" creates a new version.'},
+    'prod_devis_lie_autre_conception': {
+        'fr': 'Écart au devis non calculé : le devis lié a été chiffré sur une autre '
+              'conception que cette pose.',
+        'en': 'Difference with the quote not calculated: the linked quote was priced on a '
+              'different design than this layout.'},
     'prod_ecart_devis': {'fr': 'Écart simulation / devis',
                          'en': 'Simulation / quote difference'},
 }

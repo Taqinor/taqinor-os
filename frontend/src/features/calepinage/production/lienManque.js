@@ -26,6 +26,9 @@ export function lienManque(calepinageId, cible) {
   const p = new URLSearchParams()
   if (onglet) p.set(PARAM_ONGLET, onglet)
   if (champ) p.set(PARAM_CHAMP, champ)
+  // R26-9 — le pan NOMMÉ par un refus d'angle et l'angle à renseigner (`cibleDuManque`), lus par l'étape Toit.
+  if (cible?.pan) p.set('pan', cible.pan)
+  if (cible?.pan && cible?.angle) p.set('angle', cible.angle)
   const q = p.toString()
   return `/calepinage/${calepinageId}${q ? `?${q}` : ''}`
 }

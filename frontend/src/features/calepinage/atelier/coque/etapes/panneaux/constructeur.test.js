@@ -2,7 +2,8 @@
    script (`data-ombre-retrait`, `-saison`, `-heure`), lues telles quelles ; absentes, aucune clé (l'alerte garde son texte actuel). */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
-import { lireConstructeur, usePoseVivante } from './constructeur'
+import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
+import { lireConstructeur, phraseTaillesDeLaBande, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -176,5 +177,48 @@ describe('Lot 61 (R26-1) — useCibleFactures : relectures du premier calcul de 
     await avancer(600000)
     expect(lues()).toBe(1)
     expect(result.current.calculEnCours).toBe(false)
+  })
+})
+
+/* R26-5 — site à deux parts : un pan (7 × 710 W = 4,97 kWc) + un champ au sol (18 × 710 W) = 25 panneaux, 17,75 kWc. La phrase du
+   constructeur (sa carte ne compte que le pan) opposait CE pan à la conception du site : faux écart. TOTAL contre TOTAL. */
+describe('R26-5 — la phrase des deux tailles de la bande Panneaux : le total du site, jamais le pan seul', () => {
+  afterEach(() => { cleanup() })
+  const PHRASE_DU_PAN = 'Production et économie calculées pour la conception du lead : 17,75 kWc — votre pose en compte 4,97 kWc.'
+  const figures = { panneaux: 7, kwc: '4,97 kWc', tailles: PHRASE_DU_PAN }
+  const conception = (kwc) => ({ kwc: { valeur: kwc, etat: 'servi' } })
+  const siteLu = () => renderHook(() => usePoseVivante(true, { serializeLayout: () => ({
+    zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 7, kwc: 4.97 } }],
+    poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 18 }, moduleWc: 710 }],
+  }) })).result.current
+
+  it('total du site égal à la conception : aucune phrase d’écart', () => {
+    const site = siteLu()
+    expect(site).toEqual({ panneaux: 25, kwc: '17,75 kWc' })
+    expect(phraseTaillesDeLaBande(figures, site, conception(17.75), phraseTaillesDuChiffrage)).toBeNull()
+  })
+  it('total différent : l’écart dit avec le TOTAL du site, jamais les 4,97 kWc du pan', () => {
+    expect(phraseTaillesDeLaBande(figures, siteLu(), conception(20), phraseTaillesDuChiffrage))
+      .toBe('Production et économie calculées pour la conception du lead : 20,00 kWc — votre pose en compte 17,75 kWc.')
+  })
+  it('conception inconnue : aucune phrase (jamais celle du pan) ; un seul pan, le site : la phrase du constructeur reste', () => {
+    expect(phraseTaillesDeLaBande(figures, siteLu(), null, phraseTaillesDuChiffrage)).toBeNull()
+    expect(phraseTaillesDeLaBande(figures, { panneaux: 7, kwc: '4,97 kWc' }, conception(17.75), phraseTaillesDuChiffrage)).toBe(PHRASE_DU_PAN)
+  })
+})
+
+/* R26-4 — la légende « Ensoleillement de chaque panneau » (carte.active) ne s'allume que si les modules PORTENT la teinte :
+   bascule pressée mais `data-teinte-posee="non"` (aucun module teinté, ex. carte allumée avant le plan) ⇒ éteinte. */
+describe('R26-4 — lireConstructeur().soleil.carte : la légende suit la teinte réellement posée', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const carte = (presse, teinte) => {
+    document.body.innerHTML = `<button id="rp9-heatmap-toggle" aria-pressed="${presse}"${teinte ? ` data-teinte-posee="${teinte}"` : ''}></button>`
+    return lireConstructeur().soleil.carte
+  }
+
+  it('pressée et teinte posée : allumée ; pressée sans teinte posée : éteinte ; non pressée : éteinte', () => {
+    expect(carte(true, 'oui')).toEqual({ active: true })
+    expect(carte(true, 'non')).toEqual({ active: false })
+    expect(carte(false, 'oui')).toEqual({ active: false })
   })
 })

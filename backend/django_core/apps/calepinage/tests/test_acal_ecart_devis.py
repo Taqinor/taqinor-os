@@ -202,6 +202,58 @@ class EcartDevisTest(BaseApiCalepinage):
                 self.assertEqual(resultat['ecart_devis_motif'], (
                     '' if servi else CONTRAT['acal1915_motifs']['a_resynchroniser']))
 
+    def _r27_devis_envoye_d_une_autre_conception(self):
+        """Rejeu 27 (cas 1 d'ACAL2035) — un lead à conception rangée (10 × 550 W), son devis
+        ENVOYÉ lié au calepinage, chiffré sur une AUTRE conception (empreintes différentes) ;
+        la pose est simulée. Rend la réponse RÉELLE du serveur."""
+        from django.utils import timezone
+
+        from apps.crm.models import Lead
+
+        from .test_acal_cible_lead import ranger_conception
+
+        lead = Lead.objects.create(company=self.company, nom='Lead rejeu 27')
+        version = ranger_conception(lead=lead, nb=10, option='sans')
+        envoi = timezone.make_aware(timezone.datetime(2026, 12, 14, 10, 0))
+        Devis.objects.filter(pk=self.devis.pk).update(
+            statut='envoye', date_envoi=envoi, lead=lead, layout_hash='a' * 64)
+        calepinage = self._calepinage()
+        Calepinage.objects.filter(pk=calepinage.pk).update(lead_id=lead.pk, layout_hash='b' * 64)
+        calepinage.refresh_from_db()
+        # La réponse de ``GET resultat/`` (même fonction serveur ; matériel par son seam de test, CALX70).
+        return (version.valeurs['sans']['production_annuelle']['valeur'],
+                resultat_calepinage(calepinage, materiel=MATERIEL))
+
+    def test_rejeu27_le_rapport_nomme_les_deux_productions_comme_l_ecran(self):
+        """Rejeu 27 (cas 1 d'ACAL2035) — l'écran nomme « Production de la conception » et
+        « Devis <réf> envoyé le <date> » ; le rapport imprimait un seul chiffre et « devis à
+        resynchroniser ». Voulu : les DEUX chiffres, LUS dans ``conception`` de la même
+        réponse (jamais un second calcul), et une explication sans mot interne."""
+        conception_kwh, servi = self._r27_devis_envoye_d_une_autre_conception()
+        self.assertIsNone(servi['ecart_devis'])
+        self.assertEqual(servi['ecart_devis_motif'], MOTIFS_ECART_DEVIS['a_resynchroniser'])
+        envoye = servi['conception']['devis_envoye']
+        self.assertEqual((envoye['reference'], envoye['production_annuelle_kwh'], conception_kwh),
+                         ('DEV-202610-0648', PRODUCTION_DEVIS, 8800.0))
+        html = html_de_section({'resultat': servi}).replace('&#x27;', "'")
+        self.assertIn('Production de la conception (kWh/an)', html)
+        self.assertIn('8\u202f800,0', html)
+        self.assertIn('Devis DEV-202610-0648 envoyé le 14/12/2026 (kWh/an)', html)
+        self.assertIn('10\u202f340,0', html)
+        self.assertNotIn('resynchronis', html)
+        self.assertIn("Le devis envoyé a été chiffré sur une autre conception que cette pose", html)
+        html_en = html_de_section({'resultat': servi, 'langue': 'en'})
+        self.assertIn('Design yield (kWh/year)', html_en)
+        self.assertIn('Quote DEV-202610-0648 sent on 14/12/2026 (kWh/year)', html_en)
+        # Productions égales (au kWh, conception ET simulation) : un seul chiffre, rien d'ajouté.
+        egal = copy.deepcopy(servi)
+        egal['conception']['production_annuelle_kwh'] = egal['production']['total']['p50_kwh'] = PRODUCTION_DEVIS
+        self.assertNotIn('Production de la conception', html_de_section({'resultat': egal}))
+        # Sans devis envoyé : le rapport d'aujourd'hui (aucune ligne de conception).
+        sans = copy.deepcopy(servi)
+        sans['conception']['devis_envoye'] = None
+        self.assertNotIn('Production de la conception', html_de_section({'resultat': sans}))
+
     def test_rapport_etude_imprime_ecart(self):
         exemple = CONTRAT['exemple_ecart_devis']
         html = html_de_section({'resultat': exemple})
@@ -325,11 +377,16 @@ class EcartDevisSansRenduTest(SimpleTestCase):
 
     def test_acal2035_devis_lie_sans_ecart_le_rapport_dit_le_motif(self):
         """ACAL2035 (D-ACAL-96) — devis envoyé lié, écart non calculé (garde ACAL1915) : la section Production
-        imprime la phrase servie à l'écran, jamais la production du devis ni une ligne d'écart ; sans motif : rien."""
+        imprime la phrase servie à l'écran, jamais la production du devis ni une ligne d'écart ; sans motif : rien.
+        Rejeu 27 — la garde « autre conception » se dit sans le mot interne « resynchroniser »."""
+        from apps.calepinage.services.documents.libelles_document import libelle
+
         for cle, motif in MOTIFS_ECART_DEVIS.items():
             with self.subTest(garde=cle):
                 html = html_de_section({'resultat': {'ecart_devis': None, 'ecart_devis_motif': motif}})
-                self.assertIn('<p class="note note-ecart-devis-motif">%s</p>' % escape(motif), html)
+                dit = libelle('prod_devis_lie_autre_conception', 'fr') if cle == 'a_resynchroniser' else motif
+                self.assertIn('<p class="note note-ecart-devis-motif">%s</p>' % escape(dit), html)
+                self.assertNotIn('resynchronis', html)
                 self.assertNotIn('production-ecart-devis', html)
         self.assertNotIn('note-ecart-devis-motif', html_de_section({'resultat': {'ecart_devis_motif': ''}}))
 
