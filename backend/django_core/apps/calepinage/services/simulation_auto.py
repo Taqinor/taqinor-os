@@ -68,6 +68,20 @@ def _ligne_materiel(champ, motif):
     return {'champ': champ, 'motif': motif, 'cible': None}
 
 
+def _hors_ce_que_le_moteur_designera(calepinage, manquants):
+    """Lot 66 (ACAL922, 3e tour) — pose du moteur dont la conception n'est pas encore faite : c'est elle qui désigne
+    le module et l'onduleur. Leurs lignes (« non désigné », et « aucun pan équipé » quand des modules sont posés sans
+    module désigné : cible ``None``) ne sont pas la cause et ne bloquent pas ; le moteur part au lieu d'un refus
+    trompeur. Les autres manques (météo, site, rien de posé) restent dits."""
+    from .equipements import materiel_de_la_conception
+
+    materiel = [m for m in manquants if m.get('champ', '').startswith('materiel.')
+                or (m.get('champ') == 'plans' and not m.get('cible'))]
+    if not materiel or not par_le_moteur(calepinage) or materiel_de_la_conception(calepinage):
+        return manquants
+    return [m for m in manquants if m not in materiel]
+
+
 def _manquants_du_materiel(contexte, calepinage):
     """Le module ou l'onduleur non désigné : ils font partie de la pose.
     Un POMPAGE n'a pas d'onduleur (D-ACAL-178) : jamais servi comme manquant."""
@@ -229,7 +243,8 @@ def _lancer(calepinage, user, rendu, emettre_pose=True):
         contexte, meta = construire_contexte(calepinage)
         manquants = manquants_de_simulation(
             contexte, meta, fichier_depose=fichier_meteo_depose(calepinage))
-        manquants += _manquants_du_materiel(contexte, calepinage)
+        manquants = _hors_ce_que_le_moteur_designera(
+            calepinage, manquants + _manquants_du_materiel(contexte, calepinage))
     except SimulationRefusee as refus:
         return dict(rendu, etat=ETAT_INCOMPLETE, manquants=(
             refus.manquants or [_ligne_materiel(

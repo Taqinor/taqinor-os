@@ -292,16 +292,40 @@ class Acal1239CheminReelTest(BaseApiCalepinage):
             roof_layout=copy.deepcopy(LAYOUT_SIMULABLE))
 
     @staticmethod
-    def _materiel():
+    def _materiel(materiel=None):
         """``patch_materiel`` (fiche à tolérance de puissance : cascade complète) sous la forme
         entière de ``resoudre_materiel`` — le contrôle de compatibilité de la génération lit ``produits``."""
         from .acal_livrables_helpers import _Patches, _reglages_du_cas
         from .test_acal_ombrage_servi import DemarrageRapideResultatCompletTest as Demarrage
 
-        materiel = dict(Demarrage.MATERIEL_TOLERANCE, produits={}, provenances={})
+        materiel = materiel or dict(Demarrage.MATERIEL_TOLERANCE, produits={}, provenances={})
         return _Patches(
             mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=materiel),
             mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas))
+
+    def test_lot66_moteur_pas_encore_passe_le_materiel_absent_ne_refuse_pas(self):
+        """Lot 66 (ACAL922, 3e tour) — premier POST sur une pose jamais simulée : le matériel vient de la conception
+        du moteur, pas encore faite. « Aucun onduleur n'est désigné » n'est pas la cause : le moteur part (lancée,
+        l'écran relance seul). Conception faite sans onduleur : le manque est vrai et reste dit. Mutant : ne plus
+        écarter les lignes du matériel ⇒ rouge."""
+        from apps.calepinage.services import simulation_auto as auto
+
+        from .test_calx5_simulation import MATERIEL
+
+        sans_onduleur = dict(MATERIEL, onduleur={})
+        conception = 'apps.calepinage.services.equipements.materiel_de_la_conception'
+        for faite, attendu in ((None, auto.ETAT_LANCEE), ({'produits': {'module': 1}}, auto.ETAT_INCOMPLETE)):
+            with self.subTest(conception=faite), self._materiel(sans_onduleur), \
+                    mock.patch.object(auto, 'par_le_moteur', return_value=True), \
+                    mock.patch(conception, **({'return_value': faite} if faite else {'wraps': lambda c: {}})), \
+                    mock.patch('apps.calepinage.services.layout._emettre_pose_enregistree') as emise:
+                rendu = auto.lancer_simulation_automatique(self.calepinage, user=self.user)
+            self.assertEqual(rendu['etat'], attendu, rendu)
+            if attendu == auto.ETAT_INCOMPLETE:
+                self.assertIn('materiel.onduleur', [m['champ'] for m in rendu['manquants']])
+                emise.assert_not_called()
+            else:
+                emise.assert_called_once()
 
     def _generer(self):
         from apps.ventes import tasks as taches_ventes
