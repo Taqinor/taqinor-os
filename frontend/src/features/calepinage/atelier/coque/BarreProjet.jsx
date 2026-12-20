@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
 import {
@@ -18,6 +18,71 @@ import { BoutonMarine, Icone, Segmente } from './primitives'
 // R41-11 — au plus le temps que la coque attend le bouton de l'étape Documents (3 s) : au-delà, rien n'est parti.
 const FENETRE_CLIC_MS = 5000
 const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
+// R26-6 — en deçà, le nom du projet (coupé en « … ») ne se lit plus : la pièce suivante passe dans « Plus ».
+const TITRE_MIN_PX = 96
+// R26-6 — et la phrase d'attente (deux lignes au plus, `.cal-barre-attente`) garde au moins cette largeur avant tout repli.
+const ATTENTE_MIN_PX = 160
+const ECART_PX = 14
+const SELECTEURS_REPLIABLES = { mode: ':scope > .cal-segmente', visite: ':scope > .cal-barre-entree' }
+
+/** R26-6 — le nombre de pièces repliées après une mesure du bandeau `el` (`n` repliées) : tant qu'il déborde, ou que le nom
+    n'a plus TITRE_MIN_PX, la pièce suivante passe dans « Plus » ; la dernière repliée revient quand sa largeur (mesurée avant
+    le repli) tient de nouveau. Au téléphone le bandeau passe à la ligne (`flex-wrap`, 56-coque-responsive.css) : rien n'est
+    replié. Sans mise en page (largeur 0), rien ne bouge. */
+function prochainRepli(el, n, repliables, largeurs) {
+  if (!el.clientWidth) return n
+  if (window.getComputedStyle(el).flexWrap === 'wrap') return 0
+  // La place du nom : la sienne et l'espace libre qui le suit ; il n'en demande pas plus que son texte entier.
+  const largeur = (sel) => el.querySelector(sel)?.getBoundingClientRect().width ?? 0
+  const place = largeur(':scope > .cal-projet') + largeur(':scope > .cal-barre-espace')
+  const besoin = Math.min(TITRE_MIN_PX, el.querySelector('.cal-projet-titre')?.scrollWidth ?? 0)
+  const attente = el.querySelector(':scope > .cal-barre-attente')
+  const attenteSerree = attente != null && attente.getBoundingClientRect().width < ATTENTE_MIN_PX
+  const deborde = el.scrollWidth > el.clientWidth + 1
+  if ((deborde || place < besoin || attenteSerree) && n < repliables.length) {
+    largeurs[n] = el.querySelector(SELECTEURS_REPLIABLES[repliables[n]])?.getBoundingClientRect().width ?? 0
+    return n + 1
+  }
+  if (n > 0 && !deborde && !attenteSerree && place - besoin >= (largeurs[n - 1] ?? 0) + ECART_PX) return n - 1
+  return n
+}
+
+/** R26-6 — relit le bandeau à chaque changement de taille du bandeau, du nom ou de l'espace libre ; chaque repli change le
+    nom, donc relance la mesure jusqu'à l'équilibre. */
+function useRepli(ref, repliables, actif) {
+  const [nb, setNb] = useState(0)
+  const largeurs = useRef([])
+  const cle = repliables.join(' ')
+  useEffect(() => {
+    const el = ref.current
+    if (!actif || !el || typeof ResizeObserver !== 'function') return undefined
+    const liste = cle.split(' ')
+    const ro = new ResizeObserver(() => setNb((n) => prochainRepli(el, Math.min(n, liste.length), liste, largeurs.current)))
+    ro.observe(el)
+    // Le nom et l'espace libre changent de taille dès qu'une pièce entre, sort ou change de largeur.
+    el.querySelectorAll(':scope > :is(.cal-projet, .cal-barre-espace)').forEach((p) => ro.observe(p))
+    return () => ro.disconnect()
+  }, [ref, actif, cle])
+  return Math.min(nb, repliables.length)
+}
+
+/** R26-6 — le menu « Plus » du bandeau : les pièces qui ne tiennent pas, entières et actives (aucune n'est cachée). */
+function MenuPlus({ children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const fermer = (e) => { if (ref.current?.open && !ref.current.contains(e.target)) ref.current.open = false }
+    const echap = (e) => { if (e.key === 'Escape' && ref.current?.open) ref.current.open = false }
+    document.addEventListener('pointerdown', fermer)
+    document.addEventListener('keydown', echap)
+    return () => { document.removeEventListener('pointerdown', fermer); document.removeEventListener('keydown', echap) }
+  }, [])
+  return (
+    <details ref={ref} className="cal-barre-plus">
+      <summary className="cal-barre-plus-bouton">Plus</summary>
+      <div className="cal-barre-plus-menu">{children}</div>
+    </details>
+  )
+}
 
 /** Vrai au doigt (`pointer: coarse`) : l'entrée du bandeau est alors « Relevé », sinon « Montrer au client ». */
 function useAuDoigt() {
@@ -89,8 +154,19 @@ export default function BarreProjet({
   const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
     { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
+  // R26-6 — ce qui ne tient pas passe dans « Plus », dans cet ordre : Guidé | Expert, puis l'entrée de visite (ACAL1809 : elle
+  // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
+  const refBandeau = useRef(null)
+  const repliables = calepinageId ? ['mode', 'visite'] : ['mode']
+  const nbReplies = useRepli(refBandeau, repliables, !cache)
+  const replie = new Set(repliables.slice(0, nbReplies))
+  const entree = () => calepinageId && <EntreeVisite id={calepinageId} />
+  const segmente = () => (
+    <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'} onChange={(v) => onExpert(v === 'expert')} />
+  )
   return (
-    <header className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}>
+    <header ref={refBandeau} className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}
+      data-replie={nbReplies || undefined}>
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
           confirme d'abord une conception non enregistrée) ; à défaut, un lien vers la liste. */}
       {retour.onClick ? (
@@ -112,7 +188,7 @@ export default function BarreProjet({
       <span className="cal-barre-espace" aria-hidden="true" />
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
           elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
-      {calepinageId && <EntreeVisite id={calepinageId} />}
+      {!replie.has('visite') && entree()}
       {enregistrement}
       {/* Miroir du segmenté (contrat `cal-mode-expert` des tests) : hors du parcours clavier et sans boîte (le
           segmenté est LE contrôle ; un seul arrêt de tabulation, un seul contrôle compté à l'écran). */}
@@ -121,15 +197,20 @@ export default function BarreProjet({
           onChange={(e) => onExpert(e.target.checked)} />
         Mode expert
       </label>
-      <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'}
-        onChange={(v) => onExpert(v === 'expert')} />
+      {!replie.has('mode') && segmente()}
+      {nbReplies > 0 && (
+        <MenuPlus>
+          {replie.has('mode') && segmente()}
+          {replie.has('visite') && entree()}
+        </MenuPlus>
+      )}
       {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient
           de CE bouton (le bas se tait alors). R41-12 — posée JUSTE AVANT le bouton cliqué (elle était à ~486 px, contre
           l'espace libre) ; c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre du projet. */}
       {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
       {devisFige && <p className="cal-barre-attente" title={devisFige}>{devisFige}</p>}
       {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
-        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut">
+        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut" title={PHRASE_ATTENTE_SIMULATION}>
           {PHRASE_ATTENTE_SIMULATION}
         </p>
       )}
