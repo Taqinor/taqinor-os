@@ -95,6 +95,18 @@ jobs:
         run: npm run build
       - name: Start Django
         working-directory: backend/django_core
+        run: |
+          gunicorn erp_agentique.wsgi:application \
+            --bind 127.0.0.1:8000 --workers 3 --timeout 120 --worker-class sync &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" \
+              http://127.0.0.1:8000/api/django/admin/login/ || true)
+            if [ -n "$code" ] && [ "$code" != "000" ]; then
+              echo "Django pret (HTTP $code)"; break
+            fi
+            echo "Attente Django ($i)..."; sleep 2
+            if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
+          done
       - name: ACAL440 glisse (repete 2 fois)
         working-directory: frontend
         run: |
@@ -171,6 +183,18 @@ jobs:
         run: npm run build
       - name: Start Django
         working-directory: backend/django_core
+        run: |
+          gunicorn erp_agentique.wsgi:application \
+            --bind 127.0.0.1:8000 --workers 3 --timeout 120 --worker-class sync &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" \
+              http://127.0.0.1:8000/api/django/admin/login/ || true)
+            if [ -n "$code" ] && [ "$code" != "000" ]; then
+              echo "Django pret (HTTP $code)"; break
+            fi
+            echo "Attente Django ($i)..."; sleep 2
+            if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
+          done
       - name: CALX387 onglets (repete 20 fois)
         working-directory: frontend
         run: |
