@@ -424,9 +424,14 @@ export default function ApercuSimulation({
             <div className="mb-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
                  data-testid="bandeau-modele-conception">
               Conception du moteur unique{roi.chargement ? ' — calcul en cours…' : ''} :{' '}
-              {roi.surApercu
-                ? 'chiffres calculés sur les valeurs de l’écran (aperçu, rien n’est enregistré).'
-                : 'chiffres de la dernière conception calculée pour ce lead.'}
+              {roi.surPose
+                ? 'chiffres de la pose simulée du calepinage, ceux du devis enregistré.'
+                : roi.estimation
+                  ? 'Estimation sur les lignes de l’écran, qui ne sont plus celles de la pose simulée du calepinage '
+                    + '(le devis enregistré garde ses chiffres).'
+                  : roi.surApercu
+                    ? 'chiffres calculés sur les valeurs de l’écran (aperçu, rien n’est enregistré).'
+                    : 'chiffres de la dernière conception calculée pour ce lead.'}
             </div>
             <div className="gen-metrics-grid">
               {/* CJ2b — Production/Autoconso/Couverture : le serveur

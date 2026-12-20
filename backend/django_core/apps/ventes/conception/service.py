@@ -360,8 +360,10 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     copie = _avec_la_consommation_de_l_apercu(copie, company, imposes)
     prix = _investissement_valide(investissement)
     with reglages_lus_sans_creer(company):
+        # Rejeu 25 — le calepinage nommé : la pose simulée (comme la version rangée), jamais l'aperçu sans elle.
         resultat = calculer_conception(copie, company, imposes=imposition_du_corps(imposes or {}) or None,
-                                       investissement=prix)
+                                       investissement=prix,
+                                       calepinage_id=calepinage.pk if calepinage is not None else calepinage_id)
         _tailles_des_options(resultat)
     for champ in saisies:
         resultat.entrees_utilisees[champ] = {'valeur': _en_json(getattr(copie, champ)), 'source': 'saisie'}
