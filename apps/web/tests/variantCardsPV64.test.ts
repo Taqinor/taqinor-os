@@ -219,7 +219,7 @@ describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une
     const autre = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-variant]')).find((b) => b.dataset.variant !== depart && b.title.match(/à (\d+)°/)?.[1] !== posee().title.match(/à (\d+)°/)?.[1])!;
     autre.click();
     expect([posee().dataset.variant, lire('rp9-reco-kwc')]).toEqual([autre.dataset.variant, kwc]); // une autre inclinaison, le MÊME kWc
-    expect(lire('rp9-reco-prod')).toBe('production au prochain enregistrement');
+    expect(lire('rp9-reco-prod')).toBe('—production au prochain enregistrement');
     expect(posee().textContent).not.toMatch(/12\s345/);
     expect(texteTotalProduction(1, Number(servi.kwc.valeur), true, ctx.opts.chiffrage)).toBe('production au prochain enregistrement'); // le Total (zones.ts) lit ce bloc
     document.querySelector<HTMLButtonElement>(`button[data-variant="${depart}"]`)!.click();
