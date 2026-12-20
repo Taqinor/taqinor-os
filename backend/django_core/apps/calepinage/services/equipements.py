@@ -135,6 +135,13 @@ def conception_retenue_par_id(devis_id, company):
     return conception_retenue_du_devis_id(devis_id, company)
 
 
+def versions_completes_anciennes(company, lead_id=None, **filtres):
+    """Lot 60 — les conceptions complètes passées d'un porteur : lecture de ``ventes``, réacheminée telle quelle."""
+    from apps.ventes.selectors_conception import versions_completes_anciennes as lues
+
+    return lues(company, lead_id, **filtres)
+
+
 def conception_ou_calcul(company, lead_id=None, *, calepinage_id=None, en_liste=False):
     """Relecture E5 — LA porte de lecture de la conception (``apps.ventes.services.
     conception_ou_calcul``), passée par ce module, déjà importateur de ventes : la
