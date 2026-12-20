@@ -281,7 +281,7 @@ def resimuler_si_la_conso_a_change(company, calepinage_id):
         return False
     try:
         simuler_la_pose(company, calepinage_id, None)
-    except Exception:  # noqa: BLE001 — la conception rangée ne se perd pas (D-ENF22-BLE001) ; la lecture dit « périmée »
+    except Exception:  # noqa: BLE001 — la conception rangée ne se perd pas (D-ENF22-BLE001) ; lue « périmée »
         logging.getLogger(__name__).warning('R27-5 : pose du calepinage #%s non re-simulée', calepinage_id,
                                             exc_info=True)
         return False

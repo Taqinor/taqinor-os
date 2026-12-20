@@ -1440,8 +1440,8 @@ def document_avec_conso_de_la_conception(calepinage, document):
     # R27-5 — l'empreinte de CE que la simulation lit (pas du numéro de version : une conception
     # recalculée à consommation égale ne périme rien) ; hors de ``hash_entree``, relue au service.
     empreinte = hashlib.sha256(json.dumps(lue, sort_keys=True).encode('utf-8')).hexdigest()
-    return dict(document, consumption=dict(conso, **lue, source={'origine': 'conception', 'version': lu[3],
-                                                                  'empreinte': empreinte}))
+    source = {'origine': 'conception', 'version': lu[3], 'empreinte': empreinte}
+    return dict(document, consumption=dict(conso, **lue, source=source))
 
 
 #: Les champs de la fiche d'où la facture du lead tire un chiffre (kWh déclaré, factures).
