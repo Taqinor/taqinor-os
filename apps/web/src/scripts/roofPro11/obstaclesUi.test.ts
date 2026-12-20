@@ -1390,6 +1390,37 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     expect(bc).toHaveLength(4);
     bc.forEach(([x, y], i) => { expect(x).toBeCloseTo(attendus[i][0], 6); expect(y).toBeCloseTo(attendus[i][1], 6); });
   });
+  // Lot 65 — pan en pente : la JUPE (pignons, scene3d.ts::buildZoneMeshes) et les porteurs d'ombre invisibles (`ombre-jupe`,
+  // `ombre-murs`) gardaient l'ancien contour pendant le glissé : le mur de l'ancien coin restait debout à côté de la dalle neuve.
+  it('dalle vivante — pan 22° : pendant le glissé d’un coin, la jupe et les porteurs d’ombre (jupe, murs) suivent les nouveaux sommets', () => {
+    const { ctx, racine } = monter({ ring: S, az: 180, tilt: 22 }, null, { productionAtelier: {} });
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    Object.assign(ctx, { closed: true, obstacleMode: false, environment: [], exclusionZones: [], selectedObsId: null });
+    const carte = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map: carte, recalc: vi.fn(), setStatus: () => {}, redrawTrace: () => {} });
+    const [lng, lat] = ctx.vertices[2];
+    ctx.moveVertex = { idx: 2, startLng: lng, startLat: lat, vLng: lng, vLat: lat, moved: false };
+    ui.doVertexMove(enLL(11, 10)); // le coin (8, 8) tiré en (11, 10), sans endVertexMove
+    const sommetsXY = (m: THREE.Mesh) => {
+      const p = m.geometry.attributes.position as THREE.BufferAttribute;
+      const vus = new Set<string>();
+      for (let i = 0; i < p.count; i++) vus.add(`${(p.getX(i) + 0).toFixed(3)},${(p.getY(i) + 0).toFixed(3)}`);
+      return [...vus].sort();
+    };
+    const attendus = ['0.000,0.000', '0.000,8.000', '11.000,10.000', '8.000,0.000'];
+    const jupe = racine.children.find((m) => m.children.some((c) => c.name === 'ombre-jupe')) as THREE.Mesh;
+    const batiment = racine.children.find((m) => m.children.some((c) => c.name === 'ombre-murs')) as THREE.Mesh;
+    expect(jupe).toBeTruthy();
+    for (const m of [jupe, jupe.children.find((c) => c.name === 'ombre-jupe'), batiment.children.find((c) => c.name === 'ombre-murs')] as THREE.Mesh[]) {
+      expect(sommetsXY(m)).toEqual(attendus);
+    }
+    // le haut de la jupe au coin tiré touche le dessous de la dalle (même plan qu'avant le glissé)
+    const p = jupe.geometry.attributes.position as THREE.BufferAttribute;
+    let haut = -Infinity;
+    for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - 11) < 1e-6 && Math.abs(p.getY(i) - 10) < 1e-6) haut = Math.max(haut, p.getZ(i));
+    expect(jupe.position.z + haut).toBeCloseTo(dessus(racine, 10.99, 9.99), 2);
+  });
   // ACAL2069 — en vue Plan, la dalle ne reçoit d'autre ombre que celle d'un vrai volume posé dessus : sur un toit à deux pans
   // (zone voisine DESSINÉE, chemin appendOtherZones, non couvert par scene3d.test.ts), seuls les obstacles projettent ; en 3D,
   // les porteurs invisibles des murs et des jupes des deux pans projettent aussi. Les dalles reçoivent toujours (ombre d'obstacle).

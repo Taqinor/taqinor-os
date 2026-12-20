@@ -3,8 +3,10 @@
 // `scene3d.ts::buildZoneMeshes`, au rendu complet qui suit le re-pavage du relâché (`endVertexMove` → `recalc`). Ici, à chaque
 // pas du glissé, on remplace SEULEMENT leurs géométries par celles du nouveau contour : aucun pavage, aucun calcul, aucun
 // matériau touché. Le pan garde le plan (pente, relevé) et le calage de la photo de l'ancienne dalle : ce sont des fonctions
-// affines de (x, y), relues sur elle. Le relâché reconstruit tout, comme avant (lucarnes, jupe, acrotère, poignées 3D).
+// affines de (x, y), relues sur elle. La JUPE d'un pan en pente et les porteurs d'ombre invisibles (`ombre-jupe`, `ombre-murs`)
+// suivent aussi (lot 65 : sinon le mur de l'ancien coin restait debout). Le relâché reconstruit tout (lucarnes, poignées 3D).
 import * as THREE from 'three';
+import { geometrieJupe } from './jupePignon';
 import { DEG2M, DEG2RAD } from './constants';
 import type { LngLat } from '../../lib/roof';
 import type { Ctx } from './context';
@@ -46,6 +48,10 @@ function affine(pos: THREE.BufferAttribute, valeur: (i: number) => number): (x: 
 export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }) {
   let dalle: THREE.Mesh | null = null;
   let batiment: THREE.Mesh | null = null;
+  let jupe: THREE.Mesh | null = null;
+  /** Remplace la géométrie de `m` (libère l'ancienne). */
+  const poser = (m: THREE.Mesh, geo: THREE.BufferGeometry) => { const vieille = m.geometry; m.geometry = geo; vieille.dispose(); };
+  const porteur = (m: THREE.Mesh | null, nom: string) => m?.children.find((c) => c.name === nom) as THREE.Mesh | undefined;
   /** Repose les géométries sur `sommets` ; false si rien n'est monté (aucun rendu, contour < 3 sommets). */
   function suivre(sommets: readonly LngLat[], origine: LngLat): boolean {
     if (!dalle?.parent || sommets.length < 3) return false;
@@ -76,6 +82,24 @@ export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }
       batiment.geometry = new THREE.ExtrudeGeometry(forme, { depth: profondeur, bevelEnabled: false });
       extru!.dispose();
     }
+    // Porteur d'ombre des murs (scene3d.ts::poserOmbreDesMurs) : même anneau, même profondeur retirée.
+    const murs = porteur(batiment, 'ombre-murs');
+    const pMurs = (murs?.geometry as THREE.ExtrudeGeometry | undefined)?.parameters?.options?.depth;
+    if (murs && typeof pMurs === 'number') poser(murs, new THREE.ExtrudeGeometry(forme, { depth: pMurs, bevelEnabled: false }));
+    // Jupe (scene3d.ts::buildZoneMeshes, pan en pente) : du haut du mur au dessous de la dalle, sur le plan relu ci-dessus.
+    if (jupe?.parent) {
+      const dalleZ = dalle.position.z;
+      const jupeZ = jupe.position.z;
+      const hauteur = (x: number, y: number) => dalleZ + z(x, y) - jupeZ;
+      const ombre = porteur(jupe, 'ombre-jupe');
+      poser(jupe, geometrieJupe(anneau, hauteur));
+      if (ombre) { // scene3d.ts::poserOmbreDeLaJupe — la même jupe descendue du retrait, relu sur l'ancienne (son pied est à -retrait)
+        const po = ombre.geometry.attributes.position as THREE.BufferAttribute;
+        let retrait = 0;
+        for (let i = 0; i < po.count; i++) retrait = Math.max(retrait, -po.getZ(i));
+        poser(ombre, geometrieJupe(anneau, (x, y) => (hauteur(x, y) > retrait ? hauteur(x, y) : 0)).translate(0, 0, -retrait));
+      }
+    }
     return true;
   }
   ctx.dalleSuitContour = () => {
@@ -83,7 +107,9 @@ export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }
   };
   return {
     /** Appelé par `buildZoneMeshes` pour le pan actif, à chaque rendu complet. */
-    retenir(d: THREE.Mesh, b: THREE.Mesh) { dalle = d; batiment = b; },
+    retenir(d: THREE.Mesh, b: THREE.Mesh) { dalle = d; batiment = b; jupe = null; },
+    /** Appelé par `buildZoneMeshes` après `retenir`, pour la jupe du pan actif en pente. */
+    retenirJupe(j: THREE.Mesh) { jupe = j; },
     suivre,
   };
 }

@@ -1947,7 +1947,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       skirt.position.z = wallH; // base posée sur le toit plat du bâtiment
       skirt.receiveShadow = true;
       poserOmbreDeLaJupe(skirt, ring, deckRiseAt); // ACAL2069
-      sceneRoot!.add(skirt);
+      sceneRoot!.add(skirt); if (!isOtherZone) dalleVivante.retenirJupe(skirt); // lot 65 — la jupe suit aussi le glissé d'un coin
     }
 
     // CALX94 câblage — le CONTOUR du pan actif, peint segment par segment à la couleur de
