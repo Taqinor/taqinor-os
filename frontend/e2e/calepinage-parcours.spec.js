@@ -1007,9 +1007,9 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune 
     const rangees = [...liste.querySelectorAll('.cdoc-ligne, .cdoc-groupe-replie > summary')].filter((n) => n.offsetParent)
     const derniere = rangees[rangees.length - 1]
     const l = r(liste)
-    // « coupée à moitié » : plus d'un pixel dedans ET plus d'un pixel dehors, en haut comme en bas.
+    // « coupée à moitié » : plus d'un pixel dedans ET plus d'un pixel dehors ; en haut, seulement liste au repos (défilée, son bord haut coupe).
     const coupees = rangees.filter((n) => r(n).bottom > l.top + 1 && r(n).top < l.bottom - 1
-      && (r(n).bottom > l.bottom + 1 || r(n).top < l.top - 1)).map((n) => n.textContent.slice(0, 40))
+      && (r(n).bottom > l.bottom + 1 || (!aLaFin && r(n).top < l.top - 1))).map((n) => n.textContent.slice(0, 40))
     return {
       defilePage: cadre.scrollHeight - cadre.clientHeight,
       defileListe: liste.scrollHeight - liste.clientHeight,
