@@ -238,7 +238,7 @@ import {
 } from './roofPro11/optimizer';
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
-import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, referenceContourRing, deserializeHorizonProfileFromLayout } from './roofPro11/prefill';
+import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
 import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
@@ -1975,7 +1975,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // aucune cible vendue (`cibleVendue: false`) — sinon « Enregistrer » sans geste perdait
     // tous ses pans. Un lead sans document garde le boot historique (contour / pin).
     const docLead = (lead as { roof_layout?: import('./roofPro11/prefill').SerializedLayout | null }).roof_layout;
-    if (docLead && Array.isArray(docLead.zones) && docLead.zones.length) {
+    if (docLead && ((Array.isArray(docLead.zones) && docLead.zones.length) || documentPorteUnePose(docLead))) { // Lot 66 — surface de pose seule : document aussi
       return applyDevisHydration({
         id: null,
         geometrie: { roof_layout: docLead, roof_point: lead.roof_point ?? null },
@@ -2169,7 +2169,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       if (!opts.reducedMotion) map.easeTo({ ...target, duration: 600, essential: true });
       map.once('idle', landOnPin);
       planterClientPinMarker(h.center); // ACAL193 — déplaçable à la main
-      setStatus('Devis chargé — tracez le contour du toit pour lancer le calcul.');
+      setStatus(documentPorteUnePose(layout) ? 'Conception chargée telle qu’enregistrée.' : 'Devis chargé — tracez le contour du toit pour lancer le calcul.'); // Lot 66 — rien à tracer
       return true;
     }
     // Lot 11 (ACAL1331/ACAL1448) — ni pose, ni contour, ni épingle (lead sans position) : la cible servie s'impose

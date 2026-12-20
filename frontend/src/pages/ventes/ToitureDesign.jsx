@@ -85,6 +85,7 @@ import { estRefusFranchissable } from '../../lib/passeOutre'
 // L-MAP (fondateur 26/08/2026) — le contour dessiné par le client, VISIBLE sur
 // la carte du calepinage 3D (voir ToitClientOverlay.jsx pour le pourquoi).
 import { contourExploitable } from '../../features/crm/workspace/traceToit'
+import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
 // VT13 — la photo réelle du toit calée en visite terrain (porte VT12).
 import { normaliserTextureToit } from '../../features/crm/workspace/photoToit'
 // CALX129 — bascule plein écran RÉVERSIBLE du conteneur de la scène 3D, MÊME
@@ -1287,7 +1288,9 @@ function AtelierToiture({
   // où la note doit s'éteindre.
   const layoutPoseAutomatiquement =
     contexte?.geometrie?.roof_layout?._origine_calepinage === 'contour_client'
+  // Lot 66 (H813-1) — une surface de pose (champ au sol) vaut conception : pas de note.
   const devisRoofLayoutSansZones = !(contexte?.geometrie?.roof_layout?.zones?.length > 0)
+    && !documentPorteUnePose(contexte?.geometrie?.roof_layout)
   const contourClientOuOutlinePourNote = contourExploitable(contexte?.geometrie?.contour_client)
     ? contexte?.geometrie?.contour_client
     : contexte?.geometrie?.outline
