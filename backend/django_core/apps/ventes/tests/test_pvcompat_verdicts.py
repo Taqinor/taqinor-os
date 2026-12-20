@@ -41,6 +41,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.ventes import compatibilites as cp
 from apps.ventes import services as sv
 from apps.ventes import solar_design as sd
+# Lot 56 — les fabriques du suivi des brouillons (le MODULE, jamais ses classes : le chargeur les rejouerait).
+from apps.ventes.tests import test_conception_lead as _conception
 
 # CALX286 — ``solar_design`` ne suppose PLUS les températures de
 # dimensionnement : ces tests de PHYSIQUE passent explicitement celles
@@ -829,6 +831,119 @@ class CompositionCoupleElectriqueTest(SimpleTestCase):
         self.assertIn('Panneau Canadien Solar 710W', designations)
         self.assertTrue(any('incompatible' in a for a in avertissements),
                         avertissements)
+
+
+def _onduleur_reseau_mono(pk, kw, isc_max, i_max='22.0'):
+    """Onduleur RÉSEAU monophasé de TEST (fiche de test, 2 MPPT 90-560 V) : ``isc_max`` est la borne
+    d'Isc PUBLIÉE par entrée MPPT. 18,0 A = la valeur de la pile locale du rejeu 24 (lot 56)."""
+    return _onduleur(pk, 'Onduleur réseau Huawei %dkW Monophasé' % kw, ond_ac_kw=Decimal(kw), ond_phases=1,
+                     ond_mppt_v_min=Decimal('90.0'), ond_mppt_v_max=Decimal('560.0'),
+                     ond_v_max_abs=Decimal('600.0'), ond_v_demarrage_v=Decimal('90.0'),
+                     ond_i_max_mppt_a=Decimal(i_max), ond_isc_max_mppt_a=Decimal(isc_max),
+                     ond_bat_aucune=True, ond_bat_v_min=None, ond_bat_v_max=None)
+
+
+class OnduleurSuitLeCoupleTest(SimpleTestCase):
+    """Lot 56 (rejeu 24) — le choix AUTOMATIQUE de l'onduleur ne propose jamais un couple que l'atelier
+    refuse : le 710 Wc (Isc 18,59 A) et un 5 kW mono à 18,0 A d'Isc publiés par MPPT. LE juge est
+    ``compatibilites.verdict_panneau_onduleur`` (celui de la carte de l'atelier) ; un onduleur IMPOSÉ et
+    un devis ENVOYÉ ne bougent pas (``DevisEnvoyeGardeSonOnduleurTest``)."""
+
+    def _composer(self, catalogue, **kw):
+        avertissements = []
+        reglages = dict(kwc=3.55, panel_watt=710, nb_panneaux=5, avec_batterie=False,
+                        phase='monophase', panneau_prefere_id=3)
+        reglages.update(kw)
+        lignes = sv.composition_residentielle(catalogue, avertissements=avertissements, **reglages)
+        return [ligne.designation for ligne in lignes], avertissements
+
+    def test_le_5kw_mono_que_l_atelier_refuse_cede_au_compatible(self):
+        panneau, refuse, compatible = (_panneau_710(), _onduleur_reseau_mono(41, 5, '18.0'),
+                                       _onduleur_reseau_mono(42, 10, '22.0'))
+        # Le cas reproduit : l'atelier REFUSE le couple d'hier, accepte l'autre.
+        self.assertEqual(cp.verdict_panneau_onduleur(panneau, refuse)['statut'], cp.STATUT_INCOMPATIBLE)
+        self.assertEqual(cp.verdict_panneau_onduleur(panneau, compatible)['statut'], cp.STATUT_COMPATIBLE)
+        designations, avertissements = self._composer([panneau, refuse, compatible, _batterie()])
+        self.assertIn('Onduleur réseau Huawei 10kW Monophasé', designations)
+        self.assertNotIn('Onduleur réseau Huawei 5kW Monophasé', designations)
+        self.assertIn('Panneau Canadien Solar 710W', designations)
+        self.assertEqual([a for a in avertissements if 'Onduleur remplacé' in a], [
+            'Onduleur remplacé pour compatibilité électrique : « Onduleur réseau Huawei 5kW Monophasé » ne '
+            'se raccorde pas au panneau « Panneau Canadien Solar 710W », « Onduleur réseau Huawei 10kW '
+            'Monophasé » a été composé à la place.'])
+        self.assertFalse([a for a in avertissements if 'incompatible' in a], avertissements)
+
+    def test_un_couple_sous_reserve_n_est_pas_un_refus(self):
+        """Imp au-dessus du courant admissible = écrêtage (réserve), pas un refus de l'atelier : le 5 kW
+        au seuil reste (mutant « la réserve refuse aussi » : rouge)."""
+        reserve = _onduleur_reseau_mono(41, 5, '22.0', i_max='17.0')
+        designations, _ = self._composer([_panneau_710(), reserve, _onduleur_reseau_mono(42, 10, '22.0'),
+                                          _batterie()])
+        self.assertIn('Onduleur réseau Huawei 5kW Monophasé', designations)
+
+    def test_aucun_onduleur_compatible_est_dit_une_fois(self):
+        phrase = ('Aucun onduleur du catalogue ne se raccorde au panneau « Panneau Canadien Solar 710W » : '
+                  'choisissez un autre panneau ou ajoutez au catalogue un onduleur compatible.')
+        designations, avertissements = self._composer(
+            [_panneau_710(), _onduleur_reseau_mono(41, 5, '18.0'), _onduleur_isc_etroit_fictif(), _batterie()],
+            deux_options=True)
+        self.assertIn('Onduleur réseau Huawei 5kW Monophasé', designations)  # jamais une composition morte
+        self.assertEqual(avertissements.count(phrase), 1, avertissements)
+        self.assertNotIn('ONDULEUR', ' '.join(avertissements))  # D-ACAL-228 : jamais un code
+
+    def test_un_onduleur_impose_n_est_jamais_remplace(self):
+        designations, _ = self._composer(
+            [_panneau_710(), _onduleur_reseau_mono(41, 5, '18.0'), _onduleur_reseau_mono(42, 10, '22.0'),
+             _batterie()], onduleur_impose=41)
+        self.assertIn('Onduleur réseau Huawei 5kW Monophasé', designations)
+        self.assertNotIn('Onduleur réseau Huawei 10kW Monophasé', designations)
+
+
+class DevisEnvoyeGardeSonOnduleurTest(
+        _conception._emprunt(_conception.BrouillonsSuiventLaConceptionTests, 'setUp', '_trois_devis',
+                             '_nouvelle_version'),
+        _conception._emprunt(_conception.RelanceConceptionTests, '_relancer'),
+        _conception._emprunt(_conception.FigeageDevisAutoTests, '_patcher', '_utilisateur', '_residentiel', '_ci',
+                             '_agricole', '_fiches_residentielles', '_site_isole', '_structures', '_fiches_ci',
+                             '_cas'), TestCase):
+    """Lot 56 — ce qui fige un devis ENVOYÉ : le suivi de la conception ne relit que les brouillons
+    (``conception.brouillons._brouillons_nes_avant``). Le catalogue rend l'onduleur vendu incompatible avec
+    le panneau : le brouillon intact suit la conception, l'envoyé garde ses lignes onduleur et son statut."""
+
+    def test_le_brouillon_suit_l_envoye_garde_son_onduleur(self):
+        from apps.stock.models import FicheTechnique, Produit
+        from apps.ventes.conception.brouillons import suivre_la_conception
+        from apps.ventes.models import Devis
+
+        company, lead, _user, intact, _retouche, envoye = self._trois_devis()
+
+        def onduleurs(devis):
+            return sorted(li.designation for li in Devis.objects.get(pk=devis.pk).lignes.all()
+                          if li.designation.startswith('Onduleur'))
+        avant = onduleurs(envoye)
+        self.assertIn('Onduleur réseau Huawei 5kW Monophasé', avant)
+        produits = Produit.objects.filter(company=company)
+        FicheTechnique.objects.create(
+            company=company, produit=produits.get(nom='Panneau Jinko 550W'), type_fiche='module',
+            pmax_wc=Decimal('550'), voc_v=Decimal('49.90'), isc_a=Decimal('14.02'), vmp_v=Decimal('41.80'),
+            imp_a=Decimal('13.16'), temp_coeff_voc_pct_c=Decimal('-0.270'), temp_coeff_pmax_pct_c=Decimal('-0.350'))
+        six = Produit.objects.create(company=company, nom='Onduleur réseau Huawei 6kW Monophasé',
+                                     sku='ONDR6-%d' % company.pk, prix_vente=Decimal('15000'))
+        # Le 5 kW publie 13 A < Isc 14,02 A du panneau : l'atelier le refuse désormais.
+        for produit, kw, isc in ((produits.get(nom='Onduleur réseau Huawei 5kW Monophasé'), '5', '13.0'),
+                                 (produits.get(nom='Onduleur hybride Deye 5kW Monophasé'), '5', '22.0'),
+                                 (six, '6', '22.0')):
+            FicheTechnique.objects.create(
+                company=company, produit=produit, type_fiche='onduleur', ond_ac_kw=Decimal(kw), ond_phases=1,
+                ond_n_mppt=2, ond_mppt_v_min=Decimal('90'), ond_mppt_v_max=Decimal('560'),
+                ond_v_max_abs=Decimal('600'), ond_i_max_mppt_a=Decimal('22'), ond_isc_max_mppt_a=Decimal(isc),
+                ond_v_demarrage_v=Decimal('90'), ond_rendement_euro_pct=Decimal('97.5'))
+        v2 = self._nouvelle_version(company, lead)
+        self.assertIn(intact.pk, suivre_la_conception(v2))
+        suivi = onduleurs(intact)
+        self.assertIn('Onduleur réseau Huawei 6kW Monophasé', suivi)
+        self.assertNotIn('Onduleur réseau Huawei 5kW Monophasé', suivi)
+        self.assertEqual((onduleurs(envoye), Devis.objects.get(pk=envoye.pk).statut), (avant, 'envoye'))
 
 
 class CompositionRaccordementTest(SimpleTestCase):
