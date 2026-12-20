@@ -32,3 +32,34 @@ Aucune.
 - `captures/coque/ACAL1282-planche-p1.png` : gauche = maquettes-v2/Main.dc.html (1440 × 900) ; droite = écran réel `/calepinage/1` Guidé, étape Toit (1440 × 900). Planche entière 2892 × 920.
 - `captures/coque/ACAL1282-planche-p2.png` : idem avec `/calepinage/2`.
 Carte vide dans l'écran réel (MapTiler absent) : écart d'environnement, à ne pas juger.
+
+## ACAL1284 — Rail vertical d'étapes — SHA 0dd23ff31
+
+SHA rejoué : 0dd23ff3141ff976e8466c8986e63b61fb24aed5. Pile voie 1 (pile64_1, API 8210, front 4210). Passe 1 = calepinage 1 (étape 3 « Électrique » en cours), passe 2 = calepinage 2 (étape 3 aussi, Panneaux « fait »). Mesures Playwright (script rail.mjs), 1440 × 900, Guidé, bandeau système masqué.
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 rail à gauche, 5 étapes empilées Toit, Panneaux, Électrique, Résultats, Documents + « Avancé » en bas | PASS : x 16, largeur 76 ; tuiles y 167, 255, 343, 431, 519 ; Avancé y 814 | PASS : même ordre, même géométrie | `cal-rail-etapes` boundingBox |
+| C2 largeur 76 px (D-ACAL-190) | PASS : 76 | PASS : 76 | idem |
+| C3 tuile active, clair : bleu nuit | PASS : fond rgb(12,19,53), texte blanc (Électrique) | PASS | getComputedStyle |
+| C4 tuile active, sombre : or #e2b54a, texte bleu nuit (D-ACAL-281) | PASS : fond rgb(226,181,74), texte rgb(12,19,53) | non rejoué en sombre (même composant) | sombre.mjs, planche sombre |
+| C5 clic « Panneaux » change le panneau et le bouton de pied sans recharger la carte | PASS : « Étape 3 sur 5 / Voir les résultats » devient « Étape 2 sur 5 / Raccorder les panneaux » ; `#rp9-map` et `#rp9-studio-scene` : même nœud DOM, 1 seule navigation | PASS : idem | evaluate avant/après |
+| C6 Toit affiche « 1 à régler » | PASS : « Toit / en cours / 1 à régler » (Électrique 3, Résultats 1) | PASS : Toit en cours, chip présente (tuiles lues sur cal 2 : Panneaux « fait ») | texte de la tuile |
+| C7 « Avancé » rouvre les blocs de l'ancienne carte | PASS : feuille `.cal-coque-avance` présente, onglets `cal-onglet-panneau`, `cal-onglet-fiches` | PASS | evaluate |
+| C8 mode expert rouvre la bande `cal-onglet-*` | PASS : `?mode=expert` : data-expert=1, 5 onglets (fiches, affectation, masse-lestage, fixation, pompage) | PASS | evaluate |
+| C9 persistance `?mode=expert` / `?onglet=` | PASS : `?mode=expert` gardé après rechargement ; clic Panneaux pose `?onglet=fiches` | PASS | reload |
+| C10 clavier flèches haut/bas | non jouable en direct (non joué) : test nommé `Rail.clavier.test.jsx` « flèche bas / haut déplacent le focus d’une étape à l’autre, jusqu’à « Avancé », en bouclant » : assertions lues (focus boutons[1], retour [0], haut depuis 0 = Avancé, bas = [0]) | idem | vitest : Rail.test.jsx + Rail.clavier.test.jsx : 2 fichiers, 126 tests passés |
+
+### À jouer sur le poste
+Clavier en vrai navigateur (C10 couvert par test jsdom seulement) ; thème sombre en passe 2 ; carte réelle (clé MapTiler absente de la pile).
+
+### Amendements proposés
+Le plan dit « Avancé rouvre la bande d'onglets » : en Guidé « Avancé » ouvre une feuille contenant les onglets utiles (panneau, fiches) ; seule la bande complète (5 onglets) vient avec `?mode=expert`. Amendement daté 20/12/2026 : préciser « feuille Avancé (2 onglets) » vs « bande complète en mode expert ».
+
+### Correction
+Aucune.
+
+### Planches à juger
+- captures/coque/ACAL1284-planche-p1.png (maquette Main.dc.html | écran passe 1, clair, 1440×900, 106 Ko)
+- captures/coque/ACAL1284-planche-p2.png (maquette Main | écran passe 2, 105 Ko)
+- captures/coque/ACAL1284-sombre-p1.png (maquette ToitSombre | écran sombre passe 1, 107 Ko)
