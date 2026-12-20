@@ -7,6 +7,7 @@ import { Card, Spinner, Stat } from '../../../ui'
 import GraphiqueFlux from './GraphiqueFlux'
 import { MotifAbsence } from '../MotifAbsence'
 import Pourquoi from '../commun/Pourquoi'
+import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur' // lot 61 : la phrase du générateur
 
 /* ============================================================================
    CALX289 — L'ONGLET « ÉCONOMIE », EN LECTURE SEULE.
@@ -284,6 +285,10 @@ function BlocEconomie({ economie, p50 = null, ecartPct = null, motifEcart = '' }
       <GraphiqueFlux flux={flux} retourAns={economie.retour_ans} />
       <TableauFlux flux={flux} />
       <TableauHypotheses hypotheses={hypotheses} />
+      {/* Lot 61 (rejeu 26) — une facture déclarée recalée par le barème est DITE, avec LA phrase du générateur. */}
+      {facturesRecaleesAffichables(economie.facture_recalee?.detail, economie.facture_recalee ?? {}).map((phrase) => (
+        <p key={phrase} className="text-xs text-muted-foreground" data-testid="calx289-facture-recalee">{phrase}</p>
+      ))}
       <EcartProduction economie={economie} p50={p50} ecartPct={ecartPct} motif={motifEcart} />
       <ListeOmissions omissions={omissions} />
     </div>

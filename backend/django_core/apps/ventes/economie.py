@@ -623,6 +623,8 @@ def flux_de_tresorerie(*, investissement_mad=None, economie_annee1_mad=None,
         'retour_actualise_ans': None,
         'hypotheses': hypotheses,
         'omissions': omissions,
+        # Lot 61 : servie par economie_pour_devis (facture recalée) ; None ici.
+        'facture_recalee': None,
     }
 
     # LECTURE STRICTE (arbitrage du 23/09/2026) : un TAUX absent n'est jamais
@@ -1632,4 +1634,26 @@ def economie_pour_devis(devis_id, company, *, reglages=None):
     # Une omission nommée par le devis (ACAL976) remplace le motif générique.
     propres = {omission['cle'] for omission in omissions}
     bloc['omissions'] = omissions + [o for o in bloc['omissions'] if o['cle'] not in propres]
+    bloc['facture_recalee'] = facture_recalee_du_devis(devis)
     return bloc
+
+
+def facture_recalee_du_devis(devis):
+    """Lot 61 (rejeu 26) — ``None``, ou ``{detail: {montants_dans_un_saut}, facture_hiver, facture_ete}``
+    quand une facture déclarée tombe dans un saut du barème sélectif : le relevé RANGÉ par le moteur
+    (``etude_horaire.detail_consommation.montants_dans_un_saut``, tel quel, aucun calcul) et les factures
+    déclarées qui le nomment (celles tapées sur le devis, sinon celles du lead). L'écran le dit avec la
+    phrase du générateur (``etudeHorairePreviewPur.facturesRecaleesAffichables``)."""
+    from .domain.etude_schema import factures_hiver_ete_saisies
+
+    etude = devis.etude_params if isinstance(devis.etude_params, dict) else {}
+    horaire = etude.get('etude_horaire') if isinstance(etude.get('etude_horaire'), dict) else {}
+    detail = horaire.get('detail_consommation') if isinstance(horaire.get('detail_consommation'), dict) else {}
+    sauts = detail.get('montants_dans_un_saut')
+    if not isinstance(sauts, list) or not sauts:
+        return None
+    from apps.crm.selectors import lead_bills_for_devis
+
+    factures = factures_hiver_ete_saisies(etude) or lead_bills_for_devis(devis) or {}
+    return {'detail': {'montants_dans_un_saut': sauts},
+            'facture_hiver': factures.get('facture_hiver'), 'facture_ete': factures.get('facture_ete')}
