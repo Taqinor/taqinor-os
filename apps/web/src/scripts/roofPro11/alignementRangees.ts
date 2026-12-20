@@ -22,6 +22,7 @@ import {
 import { freeGeomFrom } from './freeMode';
 import { retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
+import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
 
 export type ModeAlignement = 'gauche' | 'centre' | 'droite' | 'justifie';
@@ -123,12 +124,14 @@ function troncons(g: FreeGeom, uv: readonly Vec2[]): { rangee: number; idx: numb
 }
 
 /** Aligne les rangées de `panels` ; rend les nouvelles poses (même ordre, même compte) et
- *  les rangées restées en place avec leur motif. `retraitM` = retrait latéral gardé aux deux bouts. */
+ *  les rangées restées en place avec leur motif. `retraitM` = retrait latéral gardé aux deux bouts.
+ *  `azimutDeg` (azimut du pan) : un module sans étiquette prend la lettre que la numérotation du document lui donne. */
 export function alignerRangees<T extends Pose>(
   g: FreeGeom,
   panels: readonly T[],
   mode: ModeAlignement,
   retraitM = 0,
+  azimutDeg?: number,
 ): { panels: T[]; immobiles: { rangee: number; motif: string }[] } {
   const sortie = panels.map((p) => ({ ...p }));
   const immobiles: { rangee: number; motif: string }[] = [];
@@ -140,10 +143,13 @@ export function alignerRangees<T extends Pose>(
   // emprises disjointes en v sont séparées par l'axe v, test exact). Sans ce tri, 2 000 modules gelaient l'atelier (n² × pas).
   const bandeV = (c: readonly Vec2[]) => [Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[1]))];
   const bandes = panels.map((p) => bandeV(panelCornersFor(g, p)));
+  // La lettre de rangée ÉCRITE au document (`rangeesDeModules`, celle de la numérotation), pour une pose sans étiquette.
+  const lettres = new Map<T, string>();
+  if (typeof azimutDeg === 'number') for (const r of rangeesDeModules(panels, azimutDeg)) for (const m of r.modules) lettres.set(m, r.nom);
   for (const { rangee, idx } of troncons(g, uv)) {
     const dans = new Set(idx);
     // Le document nomme les rangées par leur étiquette : la note fait de même, le numéro d'ordre seulement à défaut.
-    const nom = idx.map((i) => panels[i].rangee).find((e): e is string => typeof e === 'string' && e !== '') ?? String(rangee);
+    const nom = idx.map((i) => panels[i].rangee || lettres.get(panels[i])).find((e): e is string => typeof e === 'string' && e !== '') ?? String(rangee);
     const bas = Math.min(...idx.map((i) => bandes[i][0])) - 1e-3, haut = Math.max(...idx.map((i) => bandes[i][1])) + 1e-3;
     const autres = sortie.map((p, i) => (dans.has(i) || bandes[i][1] < bas || bandes[i][0] > haut ? null : panelCornersFor(g, p))).filter((c): c is Vec2[] => !!c);
     const pose = (du: number, sous: readonly number[] = idx): FreeViolation[] => {
@@ -391,9 +397,9 @@ export function monterAlignementRangees(d: DepsAlignement): void {
       }
       cible = retour;
     } else {
-      const res = alignerRangees(g, poses, mode, d.retraitM());
+      const res = alignerRangees(g, poses, mode, d.retraitM(), d.ctx.layoutPlan?.pack.azimuthDeg);
       cible = res.panels;
-      refus = res.immobiles.map((r) => r.motif).join(' ; ');
+      refus = [...new Set(res.immobiles.map((r) => r.motif))].join(' ; '); // une phrase par rangée, même à plusieurs tronçons
     }
     // D8 (R68 j7) — rien de visible ne bouge (pose déjà dans ce mode, à quelques micromètres près) :
     // aucune photo d'historique, sinon Ctrl+Z dirait « Action annulée » sans effet visible.

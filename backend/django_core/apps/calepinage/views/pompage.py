@@ -84,6 +84,7 @@ def _produit_pompage(produit):
         'courbe_pompe': produit.courbe_pompe,
         'tension_v': produit.tension_v,
         'prix_vente': produit.prix_vente,
+        'type_pompe': getattr(produit, 'type_pompe', ''),  # le type déclaré prime sur le nom (tour 3, 20/12)
     }
 
 

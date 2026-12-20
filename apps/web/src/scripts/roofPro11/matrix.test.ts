@@ -18,9 +18,15 @@ import { rectRing } from './harnaisAtelier';
 import { PERIMETER_SETBACK_M, uniformSetbacks } from '../../lib/roofPro2'; // demande croisée (balayage)
 // Lot 64 — espion de l'appel COÛTEUX : sur le chemin du pavage, `ringBBox` n'est appelé que par la grille 110 × 110 de
 // `estimatorBrainV2::obstructionOverlapM2`, une fois par grille réellement calculée (vi.mock partiel : la vraie fonction derrière).
-const grilles = vi.hoisted(() => ({ contours: [] as string[] }));
+// Lot 65 — `distances` compte les `distToBoundary` (le test exact, coûteux) ; `sansPreTest` rebranche le test d'obstacle
+// d'avant le lot 65 (chaque sonde × chaque obstacle, sans boîte englobante) : l'oracle du balayage « sans pré-test ».
+const grilles = vi.hoisted(() => ({ contours: [] as string[], distances: 0, sansPreTest: false }));
 vi.mock('../../lib/roof', async (orig) => { const reel = await orig<typeof import('../../lib/roof')>(); return { ...reel,
+  distToBoundary: (p: [number, number], r: [number, number][]) => { grilles.distances++; return reel.distToBoundary(p, r); },
   ringBBox: (r: Parameters<typeof reel.ringBBox>[0]) => { grilles.contours.push(JSON.stringify(r)); return reel.ringBBox(r); } }; });
+vi.mock('../../lib/estimatorBrainGeom', async (orig) => { const reel = await orig<typeof import('../../lib/estimatorBrainGeom')>(); const roof = await import('../../lib/roof');
+  return { ...reel, makeCellTests: (...a: Parameters<typeof reel.makeCellTests>) => { const tests = reel.makeCellTests(...a); const clAt = reel.makeClearanceAt(a[2], a[3]);
+    return !grilles.sansPreTest ? tests : { ...tests, hitsObstruction: (probe: [number, number][]) => a[1].some((o, i) => probe.some((c) => roof.pointInPolygon(c, o) || roof.distToBoundary(c, o) <= clAt(i))) }; } }; });
 
 const LAT = 33.59;
 const FACTURE = 5000;
@@ -285,13 +291,16 @@ describe('ACAL1752 — dégagement d’obstacle et ligne badgée', () => {
 
 // ACAL1902 / ACAL1752 — un clic sur une ligne repavait au retrait par défaut (0,50 m), sans les retraits saisis, les
 // dégagements d'obstacle ni le débord : la ligne disait 0 ou 1 panneau, la pose en dessinait 5 à 7.
+const cas = [
+  { nom: 'plat 10 × 7 m, retraits 2 m', toit: rectRing(10, 7, -7.6, LAT), retraits: uniformSetbacks(2), debord: 0, obstacles: [] as LngLat[][], degagements: [] as number[] },
+  { nom: 'toit 8 × 24 m, retraits 2 m, débord 0,3 m', toit: TOIT, retraits: uniformSetbacks(2), debord: 0.3, obstacles: [], degagements: [] },
+  // ACAL1752 — sans retrait saisi (lignes « marge gardée » ET « retirée ») : le dégagement de l'obstacle et le débord suivent le clic.
+  { nom: 'toit 8 × 24 m, obstacle 1 × 1 m dégagé à 1,5 m, débord 0,3 m', toit: TOIT, retraits: undefined, debord: 0.3, obstacles: [rectRing(1, 1, -7.6, LAT)], degagements: [1.5] },
+];
+/** Lot 64 — la Zone 1 du geste qui figeait l'écran : 24 × 14 m, 30 obstacles 0,9 × 0,7 m en 3 rangées de 10. */
+const M2LNG = 1 / (111320 * Math.cos((LAT * Math.PI) / 180));
+const ZONE1 = { vertices: rectRing(24, 14, -7.6, LAT), anneaux: Array.from({ length: 30 }, (_, k) => rectRing(0.9, 0.7, -7.6 + (-10.5 + (k % 10) * 2.3) * M2LNG, LAT + (-4 + Math.floor(k / 10) * 4) / 111320)) };
 describe('ACAL1902 / ACAL1752 — un clic sur une ligne pose exactement ce que la ligne annonce', () => {
-  const cas = [
-    { nom: 'plat 10 × 7 m, retraits 2 m', toit: rectRing(10, 7, -7.6, LAT), retraits: uniformSetbacks(2), debord: 0, obstacles: [] as LngLat[][], degagements: [] as number[] },
-    { nom: 'toit 8 × 24 m, retraits 2 m, débord 0,3 m', toit: TOIT, retraits: uniformSetbacks(2), debord: 0.3, obstacles: [], degagements: [] },
-    // ACAL1752 — sans retrait saisi (lignes « marge gardée » ET « retirée ») : le dégagement de l'obstacle et le débord suivent le clic.
-    { nom: 'toit 8 × 24 m, obstacle 1 × 1 m dégagé à 1,5 m, débord 0,3 m', toit: TOIT, retraits: undefined, debord: 0.3, obstacles: [rectRing(1, 1, -7.6, LAT)], degagements: [1.5] },
-  ];
   it.each(cas)('$nom : chaque ligne, cliquée, pose son propre compte', ({ toit, retraits, debord, obstacles, degagements }) => {
     const ctx = { ...makeCtx(), vertices: toit, matrixResult: null, overhangM: debord } as unknown as Ctx;
     const poses: number[] = [];
@@ -549,10 +558,9 @@ describe('ACAL546 — tri, filtre et clic de ligne du tableau comparatif', () =>
 // obstacles ∩ toit était recalculée pour CHAQUE candidat du balayage, du solveur vivant et de la recommandation.
 describe('Lot 64 — activer un pan à 30 obstacles ne recalcule pas le recouvrement par candidat', () => {
   it('Zone 1 → Zone 2 → Zone 1 : une grille par contour, aucune au retour, balayage et gagnant identiques', () => {
-    const m2lng = 1 / (111320 * Math.cos((LAT * Math.PI) / 180));
     const zones = [
-      { id: 'z1', vertices: rectRing(24, 14, -7.6, LAT), anneaux: Array.from({ length: 30 }, (_, k) => rectRing(0.9, 0.7, -7.6 + (-10.5 + (k % 10) * 2.3) * m2lng, LAT + (-4 + Math.floor(k / 10) * 4) / 111320)) },
-      { id: 'z2', vertices: rectRing(12, 9, -7.6 + 40 * m2lng, LAT), anneaux: [0, 1, 2].map((i) => rectRing(1, 1, -7.6 + (36 + i * 3) * m2lng, LAT)) },
+      { id: 'z1', ...ZONE1 },
+      { id: 'z2', vertices: rectRing(12, 9, -7.6 + 40 * M2LNG, LAT), anneaux: [0, 1, 2].map((i) => rectRing(1, 1, -7.6 + (36 + i * 3) * M2LNG, LAT)) },
     ].map((z) => ({ ...z, label: z.id, obstacles: [], roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, neededPanels: 0, neededAuto: true }));
     let actif = zones[0];
     const ctx = {
@@ -582,4 +590,26 @@ describe('Lot 64 — activer un pan à 30 obstacles ne recalcule pas le recouvre
     expect(retour.grilles).toEqual([]);
     expect(retour.resultat).toBe(premiere.resultat);
   }, 30_000); // trois activations réelles (pavage de 30 obstacles compris) : ~7 s sous jsdom
+});
+
+// Lot 65 — après le lot 64, l'activation de la Zone 1 coûtait encore ~2,8 s, dont la moitié en `distToSegment` : chaque sonde
+// du pavage était testée contre CHAQUE obstacle (dedans, puis distance à ses 4 arêtes). Le pré-test par boîte englobante
+// (élargie du dégagement) écarte les obstacles hors de portée : moins de tests exacts, un balayage identique au chiffre près.
+describe('Lot 65 — le pré-test par boîte englobante ne change aucun chiffre du balayage', () => {
+  it.each([
+    cas[2],
+    { nom: 'Zone 1 : 24 × 14 m, 30 obstacles dégagés à 0,3 m', toit: ZONE1.vertices, retraits: undefined, debord: 0, obstacles: ZONE1.anneaux, degagements: ZONE1.anneaux.map(() => 0.3) },
+  ])('$nom : moins de tests exacts, balayage identique avec et sans pré-test', ({ toit, retraits, debord, obstacles, degagements }) => {
+    const balayer = (sansPreTest: boolean) => {
+      Object.assign(grilles, { distances: 0, sansPreTest });
+      try {
+        const r = fineGridMatrixV6(toit, LAT, FACTURE, obstacles, { yieldFn: () => null, overhangM: debord, obstructionClearancesM: degagements, setbacksM: retraits, optimisation: null });
+        return { r, distances: grilles.distances };
+      } finally { grilles.sansPreTest = false; }
+    };
+    const sans = balayer(true);
+    const avec = balayer(false);
+    expect(avec.distances).toBeLessThan(sans.distances);
+    expect(avec.r).toStrictEqual(sans.r);
+  });
 });

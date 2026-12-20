@@ -18,6 +18,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })),
       get: vi.fn(),
       parcours: vi.fn(),
+      apercuDevis: vi.fn(),
     },
   },
 }))
@@ -27,7 +28,9 @@ import PretAEnvoyer from './PretAEnvoyer'
 import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
+import ApercuMaterielDevis from './ApercuMaterielDevis'
 import { ongletParCle } from '../atelier/onglets'
+import { premierOngletEtape } from '../atelier/parcoursGuide'
 import {
   ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
@@ -126,7 +129,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('6 à régler'))
     // Décision fondateur 15/12 : UN seul compte visible (« 6 à régler ») ; le détail se déplie sans second compte.
     const resume = screen.getByTestId('cal-pret-bons').querySelector('summary')
-    expect(resume.textContent).toBe('Détail des contrôles')
+    expect(resume.textContent).toBe('Contrôles')
     expect(screen.getByTestId('cal-pret-bons')).not.toHaveTextContent(/bons? sur/)
     // 6 + 4 : les lignes de la carte sont exactement les contrôles comptés.
     expect(codesAffiches(screen.getByTestId('cal-pret-a-envoyer'))).toHaveLength(10)
@@ -775,6 +778,26 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     await userEvent.click(bouton)
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/205?onglet=documents')
   })
+
+  it('ACAL864 (20/12) — « Poser les panneaux » servi avec l’étape seule : le bouton est là et ouvre l’étape Panneaux', async () => {
+    const OuEtat = () => <output data-testid="etat">{String(useLocation().state?.etapeChoisie === true)}</output>
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...aRegler('pans_vides', { etape: 'panneaux', onglet: '', champ: '' }), geste: 'Poser les panneaux',
+    }]))
+    for (const groupes of [false, true]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/calepinage/206']}>
+          <Routes>
+            <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={206} groupes={groupes} /><Ou /><OuEtat /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await userEvent.click(await screen.findByTestId('cal-pret-regler-pans_vides'))
+      expect(screen.getByTestId('ou')).toHaveTextContent(`/calepinage/206?onglet=${premierOngletEtape('panneaux')}`)
+      expect(screen.getByTestId('etat')).toHaveTextContent('true') // l'étape, jamais la feuille « Avancé »
+      unmount()
+    }
+  })
 })
 
 /* T4-U4-014 — un calepinage SANS lead (créé depuis un client) : le « ? » de « Facture ou taille souhaitée renseignée »
@@ -935,6 +958,38 @@ describe('PretAEnvoyer — le « ? » au clavier (ACAL1729)', () => {
     expect(bouton).toHaveAttribute('aria-expanded', 'true')
     cleanup()
   })
+
+  /* Lot 65 (images) — feuille Expert étroite (aside de 384 px à 1280 × 2400, ligne mesurée 240 px dans Chromium) : le texte
+     réclamait 140 px avant de rétrécir, pastille + texte + « ? » ne tenaient plus sur une rangée et le « ? » tombait seul sur
+     la sienne, au-dessus de « Régler dans … ». jsdom ignore les requêtes de conteneur : le bloc `@container (max-width: 460px)`
+     est posé à plat et la première rangée se calcule sur les valeurs CALCULÉES ; la position à l'écran reste à mesurer.
+     Mutant : rendre `flex: 1 1 140px` au texte ⇒ 248 px > 240, échec. */
+  it('lot 65 — feuille étroite : le « ? » reste sur la rangée du titre, « Régler dans … » passe seul dessous', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/55-etape-documents.css`, 'utf8')
+      .replace(/@container \(max-width: 460px\) \{([\s\S]*?)\n\}/, '$1')
+    document.head.appendChild(style)
+    try {
+      const bouton = await monterClavier()
+      const rangee = screen.getByTestId('cal-pret-ligne-taille_clavier')
+      expect([...rangee.children].map((n) => n.getAttribute('class')))
+        .toEqual(['cdoc-ico', 'cdoc-ligne-texte', 'cdoc-aide', 'cdoc-regler'])
+      expect(rangee.children[2]).toBe(bouton)
+      const px = (v) => Number.parseFloat(v) || 0
+      const r = getComputedStyle(rangee)
+      const texte = getComputedStyle(rangee.querySelector('.cdoc-ligne-texte'))
+      expect(r.flexWrap).toBe('wrap')
+      expect(px(texte.minWidth)).toBe(0)
+      const premiere = px(r.paddingLeft) + px(r.paddingRight) + px(rangee.children[0].getAttribute('width'))
+        + 2 * px(r.gap) + px(texte.flexBasis) + px(getComputedStyle(bouton).width)
+      expect(premiere).toBeLessThanOrEqual(240)
+      expect(getComputedStyle(rangee.querySelector('.cdoc-regler')).flexBasis).toBe('100%')
+    } finally {
+      style.remove()
+      cleanup()
+    }
+  })
 })
 
 // Critique O (K1) — un contrôle servi « Non calculé » / « Non évalué » (état `info`) n'a pas été joué : aucune carte ne dit
@@ -1077,5 +1132,27 @@ describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL
     const li = await screen.findByTestId('cal-pret-ligne-un_seul_chiffre')
     expect(li).toHaveAttribute('data-etat', 'ok')
     expect(li.querySelector('svg.cdoc-ico[data-etat="ok"]')).not.toBeNull()
+  })
+})
+
+describe('Rejeu 29 (d) — la raison du calibre de l’onduleur, servie par l’aperçu du devis', () => {
+  it('dit la phrase servie à côté de l’onduleur de son option, rien sur une option sans raison', async () => {
+    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis')
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: apercu })
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    const raison = await screen.findByText(apercu.options[0].onduleur_raison)
+    expect(raison).toHaveAttribute('data-zone', 'apercu-onduleur-raison')
+    expect(raison).toHaveAttribute('role', 'status')
+    const lignes = screen.getAllByRole('listitem')
+    expect(within(lignes[0]).getByText(apercu.options[0].onduleur_raison)).toBeTruthy()
+    expect(lignes.slice(1).every((li) => !li.querySelector('[data-zone="apercu-onduleur-raison"]'))).toBe(true)
+  })
+
+  it('aucune raison servie : aucune phrase', async () => {
+    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis', 'exemple_brouillon')
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: apercu })
+    const { container } = render(<ApercuMaterielDevis calepinageId={7} />)
+    await screen.findByText('Le devis portera :')
+    expect(container.querySelector('[data-zone="apercu-onduleur-raison"]')).toBeNull()
   })
 })

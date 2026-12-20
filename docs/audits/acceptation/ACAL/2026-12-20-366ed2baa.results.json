@@ -1,0 +1,36 @@
+{
+ "sha": "366ed2baaddf971900203136c0186422ac2318ac",
+ "date": "2026-12-20",
+ "groupe": "ACAL",
+ "verdict": "PASS",
+ "couvre": [
+  "ACAL1827",
+  "ACAL2042"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "L65.TOIT",
+   "taches": [
+    "ACAL1827",
+    "ACAL2042"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/toit.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}

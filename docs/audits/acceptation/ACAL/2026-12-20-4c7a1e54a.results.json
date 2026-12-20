@@ -1,0 +1,61 @@
+{
+ "sha": "4c7a1e54a824d344eae7c8532d42218634c8a63d",
+ "date": "2026-12-20",
+ "groupe": "ACAL",
+ "verdict": "PASS",
+ "couvre": [
+  "ACAL1282",
+  "ACAL1404",
+  "ACAL1406",
+  "ACAL2115"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "R30.CARTE",
+   "taches": [
+    "ACAL1282",
+    "ACAL1404",
+    "ACAL1406"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-poste-rejeu30.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "R30.METEO",
+   "taches": [
+    "ACAL2115"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-poste-rejeu30.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}

@@ -1353,10 +1353,10 @@ describe('ACAL777 — factureCarteDe / lireFactureSaisie', () => {
       expect(erpAvec('rp9-reco-cover')).toBe('—');
       expect(erpAvec('rp9-reco-why')).not.toContain('Facture inconnue');
       // Case « Production » : une simulation À JOUR est lue (comme le Total et la bande), plus « au prochain enregistrement ».
-      expect(erpAvec('rp9-reco-prod')).toBe('production au prochain enregistrement');
+      expect(erpAvec('rp9-reco-prod')).toBe('—production au prochain enregistrement');
       const erpSimule = lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: true } });
       expect(erpSimule('rp9-reco-prod')).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
-      expect(lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: false } })('rp9-reco-prod')).toBe('production au prochain enregistrement');
+      expect(lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: false } })('rp9-reco-prod')).toBe('—production au prochain enregistrement');
     } finally { g.document = avant; }
   });
   it('lireFactureSaisie : espaces et virgule décimale lus, vide ou illisible = 0', () => {
@@ -1559,7 +1559,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const base = erp(null);
     const estimation = base.t('rp9-reco-prod');
     base.fin();
-    expect(estimation).toBe('production au prochain enregistrement'); // ACAL2022 — jamais l'estimation locale en ERP
+    expect(estimation).toBe('—production au prochain enregistrement'); // ACAL2022 — jamais l'estimation locale en ERP
     const egal = erp(servi());
     const autreKwc = erp(servi({ kwc: { valeur: 6, etat: 'servi' } }));
     const nonServi = erp(servi({ production_annuelle_kwh: { valeur: 12345, etat: 'non_servi' } }));
@@ -1893,7 +1893,7 @@ describe('ACAL1418 — chiffrage servi : Total et bande = production servie ; no
   });
 
   it('non servi (ERP) : le Total dit « production au prochain enregistrement » ; site public : le texte d’avant', () => {
-    expect(lire({ chiffrage: null }).total).toBe('production au prochain enregistrement'); // ACAL2022 (ex-ACAL1612 : « estimation de l’atelier »)
+    expect(lire({ chiffrage: null }).total).toBe('—production au prochain enregistrement'); // ACAL2022 (ex-ACAL1612 : « estimation de l’atelier »)
     expect(lire({}).total).toBe(`${fmt(4362)} kWh/an`);
   });
 });

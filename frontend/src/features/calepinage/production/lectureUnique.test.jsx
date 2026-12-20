@@ -18,6 +18,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import ListeManques from './ListeManques'
 import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './PanneauProduction'
 import { publierConceptionRefusee } from './refusPublie'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
@@ -236,4 +237,39 @@ describe('Simulation déjà à jour : la phrase immédiate, aucun suivi de file 
     expect(screen.getByTestId('calx48-lancer-bouton').disabled).toBe(bloque)
     expect(onTermine).not.toHaveBeenCalled()
   })
+})
+
+/* Lot 65 (images) — la liste servie par `parcours.manque` sur un calepinage sans matériel (pile locale, 20/12) disait
+   « module PV non désigné » deux fois et « onduleur non désigné » trois fois sous trois formes (la ligne du contrôle
+   « Matériel électrique désigné » qui joint les deux, et trois avertissements `divers`), en minuscule. Une ligne par
+   geste, la cible du point le plus grave (Matériel électrique), une majuscule ; les autres lignes restent telles quelles.
+   Mutant : rendre la clé de dédoublonnage au seul texte, ou ne plus couper la phrase jointe ⇒ échec. */
+it('lot 65 — une ligne par geste : « désigner le module », « désigner l’onduleur » une fois chacun, avec une majuscule', async () => {
+  const geste = 'désignez-le dans l\'onglet Matériel électrique'
+  const elec = { etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'materiel-electrique', champ: '' } }
+  const divers = { etape: 'resultats', gravite: 'info', nombre: 1, code: 'divers', cible: { onglet: 'production', champ: '' } }
+  const manque = [
+    { ...elec, code: 'norme_absente', nombre: 2, cible: { onglet: 'reglages', champ: 'norme' },
+      message: 'Aucune norme électrique n\'est choisie : les câbles et les protections ne sont pas calculés.' },
+    { ...elec, code: 'materiel_designe', message: `module PV non désigné — ${geste} ; onduleur non désigné — ${geste}` },
+    { ...elec, code: 'chutes_tension', cible: { onglet: 'cheminement-cables', champ: '' },
+      message: 'aucun cheminement n\'est tracé sur ce plan : il n\'y a pas de tronçon à mesurer.' },
+    { ...divers, message: `onduleur : aucun onduleur désigné — ${geste}` },
+    { ...divers, message: `module PV non désigné — ${geste}` },
+    { ...divers, message: `onduleur non désigné — ${geste}` },
+    { ...divers, code: 'coefficients_non_sources', cible: { onglet: 'reglages', champ: '' },
+      message: 'températures habituelles supposées : celles du site ne sont pas connues' },
+  ]
+  render(<MemoryRouter><ListeManques calepinageId={1} manque={manque} /></MemoryRouter>)
+  const lignes = await screen.findAllByTestId('calx48-manque-ligne')
+  const textes = lignes.map((l) => l.textContent)
+  expect(textes.filter((t) => /module PV/i.test(t))).toEqual([`Module PV non désigné — ${geste}`])
+  expect(textes.filter((t) => /onduleur/i.test(t))).toEqual([`Onduleur non désigné — ${geste}`])
+  for (const l of lignes.filter((n) => /désigné/.test(n.textContent))) {
+    expect(l).toHaveAttribute('href', '/calepinage/1?onglet=materiel-electrique')
+  }
+  expect(textes).toHaveLength(5)
+  for (const t of textes) expect(t.charAt(0)).toBe(t.charAt(0).toLocaleUpperCase('fr'))
+  expect(textes).toContain('Aucun cheminement n\'est tracé sur ce plan : il n\'y a pas de tronçon à mesurer.')
+  expect(screen.getByText('× 2')).toBeInTheDocument()
 })

@@ -161,3 +161,25 @@ class SelectionPompeVariateurTest(unittest.TestCase):
         variateurs = [v for v in _variateurs_catalogue() if v['id'] == 12]
         resultat = selection_variateur(variateurs, kw=0.1, alim='tri')
         self.assertIsNone(resultat['variateur'])
+
+
+class TypeDeclareDeLaPompeTest(unittest.TestCase):
+    """Tour 3 (20/12) — une pompe dont la fiche DÉCLARE ``type_pompe`` est candidate même si son nom ne dit
+    pas « immergée » / « surface » (constat P3C2-2 : courbe chiffrée ignorée faute du mot dans le nom)."""
+
+    def test_type_declare_retient_la_pompe_sans_le_mot_dans_le_nom(self):
+        pompe = {'id': 7, 'nom': 'Pompe forage 4 pouces 2.2 kW', 'type_pompe': 'immergee', 'pompe_kw': 2.2,
+                 'tension_v': 380, 'prix_vente': 8000, 'courbe_pompe': COURBE_PETITE}
+        resultat = selection_pompe([pompe], hmt=60, debit_souhaite_m3h=4, alim='tri')
+        self.assertEqual(resultat['pompe']['id'], 7)
+        surface = dict(pompe, id=8, nom='Pompe centrifuge', type_pompe='surface')
+        self.assertIsNone(selection_pompe([surface], hmt=60, debit_souhaite_m3h=4, alim='tri')['pompe'])
+        self.assertEqual(selection_pompe([surface], hmt=60, debit_souhaite_m3h=4, type_pompe='surface',
+                                         alim='tri')['pompe']['id'], 8)
+
+    def test_la_vue_transmet_le_type_declare(self):
+        from types import SimpleNamespace
+        from apps.calepinage.views.pompage import _produit_pompage
+        produit = SimpleNamespace(id=1, nom='P', pompe_kw=1, courbe_pompe=None, tension_v=380, prix_vente=1,
+                                  type_pompe='immergee')
+        self.assertEqual(_produit_pompage(produit)['type_pompe'], 'immergee')

@@ -19,6 +19,7 @@ import { useRefusPublie } from '../../production/refusPublie'
 import { BandeauAlertes } from './BandeauxCoque'
 import BarreProjet from './BarreProjet'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
+import { useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
@@ -346,6 +347,7 @@ export default function CoqueAtelier({
 
   // La carte réapparaît (retour d'une étape pleine) : elle se recale sur sa boîte (resize).
   const builderApiCoque = ecranProps.builderApi ?? null
+  useToitDansOutil(ecranProps.onToitDansOutil ?? null) // lot 64 (rejeu b) — Guidé comme Expert : jamais par l'étape Toit seule
   const builderRef = useRef(builderApiCoque)
   useEffect(() => { builderRef.current = builderApiCoque })
   const carteAvant = useRef(carteVisible)

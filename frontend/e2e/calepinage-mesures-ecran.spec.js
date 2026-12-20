@@ -310,6 +310,9 @@ async function calepinageParApi(request, prefixe, { layout = false, cadre = fals
 
 // Les appels d'API partent des cookies du contexte : on charge d'abord une page de l'application, qui renouvelle
 // un jeton expiré (le formulaire de leads n'a rien à faire dans ce rôle).
+// R26-6 — Guidé | Expert passe dans le menu « Plus » du bandeau quand il n'y tient pas : on l'ouvre d'abord, rien d'autre ne change.
+async function cliquerExpert(page, barre = page.getByTestId('cal-barre-projet'), plus = barre.locator('.cal-barre-plus:not([open]) > summary')) {
+  if (await plus.isVisible()) await plus.click(); await barre.getByRole('button', { name: 'Expert' }).click() }
 async function amorcerSession(page) {
   await page.goto('/apps')
   await expect(page.getByRole('heading', { name: 'Mes applications' })).toBeVisible({ timeout: 30_000 })
@@ -850,7 +853,7 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — Expert à 820 (annuler / rétablir
     const f = new Function(`return ${boite}`)()
     return [...document.querySelectorAll('.cal-outil-carte')].map(f).filter((b) => b.h > 0)
   }, [boiteDe.toString()])
-  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await cliquerExpert(page) // R26-6 : à 820 px, Guidé | Expert peut être rangé dans « Plus »
   await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
   const m = await page.evaluate(([boite]) => {
     const f = new Function(`return ${boite}`)()
@@ -873,7 +876,7 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une lign
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Rejeu20 Arete', { layout: true })
   await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
-  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await cliquerExpert(page) // R26-6 : à 820 px, Guidé | Expert peut être rangé dans « Plus »
   // `#rp9-edge-type` vit dans `#rp9-edge-panel`, accroché à `#rp9-areas-window` (edgesUi.ts::ensurePanel), lui-même dans le corps
   // du panneau d'étape. Au téléphone (< 640 px) ce panneau est le TIROIR du bas ; en Expert il s'ouvre RÉDUIT (96 px) et son corps
   // est en `display: none` (56-coque-responsive.css, `[data-expert='1'] … [data-deplie='0'] .cal-panneau-etape-corps`) : la

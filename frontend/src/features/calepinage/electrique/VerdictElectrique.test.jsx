@@ -55,6 +55,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { ongletParCle } from '../atelier/onglets'
 import VerdictElectrique, { CLE_ONGLET } from './VerdictElectrique'
 import EtapeElectrique from './EtapeElectrique'
+import OutilsOnduleur from './OutilsOnduleur'
 import { ContexteCoque } from '../atelier/coque/contexteCoque'
 import { sousTitrePose } from '../atelier/coque/projet'
 import { ecouterResultat } from '../atelier/simulationFraiche'
@@ -787,7 +788,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     await waitFor(() => expect(sousTitrePose(publies.at(-1))).toMatch(/1 onduleur 5 kW/))
   })
 
-  it('ACAL1830 — tous bons ⇒ section « Contrôles · N bons » DÉPLIÉE (maquette : toutes les lignes) avec son compte ; carte verte, aucun « Régler »', async () => {
+  it('ACAL1830 — tous bons ⇒ section « Contrôles » DÉPLIÉE (maquette : toutes les lignes), sans second compte (D-ACAL-268) ; carte verte, aucun « Régler »', async () => {
     const p = pret()
     servirEtape({ p })
     rendreEtape()
@@ -796,7 +797,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(nbOk).toBeGreaterThan(0)
     const bons = screen.getByTestId('cal-pret-bons')
     expect(bons.open).toBe(true)
-    expect(bons.querySelector('summary')).toHaveTextContent('Détail des contrôles')
+    expect(bons.querySelector('summary').textContent).toBe('Contrôles')
     expect(bons.querySelector('summary').textContent).not.toMatch(/\d/)
     expect(screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte')).toHaveAttribute('data-ton', 'ok')
     expect(screen.queryByRole('button', { name: 'Régler' })).toBeNull()
@@ -819,7 +820,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(regler).toHaveAttribute('data-recommande', 'oui')
     expect(within(carte).queryByTestId('cal-pret-ligne-tension_froid')).toBeNull()
     expect(within(screen.getByTestId('cal-pret-bons')).getByTestId('cal-pret-ligne-tension_froid')).toBeTruthy()
-    expect(screen.getByTestId('cal-pret-bons').querySelector('summary')).toHaveTextContent('Détail des contrôles')
+    expect(screen.getByTestId('cal-pret-bons').querySelector('summary').textContent).toBe('Contrôles')
     // La règle de la feuille : cible tactile de 44 px (la feuille réelle est chargée dans le DOM de test).
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
@@ -1458,8 +1459,17 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const barre = within(carte).getByTestId('cal-elec-actions-carte')
     expect(within(barre).getByRole('button', { name: 'Raccorder automatiquement' })).toBeTruthy()
     expect(within(barre).getByRole('button', { name: 'Modifier une chaîne' })).toBeTruthy()
+    // ACAL1804 (lot 65, maquette v2 Electrique.dc.html) — « Modifier une chaîne » porte son crayon, un filet suit le bouton principal.
+    expect(within(barre).getByRole('button', { name: 'Modifier une chaîne' }).querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(barre.querySelector('.cel-barre-principal + .cel-barre-filet[aria-hidden="true"]')).not.toBeNull()
     // ACAL1317 : sans couche électrique du constructeur, aucun geste d'onduleur (« Déplacer l'onduleur ») n'est proposé.
     expect(within(barre).queryByText(/Déplacer l/)).toBeNull()
+  })
+
+  it('ACAL1804 — « Déplacer l’onduleur » porte ses quatre flèches (maquette v2 Electrique.dc.html)', () => {
+    const o = { id: 'o1', label: 'Onduleur 1' }
+    render(<OutilsOnduleur onduleur={{ disponible: true, onduleurs: [o], choisi: o, peutPlacer: false, enDeplacement: false, peutAnnuler: false }} />)
+    expect(screen.getByRole('button', { name: 'Déplacer l’onduleur' }).querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 
   it('R60 O2 — la légende des chaînes est posée AU-DESSUS de la barre d’actions : la barre (5 boutons avec un onduleur) ne la recouvre jamais', async () => {

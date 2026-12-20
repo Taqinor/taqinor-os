@@ -536,3 +536,17 @@ def compatibilite_du_materiel(module, onduleur, company, batterie_id=None):
     from apps.ventes.selectors import compatibilite_du_materiel as juge
 
     return juge(module, onduleur, company, batterie_id)
+
+
+def raison_calibre_onduleur(calepinage, onduleur_id, nom=None):
+    """Rejeu 29 (d) — LA raison d'un onduleur triphasé plus gros que la pose (``apps.ventes.selectors_calepinage.
+    raison_calibre_onduleur``), jugée sur le kWc des fiches de la pose du calepinage : la même phrase pour
+    l'étape Électrique et l'aperçu du devis, passée par ce module déjà importateur de ventes (même cliquet)."""
+    from apps.ventes.selectors_calepinage import raison_calibre_onduleur as raison
+
+    from .mesures import mesures_du_document
+
+    document = getattr(calepinage, 'roof_layout', None)
+    kwc = mesures_du_document(document).get('kwc') if isinstance(document, dict) and document else None
+    return raison(getattr(calepinage, 'company', None), getattr(calepinage, 'lead_id', None), onduleur_id, kwc,
+                  nom=nom)

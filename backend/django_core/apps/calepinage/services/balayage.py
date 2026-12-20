@@ -20,6 +20,7 @@ la fenêtre MPPT). ``ecretage_pct`` est celui de l'étape « écrêtage ».
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import functools
 import types
@@ -33,6 +34,9 @@ AXES_PRIS_EN_CHARGE = ('inclinaison_deg', 'azimut_deg', 'ratio_dc_ac')
 _BORNES = {'inclinaison_deg': (0.0, 90.0), 'azimut_deg': (0.0, 360.0)}
 MENTION_RATIO = "onduleur de même fiche remis à l'échelle — hypothèse"
 _EPSILON = 1e-9
+#: Lot 64 — les cases suivantes dont la série PVGIS part pendant le calcul de la case en cours : 3,
+#: pour que la case en cours et les suivantes tiennent dans les 4 fils `pvgis_serie.ANTICIPATIONS_SIMULTANEES`.
+CASES_ANTICIPEES = 3
 
 
 class BalayageInvalide(ValueError):
@@ -455,48 +459,52 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
 
     deja = deja if isinstance(deja, dict) else {}
     grille, complete, socle = [], deja.get('complete', True) is not False, list(deja.get('socle_manquant') or ())
-    ordre, points, reference = _points_dans_l_ordre(axes, _cible(layout, pan, par_cle=True)[0])
+    cible = _cible(layout, pan, par_cle=True)[0]
+    ordre, points, reference = _points_dans_l_ordre(axes, cible)
     avec_ratio = any(nom == 'ratio_dc_ac' for nom, _v in axes)
     if avec_ratio:
         base, kwc, nombre = _onduleur_au_ratio(calepinage, layout, materiel)
-    raison = None
-    for index, point in enumerate(points):
-        reprise = _ligne_deja_faite(deja.get('grille'), point) if len(grille) == index else None
-        if reprise is not None:  # Lot 63 — case faite au tour d'avant : reprise telle quelle
-            grille.append(reprise)
-            continue
-        raison = arret() if arret is not None else None
-        if raison:
-            break
-        fantome = types.SimpleNamespace(
-            roof_layout=_appliquer_point(layout, pan, point),
-            resultat=None, pk=None)
-        extra = {}
-        if avec_ratio:
-            ratio = point['ratio_dc_ac']
-            extra['materiel'] = dict(base, onduleur=dict(
-                base.get('onduleur') or {}, ac_kw=kwc / ratio / nombre))
-        try:
-            sortie = simuler(calepinage, variante=fantome, client=client, **extra)
-        except tuple(interruptions):
-            raison = ARRET_TEMPS
-            break
-        total = sortie['blocs']['production']['total']
-        ligne = dict(point, p50_kwh=total.get('p50_kwh'),
-                     rendement_specifique_kwh_kwc=total.get(
-                         'specific_yield_kwh_kwc'))
-        if mois is not None:
-            ligne.update(_energie_du_mois(sortie['blocs']['production'], mois))
-        if avec_ratio:
-            ligne.update(_ligne_ratio(point['ratio_dc_ac'], kwc, nombre,
-                                      sortie['blocs'].get('cascade')))
-        grille.append(ligne)
-        complete = complete and bool(total.get('complete'))
-        for manque in total.get('socle_manquant') or ():
-            if manque not in socle:
-                socle.append(manque)
-        if progression is not None:
-            progression(5 + int(90 * (index + 1) / len(points)))
+    raison, en_cours = None, [0]
+    restes = [p for p in points if _ligne_deja_faite(deja.get('grille'), p) is None]
+    with _series_des_cases_suivantes(client, cible, lambda: restes[en_cours[0] + 1:en_cours[0] + 1 + CASES_ANTICIPEES]):
+        for index, point in enumerate(points):
+            reprise = _ligne_deja_faite(deja.get('grille'), point) if len(grille) == index else None
+            if reprise is not None:  # Lot 63 — case faite au tour d'avant : reprise telle quelle
+                grille.append(reprise)
+                continue
+            raison = arret() if arret is not None else None
+            if raison:
+                break
+            en_cours[0] = next((i for i, p in enumerate(restes) if p is point), en_cours[0])
+            fantome = types.SimpleNamespace(
+                roof_layout=_appliquer_point(layout, pan, point),
+                resultat=None, pk=None)
+            extra = {}
+            if avec_ratio:
+                ratio = point['ratio_dc_ac']
+                extra['materiel'] = dict(base, onduleur=dict(
+                    base.get('onduleur') or {}, ac_kw=kwc / ratio / nombre))
+            try:
+                sortie = simuler(calepinage, variante=fantome, client=client, **extra)
+            except tuple(interruptions):
+                raison = ARRET_TEMPS
+                break
+            total = sortie['blocs']['production']['total']
+            ligne = dict(point, p50_kwh=total.get('p50_kwh'),
+                         rendement_specifique_kwh_kwc=total.get(
+                             'specific_yield_kwh_kwc'))
+            if mois is not None:
+                ligne.update(_energie_du_mois(sortie['blocs']['production'], mois))
+            if avec_ratio:
+                ligne.update(_ligne_ratio(point['ratio_dc_ac'], kwc, nombre,
+                                          sortie['blocs'].get('cascade')))
+            grille.append(ligne)
+            complete = complete and bool(total.get('complete'))
+            for manque in total.get('socle_manquant') or ():
+                if manque not in socle:
+                    socle.append(manque)
+            if progression is not None:
+                progression(5 + int(90 * (index + 1) / len(points)))
     if reference is not None and grille:  # Lot 54 — la 1re case calculée EST la pose actuelle
         grille[0]['reference'] = True
     # Lot 52 — rendue dans l'ordre de la grille (la pose actuelle ajoutée en tête), chiffres inchangés.
@@ -515,6 +523,47 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     if mois is not None:
         resultat.update(_optimum_du_mois(grille, optimum))
     return resultat
+
+
+def _plan_au_point(plan, ligne, point):
+    """Lot 64 — le plan de la case ``point`` deviné depuis celui d'une case calculée : seul le pan
+    balayé (``cle_pan`` = la clé de :func:`_cible`) prend l'inclinaison et l'azimut du point."""
+    from .pvgis_serie import azimut_pvgis
+
+    if plan.get('cle_pan') != ligne['cle'] or plan.get('parent') is not None:
+        return plan
+    plan = dict(plan, inclinaison_deg=point.get('inclinaison_deg', plan.get('inclinaison_deg')))
+    if point.get('azimut_deg') is not None:
+        plan.update(azimut_deg=point['azimut_deg'], azimut_pvgis_deg=azimut_pvgis(point['azimut_deg']))
+    return plan
+
+
+@contextlib.contextmanager
+def _series_des_cases_suivantes(client, ligne, suivantes):
+    """Lot 64 (rejeu 29) — pendant le calcul d'une case, les séries PVGIS des
+    :data:`CASES_ANTICIPEES` cases suivantes partent déjà (``ClientPvgis.anticiper``, R27-7 : pool
+    borné, cadence 30/s du client) : l'attente réseau se recouvre avec le calcul au lieu de s'y
+    ajouter. Une demande n'est consommée que par LA demande identique (clé de cache) : chiffres et
+    appels inchangés ; une demande pas encore partie quand le balayage s'arrête est annulée."""
+    vrai = getattr(client, 'anticiper', None)
+    if vrai is None or not hasattr(client, '_anticipees'):
+        yield
+        return
+
+    def anticiper(plan, plans, decision, document, fichier, comparer):
+        vrai(plan, plans, decision, document, fichier, comparer)
+        for point in suivantes():
+            vrai(_plan_au_point(plan, ligne, point), [_plan_au_point(p, ligne, point) for p in plans],
+                 decision, document, fichier, False)
+
+    client.anticiper = anticiper
+    try:
+        yield
+    finally:
+        del client.anticiper
+        for cle, future in list(client._anticipees.items()):
+            if future.cancel():
+                client._anticipees.pop(cle, None)
 
 
 def _ligne_deja_faite(lignes, point):

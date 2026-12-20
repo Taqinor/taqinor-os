@@ -65,10 +65,19 @@ LIBELLE_OPTION = {'': 'Devis', 'sans': 'Sans batterie', 'avec': 'Avec batterie'}
 MESSAGE_ECART_CONCEPTION = ('L’onduleur de la conception du lead (« %s ») n’est pas celui que le devis portera '
                             '(« %s ») : %sle devis choisit son onduleur d’après la pose. Pour lui imposer celui de '
                             'la conception, désignez-le à l’étape Électrique.')
+#: Rejeu 29 (f) — R100 sur un BROUILLON existant (D-ACAL-148 : son onduleur n'est jamais re-choisi, ni par le suivi
+#: de la conception ni par « Mettre à jour ») : l'écart dit, avec le geste qui le lève selon le brouillon.
+MESSAGE_ECART_CONCEPTION_BROUILLON = ('L’onduleur de la conception du lead (« %s ») n’est pas celui que porte ce devis '
+                                      '(« %s ») : %sce devis brouillon, composé avant, garde son onduleur (il n’est '
+                                      'pas re-choisi). Pour lui imposer celui de la conception, désignez-le à l’étape '
+                                      'Électrique : %s.')
+GESTE_BROUILLON_SOUS_LA_REGLE = '« Resynchroniser le devis » le lui appliquera'
+GESTE_BROUILLON_AVANT_LA_REGLE = ('ce brouillon, créé avant que le devis suive la désignation, garde ses produits ; '
+                                  'un nouveau devis généré depuis le calepinage la suivra')
 #: Les deux comptes, dits SEULEMENT quand ils sont lus tous les deux et diffèrent (jamais un nombre supposé).
 MESSAGE_COMPTES_CONCEPTION = 'la pose compte %d panneaux, la conception en prévoyait %d, et '
 #: ACAL2052 (rejeu 24) — la note servie À CÔTÉ de l'onduleur annoncé (``options[].onduleur_note``, et l'étape
-#: Électrique : :func:`onduleur_non_repris_servi`) : le repris écarté et sa raison, puis ce que le devis prend.
+#: Électrique : :func:`_onduleur_non_repris_servi`) : le repris écarté et sa raison, puis ce que le devis prend.
 MESSAGE_NON_REPRIS = 'L’onduleur « %s » de l’original n’est pas repris : %s. '
 MESSAGE_DEVIS_PREND = 'Le devis prend « %s ».'
 #: P2 — l'onduleur que le devis prend est lui-même refusé par l'UNIQUE juge (celui du contrôle bloquant) : dit.
@@ -100,7 +109,8 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
     Relecture, point 4 — pour l'onduleur, chaque issue dit SA vérité, la même phrase que la
     génération : la phrase de la décision (repli, ou passage « avec batterie » D-ACAL-159) telle
     quelle ; imposé et posé, rien ; imposé mais pas posé, :data:`RAISON_IMPOSE_NON_POSE`. R100-ONDULEUR — rien
-    de saisi ni de repris, hors brouillon : :func:`_ecart_onduleur_de_la_conception` (``layout`` = la pose composée)."""
+    de saisi ni de repris (brouillon compris, rejeu 29 f) : :func:`_ecart_onduleur_de_la_conception`
+    (``layout`` = la pose composée)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .devis_retenu import conception_du_calepinage
@@ -145,12 +155,14 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
     if repris not in (None, ''):
         phrases.extend(_ecarts_repris(calepinage, options, repris, get_produit_scoped, decision_onduleur,
                                       brouillon=brouillon, sous_la_regle=sous_la_regle))
-    if entree.get('onduleur_produit') in (None, '') and repris in (None, '') and not brouillon:
-        phrases.extend(_ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped))
+    if entree.get('onduleur_produit') in (None, '') and repris in (None, ''):  # rejeu 29 (f) : brouillon compris
+        phrases.extend(_ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped,
+                                                        brouillon=brouillon, sous_la_regle=sous_la_regle))
     return phrases
 
 
-def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped):
+def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped, *, brouillon=False,
+                                     sous_la_regle=False):
     """R100-ONDULEUR — rien n'est désigné : l'onduleur de la conception du lead (celui que l'étape Électrique et
     le schéma servent, ``equipements.materiel_de_la_conception``) contre celui que la composition pose, jugé sur
     l'option que la conception retient (ou le devis à une option). Aucune phrase sans conception complète, ni
@@ -174,6 +186,10 @@ def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_sc
     poses, prevus = _panneaux_poses(calepinage, layout), _panneaux_de_la_conception(calepinage)
     comptes = (MESSAGE_COMPTES_CONCEPTION % (poses, prevus)
                if isinstance(poses, int) and isinstance(prevus, int) and poses != prevus else '')
+    if brouillon:  # rejeu 29 (f) — le brouillon garde son onduleur : dit, jamais tu
+        geste = GESTE_BROUILLON_SOUS_LA_REGLE if sous_la_regle else GESTE_BROUILLON_AVANT_LA_REGLE
+        return [{'champ': 'onduleur_produit', 'message': MESSAGE_ECART_CONCEPTION_BROUILLON % (
+            nom, porte, comptes, geste)}]
     return [{'champ': 'onduleur_produit', 'message': MESSAGE_ECART_CONCEPTION % (nom, porte, comptes)}]
 
 
@@ -276,7 +292,7 @@ def _noter_onduleurs(calepinage, options, decision=None, *, brouillon=False, sou
             o['onduleur_note'] = prend
 
 
-def onduleur_non_repris_servi(calepinage, stockee):
+def _onduleur_non_repris_servi(calepinage, stockee):
     """ACAL2052 — la clé ``onduleur_non_repris`` de ``GET entree-electrique/`` : ``[{option, libelle, note,
     refuse}]``, les notes de :func:`_noter_onduleurs` que l'aperçu du devis sert, relues à chaque GET (jamais un
     état de l'écran). ``[]`` sans onduleur repris dans l'entrée stockée, sans composer ; la réponse caviardée
@@ -290,6 +306,19 @@ def onduleur_non_repris_servi(calepinage, stockee):
     reponse = _caviarder(*_apercu_complet(calepinage, None))  # D-ACAL-106 : jamais les lignes d'un brouillon
     return [{'option': o.get('option'), 'libelle': o.get('libelle'), 'note': o['onduleur_note'],
              'refuse': bool(o.get('onduleur_refuse'))} for o in reponse.get('options') or () if o.get('onduleur_note')]
+
+
+def notes_onduleur_servies(calepinage, stockee, materiel):
+    """Les notes de l'onduleur que ``GET entree-electrique/`` sert à côté de l'onduleur de la carte :
+    ``onduleur_non_repris`` (:func:`_onduleur_non_repris_servi`) et, rejeu 29 (d), ``onduleur_raison`` — la
+    phrase de ``equipements.raison_calibre_onduleur`` sur l'onduleur servi (celle que l'aperçu du devis
+    sert sur le sien), ou ``None``."""
+    from .equipements import raison_calibre_onduleur
+
+    servi = (materiel or {}).get('onduleur') or {}
+    return {'onduleur_non_repris': _onduleur_non_repris_servi(calepinage, stockee),
+            'onduleur_raison': raison_calibre_onduleur(calepinage, servi.get('produit_id'),
+                                                       nom=servi.get('designation') or '')}
 
 
 def _suit_les_designations(devis):
@@ -445,7 +474,11 @@ def _apercu_complet(calepinage, surfaces):
               + [{'champ': 'geometry.tiltDeg', 'message': m} for m in journal.get('suppositions_toit') or ()])
     _noter_onduleurs(calepinage, options, journal.get('onduleur_designe'), brouillon=source == 'brouillon_existant',
                      sous_la_regle=sous_la_regle)
+    from .equipements import raison_calibre_onduleur  # rejeu 29 (d) : la raison que l'étape Électrique dit aussi
+
     for option in options:
+        option['onduleur_raison'] = raison_calibre_onduleur(calepinage, option['onduleur_produit'],
+                                                            nom=option['onduleur'] or '')
         option.pop('module_produit')
         option.pop('onduleur_produit')
     return {'options': options, 'ecarts': ecarts, 'refus': None, 'source': source, 'reference': reference}, issue

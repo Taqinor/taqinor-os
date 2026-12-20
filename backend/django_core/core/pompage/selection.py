@@ -104,10 +104,11 @@ def selection_pompe(pompes, *, hmt, debit_souhaite_m3h, type_pompe='immerge',
         debit_hmt = debit_a_hmt(p['courbe_pompe'], h)
         if debit_hmt is None or debit_hmt < q:
             continue
-        nom = (p.get('nom') or '').lower()
-        if veut_surface and 'surface' not in nom:
+        # Tour 3 (20/12) — le type DÉCLARÉ sur la fiche d'abord (type_produit), le mot du nom gardé en repli.
+        nom, declare = (p.get('nom') or '').lower(), type_produit(p)
+        if veut_surface and 'surface' not in nom and declare != 'surface':
             continue
-        if not veut_surface and 'immerg' not in nom:
+        if not veut_surface and 'immerg' not in nom and declare != 'immergee':
             continue
         candidats.append({'p': p, 'kw': kw, 'debit_hmt': debit_hmt,
                           'tension': tension_produit(p)})

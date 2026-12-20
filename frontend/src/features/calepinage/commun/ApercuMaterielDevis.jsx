@@ -3,7 +3,7 @@
    par option, le module et l'onduleur du devis, puis une phrase par produit désigné à l'étape Électrique que le
    devis ne portera pas, avec sa raison — phrases servies, jamais réécrites ici. Rien n'est affirmé tant que la
    lecture n'a pas répondu ; un échec se tait (le bouton reste le geste, son refus éventuel parlera).
-   Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_note, onduleur_refuse}]`, `ecarts[{message}]`, `refus`). */
+   Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_note, onduleur_refuse, onduleur_raison}]`, `ecarts[{message}]`, `refus`). */
 import { useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 
@@ -48,6 +48,9 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
                 {o.onduleur_note}
               </span>
             )}
+            {/* Rejeu 29 (d) — pourquoi ce calibre (triphasé plus gros que la pose) : la phrase servie, la même que
+                l'étape Électrique dit à côté de son onduleur (une seule source serveur). */}
+            {o.onduleur_raison && <span role="status" data-zone="apercu-onduleur-raison" className="block">{o.onduleur_raison}</span>}
           </li>
         ))}
       </ul>

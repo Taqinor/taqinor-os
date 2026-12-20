@@ -1,0 +1,56 @@
+{
+ "sha": "9053b776d4497792b29be01d81d24d0a738d04db",
+ "date": "2026-12-20",
+ "groupe": "ACAL",
+ "verdict": "PASS",
+ "couvre": [
+  "ACAL922",
+  "ACAL1417",
+  "ACAL1008",
+  "ACAL942",
+  "ACAL709",
+  "ACAL864",
+  "ACAL1928",
+  "ACAL834",
+  "ACAL703",
+  "ACAL737",
+  "ACAL590",
+  "ACAL2133"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "L65.DEVIS",
+   "taches": [
+    "ACAL922",
+    "ACAL1417",
+    "ACAL1008",
+    "ACAL942",
+    "ACAL709",
+    "ACAL864",
+    "ACAL1928",
+    "ACAL834",
+    "ACAL703",
+    "ACAL737",
+    "ACAL590",
+    "ACAL2133"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/devis-3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}

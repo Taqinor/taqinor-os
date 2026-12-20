@@ -398,3 +398,27 @@ class R27FactureCorrigeeApresLaSimulationTest(
 
     def test_r27_6_devis_expire_jamais_touche(self):
         self._devis_parti('expire')
+
+    def test_r27_6_t2_le_montant_du_brouillon_suit_la_facture_et_son_historique_le_dit(self):
+        """Lot 64 (T2) — le montant annuel d'un brouillon qui change sans clic après la facture corrigée est
+        la mise à jour VOULUE (R27-6, D-ACAL-228) : seule l'économie bouge ; lignes (onduleur compris), options
+        et total gardés. L'historique du devis le dit en clair, montants d'avant et d'après. Mutant : la note
+        jamais écrite ⇒ rouge."""
+        from apps.ventes.conception.brouillons import _economies_portees, empreinte_des_lignes
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors_conception import _mad
+
+        company, lead, user, devis, calepinage = self._devis_de_la_simulation()
+        options = list(_economies_portees(devis))  # les options que le devis porte
+        avant = {o: self._economie_rangee(devis.pk, o) for o in options}
+        lignes, total = empreinte_des_lignes(devis), devis.total_ttc
+        self._facture_corrigee(company, lead, calepinage)
+        apres = {o: self._economie_rangee(devis.pk, o) for o in options}
+        self.assertTrue(options and all(round(avant[o]) != round(apres[o]) for o in options), (avant, apres))
+        relu = Devis.objects.get(pk=devis.pk)
+        self.assertEqual((empreinte_des_lignes(relu), relu.total_ttc), (lignes, total))
+        notes = [a.body for a in relu.activites.all() if 'nouvelle facture' in (a.body or '')]
+        self.assertEqual(len(notes), 1, [a.body for a in relu.activites.all()])
+        for o in options:
+            self.assertIn('%s MAD par an, contre %s' % (_mad(apres[o]), _mad(avant[o])), notes[0])
+        self.assertIn('lignes, onduleur et total du devis inchangés', notes[0])

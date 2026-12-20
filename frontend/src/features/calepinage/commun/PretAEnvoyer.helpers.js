@@ -3,6 +3,7 @@
    `calepinage_pret_a_envoyer.json`, `codes_produits`) ; ce fichier dit seulement dans QUELLE étape
    de l'atelier chacun se règle — jamais un état, jamais un chiffre. */
 
+import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { libelleEtat } from '../electrique/etatVerdict'
 
 export const GROUPES = [
@@ -135,5 +136,8 @@ export function valeurAffichee(controle) {
 
 /** La cible de « Régler » : celle du premier point servi quand il en porte une, sinon celle du contrôle. */
 export function cibleDuReglage(controle) {
-  return pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  const cible = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  // ACAL864 (20/12) — une cible servie sans onglet (« Poser les panneaux ») ouvre son ÉTAPE : son premier onglet,
+  // (sans champ : la facture garde sa règle T4-U4-014), marqué `etapeSeule` (la coque montre alors l'écran de l'étape, jamais la feuille « Avancé »).
+  return cible && !cible.onglet && cible.etape && !cible.champ ? { ...cible, onglet: premierOngletEtape(cible.etape), etapeSeule: true } : cible
 }

@@ -132,6 +132,31 @@ describe('ACAL2052 — l’onduleur de l’original non repris, dit à côté de
   })
 })
 
+/* Rejeu 29 (d) — la raison d'un triphasé plus gros que la pose (`onduleur_raison`, servie par entree-electrique/, la même
+   phrase que l'aperçu du devis) est dite dans la carte de l'onduleur, mot pour mot ; absente ou pose changée : rien. */
+describe('Rejeu 29 — la raison du calibre de l’onduleur, dite dans la carte', () => {
+  const rendreAvec = (entree, perime = false) => render(<CarteOnduleur id={1} perime={perime} configs={{ configurations: [] }}
+    resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} entree={{ materiel: {}, candidats: { onduleurs: [] }, ...entree }} />)
+
+  it('la raison servie (contrat) est rendue dans la carte de l’onduleur', () => {
+    const servie = exempleContrat('calepinage', 'calepinage_entree_electrique')
+    rendreAvec(servie)
+    const raison = screen.getByTestId('cal-elec-onduleur-raison')
+    expect(raison.textContent).toBe(servie.onduleur_raison)
+    expect(screen.getByTestId('cal-elec-onduleur').contains(raison)).toBe(true)
+  })
+
+  it('aucune raison servie, ou pose changée depuis : rien n’est dit', () => {
+    rendreAvec(exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide'))
+    expect(screen.queryByTestId('cal-elec-onduleur-raison')).toBeNull()
+  })
+
+  it('pose changée depuis l’entrée servie (R73-elec) : la raison se tait', () => {
+    rendreAvec(exempleContrat('calepinage', 'calepinage_entree_electrique'), true)
+    expect(screen.queryByTestId('cal-elec-onduleur-raison')).toBeNull()
+  })
+})
+
 /* R26-7 — un onduleur CHOISI À LA MAIN ne se dit jamais « proposé ». Le signal est celui que sert déjà entree-electrique/
    (`materiel.onduleur.provenance === 'explicite'`, forme de l'exemple de contrat, assertée côté serveur) ; s'il ne convient pas,
    la carte reprend MOT POUR MOT la phrase que « Prêt à envoyer ? » sert pour le ratio (jamais recalculée à l'écran). L'exemple

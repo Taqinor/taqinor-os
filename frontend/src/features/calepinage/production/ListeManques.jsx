@@ -9,6 +9,24 @@ import { destinationManque, lienManque } from './lienManque'
 const ORDRE_GRAVITE = { bloquant: 0, a_regler: 1, info: 2 }
 const rang = (g) => ORDRE_GRAVITE[g] ?? ORDRE_GRAVITE.info
 
+/* Lot 65 — UNE ligne par geste. Le serveur sert la même demande sous plusieurs formes (`parcours_guide.py::regrouper_manque`
+   ne fond que des textes identiques) : « module PV non désigné — … », « onduleur : aucun onduleur désigné — … », et la
+   phrase du contrôle « Matériel électrique désigné » qui les joint par « ; ». Désigner un matériel est un seul geste par
+   rôle : la phrase jointe se coupe en une ligne par rôle, puis une ligne par rôle reste (la première dans l'ordre de
+   gravité, avec sa cible servie). Toute autre ligne garde la règle ACAL2037 (même texte ET même destination). */
+const DESIGNATION = /^(?:(?:module(?: PV)?|onduleur)\s*:\s*)?(?:aucun (module(?: PV)?|onduleur) désigné|(module(?: PV)?|onduleur) non désigné)/i
+const gesteDesignation = (texte) => {
+  const r = DESIGNATION.exec(String(texte || ''))
+  if (!r) return null
+  return /^module/i.test(r[1] || r[2]) ? 'designer:module' : 'designer:onduleur'
+}
+const parGeste = (m) => {
+  const parties = m?.message ? String(m.message).split(' ; ') : []
+  return parties.length > 1 && parties.every(gesteDesignation) ? parties.map((message) => ({ ...m, message })) : [m]
+}
+// Lot 65 — chaque ligne commence par une majuscule (le serveur en sert en minuscule : « aucun cheminement… »).
+const majuscule = (s) => (s ? `${s.charAt(0).toLocaleUpperCase('fr')}${s.slice(1)}` : s)
+
 export default function ListeManques({ calepinageId, manque = [], refus = [] }) {
   // ACAL2037 — un manque se dit UNE fois : même texte ET même destination ne font qu'une ligne. Deux textes différents,
   // ou un même texte qui mène à deux endroits, restent deux lignes : aucun geste ne disparaît.
@@ -16,9 +34,10 @@ export default function ListeManques({ calepinageId, manque = [], refus = [] }) 
   const lignes = manque
     .map((m, i) => ({ m, i }))
     .sort((a, b) => rang(a.m.gravite) - rang(b.m.gravite) || a.i - b.i)
+    .flatMap(({ m, i }) => parGeste(m).map((p, j) => ({ m: p, i: `${i}-${j}` })))
     .filter(({ m }) => {
       if (!m?.message) return true
-      const cle = JSON.stringify([m.message, destinationManque(calepinageId, m)])
+      const cle = gesteDesignation(m.message) ?? JSON.stringify([m.message, destinationManque(calepinageId, m)])
       if (vus.has(cle)) return false
       vus.add(cle)
       return true
@@ -52,7 +71,7 @@ export default function ListeManques({ calepinageId, manque = [], refus = [] }) 
             data-gravite={m.gravite}>
             <Link to={vers.to} state={vers.state} className="text-primary underline"
               data-testid="calx48-manque-ligne">
-              {m.message}
+              {majuscule(m.message)}
             </Link>
             {m.nombre > 1 && <span className="ml-1 tabular-nums">{`× ${m.nombre}`}</span>}
           </li>

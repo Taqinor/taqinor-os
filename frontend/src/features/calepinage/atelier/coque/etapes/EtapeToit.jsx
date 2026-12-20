@@ -525,7 +525,7 @@ function ResumeCarte({ surface, pans, besoin }) {
 
 export default function EtapeToit({
   calepinageId, builderApi = null, documentVivant = null, lectureSeule = false, enregistreLe = null, contexte: servi = null, contexteEnCours = false,
-  action = null, onToitDansOutil = null,
+  action = null,
 }) {
   const [etat, relire] = useEtatToit()
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Panneaux (trois états ; le design-context de
@@ -541,9 +541,6 @@ export default function EtapeToit({
     coque.dataset.sansToit = '1'
     return () => { delete coque.dataset.sansToit }
   }, [sansToit])
-  // Lot 64 — le même état dit à l'écran qu'un toit existe dans l'outil : le bandeau « Aucune géométrie… » servi au
-  // chargement tombe aussitôt (avant comme après l'enregistrement), sans second calcul.
-  useEffect(() => { onToitDansOutil?.(!sansToit) }, [sansToit, onToitDansOutil])
   // ACAL1945 — à l'étape Toit du Guidé, la carte ne montre aucun panneau posé (maquette Main) : le drapeau lu par le moteur
   // (`layoutEditor.ts::poseMasquee`) vit tant que l'étape est montée ; à la sortie il tombe et le moteur re-rend la pose.
   useEffect(() => {

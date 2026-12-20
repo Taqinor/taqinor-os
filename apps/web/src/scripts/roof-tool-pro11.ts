@@ -1400,7 +1400,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // beginDraw/moveDraw/endDraw/tryBeginMove/doMove/endMove.
   const obstaclesUi = createObstaclesUi(ctx, {
     map,
-    recalc: () => recalc(),
+    recalc: () => recalc(), selectArea: (id) => selectArea(id), // lot 65 — un obstacle rejoint le pan qui contient son centre
     setStatus,
     // W92 — wrapper paresseux : `redrawTrace` (du module mapDraw) est assigné plus bas ;
     // référencé seulement à l'exécution d'un glissé-sommet, donc pas de TDZ.
@@ -2609,7 +2609,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   function capturerGeometrieActive() {
     const a = activeArea();
     if (!a || !closed || vertices.length < 3) return;
-    const geo = geometrieZoneActive(ctx, activeSolarAccessMeta() ?? undefined); // ACAL728 — la géométrie capturée garde l'accès solaire
+    const geo = geometrieZoneActive(ctx, { ...activeSolarAccessMeta(), ...activeShadeTableMeta() }); // ACAL728, lot 65 — capturée comme l'enregistrement l'écrit (accès solaire, table d'ombrage, vue du ciel)
     if (geo) a.geometrieEnregistree = geo;
   }
 
