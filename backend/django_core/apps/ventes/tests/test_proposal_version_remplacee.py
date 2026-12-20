@@ -86,7 +86,6 @@ class SocleQJR536(TestCase):
         v1.refresh_from_db()
 
 
-
 @override_settings(CACHES={'default': {
     'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
 class ProposalVersionRemplacee(SocleQJR536):
