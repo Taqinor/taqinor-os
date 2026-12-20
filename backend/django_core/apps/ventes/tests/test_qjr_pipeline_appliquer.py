@@ -414,7 +414,9 @@ CHEMINS_BASCULES = {
     # agricole : ``MODE_ECRIRE`` puis ``MODE_RAFRAICHIR``), devis VERROUILLÉ et
     # statut RELU sous la transaction. Golden : ``test_conception_lead.
     # BrouillonsSuiventLaConceptionTests`` (devis frais = brouillon suivi).
-    'conception/brouillons.py': 3,
+    # R27-6 (20/12/2026), 4e appel : ``MODE_RAFRAICHIR`` seul, études d'un brouillon intact
+    # sans conception liée. Golden : ``test_chiffrage_conception``.
+    'conception/brouillons.py': 4,
 }
 
 
