@@ -259,4 +259,10 @@ describe('lot 64 — la cause rangée et la barre d’état sont celles de la no
     expect(note).toContain(motif.message);
     expect(motif.mesures).toMatchObject({ retraitM: 0.8, largeurUtileM: 0 });
   });
+  it('point 2 — la barre d’état (et le toast de la carte) dit la même cause que la note, avec 0,80 m', () => {
+    const { note, statut, motif } = geste();
+    expect(statut).toBe(`${motif.message}. Élargissez le tracé.`);
+    expect(note).toContain(statut.replace(' Élargissez le tracé.', ''));
+    expect(statut).not.toContain('0,50 m');
+  });
 });
