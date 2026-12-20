@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ventesApi from '../../api/ventesApi'
+import calepinageApi from '../../api/calepinageApi'
 
 /* ============================================================================
    CAL40 — LE CALEPINAGE QUI PILOTE CE DEVIS, sur la fiche devis.
@@ -29,23 +30,63 @@ import ventesApi from '../../api/ventesApi'
    `get_calepinage` du sérialiseur ventes, qui lit le sélecteur
    `calepinage_du_devis`, CAL28). Elle est `null` sans calepinage lié, et le
    bloc reste alors invisible.
+
+   LOT 53 — LE BANDEAU « LA CONCEPTION A CHANGÉ ». Sur un BROUILLON (prop
+   `statut`) que le serveur dit non à jour (`a_jour: false`), le bloc dit EN
+   CLAIR pourquoi — la phrase `ecart` du serveur (nombre de panneaux, ou
+   production) — et offre « Resynchroniser » : LA resynchronisation de l'écran
+   Résultats (`sync-devis`), avec la sélection de surfaces que le devis chiffre
+   déjà (jamais élargie en silence). Envoyé, accepté, refusé ou expiré : aucun
+   bandeau, rien n'est proposé — un devis parti n'est jamais réécrit ici.
    ========================================================================== */
 
-export default function BlocCalepinageDevis({ devisId }) {
-  const [calepinage, setCalepinage] = useState(null)
+const RESYNC_FAITE = 'Le devis a été resynchronisé sur sa conception.'
+const RESYNC_INCHANGEE = 'Rien n’a été réécrit : le devis porte déjà cette conception.'
+const RESYNC_REFUSEE = 'La resynchronisation n’a pas abouti. Ouvrez le calepinage pour la relancer.'
+
+/** La sélection de surfaces que le devis chiffre déjà (absente ⇒ tout le calepinage). */
+function selectionDuDevis(devis) {
+  const choix = devis?.roof_layout?.choixConception?.surfacesChiffrees
+  return Array.isArray(choix) ? { surfaces_chiffrees: choix } : {}
+}
+
+export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }) {
+  const [devis, setDevis] = useState(null)
+  const [enCours, setEnCours] = useState(false)
+  const [retour, setRetour] = useState(null)
+
+  const lire = useCallback(() => Promise.resolve(ventesApi.getDevisById(devisId))
+    .then((r) => r?.data ?? null)
+    .catch(() => null), [devisId])
 
   useEffect(() => {
     if (!devisId) return undefined
     let vivant = true
-    Promise.resolve(ventesApi.getDevisById(devisId))
-      .then((r) => { if (vivant) setCalepinage(r?.data?.calepinage ?? null) })
-      .catch(() => { if (vivant) setCalepinage(null) })
+    lire().then((donnees) => { if (vivant) setDevis(donnees) })
     return () => { vivant = false }
-  }, [devisId])
+  }, [devisId, lire])
 
+  const calepinage = devis?.calepinage ?? null
   if (!calepinage?.id) return null
 
   const aJour = calepinage.a_jour
+  const bandeau = aJour === false && statut === 'brouillon'
+
+  const resynchroniser = async () => {
+    setEnCours(true)
+    setRetour(null)
+    try {
+      const res = await calepinageApi.calepinages.syncDevis(
+        calepinage.id, selectionDuDevis(devis), { suppressErrorToast: true })
+      setRetour(res?.data?.inchange ? RESYNC_INCHANGEE : RESYNC_FAITE)
+      setDevis(await lire())
+      onResynchronise?.()
+    } catch {
+      setRetour(RESYNC_REFUSEE)
+    } finally {
+      setEnCours(false)
+    }
+  }
 
   return (
     <div className="border-t border-border pt-4" data-testid="cal-bloc-calepinage-devis">
@@ -72,6 +113,17 @@ export default function BlocCalepinageDevis({ devisId }) {
       >
         Ouvrir le calepinage
       </Link>
+      {bandeau && (
+        <div role="status" data-testid="devis-bandeau-conception-changee"
+          className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+          <p>{calepinage.ecart || 'La conception a changé depuis ce devis.'}</p>
+          <button type="button" onClick={resynchroniser} disabled={enCours}
+            className="mt-2 rounded-md border border-border bg-background px-3 py-1 text-sm font-medium text-foreground">
+            Resynchroniser
+          </button>
+        </div>
+      )}
+      {retour && <p className="mt-1 text-sm text-muted-foreground" role="status">{retour}</p>}
     </div>
   )
 }

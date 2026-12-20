@@ -175,13 +175,17 @@ def calepinage_du_devis(devis, company=None):
     calepinage = _lire(getattr(devis, 'pk', None), company)
     if calepinage is None:
         return None
+    pose = _conception_a_jour(devis, calepinage)
+    a_jour = pose if pose is not True else _cablage_a_jour(devis, calepinage)
     return {
         'id': calepinage.pk,
         'titre': calepinage.titre or '',
         # R2-12 — la référence dérivée, pour nommer un calepinage sans titre.
         'reference': reference_calepinage(calepinage),
         'layout_hash': (calepinage.layout_hash or '') or None,
-        'a_jour': devis_a_jour(devis, calepinage),
+        'a_jour': a_jour,
+        # Lot 53 — POURQUOI le devis n'est plus à jour, en mots (``None`` sinon) : le bandeau de l'édition.
+        'ecart': _ecart_en_mots(devis, calepinage, pose, a_jour),
     }
 
 
@@ -228,8 +232,37 @@ def devis_a_jour(devis, calepinage):
     câblage a changé APRÈS le devis ⇒ ``False``. Base absente ou d'une autre source : l'ordre
     n'est pas prouvé, le verdict de la pose reste. Lecture seule : rien n'est écrit."""
     verdict = _conception_a_jour(devis, calepinage)
-    if verdict is not True:
-        return verdict
+    return verdict if verdict is not True else _cablage_a_jour(devis, calepinage)
+
+
+#: Lot 53 — les phrases du bandeau de l'édition d'un devis qui ne porte plus sa conception.
+ECART_PANNEAUX = "La conception a changé : le calepinage pose %d panneaux, ce devis en chiffre %d."
+ECART_POSE = "La conception a changé : la pose du calepinage n'est plus celle que ce devis chiffre."
+ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été raccordés ou débranchés, "
+                    "la production de ce devis n'est plus celle de la conception.")
+
+
+def _ecart_en_mots(devis, calepinage, pose, a_jour):
+    """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
+    a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
+    calepinage), sinon le câblage (:func:`_cablage_a_jour`). Lecture seule, aucun nombre inventé."""
+    if a_jour is not False:
+        return None
+    if pose is not False:
+        return ECART_PRODUCTION
+    from apps.ventes.quote_engine.builder import _compte_du_layout
+
+    du_devis = _compte_du_layout(getattr(devis, 'roof_layout', None))
+    du_calepinage = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
+    if (du_devis and du_calepinage and du_devis != du_calepinage
+            and surfaces_chiffrees_du_devis(devis) is None):
+        return ECART_PANNEAUX % (du_calepinage, du_devis)
+    return ECART_POSE
+
+
+def _cablage_a_jour(devis, calepinage):
+    """Rejeu 16 / D-ACAL-275 — la partie « câblage » de :func:`devis_a_jour`, la pose étant à jour."""
+    verdict = True
     from apps.ventes.coherence.registre import TOLERANCES
     from apps.ventes.horaire.productible_pose import SOURCE_POSE, _base_rangee
     from apps.ventes.quote_engine.builder import _compte_du_layout
