@@ -88,12 +88,19 @@ import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
 import { serializeLayout } from './prefill'; // lot 65
 
 // Lot 65 — l'OUTIL monté (`initRoofToolPro8`, carte factice) : le `ctx` est pris à la construction de la scène (passe-plat).
-const outilMonte: { ctx: Ctx | null } = { ctx: null };
+const outilMonte: { ctx: Ctx | null; plan?: boolean } = { ctx: null };
 vi.mock('./scene3d', async (orig) => {
   const reel = await orig<typeof import('./scene3d')>();
   return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => {
     outilMonte.ctx = ctx;
-    return (reel.createScene3d as (...a: unknown[]) => ReturnType<typeof reel.createScene3d>)(ctx, ...r);
+    const scene = (reel.createScene3d as (...a: unknown[]) => ReturnType<typeof reel.createScene3d>)(ctx, ...r);
+    if (!outilMonte.plan) return scene;
+    // Sans WebGL, `renderScene` sort avant de retenir le plan gagnant : on le retient comme lui (scene3d.ts, W69), pour une vraie pose.
+    return { ...scene, renderScene: (...a: Parameters<typeof scene.renderScene>) => {
+      const [pack, grid, tiltDeg, family, maxCount, flush, occupe] = a;
+      if (!occupe) Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush: !!flush }, layoutOptimalCount: Math.max(0, Math.min(grid.panels.length, Math.round(maxCount))), layoutState: null, layoutSel: null });
+      return scene.renderScene(...a);
+    } };
   } };
 });
 
@@ -1484,9 +1491,9 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
   const CENTRES: LngLat[] = [[-7.62, 33.59], [-7.6195, 33.59]];
   const milieu: LngLat = [-7.61975, 33.59]; // entre les deux pans : hors de tout pan
   beforeEach(() => {
-    fakeMaps.length = 0; outilMonte.ctx = null;
+    fakeMaps.length = 0; outilMonte.ctx = null; outilMonte.plan = false;
     setupDom();
-    for (const id of ['rp9-obs-grid-spacing', 'rp9-obs-grid-cols', 'rp9-obs-grid-rows']) document.body.appendChild(Object.assign(document.createElement('input'), { id }));
+    for (const id of ['rp9-obs-grid-spacing', 'rp9-obs-grid-cols', 'rp9-obs-grid-rows', 'rp9-obs-height']) document.body.appendChild(Object.assign(document.createElement('input'), { id }));
     document.body.appendChild(Object.assign(document.createElement('button'), { id: 'rp9-obs-grid-place' }));
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
   });
@@ -1599,5 +1606,23 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     const relu = await deuxPans({ devis: { id: 7, geometrie: { roof_layout: doc }, cibleVendue: false } });
     expect(ids(relu.ctx, p2)).toEqual([mal.id]);
     expect(ids(relu.ctx, p1)).toEqual([]);
+  });
+  // Lot 65 (point 2) — premier pavage d'un pan à obstacle haut, « Enregistrer », puis « Voir » l'autre pan et revenir : le
+  // document comparé (`empreinteSansVue` de l'ERP ignore pan actif, contour, épingle, `result`) reste celui enregistré.
+  it('activer l’autre pan sans rien changer laisse le document tel qu’enregistré (table d’ombrage et vue du ciel comprises)', async () => {
+    outilMonte.plan = true; // une vraie pose (géométrie émise), comme dans le navigateur
+    const { map, ctx, p1, p2 } = await deuxPans();
+    dessiner(map, CENTRES[1]);
+    const hauteur = document.getElementById('rp9-obs-height') as HTMLInputElement;
+    hauteur.value = '2'; hauteur.dispatchEvent(new Event('change'));
+    expect(ctx.activeAreaId).toBe(p2);
+    const comparable = () => JSON.parse(JSON.stringify(api.doc(), (k, v) => (['activeAreaId', 'outline', 'pin', 'result', 'computedAt'].includes(k) ? undefined : v)));
+    const enregistre = comparable();
+    expect(enregistre.zones.find((z: { id: string }) => z.id === p2).geometry.shadeTable).toBeTruthy(); // l'obstacle haut ombre ce pan
+    (document.querySelector(`[data-area-select="${p1}"]`) as HTMLElement).click();
+    expect(ctx.activeAreaId).toBe(p1);
+    expect(comparable()).toEqual(enregistre);
+    (document.querySelector(`[data-area-select="${p2}"]`) as HTMLElement).click();
+    expect(comparable()).toEqual(enregistre);
   });
 });

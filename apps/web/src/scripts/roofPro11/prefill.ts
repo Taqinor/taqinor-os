@@ -443,6 +443,8 @@ export interface SerializeMeta {
   /** ACAL459 — table d'ombrage par direction, PAR ZONE, et la signature courante des sources d'ombrage. */
   shadeTableByZone?: Record<string, TableOmbrage | null | undefined>;
   signatureOmbrage?: string;
+  /** Lot 65 — la signature des sources d'ombrage PAR PAN : un pan non actif garde sa table relue tant que SES sources n'ont pas bougé. */
+  signatureOmbrageParZone?: Record<string, string>;
   /** CAL76 — les quatre retraits de rive RÉGLÉS dans l'atelier (PV63 + le joint CAL76),
    *  à écrire à la racine du document. Fourni par l'appelant (l'outil les tient dans
    *  `setbacks`, cf. roof-tool-pro11.ts) : `prefill.ts` reste pur et n'invente rien. */
@@ -987,8 +989,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // active sortait une géométrie, et un « Enregistrer » sans geste perdait les autres pans.
     if (!isActive && a.geometrieEnregistree) {
       zone.geometry = JSON.parse(JSON.stringify(a.geometrieEnregistree)) as SerializedZoneGeometry;
-      garderTableRelue(zone.geometry, meta?.signatureOmbrage); // ACAL459 — gardée seulement si les sources n'ont pas bougé
-      garderVueCielRelue(zone.geometry, meta); // ACAL460
+      const sources = { signatureOmbrage: meta?.signatureOmbrageParZone?.[a.id] ?? meta?.signatureOmbrage }; // lot 65 — celles de CE pan
+      garderTableRelue(zone.geometry, sources.signatureOmbrage); // ACAL459 — gardée seulement si les sources n'ont pas bougé
+      garderVueCielRelue(zone.geometry, sources); // ACAL460
       return zone;
     }
     const rp = a.renderPlan;

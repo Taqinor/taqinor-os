@@ -2609,7 +2609,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   function capturerGeometrieActive() {
     const a = activeArea();
     if (!a || !closed || vertices.length < 3) return;
-    const geo = geometrieZoneActive(ctx, activeSolarAccessMeta() ?? undefined); // ACAL728 — la géométrie capturée garde l'accès solaire
+    const geo = geometrieZoneActive(ctx, { ...activeSolarAccessMeta(), ...activeShadeTableMeta() }); // ACAL728, lot 65 — capturée comme l'enregistrement l'écrit (accès solaire, table d'ombrage, vue du ciel)
     if (geo) a.geometrieEnregistree = geo;
   }
 
