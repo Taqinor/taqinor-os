@@ -475,6 +475,21 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
 #: ACAL2019 — le moteur unique n'a rien rangé (dossier hors moteur, porteur introuvable).
 MOTIF_RELANCE_REFUSEE = "Le moteur n'a pas pu recalculer cette conception : %s"
+#: F28-4 — le code du refus de lieu du moteur (contrat ``conception_lead.json``) : SANS lead, c'est le fonctionnement
+#: normal d'un calepinage (la production vient de la simulation de la pose), servi ``nature: 'information'``.
+CODE_REFUS_LIEU = 'localisation_inconnue'
+NATURE_INFORMATION = 'information'
+
+
+def conception_refusee_servie(refus, message, sans_lead):
+    """``conception_refusee`` servie (job « Simuler » et ``GET resultat/``) : ``{champ, motif}``, la phrase d'alerte ;
+    F28-4 — calepinage sans lead refusé faute de lieu : la phrase du moteur seule et ``nature: 'information'``."""
+    champ = refus.get('champ') or 'conception'
+    if sans_lead and refus.get('code') == CODE_REFUS_LIEU:
+        return {'champ': champ, 'motif': message, 'nature': NATURE_INFORMATION}
+    return {'champ': champ, 'motif': MOTIF_RELANCE_REFUSEE % message}
+
+
 #: Lot 22 — un refus du moteur sans phrase : dit en clair, jamais son code technique.
 MOTIF_REFUS_SANS_PHRASE = 'le motif du refus n\'a pas été transmis, relancez « Simuler »'
 
@@ -512,15 +527,15 @@ def _premier_manquant(manquants):
     return premier.get('champ') or '', premier.get('motif') or MOTIF_POSE_NON_SIMULEE
 
 
-def _refus_du_moteur(relance):
-    """``(champ, motif)`` du refus de la conception que cette relance laisse courante (le résultat
-    du moteur, sinon la version rangée), ``None`` quand elle n'est pas refusée."""
+def _refus_du_moteur(relance, sans_lead=False):
+    """``{champ, motif[, nature]}`` (:func:`conception_refusee_servie`) du refus de la conception que cette relance
+    laisse courante (le résultat du moteur, sinon la version rangée), ``None`` quand elle n'est pas refusée."""
     refus = getattr(getattr(relance, 'resultat', None), 'refus', None)
     if refus is None and getattr(getattr(relance, 'conception', None), 'etat', None) == 'refus':
         refus = getattr(relance.conception, 'refus', None)
     if isinstance(refus, dict) and refus.get('message'):
         from core.electrique.en_mots import redire  # lot 42 (S3-3) : même phrase que la lecture
-        return refus.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % redire(refus['message'])
+        return conception_refusee_servie(refus, redire(refus['message']), sans_lead)
     return None
 
 
@@ -604,7 +619,7 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
         return _premier_manquant(manquants)
     refus_moteur = _refus_du_moteur(relance)
     if refus_moteur is not None:
-        return refus_moteur
+        return refus_moteur['champ'], refus_moteur['motif']
     return ((CHAMP_POSE_NON_SIMULEE, MOTIF_POSE_NON_SIMULEE) if simulee
             else ('simulation', MOTIF_POSE_JAMAIS_SIMULEE))
 
@@ -685,7 +700,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         champ, motif = echec_de_la_pose
         _publier_echec(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
-    _publier_succes(job, calepinage, nature, entete_avant, entete, conception_refusee=_refus_du_moteur(relance))
+    _publier_succes(job, calepinage, nature, entete_avant, entete,
+                    conception_refusee=_refus_du_moteur(relance, sans_lead=not calepinage.lead_id))
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
@@ -735,9 +751,9 @@ def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_re
     """La charge d'un job fini (``elements[0]`` + ``resultat``, celle de ``simuler_calepinage``) ;
     rend vrai quand la simulation rangée a CHANGÉ. Lot 22 (simulation 534) — l'heure ne ment pas :
     rien de recalculé ⇒ ``deja_calcule`` et l'heure du calcul EXISTANT (sans durée) ; recalculé ⇒
-    son heure et sa durée. Lot 41 — ``conception_refusee`` (``(champ, motif)`` de
+    son heure et sa durée. Lot 41 — ``conception_refusee`` (``{champ, motif[, nature]}`` de
     :func:`_refus_du_moteur`) : la simulation de la pose a réussi mais le moteur refuse la conception ;
-    le job reste « terminé » et le DIT (clé ``conception_refusee`` : ``{champ, motif}``, sinon ``null``)."""
+    le job reste « terminé » et le DIT (clé ``conception_refusee``, sinon ``null``)."""
     from core import cache as cache_tenant
 
     recalcule = bool(entete.get('hash_entree')) and (
@@ -746,8 +762,7 @@ def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_re
     resume = {'calepinage': calepinage.pk, 'variante': None, 'nature': nature, 'deja_calcule': not recalcule,
               'hash_entree': entete.get('hash_entree'), 'calcule_le': entete.get('calcule_le'),
               'duree_s': entete.get('duree_s') if recalcule else None,
-              'conception_refusee': (dict(zip(('champ', 'motif'), conception_refusee))
-                                     if conception_refusee else None)}
+              'conception_refusee': conception_refusee or None}
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk), 'statut': 'done', 'motif': '',
                             'resultat': resume}],
               'resultat': resume}

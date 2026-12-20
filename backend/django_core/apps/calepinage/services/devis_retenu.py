@@ -90,17 +90,18 @@ def conception_du_calepinage(calepinage):
 
 
 def refus_de_la_conception(calepinage):
-    """Lot 42 (R42-1) — ``conception_refusee`` de ``GET resultat/`` : ``{champ, motif}`` quand la
+    """Lot 42 (R42-1) — ``conception_refusee`` de ``GET resultat/`` : ``{champ, motif[, nature]}`` quand la
     conception COURANTE du porteur est refusée par le moteur, ``None`` sinon. État PERSISTANT, lu
     sur la version rangée (celle que :func:`conception_du_calepinage` a déjà lue : aucune requête de
     plus) — même forme et même phrase que le job « Simuler » (``tasks._publier_succes``)."""
-    from ..tasks import MOTIF_RELANCE_REFUSEE
+    from ..tasks import conception_refusee_servie
 
     conception = conception_du_calepinage(calepinage) or {}
     refus = conception.get('refus') if conception.get('etat') == 'refus' else None
     if not isinstance(refus, dict) or not refus.get('message'):
         return None
-    return {'champ': refus.get('champ') or 'conception', 'motif': MOTIF_RELANCE_REFUSEE % refus['message']}
+    # F28-4 — sans lead, le refus de lieu est le fonctionnement normal : une information, jamais une alerte.
+    return conception_refusee_servie(refus, refus['message'], sans_lead=not calepinage.lead_id)
 
 
 def _calcul_en_cours(calepinage):
