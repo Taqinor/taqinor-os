@@ -1480,11 +1480,3 @@
   .cal-coque :is(.cal-coque-statut-fermer, button[aria-label='Effacer la sélection']) { box-sizing: border-box; min-width: 44px; }
   .cal-coque div:has(> button[aria-label='Effacer la sélection']) > [role='combobox'] > span:first-child { padding-right: 42px; }
 }
-
-/* Lot 53 — soleil et bandeau. Ouverte sans place pour une bande (`soleilDessus`, cadrageZoneLibre.js), la carte du soleil
-   s'empile au-dessus de la puce et peut sortir par le haut de la scène, sur le bandeau d'alertes (BandeauxCoque.jsx :
-   brouillon d'un autre poste, site non localisé). Le bandeau (`.cal-coque-alertes`, base + 19, 50-coque-atelier.css) peignait
-   par-dessus le calque des pièces de la carte (base + 10) : la carte passait SOUS lui. Carte ouverte au téléphone
-   (`data-pl`), le calque monte juste au-dessus du bandeau (base + 20), toujours sous le tiroir (+ 30) et la barre des étapes
-   (+ 40) ; la puce reste pour la refermer. */
-.cal-coque[data-pl='1']:has(.cal-carte-soleil[data-ouvert='1']) .cal-coque-sur-carte { z-index: calc(var(--z-base) + 20); }
