@@ -6,7 +6,7 @@ import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helper
 import { nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
-import { compteDuResultat, regrouperParChamp } from './ResultatIncomplet.helpers'
+import { champsDuResultat, compteDuResultat, socleServi } from './ResultatIncomplet.helpers'
 
 /* ACAL700 / ACAL1833 — L'ÉTAT « RÉSULTAT INCOMPLET » (maquette v2 ResultatsIncomplet.dc.html) :
    un plafond, pas un résultat. Tout est SERVI (`production.total`, `cascade.a_renseigner`,
@@ -44,9 +44,10 @@ function libelleRemplir(compte) {
 /** La page Démarrage rapide, avec CES réglages seuls cochés : elle annonce le même nombre. */
 const lienDemarrage = (compte) => `/calepinage/reglages/demarrage-rapide?reglages=${compte.remplissables.join(',')}`
 
+/* L62A-G2-05 — « N pertes manquantes » : le mot et le nombre de « Prêt à envoyer ? » et du rapport (socle servi). */
+const manquantes = (n) => `${n > 1 ? 'pertes manquantes' : 'perte manquante'}`
 function phraseDuCompte(compte) {
-  const total = compte.pertes
-  return `${total} ${total > 1 ? 'pertes ne sont pas encore comptées' : 'perte n’est pas encore comptée'}.`
+  return `${compte.pertes} ${manquantes(compte.pertes)}.`
 }
 
 /* La part de ce compte qu'on règle ICI (les lignes de la liste) — dite à côté, pas dans la phrase de 14 px
@@ -280,12 +281,35 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   const aRenseigner = data?.cascade?.a_renseigner
   const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []
   if (lignes.length === 0) return <BandeauBorneHaute total={total} />
-  const manquantes = lignes.slice(0, MAX_PASTILLES).map((l) => nomDePerte(l.etape, l.libelle).nom)
+  // L62A-G2-05 — UN nombre, celui du socle servi : la phrase, le compteur et « et K autres » le lisent tous.
+  const socle = socleServi(total)
+  // ACAL1652 — une ligne par champ, même si deux étapes le demandent ; ceux du socle d'abord, puis les facultatifs.
+  const { comptes: champs, facultatifs } = champsDuResultat(aRenseigner, socle)
+  const pastilles = [...champs, ...facultatifs].slice(0, MAX_PASTILLES).map((l) => nomDePerte(l.etape, l.libelle).nom)
   // Le compte annoncé (« N pertes ») égale les lignes listées, sinon « et K autres » avec « Voir les étapes ».
-  const compte = compteDuResultat(aRenseigner)
+  const compte = compteDuResultat(aRenseigner, socle)
   const { autres, reglagesVides: societe } = compte
   const sansOnduleur = sansOnduleurDesigne(parcours)
-  const champs = regrouperParChamp(lignes) // ACAL1652 — une ligne par champ, même si deux étapes le demandent
+  const ligneDuChamp = (ligne, rang) => {
+    const designer = sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
+    return (
+      <li key={`${ligne.etape}-${ligne.cle}`} className="cal-resinc-ligne" data-testid="acal700-ligne">
+        <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
+        <span className="cal-resinc-texte">
+          <span className="cal-resinc-nom" title={nomDePerte(ligne.etape, ligne.libelle).technique || undefined}>
+            {nomsDesEtapes(ligne.etapes)}
+          </span>
+          {RAISON[ligne.nature] && (
+            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : (ligne.motif || RAISON[ligne.nature])}</span>
+          )}
+        </span>
+        <Link to={designer ? lienEtape(calepinageId, 'electrique') : lienManque(calepinageId, ligne.cible)}
+          className="cal-resinc-bouton" data-testid="acal700-renseigner">
+          {designer ? 'Désigner' : 'Renseigner'}
+        </Link>
+      </li>
+    )
+  }
   return (
     <div className="cal-resinc" data-testid="acal700-incomplet">
       <div className="cal-resinc-haut">
@@ -310,7 +334,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             </p>
             <Progression aRenseigner={aRenseigner} />
             <div className="cal-resinc-manques" data-testid="acal1833-manques">
-              {manquantes.map((nom, i) => <span key={`${nom}-${i}`} className="cal-resinc-manque">{nom}</span>)}
+              {pastilles.map((nom, i) => <span key={`${nom}-${i}`} className="cal-resinc-manque">{nom}</span>)}
             </div>
           </section>
           <CeQuiEstSur data={data} parcours={parcours} avecNote={false} calepinageId={calepinageId} />
@@ -321,43 +345,34 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             <div className="cal-res-entete">
               <h1 className="cal-res-titre">Pour un résultat complet</h1>
               <span className="cal-res-sourdine cal-resinc-compteur" data-testid="acal1833-compteur">
-                {societe === champs.length
+                {societe === champs.length && societe === compte.pertes
                   ? `${societe} ${societe > 1 ? 'réglages vides' : 'réglage vide'}`
-                  : `${champs.length} à renseigner`}
+                  : `${compte.pertes} à renseigner`}
               </span>
             </div>
             <ol className="cal-resinc-liste">
-              {champs.map((ligne, i) => (
-                <li key={`${ligne.etape}-${ligne.cle}`} className="cal-resinc-ligne" data-testid="acal700-ligne">
-                  <span className="cal-resinc-rang" aria-hidden="true">{i + 1}</span>
-                  <span className="cal-resinc-texte">
-                    <span className="cal-resinc-nom" title={nomDePerte(ligne.etape, ligne.libelle).technique || undefined}>
-                      {nomsDesEtapes(ligne.etapes)}
-                    </span>
-                    {RAISON[ligne.nature] && (
-                      <span className="cal-resinc-raison">
-                        {sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape) ? 'Aucun onduleur désigné' : (ligne.motif || RAISON[ligne.nature])}
-                      </span>
-                    )}
-                  </span>
-                  <Link to={sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
-                    ? lienEtape(calepinageId, 'electrique') : lienManque(calepinageId, ligne.cible)}
-                  className="cal-resinc-bouton" data-testid="acal700-renseigner">
-                    {sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape) ? 'Désigner' : 'Renseigner'}
-                  </Link>
-                </li>
-              ))}
+              {champs.map((ligne, i) => ligneDuChamp(ligne, i + 1))}
               {autres > 0 && (
                 <li className="cal-resinc-ligne cal-resinc-autres" data-testid="acal700-autres">
                   <span className="cal-resinc-texte">
                     <span className="cal-resinc-nom">{`et ${autres} ${autres > 1 ? 'autres' : 'autre'}`}</span>
-                    <span className="cal-resinc-raison">{`${autres > 1 ? 'pertes pas encore comptées' : 'perte pas encore comptée'}, dans le détail du calcul`}</span>
+                    <span className="cal-resinc-raison">{`${manquantes(autres)}, dans le détail du calcul`}</span>
                   </span>
                   {onVoirEtapes && (
                     <button type="button" className="cal-resinc-bouton" onClick={() => voirLesEtapes(onVoirEtapes)}>Voir les étapes</button>
                   )}
                 </li>
               )}
+              {facultatifs.length > 0 && (
+                // L62A-G2-05 — hors du socle servi : listées pour être renseignées, jamais comptées dans le nombre.
+                <li className="cal-resinc-ligne cal-resinc-autres">
+                  <span className="cal-resinc-texte">
+                    <span className="cal-resinc-nom">Facultatives</span>
+                    <span className="cal-resinc-raison">Le résultat est complet sans elles.</span>
+                  </span>
+                </li>
+              )}
+              {facultatifs.map((ligne) => ligneDuChamp(ligne, null))}
             </ol>
             <DemarrageRapideBloc compte={compte} />
           </section>

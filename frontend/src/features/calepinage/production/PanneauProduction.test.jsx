@@ -1235,7 +1235,7 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     const a = borneHaute.cascade.a_renseigner
     expect(within(bloc).getByTestId('acal700-etiquette')).toHaveTextContent('Production la première année · au plus')
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveTextContent(
-      `C'est un plafond : ${a.lignes.length} pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.`)
+      `C'est un plafond : ${borneHaute.production.total.socle_manquant.length} pertes manquantes. Le chiffre réel sera plus bas.`)
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', 'Toutes sont à renseigner ici.')
     expect(within(bloc).queryByTestId('acal700-jauge')).toBeNull() // R3-06 : plus de troisième compte
     const lignes = within(bloc).getAllByTestId('acal700-ligne')
@@ -1272,16 +1272,16 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     expect(screen.getByTestId('acal700-demarrage-texte')).toHaveTextContent('Aucune valeur publiée n’existe')
   })
 
-  it('R3-06 — un seul compte : 17 pertes pas encore comptées (3 à renseigner ici), sur UNE ligne de 14 px', async () => {
+  it('R3-06 / L62A-G2-05 — un seul compte : les 3 pertes du socle servi (pas 21 − 4), sur UNE ligne de 14 px', async () => {
     const servi = incomplet()
     servi.cascade = { ...servi.cascade, a_renseigner: { ...servi.cascade.a_renseigner, etapes_comptees: 4, etapes_a_compter: 21 } }
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
     rendreAvecParcours({ etapes: [], manque: [] })
     const bloc = await screen.findByTestId('acal700-incomplet')
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveTextContent(
-      "C'est un plafond : 17 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.")
-    expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', '3 à renseigner ici.')
-    // Le compte de la barre est celui du serveur (4 sur 21), le même que « 17 pertes non renseignées » (21 − 4).
+      "C'est un plafond : 3 pertes manquantes. Le chiffre réel sera plus bas.")
+    expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', 'Toutes sont à renseigner ici.')
+    // La barre dit les étapes servies (4 sur 21) ; le nombre de pertes est celui du socle servi, comme le rapport.
     expect(within(bloc).getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
   })
 
