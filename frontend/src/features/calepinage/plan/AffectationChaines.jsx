@@ -218,7 +218,12 @@ export function BarreRaccordement({
           disabled={lectureSeule || enCours} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
           {arme ? (nonEnregistre && !manuelles ? 'Confirmer : perdre mes modifications' : 'Confirmer : effacer l’affectation manuelle') : 'Raccorder automatiquement'}
         </button>
-        <button type="button" className="cel-barre-texte" onClick={onModifier}>Modifier une chaîne</button>
+        <span className="cel-barre-filet" aria-hidden="true" />{/* ACAL1804 — filet et crayon de la maquette v2 (Electrique.dc.html) */}
+        <button type="button" className="cel-barre-texte" onClick={onModifier}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+            strokeLinejoin="round" aria-hidden="true"><path d="M4 17h4l10-10-4-4L4 13z" /><path d="M12 5l4 4" /></svg>
+          Modifier une chaîne
+        </button>
         {/* ACAL1317 — placer / déplacer / retirer l'onduleur (la position est celle du document, `electrical.equipements`). */}
         <OutilsOnduleur onduleur={onduleur} lectureSeule={lectureSeule} motifLectureSeule={MOTIF_LECTURE_SEULE} />
       </div>

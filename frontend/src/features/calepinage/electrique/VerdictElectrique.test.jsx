@@ -55,6 +55,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { ongletParCle } from '../atelier/onglets'
 import VerdictElectrique, { CLE_ONGLET } from './VerdictElectrique'
 import EtapeElectrique from './EtapeElectrique'
+import OutilsOnduleur from './OutilsOnduleur'
 import { ContexteCoque } from '../atelier/coque/contexteCoque'
 import { sousTitrePose } from '../atelier/coque/projet'
 import { ecouterResultat } from '../atelier/simulationFraiche'
@@ -1458,8 +1459,17 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const barre = within(carte).getByTestId('cal-elec-actions-carte')
     expect(within(barre).getByRole('button', { name: 'Raccorder automatiquement' })).toBeTruthy()
     expect(within(barre).getByRole('button', { name: 'Modifier une chaîne' })).toBeTruthy()
+    // ACAL1804 (lot 65, maquette v2 Electrique.dc.html) — « Modifier une chaîne » porte son crayon, un filet suit le bouton principal.
+    expect(within(barre).getByRole('button', { name: 'Modifier une chaîne' }).querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(barre.querySelector('.cel-barre-principal + .cel-barre-filet[aria-hidden="true"]')).not.toBeNull()
     // ACAL1317 : sans couche électrique du constructeur, aucun geste d'onduleur (« Déplacer l'onduleur ») n'est proposé.
     expect(within(barre).queryByText(/Déplacer l/)).toBeNull()
+  })
+
+  it('ACAL1804 — « Déplacer l’onduleur » porte ses quatre flèches (maquette v2 Electrique.dc.html)', () => {
+    const o = { id: 'o1', label: 'Onduleur 1' }
+    render(<OutilsOnduleur onduleur={{ disponible: true, onduleurs: [o], choisi: o, peutPlacer: false, enDeplacement: false, peutAnnuler: false }} />)
+    expect(screen.getByRole('button', { name: 'Déplacer l’onduleur' }).querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 
   it('R60 O2 — la légende des chaînes est posée AU-DESSUS de la barre d’actions : la barre (5 boutons avec un onduleur) ne la recouvre jamais', async () => {
