@@ -14,8 +14,7 @@
   "ACAL1318",
   "ACAL1407",
   "ACAL1315",
-  "ACAL1322",
-  "ACAL2025"
+  "ACAL1322"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -137,8 +136,7 @@
   {
    "id": "L62.PACK",
    "taches": [
-    "ACAL1322",
-    "ACAL2025"
+    "ACAL1322"
    ],
    "verdict": "PASS",
    "base_verdict": null,
