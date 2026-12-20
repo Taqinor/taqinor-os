@@ -325,7 +325,7 @@ PREFIXE_COMPTEUR_LIVRAISONS = 'calepinage:livraisons:'
 HEURES_COMPTEUR_LIVRAISONS = 48
 
 
-def _livraison_de_trop(job):
+def _livraison_de_trop(job, tour=0):
     """ACAL1622 — le MOTIF d'échec de cette livraison, ``''`` si elle peut
     calculer : au-delà de :data:`LIVRAISONS_MAX` livraisons d'un même job,
     :data:`MOTIF_INTERROMPU`. ACAL1963 — le compte est DURABLE (une ligne
@@ -345,6 +345,7 @@ def _livraison_de_trop(job):
     cree = getattr(job, 'created_at', None)
     cle = '%s%s:%s' % (PREFIXE_COMPTEUR_LIVRAISONS, job.pk,
                        int(cree.timestamp()) if cree else '')
+    cle += ':%d' % tour if tour else ''  # Lot 63 — chaque tour d'un balayage poursuivi a SA borne
     limite = timezone.now() - datetime.timedelta(hours=HEURES_COMPTEUR_LIVRAISONS)
     try:
         rang = SequenceCounter.next(job.company, cle)
@@ -815,6 +816,10 @@ def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
 #: est parti : la grille s'arrête, plus aucun calcul ni appel PVGIS.
 MARGE_BALAYAGE_S = 15
 SUIVI_PERDU_S = 45
+#: Lot 63 (ACAL2115) — un balayage arrêté au temps permis se POURSUIT dans une nouvelle livraison
+#: (même job, cases faites transmises) tant que chaque tour avance, au plus ``REPRISES_BALAYAGE_MAX`` fois.
+REPRISES_BALAYAGE_MAX = 10
+DELAI_REPRISE_BALAYAGE_S = 1
 MOTIF_BALAYAGE_SUIVI_PERDU = ("Le balayage a été arrêté : l'écran ne le suivait plus. "
                               'Relancez-le depuis l’onglet Optimiser.')
 
@@ -874,7 +879,7 @@ def _arret_du_balayage(job):
 
 @shared_task(name='calepinage.balayer')
 def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
-                       corps=None, nature=NATURE_BALAYAGE):
+                       corps=None, nature=NATURE_BALAYAGE, reprise=None):
     """ACAL468 — le BALAYAGE d'orientation hors requête (``nature`` =
     ``balayage``, même kind que la simulation, D-CALX 12).
 
@@ -889,7 +894,7 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from core.models import BackgroundJob
 
     from .models import Calepinage
-    from .services.balayage import ARRET_SUIVI, BalayageInvalide, balayer, balayer_objectif
+    from .services.balayage import ARRET_SUIVI, ARRET_TEMPS, BalayageInvalide, balayer, balayer_objectif
     from .services.chaine_pertes import MeteoIndecise
     from .services.simulation import SimulationRefusee
 
@@ -906,18 +911,22 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
                           'abandonné.')
         return {'statut': 'failed', 'motif': 'calepinage introuvable'}
 
-    motif_livraison = _livraison_de_trop(job)  # ACAL1622 — même borne que la simulation
+    reprise = reprise if isinstance(reprise, dict) else {}
+    tour = int(reprise.get('tour') or 0)
+    motif_livraison = _livraison_de_trop(job, tour)  # ACAL1622 — même borne que la simulation
     if motif_livraison:
         _publier_echec(job, calepinage, '', motif_livraison)
         return {'statut': 'failed', 'motif': motif_livraison}
-    job.marquer_progression(5)
+    if not tour:
+        job.marquer_progression(5)
     try:
         # ACAL835 : un objectif de couverture cherche N sur la série stockée.
         if 'objectif' in (corps or {}):
             resultat = balayer_objectif(calepinage, corps, progression=job.marquer_progression)
         else:  # ACAL2115 — arrêtée au temps permis ou au départ du client, les cases faites rendues
             resultat = balayer(calepinage, corps, progression=job.marquer_progression,
-                               arret=_arret_du_balayage(job), interruptions=(SoftTimeLimitExceeded,))
+                               arret=_arret_du_balayage(job), interruptions=(SoftTimeLimitExceeded,),
+                               deja=reprise)
     except BalayageInvalide as refus:
         _publier_echec(job, calepinage, refus.champ or 'balayage', str(refus))
         return {'statut': 'failed', 'champ': refus.champ}
@@ -941,6 +950,11 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
                      else MOTIF_BALAYAGE_TEMPS_DEPASSE)
             _publier_echec(job, calepinage, '', motif)
             return {'statut': 'failed', 'champ': '', 'motif': motif}
+        if (manque['raison'] == ARRET_TEMPS and tour < REPRISES_BALAYAGE_MAX
+                and len(resultat['grille']) > len(reprise.get('grille') or ())):
+            suite = _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour)
+            if suite:
+                return suite
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk),
                             'statut': 'done', 'motif': (manque or {}).get('motif', ''),
                             'resultat': resultat}],
@@ -949,3 +963,29 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
                      timeout=DUREE_CACHE_S)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
     return {'statut': 'done', 'calepinage': calepinage.pk}
+
+
+def _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour):
+    """Lot 63 (ACAL2115) — le temps permis est atteint et ce tour a avancé : les cases faites sont
+    publiées (l'écran les lit en suivant le job, resté « en cours ») et le balayage repart dans une
+    NOUVELLE livraison du même job, ses cases faites transmises : il va seul jusqu'au bout."""
+    from core import cache as cache_tenant
+
+    from .services.balayage import suite_du_balayage
+
+    manque = resultat['manque']
+    motif_final = manque['motif']
+    suite = dict(suite_du_balayage(resultat), tour=tour + 1)
+    cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk),
+                     {'elements': [{'index': 0, 'repere': str(calepinage.pk), 'statut': 'running',
+                                    'motif': manque['motif'], 'resultat': resultat}],
+                      'resultat': resultat}, timeout=DUREE_CACHE_S)
+    try:
+        balayer_calepinage.apply_async(kwargs={
+            'job_id': job.pk, 'company_id': job.company_id, 'calepinage_id': calepinage.pk,
+            'corps': corps, 'nature': nature, 'reprise': suite}, countdown=DELAI_REPRISE_BALAYAGE_S)
+    except Exception:  # noqa: BLE001 — file injoignable : les cases faites sont publiées comme avant
+        logger.exception('calepinage.balayer : poursuite du job #%s impossible', job.pk)
+        manque['motif'] = motif_final
+        return None
+    return {'statut': 'suite', 'calepinage': calepinage.pk, 'tour': tour + 1}

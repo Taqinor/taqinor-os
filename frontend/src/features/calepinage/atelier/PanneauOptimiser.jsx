@@ -121,7 +121,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   // Le pan choisi par défaut est le premier optimisable servi ; sans la clé, le pan 1 d'avant.
   const pan = panSaisi ?? (pans ? String(premierOptimisable?.numero ?? '') : '1')
   const [bornes, setBornes] = useState(BORNES_DEFAUT)
-  const [resultat, setResultat] = useState(null)
+  const [resultatFinal, setResultat] = useState(null)
   const [refus, setRefus] = useState(null)
   const [message, setMessage] = useState(null)
   const [mois, setMois] = useState('')
@@ -181,6 +181,10 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     })
   }
 
+  /* Lot 63 (ACAL2115) — temps permis atteint, le serveur POURSUIT le balayage dans le même job (resté « running ») et
+     publie à chaque tour les cases faites : elles s'affichent pendant le suivi, la phrase servie dit que la suite vient. */
+  const enCours = suivi.enCours && suivi.job?.statut === 'running'
+  const resultat = resultatFinal ?? (enCours ? suivi.job?.resultat ?? null : null)
   const grille = Array.isArray(resultat?.grille) ? resultat.grille : []
   /* Lot 52 (point 2) — moins de DEUX cases calculées : rien n'est comparé, donc ni optimum, ni écart, ni
      « Appliquer » ; l'écran dit le compte servi (cases faites + `manque.cases`) et le geste. Partiel à deux cases
@@ -196,7 +200,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
      et calculée la première (ajoutée quand elle n'est pas dans la grille) : nommée « Pose actuelle ». */
   const aPoseActuelle = grille.some((l) => l.reference === true)
   const appliquable = !!optimum && !!builderApi?.appliquerSection && !lectureSeule
-    && colonnes.length > 0
+    && colonnes.length > 0 && !enCours
 
   const appliquer = (point = optimum) => {
     const corps = { epingles: [] }
@@ -374,7 +378,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         </table>
       )}
 
-      {resultat && !comparable && (
+      {resultat && !comparable && !enCours && (
         <p className="text-sm" role="status" data-testid="lot52-cases">
           {grille.length} case calculée sur {casesDemandees} : il faut au moins deux cases calculées pour les comparer.
           {' '}Relancez le balayage (« Lancer ») {casesDemandees > grille.length
