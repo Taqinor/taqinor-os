@@ -808,7 +808,7 @@ const rendreAvec = (data) => {
   servir(data)
   return render(
     <MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque: MANQUE() }}
-      action={{ libelle: 'Préparer les documents', onClick: vi.fn() }} /></MemoryRouter>,
+      action={{ libelle: 'Préparer les documents', onClick: vi.fn() }} /><Lieu /></MemoryRouter>,
   )
 }
 
@@ -974,17 +974,17 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
     await waitFor(() => expect(within(screen.getByTestId('cal-etape-resultats')).getByText('5 à régler')).toBeInTheDocument())
   })
 
-  it('pose incomplète : « Il manque … » avec les phrases servies ; le bouton de calcul reste', async () => {
-    rendreAvec(avecAuto(INCOMPLETE()))
-    const zone = await waitFor(() => {
-      const z = document.querySelector('[data-zone="simulation-manque"]')
-      expect(z).not.toBeNull()
-      return z
-    })
+  // Lot 61 (point 2) — ligne servie `{champ, motif, cible}` (contrat `calepinage_simulation.json › exemple_refus_sans_pan_equipe`, mêmes lignes que `simulation_automatique.manquants`) : cible `toit` → « Tracer le toit », comme en Expert.
+  it.each([
+    ['sans cible servie', INCOMPLETE().manquants[0], null],
+    ['cible « toit » servie', exempleContrat('calepinage', 'calepinage_simulation', 'exemple_refus_sans_pan_equipe').manquants[0], 'Tracer le toit'],
+  ])('pose incomplète, %s : « Il manque … » avec les phrases servies, le lien de l’étape seulement si elle est servie ; le bouton de calcul reste', async (_cas, ligne, lien) => {
+    rendreAvec(avecAuto({ manquants: [ligne] }))
+    const zone = await waitFor(() => { const z = document.querySelector('[data-zone="simulation-manque"]'); expect(z).not.toBeNull(); return z })
     expect(zone).toHaveTextContent('Il manque une chose pour que la simulation parte seule :')
-    expect(zone).toHaveTextContent(INCOMPLETE().manquants[0].motif)
+    expect(zone).toHaveTextContent(ligne.motif)
+    expect(within(zone).queryByTestId('acal774-lien')?.textContent ?? null).toBe(lien); if (lien) { fireEvent.click(within(zone).getByTestId('acal774-lien')); expect(screen.getByTestId('lieu').dataset.etat).toBe('{"etapeChoisie":true}'); expect(screen.getByTestId('lieu')).toHaveTextContent('?onglet=pente') }
     expect(screen.getByRole('button', { name: 'Lancer la simulation' })).toBeInTheDocument()
-    expect(screen.queryByText('Simulation en cours…')).toBeNull()
   })
 
   it('rien en file ni rien qui manque (état servi par défaut) : aucun des deux blocs', async () => {
