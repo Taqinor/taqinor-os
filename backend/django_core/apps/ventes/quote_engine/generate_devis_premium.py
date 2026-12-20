@@ -693,7 +693,7 @@ def _sans_economies_publiees():
     les siens) ou puissance sans ancrage réel. Tout bloc qui PORTE un chiffre
     d'économies — méthode, hypothèses — lit cette fonction.
     """
-    return bool(MASQUER_ECONOMIES or PUISSANCE_INCONNUE)
+    return bool(MASQUER_ECONOMIES or PUISSANCE_INCONNUE or ECONOMIES_SANS_ANCRAGE)  # 20/12 : sans conso (D-ACAL-45)
 
 
 def _savings_method_html():
@@ -1890,7 +1890,7 @@ def page1():
         '<div style="background:#FFF8E1;border:1px solid #E8A020;'
         'border-radius:5px;padding:5px 9px;font-size:6.5pt;line-height:1.35;'
         f'color:{CG4};">{_L("lg_mt_note")}</div>')
-    if MASQUER_ECONOMIES or PUISSANCE_INCONNUE:
+    if _sans_economies_publiees():
         # M2 — puissance sans ancrage : les économies et le retour sur
         # investissement en dérivent (ils valent 0), on les OMET plutôt que
         # d'imprimer « Retour en 0 ans ». La note MT ne s'affiche, elle, que
@@ -2006,7 +2006,7 @@ def page1():
     _pkwc_a = _L("lg_soit_kwc").format(prix=fmt(TOTAL_AVEC / _kwc_a)) if _kwc_a > 0 else ''
     # QA-FIGURES — une carte MASQUÉE (``display:none`` selon le scénario) ne
     # porte aucun marqueur : seul ce que le client VOIT est comparé.
-    _fig_eco = not (MASQUER_ECONOMIES or PUISSANCE_INCONNUE)
+    _fig_eco = not _sans_economies_publiees()
     for _vis, _opt, _tt, _kw, _roi, _eco, _jamais in (
             (not _s1, "sans", ts, _kwc_s, ROI_S, esa_mad, ROI_S_JAMAIS),
             (not _s2, "avec", ta, _kwc_a, ROI_A, eaa_mad, ROI_A_JAMAIS)):
@@ -2144,7 +2144,7 @@ def page1():
             + _fig_prod +
             f'<div style="font-size:6.5pt;color:{CG4};margin-top:3px;">{_prod_sub}</div>'
             '</div>')
-    if not PUISSANCE_INCONNUE:
+    if not (PUISSANCE_INCONNUE or (ECONOMIES_SANS_ANCRAGE and not MASQUER_ECONOMIES)):
         _kpi_cards.append(
             f'<div style="flex:1;min-width:0;overflow-wrap:anywhere;border:2px solid {CA};border-left:5px solid {CA};border-radius:6px;padding:14px 12px;background:#FFFBF2;box-shadow:0 2px 10px rgba(245,166,35,0.18);">'
             f'<div style="font-size:4.5pt;letter-spacing:1.5px;color:{CA};font-weight:700;text-transform:uppercase;margin-bottom:4px;">{_L("op_economies_estimees_an")}</div>'
