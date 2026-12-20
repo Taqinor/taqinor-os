@@ -72,12 +72,30 @@ def phase_et_isolement_du_lead(lead):
     Sans lead : ``(None, False)`` — aucun filtre, comportement inchangé. Seul
     point de déduction : création depuis un layout (module ET from-layout),
     pré-vol, devis automatique et contexte de sonde le lisent ici."""
-    from apps.ventes.compatibilites import est_site_isole, normaliser_phase
-    raccordement = getattr(lead, 'raccordement', None)
-    phase = normaliser_phase(raccordement)
+    from apps.ventes.compatibilites import est_site_isole
+    return (_phase_declaree_du_lead(lead) or phase_supposee_du_lead(lead),
+            bool(est_site_isole(getattr(lead, 'raccordement', None))))
+
+
+def _phase_declaree_du_lead(lead):
+    """La phase que la fiche DÉCLARE (« Raccordement », sinon la plaque du pompage), jamais supposée."""
+    from apps.ventes.compatibilites import normaliser_phase
+    phase = normaliser_phase(getattr(lead, 'raccordement', None))
     if phase is None and (getattr(lead, 'type_installation', None) or '') == 'agricole':
         phase = _phase_pompage_declaree(lead)
-    return phase, bool(est_site_isole(raccordement))
+    return phase
+
+
+def phase_supposee_du_lead(lead):
+    """D-ACAL-93 (fondateur 23/11/2026, « supposer_tri ») — lead commercial ou industriel sans phase
+    déclarée : triphasé supposé, LA règle de l'étude C&I (``suppositions_ci.champs_supposes`` et
+    ``PHASE_SUPPOSEE``), jamais recopiée ; ``None`` ailleurs (résidentiel, pompage, site isolé)."""
+    from apps.ventes.compatibilites import est_site_isole, normaliser_phase
+    from apps.ventes.domain.suppositions_ci import PHASE_SUPPOSEE, champs_supposes
+    if est_site_isole(getattr(lead, 'raccordement', None)) or 'raccordement' not in champs_supposes(
+            getattr(lead, 'type_installation', None), getattr(lead, 'tension_raccordement', None)):
+        return None
+    return normaliser_phase(PHASE_SUPPOSEE)
 
 
 #: « Pas encore lue » : :func:`phase_du_calepinage` lit alors le calepinage ouvert du lead.
@@ -91,7 +109,7 @@ def phase_du_calepinage(lead, company=None, lue=PHASE_NON_LUE):
     et ``lue`` (la phase d'un calepinage déjà chargé par l'appelant) : aucune requête de plus."""
     raccordement = (getattr(lead, 'raccordement', None) or '').strip().lower()
     if (raccordement not in ('', 'inconnu') or not isinstance(getattr(lead, 'pk', None), int)
-            or phase_et_isolement_du_lead(lead)[0]):
+            or _phase_declaree_du_lead(lead)):
         return None
     if lue is not PHASE_NON_LUE:
         return lue
@@ -99,12 +117,23 @@ def phase_du_calepinage(lead, company=None, lue=PHASE_NON_LUE):
     return phase_saisie_du_lead(company or getattr(lead, 'company', None), lead.pk)
 
 
+def phrase_phase_supposee(lead):
+    """D-ACAL-93 — la phrase au vendeur quand la phase composée est le triphasé SUPPOSÉ (ni fiche, ni
+    calepinage ne la déclarent), sinon ``None``."""
+    if not phase_supposee_du_lead(lead) or _phase_declaree_du_lead(lead) or phase_du_calepinage(lead):
+        return None
+    from apps.ventes.domain.suppositions_ci import MESSAGE_PHASE_SUPPOSEE
+    return MESSAGE_PHASE_SUPPOSEE
+
+
 def phase_et_isolement_pour_composer(lead):
     """:func:`phase_et_isolement_du_lead` pour une NOUVELLE composition (conception depuis la pose,
     « Générer le devis », « Resynchroniser le devis ») : sans phase sur la fiche, celle du
     calepinage (:func:`phase_du_calepinage`). Jamais lue au rendu d'un devis existant."""
-    phase, hors_reseau = phase_et_isolement_du_lead(lead)
-    return phase or phase_du_calepinage(lead), hors_reseau
+    hors_reseau = phase_et_isolement_du_lead(lead)[1]
+    # D-ACAL-93 — la phase saisie au calepinage passe AVANT le triphasé supposé d'un lead C&I.
+    return (_phase_declaree_du_lead(lead) or phase_du_calepinage(lead) or phase_supposee_du_lead(lead),
+            hors_reseau)
 
 
 def _phase_pompage_declaree(lead):
