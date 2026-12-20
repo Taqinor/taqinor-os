@@ -851,3 +851,114 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
                     mock.patch('apps.calepinage.services.electrique.enregistrer_entree'):
                 ep._ecrire_saisies(cible, saisies)
             self.assertEqual(cible.resultat.get('onduleur_repris'), attendu)
+
+    def test_acal2052_p1_un_150kw_de_l_original_sur_5_68_kwc_convient_le_ratio_n_est_qu_une_alerte(self):
+        """ACAL2052 (rejeu 24, P1) — ÉTABLI : le 150 kW de « Le devis portera » est l'onduleur DE L'ORIGINAL, repris
+        parce qu'il CONVIENT (D-ACAL-205/217 : aucun bloquant ; le ratio DC/AC 0,04 « onduleur surdimensionné » est
+        une ALERTE du noyau, jamais un bloquant) ; le moteur, lui, ne le choisit pas (``test_pvcompat_verdicts``)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis
+        from core.electrique.onduleurs import dimensionner_onduleurs
+        from core.electrique.types import EntreeElectrique, GroupePan, SpecModule, SpecOnduleur
+
+        entree = EntreeElectrique(
+            module=SpecModule(vmp_v=41.0, voc_v=49.0, isc_a=18.59, imp_a=17.3, pmax_wc=710.0),
+            onduleur=SpecOnduleur(n_mppt=7, mppt_v_min=200.0, mppt_v_max=1000.0, v_max_abs=1100.0,
+                                  i_max_mppt_a=48.0, ac_kw=150.0, phases=3, v_demarrage_v=200.0),
+            groupes=(GroupePan('Sud', 8, 180.0, 15.0),), dc_m=15.0, ac_m=10.0, phases=3)
+        evaluation = dimensionner_onduleurs(entree, 5.68)
+        self.assertEqual(list(evaluation.bloquants), [])
+        self.assertTrue(any('surdimensionné' in a for a in evaluation.alertes), evaluation.alertes)
+        marque = {'calepinage': 11, 'onduleur_produit': 42}
+        repris = self._calepinage({'onduleur_produit': 42, 'nombre_onduleurs': 1}, marque)
+        with mock.patch('apps.calepinage.services.equipements._produit_actif', return_value=SimpleNamespace()), \
+                mock.patch('apps.calepinage.services.electrique.conception_du_calepinage',
+                           return_value=(object(), None, None, None)), \
+                mock.patch('apps.calepinage.services.chaines.evaluer_onduleurs', return_value=evaluation):
+            self.assertIsNone(devis.raison_onduleur_repris_inadapte(repris))
+            self.assertEqual(devis._onduleur_designe(repris)['produit_id'], 42)
+
+    def _notes(self, options, raison, verdicts, decision=None):
+        """``devis_apercu._noter_onduleurs`` sur ``options`` (copiées), le juge de compatibilité simulé par
+        ``verdicts`` {onduleur_produit: (statut, raisons)}."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis
+        from apps.calepinage.services import devis_apercu as service
+
+        calepinage = self._calepinage({'onduleur_produit': 42, 'nombre_onduleurs': 1},
+                                      {'calepinage': 11, 'onduleur_produit': 42})
+        options = [dict(o) for o in options]
+
+        def juge(module, onduleur, company, batterie_id=None):
+            statut, raisons = verdicts.get(onduleur, ('compatible', []))
+            return {'panneau_onduleur': {'statut': statut, 'raisons': raisons}, 'batterie_onduleur': None}
+
+        with mock.patch('apps.stock.selectors.get_produit_scoped',
+                        return_value=SimpleNamespace(nom='Onduleur hybride Deye 80kW Triphasé')), \
+                mock.patch('apps.calepinage.services.equipements.compatibilite_du_materiel', side_effect=juge), \
+                mock.patch.object(devis, 'raison_onduleur_repris_inadapte', return_value=raison):
+            service._noter_onduleurs(calepinage, options, decision)
+        return [(o['onduleur_note'], o['onduleur_refuse']) for o in options]
+
+    def test_acal2052_l_apercu_dit_a_cote_de_l_onduleur_pourquoi_le_repris_n_est_pas_repris(self):
+        """ACAL2052 (P1) — à côté de l'onduleur annoncé : « L'onduleur X de l'original n'est pas repris : <raison
+        de ``raison_onduleur_repris_inadapte``>. Le devis prend Y. » ; rien quand l'option porte le repris
+        (mutant « aucune note » : rouge)."""
+        raison = 'il ne convient pas à cette pose : 5,68 kWc crête raccordés > 3 kWc'
+        autre = {'option': None, 'libelle': 'Devis', 'onduleur': 'Onduleur réseau Huawei 10kW Triphasé',
+                 'onduleur_produit': 7, 'module': 'Panneau 710W', 'module_produit': 3}
+        self.assertEqual(self._notes([autre, dict(autre, onduleur_produit=42)], raison, {}), [
+            ('L’onduleur « Onduleur hybride Deye 80kW Triphasé » de l’original n’est pas repris : il ne convient '
+             'pas à cette pose : 5,68 kWc crête raccordés > 3 kWc. Le devis prend « Onduleur réseau Huawei 10kW '
+             'Triphasé ».', False),
+            (None, False)])
+        repli = {'impose': None, 'raison': 'il est triphasé et le client est monophasé', 'message': 'x'}
+        self.assertEqual(self._notes([autre], None, {}, repli)[0][0].split(' : ', 1)[1],
+                         'il est triphasé et le client est monophasé. Le devis prend « Onduleur réseau Huawei 10kW '
+                         'Triphasé ».')
+
+    def test_acal2052_p2_l_onduleur_que_prend_le_devis_refuse_n_est_jamais_annonce_comme_bon(self):
+        """ACAL2052 (P2) — Y lui-même refusé par l'UNIQUE juge (``equipements.compatibilite_du_materiel``, celui
+        du contrôle bloquant) : la note le DIT avec sa raison, en clair, et ``onduleur_refuse`` est vrai ; sans
+        onduleur repris aussi (mutant « Y non jugé » : rouge)."""
+        y = {'option': None, 'libelle': 'Devis', 'onduleur': 'Onduleur réseau Huawei 5kW Monophasé',
+             'onduleur_produit': 5, 'module': 'Panneau 710W', 'module_produit': 3}
+        refus = {5: ('incompatible', ['Isc cumulé 18,6 A > 18,0 A maxi admissible sur l’entrée MPPT 1'])}
+        self.assertEqual(self._notes([y], 'il n’est plus au catalogue de la société', refus), [(
+            'L’onduleur « Onduleur hybride Deye 80kW Triphasé » de l’original n’est pas repris : il n’est plus au '
+            'catalogue de la société. Le devis prend « Onduleur réseau Huawei 5kW Monophasé », mais il ne se '
+            'raccorde pas au panneau « Panneau 710W » : Isc cumulé 18,6 A > 18,0 A maxi admissible sur l’entrée '
+            'MPPT 1.', True)])
+        self.assertEqual(self._notes([dict(y, onduleur_produit=42)], None, {42: refus[5]}), [(
+            'Le devis prend « Onduleur réseau Huawei 5kW Monophasé », mais il ne se raccorde pas au panneau '
+            '« Panneau 710W » : Isc cumulé 18,6 A > 18,0 A maxi admissible sur l’entrée MPPT 1.', True)])
+        self.assertEqual(self._notes([y], None, {5: ('reserve', ['écrêtage'])}, {'impose': {'produit_id': 42}}),
+                         [(None, False)])
+
+    def test_acal2052_l_etape_electrique_sert_la_note_relue_a_chaque_get(self):
+        """ACAL2052 — l'étape Électrique SERT la même note (clé ``onduleur_non_repris`` de ``GET
+        entree-electrique/``, relue à chaque lecture, jamais un état de l'écran) : celle de l'aperçu, option par
+        option ; aucun onduleur repris ⇒ ``[]`` sans composer (mutant « clé absente » : rouge)."""
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu as service
+        from apps.calepinage.services.electrique import entree_electrique_servie
+
+        options = [{'option': None, 'libelle': 'Devis', 'onduleur': 'Y', 'module': 'M',
+                    'onduleur_note': 'L’onduleur « X » de l’original n’est pas repris : r. Le devis prend « Y ».',
+                    'onduleur_refuse': False},
+                   {'option': 'avec', 'libelle': 'Avec batterie', 'onduleur': 'X', 'module': 'M',
+                    'onduleur_note': None, 'onduleur_refuse': False}]
+        stockee = {'onduleur_produit': 42, 'nombre_onduleurs': 1}
+        calepinage = self._calepinage(stockee, {'calepinage': 11, 'onduleur_produit': 42})
+        with mock.patch.object(service, '_apercu_complet', return_value=({'options': options}, None)) as compose:
+            self.assertEqual(service.onduleur_non_repris_servi(calepinage, stockee), [
+                {'option': None, 'libelle': 'Devis', 'note': options[0]['onduleur_note'], 'refuse': False}])
+            self.assertEqual(service.onduleur_non_repris_servi(self._calepinage({}), {}), [])
+            self.assertEqual(compose.call_count, 1)
+        with mock.patch.object(service, 'onduleur_non_repris_servi', return_value=['servie']):
+            self.assertEqual(entree_electrique_servie(self._calepinage({}), {})['onduleur_non_repris'], ['servie'])

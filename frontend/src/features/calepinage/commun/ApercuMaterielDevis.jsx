@@ -3,7 +3,7 @@
    par option, le module et l'onduleur du devis, puis une phrase par produit désigné à l'étape Électrique que le
    devis ne portera pas, avec sa raison — phrases servies, jamais réécrites ici. Rien n'est affirmé tant que la
    lecture n'a pas répondu ; un échec se tait (le bouton reste le geste, son refus éventuel parlera).
-   Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur}]`, `ecarts[{message}]`, `refus`). */
+   Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_note, onduleur_refuse}]`, `ecarts[{message}]`, `refus`). */
 import { useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 
@@ -35,9 +35,19 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
       <ul>
         {options.map((o) => (
           <li key={o.option ?? 'unique'}>
-            {(options.length > 1 ? `${o.libelle} : ` : '')
-              + [o.module ? `module ${o.module}` : null, o.onduleur ? `onduleur ${o.onduleur}` : null]
-                .filter(Boolean).join(' · ')}
+            <span>
+              {(options.length > 1 ? `${o.libelle} : ` : '')
+                + [o.module ? `module ${o.module}` : null, o.onduleur ? `onduleur ${o.onduleur}` : null]
+                  .filter(Boolean).join(' · ')}
+            </span>
+            {/* ACAL2052 — à côté de l'onduleur annoncé : pourquoi celui de l'original n'est pas repris, et l'onduleur
+                que prend le devis refusé à son tour (D-ACAL-228) dit en alerte, jamais annoncé comme bon. Phrase servie. */}
+            {o.onduleur_note && (
+              <span role={o.onduleur_refuse ? 'alert' : 'status'} data-zone="apercu-onduleur-note"
+                data-refuse={o.onduleur_refuse ? '1' : '0'} className={o.onduleur_refuse ? 'block text-destructive' : 'block'}>
+                {o.onduleur_note}
+              </span>
+            )}
           </li>
         ))}
       </ul>
