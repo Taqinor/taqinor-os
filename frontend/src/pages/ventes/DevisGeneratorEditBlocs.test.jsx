@@ -414,3 +414,25 @@ describe('ACAL1209 — le distributeur du lead est repris tant que le commercial
     expect(setDistributeur).not.toHaveBeenCalled()
   })
 })
+
+// Lot 53 — option « avec batterie » seule : Auto-remplir compose LE NOMBRE de panneaux du moteur à SON watt, jamais un kWc
+// redivisé par le watt de l'écran (8,25 kWc ÷ 710 W = 12 panneaux contre 15 sur la carte du lead).
+describe('Lot 53 — Auto-remplir, scénario avec batterie : le compte du moteur, un seul chiffre', () => {
+  it('reco avec 15 × 550 W, écran à 710 W ⇒ nb_panneaux 15 et panel_watt 550 envoyés, aucun kWc ; aucun faux « au lieu de »', async () => {
+    const { SCENARIO_AVEC } = await import('../../features/ventes/quote/scenarios.js')
+    const { etat, composerDevis, ctx, monte } = await bancAutoFill()
+    composerDevis.mockResolvedValueOnce({ data: { panel_watt: 550, kwc_reel: 8.25,
+      lignes: [{ produit: '', designation: 'Panneau 550W', quantite: 15, prix_unitaire_ht: '1.00' }] } })
+    const etudeHoraireDonnees = { dimensionnement: {
+      recommandation: { panneaux: 11, kwc: 6.05, panel_watt: 550 },
+      recommandation_avec: { panneaux: 15, kwc: 8.25, panel_watt: 550, batterie_kwh: 10 } } }
+    const { result } = monte(ctx({ scenario: SCENARIO_AVEC, kwp: 6.05, etudeHoraireDonnees }))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis).toHaveBeenCalledTimes(1)
+    const corps = composerDevis.mock.calls[0][0]
+    expect(corps.nb_panneaux).toBe(15)
+    expect(corps.panel_watt).toBe(550)
+    expect(corps.kwc).toBeUndefined()
+    expect(String(etat.erreurs.autofillKwc ?? '')).not.toMatch(/au lieu de/)
+  })
+})
