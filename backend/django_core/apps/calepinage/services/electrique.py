@@ -51,7 +51,7 @@ from core.electrique.types import (
 from .chaine_la_plus_faible import _chaine_la_plus_faible  # ACAL646 — extraite
 # REP-alias — appelées par leur MODULE (un alias masque l'appelant à la garde
 # ``check_services_appeles``).
-from . import bordereau_calepinage as _module_bordereau  # ACAL632
+from . import bordereau_calepinage as _module_bordereau, devis_apercu as _devis_apercu  # ACAL632, ACAL2052
 from . import validation_transformateur as _validation_transformateur  # ACAL642
 from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (revue lot 6)
                validation_batterie as _validation_batterie,  # ACAL633
@@ -1246,14 +1246,14 @@ def entree_electrique_servie(calepinage, stockee):
             getattr(calepinage, 'roof_layout', None), resolu),
         lambda specs: _champs_manquants('module', specs), _nombre)
     return {
-        'calepinage': getattr(calepinage, 'pk', None),
-        'entree': entree,
+        'calepinage': getattr(calepinage, 'pk', None), 'entree': entree,
         'materiel': materiel,
         'absents': [role for role in ROLES_MATERIEL if materiel[role] is None],
         # ACAL1667 — l'avertissement de la déclaration STOCKÉE, relu à chaque GET (rouvrir ⇒ le revoir)
         'avertissements': _avertissements_hors_reseau(stockee.get('hors_reseau')),
         'candidats': _validation_batterie.enrichir_candidats(calepinage, _candidats_materiel(calepinage), resolu),
         'devis_retenu': bloc_devis_retenu(calepinage, stockee, resolu),  # ACAL1952
+        'onduleur_non_repris': _devis_apercu.onduleur_non_repris_servi(calepinage, stockee),  # ACAL2052
     }
 
 

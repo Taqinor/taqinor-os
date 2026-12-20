@@ -898,6 +898,26 @@ class OnduleurSuitLeCoupleTest(SimpleTestCase):
         self.assertIn('Onduleur réseau Huawei 5kW Monophasé', designations)
         self.assertNotIn('Onduleur réseau Huawei 10kW Monophasé', designations)
 
+    def test_acal2052_le_moteur_ne_propose_jamais_un_150kw_pour_5_68_kwc(self):
+        """ACAL2052 (rejeu 24, P1) — 8 × 710 Wc = 5,68 kWc, fiches du catalogue de démonstration (Huawei 10 kW
+        et 150 kW triphasés, ``seed_catalogue``) : le moteur compose le 10 kW, jamais le 150 kW. Le 150 kW que
+        l'aperçu annonçait est donc l'onduleur REPRIS de l'original (``test_acal_regle_de_copie``)."""
+        def huawei_tri(pk, kw, n_mppt, v_min, v_max, i_max, **fiche):
+            return _onduleur(pk, 'Onduleur réseau Huawei %dkW Triphasé' % kw, ond_ac_kw=Decimal(kw), ond_phases=3,
+                             ond_n_mppt=n_mppt, ond_mppt_v_min=Decimal(v_min), ond_mppt_v_max=Decimal(v_max),
+                             ond_v_max_abs=Decimal('1100.0'), ond_v_demarrage_v=Decimal(v_min),
+                             ond_i_max_mppt_a=Decimal(i_max), ond_bat_aucune=True, ond_bat_v_min=None,
+                             ond_bat_v_max=None, **fiche)
+
+        catalogue = [_panneau_710(), _onduleur_reseau_mono(41, 5, '18.0'),
+                     huawei_tri(42, 10, 2, '140.0', '980.0', '13.5', ond_dc_max_kwc=Decimal('15.0')),
+                     huawei_tri(43, 150, 7, '200.0', '1000.0', '48.0'), _batterie()]
+        for phase in ('triphase', None):
+            with self.subTest(phase=phase):
+                designations, _ = self._composer(catalogue, kwc=5.68, nb_panneaux=8, phase=phase)
+                self.assertIn('Onduleur réseau Huawei 10kW Triphasé', designations)
+                self.assertNotIn('Onduleur réseau Huawei 150kW Triphasé', designations)
+
 
 class DevisEnvoyeGardeSonOnduleurTest(
         _conception._emprunt(_conception.BrouillonsSuiventLaConceptionTests, 'setUp', '_trois_devis',

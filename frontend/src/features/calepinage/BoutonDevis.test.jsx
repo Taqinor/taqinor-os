@@ -158,12 +158,11 @@ describe('Lane E9 — le matériel que le devis portera, dit avant le bouton', (
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     const bloc = await screen.findByText('Le devis portera :')
     const zone = bloc.closest('[data-zone="apercu-materiel-devis"]')
-    expect(within(zone).getByText('Sans batterie : module Module 710 Wc · onduleur Onduleur réseau 6 kW')).toBeInTheDocument()
-    expect(within(zone).getByText('Avec batterie : module Module 710 Wc · onduleur Onduleur hybride 6 kW')).toBeInTheDocument()
+    const lignes = ['Sans batterie : module Module 710 Wc · onduleur Onduleur réseau 6 kW', 'Avec batterie : module Module 710 Wc · onduleur Onduleur hybride 6 kW'].map((t) => within(zone).getByText(t).closest('li'))
+    expect(lignes.map((li, i) => within(li).getByText(apercu.options[i].onduleur_note).getAttribute('role'))).toEqual(['alert', 'status']) // ACAL2052 — note À CÔTÉ de l’onduleur ; refusé (P2) ⇒ alerte
     expect(within(zone).getByText(apercu.ecarts[0].message)).toHaveAttribute('role', 'status')
     expect(calepinageApi.calepinages.apercuDevis).toHaveBeenCalledWith(DETAIL_VIDE.id, undefined)
-    // Placé AVANT le bouton « Générer le devis ».
-    const bouton = screen.getByTestId('cal-generer-devis')
+    const bouton = screen.getByTestId('cal-generer-devis') // Placé AVANT le bouton « Générer le devis ».
     expect(zone.compareDocumentPosition(bouton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

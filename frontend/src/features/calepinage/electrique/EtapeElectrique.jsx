@@ -160,6 +160,12 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
       {entree?.devis_retenu && (
         <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
       )}
+      {/* ACAL2052 — l'onduleur de l'original non repris : la phrase servie par entree-electrique/ (relue à chaque GET),
+          jugée sur la pose servie ⇒ muette quand elle a changé (R73-elec). */}
+      {(perime ? [] : entree?.onduleur_non_repris ?? []).map((n) => (
+        <p key={n.option ?? 'unique'} role={n.refuse ? 'alert' : 'status'} data-testid="cal-elec-onduleur-non-repris"
+          className={n.refuse ? 'cel-refus' : 'cel-devis-retenu'}>{(n.option != null ? `${n.libelle} : ` : '') + n.note}</p>
+      ))}
       {autres > 0 && (
         <button type="button" className="cel-lien" aria-expanded={comparer} onClick={() => setComparer((o) => !o)}>
           {`Comparer avec ${autres} autre${autres > 1 ? 's' : ''} onduleur${autres > 1 ? 's' : ''}`}
