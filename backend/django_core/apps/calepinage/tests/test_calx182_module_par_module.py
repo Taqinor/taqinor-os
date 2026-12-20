@@ -420,15 +420,17 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
 
     Les valeurs FIGÉES ont été relevées sur le code d'AVANT le lot 59 (tête
     ``db9e8c1a65`` de ``lot59/simulation-rapide``), avec ce même harnais.
+    Relevées dans l'image de production (Python 3.11, pvlib 0.16.1) : un autre
+    environnement peut donner un autre total.
     """
 
     #: ``(total, mensuel, par pan, perte d'accès solaire, Σ par module,
     #: modules distincts)`` relevés AVANT, par nombre de modules.
     FIGEES = {
-        8: (287.1, [20.8, 23.4, 13.3, 25.4, 20.5, 34.0, 32.3, 32.3, 28.6,
-                    20.7, 17.9, 17.9], [287.1], [20.041], 304.126, 8),
-        64: (1107.7, [81.5, 83.5, 74.6, 101.2, 95.8, 113.3, 109.5, 105.9,
-                      98.7, 84.9, 81.2, 77.6], [1107.7], [66.971], 2502.461,
+        8: (292.0, [21.3, 24.2, 13.4, 25.5, 20.4, 34.3, 32.6, 32.9, 29.0,
+                    21.5, 18.4, 18.5], [292.0], [20.041], 304.126, 8),
+        64: (1125.5, [83.0, 87.1, 74.8, 101.4, 95.1, 114.1, 110.6, 107.5,
+                      101.1, 86.6, 83.8, 80.4], [1125.5], [66.971], 2502.461,
              62),
     }
 
