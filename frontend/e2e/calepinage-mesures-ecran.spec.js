@@ -1770,10 +1770,25 @@ async function mesurerRailRejeu20(page, nom) {
     const t = tiroir.getBoundingClientRect()
     const recouvre = (r) => Math.min(r.bottom, rail.bottom) - Math.max(r.top, rail.top) > 0.5 && Math.min(r.right, rail.right) - Math.max(r.left, rail.left) > 0.5
     if (recouvre(t)) fautes.push(`${nom} : la barre des étapes recouvre le tiroir (tiroir bas ${Math.round(t.bottom)}, rail haut ${Math.round(rail.top)}) — ${diagnostic}`)
+    // La boîte VISIBLE d'un bouton : sa boîte rognée par chaque ancêtre qui défile ou coupe (`overflow` ≠ visible). Le corps du tiroir
+    // défile : un bouton plus bas que sa fenêtre y est seulement rangé dans le défilement, il n'est pas à l'écran, donc la barre ne le
+    // recouvre pas (Chromium, `elementFromPoint` y rend la barre : le point est hors du tiroir). Le tiroir lui-même est testé plus haut.
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      const v = { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+      for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        const o = getComputedStyle(a)
+        if (o.overflowX === 'visible' && o.overflowY === 'visible') continue
+        const c = a.getBoundingClientRect()
+        v.top = Math.max(v.top, c.top); v.bottom = Math.min(v.bottom, c.bottom); v.left = Math.max(v.left, c.left); v.right = Math.min(v.right, c.right)
+      }
+      return v.bottom > v.top && v.right > v.left ? v : null
+    }
     for (const b of tiroir.querySelectorAll('button, a[href], input, select, textarea, summary')) {
       if (b.closest('[hidden]')) continue
       const r = b.getBoundingClientRect()
-      if (r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && recouvre(r)) fautes.push(`${nom} : la barre des étapes recouvre « ${(b.getAttribute('aria-label') || b.textContent || b.id || b.tagName).trim().slice(0, 40)} » du tiroir`)
+      const v = visible(b)
+      if (r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && v && recouvre(v)) fautes.push(`${nom} : la barre des étapes recouvre « ${(b.getAttribute('aria-label') || b.textContent || b.id || b.tagName).trim().slice(0, 40)} » du tiroir`)
     }
     return fautes
   }, nom)
