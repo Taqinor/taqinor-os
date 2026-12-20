@@ -198,6 +198,25 @@ function construireEnvoi(lignes, saisie, initial) {
   return { erreurs, aEnvoyer }
 }
 
+const MESSAGE_REFUS = 'Enregistrement refusé par le serveur.'
+
+/** Lot 62 (point 2) — le refus du serveur, rangé pour la page : la phrase d'un poste affiché sous CE poste
+    (`parPoste`), toute autre phrase (`detail`, verrou, forme du corps) sous le bouton (`phrases`), jamais la clé
+    du champ (D-ACAL-228). `error` (l'enveloppe de `core.exceptions`) redit la même phrase : ignorée. */
+function refusDuServeur(corps, lignes) {
+  const postes = new Set(lignes.map((l) => l.poste))
+  const parPoste = {}
+  const phrases = typeof corps?.detail === 'string' && corps.detail ? [corps.detail] : []
+  for (const [cle, valeur] of Object.entries(corps && typeof corps === 'object' ? corps : {})) {
+    const texte = Array.isArray(valeur) ? valeur[0] : valeur
+    if (cle === 'error' || cle === 'detail' || typeof texte !== 'string' || !texte) continue
+    if (postes.has(cle)) parPoste[cle] = texte
+    else if (!corps.detail && !phrases.includes(texte)) phrases.push(texte)
+  }
+  if (phrases.length === 0 && Object.keys(parPoste).length === 0) phrases.push(MESSAGE_REFUS)
+  return { parPoste, phrases }
+}
+
 /** Le total des postes SAISIS uniquement — jamais complété par le catalogue. */
 function totalSaisi(lignes, saisie) {
   let total = 0
@@ -428,6 +447,7 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
   const [chargement, setChargement] = useState(() => Boolean(calepinageId))
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState(null)
+  const [refus, setRefus] = useState([]) // Lot 62 (point 2) — les phrases du refus qui ne nomment aucun poste
   const [enCours, setEnCours] = useState(false)
   const [motifNonSimulable, setMotifNonSimulable] = useState('')
 
@@ -471,6 +491,7 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
     const { erreurs: erreursSaisie, aEnvoyer } = construireEnvoi(lignes, saisie, initial)
     setErreurs(erreursSaisie)
     setMessage(null)
+    setRefus([])
     if (Object.keys(erreursSaisie).length > 0) return
     if (!calepinageId) return
     setEnCours(true)
@@ -489,16 +510,10 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
         }
       })
       .catch((err) => {
-        const corps = err?.response?.data
-        if (corps && typeof corps === 'object') {
-          const mappees = {}
-          for (const [champ, valeur] of Object.entries(corps)) {
-            mappees[champ] = Array.isArray(valeur) ? valeur[0] : valeur
-          }
-          setErreurs(mappees)
-        } else {
-          setErreurs({ pertes: 'Enregistrement refusé par le serveur.' })
-        }
+        // Lot 62 (point 2) — le refus reste DANS la page (la notification passe) : sous son poste, sinon sous le bouton.
+        const { parPoste, phrases } = refusDuServeur(err?.response?.data, lignes)
+        setErreurs(parPoste)
+        setRefus(phrases)
       })
       .finally(() => setEnCours(false))
   }
@@ -580,6 +595,9 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
         <p className="mt-2 text-xs text-primary-text" data-testid="cal-pertes-lecture-seule">
           Conception figée : révisez le devis (nouvelle version) pour la modifier.
         </p>
+      )}
+      {refus.length > 0 && (
+        <p role="alert" data-zone="pertes-refus" className="mt-2 text-sm text-red-200">{refus.join(' ')}</p>
       )}
 
       {message && (
