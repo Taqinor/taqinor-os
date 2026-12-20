@@ -1767,3 +1767,9 @@ test('ACAL2029 : la phrase « hors ligne » reste dans le flux de la carte à to
   const resume = auTelephone('.cal-coque .cal-tiroir-resume')
   assert.deepEqual([resume['white-space'], resume['line-height']], ['nowrap', '16px'])
 })
+
+test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se cassent jamais (insécables, sans rétrécir)', () => {
+  const bornes = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete > span')
+  assert.equal(bornes['white-space'], 'nowrap')
+  assert.equal(bornes.flex, 'none')
+})
