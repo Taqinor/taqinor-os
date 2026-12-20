@@ -683,6 +683,10 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
     .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}` : valeur }))
+  // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la
+  // carte et, carte repliée au téléphone, en « hors ligne » au bout des valeurs de la poignée (la phrase entière au lecteur d'écran).
+  const horsLigne = publiee || lus.length === 0 ? null : figures.horsLigne
+  if (horsLigne) resumeTiroir.push({ libelle: 'Calcul', valeur: horsLigne, court: 'hors ligne' })
   usePublierResume(resumeTiroir)
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
@@ -710,6 +714,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       {lus.map(([libelle, valeur, aide]) => (
         <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} /> : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
+      {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
       {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
       {nonRaccordesTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-non-raccordes">{nonRaccordesTexte}</p>}
       {aRefaireTexte && <p className="cal-pan-puce-phrase">{aRefaireTexte}</p>}

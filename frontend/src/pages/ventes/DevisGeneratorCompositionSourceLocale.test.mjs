@@ -30,7 +30,7 @@ function blocCatchResidentiel() {
 
 test('QJR577 — le catch du dry-run résidentiel ne compose JAMAIS localement', () => {
   const bloc = blocCatchResidentiel()
-  assert.match(bloc, /setCompositionErreur\(null\)\s*\n\s*appliquerCompositionServeur\(data\)/)
+  assert.match(bloc, /setCompositionErreur\(null\)\s*\n\s*appliquerCompositionServeur\(data, body\.panel_watt\)/)
   const catchIdx = bloc.indexOf('catch (err) {')
   assert.ok(catchIdx > -1)
   const dansCatch = bloc.slice(catchIdx)
@@ -58,7 +58,7 @@ test('CIQ126 — plus aucun composeur JavaScript : le C&I passe par le moteur se
   assert.doesNotMatch(CODE, /composeLocalement|autoFillLines\(/)
   // Branche de clôture de handleAutoFill (industriel / commercial) : un appel
   // à l'aperçu C&I puis les lignes de SA composition, APRÈS le résidentiel.
-  const res = CODE.indexOf("if (modeInstallation === 'residentiel') {\n      if (kwp <= 0) {")
+  const res = CODE.indexOf("if (modeInstallation === 'residentiel') {\n      if (attendTailleMoteur) {")
   const ci = CODE.indexOf('await ventesApi.etudeCiPreview(corps)')
   assert.ok(res > -1 && ci > res)
   assert.match(CODE.slice(ci, ci + 300), /lignesDepuisCompositionCi\(data\?\.composition, produits, tvaStandard\)/)

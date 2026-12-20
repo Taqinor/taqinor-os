@@ -176,7 +176,7 @@ describe('ERR-QAC-FACTURES-ECRAN-INVRAISEMBLABLES — contrôle des factures à 
     await screen.findAllByText(/Khalid Réouvert/)
     await cliquerEnregistrer()
     const erreur = await screen.findByTestId('erreur-enregistrement')
-    expect(erreur).toHaveTextContent(/s'écarte de celle du lead \(3000 MAD\)/)
+    expect(erreur).toHaveTextContent(/s'écarte de celle du lead \(3\s000 MAD\)/)
     expect(ventesApi.patchEtudeParams).not.toHaveBeenCalled()
     const cles = await enregistrerEtLireEtude()
     expect(cles.factures_mensuelles_reelles).toEqual(estimerMois(1600, 1600))

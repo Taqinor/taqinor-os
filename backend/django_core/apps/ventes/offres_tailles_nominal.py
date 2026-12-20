@@ -80,3 +80,14 @@ def poser_nominal_du_devis(banque, devis):
     """Pose le nominal des lignes batterie VENDUES par ``devis`` et rend ``banque``."""
     _poser_nominal(banque, _nominal_du_devis(devis))
     return banque
+
+
+def taux_si_meme_production(annuel, production, tolerance=0.01):
+    """Rejeu 21 (lot 52) — la carte du devis sert la production du PDF ; ses taux
+    (couverture, autoconsommation) ne sont servis que s'ils décrivent CETTE production.
+    Bloc horaire d'une autre production (production saisie, pose re-simulée) → taux
+    omis : jamais une paire contradictoire à l'écran."""
+    produit = _num((annuel or {}).get('production_kwh'))
+    if production is None or (produit and abs(produit - production) <= tolerance * production):
+        return annuel
+    return {}

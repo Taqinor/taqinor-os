@@ -106,7 +106,7 @@ export function useCompositionEcran(ctx) {
   // côté serveur, `taux_tva` de la requête, 20 % par défaut) : sans ce
   // ré-alignement une ligne panneau afficherait un TTC calculé à 20 % au lieu
   // de 10 % — un écart de PRIX réel, pas un simple arrondi.
-  const appliquerCompositionServeur = (data) => {
+  const appliquerCompositionServeur = (data, wattDemande) => {
     const generated = (data.lignes || []).map(li => {
       const produit = produits.find(p => String(p.id) === String(li.produit))
       // ADVS27 — produit sans taux : la TVA standard de la société, comme le serveur.
@@ -134,7 +134,8 @@ export function useCompositionEcran(ctx) {
     const manquants = generated
       .filter(r => !r.produit && parseFloat(r.quantite) > 0)
       .map(r => r.designation || 'ligne sans produit')
-    const askedW = parseFloat(panelW) || 710
+    // Lot 53 — la puissance DEMANDÉE au serveur (celle du moteur, quand elle est partie), sinon celle de l'écran.
+    const askedW = parseFloat(wattDemande ?? panelW) || 710
     const realW = data.panel_watt
     let mismatch = null
     if (realW && Math.abs(realW - askedW) > 1) {
@@ -188,8 +189,9 @@ export function useCompositionEcran(ctx) {
   const tailleAvecServie = Number(etudeHoraireDonnees?.dimensionnement?.recommandation_avec?.kwc) > 0
   const attendEtudeAvec = modeInstallation === 'residentiel' && !horsReseau && !!etudeHoraireChargement
     && (scenario === SCENARIO_LES_DEUX || scenario === SCENARIO_AVEC) && !tailleAvecServie
-  // ACAL1205 — taille de départ d'un lead à factures encore attendue du moteur (`kwp` nul, `attenteMoteur`).
-  const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur && !(kwp > 0)
+  // ACAL1205 — taille d'un lead à factures encore attendue du moteur (`attenteMoteur`). Rejeu 22 : AUSSI quand une
+  // ancienne taille reste à l'écran (facture retapée) — composer celle-là donnait 4 panneaux puis « la cible en vise 5 ».
+  const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur
   const tailleServie = tailleAvecServie || kwp > 0
   // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
   // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
@@ -261,14 +263,14 @@ export function useCompositionEcran(ctx) {
     // (ci-dessus) / industriel / commercial : AUCUN dry-run serveur n'existe
     // pour ces marchés — comportement local strictement inchangé.
     if (modeInstallation === 'residentiel') {
+      // ACAL1205 — lead À FACTURES : le moteur serveur n'a pas encore rendu la taille (`attenteMoteur`) ;
+      // « Aucune taille : saisissez la facture » serait faux. On dit d'attendre, sans rien composer.
+      if (attendTailleMoteur) {
+        autoFillEnAttente.current = true
+        setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+        return
+      }
       if (kwp <= 0) {
-        // ACAL1205 — lead À FACTURES : le moteur serveur n'a pas encore rendu la taille (`attenteMoteur`) ;
-        // « Aucune taille : saisissez la facture » serait faux. On dit d'attendre, sans rien composer.
-        if (attendTailleMoteur) {
-          autoFillEnAttente.current = true
-          setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
-          return
-        }
         // ACAL1206 — le refus nomme les DEUX gestes : la facture du lead (lien vers sa fiche) ou les panneaux.
         const ficheLead = selectedLead?.id
           ? createElement(Link, { to: `/crm/leads/${selectedLead.id}`, className: 'underline' }, 'fiche du lead')
@@ -330,7 +332,12 @@ export function useCompositionEcran(ctx) {
               // 'sans'/'avec') alors que l'écran n'affiche même pas l'option
               // sans batterie dans ce scénario : le kWc AVEC devient donc la
               // puissance UNIQUE de la requête.
-              body.kwc = kwpAvec
+              // Lot 53 — UN seul chiffre : le NOMBRE de panneaux du moteur, à SON watt quand il le
+              // dit ; jamais son kWc redivisé par le watt de l'écran (8,25 kWc ÷ 710 W = 12, pas 15).
+              const recoAvec = etudeHoraireDonnees?.dimensionnement?.recommandation_avec
+              delete body.kwc
+              body.nb_panneaux = buildDimensionnementAvec(kwpAvec).nb_panneaux
+              if (Number(recoAvec?.panel_watt) > 0) body.panel_watt = Number(recoAvec.panel_watt)
             } else {
               body.dimensionnement_avec = buildDimensionnementAvec(kwpAvec)
             }
@@ -338,7 +345,7 @@ export function useCompositionEcran(ctx) {
         }
         const { data } = await ventesApi.composerDevis(body)
         setCompositionErreur(null)
-        appliquerCompositionServeur(data)
+        appliquerCompositionServeur(data, body.panel_watt)
       } catch (err) {
         // QJR577 (D-QJR5-9) — PLUS de repli JavaScript : les lignes restent
         // celles de l'écran, l'erreur du serveur est rendue telle quelle (ou

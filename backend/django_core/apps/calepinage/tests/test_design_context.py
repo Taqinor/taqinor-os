@@ -782,3 +782,16 @@ class FactureMensuelleDuLeadTest(unittest.TestCase):
                 servi = self.servi(lead, lead_id)
                 self.assertIsNone(servi['facture_mensuelle_mad'])
                 self.assertIn('lead', servi['motif'])
+
+
+class Acal351AvertissementsTest(unittest.TestCase):
+    """ACAL351 S-H — devis lié sans layout (lead sans repère) : ventes dit « pas de géométrie pour ce devis » ; le
+    calepinage porte SA pose : l'atelier ne le dit pas, les autres avertissements du devis restent (sans base)."""
+
+    def test_pose_du_calepinage_sans_avertissement_geometrie_du_devis(self):
+        from apps.calepinage.views.calepinages import _avertissements
+
+        devis = {'avertissements': ['Aucune géométrie de toiture connue pour ce devis : commencez par situer le '
+                                    'bâtiment sur la carte.', 'Autre avertissement du devis.']}
+        messages = _avertissements({'source': 'calepinage', 'outline': []}, {'panneaux': 72}, devis)
+        self.assertEqual(messages, ['Autre avertissement du devis.'])

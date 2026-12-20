@@ -7,7 +7,7 @@ import InspecteurBuilder from '../InspecteurBuilder'
 import { estAtelierPompage } from '../contexteAtelier'
 import { StatutCarte } from './BandeauxCoque'
 import CoqueAtelier from './CoqueAtelier'
-import { devisAJourDuContexte, sousTitreProjet, titreProjet } from './projet'
+import { devisAJourDuContexte, phraseDevisFige, sousTitreProjet, titreProjet } from './projet'
 
 /* ============================================================================
    COQUE — LE BRANCHEMENT de l'écran de conception (pages/ventes/ToitureDesign,
@@ -22,6 +22,8 @@ export default function AtelierCoque({
   onFermer = null,
 }) {
   const devisLie = contexte?.calepinage?.devis_lie ?? null
+  // ACAL351 S-H — devis lié figé (accepté…) : le haut le DIT, et n'offre plus de le resynchroniser (même au Directeur).
+  const devisFige = phraseDevisFige(contexte)
   return (
     <CoqueAtelier
       calepinageId={calepinageId}
@@ -34,7 +36,8 @@ export default function AtelierCoque({
       libelleDevis={devisLie ? 'Resynchroniser le devis' : 'Générer le devis'}
       // R41-8 — le brouillon lié porte déjà la pose enregistrée (dit par le serveur) : le haut DIT l'état, sans inviter.
       devisAJour={lectureSeule ? null : devisAJourDuContexte(contexte)}
-      devisPossible={!lectureSeule}
+      devisPossible={!lectureSeule && !devisFige}
+      devisFige={devisFige}
       carte={<BuilderCarte {...proprietesBuilder} />}
       statut={<StatutCarte />}
       groupes={{

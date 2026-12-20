@@ -72,15 +72,26 @@ export function tenirPoseLibre(etat: FreeLayoutState, g: FreeGeom, plan: Pick<La
   // Mêmes contrôles DURS que le glissé libre (`checkRect`), le rectangle rentré d'un millimètre : le pavage pose ses rangées
   // BORD CONTRE BORD avec le contour, et le bruit des axes (azimut 180°) y voyait une arête « traversante ». Panneau tourné :
   // ses quatre coins.
+  // Lot 52 — chaque panneau GARDÉ porte, calculés UNE fois, ses coins et sa boîte (u, v) : celle de ses coins ET de son
+  // rectangle axé (`checkRect` le lit sans son angle). Un candidat n'est comparé qu'aux gardés dont la boîte touche la sienne
+  // (à 1 mm près) : deux boîtes séparées, c'est deux panneaux qui ne se chevauchent pas — filtre exact, plus de n².
   const e = FREE_EDGE_EPS_M;
-  const tient = (q: FreePanel) => {
-    if (q.angleDeg) return !hardViolationsFor(g, ringUV, panelCornersFor(g, q), gardes.panels.map((k) => panelCornersFor(g, k)), []).length;
-    const r = rectOfPanel(g, q);
-    return !checkRect(gardes, g, { u0: r.u0 + e, u1: r.u1 - e, v0: r.v0 + e, v1: r.v1 - e }, { setbackM: 0, gapM: 0 }).hard;
+  const coinsGardes: ReturnType<typeof panelCornersFor>[] = [];
+  const boites: { u0: number; u1: number; v0: number; v1: number }[] = [];
+  const evaluer = (q: FreePanel) => {
+    const coins = panelCornersFor(g, q), r = rectOfPanel(g, q), us = coins.map((c) => c[0]), vs = coins.map((c) => c[1]);
+    const b = { u0: Math.min(r.u0, ...us), u1: Math.max(r.u1, ...us), v0: Math.min(r.v0, ...vs), v1: Math.max(r.v1, ...vs) };
+    const proches = boites.flatMap((k, i) => (k.u0 <= b.u1 + e && b.u0 <= k.u1 + e && k.v0 <= b.v1 + e && b.v0 <= k.v1 + e ? [i] : []));
+    const ok = q.angleDeg ? !hardViolationsFor(g, ringUV, coins, proches.map((i) => coinsGardes[i]), []).length
+      : !checkRect({ panels: proches.map((i) => gardes.panels[i]) }, g, { u0: r.u0 + e, u1: r.u1 - e, v0: r.v0 + e, v1: r.v1 - e }, { setbackM: 0, gapM: 0 }).hard;
+    return { ok, coins, b };
   };
+  const tient = (q: FreePanel) => evaluer(q).ok;
   for (const p of etat.panels) {
     const q = dx || dy ? { ...p, cx: p.cx + dx, cy: p.cy + dy } : p;
-    (tient(q) ? gardes.panels : aReposer).push(q);
+    const v = evaluer(q);
+    if (!v.ok) { aReposer.push(q); continue; }
+    gardes.panels.push(q); coinsGardes.push(v.coins); boites.push(v.b);
   }
   const libres = plan.grid.panels.filter((c) => tient(c));
   const remis = aReposer.length ? remettreSurLePlan(createLayoutState(aReposer, aReposer.length), libres) : null;

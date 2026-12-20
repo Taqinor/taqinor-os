@@ -1368,4 +1368,42 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       window.matchMedia = avant
     }
   }, 60_000)
+
+  // ACAL2029 — en Guidé, la carte « Recommandation » du constructeur est rangée sous « Avancé » : sa ligne « valeurs du dernier
+  // calcul, hors ligne » (optimizer.ts::etiquetteEconomie) se lit à côté des chiffres de la carte résumé et sur la poignée.
+  it('ACAL2029 — Guidé, hors ligne après pose changée : « valeurs du dernier calcul, hors ligne » à côté des chiffres ; recalcul revenu : absente', async () => {
+    const avant = window.matchMedia
+    mockMatchMedia(true)
+    mocks.parcours.mockResolvedValue({ data: { etapes: [{ cle: 'panneaux', etat: 'en_cours' }], manque: [] } })
+    const reco = document.createElement('div')
+    reco.innerHTML = '<p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p><p id="rp9-reco-prod">11 480 kWh/an</p>'
+      + '<dl><dd id="rp9-reco-savings">9 800 MAD</dd><p data-economie-etat>au dernier enregistrement</p></dl>'
+    document.body.appendChild(reco)
+    const ligne = reco.querySelector('[data-economie-etat]')
+    try {
+      render(
+        <MemoryRouter initialEntries={['/calepinage/acal2029?onglet=fiches']}>
+          <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId="acal2029" titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />} /></Routes>
+        </MemoryRouter>,
+      )
+      const poignee = screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
+      await waitFor(() => expect(within(poignee).getByText('12 panneaux · 6,96 kWc · 11 480 kWh / an')).toBeVisible(), { timeout: DELAI_PANNEAU })
+      // La pose change, le recalcul ne répond pas : le constructeur garde ses derniers chiffres et le dit.
+      reco.querySelector('#rp9-reco-panels').textContent = '14 × 580 W'
+      reco.querySelector('#rp9-reco-kwc').textContent = '8,12 kWc'
+      ligne.textContent = 'valeurs du dernier calcul, hors ligne'
+      const carte = screen.getByTestId('cal-sur-carte-resume')
+      expect(await within(carte).findByText('valeurs du dernier calcul, hors ligne', {}, { timeout: DELAI_PANNEAU })).toBeInTheDocument()
+      expect(within(poignee).getByText('14 panneaux · 8,12 kWc · 11 480 kWh / an · hors ligne')).toBeVisible()
+      expect(poignee).toHaveAccessibleDescription(/Calcul : valeurs du dernier calcul, hors ligne$/)
+      // Le recalcul revient : la ligne du constructeur ne dit plus « hors ligne », la phrase s'en va partout.
+      ligne.textContent = 'au dernier enregistrement'
+      await waitFor(() => expect(within(poignee).getByText('14 panneaux · 8,12 kWc · 11 480 kWh / an')).toBeVisible(), { timeout: DELAI_PANNEAU })
+      expect(within(screen.getByTestId('cal-sur-carte-resume')).queryByText(/hors ligne/)).toBeNull()
+      expect(poignee).not.toHaveTextContent(/hors ligne/)
+    } finally {
+      reco.remove()
+      window.matchMedia = avant
+    }
+  }, 60_000)
 })

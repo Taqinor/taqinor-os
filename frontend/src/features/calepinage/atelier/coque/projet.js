@@ -59,6 +59,16 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
   return enregistree
 }
 
+const DEVIS_FIGES = { accepte: 'Devis accepté', refuse: 'Devis refusé', expire: 'Devis expiré' }
+
+/** ACAL351 S-H — le devis lié est FIGÉ par son statut servi (`devis_lie.statut`, la règle du serveur : réviser, jamais
+ * modifier) : la phrase VISIBLE du bandeau du projet, à la place du bouton principal ; sinon `null`. Le Directeur qui peut
+ * passer outre la lit aussi : son geste reste au bas de l'atelier (dialogue « Passer outre »), jamais en bouton principal. */
+export function phraseDevisFige(contexte) {
+  const libelle = DEVIS_FIGES[contexte?.calepinage?.devis_lie?.statut]
+  return libelle ? `${libelle} : lecture seule` : null
+}
+
 /** R41-8 — le devis lié À JOUR, tel que le serveur le dit (`calepinage.devis_lie.a_jour`, LE prédicat des deux empreintes,
  * jamais recomparé ici) : `{id, reference}` pour un brouillon dont `a_jour` vaut `true`, sinon `null` (faux, inconnu, absent
  * d'un ancien serveur, devis envoyé ou figé : les règles d'avant). */

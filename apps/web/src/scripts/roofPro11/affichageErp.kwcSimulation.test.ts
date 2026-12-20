@@ -1,7 +1,12 @@
 // Lot 25 — le P50 d'une simulation est celui d'une pose d'UNE puissance : l'atelier ne le lit qu'à côté de cette puissance.
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
-import { describe, expect, it } from 'vitest';
-import { couvertureServie, p50ADate, productionServie, productionSansServie, texteTotalProduction } from './affichageErp';
+import { describe, expect, it, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { couvertureServie, p50ADate, productionServie, productionSansServie, texteTotalProduction, VALEURS_HORS_LIGNE } from './affichageErp';
+import { fmtMad } from './dom';
+import { rectRing } from './harnaisAtelier';
+import { montagePlat } from './montageOptimiseur.testutil';
+import { createOptimizer } from './optimizer';
 
 const fr = (n: number) => n.toLocaleString('fr-FR');
 const SIM_11_36 = { simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
@@ -58,5 +63,55 @@ describe('ACAL2082 — total « Toutes les zones » après un changement de pose
     expect(productionServie(ANCIENNE, 11.36)).toBe(17858);
     expect(couvertureServie(ANCIENNE, 11.36)).toBe(92);
     expect(texteTotalProduction(17858, 11.36, true, ANCIENNE)).toContain(`simulation : ${fr(17971)} kWh/an`);
+  });
+});
+
+// ACAL2029 (Expert, rejeu 22) — pose changée (kWc ≠ celui du dernier calcul), puis relecture en échec ou réseau coupé : l'écran
+// disait « — » sous « au dernier enregistrement ». Attendu : les valeurs du dernier calcul restent, dites ; le recalcul les remplace.
+describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du dernier calcul, dites', () => {
+  const calcul = (kwc: number, eco: number, kwh: number) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: kwh, etat: 'servi' },
+    economie_annee1_mad: { valeur: eco, etat: 'servi', option: 'sans_batterie' } });
+  it.each([['relecture en échec', false], ['réseau coupé', true]])('ACAL2029 — pose changée puis %s : valeurs du dernier calcul, hors ligne, jamais « — »', (_cas, coupe) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const reseau = { onLine: true }, fenetre = new EventTarget();
+    vi.stubGlobal('window', fenetre);
+    vi.stubGlobal('navigator', reseau);
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
+    const vu = () => [texte('rp9-reco-prod'), texte('rp9-reco-savings'), doc.querySelector('[data-economie-etat]')?.textContent];
+    try {
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: calcul(2, 8123, 9100), rendementPvgis: null }, 8);
+      const opt = createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never);
+      opt.liveResolveFlat(); // la pose (8 panneaux) n'a plus la taille du dernier calcul (2 kWc)
+      expect(vu()).toEqual(['—', '—', 'au dernier enregistrement · sans batterie']); // l'écran du rejeu 22, avant la coupure
+      if (coupe) {
+        reseau.onLine = false;
+        fenetre.dispatchEvent(new Event('offline'));
+        opt.majChiffrage(calcul(2, 8123, 9100) as never); // la page hôte repasse le bloc qu'elle avait : ce n'est pas un recalcul
+      } else opt.majChiffrage(null);
+      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_HORS_LIGNE]);
+      reseau.onLine = true;
+      const kwcPose = Number(texte('rp9-reco-kwc').replace(' kWc', '').replace(',', '.'));
+      opt.majChiffrage(calcul(kwcPose, 9000, 9900) as never); // le recalcul revient, à la taille de la pose
+      expect(vu()).toEqual([`${fr(9900)} kWh/an`, `${fmtMad(9000)}/an`, 'au dernier enregistrement · sans batterie']);
+    } finally {
+      g.document = avant;
+      vi.unstubAllGlobals();
+    }
+  });
+  it('aucune valeur jamais calculée : hors ligne, la phrase d’avant, jamais « valeurs du dernier calcul »', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    try {
+      const nonServi = { kwc: { valeur: null, etat: 'non_servi' }, economie_annee1_mad: { valeur: null, etat: 'non_servi' } };
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: nonServi, rendementPvgis: null }, 8);
+      const opt = createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never);
+      opt.liveResolveFlat();
+      opt.majChiffrage(null);
+      expect(doc.querySelector('[data-economie-etat]')?.textContent).toBe('économie au prochain enregistrement');
+      expect(doc.getElementById('rp9-reco-savings')?.textContent).toBe('économie au prochain enregistrement');
+    } finally { g.document = avant; }
   });
 });

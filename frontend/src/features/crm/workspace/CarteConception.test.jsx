@@ -336,6 +336,17 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(texte()).toContain(`d'après le devis ${CONCEPTION.payback_devis.devis_ref}`)
   })
 
+  it('rejeu 22 — devis d’une autre taille : chaque colonne dit SA conception (`motifs[option]`), jamais celle de l’autre', async () => {
+    const autre = clone(CONCEPTION)
+    for (const o of Object.values(autre.valeurs)) o.payback = { valeur: null, unite: 'ans', source: 'devis' }
+    const phrase = (n, o) => `retour sur investissement non chiffré : le devis DEV-1 porte 4 panneaux, la conception ${n} (${o} batterie)`
+    autre.payback_devis = { devis_ref: 'DEV-1', motif: phrase(12, 'avec'), motifs: { sans: phrase(10, 'sans'), avec: phrase(12, 'avec') } }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: autre })
+    rendre()
+    expect((await screen.findByTestId('carte-conception-retour-motif-sans')).textContent).toBe(phrase(10, 'sans'))
+    expect(screen.getByTestId('carte-conception-retour-motif-avec').textContent).toBe(phrase(12, 'avec'))
+  })
+
   it('fiche technique incomplète : la phrase `non_calcule` est une supposition à corriger, pas une erreur', async () => {
     const phrase = 'Fiche technique de l’onduleur incomplète : renseigner la tension MPPT maximale.'
     const incomplet = clone(CONCEPTION)
