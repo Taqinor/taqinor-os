@@ -151,6 +151,19 @@ def refus_du_couple_sur_la_pose(company, calepinage_id, panneau_id, onduleur_id)
     return lire(company, calepinage_id, panneau_id, onduleur_id)
 
 
+def bloquants_electriques_en_mots(calepinage):
+    """Rejeu 23 — les bloquants électriques de la pose de l'atelier (``verdict_de_conception``), en mots de
+    métier (``en_mots``) : ce qui empêche de la reprendre sur un devis envoyé. ``[]`` si illisible."""
+    from apps.calepinage.services.bloquants_en_mots import en_mots
+    from apps.calepinage.services.electrique import verdict_de_conception
+
+    try:
+        bloquants = verdict_de_conception(calepinage).get('bloquants') or []
+    except Exception:  # une lecture de page : jamais un 500
+        return []
+    return [str(en_mots(b).get('libelle') or '').rstrip('. ') for b in bloquants if en_mots(b).get('libelle')]
+
+
 class SimulationEnCours(AutoDevisError):
     """Relecture E6 (règle « jamais de simulation dans une requête ») — la pose doit être
     simulée et ne l'est pas encore : la simulation est mise en file, rien n'est rangé, le

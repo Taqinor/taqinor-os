@@ -186,6 +186,8 @@ def calepinage_du_devis(devis, company=None):
         'a_jour': a_jour,
         # Lot 53 — POURQUOI le devis n'est plus à jour, en mots (``None`` sinon) : le bandeau de l'édition.
         'ecart': _ecart_en_mots(devis, calepinage, pose, a_jour),
+        # Rejeu 23 — devis sorti du brouillon : la pose de l'atelier diffère et pourquoi elle n'a pas été reprise.
+        'non_reprise': _non_reprise(devis, calepinage) if a_jour is False and devis.statut != 'brouillon' else None,
     }
 
 
@@ -236,6 +238,18 @@ def devis_a_jour(devis, calepinage):
 
 
 #: Lot 53 — les phrases du bandeau de l'édition d'un devis qui ne porte plus sa conception.
+NON_REPRISE = "La pose de l'atelier diffère de ce devis et n'a pas été reprise. Le devis garde ses chiffres."
+NON_REPRISE_REFUSEE = ("La pose de l'atelier diffère de ce devis et n'a pas été reprise : %s. "
+                       "Le devis garde ses chiffres.")
+
+
+def _non_reprise(devis, calepinage):
+    from apps.ventes.conception.porte_calepinage import bloquants_electriques_en_mots
+
+    raisons = bloquants_electriques_en_mots(calepinage)
+    return NON_REPRISE_REFUSEE % ' ; '.join(r[:1].lower() + r[1:] for r in raisons) if raisons else NON_REPRISE
+
+
 ECART_PANNEAUX = "La conception a changé : le calepinage pose %d panneaux, ce devis en chiffre %d."
 ECART_POSE = "La conception a changé : la pose du calepinage n'est plus celle que ce devis chiffre."
 ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été raccordés ou débranchés, "
