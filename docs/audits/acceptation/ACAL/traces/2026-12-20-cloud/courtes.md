@@ -27,6 +27,15 @@ Verdicts : PASS, FAIL, TEST (clause que l'écran ne peut pas montrer : test nomm
 | ACAL506 | hors bornes : aucune ligne, barre d'état dite | PASS — `95, -7.5` : « Latitude hors de -90 à 90 : vérifiez les coordonnées collées. » ; `33.5, 190` : « Longitude hors de -180 à 180 : … » ; 0 requête | PASS — `133.5, -7.5898` et `33.5731, -207.5` : mêmes deux phrases, 0 requête | `captures/ACAL506-p2-hors-bornes.png` |
 | ACAL506 | un seul nombre ou du texte : géocodeur comme avant | PASS — requête `geocoding/33.5731.json?…limit=5`, statut « Recherche indisponible… » (403 de la pile) | PASS — idem, pas de ligne « Coordonnées collées » | journal réseau |
 | ACAL506 | l'épingle du document ne change pas | non jouée | PASS — `contexte_geographique.pin` `null` avant et après | lu par l'API |
+| ACAL533 | bloc replié « Objets du site (N) », caché sans obstacle | PASS — `details#rp9-objets-site` fermé, « Objets du site (30) » puis « (33) » (calepinage 21) | PASS — fermé, « Objets du site (30) » ; `hidden` sans obstacle (calepinage 19) | `captures/ACAL533-p2-replie.jpg` |
+| ACAL533 | 30 obstacles se listent : type · L × l · hauteur ou « — » · provenance en mots · pan | PASS — 30 lignes, ex. « Antenne / parabole · 0,9 × 0,6 m · hauteur 1,2 m · Deviné · Zone 1 » | PASS — 30 lignes (20 + 10 sur deux pans), ex. « Exutoire de fumée · 0,6 × 1,0 m · hauteur — · Non renseignée · Zone 1 » | `captures/ACAL533-p1-ouvert.jpg` |
+| ACAL533 | provenances non mesurées d'abord | PASS — lignes 1 à 11 Deviné / Plan | PASS — 10 premières lignes Deviné / Plan | lu dans le DOM |
+| ACAL533 | filtres Type et Provenance | PASS — Édicule : 3 lignes ; Deviné : 5 ; Plan + Cheminée : 1 ; retour 33 | PASS — Deviné : 5 lignes ; Cheminée + Deviné : 0 (aucune dans le jeu) ; options = valeurs présentes | `captures/ACAL533-p2-filtre.jpg` |
+| ACAL533 | cliquer une ligne sélectionne l'obstacle sur la carte | PASS — ligne surlignée, panneau « Obstacle sélectionné » = Antenne / parabole, Deviné, 0,9 × 0,6, 1,2 | PASS — « Relevé sur place / Cheminée / 0,8 / 0,5 / 1,1 » = la ligne cliquée | `captures/ACAL533-p2-apres-clic.jpg` |
+| ACAL533 | une ligne d'un autre pan active d'abord ce pan | PASS — Zone 2 devient active, obstacle sélectionné | PASS — Zone 2 activée, Édicule · Plan sélectionné | idem |
+| ACAL533 | lecture seule : ni édition ni export | PASS — 0 champ, 2 listes de filtre | PASS — idem | inventaire du DOM |
+| ACAL533 | texte ≥ 12 px, cibles ≥ 44 px | PASS — 14 px, lignes 55,3 px | PASS — 14 / 12 px, lignes 55,3 px, résumé 44 px | mesures `getComputedStyle` |
+| ACAL533 | niveau expert seulement | non jouée | non jouée (expert seul rejoué) | — |
 
 ## Notes
 
@@ -37,3 +46,9 @@ Verdicts : PASS, FAIL, TEST (clause que l'écran ne peut pas montrer : test nomm
 - ACAL506 : la liste des suggestions s'ouvre SOUS les champs « Date de la photo » et « Source de cette date », loin du champ Adresse (capture `ACAL506-p2-suggestion.png`).
 - ACAL506 : la ligne choisie laisse « Coordonnées collées : 33.5731, -7.5898 » dans le champ Adresse (passe 2 ; la passe 1 lit « 33.5731, -7.5898 » : à revoir).
 - ACAL506 : après « Créer le toit », le bandeau « Aucune géométrie de toiture connue pour ce calepinage… » reste affiché alors que le toit est dessiné (passe 2).
+- ACAL533 : le panneau « Obstacle sélectionné » s'ouvre environ 2 700 px sous la liste quand elle compte 30 lignes : on clique, la ligne se surligne, mais le panneau n'est pas à l'écran (passe 1).
+- ACAL533 : changer de pan par le clic d'une ligne fige la page 3,9 s puis 17,1 s sur le jeu de la passe 1 (zone à 30 obstacles et 84 panneaux préparée par l'API ; cause non isolée).
+- ACAL533 : le résumé « Objets du site (30) » n'a pas de triangle d'ouverture, à la différence de « Poser en série » juste à côté (passe 2 ; piste `objetsSite.ts::monterObjetsSite`).
+- ACAL533 : un filtre sans résultat laisse la liste vide sans rien dire (passe 2).
+- ACAL533 : avec 30 obstacles, les étiquettes de cotes se chevauchent sur la carte jusqu'à être illisibles (deux passes).
+- ACAL533, à vérifier : l'en-tête passe de « 109 panneaux » à « 114 panneaux » au premier clic sur une ligne de la Zone 2 (passe 2 ; peut venir du document importé sans géométrie calculée).
