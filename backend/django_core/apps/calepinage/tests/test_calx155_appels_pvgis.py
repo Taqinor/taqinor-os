@@ -1324,3 +1324,123 @@ class AppelsPvgisAnticipesTest(unittest.TestCase):
         self.assertEqual(publie[0], publie[1], 'chiffres publiés différents (hors durée du calcul)')
         self.assertTrue(avec['blocs']['meteo']['appels_pvgis'], avec['blocs']['meteo'])
         self.assertEqual(client._anticipees, {})
+
+
+class _ExecuteurALaDemande:
+    """Un pool dont la demande ne part qu'au PREMIER ``result()`` : une demande jamais consommée
+    ne part jamais, et son annulation se lit (``cancelled()``)."""
+
+    def __init__(self):
+        self.futures = []
+
+    def submit(self, fonction, *args, **kwargs):
+        import concurrent.futures
+
+        class _Paresseuse(concurrent.futures.Future):
+            def result(self, timeout=None):
+                if not self.done():
+                    try:
+                        self.set_result(fonction(*args, **kwargs))
+                    except Exception as erreur:  # noqa: BLE001 — rendue telle quelle au consommateur
+                        self.set_exception(erreur)
+                return super().result(timeout)
+
+        future = _Paresseuse()
+        self.futures.append(future)
+        return future
+
+
+class BalayageSeriesSuivantesAnticipeesTest(unittest.TestCase):
+    """Lot 64 (rejeu 29) — 65 s par case : la série PVGIS d'une case (≈ 19 s en production)
+    s'ajoutait à son calcul. Les séries des cases SUIVANTES partent pendant le calcul de la case en
+    cours (pool R27-7, cadence du client) ; mêmes appels, mêmes chiffres, rien de perdu à l'arrêt."""
+
+    def _balayer(self, *, pool, anticipees=None, arret=None):
+        import copy
+        import pathlib
+        import urllib.parse
+        from unittest import mock
+
+        from apps.calepinage.services import balayage, pvgis_serie, simulation
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+        corps = {'seriescalc': 'seriescalc_casablanca_annee_2020_sud_20.json', 'tmy': 'tmy_casablanca.json',
+                 'printhorizon': 'printhorizon_casablanca.json', 'PVcalc': 'pvcalc_optimalangles_casablanca.json'}
+        journal = []
+
+        def transport(url, timeout_s):
+            service = url.split('?')[0].rsplit('/', 1)[-1]
+            journal.append((service, dict(urllib.parse.parse_qsl(url.split('?', 1)[1]))))
+            return 200, (fixtures / corps[service]).read_text()
+
+        def chaine(*args, **kwargs):
+            journal.append(('chaine', {}))
+            return vraie_chaine(*args, **kwargs)
+
+        reglages = copy.deepcopy(c5.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        vrai_contexte, vraie_chaine = simulation.construire_contexte, simulation.appliquer_chaine
+        rustines = [
+            mock.patch.object(pvgis_serie, '_transport_urllib', lambda url, timeout_s: transport(url, timeout_s)),
+            mock.patch.object(pvgis_serie, '_maintenant_iso', lambda: '2026-01-01T00:00:00Z'),
+            mock.patch.object(pvgis_serie, '_fils_d_anticipation', lambda: pool),
+            mock.patch.object(simulation, 'appliquer_chaine', chaine),
+            mock.patch.object(simulation, 'construire_contexte', lambda *a, **k: vrai_contexte(
+                *a, **dict(k, materiel=c5.MATERIEL, reglages=reglages)))]
+        if anticipees is not None:
+            rustines.append(mock.patch.object(balayage, 'CASES_ANTICIPEES', anticipees))
+        for rustine in rustines:
+            rustine.start()
+            self.addCleanup(rustine.stop)
+        client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+        sortie = balayage.balayer(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), CORPS_ECRAN, client=client, arret=arret)
+        for rustine in reversed(rustines):
+            rustine.stop()
+        return sortie, journal, client
+
+    @staticmethod
+    def _series(journal):
+        return [(float(q['angle']), float(q['aspect'])) for service, q in journal if service == 'seriescalc']
+
+    def test_lot64_les_series_des_cases_suivantes_partent_avant_la_chaine_de_la_premiere(self):
+        from apps.calepinage.services import balayage
+
+        _sortie, journal, client = self._balayer(pool=_ExecuteurImmediat())
+        series = self._series(journal)
+        avant = self._series(journal[:[service for service, _q in journal].index('chaine')])
+        k = balayage.CASES_ANTICIPEES
+        self.assertEqual(avant, series[:1 + k], 'les séries des %d cases suivantes attendaient : %s' % (k, journal))
+        self.assertEqual(client._anticipees, {}, 'une série devinée à tort, jamais consommée')
+
+    def test_lot64_memes_appels_memes_chiffres_avec_ou_sans_les_cases_suivantes(self):
+        import collections
+        import json
+
+        avec, journal_avec, _client = self._balayer(pool=_ExecuteurImmediat())
+        sans, journal_sans, _client = self._balayer(pool=_ExecuteurImmediat(), anticipees=0)
+
+        def demandes(journal):
+            return collections.Counter(json.dumps(e, sort_keys=True) for e in journal if e[0] != 'chaine')
+
+        self.assertEqual(len(avec['grille']), 6)
+        self.assertEqual(demandes(journal_avec), demandes(journal_sans))
+        self.assertEqual(json.dumps(avec, sort_keys=True), json.dumps(sans, sort_keys=True))
+        self.assertEqual(avec['appels_pvgis'], sans['appels_pvgis'])
+
+    def test_lot64_arret_les_series_pas_encore_parties_sont_annulees(self):
+        from apps.calepinage.services import balayage
+
+        pool, lectures = _ExecuteurALaDemande(), []
+
+        def arret():
+            lectures.append(1)
+            return None if len(lectures) == 1 else 'temps'
+
+        sortie, journal, client = self._balayer(pool=pool, arret=arret)
+        self.assertEqual(len(sortie['grille']), 1)
+        self.assertEqual(len(self._series(journal)), 1, journal)
+        self.assertEqual(sortie['appels_pvgis'], 1)
+        self.assertTrue(all(future.done() for future in pool.futures), 'une série partirait après l arrêt')
+        self.assertEqual(sum(future.cancelled() for future in pool.futures), balayage.CASES_ANTICIPEES)
+        self.assertEqual(client._anticipees, {})
