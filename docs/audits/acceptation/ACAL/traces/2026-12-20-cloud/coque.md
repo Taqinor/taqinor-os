@@ -168,3 +168,30 @@ Non vérifié : tests vitest non relancés (assertions lues seulement) ; carte M
 - Aucune.
 
 Non vérifié : vitest non relancé ; clés de carte factices.
+
+# ACAL2088 — reprises de l'outil de toit nées des rejeux (549, 1504, 554, 574, 1408, 1515, 1422, 1828) — SHA 0dd23ff31
+
+Rejeu partiel : seul le geste de 549 / 1504 a été joué à l'écran (même geste qu'ACAL1503, voir ACAL1503.md) ; les autres reprises sont couvertes par un test nommé dont l'assertion est lue (D-ACAL-183) et restent à jouer sur le poste.
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| ACAL549 / 1504 : une ligne vidée par le retrait nomme le retrait, pas les obstacles | PASS : toit plat 3 × 1,5 m, retraits 0,80 : « Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large. » | PASS : toit 2 × 1 m, même note avec « 1,00 m » | ACAL1503.md, captures/coque/ACAL1503-apres-p1.png, -p2.png ; test lu optimizer.test.ts::ACAL549 — causeDuPanVide « le retrait passe AVANT les obstacles » |
+| libellé « le retrait de rive … ne laisse que 0,00 m » (test optimizer.test.ts) | REMPLACÉE : phrase de l'écran amendée le 15/12/2026 (ACAL549, ACAL1504, ACAL1966) ; D-ACAL non trouvé | idem | l'assertion du test garde encore l'ancienne phrase de `causeDuPanVide.message` ; à réaligner si l'écran ne l'utilise plus |
+| ACAL554 : report de réglages copie aussi le type de toit, annulable par ↶ | poste | poste | test lu zones.test.ts::ACAL1527 (expect roofType ['flat','flat','flat'] puis undo ['flat','pitched','pitched']) et ACAL554 « un seul pan ⇒ pas de bouton ; deux pans ⇒ le bouton » ; geste non joué |
+| ACAL574 : pan existant refuse pente / azimut / type de toit avec le motif nommé | poste | poste | tests nommés : optimizer.test.ts::ACAL574 (liveResolveFlat/Pitched), zones.test.ts::D1 (ACAL574) ; assertions non lues en détail |
+| ACAL1408 : la teinte d'accès change la couleur effective du panneau | poste | poste | scene3d.test.ts::ACAL1408 ; non lu en détail |
+| ACAL1515 : une couleur par module, celle de la légende | poste | poste | shadingUi.test.ts::ACAL1515 ; non lu en détail ; la ligne 2761 du plan la garde ouverte |
+| ACAL1422 : le plan se recadre quand le tiroir se replie / déplie | poste | poste | usePlanALEntreeDEtape.test.jsx::« déplier la poignée du tiroir rappelle cadrerDansZoneLibre » (assertion lue : nombre d'appels de cadrerDansZoneLibre augmente après le clic) ; le cadrage réel à l'écran n'est pas mesuré |
+| ACAL1828 : la dalle suit le thème ; page publique inchangée | poste | poste | scene3d.test.ts::ACAL1828 (2 describe), mapDraw.test.ts::ACAL1828, underlay.test.ts::ACAL1828 ; non lus ; ligne 2761 : ouverte |
+
+## À jouer sur le poste
+- 554, 574, 1408, 1515, 1422, 1828 : le geste de chaque tâche sur la pile (teinte de légende, report, recadrage du tiroir, thème sombre) n'a pas été joué ici ; sans plan de pose ni simulation lancée (pas de Celery), l'état d'un résultat coloré n'est pas atteint.
+
+## Amendements proposés
+- ACAL2088, daté 20/12/2026 : préciser que le rejeu de 549 / 1504 vaut pour l'écran de la note (phrase des retraits saisis), non pour `causeDuPanVide.message`.
+
+## Correction
+- Aucune.
+
+## Planches à juger
+- Aucune.
