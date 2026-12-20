@@ -399,7 +399,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     const { unmount } = rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
-      vue: 'trois-quarts', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 150 }),
+      vue: 'trois-quarts', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0 }),
     })))
     // ACAL1839 — la zone libre est MESURÉE à chaque cadrage : au téléphone, le corps couvre le bas de la carte.
     const cadrage = modePresentation.mock.calls[0][1].cadrage
@@ -416,6 +416,10 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(screen.getByTestId('client-voir-3d').closest('a')).toBeNull()
     act(() => prete())
     expect(await screen.findByTestId('client-aide-geste')).toHaveTextContent('Glissez un doigt pour tourner autour')
+    // Lot 64 (B62-G4-F1, 390 × 844 : maison 116 × 135 px, 10 % du canvas) — le haut de la zone libre est le bas MESURÉ de l'aide
+    // (112 px), plus un ciel forfaitaire de 150 px qui la tassait : la maison grandit sans passer sous l'aide.
+    vi.spyOn(screen.getByTestId('client-aide-geste'), 'getBoundingClientRect').mockReturnValue(boite(80, 16, 241, 32))
+    expect(cadrage.margesPx).toEqual({ haut: 112, gauche: 0, droite: 0, bas: 459 })
     expect(screen.queryByTestId('client-repli-2d')).toBeNull()
     expect(screen.getByTestId('client-ciel').style.background).toContain('var(--cal-lien)') // ACAL1839 — le ciel, aux jetons
     unmount()

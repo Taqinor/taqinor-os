@@ -27,8 +27,9 @@ import { useHorsVueClientInerte } from './inerteHorsClient'
 
 /** ACAL1839 — la zone de la carte que les pièces flottantes laissent LIBRE : la puce en haut ; au bureau la carte de chiffres
     à droite et la barre du soleil en bas ; au téléphone le corps en bas. Relue à chaque cadrage (la mise en page s'installe
-    après l'ouverture), pour que la maison entière tienne dans cette zone, avec de l'air, jamais sous une carte. */
-const PIECES_CLIENT = '[data-testid="client-projet"], [data-testid="client-soleil"], [data-testid="client-tuiles"], [data-testid="cal-vue-client"], [data-testid="client-envoyer-lien"]'
+    après l'ouverture), pour que la maison entière tienne dans cette zone, avec de l'air, jamais sous une carte.
+    Lot 64 (B62-G4-F1) — l'aide « Glissez un doigt » en est : le haut de la zone est son bas MESURÉ, plus un forfait. */
+const PIECES_CLIENT = '[data-testid="client-projet"], [data-testid="client-aide-geste"], [data-testid="client-soleil"], [data-testid="client-tuiles"], [data-testid="cal-vue-client"], [data-testid="client-envoyer-lien"]'
 function margesClient(doc = document) {
   const carte = doc.getElementById('rp9-map')?.getBoundingClientRect()
   const m = { haut: 0, gauche: 0, droite: 0, bas: 0 }
@@ -45,9 +46,10 @@ function margesClient(doc = document) {
 
 /** H6 — la maison remplit la scène comme sur la maquette ; J1 — posée plus bas (le ciel gardé en haut).
     ACAL1839 — en vue inclinée, le constructeur cadre le VOLUME (murs compris) dans la zone libre ; au téléphone, sous la
-    puce et l'aide « Glissez un doigt » (150 px), sur 80 % de la scène qui reste. Caméra seule. */
+    puce et l'aide « Glissez un doigt » MESURÉES, sur 80 % de la scène qui reste. Caméra seule. Lot 64 (B62-G4-F1, 390 × 844) :
+    un ciel forfaitaire de 150 px, sous l'aide qui finit à 112, tassait la maison à 116 × 135 px (10 % du canvas). */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.62 : 0.8, cielPx: bureau ? 190 : 150, get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.62 : 0.8, cielPx: bureau ? 190 : 0, get margesPx() { return margesClient() },
 })
 
 /** ACAL1839 — le ciel de la scène : dégradé de la maquette (bleu clair vers transparent), aux jetons du module, sans geste. */
