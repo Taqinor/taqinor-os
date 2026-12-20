@@ -111,8 +111,8 @@ export function motifCableAbsent(resultat) {
 }
 
 /** Les trois cases de la pastille de carte (« Chaînes | Onduleur | Câble côté panneaux ») : les cases servies, plus la
-    case du câble TOUJOURS (maquette) dès qu'une autre case existe — sa valeur est la longueur mesurée, ou le motif
-    qui dit pourquoi il n'y en a pas, jamais un nombre inventé. `cableEnAttente` (ACAL1317) : la longueur servie décrit
+    case du câble TOUJOURS (maquette) dès qu'une autre case existe — sa valeur est la longueur mesurée, ou « — » avec sa
+    raison courte (`court`) et le motif (`motif`), jamais un nombre inventé. `cableEnAttente` (ACAL1317) : la longueur servie décrit
     l'ancien tracé, elle est retenue. */
 export function casesPastille(resultat, { cableEnAttente = false } = {}) {
   const metres = cableEnAttente ? null : longueurCableDc(resultat)
@@ -121,8 +121,14 @@ export function casesPastille(resultat, { cableEnAttente = false } = {}) {
     { libelle: 'Onduleur', valeur: texteOnduleur(resultat) },
   ].filter((c) => c.valeur)
   if (!cases.length) return []
-  const cable = cableEnAttente ? CABLE_A_MESURER : metres === null ? motifCableAbsent(resultat) : `${nb(metres)} m`
-  return [...cases, { libelle: CASE_CABLE, valeur: cable }]
+  if (cableEnAttente || metres !== null) return [...cases, { libelle: CASE_CABLE, valeur: cableEnAttente ? CABLE_A_MESURER : `${nb(metres)} m` }]
+  // Rejeu 24 (ACAL2028, maquette v2) — sans longueur : un tiret et une raison COURTE, le motif replié à côté. Le moteur du
+  // calepinage ne suppose aucune longueur côté panneaux (`services/cables.py` : `longueurs.dc` nul, source « defaut ») :
+  // aucune valeur supposée n'est donc dite ici.
+  const motif = motifCableAbsent(resultat)
+  const trace = Array.isArray(resultat?.troncons?.troncons) && resultat.troncons.troncons.some((t) => t?.cote === 'dc')
+  return [...cases, { libelle: CASE_CABLE, valeur: '—', court: trace ? 'non mesuré' : 'non tracé',
+    motif: `${motif.charAt(0).toUpperCase()}${motif.slice(1)}${/[.!?]$/.test(motif) ? '' : '.'}` }]
 }
 
 /** « Chaîne 1 · entrée 2 » — le libellé d'une chaîne de la légende (l'entrée MPPT seulement si servie). */

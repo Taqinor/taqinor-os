@@ -1411,12 +1411,12 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
 
   it('D-ACAL-109 / 110 — les phrases servies sur le matériel désigné sont affichées telles quelles ; aucune sans désignation', async () => {
     const bloc = sans()
-    servir({ ...COMPLET(), conception: bloc })
-    const { unmount } = rendre()
+    servir({ ...COMPLET(), conception: bloc }); const { unmount } = rendre()
     await screen.findByTestId('cal-resultats-tuiles')
-    const dites = [...document.querySelectorAll('[data-zone="designation-conception"]')].map((p) => p.textContent)
-    expect(bloc.designations.length).toBeGreaterThan(0)
-    expect(dites).toEqual(bloc.designations)
+    const dites = [...document.querySelectorAll('[data-zone="designation-conception"]')] // Rejeu 24 : longue = repliée sous SA tête
+    expect(bloc.designations.some((d) => d.length > 90)).toBe(true)
+    expect(dites.map((z) => [z.querySelector('p')?.textContent ?? z.textContent, z.tagName, z.open, z.querySelector('summary')?.textContent]))
+      .toEqual(bloc.designations.map((d) => [d, ...(d.length > 90 ? ['DETAILS', false, d.split(' : ')[0]] : ['P', undefined, undefined])]))
     unmount()
     servir({ ...COMPLET(), conception: { ...sans(), designations: [] } })
     rendre()

@@ -205,11 +205,15 @@ function CalquesCarte({
           {cases.map((c, i) => (
             <div key={c.libelle} className="cel-pastille-case">
               {i > 0 && <span className="cel-pastille-filet" aria-hidden="true" />}
-              <Indicateur libelle={c.libelle} valeur={c.valeur} />
+              <Indicateur libelle={c.libelle} valeur={c.court ? (
+                // Rejeu 24 (ACAL2028) — sans longueur : « — », la raison courte, le motif (et la perte supposée) repliés.
+                <span className="cel-pastille-omise"><span aria-hidden="true">—</span>
+                  <details><summary>{c.court}</summary><span className="cel-pastille-motif">{[c.motif, liaisonComptee].filter(Boolean).join(' ')}</span></details>
+                </span>) : c.valeur} />
               {c.libelle === CASE_CABLE && onduleur.provenance && (
                 <span className="cal-indicateur-libelle" data-testid="cal-elec-cable-provenance">{onduleur.provenance}</span>
               )}
-              {c.libelle === CASE_CABLE && liaisonComptee && (
+              {c.libelle === CASE_CABLE && liaisonComptee && !c.court && (
                 <span className="cal-indicateur-libelle" data-testid="cal-elec-cable-simulation">{liaisonComptee}</span>
               )}
             </div>

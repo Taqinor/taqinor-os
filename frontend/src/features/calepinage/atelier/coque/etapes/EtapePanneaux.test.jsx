@@ -1102,15 +1102,14 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('Production ÷ consommation')
   })
 
-  it('T4-X7-002 — écart réel trouvé par la simulation (`autre_installation`) : aucune part de la conception', async () => {
+  it('T4-X7-002 / Rejeu 24 — écart réel (`autre_installation`) : un tiret, « pas pour cette pose », jamais le chiffre', async () => {
     servir({ resultat: { simule: false, autoconsommation: { taux_source: 'autre_installation', taux_couverture: 0.474 } } })
     monterConstructeur()
     rendre()
-    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
-    await waitFor(() => expect(within(noeudCarte).getByTestId('cal-sur-carte-resume')).not.toHaveTextContent('De la consommation'))
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce.querySelector('details summary')).toHaveTextContent(/^pas pour cette pose$/))
+    expect(puce).toHaveTextContent('De la consommation—')
     expect(puce).not.toHaveTextContent('82 %')
-    expect(document.body).not.toHaveTextContent('82 % de la consommation')
   })
 
   // R77 (à vérifier, carte de recommandation) — « ≈ 82 % de la consommation » (design-context) ne se lit jamais à côté de
@@ -1120,8 +1119,9 @@ describe('étape Panneaux — sur la carte', () => {
     monterConstructeur()
     rendre()
     await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
-    await waitFor(() => expect(within(noeudCarte).getByTestId('cal-sur-carte-resume')).not.toHaveTextContent('≈ 82 %'))
-    expect(document.body).not.toHaveTextContent('82 % de la consommation')
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume') // Rejeu 24 — le motif servi, replié derrière la raison courte
+    await waitFor(() => expect(puce.querySelector('details:not([open])')).toHaveTextContent(/^non calculéeAucune consommation connue\.$/))
+    expect(puce).not.toHaveTextContent('≈ 82 %')
   })
 
   // Revue du 25/11 — `'pose'` = aucun taux de conception au moment de la simulation (conception pas encore complète,
@@ -1232,20 +1232,19 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
     await new Promise((r) => { setTimeout(r, 50) })
     expect(reduite).not.toHaveTextContent('Production')
-    expect(reduite).not.toHaveTextContent('De la consommation')
+    expect(reduite).toHaveTextContent('De la consommation—non calculée') // Rejeu 24 — la part : un tiret, jamais retirée
   })
 
   it('puce : production PUBLIÉE fraîche et complète → le libellé de l’étape Résultats, jamais « estimation »', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: false,
+    servir({ resultat: { simule: true, simulation_perimee: false, autoconsommation: { taux_couverture: 0.524 }, // Rejeu 24 — la part de Résultats
       production: { total: { p50_kwh: 52695, kwc: 25.56, complete: true } }, pose: { total_modules: 36, kwc: 25.56 } } })
     monterConstructeur({ panneaux: '36 × 710 W', kwc: '25,56 kWc', prod: '39 255 kWh/an', cover: '590 %' })
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
-    expect(puce).toHaveTextContent('52 695 kWh')
-    expect(puce).toHaveTextContent('36')
-    expect(puce).toHaveTextContent('25,56 kWc')
+    for (const t of ['52 695 kWh', '36', '25,56 kWc']) expect(puce).toHaveTextContent(t)
     expect(puce).not.toHaveTextContent('39 255') // l'estimation du navigateur n'est plus dite à côté
+    expect(puce).toHaveTextContent('De la consommation52 %') // ACAL2028 : LE chiffre de la tuile des Résultats, jamais 590 %
     expect(puce).not.toHaveTextContent('estimation')
   })
 
