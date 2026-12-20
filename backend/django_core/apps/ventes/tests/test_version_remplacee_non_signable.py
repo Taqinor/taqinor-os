@@ -85,7 +85,11 @@ class VersionRemplaceeNonSignable(TestCase):
                 {'nom': 'Client QJR520', 'consent_esign': True},
                 format='json')
         self.assertEqual(r.status_code, 409, r.content)
-        self.assertIn(v2.reference, r.data['detail'])
+        # Décision de Reda du 20/12/2026 : tant que v2 est un brouillon, le
+        # client lit « en préparation » (jamais la référence d'un brouillon).
+        self.assertEqual(r.data['detail'],
+                         'Une nouvelle version de ce devis est en préparation.')
+        self.assertEqual(r.data['code'], 'version_remplacee')
         v1.refresh_from_db()
         v2.refresh_from_db()
         self.assertEqual(v1.statut, Devis.Statut.ENVOYE)
