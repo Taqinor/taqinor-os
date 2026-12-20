@@ -1,6 +1,6 @@
 import { useSelector, useDispatch } from 'react-redux'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useState, useEffect, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 // VX154 — mot-symbole soleil-éclair de la marque (remplace le <Zap> générique).
 import TaqinorMark from '../../ui/TaqinorMark'
 import {
@@ -30,6 +30,8 @@ import BackgroundJobsBell from './BackgroundJobsBell'
 import SyncStatusBadge from './SyncStatusBadge'
 import Breadcrumbs from './Breadcrumbs'
 import LanguageSwitcher from './LanguageSwitcher'
+// Lot 66 — la place de l'en-tête (champ entier, loupe, compact) : rien ne se recouvre jamais.
+import { useEtatEntete } from './placeEntete'
 // VX9 — Lanceur d'applications (overlay grille). ODY5 — il n'est PLUS branché
 // sur le bouton ⊞ de l'en-tête : ce bouton est devenu LA sortie canonique vers
 // le Menu d'accueil. Le lanceur reste un RACCOURCI power-user par-dessus le
@@ -109,6 +111,9 @@ export default function Header({ onMenu }) {
   const activeApp = useActiveApp()
   // T4-X1-016 — l'objet que l'écran courant édite (« Réviser » → DEV-…), s'il le nomme.
   const libelleFil = useLibelleFilCourant()
+  // Lot 66 — état publié sur `.header[data-entete]`, appliqué par deploy/02-coquille.css (bureau seulement).
+  const refEntete = useRef(null)
+  const etatEntete = useEtatEntete(refEntete, `${location.pathname}|${title}|${libelleFil || ''}`)
 
   // Le raccourci clavier global ⌘K / Ctrl+K est capté dans GlobalSearch (monté
   // juste à côté) ; ici on fournit le déclencheur VISIBLE de la palette.
@@ -119,7 +124,7 @@ export default function Header({ onMenu }) {
   }
 
   return (
-    <header className="header">
+    <header ref={refEntete} className="header" data-entete={etatEntete || undefined}>
       <div className="header-left">
         {/* Hamburger : visible uniquement ≤ 768 px (CSS) */}
         <button type="button" className="header-menu-btn" onClick={onMenu}
