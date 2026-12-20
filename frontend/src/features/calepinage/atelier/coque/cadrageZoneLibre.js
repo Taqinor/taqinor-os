@@ -62,9 +62,12 @@ function colonneDeLaPile(racine, carte) {
    posées SUR la carte ne dépendent plus de ce drapeau, mais du placement (placementTelephone, plus bas).
    Hystérésis : une fois courte, la scène l'est jusqu'à SCENE_COURTE_RETOUR_PX. Le resserrement des bandeaux lui rend quelques
    dizaines de pixels : sans écart, le drapeau basculerait à chaque mesure. Mesuré sur la SCÈNE (`#rp9-studio-scene`), non sur
-   la carte, que les pièces repliées font grandir. Tout ce que le retour compacté peut gagner (≈ 160 px) tient dans l'écart. */
-export const SCENE_COURTE_PX = 330
-export const SCENE_COURTE_RETOUR_PX = 490
+   la carte, que les pièces repliées font grandir. Tout ce que le retour compacté peut gagner (≈ 160 px) tient dans l'écart.
+   Lot 51 (ACAL1807) : 330 → 400 px. À 390 × 664 la scène mesurait 368 px (bandeau du projet, une alerte, la ligne d'état) :
+   non courte, elle laissait 228 px de carte visible au-dessus du tiroir réduit, sous les 45 % de la hauteur. À 390 × 844
+   la scène dépasse 400 px : rien n'y change. */
+export const SCENE_COURTE_PX = 400
+export const SCENE_COURTE_RETOUR_PX = 560
 export function sceneEstCourte(hauteur, deja = false, telephone = true) {
   if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
   return deja ? hauteur < SCENE_COURTE_RETOUR_PX : hauteur < SCENE_COURTE_PX

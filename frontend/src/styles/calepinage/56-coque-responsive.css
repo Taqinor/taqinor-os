@@ -1320,6 +1320,31 @@
   }
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']) > p:first-child { flex: 0 1 auto; max-width: 40%; }
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes .cal-coque-alertes-plus { min-height: 32px; }
+  /* ACAL1745 — une DÉCISION à boutons est dans le bandeau (GPS du lead corrigé…) : ses boutons gardent 44 px, « En savoir plus »
+     aussi (la rangée est haute de toute façon ; la réduire ne rend rien à la carte). Sous WebKit (run 50557589151), 390 × 844
+     avec cette décision rendait la scène courte : « En savoir plus » tombait à 32 px. */
+  .cal-coque[data-scene-courte='1'] .cal-coque-alertes:has(.cal-coque-alertes-contenu > :not(.sr-only) button) .cal-coque-alertes-plus { min-height: 44px; }
+  /* ACAL1807 — une alerte faite d'un seul paragraphe (« Site non localisé… », ToitureDesign.jsx) échappait au resserrement :
+     ses six lignes (145 px à 390 px) poussaient la carte sous 45 % de la hauteur. Elle tient, elle aussi, sur une ligne. */
+  .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert']) {
+    display: block; min-height: 32px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 20px;
+  }
+  /* Son lien (« Ouvrir la fiche du lead », 44 px de haut) gonflait la ligne repliée ; « En savoir plus » le rend entier. */
+  .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert']) a { display: inline; min-height: 0; }
+  /* ACAL1807 — la règle d'ACAL1745 (texte puis boutons empilés en colonne) gagnait aussi en scène courte : une alerte sans
+     bouton (« Calcul de la conception du lead en cours. » + son lien) prenait deux rangées. Elle tient sur UNE rangée ; une
+     alerte à boutons (une décision : GPS du lead corrigé) garde sa colonne, entière. */
+  .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']):not(:has(button)) {
+    flex-direction: row; align-items: center; padding: 6px 0;
+  }
+  /* ACAL1807 — scène courte : le nom du projet revient sur une ligne en « … » (son texte entier reste en infobulle, R41-25)
+     et la ligne du lead se tait ; le bandeau rend ses rangées à la carte. */
+  .cal-coque[data-scene-courte='1'] .cal-projet-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-coque[data-scene-courte='1'] .cal-projet-sous-titre { display: none; }
+  /* ACAL1807 — téléphone COURT seulement (390 × 664 : la scène est courte, pas à 390 × 844) : « Enregistrer » et « Générer le
+     devis » partagent leur rangée, l'enregistrement à GAUCHE (il se lit d'abord, ACAL989) ; sur trois rangées le bandeau
+     faisait 158 px et la carte visible restait sous 45 % de la hauteur. À 390 × 844, la règle d'ACAL1348 (plus haut) reste. */
+  .cal-coque[data-scene-courte='1'] .cal-barre-enregistrement { flex: 0 1 auto; min-width: 0; }
 }
 
 /* Lot 49 — bandeau « Brouillon d'un autre poste » (ToitureDesign.jsx, classes seules ; rendu DANS le bandeau d'alertes de
