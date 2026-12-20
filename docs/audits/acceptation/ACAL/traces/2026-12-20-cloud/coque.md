@@ -63,3 +63,31 @@ Aucune.
 - captures/coque/ACAL1284-planche-p1.png (maquette Main.dc.html | écran passe 1, clair, 1440×900, 106 Ko)
 - captures/coque/ACAL1284-planche-p2.png (maquette Main | écran passe 2, 105 Ko)
 - captures/coque/ACAL1284-sombre-p1.png (maquette ToitSombre | écran sombre passe 1, 107 Ko)
+
+## ACAL1285 — Cadre du panneau d'étape et écran des cinq étapes — SHA 0dd23ff31
+
+SHA rejoué : 0dd23ff3141ff976e8466c8986e63b61fb24aed5. Pile voie 1. Passe 1 = calepinage 1, passe 2 = calepinage 2 (données inventées différentes). Chaque étape ouverte par clic sur `cal-etape-<clé>`, 1440 × 900, mesures getComputedStyle (script cadre.mjs).
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 Toit : « Étape 1 sur 5 » 12 px + titre 24 px, pied « Poser les panneaux » | PASS : 12px, « Le toit » H2 24px, pied « Poser les panneaux » | PASS : identique | mesure |
+| C2 Panneaux : écran propre (`cal-panneaux-module`, option facture/max, sens de pose), « Étape 2 sur 5 », titre 24 px, pied « Raccorder les panneaux » | PASS | PASS | mesure |
+| C3 Électrique : « Étape 3 sur 5 », « Le raccordement » 24 px, pied « Voir les résultats » | PASS | PASS | mesure |
+| C4 Résultats : écran `P_PanneauPertesUnifie`, titre « Les résultats » 24 px, pied « Préparer les documents » | PASS : H2 24px mais w 0 × h 0 (sr-only) ; pied « Préparer les documents » dans `.cal-coque-plein-pied` (cadre plein) | PASS : idem | pied.mjs ; écran avec « Lancer la simulation » (pas de simulation : Celery absent) |
+| C5 Documents : dernière étape sans bouton de pied, « Générer le devis » dans l'écran | PASS : `.cal-coque-plein-pied` vide ; « Générer le devis » présent dans l'écran | PASS | pied.mjs |
+| C6 étapes 4 et 5 : en-tête lu par lecteur d'écran, sans tête visible (amendement 06/12/2026, D-ACAL-190) | PASS : « Étape 4/5 sur 5 » et titre présents dans le DOM, largeur et hauteur 0, non visibles | PASS | mesure |
+| C7 `cal-action-etape-suivante` | PASS sur Toit/Panneaux/Électrique (3 pieds) ; sur Résultats le pied vit dans le cadre plein (sans ce data-testid dans les mesures : `cal-action-etape-suivante` null) | idem | mesure |
+| C8 « Avancé » montre les blocs de l'ancienne carte | PASS : feuille « Avancé » : estimation rapide, Comparer les variantes, Photos du site, Relevé de visite, Montrer au client, référence, nom, statut, responsable | PASS : idem (calepinage 2) | evaluate `.cal-coque-avance` |
+| C9 tests | non jouable en direct pour l'ancienne carte dissoute : test nommé `AtelierPanneaux.test.jsx` (« ACAL1293 … l'étape Toit guidée de la VRAIE coque » : « Étape 1 sur 5 » dans `.cal-panneau-etape-rang`, ordre tête / corps / pied, lu l.672-675) ; fichier : 44 passés | idem | vitest : 1 fichier, 44 tests passés |
+
+### À jouer sur le poste
+Résultats avec une vraie simulation (Celery absent : « Lancer la simulation » reste en file) ; lecteur d'écran réel pour C6.
+
+### Amendements proposés
+C7 : le plan dit « bouton or de pied = ETAPES[].action » ; sur Résultats (cadre plein) le bouton est monté dans le pied plein et n'a pas le data-testid `cal-action-etape-suivante`. Amendement daté 20/12/2026 : le dire, ou donner le même data-testid. À examiner (non corrigé : hors périmètre de preuve).
+
+### Correction
+Aucune.
+
+### Planches à juger
+captures/coque/ACAL1285-panneaux-p1.png (maquette Panneaux | écran passe 1, 130 Ko) ; ACAL1285-panneaux-p2.png (passe 2, 129 Ko) ; ACAL1285-electrique-p1.png (119 Ko) ; ACAL1285-resultats-p1.png (125 Ko) ; ACAL1285-resultats-p2.png (127 Ko) ; ACAL1285-documents-p1.png (143 Ko).
