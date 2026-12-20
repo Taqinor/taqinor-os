@@ -42,6 +42,16 @@ export const VALEURS_HORS_LIGNE = 'valeurs du dernier calcul, hors ligne';
 export const serviNb = (g: { valeur: number | null; etat: string } | null | undefined): number | null =>
   g?.etat === 'servi' && typeof g.valeur === 'number' ? g.valeur : null;
 
+/** ACAL2029 — hors ligne, les valeurs gardées sont celles du DERNIER calcul, lues à SA taille : après un changement de pose, le kWc
+ *  posé n'est plus le sien et chaque case disait « — ». `VALEURS_HORS_LIGNE` dit à côté que ce ne sont pas celles de la pose. */
+export const kwcAffiche = (chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null | undefined, horsLigne: boolean): number | null | undefined =>
+  (horsLigne ? serviNb(chiffrage?.kwc) ?? kwc : kwc);
+/** ACAL2029 — un calcul a laissé une valeur (production ou économie servie) : hors ligne, on la garde ; sinon tiret et phrase d'avant. */
+export const aDesValeurs = (chiffrage: ChiffrageAtelier | null | undefined): boolean =>
+  serviNb(chiffrage?.production_annuelle_kwh) != null || serviNb(chiffrage?.economie_annee1_mad) != null;
+/** ACAL2029 — le navigateur se dit coupé du réseau : un bloc passé alors par la page hôte ne peut pas être un recalcul. */
+export const horsReseau = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 /** La phrase « Pose très au-dessus de la consommation » : au-delà de DEUX fois la consommation, avec les deux nombres. */
 export function phraseSurplus(annualKwh: number, consommationKwh: number | null | undefined): string {
   if (!((consommationKwh ?? 0) > 0) || !(annualKwh > 2 * (consommationKwh as number))) return '';
