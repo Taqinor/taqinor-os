@@ -607,6 +607,24 @@ def successeur_actif(devis):
     return tete
 
 
+#: Décision de Reda du 20/12/2026 — la phrase du client tant que la nouvelle
+#: version de son devis est encore un brouillon.
+MESSAGE_EN_PREPARATION = 'Une nouvelle version de ce devis est en préparation.'
+
+
+def en_preparation(devis):
+    """Vrai quand ``devis`` est remplacé (révision) par une version encore
+    BROUILLON : son lien client se lit, rien ne s'y signe (décision de Reda
+    du 20/12/2026). Un accepté garde ses propres règles."""
+    from apps.ventes.models import Devis
+    if (devis is None or getattr(devis, 'is_active', True)
+            or getattr(devis, 'statut', '') == Devis.Statut.ACCEPTE):
+        return False
+    tete = successeur_actif(devis)
+    return tete is not None and Devis.objects.filter(
+        pk=tete['id'], statut=Devis.Statut.BROUILLON).exists()
+
+
 def message_version_remplacee(devis, successeur=None):
     """Le message unique d'une version hors jeu (repris de QJR520) ; il
     nomme la TÊTE de chaîne (VNT24)."""

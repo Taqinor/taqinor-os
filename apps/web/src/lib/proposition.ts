@@ -408,7 +408,7 @@ export interface ProposalResponse {
    * (`resolveOfferState` → 'withdrawn') : plus de signature, un lien vers la
    * version en vigueur (jamais une redirection).
    */
-  remplace_par?: { reference?: string | null; url?: string | null } | null;
+  remplace_par?: { reference?: string | null; url?: string | null; en_preparation?: boolean | null } | null;
   /**
    * QJR536 (D-QJR5-6) — le champ Notes du devis, texte CLIENT ('' si vide).
    * Servi par le backend ; son rendu sur la page viendra avec sa propre tâche.
@@ -1095,7 +1095,7 @@ export function isOfferDead(state: OfferState): boolean {
  */
 export function resolveRemplacement(
   p: Partial<Pick<ProposalResponse, 'remplace_par'>> | null | undefined,
-): { reference: string; url: string | null } | null {
+): { reference: string; url: string | null; enPreparation: boolean } | null {
   const brut = p?.remplace_par;
   if (!brut || typeof brut !== 'object') return null;
   const reference = typeof brut.reference === 'string' ? brut.reference.trim() : '';
@@ -1103,7 +1103,7 @@ export function resolveRemplacement(
   const url = typeof brut.url === 'string' && brut.url.startsWith('/proposition/')
     ? brut.url
     : null;
-  return { reference, url };
+  return { reference, url, enPreparation: brut.en_preparation === true }; // 20/12/2026 : V2 encore brouillon
 }
 
 /**

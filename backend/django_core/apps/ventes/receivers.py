@@ -12,11 +12,11 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from core.events import (
-    calepinage_simule, chantier_annule, devis_refused, devis_revise, effet_rejete,
-    payment_captured,
+    calepinage_simule, chantier_annule, devis_accepted, devis_refused, devis_sent,
+    effet_rejete, payment_captured,
 )
 
-from .domain.suivi import on_devis_refused, on_devis_revise, on_lead_enregistre
+from .domain.suivi import on_devis_refused, on_devis_sent, on_lead_enregistre
 from .quote_engine.montants import reinitialiser_regles
 
 # ADEV97 (L3 lien public) — fin de vie automatique du lien public : refus,
@@ -29,8 +29,12 @@ request_started.connect(reinitialiser_regles, dispatch_uid='ventes_regles_rendu_
 task_prerun.connect(reinitialiser_regles, dispatch_uid='ventes_regles_rendu_tache')
 devis_refused.connect(
     on_devis_refused, dispatch_uid='ventes_revoquer_lien_on_devis_refused')
-devis_revise.connect(
-    on_devis_revise, dispatch_uid='ventes_revoquer_lien_on_devis_revise')
+# Décision de Reda du 20/12/2026 — la version remplacée perd son lien à
+# l'ENVOI (ou l'acceptation) de la nouvelle, plus à la révision.
+devis_sent.connect(
+    on_devis_sent, dispatch_uid='ventes_revoquer_lien_on_devis_sent')
+devis_accepted.connect(
+    on_devis_sent, dispatch_uid='ventes_revoquer_lien_on_devis_accepted')
 post_save.connect(
     on_lead_enregistre, sender='crm.Lead',
     dispatch_uid='ventes_revoquer_lien_on_lead_perdu')
