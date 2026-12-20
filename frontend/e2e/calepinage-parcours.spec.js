@@ -991,6 +991,8 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune 
   await page.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
   }))
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) console.log('DIAG53 nav', f.url()) })
+  console.log('DIAG53 avant goto', page.url())
   await page.goto(`/calepinage/${id}`)
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   await page.getByTestId('cal-etape-documents').click()
