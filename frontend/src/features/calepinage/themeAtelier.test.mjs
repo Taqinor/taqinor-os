@@ -504,6 +504,26 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   }
 })
 
+// ACAL1725 (lot 52, dossier 1969) — avec le bandeau « Site non localisé » (52 + 16 px, `--cal-alertes-h`) le cadre n'a que
+// 728 px à 1440 × 900 : la carte en gardait 796, son pied collé (et son filet) coupait la dernière ligne. Avec un bandeau
+// SEULEMENT, la carte prend la hauteur du cadre moins le bandeau et sa liste défile jusqu'au bout, marge basse comprise ;
+// sans bandeau rien ne change. Prouve la règle (sélecteur, hauteur calculée), pas les pixels (spec e2e).
+// Mutant : retirer `- var(--cal-alertes-h…)` ou le défilement de la liste ⇒ échec.
+test('ACAL1725 (lot 52) : avec un bandeau d’alerte, « Prêt à envoyer ? » tient dans le cadre et sa liste défile jusqu’au bout', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const avecBandeau = regles(src).filter((r) => r.sel.startsWith('.cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran'))
+  const decl = (fin) => declarations(avecBandeau.find((r) => r.sel.endsWith(fin))?.corps ?? '')
+  for (const r of avecBandeau) assert.ok(src.slice(src.lastIndexOf('@media', src.indexOf(r.sel))).startsWith('@media (min-width: 1301px) {'), r.sel)
+  const hauteur = (alertes) => Number(Function(`return (${String(decl(' .cdoc-pret')['max-height'])
+    .replace(/^calc/, '').replace('100dvh', '900').replace(/var\(--cal-alertes-h, 0px\)/, alertes).replace(/px/g, '')})`)())
+  assert.equal(hauteur(68), 728)
+  assert.equal(hauteur(120), 676)
+  const liste = decl(' .cdoc-pret > .cdoc-groupes')
+  assert.equal(liste['overflow-y'], 'auto')
+  assert.equal(liste['min-height'], '0')
+  assert.ok(px(liste['padding-bottom']) >= 8, 'marge basse sous le dernier point')
+})
+
 /** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
 const blocMedia = (src, entete) => {
   const debut = src.indexOf(entete)

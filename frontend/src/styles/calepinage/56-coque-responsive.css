@@ -193,6 +193,18 @@
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
 }
 
+/* ACAL1725 (lot 52, dossier 1969) — un bandeau d'alerte (« Site non localisé », `--cal-alertes-h`, BandeauxCoque.jsx) ôte 68 px au
+   cadre (728 au lieu de 796) : la carte gardait sa hauteur et son pied collé coupait la dernière ligne de son filet. Avec un bandeau
+   SEULEMENT, la carte prend la hauteur du cadre moins le bandeau et sa liste défile jusqu'au dernier point (marge basse). */
+@media (min-width: 1301px) {
+  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret {
+    max-height: calc(100dvh - 104px - var(--cal-alertes-h, 0px));
+  }
+  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret > .cdoc-groupes {
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
