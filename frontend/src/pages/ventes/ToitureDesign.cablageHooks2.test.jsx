@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* ============================================================================
@@ -30,7 +30,7 @@ import {
 import api from '../../api/axios'
 import crmApi from '../../api/crmApi'
 import calepinageApi from '../../api/calepinageApi'
-import { reessayerRelecture } from '../../features/calepinage/commun/lecturePretAEnvoyer'
+import { reessayerRelecture, useEtatLecturePret } from '../../features/calepinage/commun/lecturePretAEnvoyer'
 
 stubberEmpreinteOsm()
 
@@ -145,7 +145,8 @@ describe('ACAL2029 — le calcul de l’outil est relu au retour du réseau et s
 
     await waitFor(() => expect(calepinageApi.calepinages.designContext.mock.calls.length).toBeGreaterThan(lectures))
     await waitFor(() => expect(majChiffrage.mock.calls.length).toBeGreaterThan(passes))
-    expect(majChiffrage.mock.calls.at(-1)[0]).toEqual(CTX.chiffrage ?? null)
+    // Lot 55 — le bloc relu, sans le drapeau « relecture en cours » une fois la suite de relectures finie.
+    await waitFor(() => expect(majChiffrage.mock.calls.at(-1)[0]).toEqual(CTX.chiffrage ?? null), { timeout: 3000 })
   })
 
   it('relecture en échec (réseau présent, serveur muet) : l’outil reçoit le signal `majChiffrage(null)` et garde ses valeurs, dites', async () => {
@@ -160,5 +161,86 @@ describe('ACAL2029 — le calcul de l’outil est relu au retour du réseau et s
 
     await waitFor(() => expect(majChiffrage).toHaveBeenLastCalledWith(null))
     avertir.mockRestore()
+  })
+})
+
+// Lot 55 (rejeu 24) — réseau revenu : « recalcul en cours » restait 90 s, une seule relecture partait (trop tôt, encore à
+// l'ancienne taille, ou en échec) et plus rien. Attendu : relire JUSQU'À la taille de la pose, en reprises bornées et
+// espacées, puis la phrase honnête et « Réessayer la lecture » ; jamais « recalcul en cours » sans relecture en cours.
+describe('Lot 55 — retour du réseau : reprises bornées jusqu’à la taille de la pose, puis la phrase honnête', () => {
+  const POSE = 8.12 // kWc de la pose affichée ; le contexte du contrat sert le dernier calcul à 71 kWc
+  const ID = CTX.calepinage.id
+  const contexte = (kwc) => () => {
+    const r = structuredClone(reponseContrat('calepinage', 'calepinage_design_context'))
+    r.data.chiffrage.kwc.valeur = kwc
+    return Promise.resolve(r)
+  }
+  const echec = () => Promise.reject(new Error('réseau'))
+  // Le constructeur réduit à la ligne qu'il peint sous l'économie (optimizer.ts::etiquetteEconomie) : il garde ses valeurs
+  // tant que le bloc n'a pas la taille de la pose, et ne dit « recalcul en cours » que si la page hôte relit encore.
+  let carte = null
+  const ligne = () => carte.querySelector('[data-economie-etat]')
+  const outil = vi.fn((c) => {
+    ligne().textContent = c?.kwc?.valeur === POSE ? 'au dernier enregistrement'
+      : `valeurs du dernier calcul, ${c?.relecture === 'en_cours' ? 'recalcul en cours' : 'relecture impossible'}`
+  })
+  const lectures = () => calepinageApi.calepinages.designContext.mock.calls.length
+  // Le temps avance par pas de 500 ms, chacun dans son `act` : React peint entre deux minuteries, comme à l'écran.
+  const avancer = async (ms) => { for (let t = 0; t < ms; t += 500) await act(() => vi.advanceTimersByTimeAsync(500)) }
+
+  async function retourDuReseau(suite) {
+    carte = document.createElement('dl')
+    carte.innerHTML = '<dd id="rp9-reco-savings"></dd><p data-economie-etat></p>'
+    document.body.appendChild(carte)
+    reinitialiserBootMinimal({ setBatimentOsmPropose, majChiffrage: outil })
+    calepinageApi.calepinages.designContext.mockImplementation(contexte(71))
+    rendreCalepinage(ID)
+    await waitFor(() => expect(outil).toHaveBeenCalled())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    suite.forEach((reponse) => calepinageApi.calepinages.designContext.mockImplementationOnce(reponse))
+    const avant = lectures()
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    return avant
+  }
+  beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}) })
+  afterEach(() => { vi.useRealTimers(); carte?.remove(); vi.restoreAllMocks() })
+
+  it.each([
+    ['la première relecture échoue, la reprise rend la taille de la pose', [echec, contexte(POSE)]],
+    ['la première relecture rend l’ancienne taille, la reprise la bonne', [contexte(71), contexte(POSE)]],
+  ])('%s : le calcul arrive sans geste, puis plus aucune relecture', async (_cas, suite) => {
+    const avant = await retourDuReseau(suite)
+    expect(lectures()).toBe(avant + 1)
+    expect(ligne().textContent).not.toBe('au dernier enregistrement')
+    await avancer(60_000)
+    expect(lectures()).toBe(avant + 2)
+    expect(outil.mock.calls.at(-1)[0].kwc.valeur).toBe(POSE)
+    expect(ligne().textContent).toBe('au dernier enregistrement')
+    expect(renderHook(() => useEtatLecturePret(ID)).result.current).toBeNull()
+  })
+
+  it('reprises épuisées : « relecture impossible » et « Réessayer la lecture », plus jamais « recalcul en cours » ; le geste relance la même suite', async () => {
+    const avant = await retourDuReseau([])
+    expect(ligne().textContent).toBe('valeurs du dernier calcul, recalcul en cours') // une relecture est en cours : c'est vrai
+    await avancer(60_000)
+    expect(lectures()).toBe(avant + 4) // la première relecture et trois reprises (1,5 s, 3 s, 6 s), le verdict 12 s après
+    expect(ligne().textContent).toBe('valeurs du dernier calcul, relecture impossible')
+    expect(renderHook(() => useEtatLecturePret(ID)).result.current).toBe('non_relu') // « Réessayer la lecture » est offert
+    await avancer(60_000)
+    expect(lectures()).toBe(avant + 4)
+    await act(async () => { reessayerRelecture(ID) })
+    await avancer(60_000)
+    expect(lectures()).toBe(avant + 8)
+    expect(ligne().textContent).toBe('valeurs du dernier calcul, relecture impossible')
+  })
+
+  it.each([
+    ['une nouvelle coupure', () => window.dispatchEvent(new Event('offline'))],
+    ['le démontage', () => cleanup()],
+  ])('%s arrête les reprises (minuteries nettoyées)', async (_cas, arret) => {
+    const avant = await retourDuReseau([])
+    await act(async () => { arret() })
+    await avancer(60_000)
+    expect(lectures()).toBe(avant + 1)
   })
 })

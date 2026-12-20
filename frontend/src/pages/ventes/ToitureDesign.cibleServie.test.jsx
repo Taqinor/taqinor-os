@@ -279,3 +279,95 @@ describe('ToitureDesign — délai dépassé à l’enregistrement (ACAL1905)', 
   }, 30_000)
 })
 
+/* Lot 56 (rejeu 24) — « Enregistrer » cliqué PENDANT un enregistrement en vol (pose changée entre-temps) était perdu sans
+   message : le bouton était désactivé pendant l'écriture, l'en-tête restait « Modifications non enregistrées », le serveur
+   gardait l'ancienne pose. Le clic est RETENU (un seul en attente) et REJOUÉ avec la DERNIÈRE pose dès que le premier
+   aboutit ; l'en-tête dit « Enregistrement… » jusqu'à la fin du dernier. Même bouton au téléphone (BarreEnregistrement,
+   seule consommatrice de `onEnregistrer`) ; l'atelier n'a pas de Ctrl+S. */
+describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en vol est retenu puis rejoué', () => {
+  const pose = (n) => ({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: n }] })
+  const relue = 'b'.repeat(64)
+  const preparer = () => {
+    const ecrire = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
+    const lent = {}
+    ecrire.mockImplementationOnce(() => new Promise((resolve, reject) => { lent.finir = resolve; lent.echouer = reject }))
+    // Le serveur sert, après la première écriture, l'empreinte nouvelle : le rejeu doit la porter (If-Match à jour).
+    const ctx = reponseContrat('calepinage', 'calepinage_design_context')
+    ctx.data = { ...ctx.data, geometrie: { ...ctx.data.geometrie, empreinte_document: relue } }
+    calepinageApi.calepinages.designContext
+      .mockResolvedValueOnce(reponseContrat('calepinage', 'calepinage_design_context')).mockResolvedValue(ctx)
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    serializeLayout.mockReturnValue(pose(8))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    const bouton = () => within(screen.getByTestId('cal-enregistrer-calepinage')).getByRole('button')
+    const enTete = () => screen.getByTestId('cal-etat-enregistrement')
+    // Clic pendant le vol, après un VRAI changement de pose (un geste, puis une scène sérialisée autre).
+    const cliquerApresPose = async (n) => {
+      fireEvent.pointerDown(document.body)
+      serializeLayout.mockReturnValue(pose(n))
+      await userEvent.click(bouton())
+    }
+    return { ecrire, lent, bouton, enTete, cliquerApresPose }
+  }
+
+  it('Lot 56 — trois clics pendant le vol : DEUX écritures, la seconde après la première avec la DERNIÈRE pose et l’empreinte relue ; « Enregistrement… » tout le vol, puis « Enregistré à »', async () => {
+    const { ecrire, lent, enTete, cliquerApresPose } = preparer()
+    // Les deux réponses tombent dans la MÊME seconde (en-tête HTTP `Date`, résolution d'une seconde) : le rejeu doit
+    // quand même faire relire le document servi (compte de panneaux, heure), sinon la barre compare la scène au compte
+    // relu après le PREMIER et reste « Modifications non enregistrées » (banc CI du lot 56, 4 passes sur 5).
+    const date = 'Sun, 20 Dec 2026 06:30:00 GMT'
+    const version = (n) => { const j = new Date(); j.setHours(9, n, 0, 0); return n ? j.toISOString() : null } // 0 : rien d'écrit
+    const detail = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    calepinageApi.calepinages.get.mockImplementation(() => Promise.resolve({ ...detail,
+      data: { ...detail.data, versions: { ...detail.data.versions, derniere_le: version(abouties) } } }))
+    let abouties = 0 // écritures dont la réponse est rendue : la version servie les suit
+    const rejeu = {}
+    ecrire.mockImplementationOnce(() => new Promise((resolve) => { rejeu.finir = resolve }))
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    expect(enTete()).toHaveTextContent('Enregistrement…')
+    await cliquerApresPose(12)
+    await cliquerApresPose(14)
+    expect(ecrire).toHaveBeenCalledTimes(1) // rien ne part tant que le premier vole
+    expect(enTete()).toHaveTextContent('Enregistrement…')
+    expect(screen.getByText(/vos dernières modifications seront enregistrées juste après/)).toBeTruthy()
+
+    abouties = 1
+    await act(async () => { lent.finir({ data: { empreinte_document: 'd'.repeat(64) }, headers: { date } }) })
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(enTete()).toHaveTextContent('Enregistrement…'))
+    abouties = 2
+    await act(async () => { rejeu.finir({ data: { empreinte_document: 'e'.repeat(64) }, headers: { date } }) })
+    expect(ecrire.mock.calls[0][1].zones[0].neededPanels).toBe(8)
+    expect(ecrire.mock.calls[1][1].zones[0].neededPanels).toBe(14) // la DERNIÈRE pose, pas celle du deuxième clic
+    expect(ecrire.mock.calls[1][2]).toBe(relue) // le jeton If-Match du rejeu : l'empreinte relue après le premier
+    await waitFor(() => expect(enTete()).toHaveTextContent('Enregistré à 09:02'), { timeout: 6000 }) // relu APRÈS le rejeu
+    expect(ecrire).toHaveBeenCalledTimes(2) // un seul en attente, jamais deux
+    expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()
+  }, 30_000)
+
+  it('Lot 56 — le rejeu en échec est dit en clair (jamais un numéro d’erreur) et la pose reste « non enregistrée »', async () => {
+    const { ecrire, lent, enTete, cliquerApresPose } = preparer()
+    ecrire.mockRejectedValue({ response: { status: 500, data: {} } })
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    await cliquerApresPose(12)
+    await act(async () => { lent.finir({ data: { empreinte_document: 'd'.repeat(64) } }) })
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    const erreur = await screen.findByTestId('cal-erreur-enregistrement')
+    expect(erreur).toHaveTextContent('Le serveur ne répond pas pour le moment : réessayez dans un instant.')
+    expect(erreur.textContent).not.toMatch(/\d{3}/)
+    await waitFor(() => expect(enTete()).toHaveTextContent('Modifications non enregistrées'), { timeout: 6000 })
+  }, 30_000)
+
+  it('Lot 56 — le premier en échec est dit en clair ; le clic retenu n’est pas rejoué sur un refus', async () => {
+    const { ecrire, lent, enTete, cliquerApresPose } = preparer()
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    await cliquerApresPose(12)
+    await act(async () => { lent.echouer({ response: { status: 400, data: { roof_layout: 'Le toit tracé est invalide.' } } }) })
+    expect(await screen.findByTestId('cal-erreur-enregistrement')).toHaveTextContent('Le toit tracé est invalide.')
+    await waitFor(() => expect(enTete()).toHaveTextContent('Modifications non enregistrées'), { timeout: 6000 })
+    expect(ecrire).toHaveBeenCalledTimes(1)
+  }, 30_000)
+})

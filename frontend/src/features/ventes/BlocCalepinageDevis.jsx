@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ventesApi from '../../api/ventesApi'
 import calepinageApi from '../../api/calepinageApi'
+import { ECRITURE_LENTE, relireApresEcriture } from '../calepinage/delaiReseau'
 
 /* ============================================================================
    CAL40 — LE CALEPINAGE QUI PILOTE CE DEVIS, sur la fiche devis.
@@ -76,13 +77,21 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
     setEnCours(true)
     setRetour(null)
     try {
-      const res = await calepinageApi.calepinages.syncDevis(
-        calepinage.id, selectionDuDevis(devis), { suppressErrorToast: true })
+      // Rejeu 24 — l'écriture du devis peut dépasser 20 s : le délai des écritures lourdes de l'atelier (60 s).
+      const res = await calepinageApi.calepinages.syncDevis(calepinage.id, selectionDuDevis(devis), ECRITURE_LENTE)
       setRetour(res?.data?.inchange ? RESYNC_INCHANGEE : RESYNC_FAITE)
       setDevis(await lire())
       onResynchronise?.()
-    } catch {
-      setRetour(RESYNC_REFUSEE)
+    } catch (err) {
+      // Rejeu 24 — le serveur a pu écrire le devis sans que la réponse arrive : relu AVANT toute phrase d'échec
+      // (plusieurs fois sans réponse, une fois après un refus servi) ; à jour ⇒ réussite, l'éditeur recharge.
+      const relu = await relireApresEcriture(lire, (d) => d?.calepinage?.a_jour === true,
+        err?.response ? { essais: 1 } : undefined)
+      if (relu) {
+        setDevis(relu)
+        setRetour(RESYNC_FAITE)
+        onResynchronise?.()
+      } else setRetour(RESYNC_REFUSEE)
     } finally {
       setEnCours(false)
     }

@@ -14,7 +14,7 @@ import FicheCalepinage from './FicheCalepinage'
 // CAL38 — la SORTIE vers le devis (générer / resynchroniser). Elle se pose ici,
 // dans l'emplacement enregistré par CAL37 : l'atelier n'est pas rouvert.
 import BoutonDevis from './BoutonDevis'
-import { phraseDevisFige } from './atelier/coque/projet'
+import { libellePasseOutreDevisFige, phraseDevisFige } from './atelier/coque/projet'
 /* CAL101 — les raccourcis clavier de l'atelier et leur aide-mémoire (« ? »).
    Ils se posent ICI, dans l'emplacement enregistré par CAL37 : un composant de
    raccourcis monté nulle part serait exactement l'oubli du 03/08/2026 — et un
@@ -199,6 +199,8 @@ export default function AtelierPanneaux({
       devisAJourId={contexte?.calepinage?.devis_lie?.a_jour === true ? contexte.calepinage.devis_lie.id ?? null : null}
       // ACAL351 S-H — devis lié figé (`devis_lie.statut`) : la MÊME phrase que le haut (`phraseDevisFige`), sinon `null`.
       devisFige={phraseDevisFige(contexte)}
+      // Lot 55 (point 2) — le geste « Passer outre » du Directeur sur ce devis figé (`conception_franchissable`), sinon `null`.
+      passeOutreFige={libellePasseOutreDevisFige(contexte)}
     />
   )
   const lancerConceptionAuto = async () => {

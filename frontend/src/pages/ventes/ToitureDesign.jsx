@@ -100,6 +100,7 @@ import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
 import { useRelireAuRetour } from '../../features/calepinage/commun/lecturePretAEnvoyer'
+import { valeursGardeesAffichees } from '../../features/calepinage/atelier/coque/etapes/panneaux/constructeur' // lot 55
 import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues.js'
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
@@ -134,6 +135,13 @@ const messageDevisParLaCarte = (statut) => `Le devis ${DEVIS_CORRIGES_PAR_LA_CAR
 // Vague 2 du passe-outre — ce que rend un enregistrement qui ne touche pas au devis : à « Resynchroniser le devis »
 // (`sansDevis`), il dit que le Directeur vient de passer outre, pour que l'aperçu et sa confirmation portent l'en-tête
 // sans reposer la question ; aux autres boutons, `true` comme toujours.
+// Lot 56 — `enregistreLe` est AUSSI la clé de relecture du document servi (heure, compte de panneaux : CoqueAtelier).
+// L'en-tête HTTP `Date` a la résolution d'une seconde : un rejeu qui répond dans la même seconde que le premier
+// enregistrement rendait la même clé, rien n'était relu, la barre comparait la scène au compte d'AVANT le rejeu et
+// restait « Modifications non enregistrées ». Même seconde ⇒ l'heure du navigateur, à la milliseconde.
+const heureDistincte = (heure) => (avant) => (avant === heure ? new Date().toISOString() : heure)
+// Lot 56 — ce que dit la barre d'un « Enregistrer » cliqué pendant un enregistrement en vol.
+const MESSAGE_CLIC_RETENU = 'Enregistrement en cours — vos dernières modifications seront enregistrées juste après.'
 const finSansDevis = (passeOutre, options) => (
   passeOutre && options?.sansDevis === true ? { enregistre: true, passeOutre: true } : true)
 
@@ -306,6 +314,12 @@ function AtelierToiture({
   const [brouillonDetailOuvert, setBrouillonDetailOuvert] = useState(false) // lot 20 — détail du bandeau, replié au téléphone
   const gestionnaireBrouillonRef = useRef(null)
   const enregistrementEnVolRef = useRef(false) // T4-U4-025 — aucun brouillon pendant un enregistrement réel
+  // Lot 56 (rejeu 24) — la file de « Enregistrer le calepinage » : un enregistrement en vol, et AU PLUS UN clic retenu
+  // (ses options, les promesses de ses appelants), rejoué après le rendu qui suit le premier (jeton If-Match à jour).
+  const fileEnregistrementRef = useRef({ enVol: false, attente: null })
+  const [enregistrementEnChaine, setEnregistrementEnChaine] = useState(false) // de la 1re écriture à la fin de la dernière
+  const [clicRetenu, setClicRetenu] = useState(false)
+  const [relanceDemandee, setRelanceDemandee] = useState(0)
   // ACAL85 — la scène est HYDRATÉE (`onHydrationTerminee`, posé par le boot dans
   // les trois modes). `onApiReady` arrive avant l'hydratation : toute référence
   // « non modifiée » (garde de sortie, amorce du brouillon) se prend APRÈS.
@@ -590,20 +604,9 @@ function AtelierToiture({
     builderApi.current?.setReferenceContourVisible?.(toitClientVisible)
   }, [toitClientVisible, builderReady])
 
-  // ACAL994 — après « Enregistrer », le contexte relu (rafraichirContexte) porte le chiffrage SERVI : la carte
-  // Économies et le Total passent de l'estimation à la valeur du serveur. Mode lead : aucun chiffrage, rien à poser.
   // T4-X2-006 — la production SIMULÉE fraîche de la pose (relue après chaque enregistrement et tant que la simulation
   // automatique tourne) : le Total de la vue Expert la lit quand aucune conception ne la chiffre à cette taille.
   const { p50: p50Simulation, duree: dureeSimulation, kwc: kwcSimulation } = useSimulationEtDuree(estCalepinage ? calepinageId : null, enregistreLe)
-  useEffect(() => {
-    // R2-13 — le compte « · K au devis » suit le devis relu ; `cible.panneaux` n'est celui du DEVIS que si `source === 'devis'`.
-    if (estCalepinage && contexte) {
-      const cibleActive = cibleActiveDuContexte(contexte) // QJR40 : jamais contexte.cible seul
-      builderApi.current?.majChiffrage?.(chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation, kwcSimulation),
-        cibleActive.source === 'devis' ? (cibleActive.panneaux ?? null) : null)
-    }
-  }, [contexte, builderReady, estCalepinage, p50Simulation, dureeSimulation, kwcSimulation])
-
   // ACAL83 — UNE fonction relit design-context après chaque enregistrement
   // réussi : `contexte` (geometrie, avertissements, modifiable, cible) n'était
   // posé qu'au boot, si bien que la note « calepinage automatique — à
@@ -631,7 +634,21 @@ function AtelierToiture({
       console.warn('ToitureDesign.rafraichirContexte : contexte non relu', err); builderApi.current?.majChiffrage?.(null)
     }
   }
-  useRelireAuRetour(estCalepinage ? calepinageId : null, rafraichirContexte) // ACAL2029 — retour du réseau, « Réessayer la lecture »
+
+  // ACAL994 — après « Enregistrer », le contexte relu (rafraichirContexte) porte le chiffrage SERVI : la carte
+  // Économies et le Total passent de l'estimation à la valeur du serveur. Mode lead : aucun chiffrage, rien à poser.
+  // ACAL2029 — retour du réseau, « Réessayer la lecture » ; lot 55 — reprises bornées tant que l'outil garde ses valeurs.
+  const relectureEnCours = useRelireAuRetour(estCalepinage ? calepinageId : null, () => rafraichirContexte(), () => valeursGardeesAffichees() != null)
+  useEffect(() => {
+    // R2-13 — le compte « · K au devis » suit le devis relu ; `cible.panneaux` n'est celui du DEVIS que si `source === 'devis'`.
+    if (estCalepinage && contexte) {
+      const cibleActive = cibleActiveDuContexte(contexte) // QJR40 : jamais contexte.cible seul
+      const bloc = chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation, kwcSimulation)
+      // Lot 55 — « recalcul en cours » n'est dit par l'outil que si une relecture est VRAIMENT en cours (`relectureEnCours`).
+      builderApi.current?.majChiffrage?.(bloc && relectureEnCours ? { ...bloc, relecture: 'en_cours' } : bloc,
+        cibleActive.source === 'devis' ? (cibleActive.panneaux ?? null) : null)
+    }
+  }, [contexte, builderReady, estCalepinage, p50Simulation, dureeSimulation, kwcSimulation, relectureEnCours])
 
   // ACAL87 — capture (asynchrone : lue APRÈS un rendu réel, null si l'image est
   // entièrement transparente) puis téléversement de l'aperçu. Rend le message à
@@ -829,7 +846,7 @@ function AtelierToiture({
   // (« Enregistrer », « Vérifier ») : la conception est rangée et l'écran renvoie à « Resynchroniser le devis », qui
   // montre ce qui change avant de corriger. Vague 2 du passe-outre — même règle pour un devis accepté, refusé ou
   // expiré : l'enregistrement que le Directeur a passé outre range la conception, jamais il ne corrige le devis.
-  const enregistrerCalepinage = async (options) => {
+  const enregistrerUneFois = async (options) => {
     const silencieux = options?.silencieux === true
     const statutLie = devisSynchronise ? contexte?.calepinage?.devis_lie?.statut : null
     const devisEnvoye = !!DEVIS_CORRIGES_PAR_LA_CARTE[statutLie]
@@ -947,7 +964,7 @@ function AtelierToiture({
         // tout juste rangée : « inchangé » ne vaut que depuis cet instant, jamais depuis le devis. Il ne parle pas.
         if (!silencieux) setStatus(`Conception inchangée — le calepinage n’a pas bougé.${suiteEnvoye}`)
         marquerSceneEnregistree(layout) // ACAL85
-        setEnregistreLe(heureReponse) // ACAL399
+        setEnregistreLe(heureDistincte(heureReponse)) // ACAL399 ; lot 56
         await rafraichirContexte() // ACAL83
         if (sansDevis || passeOutre) return finSansDevis(passeOutre, options) // ACAL1320 ; vague 2
         return resynchroniserDevisLie({}) // ACAL37
@@ -976,7 +993,7 @@ function AtelierToiture({
       if (!varianteId) suivreSimulationDuServeur(calepinageId)
 
       marquerSceneEnregistree(layout) // ACAL85
-      setEnregistreLe(heureReponse) // ACAL399
+      setEnregistreLe(heureDistincte(heureReponse)) // ACAL399 ; lot 56
       await rafraichirContexte() // ACAL83
       if (sansDevis || passeOutre) return finSansDevis(passeOutre, options) // ACAL1320 ; vague 2
       return resynchroniserDevisLie({}) // ACAL37
@@ -993,6 +1010,50 @@ function AtelierToiture({
       enregistrementEnVolRef.current = false // T4-U4-025
     }
   }
+
+  // Lot 56 (rejeu 24) — un « Enregistrer » (bouton du haut, le même au téléphone ; « Générer / Resynchroniser » par
+  // `enregistrerAvant`) arrivé PENDANT un enregistrement en vol n'est plus perdu : il est RETENU (un seul — les suivants
+  // le rejoignent) et REJOUÉ dès que le premier a écrit, en sérialisant la scène à ce moment (la DERNIÈRE pose). Un
+  // premier enregistrement refusé ou en échec n'est pas rejoué : son message reste à l'écran, le clic retenu reçoit sa réponse.
+  const lancerEnregistrement = async (options) => {
+    const file = fileEnregistrementRef.current
+    file.enVol = true
+    setEnregistrementEnChaine(true)
+    let resultat = false
+    try {
+      resultat = await enregistrerUneFois(options)
+    } finally {
+      const attente = file.attente
+      if (attente && resultat !== false && resultat?.enregistre !== false) {
+        setRelanceDemandee((n) => n + 1) // rejoué APRÈS le rendu : l'empreinte rendue/relue est celle du rejeu
+      } else {
+        file.attente = null
+        file.enVol = false
+        setClicRetenu(false)
+        setEnregistrementEnChaine(false)
+        attente?.resoudre.forEach((r) => r(resultat))
+      }
+    }
+    return resultat
+  }
+  const enregistrerCalepinage = (options) => {
+    const file = fileEnregistrementRef.current
+    if (!file.enVol) return lancerEnregistrement(options)
+    if (file.attente) file.attente.options = options
+    else file.attente = { options, resoudre: [] }
+    setClicRetenu(true)
+    return new Promise((r) => { file.attente.resoudre.push(r) })
+  }
+  const rejouerClicRetenu = useEffectEvent(async () => {
+    const file = fileEnregistrementRef.current
+    const attente = file.attente
+    if (!attente) return
+    file.attente = null
+    setClicRetenu(false)
+    const resultat = await lancerEnregistrement(attente.options)
+    attente.resoudre.forEach((r) => r(resultat))
+  })
+  useEffect(() => { if (relanceDemandee > 0) rejouerClicRetenu() }, [relanceDemandee])
 
   // ACAL945 — le renvoi UNIQUE au retour du réseau : même document, même empreinte (un autre poste a écrit entre-temps ⇒ 409, bannière).
   const renvoyerApresPanne = useEffectEvent(async ({ layout, empreinte }) => {
@@ -1539,8 +1600,11 @@ function AtelierToiture({
         devisLabel={devisLabel} calepinageTitre={calepinageTitre} lectureSeule={lectureSeule}
         enregistrement={lectureSeule ? null : {
           libelle: devisSynchronise ? 'Enregistrer la conception' : 'Enregistrer le calepinage',
-          enCours: sending, desactive: sending || !sceneHydratee || !!loadError, onEnregistrer: enregistrerCalepinage,
-          modifiee: (sceneModifiee || repriseBrouillon) && !loadError, enregistreLe, statut: genStatus, erreur: erreurBarre,
+          // Lot 56 — pendant un enregistrement du calepinage, le bouton reste cliquable : le clic est retenu puis rejoué.
+          enCours: sending || enregistrementEnChaine, onEnregistrer: enregistrerCalepinage,
+          desactive: (sending && !enregistrementEnChaine) || !sceneHydratee || !!loadError,
+          modifiee: (sceneModifiee || repriseBrouillon) && !loadError, enregistreLe, erreur: erreurBarre,
+          statut: clicRetenu ? MESSAGE_CLIC_RETENU : genStatus,
           refus: documentModifie ? 'Non enregistré : modifié ailleurs' : null, // T4-U4-027 — jamais « ✓ Enregistré » à côté du refus
           hydratee: sceneHydratee && !loadError, // T4-U4-016 — la barre ne lit le document qu'une fois la scène hydratée
           actionErreur: erreurBarre === MESSAGE_CATALOGUE_INDISPONIBLE ? { libelle: 'Réessayer', onClick: reessayerCatalogue } : null,

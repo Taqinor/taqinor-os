@@ -1,7 +1,7 @@
 // T4-B4-010 — la DERNIÈRE lecture de « Prêt à envoyer ? » par calepinage, rangée par étape : le rail des étapes la lit
 // pour dire « N à régler » sur la MÊME liste que la colonne (plus de tuile « fait » quand la liste a des points à
 // régler dans cette étape). Aucun appel réseau ici : PretAEnvoyer publie ce qu'il a lu ; sans lecture, `null`.
-import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { groupeDuControle } from './PretAEnvoyer.helpers'
 
@@ -160,11 +160,22 @@ export function attendreRelecture(calepinageId, rang, demandees = []) {
   })
 }
 
+/* Lot 55 — le calcul de l'outil n'a pas pu être relu au retour du réseau, reprises épuisées (`useRelireAuRetour`) :
+   « relecture impossible » et « Réessayer la lecture », comme une relecture d'après enregistrement en échec. */
+const calculsNonRelus = new Set()
+function signalerCalculNonRelu(calepinageId, nonRelu) {
+  const cle = String(calepinageId)
+  if (Boolean(nonRelu) === calculsNonRelus.has(cle)) return
+  if (nonRelu) calculsNonRelus.add(cle)
+  else calculsNonRelus.delete(cle)
+  notifier()
+}
+
 function etatDeLecture(cle) {
   if (!cle) return null
   const attente = attentes.get(cle)
   if (attente && !attente.echec) return 'en_cours'
-  if (attente?.echec) return 'non_relu'
+  if (attente?.echec || calculsNonRelus.has(cle)) return 'non_relu'
   return posesDifferentes.has(cle) ? 'a_relire' : null
 }
 
@@ -183,23 +194,65 @@ export function useRelanceRelecture(calepinageId) {
   return useSyncExternalStore(abonner, () => (cle ? relances.get(cle) ?? 0 : 0), () => 0)
 }
 
+/** Lot 55 — les attentes entre deux relectures du calcul au retour du réseau : relu à 0, puis 1,5 s, 4,5 s et 10,5 s
+    (trois reprises, de plus en plus espacées) ; verdict 12 s après la dernière (22,5 s en tout). */
+export const DELAIS_RELECTURE_MS = [1500, 3000, 6000, 12000]
+
 /** ACAL2029 — `relire` (la relecture du calcul de l'outil) part TOUTE SEULE au retour du réseau (événement `online`) et
-    à chaque geste « Réessayer la lecture » : sans elle, l'outil gardait « hors ligne » jusqu'au prochain enregistrement. */
-export function useRelireAuRetour(calepinageId, relire) {
+    à chaque geste « Réessayer la lecture ». Lot 55 — une seule relecture ne suffisait pas (en échec, ou servie à
+    l'ancienne taille avant le recalcul du serveur) : l'outil restait sur « recalcul en cours ». Désormais, tant que
+    `enAttente()` (l'outil dit encore « valeurs du dernier calcul, … »), une reprise part après chaque délai de
+    `DELAIS_RELECTURE_MS` ; épuisées, le calcul est « non relu » (« Réessayer la lecture » relance la même suite). Une
+    coupure ou le démontage arrête tout (minuteries nettoyées). Rend `true` tant qu'une suite de relectures est en cours. */
+export function useRelireAuRetour(calepinageId, relire, enAttente = () => false) {
   const relances = useRelanceRelecture(calepinageId)
   const vu = useRef(relances)
+  const suite = useRef({ jeton: 0, minuterie: null })
+  const [enCours, setEnCours] = useState(false)
   const relireMaintenant = useEffectEvent(() => relire())
+  const attendEncore = useEffectEvent(() => enAttente())
+  const arreter = useEffectEvent(() => {
+    suite.current.jeton += 1
+    clearTimeout(suite.current.minuterie)
+    setEnCours(false)
+  })
+  const demarrer = useEffectEvent(() => {
+    arreter()
+    const { jeton } = suite.current
+    const id = calepinageId
+    signalerCalculNonRelu(id, false)
+    setEnCours(true)
+    const tenter = (k) => new Promise((ok) => ok(relireMaintenant())).catch(() => {}).then(() => {
+      if (suite.current.jeton !== jeton) return
+      suite.current.minuterie = setTimeout(() => {
+        if (suite.current.jeton !== jeton) return
+        const attend = attendEncore()
+        if (attend && k + 1 < DELAIS_RELECTURE_MS.length) return tenter(k + 1)
+        signalerCalculNonRelu(id, attend)
+        setEnCours(false)
+      }, DELAIS_RELECTURE_MS[k])
+    })
+    tenter(0)
+  })
   useEffect(() => {
     if (relances === vu.current) return
     vu.current = relances
-    relireMaintenant()
+    demarrer()
   }, [relances])
   useEffect(() => {
     if (calepinageId == null) return undefined
-    const auRetour = () => relireMaintenant()
+    const auRetour = () => demarrer()
+    const aLaCoupure = () => arreter()
     window.addEventListener('online', auRetour)
-    return () => window.removeEventListener('online', auRetour)
+    window.addEventListener('offline', aLaCoupure)
+    return () => {
+      window.removeEventListener('online', auRetour)
+      window.removeEventListener('offline', aLaCoupure)
+      arreter()
+      signalerCalculNonRelu(calepinageId, false)
+    }
   }, [calepinageId])
+  return enCours
 }
 
 /** `null` (le compte lu est celui de la pose), `'en_cours'` (relecture d'après enregistrement), `'a_relire'` (pose changée

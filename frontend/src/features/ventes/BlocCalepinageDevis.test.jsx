@@ -29,6 +29,7 @@ vi.mock('../../api/calepinageApi', () => ({
 import ventesApi from '../../api/ventesApi'
 import calepinageApi from '../../api/calepinageApi'
 import BlocCalepinageDevis from './BlocCalepinageDevis'
+import { ECRITURE_LENTE } from '../calepinage/delaiReseau'
 
 const APP = 'calepinage'
 const NOM = 'calepinage_du_devis'
@@ -149,7 +150,7 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       expect(bandeau.textContent).not.toMatch(/a_jour|ecart|layout_hash/)
       fireEvent.click(screen.getByRole('button', { name: 'Resynchroniser' }))
       await waitFor(() => expect(calepinageApi.calepinages.syncDevis)
-        .toHaveBeenCalledWith(attendu.id, {}, { suppressErrorToast: true }))
+        .toHaveBeenCalledWith(attendu.id, {}, ECRITURE_LENTE))
       await waitFor(() => expect(onResynchronise).toHaveBeenCalled())
       expect(ventesApi.getDevisById).toHaveBeenCalledTimes(2)
     })
@@ -165,7 +166,34 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
       await waitFor(() => expect(calepinageApi.calepinages.syncDevis)
-        .toHaveBeenCalledWith(attendu.id, { surfaces_chiffrees: ['toit-1'] }, { suppressErrorToast: true }))
+        .toHaveBeenCalledWith(attendu.id, { surfaces_chiffrees: ['toit-1'] }, ECRITURE_LENTE))
+    })
+
+    // Rejeu 24 (brouillon 0090) — la réponse de sync-devis n'arrive pas dans le délai alors que le serveur A ÉCRIT le
+    // devis : l'écran relit le devis AVANT toute phrase d'échec ; à jour ⇒ réussite et rechargement de l'éditeur.
+    it('rejeu24_delai_depasse_mais_devis_ecrit_relu_a_jour_jamais_d_echec', async () => {
+      ventesApi.getDevisById
+        .mockResolvedValueOnce(reponseContrat(APP, NOM, 'exemple_a_rejouer'))
+        .mockResolvedValue(reponseContrat(APP, NOM, 'exemple'))
+      calepinageApi.calepinages.syncDevis.mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout' })
+      const onResynchronise = vi.fn()
+      rendreStatut('brouillon', { onResynchronise })
+      fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
+      expect(await screen.findByText('Le devis a été resynchronisé sur sa conception.')).toBeInTheDocument()
+      expect(onResynchronise).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText(/n’a pas abouti/)).toBeNull()
+      expect(screen.getByTestId('cal-badge-a-jour')).toBeInTheDocument()
+    })
+
+    it('rejeu24_echec_reel_relu_toujours_perime_dit_l_echec_sans_recharger', async () => {
+      servirContrat('exemple_a_rejouer')
+      calepinageApi.calepinages.syncDevis.mockRejectedValue({ response: { status: 500, data: {} } })
+      const onResynchronise = vi.fn()
+      rendreStatut('brouillon', { onResynchronise })
+      fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
+      expect(await screen.findByText(/La resynchronisation n’a pas abouti/)).toBeInTheDocument()
+      expect(ventesApi.getDevisById).toHaveBeenCalledTimes(2)
+      expect(onResynchronise).not.toHaveBeenCalled()
     })
 
     it.each(['envoye', 'accepte', 'refuse', 'expire'])(

@@ -1372,7 +1372,7 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
   // ACAL2029 — en Guidé, la carte « Recommandation » du constructeur est rangée sous « Avancé » : sa ligne « valeurs du dernier
   // calcul, hors ligne » (optimizer.ts::etiquetteEconomie) se lit à côté des chiffres de la carte résumé et sur la poignée ;
   // ACAL2029 point 2 — « valeurs du dernier calcul, recalcul en cours » aussi (réseau revenu, bloc relu pas encore à la taille de la pose).
-  it.each([['hors ligne'], ['recalcul en cours']])('ACAL2029 — Guidé, pose changée : « valeurs du dernier calcul, %s » à côté des chiffres ; recalcul revenu : absente', async (court) => {
+  it.each([['hors ligne'], ['recalcul en cours'], ['relecture impossible']])('ACAL2029 — Guidé, pose changée : « valeurs du dernier calcul, %s » à côté des chiffres ; recalcul revenu : absente', async (court) => {
     const phrase = `valeurs du dernier calcul, ${court}`
     const avant = window.matchMedia
     mockMatchMedia(true)
