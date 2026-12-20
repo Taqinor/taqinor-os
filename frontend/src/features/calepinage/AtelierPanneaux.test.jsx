@@ -79,7 +79,7 @@ import BoutonDevis, {
   MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
 } from './BoutonDevis'
 import { publierLecturePret } from './commun/lecturePretAEnvoyer'
-import { oublierIssuesDevis } from './atelier/contexteAtelier'
+import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
 
@@ -571,10 +571,10 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
   // (« Angles droits » et son pas, mapDraw.ts) ; dans le groupe Toit du panneau, la rangée « Effacer · + Ajouter une zone
   // (toit fermé) · tuiles de forme (formesToit.ts, 7 dont « 1 pan ») · Parcelle · Surface » et le bloc #rp9-config.
   const FORMES = [['flat', 'Plat'], ['shed', '1 pan'], ['gable', '2 pans'], ['hip', '4 pans'], ['l_gable', 'En L'], ['t_gable', 'En T'], ['libre', 'Tracé libre']]
-  const rendreCoque = ({ toitFerme = true, onglet = '', scene = null, atelier = false } = {}) => render(
+  const rendreCoque = ({ toitFerme = true, onglet = '', scene = null, atelier = false, ecranProps = undefined } = {}) => render(
     <MemoryRouter initialEntries={[`/calepinage/1${onglet ? `?onglet=${onglet}` : ''}`]}>
       <Routes><Route path="/calepinage/:id" element={(
-        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} ecranProps={ecranProps}
           // Le câblage d'AtelierCoque : l'inspecteur (ses onglets, dont Pente) vit dans la feuille « Avancé ».
           renderAtelierPanneaux={atelier ? (coque) => (
             <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={CTX} dansCoque expert={coque.expert}
@@ -811,6 +811,19 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     await screen.findByText('Étape 1 sur 5', {}, { timeout: 15_000 })
     await waitFor(() => expect(document.querySelector('.cal-coque').dataset.sansToit).toBe('1'), { timeout: 15_000 })
     expect(document.getElementById('rp9-address')).toBeVisible()
+  }, 30_000)
+
+  // Lot 64 point 3 — après « Créer le toit », le bandeau « Aucune géométrie de toiture connue… » (servi au chargement)
+  // restait : l'étape Toit DIT si un toit existe dans l'outil (l'état qu'elle lit déjà), le bandeau retire alors la phrase
+  // que le serveur désigne (`avertissement_sans_geometrie`) — sans second calcul ni lecture de texte.
+  it.each([true, false])('Lot 64 — toit dans l’outil : %s ; le bandeau « Aucune géométrie… » ne reste pas quand un toit existe', async (toitFerme) => {
+    const signal = vi.fn()
+    rendreCoque({ toitFerme, ecranProps: { onToitDansOutil: signal } })
+    await waitFor(() => expect(signal).toHaveBeenLastCalledWith(toitFerme), { timeout: 15_000 })
+    const [geometrie, cible] = CTX_VIDE.avertissements
+    expect(CTX_VIDE.avertissement_sans_geometrie).toBe(geometrie)
+    expect(avertissementsDuContexte(CTX_VIDE, { toitDansOutil: signal.mock.lastCall[0] })).toEqual(toitFerme ? [cible] : [geometrie, cible])
+    expect(avertissementsDuContexte(CTX, { toitDansOutil: false })).toEqual(CTX.avertissements)
   }, 30_000)
 })
 

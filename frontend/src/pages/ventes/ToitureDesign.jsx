@@ -93,7 +93,7 @@ import {
   dataUrlToBlob, repereDuLead, contourUtilisableDuLead, httpMessage,
   stockageBrouillonLocal, stockageSessionLocal, formaterHeureBrouillon,
   messageRefusRepere, libelleEcartRepere, libelleCibleEstimee, phraseToitureLead,
-  cibleActiveDuContexte, phraseSiteNonLocalise, estAtelierPompage,
+  cibleActiveDuContexte, phraseSiteNonLocalise, estAtelierPompage, avertissementsDuContexte,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
@@ -338,6 +338,7 @@ function AtelierToiture({
   const releveRef = useRef(null) // ACAL1347 — la garde du relevé (glissé en cours, version de la scène)
   const gestesRef = useRef(null) // ACAL1661 — aucun geste depuis l'ouverture ⇒ rien à enregistrer (la référence suit la scène)
   const [sceneModifiee, setSceneModifiee] = useState(false)
+  const [toitDansOutil, setToitDansOutil] = useState(false) // lot 64 — l'étape Toit dit si un toit existe dans l'outil
   // Brouillon local REPRIS : la scène vient du brouillon, pas du document enregistré (la référence prise après hydratation
   // la compterait « propre ») — l'atelier est donc modifié jusqu'au prochain enregistrement réussi (le bouton reste là).
   const [repriseBrouillon, setRepriseBrouillon] = useState(false)
@@ -1201,8 +1202,7 @@ function AtelierToiture({
   const lectureSeule = estCalepinage && lectureSeuleContexte
   const raisonLectureSeule = (contexte?.raison_lecture_seule ?? '').trim()
     || (lectureSeuleImposee ? RAISON_LECTURE_SEULE_DROIT : '')
-  const avertissements = Array.isArray(contexte?.avertissements)
-    ? contexte.avertissements : []
+  const avertissements = avertissementsDuContexte(contexte, { toitDansOutil }) // lot 64 — sans la phrase « aucune géométrie » dès qu'un toit existe
   // ACAL192 (D-ACAL-13) — le GPS du lead a été corrigé APRÈS le tracé et l'épingle a été
   // posée à la main (ou sa provenance est inconnue) : le serveur dit « a_decider », la
   // bannière OFFRE les deux gestes. « automatique » est traité au boot (recentrage d'office),
@@ -1620,6 +1620,7 @@ function AtelierToiture({
           contexteEnCours: contexte == null && !loadError,
           // D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » range d'abord la pose (le serveur lit l'enregistré).
           enregistrerAvant: enregistrerCalepinage, aDesRetouches: () => sceneHydratee && sceneEstModifiee(),
+          onToitDansOutil: setToitDansOutil, // lot 64
         }}
         alertes={(
           <>

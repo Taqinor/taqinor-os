@@ -67,6 +67,15 @@ export function estAtelierPompage(contexte) {
   return contexte?.chiffrage?.marche === 'agricole'
 }
 
+// Lot 64 — les avertissements du bandeau. La phrase « Aucune géométrie de toiture connue… » vient du contexte servi au
+// chargement : dès qu'un toit existe dans l'outil (l'étape Toit le dit), elle n'est plus vraie et tombe. Elle est désignée
+// par le serveur (`avertissement_sans_geometrie`), jamais reconnue à son texte.
+export function avertissementsDuContexte(contexte, { toitDansOutil = false } = {}) {
+  const tous = Array.isArray(contexte?.avertissements) ? contexte.avertissements : []
+  const sansGeometrie = contexte?.avertissement_sans_geometrie ?? null
+  return toitDansOutil && sansGeometrie ? tous.filter((a) => a !== sansGeometrie) : tous
+}
+
 export function cibleActiveDuContexte(contexte) {
   return contexte?.cible_avec ?? contexte?.cible ?? {}
 }
