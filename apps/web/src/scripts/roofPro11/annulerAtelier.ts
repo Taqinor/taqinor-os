@@ -63,13 +63,16 @@ export function creerAnnulerAtelier(deps: AnnulerAtelierDeps): {
   if (typeof document !== 'undefined') {
     document.addEventListener('keydown', (e) => void surFrappe(e));
     if (ancre?.parentElement) {
-      for (const [libelle, nom, agir] of [
-        ['↶', 'Annuler la dernière action', annuler],
-        ['↷', 'Rétablir', retablir],
+      // ACAL1442 (lot 52) — le nom dit le geste (« Rétablir » seul doublait celui de la barre de la carte) ; le crochet
+      // `data-geste-atelier` reçoit la cible 44 × 44 de 51-etape-toit.css (la classe copiée de l'ancre les laissait à 42).
+      for (const [libelle, nom, agir, crochet] of [
+        ['↶', 'Annuler la dernière action', annuler, 'annuler'],
+        ['↷', 'Rétablir l’action annulée', retablir, 'retablir'],
       ] as const) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = ancre.className;
+        b.dataset.gesteAtelier = crochet;
         b.textContent = libelle;
         b.title = nom;
         b.setAttribute('aria-label', nom);

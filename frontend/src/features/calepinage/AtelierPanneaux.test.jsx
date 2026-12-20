@@ -73,6 +73,7 @@ import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
 import BuilderCarte from './atelier/BuilderCarte'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
+import { creerAnnulerAtelier } from '@roofpro/annulerAtelier' // ACAL1442 (lot 52)
 import BoutonDevis, {
   MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
 } from './BoutonDevis'
@@ -442,6 +443,28 @@ describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () =>
     document.body.appendChild(hote)
     try {
       expect(getComputedStyle(hote.querySelector('a')).minHeight).toBe('44px')
+    } finally { style.remove(); hote.remove() }
+  })
+})
+
+/* ACAL1442 (lot 52) — à 820 × 1180 en Expert, étape Toit, les ↶ ↷ que `creerAnnulerAtelier` pose devant « Effacer » mesuraient
+   42 × 44 : ils copient la classe `rp9-chip` de l'ancre (rembourrage 14 px de chaque côté autour d'un seul glyphe) et seul le
+   plancher tactile de l'ERP leur donnait 44 de haut. Le test joue le VRAI module et la VRAIE feuille de l'étape : il prouve le nom
+   accessible et la règle 44 × 44 bordure comprise ; il ne mesure aucune boîte (jsdom ne pose rien) ni ne prouve que la rangée ne
+   bouge pas. Mutant : retirer la règle (ou le crochet `data-geste-atelier`) ⇒ rouge. */
+describe('ACAL1442 — ↶ ↷ de l’atelier : 44 × 44 et un nom qui dit le geste', () => {
+  it('les deux boutons posés devant « Effacer » portent leur geste et une cible de 44 × 44 px', () => {
+    const style = chargerFeuilles('51-etape-toit.css')
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="cal-coque" data-expert="1" data-etape="toit"><div><button type="button" id="rp9-clear" class="rp9-chip">Effacer</button></div></div>'
+    document.body.appendChild(hote)
+    try {
+      creerAnnulerAtelier({ ancre: hote.querySelector('#rp9-clear'), editeur: { undo: () => false, redo: () => false },
+        modeDisposition: () => true, apres: () => {}, setStatus: () => {} })
+      expect(['Annuler la dernière action', 'Rétablir l’action annulée'].map((nom) => {
+        const cs = getComputedStyle(within(hote).getByRole('button', { name: nom }))
+        return [nom, cs.minWidth, cs.minHeight, cs.boxSizing]
+      })).toEqual([['Annuler la dernière action', '44px', '44px', 'border-box'], ['Rétablir l’action annulée', '44px', '44px', 'border-box']])
     } finally { style.remove(); hote.remove() }
   })
 })
