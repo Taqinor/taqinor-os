@@ -125,7 +125,7 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
       <RetourAtelier calepinageId={id} />
       <Card className="flex flex-col gap-3 p-4" data-testid="cal143-panneau">
       <h2 className="text-base font-semibold">Diagramme de pertes</h2>
-      {perime && <BandeauPerime motif={data?.motif} />}
+      {perime && <BandeauPerime motif={data?.motif} calepinageId={id} />}
       <BandeauBorneHaute total={data?.production?.total} />
       {/* CALX48 — les manques restent affichés par le panneau Production
           (qui, lui, pointe VERS cet onglet Pertes) : les redire ICI créerait

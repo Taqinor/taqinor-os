@@ -31,6 +31,7 @@ import ResultatAvantSimulation from './ResultatAvantSimulation'
 import ResultatHeros from './ResultatHeros'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { NOMS_PERTES, nomDePerte } from './nomsPertes'
+import { peremptionDateeMontee } from './BandeauProvenanceProduction.helpers'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
 
 beforeAll(polyfillResizeObserver)
@@ -428,6 +429,8 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
         'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
       )
       expect(screen.getByTestId('cal143-panneau')).not.toHaveTextContent(/non calculées|pas encore/)
+      // Lot 52 (point 6) — l'onglet Pertes fait taire, lui aussi, la ligne non datée du bandeau de provenance.
+      expect(peremptionDateeMontee(1)).toBe(true)
     })
 
   it('ACAL873 — chaque étape de la cascade (hors Total) porte son « ? » qui dit la phrase du registre', async () => {
