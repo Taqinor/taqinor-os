@@ -247,6 +247,21 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
     expect(sousTitrePose(servi, { panneaux: 27, kwc: null }, { pompage: true }))
       .toBe('23 panneaux · 16,56 kWc · non enregistré : 27 panneaux')
   })
+
+  /* Lot 67 — à la station, sur le même état, « 1 onduleur 10 kW » puis « 1 onduleur 15 kW » : la conception du lead,
+     périmée par l'enregistrement, se recalculait en file et `resultat/` servait l'onduleur de l'ancienne version. Le
+     serveur le dit (`conception.en_recalcul`, contrat) : l'en-tête ne donne pas ce chiffre-là, il dit le recalcul. */
+  it('conception en recalcul : l’onduleur n’est pas chiffré, il est dit en recalcul ; à jour : le chiffre revient', () => {
+    const conception = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    const ancien = { ...servi, electrique: { onduleurs: [{ nombre: 1, taille_kw: 10 }] } }
+    const ligne = sousTitrePose({ ...ancien, conception: { ...conception, en_recalcul: true } }, null)
+    expect(ligne).toBe('23 panneaux · 16,56 kWc · onduleur en recalcul')
+    expect(ligne).not.toMatch(/10 kW/)
+    expect(sousTitrePose({ ...ancien, conception: { ...conception, en_recalcul: false } }, null))
+      .toBe('23 panneaux · 16,56 kWc · 1 onduleur 10 kW')
+    expect(sousTitrePose({ ...ancien, conception: { ...conception, en_recalcul: true } }, null, { pompage: true }))
+      .toBe('23 panneaux · 16,56 kWc')
+  })
 })
 
 /* ACAL2079 (R93 D6) — la VRAIE coque : le serveur tient 12 panneaux, 8,64 kWc, 1 onduleur 10 kW (contract_samples
@@ -297,6 +312,41 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     const vues = await parcourir(true)
     expect(vues.map(([, texte]) => texte)).toEqual(Array(6).fill(ligne))
   }, 60_000)
+
+  /* Lot 67 — même état, aucun enregistrement : la conception du lead se recalcule en file (`conception.en_recalcul`).
+     L'en-tête ne chiffre pas l'onduleur de l'ancienne version, relit seul le résultat et dit le nouveau une fois rangé. */
+  it('lot 67 — conception en recalcul : « onduleur en recalcul », puis relu seul, le nouvel onduleur', async () => {
+    const exemple = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const conception = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    let rangee = false
+    api.resultat.mockImplementation(async () => ({
+      data: rangee
+        ? { ...exemple, conception: { ...conception, en_recalcul: false },
+          electrique: { ...exemple.electrique, onduleurs: [{ ...exemple.electrique.onduleurs[0], taille_kw: 15 }] } }
+        : { ...exemple, conception: { ...conception, en_recalcul: true } },
+    }))
+    const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    api.get.mockResolvedValue({ data: detail })
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              enregistreLe={detail.versions.derniere_le} ecranProps={{}}
+              enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee: false, hydratee: true }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const sousTitre = () => screen.getByTestId('cal-projet-sous-titre').textContent
+    await waitFor(() => expect(sousTitre()).toBe('12 panneaux · 8,64 kWc · onduleur en recalcul'))
+    expect(sousTitre()).not.toMatch(/10 kW/)
+    rangee = true // la relance est finie : la nouvelle version est rangée, aucun enregistrement
+    await waitFor(() => expect(sousTitre()).toBe('12 panneaux · 8,64 kWc · 1 onduleur 15 kW'), { timeout: 8_000 })
+  }, 30_000)
 })
 
 /* R41-8 — le devis lié (brouillon) que le serveur dit à jour : le bouton du haut dit l'état (« Devis à jour » + référence,

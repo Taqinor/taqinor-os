@@ -348,6 +348,54 @@ class ConceptionSurUnePoseDAutreTaille(BaseMateriel):
         self.assertEqual({chaine.nb_modules for chaine in conception.chaines}, {6})
 
 
+class ConceptionEnRecalcul(BaseMateriel):
+    """Lot 67 (état intermédiaire) — après un enregistrement, la conception du lead est PÉRIMÉE et
+    sa relance est en file : ``GET resultat/`` sert encore l'onduleur de l'ANCIENNE version, puis
+    celui de la nouvelle sans autre enregistrement (« 1 onduleur 10 kW » puis « 15 kW » sur le
+    même état). La réponse le DIT (``conception.en_recalcul``) : l'en-tête ne présente jamais
+    l'onduleur d'une conception qu'une file recalcule comme celui de la pose."""
+
+    def _lire(self, calepinage):
+        reponse = self.api.get(f'{url_detail(calepinage.pk)}resultat/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_conception_perimee_en_file_dite_en_recalcul_puis_rangee(self):
+        from unittest import mock
+
+        from apps.calepinage.services import layout as _layout
+
+        self._conception()
+        calepinage = self._calepinage()
+        jeton = mock.patch.object(_layout, 'jeton_de_la_relance_du_moteur', return_value='jeton-1')
+        lire_jeton = jeton.start()
+        self.addCleanup(jeton.stop)
+        avant = self._lire(calepinage)
+        self.assertEqual([o['taille_kw'] for o in avant['electrique']['onduleurs']], [10.0])
+        self.assertIs(avant['conception']['en_recalcul'], True)
+        lire_jeton.return_value = None  # la relance est finie : sa nouvelle version est rangée
+        onduleur_15 = self._produit(
+            nom='Onduleur 15 kW', type_fiche='onduleur', ond_n_mppt=2, ond_mppt_v_min=160.0,
+            ond_mppt_v_max=950.0, ond_v_max_abs=1100.0, ond_i_max_mppt_a=26.0, ond_ac_kw=15.0, ond_phases=3)
+        self._conception(onduleur=onduleur_15)
+        apres = self._lire(Calepinage.objects.get(pk=calepinage.pk))
+        self.assertEqual([o['taille_kw'] for o in apres['electrique']['onduleurs']], [15.0])
+        self.assertIs(apres['conception']['en_recalcul'], False)  # aucune relance vivante : rien en recalcul
+
+    def test_conception_a_jour_jamais_dite_en_recalcul_meme_relance_vivante(self):
+        """Une relance vivante ne suffit pas : la version servie doit être périmée (mutant ⇒ rouge)."""
+        from unittest import mock
+
+        from apps.calepinage.services import layout as _layout
+
+        for patch in (mock.patch.object(_layout, 'jeton_de_la_relance_du_moteur', return_value='jeton-1'),
+                      mock.patch('apps.ventes.selectors_conception._perimee', return_value=False)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self._conception()
+        self.assertIs(self._lire(self._calepinage())['conception']['en_recalcul'], False)
+
+
 class MaterielExplicite(BaseMateriel):
 
     def test_designation_gagne_sur_la_conception(self):

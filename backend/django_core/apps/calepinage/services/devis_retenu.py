@@ -481,7 +481,20 @@ def bloc_conception(calepinage):
             'version': conception.get('version'), 'calcule_le': conception.get('calcule_le'),
             'designations': _phrases_des_designations(conception),
             'devis_envoye': _devis_envoye_lie(calepinage),
-            'devis_lie': devis_lie_et_pose(calepinage)}
+            'devis_lie': devis_lie_et_pose(calepinage),
+            'en_recalcul': _en_recalcul(calepinage, conception)}
+
+
+def _en_recalcul(calepinage, conception):
+    """Lot 67 — vrai quand la conception servie est PÉRIMÉE (``perimee``, le filet ADEV140 : la pose
+    enregistrée a changé) ET que sa relance est en file ou en cours : le matériel « moteur » servi
+    (l'onduleur de l'en-tête) est celui de l'ancienne version et va changer sans autre enregistrement.
+    Même règle que ``chiffrage.recalcul_en_cours`` (lot 58) ; lecture, ne lève jamais."""
+    if not conception.get('perimee'):
+        return False
+    from .layout import jeton_de_la_relance_du_moteur
+
+    return jeton_de_la_relance_du_moteur(calepinage) is not None
 
 
 #: D-ACAL-109 / D-ACAL-110 — les champs des suppositions qui parlent du matériel DÉSIGNÉ à
