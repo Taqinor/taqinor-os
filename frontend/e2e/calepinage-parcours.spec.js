@@ -1076,9 +1076,10 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   console.log(`[ACAL1641] banc : calepinage ${banc.calId} · matériel ${JSON.stringify(banc.materiel)} · simulation ${banc.simulation.etat}`)
   expect(banc.materiel?.ok, `matériel du banc : ${banc.materiel?.raison}`).toBe(true)
   const id = banc.calId
-  // L'atelier repave le pan sur SA lattice : la pose du banc (posée par l'API) n'est pas celle qu'il rend, et la table servie ne
-  // nomme alors aucun module rendu (« câblage à refaire », appariement refusé exprès : libellesAffectation.ts). Comme un
-  // installateur, on ouvre l'atelier et on ENREGISTRE le calepinage : la pose stockée est celle rendue, l'affectation la suit.
+  // L'atelier repave le pan sur SA lattice : la pose du banc (posée par l'API, pas de 1,2 m pour un module de 1,3 m de large) n'est
+  // pas celle qu'il rend, et la table servie ne nomme alors aucun module rendu (« câblage à refaire », appariement refusé exprès :
+  // libellesAffectation.ts, lot 22). Comme un installateur, on retouche la pose (« − » puis « + ») et on ENREGISTRE le calepinage :
+  // la pose stockée est celle rendue, l'affectation servie la suit.
   const ouvrirAtelier = async () => {
     await page.goto(`/calepinage/${id}?mode=expert`)
     await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
@@ -1088,14 +1089,26 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
     await expect(enregistrer.or(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok'))).toBeEnabled({ timeout: 240_000 })
     return { barre, enregistrer }
   }
+  const outilDeplacer = async () => {
+    if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
+      await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+    }
+    const bascule = page.locator('#rp9-layout-toggle')
+    await bascule.click()
+    await expect(bascule).toHaveAttribute('aria-pressed', 'true')
+  }
   const { barre, enregistrer } = await ouvrirAtelier()
   const aEnregistrer = await enregistrer.isVisible()
-  if (aEnregistrer) {
-    await enregistrer.click()
-    await expect(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toBeVisible({ timeout: 120_000 })
+  if (!aEnregistrer) {
+    await outilDeplacer()
+    await page.getByRole('button', { name: 'Retirer un panneau' }).click()
+    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
   }
+  await expect(enregistrer).toBeVisible({ timeout: 60_000 })
+  await enregistrer.click()
+  await expect(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toBeVisible({ timeout: 120_000 })
   const stockes = (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].geometry.panels
-  console.log(`[ACAL1641] atelier ouvert : enregistré à l’écran ${aEnregistrer} · pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
+  console.log(`[ACAL1641] atelier ouvert : modifié à l’ouverture ${aEnregistrer} · pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
   const affectation = async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/resultat/`, T), 'résultat')).electrique?.affectation || []
   const avant = await affectation()
   console.log(`[ACAL1641] affectation servie avant : ${JSON.stringify(avant.map((l) => [l.module, l.chaine]))}`)
@@ -1129,12 +1142,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
 
   // 3) L'atelier rouvert, outil « Déplacer les panneaux », carte vue de dessus cadrée sur le toit.
   await ouvrirAtelier()
-  if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
-    await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  }
-  const bascule = page.locator('#rp9-layout-toggle')
-  await bascule.click()
-  await expect(bascule).toHaveAttribute('aria-pressed', 'true')
+  await outilDeplacer()
   await page.evaluate(() => document.getElementById('rp9-map').scrollIntoView({ block: 'center' }))
   let immobile = 0
   await expect.poll(() => page.evaluate(() => { const m = window.__carte440(); return !!m && !m.isMoving() })
