@@ -928,6 +928,22 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalledTimes(1)
   })
 
+  // Lot 64 (ACAL1829) — « Module posé : X. » ne redit pas le nom de la carte juste au-dessus (maquette v2 : aucune ligne) ;
+  // « Plusieurs modèles posés : … » et « à confirmer » restent dits.
+  it.each([
+    ['un seul modèle, celui de la carte', 'Module posé : Jinko Tiger Neo 580 Wc.', false],
+    ['plusieurs modèles', 'Plusieurs modèles posés : Jinko Tiger Neo 580 Wc ; Trina 600 Wc.', true],
+    ['autre modèle que la carte', 'Module posé : Trina 600 Wc.', true],
+  ])('mention du module : %s', (_cas, texte, dite) => {
+    const { racine } = monterConstructeur()
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    racine.querySelector('#rp9-pan-module-mention').textContent = texte
+    rendre()
+    const carte = screen.getByTestId('cal-panneaux-module')
+    expect(carte.querySelector('.cal-pan-module-nom')).toHaveTextContent('Jinko Tiger Neo 580 Wc')
+    expect(within(carte).queryByText(texte) !== null).toBe(dite)
+  })
+
   it('module : pans sans module mais étude électrique qui en désigne un → état honnête, jamais le défaut du script', async () => {
     servir({ materiel: { module: null, modules_par_pan: [
       { pan: 'A', designation: 'Canadien Solar 710 Wc', produit_id: 1 }, { pan: 'B', designation: 'Canadien Solar 710 Wc', produit_id: 1 },
@@ -1020,6 +1036,18 @@ describe('étape Panneaux — panneau de droite', () => {
     monterConstructeur({ orient: 'auto' })
     rendre()
     expect(document.querySelector('[data-zone="sens-retenu"]')).toBeNull()
+  })
+
+  // Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose », avant « Personnaliser la disposition » (sinon elle
+  // tombe sous le pli du panneau à 1440 × 900).
+  it('alerte d’ombrage : juste après « Sens de pose », avant « Personnaliser la disposition »', () => {
+    monterConstructeur({ ombre: 2 })
+    rendre()
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    const sens = screen.getByTestId('cal-panneaux-sens-pose').closest('section')
+    expect(sens.nextElementSibling).toBe(alerte)
+    const personnaliser = screen.getByText('Personnaliser la disposition')
+    expect(alerte.compareDocumentPosition(personnaliser) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('alerte d’ombrage : absente sans avis du constructeur', () => {
