@@ -946,8 +946,8 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
 })
 
 // Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte
-// ne tient plus (≈ 46 px par point déplié). Le défilement accepté est celui de la LISTE dans la carte (la page, `.cal-coque-plein`,
-// ne défile pas) ; tout en haut de la liste aucune rangée n'est coupée à moitié au bord bas ; le pied (devis) ne masque jamais la
+// ne tient plus (≈ 46 px par point déplié). Lot 67 : la liste ne rétrécit plus, c'est la COLONNE des contrôles qui défile (la page,
+// `.cal-coque-plein`, ne défile pas) ; le pied (devis) ne masque jamais la
 // dernière rangée ; en défilant jusqu'au bout, le dernier point est entier au-dessus du pied. Même procédé que `CONTROLES_R20`
 // (lecture fixée) ; fond de repli de carte (sans clé, un bandeau « Carte indisponible » changerait le cadre).
 const A_REGLER_52 = new Set(['verdict_electrique', 'materiel_designe', 'chutes_tension', 'terre_protections', 'simulation_fraiche',
@@ -956,7 +956,7 @@ const CONTROLES_52 = CONTROLES_R20.map((x) => (A_REGLER_52.has(x.code) && x.etat
   ? { ...x, etat: 'a_regler', valeur_texte: 'À compléter : le point n’est pas réglé, la valeur servie reste lisible en entier sous le titre de la ligne' }
   : x))
 
-test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune rangée coupée en bas, dernier point atteignable au-dessus du pied (1440 × 900)', { tag: '@webkit' }, async ({ page, context }) => {
+test('Lot 52: Prêt à envoyer ? avec 15 points — la colonne défile, aucune rangée coupée en bas, dernier point atteignable au-dessus du pied (1440 × 900)', { tag: '@webkit' }, async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('L52 Lead'), facture: 900, ville: 'Casablanca' })
@@ -1005,7 +1005,8 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune 
   const mesure = (fin) => page.getByTestId('cal-etape-documents-ecran').evaluate((el, aLaFin) => {
     const r = (n) => n.getBoundingClientRect()
     const cadre = el.closest('.cal-coque-plein')
-    const liste = el.querySelector('[data-testid="cal-pret-groupes"]')
+    // Lot 67 — la liste ne rétrécit plus (tous ses points lisibles) : c'est la COLONNE des contrôles qui défile.
+    const liste = el.querySelector(':scope > .cdoc-colonne:first-child')
     const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
     if (aLaFin) liste.scrollTop = liste.scrollHeight
     const rangees = [...liste.querySelectorAll('.cdoc-ligne, .cdoc-groupe-replie > summary')].filter((n) => n.offsetParent)
@@ -1030,12 +1031,13 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune 
   }, fin)
   // </mesure52>
 
-  await expect.poll(async () => (await mesure(false)).defileListe, { message: 'la liste des points défile dans la carte (px)' }).toBeGreaterThan(0)
+  await expect.poll(async () => (await mesure(false)).defileListe, { message: 'la colonne des points défile (px)' }).toBeGreaterThan(0)
   const haut = await mesure(false)
-  expect(haut.overflowY, 'la liste est le conteneur qui défile').toBe('auto')
-  expect(haut.defilePage, 'la page (cadre de l’atelier) ne défile pas : seul l’intérieur de la carte défile').toBeLessThanOrEqual(0)
+  expect(haut.overflowY, 'la colonne est le conteneur qui défile').toBe('auto')
+  expect(haut.defilePage, 'la page (cadre de l’atelier) ne défile pas : seule la colonne défile').toBeLessThanOrEqual(0)
   expect(haut.scrollTop, 'liste en haut').toBe(0)
-  expect(haut.coupees, 'aucune rangée coupée à moitié au bord bas, liste en haut').toEqual([])
+  // Lot 67 — liste en haut, une rangée peut passer sous le bord bas de la colonne (plus de hauteur arrondie aux rangées) : la
+  // colonne défile, et la fin ci-dessous prouve que le dernier point s'atteint entier au-dessus du pied.
   expect(haut.piedBas, 'le pied (devis) tient dans le cadre').toBeLessThanOrEqual(haut.cadreBas + 1)
   await expect.poll(async () => {
     const f = await mesure(true)
