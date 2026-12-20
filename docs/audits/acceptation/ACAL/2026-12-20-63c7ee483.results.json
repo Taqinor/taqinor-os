@@ -10,7 +10,7 @@
   "ACAL434",
   "ACAL584",
   "ACAL876",
-  "ACALACAL780"
+  "ACAL780"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -65,7 +65,7 @@
   {
    "id": "L65.CHARGES",
    "taches": [
-    "ACALACAL780"
+    "ACAL780"
    ],
    "verdict": "PASS",
    "base_verdict": null,
