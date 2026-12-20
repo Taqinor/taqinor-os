@@ -19,6 +19,8 @@ passe par ces deux fonctions, porte ``services`` du calepinage.
 """
 from __future__ import annotations
 
+from .devis_apercu import sans_onduleur_du_devis
+
 
 def _calepinage(company, calepinage_id):
     from ..models import Calepinage
@@ -146,6 +148,7 @@ def _chaines_de_la_pose(electrique):
     return len(chaines), (longueurs.pop() if len(longueurs) == 1 else None), sum(chaines.values())
 
 
+@sans_onduleur_du_devis()  # rejeu 33 : la composition lit la pose pour DÉCIDER son onduleur
 def cablage_de_la_pose(company, calepinage_id, layout=None):
     """R47-3 / R48-1 (D-ACAL-278) — LA lecture de la pose pour qui juge un couple panneau / onduleur :
     le compte de panneaux posés et les chaînes de la conception électrique servie (les verdicts de

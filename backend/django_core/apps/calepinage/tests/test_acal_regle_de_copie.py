@@ -1166,8 +1166,14 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual([(o['onduleur'], o['onduleur_raison']) for o in apercu['options']], [(tri10.nom, attendu)])
         self.assertEqual((entree['materiel']['onduleur']['designation'], entree['onduleur_raison']),
                          (tri10.nom, attendu))
-        self._onduleur('Onduleur réseau Essai 6kW Triphasé', 'T6', ond_ac_kw=Decimal('6.00'), ond_phases=3)
-        self.assertIsNone(self.api.get(url + 'entree-electrique/').data['onduleur_raison'])
+        six = self._onduleur('Onduleur réseau Essai 6kW Triphasé', 'T6', ond_ac_kw=Decimal('6.00'), ond_phases=3)
+        # Rejeu 33 — le devis prend alors le 6 kW : la carte le nomme aussi, avec la MÊME raison que l'aperçu.
+        apercu = self.api.get(url + 'apercu-devis/').data
+        entree = self.api.get(url + 'entree-electrique/').data
+        self.assertEqual([(o['onduleur'], o['onduleur_raison']) for o in apercu['options']],
+                         [(entree['materiel']['onduleur']['designation'], entree['onduleur_raison'])])
+        self.assertEqual(entree['materiel']['onduleur']['designation'], six.nom)
+        self.assertNotEqual(entree['onduleur_raison'], attendu)
 
     def _figer_puis_relire(self, statut, *, signe=False):
         """Rejeu 29 (e) — copie SANS onduleur repris, devis généré puis passé à ``statut`` (``signe`` : accepté
@@ -1274,3 +1280,64 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(sorted({li.designation for li in devis.lignes.all()
                                  if str(li.role_devis or '').startswith('onduleur_') and int(li.quantite or 0)}),
                          [tri10.nom])
+
+    def _un_onduleur_partout(self):
+        """Rejeu 33 — ce que servent, lus SANS rien écrire (la ligne du calepinage relue avant et après est la
+        même) : la carte Électrique (``entree-electrique``, nom de l'onduleur), les en-têtes Guidé et Expert
+        (``resultat`` : tailles des onduleurs jugés par les verdicts) et « Le devis portera » (``apercu-devis``)."""
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+        carte = (self.api.get(url + 'entree-electrique/').data['materiel']['onduleur'] or {}).get('designation')
+        electrique = self.api.get(url + 'resultat/').data.get('electrique') or {}
+        portera = [o['onduleur'] for o in self.api.get(url + 'apercu-devis/').data['options']]
+        self.assertEqual(Calepinage.objects.filter(pk=self.calepinage.pk).values().get(), avant)
+        return carte, sorted({float(o['taille_kw']) for o in electrique.get('onduleurs') or ()}), portera
+
+    def _client_triphase(self):
+        """Le seuil bas par défaut (celui du setUp refuserait tout ratio sous 1,00), le 10 kW triphasé au
+        catalogue, la phase triphasée saisie à l'Électrique."""
+        patch = mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value={})
+        patch.start()
+        self.addCleanup(patch.stop)
+        tri10 = self._onduleur('Onduleur réseau Essai 10kW Triphasé', 'T10', ond_ac_kw=Decimal('10.00'), ond_phases=3)
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        self.assertEqual(self.api.post(url + 'entree-electrique/', {'phases': 3}, format='json').status_code, 200)
+        return tri10
+
+    def test_r33_calepinage_neuf_la_carte_les_en_tetes_et_l_apercu_nomment_l_onduleur_du_devis(self):
+        """Rejeu 33 (calepinage NEUF) — conception du lead rangée sur le 4 kW monophasé (avant la phase), client
+        triphasé : la carte nommait le 4 kW (et le jugeait), l'aperçu « Le devis portera » le 10 kW triphasé. Une
+        source : l'onduleur que « Générer le devis » prend (``devis_apercu.onduleur_du_devis``), lu sans écrire.
+        Désigné à la main ensuite : c'est lui partout, et le devis le prend. Mutant : la carte relit la
+        conception (``equipements.materiel_retenu`` rendu sans l'onduleur du devis) ⇒ rouge."""
+        from .test_acal_cible_lead import ranger_conception
+
+        self._poser()
+        tri10 = self._client_triphase()
+        ranger_conception(lead=self.lead, nb=6, onduleur={'produit': self.p4.pk, 'designation': self.p4.nom,
+                                                          'quantite': 1})
+        self.assertEqual(self._un_onduleur_partout(), (tri10.nom, [10.0], [tri10.nom]))
+        tri15 = self._onduleur('Onduleur réseau Essai 15kW Triphasé', 'T15', ond_ac_kw=Decimal('15.00'), ond_phases=3)
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        designe = {'onduleur_produit': tri15.pk, 'nombre_onduleurs': 1, 'phases': 3}
+        self.assertEqual(self.api.post(url + 'entree-electrique/', designe, format='json').status_code, 200)
+        self.assertEqual(self._un_onduleur_partout(), (tri15.nom, [15.0], [tri15.nom]))
+        self.assertEqual(self._onduleurs_du_devis(), [tri15.nom])
+
+    def test_r33_copie_dont_le_repris_ne_convient_pas_au_client_triphase(self):
+        """Rejeu 33 (copie inadaptée) — l'onduleur repris de l'original (4 kW monophasé, il convient à la pose)
+        sur une copie dont le client est triphasé : le devis prend le 10 kW triphasé (L-TRI), la carte nommait
+        encore le repris. Elle nomme celui du devis ; l'entrée garde le repris (rien n'est écrit)."""
+        self._copie(self.p4)
+        tri10 = self._client_triphase()
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        self.assertEqual(self.api.get(url + 'entree-electrique/').data['entree']['onduleur_produit'], self.p4.pk)
+        self.assertEqual(self._un_onduleur_partout(), (tri10.nom, [10.0], [tri10.nom]))
+        self.assertEqual(self._onduleurs_du_devis(), [tri10.nom])
+
+    def test_r33_copie_dont_le_repris_convient_le_meme_partout(self):
+        """Rejeu 33 (copie adaptée) — le repris convient : la carte, les en-têtes, l'aperçu et le devis le
+        nomment, lui."""
+        self._copie(self.p4)
+        self.assertEqual(self._un_onduleur_partout(), (self.p4.nom, [4.0], [self.p4.nom]))
+        self.assertEqual(self._onduleurs_du_devis(), [self.p4.nom])

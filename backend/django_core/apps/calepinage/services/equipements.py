@@ -351,6 +351,38 @@ def materiel_de_la_conception(calepinage):
             'sans_fiche': sans_fiche}
 
 
+def materiel_retenu(calepinage, lire=None):
+    """Rejeu 33 (UN onduleur par calepinage) — :func:`materiel_de_la_conception`, son onduleur remplacé par celui
+    que « Générer le devis » prendrait (``devis_apercu.onduleur_du_devis``) quand il le dit : la carte, ses
+    verdicts, les en-têtes et le devis jugent le même. Le nombre et la longueur de la conception ne valent
+    alors plus (ils sont ceux d'un autre onduleur). Lecture seule. ``lire`` : le lecteur de la conception de
+    l'appelant (``electrique.materiel_de_la_conception``, que les tests remplacent)."""
+    from .devis_apercu import onduleur_du_devis
+
+    lu = (lire or materiel_de_la_conception)(calepinage)
+    pris = onduleur_du_devis(calepinage) if calepinage is not None else None
+    if pris is None or str((lu.get('produits') or {}).get('onduleur')) == str(pris):
+        return lu
+    return {**lu, 'produits': {**(lu.get('produits') or {}), 'onduleur': pris}, 'nombre_onduleurs': None,
+            'longueur': None}
+
+
+def designation_retenue(calepinage, entree, role):
+    """Rejeu 33 — l'identifiant DÉSIGNÉ pour ``role`` dans ``entree`` ; l'onduleur REPRIS de l'original (jamais
+    choisi à la main, ``variantes.onduleur_repris_valide``) que le devis ne prend pas cède : ``None``, le calcul
+    lit alors :func:`materiel_retenu`. Un onduleur imposé par l'appelant (autre que le repris) reste."""
+    from .variantes import onduleur_repris_valide
+
+    identifiant = (entree or {}).get('%s_produit' % role)
+    repris = onduleur_repris_valide(getattr(calepinage, 'resultat', None)) if role == 'onduleur' else None
+    if identifiant in (None, '') or repris is None or str(repris.get('onduleur_produit')) != str(identifiant):
+        return identifiant
+    from .devis_apercu import onduleur_du_devis
+
+    pris = onduleur_du_devis(calepinage)
+    return identifiant if pris is None or str(pris) == str(identifiant) else None
+
+
 def _panneaux_de_la_conception(calepinage):
     """Le nombre de panneaux de l'option que la conception courante retient, ou ``None``."""
     from .devis_retenu import conception_du_calepinage
@@ -377,7 +409,7 @@ def options_de_la_conception(options, calepinage, donnees, document=None):
     la référence de l'écart, ``suppositions.reference_de_longueur``)."""
     if (donnees or {}).get('onduleur_produit') not in (None, ''):
         return options
-    materiel = materiel_de_la_conception(calepinage)
+    materiel = materiel_retenu(calepinage)  # rejeu 33 : l'onduleur du devis n'hérite pas des chaînes d'un autre
     if not (materiel.get('produits') or {}).get('onduleur'):
         return options
     panneaux = _panneaux_de_la_conception(calepinage)
