@@ -441,9 +441,9 @@ describe('ACAL520 — pan verrouillé : cotes et rotation refusées', () => {
 describe('ACAL1916 — choisir un pan intact ne capture rien (entrée `selectArea`)', () => {
   /** Le corps de `selectArea` dans l'entrée (une page à effets de bord, non importable : voir SOURCE_ENTREE). */
   const corpsSelectArea = (): string => {
-    const i = SOURCE_ENTREE.indexOf('function selectArea(id: string)');
+    const i = SOURCE_ENTREE.indexOf('function selectArea(id: string, garderCamera = false)');
     expect(i).toBeGreaterThan(0);
-    return SOURCE_ENTREE.slice(i, SOURCE_ENTREE.indexOf('loadArea(target);', i));
+    return SOURCE_ENTREE.slice(i, SOURCE_ENTREE.indexOf('loadArea(target, garderCamera);', i));
   };
 
   it('les trois captures du pan quitté passent derrière `selectionSansChangement` sur la pose vivante', () => {
@@ -575,7 +575,7 @@ describe('ACAL1330 / ACAL1552 — un plan de 60 panneaux servi ⇒ 60 à l’éc
     // puis « Enregistrer » écrivait cette pose. Seule condition admise : `closed` (un pan non fermé n'a pas de pose).
     const corps = corpsSansCommentaires('function loadArea(');
     expect(corps).toMatch(
-      /ctx\.poseLibreFigee = poseLibreEnregistree\(a\.geometrieEnregistree, a\.id\);\s*if \(closed\) \{\s*go3DView\(\);\s*recalc\(\);\s*layoutEditor\.rejouerPoseEnregistree\(a\.geometrieEnregistree\);\s*\} else \{/,
+      /ctx\.poseLibreFigee = poseLibreEnregistree\(a\.geometrieEnregistree, a\.id\);\s*if \(closed\) \{\s*if \(!garderCamera\) go3DView\(\);\s*recalc\(\);\s*layoutEditor\.rejouerPoseEnregistree\(a\.geometrieEnregistree\);\s*\} else \{/,
     );
     expect(corps).not.toMatch(/panels\?\.length\)\s*layoutEditor\.hydrateLayout\(/);
   });
