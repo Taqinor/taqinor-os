@@ -1,6 +1,6 @@
 name: ZZ scratch l53a profil serializeLayout (TEMPORAIRE)
 
-# TEMPORAIRE (lot 53 lane A, profil des releves serializeLayout et glisse ACAL1347) run 3 : diagnostic des evenements du glisse : retire apres usage. Aucun secret, rien vers la production.
+# TEMPORAIRE (lot 53 lane A, profil des releves serializeLayout et glisse ACAL1347) run 4 : mesure T3 apres correctif du blur : retire apres usage. Aucun secret, rien vers la production.
 on:
   push:
     branches: [lot53/perf-repos-a]
@@ -104,12 +104,12 @@ jobs:
             echo "Attente Django ($i)..."; sleep 2
             if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
           done
-      - name: Mesure T3 ACAL1347 glisse 500 modules, diagnostic (une passe)
+      - name: Mesure T3 ACAL1347 glisse 500 modules, cinq passes (mediane et pire)
         working-directory: frontend
         continue-on-error: true
         env:
           ZZ_TAILLES: '500'
           ZZ_PROFIL: '0'
-          ZZ_PASSES: '1'
+          ZZ_PASSES: '5'
         run: |
           npx playwright test --project=chromium --reporter=list e2e/zz-l53a-mesure.spec.js 2>&1 | grep -E "ZZL53A|✓|✘|passed|failed|Error|Timeout" | head -c 120000
