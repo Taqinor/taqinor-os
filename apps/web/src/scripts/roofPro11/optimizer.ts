@@ -107,7 +107,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtMad, renommerDt } from './dom';
-import { besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, VALEURS_HORS_LIGNE, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { aDesValeurs, horsReseau, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, VALEURS_HORS_LIGNE, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -320,7 +320,7 @@ const etatEco = (c: Pick<Ctx, 'opts'>) => {
 export function economieAffichee(c: Pick<Ctx, 'opts'>, id: 'carte' | 'total', estime: string, kwc?: number | null): string {
   const e = etatEco(c);
   e.estimes[id] = estime; if (kwc !== undefined) e.kwcs[id] = kwc; // T4-X9-003 — relu par majChiffrage : le Total reste contrôlé après « Enregistrer »
-  return texteEconomie(e.chiffrage, e.kwcs[id], estime); // ACAL2022 — ERP : la servie (au kWc posé), sinon « au prochain enregistrement »
+  return texteEconomie(e.chiffrage, kwcAffiche(e.chiffrage, e.kwcs[id], e.horsLigne), estime); // ACAL2022 — ERP : la servie (au kWc posé ; ACAL2029 : hors ligne, au kWc du dernier calcul), sinon « au prochain enregistrement »
 }
 
 /** ACAL80 — le point de rendement PVGIS par défaut (pages publiques d'apps/web). */
@@ -474,8 +474,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (!moduleId) return null;
     const module = moduleEffectifDuPan(catalogueModules, ctx.modulesDuDocument, moduleId); // Lot 22 (reprise) — la résolution de la ligne, du total et du tableau
     return estRefus(module) ? null : module;
-  }; const prodServieAuKwc = (k: number | null): number | null => (modeErp() ? productionServie(etatEco(ctx).chiffrage, k) : null); // T4-V2-021 — production servie au kWc posé
-
+  }; const kwcLu = (k: number | null): number | null => kwcAffiche(etatEco(ctx).chiffrage, k, etatEco(ctx).horsLigne) ?? null, prodServieAuKwc = (k: number | null): number | null => (modeErp() ? productionServie(etatEco(ctx).chiffrage, kwcLu(k)) : null); // T4-V2-021 — production servie au kWc posé ; ACAL2029 — hors ligne : celle du dernier calcul, et le réseau coupé le dit (l'outil ERP encore affiché)
+  if (typeof window !== 'undefined') window.addEventListener?.('offline', () => { if (modeErp() && ctx.dom?.areasTotalSavingsEl?.isConnected !== false) majChiffrage(null); });
   /* ═════════ CALX115 — LE SEUIL D'ACCÈS SOLAIRE RETIRE DES EMPLACEMENTS DU POSABLE ═════════
      `optimisation.seuilAccesSolaire` (contrat CALX88) voyage par le DOCUMENT et arrive ici
      par le MÊME dépôt que la cible CALX114 (`poserChoixOptimisation`). Le pavage rend des
@@ -1127,7 +1127,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function majChiffrage(chiffrage: ChiffrageAtelier | null, panneauxDevis?: number | null) {
     if (panneauxDevis !== undefined) ctx.panneauxDevis = compteDevis(panneauxDevis); // R2-13 — le compte du devis relu avec le contexte
     const e = etatEco(ctx);
-    e.horsLigne = chiffrage === null && e.dernier != null; if (chiffrage) e.dernier = chiffrage; e.chiffrage = e.horsLigne ? e.dernier : chiffrage; // ACAL2022 — hors ligne après un servi : dernier calcul, dit
+    if (chiffrage) e.dernier = chiffrage; e.horsLigne = (chiffrage === null || horsReseau()) && aDesValeurs(e.dernier); e.chiffrage = e.horsLigne ? e.dernier : chiffrage; // ACAL2022 — hors ligne après un servi : dernier calcul, dit ; ACAL2029 — réseau coupé aussi (un bloc relu alors n'est pas un recalcul)
     if (ctx.opts) ctx.opts.chiffrage = e.chiffrage; // demande croisée — le Total (zones.ts) relit le bloc relu
     const cibles = [['carte', $('rp9-reco-savings')], ['total', ctx.dom.areasTotalSavingsEl]] as const;
     for (const [id, el] of cibles) if (el && e.estimes[id] !== undefined) el.textContent = economieAffichee(ctx, id, e.estimes[id]); // T4-X9-003 — le kWc mémorisé de chaque case (celui que la carte et le Total ont peint)
@@ -1160,7 +1160,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-kwc', kwc == null ? '—' : `${fmtKwc(kwc)} kWc`);
     set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} panneaux`);
     // R2-17 — à kWc égal, la production SERVIE (celle du PDF) remplace l'estimation du navigateur (`prodServieAuKwc`).
-    const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 11 — la servie × part raccordée */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
+    const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 11 — la servie × part raccordée */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwcLu(kwc)) : null;
     set('rp9-reco-prod', modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—');
     renommerDt($('rp9-reco-cover'), modeErp() ? 'De la consommation' : null, true); // R2-05 — l'ERP : jamais « couverture » (mot du PDF) ; T4-X7-002 — la part servie (`couverture_pct`) est l'énergie autoconsommée ÷ consommation : le nom des Résultats
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
