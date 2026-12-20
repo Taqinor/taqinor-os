@@ -229,7 +229,7 @@ jobs:
           done
           cd ../../frontend
           rc=0
-          npx playwright test e2e/calepinage-parcours.spec.js --project=chromium -g "ACAL1641" --repeat-each=2 --reporter=line || rc=1
+          npx playwright test e2e/calepinage-parcours.spec.js --project=chromium -g "ACAL1641" --reporter=line || rc=1
           exit $rc
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

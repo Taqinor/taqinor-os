@@ -1168,6 +1168,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
     }
   }
   console.log(`[ACAL1641] toit ${JSON.stringify(cadre)} · têtes de bulle lues : ${JSON.stringify([...vus])}`)
+  console.log(`[ACAL1641] DIAGNOSTIC TEMPORAIRE ${await page.evaluate(() => JSON.stringify(globalThis.__diag1641 ?? null))}`)
   expect(raccorde, `un module raccordé survolé dit « chaîne N » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
   expect(horsChaine, `le module décâblé ${cible} survolé dit « non raccordé » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
 
