@@ -126,17 +126,18 @@ def layout_decrit_une_geometrie(layout):
     """
     if not isinstance(layout, dict):
         return False
+    # Lot 52 (b4) — un pan marqué ``contourOuvert`` (tracé non refermé, enregistré tel quel) ne compte pas, ni le
+    # ``outline`` de ce pan s'il est l'actif : une étape Toit sans contour FERMÉ n'est jamais faite.
+    pans = [z for cle in ('zones', 'areas') if isinstance(layout.get(cle), list)
+            for z in layout[cle] if isinstance(z, dict)]
+    ouverts = {str(z.get('id')) for z in pans if z.get('contourOuvert') is True}
     contour = layout.get('outline')
-    if isinstance(contour, list) and len(contour) >= 3:
+    if isinstance(contour, list) and len(contour) >= 3 and str(layout.get('activeAreaId')) not in ouverts:
         return True
-    for cle in ('zones', 'areas'):
-        zones = layout.get(cle)
-        if not isinstance(zones, list):
-            continue
-        for zone in zones:
-            sommets = zone.get('vertices') if isinstance(zone, dict) else None
-            if isinstance(sommets, list) and len(sommets) >= 3:
-                return True
+    for zone in pans:
+        sommets = zone.get('vertices')
+        if isinstance(sommets, list) and len(sommets) >= 3 and zone.get('contourOuvert') is not True:
+            return True
     return False
 
 

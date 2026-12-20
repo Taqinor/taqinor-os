@@ -979,3 +979,26 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
     expect('orientationChoisie' in serializeLayout(ctx).zones[0]).toBe(false);
   });
 });
+
+// Lot 52 (b4) — à 390, un tracé NON refermé puis enregistré cochait l'étape Toit : ses ≥ 3 points partaient en
+// `outline` et en sommets de pan, que le serveur lit comme un toit tracé. Le pan reste repris (sommets gardés), marqué.
+describe('lot 52 — un contour non refermé ne s’enregistre jamais comme un toit tracé', () => {
+  const ouvert = (relu = false) => {
+    const ctx = { ...makeCtx([zone('z1')]), closed: false } as Ctx;
+    if (relu) ctx.documentRelu = JSON.parse(JSON.stringify(serializeLayout({ ...ctx, closed: true } as Ctx)));
+    return serializeLayout(ctx);
+  };
+  it.each([[false], [true]])('pan actif ouvert (document relu fermé : %s) : aucun contour, pan marqué, points gardés', (relu) => {
+    const doc = ouvert(relu);
+    expect(doc.outline).toEqual([]);
+    expect(doc.zones[0].contourOuvert).toBe(true);
+    expect(doc.zones[0].vertices).toHaveLength(4);
+  });
+  it('refermé ensuite : la marque relue disparaît et le contour repart', () => {
+    const ctx = { ...makeCtx([zone('z1')]), closed: true } as Ctx;
+    ctx.documentRelu = JSON.parse(JSON.stringify(ouvert()));
+    const doc = serializeLayout(ctx);
+    expect('contourOuvert' in doc.zones[0]).toBe(false);
+    expect(doc.outline).toHaveLength(4);
+  });
+});

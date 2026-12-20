@@ -20,7 +20,7 @@
        n'a rien pu mesurer).
    ========================================================================== */
 
-import { estPerime } from './BadgePerime.helpers'
+import { CLASSES_PASTILLE_PERIMEE, estPerime } from './BadgePerime.helpers'
 
 export default function BadgePerime({ layoutStale, layoutNbPanneaux = null }) {
   if (!estPerime(layoutStale)) return null
@@ -34,7 +34,7 @@ export default function BadgePerime({ layoutStale, layoutNbPanneaux = null }) {
             + 'les chiffres du devis ne correspondent plus à cette conception.'
           : 'Les chiffres du devis ne correspondent plus à cette conception.'
       }
-      className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-300"
+      className={CLASSES_PASTILLE_PERIMEE}
     >
       Calepinage périmé
     </span>

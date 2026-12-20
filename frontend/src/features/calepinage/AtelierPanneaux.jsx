@@ -38,6 +38,7 @@ import RemplissageProuve from './RemplissageProuve'
 import PanneauAllees from './PanneauAllees'
 // CAL188 — le badge « calepinage périmé », lu du MÊME champ serveur.
 import BadgePerime from './BadgePerime'
+import { CLASSES_PASTILLE_PERIMEE } from './BadgePerime.helpers'
 /* CALX1 — LE RAIL D'ONGLETS. Treize écrans du module étaient servis par le
    routeur (`module.config.jsx`) sans qu'aucun lien du dépôt n'y mène : livrés
    et introuvables. Ils se parcourent désormais depuis ICI, par `?onglet=<cle>`,
@@ -219,7 +220,7 @@ export default function AtelierPanneaux({
             ? (
               <span data-testid="cal-devis-perime"
                 title="Les chiffres du devis ne correspondent plus à cette conception."
-                className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-300">
+                className={CLASSES_PASTILLE_PERIMEE}>
                 {libelleDevisPerime(calepinage?.devis_lie?.statut)}
               </span>
             )

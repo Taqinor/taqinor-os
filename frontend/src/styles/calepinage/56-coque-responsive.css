@@ -989,6 +989,18 @@
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
 }
 
+/* Lot 52 (rejeu 21, 1 440 × 900, Guidé, tracé en cours) — la pastille « Double-cliquez… » mordait sur « Annuler le dernier
+   point ». Les 136 px de la rangée (51-etape-toit.css) partent du bas de la FENÊTRE (`.rp9-map-wrap` fixe, inset 0) ; les 88 px
+   de la pastille (50-coque-atelier.css) partent du bas de la SCÈNE, 16 px plus haut (marge de la coque) : pastille de deux
+   lignes de 104 à 146 px, rangée de 136 à 180 px ; à 1 440 la rangée va de x 402 à 730, la pastille de 688 à 1 008. Même
+   chevauchement de 1 150 px (au-dessous la rangée monte à 164 px) à 1 523 px. Tant qu'un bouton du tracé est visible, la
+   pastille se pose 8 px au-dessus de la rangée (elle grandit vers le haut : sa hauteur n'y fait rien) ; sinon, ses 88 px. */
+@media (min-width: 1150px) {
+  .cal-coque[data-avance='0'][data-cadre='carte']:not([data-presentation='1']):has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-scene > .cal-coque-statut {
+    bottom: calc(136px + 44px + 8px - 16px);
+  }
+}
+
 /* R41-21 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours :
    - la barre d'outils du plan prenait la place de la rangée du bureau (51-etape-toit.css : min(50 %, 100 % − 244 px − carte
      Soleil) = −84 px, puis translateX(−50 %)) et commençait à x −229 : bornée à 12 px de chaque bord, centrée, elle défile ;

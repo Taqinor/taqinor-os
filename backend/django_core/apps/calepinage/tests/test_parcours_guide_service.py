@@ -299,6 +299,25 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class ToitSansContourFermeTest(unittest.TestCase):
+    """Lot 52 (b4) — un tracé NON refermé puis enregistré cochait l'étape Toit (vu à 390)."""
+
+    CARRE = [[-7.6, 33.59], [-7.599, 33.59], [-7.599, 33.591], [-7.6, 33.591]]
+
+    def _document(self, **zone):
+        return {'outline': [[lat, lng] for lng, lat in self.CARRE], 'activeAreaId': 'z1',
+                'zones': [{'id': 'z1', 'vertices': self.CARRE, **zone}]}
+
+    def test_un_contour_ouvert_ne_fait_pas_le_toit(self):
+        from apps.calepinage.services.layout import layout_decrit_une_geometrie
+
+        for document, fait in ((self._document(contourOuvert=True), False), (self._document(), True)):
+            with self.subTest(fait=fait):
+                self.assertIs(layout_decrit_une_geometrie(document), fait)
+                self.assertEqual(_etats(toit_fait=layout_decrit_une_geometrie(document))['toit'],
+                                 'fait' if fait else 'a_faire')
+
+
 class PompageDansLeRailTest(unittest.TestCase):
     """Lot 11 - un pompage n'a ni onduleur ni chaines MPPT (``controles_electriques`` rend ``[]``) : l'etape
     Electrique du rail ne reste pas « en cours » faute de verdict d'onduleur, et ne dit rien d'un onduleur absent."""

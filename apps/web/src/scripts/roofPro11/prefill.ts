@@ -373,7 +373,7 @@ export interface SerializedZone {
   pitchSource?: Record<string, unknown>;
   facingAzimuthDeg?: number;
   facingManual: boolean;
-  verrouille?: boolean; existant?: boolean; anneeMiseEnService?: number; coupuresPavage?: AreaRecord['coupuresPavage']; porteeEntrePieds?: AreaRecord['porteeEntrePieds']; chassis?: AreaRecord['chassis']; orientationChoisie?: AreaRecord['orientationChoisie']; fermeSousTable?: boolean; // lot 21 (R1) // ACAL585 // ACAL520 cadenas ; ACAL510 pan existant ; ACAL576 ; ACAL579 — émis seulement quand ils sont posés
+  verrouille?: boolean; existant?: boolean; anneeMiseEnService?: number; coupuresPavage?: AreaRecord['coupuresPavage']; porteeEntrePieds?: AreaRecord['porteeEntrePieds']; chassis?: AreaRecord['chassis']; orientationChoisie?: AreaRecord['orientationChoisie']; fermeSousTable?: boolean; contourOuvert?: true; // lot 52 (b4) // lot 21 (R1) // ACAL585 // ACAL520 cadenas ; ACAL510 pan existant ; ACAL576 ; ACAL579 — émis seulement quand ils sont posés
   neededPanels: number;
   neededAuto: boolean;
   /** WJ24 — géométrie pleine par pan (optionnel, additif). Présent seulement si un plan
@@ -942,6 +942,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   }
   // On part des zones figées (ctx.areas) et on superpose l'état d'édition VIVANT de
   // la zone active (vertices/obstacles/roofType… vivent sur ctx, pas encore re-figés).
+  // Lot 52 (b4) — un tracé NON refermé (`closed` faux, des points posés) n'est jamais un toit tracé : ses sommets
+  // restent (repris à la réouverture), marqués `contourOuvert`, et aucun `outline` n'en sort.
+  const traceOuvert = ctx.closed === false && ctx.vertices.length >= 1;
   const zones: SerializedZone[] = ctx.areas.map((a) => {
     const isActive = a.id === ctx.activeAreaId;
     const vertices = isActive ? ctx.vertices : a.vertices;
@@ -973,6 +976,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       neededPanels: isActive ? ctx.neededPanels : a.neededPanels,
       neededAuto: isActive ? ctx.neededAuto : a.neededAuto,
       ...(a.buildingId ? { buildingId: a.buildingId } : {}), // CAL59 — additif
+      ...(isActive && traceOuvert ? { contourOuvert: true as const } : {}), // lot 52 (b4)
     };
     // WJ24 — géométrie pleine par pan (additif) : depuis le plan de rendu figé de la zone
     // (a.renderPlan) ou, pour la zone active, le plan gagnant vivant (ctx.layoutPlan). Les
@@ -1113,7 +1117,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   });
   const activeVerts = ctx.vertices.length >= 1 ? ctx.vertices : ctx.areas.find((a) => a.id === ctx.activeAreaId)?.vertices ?? [];
   const outline: Array<[number, number]> =
-    activeVerts.length >= 3 ? activeVerts.map(([lng, lat]) => [lat, lng] as [number, number]) : [];
+    activeVerts.length >= 3 && !traceOuvert ? activeVerts.map(([lng, lat]) => [lat, lng] as [number, number]) : [];
   // PV13 — RÉSULTAT GLOBAL, cohérent avec ce qui vient d'être exporté : panneaux et kWc
   // sont la SOMME des `zone.geometry` émises ci-dessus (si le JSON dit 42 panneaux, le
   // résultat dit 42) ; la production est la somme des résultats de zone DÉJÀ calculés à
@@ -1276,7 +1280,7 @@ const CLES_RACINE_ATELIER = new Set([
 ]);
 /** Clés de PAN que l'atelier écrit lui-même ; toute autre clé relue est transmise telle quelle. */
 const CLES_PAN_ATELIER = new Set([
-  'id', 'label', 'vertices', 'obstacles', 'roofType', 'pitchDeg', 'pitchSource', 'facingAzimuthDeg', 'facingManual', 'verrouille', 'existant', 'anneeMiseEnService', 'coupuresPavage', 'porteeEntrePieds', 'chassis', 'orientationChoisie', 'fermeSousTable',
+  'id', 'label', 'vertices', 'obstacles', 'roofType', 'pitchDeg', 'pitchSource', 'facingAzimuthDeg', 'facingManual', 'verrouille', 'existant', 'anneeMiseEnService', 'coupuresPavage', 'porteeEntrePieds', 'chassis', 'orientationChoisie', 'fermeSousTable', 'contourOuvert',
   'neededPanels', 'neededAuto', 'geometry', 'buildingId', 'edges', 'result',
 ]);
 
@@ -1343,7 +1347,7 @@ function reconcilierAvecDocumentRelu<T extends SerializedLayout>(layout: T, ctx:
   const actif = layout.zones.find((z) => z.id === ctx.activeAreaId);
   if (relu.activeAreaId === ctx.activeAreaId && actifRelu && actif && memeJson(actif.vertices, actifRelu.vertices)) {
     if ('pin' in relu) sortie.pin = copieJson(relu.pin);
-    if ('outline' in relu) sortie.outline = copieJson(relu.outline);
+    if ('outline' in relu && !actif.contourOuvert && !actifRelu.contourOuvert) sortie.outline = copieJson(relu.outline); // lot 52 (b4)
   }
   const relue = geometriesIntactes && ombrageCanon(sortie) === ombrageCanon(relu) // ACAL367 — ombrage émis = relu, signature égale
     && (relu.result as { signatureOmbrage?: string } | null | undefined)?.signatureOmbrage === signature;

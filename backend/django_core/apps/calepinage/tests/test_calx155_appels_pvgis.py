@@ -292,6 +292,33 @@ class BalayageAppelsPvgisTest(unittest.TestCase):
                 sorted(['inclinaison_deg', 'azimut_deg', 'p50_kwh',
                         'rendement_specifique_kwh_kwc']))
 
+    def test_lot52_la_pose_actuelle_d_abord_puis_ses_voisines_meme_grille_complete(self):
+        """Lot 52 (point 2) — un partiel contient TOUJOURS la case de la pose actuelle (la plus
+        proche de 31° / 205° : 30° / 210°), calculée en premier, puis ses voisines sur la grille ;
+        complet, le résultat reste celui d'avant (mêmes cases, même ordre, mêmes valeurs)."""
+        from apps.calepinage.services.balayage import ARRET_TEMPS, balayer
+
+        vues = []
+
+        def simuler(cal, *, variante, client):
+            surface = variante.roof_layout['poseSurfaces'][0]
+            vues.append((surface['tiltDeg'], surface['rowAzimuthDeg']))
+            return _simuler_enregistre(cal, variante=variante, client=client)
+
+        cal = self._cal(_layout_champ_au_sol(tiltDeg=31, rowAzimuthDeg=205))
+        complet = balayer(cal, CORPS_3X3, client=_client_enregistre()[0], simuler=simuler)
+        self.assertEqual(vues[:4], [(30.0, 210.0), (20.0, 210.0), (30.0, 180.0), (20.0, 180.0)])
+        self.assertEqual([(ligne['inclinaison_deg'], ligne['azimut_deg']) for ligne in complet['grille']],
+                         [(i, a) for i in (10.0, 20.0, 30.0) for a in (150.0, 180.0, 210.0)])
+        self.assertEqual(complet['optimum'], balayer(self._cal(), CORPS_3X3, client=_client_enregistre()[0],
+                                                     simuler=_simuler_enregistre)['optimum'])
+        partiel = balayer(cal, CORPS_3X3, client=_client_enregistre()[0], simuler=_simuler_enregistre,
+                          arret=iter([None, ARRET_TEMPS]).__next__)
+        self.assertEqual([(ligne['inclinaison_deg'], ligne['azimut_deg']) for ligne in partiel['grille']],
+                         [(30.0, 210.0)])
+        self.assertTrue(partiel['manque']['motif'].startswith('1 case sur 9 calculée'))
+        self.assertNotIn('optimum', partiel['manque']['motif'].lower())
+
     def test_acal812_critere_mois_lit_l_index_du_mois_sans_appel_de_plus(self):
         from apps.calepinage.services.balayage import balayer
 

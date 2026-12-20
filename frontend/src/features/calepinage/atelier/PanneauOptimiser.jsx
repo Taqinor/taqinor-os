@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
@@ -46,6 +46,14 @@ const CHAMP_DE_LA_GRILLE = /^axes[.[]/
 /* ACAL1629 (suite) — la phrase générique d'un job de balayage en échec (aucun motif servi, ou
    un nom d'exception brut d'un ancien job) parle du balayage, jamais de « la simulation ». */
 const MOTIF_BALAYAGE_PAR_DEFAUT = 'Le balayage a échoué : relancez-le.'
+
+/* Lot 52 (point 5, dossier 2100) — une relecture du job qui échoue (réponse au-delà des 20 s d'axios, coupure
+   brève) n'est PAS une perte de suivi : le balayage continue côté serveur, ses cases faites y restent. L'écran relit
+   le job 2 s plus tard ; le suivi n'est dit perdu qu'après RELECTURES_SANS_REPONSE échecs d'affilée (jusqu'à
+   3 × (20 + 2) s, au-delà des 45 s de silence de `tasks.py::SUIVI_PERDU_S` après lesquelles le serveur arrête la
+   grille et publie les cases faites) ; « Relire le balayage » les affiche alors. */
+const INTERVALLE_SUIVI_MS = 2000
+const RELECTURES_SANS_REPONSE = 3
 
 const nombre = (v) => (v === '' || v === null ? NaN : Number(v))
 
@@ -118,19 +126,41 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const [message, setMessage] = useState(null)
   const [mois, setMois] = useState('')
   const [moisLance, setMoisLance] = useState(null)
+  const [suiviPerdu, setSuiviPerdu] = useState(false)
+  const [relectureAttendue, setRelectureAttendue] = useState(false)
+  const jobLance = useRef(null)
+  const echecsDAffilee = useRef(0)
+  const relecture = useRef(null)
+  useEffect(() => () => clearTimeout(relecture.current), [])
   const suivi = useSuiviJob({
-    intervalleMs: 2000,
+    intervalleMs: INTERVALLE_SUIVI_MS,
     surIssue: (issue, job) => {
       if (issue.etat === 'succes') setResultat(job?.resultat ?? null)
       else setRefus(refusDepuisJob(job, MOTIF_BALAYAGE_PAR_DEFAUT))
     },
-    surInterruption: () => setRefus({ champ: '', motif: 'Le suivi du balayage a été interrompu.' }),
+    surInterruption: () => {
+      echecsDAffilee.current += 1
+      if (echecsDAffilee.current >= RELECTURES_SANS_REPONSE) { setSuiviPerdu(true); return }
+      setRelectureAttendue(true)
+      relecture.current = setTimeout(() => { setRelectureAttendue(false); suivi.reprendre(jobLance.current) }, INTERVALLE_SUIVI_MS)
+    },
   })
+  // Une relecture qui RÉPOND (le job publié, `statut` compris) remet le compte des échecs d'affilée à zéro.
+  useEffect(() => { if (suivi.job?.statut) echecsDAffilee.current = 0 }, [suivi.job])
+  const relireLeBalayage = () => {
+    setSuiviPerdu(false)
+    echecsDAffilee.current = 0
+    suivi.reprendre(jobLance.current)
+  }
 
   const modifier = (axe, cle, valeur) => setBornes((b) => ({ ...b, [axe]: { ...b[axe], [cle]: valeur } }))
 
   const lancer = () => {
     if (aucunOptimisable || !detailLu) return
+    clearTimeout(relecture.current)
+    setRelectureAttendue(false)
+    setSuiviPerdu(false)
+    echecsDAffilee.current = 0
     setRefus(null)
     setMessage(null)
     setResultat(null)
@@ -141,14 +171,23 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     const corps = { pan: nombre(pan), axes }
     if (mois) corps.critere = { nom: 'mois', mois: Number(mois) }
     setMoisLance(mois ? Number(mois) : null)
-    suivi.lancer(calepinageApi.calepinages.balayer(calepinageId, corps), {
+    const appel = Promise.resolve(calepinageApi.calepinages.balayer(calepinageId, corps)).then((res) => {
+      jobLance.current = res?.data?.job_id ?? null
+      return res
+    })
+    suivi.lancer(appel, {
       surSynchrone: () => setRefus({ champ: '', motif: 'Réponse inattendue du serveur : le balayage n’a pas démarré.' }),
       surErreur: (e) => setRefus(refusDepuisErreur(e)),
     })
   }
 
   const grille = Array.isArray(resultat?.grille) ? resultat.grille : []
-  const optimum = resultat?.optimum ?? null
+  /* Lot 52 (point 2) — moins de DEUX cases calculées : rien n'est comparé, donc ni optimum, ni écart, ni
+     « Appliquer » ; l'écran dit le compte servi (cases faites + `manque.cases`) et le geste. Partiel à deux cases
+     ou plus : l'optimum est celui des cases calculées (règle du motif servi, `balayage.py::_manque`). */
+  const comparable = grille.length >= 2
+  const casesDemandees = grille.length + (Array.isArray(resultat?.manque?.cases) ? resultat.manque.cases.length : 0)
+  const optimum = comparable ? (resultat?.optimum ?? null) : null
   const rendements = grille.map((l) => l.rendement_specifique_kwh_kwc)
   const bas = Math.min(...rendements)
   const haut = Math.max(...rendements)
@@ -250,11 +289,11 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
           </p>
         )}
         {peutGerer && !lectureSeule && (
-          <Button onClick={lancer} disabled={suivi.enCours || aucunOptimisable || !detailLu} data-testid="acal469-lancer">
-            {suivi.enCours ? 'Balayage en cours…' : 'Lancer'}
+          <Button onClick={lancer} disabled={suivi.enCours || relectureAttendue || aucunOptimisable || !detailLu} data-testid="acal469-lancer">
+            {suivi.enCours || relectureAttendue ? 'Balayage en cours…' : 'Lancer'}
           </Button>
         )}
-        {suivi.enCours && <Spinner />}
+        {(suivi.enCours || relectureAttendue) && <Spinner />}
       </div>
 
       {refus && (
@@ -262,6 +301,23 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
           {/* R42-12 — `pan` : la phrase du serveur nomme déjà le pan, pas de préfixe brut « pan : ». */}
           {refus.champ && CHAMP_DE_LA_GRILLE.test(refus.champ) ? `${refus.champ} : ` : ''}{refus.motif}
         </p>
+      )}
+
+      {relectureAttendue && (
+        <p className="text-sm text-muted-foreground" role="status" data-testid="lot52-relecture">
+          Le serveur tarde à répondre : nouvelle lecture du balayage dans un instant.
+        </p>
+      )}
+      {suiviPerdu && (
+        <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="lot52-suivi-perdu">
+          <p className="text-sm text-danger">
+            Le suivi du balayage a été interrompu : le serveur ne répond plus. Les cases déjà calculées ne sont pas
+            perdues : « Relire le balayage » les affiche dès qu’il répond.
+          </p>
+          <Button variant="outline" className="min-h-11" onClick={relireLeBalayage} data-testid="lot52-relire">
+            Relire le balayage
+          </Button>
+        </div>
       )}
 
       {resultat && resultat.complete === false && (
@@ -309,13 +365,20 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         </table>
       )}
 
+      {resultat && !comparable && (
+        <p className="text-sm" role="status" data-testid="lot52-cases">
+          {grille.length} case calculée sur {casesDemandees} : il faut au moins deux cases calculées pour les comparer.
+          {' '}Relancez le balayage (« Lancer ») {casesDemandees > grille.length
+            ? 'pour calculer les autres.' : 'avec une grille d’au moins deux cases.'}
+        </p>
+      )}
       {optimum && (
         <p className="text-sm" data-testid="acal469-optimum">
-          Optimum : {colonnes.map((a) => `${a.libelle} ${formatNumber(optimum[a.nom], { decimals: 0 })}`).join(' · ')}
+          Optimum{resultat.manque ? ` parmi les ${grille.length} cases calculées` : ''} : {colonnes.map((a) => `${a.libelle} ${formatNumber(optimum[a.nom], { decimals: 0 })}`).join(' · ')}
           {' — '}{formatNumber(optimum.rendement_specifique_kwh_kwc, { decimals: 1 })} kWh/kWc
         </p>
       )}
-      <OptimumDuMois resultat={resultat} mois={moisLance} onAppliquer={appliquable ? appliquer : null} />
+      <OptimumDuMois resultat={comparable ? resultat : null} mois={moisLance} onAppliquer={appliquable ? appliquer : null} />
       {appliquable && (
         <Button onClick={() => appliquer()} data-testid="acal469-appliquer">Appliquer l’optimum</Button>
       )}

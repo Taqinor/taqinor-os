@@ -547,6 +547,36 @@ test('bureau : « Terminer le tracé » désactivé se tait aussi en Expert, et 
   assert.ok(px(declarations(rangee.corps).bottom) >= px(declarations(pastille.corps).bottom) + 40)
 })
 
+/* Lot 52 (rejeu 21, 1 440 × 900, Guidé, tracé en cours) — la pastille « Double-cliquez… » mordait sur « Annuler le dernier
+   point ». Les deux n'ont pas le même repère : la rangée vit dans `.rp9-map-wrap`, posée `fixed; inset: 0` (bas = bas de la
+   fenêtre), la pastille dans la scène (bas = bas de la fenêtre − 16 px de marge de la coque). Rectangles calculés en px depuis
+   le bas de la fenêtre, de 1 150 px (en dessous, la rangée monte à 164 px) à 1 600 px ; pastille de deux lignes (42 px) ou de
+   trois (63 px, jeu de réglages), 320 px au plus ; rangée de 139 + 8 + 181 px sur 44 px (rejeu). */
+test('Lot 52 : bureau, tracé en cours, la pastille d’état reste à 8 px au moins de « Terminer » / « Annuler le dernier point »', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const coque = feuille('calepinage/56-coque-responsive.css')
+  const hote = (entete) => declarations(blocMedia(coque, entete).find((r) => /^\.rp9-host\.cal-coque:not/.test(r.sel)).corps)
+  const [bureau, tablette] = [hote('@media (min-width: 640px) {'), hote('@media (min-width: 640px) and (max-width: 1279px) {')]
+  const base = declarations(regles(feuille('calepinage/50-coque-atelier.css')).find((r) => /^\.cal-coque \.cal-coque-statut$/.test(r.sel)).corps)
+  const enTrace = regles(coque).find((r) => /^\.cal-coque\[data-avance='0'\].*#rp9-undo-point:not\(\[hidden\]\).*\.cal-coque-statut$/.test(r.sel))
+  const basPastille = enTrace ? enPxA(declarations(enTrace.corps).bottom, 0, {}) : px(base.bottom)
+  const basRangee = px(declarations(toit.find((r) => /has\(> #rp9-finish\)$/.test(r.sel)).corps).bottom)
+  const [RANGEE_L, RANGEE_H, MARGE] = [139 + 8 + 181, 44, px(bureau.padding)]
+  const ecart = (a, b) => Math.max(b[0] - a[1], a[0] - b[1]) // > 0 : disjoints de cet écart
+  for (const W of [1150, 1180, 1279, 1280, 1366, 1440, 1523, 1600]) {
+    const vars = W < 1280 ? tablette : bureau
+    const [g, d] = [px(vars['--cal-libre-gauche']), px(vars['--cal-libre-droite'])]
+    const centre = (g + W - d) / 2
+    const rangee = { x: [centre - RANGEE_L / 2, centre + RANGEE_L / 2], y: [basRangee, basRangee + RANGEE_H] }
+    const largeur = Math.min(320, (W - g - d) / 2) // max-width: min(20rem, 50 %) de la scène
+    for (const haut of [42, 63]) {
+      const pastille = { x: [W - d - 16 - largeur, W - d - 16], y: [MARGE + basPastille, MARGE + basPastille + haut] }
+      assert.ok(Math.max(ecart(rangee.x, pastille.x), ecart(rangee.y, pastille.y)) >= 8,
+        `${W} px, pastille de ${haut} px : x ${pastille.x} / ${rangee.x}, y ${pastille.y} / ${rangee.y}`)
+    }
+  }
+})
+
 test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du repère Soleil (bande non partagée)', () => {
   const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
   const soleil = tab.find((r) => /\.cal-toit-soleil$/.test(r.sel))
