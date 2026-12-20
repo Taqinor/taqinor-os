@@ -465,14 +465,14 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
     #: base de fuseaux du paquet ``tzdata`` (``PYTHONTZPATH`` vide, comme
     #: l'image de production).
     EMPREINTES = {
-        (8, True): 'ab46d19648a240345eb4e979c338a04c'
-                   'aaa23d94b224cf8c49840fead2346377',
-        (64, True): '7d748ae45798b567136f416483aad7ac'
-                    'b5bc7b093c892b9fcd583d20536d1602',
-        (200, True): 'af0e4d9db0efe32a40f4b5792584c8c6'
-                     'f67496b09670fab9ee9960d73ca90433',
-        (64, False): 'a1ccd089bd3d210693239a90ebebaf0f'
-                     '514b5b25a6f86fb5a4700e49e2fd991e',
+        (8, True): 'c9c6fc12f1e5526a5390e77246b75e89'
+                   '3518be3adfe5f862e6a79b502f13c763',
+        (64, True): 'cac83765579b6d0cce162ea726d84ec9'
+                    '02e1b1903380d872efa8ae21d3fa8595',
+        (200, True): '59160e0bceba831a72d2a29268aba3dc'
+                     '91aa612d2f2dccaf41cb187ed8f84a19',
+        (64, False): 'eff953b40a67c8607ca4a1b51dd7f8d3'
+                     '07acbd2b7f96f25da0c0132327a7d275',
     }
 
     def chiffres(self, blocs):

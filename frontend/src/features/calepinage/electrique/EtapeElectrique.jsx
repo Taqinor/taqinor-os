@@ -124,7 +124,7 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
   const aLaMain = choisi?.provenance === 'explicite'
   const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
-  // Rejeu 31 — la provenance servie (`onduleur_provenance`) : l'onduleur repris de l'original (même produit que `choisi`),
+  // Rejeu 31 — la provenance servie (`onduleur_provenance`) : l'onduleur venu de l'original (même produit que `choisi`),
   // ou, rien de désigné, celui que le devis prend au catalogue — nommé avec son mot servi ; rien n'est désigné par la lecture.
   const provenance = perime ? null : entree?.onduleur_provenance ?? null
   const repris = choisi && provenance?.produit_id != null && String(provenance.produit_id) === String(choisi.produit_id) ? provenance : null
