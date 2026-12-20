@@ -153,6 +153,21 @@ describe('BPQ6 — bandeau du tri quotidien des problèmes', () => {
     expect(screen.queryByTestId('bandeau-tri-problemes')).toBeNull()
   })
 
+  it('lot 64 : la hauteur du bandeau est publiée sur <html> (la coque de l\'atelier s\'y cale), retirée avec lui', async () => {
+    const lire = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 36, width: 800, top: 0, left: 0, right: 800, bottom: 36, x: 0, y: 0 })
+    const racine = document.documentElement
+    try {
+      sante.tri = null
+      rendre({ username: 'root', portee: 'interne', is_superuser: true, langue_interface: 'fr' })
+      await screen.findByTestId('bandeau-tri-problemes')
+      await waitFor(() => expect(racine.style.getPropertyValue('--bandeau-systeme-h')).toBe('36px'))
+      expect(racine.hasAttribute('data-bandeau-systeme')).toBe(true)
+      cleanup()
+      expect(racine.style.getPropertyValue('--bandeau-systeme-h'), 'sans bandeau : rien n\'est posé').toBe('')
+      expect(racine.hasAttribute('data-bandeau-systeme')).toBe(false)
+    } finally { lire.mockRestore() }
+  })
+
   it('non-superuser : ni appel ni bandeau', async () => {
     sante.tri = ilYa(100)
     rendre({ username: 'demo_admin', portee: 'interne', is_superuser: false, langue_interface: 'fr' })

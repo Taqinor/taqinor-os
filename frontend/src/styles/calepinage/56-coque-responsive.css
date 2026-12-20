@@ -1500,6 +1500,9 @@
   /* Le nom réclame 6rem avant de céder (il tombait à 0 px, base 0, dès que la phrase d'attente était là) : la phrase
      (facteur 8, R41-12) cède d'abord, et le repli dans « Plus » rend la place aux deux. */
   .cal-coque .cal-barre-projet .cal-projet { flex: 1 1 6rem; min-width: 0; }
+  /* Lot 64 — le nom prend TOUTE la place libre : l'entretoise (flex: 1 au 50) en gardait la moitié (150 px vides à 1 440, 50 à
+     1 180) alors que le nom était coupé. Elle ne grandit plus ; sa largeur de repli (0) ne change pas le calcul de BarreProjet. */
+  .cal-coque .cal-barre-projet .cal-barre-espace { flex: 0 0 0; }
 }
 
 /* ── Lot 64 — Relevé : la note hors ligne au-dessus du pied ──────────────────────────────────────────────────────
