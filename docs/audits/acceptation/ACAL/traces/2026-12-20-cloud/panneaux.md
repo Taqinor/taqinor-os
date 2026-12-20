@@ -134,6 +134,49 @@ Données fabriquées : banc complet, cheminée 3 m, préréglage « 21 décembre
 Il n'y a pas de bouton « 3D » à l'étape Panneaux : la scène est la vue de dessus éclairée en three.js, et c'est elle qui porte l'ombre. Le jour est le préréglage « 21 décembre », et non le 20.
 
 
+### ACAL1829 — Atelier — Panneaux à la maquette v2 (mesures des deux côtés)
+
+Données fabriquées : banc complet cohérent, 12 × 710 W, cheminée, carte solaire allumée ; il n'y a pas de calepinage B2 sur la pile de démonstration. Côté maquette, les mesures sont lues dans le CSS de `maquettes-v2/Panneaux.dc.html`.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1829 | C1 cartes 340 × 78, rayon 14, fond papier, titre Archivo, carte choisie à filet bleu nuit 2 px | ÉCART | ÉCART | Réel : carte 1 = 340 × 98 (une ligne en plus, « Factures du lead — de la consommation »), carte 2 = 340 × 78 ; rayon 14 ✓. Aucune carte n'est choisie, car la pose (12) n'égale ni 6 ni 24 : la carte reste blanche à filet 1 px. Le CSS de la carte choisie, lui, porte bien 2 px rgb(12 19 53) et le fond rgb(245 244 240) = la maquette. La police du titre est la pile `--font-display` (« Noto Sans Arabic », puis « Archivo ») ; le rendu des glyphes n'a pas été vérifié. [acal1829-ecran-p1.png](captures/acal1829-ecran-p1.jpg) |
+| ACAL1829 | C2 piste rgba(12,19,53,.07) rayon 12, segments 111 × 44, police 13, pictogrammes | PASS | PASS | Piste rgba(12, 19, 53, 0.07), rayon 12 px ; trois segments 111 × 44 en 13 px ; 2 pictogrammes (portrait, paysage).  |
+| ACAL1829 | C3 légende 268 × 56 rayon 18, bornes chiffrées | PASS | PASS | Légende 268 × 56 à (108, 816), rayon 18 ; bornes « accès solaire 95 % / plein soleil 100 % » (accès par module servi).  |
+| ACAL1829 | C4 vignette à gauche du nom | PASS | PASS | Vignette 26 × 44 à x = 1073, nom à x = 1111.  |
+| ACAL1829 | C5 rien de fabriqué, « En stock » absent de la carte | PASS | PASS | Carte « Panneau Canadian Solar 710W 710 Wc · 2,38 × 1,3 m », sans « En stock ». 31 commandes visibles dans 1440 × 900.  |
+| ACAL1829 | Planche v2 (relecteur neuf) | PROCHE | — | Même planche et même verdict qu'ACAL1298 (PROCHE). Les écarts qui tiennent la tâche ouverte : la carte 1 fait 98 px de haut, des lignes sont en plus, et l'alerte d'ombre est sous la ligne de flottaison. Ils sont repris par la branche de corrections lot64/panneaux-corrections.  |
+
+### ACAL1318 — « En stock » sur chaque ligne des menus panneau et onduleur
+
+Données fabriquées : banc complet ; catalogue de démonstration (un seul panneau en stock, les onduleurs Deye en stock).
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1318 | C1 menu panneau : « En stock » + dimensions | PASS | PASS | « Panneau Canadian Solar 710W En stock · 710 Wc · 2,38 × 1,3 m » ; les autres lignes « 720 Wc · 2,38 × 1,3 m », sans « En stock ». [acal1318-menu-panneau-p1.png](captures/acal1318-menu-panneau-p1.jpg) |
+| ACAL1318 | C2 disponibilité non servie → « puissance · dimensions » seulement | PASS | PASS | Les modules sans stock servi n'ont que « 720 Wc · 2,38 × 1,3 m » (même relevé).  |
+| ACAL1318 | C1 menu onduleur : « En stock » + dimensions | PASS partiel | PASS partiel | Chaque option dit « · En stock » quand c'est servi (« Onduleur hybride Deye 10kW Monophasé (Deye) · En stock »), mais AUCUNE dimension sur les lignes d'onduleur (liste native `select`). À trancher : amender la clause pour l'onduleur, ou ajouter les dimensions si la fiche les sert. [acal1318-onduleur-p1.png](captures/acal1318-onduleur-p1.jpg) |
+| ACAL1318 | C3 rouvrir → identique | PASS | PASS | après rechargement 14 options identiques=true  |
+
+### ACAL2030 — Éditeur du mode Expert habillé comme le Guidé
+
+Données fabriquées : banc complet, étape Panneaux, `?mode=expert`, 100 champs visibles.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL2030 | C1 « Date de la photo », « Rangs par châssis », adresse : libellé visible et cadre | PASS | PASS | « Adresse » (étiquette visible, cadre 1 px, rayon 8), « Date de la photo (AAAA-MM-JJ) », « Source de cette date », « Alignement des rangées » : tous étiquetés et encadrés. [acal2030-expert-p1.png](captures/acal2030-expert-p1.jpg) |
+| ACAL2030 | C2 aucun champ vide n'est nu | FAIL | FAIL | Champs SANS aucun libellé (ni label, ni aria-label) : `rp9-objets-type`, `rp9-objets-prov`, `rp9-matrix-filter` et un select sans id. Ce sont de vrais défauts, à corriger (hors des trois corrections demandées).  |
+| ACAL2030 | C3 boutons de la carte sans recouvrement | FAIL | FAIL | 133 boutons visibles. Recouvrements : un bouton sans nom ⟂ « Zone préférée », ⟂ « Poser une zone depuis ce … », ⟂ « Affiner ma consommation » ; le titre du projet ⟂ « Effacer la sélection ». À examiner : il peut s'agir d'une couche transparente.  |
+
+### ACAL1407 — Perte d'ombrage annuelle (fini les −72 % figés)
+
+Données fabriquées : banc complet ; mur de 30 m posé par le document, puis « Effacer les ombres » (bouton `#rp9-shade-clear`) et enregistrement, puis poteau 8 m Ø 0,3 à 6 m au sud (`environment`, kind poteau).
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1407 | C1 plus de « −72 % » | PASS | PASS | Aucun « −72 % » ni aucun pourcentage de perte figé, en Expert comme en Guidé. Après effacement et enregistrement, `shadeObstructions` = [] (document relu). [acal1407-poteau-expert-p1.png](captures/acal1407-poteau-expert-p1.jpg) |
+| ACAL1407 | C2-C3 perte du seul poteau, identique note / « Année 1 » / Avancé | NON CONCLUANT | NON CONCLUANT | « Année 1 ~11 531 kWh/an » est la même avec le mur de 30 m, après effacement et avec le poteau : la ligne lit la simulation servie, qui n'est pas relancée quand le document est écrit par l'API. Aucune note d'ombrage chiffrée n'apparaît. Pour jouer la clause, il faut relancer le moteur après chaque geste (bouton « Relancer », ACAL2019), ce qui n'est pas fait ici.  |
+
 ## Amendements proposés (20/12/2026, à valider par l'orchestrateur)
 
 - **ACAL1504 C3** : remplacer l'exemple « plat 10 × 7 » par « plat 9,3 × 7 (10 panneaux à 0,80 m contre 12 à 0,50 m uniforme) ». Source : la géométrie (6 colonnes de 1,30 m tiennent sur 8,4 m comme sur 9 m), deux passes ci-dessus.
