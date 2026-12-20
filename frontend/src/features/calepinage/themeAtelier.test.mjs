@@ -1024,7 +1024,7 @@ test('ACAL1312 : aucune règle @media dans les feuilles 50 à 55, toutes dans 56
 
 /* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px sur le bord gauche du panneau flottant, dans le bloc 640 à 1 279 px
    seulement (masquée ailleurs) ; replié, le panneau ne garde que sa poignée. Mutant : retirer la poignée du bloc. */
-test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n’existe pas ailleurs', () => {
+test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette, masquée ailleurs (sauf Expert au bureau, lot 67)', () => {
   const src = feuille('calepinage/56-coque-responsive.css')
   const sel = ".cal-coque .cal-tiroir-poignee[data-bord='gauche']"
   const tab = blocMedia(src, '@media (min-width: 640px) and (max-width: 1279px)')
@@ -1035,6 +1035,26 @@ test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n
   assert.deepEqual([poignee.width, poignee.height, poignee.left, poignee.display], ['28px', '64px', '-28px', 'flex'])
   const replie = declarations(tab.find((r) => r.sel === ".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden])").corps)
   assert.equal(replie.width, '0')
+})
+
+/* Lot 67 (point 3) — en Expert au bureau (1 440 et 1 280 px) rien ne repliait le panneau d'étape : sa poignée du bord gauche
+   (PanneauEtape.jsx) restait `display: none` hors tablette. Expert : visible (≥ 24 px, zone de 44 px au doigt), le panneau se
+   replie sur elle ; Guidé : rien ne change (Main.dc.html ne la montre pas). Mutant : retirer le bloc Expert du bureau ⇒ échec. */
+test('lot 67 : en Expert au bureau la poignée du bord gauche replie et rouvre le panneau d’étape ; le Guidé ne la montre pas', () => {
+  const feuilles = ['calepinage/56-coque-responsive.css']
+  const pour = (largeur, mode, cible) => Object.assign({}, ...reglesALaTaille(feuilles, largeur, 900)
+    .filter((r) => r.sel.split(',').some((s) => [`.cal-coque ${cible}`, `.cal-coque[data-expert='${mode}'] ${cible}`].includes(s.trim())))
+    .map((r) => declarations(r.corps)))
+  for (const largeur of [1440, 1280]) {
+    const poignee = pour(largeur, '1', ".cal-tiroir-poignee[data-bord='gauche']")
+    assert.equal(poignee.display, 'flex', `${largeur} px : poignée Expert visible`)
+    assert.ok(px(poignee.width) >= 24 && px(poignee.height) >= 24, `${largeur} px : cible ${poignee.width} × ${poignee.height}`)
+    const zone = pour(largeur, '1', ".cal-tiroir-poignee[data-bord='gauche']::after").inset?.split(' ').map((v) => -parseFloat(v))
+    assert.ok(px(poignee.width) + (zone?.[3] ?? 0) >= 44, `${largeur} px : zone de toucher de 44 px`)
+    assert.equal(pour(largeur, '1', ".cal-panneau-etape[data-replie='1']:not([hidden])").width, '0', `${largeur} px : replié`)
+    assert.equal(pour(largeur, '1', ".cal-panneau-etape[data-replie='1'] > :not(.cal-tiroir-poignee)").display, 'none')
+    assert.equal(pour(largeur, '0', ".cal-tiroir-poignee[data-bord='gauche']").display, 'none', `${largeur} px : Guidé inchangé`)
+  }
 })
 
 /* ACAL1831 (lot 41) — les cotes restantes de l'écran Schéma, lues sur `docs/audits/l5-calepinage/maquettes-v2/Schema.dc.html`

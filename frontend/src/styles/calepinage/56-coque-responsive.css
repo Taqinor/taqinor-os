@@ -744,6 +744,26 @@
   body[data-cal-atelier]:has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-toast-droite: 44px; }
 }
 
+/* Lot 67 (point 3) — en Expert au bureau (dès 1 280 px) rien ne repliait le panneau d'étape : la poignée de son bord gauche
+   n'existait qu'à la tablette. Expert seulement (la maquette Main du Guidé ne la montre pas) : la même poignée (28 × 64 px,
+   zone de toucher de 44 px), replié il ne reste qu'elle au bord droit et la zone libre de la carte retrouve la largeur. */
+@media (min-width: 1280px) {
+  .cal-coque[data-expert='1'] .cal-panneau-etape:not([data-tiroir='1']) { overflow: visible; }
+  .cal-coque[data-expert='1'] .cal-tiroir-poignee[data-bord='gauche'] {
+    position: absolute; left: -28px; top: 280px; width: 28px; height: 64px; padding: 0; border: 0; border-radius: 14px 0 0 14px;
+    background: var(--cal-surface); color: var(--cal-texte-2); box-shadow: var(--cal-ombre-posee);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cal-coque[data-expert='1'] .cal-tiroir-poignee[data-bord='gauche']::after { content: ''; position: absolute; inset: 0 0 0 -16px; }
+  .cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1']:not([hidden]) {
+    width: 0; min-width: 0; flex: none; margin: 0 -16px; background: transparent; box-shadow: none; border: 0;
+  }
+  .cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1'] > :not(.cal-tiroir-poignee) { display: none; }
+  .cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1'] .cal-tiroir-poignee svg { transform: rotate(180deg); }
+  .rp9-host.cal-coque[data-expert='1']:not([data-presentation='1']):has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-libre-droite: 44px; }
+  body[data-cal-atelier]:has(.cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-toast-droite: 44px; }
+}
+
 /* ACAL1904 (suite au rejeu) — 1 024 à 1 279 px, guidé : à côté de la bulle « Contour tracé » (296 px) il ne reste à la bande
    de l'étape Toit que 160 px environ (un message sur une vingtaine de lignes). La bulle et la bande passent EN FLUX, l'une
    sous l'autre, à 16 px du rail et du bandeau ; la bande s'arrête toujours avant la pile de zoom (90 px à droite). */
