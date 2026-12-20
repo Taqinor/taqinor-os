@@ -223,9 +223,9 @@ class CalepinageDuDevisServiTest(TestCase):
     # électrique. La page du devis le dit (la pose diffère, pourquoi elle n'a pas été reprise) ; le devis garde ses
     # chiffres. Un brouillon a son bandeau « Resynchroniser » (lot 53) : pas cette phrase. À jour : rien.
     def _bloquants(self, phrases):
-        patch = mock.patch('apps.ventes.conception.porte_calepinage.bloquants_electriques_en_mots', return_value=phrases)
-        patch.start()
-        self.addCleanup(patch.stop)
+        mock.patch('apps.ventes.conception.porte_calepinage.bloquants_electriques_en_mots',
+                   return_value=phrases).start()
+        self.addCleanup(mock.patch.stopall)
 
     def test_rejeu23_envoye_plus_a_jour_dit_pourquoi_la_pose_n_a_pas_ete_reprise(self):
         self._bloquants(["Le courant des panneaux (18,6 A) dépasse ce qu'une entrée de cet onduleur accepte (18,0 A)"])
@@ -253,7 +253,7 @@ class CalepinageDuDevisServiTest(TestCase):
         envoye_a_jour.statut = 'envoye'
         envoye_a_jour.save(update_fields=['statut'])
         self._calepinage(envoye_a_jour)
-        self.assertEqual([self._servi(brouillon)['non_reprise'], self._servi(envoye_a_jour)['non_reprise']], [None, None])
+        self.assertEqual([self._servi(d)['non_reprise'] for d in (brouillon, envoye_a_jour)], [None, None])
 
     def test_rejeu23_les_raisons_sont_les_bloquants_de_la_pose_en_mots_jamais_un_500(self):
         from apps.ventes.conception.porte_calepinage import bloquants_electriques_en_mots as lire
