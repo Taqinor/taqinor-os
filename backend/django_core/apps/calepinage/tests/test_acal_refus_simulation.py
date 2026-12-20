@@ -824,3 +824,81 @@ class RelanceSansLeadTest(_BaseApi):
         self.assertIn("épingle du site", motif)
         self.assertNotIn('lead', motif)  # aucun lead à renseigner : jamais « la ville du lead »
         self.assertNotIn('site.pin', motif)
+
+
+def _avec_surface(layout, kind, **surface):
+    """Lot 58 (rejeu 25) — ``layout`` plus une surface de pose ``kind`` de 8 modules, SANS ``tiltDeg``."""
+    surface = dict({'id': 's-%s' % kind, 'label': 'Champ %s' % kind, 'kind': kind,
+                    'engine': {'modules': 8}, 'moduleWc': 710.0, 'rowAzimuthDeg': 180.0}, **surface)
+    return dict(layout, poseSurfaces=[surface])
+
+
+class _ClientQuiLitLesAngles(_ClientRejoue):
+    """Le client rejoué qui lit les deux angles comme ``ClientPvgis._params_irradiance`` (même fonction)."""
+
+    def serie_irradiance(self, **parametres):
+        from apps.calepinage.services.pvgis_serie import _angle
+
+        _angle(parametres.get('inclinaison_deg'), champ='inclinaison_deg', mini=0.0, maxi=90.0)
+        _angle(parametres.get('aspect_deg'), champ='aspect_deg', mini=-180.0, maxi=180.0)
+        return super().serie_irradiance(**parametres)
+
+
+class AngleDePanNonRenseigneTest(SimpleTestCase):
+    """Lot 58 (rejeu 25, D-ACAL-228) — un pan sans angle ne sert plus « L'angle « inclinaison_deg » est illisible
+    (reçu : None) ». Une inclinaison que l'ERP SUPPOSE déjà pour ce genre de pan (toit, champ au sol :
+    ``pvgis_profils.angle_suppose_deg``) est supposée et DITE en avertissement, le pan nommé ; sinon (ombrière,
+    façade, azimut), un refus en mots qui nomme le pan et mène à l'étape Toit. Mutant : retirer la supposition ou
+    la ligne de manque ⇒ ces tests échouent."""
+
+    def setUp(self):
+        # Aucun appel au vrai service météo : les températures de dimensionnement ne sont pas l'objet ici.
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+
+        precedent = enregistrer_fournisseur_temperatures(lambda lat, lon: None)
+        self.addCleanup(enregistrer_fournisseur_temperatures, precedent)
+
+    def _refus(self, layout):
+        with self.assertRaises(SimulationRefusee) as refus:
+            simuler_calepinage(_Calepinage(layout=layout), client=_ClientQuiLitLesAngles(), materiel=MATERIEL,
+                               reglages=REGLAGES, enregistrer=False)
+        return refus.exception
+
+    def test_un_champ_au_sol_sans_inclinaison_est_simule_avec_la_supposition_nommee(self):
+        from apps.parametres.pvgis_profils import angle_suppose_deg
+
+        client = _ClientQuiLitLesAngles()
+        resultat = simuler_calepinage(
+            _Calepinage(layout=_avec_surface(_layout(_zone(1, 8), _zone(2, 8, 270.0)), 'sol')),
+            client=client, materiel=MATERIEL, reglages=REGLAGES, enregistrer=False)
+        self.assertIn(angle_suppose_deg(), [demande['inclinaison_deg'] for demande in client.demandes])
+        phrases = [texte for texte in resultat['blocs']['avertissements'] if 'Champ sol' in texte]
+        self.assertEqual(len(phrases), 1, resultat['blocs']['avertissements'])
+        self.assertIn('au sol', phrases[0])
+        self.assertIn('%g°' % angle_suppose_deg(), phrases[0])
+        self.assertNotIn('inclinaison_deg', phrases[0])
+
+    def test_une_ombriere_sans_inclinaison_refus_en_mots_qui_nomme_le_pan(self):
+        refus = self._refus(_avec_surface(_layout(_zone(1, 8)), 'ombriere'))
+        self.assertIn('Champ ombriere', refus.motif)
+        self.assertIn("l'étape Toit", refus.motif)
+        for technique in ('inclinaison_deg', 'None', 'illisible'):
+            self.assertNotIn(technique, refus.motif)
+        ligne = next(ligne for ligne in refus.manquants if ligne['champ'] == refus.champ)
+        self.assertEqual(ligne['cible']['etape'], 'toit')
+
+    def test_un_azimut_absent_n_est_pas_suppose_le_refus_nomme_le_pan(self):
+        refus = self._refus(_avec_surface(_layout(_zone(1, 8)), 'sol', rowAzimuthDeg=None))
+        self.assertIn('Champ sol', refus.motif)
+        self.assertIn('orientation', refus.motif)
+        for technique in ('azimut_deg', 'aspect_deg', 'None', 'illisible'):
+            self.assertNotIn(technique, refus.motif)
+
+    def test_des_pans_complets_sont_inchanges(self):
+        client = _ClientQuiLitLesAngles()
+        resultat = simuler_calepinage(_Calepinage(layout=_layout(_zone(1, 8), _zone(2, 8, 270.0))), client=client,
+                                      materiel=MATERIEL, reglages=REGLAGES, enregistrer=False)
+        from apps.parametres.pvgis_profils import angle_suppose_deg
+
+        self.assertNotIn(angle_suppose_deg(), [demande['inclinaison_deg'] for demande in client.demandes])
+        self.assertFalse([texte for texte in resultat['blocs']['avertissements'] if 'supposés' in texte])

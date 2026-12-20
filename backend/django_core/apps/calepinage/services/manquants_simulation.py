@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from . import chaine_pertes as _cp
 
-__all__ = ['manquants_de_simulation']
+__all__ = ['manquants_de_simulation', 'supposer_les_inclinaisons']
 
 #: Le préfixe des clés de réglage société (``parametres.simulation.<clé>``).
 _PREFIXE_REGLAGE = 'parametres.simulation.'
@@ -110,6 +110,65 @@ def _cible_sans_module(contexte):
     return {'etape': etape, 'onglet': '', 'champ': ''}
 
 
+#: Lot 58 (rejeu 25, D-ACAL-228) — chaque genre de pan, en mots ; ``True`` quand l'ERP SUPPOSE DÉJÀ son
+#: inclinaison (``pvgis_profils.angle_suppose_deg``, LA source : toit de la conception et toit plat D-ACAL-168,
+#: champ au sol du pompage). Ombrière et façade : aucune supposition existante, l'inclinaison se renseigne.
+_GENRES_DE_PAN = {'toit': ('toit', True), 'sol': ('au sol', True), 'ombriere': ('ombrière', False),
+                  'facade': ('façade', False)}
+
+MOTIF_INCLINAISON_SUPPOSEE = 'Pan « %s » (%s) : inclinaison non renseignée, %g° supposés.'
+MOTIF_INCLINAISON_A_RENSEIGNER = (
+    "Pan « %s » (%s) : renseignez l'inclinaison à l'étape Toit — aucune inclinaison n'est supposée pour ce "
+    'genre de pan, et sans elle sa météo ne peut pas être demandée.')
+MOTIF_ORIENTATION_A_RENSEIGNER = (
+    "Pan « %s » (%s) : renseignez l'orientation à l'étape Toit — une orientation ne se suppose pas, et sans "
+    'elle la météo du pan ne peut pas être demandée.')
+
+
+def _genre_du_pan(plan, document):
+    """Le genre d'un pan du contexte : celui de sa surface de pose (clé ``production.cles_des_pans``,
+    genre normalisé comme ``core.calepinage.pans_poses``), sinon ``'toit'``."""
+    from core.calepinage.pans_poses import KINDS_SURFACE
+
+    surfaces = document.get('poseSurfaces') if isinstance(document, dict) else None
+    for rang, surface in enumerate(surfaces if isinstance(surfaces, list) else [], start=1):
+        if isinstance(surface, dict) and str(surface.get('id') or 'surface-%d' % rang) == plan.get('cle_pan'):
+            return surface.get('kind') if surface.get('kind') in KINDS_SURFACE else 'sol'
+    return 'toit'
+
+
+def supposer_les_inclinaisons(plans, document):
+    """Lot 58 — ``(plans, phrases)`` : l'inclinaison absente d'un pan posé est SUPPOSÉE par LA fonction de
+    la conception (``angle_suppose_deg``) quand son genre en a une, et chaque supposition est DITE, pan nommé
+    (canal ``avertissements``). Sans supposition existante, l'angle reste vide : :func:`manquants_de_simulation`
+    le refuse en mots, au lieu du refus technique de ``pvgis_serie._angle``."""
+    from apps.parametres.pvgis_profils import angle_suppose_deg
+
+    phrases = []
+    for plan in plans:
+        mots, supposable = _GENRES_DE_PAN[_genre_du_pan(plan, document)]
+        if plan.get('modules') and plan.get('inclinaison_deg') is None and supposable:
+            plan['inclinaison_deg'] = angle_suppose_deg()
+            phrases.append(MOTIF_INCLINAISON_SUPPOSEE % (plan.get('pan'), mots, angle_suppose_deg()))
+    return plans, phrases
+
+
+def _manques_d_angle(contexte, meta):
+    """Lot 58 — une ligne par angle encore vide d'un pan équipé (inclinaison sans supposition, orientation
+    jamais supposée) : le pan nommé, l'étape Toit en cible, jamais le nom du champ ni « None »."""
+    plans = (meta or {}).get('plans_equipes')
+    lignes = []
+    for plan in plans if isinstance(plans, list) else []:
+        mots = _GENRES_DE_PAN[_genre_du_pan(plan, (contexte or {}).get('layout'))][0]
+        for cle, champ, motif in (('inclinaison_deg', 'plans.inclinaison', MOTIF_INCLINAISON_A_RENSEIGNER),
+                                  ('azimut_pvgis_deg', 'plans.orientation', MOTIF_ORIENTATION_A_RENSEIGNER)):
+            if plan.get(cle) is None:
+                ligne = _ligne(champ, motif % (plan.get('pan'), mots))
+                ligne['cible'] = {'etape': 'toit', 'onglet': '', 'champ': ''}
+                lignes.append(ligne)
+    return lignes
+
+
 def manquants_de_simulation(contexte, meta, fichier_depose=False):
     """Les manques d'une simulation, dans l'ordre de ``verifier_simulable`` ;
     liste vide = simulable."""
@@ -120,6 +179,7 @@ def manquants_de_simulation(contexte, meta, fichier_depose=False):
         ligne = _ligne('plans', _sim.MOTIF_SANS_PAN_EQUIPE)
         ligne['cible'] = _cible_sans_module(contexte)
         lignes.append(ligne)
+    lignes.extend(_manques_d_angle(contexte, meta))
     if not fichier_depose:
         site = (contexte or {}).get('site') or {}
         if site.get('lat') is None or site.get('lon') is None:
