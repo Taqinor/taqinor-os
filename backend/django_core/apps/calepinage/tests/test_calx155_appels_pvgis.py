@@ -1204,3 +1204,97 @@ class BalayagePoseActuelleChiffresInchangesTest(unittest.TestCase):
         self.assertEqual(len(communes), 6)
         self.assertTrue(all(ligne['p50_kwh'] for ligne in communes), communes)
         self.assertEqual(hors_grille['grille'][1:], communes)
+
+
+class _ExecuteurImmediat:
+    """Un pool qui exécute la demande À LA SOUMISSION : l'ordre du journal dit QUAND elle part."""
+
+    def submit(self, fonction, *args, **kwargs):
+        import concurrent.futures
+
+        future = concurrent.futures.Future()
+        try:
+            future.set_result(fonction(*args, **kwargs))
+        except Exception as erreur:  # noqa: BLE001 — rendue telle quelle au consommateur
+            future.set_exception(erreur)
+        return future
+
+
+class AppelsPvgisAnticipesTest(unittest.TestCase):
+    """R27-7 — le premier calcul passait 5 à 6 attentes PVGIS l'une APRÈS l'autre (série du pan,
+    plan optimal, série horizontale, autre base…) : 68 panneaux dépassaient la limite. Les demandes
+    connues avant la chaîne partent ENSEMBLE, pool borné ; chiffres et compte d'appels inchangés."""
+
+    def _simuler(self, *, anticiper=True, pool=None):
+        import copy
+        import pathlib
+        import urllib.parse
+        from unittest import mock
+
+        from apps.calepinage.services import pvgis_serie, simulation
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+        corps = {'seriescalc': 'seriescalc_casablanca_annee_2020_sud_20.json', 'tmy': 'tmy_casablanca.json',
+                 'printhorizon': 'printhorizon_casablanca.json', 'PVcalc': 'pvcalc_optimalangles_casablanca.json'}
+        journal = []
+
+        def transport(url, timeout_s):
+            service = url.split('?')[0].rsplit('/', 1)[-1]
+            journal.append((service, dict(urllib.parse.parse_qsl(url.split('?', 1)[1]))))
+            return 200, (fixtures / corps[service]).read_text()
+
+        def chaine(*args, **kwargs):
+            journal.append(('chaine', {}))
+            return vraie_chaine(*args, **kwargs)
+
+        reglages = copy.deepcopy(c5.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        vrai_contexte, vraie_chaine = simulation.construire_contexte, simulation.appliquer_chaine
+        rustines = [
+            # Les températures (année type) passent par LEUR client ; NASA POWER n'est pas appelé.
+            mock.patch.object(pvgis_serie, '_transport_urllib', lambda url, timeout_s: transport(url, timeout_s)),
+            mock.patch.object(pvgis_serie, '_maintenant_iso', lambda: '2026-01-01T00:00:00Z'),
+            mock.patch.object(simulation, 'appliquer_chaine', chaine),
+            mock.patch.object(simulation, 'construire_contexte', lambda *a, **k: vrai_contexte(
+                *a, **dict(k, materiel=c5.MATERIEL, reglages=reglages)))]
+        if pool is not None:
+            rustines.append(mock.patch.object(pvgis_serie, '_fils_d_anticipation', lambda: pool))
+        if not anticiper:
+            rustines.append(mock.patch.object(pvgis_serie.ClientPvgis, 'anticiper', lambda *a, **k: None))
+        for rustine in rustines:
+            rustine.start()
+            self.addCleanup(rustine.stop)
+        client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+        sortie = simulation.simuler_calepinage(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), forcer=True,
+                                               enregistrer=False, client=client)
+        for rustine in reversed(rustines):
+            rustine.stop()
+        return sortie, journal, client
+
+    def test_r27_7_les_demandes_connues_partent_avant_la_chaine(self):
+        _sortie, journal, client = self._simuler(pool=_ExecuteurImmediat())
+        avant = journal[:[service for service, _q in journal].index('chaine')]
+        series = [(q.get('angle'), q.get('raddatabase')) for service, q in avant if service == 'seriescalc']
+        self.assertTrue(any(float(angle) > 0 for angle, _base in series), f'série du pan : {journal}')
+        self.assertTrue(any(float(angle) == 0 for angle, _base in series), f'horizontale après la chaîne : {journal}')
+        self.assertIn('PVGIS-ERA5', [base for _angle, base in series], f'autre base après la chaîne : {journal}')
+        self.assertIn('PVcalc', [service for service, _q in avant], f'plan optimal après la chaîne : {journal}')
+        self.assertEqual(client._anticipees, {}, 'une demande partie d avance jamais consommée')
+
+    def test_r27_7_memes_chiffres_memes_appels_avec_ou_sans_anticipation(self):
+        import collections
+        import json
+        import re
+
+        avec, journal_avec, client = self._simuler()
+        sans, journal_sans, _client = self._simuler(anticiper=False)
+
+        def demandes(journal):
+            return collections.Counter(json.dumps(entree, sort_keys=True) for entree in journal)
+
+        self.assertEqual(demandes(journal_avec), demandes(journal_sans))
+        publie = [re.sub(r'"duree_s": [0-9.]+', '', json.dumps(sortie, sort_keys=True)) for sortie in (avec, sans)]
+        self.assertEqual(publie[0], publie[1], 'chiffres publiés différents (hors durée du calcul)')
+        self.assertTrue(avec['blocs']['meteo']['appels_pvgis'], avec['blocs']['meteo'])
+        self.assertEqual(client._anticipees, {})
