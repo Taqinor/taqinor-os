@@ -105,12 +105,18 @@ def inventaire_des_sorties(calepinage):
     from ..services.planche import geometrie_de_planche, PlancheRefusee
 
     base = _base(calepinage)
+    motif_dessin = motif_geometrie = None
     try:
         geometrie = geometrie_de_planche(calepinage.roof_layout)
-    except PlancheRefusee:
+    except PlancheRefusee as refus:
         geometrie = None
+        # ACAL942 (20/12) — conception ENREGISTRÉE que la planche refuse : la raison servie par l'endpoint.
+        motif_dessin = motif_geometrie = str(refus) if calepinage.roof_layout else None
+    motif_dessin, motif_geometrie = motif_dessin or SANS_CONCEPTION, motif_geometrie or SANS_GEOMETRIE
     a_parcelle = bool((geometrie or {}).get('parcelle'))
     motif_note = _motif_note(calepinage)  # ACAL214 : lecture stricte
+    if motif_note and not calepinage.roof_layout:
+        motif_note = SANS_RESULTAT  # ACAL942 — sans conception, jamais « Conception enregistrée — il manque le calcul »
     a_resultat = motif_note is None
     motif_lestage = _motif_plan_lestage(calepinage)  # ACAL565
 
@@ -129,31 +135,31 @@ def inventaire_des_sorties(calepinage):
     dessinable = geometrie is not None
     sorties = [
         entree('planche_pdf', 'Planche de calepinage cotée (A3)', 'pdf',
-               'planche.pdf/', dessinable, SANS_CONCEPTION),
+               'planche.pdf/', dessinable, motif_dessin),
         entree('planche_svg',
                'Planche de calepinage cotée (source vectorielle)', 'svg',
-               'planche.svg/', dessinable, SANS_CONCEPTION),
+               'planche.svg/', dessinable, motif_dessin),
         # Le PNG est la conversion NAVIGATEUR du SVG frère : son endpoint est
         # donc CELUI DU SVG, et `produit_par` le dit.
         entree('planche_png', 'Planche de calepinage cotée (image)', 'png',
-               'planche.svg/', dessinable, SANS_CONCEPTION,
+               'planche.svg/', dessinable, motif_dessin,
                produit_par='navigateur'),
         entree('plan_pose_pdf', 'Plan de pose (équipe terrain)', 'pdf',
-               'plan-pose.pdf/', dessinable, SANS_CONCEPTION),
+               'plan-pose.pdf/', dessinable, motif_dessin),
         entree('plan_toiture_pdf', 'Plan de toiture', 'pdf',
-               'plan-toiture.pdf/', dessinable, SANS_CONCEPTION),
+               'plan-toiture.pdf/', dessinable, motif_dessin),
         entree('plan_masse_pdf', 'Plan de masse (bâtiment dans sa parcelle)',
                'pdf', 'plan-masse.pdf/', a_parcelle, SANS_PARCELLE),
         entree('note_calcul_pdf', 'Note de calcul', 'pdf',
                'note-calcul.pdf/', a_resultat, motif_note),
         entree('dxf',
                'Export DXF (calques TOITURE / OBSTACLES / MODULES / COTES)',
-               'dxf', 'export.dxf/', dessinable, SANS_GEOMETRIE),
+               'dxf', 'export.dxf/', dessinable, motif_geometrie),
         entree('tableur_xlsx',
                'Modules, chaînes et nomenclature (classeur)', 'xlsx',
-               'export.xlsx/', dessinable, SANS_GEOMETRIE),
+               'export.xlsx/', dessinable, motif_geometrie),
         entree('tableur_csv', 'Modules, chaînes et nomenclature (CSV)', 'csv',
-               'export.csv/', dessinable, SANS_GEOMETRIE),
+               'export.csv/', dessinable, motif_geometrie),
         # Le rendu 3D n'a pas d'endpoint propre : son URL PRÉSIGNÉE voyage
         # dans l'agrégat de détail (clé ``image``). Annoncer ici une route
         # ``image/`` qui n'existe pas serait l'incident PACT10 reproduit.

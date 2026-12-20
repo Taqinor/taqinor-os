@@ -85,6 +85,11 @@ describe('ChartFrame (N161 — accessibilité)', () => {
       .toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('ACAL737 (20/12) — « Voir le tableau » est une cible tactile de 44 px de haut au moins', () => {
+    render(<ChartFrame label="CA" columns={columns} rows={rows}><div>graph</div></ChartFrame>)
+    expect(screen.getByRole('button', { name: /Voir le tableau/ }).className).toMatch(/(^|\s)min-h-11(\s|$)/)
+  })
+
   it("n'a aucune violation d'accessibilité détectable", async () => {
     const { container } = render(
       <ChartFrame label="Évolution du CA" columns={columns} rows={rows}>

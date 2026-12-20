@@ -140,3 +140,29 @@ class DisponibiliteTest(SimpleTestCase):
             FauxCalepinage(layout_hash='', version_moteur=''))
         self.assertIsNone(reponse['layout_hash'])
         self.assertIsNone(reponse['version_moteur'])
+
+
+class MotifsAlignesSurLaConceptionTest(SimpleTestCase):
+    """ACAL942 (20/12, preuve en direct) — une conception ENREGISTRÉE que la planche refuse dit la raison du refus
+    (celle que sert l'endpoint), jamais « Aucune conception enregistrée » ; sans conception, la note de calcul ne dit
+    pas « Conception enregistrée — il manque le calcul »."""
+
+    def _sortie(self, reponse, code):
+        return [s for s in reponse['sorties'] if s['code'] == code][0]
+
+    def test_conception_enregistree_refusee_par_la_planche_dit_la_raison(self):
+        from apps.calepinage.services.planche import PlancheRefusee, geometrie_de_planche
+
+        vide = {'schema_version': 1}
+        with self.assertRaises(PlancheRefusee) as refus:
+            geometrie_de_planche(vide)
+        reponse = inventaire_des_sorties(FauxCalepinage(roof_layout=vide))
+        for code in ('plan_pose_pdf', 'planche_pdf', 'dxf'):
+            self.assertEqual(self._sortie(reponse, code)['motif_indisponible'], str(refus.exception), code)
+
+    def test_sans_conception_la_note_ne_dit_pas_conception_enregistree(self):
+        from apps.calepinage.services.documents import MOTIF_SANS_SIMULATION_DOCUMENT
+
+        with mock.patch.object(vue_sorties, '_motif_note', return_value=MOTIF_SANS_SIMULATION_DOCUMENT):
+            reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage(roof_layout=None, resultat=None))
+        self.assertEqual(self._sortie(reponse, 'note_calcul_pdf')['motif_indisponible'], SANS_RESULTAT)
