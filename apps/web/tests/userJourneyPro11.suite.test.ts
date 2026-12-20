@@ -1150,4 +1150,15 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     expect(r.pose).toBeGreaterThan(5);
     expect(r).toMatchObject({ annonce: r.pose, enregistre: r.pose, rouvert: r.pose });
   }, 120000);
+  /* Lot 59 (lane o) — UN SEUL nombre pour « le plus » : chaque lecteur lit l'annonce de la carte (`data-tiennent`), à l'ouverture. */
+  const annonceOuverte = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
+  // (a) Mutant dit : `noteLePlus(placed, besoinFacture(), tient)` rendu à `noteLePlus(placed, besoinFacture())` ⇒ rouge (« possible : 5 posés » à côté de 7).
+  it('(a) pose LIBRE de 5 rouverte au plafond quand davantage tient : la note dit le « plus possible » de la carte, pas les 5 posés', async () => {
+    const d = await docUnPan(6.6, 5, '5');
+    await ouvrirErp({ ...d, zones: [{ ...libre(d.zones[0]), neededPanels: 400, neededAuto: false }] }, 71); await flush();
+    const annonce = annonceOuverte(), note = txt('rp9-need-note');
+    expect(annonce).toBeGreaterThan(5);
+    expect(/possible : (\d+)/.exec(note)?.[1], note).toBe(String(annonce));
+    expect(note).toContain('5 posés');
+  }, 120000);
 });

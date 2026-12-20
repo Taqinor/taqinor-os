@@ -685,7 +685,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
         : `${fmt(ctx.neededPanels)} couvrent votre facture (+10 %) — il reste de la place sur le toit, laissée libre.`;
     } else {
       needNoteEl.textContent = ctx.devisMode ? `${surDevis(placed)}.` : `On pose ${fmt(placed)} panneaux.`;
-    } needNoteEl.textContent = modeErp() && estLePlus(ctx.neededPanels) && !motif ? noteLePlus(placed, besoinFacture()) : noteTailleAuto(ctx, placed, derniereCarte, needNoteEl.textContent ?? '', surDevis(placed)); // ACAL1331, T4-X8-012 — le choix dit en mots
+    } needNoteEl.textContent = modeErp() && estLePlus(ctx.neededPanels) && !motif ? noteLePlus(placed, besoinFacture(), tient) : noteTailleAuto(ctx, placed, derniereCarte, needNoteEl.textContent ?? '', surDevis(placed)); // ACAL1331, T4-X8-012 — le choix dit en mots
   }
 
   // WJ19 — dérate d'ombrage tracé appliqué aux chiffres ANNUELS affichés (1 = aucun
