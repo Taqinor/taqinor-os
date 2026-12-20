@@ -657,6 +657,12 @@ class PompageTest(unittest.TestCase):
         page = self.page(stocke)
         self.assertIn('Volumes mensuels : non calculés — la puissance du champ solaire n’est pas encore arrêtée.', page)
         self.assertNotIn('retenez', page)
+        # les mois à 0 m³ nommés : en anglais une phrase anglaise, jamais le français ni la réserve générique
+        from apps.calepinage.services.rapport.pompage import _avertissement_lisible
+        mention = ('0 m³ en juin : à la puissance solaire de ce mois, la hauteur à élever dépasse le point d’arrêt de '
+                   'la pompe (elle ne monte plus l’eau)')
+        self.assertEqual(_avertissement_lisible(mention, 'fr'), mention)
+        self.assertIn('cut-off point', _avertissement_lisible(mention, 'en'))
 
     def test_sans_enregistrement_la_section_est_absente(self):
         for stocke in ({}, {'pompage_dernier': {}}, None):

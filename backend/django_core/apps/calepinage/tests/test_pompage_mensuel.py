@@ -63,6 +63,20 @@ class VolumesMensuelsTest(unittest.TestCase):
         self.assertEqual(_volumes(plafond_m3h=40.0)['m3_jour_plat'], 210.0)   # forage plus large : rien d'écrêté
         self.assertFalse(_volumes(plafond_m3h=40.0, profils_horaires=None)['plafond_atteint'])
 
+    def test_lot66_mois_a_zero_dits_avec_leur_cause(self):
+        """Lot 66 (41-D) — un mois dont la HMT dépasse ce que la pompe élève (point d'arrêt de la courbe, 91 m) publie
+        0 m³ : ce zéro est nommé (mois + cause) une fois, jamais laissé nu ; sans mois à zéro, ``None``."""
+        hmt_mois = [60] * 12
+        hmt_mois[5] = hmt_mois[6] = 95       # juin, juillet : au-delà des 91 m de la courbe
+        resultat = _volumes(hmt_m_mois=hmt_mois)
+        self.assertEqual(resultat['m3_mois_pvgis'][5], 0)
+        self.assertEqual(resultat['m3_mois_pvgis'][6], 0)
+        self.assertTrue(resultat['mention_mois_nuls'].startswith('0 m³ en juin, juillet'),
+                        resultat['mention_mois_nuls'])
+        self.assertIn('point d’arrêt', resultat['mention_mois_nuls'])
+        self.assertEqual(resultat['warnings'].count(resultat['mention_mois_nuls']), 1)
+        self.assertIsNone(_volumes()['mention_mois_nuls'])
+
     def test_valeurs_physiques_exactes_pleine_vitesse(self):
         # 1000 kWc × 100 W/m² = 100 kW ≫ 7,5 kW de plaque : n = 1 à chaque
         # heure ensoleillée ⇒ 30 m³/h × 13 h = 390 m³/jour.

@@ -127,6 +127,10 @@ _RESERVES = (
     # tension), même mécanisme que « pas de prix renseigné » : à l'écran de
     # l'équipe, jamais dans le PDF.
     ('pompes compatibles existent dans l’autre tension', '', ''),
+    # Lot 66 (41-D) — les mois à 0 m³ nommés avec leur cause (le français servi reste tel quel).
+    ('point d’arrêt de la pompe', None,
+     'Some months show 0 m³: at the solar power available in those months, the head to lift exceeds the pump\'s '
+     'cut-off point (it no longer lifts water).'),
     # Lot 66 — le geste de l'équipe (« retenez une variante ») ne va pas au client : la phrase dit le fait.
     ('aucune variante du champ n’est retenue',
      'la puissance du champ solaire n’est pas encore arrêtée',

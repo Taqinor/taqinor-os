@@ -308,6 +308,9 @@ function VolumesMensuels({ volumes, besoin, motif }) {
           ))}
         </tbody>
       </table>
+      {volumes.mention_mois_nuls && (
+        <p className="mt-1 text-xs text-foreground" data-testid="lot66-mois-nuls">{volumes.mention_mois_nuls}</p>
+      )}
     </div>
   )
 }

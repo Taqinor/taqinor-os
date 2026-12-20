@@ -173,6 +173,20 @@ describe('Lot 66 — série mensuelle non calculée, débit plafonné, barres da
     expect(screen.queryByText(formatNumber(RESULTAT.volumes.m3_mois_plat[0]))).toBeNull()
   })
 
+  it('mois à 0 m³ : la phrase servie sous la table ; aucun mois à zéro : rien', async () => {
+    const mention = '0 m³ en juin, juillet : à la puissance solaire de ces mois, la hauteur à élever dépasse le point'
+    pompage.mockResolvedValue({ data: { ...RESULTAT, volumes: { ...RESULTAT.volumes, mention_mois_nuls: mention } } })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('lot66-mois-nuls')).toHaveTextContent(mention)
+    cleanup()
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    await screen.findByTestId('cal-pompage-volumes')
+    expect(screen.queryByTestId('lot66-mois-nuls')).toBeNull()
+  })
+
   it('forage plafonnant : le débit retenu est dit sous le débit lu sur la courbe ; sinon rien', async () => {
     pompage.mockResolvedValue({ data: RESULTAT })
     rendre()
@@ -756,6 +770,17 @@ describe('AGR125 — la HMT calculée comme au devis (pertes singulières, press
     expect(await screen.findByTestId('cal-pompage-erreur-hmt_saisie'))
       .toHaveTextContent('manquant : pertes singulières, pression de service')
     expect(screen.getByTestId('cal-pompage-bandeau')).toBeInTheDocument()
+  })
+
+  it('lot 66 — une composante manquante : le message sous SON champ, le bandeau la nomme, rien sous « HMT saisie »', async () => {
+    const message = 'À renseigner pour calculer la HMT comme au devis (pertes singulières), ou saisissez la HMT.'
+    pompage.mockResolvedValue({ data: { ...RESULTAT_VIDE, erreurs: { pertes_singulieres_m: message } } })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-erreur-pertes_singulieres_m')).toHaveTextContent(message)
+    expect(screen.queryByTestId('cal-pompage-erreur-hmt_saisie')).toBeNull()
+    expect(screen.getByTestId('cal-pompage-bandeau')).toHaveTextContent('Pertes singulières (m)')
+    expect(screen.getByTestId('cal-pompage-bandeau')).not.toHaveTextContent('HMT saisie')
   })
 })
 /* T4-U3-012 — le panneau PART des valeurs de pompage déclarées sur le lead (`prefill_lead.pompage`, design-context),
