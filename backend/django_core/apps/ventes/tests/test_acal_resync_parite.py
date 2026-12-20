@@ -147,6 +147,18 @@ class ResyncParite(TestCase):
         self.assertAlmostEqual(float(profils['kwc_devis']), attendu,
                                places=2)
 
+    def test_rejeu24_ecran_perime_ne_reecrit_pas_le_devis_resynchronise(self):
+        # Rejeu 24 — le générateur a chargé le devis (jeton = son updated_at), la resynchro du MODULE le réécrit :
+        # l'enregistrement des anciennes lignes avec l'ancien jeton est refusé (409), jamais posé par-dessus.
+        devis = self._devis()
+        jeton = Devis.objects.get(pk=devis.pk).updated_at.isoformat()
+        self.assertEqual(self._sync_module(devis, 16).status_code, 200)
+        r = self.api.post(f'/api/django/ventes/devis/{devis.id}/replace-lines/', {'lignes': [
+            {'produit': self.panneau.id, 'designation': self.panneau.nom, 'quantite': '12', 'prix_unitaire': '1166.67'}],
+            'expected_updated_at': jeton}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(int(devis.lignes.get(produit=self.panneau).quantite), 16)
+
     def test_parite_voie_module_voie_ventes_json_public(self):
         module = self._devis()
         ventes = self._devis()
