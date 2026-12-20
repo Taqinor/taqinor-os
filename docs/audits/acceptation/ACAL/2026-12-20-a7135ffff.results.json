@@ -8,7 +8,13 @@
   "ACAL1222",
   "ACAL902",
   "ACAL571",
-  "ACAL669"
+  "ACAL669",
+  "ACAL1221",
+  "ACAL1218",
+  "ACAL1033",
+  "ACAL911",
+  "ACAL901",
+  "ACAL2021"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -41,6 +47,54 @@
     "ACAL902",
     "ACAL571",
     "ACAL669"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/autres-plans.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L63.MOTEUR",
+   "taches": [
+    "ACAL1221",
+    "ACAL1218",
+    "ACAL1033"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/autres-plans.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L63.TRANSVERSE",
+   "taches": [
+    "ACAL911",
+    "ACAL901",
+    "ACAL2021"
    ],
    "verdict": "PASS",
    "base_verdict": null,
