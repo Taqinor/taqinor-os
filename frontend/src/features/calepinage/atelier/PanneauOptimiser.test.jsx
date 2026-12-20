@@ -5,7 +5,7 @@
    `exemple` = accusé 202, `exemple_resultat` = résultat du job) — jamais d'un
    objet écrit à la main. Mutant visé : ne pas épingler l'azimut ⇒ échec. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -125,6 +125,41 @@ describe('PanneauOptimiser (ACAL469)', () => {
     }
     if (compte) expect(screen.getByTestId('lot52-cases')).toHaveTextContent(`${compte} : il faut au moins deux cases calculées pour les comparer. Relancez le balayage (« Lancer »)`)
     else expect(screen.queryByTestId('lot52-cases')).toBeNull()
+  })
+
+  /* Lot 52 (point 5, dossier 2100) — une relecture du job qui expire (20 s d'axios) faisait dire « Le suivi du
+     balayage a été interrompu. » sans plus jamais relire le job, dont les cases faites étaient publiées ensuite.
+     Mutant : `surInterruption` qui conclut au premier échec ⇒ échec. */
+  it.each([
+    ['un échec isolé : relu seul 2 s plus tard', 1, false],
+    ['3 échecs d’affilée : suivi perdu, « Relire le balayage » rend les cases', 3, true],
+  ])('Lot 52 — %s', async (_cas, echecs, geste) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const base = resultat()
+      const enCours = { data: { ...accuse(), statut: 'running', progress_pct: 50, resultat: null } }
+      calepinageApi.calepinages.balayer.mockResolvedValue({ data: accuse() })
+      calepinageApi.moteur.resultat.mockResolvedValueOnce(enCours)
+      for (let i = 0; i < echecs; i += 1) calepinageApi.moteur.resultat.mockRejectedValueOnce({ code: 'ECONNABORTED' })
+      calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse(), statut: 'done', progress_pct: 100,
+        resultat: { ...base, etat: 'partiel', manque: { cases: [{ inclinaison_deg: 30 }], raison: 'suivi', motif: '2 cases sur 3 calculées.' } } } })
+      render(<PanneauOptimiser calepinageId={7} />)
+      const lancer = await lancerPret()
+      await act(async () => { fireEvent.click(lancer) })
+      // Un pas de 2 s par relecture, dans `act` : chaque réponse est rendue avant la relecture suivante (navigateur).
+      for (let i = 0; i <= echecs; i += 1) await act(() => vi.advanceTimersByTimeAsync(2000))
+      if (geste) {
+        expect(screen.getByTestId('lot52-suivi-perdu')).toHaveTextContent('Le suivi du balayage a été interrompu')
+        fireEvent.click(screen.getByTestId('lot52-relire'))
+      }
+      expect(await screen.findByTestId('acal2115-partiel')).toHaveTextContent('2 cases sur 3 calculées.')
+      expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
+      expect(screen.queryByText(/interrompu/)).toBeNull()
+      expect(calepinageApi.moteur.resultat).toHaveBeenCalledTimes(echecs + 2)
+    } finally {
+      vi.useRealTimers()
+      calepinageApi.moteur.resultat.mockReset() // un échec ne laisse pas ses réponses « Once » aux tests suivants
+    }
   })
 
   it('ACAL2115 — résultat complet (`manque: null` du contrat) : aucune phrase de cases manquantes', async () => {
