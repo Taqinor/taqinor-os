@@ -56,6 +56,8 @@ import { ongletParCle } from '../atelier/onglets'
 import VerdictElectrique, { CLE_ONGLET } from './VerdictElectrique'
 import EtapeElectrique from './EtapeElectrique'
 import { ContexteCoque } from '../atelier/coque/contexteCoque'
+import { sousTitrePose } from '../atelier/coque/projet'
+import { ecouterResultat } from '../atelier/simulationFraiche'
 import { creerCoucheElectrique } from '@roofpro/electrique3d'
 import {
   DOMAINE_AUTRE, DOMAINES, LIBELLE_CODE_INCONNU, domaineDuMotif, grouperMotifs, libelleCode, libelleStatut, motifsRefusants,
@@ -758,6 +760,22 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(screen.getByTestId('cal-electrique-avances')).toHaveAttribute('data-state', 'closed')
     expect(screen.getByRole('button', { name: 'Réglages avancés' })).toHaveClass('cel-avances-lien')
     expect(ecran.lastElementChild).toHaveClass('cel-avances') // en dernier, après la carte Schéma
+  })
+
+  it('lot 59 (rejeu 25) — l’onduleur désigné à la main : le résultat relu est PUBLIÉ, l’en-tête dit « 1 onduleur 5 kW »', async () => {
+    const e = entree()
+    e.candidats.onduleurs.push({ ...e.candidats.onduleurs[0], id: 905, libelle: 'Onduleur triphasé 5 kW', fiche_complete: true })
+    servirEtape({ e })
+    const publies = []
+    onTestFinished(ecouterResultat(7, (r) => publies.push(r)))
+    rendreEtape()
+    await waitFor(() => expect(screen.getByRole('option', { name: /Onduleur triphasé 5 kW/ })).toBeTruthy())
+    const r5 = resultat()
+    r5.electrique.onduleurs = [{ ...r5.electrique.onduleurs[0], taille_kw: 5 }]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: r5 })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    fireEvent.change(document.getElementById('cel-onduleur-choix'), { target: { value: '905' } })
+    await waitFor(() => expect(sousTitrePose(publies.at(-1))).toMatch(/1 onduleur 5 kW/))
   })
 
   it('ACAL1830 — tous bons ⇒ section « Contrôles · N bons » DÉPLIÉE (maquette : toutes les lignes) avec son compte ; carte verte, aucun « Régler »', async () => {
