@@ -1076,6 +1076,26 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   console.log(`[ACAL1641] banc : calepinage ${banc.calId} · matériel ${JSON.stringify(banc.materiel)} · simulation ${banc.simulation.etat}`)
   expect(banc.materiel?.ok, `matériel du banc : ${banc.materiel?.raison}`).toBe(true)
   const id = banc.calId
+  // L'atelier repave le pan sur SA lattice : la pose du banc (posée par l'API) n'est pas celle qu'il rend, et la table servie ne
+  // nomme alors aucun module rendu (« câblage à refaire », appariement refusé exprès : libellesAffectation.ts). Comme un
+  // installateur, on ouvre l'atelier et on ENREGISTRE le calepinage : la pose stockée est celle rendue, l'affectation la suit.
+  const ouvrirAtelier = async () => {
+    await page.goto(`/calepinage/${id}?mode=expert`)
+    await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+    await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+    const barre = page.getByTestId('cal-enregistrer-calepinage')
+    const enregistrer = barre.getByRole('button', { name: /Enregistrer le calepinage/ })
+    await expect(enregistrer.or(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok'))).toBeEnabled({ timeout: 240_000 })
+    return { barre, enregistrer }
+  }
+  const { barre, enregistrer } = await ouvrirAtelier()
+  const aEnregistrer = await enregistrer.isVisible()
+  if (aEnregistrer) {
+    await enregistrer.click()
+    await expect(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toBeVisible({ timeout: 120_000 })
+  }
+  const stockes = (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].geometry.panels
+  console.log(`[ACAL1641] atelier ouvert : enregistré à l’écran ${aEnregistrer} · pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
   const affectation = async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/resultat/`, T), 'résultat')).electrique?.affectation || []
   const avant = await affectation()
   console.log(`[ACAL1641] affectation servie avant : ${JSON.stringify(avant.map((l) => [l.module, l.chaine]))}`)
@@ -1108,9 +1128,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   expect(apres.filter((l) => l.module !== cible).every((l) => Number.isInteger(l.chaine)), 'les autres modules gardent leur chaîne').toBe(true)
 
   // 3) L'atelier rouvert, outil « Déplacer les panneaux », carte vue de dessus cadrée sur le toit.
-  await page.goto(`/calepinage/${id}?mode=expert`)
-  await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
-  await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+  await ouvrirAtelier()
   if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
     await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
   }
