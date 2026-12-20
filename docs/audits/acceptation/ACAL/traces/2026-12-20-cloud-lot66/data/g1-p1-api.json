@@ -1,0 +1,43 @@
+{
+ "chaine": {
+  "calId": 9,
+  "leadId": 54,
+  "module": "Panneau Canadian Solar 710W",
+  "onduleur": "Onduleur hybride Deye 10kW Monophasé",
+  "materiel": 200,
+  "simulation": {
+   "etat": "done",
+   "ms": 15397,
+   "erreur": null
+  },
+  "affectation": 12,
+  "chainesAff": [
+   1,
+   2
+  ],
+  "dxf": {
+   "http": 200,
+   "octets": 61360,
+   "ms": 503,
+   "f": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/data/g1-p1-chaine-cal9-avant.dxf"
+  }
+ },
+ "sansChaine": {
+  "calId": 10,
+  "leadId": 55,
+  "module": "Panneau Canadian Solar 710W",
+  "onduleur": "Onduleur hybride Deye 10kW Monophasé",
+  "materiel": null,
+  "simulation": null,
+  "affectation": 12,
+  "chainesAff": [
+   null
+  ],
+  "dxf": {
+   "http": 200,
+   "octets": 61321,
+   "ms": 603,
+   "f": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/data/g1-p1-sansChaine-cal10-avant.dxf"
+  }
+ }
+}

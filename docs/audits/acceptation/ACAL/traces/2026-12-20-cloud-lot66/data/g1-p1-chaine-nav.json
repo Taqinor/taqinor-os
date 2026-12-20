@@ -1,0 +1,135 @@
+{
+ "id": "9",
+ "nom": "chaine",
+ "passe": "p1",
+ "etapes": [
+  {
+   "moment": "avant",
+   "carte": "Plan au format DXF Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne. Prêt · DXF",
+   "capture": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/captures/ACAL1721-chaine-avant-p1.png",
+   "dxf": {
+    "f": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/data/g1-p1-chaine-avant-ecran.dxf",
+    "ms": 826,
+    "nomPropose": "calepinage-9-l66r-1721-p1-chaine-mxwa87ht2.dxf",
+    "entites": {
+     "COTES:LINE": 2,
+     "COTES:TEXT": 2,
+     "MODULES:POINT": 12,
+     "NUMEROS:TEXT": 12,
+     "OBSTACLES:LWPOLYLINE": 2,
+     "PROVENANCE:MTEXT": 1,
+     "TOITURE:LWPOLYLINE": 1
+    },
+    "blocs": [],
+    "attrs": [],
+    "textes": [
+     "N1 Pan Sud",
+     "N2 Pan Sud",
+     "N3 Pan Sud",
+     "N4 Pan Sud",
+     "N5 Pan Sud",
+     "N6 Pan Sud",
+     "N7 Pan Sud",
+     "N8 Pan Sud",
+     "N9 Pan Sud",
+     "N10 Pan Sud",
+     "N11 Pan Sud",
+     "N12 Pan Sud"
+    ]
+   },
+   "empreinteInchangee": true
+  },
+  {
+   "moment": "apres",
+   "carte": "Plan au format DXF Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne. Prêt · DXF",
+   "capture": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/captures/ACAL1721-chaine-apres-p1.png",
+   "dxf": {
+    "f": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/data/g1-p1-chaine-apres-ecran.dxf",
+    "ms": 368,
+    "nomPropose": "calepinage-9-l66r-1721-p1-chaine-mxwa87ht2.dxf",
+    "entites": {
+     "COTES:LINE": 2,
+     "COTES:TEXT": 2,
+     "MODULES:LWPOLYLINE": 12,
+     "NUMEROS:INSERT": 12,
+     "OBSTACLES:LWPOLYLINE": 2,
+     "PROVENANCE:MTEXT": 1,
+     "TOITURE:LWPOLYLINE": 1
+    },
+    "blocs": [
+     "MODULE_POSE"
+    ],
+    "attrs": [
+     "MODULE_POSE:Zone 1/25/1",
+     "MODULE_POSE:Zone 1/22/1",
+     "MODULE_POSE:Zone 1/23/1",
+     "MODULE_POSE:Zone 1/24/1",
+     "MODULE_POSE:Zone 1/26/1",
+     "MODULE_POSE:Zone 1/27/1",
+     "MODULE_POSE:Zone 1/28/2",
+     "MODULE_POSE:Zone 1/29/2",
+     "MODULE_POSE:Zone 1/15/2",
+     "MODULE_POSE:Zone 1/16/2",
+     "MODULE_POSE:Zone 1/17/2",
+     "MODULE_POSE:Zone 1/18/2"
+    ],
+    "textes": []
+   },
+   "empreinteInchangee": true
+  },
+  {
+   "moment": "relu",
+   "carte": "Plan au format DXF Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne. Prêt · DXF",
+   "capture": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/captures/ACAL1721-chaine-relu-p1.png",
+   "dxf": {
+    "f": "/tmp/claude-0/s/247262319513/scratchpad/l66/out-R/data/g1-p1-chaine-relu-ecran.dxf",
+    "ms": 373,
+    "nomPropose": "calepinage-9-l66r-1721-p1-chaine-mxwa87ht2.dxf",
+    "entites": {
+     "COTES:LINE": 2,
+     "COTES:TEXT": 2,
+     "MODULES:LWPOLYLINE": 12,
+     "NUMEROS:INSERT": 12,
+     "OBSTACLES:LWPOLYLINE": 2,
+     "PROVENANCE:MTEXT": 1,
+     "TOITURE:LWPOLYLINE": 1
+    },
+    "blocs": [
+     "MODULE_POSE"
+    ],
+    "attrs": [
+     "MODULE_POSE:Zone 1/25/1",
+     "MODULE_POSE:Zone 1/22/1",
+     "MODULE_POSE:Zone 1/23/1",
+     "MODULE_POSE:Zone 1/24/1",
+     "MODULE_POSE:Zone 1/26/1",
+     "MODULE_POSE:Zone 1/27/1",
+     "MODULE_POSE:Zone 1/28/2",
+     "MODULE_POSE:Zone 1/29/2",
+     "MODULE_POSE:Zone 1/15/2",
+     "MODULE_POSE:Zone 1/16/2",
+     "MODULE_POSE:Zone 1/17/2",
+     "MODULE_POSE:Zone 1/18/2"
+    ],
+    "textes": []
+   },
+   "empreinteInchangee": true
+  }
+ ],
+ "enregistrement": {
+  "ms": 2459,
+  "etat": "Enregistré à 20:14"
+ },
+ "journal": [
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ]
+}

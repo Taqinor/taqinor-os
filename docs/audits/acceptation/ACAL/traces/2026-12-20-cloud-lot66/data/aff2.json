@@ -1,0 +1,22 @@
+{
+ "9": {
+  "obsolete": [],
+  "controle": {
+   "a_revoir": [],
+   "non_verifie": []
+  },
+  "chainage": "{\"modules\":12,\"modules_par_chaine\":6,\"chaines\":2,\"reste\":0,\"puissance_module_wc\":710}",
+  "onduleurs": "[{\"reference\":\"Onduleur hybride Deye 10kW Monophasé\",\"taille_kw\":10,\"nombre\":1,\"puissance_dc_kwc\":8.52,\"ratio_dc_ac\":0.852,\"n_mppt\":2,\"conforme\":true,\"motif\":\"\"}]",
+  "verdicts": "[{\"code\":\"voc_cold_under_vmax\",\"libelle\":\"Voc à froid sous la tension maximale admissible de l'onduleur\",\"conforme\":true,\"bloquant\":true,\"source\":\"fiche\",\"detail\":\"307,9 V sous 600,0 V\",\"raison\":null,\"temperature_c\":0,\"temperature_source\":\"saisie\",\"temperature_mention\":\"\"},{\"code\":\"vmp_cold_under_mppt_max\",\"libelle\":\"Vmp à froid dans le haut de la plage MPPT\",\"conforme\":true,\"bloquant\":false,\"source\":\"fiche\",\"detail\":\"260,0 V sous 425,0 V\",\"raison\":null,\"temperature_c\":0,\"temperature_source\":\"saisie\",\"temperature_mention\":\"\"},{\"code\":\"vmp_hot_over_mppt_min\",\"libelle\":\"Vmp à chaud au-dessus du "
+ },
+ "10": {
+  "obsolete": [],
+  "controle": {
+   "a_revoir": [],
+   "non_verifie": []
+  },
+  "chainage": "{\"modules\":12,\"modules_par_chaine\":12,\"chaines\":1,\"reste\":0,\"puissance_module_wc\":710}",
+  "onduleurs": "[{\"reference\":\"Onduleur réseau Huawei 10kW Triphasé\",\"taille_kw\":10,\"nombre\":1,\"puissance_dc_kwc\":8.52,\"ratio_dc_ac\":0.852,\"n_mppt\":2,\"conforme\":true,\"motif\":\"\"}]",
+  "verdicts": "[{\"code\":\"voc_cold_under_vmax\",\"libelle\":\"Voc à froid sous la tension maximale admissible de l'onduleur\",\"conforme\":true,\"bloquant\":true,\"source\":\"fiche\",\"detail\":\"623,1 V sous 1100,0 V\",\"raison\":null,\"temperature_c\":-5,\"temperature_source\":null,\"temperature_mention\":\"températures habituelles supposées : celles du site ne sont pas connues\"},{\"code\":\"vmp_cold_under_mppt_max\",\"libelle\":\"Vmp à froid dans le haut de la plage MPPT\",\"conforme\":true,\"bloquant\":false,\"source\":\"fiche\",\"detail\":\"527,0 V sous 980,0 V\",\"raison\":null,\"temperature_c\":-5,\"temperature_source\":null,\"temperature_mention\":\"tempé"
+ }
+}

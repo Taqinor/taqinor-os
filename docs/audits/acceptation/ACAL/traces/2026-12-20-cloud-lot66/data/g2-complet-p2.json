@@ -1,0 +1,258 @@
+{
+ "passe": "p2",
+ "etiquette": "complet",
+ "debut": "2026-12-20T20:27:11.944Z",
+ "banc": {
+  "calId": 14,
+  "leadId": 59,
+  "module": "Panneau Canadian Solar 710W",
+  "onduleur": "Onduleur hybride Deye 10kW Monophasé",
+  "materiel": 200,
+  "simulation": {
+   "etat": "done",
+   "ms": 16495,
+   "erreur": null
+  }
+ },
+ "apiResultat": {
+  "p50": null,
+  "cles": [
+   "base",
+   "total",
+   "annees",
+   "mensuel",
+   "par_pan",
+   "par_mppt",
+   "par_chaine",
+   "par_module",
+   "projection",
+   "hors_chaine",
+   "duree_de_vie",
+   "par_onduleur",
+   "bilan_mensuel",
+   "gain_inclinaison",
+   "irradiation_mensuelle"
+  ]
+ },
+ "ecranResultatsGuide": {
+  "kwh": [
+   "11 531 kWh",
+   "1 353 kWh par kWc · année moyenne (P50)",
+   "1 391 kWh",
+   "595 kWh",
+   "Jan 546 kWh 446 kWh",
+   "Fév 671 kWh 418 kWh",
+   "Mar 952 kWh 446 kWh",
+   "Avr 1 147 kWh 432 kWh",
+   "Mai 1 356 kWh 446 kWh",
+   "Juin 1 383 kWh 576 kWh",
+   "Juil 1 391 kWh 595 kWh",
+   "Août 1 247 kWh 595 kWh",
+   "Sep 995 kWh 576 kWh",
+   "Oct 784 kWh 446 kWh",
+   "Nov 565 kWh 432 kWh",
+   "Déc 494 kWh 446 kWh"
+  ],
+  "pertes": [],
+  "capture": "ACAL1755-c1-resultats-complet-p2.png"
+ },
+ "ecranDocumentsGuide": {
+  "kwh": [],
+  "pertes": [
+   "6 points à régler"
+  ],
+  "capture": "ACAL1755-c1-documents-complet-p2.png"
+ },
+ "pretAEnvoyer": {
+  "pertes": [
+   "6 points à régler"
+  ],
+  "texte": "Prêt à envoyer ? 14 contrôles sur 20 sont bons. 6 points à régler Toit Pentes et faces confirmées 1 hypothèse(s) à confirmer ? Régler dans Toit Autres contrôles — 4 bons · 1 pour information Panneaux Puissance annoncée cohérente avec les modules le document annonce 14,40 kWc, la fiche des modules donne 8,52 kWc ? Régler dans Panneaux Autres contrôles — 1 bon · 1 pour information Électrique Dossier électrique À compléter ? Régler dans Électrique Chutes de tension des câbles 1 point ? Régler dans Électrique Terre et protections 1 point ? Régler dans Électrique Autres contrôles — 7 bons Résultats Ombrage proche chiffré Omis ? Régler dans Résultats Autres contrôles — 2 bons · 3 pour information Les points à régler n’empêchent pas le devis : ils restent signalés tant qu’ils ne sont pas réglés. Bon À régler Bloque le devis Le devis portera : module Panneau Canadian Solar 710W · onduleur Ondule"
+ },
+ "devisCree": {
+  "ms": 32973,
+  "texte": "Devis DEV-202612-0002 créé À compléter : 5 points À lire avant d’envoyer ce devis : Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est un hybride. Pan « Zone 1 » : la "
+ },
+ "devisId": 32,
+ "devisPdf": {
+  "generer": 202,
+  "etat": {
+   "devis": 32,
+   "statut": "pret",
+   "fichier_pdf": true,
+   "erreur": null,
+   "date": null
+  },
+  "ms": 22933,
+  "telecharger": 200,
+  "kwh": [
+   "8,52 kWc 11 531 kWh/an 9 4",
+   "2 × Batterie Dyness 5 kWh",
+   "Batterie Dyness 5 kWh Dyness"
+  ],
+  "mentionEtude": [
+   "C OMMENT NOUS CALCULONS VOS ÉCONOMIES Économies intégrées heure par heure : la production solaire de votre site (données PVGIS)"
+  ],
+  "pertes": []
+ },
+ "rapport": {
+  "status": 200,
+  "ms": 25308,
+  "kwh": [
+   "Production annuelle P50 11 531,0 kWh",
+   "Batterie Dyness 5 kWh : fiche PDF non déposée au catalogue",
+   "14 627 kWh",
+   "Chaleur — 1 462 kWh",
+   "Poussière — 439 kWh",
+   "Soleil reçu — 14 627 kWh",
+   "Autres pertes — 522 kWh",
+   "Câbles et onduleur — 673 kWh",
+   "Électricité produite — 11 531 kWh",
+   "Consommation — 5 856 kWh",
+   "Production brute — 11 531 kWh",
+   "Injectée au réseau — 8 479 kWh",
+   "Importée du réseau — 2 804 kWh",
+   "Consommée sur place — 3 052 kWh",
+   "11 531 kWh"
+  ],
+  "mentionDevis": [
+   "Production — devis DEV-202612-0002 et simulation de la pose (kWh/an)",
+   "du devis ou de la société kW de l’onduleur)",
+   "(règle du devis)"
+  ],
+  "pertes": [
+   "0,788 Pertes totales",
+   "19 Pertes 1,5 12 439,343",
+   "23 Pertes 1,0 11 885,17"
+  ]
+ },
+ "ecranResultatsApresDevis": {
+  "kwh": [
+   "11 531 kWh",
+   "1 353 kWh par kWc · année moyenne (P50)",
+   "1 391 kWh",
+   "595 kWh",
+   "Jan 546 kWh 446 kWh",
+   "Fév 671 kWh 418 kWh",
+   "Mar 952 kWh 446 kWh",
+   "Avr 1 147 kWh 432 kWh",
+   "Mai 1 356 kWh 446 kWh",
+   "Juin 1 383 kWh 576 kWh",
+   "Juil 1 391 kWh 595 kWh",
+   "Août 1 247 kWh 595 kWh",
+   "Sep 995 kWh 576 kWh",
+   "Oct 784 kWh 446 kWh",
+   "Nov 565 kWh 432 kWh",
+   "Déc 494 kWh 446 kWh"
+  ],
+  "pertes": [],
+  "capture": "ACAL1755-c1-resultats-apres-complet-p2.png"
+ },
+ "ecranResultatsExpert": {
+  "kwh": [
+   "11 531 kWh/an",
+   "Année 1 ~11 531 kWh/an (9 414 MAD/an). Production sur la durée : la f",
+   "· simulation : 11 531 kWh/an (écart + 0 %)",
+   "Estimation rapide de l'atelier — Simulation : P50 11 531 kWh/an, chaîne de pertes du 20/12/2026 — voir la Prod",
+   "Devis : 11 531 kWh/an (production imprimée au client) — écart 0,0 %",
+   "12 panneaux · 8,52 kWc · P50 11 531 kWh/an (simulation)",
+   "11 531 kWh",
+   "0 kWh",
+   "350kWh",
+   "700kWh",
+   "1050kWh",
+   "1400kWh",
+   "Jan 546 kWh 446 kWh 220 kWh",
+   "Fév 671 kWh 418 kWh 217 kWh",
+   "Mar 952 kWh 446 kWh 239 kWh",
+   "Avr 1 147 kWh 432 kWh 228 kWh",
+   "Mai 1 356 kWh 446 kWh 229 kWh",
+   "Juin 1 383 kWh 576 kWh 310 kWh",
+   "Juil 1 391 kWh 595 kWh 320 kWh",
+   "Août 1 247 kWh 595 kWh 320 kWh"
+  ],
+  "pertes": [],
+  "capture": "ACAL1755-c1-resultats-expert-complet-p2.png"
+ },
+ "remise": {
+  "sorties": [
+   {
+    "code": "rapport_etude",
+    "texte": "Rapport d'étude (site, système, pertes, production, électrique) PDF Télécharger ",
+    "remettre": true
+   },
+   {
+    "code": "rapport_ombrage",
+    "texte": "Rapport d'ombrage (cartes de chaleur et TOF/TSRF) PDF Télécharger Remettre Langu",
+    "remettre": true
+   },
+   {
+    "code": "export_projet_json",
+    "texte": "Export JSON projet + résultats JSON Télécharger Remettre Ce document n’existe qu",
+    "remettre": true
+   },
+   {
+    "code": "plan_cablage",
+    "texte": "Plan de câblage (schéma unifilaire + cheminements) PDF Télécharger Aperçu Remett",
+    "remettre": true
+   },
+   {
+    "code": "manuel_proprietaire",
+    "texte": "Manuel propriétaire (mise en service et entretien) PDF Télécharger Aperçu Ce doc",
+    "remettre": false
+   },
+   {
+    "code": "document_asbuilt",
+    "texte": "Document as-built (conforme à l'exécution) PDF Télécharger Aperçu Remettre Ce do",
+    "remettre": true
+   },
+   {
+    "code": "dossier_fin_chantier",
+    "texte": "Dossier de fin de chantier (pièces techniques fusionnées) PDF Composer Ce docume",
+    "remettre": false
+   },
+   {
+    "code": "diagramme_pertes",
+    "texte": "Diagramme de pertes (cascade des pertes) SVG Télécharger Remettre Langue du docu",
+    "remettre": true
+   },
+   {
+    "code": "presentation_compacte",
+    "texte": "Présentation compacte (synthèse une page) PDF Télécharger Aperçu Remettre Ce doc",
+    "remettre": true
+   },
+   {
+    "code": "pertes_en_postes",
+    "texte": "Pertes expliquées en 5 postes (une page) PDF Télécharger Aperçu Remettre Ce docu",
+    "remettre": true
+   }
+  ],
+  "code": "rapport_etude",
+  "boutonApres5s": {
+   "desactive": false,
+   "aria": null,
+   "texteRetour": "Document remis : v1 est enregistrée."
+  },
+  "suite": [
+   {
+    "ms": 67,
+    "texte": "Remise en cours : le document est rendu puis rangé, cela peut prendre jusqu'à 2 minutes."
+   },
+   {
+    "ms": 25683,
+    "texte": "Document remis : v1 est enregistrée."
+   }
+  ],
+  "fin": "Document remis : v1 est enregistrée.",
+  "ms": 31526,
+  "vuEnCours": true,
+  "injoignable": false,
+  "journal": [
+   "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+ },
+ "journal": [
+  "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "fin": "2026-12-20T20:30:30.879Z"
+}
