@@ -32,7 +32,7 @@ const valeurOuNull = (t) => (absent(t) ? null : t)
 function lireFigures() {
   const panneaux = texteDe('rp9-reco-panels')
   const apres = /×\s*(\d[\d\s]*)\s*W/.exec(panneaux)
-  const prod = valeurOuNull(texteDe('rp9-reco-prod'))
+  const prod = valeurOuNull(texteDe('rp9-reco-prod').replace(/^—(?=.)/, '')) // rejeu b — le tiret posé au-dessus d'une phrase sans chiffre
   const couverture = valeurOuNull(texteDe('rp9-reco-cover'))
   return {
     panneaux: absent(panneaux) ? null : entierDe(panneaux),

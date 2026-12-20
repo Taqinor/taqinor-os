@@ -144,6 +144,16 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     expect(select.value).toBe('gauche');
   });
 
+  // Lot 64 (rejeu) — la note disait « rangée 1 » quand le document (numérotation, azimut 0 : la rangée la plus au nord est A)
+  // nomme B la rangée du bas. Pose réelle, modules SANS étiquette : la note reprend la lettre du document.
+  it('pose sans étiquette : la rangée retenue est nommée par la lettre du document (« rangée B »), jamais par son numéro', () => {
+    const { choisir } = monter([{ cx: -4, cy: 2 }, { cx: -2, cy: 2 }, { cx: -4, cy: 0 }, { cx: 9.5, cy: 0 }]);
+    choisir('centre');
+    const note = document.getElementById('rp9-alignement-note')!.textContent ?? '';
+    expect(note).toContain('rangée B : ne peut pas bouger — contour');
+    expect(note).not.toMatch(/rangée \d/);
+  });
+
   it('une pose centrée rouverte (hydrateLayout) : la liste montre « Centre »', () => {
     const { editor, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }]);
     choisir('centre');
@@ -332,7 +342,7 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     choisir('centre');
     expect(gauchesM(editor)).toEqual(avant);
     expect(note()).not.toContain('déjà alignées');
-    expect(note()).toContain('rangée 1');
+    expect(note()).toContain('rangée A');
     expect(note()).toContain('retrait latéral');
   });
 
@@ -387,7 +397,7 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
       const { choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), posees.map((p) => ({ ...p })), [obstacle]);
       choisir(mode);
       expect(note(), mode).not.toContain('déjà alignées');
-      expect(note(), mode).toContain('rangée 1');
+      expect(note(), mode).toContain('rangée A');
       expect(note(), mode).toContain('obstacle');
     }
   });

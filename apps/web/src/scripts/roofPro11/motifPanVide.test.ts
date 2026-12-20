@@ -266,3 +266,26 @@ describe('lot 64 — la cause rangée et la barre d’état sont celles de la no
     expect(statut).not.toContain('0,50 m');
   });
 });
+
+// Lot 64 point 5 — le chemin d'ENREGISTREMENT : `prefill.ts::serializeLayout` → `ecrireOptimisationDansDocument` →
+// `ecrireMotifsDansDocument`. Pan plat 3 × 1,5 m, retraits 0,80 m : avec un besoin, la clé part au document ; sans besoin
+// (ni facture ni cible), la note montre la cause mais la clé n'est PAS écrite (ACAL549) — d'où un POST sans `motifsPansVides`.
+describe('lot 64 point 5 — serializeLayout porte motifsPansVides seulement si un besoin est fixé', () => {
+  it.each([[4, true], [0, false]])('besoin %i : motifsPansVides écrit = %s', async (besoin, ecrit) => {
+    const { serializeLayout } = await import('./prefill');
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    semerMotifsDepuisDocument({});
+    try {
+      const { ctx, deps } = montagePlat(rectRing(3, 1.5), { chiffrage: null, rendementPvgis: null }, besoin);
+      const retraits = { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      expect(g.document!.getElementById('rp9-need-note')!.textContent).toContain('le retrait de rive (0,80 m de chaque côté)');
+      const doc = serializeLayout(ctx as never, 0) as Record<string, unknown>;
+      const motifs = doc.motifsPansVides as Record<string, { mesures: Record<string, number> }> | undefined;
+      if (ecrit) expect(motifs?.[ctx.activeAreaId as string]?.mesures).toMatchObject({ retraitM: 0.8, largeurUtileM: 0 });
+      else expect(motifs).toBeUndefined();
+    } finally { g.document = avant; semerMotifsDepuisDocument({}); }
+  });
+});

@@ -70,8 +70,9 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
     const avant = g.document;
     const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dd id="tot"></dd><p id="rp9-need-note"></p></body>').window.document);
     const SANS_FACTURE = 'Données insuffisantes pour dimensionner le devis : renseignez la facture du lead.';
-    const tiretEtNote = (el: HTMLElement | null) => [el?.classList.contains("before:content-['—']") && el.classList.contains('before:block'), el?.children.length, el?.children[0]?.className, el?.textContent];
-    const attendu = [true, 1, expect.stringContaining('text-xs'), `production non calculée : ${SANS_FACTURE}`];
+    // rejeu b — le tiret est un TEXTE du DOM (une classe utilitaire écrite ici n'est pas générée par le build de l'ERP)
+    const tiretEtNote = (el: HTMLElement | null) => [el?.children[0]?.textContent, el?.children.length, el?.children[1]?.className, el?.textContent, el?.className.includes('content-[')];
+    const attendu = ['—', 2, expect.stringContaining('text-xs'), `—production non calculée : ${SANS_FACTURE}`, false];
     try {
       const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: echec(SANS_FACTURE), rendementPvgis: null }, 8);
       createOptimizer(ctx, deps as never).liveResolveFlat();
@@ -79,7 +80,7 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, texteTotalProduction(5000, 5.68, true, echec(SANS_FACTURE)));
       expect(tiretEtNote(doc.getElementById('tot'))).toEqual(attendu); // le Total
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, `${(5000).toLocaleString('fr-FR')} kWh/an`);
-      expect(tiretEtNote(doc.getElementById('tot'))[0]).toBe(false); // un chiffre : plus de tiret
+      expect(doc.getElementById('tot')?.textContent).toBe(`${(5000).toLocaleString('fr-FR')} kWh/an`); // un chiffre : plus de tiret
     } finally { g.document = avant; }
   });
 });

@@ -245,6 +245,10 @@ describe('ACAL876 — le « ? » de la coupe des rangées', () => {
     }
     await userEvent.click(container.querySelector('[data-grandeur="toit.pose_couverture"]'))
     const phrase = registre.find((e) => e.cle === 'toit.pose_couverture').phrase
-    expect(await screen.findByText(phrase)).toBeInTheDocument()
+    // Lot 64 (rejeu) — le compteur s'appelle « Posés ÷ à poser » dans l'ERP : la bulle explique CE rapport, pas la couverture de la consommation.
+    const texte = (await screen.findByText(phrase)).textContent
+    expect(texte).toMatch(/posés/)
+    expect(texte).toMatch(/à poser/)
+    expect(texte).not.toMatch(/consommation/)
   })
 })
