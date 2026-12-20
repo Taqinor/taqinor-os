@@ -118,3 +118,17 @@ Session cloud ; quota hebdomadaire illisible. 38 fusions « Pli de la lane » ; 
 - Découpe et briefs du lot : `lot1/DECOUPE.md`, `lot1/BRIEF-*.md` ; moitiés serveur : `lot1/MOITIES-SERVEUR.md`.
 - Critique adverse : `lot1/CRITIQUE-SERVEUR.md` ; gel : `lot1/GEL-K10.md`.
 - Contrat de sortie et journal : `contrat-de-sortie.md` ; maquette : `maquettes/` (fait foi, Reda, 19/12).
+
+## Après le lot 1 : trois décisions de Reda construites le 19-20/12 (sur `main`, non déployé)
+- PR #1693 : le Technicien remplit les cases, ne modifie ni n'annule un chantier (D-CHL5-19) ; Commercial et
+  Commercial responsable lisent l'état seulement, « à facturer » gardé (D-CHL5-20) ; Admin Ventes garde tout.
+  Rejeu en direct des cinq profils : `lot1/rejeu-roles/`.
+- PR #1694 : bon de livraison et PV de réception en version sans montant pour le technicien (D-CHL5-18 répondue).
+  Rejeu en direct (émission, lien, signature à distance, arabe, GED) : `lot1/rejeu-actes/`.
+- Restes pour le lot 2, vus à ces rejeux : vue « Par étape » illisible à 390 px et qui dit encore au technicien de
+  glisser ; trois appels SAV refusés à Admin Ventes sur une fiche (existait avant) ; « Livré le » vide après une
+  signature à distance ; deux cartes « Livraison du matériel » de même référence ; l'ancien lien du technicien
+  survit à une régénération par le bureau (sert la version sans montant) ; quelle version le bureau voit comme
+  signée après régénération puis signature sur place : à vérifier ; test instable
+  `frontend/src/features/calepinage/atelier/PoseReelle.test.jsx` (« 1,5 » lu « 1.5 », tombé une fois en file).
+- Pile locale du conteneur : le stockage de fichiers se remplace par `moto_server` (S3 en mémoire, port 9000).

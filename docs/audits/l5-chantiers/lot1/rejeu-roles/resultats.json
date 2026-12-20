@@ -1,0 +1,97 @@
+{
+ "sha": "6c7f2353deadaf0ab57a7dab1e9d5f092403e677",
+ "date": "2026-12-19",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "R-TECH",
+   "verdict": "PASS",
+   "trace": "t.json t2.json t3.json t4.json tp.json api_admin_resp_tech_com_adv_comresp.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "demo_tech 390x844 : liste, Kanban, Par étape, Calendrier, planification, fiches 1/2/3 + Tout le détail : aucun bouton modifier/annuler/réactiver/avancer/planifier/réceptionné ; cartes aria-disabled, glisser sans effet (0 écriture). API PATCH 3, annuler/reactiver/avancer-etape/planifier-pose/mise-en-service/reception-definitive -> 403 « Seul le bureau modifie la fiche du chantier. » ; argent/ 403. Gestes terrain OK : case checklist cochée puis décochée, relue après rechargement ; réserve ajoutée (201) puis levée (200) ; Ma journée, sur-le-toit, fin de journée ouverts. 0 DH/MAD, 0 pageerror ; seuls les 12x404 records/attachments/*/download/ connus, classés à part. Constats hors oracle : R-1 (S2) Par étape illisible à 390, R-2 (S3) légende de glisser montrée au technicien, N6-1 (S3) toujours là."
+  },
+  {
+   "id": "R-COM",
+   "verdict": "PASS",
+   "trace": "c.json c_k.json api_com.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "demo_com 1440 : tuile CHANTIERS présente dans Mes applications et mène à /chantiers ; liste « état » 1 carte (Omar Tazi, CHT-202612-0001, Signé, Pose le 19/12/2026) contre 3 pour demo_admin ; clic carte -> en-tête + frise 7 étapes + « Vous voyez l'état du chantier. Le détail est suivi par le bureau. », seul bouton « Retour aux chantiers », 0 montant/matériel/document/photo/note. API liste/détail 200 vue:etat (18 clés : annule, client_nom, date_pose, devis, devis_reference, etape_rang, etape_total, frise, id, lead, reference, retard, statut, statut_canonique, statut_display, statut_ordre, ville, vue) ; argent/fil/materiel/aujourdhui/planning-semaine/synthese/historique/checklist/gantt/PATCH -> 403 ; chantiers 2 et 3 -> 404 ; a-facturer 200 ; devis et action-requise sans erreur. Seule console : 2x404 sur l'id d'un autre tapé exprès (exception oracle 2). Donnée retouchée pour voir 1 chantier (puis défaite) : le jeu de démo ne lui en donne aucun."
+  },
+  {
+   "id": "R-COMRESP",
+   "verdict": "PASS",
+   "trace": "cr.json cr_k.json api_admin_resp_tech_com_adv_comresp.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "demo_comresp (créé pour ce rejeu) : 3 cartes état (toute la société), fiche ?id=2 = en-tête + frise « étape 5 sur 7 » + phrase, 0 montant ; API vue:etat, mêmes 403, a-facturer 200 ; 0 erreur console/réseau. Ses écrans devis montrent des MAD : normal pour un rôle vente."
+  },
+  {
+   "id": "R-ADV",
+   "verdict": "FAIL",
+   "trace": "a.json a2_e.json api_admin_resp_tech_com_adv_comresp.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "FAIL",
+    "3": "FAIL",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Droits chantier conservés : liste complète (~99 clés, peut_modifier), détail 102 clés, argent/ fil/ historique 200, fiche complète avec L'argent 110 400 DH et Tout le détail, tableau Par étape glissable. FAIL sur oracles 2/3 : à chaque ouverture de fiche, 3x403 sav/equipements, sav/tickets, sav/contrats-maintenance + 3 erreurs console, et l'écran affirme « Aucun ticket SAV » (constat R-3, déjà présent : la branche ne touche pas sav/). Pas une régression du droit chantier."
+  },
+  {
+   "id": "R-BUREAU",
+   "verdict": "PASS",
+   "trace": "e1_e.json e2_e.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "demo_admin et demo_resp : bloc L'argent visible (110 400 DH) ; champ Notes modifié via Mettre à jour (PATCH 200, relu par l'API) puis remis à « Notes rejeu5 10:39:08 » (relu) ; tableau Par étape : carte CHT-202612-0001 glissée Signé -> Matériel commandé (PATCH 200, toast « passé à « Matériel commandé » » avec Annuler) puis ramenée à Signé (PATCH 200) ; reculer d'une étape est un geste normal (règle « une étape à la fois »). 0 erreur console/réseau."
+  }
+ ]
+}

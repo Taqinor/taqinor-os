@@ -8818,9 +8818,9 @@ decisions:
         texte: "Non : aucun acte du dossier contractuel (tous portent des montants) n'est lisible, modifiable, émissible ni envoyable par un profil sans le droit de voir les prix de vente ; le PDF rangé dans les Documents lui est caché (comportement figé n° 13, D-ACAL-165). Conséquence : un technicien ne peut plus faire signer un bon de livraison ou un PV depuis son compte, le bureau envoie le lien — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: version_sans_montant
         texte: "Alternative à trancher par Reda : une version sans montant du bon de livraison et du PV pour le technicien"
-    reponse: ouverte
+    reponse: version_sans_montant
     date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers, rejeux directs 3 et 4 (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un garde de droits à relâcher ou une version d'acte sans montant à bâtir ; aucun prix n'est montré dans les deux cas"
+    source: "fondateur (Reda), 19/12/2026 : « oui met une version sans montant pour ces actes » ; construit (PR #1694) : bon de livraison et PV de réception en version sans montant pour le profil sans droit sur les prix de vente, contrat et quitus fermés ; rejeu en direct docs/audits/l5-chantiers/lot1/rejeu-actes/RAPPORT.md"
     taches: [ACHT1432]
 
   - id: D-CHL5-19
