@@ -779,8 +779,14 @@ test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d�
 // Rejeu 19 (ACAL1725) — « Prêt à envoyer ? » à 1440 × 900 : la coque (`.cal-coque-plein`) est le seul cadre qui défile ;
 // l'écran Documents (quinze contrôles, plis des groupes sans point) doit y tenir SANS défilement interne, avec ≥ 16 px de
 // marge sous la colonne des contrôles, et la ligne « Ombrage proche chiffré » doit se lire en entier (titre non tronqué).
-// Mesuré sur la pile réelle ; en l'absence de simulation le serveur sert tout de même ses contrôles (a_regler compris).
-test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page }) => {
+// Le cas du constat ACAL1725 (« 9 contrôles sur 15 sont bons », « 6 points à régler ») est servi par lecture fixée, les mêmes
+// quinze contrôles que le Rejeu 20 (`CONTROLES_R20`, défini plus bas) : le serveur du runner, sans simulation, rend un nombre de
+// points à régler qui n'est pas celui du constat, chaque point de plus déplie une ligne (≈ 46 px) et fait défiler le cadre de
+// 796 px (CI 50553316939 : 36 px, sans bandeau de carte). Seuils inchangés : 0 px de défilement, ≥ 16 px de marge.
+test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 900, « Ombrage proche chiffré » entier', async ({ page, context }) => {
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
+    json: { calepinage: 0, etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: 6, controles: CONTROLES_R20 },
+  }))
   await page.setViewportSize({ width: 1440, height: 900 })
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('R19 Lead'), facture: 900, ville: 'Casablanca' })
@@ -823,10 +829,8 @@ test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 90
   expect(m.margeSousColonne, `marge sous la colonne des contrôles (scrollHeight ${m.scrollHeight} / clientHeight ${m.clientHeight})`)
     .toBeGreaterThanOrEqual(16)
   expect(m.titresTronques, 'titre(s) de contrôle tronqué(s)').toEqual([])
-  const ombrage = page.getByTestId('cal-pret-ligne-ombrage_proche')
-  if (await ombrage.count()) {
-    await expect(ombrage.locator('.cdoc-ligne-titre')).toContainText('Ombrage proche chiffré')
-  }
+  const ombrage = page.getByTestId('cal-pret-ligne-ombrage_chiffre')
+  await expect(ombrage.locator('.cdoc-ligne-titre')).toContainText('Ombrage proche chiffré')
 })
 
 // Rejeu 20 (ACAL1725) — « Prêt à envoyer ? » avec SIX points à régler et un devis lié, à 1440 × 900 : 0 px de défilement interne, au
