@@ -1161,6 +1161,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   }, toit)
 
   // 4) La VRAIE souris balaie le toit ; la bulle est lue à chaque point.
+  const cameraAvant = await page.evaluate(() => { const m = window.__carte440(); const c = m.getCenter(); return JSON.stringify({ lng: c.lng.toFixed(7), lat: c.lat.toFixed(7), z: m.getZoom().toFixed(3), p: m.getPitch(), b: m.getBearing(), bouge: m.isMoving() }) }) // DIAGNOSTIC TEMPORAIRE
   const bulle = page.locator('#rp11-ombrage-bulle')
   const lireBulle = () => page.evaluate(() => { const b = document.getElementById('rp11-ombrage-bulle'); return b && !b.hidden ? b.textContent : '' })
   const vus = new Set()
@@ -1181,6 +1182,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   expect(horsChaine, `le module décâblé ${cible} survolé dit « non raccordé » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
 
   // 5) Le geste lu : survol du module raccordé, puis du module hors chaîne.
+  console.log(`[ACAL1641] DIAGNOSTIC TEMPORAIRE caméra avant ${cameraAvant} après ${await page.evaluate(() => { const m = window.__carte440(); const c = m.getCenter(); return JSON.stringify({ lng: c.lng.toFixed(7), lat: c.lat.toFixed(7), z: m.getZoom().toFixed(3), p: m.getPitch(), b: m.getBearing(), bouge: m.isMoving() }) })} · outil ${await page.locator('#rp9-layout-toggle').getAttribute('aria-pressed')} · points ${JSON.stringify({ raccorde, horsChaine })}`)
   await page.mouse.move(raccorde.x, raccorde.y)
   await expect(bulle).toBeVisible()
   await expect(bulle).toContainText(CHAINE_N)
