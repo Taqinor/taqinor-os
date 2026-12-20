@@ -104,6 +104,21 @@ export default defineConfig({
       },
     },
 
+    // Lot 53 — les choix « téléphone court » du calepinage (scène courte, bandeaux du brouillon et du site non
+    // localisé, carte du soleil ouverte, « Prêt à envoyer ? » qui défile) mesurés AUSSI sur WebKit réel : les MÊMES
+    // tests que `chromium` (étiquette `@webkit`, aucun test dupliqué). Chaque test pose sa taille d'écran.
+    // Hors du shard par-merge (`--project=chromium`), joué par `e2e-full` (tous projets) ou nommément.
+    {
+      name: 'calepinage-webkit',
+      testMatch: /calepinage-(mesures-ecran|parcours)\.spec\.js/,
+      grep: /@webkit/,
+      dependencies: ['setup'],
+      use: {
+        ...devices['iPhone 13'],
+        storageState: AUTH_FILE,
+      },
+    },
+
     // 5) VX68 — Tablette (iPad gen 7 paysage, WebKit) : viewport 768-1024 jamais
     //    couvert. Le spec tablet vérifie l'absence de débordement + que les
     //    affordances tri/actions restent atteignables SANS survol (pas de hover

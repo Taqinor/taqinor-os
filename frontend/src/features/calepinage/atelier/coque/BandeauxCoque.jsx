@@ -221,7 +221,11 @@ function usePlacementTelephone(ref) {
     }
     regarder()
     mesurer()
-    const mutation = typeof MutationObserver === 'function' ? new MutationObserver(() => { regarder(); planifier() }) : null
+    // Lot 53 — un ÉTAT qui change (étape, carte du soleil ouverte, tiroir déplié…) se place AVANT la prochaine image : mesuré
+    // dans l'image suivante, le premier rendu montrait l'ancien placement (WebKit, CI 50581441999 : légende ∩ lecteur 7 840 px²).
+    const maintenant = () => { window.cancelAnimationFrame(image); mesurer() }
+    const mutation = typeof MutationObserver === 'function'
+      ? new MutationObserver((lues) => { regarder(); if (lues.some((m) => m.type === 'attributes')) maintenant(); else planifier() }) : null
     mutation?.observe(coque, {
       childList: true, subtree: true, characterData: true, attributes: true,
       attributeFilter: ['hidden', 'data-plein-ecran', 'data-etape', 'data-ouvert', 'data-masque', 'data-avance', 'data-sans-toit', 'data-contredit', 'data-presentation', 'data-deplie'],
