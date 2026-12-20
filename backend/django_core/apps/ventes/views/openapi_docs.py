@@ -1232,6 +1232,7 @@ EconomieResponse = _ser('DevisEconomie', {
     'retour_actualise_ans': s.FloatField(allow_null=True),
     'hypotheses': s.ListField(child=s.DictField()),
     'omissions': s.ListField(child=s.DictField()),
+    'facture_recalee': s.DictField(allow_null=True),  # lot 61 (rejeu 26) : null hors saut du barème
 })
 _BLOC = dict(required=False, allow_null=True)
 EconomieCiResponse = _ser('DevisEconomieCi', {

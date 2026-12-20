@@ -16,6 +16,7 @@ vi.mock('../../../api/ventesApi', () => ({
 
 import ventesApi from '../../../api/ventesApi'
 import CarteConception from './CarteConception'
+import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
 import { relireConceptionLead, ATTENTE_DELAI_MS, ATTENTE_MAX_RELECTURES } from './useConceptionLead'
 import { useBrouillonsConception } from './useBrouillonsConception'
 
@@ -168,6 +169,26 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     rendre()
     await screen.findByTestId('carte-conception')
     expect(screen.queryByTestId('carte-conception-production-nulle')).toBeNull()
+  })
+
+  it('lot 61 (rejeu 26) — facture d’hiver tombée dans un saut du barème : LA phrase du générateur ; hors saut : rien', async () => {
+    // La réponse réelle du moteur unique (rejeu 26, lead à 900 MAD) : blocs.etude_horaire.detail_consommation.
+    const saut = { montant_declare_mad: 900, montant_retenu_mad: 831.61, montant_au_dessus_du_saut_mad: 954.59, kwh_mensuel: 510 }
+    const [phrase] = facturesRecaleesAffichables({ montants_dans_un_saut: [saut] }, { facture_hiver: 900 })
+    expect(phrase).toMatch(/^Facture d'hiver déclarée 900 MAD : .*831,61 MAD/)
+    const recalee = clone(CONCEPTION)
+    recalee.entrees_utilisees = { ...recalee.entrees_utilisees, facture_hiver: { valeur: 900, source: 'lead' } }
+    recalee.blocs = { ...recalee.blocs, etude_horaire: { ...recalee.blocs?.etude_horaire,
+      detail_consommation: { methode: 'inversion_bareme_tranches', montants_dans_un_saut: [saut] } } }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: recalee })
+    const { unmount } = rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.getByTestId('carte-conception-facture-recalee')).toHaveTextContent(phrase)
+    unmount()
+    ventesApi.getConceptionLead.mockResolvedValue({ data: CONCEPTION })
+    rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.queryByTestId('carte-conception-facture-recalee')).toBeNull()
   })
 
   it('« Recalcul en cours » quand la version est périmée, avec les valeurs gardées', async () => {

@@ -217,6 +217,30 @@ class ContratTest(_Base):
         self.assert_forme_du_contrat(reponse.data, 'exemple_vide')
 
 
+class FactureRecaleeTest(_Base):
+    """Lot 61 (rejeu 26) — la facture déclarée tombée dans un saut du barème sélectif est DITE à l'Économie : la
+    réponse réelle sert ``facture_recalee`` = le relevé du moteur (``etude_horaire.detail_consommation.
+    montants_dans_un_saut``, tel quel) et les factures déclarées qui le nomment ; ``null`` hors saut. Aucun chiffre
+    du bloc ne change."""
+
+    SAUT = {'montant_declare_mad': 900.0, 'montant_retenu_mad': 831.61,
+            'montant_au_dessus_du_saut_mad': 954.59, 'kwh_mensuel': 510.0}  # rejeu 26, réponse réelle du moteur
+
+    def test_saut_servi_avec_la_facture_declaree_sinon_null(self):
+        self.assertIsNone(self.api.get(self.url()).data['facture_recalee'])
+        avant = {k: v for k, v in self.api.get(self.url()).data.items() if k != 'facture_recalee'}
+        self.devis.etude_params = {'factures_hiver_ete': {'hiver_mad': 900, 'ete_mad': None},
+                                   'etude_horaire': {'detail_consommation': {
+                                       'methode': 'inversion_bareme_tranches', 'montants_dans_un_saut': [self.SAUT]}}}
+        self.devis.save(update_fields=['etude_params'])
+        reponse = self.api.get(self.url())
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(reponse.data['facture_recalee'], {
+            'detail': {'montants_dans_un_saut': [self.SAUT]}, 'facture_hiver': 900.0, 'facture_ete': None})
+        self.assertEqual({k: v for k, v in reponse.data.items() if k != 'facture_recalee'}, avant)
+        self.assert_forme_du_contrat(reponse.data, 'exemple_vide')
+
+
 class ConsommationInconnueTest(_Base):
     """ACAL976 (D-ACAL-40) — sans consommation connue, l'économie du moteur
     n'est qu'une estimation forfaitaire : ni économie, ni TRI, ni retour."""
