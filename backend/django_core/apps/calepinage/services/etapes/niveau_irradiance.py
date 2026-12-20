@@ -58,8 +58,12 @@ publiée garde toujours la priorité.
 """
 from __future__ import annotations
 
+import logging
+
 from apps.calepinage.services import etapes
 from ..valeurs import nombre as _nombre
+
+logger = logging.getLogger(__name__)
 
 #: Le champ de fiche lu, sous le nom que ``apps.stock.selectors``
 #: (``specs_for_produit``, CALX60) publie.
@@ -220,6 +224,7 @@ def _ajuster_une_diode(fiche_module):
             cells_in_series=int(v['cellules_serie']), root_kwargs={'method': 'lm'})
         params['_p_stc'] = _puissances_une_diode(params, [1000.0])[0]
     except Exception:  # noqa: BLE001 — un ajustement qui échoue omet l'étape, il ne la devine pas
+        logger.warning('Niveau d’irradiance : ajustement De Soto impossible, étape omise', exc_info=True)
         return None
     physique = (params['R_s'] >= 0 and params['R_sh_ref'] > 0 and params['a_ref'] > 0
                 and params['I_o_ref'] > 0 and params['_p_stc'] > 0)
