@@ -5,6 +5,7 @@ import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
+import { etatCoupleServi } from '../atelier/coque/projet'
 import { usePoseVivante } from '../atelier/coque/etapes/panneaux/constructeur'
 import { estAtelierPompage } from '../atelier/contexteAtelier'
 import { publierResultat } from '../atelier/simulationFraiche'
@@ -93,12 +94,15 @@ function ligneOnduleur(retenue, resultat) {
   const panneaux = resultat?.electrique?.chainage?.modules
   const motif = motifInadapte(retenue, resultat)
   const nPanneaux = typeof panneaux === 'number' && panneaux > 0 ? `${panneaux} panneau${panneaux > 1 ? 'x' : ''}` : null
+  // Lot 61 — un couple SOUS RÉSERVE servi n'est pas « proposé » : il est « à vérifier », avec sa raison (même source que l'en-tête).
+  const reserve = motif ? null : etatCoupleServi(resultat)
   return [
     typeof kw === 'number' ? `${nb(kw, Number.isInteger(kw) ? 0 : 1)} kW` : null,
     typeof entrees === 'number' ? `${entrees} entrée${entrees > 1 ? 's' : ''}` : null,
     motif
       ? `ne convient pas${nPanneaux ? ` pour ${nPanneaux}` : ''} : ${motif} — comparez avec un autre onduleur`
-      : nPanneaux ? `proposé pour ${nPanneaux}` : null,
+      : reserve?.raison ? `à vérifier${nPanneaux ? ` pour ${nPanneaux}` : ''} : ${reserve.raison}`
+        : nPanneaux ? `proposé pour ${nPanneaux}` : null,
   ].filter(Boolean).join(' · ')
 }
 

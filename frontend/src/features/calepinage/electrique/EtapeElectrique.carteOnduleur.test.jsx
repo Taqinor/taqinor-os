@@ -68,6 +68,42 @@ describe('CarteOnduleur sans modèle désigné', () => {
 /* ACAL2052 — copie vers un autre lead : l'onduleur de l'original n'est pas repris. La phrase SERVIE par entree-electrique/
    (`onduleur_non_repris`, recomposée à chaque GET : elle survit au rechargement) est dite dans la carte de l'onduleur ;
    l'onduleur que prend le devis refusé à son tour (D-ACAL-228) ⇒ alerte, jamais annoncé comme bon. */
+describe('Lot 61 — un couple sous réserve est « à vérifier », un couple refusé « ne convient pas »', () => {
+  const raison = 'le courant de fonctionnement des panneaux (17,6 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A)'
+  const servi = (verdict) => ({
+    pose: { total_modules: 8, kwc: 5.68 },
+    electrique: { onduleurs: [{ nombre: 1, taille_kw: 10 }], chainage: { modules: 8 },
+      verdicts: [{ code: 'voc_cold_under_vmax', libelle: 'Tension à froid', conforme: true, bloquant: true }, verdict] },
+  })
+  const carte = (resultat) => render(<CarteOnduleur id={1}
+    entree={{ materiel: { onduleur: { designation: 'Onduleur 10 kW', produit_id: 7 } }, candidats: { onduleurs: [] } }}
+    configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+
+  it('réserve servie (écrêtage) : l’étape et l’en-tête disent « à vérifier » et pourquoi, jamais « proposé » ni un code', () => {
+    const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: false, bloquant: false, raison })
+    carte(resultat)
+    const attendu = `à vérifier pour 8 panneaux : ${raison} : la production sera écrêtée`
+    expect(screen.getByText((_, el) => el?.textContent?.includes(attendu) && el.children.length === 0)).toBeTruthy()
+    expect(screen.queryByText(/proposé pour/)).toBeNull()
+    expect(sousTitrePose(resultat)).toBe(`8 panneaux · 5,68 kWc · 1 onduleur 10 kW à vérifier (${raison} : la production sera écrêtée)`)
+    expect(sousTitrePose(resultat)).not.toMatch(/courant_par_entree_mppt/)
+  })
+
+  it('refus servi : l’en-tête dit « ne convient pas », comme la carte', () => {
+    const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: false, bloquant: true, raison })
+    carte(resultat)
+    expect(screen.getByText(/ne convient pas pour 8 panneaux/)).toBeTruthy()
+    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW ne convient pas')
+  })
+
+  it('couple conforme : rien n’est ajouté (« proposé pour », en-tête inchangé)', () => {
+    const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: true, bloquant: false })
+    carte(resultat)
+    expect(screen.getByText(/proposé pour 8 panneaux/)).toBeTruthy()
+    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW')
+  })
+})
+
 describe('ACAL2052 — l’onduleur de l’original non repris, dit à côté de l’onduleur', () => {
   const rendreAvec = (notes) => render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] }, onduleur_non_repris: notes }}
     configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
