@@ -20,6 +20,7 @@ import {
   type Vec2,
 } from '../../lib/freeLayout';
 import { freeGeomFrom } from './freeMode';
+import { retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
 import { type Ctx } from './context';
 
@@ -49,6 +50,28 @@ const mm = (m: number): string => `${(Math.round(m * 100) / 100).toFixed(2).repl
 /** R93 — le retrait latéral QUE LE PAVAGE a réellement appliqué : « Pleine rive » le met à zéro, sinon c'est le retrait saisi.
  *  Le sélecteur retranchait le retrait saisi même marge retirée : les rangées plaquées à gauche ne pouvaient plus bouger. */
 export const retraitAlignementM = (margin: 'keep' | 'remove', lateralM: number): number => (margin === 'remove' ? 0 : lateralM);
+
+/** Lot 64 (ACAL547) — les champs de retrait disent la marge QUE LE PAVAGE applique : « Pleine rive » (`remove`) pave avec des
+ *  retraits nuls (`setbacksForMargin`), les valeurs saisies attendent « Garder la marge » ; un retrait saisi écarte la pleine
+ *  rive du balayage (ACAL1902) : la bascule est dite. Les champs ne sont jamais réécrits (la frappe reste celle de l'utilisateur). */
+export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', retraits: Partial<PerimeterSetbacks> | null | undefined): void {
+  const wrap = doc.querySelector<HTMLElement>('.rp9-setbacks');
+  if (!wrap) return;
+  const retiree = margin === 'remove';
+  wrap.dataset.margeRetiree = retiree ? 'oui' : 'non';
+  for (const champ of Array.from(wrap.querySelectorAll('input'))) champ.classList.toggle('opacity-60', retiree);
+  let note = doc.getElementById('rp9-setback-marge');
+  if (!note) {
+    note = doc.createElement('p');
+    note.id = 'rp9-setback-marge';
+    note.className = 'rp9-note';
+    wrap.prepend(note);
+  }
+  note.textContent = retiree
+    ? 'Pleine rive : aucun retrait n’est appliqué, les panneaux vont jusqu’au bord. Les retraits ci-dessous s’appliquent avec « Garder la marge » ; en saisir un la choisit.'
+    : retraitsSaisis(retraits) ? 'Retrait saisi : la marge est gardée, la pleine rive n’est plus essayée.' : '';
+  note.hidden = !note.textContent;
+}
 
 /** R93 — les contraintes DURES, avec la tolérance « pile sur la rive » (1 mm, `FREE_EDGE_EPS_M`) que le pavage et la pose libre
  *  accordent déjà : une rangée plaquée au bord (pleine rive) a un coin EXACTEMENT sur l'arête, que `panelOutsideOutline` (strict)

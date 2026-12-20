@@ -116,7 +116,7 @@ import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la po
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
-import { cotesDePavage } from '../../lib/roofPro2';
+import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
@@ -1058,7 +1058,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (azimuthGroup) azimuthGroup.hidden = !res.hasAlignedChoice;
     renderLiveWinner(res, !hasLocks);
     updateLiveBadges(res);
-    syncChips();
+    syncChips(); peindreMargeAppliquee(document, ctx.sel.margin, keepSetbacks()); // lot 64 (ACAL547) — les retraits disent la marge posée
     marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé
     ensurePvgisForLockedTilt(locks);
     syncProductionWindow(); // W50 — reflète le plan gagnant dans la fenêtre de production
@@ -1540,7 +1540,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     marquerSensDePose(ctx.pitchedLocks.layout ?? null, w.layout); // lot 20 — « Au mieux » reste le choix enfoncé, le sens retenu est dit à côté
     document.querySelectorAll<HTMLButtonElement>('[data-margin]').forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.margin === w.margin)),
-    );
+    ); peindreMargeAppliquee(document, w.margin, keepSetbacks()); // lot 64 (ACAL547)
   }
 
   /** Tableau comparatif de l'espace LIBRE en pente (≤ 4 lignes : pose × marge),
