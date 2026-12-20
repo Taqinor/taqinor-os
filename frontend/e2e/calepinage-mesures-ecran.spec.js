@@ -874,8 +874,16 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une lign
   const id = await calepinageParApi(page.request, 'Rejeu20 Arete', { layout: true })
   await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
   await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  // `#rp9-edge-type` vit dans `#rp9-edge-panel`, accroché à `#rp9-areas-window` (edgesUi.ts::ensurePanel), qui reste `hidden`
-  // tant que `zones.ts::renderAreasPanel` n'a aucun résultat à montrer : il est attaché tout de suite, visible seulement après.
+  // `#rp9-edge-type` vit dans `#rp9-edge-panel`, accroché à `#rp9-areas-window` (edgesUi.ts::ensurePanel), lui-même dans le corps
+  // du panneau d'étape. Au téléphone (< 640 px) ce panneau est le TIROIR du bas ; en Expert il s'ouvre RÉDUIT (96 px) et son corps
+  // est en `display: none` (56-coque-responsive.css, `[data-expert='1'] … [data-deplie='0'] .cal-panneau-etape-corps`) : la
+  // fenêtre n'est atteignable qu'en l'ouvrant par sa poignée, comme le fait l'utilisateur. Puis `#rp9-areas-window` reste
+  // `hidden` tant que `zones.ts::renderAreasPanel` n'a aucun résultat à montrer.
+  const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+  await expect(poignee).toBeVisible({ timeout: 60_000 })
+  if ((await poignee.getAttribute('aria-expanded')) !== 'true') await poignee.click()
+  await expect(poignee).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.cal-panneau-etape[data-tiroir="1"]')).toHaveAttribute('data-deplie', '1')
   await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('#rp9-edge-type')).toBeVisible({ timeout: 60_000 })
   await page.locator('#rp9-edge-type').scrollIntoViewIfNeeded()
