@@ -91,3 +91,32 @@ Aucune.
 
 ### Planches à juger
 captures/coque/ACAL1285-panneaux-p1.png (maquette Panneaux | écran passe 1, 130 Ko) ; ACAL1285-panneaux-p2.png (passe 2, 129 Ko) ; ACAL1285-electrique-p1.png (119 Ko) ; ACAL1285-resultats-p1.png (125 Ko) ; ACAL1285-resultats-p2.png (127 Ko) ; ACAL1285-documents-p1.png (143 Ko).
+
+## ACAL1503 — un plat étroit qui reçoit les retraits de la société se rouvre fermé — SHA 0dd23ff31
+
+Rejeu en navigateur réel (Chromium, 1440 × 900, atelier Expert) sur la pile de la voie 2 (base pile64_2, code 0dd23ff31). Table société posée par `PUT calepinage/parametres/` : rive 0,80 / égout 0,40 / faîtage 0,20 m. Fond de carte : repli neutre (clé de carte factice + 403 simulé sur api.maptiler.com, technique de `e2e/acceptation/acal10.spec.js::carteRefusee`). Passe 1 : plat 3 × 1,5 m (lead « Essai Plat 3x1.5 passe 1 », calepinage créé par l'API). Passe 2 : plat 2 × 1 m, autre lead et autre calepinage.
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. Le plat est créé, la note dit qu'aucun module ne tient (avant enregistrement) | PASS : « Toit créé : 3 × 1,5 m. », « Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large. » | PASS : « Toit créé : 2 × 1 m. », même phrase avec « 1,00 m de large » | captures/coque/ACAL1503-avant-p1.png, ACAL1503-avant-p2.png |
+| 2. Après enregistrement puis rechargement, le toit est fermé | PASS : contour à 4 points, cotes 3,0 / 1,5 m, surface « ~5 m² » | PASS : surface « ~2 m² » | captures/coque/ACAL1503-apres-p1.png, ACAL1503-apres-p2.png |
+| 3. Le tracé n'est plus « à terminer » | PASS : `#rp9-finish` (« Terminer le tracé ») désactivé et non visible | PASS : idem | sonde DOM, mêmes captures |
+| 4. Console sans erreur | PASS : aucun `pageerror`, aucun « getPoint » ; seules 2 lignes « Failed to load resource … 403 » (les tuiles MapTiler refusées par mon routage de repli) | PASS : idem | sortie du script (liste `console.error`) |
+| 5. Même phrase qu'avant l'enregistrement | PASS : phrase identique mot pour mot avant et après rechargement | PASS | sonde DOM |
+| 5 bis. Libellé littéral « le retrait de rive ne laisse que … m » | REMPLACÉE : la note citée est celle du retrait uniforme ; pour des retraits PAR ARÊTE la note dit « les retraits saisis sur 4 arêtes (…) ne laissent aucune surface posable sur ce pan de … m de large » | REMPLACÉE | amendement du 15/12/2026 d'ACAL549 (suite d'ACAL1504 et ACAL1966, « à confirmer ») ; aucun D-ACAL trouvé pour ACAL1966 dans `decisions.yml` ; code `motifPanVide.ts` ligne 97 |
+| 6. Le document n'est pas réécrit par l'ouverture | PASS : `layout_hash` 09c8005bde… et `modifie_le` 16:56:35.817641 identiques avant et après ouverture, `design-context.geometrie` identique | PASS : `c76aecb895…`, `modifie_le` 16:57:02.621538 identique | GET `calepinages/<id>/` et `design-context/` avant et après |
+| 7. Test rouge / garde (D-ACAL-183) | `apps/web/src/scripts/roofPro11/zones.test.ts::ACAL1503 — un pan plus étroit que deux retraits se recharge fermé` : assertion lue (anneau posable `[]`, `formeDuContour(...)` `null`, pan normal inchangé) ; `scene3d.test.ts::ACAL1503 — anneau posable vidé…` : `rendre()` ne lève pas | idem | lecture du code, test non relancé ici |
+
+Remarque : le rectangle créé par cotes porte 4 arêtes de type « rive » ; la table n'y applique donc que 0,80 m (égout et faîtage ne s'appliquent pas à un plat sans pente). Les calepinages D et G de la revue ne sont pas sur cette pile : remplacés par deux plats inventés.
+
+### À jouer sur le poste
+Rien de bloquant. Le rendu des tuiles réelles (clé MapTiler) n'est pas joué ici.
+
+### Amendements proposés
+Réécrire le Then d'ACAL1503 : « la note dit la cause mesurée de la pose vide (ACAL549 amendé, ACAL1966) : pour des retraits par arête, « les retraits saisis sur N arêtes (…) ne laissent aucune surface posable sur ce pan de … m de large » ». Daté du 20/12/2026 (à confirmer).
+
+### Correction
+Aucune (aucun défaut vu).
+
+### Planches à juger
+Aucune (tâche sans maquette comparée).
