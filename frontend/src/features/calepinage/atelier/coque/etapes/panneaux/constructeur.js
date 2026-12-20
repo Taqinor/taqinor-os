@@ -214,7 +214,8 @@ function lireSensRetenu() {
     du nombre posé seul. */
 export function poseMax(besoin, figures) {
   if (!besoin || !(figures?.panneaux > 0)) return false
-  if (besoin.valeur >= BESOIN_MAX) return true
+  // Rejeu 25 — le plafond ne suffit pas : une pose libre ENREGISTRÉE (5) garde le besoin au plafond quand 7 tiennent.
+  if (besoin.valeur >= BESOIN_MAX) return besoin.tiennent == null || figures.panneaux >= besoin.tiennent
   if (besoin.tiennent != null && figures.panneaux === besoin.tiennent) return true
   return !besoin.valeur && !besoin.editable
 }

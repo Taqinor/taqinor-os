@@ -1134,4 +1134,20 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     const r = await verifier(d, 0);
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
   }, 120000);
+  /* Rejeu 25 — les cas ci-dessus sont tous sur toit PLAT ; en PENTE, au besoin 5 les deux marges posent 5 et le départage garde la
+     rive, au plafond la pleine rive pose davantage : la carte annonçait la capacité de la première (8 annoncés, 9 posés).
+     Mutant dit : `plusEnPente()` rendu à `capacite` dans `syncNeedControl` ⇒ le premier cas rouge (6 annoncés, 14 posés). */
+  const enPente = (z: DocPans['zones'][number]) => ({ ...z, roofType: 'pitched', pitchDeg: 22, facingManual: true, facingAzimuthDeg: 180 });
+  it('un pan EN PENTE où la pose « Le plus » change de marge : l’annonce est ce que le clic pose, enregistre et rouvre', async () => {
+    const d = await docUnPan(10, 5, '5');
+    const r = await verifier({ ...d, zones: [enPente(d.zones[0])] }, 0);
+    expect(r.pose).toBeGreaterThan(6);
+    expect(r).toMatchObject({ annonce: r.pose, enregistre: r.pose, rouvert: r.pose });
+  }, 120000);
+  it('un pan EN PENTE en pose libre de 5, besoin enregistré au plafond : même égalité', async () => {
+    const d = await docUnPan(10, 5, '5');
+    const r = await verifier({ ...d, zones: [{ ...enPente(libre(d.zones[0], { panelOrientation: 'portrait' })), neededPanels: 400, neededAuto: false }] }, 0);
+    expect(r.pose).toBeGreaterThan(5);
+    expect(r).toMatchObject({ annonce: r.pose, enregistre: r.pose, rouvert: r.pose });
+  }, 120000);
 });

@@ -68,6 +68,25 @@ describe('ACAL2051 — lireConstructeur().ombre : la perte du retrait publiée',
   })
 })
 
+/* Rejeu 25 — une pose libre de 5 enregistrée avec le besoin au plafond, quand 7 tiennent : la carte « Le plus de panneaux »
+   annonçait les 5 posés, et son clic en posait 7. Mutant dit : `poseMax` rendu à « plafond ⇒ vrai » ⇒ rouge. */
+describe('Rejeu 25 — « le plus » se lit sur la pose, pas sur le seul besoin au plafond', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const lire = (poses, tiennent) => {
+    document.body.innerHTML = `<input id="rp9-need-input" value="400"><p id="rp9-need-note" ${tiennent == null ? '' : `data-tiennent="${tiennent}"`}></p>
+      <p id="rp9-reco-panels">${poses} × 710 W</p><p id="rp9-reco-kwc">3,55 kWc</p>`
+    const { max, memoire, besoin } = lireConstructeur()
+    return { max, memoire: memoire.max, tiennent: besoin.tiennent }
+  }
+  it('5 posés quand 7 tiennent : pas « le plus », la carte chiffre les 7', () => {
+    expect(lire(5, 7)).toEqual({ max: false, memoire: null, tiennent: 7 })
+  })
+  it('7 posés quand 7 tiennent, ou capacité inconnue : « le plus »', () => {
+    expect(lire(7, 7).max).toBe(true)
+    expect(lire(5, null).max).toBe(true)
+  })
+})
+
 /* Lot 53 (ACAL1347, suite) — la pose vivante relisait `serializeLayout` toutes les 1,5 s, au repos comme pendant un glissé
    (111-150 ms à 500 modules) : elle suit maintenant LA garde du relevé de l'atelier (`gardeReleve.js`). Mutant dit : garde
    retirée du minuteur (relecture à chaque tic) ⇒ « repos » et « glissé » rouges. */

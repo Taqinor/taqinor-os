@@ -656,7 +656,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (needPlusEl) needPlusEl.disabled = !editable || ctx.neededPanels >= 400;
     if (!needNoteEl) return; // ACAL1514 — `data-tiennent` = le compte de la carte « Le plus » (re-résolu à chaque nouvelle pose seulement)
     if (ctx.roofType === 'flat' && (maxMemo?.pack !== pack || maxMemo.garde !== poseAGarder(ctx))) maxMemo = { pack, garde: poseAGarder(ctx), n: pack && ctx.closed ? maxSensCarte()?.n ?? null : null };
-    const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : ctx.closed ? capacite : null; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente, « + » atteint ce qui tient sur le pan (le compte de sa note, R58) : la carte « Le plus » se chiffre dès l'ouverture, même quand la note n'a aucun nombre (pose rouverte)
+    const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : ctx.closed ? plusEnPente() : null; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente aussi la carte « Le plus » se chiffre dès l'ouverture, par ce que SON clic pose (`plusEnPente`)
     if (!active) {
       // CAL37 — trois situations DISTINCTES, jamais la phrase d'une autre : un devis
       // sans ligne panneau (cible vendue de zéro), un calepinage sans cible du tout
@@ -1438,23 +1438,23 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     return locks;
   }
 
-  function liveResolvePitched(annoncer = true) {
-    if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'pitched' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL574, ACAL1404, ACAL1900
-    const ring: LngLat[] = [...ctx.vertices];
-    const bill = monthlyBill();
-    const locks = buildPitchedLocks();
-    const yieldFn = (pitch: number, facing: number): number | null => {
-      const v = ctx.pitchedYieldCache.get(pitchedKey(pitch, facing));
-      return v == null ? null : v;
-    };
-    const res = solveLivePitched(ring, ctx.centroidLat, bill, ctx.pitchDeg, ctx.facingAzimuthDeg, obstructionRings(), locks, {
-      yieldFn,
+  /** La résolution en pente du pan actif sous `locks` : LA même pour la pose et pour l'annonce de la carte « Le plus ». */
+  const resoudrePente = (locks: ReturnType<typeof buildPitchedLocks>): PitchedLiveResult =>
+    solveLivePitched([...ctx.vertices], ctx.centroidLat, monthlyBill(), ctx.pitchDeg, ctx.facingAzimuthDeg, obstructionRings(), locks, {
+      yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null,
       overhangM: ctx.overhangM,
       obstructionClearancesM: obstructionClearances(), // PV61
       setbacksM: keepSetbacks(), // PV63
       retraitsParAreteM: retraitsParArete(), // CALX95 — retrait propre à chaque arête saisie
       module: cotesDuModuleDuPanActif(), // CALX109 — vraies cotes du module posé sur ce pan
     });
+  /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés. */
+  const plusEnPente = (): number => resoudrePente({ ...buildPitchedLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner.placedCount;
+
+  function liveResolvePitched(annoncer = true) {
+    if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'pitched' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL574, ACAL1404, ACAL1900
+    const locks = buildPitchedLocks();
+    const res = resoudrePente(locks);
     ctx.pitchedLiveResult = res;
     if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
     const hasLocks = !!(locks.layout || locks.margin || locks.need != null);
