@@ -8109,6 +8109,41 @@ decisions:
     date: "2026-12-19"
     source: "fondateur, 19/12/2026 vers 21 h 15 UTC, réponse tapée « Yes, option a » à la question posée dans la session cloud du lot 43-F (devis, lead, PDF une page), option recommandée"
     taches: [ACAL2085]
+  - id: D-ACAL-303
+    question: "Atelier au téléphone à 390 × 500 avec un bandeau : la moitié du toit doit-elle rester visible quand la scène n'a plus la place ?"
+    options:
+      - cle: garde_levee_si_trop_petit
+        texte: "Non : quand le placement se déclare trop petit, la page défile ; aucune pièce n'en recouvre une autre, la consigne et la barre restent atteignables ; à 664 et 844 de haut, la moitié du toit reste exigée"
+      - cle: liberer_la_place
+        texte: "Oui : retirer ou réduire une pièce de l'écran pour garder la moitié du toit"
+    reponse: garde_levee_si_trop_petit
+    date: "2026-12-20"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (20/12/2026, lot 52), à confirmer, réversible"
+    taches: [ACAL1442]
+  - id: D-ACAL-304
+    question: "Carte du soleil au téléphone : s'ouvre-t-elle au toucher quand la place manque ?"
+    options:
+      - cle: toujours_au_toucher
+        texte: "Oui : le toucher l'ouvre toujours, elle peut couvrir le toit mais jamais la barre d'outils ni la poignée, un second toucher la ferme"
+      - cle: fermee_sans_place
+        texte: "Non : elle reste fermée sous 134 px de zone libre"
+    reponse: toujours_au_toucher
+    date: "2026-12-20"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (20/12/2026, lot 52), à confirmer, réversible"
+    taches: [ACAL2121]
+  - id: D-ACAL-305
+    question: "Rendement à faible lumière sans courbe publiée (ACAL464) : par quel calcul, l'outil prévu (NREL-PySAM) étant absent ?"
+    options:
+      - cle: de_soto_eteint
+        texte: "Modèle De Soto 2006 de pvlib, sans nouvelle dépendance, seulement quand la fiche porte toutes les entrées ; interrupteur éteint tant que l'écart en kWh n'est pas mesuré et accepté"
+      - cle: ajouter_pysam
+        texte: "Ajouter la dépendance NREL-PySAM"
+      - cle: rien
+        texte: "Garder le calcul actuel"
+    reponse: de_soto_eteint
+    date: "2026-12-20"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (20/12/2026, lot 52), à confirmer, réversible"
+    taches: [ACAL464]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

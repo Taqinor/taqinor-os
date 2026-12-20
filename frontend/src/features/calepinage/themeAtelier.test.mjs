@@ -500,8 +500,31 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
     const d = declarations(r.corps)
     assert.ok([undefined, 'auto'].includes(d.height), r.sel) // `auto` : rend la colonne de droite à la hauteur de la rangée (jamais un nombre de px)
     assert.equal(d['max-height'], undefined, r.sel)
-    assert.equal(d['overflow-y'], undefined, r.sel)
+    // Lot 52 : au-delà de six points la LISTE (jamais la page) défile dans la carte ; aucune autre règle du bloc ne défile.
+    assert.ok([undefined, ...(r.sel === '.cdoc-ecran .cdoc-groupes' ? ['auto'] : [])].includes(d['overflow-y']), r.sel)
   }
+  assert.equal(decl('.cdoc-ecran .cdoc-groupes')['overflow-y'], undefined) // (la 1re règle du sélecteur n'est que la densité)
+  assert.ok(dense.some((r) => r.sel === '.cdoc-ecran .cdoc-groupes' && declarations(r.corps)['overflow-y'] === 'auto'), 'la liste défile dans la carte')
+})
+
+// ACAL1725 (lot 52, dossier 1969) — avec le bandeau « Site non localisé » (52 + 16 px, `--cal-alertes-h`) le cadre n'a que
+// 728 px à 1440 × 900 : la carte en gardait 796, son pied collé (et son filet) coupait la dernière ligne. Avec un bandeau
+// SEULEMENT, la carte prend la hauteur du cadre moins le bandeau et sa liste défile jusqu'au bout, marge basse comprise ;
+// sans bandeau rien ne change. Prouve la règle (sélecteur, hauteur calculée), pas les pixels (spec e2e).
+// Mutant : retirer `- var(--cal-alertes-h…)` ou le défilement de la liste ⇒ échec.
+test('ACAL1725 (lot 52) : avec un bandeau d’alerte, « Prêt à envoyer ? » tient dans le cadre et sa liste défile jusqu’au bout', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const avecBandeau = regles(src).filter((r) => r.sel.startsWith('.cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran'))
+  const decl = (fin) => declarations(avecBandeau.find((r) => r.sel.endsWith(fin))?.corps ?? '')
+  for (const r of avecBandeau) assert.ok(src.slice(src.lastIndexOf('@media', src.indexOf(r.sel))).startsWith('@media (min-width: 1301px) {'), r.sel)
+  const hauteur = (alertes) => Number(Function(`return (${String(decl(' .cdoc-pret')['max-height'])
+    .replace(/^calc/, '').replace('100dvh', '900').replace(/var\(--cal-alertes-h, 0px\)/, alertes).replace(/px/g, '')})`)())
+  assert.equal(hauteur(68), 728)
+  assert.equal(hauteur(120), 676)
+  const liste = decl(' .cdoc-pret > .cdoc-groupes')
+  assert.equal(liste['overflow-y'], 'auto')
+  assert.equal(liste['min-height'], '0')
+  assert.ok(px(liste['padding-bottom']) >= 8, 'marge basse sous le dernier point')
 })
 
 /** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
@@ -522,6 +545,36 @@ test('bureau : « Terminer le tracé » désactivé se tait aussi en Expert, et 
   const pastille = regles(feuille('calepinage/50-coque-atelier.css')).find((r) => /^\.cal-coque \.cal-coque-statut$/.test(r.sel))
   // bas de la rangée > haut de la pastille (88 + 40) : la bande n'est plus partagée.
   assert.ok(px(declarations(rangee.corps).bottom) >= px(declarations(pastille.corps).bottom) + 40)
+})
+
+/* Lot 52 (rejeu 21, 1 440 × 900, Guidé, tracé en cours) — la pastille « Double-cliquez… » mordait sur « Annuler le dernier
+   point ». Les deux n'ont pas le même repère : la rangée vit dans `.rp9-map-wrap`, posée `fixed; inset: 0` (bas = bas de la
+   fenêtre), la pastille dans la scène (bas = bas de la fenêtre − 16 px de marge de la coque). Rectangles calculés en px depuis
+   le bas de la fenêtre, de 1 150 px (en dessous, la rangée monte à 164 px) à 1 600 px ; pastille de deux lignes (42 px) ou de
+   trois (63 px, jeu de réglages), 320 px au plus ; rangée de 139 + 8 + 181 px sur 44 px (rejeu). */
+test('Lot 52 : bureau, tracé en cours, la pastille d’état reste à 8 px au moins de « Terminer » / « Annuler le dernier point »', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const coque = feuille('calepinage/56-coque-responsive.css')
+  const hote = (entete) => declarations(blocMedia(coque, entete).find((r) => /^\.rp9-host\.cal-coque:not/.test(r.sel)).corps)
+  const [bureau, tablette] = [hote('@media (min-width: 640px) {'), hote('@media (min-width: 640px) and (max-width: 1279px) {')]
+  const base = declarations(regles(feuille('calepinage/50-coque-atelier.css')).find((r) => /^\.cal-coque \.cal-coque-statut$/.test(r.sel)).corps)
+  const enTrace = regles(coque).find((r) => /^\.cal-coque\[data-avance='0'\].*#rp9-undo-point:not\(\[hidden\]\).*\.cal-coque-statut$/.test(r.sel))
+  const basPastille = enTrace ? enPxA(declarations(enTrace.corps).bottom, 0, {}) : px(base.bottom)
+  const basRangee = px(declarations(toit.find((r) => /has\(> #rp9-finish\)$/.test(r.sel)).corps).bottom)
+  const [RANGEE_L, RANGEE_H, MARGE] = [139 + 8 + 181, 44, px(bureau.padding)]
+  const ecart = (a, b) => Math.max(b[0] - a[1], a[0] - b[1]) // > 0 : disjoints de cet écart
+  for (const W of [1150, 1180, 1279, 1280, 1366, 1440, 1523, 1600]) {
+    const vars = W < 1280 ? tablette : bureau
+    const [g, d] = [px(vars['--cal-libre-gauche']), px(vars['--cal-libre-droite'])]
+    const centre = (g + W - d) / 2
+    const rangee = { x: [centre - RANGEE_L / 2, centre + RANGEE_L / 2], y: [basRangee, basRangee + RANGEE_H] }
+    const largeur = Math.min(320, (W - g - d) / 2) // max-width: min(20rem, 50 %) de la scène
+    for (const haut of [42, 63]) {
+      const pastille = { x: [W - d - 16 - largeur, W - d - 16], y: [MARGE + basPastille, MARGE + basPastille + haut] }
+      assert.ok(Math.max(ecart(rangee.x, pastille.x), ecart(rangee.y, pastille.y)) >= 8,
+        `${W} px, pastille de ${haut} px : x ${pastille.x} / ${rangee.x}, y ${pastille.y} / ${rangee.y}`)
+    }
+  }
 })
 
 test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du repère Soleil (bande non partagée)', () => {
@@ -724,6 +777,34 @@ test('ACAL1348 : téléphone, l’état d’enregistrement occupe sa rangée et 
   assert.ok(enr && devis, 'règles de la barre au téléphone')
   assert.ok(Number(enr.order) < Number(devis.order), 'l’enregistrement se lit avant le devis')
   assert.equal(enr['flex-basis'], '100%', 'l’enregistrement seul sur sa rangée : le devis passe dessous')
+})
+
+// Lot 52 (rejeu 21, point 4 ; dossier 1980, 390 × 664, Expert, étape Toit, tiroir ouvert) — la barre des étapes était à y 632-696,
+// 32 px sous la fenêtre (Guidé : 600-664). Somme : haut du corps 332 (bandeau + alertes, déduit : 632 − 300) + centre 300 + barre 64
+// = 696. Les 300 px sont le `padding-bottom` du centre Expert (ACAL1815, tiroir déplié) : un rembourrage ne se comprime pas
+// (`min-height: 0` n'y peut rien) ; le centre restait à 300 px dans un corps de 332 et poussait la barre dehors. La place pour défiler
+// au-dessus du tiroir passe dans le contenu défilant (cale `::after`). Prouve la règle (centre comprimable, cale à la hauteur du
+// tiroir), pas les pixels rendus (navigateur). Mutant : remettre le `padding-bottom` sur le centre Expert ⇒ échec.
+test('lot 52 : téléphone, la barre des étapes reste dans la fenêtre en Expert, tiroir ouvert ou fermé, comme en Guidé', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const tiroirExpert = declarations(tel.filter((r) => r.sel === ".cal-coque[data-expert='1']").pop().corps)['--cal-tiroir']
+  const enPx = (v) => (v === undefined ? 0 : px(v.replace('var(--cal-tiroir)', tiroirExpert)))
+  const pour = (expert, deplie, fin) => Object.assign({}, ...tel.filter((r) => r.sel.endsWith(fin)
+    && !r.sel.includes(`[data-expert='${expert ? 0 : 1}']`) && (deplie || !r.sel.includes("[data-deplie='1']"))).map((r) => declarations(r.corps)))
+  const [HAUT, FENETRE, RAIL] = [332, 664, 64]
+  const cas = [[false, false], [false, true], [true, false], [true, true]].map(([expert, deplie]) => ({
+    expert, deplie, nom: `${expert ? 'Expert' : 'Guidé'}, tiroir ${deplie ? 'ouvert' : 'fermé'}`, centre: pour(expert, deplie, ' .cal-coque-centre'),
+  }))
+  // ce que `min-height: 0` ne retire pas : le rembourrage du centre
+  const basBarre = ({ centre }) => HAUT + Math.max(FENETRE - HAUT - RAIL, enPx(centre['padding-top']) + enPx(centre['padding-bottom'])) + RAIL
+  assert.deepEqual(cas.map((c) => `${c.nom} : ${basBarre(c)}`), cas.map((c) => `${c.nom} : ${FENETRE}`))
+  for (const { expert, deplie, nom, centre } of cas) {
+    assert.equal(centre['min-height'], '0', nom)
+    const cale = pour(expert, deplie, ' .cal-coque-centre::after')
+    assert.equal(enPx(cale.height), expert ? (deplie ? 300 : 96) : 0, `le contenu défile au-dessus du tiroir — ${nom}`)
+  }
+  assert.equal(pour(true, true, ' .cal-coque-centre')['overflow-y'], 'auto')
+  assert.equal(pour(true, true, " .cal-panneau-etape[data-tiroir='1']:not([hidden])").bottom, 'var(--cal-rail-bas)', 'tiroir posé sur la barre')
 })
 
 test('ACAL1292 : la feuille « Avancé » se pose sous la barre ET le bandeau d’alertes, hors du contexte d’empilement du panneau', () => {

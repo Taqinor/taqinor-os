@@ -168,3 +168,46 @@ test('ACAL2113 — alerte de conception refusée (variante carte) : --card-foreg
   // Le défaut que la correction a retiré : le texte pâle de la carte sombre (oklch 0.922 0.027 267) sur le fond de carte clair.
   assert.ok(contrastRatio(oklchToSrgb(0.922, 0.027, 267), hexToRgb('#ffffff')) < AA_TEXT, 'le texte hérité de la carte sombre sur blanc échoue')
 })
+
+// LOT52-B1 — pastille « Calepinage périmé » (BadgePerime, liste /calepinage) et son jumeau « devis périmé » de
+// l'en-tête de l'atelier : elles lisent les jetons --cal-surveiller-texte / -fond de la feuille 49-jetons-v2.css, posés
+// sur la carte (`--card` de tokens.css). Valeurs LUES (rgb()/rgba() de la feuille, oklch()/hex de tokens.css), le fond
+// translucide composé sur la carte comme le navigateur le peint ; ≥ 4.5:1 clair ET sombre.
+const CAL_CSS = readFileSync(new URL('../styles/calepinage/49-jetons-v2.css', import.meta.url), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+function jetonCal(nom, sombre) {
+  for (const bloc of CAL_CSS.split('}')) {
+    const [entete, corps] = bloc.split('{')
+    if (!corps || !entete.includes('.cliste') || entete.trim().startsWith('.dark') !== sombre) continue
+    const m = new RegExp(`--${nom}:\\s*rgba?\\(([^)]*)\\)`).exec(corps)
+    if (m) {
+      const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number)
+      return { rgb: [r, g, b], alpha: a }
+    }
+  }
+  throw new Error(`--${nom} introuvable (${sombre ? 'sombre' : 'clair'}) dans 49-jetons-v2.css`)
+}
+function carteDe(sombre) {
+  const iDark = TOKENS_CSS.indexOf('\n.dark {')
+  const m = new RegExp('\\n\\s*--card:\\s*(#[0-9a-fA-F]{6}|oklch\\(\\s*([\\d.]+)%\\s+([\\d.]+)\\s+([\\d.]+)\\s*\\))')
+    .exec(sombre ? TOKENS_CSS.slice(iDark) : TOKENS_CSS.slice(0, iDark))
+  assert.ok(m, '--card')
+  return m[1].startsWith('#') ? hexToRgb(m[1]) : oklchToSrgb(Number(m[2]) / 100, Number(m[3]), Number(m[4]))
+}
+const surFond = (rgb, alpha, fond) => rgb.map((c, i) => Math.round(alpha * c + (1 - alpha) * fond[i]))
+
+test('LOT52-B1 : « Calepinage périmé » — --cal-surveiller-texte sur --cal-surveiller-fond posé sur la carte ≥ 4.5:1, clair ET sombre', () => {
+  for (const sombre of [false, true]) {
+    const fond = jetonCal('cal-surveiller-fond', sombre)
+    const texte = jetonCal('cal-surveiller-texte', sombre)
+    const r = contrastRatio(texte.rgb, surFond(fond.rgb, fond.alpha, carteDe(sombre)))
+    assert.ok(r >= AA_TEXT, `${sombre ? 'sombre' : 'clair'} : ${r.toFixed(2)}:1`)
+  }
+})
+
+test('LOT52-B1 régression : l\'ancien couple amber-300 sur amber-500/10 échoue AA en clair (1,33:1), pas en sombre', () => {
+  const ambre300 = hexToRgb('#fcd34d') // palette Tailwind (text-amber-300)
+  const ambre500 = hexToRgb('#f59e0b') // palette Tailwind (bg-amber-500/10)
+  assert.ok(contrastRatio(ambre300, surFond(ambre500, 0.1, carteDe(false))) < AA_TEXT)
+  assert.ok(contrastRatio(ambre300, surFond(ambre500, 0.1, carteDe(true))) >= AA_TEXT)
+})

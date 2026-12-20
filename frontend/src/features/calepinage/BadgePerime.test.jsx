@@ -62,6 +62,17 @@ describe('CAL188 — le badge, lu du MÊME champ serveur', () => {
     expect(badge.title).toContain('12')
   })
 
+  // LOT52-B1 — la pastille lit les jetons --cal-surveiller-* (contraste ≥ 4,5:1 clair et sombre, calculé dans
+  // ui/contrast.test.mjs), jamais l'ambre de palette (text-amber-300 sur amber-500/10 = 1,33:1 en thème clair).
+  it('`layout_stale: true` : couleurs par les jetons --cal-surveiller-*, aucune teinte de palette', () => {
+    render(<BadgePerime layoutStale layoutNbPanneaux={12} />)
+    const badge = screen.getByTestId('cal-badge-perime')
+    expect(badge).toHaveClass(
+      'text-[color:var(--cal-surveiller-texte)]', 'bg-[var(--cal-surveiller-fond)]',
+      'border-[color:var(--cal-surveiller-filet)]')
+    expect(badge.className).not.toContain('amber')
+  })
+
   it('`layout_stale: true` sans compte de panneaux connu : le badge ne l’invente pas', () => {
     render(<BadgePerime layoutStale layoutNbPanneaux={null} />)
     const badge = screen.getByTestId('cal-badge-perime')

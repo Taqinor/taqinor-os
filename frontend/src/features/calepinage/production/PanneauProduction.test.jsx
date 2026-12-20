@@ -46,7 +46,7 @@ import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
 import sourceBibliotheque from '../Bibliotheque.jsx?raw'
-import { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
+import BandeauProvenanceProduction, { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
 import { suivreSimulationDuServeur, viderSimulationsAuto } from './simulationAuto'
 import { OPTIONS_TELECHARGEMENT } from '../documents/telechargement'
 import { libelleSource } from './DiagrammePertes.helpers'
@@ -708,19 +708,19 @@ describe('PanneauProduction — geometriePresente (ERR-QAH-CALEPINAGE-EXPORT-CSV
   })
 })
 
-/* ACAL218 + lot 51 (point 2) — périmé, avec la ligne de péremption servie dans `parcours.manque` (N6) : la phrase
-   datée UNE fois (le bandeau), UN geste de relance (le bouton) ; ni tapis ni porte d'export. */
+/* ACAL218 + lot 51 (point 2) + lot 52 (point 6) — périmé, ligne de péremption servie dans `parcours.manque` (N6), en Expert
+   (bandeau de provenance en tête) : la phrase datée UNE fois, UN geste de relance (bouton ou lien) ; ni tapis ni export. */
 describe('PanneauProduction — simulation périmée (ACAL218)', () => {
   it('une phrase datée, un bouton de relance, aucun tapis horaire', async () => {
     servir('exemple_perime')
     const { motif } = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
     const divers = exempleContrat('calepinage', 'calepinage_parcours_guide', 'exemple').manque.at(-1)
-    const { container } = render(<MemoryRouter><PanneauProduction calepinageId={1}
+    const { container } = render(<MemoryRouter><BandeauProvenanceProduction calepinageId={1} /><PanneauProduction calepinageId={1}
       parcours={{ etats: {}, manque: [{ ...divers, code: 'simulation_perimee', message: motif }] }} /></MemoryRouter>)
     expect(await screen.findByTestId('calx48-perime')).toHaveTextContent(motif)
     const feuilles = [...container.querySelectorAll('*')].filter((el) => el.children.length === 0)
-    expect(feuilles.filter((el) => /périm/i.test(el.textContent)).map((el) => el.textContent)).toEqual([motif])
-    expect(screen.getAllByRole('button', { name: /lancer|relanc|réessayer/i })).toHaveLength(1)
+    expect(feuilles.filter((el) => /périm|à refaire/i.test(el.textContent)).map((el) => el.textContent)).toEqual([motif])
+    expect([...screen.getAllByRole('button', { name: /lancer|relanc|réessayer/i }), ...screen.queryAllByRole('link', { name: /relanc/i })]).toHaveLength(1)
     expect(calepinageApi.calepinages.exportCsv).not.toHaveBeenCalled()
   })
 })

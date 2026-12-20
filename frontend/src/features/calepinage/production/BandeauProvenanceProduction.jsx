@@ -9,8 +9,8 @@ import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
 import {
-  estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, phraseSimulationARefaire, simulationARefaire,
-  valeurDuReglage,
+  abonnerPeremptionDatee, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
+  phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
 } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
 import Pourquoi from '../commun/Pourquoi'
@@ -99,6 +99,8 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
   const data = publie.id === calepinageId && publie.data ? publie.data : lu
   // ACAL995 — la ligne « devis annonce » est UNE seule à l'écran : quand l'étape Résultats la porte (essentiel), ce bandeau la tait.
   const annonceDansEtape = useSyncExternalStore(abonnerAnnonce, () => annonceMontee(calepinageId))
+  // Lot 52 (point 6) — la phrase DATÉE de l'onglet Production est à l'écran : la ligne non datée ne la redit pas.
+  const peremptionDatee = useSyncExternalStore(abonnerPeremptionDatee, () => peremptionDateeMontee(calepinageId))
 
   const p50 = data?.production?.total?.p50_kwh
   const aSimulation = p50 !== null && p50 !== undefined
@@ -108,7 +110,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
   return (
     <p className="mt-2 text-xs text-foreground" data-testid="calx65-bandeau">
       <span data-testid="calx65-rapide">{pvgisARepondu(source) ? MENTION_PVGIS : MENTION_ATELIER}</span>
-      {!aSimulation && simulationARefaire(data) && (
+      {!aSimulation && simulationARefaire(data) && !peremptionDatee && (
         <span className="block" data-testid="cal-simulation-a-refaire">
           {`${phraseSimulationARefaire(data)} `}
           <Link to={`/calepinage/${calepinageId}?${PARAM_ONGLET}=production`} className="text-primary-text underline">

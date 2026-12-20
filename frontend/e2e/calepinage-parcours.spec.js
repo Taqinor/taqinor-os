@@ -943,3 +943,102 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     expect(m.detailsTronques, `${nom} : aucun détail tronqué`).toEqual([])
   }
 })
+
+// Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte
+// ne tient plus (≈ 46 px par point déplié). Le défilement accepté est celui de la LISTE dans la carte (la page, `.cal-coque-plein`,
+// ne défile pas) ; tout en haut de la liste aucune rangée n'est coupée à moitié au bord bas ; le pied (devis) ne masque jamais la
+// dernière rangée ; en défilant jusqu'au bout, le dernier point est entier au-dessus du pied. Même procédé que `CONTROLES_R20`
+// (lecture fixée) ; fond de repli de carte (sans clé, un bandeau « Carte indisponible » changerait le cadre).
+const A_REGLER_52 = new Set(['verdict_electrique', 'materiel_designe', 'chutes_tension', 'terre_protections', 'simulation_fraiche',
+  'ombrage_chiffre', 'tension_froid', 'ecart_pvgis', 'dossier_pieces', 'kwc_coherent', 'pans_vides', 'visite_validee'])
+const CONTROLES_52 = CONTROLES_R20.map((x) => (A_REGLER_52.has(x.code) && x.etat === 'ok'
+  ? { ...x, etat: 'a_regler', valeur_texte: 'À compléter : le point n’est pas réglé, la valeur servie reste lisible en entier sous le titre de la ligne' }
+  : x))
+
+test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune rangée coupée en bas, dernier point atteignable au-dessus du pied (1440 × 900)', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await gotoLeads(page)
+  const nomLead = await createLead(page, { nom: uniq('L52 Lead'), facture: 900, ville: 'Casablanca' })
+  await page.goto('/calepinage/nouveau')
+  await page.getByRole('tab', { name: 'Lead' }).click()
+  await page.locator('#cal-nouveau-lead').getByRole('combobox').click()
+  await page.getByRole('searchbox').fill(nomLead)
+  await page.getByRole('option', { name: new RegExp(nomLead) }).first().click()
+  await page.locator('#cal-nouveau-nom').fill(uniq('L52 Toiture'))
+  await page.getByRole('button', { name: 'Créer le calepinage' }).click()
+  await expect(page).toHaveURL(/\/calepinage\/\d+/)
+  const id = page.url().match(/\/calepinage\/(\d+)/)[1]
+  const nbARegler = CONTROLES_52.filter((x) => x.etat === 'a_regler').length
+  expect(CONTROLES_52, 'quinze contrôles servis').toHaveLength(15)
+  expect(nbARegler, 'au moins neuf points à régler').toBeGreaterThanOrEqual(9)
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
+    json: { calepinage: Number(id), etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: nbARegler, controles: CONTROLES_52 },
+  }))
+  await context.route(new RegExp(`/calepinage/calepinages/${id}/$`), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.devis = { id: 987654, reference: 'DEV-2026-0412', statut: 'brouillon', signe: false }
+    return route.fulfill({ response: reelle, json: corps })
+  })
+  // Même fond de repli que calepinage-mesures-ecran.spec.js::carteRefusee : sans clé de carte, pas de bandeau.
+  await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-lot52', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: corps })
+  })
+  await page.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+  await page.goto(`/calepinage/${id}`)
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
+  await page.getByTestId('cal-etape-documents').click()
+  await expect(page.getByTestId('cal-docs-controles').locator('[data-testid="cal-pret-ligne-ombrage_chiffre"]')).toBeVisible()
+  await expect(page.getByTestId('cal-etape-documents-devis')).toBeVisible()
+
+  // <mesure52>
+  const mesure = (fin) => page.getByTestId('cal-etape-documents-ecran').evaluate((el, aLaFin) => {
+    const r = (n) => n.getBoundingClientRect()
+    const cadre = el.closest('.cal-coque-plein')
+    const liste = el.querySelector('[data-testid="cal-pret-groupes"]')
+    const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
+    if (aLaFin) liste.scrollTop = liste.scrollHeight
+    const rangees = [...liste.querySelectorAll('.cdoc-ligne, .cdoc-groupe-replie > summary')].filter((n) => n.offsetParent)
+    const derniere = rangees[rangees.length - 1]
+    const l = r(liste)
+    // « coupée à moitié » : plus d'un pixel dedans ET plus d'un pixel dehors ; en haut, seulement liste au repos (défilée, son bord haut coupe).
+    const coupees = rangees.filter((n) => r(n).bottom > l.top + 1 && r(n).top < l.bottom - 1
+      && (r(n).bottom > l.bottom + 1 || (!aLaFin && r(n).top < l.top - 1))).map((n) => n.textContent.slice(0, 40))
+    return {
+      defilePage: cadre.scrollHeight - cadre.clientHeight,
+      defileListe: liste.scrollHeight - liste.clientHeight,
+      overflowY: getComputedStyle(liste).overflowY,
+      scrollTop: liste.scrollTop,
+      coupees,
+      derniereBas: r(derniere).bottom,
+      derniereHaut: r(derniere).top,
+      listeBas: l.bottom,
+      piedHaut: r(pied).top,
+      piedBas: r(pied).bottom,
+      cadreBas: r(cadre).bottom,
+    }
+  }, fin)
+  // </mesure52>
+
+  await expect.poll(async () => (await mesure(false)).defileListe, { message: 'la liste des points défile dans la carte (px)' }).toBeGreaterThan(0)
+  const haut = await mesure(false)
+  expect(haut.overflowY, 'la liste est le conteneur qui défile').toBe('auto')
+  expect(haut.defilePage, 'la page (cadre de l’atelier) ne défile pas : seul l’intérieur de la carte défile').toBeLessThanOrEqual(0)
+  expect(haut.scrollTop, 'liste en haut').toBe(0)
+  expect(haut.coupees, 'aucune rangée coupée à moitié au bord bas, liste en haut').toEqual([])
+  expect(haut.piedBas, 'le pied (devis) tient dans le cadre').toBeLessThanOrEqual(haut.cadreBas + 1)
+  await expect.poll(async () => {
+    const f = await mesure(true)
+    return f.derniereBas <= f.listeBas + 1 && f.derniereBas <= f.piedHaut + 1
+  }, { message: 'liste défilée jusqu’au bout : la dernière rangée est entière et au-dessus du pied' }).toBe(true)
+  const fin = await mesure(true)
+  expect(fin.coupees, 'aucune rangée coupée à moitié au bord bas, liste au bout').toEqual([])
+  expect(fin.derniereBas, 'dernier point au-dessus du pied (px)').toBeLessThanOrEqual(fin.piedHaut + 1)
+  expect(fin.defilePage, 'la page ne défile toujours pas').toBeLessThanOrEqual(0)
+})

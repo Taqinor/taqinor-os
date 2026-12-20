@@ -191,6 +191,27 @@
      bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
   .cdoc-ecran { flex: 1 0 auto; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); }
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
+  /* Lot 52 (téléphone court, ACAL1725) — au-delà de six points (≈ 46 px par point déplié), la carte ne grandit plus : l'écran
+     garde la hauteur du cadre, la liste des groupes défile DANS la carte et le pied (devis) reste en vue sous elle. La hauteur de
+     la liste est arrondie à un nombre entier de rangées (`GroupesPretAEnvoyer.jsx::useRangeesEntieres`) et chaque titre de groupe et chaque
+     rangée après la première est un point d'accroche : aucune rangée n'est coupée à moitié au bord bas en haut de liste, la dernière s'atteint en défilant. */
+  .cdoc-ecran { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; }
+  .cdoc-ecran .cdoc-colonne > .cdoc-pret { flex: 0 1 auto; min-height: 0; }
+  .cdoc-ecran .cdoc-groupes { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; margin-inline: -2px; padding-inline: 2px; }
+  .cdoc-ecran .cdoc-groupes :is(.cdoc-groupe-titre, .cdoc-ligne + .cdoc-ligne, .cdoc-groupe-replie > summary) { scroll-snap-align: start; }
+}
+
+/* ACAL1725 (lot 52, dossier 1969) — un bandeau d'alerte (« Site non localisé », `--cal-alertes-h`, BandeauxCoque.jsx) ôte 68 px au
+   cadre (728 au lieu de 796) : la carte gardait sa hauteur et son pied collé coupait la dernière ligne de son filet. Avec un bandeau
+   SEULEMENT, la carte prend la hauteur du cadre moins le bandeau et sa liste défile jusqu'au dernier point (marge basse). */
+@media (min-width: 1301px) {
+  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret {
+    max-height: calc(100dvh - 104px - var(--cal-alertes-h, 0px));
+  }
+  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret > .cdoc-groupes {
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -636,9 +657,13 @@
   .cal-coque[data-expert='1'] .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] :is(.cal-panneau-etape-controle, .cal-panneau-etape-corps) {
     display: none;
   }
-  .cal-coque[data-expert='1'] .cal-coque-centre { overflow-y: auto; padding-bottom: var(--cal-tiroir); }
+  .cal-coque[data-expert='1'] .cal-coque-centre { overflow-y: auto; }
+  /* Lot 52 (rejeu 21, dossier 1980, 390 × 664) — la place gardée sous le tiroir est une CALE dans le contenu défilant, plus un
+     `padding-bottom` du centre : un rembourrage ne se comprime pas, le centre restait à 300 px dans un corps de 332 et poussait la
+     barre des étapes 32 px sous la fenêtre (332 + 300 + 64 = 696). Comme en Guidé, le centre prend ce que la barre laisse. */
+  .cal-coque[data-expert='1'] .cal-coque-centre::after { content: ''; flex: none; height: var(--cal-tiroir); }
   /* ACAL1815 — tiroir DÉPLIÉ (300 px) : le bas du panneau (message, bouton) défile au-dessus de lui, jamais dessous. */
-  .cal-coque[data-expert='1']:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1']) .cal-coque-centre { padding-bottom: 300px; }
+  .cal-coque[data-expert='1']:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1']) .cal-coque-centre::after { height: 300px; }
   .cal-coque[data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
   .cal-coque[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { min-height: 300px; }
   .cal-coque .cal-rail { position: relative; z-index: calc(var(--z-base) + 40); }
@@ -962,6 +987,18 @@
   .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { left: 50%; }
   .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
+}
+
+/* Lot 52 (rejeu 21, 1 440 × 900, Guidé, tracé en cours) — la pastille « Double-cliquez… » mordait sur « Annuler le dernier
+   point ». Les 136 px de la rangée (51-etape-toit.css) partent du bas de la FENÊTRE (`.rp9-map-wrap` fixe, inset 0) ; les 88 px
+   de la pastille (50-coque-atelier.css) partent du bas de la SCÈNE, 16 px plus haut (marge de la coque) : pastille de deux
+   lignes de 104 à 146 px, rangée de 136 à 180 px ; à 1 440 la rangée va de x 402 à 730, la pastille de 688 à 1 008. Même
+   chevauchement de 1 150 px (au-dessous la rangée monte à 164 px) à 1 523 px. Tant qu'un bouton du tracé est visible, la
+   pastille se pose 8 px au-dessus de la rangée (elle grandit vers le haut : sa hauteur n'y fait rien) ; sinon, ses 88 px. */
+@media (min-width: 1150px) {
+  .cal-coque[data-avance='0'][data-cadre='carte']:not([data-presentation='1']):has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-scene > .cal-coque-statut {
+    bottom: calc(136px + 44px + 8px - 16px);
+  }
 }
 
 /* R41-21 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours :
@@ -1309,6 +1346,12 @@
 .cal-coque[data-pl-soleil='masquee'] .cal-carte-soleil > .cal-pan-legende,
 .cal-coque[data-pl-lecteur='masquee'] .cal-carte-soleil > .cal-pan-lecteur { display: none !important; }
 
+/* Lot 52 (choix 2) — la boîte se DÉCLARE trop petite (`data-pl-trop-petit`, CI 50561184133 à 390 × 500 : 40 px au Toit,
+   rangée d'adresse et consigne sous le tiroir) : le corps prend la hauteur qui suffit (`--cal-pl-corps`, mesurée par
+   BandeauxCoque.jsx) et la coque défile. Rien ne se recouvre ; la consigne et la barre d'outils restent atteignables. */
+.rp9-host.cal-coque[data-pl-trop-petit='1'] { overflow-y: auto; }
+.cal-coque[data-pl-trop-petit='1'] .cal-coque-corps { flex: none; height: var(--cal-pl-corps); }
+
 /* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
    bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;
    « En savoir plus » rend le texte entier. */
@@ -1423,4 +1466,14 @@
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) { --cal-tiroir: 44px; }
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0']:not([hidden]) { padding: 0 16px; }
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] .cal-tiroir-poignee { margin: 0; }
+}
+
+/* Lot 52, point 5 (ACAL1442, 820 × 1180 Expert, Toit) — au doigt, « Masquer ce message » (28 de large, 50-coque-atelier.css)
+   et la croix « Effacer la sélection » du Combobox (`size-5`, 20 de large) ont 44 px de large bordure comprise ; la croix
+   garde son pictogramme et grandit vers la gauche, le texte du champ s'arrête avant elle (sa gauche est à 32 + 44 = 76 px
+   du bord ; le texte finissait à 10 à 14 + 16 de flèche + 8 d'écart : 42 de plus au pire).
+   La poignée « Replier » garde ses 28 × 64 (ACAL2093, Tablette.dc.html). */
+@media (pointer: coarse) {
+  .cal-coque :is(.cal-coque-statut-fermer, button[aria-label='Effacer la sélection']) { box-sizing: border-box; min-width: 44px; }
+  .cal-coque div:has(> button[aria-label='Effacer la sélection']) > [role='combobox'] > span:first-child { padding-right: 42px; }
 }

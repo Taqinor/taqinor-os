@@ -31,6 +31,7 @@ import ResultatAvantSimulation from './ResultatAvantSimulation'
 import ResultatHeros from './ResultatHeros'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { NOMS_PERTES, nomDePerte } from './nomsPertes'
+import { peremptionDateeMontee } from './BandeauProvenanceProduction.helpers'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
 
 beforeAll(polyfillResizeObserver)
@@ -291,6 +292,21 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     expect(detail.textContent).not.toContain('[object Object]')
   })
 
+  it('ACAL464 : la ligne « Niveau d’irradiance » dépliée dit le calcul qui a servi, tel que servi', async () => {
+    const servie = exempleContrat('calepinage', 'calepinage_pertes_cascade', 'exemple_niveau_irradiance_une_diode')
+      .cascade.etapes[0]
+    const d = donneesAvecCascadeDetaillee()
+    d.cascade = { ...d.cascade, etapes: [...d.cascade.etapes, servie] }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    rendre()
+    const lignes = within(await screen.findByTestId('calx48-cascade-detaillee')).getByTestId('acal444-lignes')
+    fireEvent.click(within(within(lignes).getByTestId('acal444-ligne-niveau_irradiance')).getByRole('button'))
+    const calcul = within(lignes).getByTestId('acal464-calcul-niveau_irradiance')
+    expect(within(calcul).getByText('Calcul')).toBeInTheDocument()
+    expect(within(calcul).getByText(servie.entree.mention)).toBeInTheDocument()
+    expect(within(lignes).getByTestId('acal444-detail-niveau_irradiance').textContent).not.toContain('[object Object]')
+  })
+
   it('revue lot 6 (ACAL1654) : la ligne dépliée nomme la source par la table de l’écran — « Page publiée », jamais « texte »', async () => {
     const d = donneesAvecCascadeDetaillee()
     d.cascade = { ...d.cascade, etapes: d.cascade.etapes.map((e) => (e.etape === 'thermique' ? { ...e, source: 'texte' } : e)) }
@@ -428,6 +444,8 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
         'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
       )
       expect(screen.getByTestId('cal143-panneau')).not.toHaveTextContent(/non calculées|pas encore/)
+      // Lot 52 (point 6) — l'onglet Pertes fait taire, lui aussi, la ligne non datée du bandeau de provenance.
+      expect(peremptionDateeMontee(1)).toBe(true)
     })
 
   it('ACAL873 — chaque étape de la cascade (hors Total) porte son « ? » qui dit la phrase du registre', async () => {

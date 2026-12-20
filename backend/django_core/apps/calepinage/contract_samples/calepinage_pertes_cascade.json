@@ -399,5 +399,71 @@
         "heures_sans_temperature": 0
       }
     }
+  },
+  "exemple_niveau_irradiance_une_diode": {
+    "pourquoi": "ACAL464 — l'étape « niveau_irradiance » servie par le modèle à une diode De Soto (aucune courbe publiée, fiche complète, interrupteur CALEPINAGE_NIVEAU_IRRADIANCE_UNE_DIODE allumé) : entree est un objet {calcul, mention, champs, parametres, courbe_deduite}. Généré depuis la fiche du fichier PAN ET-M772BH550GL du dépôt et la série d'essai de test_calx162.",
+    "cascade": {
+      "etapes": [
+        {
+          "libelle": "Niveau d'irradiance",
+          "gain": false,
+          "source": "fiche",
+          "entree": {
+            "calcul": "une_diode_de_soto",
+            "mention": "Modèle à une diode De Soto ajusté sur la fiche de ET-M772BH550GL (aucune courbe publiée) : 97,9 % du rendement STC à 200 W/m², à 25 °C de cellule.",
+            "champs": [
+              "fiche_module.vmp_v",
+              "fiche_module.imp_a",
+              "fiche_module.voc_v",
+              "fiche_module.isc_a",
+              "fiche_module.temp_coeff_isc_pct_c",
+              "fiche_module.temp_coeff_voc_pct_c",
+              "fiche_module.cellules_serie"
+            ],
+            "parametres": {
+              "I_L_ref": 14.019143265252044,
+              "I_o_ref": 6.9917517799221106e-12,
+              "R_s": 0.17861342354097323,
+              "R_sh_ref": 130.62494300258314,
+              "a_ref": 1.7633078041332748
+            },
+            "courbe_deduite": [
+              {
+                "w_m2": 100,
+                "rendement_relatif_pct": 95.571
+              },
+              {
+                "w_m2": 200,
+                "rendement_relatif_pct": 97.862
+              },
+              {
+                "w_m2": 400,
+                "rendement_relatif_pct": 99.591
+              },
+              {
+                "w_m2": 600,
+                "rendement_relatif_pct": 100.138
+              },
+              {
+                "w_m2": 800,
+                "rendement_relatif_pct": 100.201
+              },
+              {
+                "w_m2": 1000,
+                "rendement_relatif_pct": 100.0
+              }
+            ]
+          },
+          "reference": "Aucune courbe publiée sur la fiche de ET-M772BH550GL. De Soto, Klein & Beckman 2006, Solar Energy 80 : modèle à une diode ajusté par pvlib (ivtools.sdm.fit_desoto, solveur Levenberg-Marquardt), puis pvsystem.calcparams_desoto et singlediode à 25 °C de cellule.",
+          "motif_omission": "",
+          "rang": 11,
+          "etape": "niveau_irradiance",
+          "kwh_avant": 12.5,
+          "kwh_apres": 12.456,
+          "perte_kwh": 0.044,
+          "perte_pct": 0.352
+        }
+      ]
+    }
   }
 }
