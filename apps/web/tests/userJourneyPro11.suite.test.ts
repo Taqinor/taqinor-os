@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoofTypeSelect } from '../src/lib/roofTypeSelect';
 import { zoomToFitRing } from '../src/lib/roof';
 import { PITCH_VIEW } from '../src/scripts/roofPro11/constants';
+import { memoParCle } from '../src/scripts/roofPro11/memoParCle';
 
 // ACAL1620 — sans WebGL la scène ne mémorise jamais le plan de pose (`renderScene` sort avant) : `ctx.layoutPlan` reste nul et
 // aucun module n'existe à ombrer. Pour les cas qui le demandent (`banc.plan`), le banc mémorise le plan que l'optimiseur
@@ -23,6 +24,13 @@ vi.mock('../src/scripts/roofPro11/scene3d', async (orig) => {
     };
     return scene;
   } };
+});
+
+// Lot 59 — les résolutions en pente au plafond (`need` = 400, l'annonce « Le plus ») sont comptées, sans rien changer d'autre.
+const solvesPente = vi.hoisted(() => ({ plafond: 0 }));
+vi.mock('../src/lib/estimatorBrainV8', async (orig) => {
+  const reel = await orig<typeof import('../src/lib/estimatorBrainV8')>();
+  return { ...reel, solveLivePitched: (...a: Parameters<typeof reel.solveLivePitched>) => { if (a[6]?.need === 400) solvesPente.plafond++; return reel.solveLivePitched(...a); } };
 });
 
 // ── MapLibre mock : un faux Map qui capture les handlers et n'instancie AUCUN WebGL.
@@ -1160,5 +1168,29 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     expect(annonce).toBeGreaterThan(5);
     expect(/possible : (\d+)/.exec(note)?.[1], note).toBe(String(annonce));
     expect(note).toContain('5 posés');
+  }, 120000);
+  /* Lot 59 (d) — `plusEnPente` (≈ 30 ms par résolution sur un pan de 30 × 15 m) est mémorisé : une mise à jour du besoin ne
+     relance pas la résolution au plafond ; un réglage qui change sa réponse (la pente) la relance, et l'annonce suit.
+     Mutant dit : `memoParCle` rendu à un appel direct (`() => calcul()`) ⇒ rouge (une résolution au plafond par mise à jour). */
+  it('(d) memoParCle : recalcule quand la clé change, jamais à clé égale', () => {
+    let n = 0, cle = { a: 1, b: [1, 2] };
+    const lire = memoParCle(() => cle, () => ++n);
+    expect([lire(), lire()]).toEqual([1, 1]);
+    cle = { a: 1, b: [1, 2] }; expect(lire()).toBe(1); // même forme, autre objet : gardé
+    cle = { a: 2, b: [1, 2] }; expect(lire()).toBe(2);
+    cle = { a: 2, b: [1, 3] }; expect(lire()).toBe(3);
+  });
+  it('(d) pan EN PENTE : dix mises à jour du besoin ne relancent pas la résolution au plafond ; changer la pente la relance', async () => {
+    const d = await docUnPan(10, 5, '5');
+    await ouvrirErp({ ...d, zones: [enPente(d.zones[0])] }, 71); await flush();
+    const avant = annonceOuverte();
+    solvesPente.plafond = 0;
+    for (let i = 1; i <= 10; i++) { besoin(String(i)); await flush(); }
+    expect(solvesPente.plafond).toBe(0);
+    expect(annonceOuverte()).toBe(avant);
+    document.querySelector<HTMLButtonElement>('[data-pitch="45"]')!.click(); await flush();
+    expect(solvesPente.plafond).toBeGreaterThan(0);
+    besoin('400'); await flush();
+    expect(Number(txt('rp9-reco-panels').split(' ')[0])).toBe(annonceOuverte());
   }, 120000);
 });

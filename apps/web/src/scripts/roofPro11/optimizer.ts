@@ -115,7 +115,7 @@ import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orien
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
-import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
+import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
@@ -1438,18 +1438,14 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     return locks;
   }
 
-  /** La résolution en pente du pan actif sous `locks` : LA même pour la pose et pour l'annonce de la carte « Le plus ». */
-  const resoudrePente = (locks: ReturnType<typeof buildPitchedLocks>): PitchedLiveResult =>
-    solveLivePitched([...ctx.vertices], ctx.centroidLat, monthlyBill(), ctx.pitchDeg, ctx.facingAzimuthDeg, obstructionRings(), locks, {
-      yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null,
-      overhangM: ctx.overhangM,
-      obstructionClearancesM: obstructionClearances(), // PV61
-      setbacksM: keepSetbacks(), // PV63
-      retraitsParAreteM: retraitsParArete(), // CALX95 — retrait propre à chaque arête saisie
-      module: cotesDuModuleDuPanActif(), // CALX109 — vraies cotes du module posé sur ce pan
-    });
-  /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés. */
-  const plusEnPente = (): number => resoudrePente({ ...buildPitchedLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner.placedCount;
+  /** La résolution en pente du pan actif sous `locks` : LA même pour la pose et pour l'annonce de la carte « Le plus ». PV61, PV63, CALX95 (retrait par arête), CALX109 (cotes du module du pan). */
+  const entreesPente = () => ({ ring: [...ctx.vertices], lat: ctx.centroidLat, facture: monthlyBill(), pente: ctx.pitchDeg, face: ctx.facingAzimuthDeg, obstacles: obstructionRings(), options: { overhangM: ctx.overhangM, obstructionClearancesM: obstructionClearances(), setbacksM: keepSetbacks(), retraitsParAreteM: retraitsParArete(), module: cotesDuModuleDuPanActif() } });
+  const resoudrePente = (locks: ReturnType<typeof buildPitchedLocks>, e = entreesPente()): PitchedLiveResult =>
+    solveLivePitched(e.ring, e.lat, e.facture, e.pente, e.face, e.obstacles, locks, { ...e.options, yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null });
+  /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés.
+   *  Lot 59 — ≈ 30 ms par résolution sur un grand pan : mémorisée sur ce qui change sa réponse (contour, réglages, obstacles, module, verrous, rendement), jamais sur le besoin. */
+  const verrousPlus = () => ({ ...buildPitchedLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false });
+  const gagnantPlus = memoParCle(() => [entreesPente(), verrousPlus(), ctx.pitchedYieldCache.get(pitchedKey(ctx.pitchDeg, ctx.facingAzimuthDeg))], () => resoudrePente(verrousPlus()).winner); const plusEnPente = (): number => gagnantPlus().placedCount;
 
   function liveResolvePitched(annoncer = true) {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'pitched' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL574, ACAL1404, ACAL1900
