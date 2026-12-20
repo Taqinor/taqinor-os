@@ -966,6 +966,48 @@ class DevisEnvoyeGardeSonOnduleurTest(
         self.assertEqual((onduleurs(envoye), Devis.objects.get(pk=envoye.pk).statut), (avant, 'envoye'))
 
 
+class PoseUneOptionDiteTest(
+        _conception._emprunt(_conception.PoseReelleTests, '_servi', '_pose', '_calculer', 'KWH_KWC'),
+        _conception._emprunt(_conception.FigeageDevisAutoTests, 'setUp', '_patcher'), TestCase):
+    """Lot 61 (rejeu 26) — lead « Les deux options », pose de 6 puis 8 × 710 Wc qui suit la recommandation,
+    catalogue de démonstration (``seed_catalogue``), conception relancée par le vrai moteur. La pose fixe UN
+    compte donc UNE option (D-ACAL-109, la règle de « Générer le devis ») : sans batterie demandée, « sans ».
+    Ce basculement « avec » → « sans » est DIT, une fois, en clair (mutant « alerte retirée » : rouge)."""
+
+    def test_la_pose_qui_ramene_a_une_option_le_dit(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from apps.crm.models import Lead
+        from apps.stock.models import Produit
+        from apps.ventes.conception.moteur import POSE_UNE_OPTION_SANS_BATTERIE
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+        from apps.ventes.tests import test_devis_auto as res
+
+        company = res.make_company('l61-pose')
+        call_command('seed_catalogue', company_slug=company.slug, stdout=StringIO())
+        module = Produit.objects.get(company=company, sku='PAN-CS-710').pk
+
+        def messages(souhait, pose):
+            lead = Lead.objects.create(company=company, nom='Pose', prenom='Lot61', ville=res.VILLE_ANCRE,
+                                       email='pose@example.com', facture_hiver=Decimal('1000'),
+                                       batterie_souhaitee=souhait)
+            resultat = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111, pose=pose,
+                                      calepinage_id=77 if pose else None)[0]
+            return resultat, [a['message'] for a in resultat.journal.get('alertes') or ()]
+        avant, dits = messages('les_deux', None)
+        self.assertEqual(avant.option_retenue, 'avec')
+        self.assertNotIn(POSE_UNE_OPTION_SANS_BATTERIE, dits)
+        for nb in (6, 8):
+            with self.subTest(nb=nb):
+                apres, dits = messages('les_deux', self._pose(nb, module=module))
+                self.assertEqual(apres.option_retenue, 'sans')
+                self.assertEqual(dits.count(POSE_UNE_OPTION_SANS_BATTERIE), 1, dits)
+                self.assertNotIn('POSE_UNE_OPTION', ' '.join(dits))  # D-ACAL-228 : jamais un code
+        self.assertNotIn(POSE_UNE_OPTION_SANS_BATTERIE, messages('sans', self._pose(6, module=module))[1])
+
+
 class CompositionRaccordementTest(SimpleTestCase):
     def test_monophase_ecarte_les_onduleurs_triphases(self):
         avertissements = []
