@@ -40,5 +40,7 @@ export function sansZoneVideSurUnePose<Z extends { vertices?: unknown; obstacles
   const compte = (v: unknown) => (Array.isArray(v) ? v.length : 0);
   const vide = (z: Z) => compte(z.vertices) === 0 && compte(z.obstacles) === 0 && !z.geometry;
   const pleines = zones.filter((z) => !vide(z));
-  return pleines.length < zones.length && documentPorteUnePose({ poseSurfaces, zones: pleines }) ? pleines : zones;
+  // Seulement quand AUCUN pan n'est tracé (le champ au sol de l'exemple) : une zone ajoutée à la main sur un toit
+  // déjà posé reste écrite (« + Ajouter une zone », userJourneyPro11).
+  return pleines.length === 0 && zones.length > 0 && documentPorteUnePose({ poseSurfaces, zones: [] }) ? pleines : zones;
 }
