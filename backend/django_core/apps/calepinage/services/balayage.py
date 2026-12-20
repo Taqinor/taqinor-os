@@ -5,7 +5,8 @@ point de la grille, la simulation COMPLÈTE (chaîne de pertes comprise) est
 rejouée sur une COPIE du document où le pan porte l'inclinaison et l'azimut
 du point, avec le MÊME ``ClientPvgis`` — donc son cache : un couple distinct
 = un appel PVGIS, un rejeu dans le TTL = zéro. RIEN n'est écrit au
-calepinage (``enregistrer=False``).
+calepinage (``enregistrer=False``) ; seul le balayage mené à son terme y est
+RANGÉ (``dernier_balayage``, R27-8) pour être relu à la réouverture.
 
 Un pan dont l'orientation est un CHOIX : surface de pose (champ au sol,
 ombrière) ou toit plat à châssis. Un pan à pente imposée par le toit
@@ -25,7 +26,8 @@ import types
 
 from .pvgis_serie import CACHE_MAX
 
-__all__ = ['AXES_PRIS_EN_CHARGE', 'BalayageInvalide', 'balayer', 'suite_du_balayage', 'valider_demande']
+__all__ = ['AXES_PRIS_EN_CHARGE', 'BalayageInvalide', 'MOTIF_BALAYAGE_PERIME', 'balayer', 'dernier_balayage_servi',
+           'ranger_balayage', 'suite_du_balayage', 'valider_demande']
 
 AXES_PRIS_EN_CHARGE = ('inclinaison_deg', 'azimut_deg', 'ratio_dc_ac')
 _BORNES = {'inclinaison_deg': (0.0, 90.0), 'azimut_deg': (0.0, 360.0)}
@@ -537,6 +539,37 @@ def suite_du_balayage(resultat):
         faits, 's' if faits > 1 else '', faits + restes, 's' if faits > 1 else '',
         'les %d autres' % restes if restes > 1 else 'la dernière')
     return {cle: resultat[cle] for cle in ('grille', 'complete', 'socle_manquant', 'appels_pvgis')}
+
+
+#: Lot 63 (R27-8) — la phrase d'un dernier balayage relu dont la pose a changé depuis.
+MOTIF_BALAYAGE_PERIME = ('Ce balayage date d’avant la dernière modification de la pose : ses chiffres peuvent ne plus '
+                         'correspondre au calepinage actuel. Relancez-le pour les mettre à jour.')
+
+
+def ranger_balayage(calepinage, corps, resultat, empreinte):
+    """Lot 63 (R27-8) — range le balayage mené à son terme sur ``calepinage`` (``update()`` : ni
+    ``updated_at`` ni version, aucune géométrie touchée) : son critère, ses axes, sa date, le résultat
+    publié TEL QUEL et ``empreinte`` (``layout_hash`` de la pose balayée). Le précédent est remplacé."""
+    from django.utils import timezone
+
+    from ..models import Calepinage
+
+    corps = corps if isinstance(corps, dict) else {}
+    Calepinage.objects.filter(pk=calepinage.pk, company_id=calepinage.company_id).update(dernier_balayage={
+        'le': timezone.now().isoformat(), 'pan': corps.get('pan'), 'critere': corps.get('critere'),
+        'axes': corps.get('axes'), 'empreinte': empreinte or '', 'resultat': resultat})
+
+
+def dernier_balayage_servi(calepinage):
+    """Lot 63 (R27-8) — le dernier balayage rangé, servi au détail (``calepinage_detail.json``) :
+    ``{le, pan, critere, axes, resultat, perime, motif_perime}`` ; ``perime`` vrai quand la pose a
+    changé depuis (``layout_hash`` ≠ empreinte rangée). ``None`` = jamais balayé."""
+    range_ = getattr(calepinage, 'dernier_balayage', None)
+    if not isinstance(range_, dict) or not isinstance(range_.get('resultat'), dict):
+        return None
+    perime = (range_.get('empreinte') or '') != (getattr(calepinage, 'layout_hash', '') or '')
+    servi = {cle: range_.get(cle) for cle in ('le', 'pan', 'critere', 'axes', 'resultat')}
+    return dict(servi, perime=perime, motif_perime=MOTIF_BALAYAGE_PERIME if perime else None)
 
 
 def valider_objectif(calepinage, corps):

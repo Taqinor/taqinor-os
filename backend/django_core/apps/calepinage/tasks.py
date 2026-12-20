@@ -886,8 +886,9 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
     ``balayage``, même kind que la simulation, D-CALX 12).
 
     Prend des DONNÉES (``corps`` = ``{pan, axes}``), jamais une instance : le
-    calepinage est relu ICI, borné à la société du job. Rien n'est écrit au
-    calepinage ; le résultat vit dans le cache du job (``cle_job``, 24 h).
+    calepinage est relu ICI, borné à la société du job. Le résultat vit dans le
+    cache du job (``cle_job``, 24 h) ; mené à son terme, il est aussi RANGÉ au
+    calepinage (``ranger_balayage``, R27-8 : relu à la réouverture).
     Un refus est publié comme celui d'une simulation (champ nommé).
     """
     from celery.exceptions import SoftTimeLimitExceeded
@@ -896,7 +897,9 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from core.models import BackgroundJob
 
     from .models import Calepinage
-    from .services.balayage import ARRET_SUIVI, ARRET_TEMPS, BalayageInvalide, balayer, balayer_objectif
+    from .services.balayage import (
+        ARRET_SUIVI, ARRET_TEMPS, BalayageInvalide, balayer, balayer_objectif, ranger_balayage,
+    )
     from .services.chaine_pertes import MeteoIndecise
     from .services.simulation import SimulationRefusee
 
@@ -915,6 +918,8 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
     reprise = reprise if isinstance(reprise, dict) else {}
     tour = int(reprise.get('tour') or 0)
+    # R27-8 — la pose balayée est celle lue au 1er tour : son empreinte suit les tours.
+    empreinte = reprise['empreinte'] if 'empreinte' in reprise else (getattr(calepinage, 'layout_hash', '') or '')
     motif_livraison = _livraison_de_trop(job, tour)  # ACAL1622 — même borne que la simulation
     if motif_livraison:
         _publier_echec(job, calepinage, '', motif_livraison)
@@ -954,7 +959,7 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
             return {'statut': 'failed', 'champ': '', 'motif': motif}
         if (manque['raison'] == ARRET_TEMPS and tour < REPRISES_BALAYAGE_MAX
                 and len(resultat['grille']) > len(reprise.get('grille') or ())):
-            suite = _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour)
+            suite = _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour, empreinte)
             if suite:
                 return suite
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk),
@@ -963,11 +968,13 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
               'resultat': resultat}
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge,
                      timeout=DUREE_CACHE_S)
+    if 'objectif' not in (corps or {}):  # R27-8 — relu tel quel à la réouverture de « Optimiser »
+        ranger_balayage(calepinage, corps, resultat, empreinte)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
-def _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour):
+def _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour, empreinte=''):
     """Lot 63 (ACAL2115) — le temps permis est atteint et ce tour a avancé : les cases faites sont
     publiées (l'écran les lit en suivant le job, resté « en cours ») et le balayage repart dans une
     NOUVELLE livraison du même job, ses cases faites transmises : il va seul jusqu'au bout."""
@@ -977,7 +984,7 @@ def _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour):
 
     manque = resultat['manque']
     motif_final = manque['motif']
-    suite = dict(suite_du_balayage(resultat), tour=tour + 1)
+    suite = dict(suite_du_balayage(resultat), tour=tour + 1, empreinte=empreinte)
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk),
                      {'elements': [{'index': 0, 'repere': str(calepinage.pk), 'statut': 'running',
                                     'motif': manque['motif'], 'resultat': resultat}],

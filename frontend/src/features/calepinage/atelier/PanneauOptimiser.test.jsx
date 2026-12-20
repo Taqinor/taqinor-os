@@ -363,6 +363,55 @@ describe('PanneauOptimiser (ACAL469)', () => {
   })
 })
 
+/* Lot 63 (R27-8) — `dernier_balayage` du détail (`calepinage_detail.json`, exemples `exemple_dernier_balayage` et
+   `exemple_dernier_balayage_perime`) : relu tel quel à la réouverture, sans rien relancer. Mutants : ignorer la clé, ou
+   taire `perime` ⇒ rouge. */
+describe('PanneauOptimiser — le dernier balayage relu à la réouverture (R27-8)', () => {
+  const servirDernier = (cle) => {
+    const detail = DETAIL()
+    detail.dernier_balayage = exempleContrat('calepinage', 'calepinage_detail', cle)
+    calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
+    return detail.dernier_balayage
+  }
+
+  it('à la réouverture, la grille du dernier balayage est relue avec son critère et sa date, sans relancer', async () => {
+    servirDernier('exemple_dernier_balayage')
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+    const entete = await screen.findByTestId('lot63-dernier-balayage')
+    expect(entete).toHaveTextContent('Dernier balayage du 20/12/2026')
+    expect(entete).toHaveTextContent('optimisé pour juillet')
+    expect(entete).toHaveTextContent('pan n° 2')
+    expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
+    expect(screen.getByTestId('acal469-optimum')).toHaveTextContent('1 100,0 kWh/kWc')
+    expect(screen.getByTestId('acal813-mois')).toHaveTextContent('juillet')
+    expect(screen.queryByTestId('lot63-perime')).toBeNull()
+    expect(screen.getByTestId('acal469-appliquer')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.balayer).not.toHaveBeenCalled()
+    expect(calepinageApi.moteur.resultat).not.toHaveBeenCalled()
+  })
+
+  it('la pose a changé depuis : la phrase servie le dit en clair et « Appliquer » n’est pas proposé', async () => {
+    const dernier = servirDernier('exemple_dernier_balayage_perime')
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+    expect(await screen.findByTestId('lot63-perime')).toHaveTextContent(dernier.motif_perime)
+    expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
+    expect(screen.queryByTestId('acal469-appliquer')).toBeNull()
+    expect(screen.queryByTestId('acal813-appliquer')).toBeNull()
+  })
+
+  it('un nouveau balayage lancé remplace le dernier relu', async () => {
+    servirDernier('exemple_dernier_balayage_perime')
+    servir(resultat())
+    render(<PanneauOptimiser calepinageId={7} />)
+    await screen.findByTestId('lot63-perime')
+    fireEvent.click(await lancerPret())
+    await waitFor(() => expect(calepinageApi.moteur.resultat).toHaveBeenCalled())
+    await screen.findByTestId('acal469-grille')
+    expect(screen.queryByTestId('lot63-dernier-balayage')).toBeNull()
+    expect(screen.queryByTestId('lot63-perime')).toBeNull()
+  })
+})
+
 describe('PanneauOptimiser — les pans servis (R42-12, `pans_optimisables`)', () => {
   it('le pan est choisi parmi les pans servis : libellé + numéro, le premier optimisable par défaut, posté tel quel', async () => {
     servirDetail(DETAIL().pans_optimisables)

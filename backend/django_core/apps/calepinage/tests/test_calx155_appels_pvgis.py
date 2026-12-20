@@ -934,7 +934,8 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
     et ~6 s de calcul), 30 s au pire (``pvgis_serie.TIMEOUT_S``). Ici une case = 20 s d'horloge
     simulée. Ce qui est fait est publié avec ce qui manque ; abandonné, plus un appel."""
 
-    def _lancer(self, *, suivi=None, leve_a=None, layout=None, vues=None, reprise=None, file=None):
+    def _lancer(self, *, suivi=None, leve_a=None, layout=None, vues=None, reprise=None, file=None,
+                empreinte='a' * 64):
         import types
         from unittest import mock
 
@@ -964,7 +965,8 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
 
         job = mock.Mock(pk=11, company_id=3)
         # Lot 54 — par défaut la pose est DANS la grille de l'écran (15° / 150°) : aucune case ajoutée.
-        cal = types.SimpleNamespace(pk=7, roof_layout=layout or _layout_champ_au_sol(rowAzimuthDeg=150))
+        cal = types.SimpleNamespace(pk=7, company_id=3, layout_hash=empreinte,
+                                    roof_layout=layout or _layout_champ_au_sol(rowAzimuthDeg=150))
         for cible, attrs in (
                 ((modeles_core.BackgroundJob, 'objects'), {}),
                 ((modeles_calepinage.Calepinage, 'objects'), {}),
@@ -985,6 +987,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                 double.filter.return_value.first.return_value = job
             elif cible[0] is modeles_calepinage.Calepinage:
                 double.filter.return_value.first.return_value = cal
+                self.calepinages = double  # R27-8 — le dernier balayage y est rangé (``update``)
         with override_settings(CELERY_TASK_SOFT_TIME_LIMIT=120):
             issue = tasks.balayer_calepinage(job_id=11, company_id=3, calepinage_id=7,
                                              corps=CORPS_ECRAN, reprise=reprise)
@@ -1007,6 +1010,7 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
         self.assertIsNotNone(resultat['optimum'])
         job.marquer_termine.assert_called_once()
         job.marquer_echec.assert_not_called()
+        self.calepinages.filter.return_value.update.assert_called_once()  # R27-8 — partiel final : rangé aussi
 
     def test_acal2115_client_parti_plus_aucun_appel(self):
         # Le suivi a interrogé à t = 1000 puis s'est tu : à t = 1060 (> 45 s), la grille s'arrête.
@@ -1064,6 +1068,28 @@ class BalayageArreteAuTempsPermisTest(unittest.TestCase):
                              {k: v.hex() if isinstance(v, float) else v for k, v in attendue.items()})
         for cle in ('optimum', 'optimum_mois', 'ecart_mois_kwh', 'appels_pvgis', 'complete', 'socle_manquant'):
             self.assertEqual(final[cle], d_un_trait[cle], cle)
+
+    def test_lot63_r27_8_le_balayage_fini_est_range_avec_son_critere_et_l_empreinte_du_1er_tour(self):
+        """R27-8 — rien n'est rangé tant que le balayage se poursuit ; fini, il l'est UNE fois au
+        calepinage de la société du job, avec son critère, ses axes, sa date et l'empreinte de la
+        pose LUE AU 1er TOUR (la pose change entre deux tours ⇒ l'écran le dira périmé). Mutant :
+        l'empreinte du dernier tour ⇒ rouge."""
+        import json
+
+        pose = dict(layout=_layout_champ_au_sol(tiltDeg=25, rowAzimuthDeg=180))
+        self._lancer(**pose)
+        self.calepinages.filter.return_value.update.assert_not_called()
+        reprise = json.loads(json.dumps(self.suites[0]['kwargs']['reprise']))
+        _issue, publie, _job, _reseau = self._lancer(reprise=reprise, empreinte='b' * 64, **pose)
+        self.calepinages.filter.assert_called_with(pk=7, company_id=3)
+        rangement = self.calepinages.filter.return_value.update
+        rangement.assert_called_once()
+        rangee = rangement.call_args.kwargs['dernier_balayage']
+        self.assertEqual(sorted(rangee), ['axes', 'critere', 'empreinte', 'le', 'pan', 'resultat'])
+        self.assertEqual((rangee['pan'], rangee['critere'], rangee['axes'], rangee['empreinte']),
+                         (1, CORPS_ECRAN['critere'], CORPS_ECRAN['axes'], 'a' * 64))
+        self.assertEqual(rangee['resultat'], publie['resultat'])
+        self.assertEqual(json.loads(json.dumps(rangee)), rangee)
 
     def test_lot63_un_tour_qui_n_avance_pas_ne_repart_pas(self):
         # 5 cases transmises, la limite douce tombe dès la 1re case nouvelle : rien de gagné, fin dite.

@@ -3,7 +3,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import useResource from '../../../hooks/useResource'
-import { formatNumber } from '../../../lib/format'
+import { formatDateTime, formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import { refusDepuisErreur, refusDepuisJob } from '../production/suiviSimulation'
 import useSuiviJob from '../production/useSuiviJob'
@@ -96,6 +96,11 @@ function fondDeCase(valeur, bas, haut) {
 const pansServis = (detail) => (Array.isArray(detail?.pans_optimisables) ? detail.pans_optimisables : null)
 const nomDuPan = (p) => `${p.libelle} (pan n° ${p.numero})`
 
+/* Lot 63 (R27-8) — `dernier_balayage` du détail servi (`calepinage_detail.json`) : le dernier balayage mené à son terme,
+   relu TEL QUEL à la réouverture (`le`, `pan`, `critere`, `resultat`) ; `perime` + `motif_perime` quand la pose a changé
+   depuis. Clé absente ou `null` : rien à relire. */
+const dernierServi = (detail) => (detail?.dernier_balayage?.resultat ? detail.dernier_balayage : null)
+
 /* R42-12 (2028) — tant que le détail n'est pas LU, l'écran ne sait pas si le serveur publie les pans : jamais le champ
    libre ni « Lancer » pendant la lecture ou après son échec (un pan deviné finissait en 409). L'échec est dit en clair. */
 const motifLectureDesPans = (err) => {
@@ -127,6 +132,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const [mois, setMois] = useState('')
   const [moisLance, setMoisLance] = useState(null)
   const [suiviPerdu, setSuiviPerdu] = useState(false)
+  const [lanceIci, setLanceIci] = useState(false)
   const [relectureAttendue, setRelectureAttendue] = useState(false)
   const jobLance = useRef(null)
   const echecsDAffilee = useRef(0)
@@ -164,6 +170,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     setRefus(null)
     setMessage(null)
     setResultat(null)
+    setLanceIci(true)
     const axes = AXES.map((a) => ({
       nom: a.nom,
       min: nombre(bornes[a.nom].min), max: nombre(bornes[a.nom].max), pas: nombre(bornes[a.nom].pas),
@@ -184,7 +191,10 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   /* Lot 63 (ACAL2115) — temps permis atteint, le serveur POURSUIT le balayage dans le même job (resté « running ») et
      publie à chaque tour les cases faites : elles s'affichent pendant le suivi, la phrase servie dit que la suite vient. */
   const enCours = suivi.enCours && suivi.job?.statut === 'running'
-  const resultat = resultatFinal ?? (enCours ? suivi.job?.resultat ?? null : null)
+  // R27-8 — tant que rien n'est lancé ici, le dernier balayage rangé est relu tel quel (critère et mois compris).
+  const dernier = lanceIci ? null : dernierServi(detail)
+  const resultat = resultatFinal ?? (enCours ? suivi.job?.resultat ?? null : null) ?? dernier?.resultat ?? null
+  const moisAffiche = dernier ? (dernier.critere?.mois ?? null) : moisLance
   const grille = Array.isArray(resultat?.grille) ? resultat.grille : []
   /* Lot 52 (point 2) — moins de DEUX cases calculées : rien n'est comparé, donc ni optimum, ni écart, ni
      « Appliquer » ; l'écran dit le compte servi (cases faites + `manque.cases`) et le geste. Partiel à deux cases
@@ -200,7 +210,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
      et calculée la première (ajoutée quand elle n'est pas dans la grille) : nommée « Pose actuelle ». */
   const aPoseActuelle = grille.some((l) => l.reference === true)
   const appliquable = !!optimum && !!builderApi?.appliquerSection && !lectureSeule
-    && colonnes.length > 0 && !enCours
+    && colonnes.length > 0 && !enCours && !dernier?.perime
 
   const appliquer = (point = optimum) => {
     const corps = { epingles: [] }
@@ -327,6 +337,20 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         </div>
       )}
 
+      {dernier && (
+        <p className="text-sm text-muted-foreground" role="status" data-testid="lot63-dernier-balayage">
+          Dernier balayage du {formatDateTime(dernier.le)}, optimisé pour{' '}
+          {dernier.critere?.mois ? nomDuMois(dernier.critere.mois) : 'toute l’année'}
+          {dernier.pan != null ? ` — pan n° ${dernier.pan}` : ''}.
+        </p>
+      )}
+      {dernier?.perime && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status" data-testid="lot63-perime">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+          <span>{dernier.motif_perime}</span>
+        </div>
+      )}
+
       {resultat && resultat.complete === false && (
         <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" data-testid="acal469-incomplet">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
@@ -392,7 +416,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
           {optimum.reference === true ? ' (pose actuelle)' : ''}
         </p>
       )}
-      <OptimumDuMois resultat={comparable ? resultat : null} mois={moisLance} onAppliquer={appliquable ? appliquer : null} />
+      <OptimumDuMois resultat={comparable ? resultat : null} mois={moisAffiche} onAppliquer={appliquable ? appliquer : null} />
       {appliquable && (
         <Button onClick={() => appliquer()} data-testid="acal469-appliquer">Appliquer l’optimum</Button>
       )}
