@@ -1226,6 +1226,43 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
         self.assertIs(calcul_retenu(False, False), M._residentiel)
 
 
+class RefusJugeLOnduleurDesigneTest(SimpleTestCase):
+    """Rejeu 24 (calepinage 2314) — un onduleur désigné à la main et enregistré est l'onduleur RETENU :
+    quand la conception est refusée, son refus (bandeau de l'atelier, Résultats, refus du devis) juge
+    CELUI-LÀ, jamais l'onduleur que le moteur aurait choisi à sa place."""
+
+    DEYE, HUAWEI = 'Onduleur hybride Deye 12kW', 'Onduleur réseau Huawei 5kW'
+
+    def _refus(self, designes, motif_deye):
+        from apps.ventes.conception import moteur as M
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.domain.taille import AutoDevisError
+
+        def calcul(resultat, lead, company, entrees, toit=None, imposes=None, completer=False):
+            designe = (imposes or {}).get('onduleur_produit_id') == 31
+            if designe and motif_deye is None:
+                return None
+            raise AutoDevisError(motif_deye if designe else 'Couple Panneau 710 Wc / %s incompatible.' % self.HUAWEI,
+                                 field='panneau_produit_id')
+        with mock.patch.object(P, '_nom_produit', return_value=self.DEYE):
+            resultat = M.ResultatConception(marche='residentiel', entrees_utilisees={}, empreinte='e', niveau_regles=15)
+            return M._calcul_et_repli(resultat, calcul, ('lead', 'societe', None), None, {'nb_panneaux': 12}, designes)
+
+    def test_le_refus_nomme_l_onduleur_designe_et_se_tait_quand_il_convient(self):
+        deye = {'onduleur_produit_id': 31}
+        for designes, motif_deye, attendu in (
+                (deye, 'Couple Panneau 710 Wc / %s incompatible.' % self.DEYE, self.DEYE),
+                (deye, 'Aucune batterie compatible tarifée pour cet onduleur.', self.DEYE),  # motif qui ne le nomme pas
+                (deye, None, None),  # l'onduleur désigné convient : aucun refus, plus de bandeau
+                (None, None, self.HUAWEI)):  # aucun choix manuel : le refus du moteur, comme avant
+            with self.subTest(designes=designes, motif_deye=motif_deye):
+                refus = self._refus(designes, motif_deye)
+                self.assertEqual(bool(refus) and self.DEYE in refus['message'], attendu == self.DEYE)
+                self.assertEqual(bool(refus) and self.HUAWEI in refus['message'], attendu == self.HUAWEI)
+                if attendu == self.DEYE:  # le champ de l'onduleur : l'écran mène à l'étape Électrique
+                    self.assertEqual(refus['champ'], 'onduleur_produit_id')
+
+
 def _onduleur_reseau_13a5(pk=21):
     """Onduleur réseau 10 kW triphasé dont l'entrée admet 13,5 A (Isc 19,5 A) : la 710 Wc
     (Imp 17,6 A) y écrête — « à vérifier », jamais refusée pour une seule chaîne."""
