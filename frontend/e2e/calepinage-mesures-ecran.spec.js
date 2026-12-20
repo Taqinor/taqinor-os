@@ -24,6 +24,13 @@ const PLAFOND_MAQUETTE = { controles: 35, tailles_texte: 7 }
 const MAQUETTE_V2 = join(here, '../../docs/audits/l5-calepinage/maquettes-v2/Main.dc.html')
 // ACAL1293 — contrôles visibles de l'étape Toit guidée SANS pendant dans la v2 : clé (libellé normalisé) -> tâche qui l'a décidé.
 const SANS_PENDANT_V2 = { 'montrer au client': 'ACAL1809' }
+// ACAL1293 — contrôles RENOMMÉS du produit : nom lu sur l'écran -> nom du MÊME contrôle dans la v2 (rejeu 41 : « renommés : Calepinages,
+// Ajouter un pan »). Ce n'est pas une exception : le pendant nommé ici doit exister dans la v2, sinon le contrôle redevient une faute.
+const RENOMMES_V2 = { 'calepinages': 'retour aux calepinages', 'ajouter un pan': 'tracer un pan' }
+// Contrôles de l'écran sans pendant dans la v2 : ni le même nom, ni le nom de la correspondance RENOMMES_V2, ni la liste nommée.
+function controlesSansPendant(reels, pendants) {
+  return reels.filter((nom) => !pendants.has(RENOMMES_V2[nom] ?? nom) && !(nom in SANS_PENDANT_V2))
+}
 const CLES = ['controles_visibles', 'tailles_texte_distinctes', 'cibles_sous_44px', 'gestes_lead_production']
 // D-ACAL-291 (ratifiée par le fondateur le 19/12/2026) : la base relevée — dont Panneaux 7 → 15 et Électrique 16 → 18, contrôles
 // ajoutés fin novembre — est la LIMITE et ne peut que BAISSER ; elle ne remonte jamais sans son accord. Les hausses non ratifiées
@@ -95,8 +102,11 @@ async function lirePremierEcran(page, { sansAlertes = false } = {}) {
     // Le rail suffixe son nom accessible de l'état de l'étape (RailGuide : « Toit (fait) ») ; la maquette n'a que « Toit ».
     // Seul ce vocabulaire fermé, et seulement dans le rail, est retiré : le contrôle reste compté et comparé.
     const ETAT_RAIL = / \((à faire|en cours|fait|bloqué)\)$/
+    // Un champ enveloppé par son étiquette (la v2 : « Longueur <champ> m ») est nommé par le texte propre de l'étiquette, jamais par sa
+    // valeur (« 12,4 ») : un nom lu dans la valeur change à chaque saisie et ne peut pas être un pendant.
+    const etiquette = (el) => [...(el.labels?.[0]?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(' ')
     const nom = (el) => {
-      const lu = (el.getAttribute('aria-label') || el.innerText || el.title || el.getAttribute('placeholder') || el.value || '')
+      const lu = (el.getAttribute('aria-label') || etiquette(el) || el.innerText || el.title || el.getAttribute('placeholder') || el.value || '')
         .replace(/\s+/g, ' ').trim().toLowerCase()
       return el.closest('[data-testid="cal-rail-etapes"]') ? lu.replace(ETAT_RAIL, '') : lu
     }
@@ -829,21 +839,31 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — Expert à 820 (annuler / rétablir
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Rejeu20 Expert 820', { layout: true })
   await ouvrirAtelier(page, id, { largeur: 820, hauteur: 1180 })
+  // Annuler / rétablir (`.cal-outil-carte`, EtapeToit.jsx::BarreOutils) sont les boutons de la barre d'outils de la carte : l'écran
+  // guidé de l'étape Toit seul les monte (parcoursGuide.js::ecranCoque rend `null` en Expert, qui ne monte aucun écran d'étape).
+  // Ils se mesurent donc là, à 820, avant de passer en Expert pour le reste.
+  await page.getByTestId('cal-etape-toit').click()
+  await expect(page.locator('.cal-coque-sur-carte .cal-barre-outils-carte')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.cal-outil-carte[aria-label="Annuler"]')).toBeVisible()
+  await expect(page.locator('.cal-outil-carte[aria-label="Rétablir"]')).toBeVisible()
+  const boutonsCarte = await page.evaluate(([boite]) => {
+    const f = new Function(`return ${boite}`)()
+    return [...document.querySelectorAll('.cal-outil-carte')].map(f).filter((b) => b.h > 0)
+  }, [boiteDe.toString()])
   await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
   await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
-  await expect(page.locator('.cal-outil-carte[aria-label="Annuler"]')).toBeVisible()
   const m = await page.evaluate(([boite]) => {
     const f = new Function(`return ${boite}`)()
     const lire = (css, cible = (el) => el) => [...document.querySelectorAll(css)].map(cible).map(f).filter((b) => b.h > 0)
     return {
-      'annuler / rétablir': lire('.cal-outil-carte'),
       'kWh/an': lire('.rp9-sort'),
       '« ? » du rail': lire("button[aria-label^='À quoi sert']"),
       'case « déjà dans mes factures »': lire('[data-cons-charge-deja], [data-cons-charge-nouvelle-deja]', (el) => el.closest('label') || el),
     }
   }, [boiteDe.toString()])
-  const trop = Object.entries(m).flatMap(([nom, l]) => l.filter((b) => b.w < 44 - 0.5 || b.h < 44 - 0.5).map((b) => `${nom} ${Math.round(b.w)} × ${Math.round(b.h)}`))
-  expect(m['annuler / rétablir'].length, 'les boutons de la carte sont mesurés').toBeGreaterThan(1)
+  const mesures = { 'annuler / rétablir': boutonsCarte, ...m }
+  const trop = Object.entries(mesures).flatMap(([nom, l]) => l.filter((b) => b.w < 44 - 0.5 || b.h < 44 - 0.5).map((b) => `${nom} ${Math.round(b.w)} × ${Math.round(b.h)}`))
+  expect(boutonsCarte.length, 'les boutons de la carte sont mesurés').toBeGreaterThan(1)
   expect(trop, 'cibles sous 44 × 44 px').toEqual([])
 })
 
@@ -854,7 +874,18 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une lign
   const id = await calepinageParApi(page.request, 'Rejeu20 Arete', { layout: true })
   await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
   await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  await expect(page.locator('#rp9-edge-type')).toBeAttached({ timeout: 60_000 })
+  // `#rp9-edge-type` vit dans `#rp9-edge-panel`, accroché à `#rp9-areas-window` (edgesUi.ts::ensurePanel), lui-même dans le corps
+  // du panneau d'étape. Au téléphone (< 640 px) ce panneau est le TIROIR du bas ; en Expert il s'ouvre RÉDUIT (96 px) et son corps
+  // est en `display: none` (56-coque-responsive.css, `[data-expert='1'] … [data-deplie='0'] .cal-panneau-etape-corps`) : la
+  // fenêtre n'est atteignable qu'en l'ouvrant par sa poignée, comme le fait l'utilisateur. Puis `#rp9-areas-window` reste
+  // `hidden` tant que `zones.ts::renderAreasPanel` n'a aucun résultat à montrer.
+  const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+  await expect(poignee).toBeVisible({ timeout: 60_000 })
+  if ((await poignee.getAttribute('aria-expanded')) !== 'true') await poignee.click()
+  await expect(poignee).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.cal-panneau-etape[data-tiroir="1"]')).toHaveAttribute('data-deplie', '1')
+  await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('#rp9-edge-type')).toBeVisible({ timeout: 60_000 })
   await page.locator('#rp9-edge-type').scrollIntoViewIfNeeded()
   const m = await page.evaluate(() => {
     const sel = document.getElementById('rp9-edge-type'), lab = sel.closest('label')
@@ -1747,10 +1778,25 @@ async function mesurerRailRejeu20(page, nom) {
     const t = tiroir.getBoundingClientRect()
     const recouvre = (r) => Math.min(r.bottom, rail.bottom) - Math.max(r.top, rail.top) > 0.5 && Math.min(r.right, rail.right) - Math.max(r.left, rail.left) > 0.5
     if (recouvre(t)) fautes.push(`${nom} : la barre des étapes recouvre le tiroir (tiroir bas ${Math.round(t.bottom)}, rail haut ${Math.round(rail.top)}) — ${diagnostic}`)
+    // La boîte VISIBLE d'un bouton : sa boîte rognée par chaque ancêtre qui défile ou coupe (`overflow` ≠ visible). Le corps du tiroir
+    // défile : un bouton plus bas que sa fenêtre y est seulement rangé dans le défilement, il n'est pas à l'écran, donc la barre ne le
+    // recouvre pas (Chromium, `elementFromPoint` y rend la barre : le point est hors du tiroir). Le tiroir lui-même est testé plus haut.
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      const v = { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+      for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        const o = getComputedStyle(a)
+        if (o.overflowX === 'visible' && o.overflowY === 'visible') continue
+        const c = a.getBoundingClientRect()
+        v.top = Math.max(v.top, c.top); v.bottom = Math.min(v.bottom, c.bottom); v.left = Math.max(v.left, c.left); v.right = Math.min(v.right, c.right)
+      }
+      return v.bottom > v.top && v.right > v.left ? v : null
+    }
     for (const b of tiroir.querySelectorAll('button, a[href], input, select, textarea, summary')) {
       if (b.closest('[hidden]')) continue
       const r = b.getBoundingClientRect()
-      if (r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && recouvre(r)) fautes.push(`${nom} : la barre des étapes recouvre « ${(b.getAttribute('aria-label') || b.textContent || b.id || b.tagName).trim().slice(0, 40)} » du tiroir`)
+      const v = visible(b)
+      if (r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && v && recouvre(v)) fautes.push(`${nom} : la barre des étapes recouvre « ${(b.getAttribute('aria-label') || b.textContent || b.id || b.tagName).trim().slice(0, 40)} » du tiroir`)
     }
     return fautes
   }, nom)
@@ -1821,7 +1867,15 @@ test('Rejeu 20: pastille « N points à régler » — le texte tient dans sa pa
   test.info().annotations.push({ type: 'mesure', description: `pastille ${(m.r - m.l).toFixed(1)} × ${m.h.toFixed(1)} ; texte ${(m.tr - m.tl).toFixed(1)} × ${m.th.toFixed(1)}` })
   expect(m.barre, 'la barre latérale de l’ERP est là (240 px)').toBeGreaterThan(200)
   expect(m.th, 'le texte tient sur une ligne').toBeLessThan(m.ligne * 1.6)
-  for (const [nom, dedans] of [['haut', m.tt >= m.t - 0.5], ['bas', m.tb <= m.b + 0.5], ['gauche', m.tl >= m.l - 0.5], ['droite', m.tr <= m.r + 0.5]]) {
+  // Le rectangle d'un Range sur du texte est la ZONE DE CONTENU DE LA POLICE (ascendante + descendante de la police première de la
+  // pile), pas la ligne posée : avec « Noto Sans Arabic » en tête de pile (police système de l'image CI) elle vaut 25 px à 12 px de
+  // corps, soit 1 px de plus que la pastille (24 px), alors que les lettres dessinées sont loin du bord (mesuré sous Chromium,
+  // feuilles réelles : texte 406-431 pour une pastille 407-431). La boîte comparable à la pastille est la LIGNE du texte
+  // (`line-height`, 18 px), centrée sur ce même rectangle : on la compare, jamais la zone de contenu de la police.
+  const centre = (m.tt + m.tb) / 2
+  const ligneHaut = centre - m.ligne / 2
+  const ligneBas = centre + m.ligne / 2
+  for (const [nom, dedans] of [['haut', ligneHaut >= m.t - 0.5], ['bas', ligneBas <= m.b + 0.5], ['gauche', m.tl >= m.l - 0.5], ['droite', m.tr <= m.r + 0.5]]) {
     expect(dedans, `le texte ne déborde pas de la pastille par le ${nom}`).toBe(true)
   }
 })
@@ -1895,6 +1949,22 @@ test('ACAL1293: PLAFOND_MAQUETTE = contrôles de maquettes-v2/Main.dc.html à 14
 })
 })
 
+// ACAL1293 — la COMPARAISON des noms (sans pile) : un champ de la v2 porte son étiquette (« Longueur » enveloppe le champ, dont la
+// valeur « 12,4 » n'est pas un nom), un contrôle RENOMMÉ a son pendant nommé dans RENOMMES_V2, et un pendant absent de la v2 reste une faute.
+test('ACAL1293: la v2 nomme ses champs par leur étiquette, un contrôle renommé a son pendant, un pendant absent reste une faute', async ({ page }) => {
+  await page.setContent('<a href="#" aria-label="Retour aux calepinages">x</a>'
+    + '<label>Longueur <span><input value="12,4" inputmode="decimal"><span>m</span></span></label>'
+    + '<label>Largeur <span><input value="8,6" inputmode="decimal"><span>m</span></span></label>'
+    + '<input aria-label="Hauteur" value="3"><button type="button" aria-label="Tracer un pan">t</button>')
+  const pendants = new Set(await lirePremierEcran(page))
+  expect([...pendants]).toEqual(['retour aux calepinages', 'longueur', 'largeur', 'hauteur', 'tracer un pan'])
+  const reels = ['calepinages', 'ajouter un pan', 'longueur', 'largeur', 'montrer au client']
+  expect(controlesSansPendant(reels, pendants)).toEqual([])
+  // Le pendant doit EXISTER dans la v2 : sans « Tracer un pan », « Ajouter un pan » redevient une faute ; un nom inconnu aussi.
+  pendants.delete('tracer un pan')
+  expect(controlesSansPendant([...reels, 'poser un obstacle'], pendants)).toEqual(['ajouter un pan', 'poser un obstacle'])
+})
+
 // ACAL1293 — l'étape Toit guidée n'a aucun contrôle visible sans pendant dans la v2, hors SANS_PENDANT_V2 (clé + tâche).
 // Compte sans bandeau d'alerte (`.cal-coque-alertes`). CRÉE un calepinage : à jouer sur la pile, pas hors série.
 test('ACAL1293: chaque contrôle visible de l’étape Toit guidée a son pendant dans la maquette v2', async ({ page, browser }) => {
@@ -1920,7 +1990,7 @@ test('ACAL1293: chaque contrôle visible de l’étape Toit guidée a son pendan
   const pendants = new Set(await lirePremierEcran(maquette))
   await maquette.close()
 
-  const sansPendant = reels.filter((nom) => !pendants.has(nom) && !(nom in SANS_PENDANT_V2))
+  const sansPendant = controlesSansPendant(reels, pendants)
   expect(sansPendant, 'contrôles de l’étape Toit sans pendant dans la v2 (hors liste nommée)').toEqual([])
   expect(reels.length, 'contrôles sans bandeau d’alerte').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
 })
