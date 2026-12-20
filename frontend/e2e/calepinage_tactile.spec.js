@@ -52,16 +52,10 @@ async function parcoursCal107({ page }) {
   const posePoint = await page.request.patch(`${API_DJANGO}/crm/leads/${leadId}/`, { data: { gps_lat: '33.573100', gps_lng: '-7.589800' } })
   expect(posePoint.ok(), `PATCH /crm/leads/${leadId}/ (${posePoint.status()})`).toBeTruthy()
 
-  // ERR121 — sans clé MapTiler (CI comme local) `ToitureDesign.boot()` avorte
-  // (« Carte indisponible ») : `#rp9-map` reste un simple conteneur sans canvas
-  // ni gestionnaire, « Terminer » reste désactivé au clic souris comme au
-  // toucher. Ce n'est PAS un défaut tactile : même garde `test.skip` que
-  // `calepinage-parcours.spec.js`, la vérité venant du SERVEUR.
-  const cfgRes = await page.request.get('/api/django/ventes/roof-config/')
-  const cfg = cfgRes.ok() ? await cfgRes.json() : {}
-  test.skip(!(cfg?.available && cfg?.maptilerKey),
-    'carte indisponible sur cet environnement (aucune clé MapTiler publiée par le '
-    + 'serveur) : le constructeur ne boote pas — parité tactile CAL107 non rejouable ici')
+  // ACAL1346 — en mode lead, la clé de carte vient de `GET /ventes/roof-config/` (`useAtelierBoot.js::boot`), pas du
+  // design-context : sans clé le constructeur ne boote pas. Même fond de repli que `carteRefusee` (clé factice, imagerie
+  // refusée) au niveau du CONTEXTE : le parcours joue sur toute pile, sans vraie clé, au lieu de se sauter.
+  await carteRefusee(page.context())
 
   await page.goto(`/devis-design/${leadId}`)
   const map = page.locator('#rp9-map')
@@ -146,22 +140,25 @@ async function parcoursCal107({ page }) {
   // ── 3) DÉPLACER un panneau au doigt en mode « Personnaliser la disposition » :
   // preuve que le glissé tactile pilote bien `layoutEditor.ts` (déjà unifié —
   // W80/W88), sans régression après le câblage CAL107 côté tracé/obstacle. ────
-  const layoutToggle = page.locator('#rp9-layout-toggle, [data-testid="rp9-layout-toggle"]').first()
-  if (await layoutToggle.count()) {
-    await layoutToggle.tap()
-    // ACAL1346 — le plan tactile des emplacements vit dans le volet « Réglages avancés » (replié hors mode Expert) :
-    // l'installateur le DÉPLIE d'un toucher, comme ici, avant de toucher un panneau.
-    const avance = page.locator('#rp9-layout-avance')
-    if (await avance.count() && !(await avance.evaluate((d) => d.open))) await avance.locator('summary').tap()
-    const cell = page.locator('.rp9-layout-cell[data-occupied="true"]').first()
-    if (await cell.count()) {
-      await expect(cell).toBeVisible()
-      // Un tap sur une cellule occupée la sélectionne (repli tactile documenté
-      // en W69) — preuve que le geste tactile atteint bien la disposition.
-      await cell.tap()
-      await expect(cell, 'le tap sélectionne le panneau').toHaveAttribute('aria-pressed', 'true')
-    }
-  }
+  // ACAL1346 — la disposition EXISTE sur cette page (`BuilderPose.jsx`, `#rp9-layout-window`, montré dès que le toit
+  // fermé a un plan) : chaque étape est exigée, aucune ne se saute en silence.
+  const layoutToggle = page.locator('#rp9-layout-toggle')
+  await expect(layoutToggle, 'le toit fermé ouvre « Personnaliser la disposition »').toBeVisible({ timeout: 10_000 })
+  await expect(layoutToggle, 'le toit tracé porte des panneaux à déplacer').toBeEnabled()
+  await layoutToggle.tap()
+  await expect(layoutToggle).toHaveAttribute('aria-pressed', 'true')
+  // Le plan tactile des emplacements vit dans le volet « Réglages avancés » (replié hors mode Expert) :
+  // l'installateur le DÉPLIE d'un toucher, comme ici, avant de toucher un panneau.
+  const avance = page.locator('#rp9-layout-avance')
+  if (!(await avance.evaluate((d) => d.open))) await avance.locator('summary').tap()
+  await expect(avance).toHaveJSProperty('open', true)
+  const cell = page.locator('.rp9-layout-cell[data-occupied="true"]').first()
+  await expect(cell, 'le plan montre au moins un panneau posé').toBeVisible({ timeout: 10_000 })
+  // Un tap sur une cellule occupée la sélectionne (repli tactile documenté
+  // en W69) — preuve que le geste tactile atteint bien la disposition.
+  await cell.tap()
+  await expect(cell, 'le tap sélectionne le panneau').toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#rp9-layout-note')).toHaveText(/Panneau sélectionné/)
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -188,6 +185,10 @@ async function carteRefusee(context) {
       await route.fulfill({ response: reelle, json: corps })
     } catch { /* page ou contexte fermés pendant la requête : rien à servir */ }
   })
+  // ACAL1346 — l'atelier d'un LEAD (`/devis-design/:id`) lit sa clé sur `/ventes/roof-config/` : même clé factice.
+  await context.route(/\/ventes\/roof-config\/(\?|$)/, (route) => route.fulfill({
+    json: { available: true, maptilerKey: 'cle-factice-acal988', mapboxToken: null },
+  }))
   await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
   }))
