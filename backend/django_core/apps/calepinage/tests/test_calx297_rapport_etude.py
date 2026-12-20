@@ -1543,6 +1543,16 @@ class PertesNonRenseigneesEnMotsTest(unittest.TestCase):
             self.assertNotIn('_', poste)
         self.assertEqual(stocke, avant)
 
+    def test_ecran_incertitude_motif_refus_en_mots_stocke_intact(self):
+        """Tour 3 (P3C1-F1) — le refus du bloc « Incertitude (σ) » servi à l'écran dit les pertes en mots, comme
+        le PDF ; le stocké garde les codes."""
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        stocke = {'incertitude': {'sigma_total': None, 'motif_refus': self._motif()}}
+        avant = copy.deepcopy(stocke)
+        self._sans_code(avec_motifs_lisibles(stocke)['incertitude']['motif_refus'])
+        self.assertEqual(stocke, avant)
+
 
 class ProvenanceDesPostesTest(unittest.TestCase):
     """ACAL1656 — pp. 7-9 et 19 : chaque poste dit sa provenance réelle, aucun

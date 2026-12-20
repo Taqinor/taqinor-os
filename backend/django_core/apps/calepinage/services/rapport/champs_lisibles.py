@@ -426,7 +426,7 @@ def _etape_servie(etape):
 
 
 #: ACAL1323 — les motifs SERVIS à l'écran, où qu'ils soient dans le résultat.
-_CLES_MOTIF_SERVI = frozenset(('motif_omission', 'motif_absence'))
+_CLES_MOTIF_SERVI = frozenset(('motif_omission', 'motif_absence', 'motif_refus'))  # + refus d'incertitude (tour 3)
 #: ACAL1741 — les avertissements (liste de phrases) recopient des motifs
 #: (« Projection pluriannuelle non publiée. … Non renseigné(s) : « Fiche… »).
 _CLES_PHRASES_SERVIES = frozenset(('avertissements',))
