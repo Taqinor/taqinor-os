@@ -538,6 +538,38 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     }
   });
 
+  // Lot 53 (e2e ACAL1641 rouge en CI) — un document écrit dans SON repère (`geometry.origin` au coin du toit, pas au
+  // centroïde du pavage) : `hydrateLayout` repose la pose translatée, les modules rendus sont les stockés décalés de
+  // (−6,2 ; −4,3) m à quelques cm près. Comparés sans changer de repère, aucun ne se retrouvait : « câblage à refaire » partout.
+  it('ACAL1641 — pose relue dans un autre repère : la bulle nomme la chaîne servie, « non raccordé » au module décâblé', () => {
+    const places = [1.6, 4.6].flatMap((y) => [1, 2, 3, 4, 5, 6].map((i) => ({ cx: 1.2 * i, cy: y })));
+    const rendus = places.map((p, k) => ({ cx: p.cx - 6.2 + (k % 2 ? 0.02 : -0.01), cy: p.cy - 4.3 + 0.01 }));
+    const lignes = places.map((_, k) => ({ module: `z1#${k + 1}`, chaine: k === 6 ? null : k < 6 ? 1 : 2, mppt: k === 6 ? null : 1 }));
+    const racine = { children: [] as unknown[], remove: () => {} };
+    const rendre = (modules: { cx: number; cy: number }[]) => poserEtiquettesNumeros({ three: {} as never, racine: racine as never, panId: 'z1', modules, matrices: [], zoom: null });
+    try {
+      registreAtelier.oublier();
+      registreAtelier.absorberDocument({ zones: [{ id: 'z1', geometry: { azimuthDeg: 180, origin: [-7.6, 33.5], panels: places.map((p, k) => ({ ...p, n: k + 1 })) } }] });
+      rendre(rendus);
+      const ui = atelier(lignes, rendus);
+      for (let k = 0; k < 12; k++) {
+        const t = ui.moduleShadeTooltip(k) ?? '';
+        if (k === 6) {
+          expect(t).toContain('non raccordé · ');
+          expect(t).not.toContain('chaîne');
+        } else expect(t).toContain(`chaîne ${k < 6 ? 1 : 2} · `);
+      }
+      // Garde : un module DÉPLACÉ (la pose n'est plus celle du document) ⇒ aucune chaîne nommée au hasard.
+      const deplace = rendus.map((p, k) => (k === 3 ? { cx: p.cx + 0.6, cy: p.cy + 1.5 } : p));
+      rendre(deplace);
+      const garde = atelier(lignes, deplace);
+      for (let k = 0; k < 12; k++) expect(garde.moduleShadeTooltip(k)).not.toMatch(/chaîne \d|non raccordé/);
+    } finally {
+      registreAtelier.oublier();
+      poserEtiquettesNumeros({ three: {} as never, racine: racine as never, panId: '', modules: [], matrices: [], zoom: null });
+    }
+  });
+
   it('ACAL729 — chaque module dit SON accès annuel (pas celui du premier), et un module hors plan ne dit rien', () => {
     // Le 2ᵉ module est à l'ombre de l'obstacle (≈ 34 %), le 1ᵉʳ en plein soleil (100 %).
     const panneaux = [{ cx: 0, cy: 0 }, { cx: -9, cy: 10 }];
