@@ -923,6 +923,144 @@ class GrilleEcranAuPlusUnAppelParOrientationTest(unittest.TestCase):
         self.assertEqual({service for service, _q in ailleurs} - {'tmy'}, set(), ailleurs)
 
 
+# ── Lot 67 (cache) — le 2e passage d'une grille ne redemande pas PVGIS ─────
+def _texte_dix_ans(graine=67):
+    """Une réponse ``seriescalc`` (components=1) de 10 ans au pas horaire, bruitée comme une vraie
+    (une série RÉPÉTÉE se comprimerait mieux que PVGIS et masquerait la borne en octets)."""
+    import datetime
+    import json
+    import pathlib
+    import random
+
+    fixture = json.loads((pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
+                          / 'seriescalc_casablanca_sud_composantes.json').read_text())
+    alea, heures, jour = random.Random(graine), [], datetime.date(2011, 1, 1)
+    while jour.year <= 2020:
+        for heure in range(24):
+            soleil = max(0.0, 70.0 - abs(heure - 12.5) * 11.0)
+            heures.append({'time': '%s:%02d09' % (jour.strftime('%Y%m%d'), heure),
+                           'Gb(i)': round(alea.uniform(0, 9) * soleil, 2) if soleil else 0.0,
+                           'Gd(i)': round(alea.uniform(0, 2) * soleil, 2) if soleil else 0.0,
+                           'Gr(i)': round(alea.uniform(0, .05) * soleil, 2) if soleil else 0.0,
+                           'H_sun': round(soleil + alea.uniform(0, 1), 2) if soleil else 0.0,
+                           'T2m': round(alea.uniform(5, 35), 2), 'WS10m': round(alea.uniform(0, 9), 2),
+                           'Int': 0.0})
+        jour += datetime.timedelta(days=1)
+    fixture['inputs']['meteo_data'].update(year_min=2011, year_max=2020)
+    fixture['outputs']['hourly'] = heures
+    return json.dumps(fixture)
+
+
+class Lot67CacheDesSeriesTest(unittest.TestCase):
+    """Lot 67 (cache) — mesuré aux lots 63/66 : le cache du client ne gardait que 5 séries
+    (``CACHE_LIGNES_MAX`` = 5 × 10 ans, ≈ 44 Mo d'objets Python par série) ; une grille Optimiser de
+    7 cases (6 + la pose actuelle) les redemandait TOUTES au 2e passage (6 appels refaits, 62 s puis
+    101 s). Le cache garde la réponse compressée, borné en OCTETS : 7 séries de 10 ans y tiennent,
+    pour moins de mémoire qu'une seule série décodée, et les chiffres sont les mêmes au bit."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.texte = _texte_dix_ans()
+
+    def _client(self, cache, journal):
+        from apps.calepinage.services import pvgis_serie
+
+        def transport(url, timeout_s):
+            journal.append(url)
+            return 200, self.texte
+
+        return pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=cache)
+
+    def _passage(self, client, obtenue_le='2026-12-20T10:00:00Z'):
+        import json
+
+        sorties = []
+        for inclinaison, aspect in ((25, 0), (15, -30), (15, 0), (15, 30), (35, -30), (35, 0), (35, 30)):
+            serie = client.serie_irradiance(lat=33.5731, lon=-7.5898, inclinaison_deg=inclinaison,
+                                            aspect_deg=aspect, annee_debut=2011, annee_fin=2020,
+                                            composantes=True, obtenue_le=obtenue_le)
+            sorties.append((serie.pop('depuis_cache'), serie['meteo'].pop('depuis_cache'),
+                            json.dumps(serie, sort_keys=True)))
+        return sorties
+
+    def test_lot67_le_second_passage_d_une_grille_de_sept_ne_redemande_rien_memes_chiffres_au_bit(self):
+        from apps.calepinage.services import pvgis_serie
+
+        cache, journal = pvgis_serie._Cache(), []  # les bornes de PRODUCTION
+        premier = self._passage(self._client(cache, journal))
+        self.assertEqual(len(journal), 7)
+        # Un client neuf sur le cache du processus, une heure plus tard : la date republiée reste celle
+        # de la RÉPONSE (CALX143, ``marquer``), donc la sortie entière est identique au bit.
+        second = self._passage(self._client(cache, journal), obtenue_le='2026-12-20T11:00:00Z')
+        self.assertEqual(len(journal) - 7, 0, 'séries redemandées au 2e passage : %d' % (len(journal) - 7))
+        self.assertEqual([p[:2] for p in premier], [(False, False)] * 7)
+        self.assertEqual([s[:2] for s in second], [(True, True)] * 7)
+        self.assertEqual([p[2] for p in premier], [s[2] for s in second])  # repr des flottants : au bit
+
+    def test_lot67_le_cache_est_borne_en_octets_sous_une_seule_serie_decodee(self):
+        import json
+        import sys
+
+        from apps.calepinage.services import pvgis_serie
+
+        cache = pvgis_serie._Cache()
+        for aspect in range(7):
+            cache.poser(pvgis_serie.cle_de_cache('seriescalc', {'aspect': aspect}), json.loads(self.texte))
+        gardes = cache.octets_gardes()
+        # Une seule série décodée pèse plus que ses 87 672 dictionnaires (≈ 40 Mo mesurés) :
+        # les 7 séries gardées pèsent moins que leur texte d'UNE (« octets_gardes » = len(octets)).
+        lignes = json.loads(self.texte)['outputs']['hourly']
+        une_decodee = sys.getsizeof(lignes) + sum(sys.getsizeof(ligne) for ligne in lignes)
+        self.assertLess(gardes, une_decodee, (gardes, une_decodee))
+        self.assertLessEqual(gardes, cache.octets_max)
+        self.assertIs(pvgis_serie.ClientPvgis().cache, pvgis_serie._CACHE_PARTAGE)
+        self.assertEqual(pvgis_serie._CACHE_PARTAGE.octets_max, pvgis_serie.CACHE_OCTETS_MAX)
+        self.assertLessEqual(pvgis_serie.CACHE_OCTETS_MAX, 64 * 2 ** 20)  # < 5 séries décodées d'avant
+        petit = pvgis_serie._Cache(octets_max=gardes // 7 * 2 + 1)  # deux séries, pas trois
+        for aspect in range(7):
+            petit.poser(str(aspect), json.loads(self.texte))
+            self.assertLessEqual(petit.octets_gardes(), petit.octets_max)
+        self.assertEqual([petit.lire(str(a)) is not None for a in range(7)], [False] * 5 + [True] * 2)
+
+    def test_lot67_une_lecture_rend_une_copie_et_garde_la_date_de_la_reponse(self):
+        from apps.calepinage.services import pvgis_serie
+
+        cache = pvgis_serie._Cache()
+        cache.poser('k', {'outputs': {'hourly': [{'G(i)': 0.1 + 0.2, 'T2m': -0.0}]}})
+        lue = cache.lire('k')
+        lue['outputs']['hourly'][0]['G(i)'] = 0.0  # un lecteur qui écrit n'abîme pas le cache
+        relue = cache.lire('k')
+        self.assertEqual(repr(relue['outputs']['hourly'][0]['G(i)']), repr(0.1 + 0.2))
+        self.assertEqual(repr(relue['outputs']['hourly'][0]['T2m']), '-0.0')
+        self.assertEqual(cache.marquer('k', '_obtenue_le', 'A'), 'A')
+        self.assertEqual(cache.marquer('k', '_obtenue_le', 'B'), 'A')  # la 1re date reste
+        self.assertEqual(cache.lire('k')['_obtenue_le'], 'A')
+        self.assertEqual(cache.marquer('absente', '_obtenue_le', 'C'), 'C')
+        self.assertTrue(cache.contient('k'))
+        self.assertFalse(cache.contient('absente'))
+
+    def test_lot67_le_balayage_rejoue_sur_le_meme_cache_zero_appel_meme_grille_au_bit(self):
+        import copy
+        import json
+
+        from apps.calepinage.services import balayage, pvgis_serie
+        from apps.calepinage.tests import test_calx5_simulation as c5
+
+        BalayageSansSerieHoraireTest.setUp(self)  # matériel et réglages de l'essai, fenêtre 2020
+        cache, sorties, journal = pvgis_serie._Cache(), [], []
+        for _passage in range(2):
+            client = pvgis_serie.ClientPvgis(
+                transport=lambda url, timeout_s: journal.append(url) or self.transport(url, timeout_s),
+                limiteur=_Limiteur0(), cache=cache)
+            sorties.append(balayage.balayer(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), CORPS_ECRAN, client=client))
+            journal.append('passage')
+        premier, second = sorties
+        self.assertEqual((premier['appels_pvgis'], second['appels_pvgis']), (6, 0))
+        self.assertEqual(journal[journal.index('passage') + 1:], ['passage'], 'appels au 2e passage')
+        self.assertEqual(json.dumps(dict(premier, appels_pvgis=None), sort_keys=True),
+                         json.dumps(dict(second, appels_pvgis=None), sort_keys=True))
+
+
 if __name__ == '__main__':
     unittest.main()
 
