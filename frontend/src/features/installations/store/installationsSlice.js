@@ -10,11 +10,15 @@ export const fetchInstallations = createAsyncThunk(
   'installations/fetchAll',
   async (params, { rejectWithValue }) => {
     try {
+      // ACHT1427 — `vue` SERVIE en tête de liste (« etat » pour le lecteur de
+      // l'état) : gardée pour l'écran, qui ne lit jamais le rôle.
+      let vue = null
       const all = await fetchAllPages(
-        (page, { page_size: pageSize } = {}) => installationsApi.getInstallations({ ...(params ?? {}), page, page_size: pageSize }).then((r) => r.data),
+        (page, { page_size: pageSize } = {}) => installationsApi.getInstallations({ ...(params ?? {}), page, page_size: pageSize })
+          .then((r) => { if (r.data?.vue) vue = r.data.vue; return r.data }),
         { concurrency: 20 },
       )
-      return all
+      return { results: all, vue }
     } catch (err) {
       return rejectWithValue(err.response?.data ?? err.message)
     }
@@ -35,7 +39,7 @@ export const updateInstallation = createAsyncThunk(
 
 const slice = createSlice({
   name: 'installations',
-  initialState: { items: [], loading: false, error: null },
+  initialState: { items: [], loading: false, error: null, vue: null, vueLue: false },
   reducers: {
     upsertInstallation(state, action) {
       const i = state.items.findIndex((x) => x.id === action.payload.id)
@@ -52,6 +56,8 @@ const slice = createSlice({
       .addCase(fetchInstallations.fulfilled, (state, action) => {
         state.loading = false
         state.items = action.payload?.results ?? action.payload ?? []
+        state.vue = action.payload?.vue ?? null
+        state.vueLue = true
       })
       .addCase(fetchInstallations.rejected, (state, action) => {
         state.loading = false

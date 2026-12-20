@@ -1123,6 +1123,10 @@ export function PlanningSemaine() {
   const premier = jours[0]?.date ?? data.debut
   const dernier = jours[jours.length - 1]?.date ?? data.debut
   const equipes = data.equipes ?? []
+  // ACHT1426 — `peut_modifier` SERVI sur chaque carte et chaque « à placer » :
+  // faux = aucun geste de planification (le serveur répondrait 403).
+  const cartesServies = equipes.flatMap((eq) => (eq.jours ?? []).flatMap((j) => j.cartes ?? []))
+  const peutModifierCarte = (id) => cartesServies.find((c) => c.intervention_id === id)?.peut_modifier !== false
   const enConflit = new Set((data.conflits ?? []).map((k) => `${k.equipe_id}|${k.date}`))
   const conflit = data.conflits?.[0]
   const toutes = equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes))
@@ -1174,7 +1178,7 @@ export function PlanningSemaine() {
             <p className="pl-conflit__texte">{remede
               ? `Décaler ${clientDe(remede.installation_id) ?? remede.reference} au ${dateLongue(remede.date)} avec ${remede.technicien_nom} : premier créneau libre trouvé.`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
-            {remede && peutPlanifier && (
+            {remede && peutPlanifier && (conflit.cartes ?? []).every(peutModifierCarte) && (
               <button type="button" className="pl-conflit__action" onClick={() => setCible({ ...remede, client: clientDe(remede.installation_id) ?? remede.reference })}>
                 {`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
@@ -1194,7 +1198,7 @@ export function PlanningSemaine() {
                 {p.prete
                   ? <span className="pl-placer__ok">✓ Prête : matériel, acompte et dossier 82-21 en règle</span>
                   : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
-                {p.prete && peutPlanifier && (
+                {p.prete && peutPlanifier && p.peut_modifier !== false && (
                   <button type="button" className="pl-bouton pl-placer__bouton" onClick={() => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client })}>Planifier</button>
                 )}
               </div>

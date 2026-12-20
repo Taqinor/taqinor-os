@@ -71,11 +71,22 @@ class ChantierDepuisDevisRolesVentesTests(TestCase):
                 self.assertEqual(inst.company_id, self.company.id)
 
     def test_chaque_role_ventes_lit_a_facturer(self):
+        # Outil de facturation des ventes, servi avant ACHT1427 : inchangé.
         for nom_role in ROLES_VENTES:
             with self.subTest(role=nom_role):
                 resp = self._api(nom_role).get(URL_A_FACTURER)
                 self.assertEqual(resp.status_code, 200,
                                  getattr(resp, 'data', None))
+
+    def test_les_autres_routes_restent_fermees_au_commercial(self):
+        # ACHT1427 — seule « à facturer » est rouverte ; le reste du module → 403
+        # pour le lecteur de l'état (Admin Ventes garde tous ses accès).
+        base = '/api/django/installations/chantiers/'
+        for nom_role in ('Commercial', 'Commercial responsable'):
+            api = self._api(nom_role)
+            for suffixe in ('synthese/', 'gantt/', 'materiel/', 'aujourdhui/'):
+                with self.subTest(role=nom_role, route=suffixe):
+                    self.assertEqual(api.get(base + suffixe).status_code, 403)
 
     def test_roles_sans_ventes_toujours_refuses(self):
         # Commercial terrain / Viewer : ni code installations d'écriture ni

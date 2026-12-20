@@ -1,0 +1,79 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/",
+  "cle": "forme « état » d'un chantier (détail ; chaque élément de `results` de la liste a les mêmes clés)",
+  "forme_serveur": "partielle",
+  "pourquoi": "ACHT1427 — décision fondateur du 19/12/2026 : lecture des chantiers ouverte au Commercial, restreinte à l'état. Servie par `serializers_etat.InstallationEtatSerializer` au seul lecteur de l'état (`permissions.lit_seulement_l_etat` : rôle fin non administrateur sans aucun code `installations`, entré par l'octroi de lecture `ventes_voir`) ; tout autre compte reçoit la forme complète inchangée. Contrat écrit AVANT l'écran (PACT10) ; le test serveur affirme que la réponse a EXACTEMENT ces clés, l'écran importe cet exemple. `vue` = \"etat\" : l'écran lit cet indicateur, jamais le rôle. `client_nom`, `ville` (= `site_ville`), `statut` / `statut_display` / `statut_canonique` / `statut_ordre`, `annule` ; `date_pose` = LA date de pose (règle unique `date_de_pose.py`), `null` sans date ; `retard` = {en_retard, jours} (règle unique `retard_chantier.py`, `jours` `null` hors retard) ; `devis` / `devis_reference` / `lead` = l'origine déjà servie, `null` sinon. `frise` (sept étapes {cle, libelle, etat, date, mention}), `etape_rang`, `etape_total` : détail seulement, `null` en liste. JAMAIS servi à ce lecteur (clés ABSENTES, pas `null`) : montants (vendu, encaissé, reste, échéances), matériel / approvisionnement, coûts, prix d'achat, actes et documents, photos, check-list, réserves, notes et fil, équipe et planning détaillé, interventions, téléphone et GPS du site. Toute autre route du module et toute écriture : 403. Valeurs fictives, aucune donnée réelle.",
+  "exemple": {
+    "vue": "etat",
+    "id": 42,
+    "reference": "CHT-2026-0042",
+    "client_nom": "Samira El Idrissi",
+    "ville": "Casablanca",
+    "statut": "en_cours",
+    "statut_display": "En cours",
+    "statut_canonique": "en_cours",
+    "statut_ordre": 3,
+    "annule": false,
+    "date_pose": "2026-12-23",
+    "retard": {
+      "en_retard": false,
+      "jours": null
+    },
+    "devis": 17,
+    "devis_reference": "DEV-2026-0017",
+    "lead": 9,
+    "frise": [
+      {
+        "cle": "signe",
+        "libelle": "Signé",
+        "etat": "fait",
+        "date": "2026-11-28",
+        "mention": null
+      },
+      {
+        "cle": "materiel_commande",
+        "libelle": "Matériel commandé",
+        "etat": "fait",
+        "date": "2026-12-02",
+        "mention": null
+      },
+      {
+        "cle": "planifie",
+        "libelle": "Planifié",
+        "etat": "fait",
+        "date": "2026-12-09",
+        "mention": null
+      },
+      {
+        "cle": "en_cours",
+        "libelle": "En cours",
+        "etat": "ici",
+        "date": null,
+        "mention": "Vous êtes ici"
+      },
+      {
+        "cle": "installe",
+        "libelle": "Installé",
+        "etat": "a_venir",
+        "date": "2026-12-23",
+        "mention": "prévu mer. 23"
+      },
+      {
+        "cle": "receptionne",
+        "libelle": "Réceptionné",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      },
+      {
+        "cle": "cloture",
+        "libelle": "Clôturé",
+        "etat": "a_venir",
+        "date": null,
+        "mention": null
+      }
+    ],
+    "etape_rang": 4,
+    "etape_total": 7
+  }
+}
