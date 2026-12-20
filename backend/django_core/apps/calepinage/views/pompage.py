@@ -445,12 +445,8 @@ def pompage(self, request, pk=None):
     manquantes = hmt.pop('manquantes', None) or []
     for alerte in hmt.pop('alertes', None) or []:
         avertissements.append(alerte.get('message') or str(alerte))
-    if hmt['hmt_m'] is None:
-        noms = [dim.LIBELLES_COMPOSANTES_HMT.get(m, m) for m in manquantes]
-        erreurs['hmt_saisie'] = (
-            'Renseignez la HMT, ou toutes ses composantes pour qu’elle soit '
-            'calculée comme au devis'
-            + (' — manquant : ' + ', '.join(noms) if noms else '') + '.')
+    if hmt['hmt_m'] is None:  # Lot 66 — chaque erreur sous le champ qui manque
+        erreurs.update(dim.erreurs_hmt(saisie_puits, manquantes))
     if debit_souhaite is None or debit_souhaite <= 0:
         erreurs['debit_souhaite_m3h'] = (
             'Le débit souhaité (m³/h) est obligatoire : sans lui, '

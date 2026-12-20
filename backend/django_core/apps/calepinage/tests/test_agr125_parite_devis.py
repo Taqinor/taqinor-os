@@ -226,6 +226,20 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(pvgis_saison[janvier], pvgis_hiver[janvier])
         self.assertIsNone(hiver['hmt_mensuelle'])
 
+    def test_lot66_composantes_de_la_hmt_l_erreur_sous_le_champ_qui_manque(self):
+        """Lot 66 (ACAL807 passe 2) — puits renseigné mais pertes singulières et pression de service vides : l'erreur va
+        sous CES deux champs (groupe « La HMT calculée comme au devis »), plus sous « HMT saisie » ; rien de rempli :
+        « HMT saisie ». Mutant : garder la seule clé ``hmt_saisie`` ⇒ rouge."""
+        puits = {'debit_souhaite_m3h': 8, 'niveau_statique_m': 32, 'coefficient_rabattement_m_par_m3h': 0.25,
+                 'hauteur_refoulement_m': 4, 'longueur_tuyauterie_m': 350, 'coefficient_frottement': 0.0001}
+        erreurs = self._calepinage(puits)['erreurs']
+        self.assertNotIn('hmt_saisie', erreurs)
+        self.assertEqual(set(erreurs), {'pertes_singulieres_m', 'pression_service_bar'})
+        self.assertIn('pertes singulières', erreurs['pertes_singulieres_m'])
+        self.assertIn('ou saisissez la HMT', erreurs['pression_service_bar'])
+        rien = self._calepinage({'debit_souhaite_m3h': 8})['erreurs']
+        self.assertEqual(set(rien), {'hmt_saisie'})
+
     def test_acal806_niveau_d_ete_sans_mois_erreur_nommee(self):
         donnees = self._calepinage(dict(self.PUITS, niveau_statique_ete_m=45))
         self.assertIn('mois_niveau_bas', donnees['erreurs'])
