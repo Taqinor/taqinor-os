@@ -219,8 +219,14 @@ def production_module_par_module(contexte, *, chaine=None):
                 if premiere_copie is None:
                     premiere_copie = travail
                 sortie, _cascade = appliquer(part, travail)
-                groupe = {'serie': sortie, 'modules': 0,
+                # Lot 59 — seule la PREMIÈRE série est gardée entière : des
+                # autres, la somme horaire ne lit que la colonne d'énergie,
+                # lue ici (des centaines de séries horaires ne restent plus
+                # en mémoire jusqu'à l'agrégation).
+                groupe = {'serie': None if groupes else sortie, 'modules': 0,
                           'kwh': etapes.energie_kwh(sortie)}
+                groupe['valeurs'] = _valeurs_alignees(
+                    sortie, groupes[0] if groupes else groupe)
                 memoire[valeur] = groupe
                 groupes.append(groupe)
             groupe['modules'] += 1
@@ -432,28 +438,23 @@ def _serie_agregee(groupes):
     différentes donnerait une courbe qui ne décrit aucun toit. Chaque groupe
     pèse le NOMBRE de modules qu'il représente — c'est ce qui rend la courbe
     cohérente avec le total sans simuler deux fois le même module.
+
+    Lot 59 — chaque groupe porte ses ``valeurs`` déjà lues
+    (``_valeurs_alignees``, ``None`` si sa série ne s'aligne pas) : la somme
+    est faite dans le MÊME ordre (groupe par groupe, heure par heure), donc
+    au même flottant près — c'est-à-dire exactement.
     """
     if not groupes:
         return None, ''
     premiere = groupes[0]['serie']
     colonne = etapes.colonne_energie(premiere)
-    if colonne is None:
+    if colonne is None or any(groupe['valeurs'] is None for groupe in groupes):
         return None, MOTIF_SERIE_AGREGEE_HETEROGENE
     points = premiere.get('points') or []
-    index = [_horodatage(point) for point in points]
     cumul = [0.0] * len(points)
     for groupe in groupes:
-        sortie = groupe['serie']
-        if etapes.colonne_energie(sortie) != colonne:
-            return None, MOTIF_SERIE_AGREGEE_HETEROGENE
-        siens = sortie.get('points') or []
-        if len(siens) != len(points):
-            return None, MOTIF_SERIE_AGREGEE_HETEROGENE
         poids = groupe['modules']
-        for rang, point in enumerate(siens):
-            if _horodatage(point) != index[rang]:
-                return None, MOTIF_SERIE_AGREGEE_HETEROGENE
-            valeur = _nombre(point.get(colonne))
+        for rang, valeur in enumerate(groupe['valeurs']):
             if valeur is not None:
                 cumul[rang] += valeur * poids
     rendus = []
@@ -467,8 +468,33 @@ def _serie_agregee(groupes):
     return serie, ''
 
 
+def _valeurs_alignees(sortie, reference):
+    """Les énergies horaires de ``sortie`` (``None`` par heure illisible), ou
+    ``None`` si elle ne s'aligne pas sur la série du premier groupe
+    (``reference['serie']`` : même colonne, même nombre d'heures, mêmes
+    horodatages) — la lecture que ``_serie_agregee`` faisait à la fin.
+    """
+    premiere = reference['serie']
+    colonne = etapes.colonne_energie(premiere)
+    points = premiere.get('points') or []
+    siens = sortie.get('points') or []
+    if colonne is None or etapes.colonne_energie(sortie) != colonne \
+            or len(siens) != len(points):
+        return None
+    if 'index' not in reference:
+        reference['index'] = [_horodatage(point) for point in points]
+    index = reference['index']
+    valeurs = []
+    for rang, point in enumerate(siens):
+        if _horodatage(point) != index[rang]:
+            return None
+        valeurs.append(_nombre(point.get(colonne)))
+    return valeurs
+
+
 def _horodatage(point):
-    return tuple(point.get(cle) for cle in ('annee', 'mois', 'jour', 'heure'))
+    # Lot 59 — le même tuple, sans générateur (lu une fois par heure et par groupe).
+    return (point.get('annee'), point.get('mois'), point.get('jour'), point.get('heure'))
 
 
 def _ce_que_la_chaine_a_pose(travail):

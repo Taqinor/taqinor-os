@@ -402,6 +402,19 @@ def simuler_toit(nombre, *, comme_avant=False):
     return blocs
 
 
+def somme_horaire_d_avant(sorties, poids):
+    """L'agrégation d'AVANT le lot 59 (``_serie_agregee`` qui gardait toutes
+    les séries), réduite au cas aligné : la référence de l'égalité."""
+    colonne = etapes.colonne_energie(sorties[0])
+    cumul = [0.0] * len(sorties[0]['points'])
+    for sortie, nombre in zip(sorties, poids):
+        for rang, point in enumerate(sortie['points']):
+            valeur = point.get(colonne)
+            if valeur is not None:
+                cumul[rang] += valeur * nombre
+    return cumul
+
+
 class Lot59MemesChiffresPlusVite(SimpleTestCase):
     """Les accélérations du lot 59 ne changent AUCUN chiffre publié.
 
@@ -452,3 +465,29 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
                 simuler_toit(8, comme_avant=comme_avant)
             lectures[comme_avant] = len(compte)
         self.assertLess(lectures[False], lectures[True])
+
+    def test_somme_horaire_identique_a_l_ancienne(self):
+        """``serie_agregee`` : chaque heure égale, au bit près, à la somme
+        d'avant — alors que seules les énergies des modules sont gardées."""
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w', 'points': [
+            dict(SERIE['points'][rang % 2], heure=rang % 24, jour=1 + rang // 24,
+                 p_w=4000.0 * abs(math.sin(rang / 7.0)) + rang / 3.0)
+            for rang in range(72)]}
+        acces = [round(1.0 - 0.18 * math.exp(-rang / 2.5), 6)
+                 for rang in range(8)] + [1.0, 1.0]
+        sorties = []
+
+        def chaine(part, travail):
+            sortie, cascade = appliquer_chaine(part, travail)
+            sorties.append(sortie)
+            return sortie, cascade
+
+        bloc = simulation_modules.production_module_par_module(
+            contexte_de([('PAN-A', acces)], fournisseur=Fournisseur(serie)),
+            chaine=chaine)
+        poids = [acces.count(valeur) for valeur in dict.fromkeys(acces)]
+        self.assertEqual(len(sorties), len(poids))
+        self.assertEqual(
+            [point['p_w'] for point in bloc['serie_agregee']['points']],
+            somme_horaire_d_avant(sorties, poids))
+        self.assertEqual(bloc['entree']['motif_serie_agregee'], '')
