@@ -20,6 +20,11 @@ export function raisonSansValeur(chiffrage: ChiffrageAtelier | null | undefined,
   // T4-X2-006 / T4-X9-013 — bloc « non servi » (calepinage sans lead, agricole) : aucune conception ne viendra à
   // l'enregistrement ; la case dit « — » (la production est celle de la simulation, relayée à part).
   if (chiffrage?.production_annuelle_kwh?.etat === 'non_servi') return '—';
+  // Lot 56 (T2) — la conception est en ÉCHEC (`etat: 'indisponible'`, couple refusé, calcul impossible…) : enregistrer à
+  // nouveau n'y changera rien ; la case dit la cause SERVIE (`omissions[].motif`, `chiffrage_conception.py`), jamais un code.
+  const cle = grandeur === 'production' ? 'production_annuelle_kwh' : 'economie_annee1_mad';
+  const motif = chiffrage?.[cle]?.etat === 'indisponible' ? chiffrage.omissions?.find((o) => o?.grandeur === cle)?.motif?.trim() : '';
+  if (motif) return `${grandeur} non calculée : ${motif}`;
   return grandeur === 'production' ? AU_PROCHAIN_ENREGISTREMENT : ECONOMIE_AU_PROCHAIN_ENREGISTREMENT;
 }
 
