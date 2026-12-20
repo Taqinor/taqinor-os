@@ -229,6 +229,7 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
     from authentication.models import Company
 
     from apps.crm.selectors import get_company_lead, lead_efface
+    from apps.ventes.conception.porte_calepinage import SimulationEnCours
     from apps.ventes.conception.service import relancer
 
     cle = _cle(company_id, cle_marqueur(lead_id, calepinage_id))
@@ -257,6 +258,11 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
             relance = relancer(lead, company=company, declencheur={'origine': origine, 'champs': champs or []},
                                toit=toit, calepinage_id=calepinage_id)
         return {'version': getattr(relance.conception, 'version', None), 'ecrite': relance.ecrite}
+    except SimulationEnCours:
+        # R26-8 — la pose a changé pendant la simulation : rien n'est rangé, la relance suivante range.
+        logger.info('ADEV139 : pose changée pendant la simulation, rien rangé (lead #%s, calepinage #%s)',
+                    lead_id, calepinage_id)
+        return None
     except Exception:  # noqa: BLE001 — une relance ratée n'écrit rien ; le filet la rejoue (D-ENF22-BLE001)
         logger.exception('ADEV139 : relance de la conception en échec (lead #%s, calepinage #%s)',
                          lead_id, calepinage_id)
