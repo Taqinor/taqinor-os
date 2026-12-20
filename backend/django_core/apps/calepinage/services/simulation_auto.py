@@ -281,8 +281,13 @@ def par_le_moteur(calepinage):
     """ACAL2019 (lié au niveau de règles 15, comme ADEV149) — vrai quand le bouton et
     l'enregistrement de CE calepinage passent par le moteur unique : niveau courant ≥ 15
     et calepinage hors appel d'offres (un dossier d'appel d'offres reste hors du moteur,
-    ``Relance.refus``). Faux ⇒ chemin d'aujourd'hui, octet pour octet."""
-    if getattr(calepinage, 'appel_offre_id', None):
+    ``Relance.refus``). Faux ⇒ chemin d'aujourd'hui, octet pour octet.
+
+    Lot 53 — un calepinage SANS lead n'y passe jamais : le moteur du lead refuse tout porteur sans
+    lieu (``conception.moteur.refus_localisation`` sur ``lead_du_calepinage``) AVANT de simuler la
+    pose, le bouton finissait sur ce refus sans un kWh rangé. Il simule la pose directement, au
+    lieu du calepinage (son épingle, posée par la carte ou par le toit tracé)."""
+    if getattr(calepinage, 'appel_offre_id', None) or not getattr(calepinage, 'lead_id', None):
         return False
     from .layout import moteur_simule_la_pose
 

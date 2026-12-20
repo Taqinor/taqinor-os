@@ -38,6 +38,13 @@ def _ligne(champ, motif):
     return {'champ': champ, 'motif': motif, 'cible': cible}
 
 
+#: Lot 53 — un calepinage SANS lead n'a aucune ville de lead à renseigner : le lieu est l'épingle
+#: du site (posée sur la carte, ou par le toit tracé sur la carte).
+MOTIF_SANS_POINT_SANS_LEAD = (
+    "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte (cherchez "
+    "l'adresse puis cliquez « Localiser »), ou tracez le toit sur la carte. La météo se demande à "
+    'une latitude et une longitude, elles ne se devinent pas.')
+
 MOTIF_MODE_METEO_ABSENT = "Choisissez le mode météo : année type ou plusieurs années."
 MOTIF_MODE_METEO_INCONNU = (
     "Le mode météo choisi n'est pas reconnu : choisissez année type ou plusieurs années.")
@@ -116,7 +123,8 @@ def manquants_de_simulation(contexte, meta, fichier_depose=False):
     if not fichier_depose:
         site = (contexte or {}).get('site') or {}
         if site.get('lat') is None or site.get('lon') is None:
-            lignes.append(_ligne('site.pin', _sim.MOTIF_SANS_POINT))
+            lignes.append(_ligne('site.pin', MOTIF_SANS_POINT_SANS_LEAD if (contexte or {}).get('sans_lead')
+                                 else _sim.MOTIF_SANS_POINT))
         if mode == 'tmy':
             # ACAL1715 — l'année type se transpose : modèle et albédo saisis.
             from .transposition import refus_de_reglages

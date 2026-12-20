@@ -741,3 +741,86 @@ class RefusCalepinageEnFrancaisTests(SimpleTestCase):
             lidar_ign.suggerer_pentes(None, {}, depuis_fichier=True)
         self.assertIn('Un relief fourni par fichier exige l\'altimètre',
                       str(refus.exception))
+
+
+class RelanceSansLeadTest(_BaseApi):
+    """Lot 53 (calepinages sans lead, grands toits) — « Relancer la simulation » d'un calepinage
+    SANS lead finissait sur ``moteur.MESSAGE_LOCALISATION_SANS_LEAD`` : au niveau 15 la vue
+    (``simulation_auto.par_le_moteur``) l'envoyait au moteur du LEAD, qui refuse tout porteur
+    sans lieu (``moteur.refus_localisation``) AVANT de simuler la pose ; aucun kWh n'était rangé.
+    Le geste lance la simulation de la pose, au lieu du calepinage (son épingle). Mutant :
+    rendre ``par_le_moteur`` vrai sans lead ⇒ la tâche du moteur part, le premier test rougit."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.crm.models import Client
+        from apps.ventes.domain import regles_calcul as RC
+
+        self.calepinage.client = Client.objects.create(company=self.societe, nom='Client sans lead')
+        self.calepinage.lead_id = None
+        self.calepinage.save(update_fields=['client', 'lead_id'])
+        for faux in (mock.patch.object(RC, 'REGLES_COURANTES', 15),
+                     mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                return_value=MATERIEL),
+                     mock.patch('apps.calepinage.services.electrique.parametres_societe',
+                                return_value=REGLAGES),
+                     mock.patch('apps.calepinage.services.simulation.ClientPvgis',
+                                return_value=_ClientRejoue())):
+            faux.start()
+            self.addCleanup(faux.stop)
+
+    def _relancer(self):
+        """POST ``simuler/`` (forcé, le bouton) puis LA tâche mise en file, jouée comme le worker."""
+        from apps.calepinage import tasks
+
+        with mock.patch.object(tasks.simuler_calepinage, 'delay') as directe, \
+                mock.patch.object(tasks.relancer_moteur_calepinage, 'delay') as moteur:
+            reponse = self.api.post(self.url, {'forcer': True}, format='json')
+        if reponse.status_code != 202:
+            return reponse, None
+        for depart, tache in ((directe, tasks.simuler_calepinage), (moteur, tasks.relancer_moteur_calepinage)):
+            if depart.called:
+                return reponse, tache(**depart.call_args.kwargs)
+        self.fail('aucune tâche mise en file')
+
+    def test_avec_epingle_la_pose_est_simulee_et_le_resultat_range(self):
+        self._simulee_et_rangee()
+
+    def test_lieu_du_toit_trace_la_pose_est_simulee_et_le_resultat_range(self):
+        # L'épingle que l'atelier pose en traçant le toit sur la carte (provenance ``trace``).
+        self.calepinage.roof_layout = dict(copy.deepcopy(LAYOUT), siteLocalise='trace')
+        self.calepinage.save(update_fields=['roof_layout'])
+        self._simulee_et_rangee()
+
+    def _simulee_et_rangee(self):
+        from apps.calepinage.tasks import resultat_du_job
+        from apps.ventes.conception.moteur import MESSAGE_LOCALISATION_SANS_LEAD
+        from core.models import BackgroundJob
+
+        reponse, issue = self._relancer()
+        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
+        job = BackgroundJob.objects.get(pk=reponse.data['job_id'])
+        element = (resultat_du_job(job) or {'elements': [{}]})['elements'][0]
+        self.assertNotIn(MESSAGE_LOCALISATION_SANS_LEAD, str(issue) + (job.message_erreur or '') + str(element))
+        self.assertEqual((issue['statut'], job.statut), ('done', BackgroundJob.STATUT_DONE), issue)
+        servi = self.api.get(f'/api/django/calepinage/calepinages/{self.calepinage.pk}/resultat/')
+        self.assertEqual(servi.status_code, 200, servi.content[:300])
+        self.assertTrue(servi.data['simule'])
+        self.assertFalse(servi.data['simulation_perimee'])
+        total = servi.data['production']['total']
+        self.assertGreater(total['p50_kwh'], 0)
+        self.assertGreater(total['kwc'], 0)
+
+    def test_sans_aucun_lieu_le_refus_dit_ou_poser_le_site(self):
+        layout = copy.deepcopy(LAYOUT)
+        del layout['pin']
+        self.calepinage.roof_layout = layout
+        self.calepinage.save(update_fields=['roof_layout'])
+
+        reponse, issue = self._relancer()
+        self.assertEqual(reponse.status_code, 409, reponse.content[:300])
+        self.assertIsNone(issue)
+        motif = reponse.data['site.pin'][0]
+        self.assertIn("épingle du site", motif)
+        self.assertNotIn('lead', motif)  # aucun lead à renseigner : jamais « la ville du lead »
+        self.assertNotIn('site.pin', motif)
