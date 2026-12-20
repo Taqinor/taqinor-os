@@ -1444,7 +1444,9 @@ const fuites25 = (lignes) => Object.entries(TOLERANCES_25).filter(([cle, tol]) =
   return v[1] > v[0] && v[2] > v[1] && v[3] > v[2] && v[3] - v[0] > tol * v[0]
 }).map(([cle]) => `${cle} ${lignes.slice(1, 5).map((l) => l[cle]).join(' → ')}`)
 
-for (const N of [64, 200]) {
+// Sur demande seulement (E2E_MESURE_MEMOIRE=1, avec un worker Celery) : sans worker la simulation ne finit jamais et chaque
+// cycle attend 15 min ; la CI des PR n'en lance pas. Dernière mesure : aucune fuite (run 50612905336).
+for (const N of process.env.E2E_MESURE_MEMOIRE === '1' ? [64, 200] : []) {
   test(`Rejeu 25: mémoire de l’atelier à ${N} panneaux — 5 cycles pose → simulation, sans croissance cycle après cycle`, async ({ page, context }) => {
     test.setTimeout(2_400_000)
     const CAL = `${API_DJANGO}/calepinage`
