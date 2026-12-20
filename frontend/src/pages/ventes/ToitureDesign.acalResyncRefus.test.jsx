@@ -154,6 +154,29 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
   })
 
+  // Rejeu 23 (1980) — une pose MODIFIÉE vient d'être enregistrée ; « Resynchroniser le devis » la range de nouveau
+  // (enregistrement préalable, silencieux) et le serveur répond « inchangé » : c'est vrai depuis la seconde d'avant,
+  // pas depuis le devis. L'écran ne dit donc jamais « Conception inchangée » à ce moment-là.
+  it('Rejeu 23 — pose modifiée enregistrée puis « Resynchroniser » : jamais « Conception inchangée »', async () => {
+    const lie = { ...CTX.calepinage.devis_lie, statut: 'envoye' }
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      { data: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } } })
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+    calepinageApi.calepinages.apercuResync.mockRejectedValue(
+      { response: { status: 400, data: { approbation: [APPROBATION] } } })
+    rendreDevis(DEVIS_ID)
+    const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: /Enregistrer la conception/ }))
+    expect(await screen.findByText(/Le devis envoyé n’est pas modifié par l’enregistrement/)).toBeInTheDocument()
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null, empreinte_document: 'b'.repeat(64) } })
+    await userEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    expect(await screen.findByTestId('cal-devis-refus')).toHaveTextContent(APPROBATION)
+    expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(/Conception inchangée/)).toBeNull()
+  })
+
   it('422 électrique, non approbateur : dérogation réservée', async () => {
     calepinageApi.calepinages.syncDevis.mockRejectedValue(REFUS_422)
     calepinageApi.calepinages.get.mockResolvedValue(
