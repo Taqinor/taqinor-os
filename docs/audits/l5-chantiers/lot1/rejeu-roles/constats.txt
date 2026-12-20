@@ -1,0 +1,28 @@
+REJEU ROLES CHANTIERS — sha 6c7f2353deadaf0ab57a7dab1e9d5f092403e677 — 2026-12-19 — instrument 127.0.0.1:5173 (base erp_revue)
+
+R-1 (S2) Vue « Par étape » illisible à 390 px.
+  Gestes : demo_tech, viewport 390x844, /chantiers, toucher « Par étape ».
+  Observé : 7 colonnes de 32 px, cartes de 14 px de large, texte coupé (« Sign », « Mate comm », « Alac Kar », « Ben Salr »). Mesure tp.json (cols w=32, cartes w=14, scrollWidth 390).
+  Captures : TP_01_paretape_390.png, T02_vue_Partape.png.
+  Attendu : colonnes lisibles (défilement horizontal de colonnes à largeur fixe, ou une colonne à la fois).
+
+R-2 (S3) La légende promet un glisser que le technicien ne peut pas faire.
+  Gestes : même écran (demo_tech, 390, Par étape).
+  Observé : légende « Glisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi. » ; or les cartes sont aria-disabled="true" et un glisser souris (carte -> 3e colonne) ne déplace rien (0 écriture, 0 carte en glisse). Capture TP_01_paretape_390.png, TP_03_glisser_apres.png ; tp.json.
+  Attendu : pas de consigne de glisser pour un rôle qui ne peut pas (ou une phrase « le bureau fait avancer les étapes »).
+
+R-3 (S3, déjà présent : la branche ne touche pas sav/) Admin Ventes : 3 refus 403 à chaque ouverture de fiche.
+  Gestes : demo_adv, 1440x900, /chantiers?id=1 (carte Tazi Omar du tableau).
+  Observé : GET sav/equipements/?installation=1, sav/tickets/?installation=1, sav/contrats-maintenance/?client=3 -> 403 + 3 erreurs console (a.json, a2_e.json). À l'écran, Tout le détail > Interventions affiche « Aucun ticket SAV sur ce chantier. » et « Aucun contrat de maintenance pour ce client. », plus « Interventions récurrentes réservées au module chantiers. » (A2_21_Interventions.png).
+  Attendu : pas d'appel vers un module refusé au rôle, ou une phrase « réservé à … » au lieu d'un « aucun » affirmé.
+  À vérifier : sur une fiche qui a des tickets SAV, l'ADV lirait « Aucun ticket » à tort (ici demo_admin voit aussi 0 ticket, donc pas prouvé faux).
+
+N6-1 (S3, déjà présent) Bouton « Ajouter » d'une réserve hors écran à 390 (x=402-483 pour scrollWidth 390) ; rejoué une fois, tap impossible ; ajout fait par Entrée. Captures T55_reserve_saisie.png, T56_reserve_ajoutee.png.
+
+Hors constat (comportement attendu) :
+  - demo_com qui tape /chantiers?id=2 (chantier d'un autre) : « Chantier introuvable — Ce chantier n'est pas dans vos chantiers. » + 2x 404 console sur chantiers/2/ (URL tapée exprès, exception oracle 2). C_03_autre_id2.png.
+  - Le jeu de démo ne donne AUCUN chantier à demo_com (3 devis créés par demo_resp, aucun lead à lui) : la vue « état » du commercial ne se voit pas sans retoucher la donnée (fait puis défait, voir RAPPORT).
+
+À vérifier (non prouvé) :
+  - Après glisser Signé -> Matériel commandé (demo_admin/demo_resp), la carte affiche « Matériel à renseigner » et perd « Pose prévue le 19 déc. » alors qu'avant elle montrait « Matériel 10 / 10 » (E2_3A_apres.png) ; non rechargé pour savoir si c'est l'affichage de la réponse PATCH ou la donnée.
+  - Nom inversé : « Tazi Omar » sur le tableau du bureau, « Omar Tazi » sur la fiche et la liste du commercial (A_10_via_tuile.png, C_01_liste.png).
