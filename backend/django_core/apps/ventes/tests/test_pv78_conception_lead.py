@@ -860,6 +860,48 @@ class LaFicheSuitLaPoseTest(*_bases_de_la_fiche(), TestCase):
         self.assertFalse(corps['perimee'])
         self.assertEqual(self._servie(corps), attendu)
 
+    def test_r27_1_pvgis_muet_puis_la_reprise_la_fiche_porte_la_production_de_la_pose(self):
+        """R27-1 (point 4) — PVGIS coupe trois fois la simulation de la pose enregistrée : la relance ne range
+        aucune production de la pose ; la reprise automatique (1 min) simule la pose et la fiche du lead porte
+        alors LA conception de cette pose jouée seule (même taille, même production, source « pose »), par le
+        même chemin qu'un succès direct. Mutant « la reprise ne relance pas le moteur » ⇒ la fiche reste sans elle."""
+        import http.client
+
+        from django.core.cache import cache
+
+        from apps.calepinage import tasks
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.tests import test_calx5_simulation as calx5
+        from apps.calepinage.tests.test_moteur_async import _ClientCoupe
+        from apps.calepinage.tests.test_pvgis_serie import TransportEnSequence
+        from apps.ventes.models import ConceptionLead
+
+        self._meteo_d_une_annee_selon_le_pan()
+        attendu = self._preparer(8)  # la pose jouée seule (succès direct), puis le calepinage remis à neuf
+        ConceptionLead.objects.filter(lead=self.lead).delete()
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={}, roof_layout={}, layout_hash='')
+        cache.clear()
+        coupure = http.client.RemoteDisconnected('Remote end closed connection without response')
+        client = type('ClientCoupe', (_ClientCoupe,), {
+            'transport': TransportEnSequence(coupure, coupure, coupure, (200, {})), 'attentes': []})
+        self.enterContext(mock.patch.object(calx5.service, 'ClientPvgis', client))
+        reprise = self.enterContext(mock.patch.object(tasks.relancer_moteur_calepinage, 'apply_async'))
+        (relance,) = self._enregistrer(8)
+        self._jouer(relance)
+        self.assertEqual([appel.kwargs['countdown'] for appel in reprise.call_args_list], [60])
+        rangees = [v.valeurs[v.option_retenue]['production_annuelle']
+                   for v in ConceptionLead.objects.filter(lead=self.lead)]
+        self.assertNotIn('pose', [production.get('source') for production in rangees])  # la ville, pas la pose
+        self.assertNotIn(attendu['production_annuelle'], [production.get('valeur') for production in rangees])
+
+        self.assertEqual(tasks.relancer_moteur_calepinage(**reprise.call_args.kwargs['kwargs']), {'statut': 'done'})
+        self.assertEqual(self._courante(), attendu)
+        courante = ConceptionLead.objects.get(lead=self.lead, courante=True)
+        self.assertEqual(courante.valeurs[courante.option_retenue]['production_annuelle']['source'], 'pose')
+        corps = self._fiche()
+        self.assertFalse(corps['perimee'])
+        self.assertEqual(self._servie(corps), attendu)
+
 
 def _fabriques_de_la_pose():
     from apps.ventes.tests import test_conception_lead as c
