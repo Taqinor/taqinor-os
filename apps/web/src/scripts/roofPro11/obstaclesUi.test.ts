@@ -1441,6 +1441,31 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - 11) < 1e-6 && Math.abs(p.getY(i) - 10) < 1e-6) haut = Math.max(haut, p.getZ(i));
     expect(jupe.position.z + haut).toBeCloseTo(dessus(racine, 10.99, 9.99), 2);
   });
+  // Lot 66 — les ARÊTES colorées du pan actif (trait 3D posé à ras de la dalle, CALX94) gardaient l'ancien contour : l'ancien
+  // bord restait tracé en gris pendant le glissé, à côté de la dalle neuve.
+  it('dalle vivante — pan 22° : pendant le glissé d’un coin, les arêtes du pan suivent les nouveaux sommets, à ras de la dalle', () => {
+    const { ctx, racine } = monter({ ring: S, az: 180, tilt: 22 }, null, { productionAtelier: {} });
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    Object.assign(ctx, { closed: true, obstacleMode: false, environment: [], exclusionZones: [], selectedObsId: null });
+    const carte = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map: carte, recalc: vi.fn(), setStatus: () => {}, redrawTrace: () => {} });
+    const aretes = () => racine.children.filter((o) => o.type === 'Line') as THREE.Line[];
+    expect(aretes()).toHaveLength(4);
+    const leve = (() => { const q = aretes()[0].geometry.attributes.position as THREE.BufferAttribute; return q.getZ(0) - dessus(racine, q.getX(0), q.getY(0)); })();
+    const [lng, lat] = ctx.vertices[2];
+    ctx.moveVertex = { idx: 2, startLng: lng, startLat: lat, vLng: lng, vLat: lat, moved: false };
+    ui.doVertexMove(enLL(11, 10)); // le coin (8, 8) tiré en (11, 10), sans endVertexMove
+    const bouts = new Set<string>();
+    for (const l of aretes()) {
+      const q = l.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < q.count; i++) {
+        bouts.add(`${(q.getX(i) + 0).toFixed(3)},${(q.getY(i) + 0).toFixed(3)}`);
+        if (Math.abs(q.getX(i) - 11) < 1e-6) expect(q.getZ(i)).toBeCloseTo(dessus(racine, 10.99, 9.99) + leve, 2);
+      }
+    }
+    expect([...bouts].sort()).toEqual(['0.000,0.000', '0.000,8.000', '11.000,10.000', '8.000,0.000']);
+  });
   // ACAL2069 — en vue Plan, la dalle ne reçoit d'autre ombre que celle d'un vrai volume posé dessus : sur un toit à deux pans
   // (zone voisine DESSINÉE, chemin appendOtherZones, non couvert par scene3d.test.ts), seuls les obstacles projettent ; en 3D,
   // les porteurs invisibles des murs et des jupes des deux pans projettent aussi. Les dalles reçoivent toujours (ombre d'obstacle).

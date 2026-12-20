@@ -49,6 +49,7 @@ export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }
   let dalle: THREE.Mesh | null = null;
   let batiment: THREE.Mesh | null = null;
   let jupe: THREE.Mesh | null = null;
+  let aretes: THREE.Line[] = []; // lot 66 — un segment par côté du contour (scene3d.ts, CALX94), dans l'ordre des sommets
   /** Remplace la géométrie de `m` (libère l'ancienne). */
   const poser = (m: THREE.Mesh, geo: THREE.BufferGeometry) => { const vieille = m.geometry; m.geometry = geo; vieille.dispose(); };
   const porteur = (m: THREE.Mesh | null, nom: string) => m?.children.find((c) => c.name === nom) as THREE.Mesh | undefined;
@@ -100,6 +101,15 @@ export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }
         poser(ombre, geometrieJupe(anneau, (x, y) => (hauteur(x, y) > retrait ? hauteur(x, y) : 0)).translate(0, 0, -retrait));
       }
     }
+    // Arêtes colorées (lot 66) : chaque segment garde sa hauteur au-dessus de la dalle, relue sur l'ancien plan ; un sommet
+    // ajouté ou retiré change leur nombre : elles se cachent jusqu'au relâché, qui les rebâtit.
+    const dz = (l: THREE.Line) => { const q = l.geometry.attributes.position as THREE.BufferAttribute; return q.getZ(0) - (dalle!.position.z + z(q.getX(0), q.getY(0))); };
+    aretes.forEach((l, i) => {
+      if (aretes.length !== anneau.length) { l.visible = false; return; }
+      const [[ax, ay], [bx, by]] = [anneau[i], anneau[(i + 1) % anneau.length]];
+      const h = dalle!.position.z + dz(l);
+      poser(l as unknown as THREE.Mesh, new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([ax, ay, h + z(ax, ay), bx, by, h + z(bx, by)]), 3)));
+    });
     return true;
   }
   ctx.dalleSuitContour = () => {
@@ -107,7 +117,9 @@ export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }
   };
   return {
     /** Appelé par `buildZoneMeshes` pour le pan actif, à chaque rendu complet. */
-    retenir(d: THREE.Mesh, b: THREE.Mesh) { dalle = d; batiment = b; jupe = null; },
+    retenir(d: THREE.Mesh, b: THREE.Mesh) { dalle = d; batiment = b; jupe = null; aretes = []; },
+    /** Lot 66 — appelé par `buildZoneMeshes` pour chaque arête colorée du pan actif, dans l'ordre des côtés. */
+    retenirArete(l: THREE.Line) { aretes.push(l); },
     /** Appelé par `buildZoneMeshes` après `retenir`, pour la jupe du pan actif en pente. */
     retenirJupe(j: THREE.Mesh) { jupe = j; },
     suivre,
