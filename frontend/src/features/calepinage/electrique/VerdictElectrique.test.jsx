@@ -1519,8 +1519,16 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const carte = rendreEtape()
     const pastille = await within(carte).findByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(pastille).toHaveTextContent('Chaînes'))
-    // Maquette : la case « Câble côté panneaux » est toujours là ; sans cheminement tracé elle le dit, sans chiffre.
-    expect(pastille).toHaveTextContent('Câble côté panneauxaucun cheminement tracé sur ce plan')
+    // Maquette : la case « Câble côté panneaux » est toujours là ; sans cheminement tracé, un tiret et une raison courte (Rejeu 24,
+    // ACAL2028 : le moteur du calepinage ne suppose aucune longueur côté panneaux), le motif replié ; jamais un chiffre.
+    r.longueurs = { dc: null, ac: null, source_dc: 'defaut' }
+    servirEtape({ r }); cleanup()
+    const p2 = await within(rendreEtape()).findByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(p2).toHaveTextContent('Câble côté panneaux—non tracé'))
+    const repli = p2.querySelector('details:not([open])')
+    expect(repli.querySelector('summary')).toHaveTextContent(/^non tracé$/)
+    expect(repli).toHaveTextContent('Aucun cheminement tracé sur ce plan. Longueur inconnue de la simulation : la perte de ce câble y est supposée, ou non comptée')
+    expect([...p2.children].map((n) => n.textContent.replace(repli.textContent, ''))).not.toContainEqual(expect.stringContaining('Longueur inconnue'))
     expect(pastille.textContent).not.toMatch(/\d+\s*m(?![a-zé])/)
     expect(within(carte).queryByRole('group', { name: 'Couleurs des chaînes' })).toBeNull()
   })
