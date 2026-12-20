@@ -24,12 +24,23 @@ export function partDeLaPosePubliee(resultat, chiffrage) {
 }
 
 /**
+ * F28-3 — la carte compte LES panneaux posés (`pose.total_modules`, servi) dans le même module : c'est la pose, même si son kWc
+ * diffère de `pose.kwc` (le DOM compte au watt du document, le serveur à la fiche du stock ; une cible servie à son kWc). Un
+ * module d'une autre puissance (watt servi des deux côtés, écart d'un demi-watt ou plus) n'est pas la même pose.
+ */
+function memePose(pose, { panneaux, watt } = {}) {
+  if (!(Number.isInteger(panneaux) && panneaux > 0 && pose?.total_modules === panneaux)) return false
+  return !(watt > 0 && pose.puissance_module_wc > 0 && Math.abs(watt - pose.puissance_module_wc) >= 0.5)
+}
+
+/**
  * Lot 60 (41 % / 45 %) — la part d'une carte de taille (`kwc`) qui EST la pose simulée À JOUR (`memeTaille`, le signal de
  * `affichageErp.ts::ombreServie`) : LE chiffre de Résultats (`partDeLaPosePubliee`, même arrondi, sans « ≈ »), à la forme de
  * `sources.js::partServie` ; `null` sinon (la carte garde sa part servie à sa taille, `≈`, jamais celle d'une autre taille).
  */
-export function partSimuleeALaTaille(resultat, chiffrage, kwc) {
-  if (resultat?.simule !== true || resultat.simulation_perimee !== false || !memeTaille(resultat.pose?.kwc, kwc)) return null
+export function partSimuleeALaTaille(resultat, chiffrage, kwc, carte = {}) {
+  if (resultat?.simule !== true || resultat.simulation_perimee !== false) return null
+  if (!memePose(resultat.pose, carte) && !memeTaille(resultat.pose?.kwc, kwc)) return null
   const { valeur, court, motif } = partDeLaPosePubliee(resultat, chiffrage)
   // F28-3 — omise : aucun tiret vide dans la ligne, UNE phrase sous la carte (celle des deux tailles telle quelle).
   if (valeur === '—') return { texte: null, motif: court === 'autre taille' ? motif : phrasePartOmise(motif) }

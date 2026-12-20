@@ -827,10 +827,10 @@ describe('Coque guidée — l\u2019adresse ?onglet=schema monte l\u2019écran Sc
 describe('Étape Panneaux — la part de la consommation servie des deux cartes (ACAL1917)', () => {
   const cibleServie = (cle) => contrat('calepinage_cible_factures', cle)
   const couvertureServie = (cle, kwc = 11.6) => ({ ...contrat('calepinage_cible_factures', cle), kwc })
-  function constructeur({ besoin = '5', lePlus = false, panneaux = '5 × 580 W', kwc = '2,90 kWc', cover = '—' } = {}) {
+  function constructeur({ besoin = '5', lePlus = false, panneaux = '5 × 580 W', kwc = '2,90 kWc', cover = '—', tiennent = 20 } = {}) {
     const racine = document.createElement('div')
     racine.innerHTML = `<input id="rp9-need-input" value="${besoin}" ${lePlus ? 'data-le-plus="1"' : ''}>
-      <p id="rp9-need-note" data-tiennent="20">${besoin} posés — il reste de la place sur le toit, laissée libre.</p>
+      <p id="rp9-need-note" data-tiennent="${tiennent}">${besoin} posés — il reste de la place sur le toit, laissée libre.</p>
       <p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p><p id="rp9-reco-cover">${cover}</p>`
     document.body.appendChild(racine)
   }
@@ -890,6 +890,17 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(cartes[carte]).not.toHaveTextContent('≈')
     expect(calepinageApi.calepinages.couverture).not.toHaveBeenCalledWith(7, resultat.pose.kwc)
     expect(screen.getByTestId('cal-sur-carte-resume')).toHaveTextContent(bande)
+  })
+
+  // F28-3 (même pose, comparaison ratée) — « Le plus de panneaux » non choisie compte ce qui tient (12) au watt du DOCUMENT
+  // (710 W : 8,52 kWc) quand la pose simulée À JOUR (`calepinage_resultat.json › exemple`) a CES 12 panneaux à la fiche du
+  // stock (720 W : 8,64 kWc). La carte est cette pose : sa part est celle de Résultats (71 %), jamais « non calculée ».
+  it('F28-3 — carte au nombre de panneaux posés, kWc du document différent : la part de Résultats', async () => {
+    constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
+    const resultat = contrat('calepinage_resultat', 'exemple')
+    const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
+    await waitFor(() => expect(max).toHaveTextContent(`${resultat.pose.total_modules} panneaux · 8,52 kWc · 71 % de la consommation`))
+    expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
   // F28-3 — omise (série à batterie : le serveur omet la part à TOUTE taille ; aucune simulation à jour), la carte garde ses
