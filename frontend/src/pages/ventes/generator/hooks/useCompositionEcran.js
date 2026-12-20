@@ -422,17 +422,8 @@ export function useCompositionEcran(ctx) {
   // Rejeu 23 — l'attente close SANS taille parce que le moteur n'a pas répondu (délai, 5xx, réseau) : le clic retenu
   // finit par une phrase claire et « Réessayer », qui relance l'aperçu, rouvre l'attente et garde le clic retenu.
   const echecMoteur = useRef(null)
-  echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null
-  useEffect(() => {
-    if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
-    autoFillEnAttente.current = false
-    const echec = tailleServie ? null : echecMoteur.current
-    queueMicrotask(() => {
-      setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: echec ? phraseEchec(echec) : null } : e))
-      if (tailleServie) relanceAutoFill.current?.()
-    })
-  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : lit des refs
-  function phraseEchec({ message, reessayer }) {
+  useEffect(() => { echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null })
+  const phraseEchec = ({ message, reessayer }) => {
     const rejouer = () => {
       autoFillEnAttente.current = true
       dispatchSizing({ type: 'MOTEUR_RELANCE' })
@@ -443,6 +434,15 @@ export function useCompositionEcran(ctx) {
     return createElement(Fragment, null, `${motif}rien n’a été rempli. `,
       createElement('button', { type: 'button', className: 'underline', onClick: rejouer }, 'Réessayer'))
   }
+  useEffect(() => {
+    if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
+    autoFillEnAttente.current = false
+    const echec = tailleServie ? null : echecMoteur.current
+    queueMicrotask(() => {
+      setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: echec ? phraseEchec(echec) : null } : e))
+      if (tailleServie) relanceAutoFill.current?.()
+    })
+  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : rendue d'après des refs et des setters stables
 
   const appliquerTailleDimensionnement = (ligne) => {
     if (!ligne || !(ligne.panneaux > 0)) return
