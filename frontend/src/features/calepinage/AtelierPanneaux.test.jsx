@@ -182,6 +182,10 @@ describe('AtelierPanneaux (CAL37)', () => {
     const lie = { ...CTX.calepinage.devis_lie, statut: 'brouillon' }
     const { rerender } = rendre({ contexte: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } } })
     expect(await screen.findByTestId('cal-devis-perime')).toHaveTextContent('Devis périmé — à resynchroniser')
+    // LOT52-B1 — même pastille que « Calepinage périmé » : jetons --cal-surveiller-*, pas l'ambre de palette (1,33:1 en clair).
+    expect(screen.getByTestId('cal-devis-perime')).toHaveClass(
+      'text-[color:var(--cal-surveiller-texte)]', 'bg-[var(--cal-surveiller-fond)]')
+    expect(screen.getByTestId('cal-devis-perime').className).not.toContain('amber')
     rerender(
       <MemoryRouter>
         <AtelierPanneaux calepinageId={CTX.calepinage.id}
