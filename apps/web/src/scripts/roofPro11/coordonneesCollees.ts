@@ -28,9 +28,14 @@ export function lireCoordonneesCollees(texte: string): CoordonneesCollees | Coor
   return { latitude, longitude };
 }
 
+/** Lot 64 — les coordonnées NUES « latitude, longitude » : ce que garde le champ « Adresse » une fois la ligne choisie. */
+export function coordonneesNues(c: CoordonneesCollees): string {
+  return `${c.latitude}, ${c.longitude}`;
+}
+
 /** Libellé de la ligne de suggestion. */
 export function libelleCoordonnees(c: CoordonneesCollees): string {
-  return `Coordonnées collées : ${c.latitude}, ${c.longitude}`;
+  return `Coordonnées collées : ${coordonneesNues(c)}`;
 }
 
 /** ACAL507 — proposer d'échanger les deux nombres ? Seulement quand le couple tel quel
@@ -44,5 +49,5 @@ export function proposerEchange(c: CoordonneesCollees, telQuel: boolean | null, 
 
 /** Libellé de la seconde ligne : « Vouliez-vous dire 33.5731, -7.5898 ? ». */
 export function libelleEchange(c: CoordonneesCollees): string {
-  return `Vouliez-vous dire ${c.latitude}, ${c.longitude} ?`;
+  return `Vouliez-vous dire ${coordonneesNues(c)} ?`;
 }

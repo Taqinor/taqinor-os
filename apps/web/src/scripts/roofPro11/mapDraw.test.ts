@@ -611,27 +611,33 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
       document.querySelectorAll('#rp9-suggestions li')[1].dispatchEvent(new Event('mousedown', { cancelable: true }));
       expect(flyTo).toHaveBeenCalledTimes(1);
       expect(flyTo.mock.calls[0][0].center).toEqual([-7.5898, 33.5731]);
+      expect((document.getElementById('rp9-address') as HTMLInputElement).value).toBe('33.5731, -7.5898');
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('ACAL506 — choisir la ligne « Coordonnées collées » (clic, puis Entrée) centre la carte sur CE point : latitude puis longitude', async () => {
-    for (const geste of ['clic', 'entrée'] as const) {
+  // Lot 64 — quel que soit le geste (clic, Entrée, choix automatique), le champ garde les coordonnées NUES,
+  // jamais le libellé de la ligne « Coordonnées collées : … ».
+  it('ACAL506 — choisir la ligne « Coordonnées collées » (clic, Entrée, automatique) centre la carte sur CE point et laisse les coordonnées nues dans le champ', async () => {
+    for (const geste of ['clic', 'entrée', 'automatique'] as const) {
       const { draw, flyTo } = monter();
       vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca' }] }) })));
+      const champ = document.getElementById('rp9-address') as HTMLInputElement;
       try {
-        await draw.geocode('33.5731, -7.5898');
+        await draw.geocode('33.5731, -7.5898', geste === 'automatique');
         await new Promise((r) => setTimeout(r, 0));
-        expect(lignes()[0]).toBe('Coordonnées collées : 33.5731, -7.5898');
-        expect(flyTo).not.toHaveBeenCalled();
+        if (geste !== 'automatique') {
+          expect(lignes()[0]).toBe('Coordonnées collées : 33.5731, -7.5898');
+          expect(flyTo).not.toHaveBeenCalled();
+        }
         if (geste === 'clic') {
           document.querySelectorAll('#rp9-suggestions li')[0].dispatchEvent(new Event('mousedown', { cancelable: true }));
-        } else {
-          const champ = document.getElementById('rp9-address') as HTMLInputElement;
+        } else if (geste === 'entrée') {
           champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
           champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
         }
         expect(flyTo).toHaveBeenCalledTimes(1);
         expect(flyTo.mock.calls[0][0].center).toEqual([-7.5898, 33.5731]);
+        expect([geste, champ.value]).toEqual([geste, '33.5731, -7.5898']);
       } finally { vi.unstubAllGlobals(); }
     }
   });
