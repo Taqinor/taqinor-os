@@ -17,6 +17,22 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 // ACAL37 — l'atelier ouvert sur un devis monte les panneaux du MODULE (droits lus
 // sur le store) : on fige le droit, comme les autres tests de l'atelier.
 vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+// ACAL1347 — pour COMPTER les relevés, les autres lecteurs périodiques du document (résumé 1 s, pose vivante 1,5 s,
+// minuterie du brouillon) se coupent le temps d'un test ; partout ailleurs ils restent les vrais.
+const isoler = vi.hoisted(() => ({ lecteurs: false, brouillon: false }))
+vi.mock('../../features/calepinage/atelier/ResumeAtelier', async (original) => {
+  const vrai = await original()
+  return { ...vrai, default: (props) => (isoler.lecteurs ? null : vrai.default(props)) }
+})
+vi.mock('../../features/calepinage/atelier/coque/etapes/panneaux/constructeur', async (original) => {
+  const vrai = await original()
+  return { ...vrai, usePoseVivante: (actif, api) => vrai.usePoseVivante(isoler.lecteurs ? false : actif, api) }
+})
+vi.mock('../../features/calepinage/brouillon', async (original) => {
+  const vrai = await original()
+  const minuteurCoupe = { definir: () => 1, annuler: () => {} }
+  return { ...vrai, creerGestionnaireBrouillon: (o) => vrai.creerGestionnaireBrouillon(isoler.brouillon ? { ...o, minuteur: minuteurCoupe } : o) }
+})
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNavigation'
@@ -51,7 +67,7 @@ function servirConceptionDevis(reponse = reponseContrat('calepinage', 'calepinag
 beforeEach(() => {
   reinitialiserBoot()
 })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); isoler.lecteurs = false; isoler.brouillon = false })
 
 describe('ToitureDesign — mode devis (PV20)', () => {
   it('résout le calepinage lié puis boote sur SON design-context (ACAL37)', async () => {
@@ -306,6 +322,70 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 12 }] })
       await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
     }, 20000)
+
+    /* ACAL1347 — le relevé (serializeLayout → empreinte : 111-150 ms à 500 modules) ne tourne ni pendant un glissé, ni quand
+       rien n'a bougé ; l'avertissement et le brouillon restent exacts. Mutant : relevé à chaque tic (garde retirée) ⇒ rouge. */
+    const attendre = (ms) => act(async () => { await new Promise((r) => { setTimeout(r, ms) }) })
+    const RETOUCHE = { ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] }
+
+    it('ACAL1347 — modifié puis relevé : « non enregistrées », beforeunload armé et brouillon écrit avec la retouche', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      bootHydrate()
+      rendreCalepinage(CTX_CAL.calepinage.id)
+      const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      fireEvent.pointerDown(document.body)
+      serializeLayout.mockReturnValue(RETOUCHE)
+      fireEvent.pointerUp(document.body)
+      await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
+        .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
+      expect(beforeunloadArme()).toBe(true)
+      await waitFor(() => expect(calepinageApi.calepinages.envoyerBrouillon).toHaveBeenCalledWith(
+        expect.anything(), expect.objectContaining({ layout: expect.objectContaining({ zones: RETOUCHE.zones }) })),
+      { timeout: 10000 })
+    }, 25000)
+
+    it('ACAL1347 — glissé en cours : aucun serializeLayout (ni relevé ni brouillon) ; relâché : relevé, avertissement exact', async () => {
+      isoler.lecteurs = true
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      bootHydrate()
+      rendreCalepinage(CTX_CAL.calepinage.id)
+      const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      fireEvent.pointerDown(document.body)
+      fireEvent.pointerMove(document.body, { buttons: 1 })
+      serializeLayout.mockClear()
+      serializeLayout.mockReturnValue(RETOUCHE)
+      await attendre(4600) // trois tics du relevé (1,5 s) et un du sondage de brouillon (4 s)
+      expect(serializeLayout).not.toHaveBeenCalled()
+      expect(beforeunloadArme()).toBe(false)
+      fireEvent.pointerUp(document.body)
+      await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
+        .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
+      expect(serializeLayout).toHaveBeenCalled()
+    }, 25000)
+
+    it('ACAL1347 — rien changé : serializeLayout n’est pas rappelé, ni sans geste ni une fois les effets d’un geste relevés', async () => {
+      isoler.lecteurs = true; isoler.brouillon = true
+      servirConceptionDevis(reponseContrat('calepinage', 'calepinage_design_context'))
+      bootHydrate()
+      rendreDevis(DEVIS_ID)
+      await screen.findByTestId('cal-retour-liste')
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      await attendre(1600)
+      serializeLayout.mockClear()
+      await attendre(4600) // trois tics du relevé sans aucun geste
+      expect(serializeLayout).not.toHaveBeenCalled()
+      fireEvent.pointerDown(document.body)
+      serializeLayout.mockReturnValue(RETOUCHE)
+      fireEvent.pointerUp(document.body)
+      await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
+      await attendre(10000) // les effets différés du geste (fenêtre de 10 s) sont relevés
+      serializeLayout.mockClear()
+      await attendre(4600)
+      expect(serializeLayout).not.toHaveBeenCalled()
+      expect(beforeunloadArme()).toBe(true)
+    }, 40000)
 
     it('scène inchangée → Fermer sans confirmation, beforeunload désarmé', async () => {
       servirConceptionDevis(
