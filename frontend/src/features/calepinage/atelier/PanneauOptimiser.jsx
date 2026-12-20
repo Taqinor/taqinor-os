@@ -151,7 +151,10 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const [resultatFinal, setResultat] = useState(null)
   const [refus, setRefus] = useState(null)
   const [message, setMessage] = useState(null)
-  const [mois, setMois] = useState('')
+  // Lot 66 (point 4) — tant que rien n'est choisi ici, la liste reprend le mois du dernier balayage servi (R27-8).
+  const [moisSaisi, setMois] = useState(null)
+  const moisServi = dernierServi(detail)?.critere?.mois
+  const mois = moisSaisi ?? (moisServi ? String(moisServi) : '')
   const [moisLance, setMoisLance] = useState(null)
   const [panLance, setPanLance] = useState(null)
   const [suiviPerdu, setSuiviPerdu] = useState(false)

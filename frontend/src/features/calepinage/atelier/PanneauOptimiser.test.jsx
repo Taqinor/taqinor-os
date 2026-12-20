@@ -463,6 +463,8 @@ describe('PanneauOptimiser — le dernier balayage relu à la réouverture (R27-
     expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
     expect(screen.getByTestId('acal469-optimum')).toHaveTextContent('1 100,0 kWh/kWc')
     expect(screen.getByTestId('acal813-mois')).toHaveTextContent('juillet')
+    // Lot 66 (point 4) — la liste reprend le mois du dernier balayage servi, pas « Toute l’année ». Mutant : `''` ⇒ échec.
+    expect(screen.getByLabelText('Optimiser pour le mois de')).toHaveValue('7')
     expect(screen.queryByTestId('lot63-perime')).toBeNull()
     expect(screen.getByTestId('acal469-appliquer')).toBeInTheDocument()
     expect(calepinageApi.calepinages.balayer).not.toHaveBeenCalled()
