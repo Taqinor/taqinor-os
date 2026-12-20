@@ -125,7 +125,7 @@ const MESSAGE_CATALOGUE_INDISPONIBLE = 'Catalogue des modules indisponible : rie
 /** Lot 2 critique #23 — la conception est enregistrée, la resynchro du devis
  *  est refusée : le motif SERVEUR, jamais un « données invalides » générique. */
 const messageResyncRefusee = (raison) => (
-  `Conception enregistrée — devis NON resynchronisé : ${raison}`)
+  `Conception enregistrée — devis non resynchronisé : ${raison}`)
 const MESSAGE_RESYNC_RESEAU = 'Conception enregistrée — resynchronisation du devis impossible (réseau)'
 /** Revue du 26/11 (D-ACAL-73) — un devis envoyé ne se corrige que par la carte d'aperçu. */
 // Vague 2 du passe-outre — même règle pour un devis accepté, refusé ou expiré dont le Directeur a passé outre le gel.

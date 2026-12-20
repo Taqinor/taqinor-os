@@ -88,7 +88,7 @@ export default function PanneauVersions({ calepinageId: idPropose, onRecharger =
     <div className="mt-6" data-testid="cal-versions">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Versions</p>
       <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-versions-rappel">
-        Restaurer une version CRÉE une version neuve : aucune version n’est
+        Restaurer une version crée une version neuve : aucune version n’est
         jamais réécrite ni supprimée.
       </p>
 

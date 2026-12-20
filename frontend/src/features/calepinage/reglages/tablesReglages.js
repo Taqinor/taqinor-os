@@ -126,6 +126,6 @@ export function erreurTable(cle, valeur) {
   if (SPECS_TABLES[cle]?.mode !== 'paires' || !estObjet(valeur)) return null
   const vide = Object.entries(valeur).some(([k, v]) => k.trim() === '' || (typeof v === 'string' && v.trim() === ''))
   return vide
-    ? 'Une correspondance est à moitié remplie : indiquez son repère ET l’identifiant du produit, ou retirez la ligne.'
+    ? 'Une correspondance est à moitié remplie : indiquez son repère et l’identifiant du produit, ou retirez la ligne.'
     : null
 }

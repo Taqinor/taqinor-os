@@ -198,8 +198,8 @@ export default function Projet({ calepinageId: idPropose } = {}) {
     <div className="mt-6" data-testid="cal-projet">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Projet</p>
       <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-projet-rappel">
-        L’export reprend le projet ET ses résultats. L’import montre d’abord un
-        APERÇU de ce qui SERAIT écrit — rien n’est écrit avant confirmation
+        L’export reprend le projet et ses résultats. L’import montre d’abord un
+        aperçu de ce qui serait écrit — rien n’est écrit avant confirmation
         explicite.
       </p>
 

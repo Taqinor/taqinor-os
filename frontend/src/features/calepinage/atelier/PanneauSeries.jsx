@@ -412,7 +412,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
       <p className="text-sm text-foreground">Série météo de la société</p>
       <p className="mt-1 text-xs text-muted-foreground">
         Un CSV à colonnes nommées : « horodatage » (ISO, avec son fuseau) et
-        « gi_w_m2 » (irradiance sur le PLAN) sont obligatoires ;
+        « gi_w_m2 » (irradiance dans le plan des modules) sont obligatoires ;
         « gb_i_w_m2 », « gd_i_w_m2 », « gr_i_w_m2 », « t2m_c » et « ws10m »
         entrent si elles sont là. Le serveur vérifie le fichier et refuse en
         nommant la colonne — rien n’est deviné ici.
