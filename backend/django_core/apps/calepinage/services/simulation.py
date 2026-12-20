@@ -115,6 +115,8 @@ logger = logging.getLogger(__name__)
 #:   de la transposition ; trace ``meteo.transposition.instant_soleil`` (absente = étapes à HH:00).
 #: * sans bump (ACAL921, D-ACAL-300) : ``rowAzimuthDeg`` = face partout ; la clé ``azimut_de_face``
 #:   de l'empreinte périme toute simulation rangée sous la lecture « rangée + 90 » (un toit seul : inchangé).
+#: * sans bump (ACAL464) : la clé ``niveau_irradiance`` n'entre que si le modèle à une diode servirait
+#:   (interrupteur allumé, fiche complète, aucune courbe publiée) ; tout autre toit garde son empreinte.
 VERSION_SIMULATION = 'sim-3'
 
 #: ACAL48 — les saisies de l'entrée électrique enregistrée qui ENTRENT dans
@@ -620,6 +622,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
 
     from .batterie import heures_tarif_societe
     from .electrique import _options_entree
+    from .etapes.niveau_irradiance import CALCUL_UNE_DIODE, une_diode_retenue
     from .layout import empreinte_document, face_comptee_dans_l_empreinte
     from . import limites_livraison as _limites
     from .raccordement import saisie_du_calepinage
@@ -629,14 +632,17 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     materiel = materiel if isinstance(materiel, dict) else {}
     site = _site_du_calepinage(calepinage, document,
                                dict(reglages.get('imagerie') or {}))
-    for cle in ('lat', 'lon'):
-        if site.get(cle) is not None:
-            site[cle] = round(float(site[cle]), 5)
+    site.update({cle: round(float(site[cle]), 5) for cle in ('lat', 'lon') if site.get(cle) is not None})
     charge = {
         'version_simulation': VERSION_SIMULATION,
         # ACAL921 (D-ACAL-300) — la face, si une surface de pose la lit : une simulation rangée
         # sous la lecture « rangée + 90 » est périmée ; un toit seul garde son empreinte.
         **({'azimut_de_face': True} if face_comptee_dans_l_empreinte(document) else {}),
+        # ACAL464 — le modèle à une diode, seulement s'il servirait : un toit sans fiche
+        # complète (ou interrupteur éteint) garde son empreinte au bit près.
+        **({'niveau_irradiance': CALCUL_UNE_DIODE}
+           if une_diode_retenue(_fiche_du_module_pose(materiel, document) or materiel.get('module'))
+           else {}),
         'document': empreinte_document(document),
         # Les postes STOCKÉS, tels quels : l'empreinte constate un changement,
         # elle ne valide pas (un poste devenu illisible ne fait pas tomber
