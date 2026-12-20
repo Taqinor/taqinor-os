@@ -839,21 +839,31 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — Expert à 820 (annuler / rétablir
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Rejeu20 Expert 820', { layout: true })
   await ouvrirAtelier(page, id, { largeur: 820, hauteur: 1180 })
+  // Annuler / rétablir (`.cal-outil-carte`, EtapeToit.jsx::BarreOutils) sont les boutons de la barre d'outils de la carte : l'écran
+  // guidé de l'étape Toit seul les monte (parcoursGuide.js::ecranCoque rend `null` en Expert, qui ne monte aucun écran d'étape).
+  // Ils se mesurent donc là, à 820, avant de passer en Expert pour le reste.
+  await page.getByTestId('cal-etape-toit').click()
+  await expect(page.locator('.cal-coque-sur-carte .cal-barre-outils-carte')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.cal-outil-carte[aria-label="Annuler"]')).toBeVisible()
+  await expect(page.locator('.cal-outil-carte[aria-label="Rétablir"]')).toBeVisible()
+  const boutonsCarte = await page.evaluate(([boite]) => {
+    const f = new Function(`return ${boite}`)()
+    return [...document.querySelectorAll('.cal-outil-carte')].map(f).filter((b) => b.h > 0)
+  }, [boiteDe.toString()])
   await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
   await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
-  await expect(page.locator('.cal-outil-carte[aria-label="Annuler"]')).toBeVisible()
   const m = await page.evaluate(([boite]) => {
     const f = new Function(`return ${boite}`)()
     const lire = (css, cible = (el) => el) => [...document.querySelectorAll(css)].map(cible).map(f).filter((b) => b.h > 0)
     return {
-      'annuler / rétablir': lire('.cal-outil-carte'),
       'kWh/an': lire('.rp9-sort'),
       '« ? » du rail': lire("button[aria-label^='À quoi sert']"),
       'case « déjà dans mes factures »': lire('[data-cons-charge-deja], [data-cons-charge-nouvelle-deja]', (el) => el.closest('label') || el),
     }
   }, [boiteDe.toString()])
-  const trop = Object.entries(m).flatMap(([nom, l]) => l.filter((b) => b.w < 44 - 0.5 || b.h < 44 - 0.5).map((b) => `${nom} ${Math.round(b.w)} × ${Math.round(b.h)}`))
-  expect(m['annuler / rétablir'].length, 'les boutons de la carte sont mesurés').toBeGreaterThan(1)
+  const mesures = { 'annuler / rétablir': boutonsCarte, ...m }
+  const trop = Object.entries(mesures).flatMap(([nom, l]) => l.filter((b) => b.w < 44 - 0.5 || b.h < 44 - 0.5).map((b) => `${nom} ${Math.round(b.w)} × ${Math.round(b.h)}`))
+  expect(boutonsCarte.length, 'les boutons de la carte sont mesurés').toBeGreaterThan(1)
   expect(trop, 'cibles sous 44 × 44 px').toEqual([])
 })
 
