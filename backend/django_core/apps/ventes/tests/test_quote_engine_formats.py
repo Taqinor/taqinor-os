@@ -75,7 +75,7 @@ class TestPremiumPdfRender(TestCase):
             ('Tableau De Protection AC/DC', '1', '1667'),
             ('Installation', '1', '4000'),
             ('Transport', '1', '1000'),
-        ], etude_params=DEUX_OPTIONS)
+        ], etude_params={**DEUX_OPTIONS, 'conso_annuelle': 7200})  # 20/12 : économies = conso connue
         data = build_quote_data(devis)
 
         # Capture the generated HTML without writing a file.
@@ -530,10 +530,10 @@ class TestPdfFormats1(TestPdfFormats):
         self.assertNotIn('SGMBMAMCXXX', html)  # jamais le BIC Taqinor
 
     def test_monthly_chart_toggle_keeps_three_pages(self):
+        self.devis.etude_params = {**DEUX_OPTIONS, 'conso_annuelle': 7200}  # 20/12 : économies = conso connue
         _, doc_with = self._render({'show_monthly': True})
         _, doc_without = self._render({'show_monthly': False})
-        self.assertEqual(len(doc_with.pages), 3)
-        self.assertEqual(len(doc_without.pages), 3)
+        self.assertEqual([len(doc_with.pages), len(doc_without.pages)], [3, 3])
         # page 2 loses exactly one chart when the monthly chart is off
         charts_with = len(self._charts_on_page(doc_with.pages[1]))
         charts_without = len(self._charts_on_page(doc_without.pages[1]))

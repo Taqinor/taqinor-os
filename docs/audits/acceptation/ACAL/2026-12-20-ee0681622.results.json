@@ -1,0 +1,105 @@
+{
+ "sha": "ee068162238863f885964a8df0112b809333aac5",
+ "date": "2026-12-20",
+ "groupe": "ACAL",
+ "verdict": "PASS",
+ "couvre": [
+  "ACAL506",
+  "ACAL547",
+  "ACAL533",
+  "ACAL869",
+  "ACAL891"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "L62.COURTES",
+   "taches": [
+    "ACAL506"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/courtes.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L62.COUVRE",
+   "taches": [
+    "ACAL547"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/courtes.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L64.OBJETS",
+   "taches": [
+    "ACAL533",
+    "ACAL869"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/courtes.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L64.LIMITE",
+   "taches": [
+    "ACAL891"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/courtes.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}

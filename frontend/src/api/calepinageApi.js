@@ -314,7 +314,9 @@ const calepinageApi = {
     // ACAL222 — la REMISE explicite d'un document (`{code, langue}`) : 201
     // nouvelle version, 200 `deja_remise` (même empreinte des entrées), 400
     // sous le champ nommé (contrat `calepinage_documents.json` › `remise`).
-    remettreDocument: (id, corps) => api.post(`${pivot(id)}remettre-document/`, corps), // ACAL
+    // L62A-G2-03 — `options` : le délai des téléchargements (OPTIONS_TELECHARGEMENT, 120 s) ; la remise rend le document.
+    // parametres-requete: (aucun — `options` est la config axios : délai, toast coupé ; jamais des paramètres de requête)
+    remettreDocument: (id, corps, options) => api.post(`${pivot(id)}remettre-document/`, corps, options), // ACAL
     // ACAL223 — une pièce de méthode POST (dossier de fin de chantier) : l'`endpoint` vient
     // TOUJOURS de l'entrée servie ; `params` (ex. `{langue}`) voyagent en query.
     // chemins-requete: /calepinage/calepinages/{id}/dossier-fin-chantier/

@@ -591,6 +591,8 @@ def page_etude():
             return ""
         return card(label, f"{v}{suffix}", accent=accent, fig=fig)
 
+    # 20/12/2026 (D-ACAL-45) — sans consommation connue, ni économie ni retour.
+    _sans_eco = _g.ECONOMIES_SANS_ANCRAGE and not (_g.MASQUER_ECONOMIES or _g.PUISSANCE_INCONNUE)
     cards2 = (
         (_card_ci(_g._L("lg_taux_autoconso"), "taux_autoconso_pct", "\u00a0%",
                   fig="autoconsommation_pct")
@@ -598,13 +600,14 @@ def page_etude():
         + (_card_ci(_g._L("lg_taux_couverture"), "taux_couverture_pct", "\u00a0%",
                     fig="couverture_pct")
            if has_conso else "")
-        + _card_if(_g._L("lg_eco_annuelles"), "economies_annuelles", "\u00a0MAD",
-                   fig="economie_annuelle")
-        + (_card_ci(_g._L("res_retour_invest"), "payback_ans", _g._L("lg_unite_ans"),
-                    fig="payback_ans", accent=False)
-           if _ci is not None else
-           _card_if(_g._L("res_retour_invest"), "payback", _g._L("lg_unite_ans"),
-                    fig="payback_ans"))
+        + ("" if _sans_eco else
+           _card_if(_g._L("lg_eco_annuelles"), "economies_annuelles", "\u00a0MAD",
+                    fig="economie_annuelle")
+           + (_card_ci(_g._L("res_retour_invest"), "payback_ans", _g._L("lg_unite_ans"),
+                       fig="payback_ans", accent=False)
+              if _ci is not None else
+              _card_if(_g._L("res_retour_invest"), "payback", _g._L("lg_unite_ans"),
+                       fig="payback_ans")))
     )
     _rates_note = _g._L("lg_rates_note") if has_conso else ""
     # CJ2b-bis — falaise tarifaire / remplissage batterie / part des glitchs.

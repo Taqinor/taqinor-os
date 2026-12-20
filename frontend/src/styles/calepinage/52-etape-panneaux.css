@@ -8,6 +8,10 @@
 /* Intitulés de section : 13 px demi-gras en texte 2 (maquette « Panneau », « Combien de panneaux ? », « Sens de pose »). */
 .cal-coque .cal-pan-titre { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
 .cal-coque .cal-pan-note { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--cal-texte-3); }
+/* Lot 64 — un titre de section et sa mention courte (pose actuelle, sens retenu) sur une seule ligne ; trop longs ensemble, la
+   mention passe dessous, entière : aucun des deux ne se coupe au milieu. */
+.cal-coque .cal-pan-titre-ligne { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; min-width: 0; }
+.cal-coque .cal-pan-titre-ligne > * { white-space: nowrap; }
 .cal-coque .cal-pan-erreur { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--destructive); }
 .cal-coque .cal-pan-lien { color: var(--cal-lien); text-decoration: underline; }
 /* L'unité d'un chiffre dessiné (« kWc », « m² », « % ») : plus petite, grise, même ligne de base. */
@@ -171,6 +175,9 @@
   display: flex; justify-content: space-between; align-items: baseline; font-size: 0.75rem; line-height: 16px; color: var(--cal-texte-3);
 }
 .cal-coque .cal-pan-curseur-tete strong { font-size: 0.8125rem; color: var(--cal-texte-1); font-weight: 600; }
+/* F29-1 — les bornes (« 8 h », « 16 h ») ne se cassent jamais au blanc, quelle que soit la police (WebKit à 390 px) : c'est la date qui cède. */
+.cal-coque .cal-pan-curseur-tete > span { white-space: nowrap; flex: none; }
+.cal-coque .cal-pan-curseur-tete > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Curseur d'heure de la maquette : piste 6 px remplie d'or jusqu'au bouton, bouton 16 px d'or liseré de la surface. */
 .cal-coque .cal-pan-heure {
   -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: -19px 0; padding: 19px 0; border-radius: 3px;

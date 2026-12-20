@@ -52,14 +52,18 @@ const MOTIF_PAR_DEFAUT = 'Le moteur n’a pas pu recalculer cette conception.'
 // Jamais le nom ou la représentation d'une exception à l'écran (même garde que `suiviSimulation.js::motifLisible`).
 const RE_EXCEPTION_BRUTE = /^[A-Za-z_][\w.]*(Error|Exception|Exceeded|Interrupt|Timeout)\b|^[A-Za-z_][\w.]*\(.*\)$/
 
-/** `{champ, motif}` du refus servi par un job terminé, sinon `null` (clé absente, `null`, forme inconnue). */
+/** `{champ, motif, nature}` du refus servi par un job terminé, sinon `null` (clé absente, `null`, forme inconnue). F28-4 —
+    `nature` : `information` quand le serveur la sert (calepinage sans lead refusé faute de lieu : fonctionnement normal),
+    sinon `alerte`. */
 export function conceptionRefuseeDuJob(suivi) {
   const refus = suivi?.resultat?.conception_refusee
   if (!refus || typeof refus !== 'object') return null
   const brut = typeof refus.motif === 'string' ? refus.motif.trim() : ''
+  const information = refus.nature === 'information' && Boolean(brut) && !RE_EXCEPTION_BRUTE.test(brut)
   return {
     champ: typeof refus.champ === 'string' ? refus.champ : '',
     motif: brut && !RE_EXCEPTION_BRUTE.test(brut) ? brut : MOTIF_PAR_DEFAUT,
+    nature: information ? 'information' : 'alerte',
   }
 }
 

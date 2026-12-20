@@ -38,6 +38,9 @@ import {
   withEpaisseurLigne,
 } from './environment';
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1406
+import { unifiedShadeEntries } from './shadingUi'; // ACAL1406 c4
+import { pointSolarAccess } from '../../lib/shadingEngine'; // ACAL1406 c4
+import { fallbackPerKwc } from '../../lib/productionEngine'; // ACAL1406 c4
 import { type Ctx } from './context'; // ACAL1406
 import {
   aireObstacleM2,
@@ -236,6 +239,29 @@ describe('ACAL1406 — environnement relu à la réouverture', () => {
     expect(recomputeShading).not.toHaveBeenCalled(); // relancé APRÈS le boot (pans du document posés)
     await Promise.resolve();
     expect(recomputeShading).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ACAL1406 clause 4 — l'accès solaire du pan compte l'arbre NON coupé comme avant l'enregistrement.
+// (Le « 93,9 % » du plan est celui du calepinage 1931, dont la géométrie n'est pas au dépôt : ici, sur un
+// site inventé, l'égalité avant/après enregistrement et l'effet de la case « Supposer coupé ».)
+describe('ACAL1406 c4 : accès solaire relu avec l’arbre non coupé', () => {
+  const ORIGINE: [number, number] = [-7.6, 33.5];
+  const SUD_10M: [number, number] = [-7.6, 33.5 - 10 / 111320];
+  const prod = fallbackPerKwc();
+  const arbre = (coupe: boolean) => withSupposeCoupe(withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', SUD_10M), 14), 6), coupe);
+  const acces = (env: readonly ReturnType<typeof arbre>[]) =>
+    pointSolarAccess(33.5, unifiedShadeEntries([], [], env, ORIGINE, 6), prod, 0, 0);
+
+  it('ACAL1406 c4 : rouvert, l’arbre non coupé abaisse l’accès exactement comme avant l’enregistrement ; coupé : 100 %', () => {
+    const avantEnregistrement = acces([arbre(false)]);
+    expect(avantEnregistrement).toBeLessThan(1);
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    appliquerHydratationAuCtx(ctx, { environment: [arbre(false)] });
+    expect(acces(ctx.environment as never)).toBe(avantEnregistrement);
+    const ctxCoupe = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    appliquerHydratationAuCtx(ctxCoupe, { environment: [arbre(true)] });
+    expect(acces(ctxCoupe.environment as never)).toBe(1);
   });
 });
 
@@ -939,6 +965,39 @@ describe('ACAL533 — monterObjetsSite : lignes rendues et listes « Type » / �
     choisir('rp9-objets-prov', '');
     choisir('rp9-objets-type', 'climatiseur');
     expect(boutons()).toHaveLength(4);
+  });
+
+  // Lot 64 (ACAL533, rejeu) — un filtre sans résultat vidait la liste sans un mot ; le résumé, en flex, perdait son triangle.
+  it('ACAL533 — un filtre sans résultat le dit ; le résumé garde le signe d’ouverture de « Poser en série »', () => {
+    const { boutons, choisir } = monter();
+    const vide = () => document.querySelector('#rp9-objets-site [data-objets-vide]')?.textContent ?? null;
+    expect(vide()).toBeNull();
+    choisir('rp9-objets-prov', 'DEVINE');
+    choisir('rp9-objets-type', 'climatiseur');
+    expect(boutons()).toHaveLength(0);
+    expect(vide()).toBe('Aucun objet pour ces filtres.');
+    const resume = document.querySelector('#rp9-objets-site > summary')!;
+    expect([...resume.classList].filter((c) => c === 'flex' || c === 'list-none')).toEqual([]);
+  });
+
+  // Lot 64 (ACAL533, rejeu) — avec 30 lignes, « Obstacle sélectionné » s'ouvrait ~2 700 px sous la liste, hors écran.
+  it('ACAL533 — un clic sur une ligne amène « Obstacle sélectionné » à l’écran, sans lui donner le focus', () => {
+    document.body.innerHTML = '<div id="rp9-env-panel"></div><div id="rp9-obs-edit" hidden></div>';
+    const ramenee = vi.fn();
+    (Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = ramenee;
+    try {
+      const carte = document.getElementById('rp9-obs-edit')!;
+      const ctx = { activeAreaId: 'a1', obstacles: [obs('a', 'cheminee', 'RELEVE')], areas: [{ id: 'a1', label: 'x', obstacles: [] }] } as never;
+      monterObjetsSite(ctx, { selectArea: () => undefined, selectObstacle: () => { carte.hidden = false; } });
+      const ligneA = document.querySelector<HTMLButtonElement>('#rp9-objets-site [data-objet="a"]')!;
+      ligneA.focus();
+      ligneA.click();
+      expect(ramenee.mock.contexts).toEqual([carte]);
+      expect(ramenee).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
+      expect(document.activeElement).toBe(ligneA);
+    } finally {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 });
 

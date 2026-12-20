@@ -1015,7 +1015,7 @@ export function formeDuContour(ring: readonly (readonly [number, number])[]): TH
  *  vaut 1 — il éteint toute couleur de base, teinte comprise. L'atelier ERP (`erp`) pose un verre SANS vernis ; le site
  *  public garde le sien, rendu inchangé. Seul matériau physique de la scène (garde W71). */
 export function materiauVerre(map: THREE.Texture | null, erp: boolean): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, metalness: 0.1, roughness: 0.22, clearcoat: erp ? 0 : 1, clearcoatRoughness: 0.08 });
+  return new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, metalness: erp ? 0 : 0.1, roughness: 0.22, clearcoat: erp ? 0 : 1, clearcoatRoughness: 0.08, specularIntensity: erp ? 0 : 1 }); // F28-5
 }
 
 /** ACAL1408 — `instanceColor` MULTIPLIE la texture du panneau, quasi noire (≈ 0,05, `panelTexture.ts`) : une teinte

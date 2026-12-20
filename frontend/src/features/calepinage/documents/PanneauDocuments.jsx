@@ -16,7 +16,8 @@ import {
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { cartesGuide } from './cartesGuide'
+import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
@@ -87,6 +88,9 @@ function retourDeRemise(donnees) {
     ? `Déjà remise : ce document est identique à ${version}, aucune nouvelle version n'a été créée.`
     : `Document remis : ${version} est enregistrée.`
 }
+
+/** L62A-G2-03 — dit à l'écran pendant l'attente : la remise rend le document (jusqu'à deux minutes). */
+const REMISE_EN_COURS = `Remise en cours : le document est rendu puis rangé, cela peut prendre jusqu'à ${MINUTES_DE_DELAI} minutes.`
 
 function RetourRemise({ retour, code }) {
   if (!retour) return null
@@ -667,6 +671,16 @@ function PanneauDocumentsDuCalepinage({
   )
   // Rejeu 16 — « Générer le devis » (201) calcule le résultat : les cartes se relisent seules (même annonce que l'atelier).
   useEffect(() => ecouterDevisGenere(id, () => { refetch(); relireSorties() }), [id, refetch, relireSorties])
+  // L62A ACAL1721 c2b — l'affectation PUBLIÉE (`resultat/`), celle que lit l'export DXF : la carte DXF de l'écran guidé
+  // ne promet la chaîne que si le fichier la porte. Lecture partagée (`relireResultatPartage`) et résultats publiés.
+  const [resultatServi, setResultatServi] = useState(null)
+  useEffect(() => {
+    if (!guide || !id) return undefined
+    let vivant = true
+    relireResultatPartage(id).then((rep) => { if (vivant) setResultatServi(rep?.data ?? null) }).catch(() => {})
+    const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
+    return () => { vivant = false; arret() }
+  }, [guide, id, enregistreLe])
   const [enCoursSortie, setEnCoursSortie] = useState(null)
   const [enRemiseSortie, setEnRemiseSortie] = useState(null)
   const [erreursSorties, setErreursSorties] = useState({})
@@ -814,14 +828,16 @@ function PanneauDocumentsDuCalepinage({
     const entree = parCode.get(code)
     if (!entree) return
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
-    setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+    setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemise(code)
     try {
-      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code, langue: langueDe(entree) })
+      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code, langue: langueDe(entree) },
+        OPTIONS_TELECHARGEMENT)
       setRetoursRemise((precedent) => ({ ...precedent, [code]: retourDeRemise(reponse?.data) }))
       await refetch()
     } catch (erreur) {
-      const details = await erreurDeTelechargement(erreur)
+      setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+      const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       setEnRemise(null)
@@ -880,14 +896,15 @@ function PanneauDocumentsDuCalepinage({
   async function remettreSortie(sortie) {
     const code = sortie.code
     setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
-    setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+    setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemiseSortie(code)
     try {
-      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code })
+      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code }, OPTIONS_TELECHARGEMENT)
       setRetoursRemise((precedent) => ({ ...precedent, [code]: retourDeRemise(reponse?.data) }))
       await refetch()
     } catch (erreur) {
-      const details = await erreurDeTelechargement(erreur)
+      setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+      const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreursSorties((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       setEnRemiseSortie(null)
@@ -1063,7 +1080,7 @@ function PanneauDocumentsDuCalepinage({
   if (!guide) return vueExpert
 
   const cartes = cartesGuide(documents, inventaireSorties?.sorties,
-    { sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties })
+    { sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties, chainesDansLeDxf: chainesDansLeDxf(resultatServi) })
   const estDocument = (carte) => carte.source === 'document'
   return (
     <>

@@ -1048,7 +1048,9 @@
   ],
   "calepinages.remettreDocument": [
     {
-      "config": null,
+      "config": {
+        "k": 1
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/remettre-document/",
       "verbe": "post"

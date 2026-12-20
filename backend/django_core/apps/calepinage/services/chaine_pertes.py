@@ -1758,7 +1758,7 @@ def _sommes(serie):
         globale = _flottant(point.get('gi_w_m2'))
         if globale is not None:
             irradiation = _ajouter(irradiation, globale / 1000.0 * heures)
-    return total, mensuel, annuel, irradiation
+    return total, mensuel, _decalage.annees_couvertes(annuel, (serie or {}).get('points'), heures), irradiation
 
 
 def _quantiles(total_kwh, annuel, kwc, contexte):

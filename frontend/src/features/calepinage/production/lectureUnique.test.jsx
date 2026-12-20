@@ -138,6 +138,22 @@ describe('AlerteConceptionRefusee lit la clé servie conception_refusee (R42-1, 
     expect(screen.getByTestId('cal-conception-refusee')).toHaveTextContent(enMemoire.motif)
   })
 
+  /* F28-4 — calepinage SANS lead : le serveur sert `nature: 'information'` (contrat `lot64_conception_sans_lead`) ; l'écran le dit
+     en information neutre (ni icône ni ton d'alerte, ni lien), sans « n'a pas pu ». Un autre refus (`lot42_…`) garde l'alerte. */
+  it.each([
+    ['lot64_conception_sans_lead', 'information', false],
+    ['lot42_conception_refusee', 'alerte', true],
+  ])('F28-4 — %s : dit en %s', (variante, nature, alerte) => {
+    const { conception_refusee: refus } = exempleContrat('calepinage', 'calepinage_resultat', variante)
+    rendre({ conception_refusee: refus })
+    const bandeau = screen.getByTestId('cal-conception-refusee')
+    expect(bandeau).toHaveTextContent(refus.motif)
+    expect([bandeau.dataset.nature, bandeau.getAttribute('role'), Boolean(bandeau.querySelector('svg'))])
+      .toEqual([nature, 'status', alerte])
+    expect(bandeau.className.includes('warning')).toBe(alerte)
+    if (!alerte) expect(bandeau.textContent).not.toMatch(/n.a pas pu/)
+  })
+
   /* R42-18 — dans la carte sombre « Calcul à refaire », la variante « carte » pose un fond de carte (blanc en clair) : son
      texte doit suivre le MÊME jeton (texte de carte), jamais hériter du texte pâle de la carte sombre qui l'entoure. */
   it('variante carte : le fond de carte vient avec le texte de carte (R42-18)', () => {

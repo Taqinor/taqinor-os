@@ -827,10 +827,10 @@ describe('Coque guidée — l\u2019adresse ?onglet=schema monte l\u2019écran Sc
 describe('Étape Panneaux — la part de la consommation servie des deux cartes (ACAL1917)', () => {
   const cibleServie = (cle) => contrat('calepinage_cible_factures', cle)
   const couvertureServie = (cle, kwc = 11.6) => ({ ...contrat('calepinage_cible_factures', cle), kwc })
-  function constructeur({ besoin = '5', lePlus = false, panneaux = '5 × 580 W', kwc = '2,90 kWc', cover = '—' } = {}) {
+  function constructeur({ besoin = '5', lePlus = false, panneaux = '5 × 580 W', kwc = '2,90 kWc', cover = '—', tiennent = 20 } = {}) {
     const racine = document.createElement('div')
     racine.innerHTML = `<input id="rp9-need-input" value="${besoin}" ${lePlus ? 'data-le-plus="1"' : ''}>
-      <p id="rp9-need-note" data-tiennent="20">${besoin} posés — il reste de la place sur le toit, laissée libre.</p>
+      <p id="rp9-need-note" data-tiennent="${tiennent}">${besoin} posés — il reste de la place sur le toit, laissée libre.</p>
       <p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p><p id="rp9-reco-cover">${cover}</p>`
     document.body.appendChild(racine)
   }
@@ -892,24 +892,49 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(screen.getByTestId('cal-sur-carte-resume')).toHaveTextContent(bande)
   })
 
-  // Rejeu 24 (ACAL2028, maquette v2) — omise, la carte garde sa ligne de chiffres : un tiret à la place de la part ; la raison
-  // courte (une ligne) sous la carte, le motif servi REPLIÉ derrière elle, jamais un paragraphe dans la carte.
-  it('omise, chaque carte dit « — de la consommation », la raison courte et le motif servi replié', async () => {
+  // F28-3 (même pose, comparaison ratée) — « Le plus de panneaux » non choisie compte ce qui tient (12) au watt du DOCUMENT
+  // (710 W : 8,52 kWc) quand la pose simulée À JOUR (`calepinage_resultat.json › exemple`) a CES 12 panneaux à la fiche du
+  // stock (720 W : 8,64 kWc). La carte est cette pose : sa part est celle de Résultats (71 %), jamais « non calculée ».
+  it('F28-3 — carte au nombre de panneaux posés, kWc du document différent : la part de Résultats', async () => {
+    constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
+    const resultat = contrat('calepinage_resultat', 'exemple')
+    const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
+    await waitFor(() => expect(max).toHaveTextContent(`${resultat.pose.total_modules} panneaux · 8,52 kWc · 71 % de la consommation`))
+    expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
+  })
+
+  // F28-3 — omise (série à batterie : le serveur omet la part à TOUTE taille ; aucune simulation à jour), la carte garde ses
+  // chiffres SANS tiret vide (« — de la consommation ») et, sous elle, UNE phrase claire : la part non calculée et le motif servi.
+  it('omise, chaque carte garde ses chiffres sans tiret et dit en une phrase pourquoi la part n’est pas calculée', async () => {
     constructeur()
     const cible = cibleServie('exemple_cible_couverture_omise')
     const omise = couvertureServie('exemple_couverture_omise')
     const { facture, max } = ouvrir(cible, Promise.resolve({ data: omise }))
-    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · — de la consommation'))
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · — de la consommation'))
-    for (const [carte, motif, cote] of [[facture, cible.cible_factures.couverture_pct.motif, 'facture'], [max, omise.motif, 'max']]) {
-      expect(carte).not.toHaveTextContent(motif)
-      expect(carte).not.toHaveTextContent('%')
-      const detail = screen.getByTestId(`cal-panneaux-part-omise-${cote}`)
-      expect(detail.tagName).toBe('DETAILS')
-      expect(detail.open).toBe(false)
-      expect(detail.querySelector('summary')).toHaveTextContent(/^Part non calculée$/)
-      expect(detail).toHaveTextContent(motif)
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-part-omise-max')).toBeInTheDocument())
+    for (const [carte, motif, cote, ligne] of [[facture, cible.cible_factures.couverture_pct.motif, 'facture', '12 panneaux · 6,96 kWc · Factures du lead'],
+      [max, omise.motif, 'max', '20 panneaux · 11,60 kWc']]) {
+      expect(carte).toHaveTextContent(ligne)
+      for (const absent of ['—', '%', 'Part non calculée', motif]) expect(carte).not.toHaveTextContent(absent)
+      const phrase = screen.getByTestId(`cal-panneaux-part-omise-${cote}`)
+      expect([phrase.tagName, phrase.children.length]).toEqual(['P', 0])
+      expect(phrase.textContent).toBe(`Part de la consommation non calculée à cette taille : ${motif[0].toLowerCase()}${motif.slice(1)}`)
     }
+  })
+
+  // Lot 64 (ACAL1296 / ACAL1829) — les deux cartes omises pour la MÊME raison : une seule ligne, après les deux cartes, qui
+  // dit qu'elle vaut pour les deux ; deux raisons différentes gardent deux lignes.
+  it('omises pour la même raison, les deux cartes partagent une seule ligne « Les deux cartes : … »', async () => {
+    constructeur()
+    const cible = cibleServie('exemple_cible_couverture_omise')
+    const motif = cible.cible_factures.couverture_pct.motif
+    const { facture, max } = ouvrir(cible, Promise.resolve({ data: { ...couvertureServie('exemple_couverture_omise'), motif } }))
+    const commune = await screen.findByTestId('cal-panneaux-part-omise-commune')
+    expect(commune).toHaveTextContent(/^Les deux cartes : part de la consommation non calculée à cette taille : /)
+    expect(commune.textContent.toLowerCase()).toContain(motif.toLowerCase())
+    for (const carte of [facture, max]) expect(carte).not.toHaveTextContent('—')
+    expect(max.nextElementSibling).toBe(commune)
+    expect(screen.queryByTestId('cal-panneaux-part-omise-facture')).toBeNull()
+    expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
   // ACAL1613 — la carte recommandée (≈ 62 %) dit le pourcentage du devis (`couverture_devis`, servi au premier niveau) quand

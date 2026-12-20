@@ -64,6 +64,9 @@ const INDICATEURS = [
   },
 ]
 
+// B3 — l'option du devis (« avec » / « sans »), nommée en clair d'après la donnée servie.
+const OPTIONS_DEVIS = { avec: 'avec batterie', sans: 'sans batterie' }
+
 const LIBELLES_HYPOTHESES = {
   option_devis: 'Option retenue',
   investissement_mad: 'Investissement',
@@ -88,16 +91,13 @@ const libelleHypothese = (cle) => LIBELLES_HYPOTHESES[cle]
 // une unité devinée hors de ce que la clé nomme déjà.
 function formatValeurHypothese(cle, valeur) {
   if (valeur === null || valeur === undefined) return 'non publié'
+  if (cle === 'option_devis') return OPTIONS_DEVIS[valeur] ?? String(valeur)
   if (typeof valeur !== 'number') return String(valeur)
   if (cle.endsWith('_mad') || RANG_REMPLACEMENT.test(cle)) return formatMAD(valeur, { decimals: 0 })
   if (cle.endsWith('_pct')) return formatPercent(valeur, { decimals: 2 })
   if (cle.endsWith('_kwh')) return `${formatNumber(valeur, { decimals: 0 })} kWh`
   if (cle.endsWith('_ans')) return `${formatNumber(valeur, { decimals: 0 })} ans`
   return formatNumber(valeur)
-}
-
-function omissionMotif(omissions, cle) {
-  return omissions?.find((o) => o.cle === cle)?.motif ?? null
 }
 
 // Le motif d'UNE omission, préfixé « non publié : » — SAUF s'il le porte déjà
@@ -116,22 +116,42 @@ function libelleOmission(motif) {
   return /^non publié\s*:/i.test(texte) ? texte : `non publié : ${texte}`
 }
 
+// B2 — la phrase d'une omission, en français simple : sans le préfixe « non publié : » (le serveur
+// le met devant un motif qui dit déjà « non fourni : … »), première lettre en capitale.
+function phraseOmission(motif) {
+  const texte = libelleOmission(motif).replace(/^non publié\s*:\s*/i, '')
+  return texte.charAt(0).toUpperCase() + texte.slice(1)
+}
+
+// Les omissions regroupées par phrase : les indicateurs qui partagent le même motif sont nommés
+// ensemble, UNE seule fois (« VAN, LCOE, Retour actualisé : non calculés. Taux non fourni… »).
+function omissionsGroupees(omissions) {
+  const groupes = new Map()
+  for (const o of omissions) {
+    const phrase = phraseOmission(o.motif)
+    const label = INDICATEURS.find((i) => i.cle === o.cle)?.label
+    const g = groupes.get(phrase) ?? { phrase, labels: [], cle: o.cle }
+    if (label) g.labels.push(label)
+    groupes.set(phrase, g)
+  }
+  return [...groupes.values()]
+}
+
 
 /** UN indicateur : la valeur servie si publiée, sinon « non publié : <motif> »
     — jamais un zéro, jamais un tiret muet. */
-function IndicateurCarte({ cle, label, valeur, formatter, omissions }) {
+function IndicateurCarte({ cle, label, valeur, formatter }) {
   if (valeur === null || valeur === undefined) {
-    const motif = omissionMotif(omissions, cle)
     return (
       <div
         className="flex flex-col gap-1 rounded-md border border-border bg-muted/40 p-3"
         data-testid={`calx289-indicateur-${cle}`}
       >
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {label}
+          {label}{' '}
         </span>
         <span className="text-sm text-muted-foreground">
-          {libelleOmission(motif)}
+          —<span className="sr-only"> non calculé, motif plus bas</span>
         </span>
       </div>
     )
@@ -199,19 +219,19 @@ function TableauHypotheses({ hypotheses }) {
     <table className="w-full text-sm" data-testid="calx289-hypotheses">
       <thead>
         <tr className="text-left text-xs text-muted-foreground">
-          <th className="py-1 font-normal">Grandeur</th>
-          <th className="py-1 text-right font-normal">Valeur</th>
-          <th className="py-1 font-normal">Source</th>
-          <th className="py-1 font-normal">Saisie le</th>
+          <th className="py-1 font-normal">Grandeur{' '}</th>
+          <th className="py-1 text-right font-normal">Valeur{' '}</th>
+          <th className="py-1 pl-6 font-normal">Source{' '}</th>
+          <th className="py-1 pl-4 font-normal">Saisie le</th>
         </tr>
       </thead>
       <tbody>
         {hypotheses.map((h) => (
           <tr key={h.cle} className="border-t border-border/60" data-testid="calx289-hypothese">
-            <td className="py-1">{libelleHypothese(h.cle)}</td>
-            <td className="py-1 text-right tabular-nums">{formatValeurHypothese(h.cle, h.valeur)}</td>
-            <td className="py-1 text-xs text-muted-foreground">{enClair(h.source)}</td>
-            <td className="py-1 text-xs text-muted-foreground">
+            <td className="py-1">{libelleHypothese(h.cle)}{' '}</td>
+            <td className="py-1 text-right tabular-nums">{formatValeurHypothese(h.cle, h.valeur)}{' '}</td>
+            <td className="py-1 pl-6 text-xs text-muted-foreground">{enClair(h.source)}{' '}</td>
+            <td className="py-1 pl-4 text-xs text-muted-foreground">
               {h.saisie_le ? formatDate(h.saisie_le) : 'issue du devis'}
             </td>
           </tr>
@@ -228,8 +248,10 @@ function ListeOmissions({ omissions }) {
   if (!omissions?.length) return null
   return (
     <ul className="list-disc pl-5 text-xs text-muted-foreground" data-testid="calx289-omissions">
-      {omissions.map((o) => (
-        <li key={o.cle} data-testid="calx289-omission">{libelleOmission(o.motif)}</li>
+      {omissionsGroupees(omissions).map((g) => (
+        <li key={g.phrase} data-testid="calx289-omission">
+          {g.labels.length ? `${g.labels.join(', ')} — non calculés. ` : ''}{g.phrase}
+        </li>
       ))}
     </ul>
   )
@@ -278,7 +300,6 @@ function BlocEconomie({ economie, p50 = null, ecartPct = null, motifEcart = '' }
             label={label}
             valeur={economie[cle]}
             formatter={formatter}
-            omissions={omissions}
           />
         ))}
       </div>

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, retraitAlignementM, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom } from '../../lib/freeLayout';
@@ -72,6 +72,12 @@ describe('ACAL584 — alignerRangees', () => {
     expect(bloque.immobiles[0]?.motif).toContain('rangée 1 : ne peut pas bouger');
     expect(bloque.panels).toEqual(rangee(9));
   });
+  it('le motif nomme la rangée par son étiquette du document (« rangée B »), le numéro à défaut', () => {
+    const obs = [{ ring: [[9.9, -0.5], [10.2, -0.5], [10.2, 0.5], [9.9, 0.5]] as [number, number][], clearanceM: 0 }];
+    const etiquetees = rangee(9).map((q) => ({ ...q, rangee: 'B' }));
+    expect(alignerRangees(geom(obs), etiquetees, 'justifie').immobiles[0]?.motif).toContain('rangée B : ne peut pas bouger');
+    expect(alignerRangees(geom(obs), rangee(9), 'justifie').immobiles[0]?.motif).toContain('rangée 1 : ne peut pas bouger');
+  });
   it('le décalage n’est pas arrondi au module (mutant)', () => {
     const r = alignerRangees(geom(), rangee(9), 'centre');
     expect(r.panels[0].cx - W / 2).not.toBe(0); // un décalage fin, pas un module entier
@@ -81,24 +87,25 @@ describe('ACAL584 — alignerRangees', () => {
 
 // ACAL1521 — Ctrl+Z défait l'alignement ; la liste dit la pose réelle (à la réouverture aussi).
 describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réouverture', () => {
-  function monter(panneaux: { cx: number; cy: number }[]) {
+  /** `grille` : la pose part de la GRILLE (lattice) comme un toit fraîchement pavé, lue par le câblage réel `pavagePoseDe`. */
+  function monter(panneaux: { cx: number; cy: number }[], grille = false) {
     document.body.innerHTML = '<div class="rp9-priorite"></div>';
     const container = document.createElement('div');
     document.body.appendChild(container);
     const map = carteEditeurFactice(container, { disable: () => undefined, enable: () => undefined });
     const plan = {
       pack: { origin: [-7.6, 33.5], ringENU: [[-10, -3], [10, -3], [10, 3], [-10, 3]], azimuthDeg: 0 },
-      grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, panels: [{ cx: 0, cy: 0 }] },
+      grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, panels: grille ? panneaux.map((p) => ({ ...p })) : [{ cx: 0, cy: 0 }] },
       tiltDeg: 0, family: 'S', flush: false,
     } as unknown as LayoutPlan;
     const ctx = {
       layoutMode: true, closed: true, vertices: [], obstacles: [], areas: [], roofType: 'flat', pitchDeg: 0,
       facingAzimuthDeg: 0, facingManual: false, neededPanels: 0, layoutPlan: plan, layoutState: null, layoutSel: null,
-      layoutOptimalCount: 0, freeMode: true, freeState: { panels: panneaux.map((p) => ({ ...p })) },
+      layoutOptimalCount: grille ? panneaux.length : 0, freeMode: !grille, freeState: grille ? null : { panels: panneaux.map((p) => ({ ...p })) },
     } as unknown as Ctx;
     const editor = createLayoutEditor(ctx, depsEditeur(map));
     monterAlignementRangees({
-      ctx, pose: () => editor.freePanels(), retraitM: () => 0,
+      ctx, pose: () => (grille ? pavagePoseDe(ctx, editor) : editor.freePanels()), retraitM: () => 0,
       ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'),
       poser: (p) => editor.hydrateLayout(p, undefined, 'free'), photo: () => ctx.pushWorkshopHistory?.(),
     });
@@ -122,6 +129,19 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     expect(select.value).toBe('droite');
     expect(editor.undo()).toBe(true);
     expect(cxs(editor)).toEqual(avant);
+  });
+
+  // Lot 64 (ACAL584, rejeu) — toit fraîchement pavé : la pose est en GRILLE, l'alignement la passe en placement libre ;
+  // Ctrl+Z disait « Action annulée » mais laissait la pose centrée et la liste sur « Centre ».
+  it('pose en grille : Centre puis Ctrl+Z repose les modules d’avant et la liste revient à « Gauche »', () => {
+    const { editor, select, choisir, ctx } = monter([{ cx: -4, cy: 0 }, { cx: -2, cy: 0 }, { cx: 0, cy: 0 }], true);
+    const xs = () => pavagePoseDe(ctx, editor).map((p) => Math.round(p.cx * 1000));
+    const avant = xs();
+    choisir('centre');
+    expect(xs()).not.toEqual(avant);
+    expect(editor.undo()).toBe(true);
+    expect(xs()).toEqual(avant);
+    expect(select.value).toBe('gauche');
   });
 
   it('une pose centrée rouverte (hydrateLayout) : la liste montre « Centre »', () => {

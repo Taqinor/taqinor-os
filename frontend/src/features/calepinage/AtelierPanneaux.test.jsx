@@ -79,7 +79,7 @@ import BoutonDevis, {
   MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
 } from './BoutonDevis'
 import { publierLecturePret } from './commun/lecturePretAEnvoyer'
-import { oublierIssuesDevis } from './atelier/contexteAtelier'
+import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
 
@@ -571,10 +571,10 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
   // (« Angles droits » et son pas, mapDraw.ts) ; dans le groupe Toit du panneau, la rangée « Effacer · + Ajouter une zone
   // (toit fermé) · tuiles de forme (formesToit.ts, 7 dont « 1 pan ») · Parcelle · Surface » et le bloc #rp9-config.
   const FORMES = [['flat', 'Plat'], ['shed', '1 pan'], ['gable', '2 pans'], ['hip', '4 pans'], ['l_gable', 'En L'], ['t_gable', 'En T'], ['libre', 'Tracé libre']]
-  const rendreCoque = ({ toitFerme = true, onglet = '', scene = null, atelier = false } = {}) => render(
+  const rendreCoque = ({ toitFerme = true, onglet = '', scene = null, atelier = false, ecranProps = undefined } = {}) => render(
     <MemoryRouter initialEntries={[`/calepinage/1${onglet ? `?onglet=${onglet}` : ''}`]}>
       <Routes><Route path="/calepinage/:id" element={(
-        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} ecranProps={ecranProps}
           // Le câblage d'AtelierCoque : l'inspecteur (ses onglets, dont Pente) vit dans la feuille « Avancé ».
           renderAtelierPanneaux={atelier ? (coque) => (
             <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={CTX} dansCoque expert={coque.expert}
@@ -812,6 +812,19 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     await waitFor(() => expect(document.querySelector('.cal-coque').dataset.sansToit).toBe('1'), { timeout: 15_000 })
     expect(document.getElementById('rp9-address')).toBeVisible()
   }, 30_000)
+
+  // Lot 64 point 3 — après « Créer le toit », le bandeau « Aucune géométrie de toiture connue… » (servi au chargement)
+  // restait : l'étape Toit DIT si un toit existe dans l'outil (l'état qu'elle lit déjà), le bandeau retire alors la phrase
+  // que le serveur désigne (`avertissement_sans_geometrie`) — sans second calcul ni lecture de texte.
+  it.each([true, false])('Lot 64 — toit dans l’outil : %s ; le bandeau « Aucune géométrie… » ne reste pas quand un toit existe', async (toitFerme) => {
+    const signal = vi.fn()
+    rendreCoque({ toitFerme, ecranProps: { onToitDansOutil: signal } })
+    await waitFor(() => expect(signal).toHaveBeenLastCalledWith(toitFerme), { timeout: 15_000 })
+    const [geometrie, cible] = CTX_VIDE.avertissements
+    expect(CTX_VIDE.avertissement_sans_geometrie).toBe(geometrie)
+    expect(avertissementsDuContexte(CTX_VIDE, { toitDansOutil: signal.mock.lastCall[0] })).toEqual(toitFerme ? [cible] : [geometrie, cible])
+    expect(avertissementsDuContexte(CTX, { toitDansOutil: false })).toEqual(CTX.avertissements)
+  }, 30_000)
 })
 
 /* ACAL1807 — au téléphone, le tiroir s'ouvre RÉDUIT et montre la poignée, « Étape n sur 5 · titre » et le bouton or : la
@@ -914,5 +927,23 @@ describe('Lot 50 — « Resynchroniser le devis » sur un devis à jour', () => 
     act(() => { publierLecturePret(brouillon.id, null, [{ code: 'un_seul_chiffre', etat: 'a_regler', valeur_texte: '' }]) })
     fireEvent.click(within(screen.getByTestId('cal-devis-a-jour')).getByTestId('cal-resynchroniser-devis'))
     await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
+  })
+})
+
+/* Lot 64 point 1 — la liste #rp9-suggestions s'ouvre JUSTE sous « Adresse », par-dessus la suite. Le script (mapDraw.ts)
+   ajoute au parent du champ, APRÈS la liste, la mention du pays, la source de l'image et les champs « Date de la photo » /
+   « Source de cette date » : ancrée au bas de ce parent (`top-full`), la liste tombait sous ces champs. Ancrage lu dans la
+   structure rendue : la liste suit le champ, aucun décalage vertical ne la rattache au bord du conteneur qui grandit. */
+describe('Lot 64 — liste des suggestions d’adresse ancrée sous le champ « Adresse »', () => {
+  it('la liste suit le champ et ne s’ancre pas au bas du conteneur agrandi par les champs de date', () => {
+    render(<BuilderCarte basculerPleinEcran3d={() => {}} chipClass="rp9-chip" inputClass="" mapWrapRef={{ current: null }} pleinEcran3d={false} />)
+    const champ = document.getElementById('rp9-address')
+    const liste = document.getElementById('rp9-suggestions')
+    // Ce que pose ensureImageCaptureFields (mapDraw.ts) dans le même parent.
+    champ.parentElement.insertAdjacentHTML('beforeend', '<label class="rp9-image-capture">Date de la photo (AAAA-MM-JJ)'
+      + '<input id="rp9-image-date"></label><label class="rp9-image-capture">Source de cette date<input id="rp9-image-date-source"></label>')
+    expect(liste.previousElementSibling).toBe(champ)
+    expect(liste.classList.contains('absolute')).toBe(true)
+    expect([...liste.classList].filter((c) => /^-?(top|bottom|inset)(-|$)/.test(c))).toEqual([])
   })
 })

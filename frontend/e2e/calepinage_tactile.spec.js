@@ -903,6 +903,80 @@ test.describe('ACAL2093 — poignée du panneau flottant (tablette 1180×820)', 
   })
 })
 
+// Lot 64 (coque) — l'en-tête de l'atelier garde sa place sous le bandeau système jaune (TriProblemesBanner.jsx, FIXE, hors flux) et le
+// nom du calepinage prend la place libre. Mesure DOM des boîtes aux trois tailles, AVEC le bandeau (tri « jamais tourné ») puis SANS
+// (tri d'aujourd'hui) : l'état est forcé par la réponse de `/core/health/ready/`, jamais par la base. Sans bandeau, la coque est
+// exactement la fenêtre (rien ne bouge) ; avec, elle commence sous lui et l'en-tête y est placé comme sans bandeau.
+const TAILLES_BANDEAU = [
+  { cle: '1440x900', largeur: 1440, hauteur: 900, tactile: false },
+  { cle: '1180x820', largeur: 1180, hauteur: 820, tactile: true },
+  { cle: '390x844', largeur: 390, hauteur: 844, tactile: true },
+]
+async function mesurerEnTete(page) {
+  return page.evaluate(() => {
+    const boite = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, bas: r.bottom, droite: r.right, h: r.height } }
+    const ban = document.querySelector('[data-testid="bandeau-tri-problemes"]')
+    const barre = document.querySelector('.cal-coque .cal-barre-projet')
+    const titre = document.querySelector('[data-testid="cal-projet-titre"]')
+    const h1 = titre.closest('h1')
+    const lignes = getComputedStyle(barre).flexWrap === 'wrap'
+    const ecart = parseFloat(getComputedStyle(barre).columnGap) || 0
+    // Entre le nom et la pièce visible suivante : chaque pièce non masquée (même d'une largeur nulle) ajoute un écart.
+    const frere = [...barre.children].slice([...barre.children].indexOf(h1) + 1).filter((c) => getComputedStyle(c).display !== 'none')
+    const suivante = frere.find((c) => c.getBoundingClientRect().width > 0 && !c.classList.contains('cal-barre-espace'))
+    const entre = suivante ? frere.indexOf(suivante) + 1 : 0
+    const libre = suivante ? suivante.getBoundingClientRect().left - h1.getBoundingClientRect().right - entre * ecart : 0
+    return {
+      bandeau: ban ? boite(ban) : null, coque: boite(document.querySelector('.rp9-host.cal-coque')), barre: boite(barre),
+      titre: { coupe: titre.scrollWidth > titre.clientWidth, libre, lignes }, fenetre: { l: innerWidth, h: innerHeight },
+    }
+  })
+}
+for (const taille of TAILLES_BANDEAU) {
+  test.describe(`Lot 64 — bandeau système et nom de l'en-tête (${taille.cle})`, () => {
+    test.use({ viewport: { width: taille.largeur, height: taille.hauteur }, hasTouch: taille.tactile })
+    test(`${taille.cle} : l'en-tête ne passe pas sous le bandeau ; le nom prend la place libre`, async ({ page }) => {
+      test.setTimeout(600_000)
+      await carteRefusee(page.context())
+      const id = await calepinageVide(page.request, { layout: true })
+      const lu = {}
+      for (const etat of ['avec', 'sans']) {
+        await page.unroute(/\/core\/health\/ready\//).catch(() => {})
+        await page.route(/\/core\/health\/ready\//, (route) => route.fulfill({
+          status: 200, contentType: 'application/json',
+          body: JSON.stringify({ status: 'ok', dernier_tri_problemes: etat === 'avec' ? null : new Date().toISOString() }),
+        }))
+        await allerSansInterruption(page, '/apps')
+        await expect(page.getByRole('heading', { name: 'Mes applications' })).toBeVisible({ timeout: 30_000 })
+        await allerSansInterruption(page, `/calepinage/${id}`)
+        await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+        await expect(page.getByTestId('cal-projet-titre')).toBeVisible()
+        if (etat === 'avec') await expect(page.getByTestId('bandeau-tri-problemes'), 'le compte de recette est super-utilisateur : le bandeau paraît').toBeVisible()
+        else await expect(page.getByTestId('bandeau-tri-problemes')).toHaveCount(0)
+        // La hauteur du bandeau est publiée à l'effet, la mise en page suit : deux lectures de suite identiques.
+        let precedente = null
+        await expect.poll(async () => {
+          const avant = precedente
+          precedente = JSON.stringify(lu[etat] = await mesurerEnTete(page))
+          return precedente === avant
+        }, { timeout: 15_000, intervals: [300] }).toBe(true)
+      }
+      const { avec, sans } = lu
+      expect(sans.coque, 'sans bandeau : la coque est exactement la fenêtre').toMatchObject({ x: 0, y: 0, droite: taille.largeur, bas: taille.hauteur })
+      expect(avec.bandeau.h, 'le bandeau a une hauteur').toBeGreaterThan(10)
+      expect(avec.coque.y, 'la coque commence sous le bandeau').toBeCloseTo(avec.bandeau.bas, 1)
+      expect(avec.coque.bas, 'et finit au bas de la fenêtre').toBeCloseTo(taille.hauteur, 1)
+      expect(avec.barre.y, 'aucun recouvrement : l\u2019en-tête commence sous le bandeau').toBeGreaterThanOrEqual(avec.bandeau.bas - 0.5)
+      expect(avec.barre.y - avec.coque.y, 'l\u2019en-tête est placé dans la coque comme sans bandeau').toBeCloseTo(sans.barre.y - sans.coque.y, 1)
+      expect(avec.barre.h).toBeCloseTo(sans.barre.h, 1)
+      for (const [etat, m] of Object.entries(lu)) {
+        if (m.titre.lignes) continue // téléphone : l'en-tête passe à la ligne, le nom a sa propre rangée
+        expect(m.titre.coupe && m.titre.libre > 1, `${etat} : le nom n'est coupé que s'il manque de place (${Math.round(m.titre.libre)} px libres)`).toBe(false)
+      }
+    })
+  })
+}
+
 // WebKit réel (iPhone 13) : les gestes à un point (tap, « + » / « − », plein écran). Ignoré, en le disant, quand
 // le navigateur WebKit n'est pas installé (aucune installation n'est tentée) ; les gestes à deux doigts restent
 // jouables seulement sous Chromium (protocole DevTools).

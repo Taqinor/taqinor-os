@@ -1173,7 +1173,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       ctx.layoutState.occupied = new Set(s.layoutOccupied.filter((i) => i >= 0 && i < ctx.layoutState!.cells.length));
     }
     if (s.freeState) { ctx.freeState = { panels: s.freeState.panels.map((p) => ({ ...p })) }; panPoseLibre = ctx.activeAreaId ?? null; } // lot 22 — la photo rend la pose libre DE son pan actif
-    ctx.layoutSel = null;
+    if (typeof s.freeMode === 'boolean') ctx.freeMode = s.freeMode; ctx.layoutSel = null;
     pruneSelection();
   }
   /** Photographie TOUT l'atelier AVANT une mutation — à appeler par n'importe quel module
@@ -1345,7 +1345,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;
     if (layoutFreeEl) layoutFreeEl.textContent = fmt(free);
     const besoinCouv = cibleOuABesoin(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); const cover = ctx.neededPanels > 0 && !lePlusErp(ctx) ? Math.round((count / besoinCouv) * 100) : 0; // T4-X8-012 — jamais contre le plafond « le plus »
-    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, `Posés ÷ ${motDeLaCible(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc)}`);
+    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, `Posés ÷ ${motDeLaCible(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc)}`, true);
     if (layoutCoverEl) layoutCoverEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) ? `${cover} %` : '—';
     if (layoutMinusEl) layoutMinusEl.disabled = count <= 0;
     // PV30 — en libre, « + » n'est jamais bloqué par un stock de cellules : c'est la

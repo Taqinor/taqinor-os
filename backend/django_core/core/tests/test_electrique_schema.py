@@ -644,28 +644,78 @@ class LeTableauEstLaListeDesProtections(unittest.TestCase):
         self.assertIn("Nomenclature des équipements", textes)
 
     def test_sans_norme_la_nomenclature_liste_panneaux_onduleur_et_coffret(self):
-        """ACAL1713 — sans norme, les protections sont retirées : la
-        nomenclature n'avait plus que ses en-têtes. Elle liste désormais ce que
-        la planche dessine (panneaux, onduleur, coffret), avec la quantité
-        connue et jamais un calibre."""
+        """ACAL1713 c2 — sans norme, les protections sont retirées du DESSIN.
+        La nomenclature liste quand même panneaux, onduleur, coffret et
+        protections, chacun avec sa quantité, et les protections avec leur
+        repère : ce sont ceux du noyau (``concevoir``), jamais un second
+        calcul. Aucun calibre n'est écrit ; une ligne dit qu'ils restent à
+        calculer, et pourquoi."""
         import dataclasses
+
+        from core.electrique.schema import NOTE_SANS_NORME
         entree = _mono_reseau()
-        resultat = dataclasses.replace(concevoir(entree), protections=())
-        svg = rendre_schema(entree, resultat, standard=True)
+        noyau = concevoir(entree)
+        resultat = dataclasses.replace(noyau, protections=())
+        svg = rendre_schema(entree, resultat, standard=True,
+                            protections_sans_norme=noyau.protections)
         racine = ET.fromstring(svg)
         lignes = [[(t.text or "") for t in g.iter(
             "{http://www.w3.org/2000/svg}text")]
             for g in racine.iter("{http://www.w3.org/2000/svg}g")
             if "data-equipement" in g.attrib]
-        self.assertEqual(lignes, [["Modules 550 Wc", "8 u"], ["Coffret DC"],
-                                  ["Onduleur", "1 u"],
-                                  ["Barrette de terre", "1 u"]])
+        attendues = [["Modules 550 Wc", "8 u"], ["Onduleur", "1 u"]]
+        attendues += [[p.repere, p.designation, "%d u" % p.quantite]
+                      for p in noyau.protections]
+        attendues += [["Barrette de terre", "1 u"], [NOTE_SANS_NORME]]
+        # Le coffret est ARM1 (sa quantité vient du noyau) : plus de ligne
+        # « Coffret DC » sans quantité.
+        self.assertEqual([ligne[:1] + ligne[-1:] if len(ligne) > 2 else ligne
+                          for ligne in lignes],
+                         [ligne[:1] + ligne[-1:] if len(ligne) > 2 else ligne
+                          for ligne in attendues])
+        self.assertIn("ARM1", [ligne[0] for ligne in lignes])
+        self.assertIn("à calculer", NOTE_SANS_NORME)
+        self.assertIn("aucune norme", NOTE_SANS_NORME)
+        from core.electrique.schema import (NOTE_BATTERIE_SANS_NORME,
+                                            _TABLEAU_L, _largeur_titre)
+        for note in (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME):
+            # Mesurée en gras (majorant) : la note tient dans le tableau.
+            self.assertLessEqual(_largeur_titre(note, 8), _TABLEAU_L - 16)
+        for protection in noyau.protections:
+            self.assertNotIn(protection.calibre, svg)
+        # Une ligne de quantité n'est jamais vide.
+        for ligne in lignes[:-1]:
+            self.assertRegex(ligne[-1], r"^\d+ u$")
+        # Sans les protections du noyau, la planche d'avant (aucun appelant
+        # ne change d'un octet).
+        avant = rendre_schema(entree, resultat, standard=True)
+        self.assertIn(">Coffret DC<", avant.split("Nomenclature")[1])
         self.assertNotIn("data-repere", svg.split("Nomenclature")[1])
         # Avec norme, le tableau reste la liste des protections et des câbles.
         avec = concevoir(entree)
         self.assertNotIn("data-equipement", rendre_schema(entree, avec))
         self.assertEqual(lignes_tableau(avec),
-                         lignes_tableau(avec, entree=entree))
+                         lignes_tableau(avec, entree=entree,
+                                        protections_sans_norme=avec.protections))
+
+    def test_sans_norme_la_batterie_dit_a_calculer_et_pourquoi(self):
+        """ACAL1713 c2 — jumeau hybride : le nombre de batteries n'est pas
+        connu du schéma ; la quantité dit « à calculer » et une ligne dit
+        pourquoi, jamais une case vide ni un nombre inventé."""
+        import dataclasses
+
+        from core.electrique.schema import NOTE_BATTERIE_SANS_NORME
+        entree = _hybride_batterie()
+        noyau = concevoir(entree)
+        lignes = lignes_tableau(dataclasses.replace(noyau, protections=()),
+                                standard=True, entree=entree,
+                                protections_sans_norme=noyau.protections)
+        par_designation = {ligne[1]: ligne for ligne in lignes}
+        self.assertEqual(par_designation["Batterie"][3], "à calculer")
+        self.assertIn(NOTE_BATTERIE_SANS_NORME, par_designation)
+        self.assertNotIn("Coffret DC", par_designation)
+        self.assertEqual(par_designation[noyau.protections[0].designation][0],
+                         noyau.protections[0].repere)
 
 
 class LesTextesTiennentDansLeursBoites(unittest.TestCase):
@@ -674,6 +724,35 @@ class LesTextesTiennentDansLeursBoites(unittest.TestCase):
     Un détail d'organe qui dépasse sa boîte va se poser sur le voisin — défaut
     invisible à tout test qui se contente de chercher une sous-chaîne.
     """
+
+    def test_l62a_g2_02_une_designation_qui_tient_reste_entiere(self):
+        """L62A-G2-02 — « Onduleur hybride Deye 10kW Monophasé » tient dans
+        la colonne Désignation d'une planche sans norme (de « Désignation » à
+        « Qté ») et dans la valeur du cartouche : il est écrit ENTIER. Le mot
+        qui distingue mono et triphasé ne saute plus."""
+        import dataclasses
+        nom = "Onduleur hybride Deye 10kW Monophasé"
+        entree = _mono_reseau()
+        entree = dataclasses.replace(entree, onduleur=dataclasses.replace(
+            entree.onduleur, designation=nom))
+        resultat = dataclasses.replace(concevoir(entree), protections=())
+        textes = _textes(rendre_schema(entree, resultat, standard=True))
+        # Une fois dans la nomenclature, une fois dans le cartouche.
+        self.assertGreaterEqual(textes.count(nom), 2, textes)
+        self.assertFalse([t for t in textes if t.startswith("Onduleur hybride")
+                          and t.endswith("…")])
+
+    def test_l62a_g2_02_trop_long_coupe_a_un_mot_entier_mesure(self):
+        """L62A-G2-02 — un texte qui ne tient VRAIMENT pas est coupé à la fin
+        d'un mot, suivi de « … », et la coupe tient dans la largeur mesurée."""
+        from core.electrique.schema import _ajuster, _largeur_titre
+        texte = "Liaison équipotentielle des masses (structure, cadres modules)"
+        coupe = _ajuster(texte, 120.0, 8.0)
+        self.assertTrue(coupe.endswith("…"), coupe)
+        self.assertTrue(texte.startswith(coupe[:-1].rstrip()))
+        self.assertIn(texte[len(coupe[:-1].rstrip())], " ,")
+        self.assertLessEqual(_largeur_titre(coupe, 8.0), 120.0)
+        self.assertEqual(_ajuster("Onduleur", 120.0, 8.0), "Onduleur")
 
     def test_le_detail_se_repartit_sur_deux_lignes_au_plus(self):
         from core.electrique.schema import (_CARACTERES_SOUS_TITRE,

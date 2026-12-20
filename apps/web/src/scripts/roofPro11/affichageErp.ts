@@ -231,6 +231,22 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
   return prod != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }
 
+/** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc). */
+export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string } | null | undefined): string | null =>
+  (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' ? 'aligned' : 'south'}` : null);
+
+/** Lot 64 (ACAL547) — le bloc servi est calculé pour UNE pose, celle qui était à l'écran quand il est arrivé (boot ou relecture
+ *  après « Enregistrer ») ; il ne nomme ni son inclinaison ni son orientation, seulement son kWc. À kWc égal, une AUTRE pose
+ *  (inclinaison ou orientation changée, une carte de variante cliquée) ne reprend jamais ses chiffres : le kWc reste, production,
+ *  économie, parts et simulation sont retirées et chaque case dit « au prochain enregistrement ». Rien n'est recalculé ici.
+ *  `e.pose` : la pose du bloc (`adopter` : un bloc relu vient d'arriver) ; hors ligne, les valeurs gardées restent (ACAL2029). */
+export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: string | null; horsLigne: string }, pose: string | null, adopter: boolean): ChiffrageAtelier | null | undefined {
+  if (adopter || e.pose == null) e.pose = pose;
+  if (!e.brut || e.horsLigne || pose == null || pose === e.pose) return e.brut;
+  const retire = { valeur: null, etat: 'autre_pose' };
+  return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire, simulation: null } as ChiffrageAtelier;
+}
+
 /** ACAL1418 — le Total « Production estimée » : la production SERVIE à kWc égal (comme la carte), sinon l'estimation du
  *  navigateur, DITE « estimation » dans l'ERP. Site public (`erp` faux) : le texte d'avant. */
 export function texteTotalProduction(annualKwh: number, kwc: number | null, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, part: number | null = null): string {
@@ -248,6 +264,8 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
 export function peindreTotalProduction(el: HTMLElement, texte: string): void {
   const m = /^(.*?kWh\/an)([\s\S]*)$/.exec(texte);
   const [gros, petit] = m ? [m[1], m[2]] : texte === '—' ? [texte, ''] : ['', texte];
+  // lot 64 (ACAL547) — une phrase sans chiffre : un tiret à la taille du chiffre (pseudo-élément, hors du texte lu), la phrase dessous.
+  for (const c of ['before:block', "before:content-['—']"]) el.classList.toggle(c, !gros);
   el.textContent = '';
   const doc = el.ownerDocument;
   for (const [t, classe] of [[gros, ''], [petit, 'block text-xs font-normal leading-snug opacity-80']] as const) {

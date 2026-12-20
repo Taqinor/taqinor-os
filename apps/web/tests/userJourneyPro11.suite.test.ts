@@ -500,12 +500,13 @@ async function bootSuite(hydrate?: Record<string, unknown>, extra: Record<string
   fakeMaps.length = 0;
   vi.resetModules();
   document.body.appendChild(el('button', 'rp9-shade-add'));
+  const { avantBoot, ...reste } = extra as { avantBoot?: () => void }; avantBoot?.(); // ACAL780 (lot 62) — DOM d'hôte posé avant le boot
   const init = await loadTool();
   let api: Api | null = null;
   init({
     maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
     ...(hydrate ? { hydrate: hydrate as never } : {}),
-    ...(extra as object),
+    ...(reste as object),
     onApiReady: (a) => { api = a; },
   });
   fakeMaps[0].fire('load', {});
@@ -1277,5 +1278,27 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     expect(solvesPente.plafond).toBeGreaterThan(0);
     besoin('400'); await flush();
     expect(Number(txt('rp9-reco-panels').split(' ')[0])).toBe(annonceOuverte());
+  }, 120000);
+});
+
+describe('suite pro-11 — ACAL780 (lot 62) : les charges à venir relues à la réouverture, sans ouvrir « Affiner ma consommation »', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; } });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+  it('document rouvert avec une voiture (30 km/j, 16 kWh/100 km, 22-24 h) : la liste des charges la montre dès le chargement', async () => {
+    const exemple = await exempleContrat();
+    const voiture = { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23] };
+    const doc = { ...exemple, consumption: { ...((exemple.consumption as object) ?? {}), charges: [voiture] } };
+    const hote = document.createElement('div'); hote.setAttribute('data-cons-charges', '');
+    await bootSuite({ devis: { id: 62, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } },
+      { proposerConsommation: () => Promise.resolve(null), avantBoot: () => document.getElementById('rp9-cons-panel')!.appendChild(hote) });
+    await flush();
+    expect(hote.querySelector('[data-cons-charge-form]'), 'le panneau des charges est monté').not.toBeNull();
+    const lignes = Array.from(hote.querySelectorAll('li[data-cons-charge]')).map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+    expect(lignes, 'la voiture du document est listée sans ouvrir le panneau').toHaveLength(1);
+    expect(lignes[0]).toContain('30 km/jour · 16 kWh/100 km');
   }, 120000);
 });

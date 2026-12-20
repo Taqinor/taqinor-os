@@ -13,8 +13,16 @@ export const PARAM_CHAMP = 'champ'
 
 const ATTENTE_MAX_MS = 20_000
 
+/** L62A-G3-03 — un élément plus haut que la fenêtre (une section entière de réglages) se lit depuis son début : centré, il
+    ouvrait l'écran au milieu de la section, des milliers de pixels sous son titre. Un champ court reste centré. */
+function blocPour(el) {
+  const haut = el?.getBoundingClientRect?.()?.height ?? 0
+  const fenetre = globalThis.innerHeight || document.documentElement?.clientHeight || 0
+  return fenetre > 0 && haut > fenetre ? 'start' : 'center'
+}
+
 /** UNE définition du défilement vers un élément (ACAL1714 : le rail s'en sert aussi pour amener son panneau en vue). */
-export function amenerDansLaVue(el, block = 'center') {
+export function amenerDansLaVue(el, block = blocPour(el)) {
   el?.scrollIntoView?.({ block })
 }
 

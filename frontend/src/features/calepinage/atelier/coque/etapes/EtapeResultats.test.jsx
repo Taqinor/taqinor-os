@@ -599,27 +599,27 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
     const data = { ...base, production: borne.production, simulation: borne.simulation, cascade: JSON.parse(JSON.stringify(borne.cascade)) }
-    data.cascade.a_renseigner.etapes_comptees = 4
-    data.cascade.a_renseigner.etapes_a_compter = 22 // 18 pertes non comptées, 3 lignes à renseigner ici
+    data.production = { ...data.production, total: { ...data.production.total, socle_manquant: ['Salissure', 'Dispersion de fabrication (mismatch)', 'LID (première exposition)', 'Pertes ohmiques DC', 'Pertes ohmiques AC', 'Qualité module', 'Indisponibilité'] } }
+    data.cascade.a_renseigner.etapes_a_compter = 22 // L62A-G2-05 : 7 pertes au socle SERVI EN LIBELLÉS (ACAL1928, comme la pile), 3 lignes ici
     servir(data)
     rendre()
     const phrase = await screen.findByTestId('acal700-plafond')
-    expect(phrase).toHaveTextContent('18 pertes ne sont pas encore comptées')
+    expect(phrase).toHaveTextContent('7 pertes manquantes')
     const lignes = screen.getAllByTestId('acal700-ligne')
     expect(lignes).toHaveLength(3)
-    // 18 annoncées, 3 listées : la ligne « et 15 autres » comble l'écart, avec son lien.
+    // 7 annoncées, 3 listées : la ligne « et 4 autres » comble l'écart, avec son lien.
     const autres = screen.getByTestId('acal700-autres')
-    expect(autres).toHaveTextContent('et 15 autres')
+    expect(autres).toHaveTextContent('et 4 autres')
     expect(screen.queryByTestId('cal-pertes-unifie')).toBeNull()
     fireEvent.click(within(autres).getByRole('button', { name: 'Voir les étapes' }))
     expect(await screen.findByTestId('cal-pertes-unifie')).toBeInTheDocument()
     cleanup()
     // Compte = lignes : aucune ligne « et N autres ».
-    data.cascade.a_renseigner.etapes_comptees = 1
-    data.cascade.a_renseigner.etapes_a_compter = 4
+    data.production = { ...data.production, total: { ...data.production.total, socle_manquant: ['salissure', 'mismatch_fabricant', 'lid'] } }
+    data.cascade.a_renseigner.etapes_a_compter = 22 // le compte des étapes de la cascade ne change pas le nombre annoncé
     servir(data)
     rendre()
-    expect((await screen.findByTestId('acal700-plafond'))).toHaveTextContent('3 pertes ne sont pas encore comptées')
+    expect((await screen.findByTestId('acal700-plafond'))).toHaveTextContent('3 pertes manquantes')
     expect(screen.queryByTestId('acal700-autres')).toBeNull()
   })
 
@@ -627,8 +627,8 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
     const data = { ...base, production: borne.production, simulation: borne.simulation, cascade: JSON.parse(JSON.stringify(borne.cascade)) }
-    data.cascade.a_renseigner.etapes_comptees = 4
-    data.cascade.a_renseigner.etapes_a_compter = 22
+    data.production = { ...data.production, total: { ...data.production.total, socle_manquant: ['salissure', 'mismatch_fabricant', 'lid', 'ohmique_dc', 'ohmique_ac', 'qualite_module', 'indisponibilite'] } }
+    data.cascade.a_renseigner.etapes_a_compter = 22 // L62A-G2-05 : « et 4 autres » vient du socle servi
     servir(data)
     const defilements = []
     const origine = Element.prototype.scrollIntoView
@@ -702,7 +702,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     expect(commune.textContent).toContain(' et ')
     expect(commune.textContent).toMatch(/Salissure|poussi/i)
     expect(lignes.filter((l) => within(l).queryByTestId('acal700-renseigner'))).toHaveLength(2)
-    expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^2 /)
+    expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^3 /) // L62A-G2-05 : le socle servi (3), pas les champs
   })
 
   it('Demande croisée — « Démarrage rapide » ne compte que les lignes `reglage_societe` (pas les lignes de fiche panneau)', async () => {
@@ -720,7 +720,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const texte = await screen.findByTestId('acal700-demarrage-texte')
     expect(texte).toHaveTextContent(/^Remplir le réglage vide avec des valeurs publiées/)
     expect(texte).not.toHaveTextContent('2 réglages')
-    expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent('2 à renseigner') // toutes les lignes listées
+    expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent('3 à renseigner') // L62A-G2-05 : le socle servi (3), 2 lignes listées
     // Aucune ligne de société : le bouton or « Voir les valeurs » n'est jamais promis.
     cleanup()
     data.cascade.a_renseigner.lignes = [{ ...fiche, cle: 'b0_iam', nature: 'fiche_panneau' }]

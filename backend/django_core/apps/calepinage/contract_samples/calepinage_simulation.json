@@ -3987,7 +3987,7 @@
   },
   "exemple_termine_conception_refusee": {
     "endpoint": "GET /api/django/calepinage/moteur/resultat/<int:job_id>/",
-    "pourquoi": "Lot 41 (18/12/2026) — « Simuler » au niveau de règles 15 : la simulation de la pose a RÉUSSI (elle est rangée) mais le moteur refuse la conception (couple panneau / onduleur, facture manquante…). Le job reste `done` : il ne finit `failed` que si la simulation elle-même échoue. Le refus est DIT par `resultat.conception_refusee` = {champ : le champ nommé par le refus, sinon `conception` ; motif : la phrase à afficher telle quelle}, `null` quand la conception n'est pas refusée. Clé servie par la tâche `calepinage.relancer_moteur` (`tasks._publier_succes`).",
+    "pourquoi": "Lot 41 (18/12/2026) — « Simuler » au niveau de règles 15 : la simulation de la pose a RÉUSSI (elle est rangée) mais le moteur refuse la conception (couple panneau / onduleur, facture manquante…). Le job reste `done` : il ne finit `failed` que si la simulation elle-même échoue. Le refus est DIT par `resultat.conception_refusee` = {champ : le champ nommé par le refus, sinon `conception` ; motif : la phrase à afficher telle quelle}, `null` quand la conception n'est pas refusée. Clé servie par la tâche `calepinage.relancer_moteur` (`tasks._publier_succes`). Lot 64 (F28-4) — calepinage SANS lead refusé faute de lieu (`localisation_inconnue`) : `nature: \"information\"` en plus et le motif du moteur seul (voir `calepinage_resultat.json › lot64_conception_sans_lead`).",
     "job_id": 1,
     "kind": "calepinage",
     "nature": "simulation",

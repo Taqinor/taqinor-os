@@ -196,6 +196,34 @@ describe('ACAL1404 — pan existant rouvert : case, année, cotes, liste', () =>
   });
 });
 
+// ACAL1404 clause 5 — dimensions relues, liste des pans visible, case décochable, sur un pan rouvert « existant ».
+describe('ACAL1404 c5 : réouverture d’un pan existant — dimensions, liste, case', () => {
+  it('ACAL1404 c5 : dimensions du toit relues (9 × 7 m), ligne de la liste « Existant 2019 », case décochable', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="rp9-areas-list"></ul></div></body>').window.document;
+    try {
+      const pan = zone('area-1', { vertices: rectRing(9, 7), roofType: 'flat', existant: true, anneeMiseEnService: 2019 });
+      const ctx = { ...ctxDeBase([pan]), closed: true, activeArea: () => pan,
+        liveResult: { winner: { placedCount: 5, kwc: 3.6, annualKwh: 6000, savingsLow: 1, savingsHigh: 2 }, target: 6000 },
+        shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list') } } as unknown as Ctx;
+      createZones(ctx, { setStatus: () => undefined }).renderAreasPanel();
+      const dims = ['rp9-pan-largeur', 'rp9-pan-longueur'].map((id) => Number((document.getElementById(id) as HTMLInputElement).value.replace(',', '.')));
+      expect(dims.slice().sort((a, b) => a - b)).toEqual([7, 9]);
+      const lignes = document.querySelectorAll('[data-area-row]');
+      expect(lignes).toHaveLength(1);
+      expect(lignes[0].textContent).toContain('Existant 2019');
+      const caseEl = document.getElementById('rp9-pan-existant') as HTMLInputElement;
+      expect(caseEl.checked).toBe(true);
+      expect(caseEl.disabled).toBe(false);
+      caseEl.checked = false;
+      caseEl.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect('existant' in pan).toBe(false);
+    } finally { g.document = avant; }
+  });
+});
+
 // ACAL851 — la puissance affichée est celle du module RÉELLEMENT posé : jamais une puissance supposée.
 describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissance ⇒ « — »', () => {
   const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };

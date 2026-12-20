@@ -1,0 +1,1530 @@
+{
+ "passe": 2,
+ "t": "2026-12-20T16:26:33.840Z",
+ "api": [
+  {
+   "ms": 724,
+   "status": 200,
+   "n": 93,
+   "count": 93,
+   "octets": 90455
+  },
+  {
+   "ms": 674,
+   "status": 200,
+   "n": 93,
+   "count": 93,
+   "octets": 90455
+  },
+  {
+   "ms": 695,
+   "status": 200,
+   "n": 93,
+   "count": 93,
+   "octets": 90455
+  }
+ ],
+ "apiCles": {
+  "racine": [
+   "count",
+   "next",
+   "previous",
+   "results",
+   "compteurs_statut"
+  ],
+  "ligne": [
+   "id",
+   "titre",
+   "statut",
+   "statut_libelle",
+   "lead",
+   "client",
+   "devis",
+   "layout_hash",
+   "roof_image",
+   "version_moteur",
+   "layout_stale",
+   "layout_nb_panneaux",
+   "kwc",
+   "production_kwh_an",
+   "points_a_regler",
+   "points_a_regler_lu_le",
+   "points_a_regler_perime",
+   "apercu_toit",
+   "cree_par",
+   "created_at",
+   "updated_at",
+   "responsable",
+   "responsable_nom",
+   "reference",
+   "image",
+   "modifie_le",
+   "client_apercu",
+   "contraintes_site",
+   "exemple",
+   "nom"
+  ],
+  "compteurs": {
+   "tous": 93,
+   "brouillon": 93,
+   "valide": 0,
+   "perime": 0,
+   "refuse": 0
+  },
+  "exemple": [
+   {
+    "id": 93,
+    "titre": "L64C-1272 mxw259a19821",
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "lead": {
+     "id": 138,
+     "nom": "L64C-1272 mxw2594e7503",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "client": null,
+    "devis": null,
+    "layout_hash": "",
+    "roof_image": "",
+    "version_moteur": "",
+    "layout_stale": null,
+    "layout_nb_panneaux": null,
+    "kwc": null,
+    "production_kwh_an": null,
+    "points_a_regler": 5,
+    "points_a_regler_lu_le": "2026-12-20T16:25:50.086445+00:00",
+    "points_a_regler_perime": false,
+    "apercu_toit": null,
+    "cree_par": 1,
+    "created_at": "2026-12-20T16:25:49.403075Z",
+    "updated_at": "2026-12-20T16:25:49.403090Z",
+    "responsable": 1,
+    "responsable_nom": "demo_admin",
+    "reference": "CAL-2612-0093",
+    "image": {
+     "url": null,
+     "genere_le": null,
+     "expire_le": null
+    },
+    "modifie_le": "2026-12-20T16:25:49.403090Z",
+    "client_apercu": null,
+    "contraintes_site": {},
+    "exemple": false,
+    "nom": "L64C-1272 mxw259a19821"
+   },
+   {
+    "id": 92,
+    "titre": "L64C-1272 mxw253896896",
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "lead": {
+     "id": 137,
+     "nom": "L64C-1272 mxw2531v2219",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "client": null,
+    "devis": null,
+    "layout_hash": "",
+    "roof_image": "",
+    "version_moteur": "",
+    "layout_stale": null,
+    "layout_nb_panneaux": null,
+    "kwc": null,
+    "production_kwh_an": null,
+    "points_a_regler": 5,
+    "points_a_regler_lu_le": "2026-12-20T16:25:42.295382+00:00",
+    "points_a_regler_perime": false,
+    "apercu_toit": null,
+    "cree_par": 1,
+    "created_at": "2026-12-20T16:25:41.571816Z",
+    "updated_at": "2026-12-20T16:25:41.571834Z",
+    "responsable": 2,
+    "responsable_nom": "demo_resp",
+    "reference": "CAL-2612-0092",
+    "image": {
+     "url": null,
+     "genere_le": null,
+     "expire_le": null
+    },
+    "modifie_le": "2026-12-20T16:25:41.571834Z",
+    "client_apercu": null,
+    "contraintes_site": {},
+    "exemple": false,
+    "nom": "L64C-1272 mxw253896896"
+   },
+   {
+    "id": 91,
+    "titre": "L64C-1272 mxw24ww14674",
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "lead": {
+     "id": 136,
+     "nom": "L64C-1272 mxw24wpv9249",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "client": null,
+    "devis": null,
+    "layout_hash": "",
+    "roof_image": "",
+    "version_moteur": "",
+    "layout_stale": null,
+    "layout_nb_panneaux": null,
+    "kwc": null,
+    "production_kwh_an": null,
+    "points_a_regler": 5,
+    "points_a_regler_lu_le": "2026-12-20T16:25:34.392543+00:00",
+    "points_a_regler_perime": false,
+    "apercu_toit": null,
+    "cree_par": 1,
+    "created_at": "2026-12-20T16:25:33.355203Z",
+    "updated_at": "2026-12-20T16:25:33.355222Z",
+    "responsable": 1,
+    "responsable_nom": "demo_admin",
+    "reference": "CAL-2612-0091",
+    "image": {
+     "url": null,
+     "genere_le": null,
+     "expire_le": null
+    },
+    "modifie_le": "2026-12-20T16:25:33.355222Z",
+    "client_apercu": null,
+    "contraintes_site": {},
+    "exemple": false,
+    "nom": "L64C-1272 mxw24ww14674"
+   },
+   {
+    "id": 90,
+    "titre": "L62A Chiffre p2 mxw1xh5z2",
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "lead": {
+     "id": 135,
+     "nom": "L62A Chiffre p2 mxw1xh020",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "client": 29,
+    "devis": 38,
+    "layout_hash": "75e3fafdb291ebb8a65ad5a17d3ec54b78a31e98ed0c96203f4acbdee8ea2d65",
+    "roof_image": "roofs/1/calepinage-90.png",
+    "version_moteur": "3.1.0",
+    "layout_stale": false,
+    "layout_nb_panneaux": 12,
+    "kwc": 8.52,
+    "production_kwh_an": 7094,
+    "points_a_regler": 6,
+    "points_a_regler_lu_le": "2026-12-20T16:20:52.222047+00:00",
+    "points_a_regler_perime": false,
+    "apercu_toit": {
+     "viewBox": "0 0 100 100",
+     "contours": [
+      [
+       [
+        4,
+        81.9
+       ],
+       [
+        96,
+        81.9
+       ],
+       [
+        96,
+        18.1
+       ],
+       [
+        4,
+        18.1
+       ]
+      ]
+     ]
+    },
+    "cree_par": 1,
+    "created_at": "2026-12-20T16:19:46.379196Z",
+    "updated_at": "2026-12-20T16:20:48.214155Z",
+    "responsable": 2,
+    "responsable_nom": "demo_resp",
+    "reference": "CAL-2612-0090",
+    "image": {
+     "url": "/api/django/calepinage/calepinages/90/roof-image/fichier/",
+     "genere_le": "2026-12-20T16:26:36.256697+00:00",
+     "expire_le": "2026-12-20T17:26:36.256697+00:00"
+    },
+    "modifie_le": "2026-12-20T16:20:48.214155Z",
+    "client_apercu": {
+     "id": 29,
+     "nom": "L62A Chiffre p2 mxw1xh020"
+    },
+    "contraintes_site": {},
+    "exemple": false,
+    "nom": "L62A Chiffre p2 mxw1xh5z2"
+   },
+   {
+    "id": 89,
+    "titre": "L64 Ombrage base mxw1t4bk2",
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "lead": {
+     "id": 134,
+     "nom": "L64 Ombrage base mxw1t44x0",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "client": null,
+    "devis": null,
+    "layout_hash": "f7916670d6350e9e7b0391911fe94e33ab346a42ed783b095680ad2ca5fea41e",
+    "roof_image": "roofs/1/calepinage-89.png",
+    "version_moteur": "3.1.0",
+    "layout_stale": null,
+    "layout_nb_panneaux": 12,
+    "kwc": 8.52,
+    "production_kwh_an": 7094,
+    "points_a_regler": 4,
+    "points_a_regler_lu_le": "2026-12-20T16:17:32.975169+00:00",
+    "points_a_regler_perime": false,
+    "apercu_toit": {
+     "viewBox": "0 0 100 100",
+     "contours": [
+      [
+       [
+        4,
+        81.9
+       ],
+       [
+        96,
+        81.9
+       ],
+       [
+        96,
+        18.1
+       ],
+       [
+        4,
+        18.1
+       ]
+      ]
+     ]
+    },
+    "cree_par": 1,
+    "created_at": "2026-12-20T16:16:23.125374Z",
+    "updated_at": "2026-12-20T16:17:20.249619Z",
+    "responsable": 1,
+    "responsable_nom": "demo_admin",
+    "reference": "CAL-2612-0089",
+    "image": {
+     "url": "/api/django/calepinage/calepinages/89/roof-image/fichier/",
+     "genere_le": "2026-12-20T16:26:36.256985+00:00",
+     "expire_le": "2026-12-20T17:26:36.256985+00:00"
+    },
+    "modifie_le": "2026-12-20T16:17:20.249619Z",
+    "client_apercu": null,
+    "contraintes_site": {},
+    "exemple": false,
+    "nom": "L64 Ombrage base mxw1t4bk2"
+   },
+   {
+    "id": 88,
+    "titre": "L62A Chiffre p1 mxw1szph2",
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "lead": {
+     "id": 133,
+     "nom": "L62A Chiffre p1 mxw1szj00",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "client": 28,
+    "devis": 37,
+    "layout_hash": "523ae3234e33eab9eac78ad167e72bee6108dedcf5cf6c9aea705fbe97d60cea",
+    "roof_image": "roofs/1/calepinage-88.png",
+    "version_moteur": "3.1.0",
+    "layout_stale": false,
+    "layout_nb_panneaux": 12,
+    "kwc": 8.52,
+    "production_kwh_an": 7094,
+    "points_a_regler": 6,
+    "points_a_regler_lu_le": "2026-12-20T16:17:30.482340+00:00",
+    "points_a_regler_perime": false,
+    "apercu_toit": {
+     "viewBox": "0 0 100 100",
+     "contours": [
+      [
+       [
+        4,
+        81.9
+       ],
+       [
+        96,
+        81.9
+       ],
+       [
+        96,
+        18.1
+       ],
+       [
+        4,
+        18.1
+       ]
+      ]
+     ]
+    },
+    "cree_par": 1,
+    "created_at": "2026-12-20T16:16:17.143181Z",
+    "updated_at": "2026-12-20T16:17:27.448215Z",
+    "responsable": 2,
+    "responsable_nom": "demo_resp",
+    "reference": "CAL-2612-0088",
+    "image": {
+     "url": "/api/django/calepinage/calepinages/88/roof-image/fichier/",
+     "genere_le": "2026-12-20T16:26:36.257622+00:00",
+     "expire_le": "2026-12-20T17:26:36.257622+00:00"
+    },
+    "modifie_le": "2026-12-20T16:17:27.448215Z",
+    "client_apercu": {
+     "id": 28,
+     "nom": "L62A Chiffre p1 mxw1szj00"
+    },
+    "contraintes_site": {},
+    "exemple": false,
+    "nom": "L62A Chiffre p1 mxw1szph2"
+   }
+  ]
+ },
+ "pageDefaut": {
+  "n": 50,
+  "count": 93,
+  "memesIds": true
+ },
+ "temps": {
+  "cartesMs": 1936,
+  "reponseListe": {
+   "ms": 1840,
+   "url": "/django/calepinage/calepinages/",
+   "status": 200
+  },
+  "idleMs": 4762
+ },
+ "ecran": {
+  "h1": {
+   "texte": "Calepinages",
+   "fontSize": "34px",
+   "fontWeight": "600",
+   "backgroundColor": "rgba(0, 0, 0, 0)",
+   "color": "rgb(12, 19, 53)"
+  },
+  "compteur": "93 projets",
+  "recherche": true,
+  "bouton": {
+   "texte": "Nouveau calepinage",
+   "fontSize": "13.68px",
+   "fontWeight": "400",
+   "backgroundColor": "rgba(0, 0, 0, 0)",
+   "color": "oklch(0.775 0.0353 270.93)"
+  },
+  "pastilles": [
+   {
+    "t": "Tous93",
+    "actif": "true"
+   },
+   {
+    "t": "Brouillon93",
+    "actif": "false"
+   },
+   {
+    "t": "Validé0",
+    "actif": "false"
+   },
+   {
+    "t": "Périmé0",
+    "actif": "false"
+   },
+   {
+    "t": "Refusé0",
+    "actif": "false"
+   },
+   {
+    "t": "Mes calepinages",
+    "actif": "false"
+   }
+  ],
+  "mes": [
+   "Mes calepinages"
+  ],
+  "nbCartes": 50,
+  "colonnes": [
+   288,
+   663,
+   1037
+  ],
+  "largeurs": [
+   355,
+   355,
+   355
+  ],
+  "cartes": [
+   {
+    "id": "93",
+    "texte": [
+     "Aucun aperçu",
+     "Brouillon",
+     "L64C-1272 mxw2594e7503",
+     "Casablanca",
+     "L64C-1272 mxw259a19821",
+     "CAL-2612-0093 · L64C-1272 mxw2594e7503",
+     "Modifié aujourd'hui à 16:25",
+     "5 points à régler",
+     "D",
+     "Responsable : demo_admin"
+    ],
+    "nom": "400",
+    "sansImage": true
+   },
+   {
+    "id": "92",
+    "texte": [
+     "Aucun aperçu",
+     "Brouillon",
+     "L64C-1272 mxw2531v2219",
+     "Casablanca",
+     "L64C-1272 mxw253896896",
+     "CAL-2612-0092 · L64C-1272 mxw2531v2219",
+     "Modifié aujourd'hui à 16:25",
+     "5 points à régler",
+     "D",
+     "Responsable : demo_resp"
+    ],
+    "nom": "400",
+    "sansImage": true
+   },
+   {
+    "id": "91",
+    "texte": [
+     "Aucun aperçu",
+     "Brouillon",
+     "L64C-1272 mxw24wpv9249",
+     "Casablanca",
+     "L64C-1272 mxw24ww14674",
+     "CAL-2612-0091 · L64C-1272 mxw24wpv9249",
+     "Modifié aujourd'hui à 16:25",
+     "5 points à régler",
+     "D",
+     "Responsable : demo_admin"
+    ],
+    "nom": "400",
+    "sansImage": true
+   },
+   {
+    "id": "90",
+    "texte": [
+     "Brouillon",
+     "L62A Chiffre p2 mxw1xh020",
+     "Casablanca",
+     "L62A Chiffre p2 mxw1xh5z2",
+     "8,52 kWc",
+     "12 panneaux · 7 094 kWh/an",
+     "CAL-2612-0090 · L62A Chiffre p2 mxw1xh020",
+     "Modifié aujourd'hui à 16:20",
+     "6 points à régler",
+     "D",
+     "Responsable : demo_resp"
+    ],
+    "nom": "400",
+    "sansImage": false
+   },
+   {
+    "id": "89",
+    "texte": [
+     "Brouillon",
+     "L64 Ombrage base mxw1t44x0",
+     "Casablanca",
+     "L64 Ombrage base mxw1t4bk2",
+     "8,52 kWc",
+     "12 panneaux · 7 094 kWh/an",
+     "CAL-2612-0089 · L64 Ombrage base mxw1t44x0",
+     "Modifié aujourd'hui à 16:17",
+     "4 points à régler",
+     "D",
+     "Responsable : demo_admin"
+    ],
+    "nom": "400",
+    "sansImage": false
+   },
+   {
+    "id": "88",
+    "texte": [
+     "Brouillon",
+     "L62A Chiffre p1 mxw1szj00",
+     "Casablanca",
+     "L62A Chiffre p1 mxw1szph2",
+     "8,52 kWc",
+     "12 panneaux · 7 094 kWh/an",
+     "CAL-2612-0088 · L62A Chiffre p1 mxw1szj00",
+     "Modifié aujourd'hui à 16:17",
+     "6 points à régler",
+     "D",
+     "Responsable : demo_resp"
+    ],
+    "nom": "400",
+    "sansImage": false
+   },
+   {
+    "id": "87",
+    "texte": [
+     "Brouillon",
+     "K2 — Maquettes mxw1s1ue1",
+     "Casablanca",
+     "K2 — Maquettes mxw1s21p2",
+     "12 panneaux",
+     "CAL-2612-0087 · K2 — Maquettes mxw1s1ue1",
+     "Modifié aujourd'hui à 16:15",
+     "D",
+     "Responsable : demo_admin"
+    ],
+    "nom": "400",
+    "sansImage": false
+   },
+   {
+    "id": "86",
+    "texte": [
+     "Brouillon",
+     "L64 Ombrage apres mxw1rqgl0",
+     "Casablanca",
+     "L64 Ombrage apres mxw1rqni2",
+     "8,52 kWc",
+     "12 panneaux · 7 094 kWh/an",
+     "CAL-2612-0086 · L64 Ombrage apres mxw1rqgl0",
+     "Modifié aujourd'hui à 16:16",
+     "4 points à régler",
+     "D",
+     "Responsable : demo_resp"
+    ],
+    "nom": "400",
+    "sansImage": false
+   },
+   {
+    "id": "85",
+    "texte": [
+     "Brouillon",
+     "L64 Ombrage apres mxw1qbxa0",
+     "Casablanca",
+     "L64 Ombrage apres mxw1qc4g2",
+     "8,52 kWc",
+     "12 panneaux · 7 094 kWh/an",
+     "CAL-2612-0085 · L64 Ombrage apres mxw1qbxa0",
+     "Modifié aujourd'hui à 16:15",
+     "4 points à régler",
+     "D",
+     "Responsable : demo_admin"
+    ],
+    "nom": "400",
+    "sansImage": false
+   }
+  ],
+  "filtresVisibles": false,
+  "basculer": "Filtres"
+ },
+ "lignesServies": [
+  {
+   "id": 93,
+   "titre": "L64C-1272 mxw259a19821",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 138,
+    "nom": "L64C-1272 mxw2594e7503",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": null,
+   "devis": null,
+   "layout_hash": "",
+   "roof_image": "",
+   "version_moteur": "",
+   "layout_stale": null,
+   "layout_nb_panneaux": null,
+   "kwc": null,
+   "production_kwh_an": null,
+   "points_a_regler": 5,
+   "points_a_regler_lu_le": "2026-12-20T16:25:50.086445+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": null,
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:25:49.403075Z",
+   "updated_at": "2026-12-20T16:25:49.403090Z",
+   "responsable": 1,
+   "responsable_nom": "demo_admin",
+   "reference": "CAL-2612-0093",
+   "image": {
+    "url": null,
+    "genere_le": null,
+    "expire_le": null
+   },
+   "modifie_le": "2026-12-20T16:25:49.403090Z",
+   "client_apercu": null,
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L64C-1272 mxw259a19821"
+  },
+  {
+   "id": 92,
+   "titre": "L64C-1272 mxw253896896",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 137,
+    "nom": "L64C-1272 mxw2531v2219",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": null,
+   "devis": null,
+   "layout_hash": "",
+   "roof_image": "",
+   "version_moteur": "",
+   "layout_stale": null,
+   "layout_nb_panneaux": null,
+   "kwc": null,
+   "production_kwh_an": null,
+   "points_a_regler": 5,
+   "points_a_regler_lu_le": "2026-12-20T16:25:42.295382+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": null,
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:25:41.571816Z",
+   "updated_at": "2026-12-20T16:25:41.571834Z",
+   "responsable": 2,
+   "responsable_nom": "demo_resp",
+   "reference": "CAL-2612-0092",
+   "image": {
+    "url": null,
+    "genere_le": null,
+    "expire_le": null
+   },
+   "modifie_le": "2026-12-20T16:25:41.571834Z",
+   "client_apercu": null,
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L64C-1272 mxw253896896"
+  },
+  {
+   "id": 91,
+   "titre": "L64C-1272 mxw24ww14674",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 136,
+    "nom": "L64C-1272 mxw24wpv9249",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": null,
+   "devis": null,
+   "layout_hash": "",
+   "roof_image": "",
+   "version_moteur": "",
+   "layout_stale": null,
+   "layout_nb_panneaux": null,
+   "kwc": null,
+   "production_kwh_an": null,
+   "points_a_regler": 5,
+   "points_a_regler_lu_le": "2026-12-20T16:25:34.392543+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": null,
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:25:33.355203Z",
+   "updated_at": "2026-12-20T16:25:33.355222Z",
+   "responsable": 1,
+   "responsable_nom": "demo_admin",
+   "reference": "CAL-2612-0091",
+   "image": {
+    "url": null,
+    "genere_le": null,
+    "expire_le": null
+   },
+   "modifie_le": "2026-12-20T16:25:33.355222Z",
+   "client_apercu": null,
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L64C-1272 mxw24ww14674"
+  },
+  {
+   "id": 90,
+   "titre": "L62A Chiffre p2 mxw1xh5z2",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 135,
+    "nom": "L62A Chiffre p2 mxw1xh020",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": 29,
+   "devis": 38,
+   "layout_hash": "75e3fafdb291ebb8a65ad5a17d3ec54b78a31e98ed0c96203f4acbdee8ea2d65",
+   "roof_image": "roofs/1/calepinage-90.png",
+   "version_moteur": "3.1.0",
+   "layout_stale": false,
+   "layout_nb_panneaux": 12,
+   "kwc": 8.52,
+   "production_kwh_an": 7094,
+   "points_a_regler": 6,
+   "points_a_regler_lu_le": "2026-12-20T16:20:52.222047+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": {
+    "viewBox": "0 0 100 100",
+    "contours": [
+     [
+      [
+       4,
+       81.9
+      ],
+      [
+       96,
+       81.9
+      ],
+      [
+       96,
+       18.1
+      ],
+      [
+       4,
+       18.1
+      ]
+     ]
+    ]
+   },
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:19:46.379196Z",
+   "updated_at": "2026-12-20T16:20:48.214155Z",
+   "responsable": 2,
+   "responsable_nom": "demo_resp",
+   "reference": "CAL-2612-0090",
+   "image": {
+    "url": "/api/django/calepinage/calepinages/90/roof-image/fichier/",
+    "genere_le": "2026-12-20T16:26:36.256697+00:00",
+    "expire_le": "2026-12-20T17:26:36.256697+00:00"
+   },
+   "modifie_le": "2026-12-20T16:20:48.214155Z",
+   "client_apercu": {
+    "id": 29,
+    "nom": "L62A Chiffre p2 mxw1xh020"
+   },
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L62A Chiffre p2 mxw1xh5z2"
+  },
+  {
+   "id": 89,
+   "titre": "L64 Ombrage base mxw1t4bk2",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 134,
+    "nom": "L64 Ombrage base mxw1t44x0",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": null,
+   "devis": null,
+   "layout_hash": "f7916670d6350e9e7b0391911fe94e33ab346a42ed783b095680ad2ca5fea41e",
+   "roof_image": "roofs/1/calepinage-89.png",
+   "version_moteur": "3.1.0",
+   "layout_stale": null,
+   "layout_nb_panneaux": 12,
+   "kwc": 8.52,
+   "production_kwh_an": 7094,
+   "points_a_regler": 4,
+   "points_a_regler_lu_le": "2026-12-20T16:17:32.975169+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": {
+    "viewBox": "0 0 100 100",
+    "contours": [
+     [
+      [
+       4,
+       81.9
+      ],
+      [
+       96,
+       81.9
+      ],
+      [
+       96,
+       18.1
+      ],
+      [
+       4,
+       18.1
+      ]
+     ]
+    ]
+   },
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:16:23.125374Z",
+   "updated_at": "2026-12-20T16:17:20.249619Z",
+   "responsable": 1,
+   "responsable_nom": "demo_admin",
+   "reference": "CAL-2612-0089",
+   "image": {
+    "url": "/api/django/calepinage/calepinages/89/roof-image/fichier/",
+    "genere_le": "2026-12-20T16:26:36.256985+00:00",
+    "expire_le": "2026-12-20T17:26:36.256985+00:00"
+   },
+   "modifie_le": "2026-12-20T16:17:20.249619Z",
+   "client_apercu": null,
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L64 Ombrage base mxw1t4bk2"
+  },
+  {
+   "id": 88,
+   "titre": "L62A Chiffre p1 mxw1szph2",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 133,
+    "nom": "L62A Chiffre p1 mxw1szj00",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": 28,
+   "devis": 37,
+   "layout_hash": "523ae3234e33eab9eac78ad167e72bee6108dedcf5cf6c9aea705fbe97d60cea",
+   "roof_image": "roofs/1/calepinage-88.png",
+   "version_moteur": "3.1.0",
+   "layout_stale": false,
+   "layout_nb_panneaux": 12,
+   "kwc": 8.52,
+   "production_kwh_an": 7094,
+   "points_a_regler": 6,
+   "points_a_regler_lu_le": "2026-12-20T16:17:30.482340+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": {
+    "viewBox": "0 0 100 100",
+    "contours": [
+     [
+      [
+       4,
+       81.9
+      ],
+      [
+       96,
+       81.9
+      ],
+      [
+       96,
+       18.1
+      ],
+      [
+       4,
+       18.1
+      ]
+     ]
+    ]
+   },
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:16:17.143181Z",
+   "updated_at": "2026-12-20T16:17:27.448215Z",
+   "responsable": 2,
+   "responsable_nom": "demo_resp",
+   "reference": "CAL-2612-0088",
+   "image": {
+    "url": "/api/django/calepinage/calepinages/88/roof-image/fichier/",
+    "genere_le": "2026-12-20T16:26:36.257622+00:00",
+    "expire_le": "2026-12-20T17:26:36.257622+00:00"
+   },
+   "modifie_le": "2026-12-20T16:17:27.448215Z",
+   "client_apercu": {
+    "id": 28,
+    "nom": "L62A Chiffre p1 mxw1szj00"
+   },
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L62A Chiffre p1 mxw1szph2"
+  },
+  {
+   "id": 87,
+   "titre": "K2 — Maquettes mxw1s21p2",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 132,
+    "nom": "K2 — Maquettes mxw1s1ue1",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": null,
+   "devis": null,
+   "layout_hash": "0f9cd12e4abfec5229a130e2acd04040ed4159b27a6605531cc6781e0843498a",
+   "roof_image": "",
+   "version_moteur": "",
+   "layout_stale": null,
+   "layout_nb_panneaux": 12,
+   "kwc": null,
+   "production_kwh_an": null,
+   "points_a_regler": null,
+   "points_a_regler_lu_le": null,
+   "points_a_regler_perime": null,
+   "apercu_toit": {
+    "viewBox": "0 0 100 100",
+    "contours": [
+     [
+      [
+       4,
+       81.9
+      ],
+      [
+       96,
+       81.9
+      ],
+      [
+       96,
+       18.1
+      ],
+      [
+       4,
+       18.1
+      ]
+     ]
+    ]
+   },
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:15:33.512662Z",
+   "updated_at": "2026-12-20T16:15:33.659692Z",
+   "responsable": 1,
+   "responsable_nom": "demo_admin",
+   "reference": "CAL-2612-0087",
+   "image": {
+    "url": null,
+    "genere_le": null,
+    "expire_le": null
+   },
+   "modifie_le": "2026-12-20T16:15:33.659692Z",
+   "client_apercu": null,
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "K2 — Maquettes mxw1s21p2"
+  },
+  {
+   "id": 86,
+   "titre": "L64 Ombrage apres mxw1rqni2",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 131,
+    "nom": "L64 Ombrage apres mxw1rqgl0",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": null,
+   "devis": null,
+   "layout_hash": "3e4e73f3d834acb0ba52c215867a3610f16f23a79958cafe2c76ad7c78b0f794",
+   "roof_image": "roofs/1/calepinage-86.png",
+   "version_moteur": "3.1.0",
+   "layout_stale": null,
+   "layout_nb_panneaux": 12,
+   "kwc": 8.52,
+   "production_kwh_an": 7094,
+   "points_a_regler": 4,
+   "points_a_regler_lu_le": "2026-12-20T16:16:06.788183+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": {
+    "viewBox": "0 0 100 100",
+    "contours": [
+     [
+      [
+       4,
+       81.9
+      ],
+      [
+       96,
+       81.9
+      ],
+      [
+       96,
+       18.1
+      ],
+      [
+       4,
+       18.1
+      ]
+     ]
+    ]
+   },
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:15:18.745303Z",
+   "updated_at": "2026-12-20T16:16:05.183820Z",
+   "responsable": 2,
+   "responsable_nom": "demo_resp",
+   "reference": "CAL-2612-0086",
+   "image": {
+    "url": "/api/django/calepinage/calepinages/86/roof-image/fichier/",
+    "genere_le": "2026-12-20T16:26:36.258022+00:00",
+    "expire_le": "2026-12-20T17:26:36.258022+00:00"
+   },
+   "modifie_le": "2026-12-20T16:16:05.183820Z",
+   "client_apercu": null,
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L64 Ombrage apres mxw1rqni2"
+  },
+  {
+   "id": 85,
+   "titre": "L64 Ombrage apres mxw1qc4g2",
+   "statut": "brouillon",
+   "statut_libelle": "Brouillon",
+   "lead": {
+    "id": 130,
+    "nom": "L64 Ombrage apres mxw1qbxa0",
+    "ville": "Casablanca",
+    "supprime": false
+   },
+   "client": null,
+   "devis": null,
+   "layout_hash": "9a7061b5f69f2bdcfdf5c8139eeae5c0f22256de7f44c16da4b840b530e97a7c",
+   "roof_image": "roofs/1/calepinage-85.png",
+   "version_moteur": "3.1.0",
+   "layout_stale": null,
+   "layout_nb_panneaux": 12,
+   "kwc": 8.52,
+   "production_kwh_an": 7094,
+   "points_a_regler": 4,
+   "points_a_regler_lu_le": "2026-12-20T16:15:01.173791+00:00",
+   "points_a_regler_perime": false,
+   "apercu_toit": {
+    "viewBox": "0 0 100 100",
+    "contours": [
+     [
+      [
+       4,
+       81.9
+      ],
+      [
+       96,
+       81.9
+      ],
+      [
+       96,
+       18.1
+      ],
+      [
+       4,
+       18.1
+      ]
+     ]
+    ]
+   },
+   "cree_par": 1,
+   "created_at": "2026-12-20T16:14:13.276639Z",
+   "updated_at": "2026-12-20T16:15:00.122174Z",
+   "responsable": 1,
+   "responsable_nom": "demo_admin",
+   "reference": "CAL-2612-0085",
+   "image": {
+    "url": "/api/django/calepinage/calepinages/85/roof-image/fichier/",
+    "genere_le": "2026-12-20T16:26:36.258207+00:00",
+    "expire_le": "2026-12-20T17:26:36.258207+00:00"
+   },
+   "modifie_le": "2026-12-20T16:15:00.122174Z",
+   "client_apercu": null,
+   "contraintes_site": {},
+   "exemple": false,
+   "nom": "L64 Ombrage apres mxw1qc4g2"
+  }
+ ],
+ "filtresDeplies": {
+  "visible": true,
+  "champs": [
+   "cal-statut",
+   "cal-depuis",
+   "cal-lead",
+   "cal-client",
+   "cal-responsable",
+   "cal-tri"
+  ],
+  "libelles": [
+   "Statut",
+   "Modifié depuis le",
+   "Lead",
+   "Client",
+   "Responsable",
+   "Tri"
+  ]
+ },
+ "pastille": {
+  "u1": "http://localhost:4173/calepinage?statut=brouillon",
+  "n1": 50,
+  "u2": "http://localhost:4173/calepinage?statut=brouillon",
+  "n2": 50,
+  "actif": [
+   [
+    "Tous93",
+    "false"
+   ],
+   [
+    "Brouillon93",
+    "true"
+   ],
+   [
+    "Validé0",
+    "false"
+   ],
+   [
+    "Périmé0",
+    "false"
+   ],
+   [
+    "Refusé0",
+    "false"
+   ],
+   [
+    "Mes calepinages",
+    "false"
+   ]
+  ]
+ },
+ "pieds": [
+  {
+   "id": "93",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 316
+  },
+  {
+   "id": "92",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 316
+  },
+  {
+   "id": "91",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 316
+  },
+  {
+   "id": "90",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "89",
+   "memeLigne": false,
+   "signal": "4 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "88",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "87",
+   "memeLigne": true,
+   "signal": null,
+   "hCarte": 355
+  },
+  {
+   "id": "86",
+   "memeLigne": false,
+   "signal": "4 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "85",
+   "memeLigne": false,
+   "signal": "4 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "84",
+   "memeLigne": false,
+   "signal": "4 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "83",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "82",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "81",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "80",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "79",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "78",
+   "memeLigne": true,
+   "signal": null,
+   "hCarte": 355
+  },
+  {
+   "id": "77",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "76",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "75",
+   "memeLigne": true,
+   "signal": "À relire",
+   "hCarte": 316
+  },
+  {
+   "id": "74",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 316
+  },
+  {
+   "id": "73",
+   "memeLigne": true,
+   "signal": "À relire",
+   "hCarte": 316
+  },
+  {
+   "id": "72",
+   "memeLigne": true,
+   "signal": null,
+   "hCarte": 347
+  },
+  {
+   "id": "71",
+   "memeLigne": true,
+   "signal": null,
+   "hCarte": 347
+  },
+  {
+   "id": "70",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 347
+  },
+  {
+   "id": "69",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "68",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "67",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "66",
+   "memeLigne": true,
+   "signal": null,
+   "hCarte": 325
+  },
+  {
+   "id": "65",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 325
+  },
+  {
+   "id": "64",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 325
+  },
+  {
+   "id": "63",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "62",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "61",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "60",
+   "memeLigne": true,
+   "signal": null,
+   "hCarte": 347
+  },
+  {
+   "id": "59",
+   "memeLigne": true,
+   "signal": null,
+   "hCarte": 347
+  },
+  {
+   "id": "58",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 347
+  },
+  {
+   "id": "57",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "56",
+   "memeLigne": false,
+   "signal": "6 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "55",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "54",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "53",
+   "memeLigne": false,
+   "signal": "4 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "52",
+   "memeLigne": true,
+   "signal": "À relire",
+   "hCarte": 355
+  },
+  {
+   "id": "51",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "50",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "49",
+   "memeLigne": true,
+   "signal": "À relire",
+   "hCarte": 355
+  },
+  {
+   "id": "48",
+   "memeLigne": true,
+   "signal": "À relire",
+   "hCarte": 355
+  },
+  {
+   "id": "47",
+   "memeLigne": false,
+   "signal": "4 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "46",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 355
+  },
+  {
+   "id": "45",
+   "memeLigne": true,
+   "signal": "À relire",
+   "hCarte": 316
+  },
+  {
+   "id": "44",
+   "memeLigne": false,
+   "signal": "5 points à régler",
+   "hCarte": 316
+  }
+ ],
+ "basDeListe": {
+  "cartes": 50,
+  "boutons": [
+   "Suivant",
+   "Plus"
+  ]
+ },
+ "mes": {
+  "url": "http://localhost:4173/calepinage?responsable=1",
+  "cartes": 47,
+  "compteur": "47 projets"
+ },
+ "requetes": [
+  {
+   "ms": 1840,
+   "url": "/django/calepinage/calepinages/",
+   "status": 200
+  },
+  {
+   "ms": 6592,
+   "url": "/django/calepinage/calepinages/?statut=brouillon",
+   "status": 200
+  },
+  {
+   "ms": 10389,
+   "url": "/django/calepinage/calepinages/?statut=brouillon",
+   "status": 200
+  },
+  {
+   "ms": 15358,
+   "url": "/django/calepinage/calepinages/",
+   "status": 200
+  },
+  {
+   "ms": 20535,
+   "url": "/django/calepinage/calepinages/?responsable=1",
+   "status": 200
+  }
+ ],
+ "consoleErreurs": []
+}

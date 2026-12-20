@@ -12,13 +12,14 @@
 .rp9-host.cal-coque {
   position: fixed;
   inset: 0;
+  top: var(--bandeau-systeme-h, 0px); /* lot 64 : le bandeau système fixe (TriProblemesBanner.jsx) garde sa place ; 0 sans bandeau */
   z-index: 1;
   margin: 0;
   padding: 0; /* `.rp9-host` pose 16 px de marge intérieure : la maquette est bord à bord. */
   max-width: none;
   border: 0;
   border-radius: 0;
-  height: 100dvh;
+  height: calc(100dvh - var(--bandeau-systeme-h, 0px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -27,6 +28,8 @@
   font-family: var(--cal-police-texte, var(--font-brand)); /* lot 43 (ACAL1828) : Hanken d'abord, maquette v2 */
   font-size: 0.875rem;
 }
+/* Décalée, la coque devient le repère de ses pièces fixes (carte plein écran, feuille « Avancé ») : elles suivent son bord haut. */
+html[data-bandeau-systeme] .rp9-host.cal-coque { contain: layout; }
 
 /* ACAL2001 — un message ne cache jamais le bouton d'action. Tant que l'atelier est monté, <body> porte
    `data-cal-atelier` (atelier/coque/toastsAtelier.js) : les messages du Toaster de l'ERP (bas droite) se posent à

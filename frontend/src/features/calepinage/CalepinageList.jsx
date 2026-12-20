@@ -258,7 +258,7 @@ export function VignetteCalepinage({ calepinage, selection = null }) {
           {/* Référence et rattachement : pour les lecteurs d'écran et en infobulle. */}
           <span className="sr-only">{`${calepinage?.reference || ''} · ${rattachementDe(calepinage)}`}</span>
           <div className="cliste-pied">
-            <span>{modifie || '—'}</span>
+            <span className="cliste-modifie">{modifie || '—'}</span>
             {signal ? (
               <span className="cliste-signal" data-ton={signal.ton} data-testid={`cal-signal-${calepinage.id}`}
                 title={signal.ton === 'relire' ? 'Le document a changé depuis le dernier « Prêt à envoyer ? »' : undefined}>
@@ -642,7 +642,7 @@ export default function CalepinageList() {
 
       {!loading && lignes.length > 0 ? (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="cliste-grille grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {lignes.map((ligne) => (
               <VignetteCalepinage
                 key={ligne.id}

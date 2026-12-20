@@ -1462,7 +1462,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
         };
       }),
     } as never);
-    apresRedessin?.();
+    apresRedessin?.(); if (ctx.selectedObsId && !ctx.obstacles.some((o) => o.id === ctx.selectedObsId)) { ctx.selectedObsId = null; syncObsEdit(); } // ACAL1032 (lot 62) — Annuler retire la sélection disparue et replie sa carte
   }
 
   function setPreviewRect(a: LngLat, b: LngLat) {

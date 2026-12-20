@@ -540,13 +540,69 @@ def lignes_equipements(entree, blocs):
     return tuple(lignes)
 
 
-def lignes_tableau(resultat, standard=False, entree=None, blocs=None):
+#: ACAL1713 c2 — la ligne de la nomenclature sans norme qui DIT ce qui reste à
+#: calculer, et pourquoi. Mesurée pour tenir sur la largeur du tableau.
+NOTE_SANS_NORME = ("Calibres et sections à calculer : aucune norme "
+                   "électrique choisie.")
+#: ACAL1713 c2 — le nombre de batteries n'arrive pas au schéma (l'entrée ne
+#: porte que leur présence, leur capacité et leur tension) : il est dit « à
+#: calculer », jamais une case vide ni un nombre supposé.
+NOTE_BATTERIE_SANS_NORME = ("Nombre de batteries à calculer : le schéma "
+                            "ne le reçoit pas.")
+#: Ce qu'écrit la colonne « Qté » d'un équipement dont le nombre n'est pas su.
+A_CALCULER = "à calculer"
+
+
+def _lignes_sans_norme(entree, blocs, protections):
+    """ACAL1713 c2 — la nomenclature d'une planche sans norme, avec les
+    protections du NOYAU (``protections``, issues de ``concevoir`` : la même
+    source que la planche normée, aucun second calcul).
+
+    Panneaux, onduleur(s) et batterie, puis chaque protection (repère,
+    désignation, quantité — jamais un calibre), puis la barrette de terre et
+    les lignes qui disent ce qui reste à calculer. Le coffret dessiné est
+    compté par la protection « coffret » du noyau (repère ``ARM``) : la ligne
+    « Coffret DC » sans quantité disparaît alors. Panneaux et onduleur n'ont
+    pas de repère dans le noyau : aucun n'est inventé.
+    """
+    coffret_compte = any(str(p.repere).startswith("ARM") for p in protections)
+    titres_batterie = {bloc.titre for bloc in blocs
+                       if _famille(bloc.clef) == "batterie"}
+    titres_coffret = {bloc.titre for bloc in blocs
+                      if _famille(bloc.clef) == "coffret_dc"}
+    equipements, terre = [], []
+    for designation, quantite in lignes_equipements(entree, blocs):
+        if designation == "Barrette de terre":
+            terre.append(("", designation, "", quantite))
+        elif designation in titres_coffret and coffret_compte:
+            continue
+        elif designation in titres_batterie and not quantite:
+            equipements.append(("", designation, "", A_CALCULER))
+        else:
+            equipements.append(("", designation, "", quantite))
+    lignes = equipements
+    lignes.extend((p.repere, p.designation, "", "%d u" % p.quantite)
+                  for p in protections)
+    lignes.extend(terre)
+    lignes.append(("", NOTE_SANS_NORME, "", ""))
+    if titres_batterie:
+        lignes.append(("", NOTE_BATTERIE_SANS_NORME, "", ""))
+    return lignes
+
+
+def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
+                   protections_sans_norme=()):
     """Le tableau d'équipements — MÊME source que le bordereau.
 
     ``entree`` (ACAL1713) : sans aucune protection retenue (planche sans
     norme), le tableau commence par les équipements dessinés
     (:func:`lignes_equipements`, repère vide) au lieu de rester vide. Avec des
     protections, ``entree`` ne change rien.
+
+    ``protections_sans_norme`` (ACAL1713 c2) : les protections du noyau
+    qu'une planche sans norme ne dessine pas. Fournies, elles entrent dans la
+    nomenclature avec repère et quantité, sans calibre
+    (:func:`_lignes_sans_norme`) ; absentes, le tableau d'avant.
 
     Une ligne par protection retenue, puis une par câble dimensionné :
     ``(repère, désignation, calibre ou section, quantité)``.
@@ -563,9 +619,13 @@ def lignes_tableau(resultat, standard=False, entree=None, blocs=None):
     if entree is not None and not resultat.protections:
         if blocs is None:
             blocs = blocs_du_schema(entree, resultat, standard=standard)
-        lignes.extend(("", designation, "", quantite)
-                      for designation, quantite in lignes_equipements(
-                          entree, blocs))
+        if protections_sans_norme:
+            lignes.extend(_lignes_sans_norme(entree, blocs,
+                                             protections_sans_norme))
+        else:
+            lignes.extend(("", designation, "", quantite)
+                          for designation, quantite in lignes_equipements(
+                              entree, blocs))
     for protection in resultat.protections:
         lignes.append((protection.repere, protection.designation,
                        "" if standard else protection.calibre,
@@ -1075,7 +1135,7 @@ def _bandeau_svg(texte, hauteur, largeur=None):
 
 def rendre_schema(entree, resultat, cartouche=None, positions=None,
                   standard=False, branches_onduleur=None, blocs=None,
-                  bandeau="", couleurs_chaines=()):
+                  bandeau="", couleurs_chaines=(), protections_sans_norme=()):
     """PV39 — rend le schéma unifilaire en SVG (texte), jamais un fichier.
 
     ``cartouche`` : ``{client, reference, date, indice}`` — aucun montant n'y a
@@ -1102,6 +1162,9 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
 
     ``couleurs_chaines`` (ACAL1337) : ``((libellé, couleur), …)`` — un trait par chaîne
     du champ à l'organe suivant et la légende ; vide, la planche d'aujourd'hui.
+
+    ``protections_sans_norme`` (ACAL1713 c2) : cf. :func:`lignes_tableau` —
+    la nomenclature seule les reçoit, le dessin n'en change pas.
     """
     if blocs is None:
         blocs = blocs_du_schema(entree, resultat, standard=standard,
@@ -1142,7 +1205,8 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
     svg.append(_amorces_mppt(entree, resultat, places))
     svg.append(_barrette_de_terre(places))
     svg.append(_tableau(resultat, largeur, standard=standard, entree=entree,
-                        blocs=blocs))
+                        blocs=blocs,
+                        protections_sans_norme=protections_sans_norme))
     svg.append(_cartouche(entree, resultat, largeur, hauteur, cartouche))
     if bandeau:
         svg.append(_bandeau_svg(bandeau, hauteur, largeur))
@@ -1319,17 +1383,20 @@ def _barrette_de_terre(places):
     return "".join(morceaux)
 
 
-def _tableau(resultat, largeur, standard=False, entree=None, blocs=None):
+def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
+             protections_sans_norme=()):
     """Tableau d'équipements, à droite — même source que le bordereau.
 
     Chaque ligne est enveloppée dans un ``<g>`` portant ``data-repere`` (organe
     de protection) ou ``data-cable`` (liaison) : le garde-fou « une seule
     vérité » lit les premiers, et un câble ne se fait donc jamais compter pour
     un organe. Les équipements d'une planche sans norme (ACAL1713) portent
-    ``data-equipement`` : ils ne sont pas des organes du bordereau.
+    ``data-equipement`` : ils ne sont pas des organes du bordereau. Une ligne
+    de note (ce qui reste à calculer, ACAL1713 c2) court sur toute la largeur.
     """
     lignes = lignes_tableau(resultat, standard=standard, entree=entree,
-                            blocs=blocs)
+                            blocs=blocs,
+                            protections_sans_norme=protections_sans_norme)
     nb_equipements = len(lignes) - len(lignes_tableau(resultat, standard))
     nb_protections = nb_equipements + len(resultat.protections)
     x = largeur - _MARGE - _TABLEAU_L
@@ -1347,6 +1414,14 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None):
     entetes = ("Repère", "Désignation",
                "" if standard else "Calibre / section", "Qté")
     colonnes = (x + 8, x + 58, x + 214, x + 296)
+    # L62A-G2-02 — la place RÉELLE d'une colonne : jusqu'à la prochaine
+    # colonne affichée (« Calibre / section » masquée en standard laisse sa
+    # place à la désignation), ou jusqu'au bord du tableau.
+    bornes = [colonnes[rang] for rang in range(1, 4) if entetes[rang]]
+    largeurs = tuple(
+        min([borne for borne in bornes if borne > colonne]
+            or [x + _TABLEAU_L - 4]) - colonne - _GOUTTIERE_COLONNE
+        for colonne in colonnes)
     ligne_y = y + 16 + hauteur_ligne
     for index, entete in enumerate(entetes):
         if not entete:
@@ -1363,13 +1438,19 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None):
             attribut = ('data-repere' if rang < nb_protections
                         else 'data-cable')
             morceaux.append('<g %s="%s">' % (attribut, _esc(ligne[0])))
+        if ligne[1] in (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME):
+            morceaux.append(
+                '<text x="%s" y="%s" font-size="8" fill="%s">%s</text></g>'
+                % (_n(colonnes[0]), _n(ligne_y), _TEXTE_SECONDAIRE,
+                   _esc(ligne[1])))
+            continue
         for index, valeur in enumerate(ligne):
             if valeur == "":
                 continue
             morceaux.append(
                 '<text x="%s" y="%s" font-size="8" fill="%s">%s</text>'
                 % (_n(colonnes[index]), _n(ligne_y), _TEXTE_SECONDAIRE,
-                   _esc(_tronquer(valeur, 34 if index == 1 else 20))))
+                   _esc(_ajuster(valeur, largeurs[index], 8.0))))
         morceaux.append('</g>')
     return "".join(morceaux)
 
@@ -1377,6 +1458,35 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None):
 def _tronquer(texte, taille):
     texte = str(texte)
     return texte if len(texte) <= taille else texte[:taille - 1] + "…"
+
+
+#: Convention de mise en page : l'écart laissé entre un texte du tableau et
+#: la colonne suivante (px), pour que deux textes ne se touchent jamais.
+_GOUTTIERE_COLONNE = 4.0
+
+
+def _ajuster(texte, largeur, taille):
+    """L62A-G2-02 — ``texte`` ENTIER s'il tient dans ``largeur`` px au corps
+    ``taille``, sinon coupé à la fin d'un MOT entier, suivi de « … ».
+
+    La mesure est celle des métriques Helvetica GRASSES (:func:`_largeur_titre`)
+    : un majorant pour un texte maigre, donc un texte déclaré « tient » tient
+    toujours. Compter les caractères coupait « Onduleur hybride Deye 10kW
+    Monophasé » à « Monoph… » alors que la colonne avait la place. Un seul mot
+    trop long pour la place est coupé à la lettre, en dernier recours.
+    """
+    texte = str(texte)
+    if _largeur_titre(texte, taille) <= largeur:
+        return texte
+    mots = texte.split(" ")
+    for nombre in range(len(mots) - 1, 0, -1):
+        debut = " ".join(mots[:nombre]).rstrip(" ,;:·—-")
+        if debut and _largeur_titre(debut + "…", taille) <= largeur:
+            return debut + "…"
+    for fin in range(len(texte) - 1, 0, -1):
+        if _largeur_titre(texte[:fin] + "…", taille) <= largeur:
+            return texte[:fin] + "…"
+    return "…"
 
 
 def _cartouche(entree, resultat, largeur, hauteur, cartouche):
@@ -1428,5 +1538,6 @@ def _cartouche(entree, resultat, largeur, hauteur, cartouche):
         morceaux.append(
             '<text x="%s" y="%s" font-size="8" font-weight="600" fill="%s">'
             '%s</text>' % (_n(x + 118), _n(ligne_y), _TRAIT,
-                           _esc(_tronquer(valeur, 30))))
+                           # L62A-G2-02 — mesuré : jusqu'au bord du cartouche.
+                           _esc(_ajuster(valeur, _TABLEAU_L - 118 - 8, 8.0))))
     return "".join(morceaux)

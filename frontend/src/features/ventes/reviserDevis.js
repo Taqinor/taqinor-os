@@ -28,6 +28,24 @@ export function conflitDevis(data) {
   }
 }
 
+/** Durée (ms) du message « version créée » : assez pour être lu, avec le lien (sonner : 4 s par défaut). */
+export const DUREE_MESSAGE_VERSION_MS = 12000
+
+/** Dit, en clair, que la nouvelle version existe et offre d'y aller. Le numéro n'est dit que si le serveur le donne. */
+function annoncerVersionCreee(nouveau, navigate) {
+  const ref = nouveau?.reference ? ` : ${nouveau.reference}` : ''
+  const quelle = Number.isInteger(nouveau?.version) && nouveau.version > 1
+    ? `La version ${nouveau.version} du devis` : 'La nouvelle version du devis'
+  const options = { duration: DUREE_MESSAGE_VERSION_MS }
+  if (nouveau?.id != null) {
+    options.action = {
+      label: nouveau.reference ? `Ouvrir ${nouveau.reference}` : 'Ouvrir la nouvelle version',
+      onClick: () => navigate(`/ventes/devis/nouveau?edit=${nouveau.id}`),
+    }
+  }
+  toast.success(`${quelle} est créée${ref}.`, options)
+}
+
 /**
  * @param {object}   p
  * @param {object}   p.devis     ligne devis (id, reference, chantier?)
@@ -73,7 +91,7 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
     return null
   }
   if (onApres) onApres(nouveau)
-  toast.success(`Version créée : ${nouveau?.reference ?? ''}`.trim())
+  annoncerVersionCreee(nouveau, navigate)
   if (nouveau?.id != null) navigate(`/ventes/devis/nouveau?edit=${nouveau.id}`)
   return nouveau
 }

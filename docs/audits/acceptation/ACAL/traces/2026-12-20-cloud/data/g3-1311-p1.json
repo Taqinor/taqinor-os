@@ -1,0 +1,411 @@
+{
+ "passe": 1,
+ "t": "2026-12-20T16:30:30.289Z",
+ "avant": {
+  "simulation": {
+   "mode_meteo": {
+    "source": "societe",
+    "valeur": "pluriannuel",
+    "reference": "banc relecteur A lot 62 — série synthétique 2020 (pas une mesure)"
+   },
+   "fenetre_annees": {
+    "source": "societe",
+    "valeur": [
+     2020,
+     2020
+    ],
+    "reference": "banc relecteur A lot 62 — série synthétique 2020 (pas une mesure)"
+   }
+  },
+  "electrique": {},
+  "etats": [
+   "b0_iam:a_appliquer",
+   "modele_iam:a_appliquer",
+   "regle_qualite_module:a_appliquer",
+   "mismatch_fabricant_pct:a_appliquer",
+   "thermique_par_pose:a_appliquer",
+   "salissure_mensuelle_pct:a_appliquer",
+   "lid_par_techno:a_appliquer",
+   "indisponibilite_forfait_pct:a_appliquer",
+   "ohmique_dc_conception_pct:a_appliquer",
+   "ohmique_ac_conception_pct:a_appliquer",
+   "albedo_mensuel:a_appliquer",
+   "bifacial_mismatch_arriere_pct:a_appliquer",
+   "resolution_minutes:a_appliquer",
+   "tolerance_polystring_acceptable_pct:a_appliquer",
+   "tolerance_polystring_bloquante_pct:a_appliquer",
+   "seuil_bas_dc_ac:a_appliquer"
+  ]
+ },
+ "putSaisis": {
+  "status": 200,
+  "corps": null
+ },
+ "lienReglages": {
+  "present": true,
+  "href": "/calepinage/reglages/demarrage-rapide"
+ },
+ "lecture": {
+  "ms": 596,
+  "url": "/calepinage/reglages/demarrage-rapide",
+  "filAriane": "Réglages / Calepinage / Démarrage rapide",
+  "entete": [
+   "Remplir",
+   "Réglage",
+   "Valeur proposée",
+   "Source",
+   "État"
+  ],
+  "lignes": [
+   {
+    "cle": "b0_iam",
+    "nom": "Reflets du verre Le soleil rasant rebondit sur la vitre du panneau",
+    "valeur": "0,05",
+    "source": "PVsyst ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-inciden"
+   },
+   {
+    "cle": "modele_iam",
+    "nom": "Façon de calculer les reflets Méthode de calcul de la lumière perdue quand le soleil arrive de biais",
+    "valeur": "Fresnel",
+    "source": "PVsyst ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-inciden"
+   },
+   {
+    "cle": "regle_qualite_module",
+    "nom": "Qualité des panneaux à la sortie d’usine Lue dans la tolérance de puissance de la fiche du module ; sans tolérance publiée, le tri usuel 0 % à +3 % est supposé",
+    "valeur": "Un quart de l’écart, comme PVsyst",
+    "source": "PVsyst ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.pvsyst.com/help/project-design/array-and-system-losses/module-qualit"
+   },
+   {
+    "cle": "mismatch_fabricant_pct",
+    "nom": "Écarts entre panneaux Deux panneaux d’une chaîne ne sont jamais tout à fait égaux",
+    "valeur": "2 %",
+    "source": "PVsyst ouvrir",
+    "etat": "Déjà renseigné par vous (1,7 %) — conservé",
+    "coche": false,
+    "desactive": true,
+    "opacite": "1",
+    "saisi": true,
+    "lienSource": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-mismatc"
+   },
+   {
+    "cle": "thermique_par_pose",
+    "nom": "Échauffement selon la pose Plus le panneau chauffe, moins il produit",
+    "valeur": "29 · 15 W/m²K Pose libre · dos isolé",
+    "source": "PVsyst ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-thermal"
+   },
+   {
+    "cle": "salissure_mensuelle_pct",
+    "nom": "Poussière sur les panneaux La poussière retient une part du soleil entre deux nettoyages",
+    "valeur": "3 %",
+    "source": "Valeur supposée ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.osti.gov/servlets/purl/1661115"
+   },
+   {
+    "cle": "lid_par_techno",
+    "nom": "Perte des premières heures de soleil Un panneau neuf perd un peu de puissance dès sa première exposition, selon sa technologie",
+    "valeur": "1,5 · 1 · 1 · 1,5 % Cellules PERC · TOPCon · HJT · autre",
+    "source": "Valeur supposée ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.pvsyst.com/help/project-design/array-and-system-losses/lid-loss.html"
+   },
+   {
+    "cle": "indisponibilite_forfait_pct",
+    "nom": "Arrêts de l’installation Part de la production perdue quand l’installation est à l’arrêt (panne, entretien)",
+    "valeur": "2 %",
+    "source": "Valeur supposée ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.osti.gov/servlets/purl/1661115"
+   },
+   {
+    "cle": "ohmique_dc_conception_pct",
+    "nom": "Câbles entre les panneaux et l’onduleur Chaleur perdue dans les câbles tant que leurs longueurs réelles ne sont pas connues",
+    "valeur": "1,5 %",
+    "source": "Valeur supposée ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.osti.gov/servlets/purl/1661115"
+   },
+   {
+    "cle": "ohmique_ac_conception_pct",
+    "nom": "Câble entre l’onduleur et le tableau Chaleur perdue dans ce câble tant que sa longueur réelle n’est pas connue",
+    "valeur": "1 %",
+    "source": "Valeur supposée ouvrir",
+    "etat": "Déjà renseigné par vous (0,8 %) — conservé",
+    "coche": false,
+    "desactive": true,
+    "opacite": "1",
+    "saisi": true,
+    "lienSource": "https://f1atb.fr/wp-content/uploads/2022/10/photovoltaique-norme-UTE-C157-12-1.p"
+   },
+   {
+    "cle": "albedo_mensuel",
+    "nom": "Réflexion du sol Lumière renvoyée par le sol vers les panneaux",
+    "valeur": "0,2",
+    "source": "PVsyst ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.pvsyst.com/help/physical-models-used/irradiation-models/albedo-usual"
+   },
+   {
+    "cle": "bifacial_mismatch_arriere_pct",
+    "nom": "Panneaux double face : écart de la face arrière Perte propre aux panneaux qui captent aussi la lumière par l’arrière",
+    "valeur": "10 %",
+    "source": "PVsyst ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://www.pvsyst.com/help/project-design/bifacial-systems/index.html"
+   },
+   {
+    "cle": "resolution_minutes",
+    "nom": "Pas de temps du calcul Le calcul avance par tranches de temps de cette durée",
+    "valeur": "60 minutes",
+    "source": "PVGIS ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information"
+   },
+   {
+    "cle": "tolerance_polystring_acceptable_pct",
+    "nom": "Écart acceptable entre chaînes Écart de tension toléré entre deux chaînes branchées ensemble",
+    "valeur": "4 %",
+    "source": "PV*SOL ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://help.valentin-software.com/pvsol/en/pages/inverters/polystring-connectio"
+   },
+   {
+    "cle": "tolerance_polystring_bloquante_pct",
+    "nom": "Écart bloquant entre chaînes Au-delà de cet écart de tension, le câblage est refusé",
+    "valeur": "10 %",
+    "source": "PV*SOL ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://help.valentin-software.com/pvsol/en/pages/inverters/polystring-connectio"
+   },
+   {
+    "cle": "seuil_bas_dc_ac",
+    "nom": "Taille minimale des panneaux face à l’onduleur Puissance des panneaux rapportée à celle de l’onduleur",
+    "valeur": "1",
+    "source": "PV*SOL ouvrir",
+    "etat": "Vide",
+    "coche": true,
+    "desactive": false,
+    "opacite": "1",
+    "saisi": false,
+    "lienSource": "https://help.valentin-software.com/pvsol/en/pages/inverters/configuration-check/"
+   }
+  ],
+  "clesBrutes": [],
+  "json": false,
+  "idents": [
+   "service_en"
+  ],
+  "pied": "Tant qu’une valeur publiée sert, le résultat porte la mention « valeur publiée, non mesurée ». Tout reste modifiable dans Réglages › Calepinage. Tout saisir à la main Remplir les 14 réglages vides",
+  "bouton": {
+   "txt": "Remplir les 14 réglages vides",
+   "disabled": false
+  },
+  "saisir": [
+   {
+    "txt": "Saisir",
+    "href": "/calepinage/reglages#calx69-section-simulation"
+   }
+  ],
+  "toutMain": "Tout saisir à la main",
+  "h1": "Démarrage rapide",
+  "defile": {
+   "scrollH": 900,
+   "h": 900
+  }
+ },
+ "decocher": {
+  "cle": "b0_iam",
+  "apresDecoche": "Remplir les 13 réglages cochés",
+  "apresRecoche": "Remplir les 14 réglages vides"
+ },
+ "remplir": {
+  "status": 200,
+  "postData": "{\"cles\":[\"b0_iam\",\"modele_iam\",\"regle_qualite_module\",\"thermique_par_pose\",\"salissure_mensuelle_pct\",\"lid_par_techno\",\"indisponibilite_forfait_pct\",\"ohmique_dc_conception_pct\",\"albedo_mensuel\",\"bifacial_mismatch_arriere_pct\",\"resolution_minutes\",\"tolerance_polystring_acceptable_pct\",\"tolerance_polystring_bloquante_pct\",\"seuil_bas_dc_ac\"]}",
+  "appliquees": 14,
+  "ms": 100,
+  "message": "14 valeurs appliquées",
+  "bouton": "Aucun réglage à remplir",
+  "etats": [
+   "b0_iam:Posée par le profil (retirable)",
+   "modele_iam:Posée par le profil (retirable)",
+   "regle_qualite_module:Posée par le profil (retirable)",
+   "mismatch_fabricant_pct:Déjà renseigné par vous (1,7 %) — conservé",
+   "thermique_par_pose:Posée par le profil (retirable)",
+   "salissure_mensuelle_pct:Posée par le profil (retirable)",
+   "lid_par_techno:Posée par le profil (retirable)",
+   "indisponibilite_forfait_pct:Posée par le profil (retirable)",
+   "ohmique_dc_conception_pct:Posée par le profil (retirable)",
+   "ohmique_ac_conception_pct:Déjà renseigné par vous (0,8 %) — conservé",
+   "albedo_mensuel:Posée par le profil (retirable)",
+   "bifacial_mismatch_arriere_pct:Posée par le profil (retirable)",
+   "resolution_minutes:Posée par le profil (retirable)",
+   "tolerance_polystring_acceptable_pct:Posée par le profil (retirable)",
+   "tolerance_polystring_bloquante_pct:Posée par le profil (retirable)",
+   "seuil_bas_dc_ac:Posée par le profil (retirable)"
+  ]
+ },
+ "rouvert": {
+  "etats": [
+   "b0_iam:Posée par le profil (retirable)",
+   "modele_iam:Posée par le profil (retirable)",
+   "regle_qualite_module:Posée par le profil (retirable)",
+   "mismatch_fabricant_pct:Déjà renseigné par vous (1,7 %) — conservé",
+   "thermique_par_pose:Posée par le profil (retirable)",
+   "salissure_mensuelle_pct:Posée par le profil (retirable)",
+   "lid_par_techno:Posée par le profil (retirable)",
+   "indisponibilite_forfait_pct:Posée par le profil (retirable)",
+   "ohmique_dc_conception_pct:Posée par le profil (retirable)",
+   "ohmique_ac_conception_pct:Déjà renseigné par vous (0,8 %) — conservé",
+   "albedo_mensuel:Posée par le profil (retirable)",
+   "bifacial_mismatch_arriere_pct:Posée par le profil (retirable)",
+   "resolution_minutes:Posée par le profil (retirable)",
+   "tolerance_polystring_acceptable_pct:Posée par le profil (retirable)",
+   "tolerance_polystring_bloquante_pct:Posée par le profil (retirable)",
+   "seuil_bas_dc_ac:Posée par le profil (retirable)"
+  ],
+  "saisisIntacts": {
+   "mismatch_fabricant_pct": {
+    "source": "societe",
+    "valeur": 1.7,
+    "reference": "banc relecteur A lot 62 — passe 1 (à retirer)"
+   },
+   "ohmique_ac_conception_pct": {
+    "source": "societe",
+    "valeur": 0.8,
+    "reference": "banc relecteur A lot 62 — passe 1 (à retirer)"
+   }
+  },
+  "clesSim": [
+   "b0_iam",
+   "mode_meteo",
+   "modele_iam",
+   "albedo_mensuel",
+   "fenetre_annees",
+   "lid_par_techno",
+   "resolution_minutes",
+   "thermique_par_pose",
+   "regle_qualite_module",
+   "mismatch_fabricant_pct",
+   "salissure_mensuelle_pct",
+   "ohmique_ac_conception_pct",
+   "ohmique_dc_conception_pct",
+   "indisponibilite_forfait_pct",
+   "bifacial_mismatch_arriere_pct"
+  ],
+  "clesElec": [
+   "seuil_bas_dc_ac",
+   "tolerance_polystring_bloquante_pct",
+   "tolerance_polystring_acceptable_pct"
+  ]
+ },
+ "toutSaisirMain": {
+  "url": "/calepinage/reglages#calx69-section-simulation",
+  "cible": true,
+  "top": -3198
+ },
+ "consoleErreurs": [],
+ "mobile": {
+  "docW": 390,
+  "w": 390
+ },
+ "restauration": {
+  "delete": 200,
+  "deleteCorps": "{\"retirees\":[{\"cle\":\"b0_iam\",\"section\":\"simulation\"},{\"cle\":\"modele_iam\",\"section\":\"simulation\"},{\"cle\":\"regle_qualite_module\",\"section\":\"simulation\"},{\"cle\":\"thermique_par_pose\",\"section\":\"simulation\"},{\"cle\":\"salissure_mensuelle_pct\",\"section\":\"simulation\"},{\"cle\":\"lid_par_techno\",\"section\":\"simul",
+  "putNull": 200,
+  "simulationApres": {
+   "mode_meteo": {
+    "source": "societe",
+    "valeur": "pluriannuel",
+    "reference": "banc relecteur A lot 62 — série synthétique 2020 (pas une mesure)"
+   },
+   "fenetre_annees": {
+    "source": "societe",
+    "valeur": [
+     2020,
+     2020
+    ],
+    "reference": "banc relecteur A lot 62 — série synthétique 2020 (pas une mesure)"
+   }
+  },
+  "electriqueApres": {},
+  "identique": true,
+  "etatsApres": [
+   "b0_iam:a_appliquer",
+   "modele_iam:a_appliquer",
+   "regle_qualite_module:a_appliquer",
+   "mismatch_fabricant_pct:a_appliquer",
+   "thermique_par_pose:a_appliquer",
+   "salissure_mensuelle_pct:a_appliquer",
+   "lid_par_techno:a_appliquer",
+   "indisponibilite_forfait_pct:a_appliquer",
+   "ohmique_dc_conception_pct:a_appliquer",
+   "ohmique_ac_conception_pct:a_appliquer",
+   "albedo_mensuel:a_appliquer",
+   "bifacial_mismatch_arriere_pct:a_appliquer",
+   "resolution_minutes:a_appliquer",
+   "tolerance_polystring_acceptable_pct:a_appliquer",
+   "tolerance_polystring_bloquante_pct:a_appliquer",
+   "seuil_bas_dc_ac:a_appliquer"
+  ]
+ }
+}

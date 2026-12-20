@@ -813,6 +813,31 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     </MemoryRouter>,
   )
 
+  /* L62A-G2-05 — le banc lisait 19 (« C'est un plafond »), 8 (« à renseigner ») et 7 (rapport, « Prêt à envoyer ? »)
+     pour UN résultat. Le nombre servi est la longueur de `production.total.socle_manquant` : la phrase, le compteur et
+     « et K autres » le disent tous ; une ligne hors socle est listée (on peut la renseigner) mais n'est pas comptée. */
+  it('L62A-G2-05 — un seul nombre à l’écran : celui du socle servi, pas les étapes de la cascade ni les champs listés', () => {
+    const a = BORNE.cascade.a_renseigner
+    const chaleur = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_ligne_a_renseigner_avec_motif')
+    const socle = ['salissure', 'mismatch_fabricant', 'lid', 'ohmique_dc', 'ohmique_ac', 'qualite_module', 'indisponibilite']
+    const production = { ...BORNE.production, total: { ...BORNE.production.total, socle_manquant: socle } }
+    const aRenseigner = { ...a, etapes_comptees: 12, etapes_a_compter: 31, lignes: [...a.lignes, chaleur] }
+    render(<MemoryRouter><ResultatIncomplet calepinageId={1} onVoirEtapes={() => {}}
+      data={{ production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} /></MemoryRouter>)
+    expect(screen.getByTestId('acal700-plafond')).toHaveTextContent("C'est un plafond : 7 pertes manquantes.")
+    expect(screen.getByTestId('acal700-plafond')).toHaveAttribute('title', '3 à renseigner ici.')
+    expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^7 à renseigner$/)
+    expect(screen.getByTestId('acal700-autres')).toHaveTextContent('et 4 autres')
+    // Toutes les lignes restent renseignables ; la ligne hors socle est dite facultative, sans rang ni compte.
+    const lignes = screen.getAllByTestId('acal700-ligne')
+    expect(lignes).toHaveLength(4)
+    expect(lignes.map((l) => l.querySelector('.cal-resinc-rang').textContent)).toEqual(['1', '2', '3', ''])
+    expect(screen.getByTestId('acal700-liste')).toHaveTextContent('FacultativesLe résultat est complet sans elles.')
+    // Aucun autre nombre de pertes à l'écran : ni 19 (31 − 12) ni 4 (lignes). « 3 réglages vides » compte des réglages.
+    const nombres = [...document.body.textContent.matchAll(/(\d+) (?:pertes?|à renseigner)/g)].map((m) => m[1])
+    expect(new Set(nombres)).toEqual(new Set(['7']))
+  })
+
   it('ACAL1305 — « N étapes sur M » seulement si `etapes_comptees` ET `etapes_a_compter` sont servis', () => {
     const a = BORNE.cascade.a_renseigner
     expect(a.lignes.length).toBeGreaterThan(0)

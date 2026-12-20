@@ -157,16 +157,23 @@ export function phrasePanneauxTiennent(tiennent: number, nordique: boolean, moti
 
 // — Mémoire d'atelier : un motif par pan, semée depuis le document, écrite à la sérialisation. —
 const memoire = new Map<string, MotifPanVide>();
+/** Lot 64 — la cause que la note du besoin MONTRE pour un pan (`optimizer.ts::motifPanActif`), notée ou non au document. */
+const montres = new Map<string, MotifPanVide>();
 
-/** Note (ou retire, `null`) le motif d'un pan ; rend le motif noté. */
-export function noterMotifPanVide(panId: string | null | undefined, motif: MotifPanVide | null): MotifPanVide | null {
+/** Note (ou retire, `null`) le motif d'un pan ; rend le motif noté. Lot 64 — `montre` (donné par la note du besoin) :
+ *  la cause qu'elle affiche, relue par `motifMontre` (la pastille), pour que rien ne la recalcule ailleurs. */
+export function noterMotifPanVide(panId: string | null | undefined, motif: MotifPanVide | null, montre?: MotifPanVide | null): MotifPanVide | null {
   if (panId) { if (motif) memoire.set(panId, motif); else memoire.delete(panId); }
+  if (panId && montre !== undefined) { if (montre) montres.set(panId, montre); else montres.delete(panId); }
   return motif;
 }
 
+/** Lot 64 — la cause que la note du besoin montre pour ce pan (`null` : elle n'en montre aucune). */
+export const motifMontre = (panId: string | null | undefined): MotifPanVide | null => (panId ? montres.get(panId) ?? null : null);
+
 /** À L'OUVERTURE — la mémoire repart de ce que le document porte (rien ⇒ mémoire vide). */
 export function semerMotifsDepuisDocument(json: unknown): void {
-  memoire.clear();
+  memoire.clear(); montres.clear();
   const brut = (json as Record<string, unknown> | null | undefined)?.[CLE_MOTIFS_PANS_VIDES];
   if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return;
   for (const [id, m] of Object.entries(brut as Record<string, MotifPanVide>)) {

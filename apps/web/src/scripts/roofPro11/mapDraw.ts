@@ -17,7 +17,7 @@ import {
 import { $ } from './dom';
 import { consigneFermeture, consigneOuverture } from './etatVide';
 import {
-  lireCoordonneesCollees, libelleCoordonnees, libelleEchange, proposerEchange,
+  coordonneesNues, lireCoordonneesCollees, libelleCoordonnees, libelleEchange, proposerEchange,
   type CoordonneesCollees,
 } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { type Ctx } from './context';
@@ -1616,6 +1616,8 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   interface GeoSuggestion {
     label: string;
     center: [number, number];
+    /** Lot 64 — texte laissé dans le champ une fois choisie (les coordonnées nues) ; à défaut, le libellé. */
+    valeur?: string;
   }
   let suggestions: GeoSuggestion[] = [];
   let activeIdx = -1; // index survolé au clavier (aria-activedescendant)
@@ -1646,7 +1648,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   function selectSuggestion(i: number) {
     const s = suggestions[i];
     if (!s) return;
-    if (addressEl) addressEl.value = s.label;
+    if (addressEl) addressEl.value = s.valeur ?? s.label;
     flyToCenter(s.center);
     localiserSite(ctx, 'adresse'); // T4-U4-013 — adresse retenue (« Localiser », coordonnées collées)
     closeSuggestions();
@@ -1704,7 +1706,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   /** ACAL506 — une ligne « Coordonnées collées » ; ACAL507 — puis, si besoin, la proposition
    *  d'échange (jamais appliquée sans le choix de l'utilisateur). */
   async function proposerCoordonnees(c: CoordonneesCollees, autoSelect: boolean, myToken: number, signal: AbortSignal) {
-    suggestions = [{ label: libelleCoordonnees(c), center: [c.longitude, c.latitude] }];
+    suggestions = [{ label: libelleCoordonnees(c), center: [c.longitude, c.latitude], valeur: coordonneesNues(c) }];
     activeIdx = -1;
     if (autoSelect) { selectSuggestion(0); return; }
     renderSuggestions();
@@ -1712,7 +1714,9 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     const lieu = (lng: number, lat: number) => lieuDansLePays(lng, lat, opts.maptilerKey, opts.imagery?.pays, signal);
     const echange = proposerEchange(c, ...(await Promise.all([lieu(c.longitude, c.latitude), lieu(c.latitude, c.longitude)])));
     if (!echange || myToken !== geoToken || suggestions.length === 0) return;
-    suggestions.push({ label: libelleEchange(echange), center: [echange.longitude, echange.latitude] });
+    suggestions.push({
+      label: libelleEchange(echange), center: [echange.longitude, echange.latitude], valeur: coordonneesNues(echange),
+    });
     renderSuggestions();
   }
   // W93 — geocode RÉCUPÈRE jusqu'à 5 suggestions et peuple la liste ; il ne VOLE plus de

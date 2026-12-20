@@ -1918,7 +1918,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     elif reconciliation['hors_tolerance']:
         messages.append(  # ACAL2014 — la référence : la conception (lead), le cahier des charges (AO)
             "longueur de chaîne calculée %s contre %s %s (écart %s) — information : le devis n'est pas modifié"
-            % (reconciliation['longueur'], reconciliation['longueur_dossier'], 'au dossier' if getattr(
+            % (max(reconciliation['par_pan'].values()), reconciliation['longueur_dossier'], 'au dossier' if getattr(
                 calepinage, 'appel_offre_id', None) else 'à la conception', reconciliation['ecart']))
     if terre['justification_requise'] and not terre['justification_fournie']:
         messages.append(

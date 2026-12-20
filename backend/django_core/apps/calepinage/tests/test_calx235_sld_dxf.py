@@ -503,6 +503,43 @@ class SchemaPdfTest(SimpleTestCase):
         self.assertIn('Référence : Villa 1', html)
         self.assertNotIn('plan de câblage', html.lower())
 
+    def test_l62a_g2_01_sans_norme_le_pdf_dit_pourquoi_a_calculer(self):
+        """L62A-G2-01 — sans norme, le côté réseau est « à calculer » : le PDF
+        imprime la MÊME raison que l'écran, lue dans la même clé du document
+        servi (``cote_reseau.motif``), jamais une phrase recomposée. L'annexe
+        du devis (appel sans l'option) ne change pas."""
+        import dataclasses
+        import html
+        import re
+        from unittest import mock
+
+        from core.electrique.schema_electrique import (
+            document_schema_electrique, rendre_schema_electrique_svg,
+        )
+
+        from apps.calepinage.services.sld import MOTIF_COTE_RESEAU_A_CALCULER
+        from apps.calepinage.services.sld_export import exporter_sld_pdf
+
+        entree = _entree()
+        document = document_schema_electrique(
+            entree, dataclasses.replace(concevoir(entree), protections=()),
+            standard=True, cote_reseau={'motif': MOTIF_COTE_RESEAU_A_CALCULER})
+        self.assertEqual(document['cote_reseau']['etat'], 'a_calculer')
+        capte = {}
+
+        def _faux_pdf(html=None, **_options):
+            capte['html'] = html
+            return b'%PDF-faux'
+
+        with mock.patch('core.pdf.render_pdf', _faux_pdf):
+            exporter_sld_pdf(object(), document=document, cartouche={})
+        groupe = re.search(r'<g data-motif="cote_reseau">(.*?)</g>', capte['html'])
+        self.assertIsNotNone(groupe, 'le PDF ne dit pas pourquoi « à calculer »')
+        lu = html.unescape(' '.join(re.findall(r'>([^<]+)</text>', groupe.group(1))))
+        self.assertEqual(lu, document['cote_reseau']['motif'])
+        # L'annexe du devis : le même dessin qu'avant, sans la raison.
+        self.assertNotIn('data-motif', rendre_schema_electrique_svg(document, 'fr'))
+
     def test_un_document_sans_onduleur_ne_produit_aucun_fichier(self):
         from apps.calepinage.services.sld_export import exporter_sld_pdf
 
