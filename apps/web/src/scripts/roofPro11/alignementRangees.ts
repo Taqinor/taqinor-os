@@ -111,9 +111,14 @@ export function alignerRangees<T extends Pose>(
   const ringUV = g.ringENU.map(([x, y]) => toUV(g, x, y));
   const portee = Math.max(...ringUV.map(([u]) => u)) - Math.min(...ringUV.map(([u]) => u));
   const uv = panels.map((p) => toUV(g, p.cx, p.cy));
+  // ACAL890 — un tronçon ne glisse qu'en u : seuls les modules dont la bande v croise la sienne peuvent le gêner (deux
+  // emprises disjointes en v sont séparées par l'axe v, test exact). Sans ce tri, 2 000 modules gelaient l'atelier (n² × pas).
+  const bandeV = (c: readonly Vec2[]) => [Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[1]))];
+  const bandes = panels.map((p) => bandeV(panelCornersFor(g, p)));
   for (const { rangee, idx } of troncons(g, uv)) {
     const dans = new Set(idx);
-    const autres = sortie.map((p, i) => (dans.has(i) ? null : panelCornersFor(g, p))).filter((c): c is Vec2[] => !!c);
+    const bas = Math.min(...idx.map((i) => bandes[i][0])) - 1e-3, haut = Math.max(...idx.map((i) => bandes[i][1])) + 1e-3;
+    const autres = sortie.map((p, i) => (dans.has(i) || bandes[i][1] < bas || bandes[i][0] > haut ? null : panelCornersFor(g, p))).filter((c): c is Vec2[] => !!c);
     const pose = (du: number, sous: readonly number[] = idx): FreeViolation[] => {
       for (const i of sous) {
         const c = panelCornersUV(g, uv[i][0] + du, uv[i][1], panels[i].angleDeg ?? 0);
