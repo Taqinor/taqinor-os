@@ -648,9 +648,13 @@
   .cal-coque[data-expert='1'] .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] :is(.cal-panneau-etape-controle, .cal-panneau-etape-corps) {
     display: none;
   }
-  .cal-coque[data-expert='1'] .cal-coque-centre { overflow-y: auto; padding-bottom: var(--cal-tiroir); }
+  .cal-coque[data-expert='1'] .cal-coque-centre { overflow-y: auto; }
+  /* Lot 52 (rejeu 21, dossier 1980, 390 × 664) — la place gardée sous le tiroir est une CALE dans le contenu défilant, plus un
+     `padding-bottom` du centre : un rembourrage ne se comprime pas, le centre restait à 300 px dans un corps de 332 et poussait la
+     barre des étapes 32 px sous la fenêtre (332 + 300 + 64 = 696). Comme en Guidé, le centre prend ce que la barre laisse. */
+  .cal-coque[data-expert='1'] .cal-coque-centre::after { content: ''; flex: none; height: var(--cal-tiroir); }
   /* ACAL1815 — tiroir DÉPLIÉ (300 px) : le bas du panneau (message, bouton) défile au-dessus de lui, jamais dessous. */
-  .cal-coque[data-expert='1']:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1']) .cal-coque-centre { padding-bottom: 300px; }
+  .cal-coque[data-expert='1']:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1']) .cal-coque-centre::after { height: 300px; }
   .cal-coque[data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
   .cal-coque[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { min-height: 300px; }
   .cal-coque .cal-rail { position: relative; z-index: calc(var(--z-base) + 40); }
