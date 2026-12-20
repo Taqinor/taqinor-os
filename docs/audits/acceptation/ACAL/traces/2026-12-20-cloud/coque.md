@@ -461,3 +461,44 @@ Aucune.
 
 ## Planches à juger
 Aucune (pas de maquette pour cet état).
+
+# ACAL1806 — la spec des maquettes compare à la v2, 14 planches v1 | v2 | réel — SHA 0dd23ff31
+
+Rejeu : `E2E_BASE_URL=http://localhost:4220 CAL_MAQUETTES_SORTIE=<dossier> node node_modules/@playwright/test/cli.js test e2e/calepinage-maquettes.spec.js --project=chromium` sur la pile 2 (code 0dd23ff31, avant la correction ACAL1941). Résultat lu : 14 passed, 2 failed (11,6 min) ; le décompte compte le projet setup et le test des quatorze écrans (16 tests) ; les 14 écrans ont chacun écrit leurs planches.
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| la spec lit `maquettes-v2/` (14 écrans dont Presentation) | PASS : test « les quatorze écrans … sont tous comparés » vert ; Presentation-trio.png écrit | non rejouée (même spec, même pile) | maq-run.log |
+| écrit `<Nom>-v1/-v2/-reel/-trio.png` à taille native | PASS : 99 fichiers dans le dossier de sortie ; trios de 4416 × 1119 (3 × 1440 + marges), Tablette 3636 × 1039, téléphones 1266 × 1084 | idem | identify sur les fichiers |
+| libellé fixe de la v2 absent de l'écran réel fait échouer | PASS pour la mécanique : Main et ToitSombre échouent avec 15 libellés manquants (Retour aux calepinages, Enregistré à, Surface du toit, Pans, Besoin d'après la facture, Zoomer, Dézoomer, Outils de dessin, Tracer un pan, Plat, 2 pans, 4 pans, En L, En T, Tracé libre) | idem | Main-reel.txt : « Carte indisponible (clé MapTiler manquante côté serveur) » : la pile n'a pas de clé de carte, l'écran réel n'a donc pas ses outils de carte |
+| Main et ToitSombre au vert | poste | poste | exige une clé MapTiler réelle sur la pile (hors de mon périmètre) |
+| deux passes sur données différentes | une seule passe (11,6 min) : le banc est semé par la spec elle-même | | non fait |
+
+## À jouer sur le poste
+- Main et ToitSombre : clé de carte réelle (les 15 libellés des outils de carte dépendent de la carte).
+- Second passage de la spec.
+- Verdict fidèle / proche / éloigné : relecteur neuf.
+
+## Amendements proposés
+- Aucun.
+
+## Correction
+- Aucune dans la spec.
+
+## Planches à juger
+- captures/coque/ACAL1806-DemarrageRapide-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/DemarrageRapide.dc.html
+- captures/coque/ACAL1806-Documents-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Documents.dc.html
+- captures/coque/ACAL1806-Electrique-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Electrique.dc.html
+- captures/coque/ACAL1806-Liste-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Liste.dc.html
+- captures/coque/ACAL1806-Main-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Main.dc.html
+- captures/coque/ACAL1806-Panneaux-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Panneaux.dc.html
+- captures/coque/ACAL1806-Presentation-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Presentation.dc.html
+- captures/coque/ACAL1806-Resultats-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Resultats.dc.html
+- captures/coque/ACAL1806-ResultatsIncomplet-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/ResultatsIncomplet.dc.html
+- captures/coque/ACAL1806-Schema-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Schema.dc.html
+- captures/coque/ACAL1806-Tablette-trio.png : v1 | v2 | réel, 1180 × 820 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Tablette.dc.html
+- captures/coque/ACAL1806-Telephone-trio.png : v1 | v2 | réel, 390 × 844 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/Telephone.dc.html
+- captures/coque/ACAL1806-TelephoneClient-trio.png : v1 | v2 | réel, 390 × 844 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/TelephoneClient.dc.html
+- captures/coque/ACAL1806-ToitSombre-trio.png : v1 | v2 | réel, 1440 × 900 par colonne (planche réduite pour tenir sous 150 Ko ; l'originale à taille native est dans le dossier de sortie de la spec, non versionnée) ; maquette docs/audits/l5-calepinage/maquettes-v2/ToitSombre.dc.html
+
+Non vérifié : états « NON ATTEINT » des planches (légendes) non lus un à un ; aucune simulation météo vérifiée ; planches faites avant la correction de police du téléphone (ACAL1941).
