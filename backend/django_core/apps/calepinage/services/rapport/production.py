@@ -36,6 +36,7 @@ from html import escape
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
+from ..ecart_devis import MOTIFS_ECART_DEVIS
 from .champs_lisibles import motif_lisible
 from ..etapes.vieillissement import phrase_du_motif_duree
 
@@ -363,13 +364,63 @@ def _bloc_ecart_devis(ecart, total, langue='fr'):
             % (''.join(lignes), escape(ecart.get('mention') or '')))
 
 
-def _note_sans_ecart_devis(resultat):
+def _note_sans_ecart_devis(resultat, langue='fr', envoye_nomme=False):
     """ACAL2035 (D-ACAL-96) — devis LIÉ sans écart servi (``ecart_devis``
     nul) : le rapport dit pourquoi, la phrase servie à l'écran
     (``ecart_devis_motif``, ACAL1915), jamais en silence et jamais avec une
-    production que le devis n'imprime pas (règle 5). Sans devis lié : rien."""
+    production que le devis n'imprime pas (règle 5). Sans devis lié : rien.
+    Rejeu 27 — la garde « autre conception » se dit sans mot interne : avec le
+    devis envoyé nommé, ce qu'il en est de lui ; sinon, le devis lié."""
     motif = resultat.get('ecart_devis_motif') or ''
+    if motif == MOTIFS_ECART_DEVIS['a_resynchroniser']:
+        motif = libelle('prod_devis_envoye_autre_conception' if envoye_nomme
+                        else 'prod_devis_lie_autre_conception', langue)
     return '<p class="note note-ecart-devis-motif">%s</p>' % escape(motif) if motif else ''
+
+
+def _nombre(valeur):
+    return isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+
+
+def _date_d_envoi(iso):
+    """``envoye_le`` servi (ISO) → jj/mm/aaaa à l'heure métier ; ``''`` illisible."""
+    import datetime as _dt
+
+    from core.dates import TZ_METIER
+
+    try:
+        instant = _dt.datetime.fromisoformat(str(iso).replace('Z', '+00:00'))
+    except ValueError:
+        return ''
+    if instant.tzinfo is not None:
+        instant = instant.astimezone(TZ_METIER)
+    return instant.strftime('%d/%m/%Y')
+
+
+def _bloc_devis_envoye(resultat, total, langue='fr'):
+    """Rejeu 27 (ACAL2035, cas 1) — le devis ENVOYÉ dont la production diffère de
+    la conception : les DEUX chiffres nommés comme l'étape Résultats
+    (``ProductionDeLaConception``), LUS dans ``conception`` de la même réponse
+    (``GET resultat/``), jamais recalculés. Même règle « différent » que l'écran :
+    au kWh près, contre la conception et contre la simulation servie. ``''``
+    sans devis envoyé, sans production du devis, ou chiffres égaux."""
+    conception = resultat.get('conception')
+    envoye = conception.get('devis_envoye') if isinstance(conception, dict) else None
+    if not isinstance(envoye, dict) or not _nombre(envoye.get('production_annuelle_kwh')):
+        return ''
+    du_devis = envoye['production_annuelle_kwh']
+    kwh, p50 = conception.get('production_annuelle_kwh'), (total or {}).get('p50_kwh')
+    if _nombre(kwh) and round(du_devis) == round(kwh) and not (_nombre(p50) and round(du_devis) != round(p50)):
+        return ''
+    option = envoye.get('option')
+    suffixe = (libelle('prod_option_%s' % option, langue)
+               if option in ('sans', 'avec') and option != conception.get('option') else '')
+    reference, date = envoye.get('reference') or '', _date_d_envoi(envoye.get('envoye_le'))
+    titre = (libelle('prod_devis_envoye_le', langue) % (reference, date, suffixe) if date
+             else libelle('prod_devis_envoye', langue) % (reference, suffixe))
+    return ('<table class="production-devis-envoye generique">%s%s</table>'
+            % (_ligne('prod_de_la_conception', nombre_tel_que_servi(kwh, langue), langue),
+               _ligne_devis(titre, nombre_tel_que_servi(du_devis, langue))))
 
 
 def html_de_section(contexte):
@@ -397,8 +448,9 @@ def html_de_section(contexte):
         blocs.append(_table_par_pan(par_pan, langue))
     blocs.append(_bloc_quantiles(total, incertitude, langue))
     # ACAL104 — l'écart devis / étude, seulement quand il est servi.
-    blocs.append(_bloc_ecart_devis(resultat.get('ecart_devis'), total,
-                                   langue) or _note_sans_ecart_devis(resultat))
+    ecart = _bloc_ecart_devis(resultat.get('ecart_devis'), total, langue)
+    envoye = '' if ecart else _bloc_devis_envoye(resultat, total, langue)
+    blocs.append(ecart or envoye + _note_sans_ecart_devis(resultat, langue, bool(envoye)))
     # ACAL694 — le tableau pluriannuel, en fin de section.
     blocs.append(_table_pluriannuelle(production.get('projection'),
                                       production.get('duree_de_vie'), langue))
