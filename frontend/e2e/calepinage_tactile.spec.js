@@ -964,6 +964,10 @@ for (const taille of TAILLES_BANDEAU) {
       expect(avec.barre.y, 'aucun recouvrement : l\u2019en-tête commence sous le bandeau').toBeGreaterThanOrEqual(avec.bandeau.bas - 0.5)
       expect(avec.barre.y - avec.coque.y, 'l\u2019en-tête est placé dans la coque comme sans bandeau').toBeCloseTo(sans.barre.y - sans.coque.y, 1)
       expect(avec.barre.h).toBeCloseTo(sans.barre.h, 1)
+      for (const [etat, m] of Object.entries(lu)) {
+        if (m.titre.lignes) continue // téléphone : l'en-tête passe à la ligne, le nom a sa propre rangée
+        expect(m.titre.coupe && m.titre.libre > 1, `${etat} : le nom n'est coupé que s'il manque de place (${Math.round(m.titre.libre)} px libres)`).toBe(false)
+      }
     })
   })
 }
