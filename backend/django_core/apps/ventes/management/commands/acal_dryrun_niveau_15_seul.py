@@ -698,7 +698,7 @@ class Command(BaseCommand):
                     autres.append(devis.pk)
                     continue
                 bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
-            refuser_au_dela_du_plafond(len(bilan.candidats), opts['max'], len(montes_par_la_commande(cible)))
+            refuser_au_dela_du_plafond(0, opts['max'])  # seul un --max au-delà de 147 est refusé à blanc
             bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
         ecartes = nommer_ecartes(bilan)  # jamais dans la LISTE relue ni proposés à l'écriture
         liste = [d for d in bilan.candidats if d.pk not in ecartes]
@@ -715,6 +715,13 @@ class Command(BaseCommand):
                         + ','.join(str(d.pk) for d, _ in bilan.meme_rendu))
         if ecartes:  # sans écarté, la sortie reste celle d'avant (D-ACAL-243 : aucun mot « écart »)
             pied.append(ligne_ecartes(len(ecartes)))
+        # Lot 51 : la liste est TOUJOURS rendue ; le plafond se compte sur la liste à écrire (sans les
+        # écartés) et les devis déjà montés hors d'elle ; au-delà, seul --appliquer sera refusé.
+        deja = len(montes_par_la_commande(cible) - {d.pk for d in liste})
+        if len(liste) + deja > opts['max']:
+            pied.append(f'au-delà du plafond : {len(liste)} devis à écrire (déjà montés par cette commande : '
+                        f'{deja}) pour un plafond de {opts["max"]} ; rien ne pourra être écrit, reposez la '
+                        'question au fondateur avec cette liste')
         bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=liste,
                        montants=False, pied=pied)  # D-ACAL-243 : liste sans montant
 

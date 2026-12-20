@@ -874,13 +874,15 @@ class AcalNiveau15AppliquerTests(TestCase):
 
     def test_plafond_depasse_refus_sans_rien_ecrire(self):
         """D-ACAL-297 : au-delà du plafond (147 par défaut, ``--max``), la
-        commande refuse, à blanc, à la montée comme au retour, avec un code de
-        sortie non nul, et n'écrit RIEN (ni niveau, ni journal, ni fichier)."""
+        commande refuse à la montée comme au retour, avec un code de sortie non
+        nul, et n'écrit RIEN (ni niveau, ni journal, ni fichier) ; à blanc, elle
+        rend la liste et dit que rien ne pourra être écrit (lot 51, niveau 15)."""
         import os
         from django.core.management.base import CommandError
         avant, journal = self._devis(), self._activites()
-        appels = (('--max', '1'), ('--appliquer', '--sauvegarde', self.sauvegarde, '--ids', self._liste_relue(),
-                                   '--max', '1'),
+        self.assertIn('rien ne pourra être écrit', self._jouer('--max', '1'))
+        appels = (('--appliquer', '--sauvegarde', self.sauvegarde, '--ids', self._liste_relue(),
+                   '--max', '1'),
                   ('--appliquer', '--sauvegarde', self.sauvegarde,
                    '--ids', ','.join(str(10 ** 6 + n) for n in range(148))))
         for args in appels:
@@ -927,11 +929,12 @@ class AcalNiveau15AppliquerTests(TestCase):
             '--appliquer', '--sauvegarde', f'{self.dossier}/autre.json', '--ids', str(self.etranger.pk),
             '--max', '1', company=self.autre.pk))
         avant, journal = self._devis(), self._activites()
-        for args in (('--max', '2'), ('--appliquer', '--sauvegarde', self.sauvegarde, '--ids',
-                                      self._liste_relue(), '--max', '2')):
-            with self.subTest(args=args), self.assertRaises(CommandError) as refus:
-                self._jouer(*args)
-            self.assertIn('déjà montés par cette commande : 1', str(refus.exception))
+        a_blanc = self._jouer('--max', '2')
+        self.assertIn('déjà montés par cette commande : 1', a_blanc)
+        self.assertIn('rien ne pourra être écrit', a_blanc)
+        with self.assertRaises(CommandError) as refus:
+            self._appliquer('--max', '2')
+        self.assertIn('déjà montés par cette commande : 1', str(refus.exception))
         self.assertEqual((self._devis(), self._activites()), (avant, journal))
         self.assertIn('devis montés au niveau 15 : 2', self._appliquer('--max', '3'))
         self.assertIn('rien à faire', self._appliquer('--max', '3'))  # E et X déjà montés : comptés une fois
@@ -1286,6 +1289,35 @@ class AcalNiveau15SansOnduleurTests(TestCase):
                 ids = ligne.rsplit(' ', 1)[1].split(',')
                 self.assertNotIn(str(self.x.pk), ids)
         self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.e.pk},{self.y.pk}\n', out)
+
+    def test_a_blanc_au_dela_du_plafond_liste_complete_rien_ne_pourra_etre_ecrit(self):
+        """Lot 51, niveau 15 (copie : 161 devis pour un plafond de 147) — à blanc, la commande rend
+        TOUJOURS la liste complète, puis dit « au-delà du plafond : rien ne pourra être écrit » ; seul
+        --appliquer est bloqué. Le plafond se compte sur la liste à écrire, sans les écartés : 3
+        candidats dont 1 écarté sous un plafond de 2 ⇒ aucun dépassement. Mutants : refus à blanc ⇒
+        rouge ; plafond sur les candidats ⇒ rouge."""
+        def a_blanc(plafond):
+            buf = StringIO()
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--max', plafond, stdout=buf)
+            return buf.getvalue()
+        avant = list(Devis.objects.filter(company=self.co).order_by('pk').values())
+        out = a_blanc('1')
+        self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.e.pk},{self.y.pk}\n', out)
+        self.assertIn('au-delà du plafond : 2 devis à écrire (déjà montés par cette commande : 0) pour un plafond '
+                      'de 1 ; rien ne pourra être écrit', out)
+        self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 2'))
+        self.assertNotIn('au-delà du plafond', a_blanc('2'))  # l'écarté ne compte pas
+        self.assertEqual(list(Devis.objects.filter(company=self.co).order_by('pk').values()), avant)
+
+    def test_marche_non_renseigne_reste_dans_la_liste(self):
+        """Lot 51, niveau 15, point 2 — aucun filtre sur le marché : un devis envoyé dont le marché
+        n'est pas renseigné est candidat et listé comme les autres (jamais retiré du compte).
+        Mutant : exclure le marché vide ⇒ rouge."""
+        Devis.objects.filter(pk=self.y.pk).update(mode_installation='')
+        buf = StringIO()
+        call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), stdout=buf)
+        self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.e.pk},{self.y.pk}\n',
+                      buf.getvalue())
 
     def test_appliquer_refuse_un_ecarte_sans_rien_ecrire(self):
         from django.core.management.base import CommandError
