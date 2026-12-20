@@ -1115,3 +1115,72 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
                          (tri10.nom, attendu))
         self._onduleur('Onduleur réseau Essai 6kW Triphasé', 'T6', ond_ac_kw=Decimal('6.00'), ond_phases=3)
         self.assertIsNone(self.api.get(url + 'entree-electrique/').data['onduleur_raison'])
+
+    def _figer_puis_relire(self, statut, *, signe=False):
+        """Rejeu 29 (e) — copie SANS onduleur repris, devis généré puis passé à ``statut`` (``signe`` : accepté
+        ET signé). Empreinte : statut, total TTC, lignes (désignation, quantité, prix, rôle) et études (les
+        chiffres de l'économie annuelle). Ensuite seulement : phase triphasée saisie (refusée 409 « calepinage
+        figé » quand le devis est accepté), triphasé 10 kW au catalogue, facture corrigée, conception du lead
+        rangée sur ce triphasé (option « avec batterie » retenue) et suivie par les brouillons
+        (``brouillons.suivre_la_conception``, R27-6 / R28-1), lectures de l'Électrique et de l'aperçu, puis
+        « Mettre à jour le devis ». Rend l'empreinte du devis avant et après."""
+        from django.utils import timezone
+
+        from apps.ventes.conception.brouillons import suivre_la_conception
+        from apps.ventes.models import Devis, DevisSignature
+
+        from .test_acal_cible_lead import ranger_conception
+
+        def empreinte(devis):
+            devis.refresh_from_db()
+            return (devis.statut, str(devis.total_ttc), sorted(
+                (li.designation, str(li.quantite), str(li.prix_unitaire), str(li.role_devis or ''))
+                for li in devis.lignes.all()), devis.etude_params)
+
+        self._poser()
+        reponse = self.api.post('/api/django/calepinage/calepinages/%s/dupliquer/' % self.calepinage.pk,
+                                {'lead': self.lead_2.pk}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.calepinage = Calepinage.objects.get(pk=reponse.data['calepinage'])
+        _reponse, devis = self._generer()
+        Devis.objects.filter(pk=devis.pk).update(statut=statut)
+        if signe:
+            DevisSignature.objects.create(company=self.company, devis=devis, signataire_nom='Signataire test',
+                                          consentement_explicite=True, ip_address='10.0.0.1',
+                                          signed_at=timezone.now())
+        avant = empreinte(devis)
+        self.assertTrue([li for li in avant[2] if li[3].startswith('onduleur_')], avant)
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        phase = self.api.post(url + 'entree-electrique/', {'phases': 3}, format='json')
+        self.assertIn(phase.status_code, (200, 409) if statut == 'accepte' else (200,), phase.data)
+        tri10 = self._onduleur('Onduleur réseau Essai 10kW Triphasé', 'T10', ond_ac_kw=Decimal('10.00'), ond_phases=3)
+        hybride = self._onduleur('Onduleur hybride Essai 5kW Triphasé', 'H5T', ond_ac_kw=Decimal('5.00'),
+                                 ond_phases=3, ond_bat_aucune=False)
+        Lead.objects.filter(pk=self.lead_2.pk).update(facture_hiver=Decimal('1500'))  # la facture corrigée
+        version = ranger_conception(lead=self.lead_2, nb=6, option='avec', avec=6, onduleur={
+            'produit': tri10.pk, 'designation': tri10.nom, 'quantite': 1}, par_avec={'onduleur': {
+                'produit': hybride.pk, 'designation': hybride.nom, 'quantite': 1}})
+        suivre_la_conception(version)
+        self.assertEqual(self.api.get(url + 'entree-electrique/').status_code, 200)
+        self.assertEqual(self.api.get(url + 'apercu-devis/').status_code, 200)
+        self.api.post(url + 'sync-devis/', {}, format='json')
+        return avant, empreinte(devis)
+
+    def test_r29_e_un_devis_envoye_ne_change_ni_d_onduleur_ni_de_chiffres(self):
+        avant, apres = self._figer_puis_relire('envoye')
+        self.assertEqual(apres, avant)
+
+    def test_r29_e_un_devis_accepte_ne_change_ni_d_onduleur_ni_de_chiffres(self):
+        avant, apres = self._figer_puis_relire('accepte')
+        self.assertEqual(apres, avant)
+
+    def test_r29_e_un_devis_signe_ne_change_ni_d_onduleur_ni_de_chiffres(self):
+        avant, apres = self._figer_puis_relire('accepte', signe=True)
+        self.assertEqual(apres, avant)
+
+    def test_r29_e_temoin_le_brouillon_suit_la_facture_corrigee(self):
+        """Témoin du (e) : le MÊME parcours sur un brouillon intact réécrit ses études (R27-6 : l'économie suit
+        la facture corrigée) et garde ses lignes — sans quoi les trois tests figés ne prouveraient rien."""
+        avant, apres = self._figer_puis_relire('brouillon')
+        self.assertEqual(apres[:3], avant[:3])
+        self.assertNotEqual(apres[3], avant[3])
