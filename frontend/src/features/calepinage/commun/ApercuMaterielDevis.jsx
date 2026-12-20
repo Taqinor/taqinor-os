@@ -4,8 +4,10 @@
    devis ne portera pas, avec sa raison — phrases servies, jamais réécrites ici. Rien n'est affirmé tant que la
    lecture n'a pas répondu ; un échec se tait (le bouton reste le geste, son refus éventuel parlera).
    Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_note, onduleur_refuse, onduleur_raison}]`, `ecarts[{message}]`, `refus`). */
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { EmplacementApercuDevis } from './emplacementApercuDevis'
 
 /* Rejeu 31 (2) — le mot du rôle précède le nom servi, sauf si ce nom le porte déjà (« Onduleur réseau 6 kW ») :
    jamais « onduleur Onduleur ». */
@@ -18,6 +20,8 @@ const avecRole = (role, nom) => {
    le serveur suit alors la MÊME sélection, et dit s'il ouvrirait un brouillon existant (`source`, `reference`). */
 export default function ApercuMaterielDevis({ calepinageId, signature = '', surfaces = null }) {
   const [apercu, setApercu] = useState({ cle: null, donnees: null })
+  // Rejeu 31 (4) — dans la carte « Prêt à envoyer ? », le bloc se rend dans l'emplacement pleine largeur sous les contrôles.
+  const emplacement = useContext(EmplacementApercuDevis)
   const choix = Array.isArray(surfaces) ? surfaces.join(',') : null
   const cle = `${calepinageId}|${signature}|${choix ?? '*'}`
   useEffect(() => {
@@ -33,7 +37,7 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
   const donnees = apercu.cle === cle ? apercu.donnees : null
   const options = (donnees?.options ?? []).filter((o) => o.module || o.onduleur)
   if (!options.length) return null
-  return (
+  const bloc = (
     <div className="text-xs text-foreground" data-zone="apercu-materiel-devis">
       {donnees.source === 'brouillon_existant' && donnees.reference && (
         <p data-zone="apercu-brouillon-existant">{`Un devis brouillon existe déjà (${donnees.reference}) : le bouton l’ouvre.`}</p>
@@ -65,4 +69,5 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
       ))}
     </div>
   )
+  return emplacement ? createPortal(bloc, emplacement) : bloc
 }
