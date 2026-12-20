@@ -1358,6 +1358,13 @@
 .rp9-host.cal-coque[data-pl-trop-petit='1'] { overflow-y: auto; }
 .cal-coque[data-pl-trop-petit='1'] .cal-coque-corps { flex: none; height: var(--cal-pl-corps); }
 
+/* B62-G5-F1 (ACAL1272 c4, Expert, 390 × 664 et 390 × 844, deux coins posés) — « Terminer le tracé » et « Annuler le dernier
+   point », remontés au-dessus du tiroir (règle « ACAL1808 » plus haut), couvraient la consigne du tracé (2 880 + 4 600 px²).
+   La barre est une pièce du placement (`trace`, cadrageZoneLibre.js::PIECES_HAUT) : posée au-dessus de la consigne. */
+.cal-coque[data-pl-trace='posee'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) {
+  top: calc(var(--cal-pl-trace) - var(--cal-statut-bande)) !important; bottom: auto !important;
+}
+
 /* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
    bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;
    « En savoir plus » rend le texte entier. */

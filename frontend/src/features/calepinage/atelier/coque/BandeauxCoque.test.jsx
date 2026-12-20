@@ -510,6 +510,24 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     for (const H of [128, 200, 304]) expect(placementTelephone({ hauteur: H, pieces: avecToit, toit: true }).pieces.consigne.etat, `H ${H}`).toBe('posee')
   })
 
+  // B62-G5-F1 (ACAL1272 c4, Expert, 390 × 664 et 390 × 844, deux coins posés) — « Terminer le tracé » et « Annuler le dernier
+  // point », remontés par la feuille 56 au-dessus du tiroir, couvraient la consigne du tracé (2 880 + 4 600 px²) : la barre
+  // n'était pas dans le placement. Elle entre dans la bande du haut, AU-DESSUS de la consigne (sous elle, elle paraissait au
+  // premier coin là où le doigt trace), et ne se replie jamais (geste).
+  it('barre du tracé : pièce de la bande du haut au-dessus de la consigne, jamais sur elle, jamais repliée', () => {
+    const pieces = { consigne: { present: true, hauteur: 96 }, trace: { present: true, hauteur: 44 }, outils: { present: true, hauteur: 56 } }
+    for (const H of [300, 390, 600]) {
+      const pl = placementTelephone({ hauteur: H, pieces, toit: false })
+      expect(pl.pieces.trace, `H ${H}`).toMatchObject({ etat: 'posee', bande: 'haut', hauteur: 44 })
+      expect(pl.pieces.consigne.haut, `H ${H}`).toBe(pl.pieces.trace.haut + 44 + 8)
+      expect(sansRecouvrement(pl, H), `H ${H}`).toBe('')
+    }
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('trace')
+    const serree = placementTelephone({ hauteur: 128, pieces: { ...TOIT, ...pieces }, toit: true })
+    expect(serree.pieces.trace.etat).toBe('posee')
+    expect(serree.pieces.consigne.haut).toBeGreaterThanOrEqual(serree.pieces.trace.haut + 44 + 8)
+  })
+
   it('zone libre d’au moins TOIT_MIN_PX / 0,72 = 134 px : entre 96 et 134 px, l’information se replie encore', () => {
     expect(PART_CADRAGE_TELEPHONE).toBe(PART_VOLUME_ATELIER) // la part que l’outil applique vraiment au cadrage
     expect(ZONE_TOIT_MIN_PX).toBe(134)
@@ -612,6 +630,39 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.getAttribute('data-pl-outils')).toBe('posee')
     expect(t.coque.getAttribute('data-pl-toit-min')).toBe('0')
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : pas même avec le brouillon
+  })
+
+  // B62-G5-F1 (ACAL1272 c4) — Expert : la barre du tracé (« Terminer le tracé », « Annuler le dernier point ») est mesurée et
+  // publiée au-dessus de la consigne ; en mode guidé, la feuille 56 la garde au-dessus du tiroir : hors du placement.
+  it('Expert : la barre du tracé est publiée au-dessus de la consigne ; guidé : elle reste hors du placement', () => {
+    telephone(true)
+    for (const expert of ['1', '0']) {
+      const r = render(<div className="cal-coque" data-etape="toit" data-expert={expert} data-sans-toit="1"><BandeauAlertes /><div className="cal-coque-corps">
+        <div id="rp9-studio-scene"><div className="rp9-map-wrap"><div id="rp9-map"><div id="rp9-etat-vide">2 · Touchez la carte</div></div>
+          <div data-testid="barre-trace"><button type="button" id="rp9-finish">Terminer le tracé</button></div></div>
+          <div className="cal-coque-sur-carte"><div className="cal-barre-outils-carte" /></div></div>
+        <aside className="cal-panneau-etape" data-tiroir="1" /></div></div>)
+      const q = (s) => r.container.querySelector(s)
+      boite(q('#rp9-studio-scene'), [0, 100, 390, 100 + 390 + 96])
+      boite(q('.cal-coque-corps'), [0, 100, 390, 100 + 390 + 96])
+      boite(q('.cal-panneau-etape'), [0, 100 + 390, 390, 100 + 390 + 96])
+      boite(q('#rp9-etat-vide'), [98, 108, 293, 204])
+      boite(q('[data-testid="barre-trace"]'), [31, 300, 359, 344])
+      boite(q('.cal-barre-outils-carte'), [12, 0, 378, 56])
+      act(() => { window.dispatchEvent(new Event('resize')) })
+      const coque = q('.cal-coque')
+      const scene = q('#rp9-studio-scene')
+      expect(coque.getAttribute('data-pl-consigne'), expert).toBe('posee')
+      if (expert === '1') {
+        expect(coque.getAttribute('data-pl-trace')).toBe('posee')
+        expect(scene.style.getPropertyValue('--cal-pl-trace')).toBe('8px')
+        expect(scene.style.getPropertyValue('--cal-pl-consigne')).toBe(`${8 + 44 + 8}px`)
+      } else {
+        expect(coque.hasAttribute('data-pl-trace')).toBe(false)
+        expect(scene.style.getPropertyValue('--cal-pl-trace')).toBe('')
+      }
+      r.unmount()
+    }
   })
 
   // CI 50508888148 (390 × 664, brouillon) — le bandeau poussait le haut de la scène SOUS le haut du tiroir : le tiroir était
@@ -786,6 +837,18 @@ describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces re
     document.querySelector('.cal-coque').setAttribute('data-pl-consigne', 'masquee')
     expect(vu().visibility).toBe('hidden')
     expect(vu().pointerEvents).toBe('none')
+  })
+
+  it('barre du tracé (Expert) : posée à son rang publié au-dessus de la consigne, plus au-dessus du tiroir', () => {
+    style()
+    document.body.innerHTML = `<div class="cal-coque rp9-host" data-expert="1" data-pl="1" data-pl-consigne="posee" data-pl-trace="posee">
+      <div id="rp9-studio-scene" style="--cal-pl-trace: 8px; --cal-pl-consigne: 60px; --cal-statut-bande: 0px"><div class="rp9-map-wrap">
+      <div id="rp9-etat-vide"></div><div id="barre"><button id="rp9-finish"></button><button id="rp9-undo-point"></button></div></div></div></div>`
+    const vu = () => getComputedStyle(document.getElementById('barre'))
+    expect(vu().top).toBe('calc(var(--cal-pl-trace) - var(--cal-statut-bande))')
+    expect(vu().bottom).toBe('auto')
+    document.querySelector('.cal-coque').removeAttribute('data-pl-trace')
+    expect(vu().top).not.toBe('calc(var(--cal-pl-trace) - var(--cal-statut-bande))')
   })
 
   it('pastille compacte : une ligne', () => {

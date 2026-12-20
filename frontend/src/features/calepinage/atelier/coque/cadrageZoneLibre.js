@@ -167,7 +167,11 @@ export const HAUTEUR_STATUT_PX = 44
 export const HAUTEUR_STATUT_COMPACTE_PX = 28
 // `consigne` : la consigne du tracé du constructeur (#rp9-etat-vide, « 1 · Localisez le toit… ») — ACAL1824, CI 50498196658 :
 // hors du placement, elle passait sous la barre d'outils.
-export const PIECES_HAUT = ['statut', 'adresse', 'consigne', 'bulle', 'resume', 'legende']
+// `trace` : la barre « Terminer le tracé » / « Annuler le dernier point » (Expert, BandeauxCoque.jsx) — B62-G5-F1 (ACAL1272 c4,
+// 390 × 664) : remontée au-dessus du tiroir, elle couvrait la consigne. Elle se pose AU-DESSUS de la consigne et ne se replie
+// jamais : elle paraît au premier coin ; posée sous la consigne, elle tombait sous le doigt qui trace (2e touche sur « Annuler
+// le dernier point », coin 1 effacé, mesure 390 × 844) ; la consigne, elle, laisse passer les touches (etatVide.ts).
+export const PIECES_HAUT = ['statut', 'adresse', 'trace', 'consigne', 'bulle', 'resume', 'legende']
 // La puce du soleil juste au-dessus des gestes : même place carte ouverte ou fermée, la carte s'empile au-dessus d'elle
 // (CI 50498196658 : empilée au-dessus de la carte ouverte, elle sortait de la scène sous le bandeau du brouillon).
 export const PIECES_BAS = ['outils', 'raccorder', 'puce', 'lecteur', 'soleil']
