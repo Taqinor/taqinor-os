@@ -968,6 +968,9 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — défilement interne, aucune 
   await page.locator('#cal-nouveau-nom').fill(uniq('L52 Toiture'))
   await page.getByRole('button', { name: 'Créer le calepinage' }).click()
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
+  // Lot 53 — la fiche créée finit de s'ouvrir AVANT qu'on la quitte (comme calepinage-horizon-telephone.spec.js) : sous
+  // WebKit le `goto` plus bas partait pendant la navigation de la création (« interrupted by another navigation »).
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   const id = page.url().match(/\/calepinage\/(\d+)/)[1]
   const nbARegler = CONTROLES_52.filter((x) => x.etat === 'a_regler').length
   expect(CONTROLES_52, 'quinze contrôles servis').toHaveLength(15)
