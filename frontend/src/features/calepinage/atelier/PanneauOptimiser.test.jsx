@@ -9,12 +9,13 @@ import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testi
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { balayer: vi.fn(), get: vi.fn() }, moteur: { resultat: vi.fn() } },
+  default: { calepinages: { balayer: vi.fn(), get: vi.fn() }, moteur: { resultat: vi.fn(), pose: vi.fn() } },
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauOptimiser from './PanneauOptimiser'
+import { documentSurfacePose, KIND_SOL } from '../surfacePose'
 
 const accuse = () => exempleContrat('calepinage', 'calepinage_balayage', 'exemple')
 const resultat = () => exempleContrat('calepinage', 'calepinage_balayage', 'exemple_resultat')
@@ -128,6 +129,43 @@ describe('PanneauOptimiser (ACAL469)', () => {
     const message = screen.getByTestId('acal469-message')
     expect(message).toHaveTextContent('L’azimut de 150° n’a pas pu être appliqué')
     expect(message).not.toHaveTextContent('Optimum appliqué')
+  })
+
+  /* Lot 66 (point 2) — le pan BALAYÉ est le champ au sol `s1` (`pans_optimisables` servi : la « Zone 1 » n'est pas
+     optimisable). L'optimum est posé sur CE champ — moteur relancé à 15° / 150°, surface remplacée à sa place — jamais
+     dans `choixConception` (les pans de toit de l'atelier). Mutant : le champ balayé non retrouvé ⇒ échec. */
+  it.each([
+    ['l’année', 'acal469-appliquer', ''],
+    ['le mois', 'acal813-appliquer', '7'],
+  ])('Lot 66 — Appliquer pour %s sur un champ au sol balayé : ce champ est reposé à 15° / 150°, la Zone 1 intouchée', async (_quoi, bouton, mois) => {
+    servirDetail(DETAIL().pans_optimisables)
+    const point = { inclinaison_deg: 15, azimut_deg: 150, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 }
+    servir({ grille: [point, { ...point, azimut_deg: 180, rendement_specifique_kwh_kwc: 1000 }], optimum: point,
+      optimum_mois: point, ecart_mois_kwh: 0, complete: true, socle_manquant: [] })
+    const pose = exempleContrat('calepinage', 'pose', 'exemple_sol')
+    calepinageApi.moteur.pose.mockResolvedValue({ data: pose })
+    const champ = documentSurfacePose({
+      repere: 's1', label: 'Champ au sol 1', largeurM: '20', profondeurM: '10', tiltDeg: '25', rowAzimuthDeg: '180',
+      moduleLongM: '2.1', moduleCourtM: '1.1', puissanceWc: '550', modulesParTable: '2',
+    }, pose, KIND_SOL)
+    const appliquerSection = vi.fn()
+    const serializeLayout = () => ({ choixConception: { tilt: 30, azimuth: 180, epingles: [] }, poseSurfaces: [champ] })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection, serializeLayout }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: mois } })
+    fireEvent.click(await lancerPret())
+    expect(calepinageApi.calepinages.balayer.mock.calls[0][1].pan).toBe(2)
+    fireEvent.click(await screen.findByTestId(bouton))
+    await waitFor(() => expect(appliquerSection).toHaveBeenCalled())
+    expect(appliquerSection.mock.calls.map(([cle]) => cle)).toEqual(['poseSurfaces'])
+    const [{ demande, sol }] = calepinageApi.moteur.pose.mock.calls[0]
+    expect(demande.kits[0].inclinaison_deg).toBe(15)
+    expect(demande.surfaces[0].azimut_deg).toBe(150)
+    expect(sol).toEqual({ latitude_deg: DETAIL().contexte_geographique.pin.lat })
+    const [[, surfaces]] = appliquerSection.mock.calls
+    expect(surfaces).toHaveLength(1)
+    expect(surfaces[0]).toMatchObject({ kind: 'sol', id: 's1', tiltDeg: 15, rowAzimuthDeg: 150 })
+    expect(surfaces[0].engine.modules).toBe(pose.plans[0].modules)
+    expect(screen.getByTestId('acal469-message')).toHaveTextContent('Inclinaison 15° et azimut 150° posés sur « Champ au sol 1 »')
   })
 
   it('un résultat incomplet est signalé avec le socle manquant', async () => {
