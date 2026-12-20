@@ -6,7 +6,9 @@ import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
-import { etatSimulation, kwcDeLaConception, partDAutreTaille, productionComptee } from '../../../production/chiffresServis'
+import {
+  etatSimulation, kwcDeLaConception, MOTIF_PRODUCTION_NULLE, partDAutreTaille, productionComptee, productionNulleAvecPanneaux,
+} from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
@@ -97,7 +99,7 @@ function useReviser(devis, { surLaConception = false } = {}) {
   return [enCours, reviser]
 }
 
-function ProductionDuDevis({ bloc, p50, incomplet = false }) {
+function ProductionDuDevis({ bloc, p50, incomplet = false, nulle = false }) {
   const [enCours, reviser] = useReviser(bloc)
   if (!bloc) return null
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
@@ -128,6 +130,7 @@ function ProductionDuDevis({ bloc, p50, incomplet = false }) {
       <p>
         {simule != null
           ? `Production la première année : ${dit(simule)}`
+          : nulle ? MOTIF_PRODUCTION_NULLE // Rejeu 24 — la raison, jamais « 0 kWh »
           : (incomplet
             ? 'La simulation de la pose est incomplète : elle ne donne qu’un plafond, pas un chiffre à comparer.'
             : 'Simulez la pose pour la comparer à ce chiffre.')}
@@ -414,7 +417,7 @@ function ProductionNulle({ data }) {
   }
   return (
     <section className="cal-res-alerte" data-zone="production-nulle" role="alert">
-      <p className="cal-res-alerte-titre">La simulation de la pose donne 0 kWh par an.</p>
+      <p className="cal-res-alerte-titre">La simulation ne trouve aucune production pour cette pose.</p>
       {raisons.length > 0 ? raisons.map((r) => (
         <p key={r} className="cal-res-alerte-texte">{`Cause : ${r.charAt(0).toUpperCase()}${r.slice(1)}.`}</p>
       )) : (
@@ -615,6 +618,7 @@ export default function EtapeResultats({
     && (data?.conception?.devis_lie?.statut === 'brouillon' || data?.ecart_devis?.recu === false) // `recu` : servi sans conception
 
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
+  const nulle = productionNulleAvecPanneaux(data) // Rejeu 24 — jamais « 0 kWh » pour une pose qui a des panneaux
   const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
   const dataAvant = nonEnregistrees
     ? { ...data, pose: { ...data.pose, total_modules: poseEcran.panneaux, kwc: kwcEcran > 0 ? kwcEcran : null } } : data
@@ -646,8 +650,9 @@ export default function EtapeResultats({
           : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
-            p50={complet ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} />
-          : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
+            p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} />
+          : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet && !nulle ? total?.p50_kwh : null} incomplet={incomplet}
+            nulle={complet && nulle} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
       {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}

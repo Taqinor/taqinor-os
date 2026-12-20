@@ -1,6 +1,7 @@
 // Étape « Panneaux » — les chiffres qui ne se lisent pas sur les contrôles `rp9-*` : chacun a UNE source
 // nommée (réponse servie), jamais un nombre supposé.
 import { estIncomplet } from '../../../../production/BandeauProvenanceProduction.helpers'
+import { productionNulleAvecPanneaux } from '../../../../production/chiffresServis'
 import { formatNumber } from '../../../../../../lib/format'
 
 export const fmtKwc = (kw) => `${formatNumber(kw, { decimals: 2 })} kWc`
@@ -44,6 +45,7 @@ export function productionPubliee(resultat) {
   const total = resultat?.production?.total
   if (resultat?.simule !== true || resultat?.simulation_perimee !== false) return null
   if (typeof total?.p50_kwh !== 'number' || estIncomplet(total) || total.complete !== true) return null
+  if (productionNulleAvecPanneaux(resultat)) return null // Rejeu 24 — jamais « 0 kWh » publié pour une pose qui a des panneaux
   // Panneaux POSÉS et kWc POSÉ vont ensemble : `total.kwc` ne compte que les raccordés depuis ACAL1602.
   const kwc = resultat?.pose?.kwc ?? total.kwc
   return {
