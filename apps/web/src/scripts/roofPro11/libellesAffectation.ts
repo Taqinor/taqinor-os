@@ -66,7 +66,6 @@ export function identifiantsModulesParCellule(
   // ACAL1641 — le document tel que le SERVEUR le nomme, jamais `modules()` : un sondage de lecture y range des numéros
   // PROVISOIRES (pose re-snappée « pavée dans la session ») qu'aucune ligne servie ne porte — bulle muette, gris.
   const stockes = registreAtelier.modulesServis(libelle);
-  (globalThis as unknown as { __diag1641?: unknown }).__diag1641 = { libelle, cellules: [...cellules], stockes: stockes.map((p) => [p.n, +p.cx.toFixed(3), +p.cy.toFixed(3)]), rendus: rendus ? rendus.map((p) => [+p.cx.toFixed(3), +p.cy.toFixed(3)]) : null }; // DIAGNOSTIC TEMPORAIRE
   // R3 point 2 — appariement par EMPLACEMENT (`cleEmplacement`, la règle de `reecrireNumerosAbsorbes`) : la
   // cellule k est le module rendu k ; elle prend la clé SERVEUR du panneau stocké au même endroit (son `n`,
   // sinon son rang au document — `production.py::cle_de_module`). Aucun panneau stocké à cet endroit ⇒ aucune
