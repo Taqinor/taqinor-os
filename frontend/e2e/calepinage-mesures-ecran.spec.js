@@ -1071,8 +1071,7 @@ const PIECES_LOT48 = {
   tiroir: '.cal-panneau-etape[data-tiroir="1"]',
 }
 const TIROIR = 'tiroir'
-// 390 × 844 (scène haute), 390 × 664 (scène moyenne, courte avec un bandeau), 390 × 500 (scène courte sans bandeau). Lot 49 :
-// la puce du soleil n'y est plus imposée, le placement (cadrageZoneLibre.js::placementTelephone) la pose s'il manque de place.
+// 390 × 844 (scène haute), 390 × 664 (moyenne, courte avec un bandeau), 390 × 500 (`courte` : la seule où le placement peut se dire trop petit).
 const TAILLES_LOT48 = [
   { cle: '390x844', largeur: 390, hauteur: 844 },
   { cle: '390x664', largeur: 390, hauteur: 664 },
@@ -1112,8 +1111,8 @@ async function diagnosticPlacement(page) {
       + `carte ${r('#rp9-map')}, tiroir ${r('.cal-panneau-etape[data-tiroir="1"]')}, fenêtre ${window.innerHeight}, défilement ${Math.round(window.scrollY)}/${document.documentElement.scrollHeight}`
   })
 }
-// Le toit cadré (contour de l'API) échantillonné sur une grille 7 × 7 : la part des points dont l'élément au-dessus est la
-// carte elle-même (ni pièce posée dessus, ni hors fenêtre). Rend `{ visibles, total }`.
+// Le toit cadré (contour de l'API), grille 7 × 7 : `visibles` (la carte elle-même au-dessus), `sousLaCarte` (sous la légende ou le
+// lecteur de la carte du soleil OUVERTE d'un toucher, rien d'autre : lot 52, choix 3), `autres` (ce qui cache le reste, nommé).
 async function partDuToitVisible(page) {
   const contour = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple.outline
   await expect.poll(() => page.evaluate(() => { const m = window.__carte440?.(); return Boolean(m) && !m.isMoving() }),
@@ -1122,33 +1121,45 @@ async function partDuToitVisible(page) {
     const m = window.__carte440()
     const zone = m.getContainer()
     const cadre = zone.getBoundingClientRect()
-    const lats = points.map((p) => p[0])
-    const lngs = points.map((p) => p[1])
-    const n = 7
-    let visibles = 0
+    const [lats, lngs, n] = [points.map((p) => p[0]), points.map((p) => p[1]), 7]
+    const vu = { visibles: 0, sousLaCarte: 0, total: n * n, autres: [] }
     for (let i = 0; i < n; i += 1) {
       for (let j = 0; j < n; j += 1) {
         const lat = Math.min(...lats) + ((Math.max(...lats) - Math.min(...lats)) * (i + 0.5)) / n
         const lng = Math.min(...lngs) + ((Math.max(...lngs) - Math.min(...lngs)) * (j + 0.5)) / n
         const p = m.project([lng, lat])
         const dessus = document.elementFromPoint(cadre.left + p.x, cadre.top + p.y)
-        if (dessus && zone.contains(dessus)) visibles += 1
+        if (dessus && zone.contains(dessus)) vu.visibles += 1
+        else if (dessus?.closest('.cal-carte-soleil[data-ouvert="1"] > :is(.cal-pan-legende, .cal-pan-lecteur)')) vu.sousLaCarte += 1
+        else vu.autres.push(dessus ? `${dessus.tagName.toLowerCase()}.${dessus.getAttribute('class') ?? ''}` : 'hors fenêtre')
       }
     }
-    return { visibles, total: n * n }
+    return { ...vu, autres: [...new Set(vu.autres)].join(' ; ') }
   }, contour)
 }
-async function mesurerScene(page, ecran, taille) {
+// Lot 52 — « moitié du toit visible » : un point sous la carte du soleil OUVERTE par le test compte comme vu, tout autre cache compte.
+// SI la coque porte `data-pl-trop-petit="1"` (390 × 500, elle grandit et défile), ALORS seulement cette garde saute ; 0 px² entre
+// pièces (carte ouverte ∩ barre d'outils ou tiroir compris) et consigne et barre atteignables restent exigés. Jamais à 664 ni 844.
+async function mesurerScene(page, ecran, taille, { toit = true, minimum = 1 } = {}) {
+  const lieu = `${ecran} à ${taille.cle}`
   const { fautes, mesures } = await piecesQuiSeRecouvrent(page)
-  const toit = await partDuToitVisible(page)
+  const tropPetit = (await page.getByTestId('cal-coque').getAttribute('data-pl-trop-petit')) === '1'
+  const horsDAtteinte = !tropPetit ? [] : await page.evaluate(() => ['#rp9-etat-vide', '.cal-coque-sur-carte .cal-barre-outils-carte'].filter((css) => {
+    const el = [...document.querySelectorAll(css)].find((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== 'hidden')
+    el?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    return el && (el.getBoundingClientRect().top < 0 || el.getBoundingClientRect().bottom > window.innerHeight)
+  }))
+  const vu = toit && !tropPetit ? await partDuToitVisible(page) : { visibles: 1, sousLaCarte: 0, total: 1 }
   return [
-    ...(mesures < 1 ? [`${ecran} à ${taille.cle} : aucune pièce mesurée, la garde n’a rien vérifié`] : []),
-    ...fautes.map((f) => `${ecran} à ${taille.cle} : ${f}`),
-    ...(toit.visibles * 2 < toit.total ? [`${ecran} à ${taille.cle} : ${toit.visibles}/${toit.total} points du toit visibles (moins de la moitié) — ${await diagnosticPlacement(page)}`] : []),
+    ...(mesures < minimum ? [`${lieu} : ${mesures} pièce(s) mesurée(s), la garde n’a rien vérifié`] : []),
+    ...fautes.map((f) => `${lieu} : ${f}`),
+    ...(tropPetit && !taille.courte ? [`${lieu} : le placement se déclare trop petit (data-pl-trop-petit), jamais permis à 390 × 664 ni 390 × 844`] : []),
+    ...horsDAtteinte.map((css) => `${lieu} : « ${css} » hors d’atteinte, coque trop petite défilée`),
+    ...((vu.visibles + vu.sousLaCarte) * 2 < vu.total ? [`${lieu} : ${vu.visibles}/${vu.total} points du toit visibles + ${vu.sousLaCarte} sous la carte du soleil ouverte (moins de la moitié, placement pas déclaré trop petit), le reste sous ${vu.autres} — ${await diagnosticPlacement(page)}`] : []),
   ]
 }
 
-test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664 et 500, aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
+test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664 et 500, aucune pièce ne se recouvre, la moitié du toit reste visible sauf placement déclaré trop petit', async ({ page }) => {
   test.setTimeout(1_200_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
@@ -1175,7 +1186,7 @@ test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664
       }
     }
   }
-  expect(fautes, 'pièces posées sur la carte qui se recouvrent, ou toit à moitié caché').toEqual([])
+  expect(fautes, 'pièces qui se recouvrent, toit à moitié caché sans placement déclaré trop petit, ou déclaré trop petit à 664 / 844').toEqual([])
 })
 
 // Lot 48 — « Brouillon d'un autre poste » : un brouillon SERVEUR du même compte (contrat calepinage_brouillon.json : `PUT
@@ -1190,23 +1201,25 @@ async function brouillonDunAutrePoste(request, id) {
   }), 'brouillon serveur')
 }
 
-test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 664 et 390 × 500 — la rangée d’adresse ne recouvre ni la barre d’outils ni le bandeau', async ({ page }) => {
-  test.setTimeout(900_000)
+test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 664 et 390 × 500, et avec un toit cadré à 664 — aucune pièce ne se recouvre, la rangée d’adresse ne recouvre ni la barre d’outils ni le bandeau', async ({ page }) => {
+  test.setTimeout(1_200_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
   await amorcerSession(page)
   const vide = await calepinageParApi(page.request, 'Lot48 Brouillon')
-  await brouillonDunAutrePoste(page.request, vide)
+  const avecToit = await calepinageParApi(page.request, 'Lot48 BrouillonToit', { layout: true, cadre: true })
+  for (const id of [vide, avecToit]) await brouillonDunAutrePoste(page.request, id)
   const fautes = []
-  for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '390x500', largeur: 390, hauteur: 500 }]) {
-    await ouvrirAtelier(page, vide, taille)
+  for (const [id, taille] of [[vide, TAILLES_LOT48[1]], [vide, TAILLES_LOT48[2]], [avecToit, TAILLES_LOT48[1]]]) {
+    await ouvrirAtelier(page, id, taille)
     const bandeau = page.getByTestId('cal-brouillon-bandeau')
     await expect(bandeau, 'le bandeau « Brouillon d’un autre poste » est posé').toBeVisible({ timeout: 60_000 })
     await expect(bandeau).toContainText('Brouillon d’un autre poste')
+    await page.getByTestId('cal-etape-toit').click()
+    await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+    if (id === avecToit) { fautes.push(...await mesurerScene(page, 'Toit cadré avec bandeau', taille, { toit: false })); continue }
     await expect(page.locator('#rp9-search'), 'étape Toit sans toit tracé : la rangée d’adresse est posée').toBeVisible()
-    const { fautes: f, mesures } = await piecesQuiSeRecouvrent(page)
-    if (mesures < 2) fautes.push(`Toit avec bandeau à ${taille.cle} : ${mesures} pièce(s) mesurée(s), la garde n’a rien vérifié`)
-    fautes.push(...f.map((x) => `Toit avec bandeau à ${taille.cle} : ${x}`))
+    fautes.push(...await mesurerScene(page, 'Toit avec bandeau', taille, { toit: false, minimum: 2 }))
     // Le bandeau garde ses deux boutons à 44 px et la rangée d'adresse ne passe pas sous lui.
     for (const bouton of ['cal-brouillon-reprendre', 'cal-brouillon-ignorer']) {
       const b = await page.getByTestId(bouton).boundingBox()
@@ -1216,14 +1229,13 @@ test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 
     const adresse = await page.locator('#rp9-search').boundingBox()
     if (adresse.y < haut.y + haut.height) fautes.push(`la rangée d’adresse (y ${Math.round(adresse.y)}) recouvre le bandeau (bas ${Math.round(haut.y + haut.height)}) à ${taille.cle}`)
   }
-  expect(fautes, 'rangée d’adresse, barre d’outils et bandeau du brouillon qui se recouvrent').toEqual([])
+  expect(fautes, 'rangée d’adresse, barre d’outils et bandeau du brouillon qui se recouvrent, ou placement trop petit à 664').toEqual([])
 })
 
 // Lot 48 — « Site non localisé » : le lead n'a pas de coordonnées et personne n'a localisé le site (bandeau `pv-sans-gps` au-dessus
 // de la carte, bande d'imagerie sous lui) ; à 390 × 664 il ne reste que ~128 px de carte. L'état est posé par l'API (lead sans
-// coordonnées, `siteLocalise: null`), jamais par un numéro de calepinage. Sans toit : 0 px² entre toutes les pièces posées sur la carte ;
-// avec un toit cadré : de même, et au moins la moitié du toit (grille 7 × 7) reste à découvert.
-test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390 × 500 — aucune pièce ne se recouvre, la moitié du toit reste visible', async ({ page }) => {
+// coordonnées, `siteLocalise: null`), jamais par un numéro de calepinage. 0 px² entre pièces ; avec un toit, moitié du toit (7 × 7) à découvert.
+test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390 × 500 — aucune pièce ne se recouvre, la moitié du toit reste visible sauf placement déclaré trop petit', async ({ page }) => {
   test.setTimeout(900_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
@@ -1232,41 +1244,15 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
   const avecToit = await calepinageParApi(page.request, 'Lot48 SansSiteToit', { layout: true, cadre: true, sansSite: true })
   const fautes = []
   for (const [id, toit] of [[vide, false], [avecToit, true]]) {
-    for (const taille of [{ cle: '390x664', largeur: 390, hauteur: 664 }, { cle: '390x500', largeur: 390, hauteur: 500 }]) {
+    for (const taille of TAILLES_LOT48.slice(1)) {
       await ouvrirAtelier(page, id, taille)
       await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Site non localisé' }), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
       await page.getByTestId('cal-etape-toit').click()
       await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
-      const nom = `Site non localisé${toit ? ' avec toit' : ''}`
-      const { fautes: f, mesures } = await piecesQuiSeRecouvrent(page)
-      if (mesures < 1) fautes.push(`${nom} à ${taille.cle} : aucune pièce mesurée, la garde n’a rien vérifié`)
-      fautes.push(...f.map((x) => `${nom} à ${taille.cle} : ${x}`))
-      if (toit) {
-        const part = await partDuToitVisible(page)
-        if (part.visibles * 2 < part.total) fautes.push(`${nom} à ${taille.cle} : ${part.visibles}/${part.total} points du toit visibles (moins de la moitié) — ${await diagnosticPlacement(page)}`)
-      }
+      fautes.push(...await mesurerScene(page, `Site non localisé${toit ? ' avec toit' : ''}`, taille, { toit }))
     }
   }
-  expect(fautes, 'pièces posées sur la carte qui se recouvrent sous « Site non localisé », ou toit à moitié caché').toEqual([])
-})
-
-// Lot 48 — « Brouillon d'un autre poste » AVEC un toit : à 390 × 664 il ne reste que ~40 px de carte (le bandeau de reprise, la barre
-// d'outils de 56 px) ; la moitié du toit ne peut pas rester à découvert dans 40 px, seule l'absence de recouvrement entre pièces est
-// tenue (0 px²), et la barre d'outils reste entière dans la fenêtre. Brouillon amorcé par l'API, comme le cas sans toit.
-test('Lot 48: bandeau « Brouillon d’un autre poste » avec un toit cadré, étape Toit à 390 × 664 — aucune pièce ne se recouvre', async ({ page }) => {
-  test.setTimeout(600_000)
-  await carteRefusee(page.context())
-  await page.context().addInitScript(sondeCarte)
-  await amorcerSession(page)
-  const id = await calepinageParApi(page.request, 'Lot48 BrouillonToit', { layout: true, cadre: true })
-  await brouillonDunAutrePoste(page.request, id)
-  await ouvrirAtelier(page, id, { cle: '390x664', largeur: 390, hauteur: 664 })
-  await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau « Brouillon d’un autre poste » est posé').toBeVisible({ timeout: 60_000 })
-  await page.getByTestId('cal-etape-toit').click()
-  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
-  const { fautes, mesures } = await piecesQuiSeRecouvrent(page)
-  expect(mesures, 'au moins une pièce mesurée').toBeGreaterThanOrEqual(1)
-  expect(fautes, 'pièces posées sur la carte qui se recouvrent sous le bandeau du brouillon').toEqual([])
+  expect(fautes, 'pièces qui se recouvrent sous « Site non localisé », toit à moitié caché sans placement déclaré trop petit, ou déclaré trop petit à 664').toEqual([])
 })
 
 // ACAL2118 (rejeu 14) — la cible de 44 px de la poignée du tiroir captait des touchers jusqu'à 14 px AU-DESSUS du tiroir (sur la
@@ -1327,10 +1313,22 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
   expect(boite.width, 'puce : largeur').toBeLessThanOrEqual(120)
   expect(boite.height, 'puce : hauteur').toBeGreaterThanOrEqual(44)
   expect(boite.height, 'puce : hauteur').toBeLessThanOrEqual(48)
-  // Au toucher la carte s'ouvre : la légende et le lecteur reviennent (fonction conservée), la puce reste atteignable.
+  // Lot 52 (choix 3) — un toucher l'ouvre TOUJOURS, même sans place pour une bande (128 px de boîte) : par-dessus le toit
+  // s'il le faut, jamais sur la barre d'outils (absente à l'étape Panneaux) ni sur la poignée du tiroir ; un second la referme.
   await puce.click()
-  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur')).toBeVisible()
+  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'un toucher ouvre la carte, quelle que soit la place').toBeVisible()
   await expect(puce).toHaveAttribute('aria-expanded', 'true')
+  const surLesGestes = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s)?.getBoundingClientRect()
+    const carte = ['.cal-carte-soleil .cal-pan-lecteur', '.cal-carte-soleil .cal-pan-legende'].map(r).filter((b) => b?.height > 0)
+    const sur = (g) => (g ? Math.round(carte.reduce((t, c) => t + Math.max(0, Math.min(c.right, g.right) - Math.max(c.left, g.left)) * Math.max(0, Math.min(c.bottom, g.bottom) - Math.max(c.top, g.top)), 0)) : 'absente')
+    return { outils: sur(r('.cal-coque-sur-carte .cal-barre-outils-carte')), poignee: sur(r('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')) }
+  })
+  expect([0, 'absente'], `carte ouverte ∩ barre d’outils : ${surLesGestes.outils} px²`).toContain(surLesGestes.outils)
+  expect(surLesGestes.poignee, 'carte ouverte ∩ poignée du tiroir (px²)').toBe(0)
+  await puce.click()
+  await expect(puce, 'un second toucher la referme').toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'refermée : le lecteur n’est plus peint').toBeHidden()
 })
 
 // ACAL2111 / D-ACAL-290 (confirmée le 19/12/2026) — pendant le tracé du toit, la carte Soleil est CACHÉE au téléphone
@@ -1404,6 +1402,9 @@ async function mesurerLot49(page, nom, { toit }) {
     const fautes = []
     const coque = document.querySelector('.cal-coque')
     if (coque?.getAttribute('data-pl') !== '1') return [`${nom} : le placement du téléphone n’est pas publié (data-pl)`]
+    // Lot 52 (choix 3) : la carte du soleil ouverte d'un toucher peut couvrir le toit et ses étiquettes, jamais une autre pièce.
+    const ouverte = Boolean(document.querySelector('.cal-carte-soleil[data-ouvert="1"]'))
+    const surLeToit = (p) => !(ouverte && (p.n === 'lecteur du soleil' || p.n === 'carte du soleil'))
     const vues = []
     for (const [n, css] of Object.entries(pieces)) {
       for (const el of document.querySelectorAll(css)) {
@@ -1429,7 +1430,7 @@ async function mesurerLot49(page, nom, { toit }) {
     else {
       for (const e of window.__rp9EtiquettesEcran() || []) {
         const b = { x: e.x, y: e.y, r: e.x + e.largeur, b: e.y + e.hauteur }
-        for (const p of vues) {
+        for (const p of vues.filter(surLeToit)) {
           const s = aire(p, b)
           if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre l’étiquette « ${e.texte} » sur ${Math.round(s)} px²`)
         }
@@ -1445,7 +1446,7 @@ async function mesurerLot49(page, nom, { toit }) {
         x: cadre.left + Math.min(...pts.map((p) => p.x)), r: cadre.left + Math.max(...pts.map((p) => p.x)),
         y: cadre.top + Math.min(...pts.map((p) => p.y)), b: cadre.top + Math.max(...pts.map((p) => p.y)),
       }
-      for (const p of vues) {
+      for (const p of vues.filter(surLeToit)) {
         const s = aire(p, t)
         if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre le toit cadré sur ${Math.round(s)} px² (libre ${coque.getAttribute('data-pl-libre')}, toit-min ${coque.getAttribute('data-pl-toit-min')})`)
       }
@@ -1453,7 +1454,6 @@ async function mesurerLot49(page, nom, { toit }) {
       if (cote < minimum) {
         if (coque.getAttribute('data-pl-toit-min') !== '0') fautes.push(`${nom} : toit cadré de ${Math.round(t.r - t.x)} × ${Math.round(t.b - t.y)} px (minimum ${minimum} px), le placement dit qu’il tient`)
         // Carte du soleil ouverte d'un toucher : elle et son lecteur restent posés (le toit rétrécit, annoncé par le placement).
-        const ouverte = Boolean(document.querySelector('.cal-carte-soleil[data-ouvert="1"]'))
         for (const r of repliables.filter((x) => !(ouverte && (x === 'soleil' || x === 'lecteur')))) {
           const etat = coque.getAttribute(`data-pl-${r}`)
           if (etat === 'posee' || etat === 'compacte') fautes.push(`${nom} : toit de ${Math.round(cote)} px alors que « ${r} » reste ${etat}`)

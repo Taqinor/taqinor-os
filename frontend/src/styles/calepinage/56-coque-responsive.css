@@ -191,6 +191,15 @@
      bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
   .cdoc-ecran { flex: 1 0 auto; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); }
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
+  /* Lot 52 (téléphone court, ACAL1725) — au-delà de six points (≈ 46 px par point déplié), la carte ne grandit plus : l'écran
+     garde la hauteur du cadre, la liste des groupes défile DANS la carte et le pied (devis) reste en vue sous elle. La hauteur de
+     la liste est arrondie à un nombre entier de rangées (`GroupesPretAEnvoyer.jsx::useRangeesEntieres`) et chaque titre de groupe et chaque
+     rangée après la première est un point d'accroche : aucune rangée n'est coupée à moitié au bord bas en haut de liste, la dernière s'atteint en défilant. */
+  .cdoc-ecran { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; }
+  .cdoc-ecran .cdoc-colonne > .cdoc-pret { flex: 0 1 auto; min-height: 0; }
+  .cdoc-ecran .cdoc-groupes { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; margin-inline: -2px; padding-inline: 2px; }
+  .cdoc-ecran .cdoc-groupes :is(.cdoc-groupe-titre, .cdoc-ligne + .cdoc-ligne, .cdoc-groupe-replie > summary) { scroll-snap-align: start; }
 }
 
 /* ACAL1725 (lot 52, dossier 1969) — un bandeau d'alerte (« Site non localisé », `--cal-alertes-h`, BandeauxCoque.jsx) ôte 68 px au
@@ -1324,6 +1333,12 @@
    la puce reste pour la refermer. Puce masquée (scène de 40 px) : rien du soleil n'est peint. */
 .cal-coque[data-pl-soleil='masquee'] .cal-carte-soleil > .cal-pan-legende,
 .cal-coque[data-pl-lecteur='masquee'] .cal-carte-soleil > .cal-pan-lecteur { display: none !important; }
+
+/* Lot 52 (choix 2) — la boîte se DÉCLARE trop petite (`data-pl-trop-petit`, CI 50561184133 à 390 × 500 : 40 px au Toit,
+   rangée d'adresse et consigne sous le tiroir) : le corps prend la hauteur qui suffit (`--cal-pl-corps`, mesurée par
+   BandeauxCoque.jsx) et la coque défile. Rien ne se recouvre ; la consigne et la barre d'outils restent atteignables. */
+.rp9-host.cal-coque[data-pl-trop-petit='1'] { overflow-y: auto; }
+.cal-coque[data-pl-trop-petit='1'] .cal-coque-corps { flex: none; height: var(--cal-pl-corps); }
 
 /* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
    bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;

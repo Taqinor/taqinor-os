@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, Info } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -432,6 +432,41 @@ function AttenteGroupes({ avis, attente, pied }) {
   )
 }
 
+/* Lot 52 (téléphone court, ACAL1725) — au-delà de ce que la colonne peut montrer, la liste défile DANS la carte (le pied
+   reste en vue) ; sa hauteur est arrondie à un nombre ENTIER de rangées : tout en haut, aucune rangée n'est coupée à moitié
+   au bord bas (le CSS borne la hauteur, ce calcul retranche la rangée qui dépasserait). Rien ne défile (liste entière
+   visible) : aucune hauteur n'est posée. */
+const RANGEES = '.cdoc-ligne, .cdoc-groupe-replie > summary'
+function useRangeesEntieres(ref, dependance) {
+  useLayoutEffect(() => {
+    const liste = ref.current
+    if (!liste) return undefined
+    const ajuster = () => {
+      liste.style.maxHeight = ''
+      if (liste.scrollHeight <= liste.clientHeight + 1) return
+      const haut = liste.getBoundingClientRect().top
+      const dispo = liste.clientHeight
+      let bas = 0
+      liste.querySelectorAll(RANGEES).forEach((r) => {
+        if (!r.offsetParent) return
+        const b = r.getBoundingClientRect().bottom - haut + liste.scrollTop
+        if (b <= dispo + 0.5 && b > bas) bas = b
+      })
+      if (bas > 0) liste.style.maxHeight = `${Math.ceil(bas)}px`
+    }
+    let vivant = true
+    ajuster()
+    document.fonts?.ready?.then(() => { if (vivant) ajuster() })
+    const parent = liste.closest('.cdoc-colonne') ?? liste.parentElement
+    const observeur = typeof ResizeObserver === 'function' ? new ResizeObserver(ajuster) : null
+    // Une rangée ou un groupe qui change de hauteur APRÈS coup (police chargée, détail qui passe à plus de lignes, « ? » qui
+    // arrive) déplace les bords : chacun est observé, comme la colonne. La liste elle-même ne l'est pas (on la règle).
+    observeur?.observe(parent)
+    liste.querySelectorAll(`${RANGEES}, .cdoc-groupe`).forEach((n) => observeur?.observe(n))
+    return () => { vivant = false; observeur?.disconnect() }
+  }, [ref, dependance])
+}
+
 export default function GroupesPretAEnvoyer({ calepinageId = null, ...props }) {
   return (
     <CalepinageDeLaListe.Provider value={calepinageId}>
@@ -443,6 +478,8 @@ export default function GroupesPretAEnvoyer({ calepinageId = null, ...props }) {
 function Groupes({
   groupes, testIdCompte, pied, onRegler, court = false, controles = [], attente = false, avis = null, compte = null,
 }) {
+  const liste = useRef(null)
+  useRangeesEntieres(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire' | 'non_relu') : le compte lu date d'une autre pose ;
   // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
   if (court) return <ListeCourte controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} />
@@ -480,7 +517,7 @@ function Groupes({
         )}
       </div>
       {avis}
-      <div className="cdoc-groupes" data-testid="cal-pret-groupes">
+      <div ref={liste} className="cdoc-groupes" data-testid="cal-pret-groupes">
         {ranges.map((g) => <Groupe key={g.cle} groupe={g} onRegler={onRegler} serre={tous.length > 10} />)}
       </div>
       <div className="cdoc-pied">

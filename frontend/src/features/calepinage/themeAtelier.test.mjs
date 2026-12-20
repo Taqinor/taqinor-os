@@ -500,8 +500,11 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
     const d = declarations(r.corps)
     assert.ok([undefined, 'auto'].includes(d.height), r.sel) // `auto` : rend la colonne de droite à la hauteur de la rangée (jamais un nombre de px)
     assert.equal(d['max-height'], undefined, r.sel)
-    assert.equal(d['overflow-y'], undefined, r.sel)
+    // Lot 52 : au-delà de six points la LISTE (jamais la page) défile dans la carte ; aucune autre règle du bloc ne défile.
+    assert.ok([undefined, ...(r.sel === '.cdoc-ecran .cdoc-groupes' ? ['auto'] : [])].includes(d['overflow-y']), r.sel)
   }
+  assert.equal(decl('.cdoc-ecran .cdoc-groupes')['overflow-y'], undefined) // (la 1re règle du sélecteur n'est que la densité)
+  assert.ok(dense.some((r) => r.sel === '.cdoc-ecran .cdoc-groupes' && declarations(r.corps)['overflow-y'] === 'auto'), 'la liste défile dans la carte')
 })
 
 // ACAL1725 (lot 52, dossier 1969) — avec le bandeau « Site non localisé » (52 + 16 px, `--cal-alertes-h`) le cadre n'a que
