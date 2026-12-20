@@ -1376,6 +1376,8 @@ def contexte_conception(calepinage, request=None):
         'modifiable': not _raison_lecture_seule(contexte_devis),
         'raison_lecture_seule': _raison_lecture_seule(contexte_devis),
         'avertissements': _avertissements(geometrie, cible, contexte_devis),
+        # Lot 64 — la phrase « pas de géométrie » (ou ``None``), que l'atelier retire quand un toit existe.
+        'avertissement_sans_geometrie': _avertissement_sans_geometrie(geometrie),
         # ACAL312 (D-ACAL-20) — les natures de zone d'exclusion ADMISES,
         # servies depuis la source unique (``services.zones.natures_admises``,
         # le noyau ``NatureZone``) : l'atelier lit ICI son sélecteur de nature,
@@ -1615,6 +1617,17 @@ def _raison_lecture_seule(contexte_devis):
     return contexte_devis.get('raison_lecture_seule') or ''
 
 
+#: Lot 64 — la phrase « pas de géométrie » du calepinage, servie aussi seule (``avertissement_sans_geometrie``) :
+#: l'atelier la retire de son bandeau dès qu'un toit existe dans l'outil, sans relire le texte des avertissements.
+AVERTISSEMENT_SANS_GEOMETRIE = ('Aucune géométrie de toiture connue pour ce calepinage : '
+                                'commencez par situer le bâtiment sur la carte.')
+
+
+def _avertissement_sans_geometrie(geometrie):
+    """La phrase quand le calepinage n'a aucune géométrie (``source`` = ``'none'``), ``None`` sinon."""
+    return AVERTISSEMENT_SANS_GEOMETRIE if geometrie['source'] == 'none' else None
+
+
 def _avertissements(geometrie, cible, contexte_devis):
     """Ce qui manque, DIT en français — jamais tu.
 
@@ -1624,13 +1637,8 @@ def _avertissements(geometrie, cible, contexte_devis):
     ``ventes.selectors_calepinage.contexte_conception_devis``."""
     messages = [m for m in (contexte_devis or {}).get('avertissements') or []
                 if not str(m).startswith('Aucune géométrie de toiture connue pour ce devis')]
-    derive = avertissement_derive(geometrie)  # ACAL191
-    if derive:
-        messages.append(derive)
-    if geometrie['source'] == 'none':
-        messages.append(
-            'Aucune géométrie de toiture connue pour ce calepinage : '
-            'commencez par situer le bâtiment sur la carte.')
+    # ACAL191 — la dérive ; lot 64 — puis la phrase « pas de géométrie », la même que celle servie seule.
+    messages += [m for m in (avertissement_derive(geometrie), _avertissement_sans_geometrie(geometrie)) if m]
     if cible is None:
         messages.append('Aucune cible de puissance connue : renseignez-la, '
                         'ou rattachez un devis.')

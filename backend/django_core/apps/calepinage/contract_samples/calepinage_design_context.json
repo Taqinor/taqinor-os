@@ -103,6 +103,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [],
     "revision_possible": false,
     "consommation_lead": {
@@ -249,6 +250,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [],
     "revision_possible": false,
     "consommation_lead": {
@@ -365,6 +367,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [
       "Aucune cible de puissance connue : renseignez-la, ou rattachez un devis."
     ],
@@ -435,6 +438,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": "Aucune géométrie de toiture connue pour ce calepinage : commencez par situer le bâtiment sur la carte.",
     "avertissements": [
       "Aucune géométrie de toiture connue pour ce calepinage : commencez par situer le bâtiment sur la carte.",
       "Aucune cible de puissance connue : renseignez-la, ou rattachez un devis."
@@ -569,6 +573,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [
       "Le contour du client est inutilisable (points confondus) : tracez le toit sur la carte."
     ],
@@ -688,6 +693,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [
       "Aucune cible de puissance connue : renseignez-la, ou rattachez un devis."
     ],
@@ -807,6 +813,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [
       "Aucune cible de puissance connue : renseignez-la, ou rattachez un devis."
     ],
@@ -939,6 +946,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [],
     "revision_possible": false,
     "consommation_lead": {
@@ -1069,6 +1077,7 @@
     },
     "modifiable": true,
     "raison_lecture_seule": "",
+    "avertissement_sans_geometrie": null,
     "avertissements": [],
     "revision_possible": true,
     "consommation_lead": {
@@ -1199,6 +1208,7 @@
     },
     "modifiable": false,
     "raison_lecture_seule": "Devis accepté : sa conception est figée. Utilisez « Réviser » pour créer la version suivante.",
+    "avertissement_sans_geometrie": null,
     "avertissements": [],
     "revision_possible": true,
     "consommation_lead": {
@@ -1329,6 +1339,7 @@
     },
     "modifiable": false,
     "raison_lecture_seule": "Remplacé par DEV-202610-0002",
+    "avertissement_sans_geometrie": null,
     "avertissements": [],
     "revision_possible": false,
     "consommation_lead": {
