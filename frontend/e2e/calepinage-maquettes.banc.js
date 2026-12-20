@@ -77,7 +77,14 @@ function documentDuBanc(exemple, variante, module) {
   if (module) {
     // Le module du pan = une ligne du catalogue `modules[]` de la racine, désignée par `geometry.moduleId` (là où l'atelier
     // et le serveur le lisent : `pans_du_document`) et CHOISIE (`geometry.moduleChoisi`, ACAL1415).
-    doc.modules = [{ ...doc.modules[0], id: `produit-${module.id}`, produitId: module.id, libelle: module.libelle, source: 'catalogue' }]
+    // Lot 64 — la fiche servie du module (`modules-disponibles/` : puissance et cotes) remplace celle du module d'exemple
+    // (720 Wc) : un « Panneau Canadian Solar 710W » posé à 720 Wc faisait dire 8,64 kWc à la barre et 8,52 kWc à la pastille.
+    const fiche = module.fiche || {}
+    doc.modules = [{
+      ...doc.modules[0], id: `produit-${module.id}`, produitId: module.id, libelle: module.libelle, source: 'catalogue',
+      ...(fiche.pmaxWc > 0 ? { pmaxWc: fiche.pmaxWc } : {}),
+      ...(fiche.longueurMm > 0 && fiche.largeurMm > 0 ? { longueurMm: fiche.longueurMm, largeurMm: fiche.largeurMm } : {}),
+    }]
     zone.geometry.moduleId = doc.modules[0].id
     zone.geometry.moduleChoisi = true
   }
@@ -97,8 +104,13 @@ function documentDuBanc(exemple, variante, module) {
 /** Les premiers module et onduleur à fiche COMPLÈTE du catalogue de la pile (`null` : le catalogue n'en offre pas). */
 async function candidatsMateriel(request, id) {
   const lu = await lireJson(await request.get(`${CAL}/calepinages/${id}/entree-electrique/`, T), 'entrée électrique')
+  const module = (lu.candidats?.modules || []).find((c) => c.fiche_complete) || null
+  if (module) {
+    const dispo = await lireJson(await request.get(`${CAL}/calepinages/${id}/modules-disponibles/`, T), 'modules disponibles')
+    module.fiche = (dispo.modules || []).find((m) => m.module?.id === `produit-${module.id}`)?.module || null
+  }
   return {
-    module: (lu.candidats?.modules || []).find((c) => c.fiche_complete) || null,
+    module,
     onduleur: (lu.candidats?.onduleurs || []).find((c) => c.fiche_complete) || null,
   }
 }
