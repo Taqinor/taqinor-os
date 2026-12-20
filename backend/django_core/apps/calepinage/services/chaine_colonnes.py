@@ -41,6 +41,7 @@ import numpy as np
 
 __all__ = ['PointsColonnes', 'actives', 'est_actif', 'en_colonnes', 'en_liste',
            'energie_brute', 'entiers', 'horodatages', 'mettre_a_l_echelle',
+           'partager',
            'somme_sequentielle', 'valeurs']
 
 _ACTIF = contextvars.ContextVar('calepinage_chaine_en_colonnes',
@@ -53,9 +54,10 @@ _PARTAGE = contextvars.ContextVar('calepinage_colonnes_partagees',
 def actives(partage=None):
     """Le temps du bloc, les mises à l'échelle rendent des colonnes.
 
-    ``partage`` (un ``dict`` vide que l'appelant garde le temps d'un pan) :
-    les colonnes LUES d'une même liste de base (les points du préfixe, la
-    même ``list`` pour chaque groupe du pan) ne sont lues qu'une fois. Les
+    ``partage`` (un ``dict`` que l'appelant garde le temps d'un pan) : les
+    colonnes LUES d'une liste inscrite (:func:`partager` — les points du
+    préfixe, la même ``list`` pour chaque groupe du pan) ne sont lues qu'une
+    fois. Les
     étapes ne modifient jamais un point reçu (elles rendent des copies) :
     une lecture vaut pour toutes les reprises du pan.
     """
@@ -220,14 +222,23 @@ def en_colonnes(points):
         partage = _PARTAGE.get()
         if partage is None:
             return PointsColonnes(points)
-        # La liste est gardée dans l'entrée : son ``id`` ne peut pas être
-        # repris par une autre liste tant que ``partage`` vit.
+        # Seules les listes INSCRITES (:func:`partager`, le préfixe du pan)
+        # sont partagées : les listes intermédiaires d'un groupe ne sont
+        # jamais retenues au-delà de leur reprise.
         entree = partage.get(id(points))
         if entree is None or entree[0] is not points:
-            entree = (points, {})
-            partage[id(points)] = entree
+            return PointsColonnes(points)
         return PointsColonnes(points, lues=entree[1])
     return None
+
+
+def partager(partage, points):
+    """Inscrit ``points`` (la liste du préfixe d'un pan) dans ``partage`` :
+    ses colonnes lues servent à chaque reprise du pan. La liste est gardée
+    dans l'entrée : son ``id`` ne peut être repris par une autre liste tant
+    que ``partage`` vit."""
+    if isinstance(points, list) and points and id(points) not in partage:
+        partage[id(points)] = (points, {})
 
 
 def en_liste(points):

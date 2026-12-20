@@ -849,6 +849,7 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
         compte = espion.start()
         self.addCleanup(espion.stop)
         partage = {}
+        chaine_colonnes.partager(partage, points)
         for _groupe in range(3):
             with chaine_colonnes.actives(partage):
                 rendue = chaine_colonnes.mettre_a_l_echelle(points, 'p_w', 0.5)
@@ -857,9 +858,15 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
         with chaine_colonnes.actives(partage):
             chaine_colonnes.mettre_a_l_echelle(autres, 'p_w', 0.5)
         self.assertEqual(compte.call_count, 2)
+        # Une liste non inscrite (intermédiaire d'un groupe) n'est JAMAIS
+        # retenue par le partage : la mémoire d'un pan reste bornée.
+        with chaine_colonnes.actives(partage):
+            chaine_colonnes.mettre_a_l_echelle(autres, 'p_w', 0.5)
+        self.assertEqual(compte.call_count, 3)
+        self.assertEqual(list(partage), [id(points)])
         with chaine_colonnes.actives():
             chaine_colonnes.mettre_a_l_echelle(points, 'p_w', 0.5)
-        self.assertEqual(compte.call_count, 3)
+        self.assertEqual(compte.call_count, 4)
         self.assertEqual(points, [{'p_w': 1.5}, {'p_w': 2.25}])
 
     def test_la_salissure_en_colonnes_rend_les_memes_points(self):

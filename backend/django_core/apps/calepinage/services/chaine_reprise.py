@@ -183,6 +183,9 @@ def reprendre(etat_prefixe, travail, *, colonnes=False, partage=None):
     etat = dict(etat, publiees=copy.deepcopy(etat['publiees']))
     depuis = _cp.ORDRE_ETAPES.index(PREMIERE_ETAPE_DU_MODULE)
     if colonnes:
+        if partage is not None:
+            _colonnes.partager(partage, (etat.get('courante') or {}).get(
+                'points'))
         with _colonnes.actives(partage):
             executer_etapes(_cp.ORDRE_ETAPES[depuis:], etat, travail, {})
     else:
