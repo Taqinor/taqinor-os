@@ -79,6 +79,14 @@ describe('CALX121 — géométrie complète : la coupe est dessinée', () => {
     expect(screen.getByTestId('cal-coupe-rangee-1')).toBeInTheDocument()
   })
 
+  it('le schéma écrit « pas 2,50 m » à la française, comme la grille', async () => {
+    servirGeometrieComplete()
+    rendre()
+    expect(await screen.findByTestId('cal-coupe-cote-pas')).toHaveTextContent(/^pas 2,50 m$/)
+    expect(screen.getByTestId('cal-coupe-svg').getAttribute('aria-label')).toMatch(/pas 2,50 m$/)
+    expect(screen.getByTestId('cal-coupe-svg').textContent).toMatch(/ombre \d+,\d{2} m/)
+  })
+
   it('n’avertit pas d’un ombrage entre rangées quand le pas mesuré l’évite', async () => {
     layout.mockResolvedValue({
       data: {
