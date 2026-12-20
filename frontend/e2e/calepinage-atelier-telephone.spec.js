@@ -63,11 +63,15 @@ test('ACAL482 : liste, fiche et onglet releve à 390 px — sans défilement hor
   page.on('pageerror', (err) => erreurs.push(err))
   await gotoLeads(page)
   const nomLead = await createLead(page, { nom: uniq('Tel ACAL482'), facture: 700, ville: 'Casablanca' })
+  // WebKit rejette les requêtes encore en vol quand on QUITTE la page (« … due to access control checks ») : chaque
+  // écran finit ses lectures avant d'être quitté, pour que `pageerror` ne compte que les vraies erreurs de l'écran.
+  await page.waitForLoadState('networkidle')
 
   await page.goto('/calepinage')
   await expect(page.getByRole('heading', { name: 'Calepinages' })).toBeVisible()
   expect(await sansDebordement(page), 'liste : défilement horizontal (px)').toBeLessThanOrEqual(0)
 
+  await page.waitForLoadState('networkidle')
   await page.goto('/calepinage/nouveau')
   await expect(page.getByRole('heading', { name: 'Nouveau calepinage' })).toBeVisible()
   await page.getByRole('tab', { name: 'Lead' }).click()
@@ -79,6 +83,7 @@ test('ACAL482 : liste, fiche et onglet releve à 390 px — sans défilement hor
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   expect(await sansDebordement(page), 'fiche : défilement horizontal (px)').toBeLessThanOrEqual(0)
+  await page.waitForLoadState('networkidle')
 
   const url = new URL(page.url())
   url.searchParams.set('onglet', 'releve')
