@@ -686,6 +686,27 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
 
     _pose_simulee_puis_perimee = calx5.SimulationParLeMoteurTest._pose_simulee_puis_perimee
 
+    def test_lot66_materiel_divergent_a_son_propre_champ(self):
+        """Lot 66 / relance (calepinage 2366) — la simulation rangée reste périmée sans manque ni refus
+        nommé : le matériel du moteur n'est pas celui que lit le calepinage. Ce refus porte un champ À
+        LUI (l'écran y met « Reprendre le matériel du devis et relancer ») ; la pose jamais simulée
+        garde ``simulation``."""
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+
+        calepinage, relance = SimpleNamespace(pk=1, company=None), SimpleNamespace(resultat=None)
+        for cible, retour in (('apps.calepinage.services.comparaison.simulation_perimee_du_calepinage', True),
+                              ('apps.calepinage.services.pose_pour_moteur.pose_servie', {}),
+                              ('apps.calepinage.tasks._refus_du_moteur', None)):
+            patch = mock.patch(cible, return_value=retour)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.assertEqual(tasks._refus_de_la_pose(calepinage, relance, {}, {'hash_entree': 'h'}),
+                         ('simulation.materiel', tasks.MOTIF_POSE_NON_SIMULEE))
+        self.assertEqual(tasks._refus_de_la_pose(calepinage, relance, {}, {}),
+                         ('simulation', tasks.MOTIF_POSE_JAMAIS_SIMULEE))
+
     def test_acal2109_materiel_designe_le_premier_simuler_finit_termine(self):
         """ACAL2109 — module ET onduleur désignés à l'étape Électrique, le moteur compose d'autres
         lignes, et la relance que la désignation a mise en file range sa version PENDANT celle du

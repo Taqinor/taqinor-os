@@ -888,6 +888,7 @@ export const ALL_HOOKS = [
   'cal-resynchroniser-devis-haut',
   'cal-devis-a-jour',
   'cal-ouvrir-devis',
+  'cal-reprendre-materiel',
   'cal-barre-releve',
   'cal-barre-montrer-client',
   'cal-rail-avance',
