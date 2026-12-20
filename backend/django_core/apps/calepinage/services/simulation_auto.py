@@ -38,6 +38,7 @@ enregistrée ne se perd pas parce qu'une simulation n'a pas pu partir.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 
 logger = logging.getLogger(__name__)
@@ -107,7 +108,7 @@ def simulation_automatique_en_cours(calepinage):
     return _job_du_marqueur(calepinage, 'STATUT_QUEUED', 'STATUT_RUNNING')
 
 
-def etat_simulation_automatique(calepinage, empreinte):
+def etat_simulation_automatique(calepinage, empreinte, motif=''):
     """``{en_cours, job_id, manquants}`` servi par ``GET resultat/`` (clé
     ``simulation_automatique``) : l'écran dit « Simulation en cours… » sans
     clic, ou « Il manque … » quand la dernière pose enregistrée était
@@ -119,7 +120,10 @@ def etat_simulation_automatique(calepinage, empreinte):
     R27-1 — PVGIS n'a pas répondu à la simulation de CETTE pose : reprise en attente ⇒
     ``en_cours`` vrai et ``raison`` dit pourquoi (sinon ``None``) ; reprises épuisées ⇒ un
     manquant dit de relancer plus tard, ``en_cours`` faux.
-    Lecture pure (trois caches, au plus une requête) ; ne lève jamais."""
+    R28-1 — ``motif`` (celui de la simulation servie périmée) dit que la consommation de la
+    conception du lead a changé : ``en_cours`` vrai et ``raison`` le dit tant que la relance du
+    lead (qui re-simule la pose) est vivante ; aucune ⇒ UNE est remise en file, une fois par motif.
+    Lecture (trois caches, au plus une requête ; au plus une mise en file) ; ne lève jamais."""
     rendu = {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None}
     if (calepinage is None or not getattr(calepinage, 'pk', None)
             or getattr(calepinage, 'company_id', None) is None):
@@ -143,6 +147,8 @@ def etat_simulation_automatique(calepinage, empreinte):
             and marqueur.get('hash_entree') == empreinte):
         manquants = list(marqueur.get('manquants') or [])
     raison = None
+    if not en_cours and job_id is None and _relance_de_la_conso(calepinage, motif):
+        en_cours, raison = True, RAISON_CONSO_DU_LEAD
     if reprise is not None and job_id is None:
         if reprise.get('etat') == REPRISE_EN_ATTENTE:
             en_cours, raison = True, RAISON_REPRISE_PVGIS
@@ -150,6 +156,40 @@ def etat_simulation_automatique(calepinage, empreinte):
             manquants = manquants + [{'champ': 'simulation', 'motif': MOTIF_PVGIS_MUET, 'cible': None}]
     return dict(rendu, en_cours=en_cours, job_id=job_id,
                 manquants=manquants, raison=raison)
+
+
+#: R28-1 — la facture du lead corrigée : la pose se re-simule seule (dit à l'écran, sans un chiffre).
+RAISON_CONSO_DU_LEAD = 'La consommation du lead a changé : la simulation de la pose se refait.'
+
+
+def _relance_de_la_conso(calepinage, motif):
+    """R28-1 — vrai quand la simulation servie est périmée parce que la consommation de la conception
+    du lead a changé ET qu'une relance du lead (sa tâche re-simule la pose) est vivante ou vient d'être
+    remise en file. Une seule remise en file par motif (les versions y sont nommées) : une
+    re-simulation qui échoue laisse « Calcul à refaire » et le bouton, jamais une boucle."""
+    from core import cache as cache_tenant
+
+    from .etapes.autoconsommation import MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE
+
+    if not motif or not getattr(calepinage, 'lead_id', None) or not motif.startswith(
+            MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE.split('{')[0]):
+        return False
+    from apps.ventes.services import remettre_la_relance_en_file
+
+    from .layout import jeton_de_la_relance_du_moteur
+
+    try:
+        if jeton_de_la_relance_du_moteur(calepinage):
+            return True
+        cle = 'r28_1_conso_relancee:%s:%s' % (calepinage.pk, hashlib.sha256(motif.encode('utf-8')).hexdigest()[:16])
+        if cache_tenant.get(calepinage.company_id, cle):
+            return False
+        cache_tenant.set(calepinage.company_id, cle, True, timeout=DUREE_MARQUEUR_S)
+        return remettre_la_relance_en_file(calepinage.company_id, lead_id=calepinage.lead_id) in (
+            'lancee', 'deja_en_file')
+    except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour la relance (D-ENF22-BLE001)
+        logger.exception('R28-1 : relance de la consommation non remise en file (calepinage %s)', calepinage.pk)
+        return False
 
 
 def lancer_simulation_automatique(calepinage, *, user, emettre_pose=True):
