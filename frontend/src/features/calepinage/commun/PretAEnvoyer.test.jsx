@@ -24,6 +24,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import PretAEnvoyer from './PretAEnvoyer'
+import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ongletParCle } from '../atelier/onglets'
@@ -883,6 +884,23 @@ describe('PretAEnvoyer — un détail long se coupe et se déplie (ACAL1725)', (
     expect(detail.dataset.ouvert).toBe('oui')
     expect(plus).toHaveTextContent('Réduire')
     expect(screen.queryByTestId('cal-pret-plus-ecart_pvgis')).toBeNull()
+    cleanup()
+  })
+
+  // Lot 54 (calepinage 1980) — le refus du devis (409 « onduleur » dans le pied, zone fixe de la carte) reprend ce repli : coupé à
+  // deux lignes, « Voir le détail » le déplie (aria-expanded), « Réduire » le replie ; un refus court n'a pas de bouton.
+  it('lot 54 : un refus long se coupe à deux lignes et « Voir le détail » le déplie ; un refus court n’a pas de bouton', async () => {
+    const long = 'L’onduleur choisi n’accepte pas la tension des chaînes posées : changez d’onduleur ou de câblage. '.repeat(3).trim()
+    render(<><RefusReplie texte={long} testId="refus-long" role="alert" /><RefusReplie texte="Onduleur à revoir." testId="refus-court" role="alert" /></>)
+    const [detail, court] = screen.getAllByRole('alert')
+    const plus = screen.getByTestId('refus-long')
+    expect([detail.dataset.ouvert, plus.textContent, plus.getAttribute('aria-expanded')]).toEqual(['non', 'Voir le détail', 'false'])
+    expect(detail).toHaveClass('cdoc-refus-detail')
+    await userEvent.click(plus)
+    expect([detail.dataset.ouvert, plus.textContent, plus.getAttribute('aria-expanded')]).toEqual(['oui', 'Réduire', 'true'])
+    await userEvent.click(plus)
+    expect(detail.dataset.ouvert).toBe('non')
+    expect([court.textContent, screen.queryByTestId('refus-court')]).toEqual(['Onduleur à revoir.', null])
     cleanup()
   })
 })

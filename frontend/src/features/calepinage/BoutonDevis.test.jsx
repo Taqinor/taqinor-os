@@ -528,8 +528,8 @@ describe('BoutonDevis (CAL38)', () => {
   })
 
   it('devis lié : resynchronise, et le 409 offre la révision sans rien inventer', async () => {
-    const DETAIL_409 = 'Ce devis est déjà parti chez le client : créez une '
-      + 'révision pour le modifier.'
+    const DETAIL_409 = 'Ce devis est déjà parti chez le client : créez une révision pour le modifier ; '
+      + 'la version envoyée reste telle quelle.' // lot 54 : plus de 90 signes ⇒ coupé, « Voir le détail »
     calepinageApi.calepinages.syncDevis.mockRejectedValue({
       response: {
         status: 409,
@@ -544,6 +544,7 @@ describe('BoutonDevis (CAL38)', () => {
 
     const conflit = await screen.findByTestId('cal-devis-conflit')
     expect(conflit).toHaveTextContent(DETAIL_409)
+    expect(within(conflit).getByRole('button', { name: 'Voir le détail' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
 
     await userEvent.click(screen.getByTestId('cal-devis-reviser'))
@@ -563,8 +564,7 @@ describe('BoutonDevis (CAL38)', () => {
     rendre()
     await resynchroniserEtConfirmer()
 
-    expect(await screen.findByTestId('cal-devis-conflit'))
-      .toHaveTextContent('Ce devis est clos.')
+    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent('Ce devis est clos.')
     expect(screen.queryByTestId('cal-devis-reviser')).toBeNull()
   })
 

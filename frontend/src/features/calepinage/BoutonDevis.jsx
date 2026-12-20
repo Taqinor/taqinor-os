@@ -6,6 +6,7 @@ import CarteDevisCree from './CarteDevisCree'
 import { destinationManque, lienEtape, lienManque } from './production/lienManque'
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
+import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import {
@@ -430,6 +431,9 @@ function BoutonDevisCalepinageRendu({
   fleche = actionEtape,
   // R41-8 — l'id du devis lié que le SERVEUR dit à jour (design-context, `devis_lie.a_jour === true`), sinon `null`.
   devisAJourId = null,
+  // ACAL351 S-H — « Devis accepté : lecture seule » (refusé, expiré) quand le devis lié est figé (`projet.phraseDevisFige`,
+  // lu sur `devis_lie.statut` par AtelierPanneaux), sinon `null`.
+  devisFige = null,
 }) {
   const navigate = useNavigate()
   const classeDuBouton = actionEtape ? 'cal-bouton-or cal-bouton-or-grand' : CLASSE_BOUTON_DEVIS
@@ -1022,7 +1026,11 @@ function BoutonDevisCalepinageRendu({
       {choixSurfaces && !compact ? casesSurfaces : null}
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
-      {devisFigeSigne ? (
+      {devisFige && actionEtape ? (
+        // ACAL351 S-H (rejeu 23) — un devis figé n'est jamais l'action de l'étape : la phrase du haut, en texte. Le
+        // Directeur garde « Passer outre » par le bouton à filet de l'Avancé (`actionEtape` faux), inchangé.
+        <p className="text-sm font-semibold text-foreground" role="status">{devisFige}</p>
+      ) : devisFigeSigne ? (
         // D-ACAL-223 — la phrase du devis signé resté aux anciennes règles se lit telle que le serveur la SERT (ligne « Un seul
         // chiffre de production » de « Prêt à envoyer ? ») ; un devis signé à jour, ou sans lecture en mémoire : aucune phrase.
         phraseServie === MESSAGE_DEVIS_SIGNE
@@ -1112,7 +1120,7 @@ function BoutonDevisCalepinageRendu({
           <p className="text-xs font-semibold text-destructive">
             {libelleChamp(refus.champ)}
           </p>
-          <p className="mt-1 text-sm text-destructive" role="alert">{refus.message}</p>
+          <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
           {refus.reessayer && (
             <button type="button" onClick={() => generer(dernierCorps.current ?? {})} disabled={enCours}
               className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
@@ -1331,7 +1339,7 @@ function BoutonDevisCalepinageRendu({
           est celui du serveur ; l'écran choisit seulement d'offrir, ou non, la révision. */}
       {conflit && (
         <div className="border border-brass-400/40 p-3" data-testid="cal-devis-conflit">
-          <p className="text-sm text-foreground" role="status">{conflit.detail}</p>
+          <RefusReplie texte={conflit.detail} classe="text-sm text-foreground" role="status" testId="cal-devis-conflit-plus" />
           {conflit.revision_possible && (
             <button
               type="button"

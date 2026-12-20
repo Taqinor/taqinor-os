@@ -438,6 +438,42 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
   }, 30_000)
 })
 
+/* ACAL351 S-H (lot 54, rejeu 23) — devis lié FIGÉ (`devis_lie.statut`, lu par `projet.phraseDevisFige`, la source du haut) :
+   l'étape Documents ne l'offre plus en bouton principal, elle DIT « Devis … : lecture seule » (texte). Le chemin « Passer
+   outre » du Directeur reste le bouton à filet de l'Avancé. Un brouillon ou un envoyé garde son bouton doré. */
+describe('ACAL351 S-H — étape Documents : un devis lié figé n’est jamais l’action principale', () => {
+  const rendreLie = (statut, recherche) => {
+    const lie = { ...CTX.calepinage.devis_lie, statut, conception_franchissable: true }
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { ...DETAIL, devis: { ...DETAIL.devis, statut } } })
+    return render(
+      <MemoryRouter initialEntries={[`/${recherche}`]}>
+        <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={{ ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } }} />
+      </MemoryRouter>,
+    )
+  }
+  const resyncDansActions = () => screen.getByTestId('cal-atelier-actions').querySelector('[data-testid="cal-resynchroniser-devis"]')
+
+  it.each([['accepte', 'Devis accepté'], ['refuse', 'Devis refusé'], ['expire', 'Devis expiré']])(
+    'devis %s : la phrase à la place du bouton à Documents ; le filet « Passer outre » reste en Avancé', async (statut, libelle) => {
+      rendreLie(statut, '?onglet=documents')
+      // L'écran de l'étape se remonte au premier rendu : la phrase est relue dans l'écran COURANT.
+      await waitFor(() => expect(within(screen.getByTestId('cal-etape-documents-ecran'))
+        .getByText(`${libelle} : lecture seule`)).toBeVisible(), { timeout: 15_000 })
+      expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+      cleanup()
+      rendreLie(statut, '?onglet=documents&mode=expert')
+      await waitFor(() => expect(resyncDansActions()).not.toBeNull())
+      expect(resyncDansActions().classList.contains('cal-bouton-or')).toBe(false)
+    }, 30_000)
+
+  it.each(['brouillon', 'envoye'])('devis %s : l’étape Documents garde « Resynchroniser le devis » en bouton doré', async (statut) => {
+    rendreLie(statut, '?onglet=documents')
+    await waitFor(() => expect(within(screen.getByTestId('cal-etape-documents-ecran'))
+      .getByTestId('cal-resynchroniser-devis').classList.contains('cal-bouton-or')).toBe(true), { timeout: 15_000 })
+    expect(screen.queryByText(/: lecture seule$/)).toBeNull()
+  }, 30_000)
+})
+
 /* T4-X7-010 — feuille « Avancé » au doigt (tablette) : les liens (« Montrer au client », « Relevé de visite »…) mesuraient
    20 px de haut. Toute cible de la feuille fait au moins 44 px de haut sur un écran tactile. */
 describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () => {
