@@ -157,7 +157,7 @@ class MotifsAlignesSurLaConceptionTest(SimpleTestCase):
         with self.assertRaises(PlancheRefusee) as refus:
             geometrie_de_planche(vide)
         reponse = inventaire_des_sorties(FauxCalepinage(roof_layout=vide))
-        for code in ('plan_pose_pdf', 'planche_pdf', 'dxf'):
+        for code in ('plan_pose_pdf', 'planche_pdf', 'dxf', 'plan_lestage_pdf'):  # + lestage (tour 3, P3E1)
             self.assertEqual(self._sortie(reponse, code)['motif_indisponible'], str(refus.exception), code)
 
     def test_sans_conception_la_note_ne_dit_pas_conception_enregistree(self):

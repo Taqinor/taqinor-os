@@ -73,8 +73,9 @@ def _preparer(calepinage):
     try:
         geometrie = geometrie_de_planche(
             getattr(calepinage, 'roof_layout', None))
-    except PlancheRefusee:
-        raise PlanLestageRefuse(SANS_CONCEPTION, champ='roof_layout')
+    except PlancheRefusee as refus:  # tour 3 : enregistrée mais refusée → la raison de la planche
+        enregistree = getattr(calepinage, 'roof_layout', None)
+        raise PlanLestageRefuse(str(refus) if enregistree else SANS_CONCEPTION, champ='roof_layout')
     _systeme(calepinage)
     section = (parametres_de_societe(getattr(calepinage, 'company', None))
                or {}).get('lestage') or {}
