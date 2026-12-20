@@ -257,6 +257,11 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
         with contexte_de_pose(simuler=True):  # relecture E6 : la TÂCHE simule la pose, jamais une requête
             relance = relancer(lead, company=company, declencheur={'origine': origine, 'champs': champs or []},
                                toit=toit, calepinage_id=calepinage_id)
+            if not relance.ecrite:
+                # R28-1 — version déjà rangée ailleurs (requête, relance sœur) ou refusée : la pose
+                # suit quand même la conception du jour (``relancer`` ne le fait qu'après SON écriture).
+                from apps.ventes.conception.porte_calepinage import calepinage_du_lead, resimuler_si_la_conso_a_change
+                resimuler_si_la_conso_a_change(company, calepinage_du_lead(company, lead, calepinage_id)[0])
         return {'version': getattr(relance.conception, 'version', None), 'ecrite': relance.ecrite}
     except SimulationEnCours:
         # R26-8 — la pose a changé pendant la simulation : rien n'est rangé, la relance suivante range.

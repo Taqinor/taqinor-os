@@ -532,6 +532,46 @@ class ResultatsDeLaConceptionTest(_DevisDeuxOptions):
         seul = self._les_deux('Sans batterie', date_envoi=timezone.now())
         self.assertIsNone(self._bloc(seul)['devis_envoye']['version_plus_recente'])
 
+    def test_r28_3_la_raison_de_l_ecart_est_servie_meme_avec_une_version_plus_recente(self):
+        """R28-3 (ACAL1956) — Résultats nomme le devis envoyé et sa production, mais ne disait pas
+        POURQUOI la pose en donne une autre quand une version plus récente existe. Voulu : la raison
+        SERVIE (une seule source, l'écran et le rapport), en mots simples : le compte de panneaux du
+        devis envoyé face à celui de la pose (à défaut, de la conception du lead) ; même compte :
+        aucune raison inventée. Le devis envoyé n'est pas touché."""
+        from django.utils import timezone
+
+        from apps.calepinage.services.devis_retenu import bloc_conception
+        from apps.calepinage.services.rapport.production import html_de_section
+        from apps.ventes.domain.revision import reviser_devis
+
+        v1 = self._les_deux('Sans batterie', etude={'etude_horaire_sans': {
+            'annuel': {'production_kwh': 6157.0}}}, date_envoi=timezone.now())
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead_lie.pk, devis=v1,
+                                               titre='QA-R28-3', roof_layout={'version': 2, 'result': {'panels': 40}})
+        with self.captureOnCommitCallbacks(execute=True):
+            reviser_devis(v1, user=self.user)
+        calepinage.refresh_from_db()
+        avant = Devis.objects.filter(pk=v1.pk).values().get()
+        envoye = bloc_conception(calepinage)['devis_envoye']
+        self.assertIsNotNone(envoye['version_plus_recente'])
+        self.assertEqual(envoye['raison_ecart'], {
+            'panneaux_devis': 35, 'panneaux': 40, 'de': 'pose',
+            'phrase': 'Pourquoi les chiffres diffèrent : le devis envoyé compte 35 panneaux, '
+                      'votre pose en compte 40.'})
+        resultat = {'conception': bloc_conception(calepinage), 'production': {'total': {'p50_kwh': 7000.0}}}
+        self.assertIn('votre pose en compte 40', html_de_section({'resultat': resultat}))
+        self.assertIn('your layout has 40', html_de_section({'resultat': resultat, 'langue': 'en'}))
+        # Sans pose enregistrée : le compte de la conception du lead (48) ; même compte : aucune raison.
+        Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout={})
+        calepinage.refresh_from_db()
+        self.assertEqual(bloc_conception(calepinage)['devis_envoye']['raison_ecart']['phrase'],
+                         'Pourquoi les chiffres diffèrent : le devis envoyé compte 35 panneaux, '
+                         'la conception du lead en compte 48.')
+        Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout={'version': 2, 'result': {'panels': 35}})
+        calepinage.refresh_from_db()
+        self.assertIsNone(bloc_conception(calepinage)['devis_envoye']['raison_ecart'])
+        self.assertEqual(Devis.objects.filter(pk=v1.pk).values().get(), avant)
+
     def test_d_acal_109_les_phrases_du_materiel_designe_servies_telles_quelles(self):
         """D-ACAL-109 / D-ACAL-110 — ``designations`` : les phrases servies par ventes dont le
         champ est le matériel désigné (onduleur, module), dans leur ordre ; ``[]`` sinon."""

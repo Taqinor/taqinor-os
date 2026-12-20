@@ -302,7 +302,7 @@ def _gammes_public(devis, est_standard=False):
 def _remplace_par_public(devis):
     """QJR536 — la version qui REMPLACE ce devis, telle que la page publique
     peut la montrer : ``None`` si le devis n'a pas été remplacé, sinon
-    ``{'reference', 'url'}``.
+    ``{'reference', 'url', 'en_preparation'}``.
 
     Suit la chaîne ``superseded_by`` jusqu'à la DERNIÈRE version de la MÊME
     société (jamais une autre société ; une boucle est coupée). ``url`` = le
@@ -328,4 +328,8 @@ def _remplace_par_public(devis):
         return None
     lien = _lien_valide_public(courant)
     url = chemin_proposition(courant, lien.token) if lien is not None else None
-    return {'reference': courant.reference, 'url': url}
+    # Décision de Reda du 20/12/2026 — la version en vigueur est encore un
+    # brouillon : la page dit « Une nouvelle version de ce devis est en
+    # préparation. » (lecture seule, aucune signature).
+    return {'reference': courant.reference, 'url': url,
+            'en_preparation': courant.statut == Devis.Statut.BROUILLON}

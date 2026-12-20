@@ -655,6 +655,8 @@ const NON_LU_DOCUMENTATION: Readonly<Record<string, string>> = {
   'exemple_remplace_par_envoye.remplace_par.url': 'Fragment d’exemple (successeur ENVOYÉ) : le chemin public de la version en vigueur, illustratif — lu par `resolveRemplacement`.',
   'exemple_remplace_par_brouillon.remplace_par.reference': 'Fragment d’exemple (successeur encore BROUILLON) : la référence reste dite, illustrative.',
   'exemple_remplace_par_brouillon.remplace_par.url': 'Fragment d’exemple (successeur encore BROUILLON) : `null`, un brouillon n’est jamais servi au client — illustratif.',
+  'exemple_remplace_par_envoye.remplace_par.en_preparation': 'Fragment d’exemple (successeur ENVOYÉ) : `false`, le message « remplacée par » d’avant — lu par `resolveRemplacement` (enPreparation).',
+  'exemple_remplace_par_brouillon.remplace_par.en_preparation': 'Fragment d’exemple (successeur encore BROUILLON, 20/12/2026) : `true`, la page dit « Une nouvelle version de ce devis est en préparation. » — lu par `resolveRemplacement` (enPreparation).',
   // ACAL314 (C-ACAL-019, 07/10/2026)
   'notes.roof_image_url_acal314': 'Note de contrat : `roof_image_url` est un chemin RELATIF servi par Django derrière le jeton (jamais l’hôte interne du magasin) — documentation ; la valeur est lue via `roof_image_url`.',
   // AGR4 (contrat d'abord PACT10, 03/10/2026)

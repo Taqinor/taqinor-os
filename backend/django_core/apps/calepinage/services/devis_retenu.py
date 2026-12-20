@@ -516,7 +516,26 @@ def _devis_envoye_lie(calepinage):
             'production_annuelle_kwh': lu.get('production_annuelle_kwh'),
             'ecart_devis': ecart,
             # R27-2 — la version qui le remplace déjà (« Réviser le devis » n'est plus proposé).
-            'version_plus_recente': version_plus_recente(devis)}
+            'version_plus_recente': version_plus_recente(devis),
+            'raison_ecart': _raison_de_l_ecart(calepinage, lu)}
+
+
+def _raison_de_l_ecart(calepinage, lu):
+    """R28-3 (ACAL1956) — pourquoi la pose ne donne pas la production du devis envoyé, en mots
+    simples : ``{panneaux_devis, panneaux, de, phrase}`` — le compte de panneaux du devis (option
+    retenue, ``lu.module.quantite``) face à celui de la pose enregistrée (``de: 'pose'``), à défaut
+    de la conception courante du lead (``'conception'``). ``None`` quand un compte manque ou qu'ils
+    sont égaux : aucune raison inventée. La phrase est le libellé du rapport, en français."""
+    from .documents.libelles_document import libelle
+    from .equipements import _panneaux_de_la_conception, _panneaux_poses
+
+    du_devis = ((lu or {}).get('module') or {}).get('quantite')
+    poses = _panneaux_poses(calepinage, None)
+    de, compte = ('pose', poses) if poses else ('conception', _panneaux_de_la_conception(calepinage))
+    if not isinstance(du_devis, int) or not isinstance(compte, int) or du_devis == compte:
+        return None
+    return {'panneaux_devis': du_devis, 'panneaux': compte, 'de': de,
+            'phrase': libelle('prod_raison_ecart_%s' % de) % (du_devis, compte)}
 
 
 def _devis_recu_du_calepinage(calepinage):

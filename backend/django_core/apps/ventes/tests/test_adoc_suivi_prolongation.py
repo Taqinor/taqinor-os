@@ -179,11 +179,18 @@ class FinDeVieDuLienTests(TestCase):
             devis=devis, body__contains='révoqué automatiquement').exists())
         self.assertEqual(self.api_get(link), 404)
 
-    def test_version_remplacee_revoque_l_ancien_lien(self):
-        from core.events import devis_revise
+    def test_version_remplacee_revoque_l_ancien_lien_a_l_envoi(self):
+        """Décision de Reda du 20/12/2026 : la révision ne coupe plus le
+        lien ; c'est l'ENVOI de la nouvelle version qui le révoque."""
+        from core.events import devis_revise, devis_sent
         v1, lien1 = self._devis()
-        v2, lien2 = self._devis()
+        v2, lien2 = self._devis(Devis.Statut.BROUILLON)
+        Devis.objects.filter(pk=v1.pk).update(is_active=False,
+                                              superseded_by=v2)
         devis_revise.send(sender=Devis, ancien=v1, nouveau=v2, user=None)
+        self.assertFalse(self._revoque(lien1))
+        devis_sent.send(sender=Devis, devis=v2, user=None,
+                        ancien_statut=Devis.Statut.BROUILLON)
         self.assertTrue(self._revoque(lien1))
         self.assertFalse(self._revoque(lien2))
 

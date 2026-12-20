@@ -398,6 +398,19 @@ def _note_version_plus_recente(resultat, langue='fr'):
         libelle('prod_version_plus_recente', langue) % (plus_recente.get('reference') or ''))
 
 
+def _note_raison_ecart(resultat, langue='fr'):
+    """R28-3 (ACAL1956) — pourquoi la pose ne donne pas la production du devis envoyé, la raison
+    SERVIE (``conception.devis_envoye.raison_ecart``, comptes de panneaux), dite dans la langue du
+    rapport par le même libellé que la phrase de l'écran ; ``''`` sans raison servie."""
+    conception = resultat.get('conception')
+    envoye = conception.get('devis_envoye') if isinstance(conception, dict) else None
+    raison = envoye.get('raison_ecart') if isinstance(envoye, dict) else None
+    if not isinstance(raison, dict) or raison.get('de') not in ('pose', 'conception'):
+        return ''
+    return '<p class="note note-raison-ecart">%s</p>' % escape(
+        libelle('prod_raison_ecart_%s' % raison['de'], langue) % (raison.get('panneaux_devis'), raison.get('panneaux')))
+
+
 def _date_d_envoi(iso):
     """``envoye_le`` servi (ISO) → jj/mm/aaaa à l'heure métier ; ``''`` illisible."""
     import datetime as _dt
@@ -473,6 +486,7 @@ def html_de_section(contexte):
                   == ((resultat.get('conception') or {}).get('devis_envoye') or {}).get('devis'))
     envoye = '' if ecart and meme_devis else _bloc_devis_envoye(resultat, total, langue)
     blocs.append((ecart or '') + envoye + ('' if ecart else _note_sans_ecart_devis(resultat, langue, bool(envoye)))
+                 + (_note_raison_ecart(resultat, langue) if envoye or (ecart and meme_devis) else '')
                  + (_note_version_plus_recente(resultat, langue) if envoye else ''))
     # ACAL694 — le tableau pluriannuel, en fin de section.
     blocs.append(_table_pluriannuelle(production.get('projection'),

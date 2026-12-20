@@ -198,7 +198,9 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
   const nom = (o) => fiches.get(o.valeur)?.module.libelle ?? sansParenthese(o.libelle)
   const affiche = moduleAffiche(module, fiches, servis)
   // La mention du script qui répète le module par défaut n'est pas redite ; « à confirmer » et la synthèse le sont.
-  const mention = module.mention && !module.mention.startsWith(MODULE_PAR_DEFAUT_ATELIER.libelle) ? module.mention : ''
+  // Lot 64 (ACAL1829) — « Module posé : X. » quand X est le nom de la carte ne redit rien (maquette v2 : aucune ligne).
+  const redite = module.mention === `Module posé : ${affiche.nom}.`
+  const mention = module.mention && !redite && !module.mention.startsWith(MODULE_PAR_DEFAUT_ATELIER.libelle) ? module.mention : ''
   const choisir = (valeur) => {
     g.module(valeur)
     setOuvert(false)
@@ -947,9 +949,10 @@ export default function EtapePanneaux({
           </p>
         )}
       </section>
+      {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
+      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
       <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g} />
-      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`}ombre={etat.ombre} g={g} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>
         {/* ACAL2138 — la carte résumé vient APRÈS la carte d'ensoleillement : à même empilement, le dernier posé est au-dessus, ses trois valeurs ne passent plus dessous. */}

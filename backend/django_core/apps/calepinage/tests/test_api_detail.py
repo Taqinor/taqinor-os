@@ -185,6 +185,32 @@ class DetailContratTest(BaseApiCalepinage):
         self.assertIsNone(vus[1])
         self.assertIsNone(self._detail(self.neuf)['devis_refus_connu'])
 
+    def test_lot63_r27_8_le_dernier_balayage_est_relu_tel_quel_puis_dit_perime(self):
+        """R27-8 — à la réouverture, le dernier balayage du calepinage est SERVI tel qu'il a été
+        rangé (critère, axes, date, résultat) ; la pose change ensuite ⇒ ``perime`` vrai et la
+        phrase du contrat. Jamais balayé ⇒ ``null``. Mutants : rien rangé, ou ``perime``
+        toujours faux ⇒ rouge."""
+        from apps.calepinage.services.balayage import ranger_balayage
+
+        balayage = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                               / 'calepinage_balayage.json').read_text(encoding='utf-8'))
+        corps = {'pan': 1, 'critere': {'nom': 'mois', 'mois': 7}, 'axes': balayage['exemple_corps']['axes']}
+        Calepinage.objects.filter(pk=self.rempli.pk).update(layout_hash='a' * 64)
+        self.rempli.refresh_from_db()
+        ranger_balayage(self.rempli, corps, balayage['exemple_resultat'], 'a' * 64)
+        servi = self._detail(self.rempli)['dernier_balayage']
+        self.assertEqual(set(servi), set(CONTRAT['exemple_dernier_balayage']))
+        self.assertEqual((servi['pan'], servi['critere'], servi['axes'], servi['resultat']),
+                         (1, {'nom': 'mois', 'mois': 7}, corps['axes'], balayage['exemple_resultat']))
+        self.assertTrue(servi['le'])
+        self.assertEqual((servi['perime'], servi['motif_perime']), (False, None))
+        Calepinage.objects.filter(pk=self.rempli.pk).update(layout_hash='b' * 64)
+        perime = self._detail(self.rempli)['dernier_balayage']
+        self.assertEqual((perime['perime'], perime['motif_perime']),
+                         (True, CONTRAT['exemple_dernier_balayage_perime']['motif_perime']))
+        self.assertEqual((perime['resultat'], perime['le']), (servi['resultat'], servi['le']))
+        self.assertIsNone(self._detail(self.neuf)['dernier_balayage'])
+
     def test_acal1402_surfaces_chiffrables_disent_si_le_devis_les_chiffre(self):
         """ACAL1402 — le contrat porte ``chiffree`` (booléen avec un devis lié,
         ``null`` sans) et le détail réel a EXACTEMENT la forme de l'exemple.

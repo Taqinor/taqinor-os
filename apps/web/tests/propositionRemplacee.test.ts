@@ -7,9 +7,14 @@
  * `exemple_remplace_par_envoye` / `exemple_remplace_par_brouillon`) — jamais
  * un mock écrit à la main (PACT10).
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+
+vi.mock('cloudflare:workers', () => ({ env: {} }));
+
+import Page from '../src/pages/proposition/[...token].astro';
 
 import {
   isOfferDead,
@@ -36,13 +41,13 @@ describe('QJR536 — une version remplacée n’est plus signable', () => {
   it('successeur encore brouillon : toujours withdrawn, mais aucun lien', () => {
     expect(resolveOfferState({ statut: 'envoye', remplace_par: BROUILLON } as never)).toBe('withdrawn');
     expect(resolveRemplacement({ remplace_par: BROUILLON })).toEqual({
-      reference: 'DEV-202609-0012', url: null,
+      reference: 'DEV-202609-0012', url: null, enPreparation: true,
     });
   });
 
   it('successeur envoyé : la référence ET le chemin public', () => {
     expect(resolveRemplacement({ remplace_par: ENVOYE })).toEqual({
-      reference: 'DEV-202609-0012', url: '/proposition/<slug>/<token>',
+      reference: 'DEV-202609-0012', url: '/proposition/<slug>/<token>', enPreparation: false,
     });
   });
 
@@ -55,8 +60,47 @@ describe('QJR536 — une version remplacée n’est plus signable', () => {
 
   it('défensif : une URL externe ou une référence vide n’est jamais servie', () => {
     expect(resolveRemplacement({ remplace_par: { reference: 'DEV-1', url: 'https://evil.test/x' } }))
-      .toEqual({ reference: 'DEV-1', url: null });
+      .toEqual({ reference: 'DEV-1', url: null, enPreparation: false });
     expect(resolveRemplacement({ remplace_par: { reference: '  ', url: '/proposition/a/b' } })).toBeNull();
     expect(resolveRemplacement({})).toBeNull();
+  });
+});
+
+// Décision de Reda du 20/12/2026 — « Réviser » ne coupe plus le lien du client :
+// tant que la nouvelle version est un brouillon, la VRAIE page se lit, dit
+// « Une nouvelle version de ce devis est en préparation. » et n'offre aucune
+// signature. Rendue par `experimental_AstroContainer` (fetch servant
+// l'exemple du contrat + le fragment `remplace_par`).
+const JETON = 'Zx8kq2Lm9Pq4Rt6Vw1Yb3Nc5Df7Gh0Jk';
+const PHRASE = 'Une nouvelle version de ce devis est en préparation.';
+
+async function rendre(remplacePar: unknown): Promise<string> {
+  const corps = { ...(CONTRAT.exemple as Record<string, unknown>), remplace_par: remplacePar };
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(corps), {
+    status: 200, headers: { 'content-type': 'application/json' },
+  })));
+  const container = await AstroContainer.create({ astroConfig: { site: 'https://taqinor.ma' } } as never);
+  return container.renderToString(Page, {
+    params: { token: JETON },
+    request: new Request(`https://taqinor.ma/proposition/${JETON}`),
+  });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('version en préparation — la page se lit, rien ne s’y signe', () => {
+  it('successeur brouillon : la phrase, aucun formulaire de signature visible', async () => {
+    const html = await rendre(BROUILLON);
+    expect(html).toContain(PHRASE);
+    expect(html).not.toContain('Cette proposition a été remplacée par DEV-202609-0012');
+    expect(html).toMatch(/<form id="sign-form"[^>]*\shidden/);
+    // Les chiffres restent ceux du devis reçu (montant de l’exemple servi).
+    expect(html).toMatch(/114[\s\u00a0\u202f]000/);
+  });
+
+  it('successeur envoyé : le message de remplacement d’avant, sans la phrase', async () => {
+    const html = await rendre(ENVOYE);
+    expect(html).toContain('Cette proposition a été remplacée par DEV-202609-0012');
+    expect(html).not.toContain(PHRASE);
   });
 });

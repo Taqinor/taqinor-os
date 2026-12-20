@@ -445,3 +445,94 @@ class ReviserDevisService(TestCase):
             f'/api/django/ventes/devis/{v1.id}/avenant/demander-signature/',
             {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)
+
+
+class R282EcartInclinaisonRevision(TestCase):
+    """R28-2 — mesuré sur la base de test : une V2 révisée d'un devis calculé
+    AVANT le 03/12/2026 (bloc sans angle rangé : 30° supposés) est recalculée à
+    20° (règle du jour) ; c'est TOUT l'écart de production (même niveau de
+    règles, même configuration, angle forcé à 30° ⇒ chiffres identiques). Aucun
+    chiffre ne change : l'écran de la V2 le DIT en une phrase servie ici."""
+
+    LIGNES = (('Panneau Canadien Solar 710W', '8', '1166.67'),
+              ('Onduleur hybride Deye 5kW Monophasé', '1', '17000.00'),
+              ('Batterie Dyness 5 kWh', '1', '16000.00'), ('Installation', '1', '4000.00'))
+
+    def setUp(self):
+        from apps.crm.models import Lead
+        from apps.parametres import pvgis_profils
+        reseau = patch.object(pvgis_profils, '_appel_pvgis', return_value=None)
+        reseau.start()
+        self.addCleanup(reseau.stop)
+        self.company = Company.objects.create(nom='R282 Co', slug='r282-co')
+        self.user = User.objects.create_user(username='r282_resp', password='x', role_legacy='responsable',
+                                             company=self.company)
+        self.api = _api(self.user)
+        client = Client.objects.create(company=self.company, nom='Client', prenom='R282')
+        self.lead = Lead.objects.create(company=self.company, nom='Lead', prenom='R282', telephone='+212600002820',
+                                        ville='Casablanca', facture_hiver=1800, ete_differente=False)
+        self.v1 = Devis.objects.create(company=self.company, reference=f'DEV-{MONTH}-28210', client=client,
+                                       lead=self.lead, statut=Devis.Statut.BROUILLON, taux_tva=Decimal('20'),
+                                       mode_installation='residentiel', etude_params={'scenario': 'Avec batterie'})
+        for i, (nom, q, pu) in enumerate(self.LIGNES):
+            p = Produit.objects.create(company=self.company, nom=nom, sku=f'R282-{i}', prix_vente=Decimal(pu),
+                                       quantite_stock=50)
+            LigneDevis.objects.create(devis=self.v1, produit=p, designation=nom, quantite=Decimal(q),
+                                      prix_unitaire=Decimal(pu), remise=Decimal('0'))
+
+    def _envoyer_v1(self, *, angle, bloc_avant_le_0312):
+        """La V1 calculée à ``angle``, envoyée le 20/11/2026 au niveau 14 ; un bloc
+        d'avant le 03/12 ne range aucun angle."""
+        from datetime import datetime, timezone as tz
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        with patch('apps.ventes.domain.inclinaison_residentielle.plan_du_devis',
+                   return_value={'angle_deg': angle, 'source': 'supposee'}):
+            rafraichir_etudes_du_devis(self.v1, force=True)
+        ep = Devis.objects.get(pk=self.v1.pk).etude_params
+        if bloc_avant_le_0312:
+            ep['etude_horaire'].pop('inclinaison_deg')
+            ep['etude_horaire'].pop('inclinaison_source', None)
+        Devis.objects.filter(pk=self.v1.pk).update(etude_params=ep, statut=Devis.Statut.ENVOYE, regles_calcul=14,
+                                                   date_envoi=datetime(2026, 11, 20, 10, tzinfo=tz.utc))
+        return Devis.objects.get(pk=self.v1.pk).etude_params
+
+    def _reviser(self):
+        r = self.api.post(f'/api/django/ventes/devis/{self.v1.id}/reviser/')
+        self.assertEqual(r.status_code, 201, r.content)
+        return Devis.objects.get(version_parent=self.v1)
+
+    def _phrase(self, devis):
+        r = self.api.get(f'/api/django/ventes/devis/{devis.id}/')
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.data['ecart_inclinaison_revision']
+
+    def test_v2_dit_l_inclinaison_de_chaque_calcul_et_la_v1_garde_ses_chiffres(self):
+        ep_v1 = self._envoyer_v1(angle=30, bloc_avant_le_0312=True)
+        v2 = self._reviser()
+        prod = lambda d: d.etude_params['etude_horaire']['annuel']['production_kwh']  # noqa: E731
+        self.assertLess(prod(v2), prod(Devis.objects.get(pk=self.v1.pk)))  # l'écart mesuré existe
+        phrase = self._phrase(v2)
+        self.assertEqual(phrase, (
+            'Production de cette version calculée à 20° (inclinaison supposée, règle en vigueur depuis le '
+            f'3 décembre 2026) ; le devis {self.v1.reference} garde son calcul d’origine à 30° (inclinaison '
+            'supposée avant le 3 décembre 2026) : à matériel égal, la production diffère pour cette raison.'))
+        self.assertNotIn('inclinaison_deg', phrase)
+        self.assertEqual(self._phrase(self.v1), '')  # aucune version précédente
+        # La V1 envoyée garde ses chiffres, et un changement de statut seul ne les réécrit pas.
+        self.assertEqual(Devis.objects.get(pk=self.v1.pk).etude_params, ep_v1)
+        Devis.objects.filter(pk=self.v1.pk).update(statut=Devis.Statut.ACCEPTE)
+        self.assertEqual(self._phrase(v2).split(' ; ')[1], phrase.split(' ; ')[1])
+        self.assertEqual(Devis.objects.get(pk=self.v1.pk).etude_params, ep_v1)
+        # La liste (forme légère) ne porte pas la phrase : aucune requête par ligne.
+        r = self.api.get('/api/django/ventes/devis/')
+        self.assertNotIn('ecart_inclinaison_revision', r.data['results'][0])
+
+    def test_meme_angle_range_aucune_phrase(self):
+        self._envoyer_v1(angle=20, bloc_avant_le_0312=False)
+        self.assertEqual(self._phrase(self._reviser()), '')
+
+    def test_commercial_hors_champ_aucune_phrase(self):
+        self._envoyer_v1(angle=30, bloc_avant_le_0312=True)
+        v2 = self._reviser()
+        Devis.objects.filter(pk__in=[self.v1.pk, v2.pk]).update(mode_installation='commercial')
+        self.assertEqual(self._phrase(v2), '')

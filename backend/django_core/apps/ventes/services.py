@@ -382,6 +382,15 @@ def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
     return lire(company_id, lead_id=lead_id, calepinage_id=calepinage_id)
 
 
+def remettre_la_relance_en_file(company_id, *, lead_id):
+    """R28-1 — la simulation rangée de la pose a lu la consommation d'une AUTRE conception du lead et
+    aucune relance n'est vivante : UNE relance (origine ``filet``, dédupliquée par porteur) part en file ;
+    sa tâche re-simule la pose (``receivers.executer_relance``). Rend l'issue de ``mettre_en_file``."""
+    from apps.ventes.conception.receivers import mettre_en_file
+
+    return mettre_en_file(company_id, lead_id=lead_id, origine='filet', champs=[])
+
+
 # ═════════════════════════════════════════════════════════════════════════
 # RÉ-EXPORTS — QJR76 : gammes → ``domain/gammes.py``
 # ═════════════════════════════════════════════════════════════════════════

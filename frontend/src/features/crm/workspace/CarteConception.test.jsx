@@ -373,6 +373,21 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(texte()).toContain(`d'après le devis ${CONCEPTION.payback_devis.devis_ref}`)
   })
 
+  it('R27-6 — facture corrigée après le devis : jamais « d\'après le devis », la phrase servie dit la nouvelle facture', async () => {
+    const corrige = clone(CONCEPTION)
+    const phrase = (o) => `Avec la nouvelle facture : 8 749 MAD par an, un retour de 7,8 ans sur le montant du devis ${corrige.payback_devis.devis_ref} (${o}).`
+    for (const [o, v] of Object.entries(corrige.valeurs)) {
+      if (v.payback) Object.assign(v.payback, { source: 'conception', phrase: phrase(o) })
+    }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: corrige })
+    rendre()
+    await screen.findByTestId('carte-conception')
+    expect(texte()).not.toContain("d'après le devis")
+    for (const [o, v] of Object.entries(corrige.valeurs)) {
+      if (v.payback?.valeur != null) expect(screen.getByTestId(`carte-conception-devis-ecart-${o}`).textContent).toBe(phrase(o))
+    }
+  })
+
   it('rejeu 22 — devis d’une autre taille : chaque colonne dit SA conception (`motifs[option]`), jamais celle de l’autre', async () => {
     const autre = clone(CONCEPTION)
     for (const o of Object.values(autre.valeurs)) o.payback = { valeur: null, unite: 'ans', source: 'devis' }

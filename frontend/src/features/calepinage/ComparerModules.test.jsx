@@ -341,3 +341,50 @@ describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () 
     expect(bornes().textContent).not.toMatch(/\d/)
   })
 })
+
+/* Lot 64 — ordre et mentions de l’étape Panneaux (maquette v2), sur les seuls contrôles `rp9-*` que ces deux règles lisent. */
+let racineV2
+let carteV2
+function rendreMaquette({ mention = '', alerte = '' } = {}) {
+  racineV2.innerHTML = `
+    <input id="rp9-need-input" value="12"><p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p>
+    <button data-orient="auto" aria-pressed="true">auto</button>
+    <select id="rp9-pan-module-select"><option value="produit-1" selected>Jinko Tiger Neo 580 Wc</option></select>
+    <span id="rp9-pan-module-mention">${mention}</span><span id="rp9-pan-module-erreur" hidden></span>
+    <div id="rp9-solar-access">${alerte}</div>`
+  return render(
+    <MemoryRouter>
+      <ContexteCoque.Provider value={{ noeuds: { surCarte: carteV2 }, prendrePied: () => () => {} }}>
+        <EtapePanneaux calepinageId={7} />
+      </ContexteCoque.Provider>
+    </MemoryRouter>)
+}
+
+describe('étape Panneaux — maquette v2 (lot 64)', () => {
+  beforeEach(() => {
+    for (const lire of Object.values(mocks)) lire.mockResolvedValue({ data: {} })
+    racineV2 = document.body.appendChild(document.createElement('div'))
+    carteV2 = document.body.appendChild(document.createElement('div'))
+  })
+  afterEach(() => { cleanup(); racineV2.remove(); carteV2.remove(); oublierLecturesServies() })
+
+  // ACAL1829 — « Module posé : X. » ne redit pas le nom de la carte juste au-dessus ; les autres mentions restent dites.
+  it.each([
+    ['un seul modèle, celui de la carte', 'Module posé : Jinko Tiger Neo 580 Wc.', false],
+    ['plusieurs modèles', 'Plusieurs modèles posés : Jinko Tiger Neo 580 Wc ; Trina 600 Wc.', true],
+    ['autre modèle que la carte', 'Module posé : Trina 600 Wc.', true],
+  ])('mention du module : %s', (_cas, texte, dite) => {
+    rendreMaquette({ mention: texte })
+    const bloc = screen.getByTestId('cal-panneaux-module')
+    expect(bloc.querySelector('.cal-pan-module-nom')).toHaveTextContent('Jinko Tiger Neo 580 Wc')
+    expect(bloc.textContent.includes(texte)).toBe(dite)
+  })
+
+  // ACAL1296 / ACAL1829 — plus bas, l'alerte tombe sous le pli du panneau à 1440 × 900.
+  it('alerte d’ombrage : juste après « Sens de pose », avant « Personnaliser la disposition »', () => {
+    rendreMaquette({ alerte: '<div>Proposition — retirer les <span class="fig">2</span> module(s) dont l’accès solaire est sous 80 % (seuil de votre société)</div><button id="rp9-solar-access-apply">Retirer ces modules</button>' })
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(screen.getByTestId('cal-panneaux-sens-pose').closest('section').nextElementSibling).toBe(alerte)
+    expect(alerte.compareDocumentPosition(screen.getByText('Personnaliser la disposition')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})

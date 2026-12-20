@@ -205,7 +205,7 @@ describe('AMOT68 — note de calcul FDA demandable', () => {
     expect(mensuel).not.toMatch(/page/)
     expect(mensuel).toMatch(/graphique de la facture mois par mois/)
     expect(screen.getByTestId('pdf-etude-condition')).toHaveTextContent(
-      'La page d’étude n’est ajoutée que si le devis porte une étude chiffrée (production, consommation, économies) ; sinon le PDF garde ses 3 pages.')
+      'La page d’étude n’est ajoutée que si le devis porte une étude chiffrée (production, consommation, économies) ; sinon, aucune page d’étude n’est ajoutée au PDF.')
   })
 
   // T4-U1-009 — « Devis final (paiement + RIB) » : société identifiée SANS RIB ni banque (identite.ligne_rib rend "")

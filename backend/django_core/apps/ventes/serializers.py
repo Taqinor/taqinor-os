@@ -778,6 +778,13 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         from .domain.regles_calcul import classe_par_role_ouverte
         return classe_par_role_ouverte(obj)
 
+    # R28-2 — la V2 dit pourquoi sa production diffère du devis révisé (angle rangé de chacun).
+    ecart_inclinaison_revision = serializers.SerializerMethodField()
+
+    def get_ecart_inclinaison_revision(self, obj) -> str:
+        from .domain.inclinaison_residentielle import phrase_ecart_revision
+        return phrase_ecart_revision(obj)
+
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_superseded_by_ref(self, obj):
         return obj.superseded_by.reference if obj.superseded_by_id else None
@@ -1152,6 +1159,7 @@ class DevisListeSerializer(DevisSerializer):
     (``get_marge_snapshot`` hérité)."""
 
     lignes = None
+    ecart_inclinaison_revision = None  # R28-2 : écran d'édition seulement, aucune requête par ligne
     etude_resume = serializers.SerializerMethodField()
     a_plan_toiture = serializers.SerializerMethodField()
     detail_partiel = serializers.SerializerMethodField()

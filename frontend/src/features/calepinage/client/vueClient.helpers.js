@@ -217,6 +217,12 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
     })
     return tuileCouverture(partSimulee())
   }
+  // R28-1 — simulation périmée en train de se refaire (`simulation_automatique.en_cours`, la consommation du lead a changé) :
+  // l'attente est dite, jamais l'estimation ni la part d'avant présentées comme actuelles.
+  if (panneaux !== null && !pompage && resultat?.simulation_perimee && resultat?.simulation_automatique?.en_cours === true) {
+    tuiles.push({ cle: 'calcul', valeur: 'calcul en cours', libelle: 'production estimée', marine: true })
+    return tuileKwc()
+  }
   const kwh = panneaux === null || pompage ? null : servi(chiffrage?.production_annuelle_kwh) // aucun toit enregistré : rien à chiffrer devant le client
   if (kwh > 0 && !moteur) return tuileKwc() // ACAL1353 — taille invérifiable sans le prédicat de l'atelier : ni production ni part, la puissance seule
   if (kwh > 0 && !moteur.memeTaille(kwcConception, kwcPose)) { // T4-X9 — LE prédicat de taille de l'atelier

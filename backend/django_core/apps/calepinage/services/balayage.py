@@ -5,7 +5,8 @@ point de la grille, la simulation COMPLÈTE (chaîne de pertes comprise) est
 rejouée sur une COPIE du document où le pan porte l'inclinaison et l'azimut
 du point, avec le MÊME ``ClientPvgis`` — donc son cache : un couple distinct
 = un appel PVGIS, un rejeu dans le TTL = zéro. RIEN n'est écrit au
-calepinage (``enregistrer=False``).
+calepinage (``enregistrer=False``) ; seul le balayage mené à son terme y est
+RANGÉ (``dernier_balayage``, R27-8) pour être relu à la réouverture.
 
 Un pan dont l'orientation est un CHOIX : surface de pose (champ au sol,
 ombrière) ou toit plat à châssis. Un pan à pente imposée par le toit
@@ -25,7 +26,8 @@ import types
 
 from .pvgis_serie import CACHE_MAX
 
-__all__ = ['AXES_PRIS_EN_CHARGE', 'BalayageInvalide', 'balayer', 'valider_demande']
+__all__ = ['AXES_PRIS_EN_CHARGE', 'BalayageInvalide', 'MOTIF_BALAYAGE_PERIME', 'balayer', 'dernier_balayage_servi',
+           'ranger_balayage', 'suite_du_balayage', 'valider_demande']
 
 AXES_PRIS_EN_CHARGE = ('inclinaison_deg', 'azimut_deg', 'ratio_dc_ac')
 _BORNES = {'inclinaison_deg': (0.0, 90.0), 'azimut_deg': (0.0, 360.0)}
@@ -427,7 +429,7 @@ def _points_dans_l_ordre(axes, ligne):
 
 
 def balayer(calepinage, corps, *, client=None, simuler=None,
-            progression=None, materiel=None, arret=None, interruptions=()):
+            progression=None, materiel=None, arret=None, interruptions=(), deja=None):
     """Le résultat au contrat : ``{grille, optimum, appels_pvgis, complete,
     socle_manquant, etat}``. Aucune écriture.
 
@@ -439,6 +441,8 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     ``ARRET_SUIVI``) arrête la grille, plus aucun calcul ni appel PVGIS ; une
     exception de ``interruptions`` levée PENDANT une case l'arrête aussi (temps).
     Les cases faites sont rendues (``etat: 'partiel'``) et ``manque`` dit le reste.
+    Lot 63 — ``deja`` (:func:`suite_du_balayage` d'un tour précédent) : ses cases sont REPRISES
+    telles quelles (ni calcul ni appel PVGIS), le calcul reprend à la première case manquante.
     """
     from .pvgis_serie import ClientPvgis
 
@@ -449,13 +453,18 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     if simuler is None:  # Lot 54 — la mémoire de CE balayage (lectures sans angle, une fois)
         simuler = functools.partial(_simuler_point, communs={})
 
-    grille, complete, socle = [], True, []
+    deja = deja if isinstance(deja, dict) else {}
+    grille, complete, socle = [], deja.get('complete', True) is not False, list(deja.get('socle_manquant') or ())
     ordre, points, reference = _points_dans_l_ordre(axes, _cible(layout, pan, par_cle=True)[0])
     avec_ratio = any(nom == 'ratio_dc_ac' for nom, _v in axes)
     if avec_ratio:
         base, kwc, nombre = _onduleur_au_ratio(calepinage, layout, materiel)
     raison = None
     for index, point in enumerate(points):
+        reprise = _ligne_deja_faite(deja.get('grille'), point) if len(grille) == index else None
+        if reprise is not None:  # Lot 63 — case faite au tour d'avant : reprise telle quelle
+            grille.append(reprise)
+            continue
         raison = arret() if arret is not None else None
         if raison:
             break
@@ -499,13 +508,68 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
                    key=lambda ligne: ligne['rendement_specifique_kwh_kwc'])
                if classables else None)
     resultat = {'grille': grille, 'optimum': optimum,
-                'appels_pvgis': _appels_irradiance(client),
+                'appels_pvgis': _appels_irradiance(client) + int(deja.get('appels_pvgis') or 0),
                 'complete': complete, 'socle_manquant': socle,
                 'etat': 'partiel' if len(grille) < len(points) else 'done',
                 'manque': _manque(points, len(grille), raison)}
     if mois is not None:
         resultat.update(_optimum_du_mois(grille, optimum))
     return resultat
+
+
+def _ligne_deja_faite(lignes, point):
+    """Lot 63 — la ligne publiée de ``point`` au tour d'avant (copie, sans ``reference`` : la
+    référence est reposée sur la 1re case), ou ``None``."""
+    for ligne in lignes or ():
+        if isinstance(ligne, dict) and all(
+                isinstance(ligne.get(nom), (int, float)) and _ecart_circulaire(nom, ligne[nom], valeur) < 1e-6
+                for nom, valeur in point.items()):
+            return {cle: valeur for cle, valeur in ligne.items() if cle != 'reference'}
+    return None
+
+
+def suite_du_balayage(resultat):
+    """Lot 63 (ACAL2115) — ce qu'un balayage arrêté au temps permis transmet au tour suivant
+    (``deja`` de :func:`balayer`) : ses cases publiées, ``complete``, ``socle_manquant`` et ses
+    appels PVGIS. La phrase de ``manque`` dit que le balayage se POURSUIT (rien à relancer)."""
+    manque = resultat['manque']
+    faits, restes = len(resultat['grille']), len(manque['cases'])
+    manque['motif'] = ('%d case%s sur %d calculée%s : le balayage se poursuit pour %s, '
+                       'elles s’affichent ici à mesure.') % (
+        faits, 's' if faits > 1 else '', faits + restes, 's' if faits > 1 else '',
+        'les %d autres' % restes if restes > 1 else 'la dernière')
+    return {cle: resultat[cle] for cle in ('grille', 'complete', 'socle_manquant', 'appels_pvgis')}
+
+
+#: Lot 63 (R27-8) — la phrase d'un dernier balayage relu dont la pose a changé depuis.
+MOTIF_BALAYAGE_PERIME = ('Ce balayage date d’avant la dernière modification de la pose : ses chiffres peuvent ne plus '
+                         'correspondre au calepinage actuel. Relancez-le pour les mettre à jour.')
+
+
+def ranger_balayage(calepinage, corps, resultat, empreinte):
+    """Lot 63 (R27-8) — range le balayage mené à son terme sur ``calepinage`` (``update()`` : ni
+    ``updated_at`` ni version, aucune géométrie touchée) : son critère, ses axes, sa date, le résultat
+    publié TEL QUEL et ``empreinte`` (``layout_hash`` de la pose balayée). Le précédent est remplacé."""
+    from django.utils import timezone
+
+    from ..models import Calepinage
+
+    corps = corps if isinstance(corps, dict) else {}
+    Calepinage.objects.filter(pk=calepinage.pk, company_id=calepinage.company_id).update(dernier_balayage={
+        'le': timezone.now().isoformat(), 'pan': corps.get('pan'), 'critere': corps.get('critere'),
+        'axes': corps.get('axes'), 'empreinte': empreinte or '', 'resultat': resultat})
+
+
+def dernier_balayage_servi(calepinage):
+    """Lot 63 (R27-8) — le dernier balayage rangé, servi au détail (``calepinage_detail.json``) :
+    ``{le, pan, critere, axes, resultat, perime, motif_perime}`` ; ``perime`` vrai quand la pose a
+    changé depuis (``layout_hash`` ≠ empreinte rangée). ``None`` = jamais balayé."""
+    range_ = getattr(calepinage, 'dernier_balayage', None)
+    if not isinstance(range_, dict) or not isinstance(range_.get('resultat'), dict):
+        return None
+    perime = (range_.get('empreinte') or '') != (getattr(calepinage, 'layout_hash', '') or '')
+    servi = {cle: range_.get(cle) for cle in ('le', 'pan', 'critere', 'axes', 'resultat')}
+    return dict(servi, perime=perime, motif_perime=MOTIF_BALAYAGE_PERIME if perime else None)
 
 
 def valider_objectif(calepinage, corps):

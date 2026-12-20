@@ -184,6 +184,36 @@ describe('PanneauOptimiser (ACAL469)', () => {
     }
   })
 
+  /* Lot 63 (ACAL2115) — le temps permis atteint, le serveur POURSUIT le balayage dans le même job (resté
+     « running ») et publie les cases faites : l'écran les affiche pendant qu'il relit le job, sans « Relancez »
+     ni « Appliquer » tant qu'il court, puis la grille complète. Mutant : n'afficher que le résultat final ⇒ échec. */
+  it('Lot 63 — balayage poursuivi par le serveur : les cases faites s’affichent en cours, puis la grille complète', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const base = resultat()
+      const motif = '1 case sur 2 calculée : le balayage se poursuit pour la dernière, elles s’affichent ici à mesure.'
+      const partiel = { ...base, grille: base.grille.slice(0, 1), etat: 'partiel',
+        manque: { cases: base.grille.slice(1, 2), raison: 'temps', motif } }
+      calepinageApi.calepinages.balayer.mockResolvedValue({ data: accuse() })
+      calepinageApi.moteur.resultat.mockResolvedValueOnce({ data: { ...accuse(), statut: 'running', progress_pct: 50, resultat: partiel } })
+      calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse(), statut: 'done', progress_pct: 100, resultat: base } })
+      render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+      const lancer = await lancerPret()
+      await act(async () => { fireEvent.click(lancer) })
+      expect(await screen.findByTestId('acal2115-partiel')).toHaveTextContent(motif)
+      expect(screen.getAllByTestId('acal469-case')).toHaveLength(1)
+      expect(screen.queryByTestId('lot52-cases')).toBeNull()
+      expect(screen.queryByTestId('acal469-appliquer')).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(screen.getAllByTestId('acal469-case')).toHaveLength(base.grille.length)
+      expect(screen.queryByTestId('acal2115-partiel')).toBeNull()
+      expect(calepinageApi.moteur.resultat).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      calepinageApi.moteur.resultat.mockReset()
+    }
+  })
+
   it('ACAL2115 — résultat complet (`manque: null` du contrat) : aucune phrase de cases manquantes', async () => {
     servir(resultat())
     render(<PanneauOptimiser calepinageId={7} />)
@@ -330,6 +360,55 @@ describe('PanneauOptimiser (ACAL469)', () => {
     fireEvent.click(await lancerPret())
     // Lot 42 (R42-12) — la phrase du serveur nomme déjà le pan : plus de préfixe brut « pan : ».
     await waitFor(() => expect(screen.getByTestId('acal469-refus').textContent).toBe('Pan introuvable dans le document : 9.'))
+  })
+})
+
+/* Lot 63 (R27-8) — `dernier_balayage` du détail (`calepinage_detail.json`, exemples `exemple_dernier_balayage` et
+   `exemple_dernier_balayage_perime`) : relu tel quel à la réouverture, sans rien relancer. Mutants : ignorer la clé, ou
+   taire `perime` ⇒ rouge. */
+describe('PanneauOptimiser — le dernier balayage relu à la réouverture (R27-8)', () => {
+  const servirDernier = (cle) => {
+    const detail = DETAIL()
+    detail.dernier_balayage = exempleContrat('calepinage', 'calepinage_detail', cle)
+    calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
+    return detail.dernier_balayage
+  }
+
+  it('à la réouverture, la grille du dernier balayage est relue avec son critère et sa date, sans relancer', async () => {
+    servirDernier('exemple_dernier_balayage')
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+    const entete = await screen.findByTestId('lot63-dernier-balayage')
+    expect(entete).toHaveTextContent('Dernier balayage du 20/12/2026')
+    expect(entete).toHaveTextContent('optimisé pour juillet')
+    expect(entete).toHaveTextContent('pan n° 2')
+    expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
+    expect(screen.getByTestId('acal469-optimum')).toHaveTextContent('1 100,0 kWh/kWc')
+    expect(screen.getByTestId('acal813-mois')).toHaveTextContent('juillet')
+    expect(screen.queryByTestId('lot63-perime')).toBeNull()
+    expect(screen.getByTestId('acal469-appliquer')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.balayer).not.toHaveBeenCalled()
+    expect(calepinageApi.moteur.resultat).not.toHaveBeenCalled()
+  })
+
+  it('la pose a changé depuis : la phrase servie le dit en clair et « Appliquer » n’est pas proposé', async () => {
+    const dernier = servirDernier('exemple_dernier_balayage_perime')
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+    expect(await screen.findByTestId('lot63-perime')).toHaveTextContent(dernier.motif_perime)
+    expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
+    expect(screen.queryByTestId('acal469-appliquer')).toBeNull()
+    expect(screen.queryByTestId('acal813-appliquer')).toBeNull()
+  })
+
+  it('un nouveau balayage lancé remplace le dernier relu', async () => {
+    servirDernier('exemple_dernier_balayage_perime')
+    servir(resultat())
+    render(<PanneauOptimiser calepinageId={7} />)
+    await screen.findByTestId('lot63-perime')
+    fireEvent.click(await lancerPret())
+    await waitFor(() => expect(calepinageApi.moteur.resultat).toHaveBeenCalled())
+    await screen.findByTestId('acal469-grille')
+    expect(screen.queryByTestId('lot63-dernier-balayage')).toBeNull()
+    expect(screen.queryByTestId('lot63-perime')).toBeNull()
   })
 })
 

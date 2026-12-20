@@ -35,6 +35,14 @@ describe('ACAL780 — panneau des charges à venir', () => {
     expect(hote.querySelector('[data-cons-charge-ajouter]')!.classList.contains('rp9-btn')).toBe(true);
   });
 
+  it('Lot 64 (ACAL2030 C2) — la liste du type de charge porte un libellé visible, relié à elle', () => {
+    const doc = documentRiche() as unknown as { consumption: Record<string, unknown> };
+    const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: doc as unknown as SerializedLayout }, cibleVendue: false }).c;
+    const hote = monter(c);
+    const liste = hote.querySelector<HTMLSelectElement>('[data-cons-charge-type]')!;
+    expect([...liste.labels].map((l) => l.firstChild?.textContent?.trim())).toEqual(['Type de charge']);
+  });
+
   it('une voiture saisie (30 km, 16 kWh/100 km, 22-24) sort dans le document et se relit à l’identique', () => {
     const doc = documentRiche() as unknown as { consumption: Record<string, unknown> };
     const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: doc as unknown as SerializedLayout }, cibleVendue: false }).c;

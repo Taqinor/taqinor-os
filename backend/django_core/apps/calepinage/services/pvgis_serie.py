@@ -57,6 +57,7 @@ from __future__ import annotations
 import collections
 import datetime
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -93,6 +94,11 @@ BASE_PAR_DEFAUT = 'PVGIS-SARAH3'
 
 #: Cadence publiée par PVGIS (appels/seconde) — on reste dessous.
 APPELS_PAR_SECONDE = 30
+
+#: R27-7 — les demandes d'une simulation connues AVANT la chaîne partent ENSEMBLE
+#: (:meth:`ClientPvgis.anticiper`) : au plus ce nombre à la fois, chacune passant
+#: par la cadence ci-dessus (jamais de rafale), au lieu de l'une après l'autre.
+ANTICIPATIONS_SIMULTANEES = 4
 
 #: Une série horaire est une grosse réponse : délai plus large que le mensuel.
 TIMEOUT_S = 30
@@ -475,6 +481,21 @@ def _marquer_panne_tmy():
         logger.debug('coupe-circuit TMY : cache indisponible', exc_info=True)
 
 
+_FILS_ANTICIPATION = {'pid': None, 'pool': None}
+_VERROU_FILS = threading.Lock()
+
+
+def _fils_d_anticipation():
+    """R27-7 — le pool BORNÉ du processus (recréé après un fork du worker)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with _VERROU_FILS:
+        if _FILS_ANTICIPATION['pid'] != os.getpid():
+            _FILS_ANTICIPATION.update(pid=os.getpid(), pool=ThreadPoolExecutor(
+                max_workers=ANTICIPATIONS_SIMULTANEES, thread_name_prefix='pvgis-anticipee'))
+        return _FILS_ANTICIPATION['pool']
+
+
 def _transport_urllib(url, timeout_s):
     """Transport RÉSEAU par défaut : rend ``(statut, corps)``, jamais d'appel
     caché ailleurs dans le module."""
@@ -522,6 +543,9 @@ class ClientPvgis:
         #: test de CAL238 pour vérifier que la perte partie est la perte
         #: publiée.
         self.urls_appelees = []
+        #: R27-7 — les demandes parties d'avance (clé de cache → future), PARTAGÉES
+        #: avec les clients :meth:`borne` (copie superficielle).
+        self._anticipees = {}
 
     def borne(self, timeout_s):
         """Lot 11 (durée) — le client d'une demande FACULTATIVE (comparaison) : MÊMES
@@ -554,7 +578,54 @@ class ClientPvgis:
                 + urllib.parse.urlencode(params, safe=''))
 
     # ── l'appel, avec cadence, retentative bornée et refus net ──────────
+    def anticiper(self, plan, plans, decision, document, fichier, comparer):
+        """R27-7 — fait partir ENSEMBLE, avant la chaîne, les demandes que la simulation
+        posera ensuite l'une après l'autre : la série de chaque pan, et — comparaisons
+        demandées — la série horizontale (gain d'inclinaison, bifacial), l'autre base et le
+        plan optimal. La réponse (ou l'erreur) est rendue à LA demande identique qui la
+        consomme, avec le même ``depuis_cache`` : chiffres et compte d'appels inchangés."""
+        from .horizon import profil_depuis_document
+        from .orientation import demande_plan_optimal
+
+        if fichier is not None or decision.get('mode') == 'tmy':
+            return
+        debut, fin = (decision.get('fenetre_annees') or (None, None))
+        horizon = profil_depuis_document(
+            (document or {}).get('horizonProfile') if isinstance(document, dict) else None)
+        site = {'lat': plan.get('lat'), 'lon': plan.get('lon')}
+        series = [(self, dict(p, **site), BASE_PAR_DEFAUT, horizon, False) for p in [plan, *plans]]
+        if comparer:
+            autre = next(base for base in BASES_RAYONNEMENT if base != BASE_PAR_DEFAUT)
+            horizontal = dict(site, inclinaison_deg=0.0, azimut_pvgis_deg=0.0)
+            from .simulation import ECHEANCE_APPELS_FACULTATIFS_S
+            series += [(self, horizontal, BASE_PAR_DEFAUT, None, True),
+                       (self.borne(ECHEANCE_APPELS_FACULTATIFS_S), plan, autre, horizon, False)]
+            optimal = demande_plan_optimal(site['lat'], site['lon'])
+            if optimal is not None:
+                self._partir(self, *optimal)
+        for client, pan, base, profil, masque in series:
+            try:
+                params, _bloc = client._demande_irradiance(
+                    lat=pan.get('lat'), lon=pan.get('lon'), inclinaison_deg=pan.get('inclinaison_deg'),
+                    aspect_deg=pan.get('azimut_pvgis_deg'), annee_debut=debut, annee_fin=fin, base=base,
+                    horizon=profil, masque_dans_la_geometrie=masque, composantes=True)
+            except EntreeInvalide:
+                continue  # refusée par la demande elle-même, qui le dira
+            self._partir(client, 'seriescalc', params)
+
+    def _partir(self, client, service, params):
+        cle = cle_de_cache(service, params)
+        if cle not in self._anticipees and self.cache.lire(cle) is None:
+            self._anticipees[cle] = _fils_d_anticipation().submit(
+                client._appeler_sans_anticipation, service, dict(params))
+
     def _appeler(self, service, params, *, timeout_s=None, reprendre=True):
+        anticipee = getattr(self, '_anticipees', {}).pop(cle_de_cache(service, params), None)
+        if anticipee is not None:
+            return anticipee.result()  # R27-7 : la réponse partie d'avance, ou son erreur
+        return self._appeler_sans_anticipation(service, params, timeout_s=timeout_s, reprendre=reprendre)
+
+    def _appeler_sans_anticipation(self, service, params, *, timeout_s=None, reprendre=True):
         cle = cle_de_cache(service, params)
         en_cache = self.cache.lire(cle)
         if en_cache is not None:
@@ -663,16 +734,10 @@ class ClientPvgis:
             PvgisIndisponible: réseau, surcharge, réponse sans irradiance
                 exploitable — jamais une série de zéros.
         """
-        params_horizon, bloc_horizon = _horizon_demande(
-            horizon, masque_dans_la_geometrie)
-        params = self._params_irradiance(
-            lat=lat, lon=lon, base=base, inclinaison_deg=inclinaison_deg,
-            aspect_deg=aspect_deg, annee_debut=annee_debut,
-            annee_fin=annee_fin)
-        params.update(params_horizon)
-        if composantes:
-            params['components'] = 1
-
+        params, bloc_horizon = self._demande_irradiance(
+            lat=lat, lon=lon, inclinaison_deg=inclinaison_deg, aspect_deg=aspect_deg,
+            annee_debut=annee_debut, annee_fin=annee_fin, base=base, horizon=horizon,
+            masque_dans_la_geometrie=masque_dans_la_geometrie, composantes=composantes)
         charge, depuis_cache = self._appeler('seriescalc', params)
         # Le cache du client ne conserve AUCUNE date : l'horodatage est posé
         # sur la charge MISE EN CACHE, donc une réponse servie par le cache
@@ -742,6 +807,19 @@ class ClientPvgis:
             'url': self.construire_url('seriescalc', params),
             'depuis_cache': depuis_cache,
         }
+
+    def _demande_irradiance(self, *, lat, lon, inclinaison_deg, aspect_deg, annee_debut,
+                            annee_fin, base, horizon, masque_dans_la_geometrie, composantes):
+        """``(params, bloc_horizon)`` EXACTS de :meth:`serie_irradiance` (R27-7 : la même
+        demande pour la partir d'avance)."""
+        params_horizon, bloc_horizon = _horizon_demande(horizon, masque_dans_la_geometrie)
+        params = self._params_irradiance(
+            lat=lat, lon=lon, base=base, inclinaison_deg=inclinaison_deg,
+            aspect_deg=aspect_deg, annee_debut=annee_debut, annee_fin=annee_fin)
+        params.update(params_horizon)
+        if composantes:
+            params['components'] = 1
+        return params, bloc_horizon
 
     def _params_irradiance(self, *, lat, lon, base, inclinaison_deg,
                            aspect_deg, annee_debut, annee_fin):

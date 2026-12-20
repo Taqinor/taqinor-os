@@ -1588,9 +1588,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         document=meta['document'], fichier=fichier, compteur=compteur,
         contexte=contexte)
     contexte[CLE_FOURNISSEUR_METEO] = fournisseur
-    # CALX58 — le MÊME client sert le plan optimal du site (un appel PVcalc
-    # « optimalangles », cache et cadence compris). Absent, le TOF est omis
-    # avec son motif plutôt que supposé à 1,0.
+    # CALX58 — le MÊME client sert le plan optimal du site (un appel PVcalc « optimalangles »,
+    # cache et cadence compris). Absent, le TOF est omis avec son motif plutôt que supposé à 1,0.
     contexte[CLE_CLIENT_PVGIS] = client if comparer else None  # rejeu 18 : TOF omis au balayage
 
     # ACAL1623 — ``avertissements`` toujours posé : une simulation SANS
@@ -1602,8 +1601,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     plans_chaine, avertissements_jambes = _plans_de_chaine(plans_equipes)
     for texte in avertissements_jambes:
         _ajouter_avertissement(blocs, texte)
-    reference = max(plans_chaine, key=lambda plan: plan.get('kwc') or 0.0)
-    reference = _plan_avec_le_site(reference, site)
+    reference = _plan_avec_le_site(max(plans_chaine, key=lambda plan: plan.get('kwc') or 0.0), site)
+    (hasattr(client, 'anticiper')
+     and client.anticiper(reference, plans_chaine, decision, meta['document'], fichier, comparer))
 
     # 1 bis. LA MÉTÉO DE RÉFÉRENCE, AVANT TOUTE CHAÎNE (ACAL53) : sa
     # provenance (``meteo.heure``) est ce que chaque chaîne de pan lit pour

@@ -6323,10 +6323,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
           {remplacement && (
             <div id="sign-remplacee" class="result-fade">
               <p class="fig text-xl text-alert-300" data-i18n
-                data-fr={`Cette proposition a été remplacée par ${remplacement.reference}`}
-                data-en={`This proposal has been replaced by ${remplacement.reference}`}
-                data-ar={`تم استبدال هذا العرض بالعرض ${remplacement.reference}`}>
-                {`Cette proposition a été remplacée par ${remplacement.reference}`}
+                data-fr={remplacement.enPreparation ? 'Une nouvelle version de ce devis est en préparation.' : `Cette proposition a été remplacée par ${remplacement.reference}`}
+                data-en={remplacement.enPreparation ? 'A new version of this quote is being prepared.' : `This proposal has been replaced by ${remplacement.reference}`}
+                data-ar={remplacement.enPreparation ? 'نسخة جديدة من هذا العرض قيد الإعداد.' : `تم استبدال هذا العرض بالعرض ${remplacement.reference}`}>
+                {remplacement.enPreparation ? 'Une nouvelle version de ce devis est en préparation.' : `Cette proposition a été remplacée par ${remplacement.reference}`}
               </p>
               {remplacement.url ? (
                 <a

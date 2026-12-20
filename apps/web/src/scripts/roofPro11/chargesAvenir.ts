@@ -168,9 +168,10 @@ export function monterChargesAvenir(hote: HTMLElement, acces: AccesCharges): { r
       <input data-cons-charge-champ="${cle}" class="rp9-input w-full min-w-0" inputmode="decimal" step="any" value="${esc(brouillon[cle] || '')}" style="min-height:44px">
       ${refus?.champ === cle ? `<span role="alert" data-cons-charge-refus="${cle}">${esc(refus.message)}</span>` : ''}</label>`).join('');
     hote.innerHTML = `<ul>${lignes}</ul><div data-cons-charge-form>
+      <label class="block text-xs">Type de charge
       <select data-cons-charge-type class="rp9-input" style="min-height:44px"><option value="vehicule"${type === 'vehicule' ? ' selected' : ''}>Voiture électrique</option>
       <option value="pac"${type === 'pac' ? ' selected' : ''}>Pompe à chaleur</option>
-      <option value="clim"${type === 'clim' ? ' selected' : ''}>Climatisation</option></select>${champs}
+      <option value="clim"${type === 'clim' ? ' selected' : ''}>Climatisation</option></select></label>${champs}
       <label class="text-xs"><input type="checkbox" data-cons-charge-nouvelle-deja> déjà dans mes factures</label>
       <button type="button" data-cons-charge-ajouter class="rp9-btn min-h-11" style="min-height:44px">Ajouter une charge à venir</button></div>`;
   };
