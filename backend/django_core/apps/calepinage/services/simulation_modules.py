@@ -82,7 +82,7 @@ from __future__ import annotations
 import copy
 
 from apps.calepinage.services import annee_moyenne as _annee_moyenne
-from apps.calepinage.services import chaine_pertes, etapes
+from apps.calepinage.services import chaine_pertes, chaine_reprise, etapes
 from apps.calepinage.services.etapes.acces_module import CLE_ACCES_REDUIT
 from apps.calepinage.services.ombrage_chaines import acces_par_module
 from .valeurs import nombre as _nombre
@@ -209,6 +209,7 @@ def production_module_par_module(contexte, *, chaine=None):
         serie_pan = meteo(plan)
         part = etapes.mettre_a_l_echelle(serie_pan, 1.0 / len(acces))
         memoire = {}
+        commun = None
         for rang, valeur in enumerate(acces, start=1):
             groupe = memoire.get(valeur)
             if groupe is None:
@@ -218,7 +219,15 @@ def production_module_par_module(contexte, *, chaine=None):
                 travail = _contexte_du_module(contexte, plan, valeur, meteo)
                 if premiere_copie is None:
                     premiere_copie = travail
-                sortie, _cascade = appliquer(part, travail)
+                if chaine is None:
+                    # Lot 59 — les étapes d'avant l'accès du module (mise en
+                    # place, horizon, ombrage proche) : UNE fois par pan, sur
+                    # leur propre copie de travail ; chaque groupe reprend.
+                    commun = commun or chaine_reprise.prefixe(
+                        part, _contexte_du_module(contexte, plan, valeur, meteo))
+                    sortie, _cascade = chaine_reprise.reprendre(commun, travail)
+                else:
+                    sortie, _cascade = appliquer(part, travail)
                 # Lot 59 — seule la PREMIÈRE série est gardée entière : des
                 # autres, la somme horaire ne lit que la colonne d'énergie,
                 # lue ici (des centaines de séries horaires ne restent plus

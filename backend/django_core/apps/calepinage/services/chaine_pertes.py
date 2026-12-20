@@ -515,82 +515,13 @@ def appliquer_chaine(serie, contexte=None, resultat=None, *, phase=None,
                              etape=str(phase))
     etapes = PHASES[phase] if phase is not None else ORDRE_ETAPES
     omettre = omettre if isinstance(omettre, dict) else {}
-    if phase in (None, 'pan'):
-        if phase == 'pan' and 'heure' not in (contexte.get('meteo') or {}):
-            raise ChaineInvalide(
-                'Chaîne de pan sans « meteo.heure » : la météo doit être '
-                'posée AVANT les chaînes par pan, sinon IAM, horizon, '
-                'inter-rangées et accès module s\'omettent en silence.',
-                etape='meteo')
-        _refuser_irradiance_horizontale(serie)
-        _installer_meteo_partagee(contexte)
-        serie = _reindexer_sur_l_heure_du_site(serie, contexte)
-        # ACAL128 — l'irradiation INCIDENTE, capturée UNE fois AVANT la
-        # première étape : les étapes optiques (horizon, ombrage, accès
-        # module, IAM, salissure) réécrivent ``gi_w_m2``, et un PR divisé par
-        # l'irradiation de la série FINALE vaudrait 1,0 quoi qu'il arrive.
-        irradiation_incidente = irradiation_kwh_m2(serie)
-        # ACAL451 — la même lecture, mois par mois (publiée par la production).
-        contexte[_irr.CLE_IRRADIATION_MENSUELLE] = _irr.par_mois(serie)
-    else:
-        _installer_meteo_partagee(contexte)
-        irradiation_incidente = None
-    courante = serie
-    premiere = _arrondi(_etapes.energie_kwh(courante))
-    dernier_connu = kwh_apres = premiere  # lot 59 : kwh_apres = l'énergie de ``courante``
-    publiees = []
-    appliquees = 0
-
-    for nom in etapes:
-        rang = ORDRE_ETAPES.index(nom) + 1
-        kwh_avant = dernier_connu
-        if nom in omettre:
-            rendue, etape = courante, _etapes.etape_omise(_libelle(nom),
-                                                          omettre[nom])
-        else:
-            # lot 59 : l'énergie DÉJÀ lue de ``courante`` (jamais relue par l'omise).
-            rendue, etape = _executer(nom, courante, contexte, kwh_apres)
-
-        if etape['motif_omission']:
-            apres = _arrondi(_etapes.energie_kwh(rendue))
-            if not _memes_energies(apres, kwh_avant):
-                raise ChaineInvalide(
-                    f'L\'étape « {nom} » se déclare OMISE mais a modifié la '
-                    f'série ({kwh_avant} kWh → {apres} kWh). Une étape omise '
-                    'laisse la série INCHANGÉE.', etape=nom)
-            etape.update(rang=rang, etape=nom, kwh_avant=kwh_avant,
-                         kwh_apres=None, perte_kwh=None, perte_pct=None)
-            publiees.append(etape)
-            continue
-
-        courante = rendue
-        kwh_apres = _arrondi(_etapes.energie_kwh(courante))
-        perte_kwh, perte_pct = _perte(nom, etape, kwh_avant, kwh_apres)
-        etape.update(rang=rang, etape=nom, kwh_avant=kwh_avant,
-                     kwh_apres=kwh_apres, perte_kwh=perte_kwh,
-                     perte_pct=perte_pct)
-        publiees.append(etape)
-        appliquees += 1
-        if kwh_apres is not None:
-            dernier_connu = kwh_apres
-
-    cascade = {
-        'etapes': publiees,
-        'ordre': [etape['etape'] for etape in publiees],
-        'total_pct': _total_pct(premiere, dernier_connu, appliquees),
-        'postes_non_sources': _postes_non_sources(contexte),
-        'hash_entree': contexte.get('hash_entree'),
-        # ACAL49 — les étapes OMISES de cette chaîne, dans l'ordre.
-        'etapes_omises': [etape['etape'] for etape in publiees
-                          if etape['motif_omission']],
-        # ACAL128 — Σ G(i) × Δt de la série d'ENTRÉE (kWh/m², fenêtre
-        # entière, comme les kWh de la cascade) ; ``None`` pour les phases
-        # onduleur et site, qui ne reçoivent plus d'irradiance.
-        'irradiation_incidente_kwh_m2': irradiation_incidente,
-    }
-    if isinstance(resultat, dict):
-        _publier(resultat, courante, contexte, cascade)
-    return courante, cascade
+    # Lot 59 — mise en place, boucle d'étapes et cascade vivent dans
+    # ``chaine_reprise`` (reprenable après le préfixe commun d'un pan).
+    from .chaine_reprise import (conclure_chaine, demarrer_chaine,
+                                 executer_etapes)
+    etat = demarrer_chaine(serie, contexte, phase)
+    executer_etapes(etapes, etat, contexte, omettre)
+    return conclure_chaine(etat, contexte, resultat)
 
 
 # ── CALX154 — le bloc ``resultat['meteo']`` ─────────────────────────────
