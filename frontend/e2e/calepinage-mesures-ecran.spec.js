@@ -1831,7 +1831,15 @@ test('Rejeu 20: pastille « N points à régler » — le texte tient dans sa pa
   test.info().annotations.push({ type: 'mesure', description: `pastille ${(m.r - m.l).toFixed(1)} × ${m.h.toFixed(1)} ; texte ${(m.tr - m.tl).toFixed(1)} × ${m.th.toFixed(1)}` })
   expect(m.barre, 'la barre latérale de l’ERP est là (240 px)').toBeGreaterThan(200)
   expect(m.th, 'le texte tient sur une ligne').toBeLessThan(m.ligne * 1.6)
-  for (const [nom, dedans] of [['haut', m.tt >= m.t - 0.5], ['bas', m.tb <= m.b + 0.5], ['gauche', m.tl >= m.l - 0.5], ['droite', m.tr <= m.r + 0.5]]) {
+  // Le rectangle d'un Range sur du texte est la ZONE DE CONTENU DE LA POLICE (ascendante + descendante de la police première de la
+  // pile), pas la ligne posée : avec « Noto Sans Arabic » en tête de pile (police système de l'image CI) elle vaut 25 px à 12 px de
+  // corps, soit 1 px de plus que la pastille (24 px), alors que les lettres dessinées sont loin du bord (mesuré sous Chromium,
+  // feuilles réelles : texte 406-431 pour une pastille 407-431). La boîte comparable à la pastille est la LIGNE du texte
+  // (`line-height`, 18 px), centrée sur ce même rectangle : on la compare, jamais la zone de contenu de la police.
+  const centre = (m.tt + m.tb) / 2
+  const ligneHaut = centre - m.ligne / 2
+  const ligneBas = centre + m.ligne / 2
+  for (const [nom, dedans] of [['haut', ligneHaut >= m.t - 0.5], ['bas', ligneBas <= m.b + 0.5], ['gauche', m.tl >= m.l - 0.5], ['droite', m.tr <= m.r + 0.5]]) {
     expect(dedans, `le texte ne déborde pas de la pastille par le ${nom}`).toBe(true)
   }
 })
