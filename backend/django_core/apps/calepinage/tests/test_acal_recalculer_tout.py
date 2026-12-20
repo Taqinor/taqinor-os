@@ -537,7 +537,7 @@ class ConceptionRefuseeDiteTest(SimpleTestCase):
     """Lot 41 — « Simuler » : la simulation de la pose a réussi et la conception est refusée ; le job
     reste « terminé » et porte ``conception_refusee`` (``{champ, motif}``), ``null`` sinon."""
 
-    def _publie(self, relance):
+    def _publie(self, relance, sans_lead=False):
         from types import SimpleNamespace
 
         from apps.calepinage import tasks
@@ -546,7 +546,7 @@ class ConceptionRefuseeDiteTest(SimpleTestCase):
         job = mock.Mock(pk=3, company_id=1)
         with mock.patch('core.cache.set') as rangee:
             tasks._publier_succes(job, SimpleNamespace(pk=9), tasks.NATURE_SIMULATION, {}, entete,
-                                  conception_refusee=tasks._refus_du_moteur(relance))
+                                  conception_refusee=tasks._refus_du_moteur(relance, sans_lead=sans_lead))
         job.marquer_termine.assert_called_once()  # jamais un échec : la simulation est faite
         charge = rangee.call_args.args[2]
         self.assertEqual(charge['elements'][0]['statut'], 'done')
@@ -570,3 +570,30 @@ class ConceptionRefuseeDiteTest(SimpleTestCase):
             exemple = json.load(fichier)['exemple_termine_conception_refusee']
         self.assertEqual(set(exemple['resultat']['conception_refusee']), set(attendu))
         self.assertEqual(exemple['statut'], 'done')
+
+    def test_f28_4_sans_lead_le_refus_de_lieu_est_une_information(self):
+        """F28-4 — calepinage SANS lead refusé faute de lieu (``localisation_inconnue``) : le job et ``GET resultat/``
+        servent ``nature: 'information'`` et la phrase du moteur seule (contrat ``lot64_conception_sans_lead``) ; avec
+        un lead, ou un autre refus sans lead, l'alerte « n'a pas pu » reste, sans ``nature``."""
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+        from apps.calepinage.services import devis_retenu
+
+        chemin = CONTRAT_SIMULATION.parent / 'calepinage_resultat.json'
+        with open(chemin, encoding='utf-8') as fichier:
+            attendu = json.load(fichier)['lot64_conception_sans_lead']['conception_refusee']
+        alerte = tasks.MOTIF_RELANCE_REFUSEE
+        lieu = {'code': 'localisation_inconnue', 'champ': 'ville', 'message': attendu['motif']}
+        couple = {'code': 'couple_incompatible', 'champ': 'panneau_produit_id', 'message': 'Couple incompatible.'}
+        for refus, sans_lead, servi in (
+                (lieu, True, attendu),
+                (lieu, False, {'champ': 'ville', 'motif': alerte % attendu['motif']}),
+                (couple, True, {'champ': 'panneau_produit_id', 'motif': alerte % 'Couple incompatible.'})):
+            with self.subTest(code=refus['code'], sans_lead=sans_lead):
+                relance = SimpleNamespace(resultat=None, conception=SimpleNamespace(etat='refus', refus=refus))
+                self.assertEqual(self._publie(relance, sans_lead=sans_lead), servi)
+                with mock.patch.object(devis_retenu, 'conception_du_calepinage',
+                                       return_value={'etat': 'refus', 'refus': refus}):
+                    calepinage = SimpleNamespace(lead_id=None if sans_lead else 42)
+                    self.assertEqual(devis_retenu.refus_de_la_conception(calepinage), servi)

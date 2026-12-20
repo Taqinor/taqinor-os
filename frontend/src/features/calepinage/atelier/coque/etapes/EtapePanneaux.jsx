@@ -326,9 +326,10 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // pas la part ou que la consommation n'est pas horaire (agricole / pompage sans courbe), jamais un taux de la conception.
   // La règle reste UNE par chiffre : `PuceResume` la garde pour la part de la pose posée (`figures.couverture`).
   // Lot 60 — une carte à la taille de la pose simulée À JOUR dit LA part de Résultats (`partSimuleeALaTaille`), aucune autre.
-  const simuleeA = (kwc) => (poseModifiee ? null : partSimuleeALaTaille(servi.resultat, chiffrage, kwc))
+  // F28-3 — la carte qui compte les panneaux POSÉS (servis) est la pose, quel que soit le kWc qu'elle dit.
+  const simuleeA = (kwc, carte) => (poseModifiee ? null : partSimuleeALaTaille(servi.resultat, chiffrage, kwc, carte))
   const convertie = Boolean(cible && servi.cible && cible.kwc !== servi.cible.kwc)
-  const simuleeFacture = simuleeA(cible?.kwc)
+  const simuleeFacture = simuleeA(cible?.kwc, { panneaux: cible?.panneaux, watt: cible?.watt ?? cible?.moduleWc })
   const lueFacture = useCouvertureALaTaille(calepinageId, convertie && !simuleeFacture ? cible.kwc : null)
   const partFacture = simuleeFacture ?? (convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
     : partServie(cible?.couverture, cible?.couverture?.motif))
@@ -401,7 +402,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // En attendant `resultat/`, la carte posée ne demande rien (jamais une part du DOM dite puis remplacée).
   const kwcMax = poseServie ? poseServie.kwc : max && !poseModifiee && servi.resultatEnAttente ? null
     : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
-  const simuleeMax = simuleeA(kwcMax)
+  const simuleeMax = simuleeA(kwcMax, { panneaux: kwcMax == null ? null : figuresMax?.panneaux })
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
   const partMax = simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
@@ -620,16 +621,11 @@ function AvisOmbresNonComptees({ manque }) {
 }
 
 /** L'alerte bleu-gris : seulement quand l'avis d'ombrage du constructeur propose de retirer des modules. */
-/** Rejeu 24 (ACAL2028, maquette v2) — la part omise d'une carte de taille : la raison courte en UNE ligne sous la carte, le
-    motif servi replié derrière elle (une carte est un bouton : le repli vit à côté, jamais dedans). Rien quand la part est lue. */
+/** F28-3 — la part omise d'une carte de taille : UNE phrase claire sous la carte (une carte est un bouton : la phrase vit à
+    côté, jamais dedans), jamais un tiret vide ni une raison repliée. Rien quand la part est lue. */
 function PartOmise({ part, cote }) {
   if (!part?.motif) return null
-  return (
-    <details className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">
-      <summary>{part.court}</summary>
-      <p>{part.motif}</p>
-    </details>
-  )
+  return <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">{part.motif}</p>
 }
 
 function AlerteOmbre({ ombre, g }) {
