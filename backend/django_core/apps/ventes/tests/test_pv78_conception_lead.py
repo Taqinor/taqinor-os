@@ -888,3 +888,21 @@ class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
                 self.assertEqual(set(resultat.valeurs), attendues)
                 self.assertEqual(resultat.option_retenue, temoin.option_retenue)
                 self.assertEqual({resultat.valeurs[o]['nb_panneaux']['valeur'] for o in attendues}, {12})
+
+    def test_lot61_meme_onduleur_avant_et_apres_la_pose_au_meme_compte(self):
+        """Lot 61 (constat R26-2 : 5 kW hybride avant la pose, 10 ou 15 kW réseau après) — la pose au MÊME compte
+        de panneaux garde les deux options, la retenue d'avant et SON onduleur (modèle, nombre) : celui que l'en-tête
+        de l'atelier lit (``equipements.materiel_de_la_conception``). Mutant « la pose prend l'option de
+        l'imposition » : rouge."""
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as quinze
+
+        company, lead = self._cas('res_facture_dirhams')
+        temoin = self._calculer(company, lead, niveau=quinze, calepinage_id=None)[0]
+        retenue = temoin.option_retenue
+        self.assertEqual(set(temoin.valeurs), {'sans', 'avec'})
+        posee = self._calculer(company, lead, niveau=quinze,
+                               pose=self._pose(temoin.valeurs[retenue]['nb_panneaux']['valeur']))[0]
+        self.assertEqual((set(posee.valeurs), posee.option_retenue), (set(temoin.valeurs), retenue))
+        for cle in ('nb_panneaux', 'onduleur_produit', 'nombre_onduleurs'):  # l'autre option suit le compte posé
+            with self.subTest(cle=cle):
+                self.assertEqual(posee.valeurs[retenue][cle]['valeur'], temoin.valeurs[retenue][cle]['valeur'])
