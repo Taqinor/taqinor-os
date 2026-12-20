@@ -99,12 +99,15 @@ function useReviser(devis, { surLaConception = false } = {}) {
   return [enCours, reviser]
 }
 
-function ProductionDuDevis({ bloc, p50, incomplet = false, nulle = false }) {
+/** Rejeu 24 — exportée pour son test (le module de test de l'étape dépasse 2 000 lignes). Un P50 de 0 pour une pose qui a
+    des panneaux (`pose`) n'est pas un chiffre : la ligne dit la raison, jamais « 0 kWh ». */
+export function ProductionDuDevis({ bloc, p50, incomplet = false, pose = null }) {
   const [enCours, reviser] = useReviser(bloc)
   if (!bloc) return null
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const lien = <Link to={`/ventes/devis/${bloc.devis}`} className="cal-res-lien-devis">{bloc.reference || 'voir le devis'}</Link>
-  const simule = typeof p50 === 'number' ? p50 : null
+  const nulle = productionNulleAvecPanneaux({ production: { total: { p50_kwh: p50 } }, pose })
+  const simule = typeof p50 === 'number' && !nulle ? p50 : null
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh par an`
   if (kwh != null && simule != null && Math.round(kwh) === Math.round(simule)) {
     return (
@@ -651,8 +654,8 @@ export default function EtapeResultats({
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
             p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} />
-          : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet && !nulle ? total?.p50_kwh : null} incomplet={incomplet}
-            nulle={complet && nulle} />}
+          : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet}
+            pose={data?.pose} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
       {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}

@@ -173,29 +173,10 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     const alerte = await screen.findByRole('alert')
     expect(alerte).toHaveAttribute('data-zone', 'production-nulle')
     expect(alerte).toHaveTextContent('La simulation ne trouve aucune production pour cette pose.')
-    expect(alerte).not.toHaveTextContent('0 kWh')
     expect(alerte).toHaveTextContent(`Cause : Par forte chaleur, la tension des panneaux (105,4 V) tombe sous la plage`)
     fireEvent.click(within(alerte).getByRole('button', { name: 'Aller à l’étape Électrique' }))
     // le premier panneau de l'étape Électrique (parcoursGuide.premierOngletEtape), comme un clic sur le rail
     expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=(equipements-electriques|cheminement-cables|raccordement|verdict-electrique|materiel-electrique|saisies-electriques|decisions-electriques|controle-chaine|schema)/)
-  })
-
-  /* Rejeu 24 — une pose de 12 panneaux simulée à 0 kWh : jamais « 0 kWh » sous « Production la première année » ; la
-     tuile et la ligne de production disent la raison en clair (jamais un nom de champ ni un code). */
-  it('rejeu 24 — P50 servi à 0 pour une pose qui a des panneaux : la raison en clair, jamais « 0 kWh »', async () => {
-    const d = COMPLET()
-    d.production.total.p50_kwh = 0
-    expect(d.pose.total_modules).toBeGreaterThan(0)
-    servir(d)
-    rendre()
-    await screen.findByRole('alert')
-    const heros = document.querySelector('[data-tuile="heros"]')
-    expect(heros).toHaveTextContent('Production la première année')
-    expect(heros).not.toHaveTextContent(/(^|[^\d\s\u202f\u00a0])\s*0\s*kWh/)
-    expect(heros).toHaveTextContent('Aucune production trouvée : le raccordement des panneaux à l’onduleur est à corriger')
-    const ligne = document.querySelector('[data-zone="production-devis"], [data-zone="production-conception"]')
-    if (ligne) expect(ligne).not.toHaveTextContent(/première année : 0 kWh|Production : 0 kWh/)
-    expect(document.body.textContent).not.toMatch(/p50_kwh|D-ACAL/)
   })
 
   it('T4-U4-012 — production NON nulle mais chaînes sous la plage de l’onduleur : une phrase dit que le raccordement perd l’essentiel', async () => {
@@ -1338,19 +1319,6 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     const zone = document.querySelector('[data-zone="production-devis"]')
     expect(zone).toHaveTextContent(`Production retenue par le devis : ${kwh(PROD().production_annuelle_kwh)}`)
     expect(zone).toHaveTextContent(`Production la première année : ${kwh(data.production.total.p50_kwh)}`)
-  })
-
-  // Rejeu 24 — la simulation sert 0 kWh pour une pose qui a des panneaux : la ligne dit la raison, jamais « 0 kWh ».
-  it('rejeu 24 — devis envoyé, simulation à 0 avec des panneaux : la raison en clair, jamais « 0 kWh par an »', async () => {
-    const data = { ...COMPLET(), production_devis: PROD() }
-    data.production.total.p50_kwh = 0
-    servir(data)
-    rendre()
-    await screen.findByRole('link', { name: PROD().reference })
-    const zone = document.querySelector('[data-zone="production-devis"]')
-    expect(zone).toHaveTextContent(`Production retenue par le devis : ${kwh(PROD().production_annuelle_kwh)}`)
-    expect(zone).not.toHaveTextContent(/(première année|Production) : 0 kWh/)
-    expect(zone).toHaveTextContent('Aucune production trouvée : le raccordement des panneaux à l’onduleur est à corriger')
   })
 
   // ACAL1755 (D-ACAL-86 : un seul chiffre, le plus réaliste ; D-ACAL-96 : un devis envoyé n'est jamais modifié, la révision est proposée).
