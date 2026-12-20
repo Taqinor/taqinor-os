@@ -425,6 +425,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Lot 66 — écart garanti entre le groupe de gauche (titre) et celui de droite : ils ne se touchent plus jamais. */
+  column-gap: 0.75rem;
   /* iOS PWA plein écran (status-bar translucide) : le contenu passe SOUS la
      barre d'état / l'encoche. On réserve l'inset haut pour que le bouton menu
      (hamburger) ne soit plus masqué et reste tappable. env() = 0 hors iOS. */
@@ -520,7 +522,9 @@
   gap: 0.85rem;
   flex: 1;
   justify-content: flex-end;
-  min-width: 0;
+  /* Lot 66 — jamais sous son contenu (avant : `min-width: 0`, les grappes débordaient les unes sur les autres et sur le
+     titre) : c'est le titre qui s'abrège, et l'état publié par placeEntete.js replie le reste avant. */
+  min-width: auto;
 }
 
 /* VX2 — grappe de contrôles d'en-tête : rangée compacte, espace intra-grappe
@@ -529,8 +533,13 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-width: 0;
+  /* Lot 66 — une grappe ne rétrécit plus sous ses boutons (1280 × 720 : la cloche passait sous l'icône de langue). */
+  min-width: auto;
 }
+.header-cluster-comm,
+.header-cluster-account,
+.header-cluster > :not(.gs-wrap),
+.header-left > :not(.header-heading) { flex-shrink: 0; }
 
 .header-title {
   /* I136 — hiérarchie de titre resserrée : tracking légèrement négatif,
@@ -546,6 +555,34 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Lot 66 — l'état de l'en-tête publié par components/layout/placeEntete.js (bureau, > 900 px ; au-dessous, les règles à
+   média de 12-progression-mobile.css décident). `icone` : le champ de recherche ne tient pas en entier, seule sa loupe
+   reste (le raccourci ⌘K, doublon, se tait) ; touchée, elle déplie le champ par-dessus l'en-tête. `compact` : en plus,
+   le nom du compte, le nom de l'app et la touche ⌘K se taisent. Rien ne se recouvre jamais. */
+.header[data-entete='icone'] .gs-wrap:not(.gs-wrap-expanded),
+.header[data-entete='compact'] .gs-wrap:not(.gs-wrap-expanded) { flex: 0 0 auto; max-width: none; }
+.header[data-entete='icone'] .gs-wrap:not(.gs-wrap-expanded) .gs-input,
+.header[data-entete='compact'] .gs-wrap:not(.gs-wrap-expanded) .gs-input,
+.header[data-entete='icone'] .header-cmdk,
+.header[data-entete='compact'] .header-cmdk,
+.header[data-entete='compact'] .header-user-name,
+.header[data-entete='compact'] .header-app-pill-name { display: none; }
+.header[data-entete='icone'] .gs-mobile-toggle,
+.header[data-entete='compact'] .gs-mobile-toggle { display: flex; }
+.header[data-entete] .gs-wrap-expanded {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: var(--z-popover, 1400);
+  flex: 1 1 auto;
+  max-width: none;
+  background-color: var(--card);
+}
+.header[data-entete] .gs-wrap-expanded .gs-mobile-toggle { display: none; }
+.header[data-entete] .gs-wrap-expanded .gs-input { display: block; }
 
 /* I35 — Fil d'Ariane (au-dessus du titre). */
 .breadcrumbs {
