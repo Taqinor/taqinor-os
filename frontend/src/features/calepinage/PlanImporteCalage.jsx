@@ -436,7 +436,7 @@ export default function PlanImporteCalage({
 
       <fieldset className="mt-4" data-testid="cal-calage-echelle">
         <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          L’échelle — deux points de référence et la distance RÉELLE entre eux
+          L’échelle — deux points de référence et la distance réelle entre eux
         </legend>
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <ChampNombre cle="indexA" label="Sommet de référence A"

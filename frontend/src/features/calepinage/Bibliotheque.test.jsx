@@ -333,6 +333,9 @@ describe('CAL201 — sans `calepinage_gerer`, lecture seule (Done de la tâche)'
 /* ============================================================================
    CALX30 — LES PROFILS TYPES, ÉDITABLES, ET LE REPLI QUI RESTE UN REPLI.
    ========================================================================== */
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('CALX30 — profils types de consommation', () => {
   const rendreAvecDroit = async () => {
     mocks.hasPermission.mockReturnValue(true)
@@ -353,6 +356,13 @@ describe('CALX30 — profils types de consommation', () => {
     // Il n'est PAS éditable : aucun champ de saisie sur cette ligne.
     expect(screen.queryByTestId('cal-biblio-profil-cle-1')).toBeNull()
     expect(screen.queryByTestId('cal-biblio-profil-retirer-1')).toBeNull()
+  })
+
+  it('lot 67 — l’avertissement du profil de repli n’écrit aucun mot en capitales', async () => {
+    await rendreAvecDroit()
+    const avis = screen.getByTestId('cal-biblio-profil-provenance-1').nextElementSibling
+    expect(avis).toHaveTextContent('Ce profil est une hypothèse, pas une mesure')
+    expect(motsEnCapitales(avis.textContent)).toEqual([])
   })
 
   it('ACAL963 — aucun texte de la page ne contient un code CALnnn, un chemin .py ni « dépôt »', async () => {
@@ -673,6 +683,14 @@ describe('CALX42 — créer un calepinage depuis un modèle', () => {
   it('sans `calepinage_gerer` : le bouton n’apparaît pas', async () => {
     await rendreModeles(false)
     expect(screen.queryByTestId('cal-biblio-modele-partir-5')).toBeNull()
+  })
+
+  it('lot 67 — « Partir de ce modèle » nomme le nouveau rattachement sans mot en capitales', async () => {
+    await rendreModeles()
+    await userEvent.click(screen.getByTestId('cal-biblio-modele-partir-5'))
+    const depart = screen.getByTestId('cal-biblio-modele-depart-5')
+    expect(depart).toHaveTextContent('choisissez le nouveau rattachement')
+    expect(motsEnCapitales(depart.textContent)).toEqual([])
   })
 
   it('le rattachement est CHOISI — celui du modèle n’est jamais recopié', async () => {

@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 import { exempleContrat, reponseContrat, documentContrat } from '../../../test/fixtures/contractSamples'
 import { espions } from '../../../test/fixtures/calepinageApiMock'
 import albedoSurfaces from './albedoSurfaces.json'
+import { erreurTable } from './tablesReglages'
 import process from 'node:process'
 
 /* ============================================================================
@@ -1765,5 +1766,16 @@ describe('R26-9 — « Tracer le toit » d’un refus d’angle mène au pan NOM
       .toBe('/calepinage/1?onglet=pente&pan=Champ+au+sol+1&angle=orientation')
     expect(cibleDuManque('plans', cible, 'Aucun pan de ce calepinage ne porte de modules.')).toEqual({ etape: 'toit', libelle: 'Tracer le toit' })
     expect(lienManque(1, { onglet: 'pente' })).toBe('/calepinage/1?onglet=pente')
+  })
+})
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
+
+describe('Lot 67 (point C) — une correspondance à moitié remplie', () => {
+  it('dit « son repère et l’identifiant » sans mot en capitales', () => {
+    const motif = erreurTable('correspondances_nomenclature', { '': '12' })
+    expect(motif).toContain('indiquez son repère et l’identifiant du produit')
+    expect(motsEnCapitales(motif)).toEqual([])
   })
 })

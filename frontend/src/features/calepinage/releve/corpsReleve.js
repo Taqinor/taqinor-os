@@ -39,7 +39,7 @@ export function validerAvantEnvoi(chaines, azimutDeg, precisionDeg) {
       const noms = manquantes.map((c, rang) => c.nom || `cote ${rang + 1}`).join(', ')
       erreurs[`chaines[${i}]`] = `Chaîne « ${chaine.nom || `chaîne ${i + 1}`} » : `
         + `${manquantes.length} cotes sont manquantes (${noms}) — le solveur ne `
-        + 'peut en déduire qu’UNE seule par fermeture. Mesurez-en au moins une, '
+        + 'peut en déduire qu’une seule par fermeture. Mesurez-en au moins une, '
         + 'ou saisissez le total mesuré pour n’en laisser qu’une manquante.'
     }
   })

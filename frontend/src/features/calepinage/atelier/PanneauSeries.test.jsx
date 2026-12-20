@@ -261,7 +261,17 @@ describe('CALX6 — série absente : le bouton est désactivé, avec SON motif',
   })
 })
 
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('CALX62 — déposer une série météo de la société', () => {
+  it('lot 67 — la consigne du dépôt n’écrit en capitales que des sigles', () => {
+    rendre()
+    const carte = screen.getByTestId('cal-series-depot')
+    expect(carte).toHaveTextContent('irradiance dans le plan des modules')
+    expect(motsEnCapitales(carte.textContent).filter((m) => !['CSV', 'ISO'].includes(m))).toEqual([])
+  })
+
   const fichierCsv = () => new File(
     ['horodatage;gi_w_m2\r\n2021-01-15T13:00:00+01:00;780.0\r\n'],
     'meteo-2021.csv', { type: 'text/csv' })

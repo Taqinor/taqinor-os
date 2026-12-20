@@ -57,7 +57,17 @@ const rendre = (props = {}) => render(
 const fichierProjet = (contenu = EXPORT_EXEMPLE) =>
   new File([JSON.stringify(contenu)], 'projet.json', { type: 'application/json' })
 
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('Projet — export (CALX371)', () => {
+  it('lot 67 — le rappel export/import n’écrit en capitales que des sigles', async () => {
+    rendre()
+    const rappel = await screen.findByTestId('cal-projet-rappel')
+    expect(rappel).toHaveTextContent('un aperçu de ce qui serait écrit')
+    expect(motsEnCapitales(rappel.textContent).filter((m) => m !== 'JSON')).toEqual([])
+  })
+
   it('télécharge TEL QUEL le document du contrat `export_projet.json`', async () => {
     const blob = new Blob([JSON.stringify(EXPORT_EXEMPLE)], { type: 'application/json' })
     mocks.exporterProjet.mockResolvedValue({ data: blob })

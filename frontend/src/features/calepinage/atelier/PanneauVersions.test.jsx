@@ -56,7 +56,18 @@ const rendre = (props = {}) => render(
   <MemoryRouter><PanneauVersions calepinageId={5} {...props} /></MemoryRouter>,
 )
 
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('CALX36 — la version courante', () => {
+  it('lot 67 — le rappel des versions n’écrit aucun mot en capitales', async () => {
+    versionsMock.mockResolvedValue({ data: [V_COURANTE, V_ANCIENNE] })
+    rendre()
+    const rappel = await screen.findByTestId('cal-versions-rappel')
+    expect(rappel).toHaveTextContent('Restaurer une version crée une version neuve')
+    expect(motsEnCapitales(rappel.textContent)).toEqual([])
+  })
+
   it('est la PREMIÈRE de la liste, marquée, et SANS bouton restaurer', async () => {
     versionsMock.mockResolvedValue({ data: [V_COURANTE, V_ANCIENNE] })
     rendre()

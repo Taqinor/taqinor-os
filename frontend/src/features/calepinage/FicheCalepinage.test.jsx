@@ -626,7 +626,19 @@ const choisirLeadCopie = async () => {
   await userEvent.click(await screen.findByText('Alami Sara'))
 }
 
+
+/* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */
+const motsEnCapitales = (texte) => texte.match(/(?<![\p{L}\d])\p{Lu}{2,}(?![\p{L}\d])/gu) ?? []
 describe('CALX35 — dupliquer un calepinage depuis sa fiche', () => {
+  it('lot 67 — la confirmation dit ce qui reste derrière sans mot en capitales', async () => {
+    rendre(DETAIL)
+    await userEvent.click(screen.getByTestId('cal-fiche-dupliquer'))
+    expect(screen.getByTestId('cal-fiche-dupliquer-variantes')).toBeChecked()
+    const boite = screen.getByTestId('cal-fiche-dupliquer-confirmation')
+    expect(boite).toHaveTextContent('les variantes suivent la copie')
+    expect(motsEnCapitales(boite.textContent)).toEqual([])
+  })
+
   it('la confirmation ÉNUMÈRE ce que la copie laisse derrière elle', async () => {
     rendre(DETAIL)
 
