@@ -16,6 +16,7 @@ import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { partDeLaPosePubliee } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028)
 import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -655,16 +656,16 @@ function AlerteOmbre({ ombre, g }) {
 /** Rejeu 24 (ACAL2028) — la part de la bande sans valeur : un tiret, la raison courte (une ligne) et le motif replié. La raison
     vient du servi : la simulation a trouvé une autre installation (T4-X7-002), sinon la part n'est pas calculée — motif de la
     simulation (R77) ou de `couverture/?kwc=` à la taille posée ; sans motif servi, rien n'est replié. */
-function PartPuceOmise({ resultat, partDeLaConception, motif }) {
-  const autre = !partDeLaConception && resultat?.autoconsommation?.taux_source === 'autre_installation'
-  const detail = autre
+function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, court = null }) {
+  const autre = !court && !partDeLaConception && resultat?.autoconsommation?.taux_source === 'autre_installation'
+  const detail = court ? motif : autre
     ? 'La simulation de cette pose a trouvé un écart réel avec la conception du lead (autre puissance, ou batterie d’un seul côté) : la part de la conception ne vaut pas pour elle.'
     : (resultat?.autoconsommation?.motif_absence || motif || null)
   return (
     <span className="cal-valeur-texte cal-pan-puce-omise">
       <span aria-hidden="true">—</span>
-      {detail ? <details><summary>{autre ? 'pas pour cette pose' : 'non calculée'}</summary><span className="cal-pan-puce-motif">{detail}</span></details>
-        : <span className="cal-pan-puce-raison">non calculée</span>}
+      {detail ? <details><summary>{court ?? (autre ? 'pas pour cette pose' : 'non calculée')}</summary><span className="cal-pan-puce-motif">{detail}</span></details>
+        : <span className="cal-pan-puce-raison">{court ?? 'non calculée'}</span>}
     </span>
   )
 }
@@ -683,7 +684,7 @@ function usePublierResume(valeurs) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -694,6 +695,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       ['Panneaux', publiee.panneaux != null ? String(publiee.panneaux) : null, <Pourquoi key="?" cle="toit.pose_panneaux" />],
       ['Puissance', publiee.kwc, <Pourquoi key="?" cle="production.kwc" valeurs={resultat} />],
       [publiee.libelle, kwh(publiee.p50), <Pourquoi key="?" cle="production.p50_kwh" valeurs={resultat} />],
+      // Rejeu 24 (ACAL2028) — la part de la pose simulée : celle des Résultats, ou un tiret et sa raison courte.
+      ...(partPubliee ? [['De la consommation', partPubliee.valeur, <Pourquoi key="?" cle="toit.reco_couverture" />]] : []),
     ]
     : [
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
@@ -744,7 +747,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
         <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
-          : valeur === '—' && libelle === 'De la consommation' ? <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={motifPart} />
+          : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} />
+            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={motifPart} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
       {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
@@ -929,7 +933,8 @@ export default function EtapePanneaux({
         <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
-          motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null} />
+          motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
+          partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} />
       </SurCarte>
     </div>
   )

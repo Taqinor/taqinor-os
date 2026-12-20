@@ -1236,16 +1236,15 @@ describe('étape Panneaux — sur la carte', () => {
   })
 
   it('puce : production PUBLIÉE fraîche et complète → le libellé de l’étape Résultats, jamais « estimation »', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: false,
+    servir({ resultat: { simule: true, simulation_perimee: false, autoconsommation: { taux_couverture: 0.524 }, // Rejeu 24 — la part de Résultats
       production: { total: { p50_kwh: 52695, kwc: 25.56, complete: true } }, pose: { total_modules: 36, kwc: 25.56 } } })
     monterConstructeur({ panneaux: '36 × 710 W', kwc: '25,56 kWc', prod: '39 255 kWh/an', cover: '590 %' })
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
-    expect(puce).toHaveTextContent('52 695 kWh')
-    expect(puce).toHaveTextContent('36')
-    expect(puce).toHaveTextContent('25,56 kWc')
+    for (const t of ['52 695 kWh', '36', '25,56 kWc']) expect(puce).toHaveTextContent(t)
     expect(puce).not.toHaveTextContent('39 255') // l'estimation du navigateur n'est plus dite à côté
+    expect(puce).toHaveTextContent('De la consommation52 %') // ACAL2028 : LE chiffre de la tuile des Résultats, jamais 590 %
     expect(puce).not.toHaveTextContent('estimation')
   })
 
