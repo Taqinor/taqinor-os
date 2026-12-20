@@ -5,6 +5,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fineGridMatrixV6, type MatrixEvalV6, type MatrixV6Result } from '../src/lib/estimatorBrainV6';
 import { createOptimizer, phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
+import { texteTotalProduction } from '../src/scripts/roofPro11/affichageErp';
+import { fmt } from '../src/scripts/roofPro11/dom';
 import { montagePlat } from '../src/scripts/roofPro11/montageOptimiseur.testutil'; // lot 17 — le clic sur la carte
 import { type LngLat } from '../src/lib/roof';
 
@@ -197,5 +199,30 @@ describe('ACAL547 — cliquer « Couvre le besoin » pose SON nombre', () => {
     carte.click();
     expect([ctx.neededPanels, ctx.neededAuto]).toEqual([n, false]);
     expect(vi.mocked(deps.renderScene).mock.calls.at(-1)![4]).toBe(n); // la scène pose n panneaux
+  });
+});
+
+describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une autre pose', () => {
+  it('clic sur une carte d’une autre inclinaison, même kWc : la carte et le Total ne gardent pas le chiffre servi ; retour à la pose servie : il revient', () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div><dl><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd></dl></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(20, 10, 0);
+    const { ctx, deps } = montagePlat(vertices, { chiffrage: null }, 7);
+    const opt = createOptimizer(ctx, deps);
+    opt.buildMatrix(vertices as never, 900);
+    const lire = (id: string) => document.getElementById(id)!.textContent ?? '';
+    const kwc = lire('rp9-reco-kwc');
+    const servi = { kwc: { valeur: Number(kwc.replace(/[^\d,]/g, '').replace(',', '.')), etat: 'servi' }, production_annuelle_kwh: { valeur: 12345, etat: 'servi' } };
+    opt.majChiffrage(servi as never); // le bloc relu après « Enregistrer » : celui de la pose affichée
+    const posee = () => document.querySelector<HTMLButtonElement>('button[data-variant][aria-pressed="true"]')!;
+    const depart = posee().dataset.variant!;
+    expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`);
+    const autre = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-variant]')).find((b) => b.dataset.variant !== depart && b.title.match(/à (\d+)°/)?.[1] !== posee().title.match(/à (\d+)°/)?.[1])!;
+    autre.click();
+    expect([posee().dataset.variant, lire('rp9-reco-kwc')]).toEqual([autre.dataset.variant, kwc]); // une autre inclinaison, le MÊME kWc
+    expect(lire('rp9-reco-prod')).toBe('production au prochain enregistrement');
+    expect(posee().textContent).not.toMatch(/12\s345/);
+    expect(texteTotalProduction(1, Number(servi.kwc.valeur), true, ctx.opts.chiffrage)).toBe('production au prochain enregistrement'); // le Total (zones.ts) lit ce bloc
+    document.querySelector<HTMLButtonElement>(`button[data-variant="${depart}"]`)!.click();
+    expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`);
   });
 });
