@@ -187,6 +187,25 @@ class ContratProductiblePoseTest(SimpleTestCase):
         self.assertEqual(round(sum(rendu['kwh_kwc_mensuel']) * 4.97), round(8065.3))
         self.assertAlmostEqual(sum(rendu['kwh_kwc_mensuel']) * 4.97, 8065.3, places=6)
 
+    def test_l67_source_meteo_de_la_pose_servie_au_contrat(self):
+        """L67-METEO — la source météo que la simulation a RÉELLEMENT lue (``production.base.source``,
+        celle du rapport d'étude) voyage au contrat : le devis ne la devine jamais.
+        Mutant : ``meteo_source`` laissé à ``None`` ⇒ rouge."""
+        for source in ('fichier', 'pvgis'):
+            servi = _servi_pose()
+            servi['production']['base'] = {'source': source}
+            self.assertEqual(self._contrat(servi)['meteo_source'], source)
+        incomplet = _servi_pose(complete=False, socle=('lid',))
+        incomplet['production']['base'] = {'source': 'fichier'}
+        self.assertEqual(self._contrat(incomplet)['meteo_source'], 'fichier')
+        self.assertIsNone(self._contrat(_servi_pose())['meteo_source'])  # aucune base publiée
+        inconnue = _servi_pose()
+        inconnue['production']['base'] = {'source': 'autre'}
+        self.assertIsNone(self._contrat(inconnue)['meteo_source'])
+        self.assertIsNone(self._contrat({'simulation_perimee': True, 'motif': 'x'})['meteo_source'])
+        self.assertEqual(_CONTRAT_POSE['exemple']['meteo_source'], 'pvgis')
+        self.assertIsNone(_CONTRAT_POSE['exemple_perime']['meteo_source'])
+
     def test_cascade_incomplete_jamais_servie(self):
         rendu = self._contrat(_servi_pose(
             complete=False, socle=('salissure', 'mismatch_fabricant', 'lid')))

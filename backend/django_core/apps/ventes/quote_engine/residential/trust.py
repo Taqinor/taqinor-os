@@ -295,9 +295,21 @@ def _methode_traduite(d, sm):
         cle = ("res_methode_etude_corrige" if ligne.startswith(
             "Économies saisies") else "res_methode_etude")
     nombres = _EXEMPLE_FR.fullmatch(exemple)
-    return (libelle_cat(d, cle) if cle else ligne,
+    # L67-METEO — la phrase horaire nomme la source météo que la phrase française a SERVIE.
+    valeurs = {"src": _source_meteo_traduite(d, ligne)} if cle == "res_methode_horaire" else {}
+    return (libelle_cat(d, cle, **valeurs) if cle else ligne,
             libelle_cat(d, "res_methode_exemple", a=nombres[1], b=nombres[2],
                         c=nombres[3]) if nombres else exemple)
+
+
+def _source_meteo_traduite(d, ligne):
+    """L67-METEO — la source météo de la phrase horaire servie (« (fichier météo déposé) » ou
+    « (données PVGIS) », ``etude_restitution._source_meteo``) dans la langue du document."""
+    from . import theme
+    from .. import i18n_labels
+    cle = ("res_src_fichier" if "(%s)" % i18n_labels.libelle("res_src_fichier", "fr") in ligne
+           else "res_src_pvgis")
+    return i18n_labels.libelle(cle, theme.langue_doc(d))
 
 
 def _valeur_methode(d, ligne, exemple, approx):

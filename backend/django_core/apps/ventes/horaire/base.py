@@ -58,8 +58,11 @@ def serie_de_base_production(base_production, mensuel):
 
 
 def bloc_base_production(base_production):
-    """ACAL1169 — la base publiée dans le bloc : ses quatre clés + la forme horaire supposée."""
+    """ACAL1169 — la base publiée dans le bloc : ses quatre clés + la forme horaire supposée.
+    L67-METEO : + ``meteo_source`` quand la base la porte (pose simulée), lue par la phrase de
+    méthode du PDF ; une base qui ne la dit pas garde le bloc d'hier, à l'octet."""
     cles = ('kwh_kwc_annuel', 'kwh_kwc_mensuel', 'pertes_incluses', 'source')
+    cles += ('meteo_source',) if base_production.get('meteo_source') else ()
     return dict({c: base_production.get(c) for c in cles}, forme_horaire=FORME_HORAIRE_BASE)
 
 
