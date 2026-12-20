@@ -22,6 +22,20 @@ export function etatSimulation(resultat) {
   return { simule, incomplet, complet }
 }
 
+/**
+ * Rejeu 24 — la simulation sert 0 kWh pour une pose qui a des panneaux (cascade : chaque heure hors de la plage de
+ * l'onduleur, `etapes/mppt.py::_examiner`). Ce 0 n'est pas un chiffre à montrer : l'écran dit la raison en clair.
+ * Seule une pose SANS panneau (`pose.total_modules === 0`) garde un 0 légitime.
+ */
+export function productionNulleAvecPanneaux(resultat) {
+  const p50 = resultat?.production?.total?.p50_kwh
+  return typeof p50 === 'number' && p50 <= 0 && resultat?.pose?.total_modules !== 0
+}
+
+/** La raison dite à la place du 0 (jamais un nom de champ ni un code, D-ACAL-228). */
+export const MOTIF_PRODUCTION_NULLE = 'Aucune production trouvée : le raccordement des panneaux à l’onduleur est à '
+  + 'corriger à l’étape Électrique, puis la simulation à relancer.'
+
 /* ---------------------------------------------------------------------------
    LA PART DE LA CONSOMMATION — les trois lectures de l'atelier, une seule fois.
    --------------------------------------------------------------------------- */

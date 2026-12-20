@@ -94,6 +94,8 @@ export function useChargeurEdition(ctx) {
                      bon_commande_etat: d.bon_commande_etat ?? null,
                      chantier: d.chantier ?? null,
                      layout_stale: d.layout_stale ?? null,
+                     // Rejeu 25 — le calepinage qui pilote le devis ({ id, a_jour }) : l'aperçu lit sa pose.
+                     calepinage: d.calepinage ?? null,
                      // RGEN5 — niveau de règles servi : l'aperçu local suit le PDF.
                      regles_calcul: d.regles_calcul ?? null, classe_par_role: d.classe_par_role ?? null,
                      // « Batteries au départ » et sa case « une seule batterie » lisent

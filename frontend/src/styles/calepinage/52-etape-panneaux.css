@@ -70,6 +70,12 @@
 .cal-coque .cal-pan-option-phrase {
   font-size: 0.75rem; line-height: 1.45; color: var(--cal-texte-2); white-space: normal; overflow-wrap: anywhere;
 }
+/* Rejeu 24 (ACAL2028) — part omise : la raison courte en UNE ligne sous la carte (cible tactile 44 px), le motif servi replié. */
+.cal-coque .cal-pan-part-omise { margin: -2px 0 0; font-size: 0.75rem; line-height: 1.45; color: var(--cal-texte-3); }
+.cal-coque .cal-pan-part-omise > summary {
+  display: flex; align-items: center; min-height: 44px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cal-coque .cal-pan-part-omise > p { margin: 0 0 6px; color: var(--cal-texte-2); overflow-wrap: anywhere; }
 /* Le « · » n'est qu'un séparateur de lecture (texte, lecteurs d'écran) : l'écart de 14 px le remplace à l'œil. */
 .cal-coque .cal-pan-sep { display: none; }
 .cal-coque .cal-pan-badge {
@@ -231,3 +237,12 @@
 .cal-coque[data-expert='1'] .cal-carte-soleil .cal-pan-lecteur {
   background: var(--cal-surface); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
+/* Rejeu 24 (ACAL2028) — la part de la bande sans valeur : « — » puis la raison courte (12 px, une ligne, cible 44 px de haut
+   au toucher via le résumé), le motif servi replié sous elle, borné à la largeur d'une case. */
+.cal-coque .cal-pan-puce .cal-pan-puce-omise { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.cal-coque .cal-pan-puce .cal-pan-puce-omise > span[aria-hidden] { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; line-height: 22px; }
+.cal-coque .cal-pan-puce .cal-pan-puce-omise :is(summary, .cal-pan-puce-raison) {
+  font-size: 0.75rem; line-height: 16px; color: var(--cal-texte-3); white-space: nowrap; cursor: pointer;
+}
+.cal-coque .cal-pan-puce .cal-pan-puce-omise .cal-pan-puce-raison { cursor: default; }
+.cal-coque .cal-pan-puce .cal-pan-puce-motif { display: block; max-width: 220px; font-size: 0.75rem; line-height: 1.4; color: var(--cal-texte-2); white-space: normal; }

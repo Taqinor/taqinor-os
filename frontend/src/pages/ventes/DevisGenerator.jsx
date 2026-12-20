@@ -998,7 +998,7 @@ export default function DevisGenerator({
     lines, kwpLignes, kwpAvec, realBillMode, realBillKwh,
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
     leadId, modeInstallation, clientsConnus, clientId, confirm, editId, editDevis, fHiver, fEte,
-    sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec,
+    sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty,
   })
 
   // ── Mode d'installation (Résidentiel / Industriel-Commercial / Agricole) ──

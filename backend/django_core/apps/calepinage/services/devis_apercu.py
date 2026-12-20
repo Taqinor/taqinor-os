@@ -67,6 +67,12 @@ MESSAGE_ECART_CONCEPTION = ('L’onduleur de la conception du lead (« %s ») n�
                             'la conception, désignez-le à l’étape Électrique.')
 #: Les deux comptes, dits SEULEMENT quand ils sont lus tous les deux et diffèrent (jamais un nombre supposé).
 MESSAGE_COMPTES_CONCEPTION = 'la pose compte %d panneaux, la conception en prévoyait %d, et '
+#: ACAL2052 (rejeu 24) — la note servie À CÔTÉ de l'onduleur annoncé (``options[].onduleur_note``, et l'étape
+#: Électrique : :func:`onduleur_non_repris_servi`) : le repris écarté et sa raison, puis ce que le devis prend.
+MESSAGE_NON_REPRIS = 'L’onduleur « %s » de l’original n’est pas repris : %s. '
+MESSAGE_DEVIS_PREND = 'Le devis prend « %s ».'
+#: P2 — l'onduleur que le devis prend est lui-même refusé par l'UNIQUE juge (celui du contrôle bloquant) : dit.
+MESSAGE_DEVIS_PREND_REFUSE = 'Le devis prend « %s », mais il ne se raccorde pas au panneau « %s » : %s.'
 
 
 def _materiel_par_option(specs):
@@ -229,6 +235,55 @@ def _ecarts_repris(calepinage, options, repris, get_produit_scoped, decision=Non
     return phrases
 
 
+def _noter_onduleurs(calepinage, options, decision=None, *, brouillon=False, sous_la_regle=False):
+    """ACAL2052 — pose sur chaque option ``onduleur_note`` (phrase ou ``None``) et ``onduleur_refuse``. Note =
+    :data:`MESSAGE_NON_REPRIS` quand l'option ne porte pas l'onduleur repris (raison : :func:`_raison_repris`,
+    donc ``devis.raison_onduleur_repris_inadapte`` ou le repli de ``ventes``), puis ce que le devis prend ; ce
+    dernier refusé par ``equipements.compatibilite_du_materiel`` ⇒ :data:`MESSAGE_DEVIS_PREND_REFUSE`, même sans
+    repris. Repris imposé par la composition (il convient, ``ventes`` l'a chiffré) : aucune note. Lecture seule."""
+    from apps.stock.selectors import get_produit_scoped
+
+    from .electrique import entree_stockee
+    from .equipements import compatibilite_du_materiel
+    from .variantes import onduleur_designe_a_la_main
+
+    repris = None if onduleur_designe_a_la_main(calepinage) else entree_stockee(calepinage).get('onduleur_produit')
+    for o in options:
+        o['onduleur_note'], o['onduleur_refuse'] = None, False
+        if o['onduleur_produit'] in (None, ''):
+            continue
+        juge = (compatibilite_du_materiel(o['module_produit'], o['onduleur_produit'], calepinage.company)
+                if o['module_produit'] not in (None, '') else {})
+        verdict = juge.get('panneau_onduleur') or {}
+        o['onduleur_refuse'] = verdict.get('statut') == 'incompatible'
+        prend = (MESSAGE_DEVIS_PREND_REFUSE % (o['onduleur'], o['module'], (verdict.get('raisons') or [
+            'couple refusé'])[0].rstrip('. ')) if o['onduleur_refuse'] else MESSAGE_DEVIS_PREND % o['onduleur'])
+        if repris not in (None, '') and str(o['onduleur_produit']) != str(repris) and not (
+                decision and decision.get('impose')):
+            try:
+                nom = getattr(get_produit_scoped(calepinage.company, int(repris)), 'nom', None)
+            except (TypeError, ValueError):
+                nom = None
+            motif = _raison_repris(calepinage, decision, brouillon=brouillon, sous_la_regle=sous_la_regle)
+            o['onduleur_note'] = MESSAGE_NON_REPRIS % (nom or 'produit inconnu', motif.rstrip('. ')) + prend
+        elif o['onduleur_refuse']:
+            o['onduleur_note'] = prend
+
+
+def onduleur_non_repris_servi(calepinage, stockee):
+    """ACAL2052 — la clé ``onduleur_non_repris`` de ``GET entree-electrique/`` : ``[{option, libelle, note,
+    refuse}]``, les notes de :func:`_noter_onduleurs` que l'aperçu du devis sert, relues à chaque GET (jamais un
+    état de l'écran). ``[]`` sans onduleur repris dans l'entrée stockée, sans composer ; la réponse caviardée
+    (l'étape ne connaît pas les droits de lecture des devis) : un brouillon que « Générer » ouvrirait ne note rien."""
+    from .variantes import onduleur_designe_a_la_main
+
+    if (stockee or {}).get('onduleur_produit') in (None, '') or onduleur_designe_a_la_main(calepinage):
+        return []
+    reponse = _caviarder(*_apercu_complet(calepinage, None))  # D-ACAL-106 : jamais les lignes d'un brouillon
+    return [{'option': o.get('option'), 'libelle': o.get('libelle'), 'note': o['onduleur_note'],
+             'refuse': bool(o.get('onduleur_refuse'))} for o in reponse.get('options') or () if o.get('onduleur_note')]
+
+
 def _suit_les_designations(devis):
     """Le brouillon rendu est-il né sous la règle des désignations (lecture ``ventes``) ?"""
     from .devis import devis_suit_les_designations
@@ -380,6 +435,8 @@ def _apercu_complet(calepinage, surfaces):
                       sous_la_regle=sous_la_regle, layout=layout)
               + ([libre] if libre else []) + _ecart_batterie(journal.get('batterie_designee'))
               + [{'champ': 'geometry.tiltDeg', 'message': m} for m in journal.get('suppositions_toit') or ()])
+    _noter_onduleurs(calepinage, options, journal.get('onduleur_designe'), brouillon=source == 'brouillon_existant',
+                     sous_la_regle=sous_la_regle)
     for option in options:
         option.pop('module_produit')
         option.pop('onduleur_produit')

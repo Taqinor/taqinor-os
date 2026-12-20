@@ -32,7 +32,7 @@ export function useApercuEtude(ctx) {
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
     leadId, modeInstallation, clientsConnus, clientId, confirm, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals,
-    showSans, showAvec, editId, editDevis,
+    showSans, showAvec, editId, editDevis, dirty = false,
   } = ctx
 
   // La capacité batterie se juge sur des lignes DIFFÉRÉES (la frappe reste instantanée).
@@ -148,8 +148,12 @@ export function useApercuEtude(ctx) {
   })
   // E7d (revue lot 4, M1) — le prix du payback : le TTC de VENTE des lignes de
   // chaque option à l'écran (jamais un prix d'achat), envoyé avec l'aperçu.
+  // Rejeu 25 — un devis piloté par un calepinage À JOUR, rouvert sans retouche : l'aperçu nomme ce calepinage (le
+  // moteur lit la pose simulée, le chiffre de la fiche du lead et de la page du client) ; retouché : « Estimation ».
+  const calepinageDuDevis = editId ? editDevis?.calepinage : null
+  const calepinagePose = calepinageDuDevis?.a_jour === true && !dirty ? calepinageDuDevis.id : null
   const corpsConception = corpsApercuConception({
-    leadId, modeInstallation, fHiver, fEte, consommation: consommationImposee,
+    leadId, modeInstallation, fHiver, fEte, consommation: consommationImposee, calepinage: calepinagePose,
     investissement: { sans: totals?.totalSans, avec: totals?.totalAvec },
   })
   // E7d — la composition des LIGNES par option montrée (compte, panneau, onduleur,
@@ -302,7 +306,8 @@ export function useApercuEtude(ctx) {
   const roi = (modeleServi || conceptionEcran.chargement)
     ? { modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
         champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: conceptionEcran.reessayer,
-        surApercu }
+        surApercu, surPose: surApercu && calepinagePose != null,
+        estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null }
     : null
 
   // QJR35 — sans facture réelle ni chiffre servi, un chiffre affiché est étiqueté « exemple ».

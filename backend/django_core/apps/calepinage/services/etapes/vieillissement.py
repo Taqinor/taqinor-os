@@ -199,6 +199,13 @@ def tableau_pluriannuel(p50_annee1_kwh, contexte, parts=None):
 
     ages = [int(p['age_ans']) for p in parts or () if p.get('age_ans')]
     age_max = max(ages, default=0)
+    if age_max and any(_nombre(p.get('p50_kwh')) is None for p in parts):
+        # Rejeu 24 — un pan sans production lue ne compte jamais pour 0 kWh.
+        return _bloc(annee1, horizon=horizon, source_horizon=source_horizon,
+                     produit=produit, motif=(
+                         "La production d'un des pans n'est pas connue : les "
+                         "années suivantes ne sont pas projetées et seule "
+                         "l'année 1 est publiée."))
     facteurs = _facteurs(modele, degradation, premiere, horizon + age_max)
     reference_facteur = facteurs[0]
     annees = []

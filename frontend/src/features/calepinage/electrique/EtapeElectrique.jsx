@@ -160,6 +160,12 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
       {entree?.devis_retenu && (
         <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
       )}
+      {/* ACAL2052 — l'onduleur de l'original non repris : la phrase servie par entree-electrique/ (relue à chaque GET),
+          jugée sur la pose servie ⇒ muette quand elle a changé (R73-elec). */}
+      {(perime ? [] : entree?.onduleur_non_repris ?? []).map((n) => (
+        <p key={n.option ?? 'unique'} role={n.refuse ? 'alert' : 'status'} data-testid="cal-elec-onduleur-non-repris"
+          className={n.refuse ? 'cel-refus' : 'cel-devis-retenu'}>{(n.option != null ? `${n.libelle} : ` : '') + n.note}</p>
+      ))}
       {autres > 0 && (
         <button type="button" className="cel-lien" aria-expanded={comparer} onClick={() => setComparer((o) => !o)}>
           {`Comparer avec ${autres} autre${autres > 1 ? 's' : ''} onduleur${autres > 1 ? 's' : ''}`}
@@ -199,11 +205,15 @@ function CalquesCarte({
           {cases.map((c, i) => (
             <div key={c.libelle} className="cel-pastille-case">
               {i > 0 && <span className="cel-pastille-filet" aria-hidden="true" />}
-              <Indicateur libelle={c.libelle} valeur={c.valeur} />
+              <Indicateur libelle={c.libelle} valeur={c.court ? (
+                // Rejeu 24 (ACAL2028) — sans longueur : « — », la raison courte, le motif (et la perte supposée) repliés.
+                <span className="cel-pastille-omise"><span aria-hidden="true">—</span>
+                  <details><summary>{c.court}</summary><span className="cel-pastille-motif">{[c.motif, liaisonComptee].filter(Boolean).join(' ')}</span></details>
+                </span>) : c.valeur} />
               {c.libelle === CASE_CABLE && onduleur.provenance && (
                 <span className="cal-indicateur-libelle" data-testid="cal-elec-cable-provenance">{onduleur.provenance}</span>
               )}
-              {c.libelle === CASE_CABLE && liaisonComptee && (
+              {c.libelle === CASE_CABLE && liaisonComptee && !c.court && (
                 <span className="cal-indicateur-libelle" data-testid="cal-elec-cable-simulation">{liaisonComptee}</span>
               )}
             </div>

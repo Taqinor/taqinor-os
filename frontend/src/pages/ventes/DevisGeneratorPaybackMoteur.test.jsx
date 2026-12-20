@@ -40,6 +40,7 @@ import {
   ONDULEUR, PANNEAU, declarerBeforeEachDevis, ligneProduit, lignesResidentielles, makeDevisStore,
 } from './devisGenerator.testHelpers.jsx'
 import { reunirOptions } from './generator/hooks/useConceptionEcran'
+import { FENETRE_REFERENCE_MS } from '../../features/ventes/quote/ecranDefauts.js'
 
 const RANGEE = exempleContrat('ventes', 'conception_lead')
 const APERCU = documentContrat('ventes', 'conception_lead').apercu.reponse
@@ -332,6 +333,26 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     const badges = [...container.querySelectorAll('[data-testid="etude-horaire-badges"] > span')]
       .map((b) => b.textContent.trim())
     expect(badges).toEqual(['★ Recommandé (sans)', 'taille de ce devis (avec batterie)'])
+  }, 20000)
+
+  // Rejeu 25 — brouillon resynchronisé sur la pose (calepinage à jour) : rouvert, l'aperçu NOMME le calepinage du devis
+  // (le moteur lit la pose simulée, le chiffre de la fiche du lead et de la page du client) ; une ligne modifiée : plus
+  // de pose, et la carte le dit « Estimation ».
+  it('rejeu 25 — rouvert sur la pose : l’aperçu nomme le calepinage ; une ligne modifiée : « Estimation », sans la pose', async () => {
+    const devis = devisRouvert(RANGEE.lead)
+    devis.data.calepinage = { id: 51, reference: 'CAL-2612-0051', a_jour: true }
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockResolvedValue({ data: APERCU_SUR_LES_LIGNES })
+    const { container } = renderEdition()
+    const bandeau = () => container.querySelector('[data-testid="bandeau-modele-conception"]')?.textContent ?? ''
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.at(-1)?.[0]?.calepinage).toBe(51), { timeout: 5000 })
+    await waitFor(() => expect(bandeau()).toContain('chiffres de la pose simulée du calepinage'), { timeout: 5000 })
+    await act(() => new Promise((r) => { setTimeout(r, FENETRE_REFERENCE_MS + 100) }))  // les relectures du chargement passées
+    await act(async () => { fireEvent.change(container.querySelector('td[data-label="Qté"] input'), { target: { value: '7' } }) })
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.at(-1)?.[0]?.calepinage ?? null).toBeNull(), { timeout: 5000 })
+    await waitFor(() => expect(bandeau()).toContain('Estimation'), { timeout: 5000 })
+    expect(bandeau()).not.toContain('chiffres de la pose simulée du calepinage')
   }, 20000)
 
   // E7d (revue lot 4, M2) — un aperçu en ÉCHEC après une saisie est DIT : la phrase du

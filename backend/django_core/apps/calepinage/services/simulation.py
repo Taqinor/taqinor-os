@@ -315,7 +315,7 @@ def _parts_vieillies(document, par_pan, maintenant=None):
                 ages[str(repere)] = moment.year - annee
     if not any(ages.values()):
         return None
-    return [{'p50_kwh': ligne.get('p50_kwh') or 0.0,
+    return [{'p50_kwh': ligne.get('p50_kwh'),  # rejeu 24 : inconnu ≠ 0
              'age_ans': ages.get(str(ligne.get('pan')), 0)}
             for ligne in par_pan or () if isinstance(ligne, dict)]
 
@@ -709,13 +709,12 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     from .agregation_electrique import affectation_du_calepinage, plans_raccordes
     from .cables import cables_du_calepinage
     from .chaines import bloc_electrique, bloc_pose
-    from .electrique import conception_du_calepinage, parametres_societe
+    from .electrique import TemperaturesInvalides, conception_du_calepinage, parametres_societe
+    from .manquants_simulation import supposer_les_inclinaisons
     from .norme import norme_applicable
     from .pertes import postes_du_calepinage
     from . import limites_livraison as _limites
     from .raccordement import saisie_du_calepinage
-
-    from .electrique import TemperaturesInvalides
 
     try:
         conception, materiel_resolu, donnees, document = (
@@ -732,7 +731,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     imagerie = dict(reglages.get('imagerie') or {})
 
     pose = bloc_pose(conception)
-    plans = _plans_du_contexte(pose, document)
+    # Lot 58 — l'inclinaison absente d'un pan : supposée (LA source de la conception) et dite, ou refusée en mots.
+    plans, supposees = supposer_les_inclinaisons(_plans_du_contexte(pose, document), document)
 
     norme = norme_applicable(reglages)
     cables = cables_du_calepinage(conception,
@@ -844,7 +844,7 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         'kwc': (round(sum(plan['kwc'] or 0.0 for plan in plans), 3)
                 if non_raccordes else _nombre(pose.get('kwc'))),
         'non_raccordes': motif_non_raccordes,
-        'avertissements': list(materiel_resolu.get('absents') or ()),
+        'avertissements': list(materiel_resolu.get('absents') or ()) + supposees,
         # CALX183 — ``{affectation, motif, avertissements}`` : POURQUOI il n'y
         # a pas de table quand il n'y en a pas.
         'affectation': rattachement,

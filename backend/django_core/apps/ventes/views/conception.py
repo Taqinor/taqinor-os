@@ -104,6 +104,7 @@ def conception_du_lead(request, lead_id):
 @permission_classes([IsAnyRole, HasPermissionOrLegacy('crm_voir')])
 @parser_classes([JSONParser])
 def apercu_conception(request):
+    from ..conception.porte_calepinage import SimulationEnCours
     from ..conception.service import SaisieRefusee, apercu_conception as apercu
 
     corps = request.data if isinstance(request.data, dict) else None
@@ -127,6 +128,8 @@ def apercu_conception(request):
                                investissement=corps.get('investissement'))  # E7d (M1)
     except SaisieRefusee as exc:
         return Response({'detail': str(exc), 'champ': exc.champ}, status=400)
+    except SimulationEnCours as exc:  # Rejeu 25 — la pose pas encore simulée : sa phrase, jamais un 500
+        return Response({'detail': exc.message, 'champ': exc.field or 'calepinage'}, status=409)
     if refus is not None:
         return Response({'detail': refus['message'], 'code': refus['code'], 'champ': refus['champ']}, status=409)
     return Response(sortie)
@@ -158,9 +161,14 @@ def _porteur_du_corps(user, company, corps):
     lead = _lead_visible(user, company, lead_id) if lead_id else None
     if lead_id and lead is None:
         return None, None, Response({'detail': 'Lead introuvable.'}, status=404)
-    if lead is not None:
+    if lead is not None and not calepinage_id:
         return lead, None, None
     calepinage = calepinage_visible_pour(user, company, calepinage_id)
+    if lead is not None:
+        # Rejeu 25 — le générateur d'un devis piloté par un calepinage nomme les DEUX : la pose de CE lead.
+        if calepinage is None or calepinage.lead_id != lead.pk:
+            return None, None, Response({'detail': 'Calepinage introuvable.'}, status=404)
+        return lead, calepinage, None
     if calepinage is None or (calepinage.lead_id and _lead_visible(user, company, calepinage.lead_id) is None):
         return None, None, Response({'detail': 'Calepinage introuvable.'}, status=404)
     return None, calepinage, None

@@ -10,6 +10,7 @@ import { sousTitrePose } from '../atelier/coque/projet'
 import { CarteOnduleur } from './EtapeElectrique'
 import CarteBatterie from './CarteBatterie'
 import { ligneCalculSansModele } from './entreeElectrique'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 const RESULTAT = {
   pose: { total_modules: 12, kwc: 6.96 },
@@ -61,6 +62,36 @@ describe('CarteOnduleur sans modèle désigné', () => {
     rendreSansModele(resultat)
     expect(screen.getByText('Le calcul compte 2 onduleurs 5 kW + 1 onduleur 8 kW + 1 onduleur 8 kW (« Huawei SUN2000-5KTL », « Huawei SUN2000-8KTL ») ; ces modèles ne sont plus désignés ici : choisissez-les ou recalculez.')).toBeTruthy()
     expect(screen.queryByText(/aucun modèle/)).toBeNull()
+  })
+})
+
+/* ACAL2052 — copie vers un autre lead : l'onduleur de l'original n'est pas repris. La phrase SERVIE par entree-electrique/
+   (`onduleur_non_repris`, recomposée à chaque GET : elle survit au rechargement) est dite dans la carte de l'onduleur ;
+   l'onduleur que prend le devis refusé à son tour (D-ACAL-228) ⇒ alerte, jamais annoncé comme bon. */
+describe('ACAL2052 — l’onduleur de l’original non repris, dit à côté de l’onduleur', () => {
+  const rendreAvec = (notes) => render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] }, onduleur_non_repris: notes }}
+    configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+
+  it('la note servie (contrat) est rendue dans la carte ; une option nommée est préfixée ; refusé ⇒ alerte', () => {
+    const [servie] = exempleContrat('calepinage', 'calepinage_entree_electrique').onduleur_non_repris
+    const refusee = { option: 'avec', libelle: 'Avec batterie', refuse: true,
+      note: 'Le devis prend « Onduleur hybride 5 kW », mais il ne se raccorde pas au panneau « Module 710 Wc » : raison du juge.' }
+    rendreAvec([servie, refusee])
+    const lues = screen.getAllByTestId('cal-elec-onduleur-non-repris')
+    expect(lues.map((p) => [p.textContent, p.getAttribute('role')]))
+      .toEqual([[servie.note, 'status'], [`Avec batterie : ${refusee.note}`, 'alert']])
+    expect(lues.every((p) => screen.getByTestId('cal-elec-onduleur').contains(p))).toBe(true)
+  })
+
+  it('aucune note servie : rien n’est dit', () => {
+    rendreAvec(exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide').onduleur_non_repris)
+    expect(screen.queryByTestId('cal-elec-onduleur-non-repris')).toBeNull()
+  })
+
+  it('pose changée depuis l’entrée servie (R73-elec) : la note, jugée sur l’ancienne pose, se tait', () => {
+    render(<CarteOnduleur id={1} perime configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}}
+      entree={{ materiel: {}, candidats: { onduleurs: [] }, ...exempleContrat('calepinage', 'calepinage_entree_electrique') }} />)
+    expect(screen.queryByTestId('cal-elec-onduleur-non-repris')).toBeNull()
   })
 })
 

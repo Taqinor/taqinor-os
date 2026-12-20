@@ -197,20 +197,26 @@ export function useRelanceRelecture(calepinageId) {
 /** Lot 55 — les attentes entre deux relectures du calcul au retour du réseau : relu à 0, puis 1,5 s, 4,5 s et 10,5 s
     (trois reprises, de plus en plus espacées) ; verdict 12 s après la dernière (22,5 s en tout). */
 export const DELAIS_RELECTURE_MS = [1500, 3000, 6000, 12000]
+/** Lot 58 — tant que le serveur dit « recalcul en cours » (`chiffrage.recalcul_en_cours`), les reprises continuent au-delà
+    du calendrier fixe, au dernier écart (12 s), sans jamais rendre le verdict plus de 90 s après le départ de la suite. */
+export const PLAFOND_RECALCUL_MS = 90000
 
 /** ACAL2029 — `relire` (la relecture du calcul de l'outil) part TOUTE SEULE au retour du réseau (événement `online`) et
     à chaque geste « Réessayer la lecture ». Lot 55 — une seule relecture ne suffisait pas (en échec, ou servie à
     l'ancienne taille avant le recalcul du serveur) : l'outil restait sur « recalcul en cours ». Désormais, tant que
     `enAttente()` (l'outil dit encore « valeurs du dernier calcul, … »), une reprise part après chaque délai de
     `DELAIS_RELECTURE_MS` ; épuisées, le calcul est « non relu » (« Réessayer la lecture » relance la même suite). Une
-    coupure ou le démontage arrête tout (minuteries nettoyées). Rend `true` tant qu'une suite de relectures est en cours. */
-export function useRelireAuRetour(calepinageId, relire, enAttente = () => false) {
+    coupure ou le démontage arrête tout (minuteries nettoyées). Rend `true` tant qu'une suite de relectures est en cours.
+    Lot 58 — la conception se recalcule EN FILE après une écriture : tant que `recalculServi()` (le serveur le dit), la
+    suite continue au-delà du calendrier fixe, bornée par `PLAFOND_RECALCUL_MS` ; signal jamais servi : lot 55 inchangé. */
+export function useRelireAuRetour(calepinageId, relire, enAttente = () => false, recalculServi = () => false) {
   const relances = useRelanceRelecture(calepinageId)
   const vu = useRef(relances)
   const suite = useRef({ jeton: 0, minuterie: null })
   const [enCours, setEnCours] = useState(false)
   const relireMaintenant = useEffectEvent(() => relire())
   const attendEncore = useEffectEvent(() => enAttente())
+  const recalculEnFile = useEffectEvent(() => recalculServi())
   const arreter = useEffectEvent(() => {
     suite.current.jeton += 1
     clearTimeout(suite.current.minuterie)
@@ -222,17 +228,22 @@ export function useRelireAuRetour(calepinageId, relire, enAttente = () => false)
     const id = calepinageId
     signalerCalculNonRelu(id, false)
     setEnCours(true)
-    const tenter = (k) => new Promise((ok) => ok(relireMaintenant())).catch(() => {}).then(() => {
+    const dernier = DELAIS_RELECTURE_MS.length - 1
+    const delai = (k) => DELAIS_RELECTURE_MS[Math.min(k, dernier)]
+    // `ecoule` : le temps attendu depuis le départ de la suite, au verdict de la reprise `k`.
+    const tenter = (k, ecoule) => new Promise((ok) => ok(relireMaintenant())).catch(() => {}).then(() => {
       if (suite.current.jeton !== jeton) return
       suite.current.minuterie = setTimeout(() => {
         if (suite.current.jeton !== jeton) return
         const attend = attendEncore()
-        if (attend && k + 1 < DELAIS_RELECTURE_MS.length) return tenter(k + 1)
+        const total = ecoule + delai(k)
+        const prolonge = k + 1 > dernier && recalculEnFile() && total + delai(k + 1) <= PLAFOND_RECALCUL_MS
+        if (attend && (k + 1 <= dernier || prolonge)) return tenter(k + 1, total)
         signalerCalculNonRelu(id, attend)
         setEnCours(false)
-      }, DELAIS_RELECTURE_MS[k])
+      }, delai(k))
     })
-    tenter(0)
+    tenter(0, 0)
   })
   useEffect(() => {
     if (relances === vu.current) return

@@ -384,6 +384,23 @@ class AgeDesPansExistantsTest(unittest.TestCase):
         self.assertNotIn('mention_age', bloc)
         self.assertIn('dégradation', bloc['motif_omission'])
 
+    def test_production_d_un_pan_inconnue_ne_projette_que_l_annee_1(self):
+        """Rejeu 24 — un pan dont la production n'est pas lue ne compte pas
+        pour 0 kWh dans « Dans N ans » : seule l'année 1 est publiée, motif dit."""
+        import datetime
+
+        from apps.calepinage.services.simulation import _parts_vieillies
+        moment = datetime.datetime(2026, 11, 21, tzinfo=datetime.timezone.utc)
+        document = {'zones': [{'id': 'A', 'label': 'PAN-A', 'existant': True,
+                               'anneeMiseEnService': 2021}]}
+        par_pan = [{'pan': 'PAN-A', 'p50_kwh': 4000.0},
+                   {'pan': 'PAN-B', 'p50_kwh': None}]
+        bloc = self._bloc(_parts_vieillies(document, par_pan, moment))
+        self.assertEqual([a['annee'] for a in bloc['annees']], [1])
+        self.assertEqual(bloc['annees'][0]['p50_kwh'], 7000.0)
+        self.assertIn("production d'un des pans n'est pas connue",
+                      bloc['motif_omission'])
+
     def test_annee_future_refusee_en_nommant_le_champ(self):
         import datetime
 

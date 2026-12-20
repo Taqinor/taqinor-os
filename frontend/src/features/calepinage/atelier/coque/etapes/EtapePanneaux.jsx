@@ -16,6 +16,7 @@ import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { partDeLaPosePubliee } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028)
 import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -415,7 +416,6 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
           {cible && <span className="cal-pan-badge">Recommandé</span>}
         </span>
         {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} /></span>}
-        {ligneFacture && tient == null && partFacture?.motif && <span className="cal-pan-option-phrase" data-zone="part-omise">{partFacture.motif}</span>}
         {/* T4-X8-011 — la conception, dite en entier : une phrase qui se replie, jamais coupée au bord de la carte. */}
         {cible?.conception && <span className="cal-pan-option-phrase" data-zone="conception-du-lead">{cible.conception}</span>}
         {/* Relecture E5 B1 — la conception se calcule : jamais « 0 panneau », la cible est dite en cours. */}
@@ -423,6 +423,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
           <span className="cal-pan-option-ligne" data-zone="cible-en-calcul">calcul en cours</span>
         )}
       </button>
+      {ligneFacture && <PartOmise part={partFacture} cote="facture" />}
       {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence. */}
       {servi.facture.recalculee && (
         <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
@@ -473,9 +474,9 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         disabled={lectureSeule || !besoin} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
-        {ligneMax && partMax?.motif && <span className="cal-pan-option-phrase" data-zone="part-omise">{partMax.motif}</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
+      {ligneMax && <PartOmise part={partMax} cote="max" />}
       {!factureChoisie && !max && figures.panneaux > 0 && (
         <p className="cal-pan-note" data-zone="pose-actuelle">
           {['Pose actuelle : ' + compte(figures.panneaux), figures.kwc].filter(Boolean).join(' · ')}
@@ -597,6 +598,18 @@ function AvisOmbresNonComptees({ manque }) {
 }
 
 /** L'alerte bleu-gris : seulement quand l'avis d'ombrage du constructeur propose de retirer des modules. */
+/** Rejeu 24 (ACAL2028, maquette v2) — la part omise d'une carte de taille : la raison courte en UNE ligne sous la carte, le
+    motif servi replié derrière elle (une carte est un bouton : le repli vit à côté, jamais dedans). Rien quand la part est lue. */
+function PartOmise({ part, cote }) {
+  if (!part?.motif) return null
+  return (
+    <details className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">
+      <summary>{part.court}</summary>
+      <p>{part.motif}</p>
+    </details>
+  )
+}
+
 function AlerteOmbre({ ombre, g }) {
   const [garde, setGarde] = useState(false)
   if (!ombre || garde) return null
@@ -640,6 +653,23 @@ function AlerteOmbre({ ombre, g }) {
   )
 }
 
+/** Rejeu 24 (ACAL2028) — la part de la bande sans valeur : un tiret, la raison courte (une ligne) et le motif replié. La raison
+    vient du servi : la simulation a trouvé une autre installation (T4-X7-002), sinon la part n'est pas calculée — motif de la
+    simulation (R77) ou de `couverture/?kwc=` à la taille posée ; sans motif servi, rien n'est replié. */
+function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, court = null }) {
+  const autre = !court && !partDeLaConception && resultat?.autoconsommation?.taux_source === 'autre_installation'
+  const detail = court ? motif : autre
+    ? 'La simulation de cette pose a trouvé un écart réel avec la conception du lead (autre puissance, ou batterie d’un seul côté) : la part de la conception ne vaut pas pour elle.'
+    : (resultat?.autoconsommation?.motif_absence || motif || null)
+  return (
+    <span className="cal-valeur-texte cal-pan-puce-omise">
+      <span aria-hidden="true">—</span>
+      {detail ? <details><summary>{court ?? (autre ? 'pas pour cette pose' : 'non calculée')}</summary><span className="cal-pan-puce-motif">{detail}</span></details>
+        : <span className="cal-pan-puce-raison">{court ?? 'non calculée'}</span>}
+    </span>
+  )
+}
+
 /** ACAL2138 — publie à la coque (poignée du tiroir) les valeurs de la carte résumé ; retirées au démontage. */
 function usePublierResume(valeurs) {
   const publier = useContext(ContexteCoque)?.publierResume
@@ -654,7 +684,7 @@ function usePublierResume(valeurs) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -665,6 +695,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       ['Panneaux', publiee.panneaux != null ? String(publiee.panneaux) : null, <Pourquoi key="?" cle="toit.pose_panneaux" />],
       ['Puissance', publiee.kwc, <Pourquoi key="?" cle="production.kwc" valeurs={resultat} />],
       [publiee.libelle, kwh(publiee.p50), <Pourquoi key="?" cle="production.p50_kwh" valeurs={resultat} />],
+      // Rejeu 24 (ACAL2028) — la part de la pose simulée : celle des Résultats, ou un tiret et sa raison courte.
+      ...(partPubliee ? [['De la consommation', partPubliee.valeur, <Pourquoi key="?" cle="toit.reco_couverture" />]] : []),
     ]
     : [
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
@@ -677,7 +709,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
         // est vrai, sinon « calculée pour la conception du lead : X kWc — votre pose en compte Y kWc ».
         : ['Production', figures.production ? figures.production.replace(/^production\s+/i, '') : null]),
       <Pourquoi key="?" cle="toit.reco_production" />],
-      ['De la consommation', partDeLaConception && figures.couverture ? `≈ ${figures.couverture}` : null,
+      // Rejeu 24 (ACAL2028, maquette v2) — la case reste : la valeur quand elle se lit, sinon un tiret et sa raison courte.
+      ['De la consommation', partDeLaConception && figures.couverture ? `≈ ${figures.couverture}` : (figures.panneaux ? '—' : null),
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
@@ -713,7 +746,10 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} /> : <span className="cal-valeur-texte">{valeur}</span>} />
+        <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
+          : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} />
+            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={motifPart} />)
+            : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
       {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
       {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
@@ -845,6 +881,9 @@ export default function EtapePanneaux({
     nom, (...args) => { geste(...args); rafraichir() },
   ]))
   const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
+  // Rejeu 24 (ACAL2028) — la part de la pose posée sans valeur : son motif servi par `couverture/?kwc=` (même lecture que les cartes).
+  const kwcSansPart = !etat.figures.couverture && etat.figures.panneaux && etat.figures.watt ? (etat.figures.panneaux * etat.figures.watt) / 1000 : null
+  const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
   const poseModifiee = usePoseModifiee(calepinageId)
   useEnsoleillementALEntree(etat.soleil.carte != null, rafraichir)
@@ -893,7 +932,9 @@ export default function EtapePanneaux({
         </CarteSoleil>
         <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
-          partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />
+          partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
+          motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
+          partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} />
       </SurCarte>
     </div>
   )

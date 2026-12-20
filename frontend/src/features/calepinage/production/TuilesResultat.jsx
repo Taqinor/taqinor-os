@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
 import { lecturesSurLaDuree } from './lecturesSurLaDuree'
+import { MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux } from './chiffresServis'
 
 /* LA RANGÉE DE QUATRE TUILES de l'étape Résultats (maquette v2 Resultats.dc.html) :
    « Production la première année » (héros bleu nuit à mini-barres mensuelles), « De la consommation » (anneau),
@@ -67,6 +68,10 @@ function Heros({ total, data, nom }) {
   const { basse, derniere } = lecturesSurLaDuree(data?.production, data?.incertitude)
   if (!nombre(total?.p50_kwh)) {
     return <TuileNonServie tuile="heros" label={nom ?? 'Production la première année'} motif="Production non disponible." />
+  }
+  // Rejeu 24 — 0 kWh servi pour une pose qui a des panneaux : la raison en clair, jamais « 0 kWh ».
+  if (productionNulleAvecPanneaux(data)) {
+    return <TuileNonServie tuile="heros" label={nom ?? 'Production la première année'} motif={MOTIF_PRODUCTION_NULLE} />
   }
   const moyenne = total?.portee === 'annee_moyenne'
   const parKwc = nombre(total?.specific_yield_kwh_kwc)
