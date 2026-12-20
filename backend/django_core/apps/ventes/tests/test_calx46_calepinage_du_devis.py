@@ -41,7 +41,7 @@ from apps.calepinage.models import Calepinage
 from apps.ventes import selectors_calepinage
 from apps.ventes.selectors import calepinage_du_devis
 from apps.ventes.serializers import DevisSerializer
-from testkit.factories import ClientFactory, CompanyFactory, DevisFactory
+from testkit.factories import ClientFactory, CompanyFactory, DevisFactory, LigneDevisFactory, ProduitFactory
 
 #: Le document PARTAGÉ (PACT10) — jamais une charge utile retapée ici.
 CONTRAT = (Path(__file__).resolve().parents[2] / 'calepinage'
@@ -264,3 +264,28 @@ class CalepinageDuDevisServiTest(TestCase):
         self.assertEqual(lire(object()), ['Une entrée déborde'])
         verdict.side_effect = ValueError
         self.assertEqual(lire(object()), [])
+
+    # Rejeu 24 — devis ENVOYÉ 0162 (calepinage 1980) : un devis d'avant les empreintes ne porte ni ``layout_hash`` ni
+    # ``roof_layout`` (données réelles d'un ancien devis), seulement ses lignes. ``a_jour`` restait ``None`` et la page
+    # se taisait. Sans empreinte, la pose est comparée au devis par ses panneaux ET sa puissance ; impossible : rien.
+    def _ancien_devis_envoye(self, panneaux=9):
+        devis = DevisFactory(company=self.company, client=self.client_a, statut='envoye', layout_hash='',
+                             roof_layout={})
+        panneau = ProduitFactory(company=self.company, nom='Panneau Canadien Solar 710W', sku=f'P710-{devis.pk}')
+        LigneDevisFactory(devis=devis, produit=panneau, quantite=panneaux, prix_unitaire=1166)
+        return devis
+
+    def test_rejeu24_ancien_devis_sans_empreinte_pose_differente_le_dit(self):
+        self._bloquants([])
+        devis = self._ancien_devis_envoye()
+        self._calepinage(devis, roof_layout={'result': {'count': 5, 'kwc': 3.55}})
+        servi = self._servi(devis)
+        self.assertEqual([servi['a_jour'], servi['non_reprise']], [False, selectors_calepinage.NON_REPRISE])
+
+    def test_rejeu24_ancien_devis_sans_empreinte_meme_pose_a_jour_comparaison_impossible_rien(self):
+        devis = self._ancien_devis_envoye()
+        self._calepinage(devis, roof_layout={'result': {'count': 9, 'kwc': 6.39}})
+        muet = self._ancien_devis_envoye()
+        self._calepinage(muet, roof_layout={})
+        self.assertEqual([self._servi(devis)['a_jour'], self._servi(muet)['a_jour'], self._servi(muet)['non_reprise']],
+                         [True, None, None])

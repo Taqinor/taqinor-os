@@ -154,7 +154,8 @@ class ResyncParite(TestCase):
         jeton = Devis.objects.get(pk=devis.pk).updated_at.isoformat()
         self.assertEqual(self._sync_module(devis, 16).status_code, 200)
         r = self.api.post(f'/api/django/ventes/devis/{devis.id}/replace-lines/', {'lignes': [
-            {'produit': self.panneau.id, 'designation': self.panneau.nom, 'quantite': '12', 'prix_unitaire': '1166.67'}],
+            {'produit': self.panneau.id, 'designation': self.panneau.nom, 'quantite': '12',
+             'prix_unitaire': '1166.67'}],
             'expected_updated_at': jeton}, format='json')
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(int(devis.lignes.get(produit=self.panneau).quantite), 16)
