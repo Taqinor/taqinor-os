@@ -72,6 +72,12 @@ describe('ACAL584 — alignerRangees', () => {
     expect(bloque.immobiles[0]?.motif).toContain('rangée 1 : ne peut pas bouger');
     expect(bloque.panels).toEqual(rangee(9));
   });
+  it('le motif nomme la rangée par son étiquette du document (« rangée B »), le numéro à défaut', () => {
+    const obs = [{ ring: [[9.9, -0.5], [10.2, -0.5], [10.2, 0.5], [9.9, 0.5]] as [number, number][], clearanceM: 0 }];
+    const etiquetees = rangee(9).map((q) => ({ ...q, rangee: 'B' }));
+    expect(alignerRangees(geom(obs), etiquetees, 'justifie').immobiles[0]?.motif).toContain('rangée B : ne peut pas bouger');
+    expect(alignerRangees(geom(obs), rangee(9), 'justifie').immobiles[0]?.motif).toContain('rangée 1 : ne peut pas bouger');
+  });
   it('le décalage n’est pas arrondi au module (mutant)', () => {
     const r = alignerRangees(geom(), rangee(9), 'centre');
     expect(r.panels[0].cx - W / 2).not.toBe(0); // un décalage fin, pas un module entier

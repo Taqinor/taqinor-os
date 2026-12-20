@@ -35,6 +35,8 @@ interface Pose {
   cx: number;
   cy: number;
   angleDeg?: number;
+  /** Étiquette de la rangée dans le document (« A », « B »…), quand le pan est numéroté. */
+  rangee?: string;
 }
 const MOTIF: Record<FreeViolation, string> = {
   outline: 'contour', overlap: 'autre panneau', obstacle: 'obstacle', setback: 'retrait', gap: 'écart',
@@ -117,6 +119,8 @@ export function alignerRangees<T extends Pose>(
   const bandes = panels.map((p) => bandeV(panelCornersFor(g, p)));
   for (const { rangee, idx } of troncons(g, uv)) {
     const dans = new Set(idx);
+    // Le document nomme les rangées par leur étiquette : la note fait de même, le numéro d'ordre seulement à défaut.
+    const nom = idx.map((i) => panels[i].rangee).find((e): e is string => typeof e === 'string' && e !== '') ?? String(rangee);
     const bas = Math.min(...idx.map((i) => bandes[i][0])) - 1e-3, haut = Math.max(...idx.map((i) => bandes[i][1])) + 1e-3;
     const autres = sortie.map((p, i) => (dans.has(i) || bandes[i][1] < bas || bandes[i][0] > haut ? null : panelCornersFor(g, p))).filter((c): c is Vec2[] => !!c);
     const pose = (du: number, sous: readonly number[] = idx): FreeViolation[] => {
@@ -129,7 +133,7 @@ export function alignerRangees<T extends Pose>(
     };
     const refus = pose(0);
     if (refus.length) {
-      immobiles.push({ rangee, motif: `rangée ${rangee} : ne peut pas bouger — ${MOTIF[refus[0]]}` });
+      immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas bouger — ${MOTIF[refus[0]]}` });
       continue;
     }
     // Course maximale d'un bloc dans un sens : pas grossier jusqu'au premier refus, puis dichotomie.
@@ -164,7 +168,7 @@ export function alignerRangees<T extends Pose>(
       // Jamais muet : sans motif la note disait « déjà alignées » alors que rien ne pouvait bouger.
       immobiles.push({
         rangee,
-        motif: `rangée ${rangee} : ne peut pas bouger — ${n} module${n > 1 ? 's' : ''} (${mm(n * g.widthM)}) ne tiennent pas dans la place libre de ${mm(Math.max(0, R - L))}, retrait latéral de ${mm(retraitM)} de chaque côté compris`,
+        motif: `rangée ${nom} : ne peut pas bouger — ${n} module${n > 1 ? 's' : ''} (${mm(n * g.widthM)}) ne tiennent pas dans la place libre de ${mm(Math.max(0, R - L))}, retrait latéral de ${mm(retraitM)} de chaque côté compris`,
       });
       continue;
     }
@@ -177,7 +181,7 @@ export function alignerRangees<T extends Pose>(
     };
     cible = cibleEntre(L, R);
     if (!cible) {
-      immobiles.push({ rangee, motif: `rangée ${rangee} : un seul module, rien à justifier` });
+      immobiles.push({ rangee, motif: `rangée ${nom} : un seul module, rien à justifier` });
       continue;
     }
     const poses = tri.map((i, k) => ({ i, u: cible![k] }));
@@ -193,7 +197,7 @@ export function alignerRangees<T extends Pose>(
       ctrl.push(c);
     }
     if (motif) {
-      immobiles.push({ rangee, motif: `rangée ${rangee} : ne peut pas bouger — ${MOTIF[motif]}` });
+      immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas bouger — ${MOTIF[motif]}` });
       continue;
     }
     // ACAL2072 — la cible atteignable n'est pas la cible d'alignement (à 5 mm près) : la rangée est retenue, et le dit,
@@ -202,7 +206,7 @@ export function alignerRangees<T extends Pose>(
     const ideale = rg || rd ? cibleEntre(rg ? gauche - rg.libre + retraitM : L, rd ? droite + rd.libre - retraitM : R) : null;
     if (ideale && ideale.some((u, k) => Math.abs(u - cible![k]) >= 0.005)) {
       const raisons = [...new Set((mode === 'droite' ? [rd] : retenue).filter((r) => !!r).map((r) => (r!.v ? MOTIF[r!.v] : 'contrainte de pose')))];
-      immobiles.push({ rangee, motif: `rangée ${rangee} : ne peut pas atteindre sa place — ${raisons.join(', ')} entre ses modules` });
+      immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas atteindre sa place — ${raisons.join(', ')} entre ses modules` });
     }
     for (const { i, u } of poses) {
       const [cx, cy] = toENU(g, u, uv[i][1]);
