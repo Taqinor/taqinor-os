@@ -623,8 +623,6 @@ def flux_de_tresorerie(*, investissement_mad=None, economie_annee1_mad=None,
         'retour_actualise_ans': None,
         'hypotheses': hypotheses,
         'omissions': omissions,
-        # Lot 61 : servie par economie_pour_devis (facture recalée) ; None ici.
-        'facture_recalee': None,
     }
 
     # LECTURE STRICTE (arbitrage du 23/09/2026) : un TAUX absent n'est jamais

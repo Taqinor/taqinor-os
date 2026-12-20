@@ -206,3 +206,19 @@ describe('R26-5 — la phrase des deux tailles de la bande Panneaux : le total d
     expect(phraseTaillesDeLaBande(figures, { panneaux: 7, kwc: '4,97 kWc' }, conception(17.75), phraseTaillesDuChiffrage)).toBe(PHRASE_DU_PAN)
   })
 })
+
+/* R26-4 — la légende « Ensoleillement de chaque panneau » (carte.active) ne s'allume que si les modules PORTENT la teinte :
+   bascule pressée mais `data-teinte-posee="non"` (aucun module teinté, ex. carte allumée avant le plan) ⇒ éteinte. */
+describe('R26-4 — lireConstructeur().soleil.carte : la légende suit la teinte réellement posée', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const carte = (presse, teinte) => {
+    document.body.innerHTML = `<button id="rp9-heatmap-toggle" aria-pressed="${presse}"${teinte ? ` data-teinte-posee="${teinte}"` : ''}></button>`
+    return lireConstructeur().soleil.carte
+  }
+
+  it('pressée et teinte posée : allumée ; pressée sans teinte posée : éteinte ; non pressée : éteinte', () => {
+    expect(carte(true, 'oui')).toEqual({ active: true })
+    expect(carte(true, 'non')).toEqual({ active: false })
+    expect(carte(false, 'oui')).toEqual({ active: false })
+  })
+})

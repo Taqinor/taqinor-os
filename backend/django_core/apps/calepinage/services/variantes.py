@@ -430,18 +430,21 @@ def _ecarter_l_onduleur_inadapte(copie):
     aperçu, comme avant."""
     from .devis import RAISON_REPRIS_HORS_CATALOGUE, RAISON_REPRIS_NON_EVALUE, raison_onduleur_repris_inadapte
     from .electrique import CLE_ENTREE
+    from .resultat import modifier_resultat
 
     resultat = getattr(copie, 'resultat', None)
     marque = onduleur_repris_valide(resultat)
     raison = raison_onduleur_repris_inadapte(copie) if marque is not None else None
     if raison in (None, RAISON_REPRIS_NON_EVALUE, RAISON_REPRIS_HORS_CATALOGUE):
         return
-    entree = {cle: valeur for cle, valeur in (resultat.get(CLE_ENTREE) or {}).items()
-              if cle not in ('onduleur_produit',) + CLES_DE_POSE_DE_L_ONDULEUR}
-    nouveau = {cle: valeur for cle, valeur in resultat.items() if cle != CLE_ONDULEUR_REPRIS}
-    nouveau.update({CLE_ENTREE: entree, CLE_ONDULEUR_NON_REPRIS: {**marque, 'raison': raison}})
-    type(copie).objects.filter(pk=copie.pk).update(resultat=nouveau)
-    copie.resultat = nouveau
+
+    def ecarter(frais):
+        frais[CLE_ENTREE] = {cle: valeur for cle, valeur in (frais.get(CLE_ENTREE) or {}).items()
+                             if cle not in ('onduleur_produit',) + CLES_DE_POSE_DE_L_ONDULEUR}
+        frais.pop(CLE_ONDULEUR_REPRIS, None)
+        frais[CLE_ONDULEUR_NON_REPRIS] = {**marque, 'raison': raison}
+
+    modifier_resultat(copie, ecarter)
 
 
 def onduleur_designe_a_la_main(calepinage):
