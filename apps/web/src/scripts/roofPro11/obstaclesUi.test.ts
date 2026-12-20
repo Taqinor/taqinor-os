@@ -1357,6 +1357,39 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     image();
     expect(Math.max(...ecarts(racine, boite))).toBeCloseTo(0.05, 6);
   });
+  // Dalle vivante — au glissé d'un coin (étape Toit), la ligne et les pastilles suivaient le doigt (`redrawTrace`) mais la
+  // DALLE grise du pan actif (scène 3D, `buildZoneMeshes`) gardait l'ancien contour jusqu'au relâché (`endVertexMove` → `recalc`).
+  it.each([0, 30])('dalle vivante — pan %s° : pendant le glissé d’un coin (doVertexMove, sans endVertexMove), la dalle et le bâtiment épousent les nouveaux sommets, sur le même plan, sans re-pavage', (tilt) => {
+    const { ctx, racine } = monter({ ring: S, az: 180, tilt }, null, { productionAtelier: {} });
+    const dessusAvant = (y: number) => dessus(racine, 4, y); // égout au sud (y = 0) : le dessus ne dépend que de y
+    const [z0, z8] = [dessusAvant(0.001), dessusAvant(7.999)];
+    vi.unstubAllGlobals(); // la scène est montée : l'atelier reprend le document jsdom
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    Object.assign(ctx, { closed: true, obstacleMode: false, environment: [], exclusionZones: [], selectedObsId: null });
+    const carte = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const recalc = vi.fn();
+    const ui = createObstaclesUi(ctx, { map: carte, recalc, setStatus: () => {}, redrawTrace: () => {} });
+    const [lng, lat] = ctx.vertices[2];
+    ctx.moveVertex = { idx: 2, startLng: lng, startLat: lat, vLng: lng, vLat: lat, moved: false };
+    ui.doVertexMove(enLL(11, 10)); // le coin (8, 8) tiré en (11, 10), doigt toujours posé
+    expect(recalc).not.toHaveBeenCalled(); // aucun re-pavage pendant le glissé
+    const coins = (m: THREE.Mesh) => {
+      const p = m.geometry.attributes.position as THREE.BufferAttribute;
+      const vus = new Map<string, number[]>();
+      for (let i = 0; i < p.count; i++) vus.set(`${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)}`, [p.getX(i), p.getY(i)]);
+      return [...vus.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    };
+    const attendus = [[0, 0], [0, 8], [8, 0], [11, 10]];
+    const dalle = racine.children.find((m) => m.name === NOM_DALLE) as THREE.Mesh;
+    const dc = coins(dalle);
+    expect(dc).toHaveLength(4);
+    dc.forEach(([x, y], i) => { expect(x).toBeCloseTo(attendus[i][0], 6); expect(y).toBeCloseTo(attendus[i][1], 6); });
+    expect(dessus(racine, 10.5, 9.5)).toBeCloseTo(z0 + ((z8 - z0) / 7.998) * (9.5 - 0.001), 6); // la partie gagnée est sur le plan d'avant
+    const batiment = racine.children.find((m) => (m as THREE.Mesh).geometry?.type === 'ExtrudeGeometry') as THREE.Mesh;
+    const bc = coins(batiment);
+    expect(bc).toHaveLength(4);
+    bc.forEach(([x, y], i) => { expect(x).toBeCloseTo(attendus[i][0], 6); expect(y).toBeCloseTo(attendus[i][1], 6); });
+  });
   // ACAL2069 — en vue Plan, la dalle ne reçoit d'autre ombre que celle d'un vrai volume posé dessus : sur un toit à deux pans
   // (zone voisine DESSINÉE, chemin appendOtherZones, non couvert par scene3d.test.ts), seuls les obstacles projettent ; en 3D,
   // les porteurs invisibles des murs et des jupes des deux pans projettent aussi. Les dalles reçoivent toujours (ombre d'obstacle).
