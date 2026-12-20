@@ -454,11 +454,16 @@ function useRangeesEntieres(ref, dependance) {
       })
       if (bas > 0) liste.style.maxHeight = `${Math.ceil(bas)}px`
     }
+    let vivant = true
     ajuster()
+    document.fonts?.ready?.then(() => { if (vivant) ajuster() })
     const parent = liste.closest('.cdoc-colonne') ?? liste.parentElement
     const observeur = typeof ResizeObserver === 'function' ? new ResizeObserver(ajuster) : null
+    // Une rangée ou un groupe qui change de hauteur APRÈS coup (police chargée, détail qui passe à plus de lignes, « ? » qui
+    // arrive) déplace les bords : chacun est observé, comme la colonne. La liste elle-même ne l'est pas (on la règle).
     observeur?.observe(parent)
-    return () => observeur?.disconnect()
+    liste.querySelectorAll(`${RANGEES}, .cdoc-groupe`).forEach((n) => observeur?.observe(n))
+    return () => { vivant = false; observeur?.disconnect() }
   }, [ref, dependance])
 }
 
