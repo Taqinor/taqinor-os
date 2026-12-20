@@ -39,6 +39,7 @@ from ..documents.libelles_document import libelle
 from ..ecart_devis import MOTIFS_ECART_DEVIS
 from .champs_lisibles import motif_lisible
 from ..etapes.vieillissement import phrase_du_motif_duree
+from ..valeurs import nombre
 
 __all__ = ['CSS_SECTION', 'MENTION_QUANTILES_ANNUELS', 'MOTIF_PAR_DEFAUT',
            'html_de_section', 'mention_borne_haute',
@@ -378,10 +379,6 @@ def _note_sans_ecart_devis(resultat, langue='fr', envoye_nomme=False):
     return '<p class="note note-ecart-devis-motif">%s</p>' % escape(motif) if motif else ''
 
 
-def _nombre(valeur):
-    return isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
-
-
 def _date_d_envoi(iso):
     """``envoye_le`` servi (ISO) → jj/mm/aaaa à l'heure métier ; ``''`` illisible."""
     import datetime as _dt
@@ -406,11 +403,11 @@ def _bloc_devis_envoye(resultat, total, langue='fr'):
     sans devis envoyé, sans production du devis, ou chiffres égaux."""
     conception = resultat.get('conception')
     envoye = conception.get('devis_envoye') if isinstance(conception, dict) else None
-    if not isinstance(envoye, dict) or not _nombre(envoye.get('production_annuelle_kwh')):
+    du_devis = nombre(envoye.get('production_annuelle_kwh')) if isinstance(envoye, dict) else None
+    if du_devis is None:
         return ''
-    du_devis = envoye['production_annuelle_kwh']
-    kwh, p50 = conception.get('production_annuelle_kwh'), (total or {}).get('p50_kwh')
-    if _nombre(kwh) and round(du_devis) == round(kwh) and not (_nombre(p50) and round(du_devis) != round(p50)):
+    kwh, p50 = nombre(conception.get('production_annuelle_kwh')), nombre((total or {}).get('p50_kwh'))
+    if kwh is not None and round(du_devis) == round(kwh) and (p50 is None or round(du_devis) == round(p50)):
         return ''
     option = envoye.get('option')
     suffixe = (libelle('prod_option_%s' % option, langue)
@@ -419,8 +416,8 @@ def _bloc_devis_envoye(resultat, total, langue='fr'):
     titre = (libelle('prod_devis_envoye_le', langue) % (reference, date, suffixe) if date
              else libelle('prod_devis_envoye', langue) % (reference, suffixe))
     return ('<table class="production-devis-envoye generique">%s%s</table>'
-            % (_ligne('prod_de_la_conception', nombre_tel_que_servi(kwh, langue), langue),
-               _ligne_devis(titre, nombre_tel_que_servi(du_devis, langue))))
+            % (_ligne('prod_de_la_conception', nombre_tel_que_servi(conception.get('production_annuelle_kwh'), langue), langue),
+               _ligne_devis(titre, nombre_tel_que_servi(envoye['production_annuelle_kwh'], langue))))
 
 
 def html_de_section(contexte):
