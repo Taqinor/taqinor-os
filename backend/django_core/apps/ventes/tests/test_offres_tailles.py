@@ -283,11 +283,9 @@ class CarteDuDevisTests(SimpleTestCase):
     """La carte Recommandé, servie depuis ``build_quote_data``."""
 
     DATA = {
-        'nb_panneaux_sans': 22, 'nb_panneaux_avec': 26,
-        'puissance_kwc_sans': 12.1, 'puissance_kwc_avec': 14.3,
+        'nb_panneaux_sans': 22, 'nb_panneaux_avec': 26, 'puissance_kwc_sans': 12.1, 'puissance_kwc_avec': 14.3,
         'totaux_sans': {'ttc': 108900.55}, 'totaux_avec': {'ttc': 142700.25},
-        'eco_s_ann': 13260.4, 'eco_a_ann': 17880.9,
-        'roi_s': 8.21, 'roi_a': 7.98,
+        'eco_s_ann': 13260.4, 'eco_a_ann': 17880.9, 'roi_s': 8.21, 'roi_a': 7.98,
         'prod_kwh_sans': 19140.0, 'prod_kwh_avec': 22620.0,
         # QX39 — la série cumulée que la page trace déjà.
         'cashflow_sans': [-95000, -80000, 222899.45],
@@ -299,20 +297,17 @@ class CarteDuDevisTests(SimpleTestCase):
         return {
             'kwc': kwc,
             'annuel': {
-                'production_kwh': 19140.0, 'consommation_kwh': 21000.0,
+                'production_kwh': 19140.0 if kwc == 12.1 else 22620.0, 'consommation_kwh': 21000.0,  # = prod_kwh servie
                 'economie_sans_mad': 13260.4, 'economie_avec_mad': 17880.9,
                 'couverture_sans': 0.61, 'couverture_avec': 0.794,
                 'taux_autoconso_sans': 0.628, 'taux_autoconso_avec': 0.926,
             },
-            'mois': [{'economie_sans_mad': 1105.0,
-                      'economie_avec_mad': 1490.0} for _ in range(12)],
+            'mois': [{'economie_sans_mad': 1105.0, 'economie_avec_mad': 1490.0} for _ in range(12)],
         }
 
     def _contexte(self, kwc=12.1):
-        devis = SimpleNamespace(
-            etude_params={'etude_horaire': self._bloc_horaire(kwc)},
-            reference='DEV-X')
-        return _contexte_factice(devis)
+        return _contexte_factice(SimpleNamespace(etude_params={'etude_horaire': self._bloc_horaire(kwc)},
+                                                 reference='DEV-X'))
 
     def test_les_nombres_sont_EXACTEMENT_ceux_servis(self):
         # LE test central de ce chantier. Chaque nombre de la carte
@@ -337,14 +332,20 @@ class CarteDuDevisTests(SimpleTestCase):
         # ``roi_s`` est ce que la page affiche. Le recalculer donnerait
         # 108900.55 / 13260.4 = 8.21 ici — mais sur un devis où les deux
         # divergent, c'est le SERVI qui doit gagner, jamais notre division.
-        data = dict(self.DATA, roi_s=9.99)
-        sans = ot._carte_du_devis(self._contexte(), data, 'sans')
+        sans = ot._carte_du_devis(self._contexte(), dict(self.DATA, roi_s=9.99), 'sans')
         self.assertEqual(sans['payback_annees'], 9.99)
 
     def test_les_deux_taux_viennent_du_bloc_horaire_du_devis(self):
         sans = ot._carte_du_devis(self._contexte(), self.DATA, 'sans')
         self.assertEqual(sans['couverture_pct'], 61.0)
         self.assertEqual(sans['taux_autoconsommation_pct'], 62.8)
+
+    def test_rejeu21_taux_omis_quand_le_bloc_decrit_une_autre_production(self):
+        # Rejeu 21 : production servie (4 225, celle du PDF) ≠ bloc horaire (19 140) → la carte garde la production
+        # du PDF et OMET les deux taux qui décrivent une autre production ; jamais « 4 225 kWh/an » à côté de 61 %.
+        self.assertEqual([carte.get(k) for carte in [ot._carte_du_devis(
+            self._contexte(), dict(self.DATA, prod_kwh_sans=4225.0), 'sans')]
+            for k in ('production_annuelle_kwh', 'couverture_pct', 'taux_autoconsommation_pct')], [4225.0, None, None])
 
     def test_le_cumul_25_ans_est_le_BOUT_de_la_courbe_servie(self):
         # F1 — 222 899,45 (dernier point) + 108 900,55 (prix) = 331 800,00.
