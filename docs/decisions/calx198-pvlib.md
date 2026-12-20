@@ -37,9 +37,13 @@ puissance** et de **dérives linéaires** ; il n'existe nulle part de courbe I-V
    Rshunt / Iph / I0 / a, qui ne figurent sur AUCUNE fiche constructeur. Il faut
    soit un fichier `.PAN` (CALX356, gaté sur des fichiers réels de Reda —
    décision n° 6), soit l'extraction CEC depuis les 5 valeurs de la fiche
-   (`pvlib.ivtools.sdm.fit_cec_sam`), soit la base CEC. **Sans l'un des trois,
+   (`pvlib.ivtools.sdm.fit_cec_sam`), soit l'extraction De Soto (De Soto,
+   Klein & Beckman 2006, Solar Energy 80) via `pvlib.ivtools.sdm.fit_desoto`
+   sur les champs de la fiche (Vmp, Imp, Voc, Isc, coefficients de Isc et de
+   Voc, cellules en série — tous saisis, aucun supposé), soit la base CEC. **Sans l'un des quatre,
    la tâche OMET son poste en nommant le champ manquant** — elle n'invente pas
-   un Rsérie par défaut (D-CALX 7).
+   un Rsérie par défaut et ne reprend pas celui d'un module « ressemblant »
+   (D-CALX 7).
 3. **Aucun verdict.** `pvlib` calcule ; il ne dit jamais si un résultat est
    acceptable.
 4. **Aucune dispense de source.** Un modèle `pvlib` reste un modèle : son nom et
