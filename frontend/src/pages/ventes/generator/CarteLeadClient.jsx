@@ -8,12 +8,16 @@ import { GenCardHeader } from './CarteMetrique'
 import { Plus, User } from 'lucide-react'
 import { Combobox } from '../../../ui/Combobox'
 import AlertesDevisAuto from '../../crm/leads/AlertesDevisAuto'
+import { formatNumber, toNumber } from '../../../lib/format'
 
 export default function CarteLeadClient({
   clients, saving, errors, editId, editDevis, leadId, clientId, setClientQuickCreateOpen,
   leadsListe, selectedLead, resolvedClientLabel, applyLead, applyClient, selectedClient,
-  onSearchClient, ouvrirConception3D,
+  onSearchClient, ouvrirConception3D, fHiver,
 }) {
+  // ACAL1324 (rejeu 22) — la facture tapée sur le devis prime : le bandeau ne dit plus « remplies depuis le lead » quand elle en diffère.
+  const factureDuDevisDiffere = toNumber(selectedLead?.facture_hiver) != null && toNumber(fHiver) != null
+    && Math.abs(toNumber(fHiver) - toNumber(selectedLead.facture_hiver)) > 0.005
   return (
     <>
       {/* ── Lead / Client (lead prioritaire) ── */}
@@ -78,7 +82,9 @@ export default function CarteLeadClient({
           {selectedLead && (
             <div className="mt-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
               ✓ Client du devis : <strong>{resolvedClientLabel}</strong>
-              {selectedLead.facture_hiver
+              {factureDuDevisDiffere
+                ? ` · facture d'hiver du devis : ${formatNumber(fHiver, { maxDecimals: 2 })} MAD/mois, différente de celle du lead (${formatNumber(selectedLead.facture_hiver, { maxDecimals: 2 })} MAD/mois)`
+                : selectedLead.facture_hiver
                 ? ` · factures remplies depuis le lead (${selectedLead.facture_hiver}${selectedLead.ete_differente && selectedLead.facture_ete ? ` hiver / ${selectedLead.facture_ete} été` : ' MAD/mois'})`
                 : ' · aucune facture enregistrée sur ce lead'}
             </div>

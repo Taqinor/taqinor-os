@@ -13,6 +13,7 @@ import { etatVersEcritures, etudeDeCreation, facturesHiverEte, serieMixte } from
 import ventesApi from '../../../../api/ventesApi'
 import { erreursTarifDeclare } from '../etudeMarcheBloc'
 import { toast } from '../../../../ui/confirm'
+import { formatNumber } from '../../../../lib/format'
 import { ecartsAuRegistre } from '../overrides'
 import crmApi from '../../../../api/crmApi'
 import { fetchAllPages } from '../../../../utils/fetchAllPages'
@@ -209,8 +210,8 @@ export function usePersistanceDevis(ctx) {
           + `#${ctl.ecartLead.lead}`
         if (facturesEcartConfirmeRef.current !== signature) {
           facturesEcartConfirmeRef.current = signature
-          e.factures = `La facture d'hiver enregistrée (${Math.round(ctl.ecartLead.serie)} MAD) `
-            + `s'écarte de celle du lead (${Math.round(ctl.ecartLead.lead)} MAD). `
+          e.factures = `La facture d'hiver enregistrée (${formatNumber(parseFloat(fHiver) > 0 ? fHiver : ctl.ecartLead.serie, { maxDecimals: 2 })} MAD) `
+            + `s'écarte de celle du lead (${formatNumber(ctl.ecartLead.lead, { maxDecimals: 2 })} MAD). `
             + 'Vérifiez la saisie, puis cliquez à nouveau pour confirmer.'
         }
       }

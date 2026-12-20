@@ -77,7 +77,7 @@ from django.utils import timezone
 
 # D-ENF-ARRONDI-PDF (30/10/2026) — MÊME arrondi d'affichage que le moteur (moitié vers le haut, niveau 6).
 from .quote_engine.montants import arrondi_affichage
-from .offres_tailles_nominal import poser_nominal_composition, poser_nominal_du_devis
+from .offres_tailles_nominal import poser_nominal_composition, poser_nominal_du_devis, taux_si_meme_production
 
 logger = logging.getLogger(__name__)
 
@@ -1327,7 +1327,7 @@ def _carte_du_devis(contexte, data, variante):
     if production is not None:
         carte['production_annuelle_kwh'] = round(production, 2)
 
-    _ajouter_taux(carte, _annuel_frais(contexte.devis, kwc), suffixe)
+    _ajouter_taux(carte, taux_si_meme_production(_annuel_frais(contexte.devis, kwc), production), suffixe)
 
     cumul = _cumul_servi(data, suffixe, prix)
     if cumul is not None:
