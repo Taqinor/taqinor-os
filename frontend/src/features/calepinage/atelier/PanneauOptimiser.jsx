@@ -212,12 +212,22 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const appliquable = !!optimum && !!builderApi?.appliquerSection && !lectureSeule
     && colonnes.length > 0 && !enCours && !dernier?.perime
 
+  /* Lot 66 (ACAL813 clause 5) — l'atelier ne pose un pavage de toit qu'au sud ou aligné sur le toit
+     (`prefill.ts::lireChoixConception`) : l'azimut épinglé est RELU de l'atelier ; s'il n'est pas celui servi, il
+     n'est ni dit appliqué ni laissé épinglé à une autre valeur. Seule l'inclinaison reste épinglée (année et mois). */
   const appliquer = (point = optimum) => {
     const corps = { epingles: [] }
     if (point.inclinaison_deg !== undefined) { corps.tilt = point.inclinaison_deg; corps.epingles.push('tilt') }
     if (point.azimut_deg !== undefined) { corps.azimuth = point.azimut_deg; corps.epingles.push('azimuth') }
     builderApi.appliquerSection('choixConception', corps)
-    setMessage('Optimum appliqué à l’atelier : enregistrez le calepinage pour le conserver.')
+    const relu = builderApi.serializeLayout?.()?.choixConception
+    if (corps.azimuth === undefined || !builderApi.serializeLayout || Number(relu?.azimuth) === Number(corps.azimuth)) {
+      setMessage('Optimum appliqué à l’atelier : enregistrez le calepinage pour le conserver.')
+      return
+    }
+    const { azimuth, ...sansAzimut } = corps
+    builderApi.appliquerSection('choixConception', { ...sansAzimut, epingles: corps.epingles.filter((a) => a !== 'azimuth') })
+    setMessage(`L’azimut de ${degres(azimuth)} n’a pas pu être appliqué : l’atelier pose ce pan plein sud ou aligné sur le toit, jamais à un autre angle.${corps.tilt !== undefined ? ` Seule l’inclinaison de ${degres(corps.tilt)} est appliquée : enregistrez le calepinage pour la conserver.` : ''}`)
   }
 
   return (

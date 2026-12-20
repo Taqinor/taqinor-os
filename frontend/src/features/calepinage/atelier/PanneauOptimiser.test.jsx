@@ -94,13 +94,40 @@ describe('PanneauOptimiser (ACAL469)', () => {
       complete: true, socle_manquant: [],
     })
     const appliquerSection = vi.fn()
-    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection }} />)
+    // Lot 66 — l'atelier relit l'azimut servi tel quel : un seul geste, rien n'est retiré.
+    const serializeLayout = () => ({ choixConception: { tilt: 20, azimuth: 180, epingles: ['tilt', 'azimuth'] } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection, serializeLayout }} />)
     fireEvent.click(await lancerPret())
     fireEvent.click(await screen.findByTestId('acal469-appliquer'))
+    expect(appliquerSection).toHaveBeenCalledTimes(1)
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', {
       tilt: 20, azimuth: 180, epingles: ['tilt', 'azimuth'],
     })
     expect(screen.getByTestId('acal469-message')).toHaveTextContent('enregistrez le calepinage')
+  })
+
+  /* Lot 66 (ACAL813 clause 5, ACAL469) — l'atelier ne pose un pavage de toit qu'au sud ou aligné sur le toit : un
+     azimut servi qu'il ne relit pas (150° ⇒ 180°) n'est jamais dit « appliqué » ni laissé épinglé à une autre valeur ;
+     seule l'inclinaison reste épinglée et la phrase le dit. Même geste pour l'année et pour le mois. Mutant : ne pas
+     relire l'atelier ⇒ rouge. */
+  it.each([
+    ['l’année', 'acal469-appliquer', ''],
+    ['le mois', 'acal813-appliquer', '7'],
+  ])('Lot 66 — Appliquer pour %s : azimut 150° relu 180° par l’atelier ⇒ seule l’inclinaison reste épinglée, dit en clair', async (_quoi, bouton, mois) => {
+    const point = { inclinaison_deg: 15, azimut_deg: 150, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 }
+    servir({ grille: [point, { ...point, azimut_deg: 180, rendement_specifique_kwh_kwc: 1000 }], optimum: point,
+      optimum_mois: point, ecart_mois_kwh: 0, complete: true, socle_manquant: [] })
+    const appliquerSection = vi.fn()
+    const serializeLayout = () => ({ choixConception: { tilt: 15, azimuth: 180, epingles: ['tilt', 'azimuth'] } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection, serializeLayout }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: mois } })
+    fireEvent.click(await lancerPret())
+    fireEvent.click(await screen.findByTestId(bouton))
+    expect(appliquerSection).toHaveBeenNthCalledWith(1, 'choixConception', { tilt: 15, azimuth: 150, epingles: ['tilt', 'azimuth'] })
+    expect(appliquerSection).toHaveBeenLastCalledWith('choixConception', { tilt: 15, epingles: ['tilt'] })
+    const message = screen.getByTestId('acal469-message')
+    expect(message).toHaveTextContent('L’azimut de 150° n’a pas pu être appliqué')
+    expect(message).not.toHaveTextContent('Optimum appliqué')
   })
 
   it('un résultat incomplet est signalé avec le socle manquant', async () => {
