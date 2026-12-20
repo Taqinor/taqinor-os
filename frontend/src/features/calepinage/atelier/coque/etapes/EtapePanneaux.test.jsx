@@ -2128,3 +2128,15 @@ describe('cartes « Combien de panneaux ? » — hauteur plancher de la maquette
     expect(bloc).toMatch(/box-sizing:\s*border-box/)
   })
 })
+
+// Rejeu 24 — la bande « Production la première année » ne publie jamais 0 kWh pour une pose qui a des panneaux ; une pose
+// sans panneau garde son 0 légitime.
+describe('Étape Panneaux — production publiée nulle (rejeu 24)', () => {
+  it('P50 servi à 0 avec des panneaux : rien de publié ; sans panneau : le 0 reste', async () => {
+    const { productionPubliee } = await import('./panneaux/sources')
+    const servi = (modules) => ({ simule: true, simulation_perimee: false,
+      production: { total: { p50_kwh: 0, kwc: 8.64, complete: true } }, pose: { total_modules: modules, kwc: 8.64 } })
+    expect(productionPubliee(servi(12))).toBeNull()
+    expect(productionPubliee(servi(0))?.p50).toBe(0)
+  })
+})

@@ -13,6 +13,7 @@ import {
   phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
 } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
+import { MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux } from './chiffresServis'
 import Pourquoi from '../commun/Pourquoi'
 import { lienManque } from './lienManque'
 
@@ -125,9 +126,9 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
       )}
       {aSimulation && (
         <span data-testid="calx65-simulation">
-          {' — Simulation : P50 '}
-          {formatNumber(p50, { decimals: 0 })}
-          {' kWh/an'}
+          {productionNulleAvecPanneaux(data) ? ` — Simulation : ${MOTIF_PRODUCTION_NULLE}` : (
+            <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>
+          )}
           {borneHaute && <span data-testid="calx65-borne-haute">{` (${borneHaute})`}</span>}
           {', chaîne de pertes du '}
           {data?.calcule_le ? formatDate(data.calcule_le) : 'date non publiée'}

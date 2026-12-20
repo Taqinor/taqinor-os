@@ -100,6 +100,20 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     )
   })
 
+  // Rejeu 24 — une pose qui a des panneaux, simulée à 0 kWh : le bandeau dit la raison, jamais « P50 0 kWh/an ».
+  it('rejeu 24 — P50 servi à 0 avec des panneaux : la raison en clair, jamais « P50 0 kWh/an »', async () => {
+    servir('exemple_vide')
+    const { publierResultat } = await import('../atelier/simulationFraiche')
+    rendre()
+    await screen.findByTestId('calx65-bandeau')
+    const nul = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat')))
+    nul.production.total.p50_kwh = 0
+    act(() => publierResultat(1, nul))
+    const simulation = await screen.findByTestId('calx65-simulation')
+    expect(simulation).not.toHaveTextContent(/P50 0 kWh/)
+    expect(simulation).toHaveTextContent('Aucune production trouvée : le raccordement des panneaux à l’onduleur est à corriger')
+  })
+
   it('simulation périmée (CALX70, `production` publiée null) : une seule mention aussi', async () => {
     servir('exemple_perime')
     rendre()
