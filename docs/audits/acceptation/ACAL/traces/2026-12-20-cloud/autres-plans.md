@@ -81,3 +81,53 @@ Note : mes 4 devis ont été mis au niveau 14 le temps du dry-run, puis remis au
 
 ## Corrections
 Aucune. Aucun FAIL dans le périmètre de mes fichiers ; aucun commit, tête = a7135ffff9.
+
+# Lane 02 deploy-param-gen — fragment (branche lot63/preuves-deploy-param-gen, HEAD a7135ffff9, aucun commit : aucun FAIL réel)
+
+## ACAL902 — PLAN_AUDIT_DEPLOY — lexique (Voc, Vmp, Isc, DC/AC)
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| entrées Voc/Vmp/Isc/Ratio DC/AC, une phrase sans chiffre | PASS (demo_admin) | PASS (demo_resp, recherche par libellé long) | ACAL902-c1-p1.png, -p2.png |
+| ordre alphabétique (46 termes) | PASS | PASS | lecture écran |
+| accès rail vers /aide/lexique | non joué (code Rail.jsx l.267, testid cal-rail-lexique) | | LexiquePage.test.jsx non lu |
+
+## ACAL1287 — PLAN_AUDIT_DEPLOY — specs acal10 / acal
+NON TERMINÉ. acal10 lancé sur la pile : 411 PASS ; 401, 402, 418, 421, 424, 425, 431, 433, 459, 460 FAIL ; 472 interrompu. Causes non analysées une à une ; contexte connu : clé MapTiler absente, Overpass injoignable, PVGIS bloqué. acal.spec.js non lancé. Fichiers d'enregistrement écrits par les specs supprimés (non commités).
+
+## ACAL1351 — PLAN_AUDIT_DEPLOY — lectures lentes sans toast d'expiration
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| pret-a-envoyer retardé 40 s : aucun toast « La connexion a expiré » (échantillons 5..55 s), réponse 200 à 40,9 s, état d'attente propre (squelette) puis « 14 contrôles sur 22 sont bons » | PASS (calepinage 14, lecture seule) | non joué | captures retirées (>150 Ko, dialogue de bienvenue visible) |
+| sans l'option, le toast reste | contrôle live non concluant (requêtes annulées côté client à 20,7 s sans toast, lecture /crm/leads idem) | | test axiosVX55Timeout.test.mjs « ACAL1351 : silencieuxExpiration coupe… » (assertion lue : l'option précède toastError, regex sur le source, timeout global 20 s) : node --test 24 pass / 0 fail |
+| pret-a-envoyer et design-context posent option + 60 s | | | même fichier, 2e test ACAL1351 (regex sur simulation.js et calepinageApi.js) |
+
+## ACAL571 — PLAN_AUDIT_PARAMETRES — zone de serrage
+| clause | passe 1 (produit L2-Module Test 1) | passe 2 (L2-Module Test 2, demo_admin) | preuve |
+|---|---|---|---|
+| champs step="any" | PASS | PASS | |
+| zone sans source refusée (409 + message) | PASS | PASS | ACAL571-refus-p1/p2.png |
+| avec source : 201, relue après rechargement (345/415 ; 306/334) | PASS | PASS | ACAL571-relu-p1/p2.png |
+| champ vidé : non envoyé, jamais 0 | PASS | non rejoué | corps PATCH vu |
+Note : le serveur n'accepte que des entiers (« Un nombre entier valide est requis » sur 300.5) alors que l'écran accepte des décimaux : à trancher. Alerte doublée à l'écran (« Source de la zone de serrage… » + « Serrage source… »). demo_resp reçoit « Réservé à l'administrateur ». DonneesSection.test.jsx non lu.
+
+## ACAL669 — PLAN_AUDIT_PARAMETRES — résistance d'isolement minimale
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| vide par défaut, step any | PASS | | ACAL669-refus0-p1.png |
+| 1 enregistré, relu « 1.00 » | PASS | 0,01 PASS | |
+| 0 et 5000 / −1 et 1000,5 refusés, message sous le champ | PASS | PASS | |
+| 1000 accepté, vide restauré | PASS | PASS | |
+Écriture sur réglage société effectuée (valeur remise à vide). NULL des autres sociétés et tests_validation.py non vérifiés.
+
+## ACAL1202 — PLAN_AUDIT_GENERATEUR — ligne plan d'irradiation (non jouée à l'écran)
+Pas de devis agricole monté dans la pile. Test : generator/PanneauAgricole.test.jsx « plan des panneaux : pose, référence avec motif lue dans plan_reference, rien sans la clé » (assertions lues : texte exact pose / référence+motif / repli / absente = null). vitest : 46 passed.
+
+## ACAL1216 — PLAN_AUDIT_GENERATEUR — économie d'exemple (non jouée à l'écran)
+Test : DevisGeneratorEstimationExemple.test.mjs (QJR35, ACAL1204) ; vérifie sur le source la puce « exemple » et la dérivation, pas l'absence de 9 160 MAD à l'écran. node --test : 24 pass / 0 fail (avec axiosVX55Timeout). Clause « renseignez la facture hiver/été » non vue.
+
+## À jouer sur le poste
+ACAL1287 (MapTiler, Overpass, PVGIS), ACAL1351 passe 2 et contrôle « sans option », ACAL1202 et ACAL1216 à l'écran (devis agricole, lead sans facture).
+## Amendements proposés
+ACAL1216 : résolu par AGEN11/AGEN13 (PLAN_AUDIT_GENERATEUR.md l.247, decisions.yml ~l.5199) — à dater après lecture à l'écran.
+## Corrections
+Aucune (pas de gunicorn 8102 démarré).
