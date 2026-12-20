@@ -1022,6 +1022,7 @@ export const ALL_HOOKS = [
   'cal-devis-etat',
   'cal-compte-reessayer',
   'cal-elec-pose-changee',
+  'cal-elec-en-recalcul',
   'cal-periode-meteo',
   'cal-periode-meteo-resultat',
   'cal-sur-non-raccordes',

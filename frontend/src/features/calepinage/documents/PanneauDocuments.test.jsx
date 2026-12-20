@@ -1677,6 +1677,11 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(chainesDansLeDxf(null)).toBe(false)
   })
 
+  it('L66R-G1-02 — conception en recalcul : le DXF n’écrit aucune chaîne, la carte n’en promet aucune', () => {
+    expect(chainesDansLeDxf({ ...resultatServi, conception: { ...(resultatServi.conception ?? {}), en_recalcul: true } })).toBe(false)
+    expect(chainesDansLeDxf({ ...resultatServi, conception: { ...(resultatServi.conception ?? {}), en_recalcul: false } })).toBe(true)
+  })
+
   it('avec des chaînes publiées, la carte promet le pan ET la chaîne', () => {
     const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }], true)
     expect(description.includes('son pan et sa chaîne')).toBe(true)
