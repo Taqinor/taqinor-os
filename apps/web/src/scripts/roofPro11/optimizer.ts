@@ -220,7 +220,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     const key = variantRowKey(c.row);
     if (seen.has(key)) continue;
     seen.add(key);
-    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.row.placedCount, k = n / c.row.placedCount; // ACAL547 — son nombre, au rendement de la ligne
+    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.row.placedCount, k = c.row.placedCount > 0 ? n / c.row.placedCount : 0; // ACAL547 — son nombre, au rendement de la ligne ; lot 64 — ligne vide : 0, jamais 0 ÷ 0 (« NaN kWc »)
     cards.push({ id: c.id, title: VARIANT_TITLES[c.id], reason: c.reason(c.row), count: n, kwc: c.row.kwc * k, annualKwh: c.row.annualKwh * k, row: c.row });
   }
   return cards;
