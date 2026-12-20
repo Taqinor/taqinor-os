@@ -92,7 +92,10 @@ def executer_etapes(etapes, etat, contexte, omettre):
             rendue, etape = _cp._executer(nom, courante, contexte, kwh_apres)
 
         if etape['motif_omission']:
-            apres = _cp._arrondi(_etapes.energie_kwh(rendue))
+            # lot 59 : même objet ⇒ même énergie (précédent du lot 21,
+            # ``_refuser_si_modifiee``) ; un autre objet est relu.
+            apres = (kwh_apres if rendue is courante
+                     else _cp._arrondi(_etapes.energie_kwh(rendue)))
             if not _cp._memes_energies(apres, kwh_avant):
                 raise _cp.ChaineInvalide(
                     f'L\'étape « {nom} » se déclare OMISE mais a modifié la '

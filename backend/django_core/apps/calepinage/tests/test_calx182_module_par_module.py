@@ -38,8 +38,8 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from apps.calepinage.services import (chaine_pertes, etapes, simulation,
-                                      simulation_modules)
+from apps.calepinage.services import (chaine_pertes, chaine_reprise, etapes,
+                                      simulation, simulation_modules)
 from apps.calepinage.services.chaine_pertes import appliquer_chaine
 from apps.calepinage.tests import test_calx389_budget_simulation as budget
 
@@ -486,10 +486,48 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
             round(sum(par_module), 3), len(set(par_module)),
         ), hashlib.sha256(servis.encode('utf-8')).hexdigest()
 
+    #: L'empreinte des énergies BRUTES (``float.hex``, avant tout arrondi)
+    #: lues par ``etapes.energie_kwh`` : l'ensemble des valeurs distinctes,
+    #: qui ne dépend pas du nombre de lectures. Un chiffre arrondi peut
+    #: masquer une somme réordonnée (``np.sum``) ; cette empreinte, non.
+    #: Relevée sur le code d'avant (``d3699349c5``), dans le même environnement.
+    ENERGIES_BRUTES = {
+        (8, True): 'e535d1d44c53bf680aed51778b0b45c1'
+                   '7ae1730f60641ee00913c6a07b9eee56',
+        (64, True): '6a88ec0438d76dd4418c21428ca422e7'
+                    '8039a4c71590c5c3934374920918d3a9',
+        (200, True): '85db32852978fbc9b7da1bb6098ee041'
+                     '732704ce097e52ccc119eb5c65ba5e35',
+        (64, False): '7a5ab5b4177709b3e62d30446874ea3b'
+                     '2ad64bf6c04a0ba69017a6aa9f824f58',
+    }
+
+    def simuler_et_lire(self, nombre, obstacle):
+        lues = set()
+        reelle = etapes.energie_kwh
+
+        def lire(serie):
+            energie = reelle(serie)
+            if energie is not None:
+                lues.add(energie.hex())
+            return energie
+
+        lecture = mock.patch.object(etapes, 'energie_kwh', side_effect=lire)
+        lecture.start()
+        self.addCleanup(lecture.stop)
+        try:
+            blocs = simuler_toit(nombre, obstacle=obstacle)
+        finally:
+            lecture.stop()
+        empreinte = hashlib.sha256('\n'.join(sorted(lues)).encode('ascii'))
+        return blocs, empreinte.hexdigest()
+
     def test_toit_a_cheminee_memes_chiffres_qu_avant(self):
         for nombre, obstacle in self.FIGEES:
             with self.subTest(modules=nombre, obstacle=obstacle):
-                blocs = simuler_toit(nombre, obstacle=obstacle)
+                blocs, brutes = self.simuler_et_lire(nombre, obstacle)
+                self.assertEqual(brutes,
+                                 self.ENERGIES_BRUTES[nombre, obstacle])
                 self.assertEqual(blocs, simuler_toit(
                     nombre, obstacle=obstacle, chaine_entiere=True))
                 self.assertEqual(self.chiffres(blocs), (
@@ -519,6 +557,24 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
         self.assertEqual(bloc, simulation_modules.production_module_par_module(
             contexte, chaine=appliquer_chaine))
         self.assertEqual(compte.call_count, 13)
+
+    def test_une_etape_omise_ne_relit_pas_la_serie_inchangee(self):
+        """Une étape omise rend la MÊME série : son énergie est celle déjà
+        lue (précédent du lot 21), sans nouvelle lecture des 8 760 heures."""
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                 'points': [dict(point) for point in SERIE['points']]}
+        kwh = chaine_pertes._arrondi(etapes.energie_kwh(serie))
+        etat = {'courante': serie, 'premiere': kwh, 'dernier_connu': kwh,
+                'kwh_apres': kwh, 'publiees': [], 'appliquees': 0}
+        lecture = mock.patch.object(etapes, 'energie_kwh',
+                                    wraps=etapes.energie_kwh)
+        compte = lecture.start()
+        self.addCleanup(lecture.stop)
+        chaine_reprise.executer_etapes(['neige'], etat, {},
+                                       {'neige': 'Pas de neige saisie.'})
+        self.assertEqual(compte.call_count, 0)
+        self.assertIs(etat['courante'], serie)
+        self.assertEqual(etat['publiees'][0]['kwh_avant'], kwh)
 
     def test_l_energie_deja_lue_n_est_pas_relue(self):
         """Le contrôle d'une étape omise ne relit plus la série d'entrée."""
