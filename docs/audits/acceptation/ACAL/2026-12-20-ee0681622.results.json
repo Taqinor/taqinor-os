@@ -4,7 +4,8 @@
  "groupe": "ACAL",
  "verdict": "PASS",
  "couvre": [
-  "ACAL506"
+  "ACAL506",
+  "ACAL547"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -12,6 +13,28 @@
    "id": "L62.COURTES",
    "taches": [
     "ACAL506"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/courtes.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L62.COUVRE",
+   "taches": [
+    "ACAL547"
    ],
    "verdict": "PASS",
    "base_verdict": null,
