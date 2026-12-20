@@ -92,8 +92,9 @@ describe('ACAL2082 — total « Toutes les zones » après un changement de pose
 // ACAL2029 (Expert, rejeu 22) — pose changée (kWc ≠ celui du dernier calcul), puis relecture en échec ou réseau coupé : l'écran
 // disait « — » sous « au dernier enregistrement ». Attendu : les valeurs du dernier calcul restent, dites ; le recalcul les remplace.
 describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du dernier calcul, dites', () => {
-  const calcul = (kwc: number, eco: number, kwh: number) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: kwh, etat: 'servi' },
-    economie_annee1_mad: { valeur: eco, etat: 'servi', option: 'sans_batterie' } });
+  // Lot 60 — la part (`couverture_pct`) n'est jamais gardée : « ≈ 46 % » (11 panneaux) à côté d'une pose de 8 n'est pas sa part.
+  const calcul = (kwc: number, eco: number, kwh: number, part = 46) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: kwh, etat: 'servi' },
+    economie_annee1_mad: { valeur: eco, etat: 'servi', option: 'sans_batterie' }, couverture_pct: { valeur: part, etat: 'servi' } });
   // Point 3 — relecture seule en échec, réseau présent : « hors ligne » serait faux ; la phrase dit « relecture impossible ».
   it.each([['relecture en échec', false, VALEURS_RELECTURE_IMPOSSIBLE], ['réseau coupé', true, VALEURS_HORS_LIGNE]])('ACAL2029 — pose changée puis %s : valeurs du dernier calcul, dites, jamais « — »', (_cas, coupe, phrase) => {
     const g = globalThis as unknown as { document?: Document };
@@ -101,28 +102,28 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
     const reseau = { onLine: true }, fenetre = new EventTarget();
     vi.stubGlobal('window', fenetre);
     vi.stubGlobal('navigator', reseau);
-    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dd id="rp9-reco-cover"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
     const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
-    const vu = () => [texte('rp9-reco-prod'), texte('rp9-reco-savings'), doc.querySelector('[data-economie-etat]')?.textContent];
+    const vu = () => [texte('rp9-reco-prod'), texte('rp9-reco-savings'), doc.querySelector('[data-economie-etat]')?.textContent, texte('rp9-reco-cover')];
     try {
       const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: calcul(2, 8123, 9100), rendementPvgis: null }, 8);
       const opt = createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never);
       opt.liveResolveFlat(); // la pose (8 panneaux) n'a plus la taille du dernier calcul (2 kWc)
-      expect(vu()).toEqual(['—', '—', 'au dernier enregistrement · sans batterie']); // l'écran du rejeu 22, avant la coupure
+      expect(vu()).toEqual(['—', '—', 'au dernier enregistrement · sans batterie', '—']); // l'écran du rejeu 22, avant la coupure
       if (coupe) {
         reseau.onLine = false;
         fenetre.dispatchEvent(new Event('offline'));
         opt.majChiffrage(calcul(2, 8123, 9100) as never); // la page hôte repasse le bloc qu'elle avait : ce n'est pas un recalcul
       } else opt.majChiffrage(null);
-      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, phrase]);
+      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, phrase, '—']); // jamais la part de l'autre taille
       reseau.onLine = true;
       opt.majChiffrage({ ...calcul(2, 8123, 9100), relecture: 'en_cours' } as never); // point 2 — réseau revenu, la page hôte relit encore : le bloc relu n'a pas la taille de la pose
-      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RECALCUL_EN_COURS]); // jamais « — »
+      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RECALCUL_EN_COURS, '—']); // jamais « — »
       opt.majChiffrage(calcul(2, 8123, 9100) as never); // lot 55 — reprises épuisées (plus de `relecture` en cours) : jamais « recalcul en cours » sans rien en cours
-      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RELECTURE_IMPOSSIBLE]);
+      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RELECTURE_IMPOSSIBLE, '—']);
       const kwcPose = Number(texte('rp9-reco-kwc').replace(' kWc', '').replace(',', '.'));
-      opt.majChiffrage(calcul(kwcPose, 9000, 9900) as never); // le recalcul revient, à la taille de la pose
-      expect(vu()).toEqual([`${fr(9900)} kWh/an`, `${fmtMad(9000)}/an`, 'au dernier enregistrement · sans batterie']);
+      opt.majChiffrage(calcul(kwcPose, 9000, 9900, 44) as never); // le recalcul revient, à la taille de la pose
+      expect(vu()).toEqual([`${fr(9900)} kWh/an`, `${fmtMad(9000)}/an`, 'au dernier enregistrement · sans batterie', '44 %']);
     } finally {
       g.document = avant;
       vi.unstubAllGlobals();
