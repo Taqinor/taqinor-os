@@ -562,6 +562,7 @@
     "complete": true,
     "socle_manquant": [],
     "mention": "",
+    "mention_pertes": "",
     "performance_ratio_motif": "",
     "p75_kwh_motif": "",
     "p90_kwh_motif": "",
