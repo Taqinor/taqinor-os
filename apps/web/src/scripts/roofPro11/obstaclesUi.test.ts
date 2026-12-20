@@ -1441,6 +1441,26 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - 11) < 1e-6 && Math.abs(p.getY(i) - 10) < 1e-6) haut = Math.max(haut, p.getZ(i));
     expect(jupe.position.z + haut).toBeCloseTo(dessus(racine, 10.99, 9.99), 2);
   });
+  // Lot 67 — un coin tiré VERS LE BAS de la pente (au-delà de l'égout) : la dalle prolongée sur l'ancien plan passait sous le
+  // haut des murs, qui la cachaient ; seul l'ancien rectangle restait visible, plus sombre, jusqu'au relâché. L'égout du
+  // nouveau contour reste au haut des murs, comme au rendu complet.
+  it('dalle vivante — pan 22° : un coin tiré sous l’égout garde le bas de la dalle au haut des murs', () => {
+    const { ctx, racine } = monter({ ring: S, az: 180, tilt: 22 }, null, { productionAtelier: {} });
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    Object.assign(ctx, { closed: true, obstacleMode: false, environment: [], exclusionZones: [], selectedObsId: null });
+    const carte = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map: carte, recalc: vi.fn(), setStatus: () => {}, redrawTrace: () => {} });
+    const dalle = () => racine.children.find((m) => m.name === 'dalle') as THREE.Mesh;
+    const basMonde = (m: THREE.Mesh) => { const p = m.geometry.attributes.position as THREE.BufferAttribute; let b = Infinity; for (let i = 0; i < p.count; i++) b = Math.min(b, p.getZ(i)); return m.position.z + b; };
+    const egout = basMonde(dalle());
+    const idx = ctx.vertices.findIndex(([lng, lat]) => { const [x, y] = [enLL(8, 0)[0], enLL(8, 0)[1]]; return Math.abs(lng - x) < 1e-9 && Math.abs(lat - y) < 1e-9; });
+    expect(idx).toBeGreaterThanOrEqual(0);
+    const [lng, lat] = ctx.vertices[idx];
+    ctx.moveVertex = { idx, startLng: lng, startLat: lat, vLng: lng, vLat: lat, moved: false };
+    ui.doVertexMove(enLL(11, -3)); // le coin (8, 0), sur l'égout, tiré 3 m plus bas dans la pente
+    expect(basMonde(dalle())).toBeCloseTo(egout, 3);
+  });
   // Lot 66 — les ARÊTES colorées du pan actif (trait 3D posé à ras de la dalle, CALX94) gardaient l'ancien contour : l'ancien
   // bord restait tracé en gris pendant le glissé, à côté de la dalle neuve.
   it('dalle vivante — pan 22° : pendant le glissé d’un coin, les arêtes du pan suivent les nouveaux sommets, à ras de la dalle', () => {

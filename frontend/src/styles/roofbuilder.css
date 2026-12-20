@@ -424,6 +424,9 @@
   font-weight: 600;
 }
 .rp9-host.cal-coque:is([data-expert='1'], [data-feuille='1']) #rp9-studio-inspecteur details > label { margin-top: 6px; }
+/* Rejeu 33 — la liste d'adresses (« Coordonnées collées », suggestions) se range dans la carte d'adresse : elle pousse « Date de la photo »
+   et « Source de cette date » au lieu de les recouvrir. */
+.rp9-host.cal-coque:is([data-expert='1'], [data-feuille='1']) #rp9-search #rp9-suggestions { position: static; }
 .rp9-host.cal-coque .rp9-chip[aria-pressed='true'],
 .rp9-host.cal-coque .rp9-btn[aria-pressed='true'] {
   border-color: var(--cal-actif);

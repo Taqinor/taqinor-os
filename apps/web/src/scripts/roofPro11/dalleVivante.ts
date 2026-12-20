@@ -63,7 +63,13 @@ export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }
     const ancienne = dalle.geometry;
     const pos0 = ancienne.attributes.position as THREE.BufferAttribute;
     const uv0 = ancienne.attributes.uv as THREE.BufferAttribute | undefined;
-    const z = affine(pos0, (i) => pos0.getZ(i));
+    const plan = affine(pos0, (i) => pos0.getZ(i));
+    // Lot 67 — le plan relu garde sa pente, mais son point le plus bas reste à l'égout (haut des murs), comme au rendu complet :
+    // un coin tiré sous l'égout ne fait plus passer la dalle sous les murs (seul l'ancien rectangle restait visible).
+    let [bas0, bas1] = [Infinity, Infinity];
+    for (let i = 0; i < pos0.count; i++) bas0 = Math.min(bas0, pos0.getZ(i));
+    for (const [x, y] of anneau) bas1 = Math.min(bas1, plan(x, y));
+    const z = (x: number, y: number) => plan(x, y) + bas0 - bas1;
     const u = uv0 ? affine(pos0, (i) => uv0.getX(i)) : null;
     const v = uv0 ? affine(pos0, (i) => uv0.getY(i)) : null;
     const geo = new THREE.ShapeGeometry(forme);
@@ -103,7 +109,7 @@ export function creerDalleVivante(ctx: Ctx, map: { triggerRepaint?: () => void }
     }
     // Arêtes colorées (lot 66) : chaque segment garde sa hauteur au-dessus de la dalle, relue sur l'ancien plan ; un sommet
     // ajouté ou retiré change leur nombre : elles se cachent jusqu'au relâché, qui les rebâtit.
-    const dz = (l: THREE.Line) => { const q = l.geometry.attributes.position as THREE.BufferAttribute; return q.getZ(0) - (dalle!.position.z + z(q.getX(0), q.getY(0))); };
+    const dz = (l: THREE.Line) => { const q = l.geometry.attributes.position as THREE.BufferAttribute; return q.getZ(0) - (dalle!.position.z + plan(q.getX(0), q.getY(0))); };
     aretes.forEach((l, i) => {
       if (aretes.length !== anneau.length) { l.visible = false; return; }
       const [[ax, ay], [bx, by]] = [anneau[i], anneau[(i + 1) % anneau.length]];

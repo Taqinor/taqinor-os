@@ -288,3 +288,38 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
     expect(milieu.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   }, 30_000)
 })
+
+// Lot 67 — Expert au téléphone, constructeur en flux : avec un bandeau, la carte commençait sous le tiroir à l'entrée de
+// l'étape, et le toit cadré sur elle restait caché sous le tiroir et la barre des étapes.
+describe('usePlanALEntreeDEtape — Expert au téléphone : la carte cachée sous le tiroir est amenée en vue', () => {
+  const boite = (el, [haut, bas]) => { el.getBoundingClientRect = () => ({ top: haut, bottom: bas, left: 0, right: 390, width: 390, height: bas - haut }) }
+  function monterCoque(carteHaut) {
+    document.body.innerHTML = `<div class="cal-coque" data-expert="1"><header data-testid="cal-barre-projet"></header>
+      <div class="centre" style="overflow-y: auto"><div id="rp9-map"></div></div>
+      <aside id="rp9-studio-inspecteur" data-tiroir="1"></aside></div>`
+    const centre = document.querySelector('.centre')
+    let defilement = 0
+    Object.defineProperty(centre, 'scrollTop', { get: () => defilement, set: (v) => { defilement = v } })
+    Object.defineProperty(centre, 'scrollHeight', { value: 5000 })
+    Object.defineProperty(centre, 'clientHeight', { value: 618 })
+    boite(document.querySelector('[data-testid="cal-barre-projet"]'), [0, 226])
+    boite(document.getElementById('rp9-studio-inspecteur'), [684, 780])
+    boite(document.getElementById('rp9-map'), [carteHaut, carteHaut + 300])
+    return () => defilement
+  }
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('carte sous le tiroir (haut à 704 px) : le contenu défile de 478 px, une seule fois, puis le toit se cadre', async () => {
+    const defilement = monterCoque(704)
+    rendre({})
+    await laisserPasser(9000)
+    expect(defilement()).toBe(704 - 226)
+    expect(cadrerDansZoneLibre).toHaveBeenCalled()
+  })
+  it('carte déjà visible sur 118 px (haut à 566 px) : rien ne défile', async () => {
+    const defilement = monterCoque(566)
+    rendre({})
+    await laisserPasser(9000)
+    expect(defilement()).toBe(0)
+  })
+})
