@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { feuilleAuDoigt } from './__tests__/feuilleAuDoigt'
+import { Combobox } from '../../ui/Combobox'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* ============================================================================
@@ -466,6 +467,26 @@ describe('ACAL1442 — ↶ ↷ de l’atelier : 44 × 44 et un nom qui dit le ge
         return [nom, cs.minWidth, cs.minHeight, cs.boxSizing]
       })).toEqual([['Annuler la dernière action', '44px', '44px', 'border-box'], ['Rétablir l’action annulée', '44px', '44px', 'border-box']])
     } finally { style.remove(); hote.remove() }
+  })
+
+  /* Lot 52, point 5 — même mesure (820 × 1180, Expert, Toit) : « Masquer ce message » 28 × 44 (largeur 28 px de
+     50-coque-atelier.css) et « Effacer la sélection » du VRAI Combobox 20 × 44 (`size-5`). Prouve la règle au doigt
+     (44 de large bordure comprise) et la réserve sous le texte du champ ; ne mesure aucune boîte. La poignée « Replier »
+     garde 28 × 64 (ACAL2093, Tablette.dc.html). Mutant : retirer la règle ⇒ rouge. */
+  it('au doigt, « Masquer ce message » et « Effacer la sélection » font 44 px de large', () => {
+    const style = feuilleAuDoigt('src/styles/calepinage/56-coque-responsive.css')
+    const hote = document.createElement('div')
+    document.body.appendChild(hote)
+    hote.innerHTML = '<div class="cal-coque" data-expert="1" data-etape="toit"><div class="cal-coque-statut">'
+      + '<button type="button" class="cal-coque-statut-fermer" aria-label="Masquer ce message">×</button></div><div id="c"></div></div>'
+    const { unmount } = render(<Combobox options={[{ value: '1', label: 'Lead 1' }]} value="1" />, { container: hote.querySelector('#c') })
+    try {
+      expect(['Masquer ce message', 'Effacer la sélection'].map((nom) => {
+        const cs = getComputedStyle(within(hote).getByRole('button', { name: nom }))
+        return [nom, cs.minWidth, cs.boxSizing]
+      })).toEqual([['Masquer ce message', '44px', 'border-box'], ['Effacer la sélection', '44px', 'border-box']])
+      expect(getComputedStyle(within(hote).getByRole('combobox').firstElementChild).paddingRight).toBe('42px')
+    } finally { unmount(); style.remove(); hote.remove() }
   })
 })
 

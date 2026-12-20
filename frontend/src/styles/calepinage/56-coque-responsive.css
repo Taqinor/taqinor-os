@@ -1440,3 +1440,13 @@
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0']:not([hidden]) { padding: 0 16px; }
   .cal-coque[data-etape='toit'][data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-panneau-etape[data-tiroir='1'][data-deplie='0'] .cal-tiroir-poignee { margin: 0; }
 }
+
+/* Lot 52, point 5 (ACAL1442, 820 × 1180 Expert, Toit) — au doigt, « Masquer ce message » (28 de large, 50-coque-atelier.css)
+   et la croix « Effacer la sélection » du Combobox (`size-5`, 20 de large) ont 44 px de large bordure comprise ; la croix
+   garde son pictogramme et grandit vers la gauche, le texte du champ s'arrête avant elle (sa gauche est à 32 + 44 = 76 px
+   du bord ; le texte finissait à 10 à 14 + 16 de flèche + 8 d'écart : 42 de plus au pire).
+   La poignée « Replier » garde ses 28 × 64 (ACAL2093, Tablette.dc.html). */
+@media (pointer: coarse) {
+  .cal-coque :is(.cal-coque-statut-fermer, button[aria-label='Effacer la sélection']) { box-sizing: border-box; min-width: 44px; }
+  .cal-coque div:has(> button[aria-label='Effacer la sélection']) > [role='combobox'] > span:first-child { padding-right: 42px; }
+}
