@@ -65,9 +65,30 @@ describe('QJR533 — reviserEtOuvrir', () => {
     const onApres = vi.fn()
     ventesApi.reviserDevis.mockResolvedValue({ data: { id: 99, reference: 'DEV-202609-0099' } })
     await reviserEtOuvrir({ devis: DEVIS, navigate, onApres })
-    expect(ok).toHaveBeenCalledWith('Version créée : DEV-202609-0099')
+    expect(ok).toHaveBeenCalledWith(expect.stringContaining('DEV-202609-0099'), expect.anything())
     expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=99')
     expect(onApres).toHaveBeenCalledTimes(1)
+  })
+
+  it('succès : le message dit « version 2 créée », reste assez pour être lu et offre le LIEN vers elle', async () => {
+    const ok = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const navigate = vi.fn()
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 99, reference: 'DEV-202609-0099', version: 2 } })
+    await reviserEtOuvrir({ devis: DEVIS, navigate })
+    const [texte, options] = ok.mock.calls[0]
+    expect(texte).toBe('La version 2 du devis est créée : DEV-202609-0099.')
+    expect(options.duration).toBeGreaterThanOrEqual(8000)
+    expect(options.action.label).toBe('Ouvrir DEV-202609-0099')
+    navigate.mockClear()
+    options.action.onClick()
+    expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=99')
+  })
+
+  it('succès sans numéro de version lisible : aucun numéro inventé', async () => {
+    const ok = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 5, reference: 'DEV-5' } })
+    await reviserEtOuvrir({ devis: DEVIS, navigate: vi.fn() })
+    expect(ok.mock.calls[0][0]).toBe('La nouvelle version du devis est créée : DEV-5.')
   })
 
   it("chantier 'en_cours' → toast.warning AVANT l'appel serveur", async () => {
