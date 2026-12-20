@@ -177,6 +177,27 @@ Données fabriquées : banc complet ; mur de 30 m posé par le document, puis «
 | ACAL1407 | C1 plus de « −72 % » | PASS | PASS | Aucun « −72 % » ni aucun pourcentage de perte figé, en Expert comme en Guidé. Après effacement et enregistrement, `shadeObstructions` = [] (document relu). [acal1407-poteau-expert-p1.png](captures/acal1407-poteau-expert-p1.jpg) |
 | ACAL1407 | C2-C3 perte du seul poteau, identique note / « Année 1 » / Avancé | NON CONCLUANT | NON CONCLUANT | « Année 1 ~11 531 kWh/an » est la même avec le mur de 30 m, après effacement et avec le poteau : la ligne lit la simulation servie, qui n'est pas relancée quand le document est écrit par l'API. Aucune note d'ombrage chiffrée n'apparaît. Pour jouer la clause, il faut relancer le moteur après chaque geste (bouton « Relancer », ACAL2019), ce qui n'est pas fait ici.  |
 
+### ACAL1299 — Pastille, barre d'actions et légende des chaînes sur la carte Électrique
+
+Données fabriquées : banc complet de 12 panneaux (calepinages 545 et 547), « Raccorder automatiquement » cliqué, puis page rechargée.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1299 | C1 pastille | PASS | PASS | « Chaînes 2 × 6 panneaux · Onduleur 10 kW · Câble côté panneaux — non tracé » : aucune longueur inventée (pas de « 52 m »). [elec-avant-p1.png](captures/elec-avant-p1.jpg) |
+| ACAL1299 | C2 barre « Raccorder automatiquement » / « Modifier une chaîne » | PASS | PASS | Barre : « Raccorder automatiquement · Modifier une chaîne · Placer l'onduleur · Annuler ». Note : « Placer l'onduleur » est présent alors que la ligne dit le déplacement d'onduleur GATED (D-ACAL-70) ; à confirmer par l'orchestrateur (posé par une tâche plus récente ?).  |
+| ACAL1299 | C3 légende des chaînes | PASS | PASS | Légende flottante en bas à gauche (x 108, y 698, 170 × 62, rayon 16) : « Chaîne 1 · entrée 1 » rgb(36,130,214), « Chaîne 2 · entrée 2 » rgb(232,125,33). [elec-apres-raccorder-p1.png](captures/elec-apres-raccorder-p1.jpg) |
+| ACAL1299 | Persistance : rouvrir ⇒ mêmes chaînes | PASS | PASS | Après rechargement, la légende lit exactement les mêmes deux lignes et couleurs.  |
+
+### ACAL1516 — Panneaux teintés de la couleur de leur chaîne sur la carte Électrique
+
+Données fabriquées : (a) banc de 12 panneaux écrits par le banc (calepinages 545, 547) ; (b) pose enregistrée par l'outil lui-même : étape Panneaux, carte « Au mieux » (24 panneaux, calepinages 549, 550), puis Électrique, « Raccorder automatiquement », rechargement.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| ACAL1516 | C1 chaque module porte la couleur de sa chaîne (Chromium) | PASS | PASS | Pose de l'outil, après réouverture : chaîne 1 bleue, chaîne 2 orange, chaîne 3 verte, les mêmes couleurs que la légende (« Chaîne 1 · entrée 1 », « Chaîne 2 · entrée 1 », « Chaîne 3 · entrée 2 »). Sur le banc (a), les panneaux restaient gris foncé : le banc écrit des positions de panneaux inventées qui ne tombent pas sur la pose redessinée par l'outil, et l'appariement par emplacement (`libellesAffectation.ts::identifiantsModulesParCellule`) laisse alors chaque module gris, comme prévu. Artefact du banc, pas un défaut du produit : le serveur sert bien 12 lignes `z1#1…z1#12` avec leurs couleurs. [elec-pose-outil-rouvert-p1.png](captures/elec-pose-outil-rouvert-p1.jpg) [elec-carte-zoom-p1.png](captures/elec-carte-zoom-p1.jpg) |
+| ACAL1516 | C1 même chose en WebKit | NON JOUÉ | NON JOUÉ | Seul Chromium a été joué dans ce conteneur.  |
+| ACAL1516 | Hors clause : étiquettes « Chaîne n » | info | info | « Chaîne 1 » et « Chaîne 2 » flottent au-dessus du toit ; « Chaîne 3 » n'apparaît pas dans la capture (ACAL1944, à vérifier).  |
+
 ## Amendements proposés (20/12/2026, à valider par l'orchestrateur)
 
 - **ACAL1504 C3** : remplacer l'exemple « plat 10 × 7 » par « plat 9,3 × 7 (10 panneaux à 0,80 m contre 12 à 0,50 m uniforme) ». Source : la géométrie (6 colonnes de 1,30 m tiennent sur 8,4 m comme sur 9 m), deux passes ci-dessus.
