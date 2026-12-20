@@ -81,6 +81,12 @@ Verdicts : PASS, FAIL, TEST (clause que l'écran ne peut pas montrer : test nomm
 | ACAL876 | les ids `rp9-*` restent inchangés | PASS | PASS | lu dans le DOM |
 | ACAL876 | niveau : carte en essentiel, au plus 9 « ? » au premier écran | PASS en Guidé — 4 « ? » au premier écran ; Expert non compté | PASS — 4 « ? » visibles en Guidé | `captures/ACAL876-p1-guide.jpg` |
 | ACAL876 | garde du registre (`explications.garde.test.js`) et mutant | non jouable à l'écran, test non relu | non jouée | — |
+| ACAL891 | un remplissage qui dépasserait la limite affiche le message | PASS — toit 60 × 30 m, 535 posés + 5 libres = 540 > 500 : « Au-delà de 500 modules, l'atelier n'est plus fluide : réduisez le toit ou posez par parties. » (calepinage 58) | PASS — toit 80 × 40 m, 7 posés + 524 libres = 531 > 500 : même phrase, sous les boutons de pose (calepinage 50) | `captures/ACAL891-p2-grand.jpg` |
+| ACAL891 | … et ne pose rien | PASS — 535 → 535, 379,85 kWc inchangés, même après un second clic | PASS — 7 posés / 524 libres avant et après | `captures/ACAL891-p1-apres-remplir.jpg` |
+| ACAL891 | sous la limite : inchangé (le toit se remplit) | PASS — toit 20 × 10 m, 55 + 5 libres : 60 panneaux, aucun refus (calepinage 62) | PASS — 4 posés + 2 libres : 6 posés, « Toit rempli automatiquement — 6 panneaux… » (calepinage 51) | `captures/ACAL891-p2-petit.jpg` |
+| ACAL891 | limite absente : aucun refus | TEST — `apps/web/src/scripts/roofPro11/layoutEditor.test.ts::ACAL891 — Remplir et la limite de modules › sous la limite, ou limite absente ⇒ inchangé (rempli)` (assertion lue) | TEST — même test, l.1169-1172 : `remplir(null)` pose 3 ; `limiteModules.ts` : `null` ⇒ pas de refus | la limite (500) est figée au build, non injectable à l'écran |
+| ACAL891 | niveau expert (derrière « Remplir ») | non jouée | PASS — « Remplir automatiquement » absent en Guidé | lu dans le DOM |
+| ACAL891 | « ou un import » | sans objet (amendement du 15/12) | sans objet | — |
 
 ## Notes
 
@@ -118,3 +124,6 @@ Verdicts : PASS, FAIL, TEST (clause que l'écran ne peut pas montrer : test nomm
 - ACAL876 : les étiquettes du schéma de la coupe écrivent « pas 4.19 m », « ombre 1.06 m » (point décimal) alors que les valeurs dessous disent « 4,19 m », « 1,06 m » ; le schéma est très petit dans le panneau de 300 px (passe 2).
 - ACAL876 : le « ? » de 44 px passe à la ligne sous son libellé dans la grille de la coupe et les cartes (passe 1).
 - ACAL876, à vérifier : la coupe apparaît en Guidé quand on arrive par `?onglet=coupe` (passe 1) ; sur un toit à une seule rangée `?onglet=coupe` n'a pas montré la coupe (passe 2, non rejoué).
+- ACAL891 : « Poser les panneaux » pose 540 modules d'office sans message sur un toit de 60 × 30 m, alors que « Remplir » refuse ensuite 5 modules de plus au nom de la limite de 500 (passe 1).
+- ACAL891, non essayé : le message de refus s'efface-t-il quand un « − » ramène sous 500 ?
+- ACAL876 : la bulle du 4e compteur (`toit.pose_couverture`) parle de la part de la consommation couverte, alors que le libellé affiché est « Posés ÷ cible », un rapport de nombres de panneaux : phrase ou libellé à revoir (vu en corrigeant le « ? »).
