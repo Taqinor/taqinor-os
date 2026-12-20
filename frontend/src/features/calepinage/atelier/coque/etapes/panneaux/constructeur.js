@@ -45,12 +45,12 @@ function lireFigures() {
     tailles: valeurOuNull(texteDe('rp9-reco-tailles')),
     // Lot 11 — « N panneaux posés ne sont raccordés à aucune chaîne … », dite par la carte de pose (`chiffresVariante.ts`) ; `null` quand tous sont raccordés.
     nonRaccordes: valeurOuNull(texteDe('rp9-reco-non-raccordes')),
-    // ACAL2029 — « valeurs du dernier calcul, hors ligne », dite par le constructeur sous l'économie de sa carte
-    // (`optimizer.ts::etiquetteEconomie`), telle quelle ; `null` dès que le recalcul revient (la ligne dit autre chose).
+    // ACAL2029 — « valeurs du dernier calcul, hors ligne » (ou « …, recalcul en cours »), dite par le constructeur sous l'économie
+    // de sa carte (`optimizer.ts::etiquetteEconomie`), telle quelle ; `null` dès que le recalcul revient (la ligne dit autre chose).
     horsLigne: horsLigneDe($('rp9-reco-savings')?.parentElement?.querySelector('[data-economie-etat]')?.textContent),
   }
 }
-const horsLigneDe = (texte) => (/\bhors ligne\b/.test(texte ?? '') ? texte.trim() : null)
+const horsLigneDe = (texte) => (/^valeurs du dernier calcul, /.test(texte?.trim() ?? '') ? texte.trim() : null)
 
 /** La pose que la carte du constructeur AFFICHE (`{ panneaux, kwc }`), ou `null` tant qu'elle n'affirme rien (« — »). */
 function lirePoseVivante() {
