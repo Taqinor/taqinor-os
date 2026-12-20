@@ -62,7 +62,9 @@ export function valeursGardees(chiffrage: ChiffrageAtelier | null, dernier: Chif
   if (!aDesValeurs(dernier)) return '';
   if (horsReseau()) return VALEURS_HORS_LIGNE;
   if (chiffrage === null) return VALEURS_RELECTURE_IMPOSSIBLE;
-  return gardees && tailleDifferente(serviNb(chiffrage?.kwc), kwcPose) ? VALEURS_RECALCUL_EN_COURS : '';
+  if (!gardees || !tailleDifferente(serviNb(chiffrage?.kwc), kwcPose)) return '';
+  // Lot 55 — « en cours » seulement si la page hôte relit vraiment ; reprises épuisées → dit honnêtement.
+  return (chiffrage as { relecture?: string })?.relecture === 'en_cours' ? VALEURS_RECALCUL_EN_COURS : VALEURS_RELECTURE_IMPOSSIBLE;
 }
 
 /** La phrase « Pose très au-dessus de la consommation » : au-delà de DEUX fois la consommation, avec les deux nombres. */

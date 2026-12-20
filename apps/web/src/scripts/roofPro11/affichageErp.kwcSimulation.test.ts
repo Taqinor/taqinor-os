@@ -93,8 +93,10 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
       } else opt.majChiffrage(null);
       expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, phrase]);
       reseau.onLine = true;
-      opt.majChiffrage(calcul(2, 8123, 9100) as never); // point 2 — réseau revenu, le bloc relu n'a pas encore la taille de la pose
+      opt.majChiffrage({ ...calcul(2, 8123, 9100), relecture: 'en_cours' } as never); // point 2 — réseau revenu, la page hôte relit encore : le bloc relu n'a pas la taille de la pose
       expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RECALCUL_EN_COURS]); // jamais « — »
+      opt.majChiffrage(calcul(2, 8123, 9100) as never); // lot 55 — reprises épuisées (plus de `relecture` en cours) : jamais « recalcul en cours » sans rien en cours
+      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RELECTURE_IMPOSSIBLE]);
       const kwcPose = Number(texte('rp9-reco-kwc').replace(' kWc', '').replace(',', '.'));
       opt.majChiffrage(calcul(kwcPose, 9000, 9900) as never); // le recalcul revient, à la taille de la pose
       expect(vu()).toEqual([`${fr(9900)} kWh/an`, `${fmtMad(9000)}/an`, 'au dernier enregistrement · sans batterie']);

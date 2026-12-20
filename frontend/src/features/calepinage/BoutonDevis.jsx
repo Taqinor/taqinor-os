@@ -434,6 +434,9 @@ function BoutonDevisCalepinageRendu({
   // ACAL351 S-H — « Devis accepté : lecture seule » (refusé, expiré) quand le devis lié est figé (`projet.phraseDevisFige`,
   // lu sur `devis_lie.statut` par AtelierPanneaux), sinon `null`.
   devisFige = null,
+  // Lot 55 (point 2) — « Passer outre : resynchroniser le devis accepté » (refusé, expiré) quand le SERVEUR dit ce compte
+  // capable de franchir le gel (`projet.libellePasseOutreDevisFige`), sinon `null` : alors, sur un devis figé, la phrase seule.
+  passeOutreFige = null,
 }) {
   const navigate = useNavigate()
   const classeDuBouton = actionEtape ? 'cal-bouton-or cal-bouton-or-grand' : CLASSE_BOUTON_DEVIS
@@ -1026,9 +1029,9 @@ function BoutonDevisCalepinageRendu({
       {choixSurfaces && !compact ? casesSurfaces : null}
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
-      {devisFige && actionEtape ? (
-        // ACAL351 S-H (rejeu 23) — un devis figé n'est jamais l'action de l'étape : la phrase du haut, en texte. Le
-        // Directeur garde « Passer outre » par le bouton à filet de l'Avancé (`actionEtape` faux), inchangé.
+      {devisFige && (actionEtape || !passeOutreFige) ? (
+        // ACAL351 S-H (rejeu 23) — un devis figé n'est jamais l'action de l'étape : la phrase du haut, en texte. Lot 55
+        // (point 2) — en Avancé aussi, sauf pour le compte qui passe outre : son bouton à filet le dit (`passeOutreFige`).
         <p className="text-sm font-semibold text-foreground" role="status">{devisFige}</p>
       ) : devisFigeSigne ? (
         // D-ACAL-223 — la phrase du devis signé resté aux anciennes règles se lit telle que le serveur la SERT (ligne « Un seul
@@ -1046,7 +1049,7 @@ function BoutonDevisCalepinageRendu({
           aria-busy={occupe || undefined}
           className={classeDuBouton}
         >
-          {occupe ? libelleDevisOccupe(phaseDevis, { resynchro: true }) : 'Resynchroniser le devis'}
+          {occupe ? libelleDevisOccupe(phaseDevis, { resynchro: true }) : passeOutreFige ?? 'Resynchroniser le devis'}
           {pictoFleche}
         </button>
       ) : (
