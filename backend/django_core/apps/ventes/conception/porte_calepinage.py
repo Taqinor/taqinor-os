@@ -231,6 +231,7 @@ def productible_de_la_pose(company, calepinage_id, materiel):
         # survit pas à une simulation qui réussit ensuite.
         contexte.pop('refus_pose', None)
         contexte.pop('manquants_pose', None)
+        pose_simulee = calepinage.layout_hash or ''
         try:
             rendu = simuler_la_pose(company, calepinage_id, materiel)
         except Exception as exc:
@@ -240,6 +241,11 @@ def productible_de_la_pose(company, calepinage_id, materiel):
         if isinstance(rendu, dict) and rendu.get('complete') is False:
             contexte['manquants_pose'] = list(rendu.get('manquants') or [])
         calepinage.refresh_from_db()
+        if (calepinage.layout_hash or '') != pose_simulee:
+            # R26-8 — la pose a été enregistrée PENDANT cette simulation : elle ne vaut plus pour la pose,
+            # la conception calculée dessus serait un second chiffre (production de la ville). Rien n'est
+            # rangé ; la relance de la pose enregistrée, déjà en file, range la sienne.
+            raise SimulationEnCours(MESSAGE_SIMULATION_EN_COURS, field='calepinage')
         return lire()
     if contexte.get('auteur') is not None:
         from apps.calepinage.services.simulation_auto import lancer_simulation_automatique
