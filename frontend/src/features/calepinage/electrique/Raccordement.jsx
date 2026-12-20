@@ -285,6 +285,8 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
   const saisie = brouillon ?? bloc?.saisie ?? {}
   const calcul = bloc?.calcul ?? {}
   const verdicts = Array.isArray(bloc?.verdicts) ? bloc.verdicts : []
+  // ACAL1188 — l'alerte demande de déclarer le dispositif : le pli qui porte le champ s'ouvre.
+  const limitationInjectionAAlerte = verdicts.some((v) => v.code === 'limitation_injection' && v.statut === 'alerte')
 
   const modifier = (cle, valeur) => {
     setBrouillon({ ...saisie, [cle]: valeur })
@@ -384,7 +386,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             ))}
           </div>
           {/* ACAL830 — limites du distributeur : replié, niveau expert ; ouvert si une valeur y est déjà saisie. */}
-          <details ref={pliExpert} open={limitesDistributeurSaisies(bloc?.saisie) || undefined} data-testid="acal830-limites">
+          <details ref={pliExpert} open={limitesDistributeurSaisies(bloc?.saisie) || limitationInjectionAAlerte || undefined} data-testid="acal830-limites">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
               Limites imposées par le distributeur
             </summary>

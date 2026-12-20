@@ -38,6 +38,9 @@ import {
   withEpaisseurLigne,
 } from './environment';
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1406
+import { unifiedShadeEntries } from './shadingUi'; // ACAL1406 c4
+import { pointSolarAccess } from '../../lib/shadingEngine'; // ACAL1406 c4
+import { fallbackPerKwc } from '../../lib/productionEngine'; // ACAL1406 c4
 import { type Ctx } from './context'; // ACAL1406
 import {
   aireObstacleM2,
@@ -236,6 +239,29 @@ describe('ACAL1406 — environnement relu à la réouverture', () => {
     expect(recomputeShading).not.toHaveBeenCalled(); // relancé APRÈS le boot (pans du document posés)
     await Promise.resolve();
     expect(recomputeShading).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ACAL1406 clause 4 — l'accès solaire du pan compte l'arbre NON coupé comme avant l'enregistrement.
+// (Le « 93,9 % » du plan est celui du calepinage 1931, dont la géométrie n'est pas au dépôt : ici, sur un
+// site inventé, l'égalité avant/après enregistrement et l'effet de la case « Supposer coupé ».)
+describe('ACAL1406 c4 : accès solaire relu avec l’arbre non coupé', () => {
+  const ORIGINE: [number, number] = [-7.6, 33.5];
+  const SUD_10M: [number, number] = [-7.6, 33.5 - 10 / 111320];
+  const prod = fallbackPerKwc();
+  const arbre = (coupe: boolean) => withSupposeCoupe(withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', SUD_10M), 14), 6), coupe);
+  const acces = (env: readonly ReturnType<typeof arbre>[]) =>
+    pointSolarAccess(33.5, unifiedShadeEntries([], [], env, ORIGINE, 6), prod, 0, 0);
+
+  it('ACAL1406 c4 : rouvert, l’arbre non coupé abaisse l’accès exactement comme avant l’enregistrement ; coupé : 100 %', () => {
+    const avantEnregistrement = acces([arbre(false)]);
+    expect(avantEnregistrement).toBeLessThan(1);
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    appliquerHydratationAuCtx(ctx, { environment: [arbre(false)] });
+    expect(acces(ctx.environment as never)).toBe(avantEnregistrement);
+    const ctxCoupe = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    appliquerHydratationAuCtx(ctxCoupe, { environment: [arbre(true)] });
+    expect(acces(ctxCoupe.environment as never)).toBe(1);
   });
 });
 
