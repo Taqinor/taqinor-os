@@ -54,8 +54,8 @@ from .chaine_pertes import (
     bloc_serie_horaire, completude_de_la_chaine, decision_meteo,
 )
 from . import consommation as _conso
-from .etapes.autoconsommation import (CLE_TAUX_CONCEPTION, bloc_autoconsommation,
-                                      taux_de_la_conception)
+from .etapes.autoconsommation import (CLE_TAUX_CONCEPTION, bloc_autoconsommation, taux_de_la_conception,
+                                      motif_conso_de_la_conception_changee as conso_changee)
 from .etapes.batterie import bloc_batterie
 from .etapes.hors_reseau import bloc_hors_reseau
 from .etapes.vieillissement import bloc_duree_de_vie, tableau_pluriannuel
@@ -1223,10 +1223,10 @@ def empreinte_deja_calculee(porteur, empreinte):
         return False
     return not motif_resultat_a_relancer(
         getattr(porteur, 'resultat', None),
-        getattr(porteur, 'roof_layout', None))
+        getattr(porteur, 'roof_layout', None), porteur)
 
 
-def motif_resultat_a_relancer(resultat, document):
+def motif_resultat_a_relancer(resultat, document, porteur=None):
     """LA porte des résultats rangés dont l'empreinte n'a pas bougé mais
     qu'un calcul d'aujourd'hui ne rendrait plus : le motif lisible, ``''``
     s'il reste servable.
@@ -1237,15 +1237,14 @@ def motif_resultat_a_relancer(resultat, document):
     servie, donc ``productible_de_la_pose`` des devis),
     ``assistant._simulation_stockee`` et
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
-    variantes). Deux causes, chacune ciblée et sans
-    toucher ``VERSION_SIMULATION`` (qui périmerait tous les résultats) :
-    une période partielle publiée comme une année (R62), une chaleur de
-    champ au sol ou d'ombrière non comptée (R69)."""
+    variantes). Trois causes, ciblées, sans toucher ``VERSION_SIMULATION`` (qui périmerait tout) :
+    une période partielle publiée comme une année (R62), une chaleur de champ au sol ou d'ombrière
+    non comptée (R69), la consommation de la conception du lead changée depuis (R27-5, ``porteur``)."""
     from .etapes.thermique import motif_chaleur_non_comptee
     from .periode_meteo import motif_range_comme_annuel
 
-    return (motif_range_comme_annuel(resultat)
-            or motif_chaleur_non_comptee(resultat, document))
+    return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document)
+            or conso_changee(resultat, document, porteur))
 
 
 def _ajouter_avertissement(blocs, texte):

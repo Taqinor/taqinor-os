@@ -161,6 +161,8 @@ def relancer(lead, *, company, declencheur, auteur=None, forcer=False, toit=None
     if not version.ecrite:  # relance simultanée des mêmes entrées : déjà rangée (relecture m1)
         return Relance(version, False, resultat)
     _annoncer_apres_validation(version)
+    from apps.ventes.conception.porte_calepinage import resimuler_si_la_conso_a_change
+    resimuler_si_la_conso_a_change(company, calepinage_id)  # R27-5 : jamais l'ancienne conso « à jour »
     return Relance(version, True, resultat)
 
 
