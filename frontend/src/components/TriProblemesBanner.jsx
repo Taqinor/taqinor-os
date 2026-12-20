@@ -19,6 +19,29 @@ import { isPortalUser } from '../features/portail/portalScope'
 
 const SEUIL_HEURES = 48
 
+/* Lot 64 — le bandeau est FIXE (hors flux) : il recouvre le haut de tout écran plein cadre. Sa hauteur est publiée sur <html> :
+   `--bandeau-systeme-h` (px, absente sans bandeau) et `data-bandeau-systeme`. La coque de l'atelier de calepinage
+   (50-coque-atelier.css) s'y cale ; sans bandeau, rien n'est posé et rien ne bouge. */
+function usePublierHauteurBandeau(ref, actif) {
+  useEffect(() => {
+    const el = ref.current
+    if (!actif || !el) return undefined
+    const racine = document.documentElement
+    const publier = () => {
+      racine.style.setProperty('--bandeau-systeme-h', `${el.getBoundingClientRect().height}px`)
+      racine.setAttribute('data-bandeau-systeme', '')
+    }
+    publier()
+    const obs = typeof ResizeObserver === 'function' ? new ResizeObserver(publier) : null
+    obs?.observe(el)
+    return () => {
+      obs?.disconnect()
+      racine.style.removeProperty('--bandeau-systeme-h')
+      racine.removeAttribute('data-bandeau-systeme')
+    }
+  }, [ref, actif])
+}
+
 function heuresDepuis(iso, maintenant = Date.now()) {
   const t = Date.parse(iso)
   if (!iso || Number.isNaN(t)) return null
@@ -32,6 +55,8 @@ export default function TriProblemesBanner() {
   ))
   const [message, setMessage] = useState(null)
   const fetchedRef = useRef(false)
+  const bandeauRef = useRef(null)
+  usePublierHauteurBandeau(bandeauRef, superuser && message !== null)
 
   useEffect(() => {
     if (!isAuthenticated || !superuser || fetchedRef.current) return
@@ -56,6 +81,7 @@ export default function TriProblemesBanner() {
   if (!superuser || message === null) return null
   return (
     <div
+      ref={bandeauRef}
       role="status"
       data-testid="bandeau-tri-problemes"
       className="fixed inset-x-0 top-0 z-50 bg-amber-100 px-4 py-2 text-center text-sm text-amber-900"
