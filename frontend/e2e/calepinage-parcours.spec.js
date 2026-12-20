@@ -1231,3 +1231,111 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   await expect(bulle).toContainText('non raccordé')
   await expect(bulle).not.toContainText(CHAINE_N)
 })
+
+// ACAL2038 (rejeu 24) — un SECOND « Enregistrer » pendant que le premier enregistrement est en vol n'est plus perdu :
+// il est retenu puis rejoué avec la DERNIÈRE pose. Le premier POST du calepinage est RETENU par `route` jusqu'à ce que
+// le test le libère (aucune attente minutée) ; pendant ce temps la pose change deux fois et le bouton est recliqué deux
+// fois. Attendu : deux POST en tout, le second porte la dernière pose ; l'en-tête dit « Enregistrement… » puis
+// « Enregistré à » ; le serveur relu porte la nouvelle pose ; l'atelier rouvert ne propose aucun « Reprendre le brouillon ».
+test('ACAL2038: un second « Enregistrer » pendant l’enregistrement en vol est rejoué avec la dernière pose', async ({ page, context }) => {
+  test.setTimeout(600_000)
+  const CAL = `${API_DJANGO}/calepinage`
+  const T = { timeout: 120_000 }
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    try {
+      const reelle = await route.fetch()
+      const corps = await reelle.json()
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal2038', mapboxToken: null }
+      await route.fulfill({ response: reelle, json: corps })
+    } catch { /* page fermée pendant la requête : rien à servir */ }
+  })
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+  await context.addInitScript(sondeCarte)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await assurerSessionPage(page)
+
+  const exemple = JSON.parse(readFileSync(join(ICI, '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json'), 'utf8')).exemple
+  const banc = await poserBanc(page.request, { exemple, variante: 'complet', delaiSimulationMs: 120_000 })
+  const id = banc.calId
+  const posesServies = async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].geometry.panels.length
+  const barre = page.getByTestId('cal-enregistrer-calepinage')
+  const enTete = barre.getByTestId('cal-etat-enregistrement')
+  const enregistre = barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')
+  const enregistrer = barre.getByRole('button', { name: /Enregistrer le calepinage/ })
+  const ouvrirAtelier = async () => {
+    await page.goto(`/calepinage/${id}?mode=expert`)
+    await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+    await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+    await expect(enregistrer.or(enregistre)).toBeEnabled({ timeout: 240_000 })
+  }
+  const bascule = page.locator('#rp9-layout-toggle')
+  const outilDeplacer = async () => {
+    if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
+      await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+    }
+    if ((await bascule.getAttribute('aria-pressed')) !== 'true') await bascule.click()
+    await expect(bascule).toHaveAttribute('aria-pressed', 'true')
+  }
+  const retirer = () => page.getByRole('button', { name: 'Retirer un panneau' }).click()
+
+  // 1) La pose rendue par l'atelier est enregistrée une première fois (elle sert de référence N).
+  await ouvrirAtelier()
+  await outilDeplacer()
+  if (!(await enregistrer.isVisible())) {
+    await retirer()
+    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
+  }
+  await enregistrer.click()
+  await expect(enregistre).toBeVisible({ timeout: 120_000 })
+  const n = await posesServies()
+  expect(n, 'le banc pose plusieurs modules').toBeGreaterThan(3)
+
+  // 2) Le POST suivant du calepinage est RETENU jusqu'à `liberer()` ; chaque écriture est relevée (sa pose).
+  const ecritures = []
+  let liberer
+  const retenue = new Promise((r) => { liberer = r })
+  let premiereVue
+  const premiere = new Promise((r) => { premiereVue = r })
+  await page.route(/\/calepinage\/calepinages\/\d+\/layout\/$/, async (route) => {
+    const requete = route.request()
+    if (requete.method() !== 'POST') return route.fallback()
+    const corps = JSON.parse(requete.postData() || '{}')
+    ecritures.push((corps.roof_layout || corps).zones[0].geometry.panels.length)
+    if (ecritures.length === 1) {
+      premiereVue()
+      await retenue
+    }
+    await route.continue()
+  })
+
+  // 3) Premier clic (pose N−1) : retenu en vol. L'en-tête dit « Enregistrement… », le bouton reste cliquable.
+  await retirer()
+  await enregistrer.click()
+  await premiere
+  await expect(enTete).toHaveText('Enregistrement…')
+  const enVol = barre.getByRole('button', { name: /Enregistrement en cours/ })
+  await expect(enVol, 'pendant l’enregistrement, « Enregistrer » reste cliquable').toBeEnabled()
+  // 4) La pose change encore deux fois (N−2 puis N−3), un clic après chaque changement.
+  await retirer()
+  await enVol.click()
+  await retirer()
+  await enVol.click()
+  await expect(barre).toContainText('vos dernières modifications seront enregistrées juste après')
+  await expect(enTete).toHaveText('Enregistrement…')
+  expect(ecritures, 'un seul POST tant que le premier est en vol').toEqual([n - 1])
+
+  // 5) Le premier POST est libéré : le clic retenu part ENSUITE, avec la DERNIÈRE pose, et un seul.
+  liberer()
+  await expect(enregistre).toContainText(/Enregistré à \d{2}:\d{2}/, { timeout: 120_000 })
+  console.log(`[ACAL2038] pose de référence ${n} · poses écrites ${JSON.stringify(ecritures)}`)
+  expect(ecritures, 'deux POST : le premier (N−1), puis le rejeu avec la dernière pose (N−3)').toEqual([n - 1, n - 3])
+  expect(await posesServies(), 'le serveur relu porte la dernière pose').toBe(n - 3)
+
+  // 6) L'atelier rouvert : aucun brouillon à reprendre, la scène est enregistrée.
+  await page.unroute(/\/calepinage\/calepinages\/\d+\/layout\/$/)
+  await ouvrirAtelier()
+  await expect(enregistre).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByText(/Reprendre le brouillon/)).toHaveCount(0)
+})

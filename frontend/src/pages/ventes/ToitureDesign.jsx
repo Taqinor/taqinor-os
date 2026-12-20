@@ -135,6 +135,8 @@ const messageDevisParLaCarte = (statut) => `Le devis ${DEVIS_CORRIGES_PAR_LA_CAR
 // Vague 2 du passe-outre — ce que rend un enregistrement qui ne touche pas au devis : à « Resynchroniser le devis »
 // (`sansDevis`), il dit que le Directeur vient de passer outre, pour que l'aperçu et sa confirmation portent l'en-tête
 // sans reposer la question ; aux autres boutons, `true` comme toujours.
+// Lot 56 — ce que dit la barre d'un « Enregistrer » cliqué pendant un enregistrement en vol.
+const MESSAGE_CLIC_RETENU = 'Enregistrement en cours — vos dernières modifications seront enregistrées juste après.'
 const finSansDevis = (passeOutre, options) => (
   passeOutre && options?.sansDevis === true ? { enregistre: true, passeOutre: true } : true)
 
@@ -307,6 +309,12 @@ function AtelierToiture({
   const [brouillonDetailOuvert, setBrouillonDetailOuvert] = useState(false) // lot 20 — détail du bandeau, replié au téléphone
   const gestionnaireBrouillonRef = useRef(null)
   const enregistrementEnVolRef = useRef(false) // T4-U4-025 — aucun brouillon pendant un enregistrement réel
+  // Lot 56 (rejeu 24) — la file de « Enregistrer le calepinage » : un enregistrement en vol, et AU PLUS UN clic retenu
+  // (ses options, les promesses de ses appelants), rejoué après le rendu qui suit le premier (jeton If-Match à jour).
+  const fileEnregistrementRef = useRef({ enVol: false, attente: null })
+  const [enregistrementEnChaine, setEnregistrementEnChaine] = useState(false) // de la 1re écriture à la fin de la dernière
+  const [clicRetenu, setClicRetenu] = useState(false)
+  const [relanceDemandee, setRelanceDemandee] = useState(0)
   // ACAL85 — la scène est HYDRATÉE (`onHydrationTerminee`, posé par le boot dans
   // les trois modes). `onApiReady` arrive avant l'hydratation : toute référence
   // « non modifiée » (garde de sortie, amorce du brouillon) se prend APRÈS.
@@ -833,7 +841,7 @@ function AtelierToiture({
   // (« Enregistrer », « Vérifier ») : la conception est rangée et l'écran renvoie à « Resynchroniser le devis », qui
   // montre ce qui change avant de corriger. Vague 2 du passe-outre — même règle pour un devis accepté, refusé ou
   // expiré : l'enregistrement que le Directeur a passé outre range la conception, jamais il ne corrige le devis.
-  const enregistrerCalepinage = async (options) => {
+  const enregistrerUneFois = async (options) => {
     const silencieux = options?.silencieux === true
     const statutLie = devisSynchronise ? contexte?.calepinage?.devis_lie?.statut : null
     const devisEnvoye = !!DEVIS_CORRIGES_PAR_LA_CARTE[statutLie]
@@ -997,6 +1005,50 @@ function AtelierToiture({
       enregistrementEnVolRef.current = false // T4-U4-025
     }
   }
+
+  // Lot 56 (rejeu 24) — un « Enregistrer » (bouton du haut, le même au téléphone ; « Générer / Resynchroniser » par
+  // `enregistrerAvant`) arrivé PENDANT un enregistrement en vol n'est plus perdu : il est RETENU (un seul — les suivants
+  // le rejoignent) et REJOUÉ dès que le premier a écrit, en sérialisant la scène à ce moment (la DERNIÈRE pose). Un
+  // premier enregistrement refusé ou en échec n'est pas rejoué : son message reste à l'écran, le clic retenu reçoit sa réponse.
+  const lancerEnregistrement = async (options) => {
+    const file = fileEnregistrementRef.current
+    file.enVol = true
+    setEnregistrementEnChaine(true)
+    let resultat = false
+    try {
+      resultat = await enregistrerUneFois(options)
+    } finally {
+      const attente = file.attente
+      if (attente && resultat !== false && resultat?.enregistre !== false) {
+        setRelanceDemandee((n) => n + 1) // rejoué APRÈS le rendu : l'empreinte rendue/relue est celle du rejeu
+      } else {
+        file.attente = null
+        file.enVol = false
+        setClicRetenu(false)
+        setEnregistrementEnChaine(false)
+        attente?.resoudre.forEach((r) => r(resultat))
+      }
+    }
+    return resultat
+  }
+  const enregistrerCalepinage = (options) => {
+    const file = fileEnregistrementRef.current
+    if (!file.enVol) return lancerEnregistrement(options)
+    if (file.attente) file.attente.options = options
+    else file.attente = { options, resoudre: [] }
+    setClicRetenu(true)
+    return new Promise((r) => { file.attente.resoudre.push(r) })
+  }
+  const rejouerClicRetenu = useEffectEvent(async () => {
+    const file = fileEnregistrementRef.current
+    const attente = file.attente
+    if (!attente) return
+    file.attente = null
+    setClicRetenu(false)
+    const resultat = await lancerEnregistrement(attente.options)
+    attente.resoudre.forEach((r) => r(resultat))
+  })
+  useEffect(() => { if (relanceDemandee > 0) rejouerClicRetenu() }, [relanceDemandee])
 
   // ACAL945 — le renvoi UNIQUE au retour du réseau : même document, même empreinte (un autre poste a écrit entre-temps ⇒ 409, bannière).
   const renvoyerApresPanne = useEffectEvent(async ({ layout, empreinte }) => {
@@ -1543,8 +1595,11 @@ function AtelierToiture({
         devisLabel={devisLabel} calepinageTitre={calepinageTitre} lectureSeule={lectureSeule}
         enregistrement={lectureSeule ? null : {
           libelle: devisSynchronise ? 'Enregistrer la conception' : 'Enregistrer le calepinage',
-          enCours: sending, desactive: sending || !sceneHydratee || !!loadError, onEnregistrer: enregistrerCalepinage,
-          modifiee: (sceneModifiee || repriseBrouillon) && !loadError, enregistreLe, statut: genStatus, erreur: erreurBarre,
+          // Lot 56 — pendant un enregistrement du calepinage, le bouton reste cliquable : le clic est retenu puis rejoué.
+          enCours: sending || enregistrementEnChaine, onEnregistrer: enregistrerCalepinage,
+          desactive: (sending && !enregistrementEnChaine) || !sceneHydratee || !!loadError,
+          modifiee: (sceneModifiee || repriseBrouillon) && !loadError, enregistreLe, erreur: erreurBarre,
+          statut: clicRetenu ? MESSAGE_CLIC_RETENU : genStatus,
           refus: documentModifie ? 'Non enregistré : modifié ailleurs' : null, // T4-U4-027 — jamais « ✓ Enregistré » à côté du refus
           hydratee: sceneHydratee && !loadError, // T4-U4-016 — la barre ne lit le document qu'une fois la scène hydratée
           actionErreur: erreurBarre === MESSAGE_CATALOGUE_INDISPONIBLE ? { libelle: 'Réessayer', onClick: reessayerCatalogue } : null,
