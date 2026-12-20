@@ -9,12 +9,13 @@ import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testi
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { balayer: vi.fn(), get: vi.fn() }, moteur: { resultat: vi.fn() } },
+  default: { calepinages: { balayer: vi.fn(), get: vi.fn() }, moteur: { resultat: vi.fn(), pose: vi.fn() } },
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauOptimiser from './PanneauOptimiser'
+import { documentSurfacePose, KIND_SOL } from '../surfacePose'
 
 const accuse = () => exempleContrat('calepinage', 'calepinage_balayage', 'exemple')
 const resultat = () => exempleContrat('calepinage', 'calepinage_balayage', 'exemple_resultat')
@@ -94,13 +95,77 @@ describe('PanneauOptimiser (ACAL469)', () => {
       complete: true, socle_manquant: [],
     })
     const appliquerSection = vi.fn()
-    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection }} />)
+    // Lot 66 — l'atelier relit l'azimut servi tel quel : un seul geste, rien n'est retiré.
+    const serializeLayout = () => ({ choixConception: { tilt: 20, azimuth: 180, epingles: ['tilt', 'azimuth'] } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection, serializeLayout }} />)
     fireEvent.click(await lancerPret())
     fireEvent.click(await screen.findByTestId('acal469-appliquer'))
+    expect(appliquerSection).toHaveBeenCalledTimes(1)
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', {
       tilt: 20, azimuth: 180, epingles: ['tilt', 'azimuth'],
     })
     expect(screen.getByTestId('acal469-message')).toHaveTextContent('enregistrez le calepinage')
+  })
+
+  /* Lot 66 (ACAL813 clause 5, ACAL469) — l'atelier ne pose un pavage de toit qu'au sud ou aligné sur le toit : un
+     azimut servi qu'il ne relit pas (150° ⇒ 180°) n'est jamais dit « appliqué » ni laissé épinglé à une autre valeur ;
+     seule l'inclinaison reste épinglée et la phrase le dit. Même geste pour l'année et pour le mois. Mutant : ne pas
+     relire l'atelier ⇒ rouge. */
+  it.each([
+    ['l’année', 'acal469-appliquer', ''],
+    ['le mois', 'acal813-appliquer', '7'],
+  ])('Lot 66 — Appliquer pour %s : azimut 150° relu 180° par l’atelier ⇒ seule l’inclinaison reste épinglée, dit en clair', async (_quoi, bouton, mois) => {
+    const point = { inclinaison_deg: 15, azimut_deg: 150, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 }
+    servir({ grille: [point, { ...point, azimut_deg: 180, rendement_specifique_kwh_kwc: 1000 }], optimum: point,
+      optimum_mois: point, ecart_mois_kwh: 0, complete: true, socle_manquant: [] })
+    const appliquerSection = vi.fn()
+    const serializeLayout = () => ({ choixConception: { tilt: 15, azimuth: 180, epingles: ['tilt', 'azimuth'] } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection, serializeLayout }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: mois } })
+    fireEvent.click(await lancerPret())
+    fireEvent.click(await screen.findByTestId(bouton))
+    expect(appliquerSection).toHaveBeenNthCalledWith(1, 'choixConception', { tilt: 15, azimuth: 150, epingles: ['tilt', 'azimuth'] })
+    expect(appliquerSection).toHaveBeenLastCalledWith('choixConception', { tilt: 15, epingles: ['tilt'] })
+    const message = screen.getByTestId('acal469-message')
+    expect(message).toHaveTextContent('L’azimut de 150° n’a pas pu être appliqué')
+    expect(message).not.toHaveTextContent('Optimum appliqué')
+  })
+
+  /* Lot 66 (point 2) — le pan BALAYÉ est le champ au sol `s1` (`pans_optimisables` servi : la « Zone 1 » n'est pas
+     optimisable). L'optimum est posé sur CE champ — moteur relancé à 15° / 150°, surface remplacée à sa place — jamais
+     dans `choixConception` (les pans de toit de l'atelier). Mutant : le champ balayé non retrouvé ⇒ échec. */
+  it.each([
+    ['l’année', 'acal469-appliquer', ''],
+    ['le mois', 'acal813-appliquer', '7'],
+  ])('Lot 66 — Appliquer pour %s sur un champ au sol balayé : ce champ est reposé à 15° / 150°, la Zone 1 intouchée', async (_quoi, bouton, mois) => {
+    servirDetail(DETAIL().pans_optimisables)
+    const point = { inclinaison_deg: 15, azimut_deg: 150, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 }
+    servir({ grille: [point, { ...point, azimut_deg: 180, rendement_specifique_kwh_kwc: 1000 }], optimum: point,
+      optimum_mois: point, ecart_mois_kwh: 0, complete: true, socle_manquant: [] })
+    const pose = exempleContrat('calepinage', 'pose', 'exemple_sol')
+    calepinageApi.moteur.pose.mockResolvedValue({ data: pose })
+    const champ = documentSurfacePose({
+      repere: 's1', label: 'Champ au sol 1', largeurM: '20', profondeurM: '10', tiltDeg: '25', rowAzimuthDeg: '180',
+      moduleLongM: '2.1', moduleCourtM: '1.1', puissanceWc: '550', modulesParTable: '2',
+    }, pose, KIND_SOL)
+    const appliquerSection = vi.fn()
+    const serializeLayout = () => ({ choixConception: { tilt: 30, azimuth: 180, epingles: [] }, poseSurfaces: [champ] })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection, serializeLayout }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: mois } })
+    fireEvent.click(await lancerPret())
+    expect(calepinageApi.calepinages.balayer.mock.calls[0][1].pan).toBe(2)
+    fireEvent.click(await screen.findByTestId(bouton))
+    await waitFor(() => expect(appliquerSection).toHaveBeenCalled())
+    expect(appliquerSection.mock.calls.map(([cle]) => cle)).toEqual(['poseSurfaces'])
+    const [{ demande, sol }] = calepinageApi.moteur.pose.mock.calls[0]
+    expect(demande.kits[0].inclinaison_deg).toBe(15)
+    expect(demande.surfaces[0].azimut_deg).toBe(150)
+    expect(sol).toEqual({ latitude_deg: DETAIL().contexte_geographique.pin.lat })
+    const [[, surfaces]] = appliquerSection.mock.calls
+    expect(surfaces).toHaveLength(1)
+    expect(surfaces[0]).toMatchObject({ kind: 'sol', id: 's1', tiltDeg: 15, rowAzimuthDeg: 150 })
+    expect(surfaces[0].engine.modules).toBe(pose.plans[0].modules)
+    expect(screen.getByTestId('acal469-message')).toHaveTextContent('Inclinaison 15° et azimut 150° posés sur « Champ au sol 1 »')
   })
 
   it('un résultat incomplet est signalé avec le socle manquant', async () => {
@@ -237,8 +302,24 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(calepinageApi.calepinages.balayer.mock.calls[0][1].critere).toEqual({ nom: 'mois', mois: 7 })
     expect(phrase).toHaveTextContent(
       `${mois.inclinaison_deg}° pour juillet, ${res.optimum.inclinaison_deg}° pour l’année : + 12 kWh en juillet`)
+    // Lot 66 (point 5) — cible tactile de 44 px (`min-h-11`), comme la liste des mois. Mutant : classe retirée ⇒ échec.
+    expect(screen.getByTestId('acal813-appliquer')).toHaveClass('min-h-11')
     fireEvent.click(screen.getByTestId('acal813-appliquer'))
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', { tilt: mois.inclinaison_deg, epingles: ['tilt'] })
+  })
+
+  /* Lot 66 (point 3) — la grille balaie aussi l'azimut : la phrase du mois dit l'inclinaison ET l'azimut de chaque
+     optimum (rose des vents + degrés servis). Mutant : l'azimut retiré de la phrase ⇒ échec. */
+  it('Lot 66 — azimut balayé : « 15° orienté sud-est (150°) pour juillet, 20° orienté sud (180°) pour l’année »', async () => {
+    const res = resultat()
+    const annee = { ...res.optimum, azimut_deg: 180 }
+    const mois = { ...res.optimum_mois, inclinaison_deg: 15, azimut_deg: 150 }
+    servir({ ...res, grille: [annee, mois], optimum: annee, optimum_mois: mois })
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    expect(await screen.findByTestId('acal813-mois')).toHaveTextContent(
+      `15° orienté sud-est (150°) pour juillet, ${annee.inclinaison_deg}° orienté sud (180°) pour l’année`)
   })
 
   it('ACAL813 — « Toute l’année » par défaut : aucun critère posté, aucune phrase du mois', async () => {
@@ -384,6 +465,8 @@ describe('PanneauOptimiser — le dernier balayage relu à la réouverture (R27-
     expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
     expect(screen.getByTestId('acal469-optimum')).toHaveTextContent('1 100,0 kWh/kWc')
     expect(screen.getByTestId('acal813-mois')).toHaveTextContent('juillet')
+    // Lot 66 (point 4) — la liste reprend le mois du dernier balayage servi, pas « Toute l’année ». Mutant : `''` ⇒ échec.
+    expect(screen.getByLabelText('Optimiser pour le mois de')).toHaveValue('7')
     expect(screen.queryByTestId('lot63-perime')).toBeNull()
     expect(screen.getByTestId('acal469-appliquer')).toBeInTheDocument()
     expect(calepinageApi.calepinages.balayer).not.toHaveBeenCalled()

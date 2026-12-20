@@ -7,6 +7,8 @@ import { formatDateTime, formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import { refusDepuisErreur, refusDepuisJob } from '../production/suiviSimulation'
 import useSuiviJob from '../production/useSuiviJob'
+import { demandeMoteur, motifChampVide, motifRefus, repereDeLaDemande } from '../ModeTerrain.helpers'
+import { contourTraceM, documentSurfacePose, KIND_SOL, remplacerSurface, saisieDepuisSurface } from '../surfacePose'
 
 /* ============================================================================
    ACAL469 — L'ONGLET « OPTIMISER » : lancer le balayage d'un pan, voir la carte
@@ -66,6 +68,13 @@ const nombre = (v) => (v === '' || v === null ? NaN : Number(v))
 const nomDuMois = (m) => new Date(2000, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long' })
 const MOIS = Array.from({ length: 12 }, (_, i) => i + 1)
 const degres = (v) => `${formatNumber(v, { decimals: 0 })}°`
+/* Lot 66 (point 3) — un optimum dit son inclinaison ET, quand la grille balaie l'azimut, sa direction (rose à 8 vents,
+   comme la vue client) suivie des degrés servis : « 15° orienté sud-est (150°) ». */
+const ROSE_DES_VENTS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest']
+const versLaRose = (az) => ROSE_DES_VENTS[Math.round((((Number(az) % 360) + 360) % 360) / 45) % 8]
+const poseDite = (p) => (p.azimut_deg === undefined || p.azimut_deg === null || !Number.isFinite(Number(p.azimut_deg))
+  ? degres(p.inclinaison_deg)
+  : `${degres(p.inclinaison_deg)} orienté ${versLaRose(p.azimut_deg)} (${degres(p.azimut_deg)})`)
 
 function OptimumDuMois({ resultat, mois, onAppliquer }) {
   const duMois = resultat?.optimum_mois
@@ -76,11 +85,11 @@ function OptimumDuMois({ resultat, mois, onAppliquer }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm" data-testid="acal813-mois">
-        {degres(duMois.inclinaison_deg)} pour {nom}, {degres(annee.inclinaison_deg)} pour l’année
+        {poseDite(duMois)} pour {nom}, {poseDite(annee)} pour l’année
         {Number.isFinite(ecart) ? ` : ${ecart >= 0 ? '+' : '−'} ${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
       </p>
       {onAppliquer && (
-        <Button variant="outline" onClick={() => onAppliquer(duMois)} data-testid="acal813-appliquer">
+        <Button variant="outline" className="min-h-11" onClick={() => onAppliquer(duMois)} data-testid="acal813-appliquer">
           Appliquer pour ce mois
         </Button>
       )}
@@ -103,6 +112,19 @@ const nomDuPan = (p) => `${p.libelle} (pan n° ${p.numero})`
    relu TEL QUEL à la réouverture (`le`, `pan`, `critere`, `resultat`) ; `perime` + `motif_perime` quand la pose a changé
    depuis. Clé absente ou `null` : rien à relire. */
 const dernierServi = (detail) => (detail?.dernier_balayage?.resultat ? detail.dernier_balayage : null)
+
+/* Lot 66 (point 2) — la surface de pose que désigne le pan BALAYÉ : `pans_optimisables[].cle` est l'id de la surface
+   (`balayage.py::_cible`, « surface-<rang> » sans id). `null` : un pan de toit, ou un document sans cette surface. */
+function surfaceDuPan(pansDuDetail, numero, surfaces) {
+  const cle = pansDuDetail?.find((p) => Number(p.numero) === Number(numero))?.cle
+  if (cle == null || !Array.isArray(surfaces)) return null
+  return surfaces.find((s, i) => s && String(s.id || `surface-${i + 1}`) === String(cle)) ?? null
+}
+
+/* Une latitude lisible du site (épingle du document, sinon repère servi par le détail), sinon `null` : le moteur
+   applique alors sa propre règle, jamais une latitude devinée ici (même lecture que `useLatitudeDuSite`). */
+const latitudeLisible = (...brutes) => brutes.map((b) => (b === null || b === undefined || b === '' ? NaN : Number(b)))
+  .find((v) => Number.isFinite(v) && v >= -90 && v <= 90) ?? null
 
 /* R42-12 (2028) — tant que le détail n'est pas LU, l'écran ne sait pas si le serveur publie les pans : jamais le champ
    libre ni « Lancer » pendant la lecture ou après son échec (un pan deviné finissait en 409). L'échec est dit en clair. */
@@ -133,8 +155,12 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const [resultatFinal, setResultat] = useState(null)
   const [refus, setRefus] = useState(null)
   const [message, setMessage] = useState(null)
-  const [mois, setMois] = useState('')
+  // Lot 66 (point 4) — tant que rien n'est choisi ici, la liste reprend le mois du dernier balayage servi (R27-8).
+  const [moisSaisi, setMois] = useState(null)
+  const moisServi = dernierServi(detail)?.critere?.mois
+  const mois = moisSaisi ?? (moisServi ? String(moisServi) : '')
   const [moisLance, setMoisLance] = useState(null)
+  const [panLance, setPanLance] = useState(null)
   const [suiviPerdu, setSuiviPerdu] = useState(false)
   const [lanceIci, setLanceIci] = useState(false)
   const [relectureAttendue, setRelectureAttendue] = useState(false)
@@ -182,6 +208,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     const corps = { pan: nombre(pan), axes }
     if (mois) corps.critere = { nom: 'mois', mois: Number(mois) }
     setMoisLance(mois ? Number(mois) : null)
+    setPanLance(corps.pan)
     const appel = Promise.resolve(calepinageApi.calepinages.balayer(calepinageId, corps)).then((res) => {
       jobLance.current = res?.data?.job_id ?? null
       return res
@@ -216,12 +243,58 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const appliquable = !!optimum && !!builderApi?.appliquerSection && !lectureSeule
     && colonnes.length > 0 && !enCours && !dernier?.perime
 
+  /* Lot 66 (ACAL813 clause 5) — l'atelier ne pose un pavage de toit qu'au sud ou aligné sur le toit
+     (`prefill.ts::lireChoixConception`) : l'azimut épinglé est RELU de l'atelier ; s'il n'est pas celui servi, il
+     n'est ni dit appliqué ni laissé épinglé à une autre valeur. Seule l'inclinaison reste épinglée (année et mois). */
+  /* Lot 66 (point 2) — le pan balayé est une surface de pose : l'optimum est posé sur ELLE, jamais dans
+     `choixConception` (qui règle les pans de toit). Un champ au sol est reposé par le moteur à l'inclinaison et à
+     l'azimut servis puis remplacé à sa place ; rien n'est enregistré avant « Enregistrer le calepinage ». */
+  const poserSurLeChamp = (point, surface) => {
+    const nom = `« ${surface.label || surface.id} »`
+    if (surface.kind !== KIND_SOL) {
+      setMessage(`L’optimum n’est pas appliqué : ${nom} n’est pas un champ au sol. Reportez l’inclinaison et l’azimut dans l’onglet de cette surface.`)
+      return
+    }
+    const saisie = { ...saisieDepuisSurface(surface) }
+    if (point.inclinaison_deg !== undefined) saisie.tiltDeg = String(point.inclinaison_deg)
+    if (point.azimut_deg !== undefined) saisie.rowAzimuthDeg = String(point.azimut_deg)
+    const contourM = contourTraceM(surface)
+    const demande = demandeMoteur(saisie, { contourM })
+    if (!demande) {
+      setMessage(`L’optimum n’est pas appliqué : les dimensions du terrain ou du module de ${nom} sont incomplètes. Complétez-les dans l’onglet Terrain.`)
+      return
+    }
+    const lat = latitudeLisible(builderApi.serializeLayout()?.pin?.lat, detail?.contexte_geographique?.pin?.lat)
+    setMessage(`Pose de ${nom} en cours…`)
+    Promise.resolve(calepinageApi.moteur.pose({ demande, ...(lat === null ? {} : { sol: { latitude_deg: lat } }) }))
+      .then((res) => {
+        const data = res?.data ?? null
+        const vide = motifChampVide(data, KIND_SOL)
+        if (!data || vide) { setMessage(`L’optimum n’est pas appliqué à ${nom}. ${vide || 'Le moteur n’a rendu aucun plan.'}`); return }
+        const repere = repereDeLaDemande(saisie, contourM)
+        const nouvelle = documentSurfacePose(saisie, repere ? { ...data, _repereTables: repere } : data, KIND_SOL, surface)
+        builderApi.appliquerSection('poseSurfaces', remplacerSurface(builderApi.serializeLayout()?.poseSurfaces, nouvelle))
+        setMessage(`Inclinaison ${degres(nouvelle.tiltDeg)} et azimut ${degres(nouvelle.rowAzimuthDeg)} posés sur ${nom} : enregistrez le calepinage pour les conserver.`)
+      })
+      .catch((e) => setMessage(`L’optimum n’est pas appliqué à ${nom} : ${motifRefus(e?.response?.data) || 'le moteur de pose n’a pas répondu, réessayez.'}`))
+  }
+
   const appliquer = (point = optimum) => {
+    const surface = builderApi.serializeLayout
+      ? surfaceDuPan(pans, dernier ? dernier.pan : panLance, builderApi.serializeLayout()?.poseSurfaces) : null
+    if (surface) { poserSurLeChamp(point, surface); return }
     const corps = { epingles: [] }
     if (point.inclinaison_deg !== undefined) { corps.tilt = point.inclinaison_deg; corps.epingles.push('tilt') }
     if (point.azimut_deg !== undefined) { corps.azimuth = point.azimut_deg; corps.epingles.push('azimuth') }
     builderApi.appliquerSection('choixConception', corps)
-    setMessage('Optimum appliqué à l’atelier : enregistrez le calepinage pour le conserver.')
+    const relu = builderApi.serializeLayout?.()?.choixConception
+    if (corps.azimuth === undefined || !builderApi.serializeLayout || Number(relu?.azimuth) === Number(corps.azimuth)) {
+      setMessage('Optimum appliqué à l’atelier : enregistrez le calepinage pour le conserver.')
+      return
+    }
+    const { azimuth, ...sansAzimut } = corps
+    builderApi.appliquerSection('choixConception', { ...sansAzimut, epingles: corps.epingles.filter((a) => a !== 'azimuth') })
+    setMessage(`L’azimut de ${degres(azimuth)} n’a pas pu être appliqué : l’atelier pose ce pan plein sud ou aligné sur le toit, jamais à un autre angle.${corps.tilt !== undefined ? ` Seule l’inclinaison de ${degres(corps.tilt)} est appliquée : enregistrez le calepinage pour la conserver.` : ''}`)
   }
 
   return (
