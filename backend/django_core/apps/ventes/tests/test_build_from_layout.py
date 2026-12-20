@@ -74,6 +74,25 @@ class TestBuildFromLayout(TestCase):
         # reference uses the DEV-YYYYMM-NNNN scheme (never count()+1)
         self.assertTrue(devis.reference.startswith('DEV-'))
 
+    def test_dacal109_layout_muet_garde_l_option_du_lead(self):
+        """D-ACAL-109 — « Générer le devis » sur une pose qui ne dit aucune option : la règle de la
+        conception (``option_de_la_pose``) — lead sans choix ⇒ les DEUX options au compte posé ; « avec »
+        ou « sans » explicite du lead respecté. Mutant « layout muet ⇒ sans » : rouge."""
+        from apps.ventes.domain import scenario as sc
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+        for souhait, scenario, hybride, reseau in (('', sc.SCENARIO_LES_DEUX, True, True),
+                                                   ('avec', sc.SCENARIO_AVEC_BATTERIE, True, False),
+                                                   ('sans', sc.SCENARIO_SANS_BATTERIE, False, True)):
+            with self.subTest(souhait=souhait):
+                devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company,
+                                                lead=self._lead(batterie_souhaitee=souhait))
+                desigs = [li.designation for li in devis.lignes.all()]
+                self.assertEqual(devis.etude_params.get('scenario'), scenario)
+                self.assertEqual((any('hybride' in d for d in desigs), any('réseau' in d for d in desigs)),
+                                 (hybride, reseau), desigs)
+                self.assertEqual({int(li.quantite) for li in devis.lignes.all() if 'Panneau' in li.designation},
+                                 {12})
+
     def test_lead_structure_produit_fallback_chemin_3d(self):
         # STKCAT8/STKCAT9 (bis) — sans choix explicite, le chemin 3D lit la
         # structure épinglée sur le lead : une pergola typée « structure »,

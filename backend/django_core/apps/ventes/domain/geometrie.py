@@ -426,16 +426,20 @@ def poser_layout_hash(devis, empreinte):
     return devis
 
 
-def scenario_du_layout(layout):
+def scenario_du_layout(layout, lead=None):
     """QJR82 — le scénario du pipeline (``'sans'``/``'avec'``/``'les_deux'``)
     lu dans un layout 3D.
 
     MÊME lecture que ``build_devis_from_layout`` — mots-clés « batterie » /
     « hybride » dans ``scenario``, ou la clé ``battery`` — plus le libellé
     ``'les_deux'`` que le calepinage sait désormais porter. Layout muet ⇒
-    ``'sans'``, le défaut résidentiel d'hier, à l'octet près.
+    l'option du ``lead`` (D-ACAL-109), sans lead ``'sans'``, le défaut d'hier.
     """
     brut = str((layout or {}).get('scenario') or '').lower()
+    if lead is not None and not brut and not (layout or {}).get('battery'):
+        # D-ACAL-109 — un layout MUET ne dit aucune option : celle du lead (la règle de la conception).
+        from apps.ventes.conception.autre_option import option_de_la_pose
+        brut = {'avec': 'batterie'}.get(option_de_la_pose(lead), option_de_la_pose(lead) or '')
     if brut in (COMPOSITION_LES_DEUX, 'les deux', 'les-deux'):
         return COMPOSITION_LES_DEUX
     if ('batterie' in brut or 'hybride' in brut
@@ -773,7 +777,7 @@ def validate_composition_for_layout(layout, company, *, lead=None):
     erreurs = verifier(IntentionComposition(
         company=company,
         nb_panneaux=lecture.compte,
-        scenario=(COMPOSITION_AVEC if hors_reseau else lecture.scenario),
+        scenario=(COMPOSITION_AVEC if hors_reseau else scenario_du_layout(layout, lead=lead)),
         phase=phase,
         hors_reseau=hors_reseau,
         # ACAL63 — un module DÉSIGNÉ non tarifé est refusé dès le pré-vol.

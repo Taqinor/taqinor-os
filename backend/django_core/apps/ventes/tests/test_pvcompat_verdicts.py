@@ -931,11 +931,19 @@ class DevisEnvoyeGardeSonOnduleurTest(
     le panneau : le brouillon intact suit la conception, l'envoyé garde ses lignes onduleur et son statut."""
 
     def test_le_brouillon_suit_l_envoye_garde_son_onduleur(self):
+        self._suivre_puis_comparer('envoye')
+
+    def test_l_accepte_garde_son_onduleur(self):
+        """Lot 61 T3 — un devis ACCEPTÉ ne bouge pas plus qu'un envoyé (lignes onduleur et statut)."""
+        self._suivre_puis_comparer('accepte')
+
+    def _suivre_puis_comparer(self, statut):
         from apps.stock.models import FicheTechnique, Produit
         from apps.ventes.conception.brouillons import suivre_la_conception
         from apps.ventes.models import Devis
 
         company, lead, _user, intact, _retouche, envoye = self._trois_devis()
+        Devis.objects.filter(pk=envoye.pk).update(statut=statut)
 
         def onduleurs(devis):
             return sorted(li.designation for li in Devis.objects.get(pk=devis.pk).lignes.all()
@@ -963,7 +971,7 @@ class DevisEnvoyeGardeSonOnduleurTest(
         suivi = onduleurs(intact)
         self.assertIn('Onduleur réseau Huawei 6kW Monophasé', suivi)
         self.assertNotIn('Onduleur réseau Huawei 5kW Monophasé', suivi)
-        self.assertEqual((onduleurs(envoye), Devis.objects.get(pk=envoye.pk).statut), (avant, 'envoye'))
+        self.assertEqual((onduleurs(envoye), Devis.objects.get(pk=envoye.pk).statut), (avant, statut))
 
 
 class CompositionRaccordementTest(SimpleTestCase):

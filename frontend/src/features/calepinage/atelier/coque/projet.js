@@ -40,8 +40,24 @@ export function texteOnduleurs(onduleurs) {
   return lignes.join(' + ')
 }
 
+/** Lot 61 — l'état SERVI du couple panneaux / onduleur (`resultat.electrique.verdicts`, il survit au rechargement) : un
+    contrôle bloquant échoue ⇒ « ne convient pas » ; sinon un contrôle à réserve échoue avec sa raison servie ⇒ « à vérifier »
+    et cette raison (l'écrêtage dit pour le courant) ; sinon `null`. Des mots, jamais un code (D-ACAL-228). */
+export function etatCoupleServi(resultat) {
+  const echecs = (resultat?.electrique?.verdicts ?? []).filter((v) => v && v.conforme === false)
+  if (echecs.some((v) => v.bloquant === true)) return { etat: 'ne_convient_pas', texte: 'ne convient pas' }
+  const reserve = echecs.find((v) => typeof v.raison === 'string' && v.raison.trim())
+  if (!reserve) return null
+  const ecretage = reserve.code === 'courant_par_entree_mppt' ? ' : la production sera écrêtée' : ''
+  return { etat: 'a_verifier', texte: 'à vérifier', raison: `${reserve.raison.trim()}${ecretage}` }
+}
+
 export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}) {
-  const onduleurs = () => (pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs))
+  const onduleurs = () => {
+    const texte = pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs)
+    const couple = texte ? etatCoupleServi(resultat) : null
+    return couple ? `${texte} ${couple.texte}` : texte // la raison est sur la carte Électrique : l'en-tête tient sur une ligne
+  }
   const mots = (n) => `${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`
   // ACAL2079 — la ligne dit la pose ENREGISTRÉE (panneaux, kWc, onduleur : tous lus sur le résultat servi, jamais mêlés au
   // brouillon). Quand la scène non enregistrée porte un AUTRE nombre de panneaux, elle le dit À PART, étiqueté « non
