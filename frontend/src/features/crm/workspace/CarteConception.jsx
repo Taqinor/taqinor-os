@@ -257,6 +257,13 @@ export default function CarteConception({ leadId, creeLe = null, delaiRelectureM
           Taille reprise de la pose du calepinage : {panneauxPose} panneaux.
         </p>
       )}
+      {/* D-ACAL-275 — des panneaux posés hors chaîne : LA phrase de « Montrer au client », servie
+          telle quelle (une seule source de texte), jamais recomposée ici. */}
+      {conception.production_comptee && (
+        <p className="m-0 mt-2 text-xs text-muted-foreground" data-testid="carte-conception-production-comptee">
+          {conception.production_comptee}
+        </p>
+      )}
       {(conception.suppositions?.length > 0 || nonCalcules.length > 0) && (
         <div className="mt-2 border-t border-border pt-2">
           <div className="text-xs font-semibold text-foreground">Suppositions à vérifier</div>

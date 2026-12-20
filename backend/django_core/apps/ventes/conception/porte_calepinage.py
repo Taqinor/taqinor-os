@@ -438,6 +438,32 @@ def phase_saisie_lue(calepinage):
     return (phase_saisie_du_calepinage(calepinage),)
 
 
+def production_comptee_lue(calepinage):
+    """D-ACAL-275 — ``calepinage.selectors_devis.production_comptee_du_calepinage`` d'un calepinage
+    DÉJÀ lu (``None`` : aucun panneau hors chaîne, phrase vide) ; aucune requête."""
+    from apps.calepinage.selectors_devis import production_comptee_du_calepinage
+
+    if calepinage is None:
+        return {'hors_chaine': 0, 'phrase': '', 'kwh_kwc_annuel': None}
+    return production_comptee_du_calepinage(calepinage)
+
+
+def toit_avec_hors_chaine(toit, calepinage):
+    """D-ACAL-275 — le ``toit`` d'une relance ou d'une lecture, portant le nombre de panneaux
+    posés HORS CHAÎNE du calepinage déjà lu (``hors_chaine``) : décâbler un module ne change pas
+    ``layout_hash`` mais change la production de la pose, la conception doit donc être refaite.
+    Rendu tel quel sans toit ou tous raccordés (l'empreinte d'avant ne bouge pas) ; une copie
+    sinon (le toit de l'appelant n'est jamais modifié)."""
+    import copy
+
+    nombre = production_comptee_lue(calepinage)['hors_chaine'] if toit is not None else 0
+    if not nombre:
+        return toit
+    copie = copy.copy(toit)
+    copie.hors_chaine = nombre
+    return copie
+
+
 def designations_du_calepinage(company, calepinage_id, calepinage=None):
     """ACAL2013 — le module et l'onduleur DÉSIGNÉS À LA MAIN à l'étape Électrique du
     calepinage (entrée électrique stockée : ``module_produit``, ``onduleur_produit``), à la

@@ -362,3 +362,94 @@ class VerdictsPoseSansConceptionElectriqueTest(SimpleTestCase):
         self.assertEqual(rendus['ratio_dc_ac']['valeur'], 0.85)
         self.assertIsNone(rendus['non_calcule'])
         self.assertEqual((note, a_recalculer), ('', False))
+
+
+def _bases_de_la_fiche():
+    """D-ACAL-275 — les fabriques du moteur unique (``test_conception_lead``), lues par le MODULE :
+    ses tests ne sont pas recollectés ici."""
+    from apps.ventes.tests import test_conception_lead as TCL
+
+    return (TCL._emprunt(TCL.RelanceConceptionTests, '_relancer'),
+            TCL._emprunt(TCL.FigeageDevisAutoTests, *TCL._FABRIQUES),
+            TCL._emprunt(TCL.ServirConceptionTests, '_api'))
+
+
+class ProductionDeLaConceptionSurLaFicheTest(*_bases_de_la_fiche(), TestCase):
+    """D-ACAL-275 (ACAL2023, « un seul chiffre ») — 15 panneaux posés, 14 raccordés : la fiche du lead
+    lit la production de LA conception = le P50 de la pose (celui de « Montrer au client »,
+    ``production.total.p50_kwh``), avec LA phrase de « Montrer au client ». Débrancher un module ne
+    change pas ``layout_hash`` : avant, la conception rangée tous raccordés (ou sur le repli de
+    productible) restait servie à jamais (la fiche affichait 17 100 kWh/an pour 15 panneaux)."""
+
+    P50_15, P50_14 = 17532.7, 16363.8
+    MENSUEL = [0.06, 0.065, 0.08, 0.09, 0.1, 0.1, 0.105, 0.1, 0.09, 0.08, 0.06, 0.07]
+
+    def _resultat(self, kwc_pose, *, hors):
+        p50 = self.P50_14 if hors else self.P50_15
+        kwc = round(kwc_pose * (15 - hors) / 15, 3)
+        return {'pose': {'total_modules': 15, 'kwc': kwc_pose},
+                'production': {'total': {'kwc': kwc, 'p50_kwh': p50, 'complete': True},
+                               'hors_chaine': {'modules': hors, 'p50_kwh': 1168.9 if hors else 0},
+                               'mensuel': [{'p50_kwh': round(p50 * m, 1)} for m in self.MENSUEL]}}
+
+    def _toit(self, calepinage, kwc_pose, *, hors):
+        from apps.calepinage.models import Calepinage
+        layout = {'version': 2, 'panelWatt': 600, 'zones': [{'id': 'zA', 'label': 'zA', 'geometry': {
+            'count': 15, 'kwc': kwc_pose, 'azimuthDeg': 180.0, 'tiltDeg': 25.0}}]}
+        Calepinage.objects.filter(pk=calepinage.pk).update(
+            roof_layout=layout, layout_hash='c' * 64, resultat=self._resultat(kwc_pose, hors=hors))
+
+    def _servi(self, calepinage, variante=None):
+        from apps.calepinage.models import Calepinage
+        resultat = Calepinage.objects.get(pk=calepinage.pk).resultat
+        return dict(resultat, simule=True, simulation_perimee=False, calcule_le='2026-12-01T10:00:00+01:00',
+                    cascade={})
+
+    def test_quinze_poses_quatorze_raccordes_la_fiche_lit_le_p50_et_la_phrase(self):
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.rapport.synthese import phrase_production_comptee
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.models import ConceptionLead
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+        from apps.ventes.tests.test_conception_lead import URL_CONCEPTION, _declencheur
+
+        company, lead = self._cas('res_batterie_sans')
+        _reglages_de_la_societe(company)
+        api = self._api(self._utilisateur(company))
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit')
+        pose = {'nb_panneaux': 15, 'kwc': None, 'complete': True, 'a_la_main': False,
+                'empreinte_pose': 'c' * 64, 'manquants': [], 'module_produit': None}
+        for patch in (mock.patch.object(P, 'pose_du_calepinage', return_value=pose),
+                      mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=self._servi)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+        def relancer():
+            return self._relancer(lead, company, _declencheur('pose_enregistree'), forcer=True).conception
+
+        def production(version):
+            return version.valeurs[version.option_retenue]['production_annuelle']
+
+        # Tous raccordés : le kWc POSÉ est celui des lignes de la conception (15 × le module du moteur).
+        self._toit(calepinage, 9.0, hors=0)
+        kwc_pose = relancer().valeurs['sans']['puissance_kwc']['valeur']
+        self._toit(calepinage, kwc_pose, hors=0)
+        tous = relancer()
+        self.assertEqual(production(tous), {'valeur': self.P50_15, 'unite': 'kWh/an', 'source': 'pose'})
+        self.assertIsNone(api.get(URL_CONCEPTION % lead.pk).json()['production_comptee'])
+
+        # Un module débranché, même pose (même ``layout_hash``) : la version rangée n'est plus celle de la pose.
+        self._toit(calepinage, kwc_pose, hors=1)
+        lue = api.get(URL_CONCEPTION % lead.pk).json()
+        self.assertTrue(lue['perimee'])  # mutant « hors chaîne hors de l'empreinte » : False, 17 533 servi à jamais
+        version = self._relancer(lead, company, _declencheur('pose_enregistree')).conception
+        self.assertEqual(version.version, tous.version + 1)
+        self.assertEqual(ConceptionLead.objects.get(lead=lead, courante=True).pk, version.pk)
+        corps = api.get(URL_CONCEPTION % lead.pk).json()
+        self.assertFalse(corps['perimee'])
+        servie = corps['valeurs'][corps['option_retenue']]['production_annuelle']
+        self.assertEqual((servie['valeur'], servie['source']), (self.P50_14, 'pose'))  # 16 364, pas 17 533
+        resultat = Calepinage.objects.get(pk=calepinage.pk).resultat
+        phrase = phrase_production_comptee(resultat, resultat['pose'])
+        self.assertTrue(phrase.startswith('Production comptée sur 14 des 15 panneaux posés'), phrase)
+        self.assertEqual(corps['production_comptee'], phrase)  # LA phrase de « Montrer au client »

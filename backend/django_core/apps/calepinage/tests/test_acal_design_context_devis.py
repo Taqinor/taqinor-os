@@ -131,6 +131,32 @@ class ContexteDevisLieTest(BaseApiCalepinage):
         self.assertEqual(self._trois_lecteurs(calepinage, devis), (True, True, True))
         self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
 
+    def test_d_acal_275_brouillon_range_tous_raccordes_a_resynchroniser_puis_a_jour_apres(self):
+        """D-ACAL-275 — 15 panneaux posés (pans du document : 9 kWc), 14 raccordés (P50 16 363,8). Le
+        brouillon rangé sur la pose TOUS raccordés (17 532,7 kWh, 1 948,1 kWh/kWc) : « à rejouer » pour
+        les trois lecteurs. Resynchronisé sur la pose servie depuis ACAL2023 (P50 sur le kWc POSÉ,
+        1 818,2 kWh/kWc, source pose) : à jour — jamais « à rejouer » à vie. Mutant « règle du compte
+        seule » (1/15 > 2 %) : le brouillon resynchronisé reste faux, rouge."""
+        from apps.ventes.services import layout_hash
+
+        layout = {'version': 2, 'panelWatt': 600, 'zones': [{'id': 'zA', 'label': 'zA', 'geometry': {
+            'count': 15, 'kwc': 9.0, 'azimuthDeg': 180.0, 'tiltDeg': 25.0}}]}
+        calepinage, devis = self._calepinage_lie(Devis.Statut.BROUILLON)
+        empreinte = layout_hash(layout)
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash=empreinte, roof_layout=layout, resultat={
+            'pose': {'total_modules': 15, 'kwc': 9.0}, 'production': {
+                'total': {'kwc': 8.4, 'p50_kwh': 16363.8}, 'hors_chaine': {'modules': 1, 'p50_kwh': 1168.9}}})
+        calepinage.refresh_from_db()
+        for kwh_kwc, attendu in ((round(17532.7 / 9.0, 1), False), (round(16363.8 / 9.0, 1), True)):
+            with self.subTest(kwh_kwc=kwh_kwc):
+                base = {'kwh_kwc_annuel': kwh_kwc, 'kwh_kwc_mensuel': [kwh_kwc / 12] * 12,
+                        'pertes_incluses': True, 'source': 'calepinage_enregistre'}
+                Devis.objects.filter(pk=devis.pk).update(layout_hash=empreinte, roof_layout=layout, etude_params={
+                    'etude_horaire': {'base_production': base,
+                                      'annuel': {'production_kwh': round(kwh_kwc * 9.0, 1)}}})
+                devis.refresh_from_db()
+                self.assertEqual(self._trois_lecteurs(calepinage, devis), (attendu,) * 3)
+
     def test_rejeu16_ordre_inverse_non_prouve_le_verdict_de_la_pose_reste(self):
         """Rejeu 16 — décâblé AVANT le devis : sa base rangée n'est pas celle de la pose (la pose
         partiellement raccordée ne peut pas la ranger) ; l'ordre n'étant pas prouvé, ``a_jour`` reste

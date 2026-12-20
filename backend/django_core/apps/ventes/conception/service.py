@@ -107,18 +107,25 @@ def relancer(lead, *, company, declencheur, auteur=None, forcer=False, toit=None
     if lead_efface(lead):  # relecture E3 B1 (loi 09-08) : rien calculé, rangé ni émis
         return Relance(None, False, None, dict(REFUS_LEAD_EFFACE))
     courante = _courante(ConceptionLead, company, porteur)
-    souple = False
+    souple, lu = False, None
+    if calepinage_id:
+        from apps.ventes.conception.porte_calepinage import toit_avec_hors_chaine
+        from apps.ventes.selectors_calepinage import calepinage_de_societe
+        # D-ACAL-275 — la ligne du calepinage lue UNE fois (désignations, relevé collé, panneaux
+        # hors chaîne) : décâbler un module change l'empreinte, la conception est refaite.
+        lu = calepinage_de_societe(calepinage_id, company)
+        toit = toit_avec_hors_chaine(toit, lu)
     if imposes is None and calepinage_id:
         from apps.ventes.conception.porte_calepinage import designations_du_calepinage
         # Relecture E6 B2 : désignations du calepinage = imposition SOUPLE (jamais un refus).
-        imposes = designations_du_calepinage(company, calepinage_id) or None
+        imposes = designations_du_calepinage(company, calepinage_id, lu) or None
         souple = imposes is not None
     from apps.ventes.conception.moteur import consommation_imposee, separer_consommation
     from apps.ventes.conception.porte_calepinage import contexte_de_la_relance
     # Reste d'ACAL2020 (niveau 15) : la consommation imposée (``imposes.consommation`` ou le relevé
     # collé au calepinage) — une COPIE du lead la porte (jamais écrite), comptée dans l'empreinte.
     imposes_recus = imposes
-    lead, _conso = consommation_imposee(lead, company, calepinage_id, imposes)
+    lead, _conso = consommation_imposee(lead, company, calepinage_id, imposes, lu=lu)
     imposes = separer_consommation(imposes)[0]
     # Relecture E6 — jamais de simulation de pose dans une requête (la tâche et la commande
     # posent ``contexte_de_pose(simuler=True)``) ; une requête la met en file au nom de l'auteur.
