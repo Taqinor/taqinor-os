@@ -537,7 +537,7 @@ def appliquer_chaine(serie, contexte=None, resultat=None, *, phase=None,
         irradiation_incidente = None
     courante = serie
     premiere = _arrondi(_etapes.energie_kwh(courante))
-    dernier_connu = premiere
+    dernier_connu = kwh_apres = premiere  # lot 59 : kwh_apres = l'énergie de ``courante``
     publiees = []
     appliquees = 0
 
@@ -548,7 +548,8 @@ def appliquer_chaine(serie, contexte=None, resultat=None, *, phase=None,
             rendue, etape = courante, _etapes.etape_omise(_libelle(nom),
                                                           omettre[nom])
         else:
-            rendue, etape = _executer(nom, courante, contexte)
+            # lot 59 : l'énergie DÉJÀ lue de ``courante`` (jamais relue par l'omise).
+            rendue, etape = _executer(nom, courante, contexte, kwh_apres)
 
         if etape['motif_omission']:
             apres = _arrondi(_etapes.energie_kwh(rendue))
@@ -1897,7 +1898,7 @@ def _ratio(kwh, denominateur):
 
 # ── la boucle, pièce par pièce ──────────────────────────────────────────
 
-def _executer(nom, serie, contexte):
+def _executer(nom, serie, contexte, energie=None):
     """Calcule l'étape, ou ARBITRE avec le poste saisi (CALX149).
 
     L'ordre d'arbitrage est celui de la tâche, et il n'a qu'une lecture :
@@ -1949,7 +1950,7 @@ def _executer(nom, serie, contexte):
                 return rendue, etape
             # Le module s'est omis : la série qu'il rend doit être INTACTE,
             # que la saisie prenne ensuite le relais ou non.
-            _refuser_si_modifiee(nom, serie, rendue)
+            _refuser_si_modifiee(nom, serie, rendue, energie)
             motif = etape['motif_omission']
 
     if _est_sourcee(saisi):
@@ -2313,9 +2314,10 @@ def _nombre_obligatoire(valeur, champ):
             f'Le champ « {champ} » est illisible (reçu : {valeur!r}).')
 
 
-def _refuser_si_modifiee(nom, avant, apres):
-    """Une étape OMISE laisse la série inchangée — sinon elle est nommée (lot 21 : même objet, lu une fois)."""
-    energie_avant = _arrondi(_etapes.energie_kwh(avant))
+def _refuser_si_modifiee(nom, avant, apres, energie_avant=None):
+    """Une étape OMISE laisse la série inchangée — sinon elle est nommée (lot 21 : même objet, lu une fois ;
+    lot 59 : ``energie_avant`` déjà arrondie par la boucle n'est pas relue)."""
+    energie_avant = _arrondi(_etapes.energie_kwh(avant)) if energie_avant is None else energie_avant
     energie_apres = energie_avant if apres is avant else _arrondi(_etapes.energie_kwh(apres))
     if not _memes_energies(energie_apres, energie_avant):
         raise ChaineInvalide(
