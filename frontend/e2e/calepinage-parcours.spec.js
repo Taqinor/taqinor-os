@@ -1358,6 +1358,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   function sondeRendu() {
     window.__rendus25 = []
     window.__textures25 = []
+    window.__sprites25 = []
     const pieger = (cle, saisir) => Object.defineProperty(Object.prototype, cle, {
       configurable: true,
       get() { return undefined },
@@ -1369,21 +1370,34 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
     pieger('isWebGLRenderer', (rendu) => window.__rendus25.push(rendu))
     pieger('isTexture', (texture) => {
       const fiche = { ref: new WeakRef(texture), liberee: false }
-      queueMicrotask(() => texture.addEventListener?.('dispose', () => { fiche.liberee = true }))
+      texture.addEventListener?.('dispose', () => { fiche.liberee = true })
       window.__textures25.push(fiche)
     })
+    pieger('isSprite', (sprite) => window.__sprites25.push(new WeakRef(sprite)))
   }
   // Recensement des textures vivantes (jamais libérées, envoyées au moins une fois) : genre et taille de l'image.
   const texturesVivantes25 = () => {
     const genre = (t) => (t.isCanvasTexture ? 'canvas' : t.isDataTexture ? 'data' : t.isCompressedTexture ? 'compressée' : t.isFramebufferTexture ? 'tampon' : 'image')
     const parGenre = {}
+    const vivantes = new Set()
     for (const fiche of window.__textures25 || []) {
       const t = !fiche.liberee && fiche.ref.deref()
       if (!t || !(t.version > 0)) continue
+      vivantes.add(t)
       const cle = `${genre(t)} ${t.image?.width ?? '?'}×${t.image?.height ?? '?'}`
       parGenre[cle] = (parGenre[cle] || 0) + 1
     }
-    return parGenre
+    // Les étiquettes (sprites) dont la texture est vivante : rattachées à une scène ou orphelines, et sous quel groupe.
+    const etiquettes = {}
+    for (const ref of window.__sprites25 || []) {
+      const sprite = ref.deref()
+      if (!sprite || !vivantes.has(sprite.material?.map)) continue
+      let racine = sprite
+      while (racine.parent) racine = racine.parent
+      const cle = `${racine.isScene ? 'dans la scène' : 'hors scène'} · ${sprite.parent?.userData?.role || sprite.parent?.type || 'sans parent'}`
+      etiquettes[cle] = (etiquettes[cle] || 0) + 1
+    }
+    return { parGenre, etiquettes }
   }
   // Instantané du tas (CDP) agrégé par constructeur : nombre d'objets et octets propres, pour dire CE qui grandit.
   const tasParConstructeur25 = async (cdp) => {
