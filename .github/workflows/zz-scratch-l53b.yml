@@ -22,12 +22,12 @@ jobs:
         id: tag
         run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
 
-  verif:
+  diag:
     needs: etiquette
     strategy:
       fail-fast: false
       matrix:
-        variante: [correctif, mutant]
+        sha: ['${{ github.sha }}']
     runs-on: ubuntu-latest
     timeout-minutes: 240
     permissions:
@@ -69,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ matrix.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -108,14 +108,13 @@ jobs:
             echo "Attente Django ($i)..."; sleep 2
             if [ "$i" = "30" ]; then echo "Django indisponible"; exit 1; fi
           done
-      - name: ACAL440 glisse, variante ${{ matrix.variante }} (repete 3 fois)
+      - name: Diagnostic ACAL440
         working-directory: frontend
         run: |
-          set -o pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
-          if [ "${{ matrix.variante }}" = mutant ]; then git show 596ea74568:frontend/e2e/calepinage-perf.spec.js > e2e/calepinage-perf.spec.js; fi
-          git log --oneline -1 || true; grep -c "triggerRepaint" e2e/calepinage-perf.spec.js || true
-          npx playwright test --project=chromium --reporter=list --repeat-each=3 e2e/calepinage-perf.spec.js -g "ACAL440: glissé" 2>&1 | grep -vE "^\s*$" | head -c 60000
+          git show ${{ github.sha }}:frontend/e2e/zz-l53b-diag.spec.js > e2e/zz-l53b-diag.spec.js
+          git log --oneline -1 || true
+          npx playwright test --project=chromium --reporter=list e2e/zz-l53b-diag.spec.js -g "ACAL440: glissé" 2>&1 | grep -vE "^\s*$" | head -c 120000
 
   onglets:
     needs: etiquette
