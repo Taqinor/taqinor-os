@@ -20,6 +20,13 @@ vi.mock('./scene3d', async (orig) => {
   return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => { pris.ctx = ctx; return (reel.createScene3d as (...a: unknown[]) => unknown)(ctx, ...r); } };
 });
 
+// ACAL890 — compteur des comparaisons de chevauchement (le contrôle réel est appelé tel quel).
+const comparaisons = vi.hoisted(() => ({ autres: [] as number[] }));
+vi.mock('../../lib/freeLayout', async (orig) => {
+  const reel = await orig<typeof import('../../lib/freeLayout')>();
+  return { ...reel, hardViolationsFor: (...a: Parameters<typeof reel.hardViolationsFor>) => { comparaisons.autres.push(a[3].length); return reel.hardViolationsFor(...a); } };
+});
+
 const W = 1.13;
 /** Tronçon libre de 10,30 m (x de 0 à 10,30), 6 m de profondeur ; u = x, v = y. */
 const geom = (obstacles: FreeGeom['obstacles'] = []): FreeGeom => ({
@@ -480,6 +487,29 @@ describe('ACAL584 — revalidation de la position cible', () => {
     const r = alignerRangees(geom(obs), p, 'justifie');
     expect(r.immobiles).toEqual([{ rangee: 1, motif: 'rangée 1 : ne peut pas bouger — obstacle' }]);
     expect(r.panels).toEqual(p);
+  });
+});
+
+// ACAL890 — à 2 000 modules la relecture de la pose (trois alignements) gelait l'atelier : chaque pas de chaque rangée était
+// comparé à TOUS les autres modules. Une rangée ne bouge qu'en u : seuls les modules dont la bande v croise la sienne comptent.
+describe('ACAL890 — alignerRangees ne compare une rangée qu’aux modules de sa bande', () => {
+  const grand: FreeGeom = { u: [1, 0], s: [0, 1], widthM: W, depthM: 1, ringENU: [[0, -1], [30, -1], [30, 40], [0, 40]], obstacles: [] };
+  it('20 rangées de 20 modules : aucun contrôle ne voit les 380 modules des autres rangées, et chaque rangée est centrée', () => {
+    const p = Array.from({ length: 20 }, (_, r) => rangee(20, W / 2 + 1, 2 * r)).flat();
+    comparaisons.autres.length = 0;
+    const r = alignerRangees(grand, p, 'centre');
+    expect(comparaisons.autres.length).toBeGreaterThan(0);
+    expect(Math.max(...comparaisons.autres)).toBe(0);
+    for (let k = 0; k < 20; k++) {
+      const ligne = r.panels.slice(20 * k, 20 * k + 20);
+      expect(ligne[0].cx - W / 2).toBeCloseTo(30 - (ligne[19].cx + W / 2), 2);
+    }
+  });
+  it('un module d’une AUTRE rangée dont la bande croise la sienne arrête encore la rangée (Droite)', () => {
+    const p = [...rangee(3, W / 2 + 1, 0), { cx: 20, cy: 0.6 }];
+    const r = alignerRangees(grand, p, 'droite');
+    expect(r.panels[2].cx + W / 2).toBeLessThanOrEqual(20 - W / 2 + 0.01);
+    expect(r.panels[2].cx + W / 2).toBeGreaterThan(20 - W / 2 - 0.06);
   });
 });
 
