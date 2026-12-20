@@ -53,11 +53,17 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
         <Stat label={<>Pertes totales<Pourquoi cle="production.pertes_totales" valeurs={servi} /></>}
           value={nonCalculee(total?.total_loss_pct,
           (x) => formatPercent(x, { decimals: 1 }))}
-        hint={expert && plages?.total ? (
-          <span data-testid="acal703-total-plage">
-            {plages.total.statut === 'dans_la_plage'
-              ? 'Dans la plage habituelle' : 'Hors de la plage habituelle'}
-          </span>
+        hint={(incomplet && total?.mention_pertes) || (expert && plages?.total) ? (
+          <>
+            {/* Lot 66 — le total des pertes dit lui-même qu'il est partiel (mention servie, même compte que le P50). */}
+            {incomplet && total?.mention_pertes && <span className="block" data-testid="lot66-pertes-partielles">{total.mention_pertes}</span>}
+            {expert && plages?.total && (
+              <span data-testid="acal703-total-plage">
+                {plages.total.statut === 'dans_la_plage'
+                  ? 'Dans la plage habituelle' : 'Hors de la plage habituelle'}
+              </span>
+            )}
+          </>
         ) : undefined} />
       </div>
       {expert && <TuileCouverture autoconsommation={autoconsommation} />}

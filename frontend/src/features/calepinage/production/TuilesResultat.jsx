@@ -187,6 +187,8 @@ function Pertes({ total, plages }) {
         <ReglettePertes valeur={total.total_loss_pct} plage={plages?.total} />
       </span>
       {phrase && <span className="cal-res-tuile-note" data-ton={statut === 'dans_la_plage' ? 'ok' : 'hors'}>{phrase}</span>}
+      {/* Lot 66 — un total partiel le dit sous sa valeur (mention servie, même compte que le P50). */}
+      {total.complete === false && total.mention_pertes && <span className="cal-res-tuile-note">{total.mention_pertes}</span>}
     </div>
   )
 }

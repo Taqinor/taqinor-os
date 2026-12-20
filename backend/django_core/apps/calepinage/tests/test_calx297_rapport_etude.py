@@ -1111,6 +1111,20 @@ class SyntheseTest(unittest.TestCase):
             % (nombre_tel_que_servi(total['p50_kwh']), mention),
             self.synthese(res))
 
+    def test_lot66_pertes_totales_partielles_le_disent_au_meme_endroit(self):
+        """Lot 66 — « Pertes totales 7,0 % » à côté de « 7 pertes non renseignées » : sur un résultat incomplet, la
+        ligne des pertes porte la mention SERVIE « partiel — … » ; sur un résultat complet, rien. Mutant : ne pas lire
+        ``mention_pertes`` ⇒ rouge."""
+        res = resultat()
+        total = res['production']['total']
+        mention = 'partiel — 7 pertes non renseignées, non comptées dans ce total'
+        total['mention_pertes'] = mention
+        self.assertNotIn('partiel', self.synthese(res))
+        total['complete'] = False
+        pertes = ('%.1f' % res['cascade']['total_pct']).replace('.', ',')
+        ligne = '<tr><th>Pertes totales</th><td>%s %%<span class="detail">%s</span></td></tr>' % (pertes, mention)
+        self.assertIn(ligne, self.synthese(res))
+
     def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
         """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :
         la synthèse dit, une fois, la phrase SERVIE sous « Modules posés » (pas

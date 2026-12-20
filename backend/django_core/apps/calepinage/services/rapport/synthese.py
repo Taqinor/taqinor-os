@@ -155,6 +155,16 @@ def _p50(total, cle='p50_kwh', unite=' kWh', langue='fr'):
     return '%s<span class="detail">%s</span>' % (texte, escape(mention))
 
 
+def _pertes_totales(pertes, total, langue='fr'):
+    """Lot 66 — le total des pertes servi et, sur un résultat incomplet, la mention SERVIE « partiel — N pertes non
+    renseignées… » (``production.total.mention_pertes``) : le total ne se lit jamais comme complet."""
+    texte = _valeur(pertes, unite=' %', langue=langue, code='syn_pertes')
+    mention = str(total.get('mention_pertes') or '') if total.get('complete') is False else ''
+    if pertes is None or not mention:
+        return texte
+    return '%s<span class="detail">%s</span>' % (texte, escape(mention))
+
+
 #: Les quantiles de production : leur motif servi (``chaine_pertes._motif_quantile``,
 #: le ``commentaire`` de ``p50p90.bankable``) s'adresse à l'INSTALLATEUR
 #: (« Renseignez … dans les réglages de simulation ») ; le rapport client ne l'imprime pas.
@@ -353,8 +363,7 @@ def html_de_section(contexte):
             total, 'specific_yield_kwh_kwc', ' kWh/kWc', langue), langue),
         _ligne('syn_pr', _quantile(total, 'performance_ratio', '', langue),
                langue),
-        _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue,
-                                     code='syn_pertes'), langue),
+        _ligne('syn_pertes', _pertes_totales(pertes, total, langue), langue),
         _ligne('syn_controles', _controles(resultat, langue), langue),
         _ligne('syn_ecart', _ecart(resultat, langue), langue),
         _ligne('syn_couverture', _taux(autoconso, 'taux_couverture', langue),
