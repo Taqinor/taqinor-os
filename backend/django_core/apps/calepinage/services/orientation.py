@@ -169,23 +169,11 @@ def plan_optimal(lat, lon, *, client, base=BASE_PAR_DEFAUT):
     if not callable(appeler):
         return _optimal_omis(MOTIF_SANS_CLIENT)
 
-    coordonnees = _coordonnees(lat, lon)
-    if coordonnees is None:
+    demande = demande_plan_optimal(lat, lon, base)
+    if demande is None:
         return _optimal_omis(MOTIF_SANS_SITE)
-
-    params = {
-        'lat': coordonnees[0], 'lon': coordonnees[1],
-        'raddatabase': base,
-        # Exigences de l'API PVcalc : RIEN de ce que PVGIS en déduit n'est lu.
-        'peakpower': PUISSANCE_EXIGEE_KWC,
-        'loss': VALEUR_NEUTRE_EXIGEE,
-        'optimalangles': 1,
-        'pvtechchoice': 'crystSi',
-        'mountingplace': 'building',
-        'outputformat': 'json',
-    }
     try:
-        charge, depuis_cache = appeler(SERVICE_PVCALC, params)
+        charge, depuis_cache = appeler(*demande)
     except (PvgisIndisponible, EntreeInvalide, TypeError, ValueError) as refus:
         # Lot 19 : le détail technique va au journal, l'écran reçoit une phrase.
         logger.warning('Plan optimal PVGIS omis : %s', refus)
@@ -217,6 +205,25 @@ def plan_optimal(lat, lon, *, client, base=BASE_PAR_DEFAUT):
 
 
 # ── le TOF et le TSRF d'UN pan ──────────────────────────────────────────
+
+def demande_plan_optimal(lat, lon, base=BASE_PAR_DEFAUT):
+    """``(service, params)`` de :func:`plan_optimal`, ou ``None`` sans site lisible
+    (R27-7 : la MÊME demande, partie d'avance par ``ClientPvgis.anticiper``)."""
+    coordonnees = _coordonnees(lat, lon)
+    if coordonnees is None:
+        return None
+    return SERVICE_PVCALC, {
+        'lat': coordonnees[0], 'lon': coordonnees[1],
+        'raddatabase': base,
+        # Exigences de l'API PVcalc : RIEN de ce que PVGIS en déduit n'est lu.
+        'peakpower': PUISSANCE_EXIGEE_KWC,
+        'loss': VALEUR_NEUTRE_EXIGEE,
+        'optimalangles': 1,
+        'pvtechchoice': 'crystSi',
+        'mountingplace': 'building',
+        'outputformat': 'json',
+    }
+
 
 def tof_du_pan(lat, lon, inclinaison_deg, azimut_pvgis_deg, *, client,
                serie=None, acces_solaire_pct=None, optimal=None,
