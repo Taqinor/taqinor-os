@@ -173,6 +173,29 @@ def devis_et_ecart(devis_id, retenue, company_id):
     return devis, ecart_devis(devis, **{'retenue': retenue})
 
 
+def version_plus_recente(devis):
+    """R27-2 — la version qui remplace ``devis`` (porte ``apps.ventes.selectors_calepinage.
+    version_plus_recente_du_devis``), ou ``None``."""
+    from apps.ventes.selectors_calepinage import version_plus_recente_du_devis
+
+    return version_plus_recente_du_devis(devis)
+
+
+def predecesseurs_de_revision(devis_id, company):
+    """R27-2 — les ids des versions que le devis ``devis_id`` remplace par révision, du plus
+    proche au plus ancien (``apps.ventes.selectors.devis_predecesseurs_revision_ids``) ;
+    ``[]`` hors société ou sans devis."""
+    from apps.ventes.selectors import devis_predecesseurs_revision_ids
+    from apps.ventes.selectors_calepinage import devis_lu_par_pk
+
+    devis = devis_lu_par_pk(devis_id) if devis_id else None
+    if devis is None or company is None or devis.company_id != company.pk:
+        return []
+    if (getattr(devis, 'version', 1) or 1) <= 1:  # jamais révisé : aucune requête (budget de l'écran)
+        return []
+    return devis_predecesseurs_revision_ids(devis)
+
+
 def devis_lie_et_pose(calepinage):
     """T4-X7-006 — ``{devis, reference, statut, a_jour}`` du devis LIÉ à ``calepinage`` (même
     société), ou ``None`` sans devis lié. ``a_jour`` = LA règle de ventes (``devis_a_jour`` :

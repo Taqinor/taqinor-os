@@ -499,6 +499,39 @@ class ResultatsDeLaConceptionTest(_DevisDeuxOptions):
         self.assertEqual(bloc_production_devis(calepinage)['devis'], devis.pk)
         self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
 
+    def test_r27_2_brouillon_lie_le_devis_envoye_du_meme_calepinage_reste_nomme(self):
+        """R27-2 — le calepinage était lié au devis ENVOYÉ (6 157 kWh), puis « Réviser le
+        devis » l'a re-lié à la V2 brouillon : l'étape Résultats taisait l'envoyé. Voulu :
+        l'envoyé du MÊME calepinage (chaîne de révision du devis lié, jamais le seul lead) est
+        nommé avec sa production, et la version plus récente est dite (aucune 2e révision).
+        Un second calepinage ouvert du lead ne change rien. Le devis envoyé n'est pas touché."""
+        from django.utils import timezone
+
+        from apps.calepinage.services.devis_retenu import bloc_conception
+        from apps.ventes.domain.revision import reviser_devis
+
+        v1 = self._les_deux('Sans batterie', etude={'etude_horaire_sans': {
+            'annuel': {'production_kwh': 6157.0}}}, date_envoi=timezone.now())
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead_lie.pk,
+                                               devis=v1, titre='QA-R27-2')
+        Calepinage.objects.create(company=self.company, lead_id=self.lead_lie.pk, titre='QA-R27-2-autre')
+        with self.captureOnCommitCallbacks(execute=True):  # la re-liaison part après le commit
+            v2 = reviser_devis(v1, user=self.user)
+        calepinage.refresh_from_db()
+        self.assertEqual((calepinage.devis_id, v2.statut), (v2.pk, 'brouillon'))
+        avant = Devis.objects.filter(pk=v1.pk).values().get()
+        envoye = bloc_conception(calepinage)['devis_envoye']
+        self.assertIsNotNone(envoye)
+        self.assertEqual((envoye['devis'], envoye['reference'], envoye['production_annuelle_kwh']),
+                         (v1.pk, v1.reference, 6157.0))
+        self.assertEqual(envoye['version_plus_recente'],
+                         {'devis': v2.pk, 'reference': v2.reference, 'statut': 'brouillon'})
+        self.assertEqual(Devis.objects.filter(pk=v1.pk).values().get(), avant)
+        # Sans révision : l'envoyé lié n'a aucune version plus récente.
+        Calepinage.objects.filter(pk=calepinage.pk).update(devis=None)
+        seul = self._les_deux('Sans batterie', date_envoi=timezone.now())
+        self.assertIsNone(self._bloc(seul)['devis_envoye']['version_plus_recente'])
+
     def test_d_acal_109_les_phrases_du_materiel_designe_servies_telles_quelles(self):
         """D-ACAL-109 / D-ACAL-110 — ``designations`` : les phrases servies par ventes dont le
         champ est le matériel désigné (onduleur, module), dans leur ordre ; ``[]`` sinon."""

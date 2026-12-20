@@ -201,7 +201,8 @@ function phraseCouvertureConception(data, contexte) {
 const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { decimals: 2 })} kWc${
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
-function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false }) {
+/** R27-2 — exportée pour son test (le module de test de l’étape dépasse 2 000 lignes). */
+export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false }) {
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh par an`
   // T4-X5-001 — une pose d'une AUTRE taille que la conception : le chiffre de la conception dit sa taille, la pose est
@@ -217,7 +218,9 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
   // que si le devis égale les deux chiffres servis.
   const different = duDevis != null && (kwh == null || Math.round(duDevis) !== Math.round(kwh)
     || (typeof p50 === 'number' && Math.round(duDevis) !== Math.round(p50)))
-  const reviserPossible = ecarts.length === 0 || ecarts.some((e) => e?.reviser_possible)
+  // R27-2 — une version qui remplace DÉJÀ ce devis envoyé (servie) : nommée, jamais une seconde révision.
+  const plusRecente = envoye?.version_plus_recente ?? null
+  const reviserPossible = !plusRecente && (ecarts.length === 0 || ecarts.some((e) => e?.reviser_possible))
   const option = different && envoye?.option && envoye.option !== bloc.option ? ` (${LIBELLE_OPTION[envoye.option] ?? envoye.option})` : ''
   const [enCours, reviser] = useReviser(envoye, { surLaConception: true })  // T4-X5-011 : V2 sur la conception
   const lien = envoye ? <Link to={`/ventes/devis/${envoye.devis}`} className="cal-res-lien-devis">{envoye.reference || 'voir le devis'}</Link> : null
@@ -263,7 +266,13 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
           {/* T4-X7-006 — ce que la révision fait VRAIMENT (`reviser_sur_la_conception`) : une copie du devis, remise sur
               la conception du lead seulement si elle a changé depuis ce devis ; la pose n'y entre qu'en resynchronisant. */}
           <p className="cal-res-sourdine" data-zone="reviser-explique">
-            {PHRASE_REVISER_SUR_LA_CONCEPTION}
+            {plusRecente ? (
+              <>
+                {'Une version plus récente de ce devis existe déjà : '}
+                <Link to={`/ventes/devis/${plusRecente.devis}`} className="cal-res-lien-devis">{plusRecente.reference}</Link>
+                {plusRecente.statut === 'brouillon' ? ' (brouillon).' : '.'}
+              </>
+            ) : PHRASE_REVISER_SUR_LA_CONCEPTION}
             {reviserPossible && (
               <>
                 {' '}

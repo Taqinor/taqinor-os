@@ -375,7 +375,26 @@ def _note_sans_ecart_devis(resultat, langue='fr', envoye_nomme=False):
     if motif == MOTIFS_ECART_DEVIS['a_resynchroniser']:
         motif = libelle('prod_devis_envoye_autre_conception' if envoye_nomme
                         else 'prod_devis_lie_autre_conception', langue)
+        if envoye_nomme and _version_plus_recente(resultat):
+            motif = ''  # R27-2 : la phrase de la version plus récente le dit
     return '<p class="note note-ecart-devis-motif">%s</p>' % escape(motif) if motif else ''
+
+
+def _version_plus_recente(resultat):
+    conception = resultat.get('conception')
+    envoye = conception.get('devis_envoye') if isinstance(conception, dict) else None
+    plus_recente = envoye.get('version_plus_recente') if isinstance(envoye, dict) else None
+    return plus_recente if isinstance(plus_recente, dict) else None
+
+
+def _note_version_plus_recente(resultat, langue='fr'):
+    """R27-2 — le devis envoyé est déjà révisé : la version qui le remplace est NOMMÉE (servie
+    ``conception.devis_envoye.version_plus_recente``), aucune seconde révision n'est proposée."""
+    plus_recente = _version_plus_recente(resultat)
+    if not plus_recente:
+        return ''
+    return '<p class="note note-version-plus-recente">%s</p>' % escape(
+        libelle('prod_version_plus_recente', langue) % (plus_recente.get('reference') or ''))
 
 
 def _nombre(valeur):
@@ -448,9 +467,15 @@ def html_de_section(contexte):
         blocs.append(_table_par_pan(par_pan, langue))
     blocs.append(_bloc_quantiles(total, incertitude, langue))
     # ACAL104 — l'écart devis / étude, seulement quand il est servi.
-    ecart = _bloc_ecart_devis(resultat.get('ecart_devis'), total, langue)
-    envoye = '' if ecart else _bloc_devis_envoye(resultat, total, langue)
-    blocs.append(ecart or envoye + _note_sans_ecart_devis(resultat, langue, bool(envoye)))
+    ecart_servi = resultat.get('ecart_devis')
+    ecart = _bloc_ecart_devis(ecart_servi, total, langue)
+    # R27-2 — le devis ENVOYÉ est nommé même quand l'écart porte sur un autre devis lié (une V2
+    # brouillon) ; jamais deux fois le même devis.
+    meme_devis = (isinstance(ecart_servi, dict) and ecart_servi.get('devis')
+                  == ((resultat.get('conception') or {}).get('devis_envoye') or {}).get('devis'))
+    envoye = '' if ecart and meme_devis else _bloc_devis_envoye(resultat, total, langue)
+    blocs.append((ecart or '') + envoye + ('' if ecart else _note_sans_ecart_devis(resultat, langue, bool(envoye)))
+                 + (_note_version_plus_recente(resultat, langue) if envoye else ''))
     # ACAL694 — le tableau pluriannuel, en fin de section.
     blocs.append(_table_pluriannuelle(production.get('projection'),
                                       production.get('duree_de_vie'), langue))
