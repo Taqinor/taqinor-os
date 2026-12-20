@@ -119,8 +119,29 @@ export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null
    constructeur), sans seconde lecture. Avant, le résumé gardait la lecture faite AVANT la simulation. */
 const ecouteursResultat = new Set()
 
+/* Lot 66 / relance (calepinage 2366) — le DERNIER `simulation_perimee` servi par `resultat/` pour chaque calepinage : l'état
+   « Devis à jour » ne se dit pas sur une simulation périmée (`BoutonDevis.jsx::EtatDevisAJour`). Vrai seulement quand le
+   serveur l'a dit ; rien de lu : faux (l'état d'avant). */
+const perimees = new Set()
+const ecouteursPerimee = new Set()
+const ecouterPerimee = (f) => { ecouteursPerimee.add(f); return () => { ecouteursPerimee.delete(f) } }
+
+/** Vrai quand le dernier résultat servi du calepinage dit sa simulation périmée. */
+export const simulationPerimee = (calepinageId) => calepinageId != null && perimees.has(String(calepinageId))
+
+/** `simulationPerimee`, suivi : le composant se redessine quand un résultat est publié. */
+export function useSimulationPerimee(calepinageId) {
+  return useSyncExternalStore(ecouterPerimee, () => simulationPerimee(calepinageId))
+}
+
 /** Publie le résultat servi que l'étape Résultats vient de lire pour le calepinage `calepinageId`. */
 export function publierResultat(calepinageId, resultat) {
+  const cle = String(calepinageId)
+  const perimee = resultat?.simulation_perimee === true
+  if (perimees.has(cle) !== perimee) {
+    if (perimee) perimees.add(cle); else perimees.delete(cle)
+    ecouteursPerimee.forEach((f) => f())
+  }
   ecouteursResultat.forEach((f) => f(calepinageId, resultat))
 }
 

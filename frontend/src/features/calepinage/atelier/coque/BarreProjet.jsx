@@ -228,7 +228,8 @@ export default function BarreProjet({
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
       {onDevis && peutDevis && devisAJour && !occupe ? (
         // R41-23 — le même rendu que le bas (BoutonDevis::EtatDevisAJour) : les deux bandes disent la même chose.
-        <EtatDevisAJour devis={devisAJour} onResynchroniser={cliquer} suffixe="-haut" gabarit="Générer le devis" />
+        <EtatDevisAJour devis={devisAJour} onResynchroniser={cliquer} suffixe="-haut" gabarit="Générer le devis"
+          calepinageId={calepinageId} />
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
           data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null} aria-busy={occupe || undefined}>
