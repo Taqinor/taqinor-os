@@ -114,7 +114,7 @@ function CaseRemplir({ etat, nom, coche, actif, onBascule }) {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
         </span>
       ) : (
-        <span className={`h-[22px] w-[22px] rounded-md border-[1.5px] bg-card peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${actif ? 'border-border' : BORD_CASE_EN_PLACE}`} aria-hidden="true" />
+        <span className={`h-[22px] w-[22px] rounded-md border-[1.5px] bg-card peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${actif ? 'border-muted-foreground' : BORD_CASE_EN_PLACE}`} aria-hidden="true" />
       )}
     </label>
   )

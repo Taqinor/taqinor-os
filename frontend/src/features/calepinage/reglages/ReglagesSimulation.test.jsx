@@ -1044,6 +1044,12 @@ describe('ACAL405 — Démarrage rapide', () => {
       fireEvent.click(a)
       expect(a).not.toBeChecked()
       expect(screen.getByTestId('acal405-appliquer')).toHaveTextContent('Remplir les 4 réglages cochés')
+      // L62A-G3-02 — la case active décochée se lit au moins comme la case éteinte d'un réglage saisi : bord plein
+      // `--muted-foreground` (5,8:1 sur `--card` au thème clair, 1,3:1 avant) contre 62 % de ce jeton pour la case éteinte.
+      const dessin = (c) => c.parentElement.querySelector('span[aria-hidden="true"]')
+      expect(dessin(a).className).toMatch(/(^| )border-muted-foreground( |$)/)
+      expect(dessin(a).className).not.toMatch(/(^| )border-border( |$)/)
+      expect(dessin(b).className).toContain('var(--muted-foreground)_62%')
     })
 
     it('« Remplir » n’envoie que les clés cochées (`cles`) ; tout décoché : bouton éteint', async () => {
