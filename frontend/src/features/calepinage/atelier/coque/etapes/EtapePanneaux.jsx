@@ -686,7 +686,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la
   // carte et, carte repliée au téléphone, en « hors ligne » au bout des valeurs de la poignée (la phrase entière au lecteur d'écran).
   const horsLigne = publiee || lus.length === 0 ? null : figures.horsLigne
-  if (horsLigne) resumeTiroir.push({ libelle: 'Calcul', valeur: horsLigne, court: 'hors ligne' })
+  if (horsLigne) resumeTiroir.push({ libelle: 'Calcul', valeur: horsLigne, court: horsLigne.split(', ').pop() }) // « hors ligne », « recalcul en cours »
   usePublierResume(resumeTiroir)
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).

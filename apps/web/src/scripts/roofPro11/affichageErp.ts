@@ -36,7 +36,10 @@ export const estPompage = (chiffrage: ChiffrageAtelier | null | undefined): bool
   (chiffrage as { marche?: string } | null | undefined)?.marche === 'agricole';
 
 /** ACAL2022 — le bloc servi n'a pas pu être relu (hors ligne) : les valeurs gardées sont celles du dernier calcul. */
-export const VALEURS_HORS_LIGNE = 'valeurs du dernier calcul, hors ligne';
+const DERNIER_CALCUL = 'valeurs du dernier calcul';
+export const VALEURS_HORS_LIGNE = `${DERNIER_CALCUL}, hors ligne`;
+/** ACAL2029 (point 2) — réseau revenu, le bloc relu n'a pas encore la taille de la pose : les dernières valeurs restent, dites. */
+export const VALEURS_RECALCUL_EN_COURS = `${DERNIER_CALCUL}, recalcul en cours`;
 
 /** Une grandeur SERVIE (`etat: 'servi'` + nombre), sinon `null`. */
 export const serviNb = (g: { valeur: number | null; etat: string } | null | undefined): number | null =>
@@ -44,13 +47,20 @@ export const serviNb = (g: { valeur: number | null; etat: string } | null | unde
 
 /** ACAL2029 — hors ligne, les valeurs gardées sont celles du DERNIER calcul, lues à SA taille : après un changement de pose, le kWc
  *  posé n'est plus le sien et chaque case disait « — ». `VALEURS_HORS_LIGNE` dit à côté que ce ne sont pas celles de la pose. */
-export const kwcAffiche = (chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null | undefined, horsLigne: boolean): number | null | undefined =>
+export const kwcAffiche = (chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null | undefined, horsLigne: boolean | string): number | null | undefined =>
   (horsLigne ? serviNb(chiffrage?.kwc) ?? kwc : kwc);
 /** ACAL2029 — un calcul a laissé une valeur (production ou économie servie) : hors ligne, on la garde ; sinon tiret et phrase d'avant. */
 export const aDesValeurs = (chiffrage: ChiffrageAtelier | null | undefined): boolean =>
   serviNb(chiffrage?.production_annuelle_kwh) != null || serviNb(chiffrage?.economie_annee1_mad) != null;
 /** ACAL2029 — le navigateur se dit coupé du réseau : un bloc passé alors par la page hôte ne peut pas être un recalcul. */
 export const horsReseau = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+/** ACAL2029 — la phrase des valeurs GARDÉES (celles du dernier calcul `dernier`), ou `''` quand le bloc passé est pris tel quel.
+ *  `gardees` : la phrase d'avant (les valeurs étaient déjà gardées) ; `kwcPose` : le kWc de la pose affichée. */
+export function valeursGardees(chiffrage: ChiffrageAtelier | null, dernier: ChiffrageAtelier | null, gardees: string, kwcPose: number | null | undefined): string {
+  if (!aDesValeurs(dernier)) return '';
+  if (chiffrage === null || horsReseau()) return VALEURS_HORS_LIGNE;
+  return gardees && tailleDifferente(serviNb(chiffrage?.kwc), kwcPose) ? VALEURS_RECALCUL_EN_COURS : '';
+}
 
 /** La phrase « Pose très au-dessus de la consommation » : au-delà de DEUX fois la consommation, avec les deux nombres. */
 export function phraseSurplus(annualKwh: number, consommationKwh: number | null | undefined): string {

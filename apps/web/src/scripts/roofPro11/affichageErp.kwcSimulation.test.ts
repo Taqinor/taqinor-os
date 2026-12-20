@@ -2,7 +2,7 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { couvertureServie, p50ADate, productionServie, productionSansServie, texteTotalProduction, VALEURS_HORS_LIGNE } from './affichageErp';
+import { couvertureServie, p50ADate, productionServie, productionSansServie, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
@@ -92,6 +92,8 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
       } else opt.majChiffrage(null);
       expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_HORS_LIGNE]);
       reseau.onLine = true;
+      opt.majChiffrage(calcul(2, 8123, 9100) as never); // point 2 — réseau revenu, le bloc relu n'a pas encore la taille de la pose
+      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RECALCUL_EN_COURS]); // jamais « — »
       const kwcPose = Number(texte('rp9-reco-kwc').replace(' kWc', '').replace(',', '.'));
       opt.majChiffrage(calcul(kwcPose, 9000, 9900) as never); // le recalcul revient, à la taille de la pose
       expect(vu()).toEqual([`${fr(9900)} kWh/an`, `${fmtMad(9000)}/an`, 'au dernier enregistrement · sans batterie']);
