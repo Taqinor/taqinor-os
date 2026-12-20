@@ -276,18 +276,14 @@ def _taille_avant_la_pose(calepinage, conception):
     même facture, même toit, même module. Avant le clic aucune pose n'existe, son ombre ne peut pas compter : elle ne
     compte donc jamais dans la cible (« un seul chiffre ») ; elle compte dans ce que la pose produit et couvre
     (Résultats). Lecture seule, une requête, seulement quand une pose est imposée."""
-    from django.apps import apps as registre
+    from apps.ventes.selectors_conception import versions_completes_anciennes
 
     courantes = {cle: valeur for cle, valeur in (conception.get('entrees_utilisees') or {}).items() if cle != 'pose'}
-    porteur = ({'lead_id': conception['lead']} if conception.get('lead')
-               else {'lead__isnull': True, 'calepinage_id': conception.get('calepinage')})
-    if not courantes or not (porteur.get('lead_id') or porteur.get('calepinage_id')):
+    if not courantes or not (conception.get('lead') or conception.get('calepinage')):
         return None
-    versions = (registre.get_model('ventes', 'ConceptionLead').objects
-                .filter(company=calepinage.company, etat='complet', **porteur)
-                .exclude(version=conception.get('version'))
-                .order_by('-version').values('option_retenue', 'valeurs', 'entrees_utilisees'))
-    for version in versions.iterator(chunk_size=20):
+    for version in versions_completes_anciennes(calepinage.company, conception.get('lead'),
+                                                calepinage_id=conception.get('calepinage'),
+                                                sauf_version=conception.get('version')):
         entrees = version['entrees_utilisees'] or {}
         if entrees.get('pose'):
             continue  # une autre pose enregistrée : sa conception suit la pose, comme la courante
