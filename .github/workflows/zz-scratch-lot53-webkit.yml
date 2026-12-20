@@ -229,8 +229,17 @@ jobs:
           done
           cd ../../frontend
           rc=0
-          npx playwright test e2e/calepinage-mesures-ecran.spec.js e2e/calepinage-parcours.spec.js --project=chromium --grep @webkit --repeat-each=1 --reporter=list || rc=1
-          npx playwright test --project=calepinage-webkit --repeat-each=1 --reporter=list || rc=1
+          npx playwright test e2e/calepinage-mesures-ecran.spec.js e2e/calepinage-parcours.spec.js --project=chromium --grep @webkit --repeat-each=2 --reporter=list || rc=1
+          npx playwright test --project=calepinage-webkit --repeat-each=2 --reporter=list || rc=1
+          # MUTANT (lot 53) : le calque des pièces de la carte soleil ouverte repasse SOUS le bandeau d'alerte (+18 < +19).
+          sed -i "/data-ouvert='1']) .cal-coque-sur-carte/s/var(--z-base) + 20)/var(--z-base) + 18)/" src/styles/calepinage/56-coque-responsive.css
+          grep -n "data-ouvert='1']) .cal-coque-sur-carte" src/styles/calepinage/56-coque-responsive.css
+          VITE_E2E=1 npm run build > /tmp/build-mutant.log 2>&1 || { tail -20 /tmp/build-mutant.log; exit 1; }
+          if npx playwright test e2e/calepinage-mesures-ecran.spec.js --project=chromium --project=calepinage-webkit --grep ACAL2121 --reporter=list; then
+            echo "MUTANT VIVANT : la garde ACAL2121 ne voit pas la carte sous le bandeau"; rc=1
+          else
+            echo "MUTANT TUÉ : ACAL2121 rouge avec la carte sous le bandeau (+18 < +19)"
+          fi
           exit $rc
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
