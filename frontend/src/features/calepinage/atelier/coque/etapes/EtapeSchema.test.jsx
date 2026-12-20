@@ -873,13 +873,23 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
   // Lot 59 (44 % / 48 %) — la carte EST la pose : le constructeur compte le pan ACTIF au watt du DOCUMENT (`chiffresDeLaPose`),
   // le serveur tous les pans au watt de la fiche du stock (`chaines.bloc_pose`, que `mesures` reprend). Sa part et ses chiffres
   // sont donc ceux de la pose SIMULÉE (`resultat.pose`, la taille de Résultats), jamais le produit du DOM.
-  it('la carte posée « Le plus de panneaux » lit la part à la taille de la pose simulée, pas au kWc du DOM', async () => {
-    constructeur({ besoin: '45', lePlus: true, panneaux: '37 × 580 W', kwc: '21,46 kWc', cover: '40 %' })
-    const resultat = { simule: true, simulation_perimee: false, pose: { total_modules: 45, kwc: 32.4 } }
-    const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture', 32.4) }), resultat)
-    await waitFor(() => expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 32.4))
-    expect(calepinageApi.calepinages.couverture).not.toHaveBeenCalledWith(7, 21.46)
-    await waitFor(() => expect(max).toHaveTextContent('45 panneaux · 32,40 kWc · ≈ 68 % de la consommation'))
+  // Lot 60 (41 % / 45 %) — une carte à la taille de la pose simulée À JOUR dit LA part de Résultats (`taux_couverture`, même
+  // arrondi, sans « ≈ ») et ne demande pas `couverture/?kwc=` (série ramenée : un autre calcul) ; la bande, hors production
+  // publiée, garde l'estimation du constructeur, DITE. Réponse : le contrat `calepinage_resultat.json › exemple` (8,64 kWc).
+  it.each([
+    ['« Le plus de panneaux »', { besoin: '14', lePlus: true, panneaux: '20 × 720 W', kwc: '14,40 kWc', cover: '40 %' }, {}, 'max',
+      '12 panneaux · 8,64 kWc · 71 % de la consommation', '≈ 40 % · estimation'],
+    ['« Couvrir la facture »', { besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc', cover: '40 %' }, { kwc: 6.96 }, 'facture',
+      '12 panneaux · 6,96 kWc · Factures du lead · 71 % de la consommation', 'De la consommation71 %'],
+  ])('Lot 60 — carte %s posée, simulation à jour à sa taille : la part de Résultats, une seule', async (_c, dom, pose, carte, attendu, bande) => {
+    constructeur(dom)
+    const resultat = contrat('calepinage_resultat', 'exemple')
+    Object.assign(resultat.pose, pose)
+    const cartes = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture', 8.64) }), resultat)
+    await waitFor(() => expect(cartes[carte]).toHaveTextContent(attendu))
+    expect(cartes[carte]).not.toHaveTextContent('≈')
+    expect(calepinageApi.calepinages.couverture).not.toHaveBeenCalledWith(7, resultat.pose.kwc)
+    expect(screen.getByTestId('cal-sur-carte-resume')).toHaveTextContent(bande)
   })
 
   // Rejeu 24 (ACAL2028, maquette v2) — omise, la carte garde sa ligne de chiffres : un tiret à la place de la part ; la raison

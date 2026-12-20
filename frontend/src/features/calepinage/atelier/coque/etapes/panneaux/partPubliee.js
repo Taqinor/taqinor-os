@@ -3,7 +3,8 @@
 // évaluer qu'à la demande (VueClient.test.jsx) et qui atteint `sources.js` par l'étape Toit.
 import { formatNumber } from '../../../../../../lib/format'
 import { kwcDeLaConception, partDAutreTaille, partServie as partDeLaSimulation } from '../../../../production/chiffresServis'
-import { phraseTailles, tailleDifferente } from '@roofpro/tailleConception'
+import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception'
+import { PART_NON_CALCULEE } from './sources'
 
 /**
  * Rejeu 24 (ACAL2028) — la part de la consommation de la pose SIMULÉE pour la bande (production publiée) : LE chiffre de la tuile
@@ -20,4 +21,16 @@ export function partDeLaPosePubliee(resultat, chiffrage) {
   if (taux != null) return { valeur: `${formatNumber(Math.round(taux * 100))} %` }
   const motif = resultat?.autoconsommation?.motif_absence
   return { valeur: '—', court: 'non calculée', motif: typeof motif === 'string' && motif.trim() ? motif : null }
+}
+
+/**
+ * Lot 60 (41 % / 45 %) — la part d'une carte de taille (`kwc`) qui EST la pose simulée À JOUR (`memeTaille`, le signal de
+ * `affichageErp.ts::ombreServie`) : LE chiffre de Résultats (`partDeLaPosePubliee`, même arrondi, sans « ≈ »), à la forme de
+ * `sources.js::partServie` ; `null` sinon (la carte garde sa part servie à sa taille, `≈`, jamais celle d'une autre taille).
+ */
+export function partSimuleeALaTaille(resultat, chiffrage, kwc) {
+  if (resultat?.simule !== true || resultat.simulation_perimee !== false || !memeTaille(resultat.pose?.kwc, kwc)) return null
+  const { valeur, court, motif } = partDeLaPosePubliee(resultat, chiffrage)
+  if (valeur === '—') return { texte: '— de la consommation', court: court === 'autre taille' ? 'Autre taille' : PART_NON_CALCULEE, motif }
+  return { pct: Math.round(partDeLaSimulation(resultat.autoconsommation) * 100), texte: `${valeur} de la consommation` }
 }

@@ -16,7 +16,7 @@ import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
-import { partDeLaPosePubliee } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028)
+import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
 import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -283,7 +283,7 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
-function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false }) {
+function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false, chiffrage = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
@@ -315,10 +315,13 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // part que du bilan horaire rangé (`couverture_du_socle`), `omis` avec le motif de la simulation quand celle-ci ne calcule
   // pas la part ou que la consommation n'est pas horaire (agricole / pompage sans courbe), jamais un taux de la conception.
   // La règle reste UNE par chiffre : `PuceResume` la garde pour la part de la pose posée (`figures.couverture`).
+  // Lot 60 — une carte à la taille de la pose simulée À JOUR dit LA part de Résultats (`partSimuleeALaTaille`), aucune autre.
+  const simuleeA = (kwc) => (poseModifiee ? null : partSimuleeALaTaille(servi.resultat, chiffrage, kwc))
   const convertie = Boolean(cible && servi.cible && cible.kwc !== servi.cible.kwc)
-  const lueFacture = useCouvertureALaTaille(calepinageId, convertie ? cible.kwc : null)
-  const partFacture = convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
-    : partServie(cible?.couverture, cible?.couverture?.motif)
+  const simuleeFacture = simuleeA(cible?.kwc)
+  const lueFacture = useCouvertureALaTaille(calepinageId, convertie && !simuleeFacture ? cible.kwc : null)
+  const partFacture = simuleeFacture ?? (convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
+    : partServie(cible?.couverture, cible?.couverture?.motif))
   // ACAL1613 — le devis (méthode du devis, servie) annonce un autre pourcentage que la part dite par la carte : à plus d'un
   // point d'écart, la carte le dit à côté ; à 1 point ou moins, sans devis ou sans part dite : rien.
   const devis = servi.couvertureDevis
@@ -388,8 +391,9 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // En attendant `resultat/`, la carte posée ne demande rien (jamais une part du DOM dite puis remplacée).
   const kwcMax = poseServie ? poseServie.kwc : max && !poseModifiee && servi.resultatEnAttente ? null
     : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
-  const lueMax = useCouvertureALaTaille(calepinageId, kwcMax)
-  const partMax = partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+  const simuleeMax = simuleeA(kwcMax)
+  const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
+  const partMax = simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
     .filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
@@ -718,7 +722,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
         : ['Production', figures.production ? figures.production.replace(/^production\s+/i, '') : null]),
       <Pourquoi key="?" cle="toit.reco_production" />],
       // Rejeu 24 (ACAL2028, maquette v2) — la case reste : la valeur quand elle se lit, sinon un tiret et sa raison courte.
-      ['De la consommation', partDeLaConception && figures.couverture ? `≈ ${figures.couverture}` : (figures.panneaux ? '—' : null),
+      // Lot 60 — hors production publiée, la part du constructeur est une estimation : DITE (jamais à côté de Résultats sans nom).
+      ['De la consommation', partDeLaConception && figures.couverture ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
@@ -911,7 +916,7 @@ export default function EtapePanneaux({
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi}
-        poseModifiee={poseModifiee} />
+        poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} />
       <section className="cal-pan-section">
         <h2 className="cal-pan-titre">Sens de pose</h2>
         <div data-testid="cal-panneaux-sens-pose">
