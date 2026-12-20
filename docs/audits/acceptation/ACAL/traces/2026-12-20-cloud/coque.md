@@ -358,3 +358,31 @@ Aucune.
 ## Planches à juger
 `captures/coque/ACAL1617-planche-p1.png` (108 Ko) : maquette `Resultats.dc.html` (gauche) | onglet Économie réel Expert cal 1 (droite).
 Notes : l'étiquette « Retour : 9 ans » du graphe d'économie chevauche les barres à 0 MAD (observation) ; `ToitureDesign.calepinage.test.jsx › ACAL1804 …` échoue seul sur la tête propre (`cal-barre-outils-carte` introuvable), hors périmètre.
+
+## ACAL1312 — Coque à la tablette (1180 × 820) — SHA 0dd23ff31
+
+SHA rejoué : 0dd23ff3141ff976e8466c8986e63b61fb24aed5. Pile voie 1. Viewport 1180 × 820, `hasTouch`, étape Panneaux, thème clair, bandeau système masqué. Passe 1 = calepinage 1, passe 2 = calepinage 2 (script tab.mjs, `getBoundingClientRect`).
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 rail réduit aux icônes | PASS : rail x 16, largeur 68 ; 5 tuiles de 52 px, libellés en 1 × 1 px (sr-only) | PASS | mesure |
+| C2 panneau flottant à droite 344 px | PASS : x 820, y 160, 344 × 644 (bas à 804, marge 16) | PASS | mesure |
+| C3 poignée sur le bord gauche 28 × 64 (ACAL2093) | PASS : x 792, y 440, 28 × 64, `data-bord=gauche`, collée au panneau (792 + 28 = 820) | PASS | mesure |
+| C4 « Étape 2 sur 5 · Les panneaux », menu, deux cartes, alerte d'ombre | PASS en partie : « Étape 2 sur 5 » présent, cartes « Couvrir la facture » et « Le plus de panneaux » présentes ; menu et alerte d'ombre non vérifiés visuellement (voir planche) | idem | liste des contrôles |
+| C5 bouton or « Raccorder les panneaux → » 56 px, rayon 15, 16 px | PASS : boîte 304 × 56, rayon 15px, police 16px | PASS | getComputedStyle ; `themeAtelier.test.mjs` « ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html » (assertion lue : height 56px, border-radius 15px, font-size 1rem, bloc `@media (min-width: 640px) and (max-width: 1279px)`) : 104 tests passés |
+| C6 ≤ 22 contrôles visibles (D-ACAL-283) | FAIL en mesure brute : 29 (27 boutons, 1 lien, 1 champ), dont « Réessayer », « En savoir plus » (bandeaux de la pile), « Relevé », « Heure du soleil », Portrait/Paysage/Au mieux, « Aucun panneau choisi… » ; la décision D-ACAL-285 (18/12/2026) fixe le plafond au compte mesuré « sur un état propre », jamais mesuré à ce jour (lot 41) | idem : 29 | liste ctr.mjs |
+| C7 toutes les `@media` de la coque dans `56-coque-responsive.css` | REMPLACÉE en partie : les feuilles 50 à 55 n'ont aucune règle `@media` (seulement le commentaire) ; mais `58-telephone.css` (8 blocs, dont `.cal-coque .cal-barre-entree`, `.cal-coque[data-presentation='1']`) et `roofbuilder.css` (4 blocs) portent des `@media` touchant des classes de la coque | idem | grep |
+| C8 1440 × 900 inchangé | PASS : rail 76, panneau 384, bouton 340 × 52 rayon 14 police 15 (valeurs Main) | — | mesure |
+| C9 `calepinage_tactile.spec.js` | non joué (carte MapTiler requise, absente) : à jouer sur le poste ; assertions lues l.849-900 : panneau 344, poignée [28, 64], collée au bord (≤ 1 px), zone de toucher ≥ 44 | — | lecture |
+
+### À jouer sur le poste
+`calepinage_tactile.spec.js` (ACAL2093, avec carte) ; compte des contrôles sur état propre (C6) ; WebKit (iPad).
+
+### Amendements proposés
+C6 : remplacer « ≤ 22 » par le compte mesuré sur état propre (D-ACAL-285), à fixer ; l'état de la pile ajoute des bandeaux. C7 : amender « toutes les `@media` de la coque » en « toutes celles de la mise en page de la coque ; le téléphone (`58-telephone.css`) et `roofbuilder.css` gardent les leurs », ou les déplacer.
+
+### Correction
+Aucune.
+
+### Planches à juger
+captures/coque/ACAL1312-tablette-p1.png (maquette Tablette.dc.html | écran passe 1, 1180 × 820, 131 Ko) ; captures/coque/ACAL1312-tablette-p2.png (passe 2, 130 Ko).
