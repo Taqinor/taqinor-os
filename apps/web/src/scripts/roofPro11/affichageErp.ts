@@ -264,6 +264,8 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
 export function peindreTotalProduction(el: HTMLElement, texte: string): void {
   const m = /^(.*?kWh\/an)([\s\S]*)$/.exec(texte);
   const [gros, petit] = m ? [m[1], m[2]] : texte === '—' ? [texte, ''] : ['', texte];
+  // lot 64 (ACAL547) — une phrase sans chiffre : un tiret à la taille du chiffre (pseudo-élément, hors du texte lu), la phrase dessous.
+  for (const c of ['before:block', "before:content-['—']"]) el.classList.toggle(c, !gros);
   el.textContent = '';
   const doc = el.ownerDocument;
   for (const [t, classe] of [[gros, ''], [petit, 'block text-xs font-normal leading-snug opacity-80']] as const) {
