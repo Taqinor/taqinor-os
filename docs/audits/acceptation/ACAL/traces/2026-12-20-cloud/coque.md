@@ -195,3 +195,30 @@ Rejeu partiel : seul le geste de 549 / 1504 a été joué à l'écran (même ges
 
 ## Planches à juger
 - Aucune.
+
+## ACAL1188 — Raccordement : sixième contrôle « Limitation de l'injection » et champ « Dispositif qui limite l'injection » — SHA 0dd23ff31
+
+Pile voie 3 (base pile64_3, API 8230, front 4230), 1440 × 900, Chromium. Profil de départ de la société appliqué (POST `profil-depart/`), `mode_meteo` = `tmy` posé par la société (le profil ne le porte pas : `sans_source`). Météo : fixture du dépôt `tests/fixtures_pvgis/seriescalc_casablanca_annee_2020_sud_15.json` (PVGIS-SARAH3, année 2020 complète, 8 784 h, couverture sans mois absent) téléversée par `meteo-fichier/` ; simulation lancée en direct (tâche exécutée à la main, pas de Celery) : statut `done`. Données inventées : produit « Micro-onduleur 800 W (revue lot 64) » créé dans la base de la pile (aucun micro-onduleur au catalogue de démonstration), calepinages « Revue Voie3 Micro A » (id 2, 8 modules, 22°) et « Micro B » (id 3, 6 modules, 18°, météo ouest 15°).
+
+| clause | passe 1 (cal. 2) | passe 2 (cal. 3) | preuve |
+|---|---|---|---|
+| C1 le verdict `limitation_injection` est rendu avec intitulé, ton, libellé de statut, phrase ; sans plafond : omis | PASS : « Limitation de l'injection \| Non calculé \| aucun plafond d'injection n'est saisi… » | PASS : idem | log de jeu ; libellé `omis` vu = « Non calculé » (`LIBELLE_OMIS`), pas « Non vérifié » comme le Constat le recopie : écart de texte du plan, pas de l'écran |
+| C2 micro-onduleurs + plafond 0 kW (p1) / 2,5 kW (p2), sans dispositif ⇒ « À surveiller » + phrase « Des micro-onduleurs ne limitent pas l'injection d'eux-mêmes : déclarez le dispositif… (champ « Le dispositif qui limite l'injection ») » | PASS | PASS | `captures/coque/ACAL1188-alerte-p1.png`, `ACAL1188-alerte-p2.png` |
+| C3 le champ texte « Dispositif qui limite l'injection » existe, `id=calx244-champ-dispositif_limitation_injection`, après « Justification du plafond » | PASS, MAIS dans le pli « Limites imposées par le distributeur », REPLIÉ (`details.open === false`) alors que l'alerte demande déjà de le remplir | PASS, même constat | log de jeu ; voir « Amendements proposés » |
+| C4 une erreur du serveur s'affiche sous le champ (`erreursParChamp`) : valeur de test = caractère NUL collé dans le champ | PASS : sous le champ, en rouge : « Le dispositif qui limite l'injection contient un caractère invisible… » (+ bandeau « Raccordement non enregistré — à corriger : Dispositif qui limite l'injection ») | PASS | `captures/coque/ACAL1188-erreur-p1.png`, `-p2.png` |
+| C5 taper un dispositif puis enregistrer ⇒ « Conforme » | PASS : « Conforme \| un plafond d'injection est saisi sur des micro-onduleurs ; dispositif déclaré : Passerelle de limitation d'export Alpha (démo). » | PASS : « …dispositif déclaré : Pince de mesure + passerelle Beta (démo). » | `captures/coque/ACAL1188-conforme-p1.png`, `-p2.png` |
+| C6 la section Raccordement reste repliée dans l'étape Électrique (EtapeElectrique) | PASS : `?etape=electrique` : formulaire `calx244-formulaire` non visible (sous « Réglages avancés ») | — | log de jeu (un seul passage, pas de donnée propre à la passe) |
+| C7 test rouge d'abord / mutant (retirer l'entrée de `CHAMPS` ⇒ échec) | `Raccordement.test.jsx` : 45/45 verts sur la tête ; mutant (entrée `dispositif_limitation_injection` retirée de `Raccordement.helpers.js`, puis `git checkout`) : 8 tests rouges dont « ACAL1188 — le champ … suit « Plafond d'injection » » et « taper un dispositif … Conforme » | — | `npx vitest run …/Raccordement.test.jsx` |
+
+### À jouer sur le poste
+Rien : aucune clause n'exige PVGIS réel, Celery ni WebKit pour cette tâche.
+
+### Amendements proposés
+- Texte du Constat : remplacer « `omis` → « Non vérifié » » par « `omis` → « Non calculé » » (`LIBELLE_OMIS`). Amendement daté proposé : 2026-12-20.
+- UX (non corrigé : le plan interdit de toucher `Raccordement.jsx`) : le pli « Limites imposées par le distributeur » reste fermé quand l'alerte `limitation_injection` est affichée, donc la phrase qui dit « déclarez le dispositif » désigne un champ caché ; il ne s'ouvre qu'après une erreur serveur sur ce champ. Proposition (nouvelle tâche, petite) : ouvrir le pli quand le verdict `limitation_injection` est `alerte` (`Raccordement.jsx`, prop `open` du `<details>` `acal830-limites`).
+
+### Correction
+Aucune (pas de défaut bloquant ; l'observation ci-dessus est proposée en amendement).
+
+### Planches à juger
+Aucune (tâche sans comparaison à une maquette).
