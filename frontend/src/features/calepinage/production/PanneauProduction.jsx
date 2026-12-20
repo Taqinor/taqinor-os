@@ -14,7 +14,7 @@ import {
 import { premierOngletEtape } from '../atelier/parcoursGuide' // ACAL1639 — l'onglet qui ouvre une étape
 import { lienManque } from './lienManque'
 import { EcartPvgis, IncertitudeSigma, ReglagesUtilises, SourceMeteo, Suppose } from './BandeauProvenanceProduction'
-import { estIncomplet } from './BandeauProvenanceProduction.helpers'
+import { estIncomplet, inscrirePeremptionDatee } from './BandeauProvenanceProduction.helpers'
 import TapisHoraire from './TapisHoraire'
 import GraphiqueMensuel from './GraphiqueMensuel'
 import ResultatHeros from './ResultatHeros'
@@ -93,7 +93,9 @@ function BandeauNonSimule({ avertissements }) {
    — ce bandeau ajoute seulement le MOT JUSTE (« périmé », pas « jamais
    lancé ») et la date du calcul devenu obsolète, EXACTEMENT le `motif` publié.
    ========================================================================== */
-export function BandeauPerime({ motif }) {
+export function BandeauPerime({ motif, calepinageId = null }) {
+  // Lot 52 (point 6) — monté pour un calepinage, il fait taire la ligne non datée du bandeau de provenance.
+  useEffect(() => inscrirePeremptionDatee(calepinageId), [calepinageId])
   const texte = motif
     || 'Simulation périmée : le document ou un réglage de la société a changé depuis le dernier calcul.'
   return (
@@ -610,7 +612,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         {data?.simule === true && !perime && <Pourquoi cle="production.p50_kwh" valeurs={data} />}
       </h2>
       {serveurEnCours ? null : perime
-        ? <BandeauPerime motif={data?.motif} />
+        ? <BandeauPerime motif={data?.motif} calepinageId={id} />
         : (!data?.simule && <BandeauNonSimule avertissements={data?.avertissements} />)}
       <BoutonCalculer
         calepinageId={id}

@@ -24,6 +24,26 @@ export const SIMULATION_A_REFAIRE = 'Simulation à refaire : le toit ou un régl
     et exiger `simule === true` taisait la phrase dans le cas même qu'elle décrit. */
 export const simulationARefaire = (resultat) => resultat?.simulation_perimee === true
 
+/* Lot 52 (point 6) — la phrase DATÉE de péremption (`PanneauProduction::BandeauPerime`, « … depuis le calcul du … », avec le
+   bouton de relance) et la ligne NON datée du bandeau de provenance (Expert, en tête de l'inspecteur) disaient la même chose
+   sur le même écran. Tant que la phrase datée est montée pour un calepinage, la ligne non datée se tait ; sur les autres
+   onglets (rien de daté à l'écran), elle reste. Compteur par calepinage, comme `AnnonceDuDevis` (ACAL995). */
+const peremptionsDatees = new Map()
+const abonnesPeremption = new Set()
+const cleCalepinage = (id) => String(id)
+export const abonnerPeremptionDatee = (rappel) => { abonnesPeremption.add(rappel); return () => abonnesPeremption.delete(rappel) }
+export const peremptionDateeMontee = (id) => (peremptionsDatees.get(cleCalepinage(id)) || 0) > 0
+export function inscrirePeremptionDatee(id) {
+  if (id === null || id === undefined) return undefined
+  const cle = cleCalepinage(id)
+  peremptionsDatees.set(cle, (peremptionsDatees.get(cle) || 0) + 1)
+  abonnesPeremption.forEach((rappel) => rappel())
+  return () => {
+    peremptionsDatees.set(cle, (peremptionsDatees.get(cle) || 1) - 1)
+    abonnesPeremption.forEach((rappel) => rappel())
+  }
+}
+
 /** Reprise lot 22 — la période d'un fichier météo DÉPOSÉ de moins de douze mois, servie par `GET resultat/`
     (`periode_meteo`, absente sur douze mois) : `message` est LA phrase du serveur (mois manquants, geste), la même que
     le refus du devis. `perimee` : le résultat rangé comme une année se recalcule à la relance. */
