@@ -107,7 +107,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtMad, renommerDt } from './dom';
-import { kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -116,7 +116,7 @@ import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la po
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
-import { cotesDePavage } from '../../lib/roofPro2';
+import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
@@ -220,7 +220,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     const key = variantRowKey(c.row);
     if (seen.has(key)) continue;
     seen.add(key);
-    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.row.placedCount, k = n / c.row.placedCount; // ACAL547 — son nombre, au rendement de la ligne
+    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.row.placedCount, k = c.row.placedCount > 0 ? n / c.row.placedCount : 0; // ACAL547 — son nombre, au rendement de la ligne ; lot 64 — ligne vide : 0, jamais 0 ÷ 0 (« NaN kWc »)
     cards.push({ id: c.id, title: VARIANT_TITLES[c.id], reason: c.reason(c.row), count: n, kwc: c.row.kwc * k, annualKwh: c.row.annualKwh * k, row: c.row });
   }
   return cards;
@@ -311,10 +311,10 @@ export function facteurDerateAnnuel(c: Pick<Ctx, 'shadeAnnualFactor' | 'horizonA
 
 /** ACAL994/2022 — l'économie de l'année 1 SERVIE (`opts.chiffrage`, relu après « Enregistrer » par `majChiffrage`) remplace l'estimation de la carte
  *  et du Total : LUE du bloc servi, jamais calculée ici (ERP : sinon « au prochain enregistrement »). Site public (`chiffrage` absent) : l'estimation. */
-const etatsEco = new WeakMap<object, { chiffrage: ChiffrageAtelier | null | undefined; estimes: Record<string, string>; kwcs: Record<string, number | null>; dernier: ChiffrageAtelier | null; horsLigne: string }>(); // T4-X9-003 — `kwcs` : le kWc posé de chaque case
+const etatsEco = new WeakMap<object, { chiffrage: ChiffrageAtelier | null | undefined; estimes: Record<string, string>; kwcs: Record<string, number | null>; dernier: ChiffrageAtelier | null; horsLigne: string; brut?: ChiffrageAtelier | null; pose?: string | null }>(); // T4-X9-003 — `kwcs` : le kWc posé de chaque case
 const etatEco = (c: Pick<Ctx, 'opts'>) => {
   let e = etatsEco.get(c);
-  if (!e) etatsEco.set(c, (e = { chiffrage: c.opts?.chiffrage, estimes: {}, kwcs: {}, dernier: c.opts?.chiffrage ?? null, horsLigne: '' }));
+  if (!e) etatsEco.set(c, (e = { chiffrage: c.opts?.chiffrage, estimes: {}, kwcs: {}, dernier: c.opts?.chiffrage ?? null, horsLigne: '', brut: c.opts?.chiffrage }));
   return e;
 };
 export function economieAffichee(c: Pick<Ctx, 'opts'>, id: 'carte' | 'total', estime: string, kwc?: number | null): string {
@@ -629,7 +629,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // ACAL1504 — sans besoin fixé, la cause est aussi MESURÉE dès que 0 module tient (pour la note), sans être notée au document
     const mesure = placed === 0 && (ctx.neededPanels > 0 || grid.count === 0)
       ? causeDuPanVide(mesurerPanVide(pack, grid, retraitM, cotesDePavage(module), filtrageSeuil(grid.panels), contourPanENU(ctx.vertices), retraitsParArete()), () => autreSensDe(pack, grid, (g) => poseSousSeuil(g, false).placed)) : null; // lot 13 — l'autre sens sous le même seuil
-    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 ? mesure : null);
+    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 ? mesure : null, mesure); // lot 64 — la cause MONTRÉE, relue par la pastille
     return mesure;
   };
   /** R2-13/22/23 — l'atelier ERP (`opts.chiffrage` défini, `null` compris) dit « cible » pour LA cible servie (`cibleServie`) — sans cible servie, pour le nombre MODIFIABLE comme avant — et « au devis » que pour un devis lié (compte réel de CE devis). Site public : libellé d'avant. */
@@ -746,7 +746,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       },
       o.sourceLabel,
     );
-    syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, o.setbackM != null ? retraitApplique(undefined, o.setbackM) : null), ecartes, o.pack); // ACAL549 : le retrait UNIFORME réellement passé au pavage par l'appelant (matrix.ts) ; absent → pas de retrait cité ; ACAL1526, ACAL1618
+    syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, o.setbackM != null ? retraitApplique(setbacksForMargin(o.setbackM > 0 ? 'keep' : 'remove'), o.setbackM) : null), ecartes, o.pack); // ACAL549 : le retrait UNIFORME réellement passé au pavage par l'appelant (matrix.ts) ; absent → pas de retrait cité ; lot 64 : les retraits SAISIS passés au pavage de la ligne (paveLigneMatrice) ; ACAL1526, ACAL1618
     syncTiltControl(o.tiltDeg, o.isReco);
     if (o.isReco) paintMaxLine();
     highlightRow(o.rowId);
@@ -1050,7 +1050,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'flat' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL1900 — le fond ne re-pose pas une pose tenue
     const locks = buildFlatLocks();
     const res = resoudreVivant(locks);
-    ctx.liveResult = res;
+    ctx.liveResult = res; if (modeErp()) { const e = etatEco(ctx); e.chiffrage = chiffrageDeLaPose(e, signatureDePose(res.winner), false); if (ctx.opts) ctx.opts.chiffrage = e.chiffrage; } // lot 64 (ACAL547) — une autre inclinaison/orientation à kWc égal : jamais les chiffres servis d'une autre pose (carte ET Total)
     if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
     const hasLocks = !!(locks.orientation || locks.tiltDeg != null || locks.layout || locks.margin || locks.need != null);
     ctx.useRecommended = !hasLocks;
@@ -1058,7 +1058,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (azimuthGroup) azimuthGroup.hidden = !res.hasAlignedChoice;
     renderLiveWinner(res, !hasLocks);
     updateLiveBadges(res);
-    syncChips();
+    syncChips(); peindreMargeAppliquee(document, ctx.sel.margin, keepSetbacks()); // lot 64 (ACAL547) — les retraits disent la marge posée
     marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé
     ensurePvgisForLockedTilt(locks);
     syncProductionWindow(); // W50 — reflète le plan gagnant dans la fenêtre de production
@@ -1127,7 +1127,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function majChiffrage(chiffrage: ChiffrageAtelier | null, panneauxDevis?: number | null) {
     if (panneauxDevis !== undefined) ctx.panneauxDevis = compteDevis(panneauxDevis); // R2-13 — le compte du devis relu avec le contexte
     const e = etatEco(ctx);
-    if (chiffrage) e.dernier = chiffrage; e.horsLigne = valeursGardees(chiffrage, e.dernier, e.horsLigne, derniereCarte?.kwc); e.chiffrage = e.horsLigne ? e.dernier : chiffrage; // ACAL2022 — hors ligne après un servi : dernier calcul, dit ; ACAL2029 — réseau coupé aussi (un bloc relu alors n'est pas un recalcul)
+    if (chiffrage) e.dernier = chiffrage; e.horsLigne = valeursGardees(chiffrage, e.dernier, e.horsLigne, derniereCarte?.kwc); e.brut = e.horsLigne ? e.dernier : chiffrage; e.chiffrage = chiffrageDeLaPose(e, signatureDePose(ctx.liveResult?.winner), chiffrage != null); // lot 64 — un bloc relu est celui de la pose affichée ; ACAL2022 — hors ligne après un servi : dernier calcul, dit ; ACAL2029 — réseau coupé aussi (un bloc relu alors n'est pas un recalcul)
     if (ctx.opts) ctx.opts.chiffrage = e.chiffrage; // demande croisée — le Total (zones.ts) relit le bloc relu
     const cibles = [['carte', $('rp9-reco-savings')], ['total', ctx.dom.areasTotalSavingsEl]] as const;
     for (const [id, el] of cibles) if (el && e.estimes[id] !== undefined) el.textContent = economieAffichee(ctx, id, e.estimes[id]); // T4-X9-003 — le kWc mémorisé de chaque case (celui que la carte et le Total ont peint)
@@ -1161,7 +1161,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} panneaux`);
     // R2-17 — à kWc égal, la production SERVIE (celle du PDF) remplace l'estimation du navigateur (`prodServieAuKwc`).
     const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 60 — à la taille POSÉE, jamais celle des valeurs gardées */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
-    set('rp9-reco-prod', modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—');
+    const caseProd = $('rp9-reco-prod'); if (caseProd) peindreTotalProduction(caseProd, modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—'); // lot 64 (ACAL547) — comme le Total : une phrase en petit sous un tiret
     renommerDt($('rp9-reco-cover'), modeErp() ? 'De la consommation' : null, true); // R2-05 — l'ERP : jamais « couverture » (mot du PDF) ; T4-X7-002 — la part servie (`couverture_pct`) est l'énergie autoconsommée ÷ consommation : le nom des Résultats
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
     // R2-08 — l'ERP donne UNE estimation (la borne prudente) : la fourchette 75-100 % n'encadrait rien du calcul du serveur.
@@ -1540,7 +1540,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     marquerSensDePose(ctx.pitchedLocks.layout ?? null, w.layout); // lot 20 — « Au mieux » reste le choix enfoncé, le sens retenu est dit à côté
     document.querySelectorAll<HTMLButtonElement>('[data-margin]').forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.margin === w.margin)),
-    );
+    ); peindreMargeAppliquee(document, w.margin, keepSetbacks()); // lot 64 (ACAL547)
   }
 
   /** Tableau comparatif de l'espace LIBRE en pente (≤ 4 lignes : pose × marge),

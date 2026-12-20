@@ -2,7 +2,7 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { couvertureServie, ombreServie, p50ADate, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { couvertureServie, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
@@ -64,6 +64,23 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
     expect(texte).toBe(`production non calculée : ${COUPLE_REFUSE}`);
     expect(texte).not.toContain('prochain enregistrement');
     expect(raisonSansValeur(echec(COUPLE_REFUSE), 3.55, 'économie')).toBe(`économie non calculée : ${COUPLE_REFUSE}`);
+  });
+  it('lot 64 (ACAL547) — sans facture : la case Production de la carte et du Total montre un tiret, la cause en petit dessous', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dd id="tot"></dd><p id="rp9-need-note"></p></body>').window.document);
+    const SANS_FACTURE = 'Données insuffisantes pour dimensionner le devis : renseignez la facture du lead.';
+    const tiretEtNote = (el: HTMLElement | null) => [el?.classList.contains("before:content-['—']") && el.classList.contains('before:block'), el?.children.length, el?.children[0]?.className, el?.textContent];
+    const attendu = [true, 1, expect.stringContaining('text-xs'), `production non calculée : ${SANS_FACTURE}`];
+    try {
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: echec(SANS_FACTURE), rendementPvgis: null }, 8);
+      createOptimizer(ctx, deps as never).liveResolveFlat();
+      expect(tiretEtNote(doc.getElementById('rp9-reco-prod'))).toEqual(attendu); // la carte (capture ACAL547-sansfacture-1)
+      peindreTotalProduction(doc.getElementById('tot') as HTMLElement, texteTotalProduction(5000, 5.68, true, echec(SANS_FACTURE)));
+      expect(tiretEtNote(doc.getElementById('tot'))).toEqual(attendu); // le Total
+      peindreTotalProduction(doc.getElementById('tot') as HTMLElement, `${(5000).toLocaleString('fr-FR')} kWh/an`);
+      expect(tiretEtNote(doc.getElementById('tot'))[0]).toBe(false); // un chiffre : plus de tiret
+    } finally { g.document = avant; }
   });
 });
 
