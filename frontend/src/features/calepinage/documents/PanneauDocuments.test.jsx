@@ -613,7 +613,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
         expect.objectContaining({ timeout: 120000 })))
     await utilisateur.click(await screen.findByTestId('cal-doc-remettre-rapport_etude'))
     await waitFor(() => expect(calepinageApi.calepinages.remettreDocument)
-      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'en' }))
+      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'en' }, OPTIONS_TELECHARGEMENT))
   })
 
   it('appelle POST pour une carte methode POST et affiche les signalements', async () => {
@@ -693,7 +693,27 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
 
     await waitFor(() => expect(calepinageApi.calepinages.documents).toHaveBeenCalledTimes(2))
     expect(calepinageApi.calepinages.remettreDocument)
-      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'fr' })
+      .toHaveBeenCalledWith(1, { code: 'rapport_etude', langue: 'fr' }, OPTIONS_TELECHARGEMENT)
+  })
+
+  // L62A-G2-03 — la remise rend le rapport (≈ 17 à 34 s) : elle part avec le délai des téléchargements (120 s), jamais
+  // la coupure générale de 20 s qui affichait « Le serveur est resté injoignable » pour une remise faite ; pendant
+  // l'attente, l'écran dit qu'elle est en cours.
+  it('Remettre : délai des téléchargements et « en cours » dit à l’écran pendant l’attente (L62A-G2-03)', async () => {
+    servirInventaire('exemple')
+    let finir
+    calepinageApi.calepinages.remettreDocument.mockReturnValue(new Promise((r) => { finir = r }))
+    const utilisateur = userEvent.setup()
+
+    rendre()
+    await utilisateur.click(await screen.findByTestId('cal-doc-remettre-rapport_etude'))
+    expect(calepinageApi.calepinages.remettreDocument.mock.calls[0][2]).toEqual(OPTIONS_TELECHARGEMENT)
+    expect(await screen.findByTestId('cal-doc-remise-retour-rapport_etude'))
+      .toHaveTextContent('Remise en cours')
+    expect(screen.queryByText('Le serveur est resté injoignable.')).toBeNull()
+    await act(async () => { finir({ data: { numero: 1 } }) })
+    await waitFor(() => expect(screen.getByTestId('cal-doc-remise-retour-rapport_etude'))
+      .toHaveTextContent('Document remis : v1 est enregistrée.'))
   })
 
   it('Remettre dit à l’écran la version créée, puis « déjà remise » au second clic', async () => {
@@ -949,7 +969,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-remettre-planche_pdf'))
     await waitFor(() => expect(calepinageApi.calepinages.remettreDocument)
-      .toHaveBeenCalledWith(1, { code: 'planche_pdf' }))
+      .toHaveBeenCalledWith(1, { code: 'planche_pdf' }, OPTIONS_TELECHARGEMENT))
     expect(screen.queryByTestId('cal-doc-remettre-dxf')).toBeNull()
   })
 

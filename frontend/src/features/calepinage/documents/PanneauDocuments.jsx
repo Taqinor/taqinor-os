@@ -89,6 +89,9 @@ function retourDeRemise(donnees) {
     : `Document remis : ${version} est enregistrée.`
 }
 
+/** L62A-G2-03 — dit à l'écran pendant l'attente : la remise rend le document (jusqu'à deux minutes). */
+const REMISE_EN_COURS = `Remise en cours : le document est rendu puis rangé, cela peut prendre jusqu'à ${MINUTES_DE_DELAI} minutes.`
+
 function RetourRemise({ retour, code }) {
   if (!retour) return null
   return (
@@ -825,14 +828,16 @@ function PanneauDocumentsDuCalepinage({
     const entree = parCode.get(code)
     if (!entree) return
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
-    setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+    setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemise(code)
     try {
-      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code, langue: langueDe(entree) })
+      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code, langue: langueDe(entree) },
+        OPTIONS_TELECHARGEMENT)
       setRetoursRemise((precedent) => ({ ...precedent, [code]: retourDeRemise(reponse?.data) }))
       await refetch()
     } catch (erreur) {
-      const details = await erreurDeTelechargement(erreur)
+      setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+      const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       setEnRemise(null)
@@ -891,14 +896,15 @@ function PanneauDocumentsDuCalepinage({
   async function remettreSortie(sortie) {
     const code = sortie.code
     setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
-    setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+    setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemiseSortie(code)
     try {
-      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code })
+      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code }, OPTIONS_TELECHARGEMENT)
       setRetoursRemise((precedent) => ({ ...precedent, [code]: retourDeRemise(reponse?.data) }))
       await refetch()
     } catch (erreur) {
-      const details = await erreurDeTelechargement(erreur)
+      setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
+      const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreursSorties((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       setEnRemiseSortie(null)
