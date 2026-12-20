@@ -237,13 +237,17 @@ function placer(H, pieces, toit, verrousDonnes) {
     replis.push('puce:masquee')
     d = disposer(H, pieces, etats)
   }
-  return { ...d, replis, toitMinimal: d.libre.hauteur >= besoin, deborde: d.libre.hauteur < 0 }
+  // Lot 52 (choix 2) — le placement se DÉCLARE trop petit (CI 50561184133, 390 × 500) : tout replié, il reste moins de
+  // ZONE_LIBRE_MIN_PLACEMENT_PX au toit, ou (sans toit) des pièces débordent encore. La coque grandit alors et défile.
+  const tropPetit = d.libre.hauteur < (toit ? ZONE_LIBRE_MIN_PLACEMENT_PX : 0)
+  return { ...d, replis, toitMinimal: d.libre.hauteur >= besoin, deborde: d.libre.hauteur < 0, tropPetit }
 }
 
 /** Lot 49 — le placement des pièces au téléphone (voir l'en-tête). `hauteur` : boîte utile (px) ; `pieces` :
     `{ nom: { present, hauteur } }` ; `toit` : un toit est à cadrer ; `soleilOuvert` : la puce du soleil a été touchée (la
-    carte et le lecteur reviennent, la puce reste pour refermer, d'autres pièces cèdent la place). Rend
-    `{ pieces: { nom: { etat, bande, rang, haut | bas, hauteur } }, libre: { haut, bas, hauteur }, replis, toitMinimal, deborde }`,
+    carte et le lecteur reviennent, la puce reste pour refermer, d'autres pièces cèdent la place ; sans bande pour elle, elle
+    se pose par-dessus le toit : `soleilDessus`). Rend `{ pieces: { nom: { etat, bande, rang, haut | bas, hauteur } },
+    libre: { haut, bas, hauteur }, replis, toitMinimal, deborde, tropPetit, soleilDessus? }`,
     `etat` ∈ posee | compacte | puce | masquee | absente ; `haut` depuis le haut de la scène, `bas` depuis le bas de la boîte. */
 export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOuvert = false } = {}) {
   const H = Math.max(0, Math.round(Number.isFinite(hauteur) ? hauteur : 0))
@@ -251,14 +255,29 @@ export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOu
   const replie = premier.pieces.soleil.etat === 'puce' || premier.pieces.lecteur.etat === 'puce'
   if (!soleilOuvert || !replie) return premier
   const ouvert = placer(H, pieces, toit, new Set(['soleil', 'lecteur', 'puce']))
-  // CI 50508888148 (390 × 844, brouillon) — ouverte dès 24 px de zone libre, la carte couvrait encore le toit cadré
-  // (1 486 px²) : elle ne s'ouvre que si le toit garde sa zone (ZONE_TOIT_MIN_PX avec un toit).
+  // CI 50508888148 (390 × 844, brouillon) — ouverte dès 24 px de zone libre, la carte couvrait le toit cadré (1 486 px²) :
+  // elle ne prend sa BANDE que si le toit garde sa zone (ZONE_TOIT_MIN_PX avec un toit).
   if (ouvert.libre.hauteur >= Math.max(ZONE_LIBRE_MIN_PLACEMENT_PX, toit ? ZONE_TOIT_MIN_PX : 0)) return ouvert
-  // Ouverte, la carte ne tient pas dans une BANDE (CI 50498196658 : elle couvrait le toit cadré) : elle reste repliée
-  // (`masquee`, même ouverte) ; jamais de feuille par-dessus le toit. La puce reste pour la refermer.
-  const sorties = { ...premier.pieces }
-  for (const nom of ['soleil', 'lecteur']) if (sorties[nom].etat === 'puce') sorties[nom] = { etat: 'masquee' }
-  return { ...premier, pieces: sorties }
+  // Lot 52 (choix 3 de l'orchestrateur, geste voulu par l'utilisateur) — sinon elle s'ouvre quand même, PAR-DESSUS
+  // (`soleilDessus`) : empilée au-dessus de la puce, elle-même au-dessus des gestes (jamais sur la barre d'outils ni
+  // « Raccorder »), au-dessus du haut du tiroir (jamais sur sa poignée). Elle peut couvrir le toit (et, boîte trop courte,
+  // passer au-dessus du haut de la scène) : la zone libre reste celle de la carte fermée, le toit ne bouge pas. Les pièces
+  // du haut se replient comme pour une bande.
+  // Avant (CI 50498196658) : `masquee`, un toucher sur la puce n'ouvrait rien (ACAL2121, lecteur caché).
+  return { ...ouvert, libre: premier.libre, toitMinimal: premier.toitMinimal, tropPetit: premier.tropPetit, soleilDessus: true }
+}
+
+/** Lot 52 (choix 2) — la plus petite boîte (px, ≥ `hauteur`) où le placement carte fermée suffit : pas trop petit, rien ne
+    déborde, le toit garde ZONE_TOIT_MIN_PX (s'il y en a un) et la barre d'outils reste posée. La coque trop petite grandit
+    jusque-là (BandeauxCoque.jsx::usePlacementTelephone, `--cal-pl-corps`) et défile. */
+export function hauteurSuffisante({ hauteur, pieces = {}, toit = true } = {}) {
+  const depart = Math.max(0, Math.round(Number.isFinite(hauteur) ? hauteur : 0))
+  const suffit = (H) => {
+    const p = placementTelephone({ hauteur: H, pieces, toit })
+    return !p.tropPetit && !p.deborde && (!toit || p.toitMinimal) && p.pieces.outils.etat !== 'masquee'
+  }
+  for (let H = depart; H < depart + 2000; H += 1) if (suffit(H)) return H
+  return depart + 2000
 }
 
 /* Rejeu 18 (code 619773feb, Chromium et WebKit) — la pile de zoom (+, −, puis la puce « plein écran » collée dessous) et la

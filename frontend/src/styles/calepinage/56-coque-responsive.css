@@ -1309,6 +1309,12 @@
 .cal-coque[data-pl-soleil='masquee'] .cal-carte-soleil > .cal-pan-legende,
 .cal-coque[data-pl-lecteur='masquee'] .cal-carte-soleil > .cal-pan-lecteur { display: none !important; }
 
+/* Lot 52 (choix 2) — la boîte se DÉCLARE trop petite (`data-pl-trop-petit`, CI 50561184133 à 390 × 500 : 40 px au Toit,
+   rangée d'adresse et consigne sous le tiroir) : le corps prend la hauteur qui suffit (`--cal-pl-corps`, mesurée par
+   BandeauxCoque.jsx) et la coque défile. Rien ne se recouvre ; la consigne et la barre d'outils restent atteignables. */
+.rp9-host.cal-coque[data-pl-trop-petit='1'] { overflow-y: auto; }
+.cal-coque[data-pl-trop-petit='1'] .cal-coque-corps { flex: none; height: var(--cal-pl-corps); }
+
 /* ACAL1982 — scène courte (`data-scene-courte`, BandeauxCoque.jsx) : le bandeau d'alertes tient sur UNE ligne (les alertes
    bloquantes, `role=alert`, gardent leur place entière) : la première phrase en points de suspension, ses boutons à droite ;
    « En savoir plus » rend le texte entier. */
