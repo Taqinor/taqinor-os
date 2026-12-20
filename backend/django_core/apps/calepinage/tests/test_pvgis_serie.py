@@ -206,6 +206,97 @@ class AucunRepliSilencieuxTest(unittest.TestCase):
             appel(client(Casse()))
 
 
+class TransportEnSequence:
+    """R27-1 — rejoue une SUITE d'issues : une exception levée, ou ``(statut, charge)``."""
+
+    def __init__(self, *issues):
+        self.issues = list(issues)
+        self.appels = []
+
+    def __call__(self, url, timeout_s):
+        self.appels.append(url)
+        issue = self.issues.pop(0) if len(self.issues) > 1 else self.issues[0]
+        if isinstance(issue, BaseException):
+            raise issue
+        statut, charge = issue
+        return statut, json.dumps(charge)
+
+
+class RepriseSurCoupurePassagereTest(unittest.TestCase):
+    """R27-1 — une coupure passagère de PVGIS est retentée deux fois (≈ 2 s puis
+    5 s), dans l'échéance ; un vrai refus (4xx) ne l'est jamais."""
+
+    def _client(self, transport, **kwargs):
+        self.attentes = []
+        return client(transport, dormir=self.attentes.append, **kwargs)
+
+    def test_r27_1_coupure_une_fois_puis_reponse_au_deuxieme_essai(self):
+        import http.client
+
+        charge = charger('seriescalc_casablanca_sud.json')
+        transport = TransportEnSequence(
+            http.client.RemoteDisconnected('fermée'), (200, charge))
+        resultat = appel(self._client(transport))
+        self.assertEqual(len(resultat['points']), 288)
+        self.assertEqual(len(transport.appels), 2)
+        self.assertEqual(self.attentes, [2.0])
+
+    def test_r27_1_chaque_coupure_passagere_est_retentee_deux_fois_puis_refusee(self):
+        cas = {
+            'connexion réinitialisée': ConnectionResetError(),
+            'délai dépassé': TimeoutError(),
+            'HTTP 429': (429, {}), 'HTTP 502': (502, {}),
+            'HTTP 503': (503, {}), 'HTTP 504': (504, {}),
+        }
+        for nom, issue in cas.items():
+            with self.subTest(cas=nom):
+                transport = TransportEnSequence(issue)
+                with self.assertRaises(PvgisIndisponible) as capture:
+                    appel(self._client(transport))
+                self.assertEqual(len(transport.appels), 3)  # 1 essai + 2 reprises
+                self.assertEqual(self.attentes, [2.0, 5.0])
+                self.assertIn('aucune production', str(capture.exception))
+
+    def test_r27_1_un_vrai_refus_n_est_jamais_retente(self):
+        for statut in (400, 404, 422):
+            with self.subTest(statut=statut):
+                transport = TransportEnSequence((statut, {}))
+                with self.assertRaises(PvgisIndisponible):
+                    appel(self._client(transport))
+                self.assertEqual(len(transport.appels), 1)
+                self.assertEqual(self.attentes, [])
+
+    def test_r27_1_jamais_de_reprise_au_dela_de_l_echeance(self):
+        temps = [0.0]
+        transport = TransportEnSequence(ConnectionResetError())
+        cli = self._client(transport, echeance_s=40, horloge=lambda: temps[0])
+        temps[0] = 9.0  # 9 s + 2 s d'attente + 30 s de délai > 40 s : pas de reprise
+        with self.assertRaises(PvgisIndisponible):
+            appel(cli)
+        self.assertEqual(len(transport.appels), 1)
+        self.assertEqual(self.attentes, [])
+
+    def test_r27_1_les_reprises_passent_par_le_limiteur_et_le_client_borne_n_en_fait_pas(self):
+        class Compteur(_Limiteur):
+            tours = 0
+
+            def attendre_son_tour(self):
+                Compteur.tours += 1
+
+        transport = TransportEnSequence(TimeoutError())
+        with self.assertRaises(PvgisIndisponible):
+            appel(self._client(transport, limiteur=Compteur()))
+        self.assertEqual(Compteur.tours, 3)
+        transport = TransportEnSequence(TimeoutError())
+        with self.assertRaises(PvgisIndisponible):
+            appel(self._client(transport).borne(5))
+        self.assertEqual(len(transport.appels), 1)
+        transport = TransportEnSequence(TimeoutError())  # l'année type : facultative
+        with self.assertRaises(PvgisIndisponible):
+            self._client(transport).tmy(lat=33.5, lon=-7.6)
+        self.assertEqual(len(transport.appels), 1)
+
+
 class CadenceEtCleTest(unittest.TestCase):
     """La cadence publiée par PVGIS (30 appels/s) est tenue."""
 
