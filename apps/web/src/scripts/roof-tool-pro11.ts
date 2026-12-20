@@ -1955,7 +1955,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       // CALX119 — contrôles du soleil de scène alignés sur l'instant relu.
       if (sunHourEl) sunHourEl.value = String(Math.round(ctx.sunHour)); if (sunHourValueEl) sunHourValueEl.textContent = `${Math.round(ctx.sunHour)} h`;
       if (sunDateEl) sunDateEl.value = dayOfYearToDateValue(ctx.sunDay);
-      bornerCurseurSoleil(); // ACAL1838 — l'instant relu reste entre lever et coucher
+      bornerCurseurSoleil(); consumption.rafraichirCharges(); // ACAL1838 — l'instant relu reste entre lever et coucher ; ACAL780 (lot 62) — les charges relues listées sans ouvrir « Affiner »
       document.querySelectorAll<HTMLButtonElement>('[data-sun-season]').forEach((o) =>
         o.setAttribute('aria-pressed', String(
           (o.dataset.sunSeason === 'summer' && ctx.sunDay === 172) ||
