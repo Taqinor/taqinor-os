@@ -1315,6 +1315,10 @@
   }
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']) > p:first-child { flex: 0 1 auto; max-width: 40%; }
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes .cal-coque-alertes-plus { min-height: 32px; }
+  /* ACAL1745 — une DÉCISION à boutons est dans le bandeau (GPS du lead corrigé…) : ses boutons gardent 44 px, « En savoir plus »
+     aussi (la rangée est haute de toute façon ; la réduire ne rend rien à la carte). Sous WebKit (run 50557589151), 390 × 844
+     avec cette décision rendait la scène courte : « En savoir plus » tombait à 32 px. */
+  .cal-coque[data-scene-courte='1'] .cal-coque-alertes:has(.cal-coque-alertes-contenu > :not(.sr-only) button) .cal-coque-alertes-plus { min-height: 44px; }
   /* ACAL1807 — une alerte faite d'un seul paragraphe (« Site non localisé… », ToitureDesign.jsx) échappait au resserrement :
      ses six lignes (145 px à 390 px) poussaient la carte sous 45 % de la hauteur. Elle tient, elle aussi, sur une ligne. */
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert']) {
