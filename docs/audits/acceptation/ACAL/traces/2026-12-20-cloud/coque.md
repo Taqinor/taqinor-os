@@ -434,3 +434,30 @@ Aucune. Aucun mutant rejoué (non vérifié).
 
 ### Planches à juger
 Aucune.
+
+# ACAL1905 — « Calcul en cours… » au lieu de « connexion expirée » ; relecture de l'empreinte après écriture expirée — SHA 0dd23ff31
+
+Ralentissement joué par Playwright (la réponse de `GET calepinages/<id>/resultat/` est retenue avant d'être rendue au navigateur), pile locale, 1440×900, Guidé, étape Résultats.
+
+| clause | passe 1 (cal 1, 17 s) | passe 2 (cal 6, 17 s ; cal 6, 66 s) | preuve |
+|---|---|---|---|
+| (a1) réponse de 17 s : « Calcul en cours… » pendant l'attente | PASS : « Calcul en cours… » vu à 3, 6, 9, 12, 15 s | PASS : idem | captures/coque/ACAL1905-lent-p1.png, -p2.png |
+| (a2) jamais « La connexion a expiré » | PASS : expire=false à chaque relevé | PASS (17 s et 66 s) | relevés |
+| (a3) à la réponse (17 s), le résultat s'affiche | PASS : à ≈18 s, kWh et Production visibles, plus de « Calcul en cours » | PASS | captures/coque/ACAL1905-resultat-p1.png, -p2.png |
+| (a4) « Réessayer » seulement au-delà du délai | PASS : absent à 17 s | PASS : réponse à 66 s ⇒ à ≈60 s « Calcul en cours… la lecture de la simulation prend plus de temps que prévu. Patientez un instant, puis cliquez sur « Réessayer ». » + bouton `cal-reessayer-lecture` ; absent avant 57 s | relevés |
+| (b) enregistrement dont la réponse expire : relecture de l'empreinte, « Enregistré » | poste + test | poste + test | voir ci-dessous |
+
+(b) non jouée en direct : le bouton « Enregistrer le calepinage » reste désactivé tant que le document n'est pas modifié, et sans carte (MapTiler indisponible) je n'ai trouvé aucun geste de l'atelier qui le modifie (essais : « Portrait » ; « Un de plus » et « Retirer un panneau » absents de l'écran guidé). Tests lus et passés : `frontend/src/features/calepinage/BoutonDevis.test.jsx::« ACAL1905 — écriture sans réponse… »` (délai dépassé + empreinte changée ⇒ réponse portant la NOUVELLE empreinte, une seule écriture ; document relu d'un autre ⇒ erreur relancée) et `::« ACAL1905 (S7-2) — « Enregistrer » dont la réponse arrive à 22 s »` (ECRITURE_LENTE 60 s ⇒ aboutit sans relecture ; à 20 s ⇒ relu, message sans le mot « connexion »). Résultat : 4 passés. Côté (a), tests `EtapeResultats.test.jsx`, `PanneauProduction.test.jsx` (-t ACAL1905) : 4 passés.
+Mutant : `delaiReseau.js::ecrireOuRelire` sans retour de l'empreinte relue (`if (false && relue)`) ⇒ 1 échec (le test « le serveur porte mon document »), puis annulé (git status propre).
+
+## À jouer sur le poste
+(b) en réel : modifier un panneau sur la carte, « Enregistrer », réponse du PUT retenue > 20 s ; vérifier « Enregistré », barre et sous-titre à jour ; `GET calepinage/` = même empreinte. Réseau réellement chargé (12 h 00-12 h 15) pour retrouver la route qui expirait à 20 s : ici seule la lecture `resultat/` retenue a été jouée.
+
+## Amendements proposés
+Aucun. Remarque : le test nommé par le plan est dans `ToitureDesign.test.jsx`; il est livré dans `BoutonDevis.test.jsx`, `EtapeResultats.test.jsx`, `PanneauProduction.test.jsx`, `EtapeSchema.test.jsx` (amendement dated 2026-12-20 à ajouter au plan).
+
+## Correction
+Aucune.
+
+## Planches à juger
+Aucune (pas de maquette pour cet état).
