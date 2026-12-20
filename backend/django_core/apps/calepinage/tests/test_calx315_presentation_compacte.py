@@ -206,6 +206,53 @@ class MiseEnPagePage2Test(unittest.TestCase):
                 self.assertEqual('Production comptée sur 8 des 12 panneaux posés '
                                  '(5,76 kWc sur 8,64 kWc).' in html, attendu)
 
+    def _page2_devis_rejeu21(self, statut, a_jour):
+        """D-ACAL-275 (rejeu 21) — le bloc du devis lié rangé par ``_production_du_devis_lie`` (devis de
+        ``statut``, 12 modules, 17 533 kWh/an imprimés ; ``devis_a_jour`` doublé à ``a_jour``), rendu sur
+        une pose comptant 8 raccordés sur 12 posés. Rend ``(html, bloc, double_de_devis_a_jour)``."""
+        from apps.calepinage.services.documents.presentation_compacte import _production_du_devis_lie
+        servi = resultat()
+        servi['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': None}
+        servi['production']['total']['kwc'] = 5.76
+        devis = SimpleNamespace(pk=2291, reference='DEV-R21', statut=statut, option_acceptee='')
+        with mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=devis), \
+                mock.patch('apps.calepinage.services.devis_retenu.conception_du_devis_lie',
+                           return_value={'option': 'sans', 'module': {'quantite': 12}}), \
+                mock.patch('apps.ventes.quote_engine.builder.build_quote_data',
+                           return_value={'mode_installation': 'residentiel', 'prod_kwh': 17533}), \
+                mock.patch('apps.ventes.selectors_calepinage.devis_a_jour', return_value=a_jour) as double:
+            bloc = _production_du_devis_lie(SimpleNamespace(devis_id=2291))
+        return _html_de_presentation(dict(presentation(resultat=servi), production_devis=bloc)), bloc, double
+
+    def test_d_acal_275_brouillon_plus_a_jour_dit_a_resynchroniser_jamais_deux_productions(self):
+        """D-ACAL-275 (rejeu 21) — un BROUILLON rangé tous raccordés (17 533 kWh/an) que la pose ne porte
+        plus (8 des 12 raccordés, ``devis_a_jour`` faux) : la page dit en clair « à resynchroniser » et
+        n'imprime pas, sous ce chiffre, la phrase de la pose (une autre production). ACON42 interdit
+        l'autre branche (imprimer le P50 de la pose d'un calepinage lié). À jour : inchangé (ACAL2023)."""
+        phrase = 'Production comptée sur 8 des 12 panneaux posés (5,76 kWc sur 8,64 kWc).'
+        perime, _bloc, _double = self._page2_devis_rejeu21('brouillon', False)
+        self.assertIn('celle du devis DEV-R21 (17\u202f533 kWh/an, 12 module(s))', perime)
+        self.assertIn('Ce devis brouillon ne porte plus la pose enregistrée : à resynchroniser', perime)
+        self.assertNotIn(phrase, perime)
+        a_jour, _bloc, _double = self._page2_devis_rejeu21('brouillon', True)
+        self.assertIn(phrase, a_jour)
+        self.assertNotIn('à resynchroniser', a_jour)
+
+    def test_d_acal_275_devis_envoye_ou_signe_garde_sa_page_a_l_octet(self):
+        """D-ACAL-275 — un devis ENVOYÉ ou ACCEPTÉ (signé) n'est jamais relu par la règle des brouillons :
+        sa page 2 est celle d'avant à l'octet (bloc de la forme d'avant), même si la pose a bougé."""
+        for statut in ('envoye', 'accepte'):
+            with self.subTest(statut=statut):
+                html, bloc, double = self._page2_devis_rejeu21(statut, False)
+                double.assert_not_called()
+                avant = {cle: bloc[cle] for cle in ('reference', 'kwh', 'kwh_par_option', 'modules')}
+                servi = resultat()
+                servi['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': None}
+                servi['production']['total']['kwc'] = 5.76
+                self.assertEqual(html, _html_de_presentation(dict(presentation(resultat=servi),
+                                                                  production_devis=avant)))
+                self.assertIn('Production comptée sur 8 des 12 panneaux posés', html)
+
     #: Un devis « les deux » aux champs PV divergents : le PDF imprime « sans · avec », deux kWh.
     DEVIS_DIVERGENT = {'mode_installation': 'residentiel', 'prod_kwh': 6000, 'deux_options': True,
                        'panneaux_divergents': True, 'prod_kwh_sans': 5000, 'prod_kwh_avec': 6000}

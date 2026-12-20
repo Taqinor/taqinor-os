@@ -59,6 +59,13 @@ MOTIF_SANS_RESULTAT = (
     "apparaître ici."
 )
 
+#: D-ACAL-275 — la page 2 d'un BROUILLON lié que la pose ne porte plus : sa production n'est pas
+#: celle de la pose (ACON42 interdit d'imprimer le P50 du calepinage à la place).
+MOTIF_DEVIS_A_RESYNCHRONISER = (
+    "Ce devis brouillon ne porte plus la pose enregistrée : à resynchroniser avant de le "
+    "présenter. Sa production n’est pas celle de la pose actuelle."
+)
+
 _LIBELLE_MOIS = {
     1: 'Janvier', 2: 'Février', 3: 'Mars', 4: 'Avril', 5: 'Mai', 6: 'Juin',
     7: 'Juillet', 8: 'Août', 9: 'Septembre', 10: 'Octobre', 11: 'Novembre',
@@ -249,8 +256,14 @@ def _production_du_devis_lie(calepinage):
     else:
         kwh, par_option = production_imprimee_detaillee(devis)
         kwh_par_option = par_option or None
-    return {'reference': devis.reference, 'kwh': kwh, 'kwh_par_option': kwh_par_option,
-            'modules': modules}
+    bloc = {'reference': devis.reference, 'kwh': kwh, 'kwh_par_option': kwh_par_option, 'modules': modules}
+    # D-ACAL-275 (rejeu 21) — un BROUILLON que la pose ne porte plus (LA règle du badge
+    # « à resynchroniser », ``devis_a_jour``) ; un devis envoyé ou accepté n'est jamais relu ici.
+    if getattr(devis, 'statut', None) == 'brouillon':
+        from apps.ventes.selectors_calepinage import devis_a_jour
+        if devis_a_jour(devis, calepinage) is False:
+            bloc['a_resynchroniser'] = True
+    return bloc
 
 
 def _taille(modules, kwc):
@@ -286,6 +299,8 @@ def _page2_html(resultat, motif_perime='', production_devis=None, totaux=None):
         # le dit aussi sous la production du devis (la phrase de la synthèse, une seule source).
         comptee = phrase_production_comptee(resultat, resultat.get('pose')) if resultat else ''
         comptee = '<p class="production-comptee">%s</p>' % escape(comptee) if comptee else ''
+        if production_devis.get('a_resynchroniser'):  # D-ACAL-275 : jamais la phrase d'une autre production
+            comptee = '<p class="devis-a-resynchroniser">%s</p>' % escape(MOTIF_DEVIS_A_RESYNCHRONISER)
         return ('<section class="page-2" data-section="production">'
                 '<h2>Production</h2><p>%s</p>%s</section>'
                 % (_production_du_devis_html(production_devis, totaux), comptee))
