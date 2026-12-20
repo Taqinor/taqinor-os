@@ -175,7 +175,19 @@ class ConceptionReelle(BaseConceptionReelle):
                          ['%d u' % conception.entree.nb_modules])
         self.assertEqual(conception.entree.nb_modules, 12)
         self.assertEqual(par_titre[dessines['onduleur']], ['1 u'])
-        self.assertIn(dessines['coffret_dc'], par_titre)
+        # ACAL1713 c2 — les protections du NOYAU (même ``concevoir`` que la
+        # planche), avec repère et quantité ; le coffret est ARM1, jamais une
+        # ligne « Coffret DC » sans quantité ; une ligne dit ce qui reste à
+        # calculer et pourquoi.
+        from core.electrique.schema import NOTE_SANS_NORME
+        noyau = resultat_electrique_complet(conception)
+        self.assertTrue(noyau.protections)
+        for protection in noyau.protections:
+            self.assertEqual(par_titre[protection.repere][-1],
+                             '%d u' % protection.quantite)
+        self.assertIn('ARM1', par_titre)
+        self.assertNotIn(dessines['coffret_dc'], par_titre)
+        self.assertIn([NOTE_SANS_NORME], textes)
         # La planche dessine UNE barrette de terre : la nomenclature la liste.
         self.assertIn('Barrette de terre unique', svg)
         self.assertEqual(par_titre.get('Barrette de terre'), ['1 u'])

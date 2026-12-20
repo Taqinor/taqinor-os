@@ -217,8 +217,10 @@ def _dessin_et_tableau(calepinage):
     # ACAL1508 — le DXF nomme les coffrets et la terre d'après le MÊME document « schéma électrique »
     # que le PDF (une seule lecture de la conception, aucun second calcul).
     schema = document_electrique_du_calepinage(calepinage, lecture=lecture)
-    return dessin, lignes_tableau(resultat, standard=gabarit['standard'],
-                                  entree=entree, blocs=blocs), schema
+    return dessin, lignes_tableau(
+        resultat, standard=gabarit['standard'], entree=entree, blocs=blocs,
+        # ACAL1713 c2 — les mêmes protections du noyau que la planche SVG.
+        protections_sans_norme=gabarit.get('protections_sans_norme') or ()), schema
 
 
 def _libelles_du_schema(schema):
