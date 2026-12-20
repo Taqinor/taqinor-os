@@ -20,6 +20,7 @@ import { partDeLaPosePubliee } from './panneaux/partPubliee' // Rejeu 24 (ACAL20
 import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
+import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
@@ -742,7 +743,10 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     : null
   // Lot 11 — des panneaux posés sans chaîne : la phrase de la carte de pose, telle qu'elle la dit (jamais recalculée).
   const nonRaccordesTexte = publiee ? null : figures.nonRaccordes
-  if (lus.length === 0 && !phrase && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte) return null
+  // Lot 59 (rejeu 25) — la pose simulée ne produit rien : LA réserve de l'étape Résultats, du même verdict servi ; les chiffres restent.
+  const raisonsNulle = publiee ? null : raisonsProductionNulle(resultat)
+  const nulleTexte = raisonsNulle ? [TITRE_PRODUCTION_NULLE, ...causesProductionNulle(raisonsNulle), GESTE_PRODUCTION_NULLE].join(' ') : null
+  if (lus.length === 0 && !phrase && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
@@ -757,6 +761,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       {aRefaireTexte && <p className="cal-pan-puce-phrase">{aRefaireTexte}</p>}
       {enCoursTexte && <p className="cal-pan-puce-phrase" role="status" data-testid="cal-puce-simulation-en-cours">{enCoursTexte}</p>}
       {incompleteTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-simulation-incomplete">{incompleteTexte}</p>}
+      {nulleTexte && <p className="cal-pan-puce-phrase" role="status" data-zone="production-nulle">{nulleTexte}</p>}
     </CarteFlottante>
   )
 }

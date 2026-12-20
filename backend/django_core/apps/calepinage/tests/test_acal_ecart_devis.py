@@ -368,7 +368,7 @@ class EcartDevisMotifTest(SimpleTestCase):
     MOTIFS = CONTRAT['acal1915_motifs']
 
     def _lu(self, *, p50=4808.0, devis_id=71, devis=True, societe=3, a_jour=True,
-            imprimee=True, production=Decimal('3628')):
+            imprimee=True, production=Decimal('3628'), origine=None):
         trouve = (SimpleNamespace(pk=71, company_id=societe, reference='DEV-202611-0071')
                   if devis else None)
         calepinage = SimpleNamespace(devis_id=devis_id, company_id=3, company=SimpleNamespace(pk=3))
@@ -376,7 +376,7 @@ class EcartDevisMotifTest(SimpleTestCase):
                 mock.patch('apps.ventes.selectors_calepinage._conception_a_jour', return_value=a_jour), \
                 mock.patch('apps.ventes.selectors_calepinage.figure_stockee_imprimee', return_value=imprimee), \
                 mock.patch('apps.ventes.selectors_calepinage.conception_retenue_du_devis_id',
-                           return_value={'production_annuelle_kwh': production}), \
+                           return_value={'production_annuelle_kwh': production, 'production_origine': origine}), \
                 mock.patch('apps.ventes.quote_engine.builder.build_quote_data') as rendu:
             lu = _ecart_devis_et_motif(calepinage, p50)
         rendu.assert_not_called()
@@ -404,6 +404,23 @@ class EcartDevisMotifTest(SimpleTestCase):
         self.assertEqual(motif, '')
         # Le seul cas qui compte au rendu reste celui de ``_ecart_devis``.
         self.assertEqual(set(ecart), set(CONTRAT['exemple_ecart_devis']['ecart_devis']))
+
+    def test_rejeu24_production_de_l_etude_horaire_rangee_ecart_servi_au_rapport(self):
+        """Lot 59 (ACAL2035, rejeu 24) — la production du devis vient de son étude heure par heure RANGÉE (celle
+        que l'étape Résultats cite « Devis … envoyé le … : N kWh par an ») : l'écart est servi même quand la figure
+        recalée n'est pas imprimée (ACAL1274), et le rapport nomme les deux productions, l'écart et la mention."""
+        for origine in ('etude_horaire', 'etude_horaire_sans'):
+            with self.subTest(origine=origine):
+                ecart, motif = self._lu(imprimee=False, origine=origine)
+                self.assertEqual(motif, '')
+                self.assertEqual((ecart['production_devis_kwh'], ecart['p50_calepinage_kwh']), (3628.0, 4808.0))
+        ecart['recu'], ecart['mention'] = True, MENTION_ECART_DEVIS
+        html = html_de_section({'resultat': {'ecart_devis': ecart, 'production': {'total': {'p50_kwh': 4808.0}}}})
+        for attendu in ('DEV-202611-0071', '3\u202f628,0', '4\u202f808,0', '+32,5', escape(MENTION_ECART_DEVIS)):
+            self.assertIn(attendu, html)
+        self.assertNotIn('note-ecart-devis-motif', html)
+        self.assertEqual(self._lu(imprimee=False, origine='production_annuelle')[1],
+                         self.MOTIFS['production_recalculee_au_rendu'])
 
     def test_reference_du_devis_lie_servie_sans_conception_complete(self):
         """Lot 22 — le devis lié est NOMMÉ à la racine (``devis_lie_reference``) même quand la conception n'est pas

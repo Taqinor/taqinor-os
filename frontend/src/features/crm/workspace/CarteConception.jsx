@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '../../../ui'
 import useConceptionLead, { relireConceptionLead } from './useConceptionLead'
 import { formatKwc, formatMAD, formatNumber } from '../../../lib/format'
+import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle } from '../../calepinage/production/productionNulle'
 
 const OPTIONS = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
 /** Les valeurs servies d'une option qui portent un produit désigné à la main (`source: 'impose'`). */
@@ -264,6 +265,13 @@ export default function CarteConception({ leadId, creeLe = null, delaiRelectureM
       {conception.production_comptee && (
         <p className="m-0 mt-2 text-xs text-muted-foreground" data-testid="carte-conception-production-comptee">
           {conception.production_comptee}
+        </p>
+      )}
+      {/* Lot 59 (rejeu 25) — la pose simulée du calepinage ne produit rien : LA réserve de l'étape Résultats,
+          des raisons servies (même verdict), sous les chiffres gardés. */}
+      {Array.isArray(conception.production_nulle?.raisons) && (
+        <p className="m-0 mt-2 text-xs text-warning" role="status" data-testid="carte-conception-production-nulle">
+          {[TITRE_PRODUCTION_NULLE, ...causesProductionNulle(conception.production_nulle.raisons), GESTE_PRODUCTION_NULLE].join(' ')}
         </p>
       )}
       {(conception.suppositions?.length > 0 || nonCalcules.length > 0) && (

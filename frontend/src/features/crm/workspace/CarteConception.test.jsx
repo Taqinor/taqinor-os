@@ -154,6 +154,22 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(screen.queryByTestId('carte-conception-production-comptee')).toBeNull()
   })
 
+  it('lot 59 (rejeu 25) — la pose simulée donne 0 kWh : la réserve de Résultats (raison servie, geste), les chiffres gardés ; sinon rien', async () => {
+    const raison = 'par forte chaleur, la tension des panneaux (105,4 V) tombe sous la plage de travail de cet onduleur (150,0 V)'
+    ventesApi.getConceptionLead.mockResolvedValue({ data: { ...clone(CONCEPTION), production_nulle: { raisons: [raison] } } })
+    const { unmount } = rendre()
+    await screen.findByTestId('carte-conception')
+    const reserve = screen.getByTestId('carte-conception-production-nulle')
+    for (const t of ['La simulation ne trouve aucune production pour cette pose.', 'Cause : Par forte chaleur, la tension des panneaux (105,4 V)', 'à l’étape Électrique']) expect(reserve).toHaveTextContent(t)
+    expect(sansEspaces(texte())).toContain(`${fr(CONCEPTION.valeurs.sans.production_annuelle.valeur)}kWh/an`)
+    unmount()
+    expect(CONCEPTION.production_nulle).toBeNull()
+    ventesApi.getConceptionLead.mockResolvedValue({ data: CONCEPTION })
+    rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.queryByTestId('carte-conception-production-nulle')).toBeNull()
+  })
+
   it('« Recalcul en cours » quand la version est périmée, avec les valeurs gardées', async () => {
     ventesApi.getConceptionLead.mockResolvedValue({ data: { ...clone(CONCEPTION), perimee: true } })
     rendre({ delaiRelectureMs: 600000 }) // la relecture suivante n'a pas encore eu lieu : le recalcul est en cours

@@ -30,6 +30,7 @@ import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
 import { relireResultatPartage, erreurDefinitive } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
+import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
 import { usePoseVivante } from './panneaux/constructeur'
@@ -410,11 +411,8 @@ function PanneauxNonRaccordes({ data }) {
 function ProductionNulle({ data }) {
   const [parametres, setParametres] = useSearchParams()
   const [expert] = useModeExpert()
-  const p50 = data?.production?.total?.p50_kwh
-  if (!(typeof p50 === 'number' && p50 <= 0)) return null
-  const raisons = [...new Set((data?.electrique?.verdicts ?? [])
-    .filter((v) => v?.conforme === false && typeof v.raison === 'string' && v.raison)
-    .map((v) => v.raison))]
+  const raisons = raisonsProductionNulle(data)
+  if (!raisons) return null
   const onglet = premierOngletEtape('electrique', expert)
   const allerElectrique = () => {
     const suivants = new URLSearchParams(parametres)
@@ -423,15 +421,9 @@ function ProductionNulle({ data }) {
   }
   return (
     <section className="cal-res-alerte" data-zone="production-nulle" role="alert">
-      <p className="cal-res-alerte-titre">La simulation ne trouve aucune production pour cette pose.</p>
-      {raisons.length > 0 ? raisons.map((r) => (
-        <p key={r} className="cal-res-alerte-texte">{`Cause : ${r.charAt(0).toUpperCase()}${r.slice(1)}.`}</p>
-      )) : (
-        <p className="cal-res-alerte-texte">Le calcul ne nomme pas de cause : vérifiez le raccordement des panneaux à l’onduleur.</p>
-      )}
-      <p className="cal-res-alerte-texte">
-        Corrigez la longueur des chaînes ou l’onduleur à l’étape Électrique, puis relancez la simulation.
-      </p>
+      <p className="cal-res-alerte-titre">{TITRE_PRODUCTION_NULLE}</p>
+      {causesProductionNulle(raisons).map((c) => <p key={c} className="cal-res-alerte-texte">{c}</p>)}
+      <p className="cal-res-alerte-texte">{GESTE_PRODUCTION_NULLE}</p>
       {onglet && (
         <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start' }} onClick={allerElectrique}>
           Aller à l’étape Électrique

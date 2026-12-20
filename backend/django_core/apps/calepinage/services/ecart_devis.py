@@ -63,12 +63,16 @@ def _ecart_devis_et_motif(calepinage, p50):
         return None, MOTIFS_ECART_DEVIS['devis_introuvable']
     if _conception_a_jour(devis, calepinage) is False:  # ACON27
         return None, MOTIFS_ECART_DEVIS['a_resynchroniser']
-    if not figure_stockee_imprimee(devis):  # ACAL1274
-        return None, MOTIFS_ECART_DEVIS['production_recalculee_au_rendu']
     # Lot 57 (rejeu 24) — LA production que l'étape Résultats cite pour ce devis (« Devis … envoyé le … :
     # N kWh par an ») : ``conception_retenue_du_devis`` (étude horaire rangée, à défaut la figure recalée,
     # ACAL101), lue une fois par instance. Un ancien devis qui ne la range que dans son étude a son écart.
-    production = (conception_du_devis_lie(calepinage) or {}).get('production_annuelle_kwh')
+    conception = conception_du_devis_lie(calepinage) or {}
+    production = conception.get('production_annuelle_kwh')
+    # Lot 59 (rejeu 24) — la garde ACAL1274 vise la figure RECALÉE ; l'étude horaire rangée est celle que
+    # le PDF relit (``pricing._lire_etude_horaire``) et que l'écran cite : l'écart est servi.
+    if (not str(conception.get('production_origine') or '').startswith('etude_horaire')
+            and not figure_stockee_imprimee(devis)):  # ACAL1274
+        return None, MOTIFS_ECART_DEVIS['production_recalculee_au_rendu']
     if production is None or production <= 0:
         return None, MOTIFS_ECART_DEVIS['sans_production']
     production, p50 = float(production), float(p50)

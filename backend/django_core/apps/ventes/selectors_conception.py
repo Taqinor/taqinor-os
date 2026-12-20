@@ -102,6 +102,15 @@ def _phrase_production_comptee(lu):
     return production_comptee_lue(lu)['phrase'] or None
 
 
+def _production_nulle(lu):
+    """Lot 59 (rejeu 25) — ``None``, ou ``{raisons}`` quand la pose du calepinage ne produit rien :
+    la fiche dit la réserve de l'étape Résultats, à partir du même verdict, et garde ses chiffres."""
+    if lu is _NON_LU:
+        return None
+    from .conception.porte_calepinage import production_nulle_lue
+    return production_nulle_lue(lu)
+
+
 def _forme(version, suivi_des_devis=True, peremption=True):
     from .conception.moteur import CLES_SORTIE
     forme = {cle: getattr(version, cle) for cle in CLES_SORTIE}
@@ -117,6 +126,7 @@ def _forme(version, suivi_des_devis=True, peremption=True):
         empreinte_pose=version.empreinte_pose, declencheur=version.declencheur, version=version.version,
         calcule_le=version.calcule_le.isoformat(), perimee=_perimee(version, lu) if peremption else False,
         production_comptee=_phrase_production_comptee(lu) if pose else None,
+        production_nulle=_production_nulle(lu),
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
     forme['valeurs'], forme['payback_devis'] = _payback_servi(version, forme['valeurs'])

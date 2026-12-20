@@ -357,6 +357,30 @@ def production_comptee_du_calepinage(calepinage):
             'kwh_kwc_annuel': round(p50 / kwc, 1) if p50 and kwc and kwc_document else None}
 
 
+def _p50_nul(resultat):
+    """Rejeu 25 — ``True`` quand le P50 de ``resultat`` est un nombre ≤ 0 (la pose ne produit rien)."""
+    production = resultat.get('production') if isinstance(resultat, dict) else None
+    total = production.get('total') if isinstance(production, dict) else None
+    p50 = _f(total.get('p50_kwh')) if isinstance(total, dict) else None
+    return p50 is not None and p50 <= 0
+
+
+def production_nulle_du_calepinage(calepinage):
+    """Lot 59 (rejeu 25) — ``None``, ou ``{'raisons': [...]}`` quand la pose simulée ne produit rien :
+    les raisons MÊMES que l'étape Résultats dit (``GET resultat/``, ``electrique.verdicts[].raison``
+    des contrôles non conformes, sans doublon, dans l'ordre), ``[]`` quand aucune n'est nommée. Le
+    résultat servi n'est relu que si le P50 rangé est nul : une pose qui produit ne coûte rien."""
+    if not _p50_nul(getattr(calepinage, 'resultat', None)):
+        return None
+    servi = resultat_servi(calepinage) or {}
+    if not _p50_nul(servi):
+        return None
+    electrique = servi.get('electrique') if isinstance(servi.get('electrique'), dict) else {}
+    raisons = [v['raison'] for v in electrique.get('verdicts') or () if isinstance(v, dict)
+               and v.get('conforme') is False and isinstance(v.get('raison'), str) and v['raison']]
+    return {'raisons': list(dict.fromkeys(raisons))}
+
+
 def puissance_et_modules_du_servi(servi):
     """ACAL275 — ``{'kwc', 'modules'}`` d'un résultat SERVI (corps de
     ``selectors.puissance_et_modules``) : ``pose`` d'abord, repli

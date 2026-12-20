@@ -40,7 +40,7 @@ CLES_RESULTAT = {
 CLES_RANGEES = {
     'declencheur', 'version', 'calcule_le', 'perimee', 'ecart_devis',
     'brouillons_a_mettre_a_jour', 'lead', 'calepinage', 'empreinte_pose',
-    'payback_devis', 'production_comptee',  # relecture E6 : payback servi à la lecture ; D-ACAL-275
+    'payback_devis', 'production_comptee', 'production_nulle',  # E6 : payback lu ; D-ACAL-275 ; rejeu 25
 }
 CLES_VALEUR = {'valeur', 'unite', 'source'}
 CLES_ENTREES_PAYBACK = set('investissement base investissement_ttc economie_annuelle cout_onduleur_ttc calcul'.split())
