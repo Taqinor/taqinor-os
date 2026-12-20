@@ -1253,7 +1253,7 @@ def entree_electrique_servie(calepinage, stockee):
         'avertissements': _avertissements_hors_reseau(stockee.get('hors_reseau')),
         'candidats': _validation_batterie.enrichir_candidats(calepinage, _candidats_materiel(calepinage), resolu),
         'devis_retenu': bloc_devis_retenu(calepinage, stockee, resolu),  # ACAL1952
-        'onduleur_non_repris': _devis_apercu.onduleur_non_repris_servi(calepinage, stockee),  # ACAL2052
+        **_devis_apercu.notes_onduleur_servies(calepinage, stockee, materiel),  # ACAL2052, rejeu 29 (d)
     }
 
 

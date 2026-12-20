@@ -969,11 +969,11 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
         stockee = {'onduleur_produit': 42, 'nombre_onduleurs': 1}
         calepinage = self._calepinage(stockee, {'calepinage': 11, 'onduleur_produit': 42})
         with mock.patch.object(service, '_apercu_complet', return_value=({'options': options}, None)) as compose:
-            self.assertEqual(service.onduleur_non_repris_servi(calepinage, stockee), [
+            self.assertEqual(service._onduleur_non_repris_servi(calepinage, stockee), [
                 {'option': None, 'libelle': 'Devis', 'note': options[0]['onduleur_note'], 'refuse': False}])
-            self.assertEqual(service.onduleur_non_repris_servi(self._calepinage({}), {}), [])
+            self.assertEqual(service._onduleur_non_repris_servi(self._calepinage({}), {}), [])
             self.assertEqual(compose.call_count, 1)
-        with mock.patch.object(service, 'onduleur_non_repris_servi', return_value=['servie']):
+        with mock.patch.object(service, '_onduleur_non_repris_servi', return_value=['servie']):
             self.assertEqual(entree_electrique_servie(self._calepinage({}), {})['onduleur_non_repris'], ['servie'])
 
 
@@ -1087,3 +1087,31 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual([o['onduleur'] for o in apercu['options']], [servi['designation']])
         self.assertEqual(servi['designation'], reseau.nom)
         self.assertFalse([e for e in apercu.get('ecarts') or () if e['champ'] == 'onduleur_produit'])
+
+    def test_r29_d_le_triphase_plus_gros_que_la_pose_dit_sa_raison_a_l_electrique_et_au_devis(self):
+        """Rejeu 29 (d) — client triphasé (saisie électrique), pose de 6 × 710 W = 4,26 kWc : le devis porte le
+        10 kW triphasé (L-TRI : jamais un monophasé), le plus petit triphasé du catalogue. La carte Électrique et
+        l'aperçu du devis disent LA MÊME raison (une source : ``selectors_calepinage.raison_calibre_onduleur``) ;
+        un triphasé plus petit au catalogue ⇒ aucune raison. Mutant : raison jamais servie ⇒ rouge."""
+        from .test_acal_cible_lead import ranger_conception
+
+        patch = mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value={})
+        patch.start()  # le seuil bas de la société par défaut (celui du setUp refuserait tout ratio sous 1,00)
+        self.addCleanup(patch.stop)
+        tri10 = self._onduleur('Onduleur réseau Essai 10kW Triphasé', 'T10', ond_ac_kw=Decimal('10.00'), ond_phases=3)
+        self._poser()
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        reponse = self.api.post(url + 'entree-electrique/', {'phases': 3}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        ranger_conception(lead=self.lead, nb=6, onduleur={'produit': tri10.pk, 'designation': tri10.nom,
+                                                          'quantite': 1})
+        attendu = ('Client triphasé : aucun onduleur triphasé de moins de 10 kW n’est au catalogue avec un prix, '
+                   'd’où 10 kW pour 4,26 kWc de panneaux (un onduleur monophasé ne se raccorde pas à un compteur '
+                   'triphasé).')
+        apercu = self.api.get(url + 'apercu-devis/').data
+        entree = self.api.get(url + 'entree-electrique/').data
+        self.assertEqual([(o['onduleur'], o['onduleur_raison']) for o in apercu['options']], [(tri10.nom, attendu)])
+        self.assertEqual((entree['materiel']['onduleur']['designation'], entree['onduleur_raison']),
+                         (tri10.nom, attendu))
+        self._onduleur('Onduleur réseau Essai 6kW Triphasé', 'T6', ond_ac_kw=Decimal('6.00'), ond_phases=3)
+        self.assertIsNone(self.api.get(url + 'entree-electrique/').data['onduleur_raison'])
