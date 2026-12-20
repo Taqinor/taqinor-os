@@ -484,14 +484,17 @@ def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros):
 
 def _valeur_courte_dans_le_contour(trace, cote, a, b, demi):
     """ACAL1935 — une cote plus courte que son texte (``2 × demi`` mm) ne centre plus sa valeur sur son segment : le
-    trait de rive (au bout ``b``) la traversait. La valeur se pose contre la rive, du côté du dessin (jamais
-    de l'autre côté : la marge est trop étroite), et ``(trace, centre)`` rend son nouveau centre."""
+    trait de rive (au bout ``b``) la traversait. La valeur se pose contre la rive, DEHORS quand elle et sa lettre
+    tiennent dans le cadre (dedans, elle passait sur un module et sous la flèche de chaîne : « ,12 m »), sinon du
+    côté du dessin ; ``(trace, centre)`` rend son nouveau centre."""
     horizontal = cote in 'EO'
     axe = 0 if horizontal else 1
     if abs(a[axe] - b[axe]) >= 2.0 * demi:
         return trace, (a[axe] + b[axe]) / 2.0
     milieu_cadre = (CADRE_DESSIN_MM[axe] + CADRE_DESSIN_MM[axe + 2]) / 2.0
     sens = 1.0 if milieu_cadre >= b[axe] else -1.0
+    if CADRE_DESSIN_MM[axe] <= b[axe] - sens * (2.0 * demi + 2.0 + 3.2) <= CADRE_DESSIN_MM[axe + 2]:
+        sens = -sens
     centre = b[axe] + sens * (demi + 1.0)
     texte = re.search(r'<text x="([^"]*)" y="([^"]*)"', trace)
     if horizontal:
@@ -516,8 +519,16 @@ def _boites_des_textes(trace):
 def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
     """Les cotes de rive (lettre + valeur) et les cotes d'emprise des zones. ``numeros`` : les boîtes des numéros de
     module, que ni la valeur d'une cote est/ouest ni sa lettre ne recouvrent."""
-    morceaux = []
-    posees = []  # ACAL1935 — les boîtes des valeurs et lettres de cote déjà posées : des obstacles pour la suivante
+    morceaux, des_zones = [], []
+    for zone in zones:
+        xs = [p[0] for p in zone['points']]
+        ys = [p[1] for p in zone['points']]
+        des_zones += [_polygone(zone['points'], vers_feuille, contour=ORANGE, tirets='1.5 1'),
+                      _cote_horizontale(min(xs), max(xs), min(ys), vers_feuille, couleur=ORANGE),
+                      _cote_verticale(min(ys), max(ys), min(xs), vers_feuille, couleur=ORANGE)]
+    # ACAL1935 — les boîtes des textes déjà posés (cotes des zones, puis valeurs et lettres de rive) : des obstacles
+    # pour la cote suivante (la lettre « S » recoupait le « m » de « 1,49 m », cote d'une zone collée aux rives).
+    posees = [b for trace in des_zones for b in _boites_des_textes(trace)]
     for cote, mesure in distances.items():
         (x0, y0), (x1, y1) = mesure['depart'], mesure['arrivee']
         trace = (_cote_horizontale(x0, x1, y0, vers_feuille) if cote in 'EO'
@@ -538,6 +549,8 @@ def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
             # Les deux lettres E et O se posent À DROITE de leur valeur : le bord gauche de la feuille est
             # déjà pris par les cotes verticales tournées.
             lx = max(lx, milieu + demi + 1.0) if dx >= 0 else milieu + demi + 1.0
+            if cote == 'O' and milieu < b[0]:  # ACAL1935 — valeur posée dehors : la lettre aussi, à sa gauche
+                lx = milieu - demi - 1.0 - 0.6 * 3.2
             # Lot 11 — la lettre ne passe jamais dans la colonne de légende : si, à droite de la valeur, elle
             # dépasse le cadre du dessin, elle se pose À GAUCHE de la valeur (règle fixe, pas selon le toit).
             largeur_lettre = 0.6 * 3.2
@@ -557,16 +570,7 @@ def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
         morceaux.append('<g data-cote="%s">%s<text x="%s" y="%s" '
                         'font-size="3.2" font-weight="bold" fill="%s">%s'
                         '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote))
-    for zone in zones:
-        xs = [p[0] for p in zone['points']]
-        ys = [p[1] for p in zone['points']]
-        morceaux.append(_polygone(zone['points'], vers_feuille,
-                                  contour=ORANGE, tirets='1.5 1'))
-        morceaux.append(_cote_horizontale(min(xs), max(xs), min(ys),
-                                          vers_feuille, couleur=ORANGE))
-        morceaux.append(_cote_verticale(min(ys), max(ys), min(xs),
-                                        vers_feuille, couleur=ORANGE))
-    return morceaux
+    return morceaux + des_zones
 
 
 def _lignes_de_mesures(distances, motif, zones):
