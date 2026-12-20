@@ -83,6 +83,7 @@ export default function SemaineBatterie({ calepinageId }) {
           {MOIS.map((nom, i) => <option key={nom} value={i + 1}>{nom.charAt(0).toUpperCase() + nom.slice(1)}</option>)}
         </select>
       </div>
+      {!raison && <p className="text-sm text-foreground" data-testid="acal447-titre">{titre}</p>}
       {raison ? (
         <p className="text-xs text-muted-foreground" data-testid="acal447-motif">{raison}</p>
       ) : (
@@ -115,7 +116,6 @@ export default function SemaineBatterie({ calepinageId }) {
           </ResponsiveContainer>
         </ChartFrame>
       )}
-      {!raison && <p className="text-xs text-muted-foreground" data-testid="acal447-titre">{titre}</p>}
     </div>
   )
 }
