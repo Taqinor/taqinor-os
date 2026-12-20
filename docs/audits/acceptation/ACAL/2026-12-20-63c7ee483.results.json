@@ -1,0 +1,65 @@
+{
+ "sha": "63c7ee4836d5957be6a2f79f470537594f6c5903",
+ "date": "2026-12-20",
+ "groupe": "ACAL",
+ "verdict": "PASS",
+ "couvre": [
+  "ACAL1804",
+  "ACAL913",
+  "ACAL496",
+  "ACAL434",
+  "ACAL584",
+  "ACAL876"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "L65.TOIT",
+   "taches": [
+    "ACAL1804",
+    "ACAL913",
+    "ACAL496",
+    "ACAL434"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/toit.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L65.COURTES",
+   "taches": [
+    "ACAL584",
+    "ACAL876"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/courtes.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}
