@@ -474,8 +474,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (!moduleId) return null;
     const module = moduleEffectifDuPan(catalogueModules, ctx.modulesDuDocument, moduleId); // Lot 22 (reprise) — la résolution de la ligne, du total et du tableau
     return estRefus(module) ? null : module;
-  }; const kwcLu = (k: number | null): number | null => kwcAffiche(etatEco(ctx).chiffrage, k, etatEco(ctx).horsLigne) ?? null, prodServieAuKwc = (k: number | null): number | null => (modeErp() ? productionServie(etatEco(ctx).chiffrage, kwcLu(k)) : null); // T4-V2-021 — production servie au kWc posé ; ACAL2029 — hors ligne : celle du dernier calcul, et le réseau coupé le dit (l'outil ERP encore affiché)
-  if (typeof window !== 'undefined') window.addEventListener?.('offline', () => { if (modeErp() && ctx.dom?.areasTotalSavingsEl?.isConnected !== false) majChiffrage(null); });
+  }; const kwcLu = (k: number | null): number | null => kwcAffiche(etatEco(ctx).chiffrage, k, etatEco(ctx).horsLigne) ?? null, prodServieAuKwc = (k: number | null): number | null => (modeErp() ? productionServie(etatEco(ctx).chiffrage, kwcLu(k)) : null); if (typeof window !== 'undefined') window.addEventListener?.('offline', () => { if (modeErp() && ctx.dom?.areasTotalSavingsEl?.isConnected !== false) majChiffrage(null); }); // T4-V2-021 — production servie au kWc posé ; ACAL2029 — hors ligne : celle du dernier calcul, et le réseau coupé le dit (l'outil ERP encore affiché)
   /* ═════════ CALX115 — LE SEUIL D'ACCÈS SOLAIRE RETIRE DES EMPLACEMENTS DU POSABLE ═════════
      `optimisation.seuilAccesSolaire` (contrat CALX88) voyage par le DOCUMENT et arrive ici
      par le MÊME dépôt que la cible CALX114 (`poserChoixOptimisation`). Le pavage rend des
