@@ -405,6 +405,75 @@ def avertissement_aucun_onduleur_compatible(panneau):
             'ou ajoutez au catalogue un onduleur compatible.' % (getattr(panneau, 'nom', '') or '?'))
 
 
+def _reprendre_onduleurs_du_couple(categories, onduleurs_par_categorie, candidats_par_categorie,
+                                  vendus_panneaux, seuil, phase_client, froid, pose_cablee,
+                                  sous_seuil, avertir):
+    """Lot 56 (rejeu 24) — L'ONDULEUR SUIT LE COUPLE. Le panneau vendu (désigné par la pose, ou gardé
+    faute d'un autre qui aille) refuse encore l'onduleur choisi au seuil : la MÊME règle des 80 %
+    reprend le vivier, restreint aux onduleurs que LE juge de l'atelier accepte. Un onduleur IMPOSÉ
+    n'est jamais remplacé (absent de ``candidats_par_categorie``). Aucun ne va : on le dit UNE fois, et
+    le couple reste annoncé (jamais une composition morte). Rend ``{categorie: (kw, id, produit)}``."""
+    repris = {}
+    for categorie in categories:
+        actuel = onduleurs_par_categorie.get(categorie)
+        if actuel is None or categorie not in candidats_par_categorie:
+            continue
+        retenu = _onduleur_du_couple(candidats_par_categorie[categorie], actuel, vendus_panneaux,
+                                     seuil, phase_client, froid, pose_cablee)
+        if retenu:
+            repris[categorie] = retenu
+            avertir(avertissement_onduleur_remplace(actuel, vendus_panneaux[0], retenu[2]))
+            if retenu[0] >= seuil:
+                sous_seuil.pop(categorie, None)
+        elif retenu == ():
+            avertir(avertissement_aucun_onduleur_compatible(vendus_panneaux[0]))
+    return repris
+
+
+def _appliquer_reprise(repris, kw_reseau, onduleur_reseau, kw_hybride, onduleur_hybride, kw_onduleur,
+                       onduleur, hors_reseau, avec_batterie, deux_options):
+    """Lot 56 — les onduleurs repris par :func:`_reprendre_onduleurs_du_couple` remplacent ceux du seuil."""
+    kw_reseau, onduleur_reseau = repris.get('onduleur_reseau', (kw_reseau, 0, onduleur_reseau))[::2]
+    kw_hybride, onduleur_hybride = repris.get('onduleur_hybride', (kw_hybride, 0, onduleur_hybride))[::2]
+    if hors_reseau:
+        kw_onduleur, onduleur = repris.get('onduleur_offgrid', (kw_onduleur, 0, onduleur))[::2]
+    else:
+        onduleur = onduleur_hybride if avec_batterie else onduleur_reseau
+        kw_onduleur = kw_hybride if avec_batterie else kw_reseau
+    onduleur_stockage = onduleur if hors_reseau else onduleur_hybride
+    onduleurs_vendus = [o for o in (
+        (onduleur_reseau, onduleur_hybride) if deux_options else (onduleur,)) if o is not None]
+    return (kw_reseau, onduleur_reseau, kw_hybride, onduleur_hybride, kw_onduleur, onduleur,
+            onduleur_stockage, onduleurs_vendus)
+
+
+def _onduleurs_suivent_le_couple(categories, onduleurs_par_categorie, candidats_par_categorie,
+                                 vendus_panneaux, seuil, phase_client, froid, pose_cablee, sous_seuil,
+                                 avertir, etat, hors_reseau, avec_batterie, deux_options, rejuger):
+    """Lot 56 — reprise des onduleurs refusés par le panneau vendu, appliquée à l'``etat`` de la
+    composition ``(kw_reseau, onduleur_reseau, kw_hybride, onduleur_hybride, kw_onduleur, onduleur,
+    onduleur_stockage, onduleurs_vendus, dites_si_vendu)`` ; rend l'état, inchangé si rien n'est repris.
+    ``rejuger(onduleurs_vendus)`` (panneau gardé, non désigné) rejuge le panneau face aux onduleurs repris."""
+    repris = _reprendre_onduleurs_du_couple(
+        categories, onduleurs_par_categorie, candidats_par_categorie, vendus_panneaux,
+        seuil, phase_client, froid, pose_cablee, sous_seuil, avertir)
+    if not repris:
+        return etat
+    nouvel = _appliquer_reprise(repris, *etat[:6], hors_reseau, avec_batterie, deux_options)
+    return nouvel + (rejuger(nouvel[7]) if rejuger is not None else etat[8],)
+
+
+def _avertir_couples_designes(panneaux_designes, onduleurs_vendus, froid, pose_cablee, avertir):
+    """PVCOMPAT — chaque modèle désigné est jugé face aux onduleurs vendus ; un module DÉSIGNÉ n'est
+    jamais remplacé, le problème est DIT."""
+    from apps.ventes.compatibilites import (
+        STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_panneau_onduleur)
+    for choisi, _n in panneaux_designes or []:
+        statut_m, coince_m = _statut_couple_panneau(choisi, onduleurs_vendus, froid, pose_cablee)
+        if statut_m in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince_m:
+            avertir(avertissement_panneau_onduleur(choisi, coince_m[0], coince_m[1]))
+
+
 class _Recueil(list):
     """Les avertissements de la composition, chacun UNE fois (deux onduleurs, un message)."""
 
@@ -926,43 +995,17 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # reprend le vivier, restreint aux onduleurs que LE juge de l'atelier
     # accepte. Un onduleur IMPOSÉ n'est jamais remplacé. Aucun ne va : on le
     # dit UNE fois, et le couple reste annoncé (jamais une composition morte).
-    vendus_panneaux = [p for p, _ in panneaux_designes] if panneaux_designes else [panneau]
-    repris = {}
-    for categorie in _categories_vendues:
-        actuel = _onduleurs_par_categorie.get(categorie)
-        if actuel is None or categorie not in candidats_par_categorie:
-            continue
-        retenu = _onduleur_du_couple(candidats_par_categorie[categorie], actuel, vendus_panneaux,
-                                     seuil, phase_client, froid, pose_cablee)
-        if retenu:
-            repris[categorie] = retenu
-            _avertir(avertissement_onduleur_remplace(actuel, vendus_panneaux[0], retenu[2]))
-            if retenu[0] >= seuil:
-                sous_seuil.pop(categorie, None)
-        elif retenu == ():
-            _avertir(avertissement_aucun_onduleur_compatible(vendus_panneaux[0]))
-    if repris:
-        kw_reseau, onduleur_reseau = repris.get('onduleur_reseau', (kw_reseau, 0, onduleur_reseau))[::2]
-        kw_hybride, onduleur_hybride = repris.get('onduleur_hybride', (kw_hybride, 0, onduleur_hybride))[::2]
-        if hors_reseau:
-            kw_onduleur, onduleur = repris.get('onduleur_offgrid', (kw_onduleur, 0, onduleur))[::2]
-        else:
-            onduleur = onduleur_hybride if avec_batterie else onduleur_reseau
-            kw_onduleur = kw_hybride if avec_batterie else kw_reseau
-        onduleur_stockage = onduleur if hors_reseau else onduleur_hybride
-        onduleurs_vendus = [o for o in (
-            (onduleur_reseau, onduleur_hybride) if deux_options else (onduleur,)) if o is not None]
-        if not panneaux_designes:  # le panneau gardé, rejugé face aux onduleurs repris
-            dites_si_vendu = _juger_panneau_au_wattage(
-                panneau, onduleurs_vendus, exacts, tries, watt, froid, panneau_prefere_id, pose_cablee)[2]
-    # PVCOMPAT — chaque modèle désigné est jugé face aux onduleurs vendus ; un
-    # module DÉSIGNÉ n'est jamais remplacé, le problème est DIT.
-    for choisi, _n in (panneaux_designes or []) if onduleurs_vendus else []:
-        from apps.ventes.compatibilites import (
-            STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_panneau_onduleur)
-        statut_m, coince_m = _statut_couple_panneau(choisi, onduleurs_vendus, froid, pose_cablee)
-        if statut_m in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince_m:
-            _avertir(avertissement_panneau_onduleur(choisi, coince_m[0], coince_m[1]))
+    (kw_reseau, onduleur_reseau, kw_hybride, onduleur_hybride, kw_onduleur, onduleur, onduleur_stockage,
+     onduleurs_vendus, dites_si_vendu) = _onduleurs_suivent_le_couple(
+        _categories_vendues, _onduleurs_par_categorie, candidats_par_categorie,
+        [p for p, _ in panneaux_designes] if panneaux_designes else [panneau],
+        seuil, phase_client, froid, pose_cablee, sous_seuil, _avertir,
+        (kw_reseau, onduleur_reseau, kw_hybride, onduleur_hybride, kw_onduleur, onduleur, onduleur_stockage,
+         onduleurs_vendus, dites_si_vendu), hors_reseau, avec_batterie, deux_options,
+        None if panneaux_designes else lambda vendus: _juger_panneau_au_wattage(
+            panneau, vendus, exacts, tries, watt, froid, panneau_prefere_id, pose_cablee)[2])
+    _avertir_couples_designes(panneaux_designes if onduleurs_vendus else [], onduleurs_vendus,
+                              froid, pose_cablee, _avertir)
     for message in ([] if panneaux_designes else dites_si_vendu):  # le panneau au wattage est vendu
         _avertir(message)
 
