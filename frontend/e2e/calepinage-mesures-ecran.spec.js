@@ -874,7 +874,10 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une lign
   const id = await calepinageParApi(page.request, 'Rejeu20 Arete', { layout: true })
   await ouvrirAtelier(page, id, { largeur: 390, hauteur: 844 })
   await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  await expect(page.locator('#rp9-edge-type')).toBeAttached({ timeout: 60_000 })
+  // `#rp9-edge-type` vit dans `#rp9-edge-panel`, accroché à `#rp9-areas-window` (edgesUi.ts::ensurePanel), qui reste `hidden`
+  // tant que `zones.ts::renderAreasPanel` n'a aucun résultat à montrer : il est attaché tout de suite, visible seulement après.
+  await expect(page.locator('#rp9-areas-window')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('#rp9-edge-type')).toBeVisible({ timeout: 60_000 })
   await page.locator('#rp9-edge-type').scrollIntoViewIfNeeded()
   const m = await page.evaluate(() => {
     const sel = document.getElementById('rp9-edge-type'), lab = sel.closest('label')
