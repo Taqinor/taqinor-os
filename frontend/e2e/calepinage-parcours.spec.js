@@ -1309,6 +1309,10 @@ test('ACAL2038: un second « Enregistrer » pendant l’enregistrement en vol es
     }
     await route.continue()
   })
+  const reponses = []
+  page.on('response', (r) => {
+    if (r.request().method() === 'POST' && /\/calepinages\/\d+\/layout\/$/.test(new URL(r.url()).pathname)) reponses.push(r.status())
+  })
 
   // 3) Premier clic (pose N−1) : retenu en vol. L'en-tête dit « Enregistrement… », le bouton reste cliquable.
   await retirer()
@@ -1328,8 +1332,9 @@ test('ACAL2038: un second « Enregistrer » pendant l’enregistrement en vol es
 
   // 5) Le premier POST est libéré : le clic retenu part ENSUITE, avec la DERNIÈRE pose, et un seul.
   liberer()
+  await expect(enTete).not.toHaveText('Enregistrement…', { timeout: 120_000 })
+  console.log(`[ACAL2038] pose de référence ${n} · poses écrites ${JSON.stringify(ecritures)} · réponses ${JSON.stringify(reponses)} · barre « ${await barre.innerText()} »`)
   await expect(enregistre).toContainText(/Enregistré à \d{2}:\d{2}/, { timeout: 120_000 })
-  console.log(`[ACAL2038] pose de référence ${n} · poses écrites ${JSON.stringify(ecritures)}`)
   expect(ecritures, 'deux POST : le premier (N−1), puis le rejeu avec la dernière pose (N−3)').toEqual([n - 1, n - 3])
   expect(await posesServies(), 'le serveur relu porte la dernière pose').toBe(n - 3)
 
