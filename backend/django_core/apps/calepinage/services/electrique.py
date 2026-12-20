@@ -1941,11 +1941,11 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # quand il n'a rien à tracer, et elle doit NOMMER la péremption.
         messages.insert(0, motif)
     production_servie = blocs['production']
-    p50 = periode_kwh = None
+    p50 = periode_kwh = complet = None
     if isinstance(production_servie, dict):
         total_servi = production_servie.get('total')
         if isinstance(total_servi, dict):
-            p50 = total_servi.get('p50_kwh')
+            p50, complet = total_servi.get('p50_kwh'), total_servi.get('complete')  # lot 67 : borne haute
             # Lot 22 (R62) — une période partielle (fichier de moins de
             # douze mois) est SIMULÉE : son énergie est celle de la période ;
             # le P50 annuel reste absent (jamais comparé au devis).
@@ -2028,7 +2028,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # client (moteur du devis) et le P50 de l'étude technique ; ``null``
         # sans devis lié, sans simulation fraîche ou sans production devis ;
         # ACAL1915 — ``ecart_devis_motif`` dit alors la garde en cause.
-        **(cles_ecart_devis(calepinage, p50 if simule else None) if publication_croisee else {}),
+        **(cles_ecart_devis(calepinage, p50 if simule else None, complet) if publication_croisee else {}),
         # ACAL1956 — le chiffre du devis envoyé
         'production_devis': bloc_production_devis(calepinage) if publication_croisee else None,
         # ACAL2015 — LE chiffre de la conception (+ devis reçu nommé)

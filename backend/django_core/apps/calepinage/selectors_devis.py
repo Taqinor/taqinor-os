@@ -46,6 +46,15 @@ def _materiel_simule(servi):
             'onduleur_produit': entree.get('onduleur_produit')}
 
 
+def _meteo_source(production):
+    """L67-METEO — la base d'irradiance que la simulation a lue (``production.base.source`` de
+    ``chaine_pertes._base_production``, celle du rapport d'étude) : ``'fichier'`` | ``'pvgis'``,
+    ``None`` quand le résultat n'en publie aucune."""
+    base = production.get('base')
+    source = base.get('source') if isinstance(base, dict) else None
+    return source if source in ('fichier', 'pvgis') else None
+
+
 def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     """Le contrat ACAL996 depuis un ``resultat_servi`` ; ``None`` sans
     simulation. Pure (testée sans base)."""
@@ -57,7 +66,7 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
              'complete': False, 'etapes_omises': [],
              'pertes_et_ombrage_inclus': False,
              'couvre_toutes_les_surfaces': False, 'pans': [],
-             'materiel_simule': _materiel_simule(servi)}
+             'materiel_simule': _materiel_simule(servi), 'meteo_source': None}
     if servi.get('simulation_perimee'):
         return dict(rendu, motif=servi.get('motif') or '')
     production = servi.get('production')
@@ -98,7 +107,7 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
         kwh_kwc_mensuel=_mensuel_au_p50(production.get('mensuel') or (), p50, kwc),
         complete=complete, pertes_et_ombrage_inclus=complete,
         etapes_omises=list(cascade.get('etapes_omises') or ()),
-        couvre_toutes_les_surfaces=couvre,
+        couvre_toutes_les_surfaces=couvre, meteo_source=_meteo_source(production),
         pans=[{c: p.get(c) for c in _CLES_PAN}
               for p in production.get('par_pan') or ()
               if isinstance(p, dict)])

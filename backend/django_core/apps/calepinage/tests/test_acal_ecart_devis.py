@@ -137,6 +137,23 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertEqual(self.devis.etude_params['production_annuelle'],
                          PRODUCTION_DEVIS)
 
+    def test_lot67_simulation_incomplete_aucun_ecart_la_production_du_devis_retenue(self):
+        """Lot 67 (L66R-G2-01) — pertes de la société non renseignées : le P50 de la pose est une « borne haute ».
+        Ni écart en %, ni « le plus réaliste » : le motif dit que la production du devis est retenue, au résultat
+        servi comme au rapport d'étude (règle : un seul chiffre ; deux chiffres ⇒ le dossier dit lequel et pourquoi)."""
+        calepinage = self._calepinage()
+        depose = calepinage.resultat
+        depose['production']['total']['complete'] = False
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+        calepinage.refresh_from_db()
+        resultat = resultat_calepinage(calepinage, materiel=MATERIEL)
+        self.assertTrue(resultat['simule'])
+        self.assertIsNone(resultat['ecart_devis'])
+        self.assertEqual(resultat['ecart_devis_motif'], CONTRAT['acal1915_motifs']['simulation_incomplete'])
+        html = html_de_section({'resultat': resultat, 'langue': 'fr'})
+        self.assertIn('La production du devis est retenue', html)
+        self.assertNotIn('le plus réaliste', html)
+
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)
         self.assertIsNone(resultat_calepinage(
@@ -472,6 +489,20 @@ class EcartDevisMotifTest(SimpleTestCase):
                 ecart, motif = self._lu(**champs)
                 self.assertIsNone(ecart)
                 self.assertEqual(motif, self.MOTIFS[attendu.get(nom, nom)])
+
+    def test_lot67_simulation_incomplete_motif_apres_les_autres_gardes(self):
+        with mock.patch('apps.ventes.selectors.get_devis_by_pk',
+                        return_value=SimpleNamespace(pk=71, company_id=3, reference='R', statut='envoye')), \
+                mock.patch('apps.ventes.selectors_calepinage._conception_a_jour', return_value=True), \
+                mock.patch('apps.ventes.selectors_calepinage.figure_stockee_imprimee', return_value=True), \
+                mock.patch('apps.ventes.selectors_calepinage.conception_retenue_du_devis_id',
+                           return_value={'production_annuelle_kwh': Decimal('3628'), 'production_origine': None}):
+            calepinage = SimpleNamespace(devis_id=71, company_id=3, company=SimpleNamespace(pk=3))
+            self.assertEqual(_ecart_devis_et_motif(calepinage, 4808.0, complete=False),
+                             (None, self.MOTIFS['simulation_incomplete']))
+            self.assertIsNotNone(_ecart_devis_et_motif(calepinage, 4808.0, complete=True)[0])
+        # Une garde d'avant reste en tête (le devis sans production n'a rien à retenir).
+        self.assertEqual(self._lu(production=None)[1], self.MOTIFS['sans_production'])
 
     def test_sans_devis_ou_ecart_servi_aucun_motif(self):
         self.assertEqual(self._lu(devis_id=None), (None, ''))
