@@ -119,7 +119,8 @@ class TestSourceUniqueDeLaGarde(SimpleTestCase):
     """Une seule définition, partagée par les graphes et la page 3."""
 
     def test_la_garde_suit_les_deux_drapeaux(self):
-        anciens = (moteur.MASQUER_ECONOMIES, moteur.PUISSANCE_INCONNUE)
+        anciens = (moteur.MASQUER_ECONOMIES, moteur.PUISSANCE_INCONNUE,
+                   moteur.ECONOMIES_SANS_ANCRAGE)
         try:
             moteur.MASQUER_ECONOMIES = moteur.PUISSANCE_INCONNUE = False
             self.assertFalse(moteur._sans_economies_publiees())
@@ -128,6 +129,64 @@ class TestSourceUniqueDeLaGarde(SimpleTestCase):
             moteur.MASQUER_ECONOMIES = False
             moteur.PUISSANCE_INCONNUE = True
             self.assertTrue(moteur._sans_economies_publiees())
+            moteur.PUISSANCE_INCONNUE = False
+            moteur.ECONOMIES_SANS_ANCRAGE = True
+            self.assertTrue(moteur._sans_economies_publiees())
         finally:
-            (moteur.MASQUER_ECONOMIES,
-             moteur.PUISSANCE_INCONNUE) = anciens
+            (moteur.MASQUER_ECONOMIES, moteur.PUISSANCE_INCONNUE,
+             moteur.ECONOMIES_SANS_ANCRAGE) = anciens
+
+
+#: Une étude résidentielle qui porte une économie et un retour (cas 43-H).
+ETUDE_CHIFFREE = {"production_annuelle": "9 120", "economies_annuelles": "11 449",
+                  "payback": "6,2"}
+#: Ce que le client lisait sans aucune consommation connue (règle 5, D-ACAL-45).
+TEXTES_ECONOMIE = ("conomies estim", "conomies mensuelles", "Retour",
+                   "Comment nous calculons", "MAD/an", "11 449", "conomies annuelles")
+
+
+def _etude(**surcharges):
+    """Brouillon résidentiel de niveau 15, format complet AVEC l'étude, SANS
+    facture ni consommation (tarif de repli) — puis les surcharges."""
+    data = _data(include_etude=True, etude=dict(ETUDE_CHIFFREE),
+                 savings_estimated=True, regles_pose_reelle=True)
+    for cle in ("factures_reelles", "conso_annuelle_kwh"):
+        data.pop(cle, None)
+    data.update(surcharges)
+    return data
+
+
+def _texte(html):
+    import html as H
+    import re
+    return H.unescape(re.sub(r"<[^>]+>", " ", html)).replace("\xa0", " ")
+
+
+class TestEtudeSansConsommation(SimpleTestCase):
+    """20/12/2026 (règle 5, ACAL1220, D-ACAL-45) — le PDF avec l'étude imprimait
+    « ÉCONOMIES ESTIMÉES / AN 11 449 MAD – 14 324 MAD » et le graphique
+    mensuel sans aucune consommation connue. Plus aucune économie, aucun
+    retour ni texte qui en dérive ; avec une consommation, tout est rendu.
+    Mutant : retirer ``ECONOMIES_SANS_ANCRAGE`` de ``_sans_economies_publiees``
+    ⇒ ``test_aucune_economie_sans_consommation`` échoue."""
+
+    def test_aucune_economie_sans_consommation(self):
+        html = moteur.render_html_for(_etude())
+        self.assertTrue(moteur.ECONOMIES_SANS_ANCRAGE)
+        texte = _texte(html)
+        for motif in TEXTES_ECONOMIE:
+            self.assertNotIn(motif, texte, motif)
+        self.assertIn("9 120", texte)  # la production reste dite
+
+    def test_avec_une_consommation_tout_est_rendu(self):
+        texte = _texte(moteur.render_html_for(_etude(conso_annuelle_kwh=6000)))
+        self.assertFalse(moteur.ECONOMIES_SANS_ANCRAGE)
+        for motif in ("conomies estim", "conomies mensuelles", "11 449",
+                      "Comment nous calculons"):
+            self.assertIn(motif, texte, motif)
+
+    def test_avant_le_niveau_15_rien_ne_change(self):
+        """Le drapeau suit la règle du format une page (niveau 15 ou devis
+        marqué « sans économie ») : un rendu d'avant reste celui d'avant."""
+        texte = _texte(moteur.render_html_for(_etude(regles_pose_reelle=False)))
+        self.assertIn("11 449", texte)

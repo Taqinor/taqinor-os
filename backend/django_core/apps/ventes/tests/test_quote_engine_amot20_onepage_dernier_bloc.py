@@ -158,10 +158,11 @@ class OnepageSansAncrageTests(TestCase):
     ni son ancre ; avec une consommation, il est inchangé ; au niveau 14 il n'a
     pas de clé ``regles_pose_reelle`` et suit la règle ACAL1220 ci-dessous
     (économie omise sans consommation, sauf devis accepté ou signé avant la
-    mise en service de cette règle) ; le PDF complet ne bouge pas. Mutants : retirer
-    ``ECONOMIES_SANS_ANCRAGE`` de ``page_onepage`` ⇒ rouge ; ignorer le niveau ⇒
-    le cas « niveau 14 » rougit ; brancher le drapeau dans
-    ``_sans_economies_publiees`` ⇒ le cas « PDF complet » rougit."""
+    mise en service de cette règle) ; depuis le 20/12/2026 le PDF complet suit
+    la même règle. Mutants : retirer ``ECONOMIES_SANS_ANCRAGE`` de
+    ``page_onepage`` ⇒ rouge ; ignorer le niveau ⇒ le cas « niveau 14 »
+    rougit ; débrancher le drapeau de ``_sans_economies_publiees`` ⇒ le cas
+    « PDF complet » rougit."""
 
     def setUp(self):
         self.company = make_company(slug='acal1033-co', nom='ACAL1033')
@@ -232,10 +233,17 @@ class OnepageSansAncrageTests(TestCase):
         self.assertFalse(montant(premium))
         self.assertTrue(montant(self._html(self._data(14, conso_annuelle_kwh=6000))))
 
-    def test_niveau_15_pdf_complet_identique(self):
-        data = self._data(15, mode='full')
+    def test_niveau_15_pdf_complet_sans_conso_sans_economie(self):
+        """20/12/2026 (règle 5, D-ACAL-45 étendue au PDF complet : étude et
+        rendus du moteur d'avant) — sans consommation connue, le PDF complet
+        n'imprime plus l'économie non plus ; avec une consommation, il reste
+        identique au rendu sans niveau."""
+        self.assertNotIn('economie_annuelle', self._html(self._data(15, mode='full'), 'full'))
+        data = self._data(15, mode='full', conso_annuelle_kwh=6000)
         sans_niveau = {k: v for k, v in data.items() if k != 'regles_pose_reelle'}
-        self.assertEqual(self._html(data, 'full'), self._html(sans_niveau, 'full'))
+        html = self._html(data, 'full')
+        self.assertIn('economie_annuelle', html)
+        self.assertEqual(html, self._html(sans_niveau, 'full'))
 
     # ── ACAL1220 (D-AGNR-6 ; D-ACAL-181 : sans coupure datée ; D-ACAL-194 :
     # un devis accepté ou signé garde son rendu). Mutants : retirer le drapeau
