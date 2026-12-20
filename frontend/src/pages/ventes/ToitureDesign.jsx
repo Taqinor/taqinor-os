@@ -134,6 +134,11 @@ const messageDevisParLaCarte = (statut) => `Le devis ${DEVIS_CORRIGES_PAR_LA_CAR
 // Vague 2 du passe-outre — ce que rend un enregistrement qui ne touche pas au devis : à « Resynchroniser le devis »
 // (`sansDevis`), il dit que le Directeur vient de passer outre, pour que l'aperçu et sa confirmation portent l'en-tête
 // sans reposer la question ; aux autres boutons, `true` comme toujours.
+// Lot 56 — `enregistreLe` est AUSSI la clé de relecture du document servi (heure, compte de panneaux : CoqueAtelier).
+// L'en-tête HTTP `Date` a la résolution d'une seconde : un rejeu qui répond dans la même seconde que le premier
+// enregistrement rendait la même clé, rien n'était relu, la barre comparait la scène au compte d'AVANT le rejeu et
+// restait « Modifications non enregistrées ». Même seconde ⇒ l'heure du navigateur, à la milliseconde.
+const heureDistincte = (heure) => (avant) => (avant === heure ? new Date().toISOString() : heure)
 // Lot 56 — ce que dit la barre d'un « Enregistrer » cliqué pendant un enregistrement en vol.
 const MESSAGE_CLIC_RETENU = 'Enregistrement en cours — vos dernières modifications seront enregistrées juste après.'
 const finSansDevis = (passeOutre, options) => (
@@ -955,7 +960,7 @@ function AtelierToiture({
         // tout juste rangée : « inchangé » ne vaut que depuis cet instant, jamais depuis le devis. Il ne parle pas.
         if (!silencieux) setStatus(`Conception inchangée — le calepinage n’a pas bougé.${suiteEnvoye}`)
         marquerSceneEnregistree(layout) // ACAL85
-        setEnregistreLe(heureReponse) // ACAL399
+        setEnregistreLe(heureDistincte(heureReponse)) // ACAL399 ; lot 56
         await rafraichirContexte() // ACAL83
         if (sansDevis || passeOutre) return finSansDevis(passeOutre, options) // ACAL1320 ; vague 2
         return resynchroniserDevisLie({}) // ACAL37
@@ -984,7 +989,7 @@ function AtelierToiture({
       if (!varianteId) suivreSimulationDuServeur(calepinageId)
 
       marquerSceneEnregistree(layout) // ACAL85
-      setEnregistreLe(heureReponse) // ACAL399
+      setEnregistreLe(heureDistincte(heureReponse)) // ACAL399 ; lot 56
       await rafraichirContexte() // ACAL83
       if (sansDevis || passeOutre) return finSansDevis(passeOutre, options) // ACAL1320 ; vague 2
       return resynchroniserDevisLie({}) // ACAL37

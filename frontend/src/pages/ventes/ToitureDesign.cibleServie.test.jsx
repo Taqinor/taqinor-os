@@ -312,7 +312,17 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
 
   it('Lot 56 — trois clics pendant le vol : DEUX écritures, la seconde après la première avec la DERNIÈRE pose et l’empreinte relue ; « Enregistrement… » tout le vol, puis « Enregistré à »', async () => {
     const { ecrire, lent, enTete, cliquerApresPose } = preparer()
-    ecrire.mockResolvedValue({ data: { empreinte_document: 'e'.repeat(64) } })
+    // Les deux réponses tombent dans la MÊME seconde (en-tête HTTP `Date`, résolution d'une seconde) : le rejeu doit
+    // quand même faire relire le document servi (compte de panneaux, heure), sinon la barre compare la scène au compte
+    // relu après le PREMIER et reste « Modifications non enregistrées » (banc CI du lot 56, 4 passes sur 5).
+    const date = 'Sun, 20 Dec 2026 06:30:00 GMT'
+    const version = (n) => { const j = new Date(); j.setHours(9, n, 0, 0); return n ? j.toISOString() : null } // 0 : rien d'écrit
+    const detail = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    calepinageApi.calepinages.get.mockImplementation(() => Promise.resolve({ ...detail,
+      data: { ...detail.data, versions: { ...detail.data.versions, derniere_le: version(abouties) } } }))
+    let abouties = 0 // écritures dont la réponse est rendue : la version servie les suit
+    const rejeu = {}
+    ecrire.mockImplementationOnce(() => new Promise((resolve) => { rejeu.finir = resolve }))
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
     await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
     expect(enTete()).toHaveTextContent('Enregistrement…')
@@ -322,12 +332,16 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
     expect(enTete()).toHaveTextContent('Enregistrement…')
     expect(screen.getByText(/vos dernières modifications seront enregistrées juste après/)).toBeTruthy()
 
-    await act(async () => { lent.finir({ data: { empreinte_document: 'd'.repeat(64) } }) })
+    abouties = 1
+    await act(async () => { lent.finir({ data: { empreinte_document: 'd'.repeat(64) }, headers: { date } }) })
     await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(enTete()).toHaveTextContent('Enregistrement…'))
+    abouties = 2
+    await act(async () => { rejeu.finir({ data: { empreinte_document: 'e'.repeat(64) }, headers: { date } }) })
     expect(ecrire.mock.calls[0][1].zones[0].neededPanels).toBe(8)
     expect(ecrire.mock.calls[1][1].zones[0].neededPanels).toBe(14) // la DERNIÈRE pose, pas celle du deuxième clic
     expect(ecrire.mock.calls[1][2]).toBe(relue) // le jeton If-Match du rejeu : l'empreinte relue après le premier
-    await waitFor(() => expect(enTete()).toHaveTextContent(/Enregistré à \d{2}:\d{2}/), { timeout: 6000 })
+    await waitFor(() => expect(enTete()).toHaveTextContent('Enregistré à 09:02'), { timeout: 6000 }) // relu APRÈS le rejeu
     expect(ecrire).toHaveBeenCalledTimes(2) // un seul en attente, jamais deux
     expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()
   }, 30_000)
