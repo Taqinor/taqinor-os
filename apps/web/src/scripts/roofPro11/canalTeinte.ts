@@ -18,5 +18,7 @@ export function creerCanalTeinte(ecrire: (couleur: CouleurDe) => void) {
       ecrire(acces ?? fn);
     },
     accesActive: (): boolean => acces != null,
+    /** R26-4 — la teinte que le canal montre à cet instant (carte d'accès allumée, sinon les chaînes) : le surlignage s'y pose. */
+    teinte: (chaines: () => CouleurDe): CouleurDe => acces ?? chaines(),
   };
 }
