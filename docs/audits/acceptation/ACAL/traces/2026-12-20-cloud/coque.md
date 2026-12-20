@@ -222,3 +222,31 @@ Aucune (pas de défaut bloquant ; l'observation ci-dessus est proposée en amend
 
 ### Planches à juger
 Aucune (tâche sans comparaison à une maquette).
+
+# ACAL1543 — « Prêt à envoyer ? » ne s'écrase plus après « Générer le devis », une seule ligne « Régler » appuyée — SHA 0dd23ff31
+
+Rejoué sur 0dd23ff3141ff976e8466c8986e63b61fb24aed5 (pile 3, 1440 × 900). Passe 1 : calepinage 1 (8 modules 22°) ; passe 2 : calepinage 3 (6 modules 18°). Données inventées.
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 avant : liste lisible, boîte non écrasée | PASS : carte 340 × 240 px, 3 lignes visibles (Dossier électrique, Chutes de tension, Terre et protections) | PASS : idem 340 × 240 | `captures/coque/ACAL1543-avant-p1.png`, `-p2.png` |
+| C2 une seule ligne « Régler » appuyée, bleu nuit (D-ACAL-233) | PASS : 3 boutons, 1 seul `data-recommande=oui`, fond rgb(12,19,53) texte blanc (le premier, Dossier électrique) ; les 2 autres fond transparent, `data-recommande=non` | PASS : idem | script `p1543.js` (styles calculés) ; captures ci-dessus |
+| C3 après « Générer le devis » puis retour à l'étape Électrique : lignes et groupes visibles, boîte non réduite à l'intertitre | PASS : retour par le rail « Électrique », carte 340 × 240, 3 lignes, 1 seule appuyée | PASS : idem | `captures/coque/ACAL1543-apres-p1.png`, `-p2.png` |
+| C4 test rouge « une seule ligne dorée à la fois » + mutant | PASS (lu) : `commun/PretAEnvoyer.test.jsx::PretAEnvoyer … ::ACAL1543 : liste courte, une seule ligne « Régler » dorée (la première), les autres discrètes` : `boutons.length > 1`, exactement 1 `data-recommande === 'oui'`, et `boutons[0]` l'est ; vitest -t ACAL1543 : 1 passé. Un mutant « tous dorés » casse `toHaveLength(1)` (non exécuté) | | `PretAEnvoyer.test.jsx` l.93-103 |
+| C5 maquette `Electrique.dc.html` (fidélité) | voir planche, non jugée | voir planche | `captures/coque/ACAL1543-planche-p1.png`, `-p2.png` |
+
+## À jouer sur le poste
+- « Générer le devis » n'a pas produit de devis dans la pile : l'infobulle « Outil non prêt — ajustez la conception puis réessayez » s'affiche, et la génération réelle (PDF, devis en base) n'est pas rejouée. Le retour à l'étape Électrique est joué après le clic (état d'une génération refusée), pas après un devis réellement créé.
+
+## Observation hors clause
+- Dans l'onglet Documents (panneau « Prêt à envoyer ? » non court), les six boutons « Régler dans … » sont tous bleu nuit (`captures/coque/ACAL1543-doc-p1.png`). La clause vise l'étape Électrique (mode `court`) ; la règle n'y est pas appliquée. Amendement proposé (à la décision du porteur) : dire dans D-ACAL-233 si la règle « une seule appuyée » vaut aussi dans Documents.
+
+## Amendements proposés
+Aucun pour la clause.
+
+## Correction
+Aucune.
+
+## Planches à juger
+- `captures/coque/ACAL1543-planche-p1.png` (79 KB) : gauche = maquette `docs/audits/l5-calepinage/maquettes-v2/Electrique.dc.html` rendue à 1440 × 900 ; droite = écran réel calepinage 1, étape Électrique après le retour. Point à juger : une seule ligne « Régler » appuyée, les autres discrètes, carte lisible.
+- `captures/coque/ACAL1543-planche-p2.png` : (rangée à part, supprimée du dossier pour tenir le budget, rejouable avec `js/p1543.js 3 2`).
