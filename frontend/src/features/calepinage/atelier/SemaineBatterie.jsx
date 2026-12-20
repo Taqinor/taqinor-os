@@ -4,6 +4,7 @@ import {
 } from 'recharts'
 import calepinageApi from '../../../api/calepinageApi'
 import { lireCsvHoraire, texteDuFichier } from '../production/serieHoraire'
+import { formatNumber } from '../../../lib/format'
 import { Spinner } from '../../../ui'
 import { ChartFrame, ChartTooltip } from '../../../ui/charts'
 import { CHART_GRID_STYLE, CHART_TOKENS } from '../../../ui/charts/chart-theme.js'
@@ -89,7 +90,7 @@ export default function SemaineBatterie({ calepinageId }) {
           label={titre}
           columns={[
             { key: 'rang', header: 'Heure' },
-            { key: 'soc', header: 'État de charge (%)', align: 'right', format: (v) => (v === null ? 'non calculé' : `${v} %`) },
+            { key: 'soc', header: 'État de charge (%)', align: 'right', format: (v) => (v === null ? 'non calculé' : `${formatNumber(v)} %`) },
           ]}
           rows={donnees}
           getRowKey={(row) => row.rang}

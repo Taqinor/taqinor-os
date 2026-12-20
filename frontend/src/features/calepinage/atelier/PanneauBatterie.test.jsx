@@ -663,7 +663,7 @@ describe('PanneauBatterie — semaine d’état de charge (ACAL447)', () => {
     const ligne = (rang) => Array.from(bloc.querySelectorAll('tr'))
       .find((tr) => tr.textContent.includes(rang))?.textContent
     // valeur servie, sans lissage ; heure sans valeur : « non calculé », jamais 0
-    expect(ligne('8/3 10 h')).toContain(`${a} %`)
+    expect(ligne('8/3 10 h')).toContain(`${formatNumber(a)} %`)
     expect(ligne('8/3 11 h')).toContain('non calculé')
     expect(ligne('8/3 11 h')).not.toMatch(/\d %/)
     // heure absente de la série : même trou
@@ -672,7 +672,7 @@ describe('PanneauBatterie — semaine d’état de charge (ACAL447)', () => {
     // mois au choix : avril
     fireEvent.change(within(bloc).getByTestId('acal447-mois'), { target: { value: '4' } })
     expect(await within(bloc).findByTestId('acal447-titre')).toHaveTextContent('du 8 au 14 avril 2020 (')
-    expect(ligne('9/4 10 h')).toContain(`${b} %`)
+    expect(ligne('9/4 10 h')).toContain(`${formatNumber(b)} %`)
   })
 
   it('série agrégée au jour : le motif nomme la cause, aucune courbe', async () => {
