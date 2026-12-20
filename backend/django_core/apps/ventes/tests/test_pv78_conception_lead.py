@@ -497,3 +497,180 @@ class ProductionDeLaConceptionSurLaFicheTest(*_bases_de_la_fiche(), TestCase):
         self.assertIsNotNone(corps['production_comptee'])
         self.assertTrue(corps['production_comptee'].startswith('Production comptée sur 14 des 15 panneaux posés'),
                         corps['production_comptee'])
+
+
+class LaFicheSuitLaPoseTest(*_bases_de_la_fiche(), TestCase):
+    """Lot 55 (rejeu 24) — la fiche du lead suit la DERNIÈRE pose enregistrée, jamais une de retard.
+
+    Chemin réel au niveau 15 : ``calepinage.services.layout::enregistrer_layout`` (callbacks de fin de
+    transaction joués) → ``pose_enregistree`` → ``conception.receivers::mettre_en_file`` → la tâche
+    ``task_relancer_conception`` JOUÉE (son ``apply_async`` capté). La course du rejeu : la relance de
+    la pose N lit N panneaux, l'atelier enregistre N+1 PENDANT son calcul (la relance N+1 part), puis
+    la relance N range N après le départ de N+1. Avant : la garde (``service::_garde_de_rangement``)
+    refusait la relance N+1 (« version plus récente déjà courante ») et la lecture
+    (``selectors_conception::_empreinte_des_entrees``) comparait la version à SA propre pose, jamais à
+    celle du calepinage : la fiche servait N panneaux comme courants, une pose de retard.
+    Mutants : la garde rendue à « même pose seulement » ⇒ la fiche reste à N ; la lecture rendue à
+    ``version.empreinte_pose`` ⇒ ``perimee`` reste ``False`` ; le filet rendu à la pose de la version
+    (``receivers::_pose_servie``) ⇒ une relance perdue laisse N à jamais."""
+
+    CLES = ('nb_panneaux', 'puissance_kwc', 'production_annuelle')
+
+    def _layout(self, nombre):
+        from apps.calepinage.tests import test_calx5_simulation as calx5
+        layout = {**calx5.LAYOUT, 'zones': [dict(calx5.LAYOUT['zones'][0])]}
+        layout['zones'][0]['geometry'] = {**calx5.LAYOUT['zones'][0]['geometry'], 'count': nombre}
+        return layout
+
+    def _enregistrer(self, nombre):
+        """La pose enregistrée par l'atelier ; rend les ``kwargs`` des relances mises en file."""
+        from apps.calepinage import tasks
+        from apps.calepinage.services.layout import enregistrer_layout
+        from apps.ventes import tasks as taches_ventes
+
+        self.calepinage.refresh_from_db()  # ``enregistrer_layout`` compare à la pose EN BASE
+        with mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as relance, \
+                mock.patch.object(tasks.simuler_calepinage, 'delay'):
+            with self.captureOnCommitCallbacks(execute=True):
+                enregistrer_layout(self.calepinage, self._layout(nombre), user=self.user)
+        return [appel.kwargs['kwargs'] for appel in relance.call_args_list]
+
+    def _jouer(self, kwargs):
+        from apps.ventes import tasks as taches_ventes
+        return taches_ventes.task_relancer_conception(**kwargs)
+
+    def _courante(self):
+        from apps.ventes.models import ConceptionLead
+        version = ConceptionLead.objects.get(lead=self.lead, courante=True)
+        return {cle: (version.valeurs[version.option_retenue].get(cle) or {}).get('valeur') for cle in self.CLES}
+
+    def _fiche(self):
+        from apps.ventes.tests.test_conception_lead import URL_CONCEPTION
+        return self.api.get(URL_CONCEPTION % self.lead.pk).json()
+
+    def _preparer(self, apres, cas='res_batterie_sans'):
+        """Lead, calepinage, niveau 15, matériel et PVGIS rejoués ; rend la conception attendue de la
+        pose ``apres`` jouée SEULE de bout en bout (LA taille et LA production de cette pose)."""
+        import contextlib
+
+        from django.core.cache import cache
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.tests import test_calx5_simulation as calx5
+        from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain import regles_calcul as RC
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.company, self.lead = self._cas(cas)
+        _reglages_de_la_societe(self.company)
+        self.user = self._utilisateur(self.company)
+        self.api = self._api(self.user)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Toit')
+        pile = contextlib.ExitStack()
+        self.addCleanup(pile.close)
+        for gestionnaire in (mock.patch.object(RC, 'REGLES_COURANTES', 15), patch_materiel(),
+                             mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue),
+                             mock.patch.object(moteur, 'refus_localisation', return_value=None)):
+            pile.enter_context(gestionnaire)
+        (seule,) = self._enregistrer(apres)
+        self._jouer(seule)
+        attendu = self._courante()
+        if cas.startswith('res_'):  # le résidentiel prend la taille de la pose ; C&I et pompage la leur
+            self.assertEqual(attendu['nb_panneaux'], apres)
+        return attendu
+
+    def _servie(self, corps):
+        servies = corps['valeurs'][corps['option_retenue']]
+        return {cle: (servies.get(cle) or {}).get('valeur') for cle in self.CLES}
+
+    def _course(self, avant, apres, cas='res_batterie_sans'):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        from freezegun import freeze_time
+
+        from apps.ventes.conception import moteur
+        from apps.ventes.selectors_conception import kwc_de_la_conception_courante
+
+        attendu = self._preparer(apres, cas)
+        # L'horloge (figée par les fabriques) avance À LA MAIN : t0 la relance « avant » part, t0+1 s
+        # l'atelier enregistre « apres » et sa relance part, t0+2 s la relance « avant » range.
+        horloge = freeze_time(timezone.now())
+        pas = horloge.start()
+        self.addCleanup(horloge.stop)
+        t0 = timezone.now()
+        (premiere,) = self._enregistrer(avant)
+        lue = moteur.pose_reelle
+        depart = {}
+
+        def pose_lue_puis(geste):
+            def pose(*args, **kwargs):
+                rendue = lue(*args, **kwargs)
+                geste()
+                return rendue
+            return pose
+
+        def enregistrer_pendant_le_calcul():  # la pose « avant » est LUE : l'atelier enregistre « apres »
+            pas.move_to(t0 + timedelta(seconds=1))
+            (depart['kwargs'],) = self._enregistrer(apres)
+            pas.move_to(t0 + timedelta(seconds=2))
+        with mock.patch.object(moteur, 'pose_reelle', side_effect=pose_lue_puis(enregistrer_pendant_le_calcul)):
+            self._jouer(premiere)
+        if cas.startswith('res_'):
+            self.assertEqual(self._courante()['nb_panneaux'], avant)  # la relance « avant » a rangé « avant »
+
+        # Entre les deux relances : la version rangée n'est plus celle de la pose, la fiche le DIT.
+        self.assertTrue(self._fiche()['perimee'])  # mutant « la version comparée à SA pose » : False
+
+        pas.move_to(t0 + timedelta(seconds=1))  # la relance « apres » est partie à t0+1 s, avant le rangement
+        with mock.patch.object(moteur, 'pose_reelle',
+                               side_effect=pose_lue_puis(lambda: pas.move_to(t0 + timedelta(seconds=3)))):
+            self._jouer(depart['kwargs'])
+        corps = self._fiche()
+        self.assertFalse(corps['perimee'])
+        self.assertEqual(self._servie(corps), attendu)  # mutant garde « même pose seulement » : « avant »
+        if cas.startswith('res_'):
+            self.assertEqual(corps['entrees_utilisees']['pose'], {'source': 'calepinage', 'valeur': apres})
+        self.assertEqual(kwc_de_la_conception_courante(self.company, self.lead.pk), attendu['puissance_kwc'])
+
+    def test_neuf_puis_onze_la_fiche_dit_onze(self):
+        self._course(9, 11)
+
+    def test_sept_puis_huit_la_fiche_dit_huit(self):
+        self._course(7, 8)
+
+    def test_jumeau_c_i_neuf_puis_onze(self):
+        """Jumeaux : ni la garde, ni la lecture, ni le filet ne lisent le marché ; la fiche finit sur la
+        conception de la pose « apres » jouée seule, jamais « recalcul en cours » à tort."""
+        self._course(9, 11, 'ci_commercial')
+
+    def test_jumeau_c_i_deux_options_neuf_puis_onze(self):
+        self._course(9, 11, 'ci_commercial_deux_options')
+
+    def test_jumeau_pompage_neuf_puis_onze(self):
+        self._course(9, 11, 'agr_pompe_courbe')
+
+    def test_relance_perdue_le_filet_range_la_pose_enregistree(self):
+        """La relance de la pose 11 perdue (marqueur expiré) : la lecture dit « recalcul en cours » et
+        SA relance (le filet, sans pose dans l'événement) range la pose ENREGISTRÉE, pas celle de la
+        version (avant : même empreinte, rien recalculé, 9 panneaux « en cours » à jamais)."""
+        from django.core.cache import cache
+
+        from apps.ventes import tasks as taches_ventes
+
+        attendu = self._preparer(11)
+        (neuf,) = self._enregistrer(9)
+        self._jouer(neuf)
+        self.assertEqual(self._enregistrer(11)[0]['lead_id'], self.lead.pk)
+        cache.clear()  # la tâche « 11 » est perdue avec son marqueur
+        with mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as filet:
+            corps = self._fiche()
+        self.assertTrue(corps['perimee'])
+        self.assertEqual(self._servie(corps)['nb_panneaux'], 9)  # servie, mais dite « recalcul en cours »
+        self._jouer(filet.call_args.kwargs['kwargs'])
+        corps = self._fiche()
+        self.assertFalse(corps['perimee'])
+        self.assertEqual(self._servie(corps), attendu)

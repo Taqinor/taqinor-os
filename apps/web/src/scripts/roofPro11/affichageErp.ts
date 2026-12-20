@@ -20,6 +20,11 @@ export function raisonSansValeur(chiffrage: ChiffrageAtelier | null | undefined,
   // T4-X2-006 / T4-X9-013 — bloc « non servi » (calepinage sans lead, agricole) : aucune conception ne viendra à
   // l'enregistrement ; la case dit « — » (la production est celle de la simulation, relayée à part).
   if (chiffrage?.production_annuelle_kwh?.etat === 'non_servi') return '—';
+  // Lot 56 (T2) — la conception est en ÉCHEC (`etat: 'indisponible'`, couple refusé, calcul impossible…) : enregistrer à
+  // nouveau n'y changera rien ; la case dit la cause SERVIE (`omissions[].motif`, `chiffrage_conception.py`), jamais un code.
+  const cle = grandeur === 'production' ? 'production_annuelle_kwh' : 'economie_annee1_mad';
+  const motif = chiffrage?.[cle]?.etat === 'indisponible' ? chiffrage.omissions?.find((o) => o?.grandeur === cle)?.motif?.trim() : '';
+  if (motif) return `${grandeur} non calculée : ${motif}`;
   return grandeur === 'production' ? AU_PROCHAIN_ENREGISTREMENT : ECONOMIE_AU_PROCHAIN_ENREGISTREMENT;
 }
 
@@ -271,6 +276,15 @@ export function p50ADate(chiffrage: ChiffrageAtelier | null | undefined, kwc: nu
   const sim = (chiffrage as { simulation?: { p50_kwh?: number | null; a_jour?: boolean; kwc?: number | null } | null } | null | undefined)?.simulation;
   if (tailleDifferente(sim?.kwc, kwc)) return null;
   return sim?.a_jour === true && typeof sim.p50_kwh === 'number' && sim.p50_kwh > 0 ? sim.p50_kwh : null;
+}
+
+/** ACAL2034 — le taux d'ombres proches SERVI par la simulation À JOUR (`chiffrage.simulation.ombres_proches_pct`, relayé par la
+ *  page hôte : le « Ombres proches : 4,7 % » de l'étape Résultats), seulement à côté de la pose simulée (`kwc` connu des DEUX
+ *  côtés et égal : ce taux est celui de toute la pose) ; sinon `null` et l'atelier dit son estimation, comme telle. */
+export function ombreServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
+  const sim = (chiffrage as { simulation?: { a_jour?: boolean; kwc?: number | null; ombres_proches_pct?: unknown } | null } | null | undefined)?.simulation;
+  const pct = sim?.ombres_proches_pct;
+  return sim?.a_jour === true && typeof pct === 'number' && Number.isFinite(pct) && pct >= 0 && memeTaille(sim.kwc, kwc) ? pct : null;
 }
 
 /** ACAL2022 / ACAL2023 — la part « production ÷ consommation » SERVIE (`chiffrage.couverture_pct`, % de la conception), à kWc égal. */

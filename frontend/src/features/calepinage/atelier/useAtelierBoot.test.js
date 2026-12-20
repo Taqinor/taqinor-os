@@ -602,6 +602,14 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(result.current.p50).toBeNull()
     act(() => publierPoseModifiee('2023', false))
     expect(result.current.p50).toBe(servi.production.total.p50_kwh)
+    // ACAL2034 — le taux d'ombres proches SERVI (celui de Résultats) suit la même fraîcheur : pose modifiée ⇒ aucun.
+    const { publierResultat } = await import('./simulationFraiche')
+    const postes = [{ poste: 'ombres_proches', statut: 'compte', perte_pct: 4.7 }]
+    act(() => publierResultat(2023, { ...servi, cascade: { ...servi.cascade, postes_lisibles: { ...servi.cascade.postes_lisibles, postes } } }))
+    expect(result.current.ombres).toBe(4.7)
+    act(() => publierPoseModifiee(2023, true))
+    expect(result.current.ombres).toBeNull()
+    act(() => publierPoseModifiee(2023, false))
   })
 
   it('le bloc `chiffrage` du constructeur porte la simulation fraîche ; sans elle, il reste tel quel', async () => {
@@ -621,6 +629,14 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     const horizonNul = { ...frais, production: { ...frais.production, duree_de_vie: { motif_omission: '', horizon_annees: null } } }
     expect(dureeFraiche(horizonNul)).not.toHaveProperty('horizon_annees')
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
+    // ACAL2034 — le taux d'ombres proches SERVI accompagne la simulation fraîche ; non compté ou simulation périmée : rien.
+    const { ombresFraiches } = await import('./simulationFraiche')
+    const avec = (p) => ({ ...frais, cascade: { postes_lisibles: { postes: [{ poste: 'chaleur', statut: 'compte', perte_pct: 3 }, p] } } })
+    expect(ombresFraiches(avec({ poste: 'ombres_proches', statut: 'compte', perte_pct: 4.7 }))).toBe(4.7)
+    expect(ombresFraiches(avec({ poste: 'ombres_proches', statut: 'non_compte', perte_pct: null }))).toBeNull()
+    expect(ombresFraiches({ ...avec({ poste: 'ombres_proches', statut: 'compte', perte_pct: 4.7 }), simulation_perimee: true })).toBeNull()
+    expect(chiffrageAvecSimulation(sansLead, 27197, null, 2.5, 4.7).simulation).toEqual({ p50_kwh: 27197, a_jour: true, kwc: 2.5, ombres_proches_pct: 4.7 })
+    expect(chiffrageAvecSimulation(sansLead, 27197, null, 2.5, null).simulation).not.toHaveProperty('ombres_proches_pct')
   })
 
   /* Lot 25 — le P50 n'est lisible qu'à la puissance simulée : le hook relaie `production.total.kwc` (la « Puissance installée »

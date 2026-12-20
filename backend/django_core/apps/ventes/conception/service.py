@@ -153,7 +153,8 @@ def relancer(lead, *, company, declencheur, auteur=None, forcer=False, toit=None
         declencheur={'raison': phrase_du_declencheur(porteur.get('lead'), champs, origine, maintenant, company),
                      'champs': champs, 'origine': origine},
         empreinte_pose=entrees.empreinte_pose, sauf_empreinte=None if forcer else resultat.empreinte,
-        garde=_garde_de_rangement(company, porteur.get('lead'), debut, entrees.empreinte_pose, fiche_inchangee),
+        garde=_garde_de_rangement(company, porteur.get('lead'), debut, entrees.empreinte_pose, fiche_inchangee,
+                                  calepinage_id),
         **_champs_ranges(resultat))
     if version is None:  # lead effacé entre-temps, ou version plus récente déjà rangée : rien
         return Relance(None, False, resultat)
@@ -215,7 +216,7 @@ def _materiel_designe(releves, ancienne, nouvelle):
     return autres + [{'champ': CHAMP_MATERIEL_DESIGNE, 'avant': _dite(paires[0]), 'apres': _dite(paires[1])}]
 
 
-def _garde_de_rangement(company, lead, debut, empreinte_pose=None, fiche_inchangee=None):
+def _garde_de_rangement(company, lead, debut, empreinte_pose=None, fiche_inchangee=None, calepinage_id=None):
     """La garde de ``ConceptionLead.ranger``, SOUS sa transaction :
 
     * relecture E3 B1(b) — la ligne du lead est VERROUILLÉE et relue : effacé
@@ -227,7 +228,11 @@ def _garde_de_rangement(company, lead, debut, empreinte_pose=None, fiche_inchang
     * ACAL2127 — sauf quand c'est ELLE qui porte les entrées anciennes : un recalcul
       plus lent, parti avant, a rangé pendant ce calcul-ci. Même pose et fiche relue
       identique à ce que ce calcul a lu (``fiche_inchangee``) ⇒ ce calcul est celui
-      du dernier état de la fiche, il est rangé (sinon l'ancienne note restait)."""
+      du dernier état de la fiche, il est rangé (sinon l'ancienne note restait) ;
+    * lot 55 (rejeu 24) — de même quand la version courante porte une AUTRE pose que
+      celle que le calepinage a enregistrée et que ce calcul-ci porte la pose enregistrée
+      (relue sous la garde) : la relance de la pose N, partie avant, a rangé N pendant le
+      calcul de la pose N+1 ; refusée, la fiche gardait N, une pose de retard."""
     from apps.crm.selectors import lead_efface_sous_verrou
 
     def garde(deja):
@@ -236,13 +241,25 @@ def _garde_de_rangement(company, lead, debut, empreinte_pose=None, fiche_inchang
             return False
         courante = deja.filter(courante=True).only('pk', 'calcule_le', 'empreinte_pose').first()
         if courante is not None and courante.calcule_le is not None and courante.calcule_le > debut:
-            if (fiche_inchangee is not None and (courante.empreinte_pose or '') == (empreinte_pose or '')
-                    and fiche_inchangee()):
+            meme_pose = (courante.empreinte_pose or '') == (empreinte_pose or '')
+            pose_du_jour = meme_pose or _pose_enregistree(company, calepinage_id, empreinte_pose)
+            if fiche_inchangee is not None and pose_du_jour and fiche_inchangee():
                 return True
             logger.info('Conception non rangée : la version #%s, plus récente, est déjà courante', courante.pk)
             return False
         return True
     return garde
+
+
+def _pose_enregistree(company, calepinage_id, empreinte_pose):
+    """Lot 55 — ``empreinte_pose`` est-elle LA pose que le calepinage ``calepinage_id`` (de
+    ``company``) porte en base à cet instant ? ``False`` sans pose ou sans calepinage."""
+    from apps.ventes.selectors_calepinage import calepinage_de_societe
+
+    if not empreinte_pose or not calepinage_id:
+        return False
+    calepinage = calepinage_de_societe(calepinage_id, company)
+    return calepinage is not None and (calepinage.layout_hash or '').strip() == empreinte_pose
 
 
 def _courante(modele, company, porteur):

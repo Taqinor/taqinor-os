@@ -321,6 +321,11 @@ def _empreinte_des_entrees(version, lu=_NON_LU):
         # Coût des requêtes : le calepinage lu sert aussi ses désignations (pas de seconde lecture).
         from .conception.porte_calepinage import calepinage_et_toit_du_lead
         calepinage_id, toit, lu = calepinage_et_toit_du_lead(company, lead, None, toit)
+    elif version.lead_id and lu is not None:
+        # Lot 55 (rejeu 24) — la pose ENREGISTRÉE du calepinage, jamais celle que la version a lue :
+        # comparée à sa propre pose, une version d'une pose de retard n'était jamais dite périmée.
+        pose = (lu.layout_hash or '').strip()
+        toit = SimpleNamespace(empreinte=lu.layout_hash, plafond_panneaux=None) if pose else None
     if calepinage_id:
         from .conception.porte_calepinage import toit_avec_hors_chaine
         toit = toit_avec_hors_chaine(toit, lu)  # D-ACAL-275 : les panneaux hors chaîne, comme l'écrivain

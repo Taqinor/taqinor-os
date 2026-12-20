@@ -82,7 +82,13 @@ function useReviser(devis, { surLaConception = false } = {}) {
         devis: { id: devis.devis, reference: devis.reference },
         surLaConception,
         onApres: (nouveau) => { v2 = nouveau },
-        navigate: () => { if (v2?.id != null) navigate(`/ventes/devis/${v2.id}/design`) },
+        // ACAL2035 (rejeu 24) — l'atelier du brouillon DIT la version créée (`versionCreee`, lu par la coque).
+        navigate: () => {
+          if (v2?.id != null) {
+            navigate(`/ventes/devis/${v2.id}/design`,
+              { state: { versionCreee: { id: v2.id, reference: v2.reference, version: v2.version } } })
+          }
+        },
       })
     } finally {
       setEnCours(false)

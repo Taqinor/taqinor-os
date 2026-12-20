@@ -748,10 +748,11 @@ describe('ACAL1532 — rouvrir deux fois un dossier enregistré : la même alert
     poserChoixOptimisation(null);
     return doc;
   }
-  function rouvrir(doc: ReturnType<typeof serializeLayout>) {
+  function rouvrir(doc: ReturnType<typeof serializeLayout>, chiffrage?: unknown) {
     poserChoixOptimisation(null); // l'atelier rouvert ne tient le seuil que de la relecture
     document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
     const ctx = ctxPan();
+    if (chiffrage !== undefined) Object.assign(ctx, { opts: { chiffrage } }); // ACAL2034 — le bloc que la page hôte relaie
     ctx.obstacles.length = 0; // le pan n'est pas encore relu
     const ui = createShadingUi(ctx, {
       map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
@@ -765,7 +766,7 @@ describe('ACAL1532 — rouvrir deux fois un dossier enregistré : la même alert
     const n = /retirer les (\d+) module/.exec(bloc.textContent ?? '')?.[1] ?? null; // le motif lu par constructeur.js::lireOmbre
     return {
       n, de: bloc.dataset.ombreDe, perte: bloc.dataset.ombrePerte, bouton: !!bloc.querySelector('#rp9-solar-access-apply'),
-      poses: ctx.layoutPlan!.grid.panels.length,
+      poses: ctx.layoutPlan!.grid.panels.length, source: bloc.dataset.ombreSource, texte: bloc.textContent ?? '',
     };
   }
 
@@ -789,6 +790,25 @@ describe('ACAL1532 — rouvrir deux fois un dossier enregistré : la même alert
     expect(premiere).toMatchObject({ n: null, de: 'de la cheminée', bouton: false });
     expect(rouvrir(doc)).toEqual(premiere);
     expect(JSON.stringify(doc)).toBe(figé);
+  });
+
+  // ACAL2034 (rejeu 24) — Résultats « Ombres proches : 4,7 % », Avancé et Panneaux « ≈ 6 % » : simulation À JOUR de la pose
+  // du pan ⇒ le taux servi partout ; pose d'une autre puissance (changée) ou jamais simulée ⇒ l'estimation, dite.
+  it('ACAL2034 — simulation à jour : Panneaux et Avancé disent le taux servi ; pose changée ou jamais simulée : l’estimation, dite', () => {
+    const doc = enregistrer(null);
+    document.body.dataset.modeExpert = '1'; // la feuille « Avancé » porte le verdict
+    try {
+      const sim = (kwc: number) => ({ simulation: { p50_kwh: 3900, a_jour: true, kwc, ombres_proches_pct: 4.7 } });
+      const servie = rouvrir(doc, sim(2.5));
+      expect(servie).toMatchObject({ perte: '4.7', source: 'simulation' });
+      expect(servie.texte).toContain('perte : 4,7 % de la production annuelle (simulation)');
+      for (const autre of [rouvrir(doc, sim(3)), rouvrir(doc, null), rouvrir(doc)]) {
+        expect(autre.source).toBeUndefined();
+        expect(Number(autre.perte)).toBeGreaterThanOrEqual(1);
+        expect(autre.texte).toContain('(estimation de l’atelier)');
+        expect(autre.texte).not.toContain('4,7');
+      }
+    } finally { delete document.body.dataset.modeExpert; }
   });
 });
 

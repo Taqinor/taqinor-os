@@ -41,6 +41,8 @@ export interface ChiffrageAtelier {
   production_annuelle_kwh?: { valeur: number | null; etat: string } | null;
   /** ACAL2022 — la part production ÷ consommation de la conception SERVIE (%), lue telle quelle. */
   couverture_pct?: { valeur: number | null; etat: string } | null;
+  /** Lot 56 — le motif servi de chaque grandeur absente (`chiffrage_conception.py::_bloc`), lu tel quel. */
+  omissions?: Array<{ grandeur?: string; motif?: string } | null> | null;
 }
 
 export interface InitOptions {

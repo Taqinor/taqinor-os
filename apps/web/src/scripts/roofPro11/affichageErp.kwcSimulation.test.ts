@@ -2,11 +2,12 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { couvertureServie, p50ADate, productionServie, productionSansServie, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { couvertureServie, ombreServie, p50ADate, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { createOptimizer } from './optimizer';
+import { phraseVerdictOmbrage } from './verdictOmbrage';
 
 const fr = (n: number) => n.toLocaleString('fr-FR');
 const SIM_11_36 = { simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
@@ -40,6 +41,28 @@ describe('lot 25 — le P50 de la simulation ne se lit qu’à la puissance simu
     expect(p50ADate(SIM_11_36)).toBe(17971);
     expect(p50ADate(SIM_11_36, null)).toBe(17971);
     expect(texteTotalProduction(4362, 3.6, false, SIM_11_36)).toBe(`${fr(4362)} kWh/an`); // site public : le texte d'avant
+  });
+});
+
+// Lot 56 (T2) — « au prochain enregistrement » ne se dit que si enregistrer peut encore servir la valeur : une conception en
+// ÉCHEC (pose enregistrée, couple refusé) dit sa cause servie, jamais « au prochain enregistrement ».
+describe('lot 56 — la vraie cause d’une production absente', () => {
+  const COUPLE_REFUSE = "le panneau « CS 710 W » ne se raccorde pas à l'onduleur « Huawei 5 kW » : courant de court-circuit trop élevé";
+  const echec = (motif: string) => ({
+    kwc: { valeur: null, etat: 'indisponible' }, production_annuelle_kwh: { valeur: null, etat: 'indisponible' },
+    economie_annee1_mad: { valeur: null, etat: 'indisponible' },
+    omissions: [{ grandeur: 'kwc', motif }, { grandeur: 'production_annuelle_kwh', motif }, { grandeur: 'economie_annee1_mad', motif }],
+  });
+  it('pose pas encore enregistrée (rien de servi, ou calcul en file) : « au prochain enregistrement »', () => {
+    expect(raisonSansValeur(undefined, 3.55, 'production')).toBe('production au prochain enregistrement');
+    const enFile = { production_annuelle_kwh: { valeur: null, etat: 'omis' }, omissions: [{ grandeur: 'production_annuelle_kwh', motif: 'premier calcul de la conception en cours' }] };
+    expect(raisonSansValeur(enFile, 3.55, 'production')).toBe('production au prochain enregistrement');
+  });
+  it('pose enregistrée, conception en échec : la cause servie, jamais « au prochain enregistrement »', () => {
+    const texte = texteTotalProduction(5000, 3.55, true, echec(COUPLE_REFUSE));
+    expect(texte).toBe(`production non calculée : ${COUPLE_REFUSE}`);
+    expect(texte).not.toContain('prochain enregistrement');
+    expect(raisonSansValeur(echec(COUPLE_REFUSE), 3.55, 'économie')).toBe(`économie non calculée : ${COUPLE_REFUSE}`);
   });
 });
 
@@ -118,5 +141,24 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
       expect(doc.querySelector('[data-economie-etat]')?.textContent).toBe('économie au prochain enregistrement');
       expect(doc.getElementById('rp9-reco-savings')?.textContent).toBe('économie au prochain enregistrement');
     } finally { g.document = avant; }
+  });
+});
+
+// ACAL1407 / ACAL2034 (rejeu 24) — cheminée au centre : Résultats « Ombres proches : 4,7 % », Avancé et Panneaux « ≈ 6 % ».
+// Une simulation À JOUR de la pose du pan ⇒ le taux SERVI (celui de Résultats) ; sinon l'estimation de l'atelier, dite.
+describe('ACAL2034 — un seul chiffre pour la même ombre', () => {
+  const SIM = (kwc: number | null, pct: unknown) => ({ simulation: { p50_kwh: 4200, a_jour: true, kwc, ombres_proches_pct: pct } }) as never;
+  it.each([
+    ['simulation à jour, même pose', SIM(2.5, 4.7), 2.5, 4.7],
+    ['pose changée depuis la simulation (autre puissance)', SIM(2.5, 4.7), 3, null],
+    ['jamais simulé (aucun bloc simulation)', { kwc: { valeur: 2.5, etat: 'servi' } } as never, 2.5, null],
+    ['simulation sans taux d’ombres compté', SIM(2.5, null), 2.5, null],
+    ['puissance simulée inconnue : jamais à côté d’une pose qu’on ne peut comparer', SIM(null, 4.7), 2.5, null],
+  ])('%s', (_cas, chiffrage, kwc, attendu) => {
+    expect(ombreServie(chiffrage, kwc)).toBe(attendu);
+    const phrase = phraseVerdictOmbrage(0.94, null, null, ombreServie(chiffrage, kwc));
+    expect(phrase).toBe(attendu == null
+      ? 'Ombrage du pan, perte : 6 % de la production annuelle (estimation de l’atelier).'
+      : 'Ombrage du pan, perte : 4,7 % de la production annuelle (simulation).');
   });
 });

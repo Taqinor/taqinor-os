@@ -198,13 +198,20 @@ def _liberer(cle, jeton):
         cache.delete(cle)
 
 
-def _pose_servie(company, lead_id, calepinage_id, empreinte_pose):
-    """``(toit, calepinage_id)`` : la pose de l'événement, sinon celle que la
-    version courante a utilisée (une fiche modifiée ne fait pas oublier le toit)."""
+def _pose_servie(company, lead_id, calepinage_id, empreinte_pose, lead=None):
+    """``(toit, calepinage_id)`` : la pose de l'événement ; sans pose dans l'événement (fiche,
+    filet), celle que le calepinage ouvert du lead a ENREGISTRÉE (lot 55 : la pose de la version
+    courante pouvait avoir une pose de retard, le filet la recalculait à l'identique), sinon celle
+    que la version courante a utilisée (une fiche modifiée ne fait pas oublier le toit)."""
     from types import SimpleNamespace
 
     from apps.ventes.models import ConceptionLead
 
+    if empreinte_pose is None and lead is not None:
+        from apps.ventes.conception.porte_calepinage import calepinage_du_lead
+        ouvert, toit = calepinage_du_lead(company, lead)
+        if toit is not None:
+            return toit, ouvert
     if empreinte_pose is None:
         filtre = {'lead_id': lead_id} if lead_id else {'lead__isnull': True, 'calepinage_id': calepinage_id}
         courante = ConceptionLead.objects.filter(company=company, courante=True, **filtre).first()
@@ -241,7 +248,7 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
         lead = get_company_lead(company, lead_id) if company is not None and lead_id else None
         if company is None or (lead_id and lead is None) or lead_efface(lead):
             return None  # porteur disparu ou effacé (loi 09-08, relecture E3 B1) : rien
-        toit, calepinage_id = _pose_servie(company, lead_id, calepinage_id, empreinte_pose)
+        toit, calepinage_id = _pose_servie(company, lead_id, calepinage_id, empreinte_pose, lead)
         # ADEV147 (relecture E4 M2) — le suivi des brouillons n'est plus fait
         # ici : toute version rangée (tâche, devis demandé, remplissage) met
         # en file ``task_suivre_la_conception`` (``service._annoncer_apres_validation``).

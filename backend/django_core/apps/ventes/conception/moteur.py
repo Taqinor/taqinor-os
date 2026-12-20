@@ -260,6 +260,7 @@ def _calcul_et_repli(resultat, calcul, porteur, toit, imposes, designes):
     from apps.ventes.conception.porte_calepinage import SimulationEnCours
     from apps.ventes.domain.taille import AutoDevisError
 
+    refus_du_designe = None
     if designes:
         avec = dict(imposes or {}, **designes)
         try:
@@ -280,14 +281,32 @@ def _calcul_et_repli(resultat, calcul, porteur, toit, imposes, designes):
                 'message': ('Le matériel désigné ne convient pas à cette installation (%s) : la conception '
                             "utilise le matériel choisi par le moteur. Changez la désignation à l'étape "
                             'Électrique.' % exc.message.rstrip('. '))})
+            refus_du_designe = _refus_du_designe(exc, designes, porteur[1])
     try:
         calcul(resultat, *porteur, toit=toit, imposes=imposes)
     except SimulationEnCours:
         raise
     except AutoDevisError as exc:
-        return {'code': CODE_REFUS_MOTEUR, 'champ': exc.field or '', 'message': exc.message}
+        # Rejeu 24 — le matériel du moteur est refusé AUSSI : la conception est refusée de toute façon, et
+        # c'est le matériel DÉSIGNÉ (l'onduleur retenu) qu'elle juge, jamais celui qu'elle aurait pris à sa place.
+        return refus_du_designe or {'code': CODE_REFUS_MOTEUR, 'champ': exc.field or '', 'message': exc.message}
     resultat.imposes_retenus = dict(imposes or {})
     return None
+
+
+def _refus_du_designe(exc, designes, company):
+    """Rejeu 24 (calepinage 2314) — le refus d'une conception dont le matériel DÉSIGNÉ à la main est refusé
+    (et celui du moteur aussi) : le motif du désigné, l'onduleur désigné NOMMÉ quand le motif ne le nomme pas
+    (« … pour cet onduleur ») ; son champ est celui de l'onduleur désigné, que l'atelier situe à l'étape
+    Électrique (``devis_retenu.CHAMPS_REFUS_MATERIEL``, ``refusPublie.js::ALIAS_MATERIEL``)."""
+    from apps.ventes.conception.porte_calepinage import _nom_produit
+
+    message, onduleur = exc.message, designes.get('onduleur_produit_id')
+    nom = _nom_produit(company, onduleur) if onduleur else None
+    if nom and nom not in message:
+        message = 'Onduleur désigné à la main « %s » : %s' % (nom, message[:1].lower() + message[1:])
+    return {'code': CODE_REFUS_MOTEUR, 'champ': 'onduleur_produit_id' if onduleur else exc.field or '',
+            'message': message}
 
 
 def _compte_designe(lead, company, toit, imposes, dimensionner, scenario=None, arrondis=None):

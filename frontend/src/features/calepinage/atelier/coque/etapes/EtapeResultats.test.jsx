@@ -63,7 +63,7 @@ const servir = (data) => calepinageApi.calepinages.resultat.mockResolvedValue({ 
 // GET calepinages/<id>/resultat/ (la forme servie, cf. contract_samples/calepinage_resultat.json) : la garde de formes apparie par
 // NOM de fonction et confond ce `resultat` avec `moteur.resultat` (job) : l'enveloppe axios passe par ce helper, pas par un littéral.
 const lecture = (data) => ({ data })
-const Lieu = () => <p data-testid="lieu">{useLocation().search}</p>
+const Lieu = () => { const l = useLocation(); return <p data-testid="lieu" data-etat={JSON.stringify(l.state)}>{l.search}</p> }
 const rendre = (props = {}) => render(
   <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
 )
@@ -1439,7 +1439,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     const bloc = SERVI()  // le devis envoyé range 6 047 kWh (contrat), la conception 8 198
     bloc.devis_envoye.ecart_devis = [LIGNE(), { ...LIGNE(), valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
     servir({ ...JAMAIS(), conception: bloc })
-    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 99, reference: 'DEV-V2' } })
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 99, reference: 'DEV-V2', version: 2 } })
     rendre()
     await screen.findByRole('link', { name: bloc.devis_envoye.reference })
     expect(zone()).toHaveAttribute('data-chiffre', 'deux')
@@ -1448,8 +1448,9 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(zone()).toHaveTextContent('Le devis envoyé n’est pas modifié')
     fireEvent.click(screen.getByRole('button', { name: 'Réviser le devis' }))
     // T4-X5-011 — la V2 née de ce bouton est composée sur la conception courante du lead.
-    await waitFor(() => expect(ventesApi.reviserDevis)
-      .toHaveBeenCalledWith(bloc.devis_envoye.devis, { sur_la_conception: true }))
+    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(bloc.devis_envoye.devis, { sur_la_conception: true }))
+    // ACAL2035 (rejeu 24) — l'atelier du brouillon reçoit la version créée, qu'il dit (BandeauxCoque.test.jsx).
+    await waitFor(() => expect(JSON.parse(screen.getByTestId('lieu').dataset.etat)).toEqual({ versionCreee: { id: 99, reference: 'DEV-V2', version: 2 } }))
   })
 
   it('T4-X7-006 — la révision est dite telle qu’elle est (copie remise sur la conception, la pose par la resynchronisation)', async () => {
