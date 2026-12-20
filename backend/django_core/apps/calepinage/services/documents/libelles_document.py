@@ -464,6 +464,8 @@ for _code, _fr, _en in (
         ('pmp_variateur', 'Variateur', 'Drive'),
         ('pmp_volumes_absents', 'Volumes mensuels : non calculés.',
          'Monthly volumes: not calculated.'),
+        ('pmp_volumes_non_calcules', 'Volumes mensuels : non calculés — %s.',
+         'Monthly volumes: not calculated — %s.'),
         ('pmp_volume', 'Volume (m³)', 'Volume (m³)'),
         ('pmp_couverture', 'Couverture du besoin (%)', 'Demand coverage (%)'),
         ('pmp_source_irradiation', "Source d'irradiation : %s.",

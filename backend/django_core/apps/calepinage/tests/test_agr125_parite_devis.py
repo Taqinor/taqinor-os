@@ -156,6 +156,10 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertTrue(premier.startswith(
             'aucune pompe à courbe chiffrée ne délivre le débit demandé à cette HMT'), premier)
         self.assertIn('des pompes conviennent mais n’ont pas de prix renseigné', second)
+        # Lot 66 — la cause est servie une fois, nommée (pompe sans prix), jamais « production non calculée » nue.
+        self.assertIsNone(donnees['volumes'])
+        self.assertTrue(donnees['motif_volumes'].startswith(
+            'des pompes conviennent mais n’ont pas de prix renseigné'), donnees['motif_volumes'])
 
         Produit.objects.filter(pk=self.pompe.pk).update(prix_vente=Decimal('1000'))
         donnees = self._calepinage({'hmt_saisie': 60, 'debit_souhaite_m3h': 500})
@@ -169,6 +173,14 @@ class PariteVolumesDevisCalepinageTest(TestCase):
                                     'debit_souhaite_m3h': 1})
         self.assertIsNone(donnees['volumes']['m3_mois_pvgis'])
         self.assertIsNotNone(donnees['volumes']['m3_mois_plat'])
+        # Lot 66 — la cause corrigeable est nommée (retenir une variante), au volume ET au bilan du réservoir.
+        self.assertIn('retenez-en une', donnees['volumes']['motif_mensuel'])
+        self.assertEqual(donnees['motif_volumes'], donnees['volumes']['motif_mensuel'])
+        reservoir = self._calepinage({'hmt_saisie': devis['hmt']['valeur_m'], 'debit_souhaite_m3h': 1,
+                                      'volume_reservoir_m3': 30, 'besoin_m3_jour': 40})
+        self.assertEqual(reservoir['bilan_reservoir']['motif'],
+                         'production non calculée — ' + reservoir['motif_volumes'])
+        self.assertIn('aucune variante du champ n’est retenue', reservoir['bilan_reservoir']['motif'])
 
     def test_corps_hors_schema_refuse_400(self):
         """api-fuzz : un choix texte qui n'est pas une chaîne (``0``) est un
@@ -361,10 +373,13 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertFalse(sans['volumes']['plafond_atteint'])
         self.assertEqual(sans['bilan_reservoir']['calcule'], False)
         self.assertEqual(sans['bilan_reservoir']['motif'], 'aucun réservoir déclaré')
-        bas = self._calepinage(dict(self._complet(), debit_exploitation_m3h=2,
+        bas = self._calepinage(dict(self._complet(), debit_exploitation_m3h=2, heures_pompage=7,
                                     volume_reservoir_m3=30, besoin_m3_jour=40))
         self.assertEqual(bas['volumes']['plafond_forage_m3h'], 2.0)
         self.assertTrue(bas['volumes']['plafond_atteint'])
+        # Lot 66 (41-D) — UN seul débit retenu : le calcul plat est plafonné lui aussi (2 m³/h × heures).
+        self.assertEqual(bas['volumes']['m3_jour_plat'], 14.0)
+        self.assertIsNone(bas['motif_volumes'])
         self.assertIn(('plafond_forage', 'debit_exploitation_m3h'),
                       [(a['code'], a['champ']) for a in bas['alertes']])
         self.assertTrue(bas['bilan_reservoir']['calcule'])

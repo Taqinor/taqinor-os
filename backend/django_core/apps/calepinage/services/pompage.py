@@ -135,7 +135,11 @@ def volumes_mensuels(*, debit_hmt_m3h, pumping_hours=None, courbe_pompe=None,
     plaque de la pompe manquent : jamais un volume pondéré inventé.
     """
     jours = list(jours_par_mois or JOURS_PAR_MOIS)
-    plat = pumping_cycle_yield(debit_hmt_m3h=debit_hmt_m3h,
+    # Lot 66 (41-D) — UN seul débit retenu : le plafond du forage borne aussi le calcul plat (et donc la couverture
+    # qui s'en sert à défaut de série physique), pas seulement la série heure par heure.
+    plafond = plafond_m3h if plafond_m3h is not None and plafond_m3h > 0 else None
+    ecrete = plafond is not None and debit_hmt_m3h is not None and debit_hmt_m3h > plafond
+    plat = pumping_cycle_yield(debit_hmt_m3h=plafond if ecrete else debit_hmt_m3h,
                                pumping_hours=pumping_hours,
                                days_in_month=jours_par_mois)
     warnings = list(plat['warnings'])
@@ -173,6 +177,8 @@ def volumes_mensuels(*, debit_hmt_m3h, pumping_hours=None, courbe_pompe=None,
         'source_irradiation': source,
         'ecart_m3_mois': ecarts,
         'warnings': warnings,
-        'plafond_forage_m3h': production.get('plafond_forage_m3h'),
-        'plafond_atteint': bool(production.get('plafond_atteint')),
+        'plafond_forage_m3h': production.get('plafond_forage_m3h') or plafond,
+        'plafond_atteint': bool(production.get('plafond_atteint')) or ecrete,
+        # Lot 66 — la cause de l'absence de série physique, servie une fois (la dernière réserve posée ci-dessus).
+        'motif_mensuel': None if m3_mois is not None else (warnings[-1] if warnings else None),
     }
