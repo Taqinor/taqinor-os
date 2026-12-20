@@ -16,7 +16,8 @@ import {
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { cartesGuide } from './cartesGuide'
+import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
@@ -667,6 +668,16 @@ function PanneauDocumentsDuCalepinage({
   )
   // Rejeu 16 — « Générer le devis » (201) calcule le résultat : les cartes se relisent seules (même annonce que l'atelier).
   useEffect(() => ecouterDevisGenere(id, () => { refetch(); relireSorties() }), [id, refetch, relireSorties])
+  // L62A ACAL1721 c2b — l'affectation PUBLIÉE (`resultat/`), celle que lit l'export DXF : la carte DXF de l'écran guidé
+  // ne promet la chaîne que si le fichier la porte. Lecture partagée (`relireResultatPartage`) et résultats publiés.
+  const [resultatServi, setResultatServi] = useState(null)
+  useEffect(() => {
+    if (!guide || !id) return undefined
+    let vivant = true
+    relireResultatPartage(id).then((rep) => { if (vivant) setResultatServi(rep?.data ?? null) }).catch(() => {})
+    const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
+    return () => { vivant = false; arret() }
+  }, [guide, id, enregistreLe])
   const [enCoursSortie, setEnCoursSortie] = useState(null)
   const [enRemiseSortie, setEnRemiseSortie] = useState(null)
   const [erreursSorties, setErreursSorties] = useState({})
@@ -1063,7 +1074,7 @@ function PanneauDocumentsDuCalepinage({
   if (!guide) return vueExpert
 
   const cartes = cartesGuide(documents, inventaireSorties?.sorties,
-    { sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties })
+    { sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties, chainesDansLeDxf: chainesDansLeDxf(resultatServi) })
   const estDocument = (carte) => carte.source === 'document'
   return (
     <>

@@ -20,7 +20,8 @@ const CARTES = [
     description: 'Production mois par mois, pertes, ombres, et ce que le calcul ne prend pas en compte. PDF.' },
   { cle: 'dxf', vignette: 'dxf', source: 'sortie', code: 'dxf', titre: 'Plan au format DXF',
     description: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne.',
-    // ACAL1721 — le DXF porte N, PAN et CHAINE par module ; la chaîne n'y est écrite que si le câblage est publié.
+    // ACAL1721 — le DXF porte N, PAN et CHAINE par module ; la chaîne n'y est écrite que si l'affectation publiée
+    // (`resultat/` › `electrique.affectation`, lue par `export_dxf.affectation_pour_dxf`) en donne une au module.
     descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.' },
 ]
 
@@ -28,11 +29,21 @@ const CARTES = [
     reste à l'écran, grisée, au lieu de disparaître en silence (aucune donnée du serveur n'est inventée). */
 export const MOTIF_SORTIES_ILLISIBLES = 'La liste des plans et exports n’a pas pu être lue : rechargez la page.'
 
+/** L62A ACAL1721 c2b — le DXF porte-t-il des chaînes ? Lu sur la MÊME donnée servie que l'export : `GET resultat/`
+    › `electrique.affectation` (le DXF lit `resultat_calepinage(...)['electrique']['affectation']`). Vrai dès qu'un module
+    y a une chaîne ; résultat absent ou illisible : faux (la carte ne promet pas ce qu'elle ne sait pas). */
+export function chainesDansLeDxf(resultat) {
+  const affectation = resultat?.electrique?.affectation
+  return Array.isArray(affectation)
+    && affectation.some((l) => typeof l?.module === 'string' && l.chaine != null && l.chaine !== '')
+}
+
 /** Les cartes à montrer : `{cle, vignette, titre, description, source, code, entree, disponible, motif,
     apercu}` — `apercu` : 'html' (aperçu serveur de `documents/`), 'pdf' (la pièce PDF ouverte dans un
     onglet) ou `null` (le DXF ne s'affiche pas : pas de bouton). `sortiesIllisibles` : l'inventaire
-    `sorties/` a refusé de se lire — ses cartes restent, grisées avec MOTIF_SORTIES_ILLISIBLES. */
-export function cartesGuide(documents, sorties, { sortiesIllisibles = false } = {}) {
+    `sorties/` a refusé de se lire — ses cartes restent, grisées avec MOTIF_SORTIES_ILLISIBLES. `chainesDansLeDxf` :
+    `chainesDansLeDxf(resultat servi)` — la carte DXF ne promet la chaîne que si le fichier la porte. */
+export function cartesGuide(documents, sorties, { sortiesIllisibles = false, chainesDansLeDxf: chaines = false } = {}) {
   return CARTES.flatMap((carteBrute) => {
     let carte = carteBrute
     const liste = carte.source === 'document' ? documents : sorties
@@ -41,9 +52,9 @@ export function cartesGuide(documents, sorties, { sortiesIllisibles = false } = 
     }
     const entree = (liste || []).find((e) => e.code === carte.code)
     if (!entree) return []
-    // ACAL1721 — sans chaîne publiée (pièce `plan_cablage` non prête), la carte ne promet pas de chaîne.
-    const cablagePret = (documents || []).some((e) => e.code === 'plan_cablage' && e.disponible)
-    if (carte.descriptionSansChaine && !cablagePret) carte = { ...carte, description: carte.descriptionSansChaine }
+    // ACAL1721 (L62A c2b) — sans chaîne dans l'affectation publiée, la carte ne promet pas de chaîne. La pièce
+    // `plan_cablage` n'en décide plus : elle peut être indisponible alors que le DXF porte les chaînes.
+    if (carte.descriptionSansChaine && !chaines) carte = { ...carte, description: carte.descriptionSansChaine }
     let apercu = null
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'

@@ -38,6 +38,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       pretAEnvoyer: vi.fn(), // ACAL1193
       explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })), // ACAL1193
       sldPdf: vi.fn(), // ACAL1723
+      resultat: vi.fn(() => Promise.resolve({ data: null })), // ACAL1721 c2b — l'affectation publiée que lit le DXF
     },
   },
 }))
@@ -70,7 +71,7 @@ import { OPTIONS_TELECHARGEMENT } from './telechargement'
 import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
-import { cartesGuide } from './cartesGuide'
+import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
 
 const APP = 'calepinage'
 const NOM = 'calepinage_documents'
@@ -1643,35 +1644,55 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
 
 describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL1721)', () => {
   const sorties = [{ code: 'dxf', disponible: true, format: 'dxf' }]
-  const carteDxf = (documents) => cartesGuide(documents, sorties).find((c) => c.cle === 'dxf')
+  const carteDxf = (documents, chaines) => cartesGuide(documents, sorties, { chainesDansLeDxf: chaines })
+    .find((c) => c.cle === 'dxf')
+  // La MÊME donnée servie que l'export : `GET resultat/` › `electrique.affectation` (le DXF lit `resultat_calepinage`).
+  const resultatServi = exempleContrat(APP, 'calepinage_resultat', 'exemple')
+  const sansAffectation = { ...resultatServi, electrique: { ...resultatServi.electrique, affectation: [] } }
 
-  it('avec un câblage publié, la carte promet le pan ET la chaîne', () => {
-    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }])
+  it('chainesDansLeDxf : vrai seulement si l’affectation publiée donne une chaîne à un module', () => {
+    expect(chainesDansLeDxf(resultatServi)).toBe(true)
+    expect(chainesDansLeDxf(sansAffectation)).toBe(false)
+    expect(chainesDansLeDxf({ electrique: { affectation: [{ module: 'z1#1', chaine: null }] } })).toBe(false)
+    expect(chainesDansLeDxf(null)).toBe(false)
+  })
+
+  it('avec des chaînes publiées, la carte promet le pan ET la chaîne', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }], true)
     expect(description.includes('son pan et sa chaîne')).toBe(true)
   })
 
-  it('sans câblage publié, la carte promet le numéro et le pan, jamais la chaîne', () => {
-    const { description } = carteDxf([{ code: 'plan_cablage', disponible: false }])
+  it('sans chaîne publiée, la carte promet le numéro et le pan, jamais la chaîne', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }], false)
     expect(description.includes('chaîne')).toBe(false)
     expect(description.includes('avec son pan')).toBe(true)
   })
 
-  // L'écran monté (l'appelant réel de `cartesGuide`) : la carte lit `plan_cablage.disponible` de l'inventaire servi.
+  // L62A ACAL1721 c2b — le constat : pièce `plan_cablage` pas prête, mais le câblage est publié (le DXF porte CHAINE).
+  it('plan de câblage indisponible mais chaînes publiées : la carte promet la chaîne que le fichier porte', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: false }], true)
+    expect(description.includes('son pan et sa chaîne')).toBe(true)
+  })
+
+  // L'écran monté (l'appelant réel de `cartesGuide`) : la carte lit l'affectation de `resultat/`, pas `plan_cablage`.
   it.each([
-    [false, 'chaque panneau numéroté, avec son pan.', false],
-    [true, 'chaque panneau numéroté, avec son pan et sa chaîne.', true],
-  ])('écran guidé monté, câblage publié = %s : la carte DXF dit « %s »', async (publie, phrase, chaine) => {
+    [true, false, 'chaque panneau numéroté, avec son pan et sa chaîne.', true],
+    [false, true, 'chaque panneau numéroté, avec son pan.', false],
+  ])('écran guidé monté, chaînes publiées = %s (plan_cablage prêt = %s) : la carte DXF dit « %s »', async (publiees, pret, phrase, chaine) => {
     const inventaire = exempleContrat(APP, NOM, 'exemple')
     calepinageApi.calepinages.documents.mockResolvedValue({
-      data: { ...inventaire, documents: inventaire.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: publie } : d)) },
+      data: { ...inventaire, documents: inventaire.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: pret } : d)) },
     })
     calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat(APP, 'calepinage_sorties', 'exemple'))
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(reponseContrat(APP, 'calepinage_pret_a_envoyer', 'exemple'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: publiees ? resultatServi : sansAffectation })
     render(<MemoryRouter><EtapeDocuments calepinageId={1} actionDevis={<button type="button">Générer le devis</button>} /></MemoryRouter>)
     const liste = await screen.findByTestId('cal-docs-liste')
-    const carte = within(liste).getAllByTestId('cal-docs-carte').find((c) => c.dataset.document === 'dxf')
-    expect(carte).toHaveTextContent(phrase)
-    expect(carte.textContent.includes('chaîne')).toBe(chaine)
+    await waitFor(() => {
+      const carte = within(liste).getAllByTestId('cal-docs-carte').find((c) => c.dataset.document === 'dxf')
+      expect(carte).toHaveTextContent(phrase)
+      expect(carte.textContent.includes('chaîne')).toBe(chaine)
+    })
   })
 })
 
