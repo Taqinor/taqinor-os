@@ -233,13 +233,21 @@ def taille_des_factures(calepinage, conception, watt=None):
 
     Lot 22 (reprise ACAL1900) — pose imposée, la taille vient des factures, mais AUCUN dimensionnement rangé (lead
     sans facture : ``etudes_lignes.dimensionnement_des_lignes`` ne range rien faute de consommation) : ``(None,
-    None)``, jamais la pose servie comme « taille des factures » (``cible_de_la_conception`` dit alors pourquoi)."""
+    None)``, jamais la pose servie comme « taille des factures » (``cible_de_la_conception`` dit alors pourquoi).
+
+    Lot 59 (lane n) — d'abord la taille que les factures disaient AVANT la pose, mêmes entrées
+    (:func:`_taille_avant_la_pose`) : le dimensionnement rangé dans la conception posée est refait sur la production
+    de la pose et l'option qu'elle fait retenir, il ne sert que sans version d'avant la pose à mêmes entrées."""
     option = conception.get('option_retenue')
     valeurs = (conception.get('valeurs') or {}).get(option) or {}
     panneaux = (valeurs.get('nb_panneaux') or {}).get('valeur')
     kwc = (valeurs.get('puissance_kwc') or {}).get('valeur')
     if not _pose_imposee(conception, valeurs) or _source_de_la_taille(calepinage) != 'factures':
         return panneaux, kwc
+    avant = _taille_avant_la_pose(calepinage, conception)
+    if avant is not None:
+        return avant[:2] if not watt else taille_de_la_cible_au_module(avant[1], watt, panneaux=avant[0],
+                                                                       watt_cible=avant[2])
     bloc = (conception.get('blocs') or {}).get('dimensionnement') or {}
     # L'option avec batterie sans optimum propre garde la taille de base (``decider_taille_residentielle``).
     ligne = (option == 'avec' and bloc.get('recommandation_avec')) or bloc.get('recommandation')
@@ -253,6 +261,48 @@ def taille_des_factures(calepinage, conception, watt=None):
     if not watt:
         return panneaux_factures, kwc_factures
     return taille_de_la_cible_au_module(kwc_factures, watt)
+
+
+def _taille_avant_la_pose(calepinage, conception):
+    """Lot 59 (lane n) — ``(panneaux, kwc, watt)`` que les factures recommandaient AVANT que la pose ne soit imposée :
+    l'option retenue de la dernière version complète du même porteur qui ne suit aucune pose, à la condition que ses
+    entrées (facture, ville, occupation, réglages, matériel désigné) soient celles de la version courante, la pose
+    mise à part. ``None`` sinon (aucune version d'avant la pose, ou une entrée a changé depuis : la facture relue
+    n'est plus la même, le dimensionnement rangé reprend la main).
+
+    Pourquoi : la conception qui suit la pose redimensionne les factures sur la production de LA pose (ombre de la
+    cheminée comprise) et pour l'option que la pose fait retenir. Lue comme cible, elle faisait de la pose une entrée
+    de sa propre cible : « Couvrir la facture » recommandait 6, l'utilisateur en posait 6, la réouverture disait 3,
+    même facture, même toit, même module. Avant le clic aucune pose n'existe, son ombre ne peut pas compter : elle ne
+    compte donc jamais dans la cible (« un seul chiffre ») ; elle compte dans ce que la pose produit et couvre
+    (Résultats). Lecture seule, une requête, seulement quand une pose est imposée."""
+    from django.apps import apps as registre
+
+    courantes = {cle: valeur for cle, valeur in (conception.get('entrees_utilisees') or {}).items() if cle != 'pose'}
+    porteur = ({'lead_id': conception['lead']} if conception.get('lead')
+               else {'lead__isnull': True, 'calepinage_id': conception.get('calepinage')})
+    if not courantes or not (porteur.get('lead_id') or porteur.get('calepinage_id')):
+        return None
+    versions = (registre.get_model('ventes', 'ConceptionLead').objects
+                .filter(company=calepinage.company, etat='complet', **porteur)
+                .exclude(version=conception.get('version'))
+                .order_by('-version').values('option_retenue', 'valeurs', 'entrees_utilisees'))
+    for version in versions.iterator(chunk_size=20):
+        entrees = version['entrees_utilisees'] or {}
+        if entrees.get('pose'):
+            continue  # une autre pose enregistrée : sa conception suit la pose, comme la courante
+        if entrees != courantes:
+            return None
+        valeurs = (version['valeurs'] or {}).get(version['option_retenue']) or {}
+        try:
+            panneaux = int((valeurs.get('nb_panneaux') or {})['valeur'])
+            kwc = round(float((valeurs.get('puissance_kwc') or {})['valeur']), 2)
+        except (KeyError, TypeError, ValueError):
+            return None
+        if panneaux <= 0 or kwc <= 0:
+            return None
+        return panneaux, kwc, _watt_du_module_de_la_conception(calepinage, valeurs)
+    return None
 
 
 #: Deux puissances unitaires à moins d'un demi-watt l'une de l'autre sont le même module (un watt lu est entier,
