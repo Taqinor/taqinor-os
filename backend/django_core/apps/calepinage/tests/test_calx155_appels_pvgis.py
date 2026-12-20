@@ -1273,11 +1273,13 @@ class AppelsPvgisAnticipesTest(unittest.TestCase):
 
     def _simuler(self, *, anticiper=True, pool=None):
         import copy
+        import datetime
         import pathlib
         import urllib.parse
         from unittest import mock
 
         from apps.calepinage.services import pvgis_serie, simulation
+        from core import cache as cache_systeme
         from apps.calepinage.tests import test_calx5_simulation as c5
 
         fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
@@ -1301,6 +1303,11 @@ class AppelsPvgisAnticipesTest(unittest.TestCase):
             # Les températures (année type) passent par LEUR client ; NASA POWER n'est pas appelé.
             mock.patch.object(pvgis_serie, '_transport_urllib', lambda url, timeout_s: transport(url, timeout_s)),
             mock.patch.object(pvgis_serie, '_maintenant_iso', lambda: '2026-01-01T00:00:00Z'),
+            # Chaque calcul part à froid : l'année type des températures n'est pas servie au 2e
+            # par le cache (partagé ou du processus) que le 1er a rempli, ni par un test précédent.
+            mock.patch.object(pvgis_serie, '_CACHE_PARTAGE', pvgis_serie._Cache()),
+            mock.patch.object(cache_systeme, 'get', lambda company_id, name, default=None: default),
+            mock.patch.object(cache_systeme, 'set', lambda *a, **k: None),
             mock.patch.object(simulation, 'appliquer_chaine', chaine),
             mock.patch.object(simulation, 'construire_contexte', lambda *a, **k: vrai_contexte(
                 *a, **dict(k, materiel=c5.MATERIEL, reglages=reglages)))]
@@ -1312,8 +1319,10 @@ class AppelsPvgisAnticipesTest(unittest.TestCase):
             rustine.start()
             self.addCleanup(rustine.stop)
         client = pvgis_serie.ClientPvgis(transport=transport, limiteur=_Limiteur0(), cache=pvgis_serie._Cache())
+        # Horloge figée : deux calculs à cheval sur une seconde ne diffèrent plus par ``calcule_le``.
         sortie = simulation.simuler_calepinage(c5._Calepinage(copy.deepcopy(c5.LAYOUT)), forcer=True,
-                                               enregistrer=False, client=client)
+                                               enregistrer=False, client=client,
+                                               maintenant=datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
         for rustine in reversed(rustines):
             rustine.stop()
         return sortie, journal, client

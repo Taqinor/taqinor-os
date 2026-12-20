@@ -89,8 +89,9 @@ function motifInadapte(retenue, resultat) {
 /** La ligne sous le nom de l'onduleur : puissance et entrées de la configuration RETENUE servie,
     nombre de panneaux du chaînage servi — chaque morceau seulement s'il est servi.
     R26-7 — `aLaMain` (provenance servie « explicite ») : l'onduleur est CHOISI, jamais « proposé » ; refusé par le ratio, il dit la
-    phrase servie du bandeau (`phraseRefus`), la même, sans la recomposer. */
-function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null } = {}) {
+    phrase servie du bandeau (`phraseRefus`), la même, sans la recomposer. Rejeu 31 (3) — `mot` : la provenance servie
+    (`onduleur_provenance.mot`, « repris de l’original ») remplace « choisi à la main ». */
+function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null, mot = 'choisi à la main' } = {}) {
   const kw = retenue?.puissance_ac_totale_kw
   const entrees = retenue?.mppt_disponibles
   const panneaux = resultat?.electrique?.chainage?.modules
@@ -101,7 +102,7 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null 
   return [
     typeof kw === 'number' ? `${nb(kw, Number.isInteger(kw) ? 0 : 1)} kW` : null,
     typeof entrees === 'number' ? `${entrees} entrée${entrees > 1 ? 's' : ''}` : null,
-    aLaMain ? `choisi à la main${!motif && nPanneaux ? ` pour ${nPanneaux}` : ''}` : null,
+    aLaMain ? `${mot}${!motif && nPanneaux ? ` pour ${nPanneaux}` : ''}` : null,
     motif
       ? `ne convient pas${nPanneaux ? ` pour ${nPanneaux}` : ''} : ${motif} — comparez avec un autre onduleur`
       : reserve?.raison ? `à vérifier${nPanneaux && !aLaMain ? ` pour ${nPanneaux}` : ''} : ${reserve.raison}`
@@ -123,7 +124,13 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
   const aLaMain = choisi?.provenance === 'explicite'
   const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
-  const ligne = perime ? null : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus }) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
+  // Rejeu 31 — la provenance servie (`onduleur_provenance`) : l'onduleur repris de l'original (même produit que `choisi`),
+  // ou, rien de désigné, celui que le devis prend au catalogue — nommé avec son mot servi ; rien n'est désigné par la lecture.
+  const provenance = perime ? null : entree?.onduleur_provenance ?? null
+  const repris = choisi && provenance?.produit_id != null && String(provenance.produit_id) === String(choisi.produit_id) ? provenance : null
+  const catalogue = !choisi && provenance?.designation ? provenance : null
+  const ligne = perime ? null : catalogue ? catalogue.mot
+    : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
@@ -146,7 +153,7 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
       <label htmlFor="cel-onduleur-choix" className="cel-libelle">Onduleur</label>
       <div className="cel-choix" data-vide={choisi ? '0' : '1'}>
         <span className="cel-choix-texte" aria-hidden="true">
-          <span className="cel-choix-nom">{choisi?.designation || retenue?.libelle || 'Onduleur à désigner'}</span>
+          <span className="cel-choix-nom">{choisi?.designation || catalogue?.designation || retenue?.libelle || 'Onduleur à désigner'}</span>
           {ligne && <span className="cel-choix-ligne">{ligne}</span>}
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
