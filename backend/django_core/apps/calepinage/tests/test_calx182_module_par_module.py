@@ -34,12 +34,15 @@ import copy
 import functools
 import hashlib
 import math
+import random
 from unittest import mock
 
+import numpy as np
 from django.test import SimpleTestCase
 
-from apps.calepinage.services import (chaine_pertes, chaine_reprise, etapes,
-                                      simulation, simulation_modules)
+from apps.calepinage.services import (chaine_colonnes, chaine_pertes,
+                                      chaine_reprise, etapes, simulation,
+                                      simulation_modules)
 from apps.calepinage.services.chaine_pertes import appliquer_chaine
 from apps.calepinage.tests import test_calx389_budget_simulation as budget
 
@@ -617,3 +620,122 @@ class Lot59MemesChiffresPlusVite(SimpleTestCase):
             [point['p_w'] for point in bloc['serie_agregee']['points']],
             somme_horaire_d_avant(sorties, poids))
         self.assertEqual(bloc['entree']['motif_serie_agregee'], '')
+
+    # ── Lot 61 — la reprise en COLONNES, contre le point par point ──────────
+
+    def lire_en_ordre(self, nombre, obstacle, *, colonnes):
+        """``(blocs, énergies brutes dans l'ordre de lecture, séquences en
+        colonnes créées)`` — ``colonnes=True`` : le calcul de PRODUCTION, tel
+        que réglé ; ``colonnes=False`` : la RÉFÉRENCE point par point."""
+        lues = []
+        creees = []
+        reelle = etapes.energie_kwh
+        reel_init = chaine_colonnes.PointsColonnes.__init__
+
+        def lire(serie):
+            energie = reelle(serie)
+            lues.append(None if energie is None else energie.hex())
+            return energie
+
+        def creer(sequence, *args, **kwargs):
+            creees.append(1)
+            reel_init(sequence, *args, **kwargs)
+
+        rustines = []
+        a_rapiecer = [(etapes, 'energie_kwh', lire),
+                      (chaine_colonnes.PointsColonnes, '__init__', creer)]
+        if not colonnes:
+            a_rapiecer.append(
+                (simulation_modules, 'REPRISE_EN_COLONNES', False))
+        for cible, nom, valeur in a_rapiecer:
+            rustine = mock.patch.object(cible, nom, valeur)
+            rustine.start()
+            self.addCleanup(rustine.stop)
+            rustines.append(rustine)
+        try:
+            blocs = simuler_toit(nombre, obstacle=obstacle)
+        finally:
+            for rustine in rustines:
+                rustine.stop()
+        return blocs, lues, len(creees)
+
+    def test_les_colonnes_rendent_les_chiffres_du_point_par_point(self):
+        """Chaque énergie BRUTE lue (``float.hex``, dans l'ordre de lecture)
+        et chaque bloc publié : identiques en colonnes et point par point —
+        et la référence ne passe JAMAIS par les colonnes."""
+        for nombre, obstacle in self.FIGEES:
+            with self.subTest(modules=nombre, obstacle=obstacle):
+                blocs, lues, creees = self.lire_en_ordre(
+                    nombre, obstacle, colonnes=True)
+                ref_blocs, ref_lues, ref_creees = self.lire_en_ordre(
+                    nombre, obstacle, colonnes=False)
+                self.assertGreater(creees, 0)
+                self.assertEqual(ref_creees, 0)
+                self.assertEqual(lues, ref_lues)
+                self.assertEqual(blocs, ref_blocs)
+                self.assertEqual(self.chiffres(blocs), (
+                    self.FIGEES[nombre, obstacle],
+                    self.EMPREINTES[nombre, obstacle]))
+
+    def test_la_somme_en_colonnes_est_la_boucle_d_avant(self):
+        """``energie_kwh`` en colonnes : la boucle ``total += valeur`` au bit
+        près, zéros signés, ``None``, ``inf`` et ``nan`` compris ; une somme
+        par paires (``np.sum``) en diffère sur ces mêmes valeurs."""
+        tirage = random.Random(61)
+        valeurs = [tirage.uniform(-1.0, 1.0) * 10.0 ** tirage.randint(-6, 6)
+                   for _ in range(20000)]
+        cas = {
+            'tirage': valeurs,
+            'trous': [None if rang % 7 == 0 else valeur
+                      for rang, valeur in enumerate(valeurs)],
+            'zeros_negatifs': [-0.0, -0.0, None, -0.0],
+            'infini': [1.0, math.inf, 2.0],
+            'nan': [1.0, math.nan, 2.0],
+            'vide': [None, None],
+        }
+        for nom, colonne in cas.items():
+            with self.subTest(cas=nom):
+                points = [{'heure': rang, 'p_w': valeur}
+                          for rang, valeur in enumerate(colonne)]
+                serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                         'points': points}
+                en_colonnes = dict(serie, points=chaine_colonnes
+                                   .PointsColonnes(points))
+                self.assertEqual(etapes.energie_kwh(en_colonnes).hex(),
+                                 etapes.energie_kwh(serie).hex())
+        # Le garde-fou a des dents : sur ce tirage, la somme par paires de
+        # ``np.sum`` ne tombe pas sur les bits de la boucle séquentielle.
+        boucle = 0.0
+        for valeur in valeurs:
+            boucle += valeur
+        self.assertNotEqual(float(np.sum(valeurs)).hex(), boucle.hex())
+
+    def test_la_mise_a_l_echelle_en_colonnes_rend_les_memes_points(self):
+        """Points matérialisés : mêmes dicts, mêmes clés dans le même ordre,
+        mêmes bits — ``None`` et points sans la colonne laissés tels quels."""
+        points = [{'heure': 0, 'p_w': 1234.5678}, {'heure': 1, 'p_w': None},
+                  {'heure': 2}, {'heure': 3, 'p_w': -0.0, 'z': 1},
+                  {'heure': 4, 'p_w': 0.1}]
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w',
+                 'points': points}
+        attendue = etapes.mettre_a_l_echelle(
+            etapes.mettre_a_l_echelle(serie, 0.97), 1.0 / 3.0)
+        with chaine_colonnes.actives():
+            rendue = etapes.mettre_a_l_echelle(
+                etapes.mettre_a_l_echelle(serie, 0.97), 1.0 / 3.0)
+        self.assertIsInstance(rendue['points'], chaine_colonnes.PointsColonnes)
+        self.assertEqual(etapes.energie_kwh(rendue).hex(),
+                         etapes.energie_kwh(attendue).hex())
+        liste = chaine_colonnes.en_liste(rendue['points'])
+        self.assertEqual([list(point.items()) for point in liste],
+                         [list(point.items()) for point in attendue['points']])
+        self.assertEqual([repr(point.get('p_w')) for point in liste],
+                         [repr(point.get('p_w')) for point in attendue['points']])
+        self.assertIs(liste[1], points[1])
+        # Une valeur EXOTIQUE (entier) : la colonne n'est pas mise en
+        # colonnes, le point par point s'applique.
+        exotique = dict(serie, points=[{'p_w': 3}, {'p_w': 1.5}])
+        with chaine_colonnes.actives():
+            rendue = etapes.mettre_a_l_echelle(exotique, 2.0)
+        self.assertIsInstance(rendue['points'], list)
+        self.assertEqual(rendue['points'], [{'p_w': 6.0}, {'p_w': 3.0}])
