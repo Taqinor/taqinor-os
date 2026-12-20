@@ -4,7 +4,7 @@
    devis ne portera pas, avec sa raison — phrases servies, jamais réécrites ici. Rien n'est affirmé tant que la
    lecture n'a pas répondu ; un échec se tait (le bouton reste le geste, son refus éventuel parlera).
    Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_note, onduleur_refuse, onduleur_raison}]`, `ecarts[{message}]`, `refus`). */
-import { useContext, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { EmplacementApercuDevis } from './emplacementApercuDevis'
@@ -21,7 +21,16 @@ const avecRole = (role, nom) => {
 export default function ApercuMaterielDevis({ calepinageId, signature = '', surfaces = null }) {
   const [apercu, setApercu] = useState({ cle: null, donnees: null })
   // Rejeu 31 (4) — dans la carte « Prêt à envoyer ? », le bloc se rend dans l'emplacement pleine largeur sous les contrôles.
-  const emplacement = useContext(EmplacementApercuDevis)
+  const emplacementServi = useContext(EmplacementApercuDevis)
+  /* Lot 67 (point 1) — dans la coque, `BoutonDevis` est monté par l'atelier et PORTÉ dans le pied de la carte (portail,
+     `CoqueAtelier` → `AtelierPanneaux`) : le contexte de la carte ne le suit pas. Rendu d'abord sur place, le bloc
+     repère alors dans le DOM l'emplacement que sa carte pose juste avant son pied (`.cdoc-apercu-devis`). */
+  const [emplacementDuPied, setEmplacementDuPied] = useState(null)
+  const reperer = useCallback((noeud) => {
+    const voisin = noeud?.closest('.cdoc-pied')?.previousElementSibling
+    if (voisin?.classList.contains('cdoc-apercu-devis')) setEmplacementDuPied(voisin)
+  }, [])
+  const emplacement = emplacementServi ?? emplacementDuPied
   const choix = Array.isArray(surfaces) ? surfaces.join(',') : null
   const cle = `${calepinageId}|${signature}|${choix ?? '*'}`
   useEffect(() => {
@@ -38,7 +47,7 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
   const options = (donnees?.options ?? []).filter((o) => o.module || o.onduleur)
   if (!options.length) return null
   const bloc = (
-    <div className="text-xs text-foreground" data-zone="apercu-materiel-devis">
+    <div className="text-xs text-foreground" data-zone="apercu-materiel-devis" ref={emplacement ? undefined : reperer}>
       {donnees.source === 'brouillon_existant' && donnees.reference && (
         <p data-zone="apercu-brouillon-existant">{`Un devis brouillon existe déjà (${donnees.reference}) : le bouton l’ouvre.`}</p>
       )}

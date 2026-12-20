@@ -832,6 +832,23 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     expect(document.getElementById('rp9-address')).toBeVisible()
   }, 30_000)
 
+  /* Lot 67 (point 1) — dans la VRAIE coque, `BoutonDevis` est monté par l'atelier et PORTÉ (portail) dans l'emplacement que
+     l'écran Documents ouvre à son pied : le contexte de la carte ne lui parvient pas. « Le devis portera » restait dans la
+     colonne du bouton (demi-largeur), l'emplacement pleine largeur vide. Mutant : retirer le repérage DOM ⇒ rouge. */
+  it('Lot 67 — étape Documents de la coque : « Le devis portera » est rendu dans l’emplacement pleine largeur de la carte', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide') })
+    const { pretAEnvoyer, apercuDevis } = calepinageApi.calepinages
+    pretAEnvoyer.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_pret_a_envoyer') })
+    apercuDevis.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_apercu_devis') })
+    onTestFinished(() => [pretAEnvoyer, apercuDevis].forEach((f) => f.mockResolvedValue({ data: {} })))
+    rendreCoque({ onglet: 'documents', atelier: true })
+    const zone = (await screen.findByText('Le devis portera :', {}, { timeout: 15_000 })).closest('[data-zone="apercu-materiel-devis"]')
+    const carte = screen.getByTestId('cal-pret-a-envoyer')
+    await waitFor(() => expect(zone.closest('.cdoc-apercu-devis')?.parentElement).toBe(carte))
+    expect(zone.closest('.cdoc-pied')).toBeNull()
+    expect(within(carte.querySelector(':scope > .cdoc-pied')).getByTestId('cal-generer-devis')).toBeTruthy()
+  }, 30_000)
+
   // Lot 64 point 3 — après « Créer le toit », le bandeau « Aucune géométrie de toiture connue… » (servi au chargement)
   // restait : l'étape Toit DIT si un toit existe dans l'outil (l'état qu'elle lit déjà), le bandeau retire alors la phrase
   // que le serveur désigne (`avertissement_sans_geometrie`) — sans second calcul ni lecture de texte.
