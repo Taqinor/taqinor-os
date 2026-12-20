@@ -176,6 +176,7 @@ def calepinage_du_devis(devis, company=None):
     if calepinage is None:
         return None
     pose = _conception_a_jour(devis, calepinage)
+    pose = _pose_comparee_au_devis(devis, calepinage) if pose is None else pose  # rejeu 24 : ancien devis
     a_jour = pose if pose is not True else _cablage_a_jour(devis, calepinage)
     return {
         'id': calepinage.pk,
@@ -222,6 +223,33 @@ def _conception_a_jour(devis, calepinage):
 
         empreinte_cal = empreinte_de_la_selection(calepinage, selection)
     return empreinte_devis == empreinte_cal
+
+
+def _pose_comparee_au_devis(devis, calepinage):
+    """Rejeu 24 — une empreinte manque (devis d'avant les empreintes) : la pose du calepinage comparée au devis par
+    ses panneaux (lignes vendues) ET sa puissance (même tolérance que le câblage). ``None`` quand la comparaison est
+    impossible : un côté muet, ou un devis qui ne chiffre qu'une partie des surfaces. Lecture seule."""
+    from apps.ventes.coherence.registre import TOLERANCES
+    from apps.ventes.domain.comparaison_pose import nombre_de_panneaux
+    from apps.ventes.domain.geometrie import lire_layout
+    from apps.ventes.domain.scenario import puissance_kwc_du_devis
+
+    document = getattr(calepinage, 'roof_layout', None)
+    if not (isinstance(document, dict) and document) or surfaces_chiffrees_du_devis(devis) is not None:
+        return None
+    try:
+        lue, vendus, kwc = lire_layout(document), nombre_de_panneaux(devis), puissance_kwc_du_devis(devis)
+    except Exception:  # noqa: BLE001 — une page de devis ne tombe jamais sur une lecture illisible
+        logger.warning('rejeu 24 : pose ou devis %s illisible, a_jour inconnu', getattr(devis, 'pk', None),
+                       exc_info=True)
+        return None
+    if not (lue.compte and vendus > 0):
+        return None
+    if lue.compte != vendus:
+        return False
+    if not (lue.kwc and kwc):
+        return None
+    return abs(float(lue.kwc) - float(kwc)) / float(kwc) <= TOLERANCES['kwc_calepinage_ratio']
 
 
 def devis_a_jour(devis, calepinage):
