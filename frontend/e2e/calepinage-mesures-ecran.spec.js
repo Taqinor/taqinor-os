@@ -1327,10 +1327,22 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
   expect(boite.width, 'puce : largeur').toBeLessThanOrEqual(120)
   expect(boite.height, 'puce : hauteur').toBeGreaterThanOrEqual(44)
   expect(boite.height, 'puce : hauteur').toBeLessThanOrEqual(48)
-  // Au toucher la carte s'ouvre : la légende et le lecteur reviennent (fonction conservée), la puce reste atteignable.
+  // Lot 52 (choix 3) — un toucher l'ouvre TOUJOURS, même sans place pour une bande (128 px de boîte) : par-dessus le toit
+  // s'il le faut, jamais sur la barre d'outils (absente à l'étape Panneaux) ni sur la poignée du tiroir ; un second la referme.
   await puce.click()
-  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur')).toBeVisible()
+  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'un toucher ouvre la carte, quelle que soit la place').toBeVisible()
   await expect(puce).toHaveAttribute('aria-expanded', 'true')
+  const surLesGestes = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s)?.getBoundingClientRect()
+    const carte = ['.cal-carte-soleil .cal-pan-lecteur', '.cal-carte-soleil .cal-pan-legende'].map(r).filter((b) => b?.height > 0)
+    const sur = (g) => (g ? Math.round(carte.reduce((t, c) => t + Math.max(0, Math.min(c.right, g.right) - Math.max(c.left, g.left)) * Math.max(0, Math.min(c.bottom, g.bottom) - Math.max(c.top, g.top)), 0)) : 'absente')
+    return { outils: sur(r('.cal-coque-sur-carte .cal-barre-outils-carte')), poignee: sur(r('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')) }
+  })
+  expect([0, 'absente'], `carte ouverte ∩ barre d’outils : ${surLesGestes.outils} px²`).toContain(surLesGestes.outils)
+  expect(surLesGestes.poignee, 'carte ouverte ∩ poignée du tiroir (px²)').toBe(0)
+  await puce.click()
+  await expect(puce, 'un second toucher la referme').toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'refermée : le lecteur n’est plus peint').toBeHidden()
 })
 
 // ACAL2111 / D-ACAL-290 (confirmée le 19/12/2026) — pendant le tracé du toit, la carte Soleil est CACHÉE au téléphone
@@ -1404,6 +1416,9 @@ async function mesurerLot49(page, nom, { toit }) {
     const fautes = []
     const coque = document.querySelector('.cal-coque')
     if (coque?.getAttribute('data-pl') !== '1') return [`${nom} : le placement du téléphone n’est pas publié (data-pl)`]
+    // Lot 52 (choix 3) : la carte du soleil ouverte d'un toucher peut couvrir le toit et ses étiquettes, jamais une autre pièce.
+    const ouverte = Boolean(document.querySelector('.cal-carte-soleil[data-ouvert="1"]'))
+    const surLeToit = (p) => !(ouverte && (p.n === 'lecteur du soleil' || p.n === 'carte du soleil'))
     const vues = []
     for (const [n, css] of Object.entries(pieces)) {
       for (const el of document.querySelectorAll(css)) {
@@ -1429,7 +1444,7 @@ async function mesurerLot49(page, nom, { toit }) {
     else {
       for (const e of window.__rp9EtiquettesEcran() || []) {
         const b = { x: e.x, y: e.y, r: e.x + e.largeur, b: e.y + e.hauteur }
-        for (const p of vues) {
+        for (const p of vues.filter(surLeToit)) {
           const s = aire(p, b)
           if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre l’étiquette « ${e.texte} » sur ${Math.round(s)} px²`)
         }
@@ -1445,7 +1460,7 @@ async function mesurerLot49(page, nom, { toit }) {
         x: cadre.left + Math.min(...pts.map((p) => p.x)), r: cadre.left + Math.max(...pts.map((p) => p.x)),
         y: cadre.top + Math.min(...pts.map((p) => p.y)), b: cadre.top + Math.max(...pts.map((p) => p.y)),
       }
-      for (const p of vues) {
+      for (const p of vues.filter(surLeToit)) {
         const s = aire(p, t)
         if (s > 0) fautes.push(`${nom} : « ${p.n} » recouvre le toit cadré sur ${Math.round(s)} px² (libre ${coque.getAttribute('data-pl-libre')}, toit-min ${coque.getAttribute('data-pl-toit-min')})`)
       }
@@ -1453,7 +1468,6 @@ async function mesurerLot49(page, nom, { toit }) {
       if (cote < minimum) {
         if (coque.getAttribute('data-pl-toit-min') !== '0') fautes.push(`${nom} : toit cadré de ${Math.round(t.r - t.x)} × ${Math.round(t.b - t.y)} px (minimum ${minimum} px), le placement dit qu’il tient`)
         // Carte du soleil ouverte d'un toucher : elle et son lecteur restent posés (le toit rétrécit, annoncé par le placement).
-        const ouverte = Boolean(document.querySelector('.cal-carte-soleil[data-ouvert="1"]'))
         for (const r of repliables.filter((x) => !(ouverte && (x === 'soleil' || x === 'lecteur')))) {
           const etat = coque.getAttribute(`data-pl-${r}`)
           if (etat === 'posee' || etat === 'compacte') fautes.push(`${nom} : toit de ${Math.round(cote)} px alors que « ${r} » reste ${etat}`)
