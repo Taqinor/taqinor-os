@@ -21,6 +21,8 @@ import TuileCouverture from './TuileCouverture'
 import TuilesResultat from './TuilesResultat'
 import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
+import { ProductionDuDevis } from '../atelier/coque/etapes/EtapeResultats'
+import { productionPubliee } from '../atelier/coque/etapes/panneaux/sources'
 
 // Charge du contrat partagé (variante nommée), servie par le mock d'API,
 // puis bandeau rendu sous un routeur mémoire.
@@ -166,5 +168,43 @@ describe('Tuile de tête des Résultats — pastilles « Année basse » et « D
     expect(container).not.toHaveTextContent(/non calculée|n'a encore été calculée/)
     rerender(<ResultatHeros simule={false} />)
     expect(screen.getByTestId('acal443-non-calcule')).toHaveTextContent('Production non calculée')
+  })
+})
+
+/* Rejeu 24 — une pose de 12 panneaux simulée à 0 kWh : jamais « 0 kWh » sous « Production la première année » ; la raison
+   en clair (jamais un nom de champ ni un code). Ici et non dans les modules de test des étapes (> 2 000 lignes). Une pose
+   SANS panneau garde son 0 légitime. */
+describe('Production servie à 0 pour une pose qui a des panneaux (rejeu 24)', () => {
+  const RAISON = 'Aucune production trouvée : le raccordement des panneaux à l’onduleur est à corriger'
+  const nul = () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat')))
+    d.production.total.p50_kwh = 0
+    return d
+  }
+
+  it('la tuile de tête dit la raison, jamais « 0 kWh »', () => {
+    const d = nul()
+    expect(d.pose.total_modules).toBeGreaterThan(0)
+    render(<MemoryRouter><TuilesResultat data={d} /></MemoryRouter>)
+    const heros = document.querySelector('[data-tuile="heros"]')
+    expect(heros).toHaveTextContent('Production la première année')
+    expect(heros).not.toHaveTextContent(/(^|[^\d\s\u202f\u00a0])\s*0\s*kWh/)
+    expect(heros).toHaveTextContent(RAISON)
+    expect(heros.textContent).not.toMatch(/p50_kwh|D-ACAL/)
+  })
+
+  it('la ligne du devis envoyé dit la raison à la place de « Production la première année : 0 kWh »', () => {
+    const bloc = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_ecart_devis').production_devis
+    render(<MemoryRouter><ProductionDuDevis bloc={bloc} p50={0} pose={{ total_modules: 12 }} /></MemoryRouter>)
+    const zone = document.querySelector('[data-zone="production-devis"]')
+    expect(zone).not.toHaveTextContent(/(première année|Production) : 0 kWh/)
+    expect(zone).toHaveTextContent(RAISON)
+  })
+
+  it('la bande de l’étape Panneaux ne publie rien ; sans panneau, le 0 reste', () => {
+    const servi = (modules) => ({ simule: true, simulation_perimee: false,
+      production: { total: { p50_kwh: 0, kwc: 8.64, complete: true } }, pose: { total_modules: modules, kwc: 8.64 } })
+    expect(productionPubliee(servi(12))).toBeNull()
+    expect(productionPubliee(servi(0))?.p50).toBe(0)
   })
 })
