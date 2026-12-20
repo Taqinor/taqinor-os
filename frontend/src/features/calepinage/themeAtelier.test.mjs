@@ -1702,3 +1702,22 @@ test('la phrase « Aucun panneau ne tient… » d\'une carte de taille se replie
   // La règle des chiffres (nowrap) doit rester MOINS spécifique que celle de la phrase : (0,2,1) contre (0,3,0).
   assert.equal(de('.cal-coque .cal-pan-option-ligne > span')['white-space'], 'nowrap')
 })
+
+// ACAL2029 — « valeurs du dernier calcul, hors ligne » est une phrase de la carte résumé (`cal-pan-puce-phrase`) : à 1440, 820
+// et 390, AUCUNE règle du module ne la sort du flux de la carte (ni `position` ni décalage) ; au téléphone elle prend sa rangée.
+// Carte repliée, « hors ligne » s'ajoute aux valeurs de la poignée : une ligne de 16 px, la boîte de 44 px reste (ACAL2118).
+test('ACAL2029 : la phrase « hors ligne » reste dans le flux de la carte à toutes les largeurs ; la poignée garde une ligne', async () => {
+  const { readdirSync } = await import('node:fs')
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const visent = readdirSync(dossier).filter((f) => f.endsWith('.css')).flatMap((f) => regles(feuille(`calepinage/${f}`))
+    .filter((r) => r.sel.split(',').some((s) => /cal-pan-puce-phrase(?![\w-])[^)]*$/.test(s)))
+    .map((r) => ({ f, sel: r.sel, d: declarations(r.corps) })))
+  assert.ok(visent.length >= 3, `règles de la phrase lues : ${visent.length}`)
+  for (const { f, sel, d } of visent) {
+    assert.ok([undefined, 'static', 'relative'].includes(d.position), `${f} › ${sel} : position ${d.position}`)
+    for (const decale of ['inset', 'top', 'left', 'right', 'bottom', 'transform']) assert.equal(d[decale], undefined, `${f} › ${sel} : ${decale}`)
+  }
+  assert.equal(auTelephone(".rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase").flex, '1 0 100%')
+  const resume = auTelephone('.cal-coque .cal-tiroir-resume')
+  assert.deepEqual([resume['white-space'], resume['line-height']], ['nowrap', '16px'])
+})
