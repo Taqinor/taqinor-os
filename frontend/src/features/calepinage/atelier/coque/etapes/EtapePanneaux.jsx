@@ -620,16 +620,11 @@ function AvisOmbresNonComptees({ manque }) {
 }
 
 /** L'alerte bleu-gris : seulement quand l'avis d'ombrage du constructeur propose de retirer des modules. */
-/** Rejeu 24 (ACAL2028, maquette v2) — la part omise d'une carte de taille : la raison courte en UNE ligne sous la carte, le
-    motif servi replié derrière elle (une carte est un bouton : le repli vit à côté, jamais dedans). Rien quand la part est lue. */
+/** F28-3 — la part omise d'une carte de taille : UNE phrase claire sous la carte (une carte est un bouton : la phrase vit à
+    côté, jamais dedans), jamais un tiret vide ni une raison repliée. Rien quand la part est lue. */
 function PartOmise({ part, cote }) {
   if (!part?.motif) return null
-  return (
-    <details className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">
-      <summary>{part.court}</summary>
-      <p>{part.motif}</p>
-    </details>
-  )
+  return <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">{part.motif}</p>
 }
 
 function AlerteOmbre({ ombre, g }) {

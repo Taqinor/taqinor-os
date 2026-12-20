@@ -4,7 +4,7 @@
 import { formatNumber } from '../../../../../../lib/format'
 import { kwcDeLaConception, partDAutreTaille, partServie as partDeLaSimulation } from '../../../../production/chiffresServis'
 import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception'
-import { PART_NON_CALCULEE } from './sources'
+import { phrasePartOmise } from './sources'
 
 /**
  * Rejeu 24 (ACAL2028) — la part de la consommation de la pose SIMULÉE pour la bande (production publiée) : LE chiffre de la tuile
@@ -31,6 +31,7 @@ export function partDeLaPosePubliee(resultat, chiffrage) {
 export function partSimuleeALaTaille(resultat, chiffrage, kwc) {
   if (resultat?.simule !== true || resultat.simulation_perimee !== false || !memeTaille(resultat.pose?.kwc, kwc)) return null
   const { valeur, court, motif } = partDeLaPosePubliee(resultat, chiffrage)
-  if (valeur === '—') return { texte: '— de la consommation', court: court === 'autre taille' ? 'Autre taille' : PART_NON_CALCULEE, motif }
+  // F28-3 — omise : aucun tiret vide dans la ligne, UNE phrase sous la carte (celle des deux tailles telle quelle).
+  if (valeur === '—') return { texte: null, motif: court === 'autre taille' ? motif : phrasePartOmise(motif) }
   return { pct: Math.round(partDeLaSimulation(resultat.autoconsommation) * 100), texte: `${valeur} de la consommation` }
 }

@@ -892,23 +892,21 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(screen.getByTestId('cal-sur-carte-resume')).toHaveTextContent(bande)
   })
 
-  // Rejeu 24 (ACAL2028, maquette v2) — omise, la carte garde sa ligne de chiffres : un tiret à la place de la part ; la raison
-  // courte (une ligne) sous la carte, le motif servi REPLIÉ derrière elle, jamais un paragraphe dans la carte.
-  it('omise, chaque carte dit « — de la consommation », la raison courte et le motif servi replié', async () => {
+  // F28-3 — omise (série à batterie : le serveur omet la part à TOUTE taille ; aucune simulation à jour), la carte garde ses
+  // chiffres SANS tiret vide (« — de la consommation ») et, sous elle, UNE phrase claire : la part non calculée et le motif servi.
+  it('omise, chaque carte garde ses chiffres sans tiret et dit en une phrase pourquoi la part n’est pas calculée', async () => {
     constructeur()
     const cible = cibleServie('exemple_cible_couverture_omise')
     const omise = couvertureServie('exemple_couverture_omise')
     const { facture, max } = ouvrir(cible, Promise.resolve({ data: omise }))
-    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · — de la consommation'))
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · — de la consommation'))
-    for (const [carte, motif, cote] of [[facture, cible.cible_factures.couverture_pct.motif, 'facture'], [max, omise.motif, 'max']]) {
-      expect(carte).not.toHaveTextContent(motif)
-      expect(carte).not.toHaveTextContent('%')
-      const detail = screen.getByTestId(`cal-panneaux-part-omise-${cote}`)
-      expect(detail.tagName).toBe('DETAILS')
-      expect(detail.open).toBe(false)
-      expect(detail.querySelector('summary')).toHaveTextContent(/^Part non calculée$/)
-      expect(detail).toHaveTextContent(motif)
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-part-omise-max')).toBeInTheDocument())
+    for (const [carte, motif, cote, ligne] of [[facture, cible.cible_factures.couverture_pct.motif, 'facture', '12 panneaux · 6,96 kWc · Factures du lead'],
+      [max, omise.motif, 'max', '20 panneaux · 11,60 kWc']]) {
+      expect(carte).toHaveTextContent(ligne)
+      for (const absent of ['—', '%', 'Part non calculée', motif]) expect(carte).not.toHaveTextContent(absent)
+      const phrase = screen.getByTestId(`cal-panneaux-part-omise-${cote}`)
+      expect([phrase.tagName, phrase.children.length]).toEqual(['P', 0])
+      expect(phrase.textContent).toBe(`Part de la consommation non calculée à cette taille : ${motif[0].toLowerCase()}${motif.slice(1)}`)
     }
   })
 
