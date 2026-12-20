@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { useSimulationFraiche } from './simulationFraiche' // T4-X2-006 — relue aussi tant que la simulation tourne
 import { formatNumber } from '../../../lib/format'
 import { totalPose } from '../surfacePose' // R5B-N2 — le total du site, celui de la barre
+import { useGardeReleve } from '../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
 
 /* ACAL401 — résumé vivant de l'atelier, passé en `children` de la barre d'enregistrement :
    panneaux · kWc relus sur le document SÉRIALISÉ (`result.panels`, `result.kwc` —
-   contrat roof_layout_v2) toutes les secondes, donc moins de 2 s après un geste. T4-X8-013 — la PRODUCTION est celle de
+   contrat roof_layout_v2) toutes les secondes, donc moins de 2 s après un geste. Lot 53 — seulement quand la garde du relevé
+   le permet (`gardeReleve.js` : ni glissé en cours, ni scène qui n'a pas pu bouger) ; un tic sans document ne relève rien. T4-X8-013 — la PRODUCTION est celle de
    l'étape Résultats : « P50 … (simulation) » quand `GET resultat/` est frais (`simule` vrai ET `simulation_perimee` faux,
    résultat publié par l'étape Résultats compris), sinon « — » (le bandeau de provenance au-dessus dit pourquoi) —
    jamais l'estimation du constructeur (`result.annualKwh`), un second chiffre pour la même pose.
@@ -16,9 +18,10 @@ const nombre = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 /* R5B-N2 (rejeu 26/11) — `result.panels`/`result.kwc` ne comptent que le pan de toit : à côté de la barre (« 49 panneaux ·
    34,79 kWc » : toit + champ au sol + ombrière), le résumé disait « 5 panneaux · 3,55 kWc ». UN compte pour tout le
    calepinage : `surfacePose.js::totalPose`, LE total que lit la barre (`usePoseVivante`) ; sans pose comptée, `result`. */
-function lireResultat(lireLayout) {
-  let layout = null
-  try { layout = lireLayout?.() ?? null } catch { layout = null }
+function lireDocument(lireLayout) {
+  try { return lireLayout?.() ?? null } catch { return null }
+}
+function resultatDe(layout) {
   const total = totalPose(layout)
   if (total?.panneaux > 0) return { panneaux: nombre(total.panneaux), kwc: nombre(total.kwc) }
   const r = layout?.result
@@ -26,15 +29,19 @@ function lireResultat(lireLayout) {
 }
 
 export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe }) {
-  const [vivant, setVivant] = useState(() => lireResultat(lireLayout))
+  const [vivant, setVivant] = useState(() => resultatDe(lireDocument(lireLayout)))
+  const garde = useGardeReleve()
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      const suivant = lireResultat(lireLayout)
+      if (garde.current && !garde.current.aRelever()) return
+      const layout = lireDocument(lireLayout)
+      if (layout != null) garde.current?.noterReleve()
+      const suivant = resultatDe(layout)
       setVivant((a) => (a.panneaux === suivant.panneaux && a.kwc === suivant.kwc ? a : suivant))
     }, PERIODE_MS)
     return () => window.clearInterval(id)
-  }, [lireLayout])
+  }, [lireLayout, garde])
 
   const p50 = useSimulationFraiche(calepinageId, rechargerLe)
 

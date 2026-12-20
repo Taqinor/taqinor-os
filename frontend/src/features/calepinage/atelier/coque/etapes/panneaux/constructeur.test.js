@@ -1,7 +1,8 @@
 /* ACAL2051 — la lecture de l'avis d'ombrage du constructeur : la perte DU RETRAIT, sa saison et son heure sont publiées par le
    script (`data-ombre-retrait`, `-saison`, `-heure`), lues telles quelles ; absentes, aucune clé (l'alerte garde son texte actuel). */
-import { describe, it, expect, afterEach } from 'vitest'
-import { lireConstructeur } from './constructeur'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { renderHook, act, fireEvent, cleanup } from '@testing-library/react'
+import { lireConstructeur, usePoseVivante } from './constructeur'
 
 function poserAvis({ bouton = true, data = {} } = {}) {
   document.body.innerHTML = `<div id="rp9-solar-access">${bouton ? 'Proposition : retirer les 2 modules sous le seuil de votre société <button id="rp9-solar-access-apply">Retirer</button>' : ''}</div>`
@@ -54,5 +55,44 @@ describe('ACAL2051 — lireConstructeur().ombre : la perte du retrait publiée',
     poserAvis({ bouton: false, data: { ombrePerte: '7', ombreRetrait: '12' } })
     const { ombre } = lireConstructeur()
     expect(ombre).toEqual({ n: 0, origine: null, de: null, perte: 7 })
+  })
+})
+
+/* Lot 53 (ACAL1347, suite) — la pose vivante relisait `serializeLayout` toutes les 1,5 s, au repos comme pendant un glissé
+   (111-150 ms à 500 modules) : elle suit maintenant LA garde du relevé de l'atelier (`gardeReleve.js`). Mutant dit : garde
+   retirée du minuteur (relecture à chaque tic) ⇒ « repos » et « glissé » rouges. */
+describe('Lot 53 — usePoseVivante sur la garde du relevé', () => {
+  const doc = (n) => ({ zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: n, kwc: n * 0.5 } }] })
+  const monter = () => {
+    let courant = doc(12)
+    const builderApi = { serializeLayout: vi.fn(() => courant) }
+    const vue = renderHook(() => usePoseVivante(true, builderApi))
+    return { builderApi, vue, changer: (n) => { courant = doc(n) } }
+  }
+  const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
+
+  it('au repos, une fois la scène relevée : aucun serializeLayout pendant 10 s', async () => {
+    vi.useFakeTimers()
+    const { builderApi } = monter()
+    await avancer(1600) // le premier relevé (scène jamais relevée)
+    builderApi.serializeLayout.mockClear()
+    await avancer(10000)
+    expect(builderApi.serializeLayout).not.toHaveBeenCalled()
+  })
+
+  it('pendant un glissé : aucun serializeLayout ; relâché : la pose est relue', async () => {
+    vi.useFakeTimers()
+    const { builderApi, vue, changer } = monter()
+    await avancer(1600)
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerMove(document.body, { buttons: 1 })
+    builderApi.serializeLayout.mockClear()
+    changer(13)
+    await avancer(6000)
+    expect(builderApi.serializeLayout).not.toHaveBeenCalled()
+    fireEvent.pointerUp(document.body)
+    await avancer(1600)
+    expect(vue.result.current).toEqual({ panneaux: 13, kwc: '6,50 kWc' })
   })
 })

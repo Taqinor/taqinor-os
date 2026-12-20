@@ -2,13 +2,13 @@
    R5B-N2 (rejeu du 26/11) — la feuille « Avancé » résumait « 5 panneaux · 3,55 kWc · — » (le pan de toit seul) pendant que la
    barre disait « 49 panneaux · 34,79 kWc » (toit + champ au sol + ombrière) : un seul compte pour tout le calepinage. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 
 vi.mock('./simulationFraiche', () => ({ useSimulationFraiche: () => null }))
 
 const { default: ResumeAtelier } = await import('./ResumeAtelier')
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.useRealTimers() })
 
 const DOCUMENT = {
   result: { panels: 5, kwc: 3.55 },
@@ -29,5 +29,54 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
   it('aucune pose comptée sur le document : le `result` servi, comme avant', () => {
     render(<ResumeAtelier calepinageId={2} lireLayout={() => ({ result: { panels: 5, kwc: 3.55 } })} />)
     expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('5 panneaux')
+  })
+})
+
+/* Lot 53 (ACAL1347, suite) — le résumé relisait `serializeLayout` CHAQUE seconde, au repos comme pendant un glissé (111-150 ms
+   à 500 modules) : il suit maintenant LA garde du relevé de l'atelier (`gardeReleve.js`), et reste à jour après un geste.
+   Mutant dit : garde retirée du minuteur (relecture à chaque tic) ⇒ « repos » et « glissé » rouges. */
+describe('ResumeAtelier — sur la garde du relevé (lot 53)', () => {
+  const pan = (n) => ({ zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: n, kwc: n * 0.5 } }] })
+  const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const monter = () => {
+    let courant = pan(5)
+    const lireLayout = vi.fn(() => courant)
+    render(<ResumeAtelier calepinageId={2} lireLayout={lireLayout} />)
+    return { lireLayout, changer: (n) => { courant = n == null ? null : pan(n) } }
+  }
+
+  it('au repos, une fois la scène relevée : aucune lecture pendant 10 s', async () => {
+    vi.useFakeTimers()
+    const { lireLayout } = monter()
+    await avancer(1100)
+    lireLayout.mockClear()
+    await avancer(10000)
+    expect(lireLayout).not.toHaveBeenCalled()
+  })
+
+  it('pendant un glissé : aucune lecture ; relâché : le résumé dit la nouvelle pose', async () => {
+    vi.useFakeTimers()
+    const { lireLayout, changer } = monter()
+    await avancer(1100)
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerMove(document.body, { buttons: 1 })
+    lireLayout.mockClear()
+    changer(9)
+    await avancer(5000)
+    expect(lireLayout).not.toHaveBeenCalled()
+    expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('5 panneaux')
+    fireEvent.pointerUp(document.body)
+    await avancer(1100)
+    expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('9 panneaux')
+  })
+
+  it('scène pas encore hydratée (aucun document) : relue au tic suivant, sans attendre un geste', async () => {
+    vi.useFakeTimers()
+    const { changer } = monter()
+    changer(null)
+    await avancer(1100) // tic sans document : rien de relevé
+    changer(7) // la scène s'hydrate, sans aucun geste
+    await avancer(1100)
+    expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('7 panneaux')
   })
 })
