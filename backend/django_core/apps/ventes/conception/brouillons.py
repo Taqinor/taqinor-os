@@ -444,11 +444,53 @@ def suivre_la_conception(version):
     return suivis + _rafraichir_les_brouillons_sans_pointeur(version)
 
 
+#: Lot 64 (T2) — R27-6 dit dans l'historique du brouillon : seules ses études ont suivi la facture corrigée.
+NOTE_ETUDES_SUIVIES = ('Économie annuelle mise à jour avec la nouvelle facture du lead (%s) : %s ; '
+                       'lignes, onduleur et total du devis inchangés.')
+_LIBELLES_OPTION = {'sans': 'sans batterie', 'avec': 'avec batterie'}
+
+
+def _economies_portees(devis):
+    """``{option: économie annuelle rangée}`` des options que le devis porte (ses deux options déclarées,
+    sinon celle de son scénario), lues comme la fiche du lead les lit (``valeurs._bilan``)."""
+    from types import SimpleNamespace
+
+    from apps.ventes.domain.scenario import SCENARIO_AVEC_BATTERIE, scenario_effectif
+    from apps.ventes.utils.options import deux_options_declarees
+
+    from .valeurs import _bilan
+
+    if deux_options_declarees(devis):
+        options = ('sans', 'avec')
+    else:
+        scenario = scenario_effectif(devis, (devis.etude_params or {}).get('scenario'))
+        options = ('avec' if scenario == SCENARIO_AVEC_BATTERIE else 'sans',)
+    porte = SimpleNamespace(marche='residentiel', etude_params=devis.etude_params or {})
+    return {option: _bilan(porte, option)[4] for option in options}
+
+
+def _noter_les_etudes_suivies(devis, avant, version):
+    """Lot 64 (T2) — une note SYSTÈME dans l'historique du brouillon quand son économie annuelle a changé
+    (montants d'avant et d'après, la cause nommée) ; rien quand aucun montant n'a bougé."""
+    from apps.ventes import activity
+    from apps.ventes.selectors_conception import _mad
+
+    apres = _economies_portees(devis)
+    changees = [o for o in apres if avant.get(o) is not None and apres[o] is not None
+                and round(float(avant[o])) != round(float(apres[o]))]
+    if not changees:
+        return
+    montants = ' ; '.join('%s%s MAD par an, contre %s' % (
+        _LIBELLES_OPTION[o] + ' : ' if len(apres) > 1 else '', _mad(apres[o]), _mad(avant[o])) for o in changees)
+    activity.log_devis_note(devis, None, NOTE_ETUDES_SUIVIES % (_ce_qui_a_change(version), montants))
+
+
 def _rafraichir_les_brouillons_sans_pointeur(version):
     """R27-6 — le brouillon résidentiel INTACT né hors de la conception (``generer_devis`` de la
     simulation : aucun ``conception_source``) garde ses lignes, mais ses ÉTUDES suivent les entrées
     du lead (facture corrigée) : ``MODE_RAFRAICHIR`` seul, sous le verrou, statut et pointeur relus ;
-    aucune ligne, aucune option, aucun pointeur, aucun statut écrit. Rend les ids rafraîchis."""
+    aucune ligne, aucune option, aucun pointeur, aucun statut écrit. Lot 64 (T2) : l'historique du brouillon
+    dit l'économie d'avant et d'après (:func:`_noter_les_etudes_suivies`). Rend les ids rafraîchis."""
     from django.db import transaction
     from django.db.models import Q
 
@@ -468,8 +510,11 @@ def _rafraichir_les_brouillons_sans_pointeur(version):
                     pk=pk, statut=Devis.Statut.BROUILLON, is_active=True, conception_source__isnull=True).first()
                 if verrou is None or est_retouche(verrou):
                     continue
+                avant = _economies_portees(verrou)
                 appliquer(verrou, IntentionDevis(mode=MODE_RAFRAICHIR, origine=ORIGINE_AUTO, company=verrou.company,
                                                  lead=verrou.lead, mode_installation='residentiel'))
+                verrou.refresh_from_db()
+                _noter_les_etudes_suivies(verrou, avant, version)
                 rafraichis.append(pk)
         except Exception:  # noqa: BLE001 — un brouillon en échec n'arrête pas les autres (D-ENF22-BLE001)
             logger.warning('R27-6 : études du brouillon #%s non rafraîchies', pk, exc_info=True)
