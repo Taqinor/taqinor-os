@@ -884,7 +884,7 @@ describe('pro-11 — W88 : pick + highlight + suppression d\'un panneau ciblé e
     // PV31 — la teinte passe par setTint (GAIN ×14 : instanceColor MULTIPLIE
     // une texture de panneau quasi noire, l'or nu était invisible).
     expect(fn).toContain('setTint(col, i, TINT_SELECTED)'); // GOLD gainé
-    expect(fn).toContain('col.setXYZ(i, 1, 1, 1)'); // teinte d'origine
+    expect(fn).toContain('ecrireTeintesPanneaux(col, map, canal.teinte(couleurAffectation)'); // R26-4 — les autres : la teinte du canal (1,1,1 seulement sans teinte, `ecrireTeintesPanneaux`)
     expect(fn).toContain('col.needsUpdate = true');
     // ctx expose les champs requis (pick/highlight).
     expect(context).toContain('activePanelMesh: THREE.InstancedMesh | null');
