@@ -7,26 +7,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL574
 import { depsQuiNotent, montagePlat } from './montageOptimiseur.testutil';
 import { type Ctx } from './context'; // ACAL574
-import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, MOTIF_MARGES_NON_REIMPOSEES, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
+import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, MOTIF_MARGES_NON_REIMPOSEES, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan, tenirPoseLibre } from './panExistant'; // ACAL574, ACAL1900, ACAL2032
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1900
 import { serializeLayout } from './prefill'; // ACAL1900
 import { annualSavingsMad, packConfig, defaultEastWestGeometry, type PackOptions } from '../../lib/estimatorBrainV2';
 import { PANEL2_SHORT_M, PERIMETER_SETBACK_M } from '../../lib/roofPro2';
-import {
-  cibleOptimisationSaisie,
-  choixOptimisationCourant,
-  createOptimizer, // ACAL574
-  departagerRemplissage,
-  economieAffichee, // ACAL994
-  libelleGainBifacial,
-  poserCibleOptimisation,
-  poserChoixOptimisation,
-  PRIORITES_REMPLISSAGE,
-  type EntreeDepartage,
-} from './optimizer';
+import { cibleOptimisationSaisie, choixOptimisationCourant, createOptimizer, departagerRemplissage, economieAffichee, libelleGainBifacial, poserCibleOptimisation, poserChoixOptimisation, PRIORITES_REMPLISSAGE, type EntreeDepartage } from './optimizer'; // ACAL574 (createOptimizer), ACAL994 (economieAffichee)
 import { rectRing } from './harnaisAtelier'; import { MODULE_PAR_DEFAUT_ATELIER } from './moduleSelect'; // T4-X8-012
 import { freeGeomFrom, phraseToitPoseLibre, poseLibreDuPlan, poseLibreEnregistree } from './freeMode'; // ACAL2032, ACAL1528
 import { hardViolationsFor, panelCornersFor, toUV } from '../../lib/freeLayout'; // ACAL2032
+// Lot 52 (T2) — compteur des voisins comparés par `tenirPoseLibre` (vi.mock partiel : les vraies fonctions derrière).
+const comparaisons = vi.hoisted(() => ({ voisins: [] as number[] }));
+vi.mock('../../lib/freeLayout', async (orig) => { const reel = await orig<typeof import('../../lib/freeLayout')>(); return { ...reel,
+  checkRect: (...a: Parameters<typeof reel.checkRect>) => { comparaisons.voisins.push(a[0].panels.length); return reel.checkRect(...a); },
+  hardViolationsFor: (...a: Parameters<typeof reel.hardViolationsFor>) => { comparaisons.voisins.push(a[3].length); return reel.hardViolationsFor(...a); } }; });
 import type { Obstacle } from '../../lib/obstacles'; // ACAL2032
 import type { LayoutPlan } from './types'; // ACAL2032
 import { DEG2M as DEG2M_TEST } from './constants'; // ACAL2032
@@ -38,10 +32,7 @@ import { factureCarteDe, lireFactureSaisie } from './factureCarte'; // ACAL777
 import { createShadingUi, seuilEffectifAccesSolaire } from './shadingUi'; // ACAL548, ACAL1900
 import { cibleDepuisCarte, maxDuSolveur, panneauxPourCible, phraseCible } from './cibleProduction'; // ACAL1618, ACAL1903
 import { cotesDePavage } from '../../lib/roofPro2';
-import {
-  causeDuPanVide, ecrireMotifsDansDocument, mesurerPanVide, motifPenteNord, noterMotifPanVide, retraitApplique, // ACAL1970
-  semerMotifsDepuisDocument, type MesuresPanVide,
-} from './motifPanVide'; // ACAL549
+import { causeDuPanVide, ecrireMotifsDansDocument, mesurerPanVide, motifPenteNord, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument, type MesuresPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 
 const ring = rectRing(20, 15);
 const baseOpts: PackOptions = { family: 'south', tiltDeg: 13 };
@@ -1013,6 +1004,21 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       expect(ctx.freeState!.panels.map((p) => [Number(p.cx.toFixed(6)), p.cy])).toEqual(rangees.map((p) => [Number((p.cx - 1).toFixed(6)), p.cy]));
       expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
+  });
+
+  // Lot 52 (T2) — un panneau n'est plus comparé qu'aux gardés dont la boîte (coins ET rectangle axé, calculés une fois)
+  // touche la sienne : 200 panneaux ne font plus 200 × 200 comparaisons, et la pose gardée est la même.
+  it('ACAL2032 — 200 panneaux : chacun comparé à ses seuls voisins, plus aux 199 autres ; même pose gardée', () => {
+    const grand = plan(21, 6), etat = { panels: grand.grid.panels.map((c) => ({ ...c })) };
+    comparaisons.voisins.length = 0;
+    expect(tenirPoseLibre(etat, freeGeomFrom(grand, [])!, grand)).toMatchObject({ gardes: 200, deplaces: 0, retires: 0 });
+    expect(Math.max(...comparaisons.voisins)).toBeLessThanOrEqual(8);
+  });
+  // Le filtre ne retire jamais un voisin qui touche : incliné à 45°, son coin entre de 3 cm dans le gardé alors que son
+  // rectangle AXÉ (sans l'angle) en reste à 3 cm — la boîte de ses coins, elle, le voit.
+  it('ACAL2032 — un voisin INCLINÉ dont un coin entre de 3 cm dans un gardé est encore vu (et retiré, sans place libre)', () => {
+    const vide = { ...plan(6, 4), grid: { ...plan(6, 4).grid, panels: [] } } as LayoutPlan;
+    expect(tenirPoseLibre({ panels: [{ cx: 0, cy: 0 }, { cx: 2.03, cy: 0, angleDeg: 45 }] }, freeGeomFrom(vide, [])!, vide)).toMatchObject({ gardes: 1, deplaces: 0, retires: 1 });
   });
 });
 
