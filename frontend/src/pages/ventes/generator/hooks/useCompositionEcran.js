@@ -188,8 +188,9 @@ export function useCompositionEcran(ctx) {
   const tailleAvecServie = Number(etudeHoraireDonnees?.dimensionnement?.recommandation_avec?.kwc) > 0
   const attendEtudeAvec = modeInstallation === 'residentiel' && !horsReseau && !!etudeHoraireChargement
     && (scenario === SCENARIO_LES_DEUX || scenario === SCENARIO_AVEC) && !tailleAvecServie
-  // ACAL1205 — taille de départ d'un lead à factures encore attendue du moteur (`kwp` nul, `attenteMoteur`).
-  const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur && !(kwp > 0)
+  // ACAL1205 — taille d'un lead à factures encore attendue du moteur (`attenteMoteur`). Rejeu 22 : AUSSI quand une
+  // ancienne taille reste à l'écran (facture retapée) — composer celle-là donnait 4 panneaux puis « la cible en vise 5 ».
+  const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur
   const tailleServie = tailleAvecServie || kwp > 0
   // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
   // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
@@ -261,14 +262,14 @@ export function useCompositionEcran(ctx) {
     // (ci-dessus) / industriel / commercial : AUCUN dry-run serveur n'existe
     // pour ces marchés — comportement local strictement inchangé.
     if (modeInstallation === 'residentiel') {
+      // ACAL1205 — lead À FACTURES : le moteur serveur n'a pas encore rendu la taille (`attenteMoteur`) ;
+      // « Aucune taille : saisissez la facture » serait faux. On dit d'attendre, sans rien composer.
+      if (attendTailleMoteur) {
+        autoFillEnAttente.current = true
+        setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+        return
+      }
       if (kwp <= 0) {
-        // ACAL1205 — lead À FACTURES : le moteur serveur n'a pas encore rendu la taille (`attenteMoteur`) ;
-        // « Aucune taille : saisissez la facture » serait faux. On dit d'attendre, sans rien composer.
-        if (attendTailleMoteur) {
-          autoFillEnAttente.current = true
-          setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
-          return
-        }
         // ACAL1206 — le refus nomme les DEUX gestes : la facture du lead (lien vers sa fiche) ou les panneaux.
         const ficheLead = selectedLead?.id
           ? createElement(Link, { to: `/crm/leads/${selectedLead.id}`, className: 'underline' }, 'fiche du lead')

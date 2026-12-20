@@ -288,6 +288,19 @@ describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batt
     await waitFor(() => expect(composerDevis).toHaveBeenCalledTimes(1))
   })
 
+  // Rejeu 22 — facture retapée : `PROFIL_SITE_APPLIQUE` relance le moteur mais l'ancienne taille (4 panneaux) reste à
+  // l'écran ; le clic composait 4 puis le moteur en visait 5 (« recomposer ? »). Il attend la réponse et compose 5.
+  it('facture retapée, ancienne taille encore à l\'écran ⇒ le clic attend le moteur et compose SA taille', async () => {
+    const { composerDevis, ctx, monte } = await bancAutoFill()
+    const lead = { id: 7, facture_hiver: '1000' }
+    const { result, rerender } = monte(ctx({ kwp: 2.84, selectedLead: lead, sizing: { nbPanneaux: '4', attenteMoteur: true, touche: {} } }))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis).not.toHaveBeenCalled()
+    await act(async () => { rerender(ctx({ kwp: 3.55, selectedLead: lead, sizing: { nbPanneaux: '5', attenteMoteur: false, touche: {} } })) })
+    await waitFor(() => expect(composerDevis).toHaveBeenCalledTimes(1))
+    expect(composerDevis.mock.calls[0][0].kwc).toBe(3.55)
+  })
+
   // Revue 4 — `chargement` repasse à vrai à CHAQUE changement des lignes (clé de l'aperçu = leur TTC) alors que
   // l'étude est déjà là : Auto-remplir, « Appliquer cette taille » et « Recalculer » (compteur de composition) composent.
   const etude = { dimensionnement: {
