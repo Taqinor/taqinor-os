@@ -131,3 +131,101 @@ ACAL1287 (MapTiler, Overpass, PVGIS), ACAL1351 passe 2 et contrôle « sans opti
 ACAL1216 : résolu par AGEN11/AGEN13 (PLAN_AUDIT_GENERATEUR.md l.247, decisions.yml ~l.5199) — à dater après lecture à l'écran.
 ## Corrections
 Aucune (pas de gunicorn 8102 démarré).
+
+# Lot 63 — preuves, lane 04 moteur-transverse
+
+Base `a7135ffff9`. La branche `lot63/preuves-moteur-transverse` n'a aucun commit : aucun FAIL réel n'a été trouvé. Les données sont inventées : leads MT-Alpha 4, MT-Beta 7, MT-Gamma 8, MT-Delta 9, MT-Epsilon 17, MT-Zeta 25 et MT-Eta 26 ; devis 6, 7, 8, 12, 16, 25, 26 et 27 ; calepinages 22 et 23. Les captures sont dans `captures/moteur-transverse/`. Aucun réglage partagé de la société n'a été écrit (consigne orchestrateur respectée). Les niveaux 14 et 15 n'ont été posés que sur MES devis (25, 26 et 8), puis les devis 25 et 26 sont revenus au niveau 15.
+
+## ACAL1221 — MOTEUR — CGV « barème national » aux nouveaux rendus
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. Puce CGV « Tarifs de référence : barème national de référence » | PASS : devis 6, CGV p.4 | PASS : devis 7 | ACAL1221-1-p1.png, ACAL1221-1-p2.png |
+| 2. Brouillon rendu deux fois : même rendu | PASS : devis 7, deux PDF identiques à l'octet | — | `test_quote_engine_documents.py::CgvTousFormatsHtmlTests::test_acal1221_brouillon_rendu_deux_fois_meme_rendu` |
+| 3. Un devis envoyé garde l'ancien rendu | remplacée : le devis 8 (envoyé, non signé) montre la nouvelle puce, comme le veut D-ACAL-194 | — | voir Amendements. Cas signé : `test_regles_calcul_nouveaux_rendus.py::ReglesCalculTests::test_d_acal_194_un_devis_signe_garde_le_rendu_sous_lequel_il_a_ete_signe` |
+
+## ACAL1218 — MOTEUR — une seule économie, facture avec = sans − économie
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. facture_avec = facture_sans − économie | PASS : devis 6, 18 001 − 12 672 = 5 329 | PASS : devis 7, 9 977 − 8 062 = 1 915 | ACAL1218-1-p1-page1.png, ACAL1218-1-p1-page4.png, ACAL1218-1-p2.png |
+| 2. Brouillon rendu deux fois : même rendu | PASS : devis 7 identique | — | `test_qjr157_facture_actuelle.py::UneSeuleEconomieAvecBatterieTests::test_acal1218_brouillon_rendu_deux_fois_meme_rendu` |
+| 3. Un devis envoyé garde l'ancien rendu | remplacée : le devis 8 envoyé suit le rendu du jour (14 400 − 11 159 = 3 241) | — | D-ACAL-194 |
+| 4. Dry-run des écarts | non jouée : aucune commande trouvée | — | — |
+
+## ACAL1033 — MOTEUR — une page sans ancrage : aucune économie inventée
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. Une page au niveau 15 sans facture : pas de vignette « Économie annuelle » | PASS : devis 12, et devis 25 (7,1 kWc / 10 904 kWh/an / 10 437 MAD/kWc ; « conomi » apparaît 0 fois) | PASS : devis 16 | ACAL1033-1-p1.png, ACAL1033-1-p2.png |
+| 2. Avec une facture : vignette présente | PASS : devis 6, 12 672 MAD/an | PASS : devis 8, 11 159 MAD/an | ACAL1033-2-p1.png, ACAL1033-2-p2.png |
+| 3. Le PDF complet est inchangé | PASS : devis 12, texte identique aux niveaux 14 et 15 | PASS : devis 16, idem | `test_quote_engine_amot20_onepage_dernier_bloc.py::OnepageSansAncrageTests::test_niveau_15_pdf_complet_identique` |
+| 4. Niveau 14 : vignette gardée | remplacée : les devis 12 et 16 l'omettent aussi au niveau 14 (D-AGNR-6 / ACAL1220) | — | `OnepageSansAncrageTests::test_niveau_14_brouillon_sans_consommation_aucune_economie` |
+| 5. Douze factures réelles : HTML inchangé | test | — | `OnepageSansAncrageTests::test_acal1033_douze_factures_reelles_html_inchange` |
+
+## ACAL973 — MOTEUR — le productible du calepinage enregistré, dans le PDF comme sur la page publique
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. Base calepinage simulée : 98 576 kWh et annexe « calepinage enregistré » | à jouer sur le poste : aucun devis n'a de simulation (motif servi « aucune simulation du calepinage » ; PVGIS bloqué par le proxy) | — | `test_dimensionnement_exemples.py::ExemplesFondateurTest::test_acal973_annexe_nomme_le_calepinage_enregistre`, `::test_acal973_build_quote_data_niveau_15_imprime_la_pose_et_nomme_le_calepinage` |
+| 2. Sans base : chemin ville, et l'annexe ne parle pas de calepinage | PASS : devis 25 Marrakech, 7,1 × 1651 × 0,9302 = 10 904 kWh imprimés ; annexe « ≈ 1 536 kWh par kWc et par an à Marrakech (donnée PVGIS) » | PASS : devis 16 Rabat, 4,26 × 1630 × 0,9302 = 6 459 kWh | d25b.all.txt, d16full.all.txt |
+| 3. PDF = page publique à 1 kWh près | PASS : devis 26 Agadir, PDF 14 306 = bloc 14 305,99 = public 14 306 | PASS : devis 6 Casablanca, PDF 8 929 = bloc 8 929,22 = public « avec » 8 929 | `::test_acal973_pdf_egal_page_publique_a_un_kwh_pres` |
+| 4. Niveaux 14 et 15 : même texte quand la base est absente | PASS : devis 26, texte identique | PASS : devis 25, texte identique | — |
+| 5. Envoyé puis calepinage re-simulé : chiffre servi inchangé | à jouer sur le poste : il faut une simulation | — | `::test_acal973_envoye_puis_calepinage_resimule_toujours_98576_sur_le_chemin_servi` |
+| 6. Rendu deux fois : même rendu | PASS : devis 26 identique | — | — |
+
+## ACAL865 — TRANSVERSE — « Prêt à envoyer ? » en tête de l'étape Électrique (guidé)
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. Le panneau est en tête de l'étape Électrique (guidé) | PASS : calepinage 22, « Étape 3 sur 5 — Le raccordement », puis « Prêt à envoyer ? » | PASS : calepinage 23 | ACAL865-1-p1.png, ACAL865-1-p2.png |
+| 2. n = nombre_bloquants + nombre_a_regler, un seul compte à l'écran | PASS : l'API `?etape=electrique` sert 0 + 4 ; l'écran dit « 4 points à régler » ; « à régler » n'apparaît qu'une fois | PASS : calepinage 23, idem (0 + 4 = 4) | — |
+| 3. Lignes de 44 px minimum, avec libellé, valeur_texte, « ? » et « Régler » | PASS : 4 oranges, hauteurs 52, 68, 68 et 52 px ; les infos mesurent 56 à 73 px | PASS : idem | — |
+| 4. « Régler » pousse `?onglet=<cible.onglet>` | PASS : `materiel_designe` mène à `?onglet=materiel-electrique` (champ vide, donc non poussé) | PASS : idem sur le calepinage 23 | — |
+| 5. info = valeur sans pastille ni Régler | PASS : `orientation_mppt` « Aucun point relevé », « ? » sans Régler | PASS | — |
+| 6. Les ok sont repliés ; « Prêt à envoyer » à zéro | non visible : aucun contrôle ok, aucun calepinage prêt | — | `frontend/src/features/calepinage/atelier/Rail.test.jsx`, cas « ACAL865 — tout ok ⇒ « Prêt à envoyer »… » et « ACAL865 — un orange électrique ⇒ UN seul « 1 point à régler »… » (assertions lues) |
+| 7. Aucun prix affiché | PASS : aucun MAD dans le panneau (capture) | PASS | — |
+| 8. Mode expert : onglet Verdict inchangé | non jouée | — | — |
+
+## ACAL911 — TRANSVERSE — est-ouest : deux faces posées, jamais la pente du toit
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. orientation_du_pan lit la pose et non le toit | PASS : 12E+8W, 15°, az. 90 sur un toit 22°/180 ; faces E 90° et W 270°, 15°, parts 0,6/0,4, source « pose » | PASS : 6E+10W, 10°, az. 100 sur 30°/200 ; faces 100°/280°, parts 0,375/0,625 | shell |
+| 2. Sans faces déclarées : ½/½ et hypothèse dite | PASS : hypothese true | — | `test_acal_est_ouest_deux_jambes.py::DeuxJambesTest::test_repli_moitie_avec_avertissement` (non lu) |
+| 3. Devis créé du layout : deux pans et deux zones d'étude, jamais « 22° Sud » | PASS : devis 25, pans « face est » 15° 90° (6 modules) et « face ouest » 15° 270° (4) ; zones tilt 15, az. −90/90 | PASS : devis 26, 10° à 100°/280° ; zones az. −80/100 | shell |
+| 4. Libellé d'annexe d'orientation | non visible : le /proposal résidentiel n'a pas d'annexe d'orientation | — | `test_acal_orientation_pose.py::OrientationPoseeTest::test_annexe_client_branche_zones_lit_la_pose` (assertion non lue) |
+| 5. Étude bancable, dry-run `acal_dryrun_orientation` | non jouée | — | `OrientationPoseeTest::test_dry_run_compare_l_annexe_sans_pans_geometry` (non lu) |
+| Constat | sans base simulée, la production imprimée ne dépend pas de l'orientation : devis 25 est-ouest 10 904 = devis 27 sud 22° 10 904 | — | — |
+
+## ACAL901 — TRANSVERSE — compatibilité du matériel servie avec ses raisons
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. Compatible | PASS : (31, 16) compatible | PASS : (31, 26, batterie 34) compatible/compatible | shell |
+| 2. Incompatible avec sa raison | PASS : (32, 16, batterie 34) batterie_onduleur incompatible, « cet onduleur ne prend aucune batterie… » | PASS : paire 32/23 | shell |
+| 3. Fiche vide : inconnu, en nommant les champs manquants | PASS : batterie 195, « tension nominale inconnue… complétez la fiche » | — | `test_compatibilite_materiel_servie.py::CompatibiliteDuMaterielTest::test_acal901_fiche_vide_nomme_chaque_champ_manquant` (lu) |
+| 4. Id inconnu ou autre société : inconnu | PASS : onduleur 99999, « onduleur introuvable dans le catalogue de la société » | PASS : société 2, inconnu des deux côtés | — |
+| 5. Réserve relayée telle quelle | aucun cas réel | — | `::test_reserve_relaye_tel_quel` (lu) |
+| 6. Ligne orange à l'écran | à jouer sur le poste : la preuve passe par ACAL906 | — | — |
+
+## ACAL2021 — TRANSVERSE — la pastille dit la puissance de la conception
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| 1. API : kwc de la conception, jamais celui du devis | PASS : lead 9 sert kwc 9,23 et devis.kwc 6,39 | PASS : lead 4 sert 5,68 | `test_pv78_conception_lead.py::ConceptionPourLeadTest::test_kwc_de_la_conception_jamais_celui_du_devis` (lu) |
+| 2. Sans conception : null, jamais supposé | PASS : lead 17, kwc null, pastille absente | — | ACAL2021-2-p2.png, `::test_sans_conception_kwc_nul_jamais_suppose` (lu) |
+| 3. Société : une autre ne remonte pas | PASS : lead 4 vu d'une autre société donne None | — | shell |
+| 4. La fiche lit la conception (21,6) | remplacée : l'écran dit « 6,39 kWc devisés » (lead 9) et « 5,68 kWc devisés » (lead 4), conformément au lot 51 | — | ACAL2021-1-p1.png, ACAL2021-1-p2.png, `::test_lot51_devis_brouillon_porte_sa_puissance_pas_celle_de_la_conception` (lu) |
+
+## À jouer sur le poste
+- ACAL973, clauses 1 et 5 : il faut une simulation du calepinage. PVGIS est bloqué par le proxy et il n'y a pas de Celery.
+- ACAL901, clause 6 : la ligne orange à l'écran dépend d'ACAL906.
+- ACAL911, clause 5 : étude bancable et dry-run non joués.
+- ACAL865 : l'état « Prêt à envoyer », les ok repliés et le mode expert demandent un calepinage complet (norme électrique, matériel, simulation). La norme électrique vit dans les réglages partagés de la société, auxquels je ne touche pas (consigne).
+
+## Amendements proposés (le plan n'est pas modifié)
+- ACAL1221 et ACAL1218, clause « l'envoyé garde son rendu » : à remplacer par « seul un devis envoyé ET signé électroniquement avant RETRAIT_COUPURES_LE garde son rendu ». Source : D-ACAL-194 (05/12/2026).
+- ACAL1033, clause « niveau 14 inchangé » : en une page résidentielle, l'omission vaut aussi avant le niveau 15. Source : D-AGNR-6 / ACAL1220 (15/12/2026). Autre point : le code n'a pas de vignette « panneaux », donc la clause ne doit citer que Puissance, Production annuelle et Prix par kWc.
+- ACAL2021, clause « la fiche lit 21,6 » : si un devis non accepté existe, la pastille dit devis.kwc « devisés ». « conçus » s'emploie sans devis, « vendus » seulement pour un devis accepté. Source : lot 51, commit 39ea32a1c8 (20/12/2026).
+- ACAL911, clause « libellé d'annexe » : sans objet en résidentiel, car l'annexe d'orientation n'existe qu'en C&I (`ci_h_base_pvgis`).
+
+## Corrections
+Aucune : pas de FAIL réel, donc ni commit ni push.
+
+## Notes hors périmètre
+- ACAL1220 / règle 5 : le devis 25 (niveau 15, sans facture, sans conso) rendu en premium avec `?include_etude=1` imprime « ÉCONOMIES ESTIMÉES / AN 11 449 MAD – 14 324 MAD » et « ÉCONOMIES MENSUELLES ESTIMÉES ». Ce sont des économies sans ancrage. Sans `include_etude`, aucun chiffre n'est imprimé.
+- from-layout sans raccordement choisit un onduleur triphasé, avec l'avertissement « Imp 17,6 A > 13,5 A » (Canadian 710 W / Huawei 10 kW Tri).
+- Un dialogue d'accueil (welcome-moment) couvre l'atelier du calepinage. Pour la capture, il a été retiré du DOM, sans clic ni préférence enregistrée.
