@@ -73,6 +73,7 @@ fragment, aucun filtre de texte sur le SVG rendu.
 """
 from __future__ import annotations
 import logging
+from dataclasses import replace
 from types import SimpleNamespace
 
 from core.champs_stricts import non_blanc
@@ -555,6 +556,12 @@ def resultat_et_gabarit_decides(conception, donnees, norme, *,
                                          reglages=reglages)
     resultat = resultat_electrique_complet(conception, norme=norme,
                                            checklist=checklist)
+    # Lot 51 (rejeu 20) — les amorces MPPT du dessin (SVG, PDF, DXF) sont celles du câblage EFFECTIF que le
+    # verdict juge (``conception_cablee``), jamais la répartition automatique refaite par le noyau.
+    from .tensions_chaines import conception_cablee, imposee_et_refus
+    cablee = conception_cablee(conception, imposee_et_refus((donnees or {}).get('affectation_manuelle'))[0])
+    if resultat is not None and getattr(cablee, 'resultat', None) is not None:
+        resultat = replace(resultat, chaines=tuple(cablee.resultat.chaines))
     from core.electrique.schema import organes_dc_hors_chaine
 
     gabarit = dict(gabarit if gabarit is not None

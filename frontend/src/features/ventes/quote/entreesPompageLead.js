@@ -217,7 +217,24 @@ export function entreesPompageDuLead(lead) {
   // (`tensionPlaque`) ; ambiguë ⇒ rien ; des phases relevées priment.
   if (!saisie['plaque.phases']) {
     const phases = tensionPlaque(saisie['plaque.tension_v'])
-    if (phases) saisie['plaque.phases'] = phases
+    if (phases) {
+      saisie['plaque.phases'] = phases
+      // Règle fondateur 17/11 : une phase tirée de la seule tension est une
+      // SUPPOSITION, dite avec le champ de la fiche. Rien de dit quand le
+      // raccordement ou « Électricité au forage » la déclarent.
+      const declaree = ['monophase', 'triphase'].some(
+        (v) => lead.raccordement === v || lead.electricite_sur_place === v)
+      if (!declaree) {
+        provenances.push({
+          colonne: 'pompe_actuelle_phases', libelle: LIBELLES_ENTREES_LEAD.pompe_actuelle_phases,
+          valeur: libelleValeur('pompe_actuelle_phases', phases),
+          provenance: { origine: 'lead', detail: null, date: null },
+          phrase: `Raccordement supposé ${phases === 'tri' ? 'triphasé' : 'monophasé'} `
+            + `(pompe en ${saisie['plaque.tension_v']} V) : indiquez les phases du compteur `
+            + 'sur la fiche du lead.',
+        })
+      }
+    }
   }
   if (provenances.length === 0) return null
   if (saisie['besoin.volume_m3_jour']) {

@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from html import escape
 from types import MappingProxyType
 
-from core.electrique.types import COTE_DC, fr, onduleur_et_entree
+from core.electrique.types import COTE_DC, fr, libelle_entree_mppt
 
 __all__ = [
     "FORMAT_A4_PAYSAGE", "FORMAT_A3_PAYSAGE", "RANGEES_MAX_A4",
@@ -1232,15 +1232,6 @@ def _halo(x, y, texte, taille=8.0):
             % (_n(x - 3), _n(y - taille), _n(largeur), _n(taille + 3.0)))
 
 
-def _etiquette_entree(rang, onduleur):
-    """« MPPT m » (un onduleur) ou « Ond. o · MPPT m » : l'entrée SAISIE, jamais le numéro global ``rang``
-    (clé interne quand N onduleurs mettent N × leurs entrées bout à bout) — lot 50."""
-    par = getattr(onduleur, "mppt_par_onduleur", None)
-    if not par or int(onduleur.n_mppt) <= par:
-        return "MPPT %d" % rang
-    return "Ond. %d · MPPT %d" % onduleur_et_entree(rang, par)
-
-
 def _amorces_mppt(entree, resultat, places):
     """Une amorce par entrée MPPT UTILISÉE, étiquetée AU-DESSUS de l'onduleur.
 
@@ -1262,7 +1253,7 @@ def _amorces_mppt(entree, resultat, places):
         return ""
     _bloc, x, y, _rangee = place[:4]
     par_mppt = {}
-    for chaine in resultat.chaines:
+    for chaine in (c for c in resultat.chaines if c.mppt is not None):  # lot 51 : hors entrée, pas d'amorce
         par_mppt[chaine.mppt] = par_mppt.get(chaine.mppt, 0) + 1
     entrees = tuple(sorted(rang for rang, nombre in par_mppt.items()
                            if nombre > 0))
@@ -1274,7 +1265,7 @@ def _amorces_mppt(entree, resultat, places):
         yi = y + (_BLOC_H * (index + 1)) / (len(entrees) + 1)
         morceaux.append(_trait(x - 16, yi, x, yi))
 
-    libelles = ["%s · %d chaîne(s)" % (_etiquette_entree(rang, getattr(entree, "onduleur", None)),
+    libelles = ["%s · %d chaîne(s)" % (libelle_entree_mppt(rang, getattr(entree, "onduleur", None), courte=True),
                                        par_mppt[rang]) for rang in entrees]
     disponible = y - _ETIQUETTE_DY - _plafond_au_dessus(place, places)
     if len(libelles) * _ETIQUETTE_H > disponible:
