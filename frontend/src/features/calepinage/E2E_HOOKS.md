@@ -1061,6 +1061,8 @@ retiré plus un hook ajouté.
 | `cal-elec-onduleur-annuler` | étape Électrique, barre de la carte : « Annuler » le dernier geste du raccordement (historique de la couche électrique ; Ctrl+Z dans la barre fait de même — ACAL1317). |
 | `cal-elec-onduleur-choix` | étape Électrique, barre de la carte : l’onduleur visé quand le document en porte plusieurs (ACAL1317). |
 | `cal-elec-onduleur-message` | étape Électrique, barre de la carte : ce que le geste sur l’onduleur a fait (tracé suivi, tracé enregistré décalé, refus — ACAL1317). |
+| `cal-elec-onduleur-non-repris` | étape Électrique, copie d’un calepinage : l’onduleur de l’original n’est pas repris, avec la raison servie et l’onduleur que le devis prend |
+| `cal-panneaux-part-omise` | étape Panneaux, bandeau : la part de la consommation n’est pas calculée (un tiret, une raison courte, le motif servi replié) |
 | `cal-elec-cable-provenance` | étape Électrique, pastille de carte : sous « Câble côté panneaux », la provenance du tracé (« tracé proposé le long des rangées (position de l’onduleur) » — ACAL1317). |
 | `cal-elec-cable-simulation` | étape Électrique, pastille de carte : sous « Câble côté panneaux », la longueur DC que la simulation compte (W1), ses parts et leur source (`longueurs.source_dc` de `GET resultat/` — liaison DC tracée, suite ACAL1317) ; absente tant qu’un geste sur l’onduleur n’est pas enregistré et relu. |
 | `cal-elec-batterie` | étape Électrique : sélecteur de batterie (seulement quand l’onduleur désigné est un hybride, D-ACAL-157). |
