@@ -113,7 +113,9 @@ export async function lireAvecReprise(lire, essais = 2) {
    l'aveugle. La clé est oubliée dès qu'une réponse est servie.
    R13 — un 409 « en cours » (`idempotency_en_cours`) est une réponse SERVIE : il remonte aussitôt, avec la raison du
    serveur, et le bouton se libère (avant : treize envois silencieux, chacun jusqu'au délai de 120 s du client, sous
-   « Génération… »). Sa clé est GARDÉE : le geste suivant reprend la même demande et reçoit la réponse mémorisée. */
+   « Génération… »). Sa clé est GARDÉE : le geste suivant reprend la même demande et reçoit la réponse mémorisée.
+   Lot 51 (rejeu 20) — `attente` : la relance de l'écran pendant l'attente de la simulation ne dit rien d'une réponse
+   perdue (pas de toast « La réponse n'est pas arrivée ») : l'écran attend encore et renvoie la même demande. */
 export const MESSAGE_GENERATION_NON_CONFIRMEE = 'Le serveur n’a pas confirmé la génération du devis. Rechargez la page '
   + 'avant de recommencer : si le devis a été créé, il y apparaît (« Resynchroniser le devis »).'
 const RENVOIS_GENERATION = 1
@@ -129,7 +131,7 @@ export function direSansReponse(err) {
   if (err.code === 'ECONNABORTED' || premiereErreurDeLaCoupure()) toastError(errorMessageFrom(err))
 }
 
-export async function genererSansDoublon(calepinageId, corps) {
+export async function genererSansDoublon(calepinageId, corps, { attente = false } = {}) {
   const demande = `${calepinageId}|${JSON.stringify(corps)}`
   if (!clesGeneration.has(demande)) clesGeneration.set(demande, nouvelleCle())
   const config = { suppressErrorToast: true, idempotencyKey: clesGeneration.get(demande) }
@@ -149,7 +151,7 @@ export async function genererSansDoublon(calepinageId, corps) {
       derniere = err
     }
   }
-  direSansReponse(derniere)
+  if (!attente) direSansReponse(derniere)
   const detail = MESSAGE_GENERATION_NON_CONFIRMEE // la clé est GARDÉE : le prochain envoi reprend la même demande
   throw Object.assign(new Error(detail), { response: { status: 0, data: { detail } } })
 }

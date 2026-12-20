@@ -252,12 +252,12 @@ class ConceptionPourLeadTest(TestCase):
         self.assertEqual(resultat['kwc'], 7.7)
         self.assertEqual(resultat['devis'], {
             'id': devis.pk, 'reference': devis.reference,
-            'statut': devis.statut})
+            'statut': devis.statut, 'kwc': None})  # sans ligne panneau : rien d'illisible inventé
 
     def test_devis_accepte_porte_sa_puissance(self):
         """ACAL2021 (lot 25) — le devis ACCEPTÉ porte SON kWc (règle unique
         ``puissance_kwc_du_devis``) : la pastille ne dit « vendus » que s'il
-        est celui de la conception. Les autres statuts n'en portent pas."""
+        est celui de la conception. Lot 51 : les autres statuts le portent aussi."""
         devis = self._devis()
         self._conception(21.6)
         Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ACCEPTE)
@@ -266,8 +266,20 @@ class ConceptionPourLeadTest(TestCase):
             resultat = conception_pour_lead(self.lead, self.company)
         self.assertEqual(resultat['kwc'], 21.6)
         self.assertEqual(resultat['devis']['kwc'], 15.75)
-        Devis.objects.filter(pk=devis.pk).update(statut='brouillon')
-        self.assertNotIn('kwc', conception_pour_lead(self.lead, self.company)['devis'])
+
+    def test_lot51_devis_brouillon_porte_sa_puissance_pas_celle_de_la_conception(self):
+        """Lot 51 (rejeu 20) — la conception pose 11 panneaux (7,81 kWc), le devis (brouillon) en porte
+        4 : la clé servie ``devis.kwc`` dit les kWc des 4 panneaux du devis, jamais ceux de la conception.
+        Mutant : ne lire le kWc que d'un devis accepté ⇒ rouge."""
+        devis = self._devis()
+        self._conception(7.81)
+        with mock.patch('apps.ventes.domain.scenario.puissance_kwc_du_devis',
+                        return_value=2.84) as lu:
+            resultat = conception_pour_lead(self.lead, self.company)
+        self.assertEqual(devis.statut, 'brouillon')
+        lu.assert_called_once_with(devis)
+        self.assertEqual(resultat['kwc'], 7.81)
+        self.assertEqual(resultat['devis']['kwc'], 2.84)
 
     def test_calepinage_d_une_autre_societe_jamais_servi(self):
         from apps.calepinage.models import Calepinage
