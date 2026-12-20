@@ -1140,8 +1140,6 @@ async function partDuToitVisible(page) {
 // Lot 52 — « moitié du toit visible » : un point sous la carte du soleil OUVERTE par le test compte comme vu, tout autre cache compte.
 // SI la coque porte `data-pl-trop-petit="1"` (390 × 500, elle grandit et défile), ALORS seulement cette garde saute ; 0 px² entre
 // pièces (carte ouverte ∩ barre d'outils ou tiroir compris) et consigne et barre atteignables restent exigés. Jamais à 664 ni 844.
-const DIAG53 = (page, quoi) => page.evaluate((q) => { const c = document.querySelector('.cal-coque'); const r = (sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b ? `${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)}` : '—' }; const sc = document.querySelector('#rp9-studio-scene'); return `DIAG53 ${q} pl-soleil=${c?.getAttribute('data-pl-soleil')} pl-lecteur=${c?.getAttribute('data-pl-lecteur')} pl-puce=${c?.getAttribute('data-pl-puce')} libre=${c?.getAttribute('data-pl-libre')} ouvert=${document.querySelector('.cal-carte-soleil')?.getAttribute('data-ouvert')} vars=${['soleil', 'lecteur', 'puce'].map((n) => sc?.style.getPropertyValue(`--cal-pl-${n}`)).join('/')} legende=${r('.cal-carte-soleil > .cal-pan-legende')} lecteur=${r('.cal-carte-soleil > .cal-pan-lecteur')} puce=${r('.cal-carte-soleil > .cal-soleil-puce')} alertes=${r('.cal-coque-alertes')} scene=${r('#rp9-studio-scene')} tiroir=${r('.cal-panneau-etape[data-tiroir="1"]')} zsur=${getComputedStyle(document.querySelector('.cal-coque-sur-carte')).zIndex}` }, quoi)
-const DEUX_IMAGES = (page) => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))))
 async function mesurerScene(page, ecran, taille, { toit = true, minimum = 1 } = {}) {
   const lieu = `${ecran} à ${taille.cle}`
   const { fautes, mesures } = await piecesQuiSeRecouvrent(page)
@@ -1183,7 +1181,6 @@ test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664
         await puce.click()
         await expect(puce).toHaveAttribute('aria-expanded', 'true')
         fautes.push(...await mesurerScene(page, 'panneaux (puce ouverte)', taille))
-        console.log(await DIAG53(page, `scène courte ${taille.cle} tout de suite`)); await DEUX_IMAGES(page); console.log(await DIAG53(page, `scène courte ${taille.cle} deux images après`))
         await puce.click()
         await expect(puce).toHaveAttribute('aria-expanded', 'false')
       }
@@ -1326,22 +1323,11 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
     const vise = (z) => { if (z.right - z.left < 1 || z.bottom - z.top < 1) return null; const e = document.elementFromPoint((z.left + z.right) / 2, (z.top + z.bottom) / 2); return e?.closest('.cal-carte-soleil') ? 'carte' : e?.closest('.cal-coque-alertes') ? 'bandeau' : `${e?.tagName}.${e?.classList?.[0]}` }
     return { outils: sur(r('.cal-coque-sur-carte .cal-barre-outils-carte')), poignee: sur(r('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')), bandeau: bandeau?.height > 0, sousBandeau: sur(bandeau), points: carte.flatMap((c) => [vise(dans(c, ecran)), bandeau?.height > 0 ? vise(dans(dans(c, bandeau), ecran)) : null]).filter(Boolean) }
   })
-  console.log('DIAG53 ACAL2121', JSON.stringify(surLesGestes), await DIAG53(page, 'ACAL2121 664'))
   expect([0, 'absente'], `carte ouverte ∩ barre d’outils : ${surLesGestes.outils} px²`).toContain(surLesGestes.outils)
   expect(surLesGestes.poignee, 'carte ouverte ∩ poignée du tiroir (px²)').toBe(0)
   expect({ bandeau: surLesGestes.bandeau, points: surLesGestes.points }, `carte ouverte ∩ bandeau d’alerte : ${surLesGestes.sousBandeau} px² ; elementFromPoint au centre de chaque pièce et de sa part sur le bandeau`).toEqual({ bandeau: true, points: surLesGestes.points.length ? surLesGestes.points.map(() => 'carte') : ['carte'] })
   await puce.click()
   await expect(puce, 'un second toucher la referme').toHaveAttribute('aria-expanded', 'false')
-  for (const [cle, largeur, hauteur] of [['390x500', 390, 500], ['390x844', 390, 844]]) {
-    await ouvrirAtelier(page, id, { cle, largeur, hauteur })
-    await expect(page.getByTestId('cal-brouillon-bandeau')).toBeVisible({ timeout: 60_000 })
-    await page.getByTestId('cal-etape-panneaux').click()
-    await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
-    const p2 = page.locator('.cal-carte-soleil .cal-soleil-puce')
-    if (await p2.isVisible()) { await p2.click(); await expect(p2).toHaveAttribute('aria-expanded', 'true') }
-    await DEUX_IMAGES(page)
-    console.log(await DIAG53(page, `ACAL2121 ${cle}`))
-  }
   await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'refermée : le lecteur n’est plus peint').toBeHidden()
 })
 
