@@ -4,7 +4,7 @@
 // `obstaclesUi.ts` prend avant d'agir : Alt maintenue = suppression et JAMAIS un glissé, et
 // aucun geste sommet hors des gardes déjà en place (contour fermé, hors mode obstacle /
 // disposition) — donc le comportement d'aujourd'hui tant qu'Alt n'est pas maintenue.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL2143
 import { createScene3d } from './scene3d'; // ACAL2143
 import { DEG2M, DEG2RAD } from './constants'; // ACAL2143
@@ -83,6 +83,26 @@ import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
 import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
+import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
+import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
+import { serializeLayout } from './prefill'; // lot 65
+
+// Lot 65 — l'OUTIL monté (`initRoofToolPro8`, carte factice) : le `ctx` est pris à la construction de la scène (passe-plat).
+const outilMonte: { ctx: Ctx | null; plan?: boolean } = { ctx: null };
+vi.mock('./scene3d', async (orig) => {
+  const reel = await orig<typeof import('./scene3d')>();
+  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => {
+    outilMonte.ctx = ctx;
+    const scene = (reel.createScene3d as (...a: unknown[]) => ReturnType<typeof reel.createScene3d>)(ctx, ...r);
+    if (!outilMonte.plan) return scene;
+    // Sans WebGL, `renderScene` sort avant de retenir le plan gagnant : on le retient comme lui (scene3d.ts, W69), pour une vraie pose.
+    return { ...scene, renderScene: (...a: Parameters<typeof scene.renderScene>) => {
+      const [pack, grid, tiltDeg, family, maxCount, flush, occupe] = a;
+      if (!occupe) Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush: !!flush }, layoutOptimalCount: Math.max(0, Math.min(grid.panels.length, Math.round(maxCount))), layoutState: null, layoutSel: null });
+      return scene.renderScene(...a);
+    } };
+  } };
+});
 
 const ETAT = {
   sommet: 2 as number | null,
@@ -1462,5 +1482,147 @@ describe('ACAL2143 — un obstacle hors du toit est dit, garde son ombre et ne r
     const pres = { ...hors, centerLng: pt(3, 0)[0] };
     expect(ombre(pres)).not.toBeNull();
     expect(obstaclesSurLeToit([pres], pansDuToit(base as never))).toEqual([pres]);
+  });
+});
+
+// Lot 65 — un obstacle appartient au pan qui CONTIENT SON CENTRE (dessin, déplacement, trame), jamais d'office au pan actif.
+// Deux pans carrés de 16 m, à ~46 m l'un de l'autre ; le pan 2 (tracé en dernier) est actif.
+describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () => {
+  const CENTRES: LngLat[] = [[-7.62, 33.59], [-7.6195, 33.59]];
+  const milieu: LngLat = [-7.61975, 33.59]; // entre les deux pans : hors de tout pan
+  beforeEach(() => {
+    fakeMaps.length = 0; outilMonte.ctx = null; outilMonte.plan = false;
+    setupDom();
+    for (const id of ['rp9-obs-grid-spacing', 'rp9-obs-grid-cols', 'rp9-obs-grid-rows', 'rp9-obs-height']) document.body.appendChild(Object.assign(document.createElement('input'), { id }));
+    document.body.appendChild(Object.assign(document.createElement('button'), { id: 'rp9-obs-grid-place' }));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); });
+
+  function tracer(map: FakeMap, [lng0, lat0]: LngLat) {
+    vi.useFakeTimers();
+    for (const [lng, lat] of squareCorners(16, lng0, lat0)) {
+      map.fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
+      vi.advanceTimersByTime(241);
+    }
+    vi.useRealTimers();
+    (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+  }
+  async function deuxPans(hydrate?: Record<string, unknown>) {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), ...(hydrate ? { hydrate: hydrate as never } : {}),
+      onApiReady: (a) => { api.doc = () => a.serializeLayout() as ReturnType<typeof serializeLayout>; } });
+    const map = fakeMaps[0];
+    if (hydrate) map.fire('load', {});
+    const ctx = outilMonte.ctx!;
+    if (!hydrate) {
+      setBill('40000'); // besoin au-delà de la place : le compte est celui du toit, qu'un obstacle fait baisser
+      tracer(map, CENTRES[0]);
+      (document.getElementById('rp9-add-area') as HTMLButtonElement).click();
+      tracer(map, CENTRES[1]);
+    }
+    const [p1, p2] = ctx.areas.map((a) => a.id);
+    return { map, ctx, p1, p2 };
+  }
+  const api: { doc: () => ReturnType<typeof serializeLayout> } = { doc: () => { throw new Error('outil non monté'); } };
+  const zone = (_ctx: Ctx, id: string) => api.doc().zones.find((z) => z.id === id)!;
+  const compte = (_ctx: Ctx, id: string) => Number(document.querySelector(`#rp9-areas-list [data-area-row="${id}"]`)?.textContent?.match(/(\d+) panneaux/)?.[1]); // la carte de zone
+  const ids = (ctx: Ctx, id: string) => zone(ctx, id).obstacles.map((o) => o.id);
+  const total = () => Number((document.getElementById('rp9-areas-total-panels')?.textContent ?? '').match(/\d+/)?.[0]);
+  function dessiner(map: FakeMap, [lng, lat]: LngLat) {
+    (document.getElementById('rp9-obstacle') as HTMLButtonElement).click();
+    const d = 1.5 / 111320;
+    map.fire('mousedown', { lngLat: { lng: lng - d, lat: lat - d }, point: { x: 0, y: 0 }, originalEvent: {}, preventDefault() {} });
+    map.fire('mousemove', { lngLat: { lng: lng + d, lat: lat + d }, point: { x: 40, y: 40 } });
+    map.fire('mouseup', { lngLat: { lng: lng + d, lat: lat + d }, point: { x: 40, y: 40 } });
+  }
+
+  it('dessiné dans le pan NON actif : il est à ce pan, son compte baisse, celui du pan actif ne bouge pas', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    expect(ctx.activeAreaId).toBe(p2);
+    const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
+    expect(avant1).toBeGreaterThan(0);
+    dessiner(map, CENTRES[0]);
+    const id = ctx.selectedObsId!;
+    expect(ids(ctx, p1)).toEqual([id]);
+    expect(ids(ctx, p2)).toEqual([]);
+    expect(compte(ctx, p1)).toBeLessThan(avant1);
+    expect(compte(ctx, p2)).toBe(avant2);
+    expect(total()).toBe(compte(ctx, p1) + avant2);
+  });
+
+  it('hors de tout pan : comportement inchangé (au pan actif, la phrase « hors du toit »)', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
+    dessiner(map, milieu);
+    expect(ctx.activeAreaId).toBe(p2);
+    expect(ids(ctx, p2)).toEqual([ctx.selectedObsId]);
+    expect(ids(ctx, p1)).toEqual([]);
+    expect([compte(ctx, p1), compte(ctx, p2)]).toEqual([avant1, avant2]);
+    expect(document.getElementById('rp9-status')?.textContent).toBe(MOTIF_OBSTACLE_HORS_PAN);
+  });
+
+  it('déplacé d’un pan à l’autre : il change de pan, et les deux pans sont recalculés', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
+    dessiner(map, CENTRES[1]);
+    const id = ctx.selectedObsId!;
+    expect(compte(ctx, p2)).toBeLessThan(avant2);
+    map.queryHits['rp9-obs'] = [{ properties: { id } }];
+    const [[l0, b0], [l1, b1]] = CENTRES;
+    map.fire('mousedown', { lngLat: { lng: l1, lat: b1 }, point: { x: 0, y: 0 }, originalEvent: {}, preventDefault() {} });
+    map.fire('mousemove', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } });
+    map.fire('mouseup', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } });
+    expect(ids(ctx, p1)).toEqual([id]);
+    expect(ids(ctx, p2)).toEqual([]);
+    expect(compte(ctx, p1)).toBeLessThan(avant1);
+    expect(compte(ctx, p2)).toBe(avant2);
+  });
+
+  it('une trame à cheval sur deux pans : chaque copie rejoint le pan qui contient son centre', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
+    dessiner(map, milieu); // hors de tout pan : reste au pan actif (2)
+    const id = ctx.selectedObsId!;
+    const ecart = (CENTRES[1][0] - CENTRES[0][0]) * DEG2M * Math.cos(milieu[1] * DEG2RAD);
+    const champ = (i: string, v: string) => { (document.getElementById(i) as HTMLInputElement).value = v; };
+    champ('rp9-obs-grid-spacing', String(ecart)); champ('rp9-obs-grid-cols', '2'); champ('rp9-obs-grid-rows', '1');
+    (document.getElementById('rp9-obs-grid-place') as HTMLButtonElement).click();
+    expect(ids(ctx, p1)).toEqual([id]); // le premier point de la trame garde l'id de l'original
+    expect(ids(ctx, p2)).toHaveLength(1);
+    expect(ids(ctx, p2)[0]).not.toBe(id);
+    expect(compte(ctx, p1)).toBeLessThan(avant1);
+    expect(compte(ctx, p2)).toBeLessThan(avant2);
+    expect(document.getElementById('rp9-status')?.textContent).toMatch(/^2 obstacles posés en trame \(2 × 1, pas [\d,]+ m\)\.$/); // aucune copie « dépasse du pan »
+  });
+
+  it('un document relu avec un obstacle mal rattaché n’est PAS réécrit à l’ouverture', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    dessiner(map, milieu);
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    const mal = doc.zones.find((z) => z.id === p2)!.obstacles[0];
+    Object.assign(mal, { centerLng: CENTRES[0][0], centerLat: CENTRES[0][1] }); // au centre du pan 1, rangé au pan 2
+    fakeMaps.length = 0; outilMonte.ctx = null; setupDom(); vi.resetModules();
+    const relu = await deuxPans({ devis: { id: 7, geometrie: { roof_layout: doc }, cibleVendue: false } });
+    expect(ids(relu.ctx, p2)).toEqual([mal.id]);
+    expect(ids(relu.ctx, p1)).toEqual([]);
+  });
+  // Lot 65 (point 2) — premier pavage d'un pan à obstacle haut, « Enregistrer », puis « Voir » l'autre pan et revenir : le
+  // document comparé (`empreinteSansVue` de l'ERP ignore pan actif, contour, épingle, `result`) reste celui enregistré.
+  it('activer l’autre pan sans rien changer laisse le document tel qu’enregistré (table d’ombrage et vue du ciel comprises)', async () => {
+    outilMonte.plan = true; // une vraie pose (géométrie émise), comme dans le navigateur
+    const { map, ctx, p1, p2 } = await deuxPans();
+    dessiner(map, CENTRES[1]);
+    const hauteur = document.getElementById('rp9-obs-height') as HTMLInputElement;
+    hauteur.value = '2'; hauteur.dispatchEvent(new Event('change'));
+    expect(ctx.activeAreaId).toBe(p2);
+    const comparable = () => JSON.parse(JSON.stringify(api.doc(), (k, v) => (['activeAreaId', 'outline', 'pin', 'result', 'computedAt'].includes(k) ? undefined : v)));
+    const enregistre = comparable();
+    expect(enregistre.zones.find((z: { id: string }) => z.id === p2).geometry.shadeTable).toBeTruthy(); // l'obstacle haut ombre ce pan
+    (document.querySelector(`[data-area-select="${p1}"]`) as HTMLElement).click();
+    expect(ctx.activeAreaId).toBe(p1);
+    expect(comparable()).toEqual(enregistre);
+    (document.querySelector(`[data-area-select="${p2}"]`) as HTMLElement).click();
+    expect(comparable()).toEqual(enregistre);
   });
 });

@@ -93,7 +93,7 @@ import { suivreAlt } from './altTracker';
 import { viderObstaclesAnnulable } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143
+import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan } from './obstacleHorsToit'; // ACAL2143, lot 65
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -233,6 +233,7 @@ export interface ObstaclesUiDeps {
   modulesPoses?: () => { modules: ModulePose[]; origine: LngLat };
   /** ACAL1185 — positions écran des poignées 3D des coins (vue inclinée) ; [] ou absente = on lit `rp9-pts`. */
   positionsPoigneesEcran?: () => PoigneeEcran[];
+  /** Lot 65 — active un autre pan (« Voir ») : un obstacle posé ou déplacé rejoint le pan qui contient son centre. Absente : tout reste au pan actif. */ selectArea?: (id: string) => void;
 }
 
 export interface ObstaclesUi {
@@ -1546,13 +1547,11 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     recalcWithShading();
   }
 
+  /** Lot 65 — chaque obstacle posé, copié ou déplacé va au pan qui contient son centre (module `obstacleHorsToit`). */
+  const ranger = (poses: Obstacle[], id: string) => rangerDansLeurPan(ctx, poses, id, { selectArea: deps.selectArea, selectionner: selectObstacle, rafraichir: () => { redrawObstacles(); syncObsEdit(); recalcWithShading(); } });
   function addObstacle(o: Obstacle) {
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
-    ctx.obstacles.push(o);
-    ctx.selectedObsId = o.id;
-    redrawObstacles();
-    syncObsEdit();
-    recalcWithShading();
+    ranger([o], o.id);
   }
 
   /** Obstacle touché au point écran `pt`, ou null. CAL107 — boîte de tolérance autour du
@@ -1719,8 +1718,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     map.dragPan.enable();
     ctx.suppressClick = true; // évite la désélection au click de synthèse
     // Re-pavage + recalcul seulement si l'obstacle a réellement bougé.
-    if (moved) recalc();
     const deplace = moved ? ctx.obstacles.find((x) => x.id === moveObs.id) : null;
+    if (deplace && (panQuiContient(deplace, ctx) ?? ctx.activeAreaId) !== ctx.activeAreaId) ranger([deplace], deplace.id); else if (moved) recalc(); // lot 65
     if (deplace && obstacleHorsDesPans(deplace, pansTraces())) setStatus(MOTIF_OBSTACLE_HORS_PAN); // T4-U1-024
   }
 
@@ -1961,11 +1960,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     }
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
     const dup = duplicatedObstacle(o, prochainId('obs', tousLesObstacles(ctx)), place);
-    ctx.obstacles.push(dup);
-    ctx.selectedObsId = dup.id;
-    redrawObstacles();
-    syncObsEdit();
-    recalcWithShading();
+    ranger([dup], dup.id); // lot 65
     setStatus('Obstacle dupliqué — ajustez sa position, ou posez une trame régulière.');
   });
 
@@ -1994,14 +1989,11 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     }
     ctx.pushWorkshopHistory?.(); // CAL100 — UNE SEULE photo pour toute la trame
     const [first, ...rest] = positions;
-    const idx = ctx.obstacles.findIndex((x) => x.id === o.id);
-    if (idx >= 0) ctx.obstacles[idx] = { ...o, centerLng: first[0], centerLat: first[1] };
-    for (const p of rest) ctx.obstacles.push(duplicatedObstacle(o, prochainId('obs', tousLesObstacles(ctx)), p)); // ACAL64
-    redrawObstacles();
-    syncObsEdit();
-    recalcWithShading();
-    // ACAL2143 — une trame qui déborde du pan est DITE (les copies dehors n'agissent pas, « À régler » les nomme).
-    const dehors = ctx.closed ? positions.filter(([lng, lat]) => !obstacleDansLePan({ ...o, centerLng: lng, centerLat: lat }, ctx.vertices)).length : 0;
+    const copies: Obstacle[] = [{ ...o, centerLng: first[0], centerLat: first[1] }];
+    for (const p of rest) copies.push(duplicatedObstacle(o, prochainId('obs', [...tousLesObstacles(ctx), ...copies]), p)); // ACAL64
+    // ACAL2143 — une trame qui déborde du pan est DITE (les copies dehors n'agissent pas, « À régler » les nomme) ; lot 65 : chacune jugée sur SON pan.
+    const dehors = ctx.closed ? copies.filter((c) => !obstacleDansLePan(c, ctx.areas.find((a) => a.id === panQuiContient(c, ctx) && a.id !== ctx.activeAreaId)?.vertices ?? ctx.vertices)).length : 0;
+    ranger(copies, o.id); // lot 65 — chaque copie au pan qui contient son centre
     setStatus(`${positions.length} obstacles posés en trame (${cols} × ${rows}, pas ${fmt1(spacing)} m).${dehors ? ` ${dehors} dépasse${dehors > 1 ? 'nt' : ''} du pan : à régler.` : ''}`);
   });
 

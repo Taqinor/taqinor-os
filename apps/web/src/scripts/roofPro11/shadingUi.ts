@@ -113,7 +113,7 @@ export interface ShadingUi {
   avecCarteDAcces: <T>(fn: (periode: string) => Promise<T>) => Promise<T | null>;
   /** ACAL726 — méta de table d'ombrage du pan actif (`g` = sa géométrie vivante, ou `null`). */
   metaTableOmbrage: (g: { panels: ReadonlyArray<{ cx: number; cy: number }>; tiltDeg: number; azimuthDeg: number } | null) =>
-    { shadeTableByZone: Record<string, TableOmbrage | null>; signatureOmbrage: string; skyViewByZone: Record<string, FacteurVueCiel | null> };
+    { shadeTableByZone: Record<string, TableOmbrage | null>; signatureOmbrage: string; skyViewByZone: Record<string, FacteurVueCiel | null>; signatureOmbrageParZone: Record<string, string> };
   /** ACAL459 — table d'ombrage direct par direction du soleil, sur les modules POSÉS donnés
    *  (`null` sans module ni obstruction) ; `signatureTable` = signature des sources qui la porte. */
   tableOmbrage: (points: readonly { x: number; y: number }[]) => TableOmbrage | null;
@@ -1505,8 +1505,13 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // en vigueur — un document sans matrice ne s'en voit pas écrire une par un simple enregistrement.
     const pose = empreinteDesPoses(pointsPosesDuPan(ctx));
     if (hasShadeSources() && (poseDeLaMatrice !== null || ctx.shadeFactors) && poseDeLaMatrice !== pose) recomputeFactors();
-    return { shadeTableByZone: { [ctx.activeAreaId]: tableOmbrageActive(points) }, signatureOmbrage: signatureTable(), skyViewByZone: { [ctx.activeAreaId]: g ? vueCielActive(points, g.tiltDeg, g.azimuthDeg) : null } };
+    return { shadeTableByZone: { [ctx.activeAreaId]: tableOmbrageActive(points) }, signatureOmbrage: signatureTable(), skyViewByZone: { [ctx.activeAreaId]: g ? vueCielActive(points, g.tiltDeg, g.azimuthDeg) : null },
+      signatureOmbrageParZone: signaturesParPan() };
   };
+  /** Lot 65 — la signature des sources d'ombrage de CHAQUE pan (ses obstacles, les ombres et l'environnement du site) : la table
+   *  d'un pan non actif se juge sur SES sources, jamais sur celles du pan actif (« Voir » un autre pan la retirait du document). */
+  const signaturesParPan = (): Record<string, string> => Object.fromEntries(ctx.areas.map((a) => [a.id, signerSources(signatureSourcesOmbrage({
+    shadeObstructions: ctx.shadeObstructions, environment: ctx.environment, obstacles: a.id === ctx.activeAreaId ? ctx.obstacles : a.obstacles }))]));
 
   function setHeatmap(on: boolean) {
     heatmapOn = on;
