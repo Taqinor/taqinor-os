@@ -725,6 +725,35 @@ class LesTextesTiennentDansLeursBoites(unittest.TestCase):
     invisible à tout test qui se contente de chercher une sous-chaîne.
     """
 
+    def test_l62a_g2_02_une_designation_qui_tient_reste_entiere(self):
+        """L62A-G2-02 — « Onduleur hybride Deye 10kW Monophasé » tient dans
+        la colonne Désignation d'une planche sans norme (de « Désignation » à
+        « Qté ») et dans la valeur du cartouche : il est écrit ENTIER. Le mot
+        qui distingue mono et triphasé ne saute plus."""
+        import dataclasses
+        nom = "Onduleur hybride Deye 10kW Monophasé"
+        entree = _mono_reseau()
+        entree = dataclasses.replace(entree, onduleur=dataclasses.replace(
+            entree.onduleur, designation=nom))
+        resultat = dataclasses.replace(concevoir(entree), protections=())
+        textes = _textes(rendre_schema(entree, resultat, standard=True))
+        # Une fois dans la nomenclature, une fois dans le cartouche.
+        self.assertGreaterEqual(textes.count(nom), 2, textes)
+        self.assertFalse([t for t in textes if t.startswith("Onduleur hybride")
+                          and t.endswith("…")])
+
+    def test_l62a_g2_02_trop_long_coupe_a_un_mot_entier_mesure(self):
+        """L62A-G2-02 — un texte qui ne tient VRAIMENT pas est coupé à la fin
+        d'un mot, suivi de « … », et la coupe tient dans la largeur mesurée."""
+        from core.electrique.schema import _ajuster, _largeur_titre
+        texte = "Liaison équipotentielle des masses (structure, cadres modules)"
+        coupe = _ajuster(texte, 120.0, 8.0)
+        self.assertTrue(coupe.endswith("…"), coupe)
+        self.assertTrue(texte.startswith(coupe[:-1].rstrip()))
+        self.assertIn(texte[len(coupe[:-1].rstrip())], " ,")
+        self.assertLessEqual(_largeur_titre(coupe, 8.0), 120.0)
+        self.assertEqual(_ajuster("Onduleur", 120.0, 8.0), "Onduleur")
+
     def test_le_detail_se_repartit_sur_deux_lignes_au_plus(self):
         from core.electrique.schema import (_CARACTERES_SOUS_TITRE,
                                             _LIGNES_SOUS_TITRE,
