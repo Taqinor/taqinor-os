@@ -1310,22 +1310,22 @@ test('Lot 48: ACAL2121 — scène courte, la carte du soleil repliée ne tient q
   await expect(page.locator('.cal-carte-soleil .cal-pan-legende'), 'carte repliée : la légende n’est pas peinte').toBeHidden()
   await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'carte repliée : le lecteur n’est pas peint').toBeHidden()
   const boite = await puce.boundingBox()
-  expect(boite.width, 'puce : largeur').toBeLessThanOrEqual(120)
-  expect(boite.height, 'puce : hauteur').toBeGreaterThanOrEqual(44)
-  expect(boite.height, 'puce : hauteur').toBeLessThanOrEqual(48)
-  // Lot 52 (choix 3) — un toucher l'ouvre TOUJOURS, même sans place pour une bande (128 px de boîte) : par-dessus le toit
-  // s'il le faut, jamais sur la barre d'outils (absente à l'étape Panneaux) ni sur la poignée du tiroir ; un second la referme.
+  expect({ largeur: boite.width <= 120, hauteur: boite.height >= 44 && boite.height <= 48 }, `puce : ${boite.width} × ${boite.height} px (au plus 120 de large, 44 à 48 de haut)`).toEqual({ largeur: true, hauteur: true })
+  // Lot 52 (choix 3) — un toucher l'ouvre TOUJOURS, même sans place pour une bande (128 px de boîte) : par-dessus le toit s'il le faut,
+  // jamais sur la barre d'outils (absente à l'étape Panneaux) ni sur la poignée du tiroir, jamais SOUS le bandeau d'alerte (lot 53) ; un second la referme.
   await puce.click()
   await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'un toucher ouvre la carte, quelle que soit la place').toBeVisible()
   await expect(puce).toHaveAttribute('aria-expanded', 'true')
   const surLesGestes = await page.evaluate(() => {
-    const r = (s) => document.querySelector(s)?.getBoundingClientRect()
-    const carte = ['.cal-carte-soleil .cal-pan-lecteur', '.cal-carte-soleil .cal-pan-legende'].map(r).filter((b) => b?.height > 0)
+    const r = (s) => document.querySelector(s)?.getBoundingClientRect(), carte = ['.cal-carte-soleil .cal-pan-lecteur', '.cal-carte-soleil .cal-pan-legende'].map(r).filter((b) => b?.height > 0)
     const sur = (g) => (g ? Math.round(carte.reduce((t, c) => t + Math.max(0, Math.min(c.right, g.right) - Math.max(c.left, g.left)) * Math.max(0, Math.min(c.bottom, g.bottom) - Math.max(c.top, g.top)), 0)) : 'absente')
-    return { outils: sur(r('.cal-coque-sur-carte .cal-barre-outils-carte')), poignee: sur(r('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')) }
+    const ecran = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }, bandeau = r('.cal-coque-alertes'), dans = (a, b) => ({ left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) })
+    const vise = (z) => { if (z.right - z.left < 1 || z.bottom - z.top < 1) return null; const e = document.elementFromPoint((z.left + z.right) / 2, (z.top + z.bottom) / 2); return e?.closest('.cal-carte-soleil') ? 'carte' : e?.closest('.cal-coque-alertes') ? 'bandeau' : `${e?.tagName}.${e?.classList?.[0]}` }
+    return { outils: sur(r('.cal-coque-sur-carte .cal-barre-outils-carte')), poignee: sur(r('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')), bandeau: bandeau?.height > 0, sousBandeau: sur(bandeau), points: carte.flatMap((c) => [vise(dans(c, ecran)), bandeau?.height > 0 ? vise(dans(dans(c, bandeau), ecran)) : null]).filter(Boolean) }
   })
   expect([0, 'absente'], `carte ouverte ∩ barre d’outils : ${surLesGestes.outils} px²`).toContain(surLesGestes.outils)
   expect(surLesGestes.poignee, 'carte ouverte ∩ poignée du tiroir (px²)').toBe(0)
+  expect({ bandeau: surLesGestes.bandeau, points: surLesGestes.points }, `carte ouverte ∩ bandeau d’alerte : ${surLesGestes.sousBandeau} px² ; elementFromPoint au centre de chaque pièce et de sa part sur le bandeau`).toEqual({ bandeau: true, points: surLesGestes.points.length ? surLesGestes.points.map(() => 'carte') : ['carte'] })
   await puce.click()
   await expect(puce, 'un second toucher la referme').toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('.cal-carte-soleil .cal-pan-lecteur'), 'refermée : le lecteur n’est plus peint').toBeHidden()
