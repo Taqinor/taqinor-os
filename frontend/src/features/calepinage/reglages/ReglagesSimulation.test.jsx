@@ -843,7 +843,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     rendre()
     expect(await screen.findByTestId(`acal405-etat-${CLE}`)).toHaveTextContent('Vide')
     expect(screen.getByTestId(`acal405-valeur-${CLE}`)).toHaveTextContent(PROFIL.valeurs[0].url)
-    expect(screen.getByTestId('acal405-sans-source')).toHaveTextContent(PROFIL.sans_source[0].motif)
+    expect(screen.getByTestId('acal405-sans-source')).toHaveTextContent(PROFIL.sans_source[0].motif.replace('(D-CALX 7, ', '('))
     for (const [etat, libelle] of [['posee_par_profil', 'Posée par le profil (retirable)'],
       ['deja_saisie', 'Déjà renseigné par vous']]) {
       cleanup()
@@ -929,6 +929,29 @@ describe('ACAL405 — Démarrage rapide', () => {
       for (const s of PROFIL.sans_source) {
         expect(screen.getByTestId('acal405-sans-source').textContent).not.toContain(s.cle)
       }
+    })
+
+    // L62A-G3-04 — les motifs servis (profil_depart.json:247, :287 et la mention « D-CALX 7 ») portaient une clé du registre et
+    // des numéros de tâche ou de décision internes. L'écran les retire, sans rien ajouter ; le reste du motif est gardé.
+    it('L62A-G3-04 — la liste « sans valeur publiée » ne montre ni clé technique ni numéro de tâche', async () => {
+      const motifs = {
+        indisponibilite_fenetres: 'PVsyst « Unavailability loss » (lue le 20/11/2026) ne publie aucune fenêtre par défaut : propre à chaque installation. Le forfait de 2 % (`indisponibilite_forfait_pct`) tient la place tant qu\'aucune fenêtre datée n\'est saisie.',
+        fenetre_annees: 'Décision fondateur 21/09/2026 (mesurée par CALX389), pas une page publiée : réglage société.',
+        mode_meteo: 'Aucune valeur vérifiable lue sur une page citée au 20/11/2026 : laissée sans valeur (D-CALX 7, jamais tapée de mémoire).',
+        modele_iam: 'Choix de modèle propre à la société (Erbs ou DISC) : aucun modèle n\'est choisi à sa place, laissé sans valeur (D-CALX 7, ACAL456).',
+        sigma_modele_pct: 'Valeur de départ (D-ACAL-82) : repère PVsyst (Soiling loss).',
+      }
+      const sansSource = Object.entries(motifs).map(([cle, motif]) => ({ cle, section: 'simulation', motif }))
+      mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL_RICHE, sans_source: sansSource } })
+      servirReglages({})
+      rendre()
+      const liste = (await screen.findByTestId('acal405-sans-source')).textContent
+      expect(liste).not.toMatch(/`|indisponibilite_forfait_pct|\b(?:ACAL|CALX)\d+|D-(?:ACAL|CALX)/)
+      expect(liste).toContain('Le forfait de 2 % tient la place tant qu\'aucune fenêtre datée n\'est saisie.')
+      expect(liste).toContain('Décision fondateur 21/09/2026, pas une page publiée : réglage société.')
+      expect(liste).toContain('laissée sans valeur (jamais tapée de mémoire).')
+      expect(liste).toContain('Choix de modèle propre à la société (Erbs ou DISC) : aucun modèle n\'est choisi à sa place, laissé sans valeur.')
+      expect(liste).toContain('Valeur de départ : repère PVsyst (Soiling loss).')
     })
 
     it('la table LID du profil se lit « 1,5 · 1 · 1 · 1,5 % » avec ses cellules, jamais « Plusieurs valeurs »', async () => {

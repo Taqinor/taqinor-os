@@ -5,7 +5,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Button, Card } from '../../../ui'
 import { BoutonOr } from '../atelier/coque/primitives'
 import {
-  dateFr, libelleReglage, nomSansSource, precisionValeur, sourceCourte, valeurLisible,
+  dateFr, libelleReglage, motifLisible, nomSansSource, precisionValeur, sourceCourte, valeurLisible,
 } from './profilDepart'
 
 /* ============================================================================
@@ -385,7 +385,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
             {sansSource.length} réglages sans valeur publiée (à saisir par vous)
           </summary>
           <ul className="mt-1 space-y-1">
-            {sansSource.map((s) => <li key={`${s.section}-${s.cle}`}>{nomSansSource(s.cle)} — {s.motif}</li>)}
+            {sansSource.map((s) => <li key={`${s.section}-${s.cle}`}>{nomSansSource(s.cle)} — {motifLisible(s.motif)}</li>)}
           </ul>
         </details>
           )}
