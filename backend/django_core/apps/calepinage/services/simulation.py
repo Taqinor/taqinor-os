@@ -786,7 +786,7 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
             'designations': dict(materiel_resolu.get('designations') or {}),
         },
         # ── le site et le document ──────────────────────────────────────
-        'site': _site_du_calepinage(calepinage, document, imagerie),
+        'site': _site_du_calepinage(calepinage, document, imagerie), 'sans_lead': not getattr(calepinage, 'lead_id', 1),
         'plans': plans,
         'plans_poses': plans_poses,
         'layout': document,
