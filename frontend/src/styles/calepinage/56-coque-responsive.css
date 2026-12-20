@@ -1501,3 +1501,11 @@
      (facteur 8, R41-12) cède d'abord, et le repli dans « Plus » rend la place aux deux. */
   .cal-coque .cal-barre-projet .cal-projet { flex: 1 1 6rem; min-width: 0; }
 }
+
+/* ── Lot 64 — Relevé : la note hors ligne au-dessus du pied ──────────────────────────────────────────────────────
+   B62-G4-F2 (ACAL1313 c7) : la note « … gardées sur ce téléphone » est sortie du corps défilant (ReleveVisite.jsx) pour
+   se lire sans défiler au téléphone. Sur tablette (≥ 900 px, ACAL1817), elle reste sous la colonne des mesures, à droite,
+   comme quand elle était dans la grille du corps (colonne 2, rangée 2). */
+@media (min-width: 900px) {
+  .cal-tel-releve .cal-tel-feuille > .cal-tel-note { margin: 0 32px 12px calc(50% + 32px); }
+}
