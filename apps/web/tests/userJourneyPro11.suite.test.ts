@@ -1122,6 +1122,13 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     expect(r.annonce).toBeGreaterThan(5);
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce, autres: [5] });
   }, 120000);
+  it('la taille automatique de l’ERP (EtapePanneaux, sans geste) ne part jamais sur une pose libre enregistrée rouverte : elle reste entière', async () => {
+    const d = await docUnPan(6.6, 5, '5');
+    const api = await ouvrirErp({ ...d, zones: [libre(d.zones[0])] }, 71); await flush();
+    expect(api().tailleAutoPermise?.()).toBe(false); // l'effet d'EtapePanneaux n'appelle `besoin` que si elle vaut `true`
+    const relu = copie(api().serializeLayout()) as DocPans;
+    expect({ poses: posesDu(relu), mode: relu.zones[0].geometry?.mode }).toEqual({ poses: [5], mode: 'free' });
+  }, 120000);
   it('témoin : une pose réseau déjà au maximum reste égale partout', async () => {
     const d = await docUnPan(6.6, 5, '400');
     const r = await verifier(d, 0);
