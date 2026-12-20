@@ -453,3 +453,47 @@ class ProductionDeLaConceptionSurLaFicheTest(*_bases_de_la_fiche(), TestCase):
         phrase = phrase_production_comptee(resultat, resultat['pose'])
         self.assertTrue(phrase.startswith('Production comptée sur 14 des 15 panneaux posés'), phrase)
         self.assertEqual(corps['production_comptee'], phrase)  # LA phrase de « Montrer au client »
+
+    def test_d_acal_275_chemin_reel_resultat_range_sans_pose_la_fiche_dit_14_des_15(self):
+        """Chemin réel : la simulation range ses blocs par l'écrivain unique (``resultat.modifier_resultat``,
+        appelé par ``simulation._ecrire_les_blocs``) et ne range JAMAIS de bloc ``pose``
+        (``electrique.resultat_calepinage`` le pose à la lecture). Relance du moteur puis GET de la fiche :
+        la phrase « 14 des 15 » est servie (elle était ``null``)."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+        from apps.calepinage.services.resultat import modifier_resultat
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+        from apps.ventes.tests.test_conception_lead import URL_CONCEPTION, _declencheur
+
+        company, lead = self._cas('res_batterie_sans')
+        _reglages_de_la_societe(company)
+        api = self._api(self._utilisateur(company))
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit')
+        pose = {'nb_panneaux': 15, 'kwc': None, 'complete': True, 'a_la_main': False,
+                'empreinte_pose': 'c' * 64, 'manquants': [], 'module_produit': None}
+        for patch in (mock.patch.object(P, 'pose_du_calepinage', return_value=pose),
+                      mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=self._servi),
+                      mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau'))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+        def simuler(kwc_pose, hors):  # ce que la tâche range : les blocs de la simulation, sans ``pose``
+            self._toit(calepinage, kwc_pose, hors=hors)
+            Calepinage.objects.filter(pk=calepinage.pk).update(resultat={})
+            blocs = {cle: valeur for cle, valeur in self._resultat(kwc_pose, hors=hors).items() if cle != 'pose'}
+            blocs[CLE_SIMULATION] = {'version_moteur': '1', 'calcule_le': '2026-12-01T10:00:00+01:00'}
+            modifier_resultat(Calepinage.objects.get(pk=calepinage.pk), lambda resultat: resultat.update(blocs))
+            self.assertNotIn('pose', Calepinage.objects.get(pk=calepinage.pk).resultat)
+
+        simuler(9.0, 0)
+        kwc_pose = self._relancer(lead, company, _declencheur('pose_enregistree'),
+                                  forcer=True).conception.valeurs['sans']['puissance_kwc']['valeur']
+        simuler(kwc_pose, 1)
+        self._relancer(lead, company, _declencheur('pose_enregistree'), forcer=True)
+        corps = api.get(URL_CONCEPTION % lead.pk).json()
+        servie = corps['valeurs'][corps['option_retenue']]['production_annuelle']
+        self.assertEqual((servie['valeur'], servie['source']), (self.P50_14, 'pose'))
+        self.assertIsNotNone(corps['production_comptee'])
+        self.assertTrue(corps['production_comptee'].startswith('Production comptée sur 14 des 15 panneaux posés'),
+                        corps['production_comptee'])
