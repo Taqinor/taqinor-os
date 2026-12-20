@@ -58,7 +58,7 @@ test('CIQ126 — plus aucun composeur JavaScript : le C&I passe par le moteur se
   assert.doesNotMatch(CODE, /composeLocalement|autoFillLines\(/)
   // Branche de clôture de handleAutoFill (industriel / commercial) : un appel
   // à l'aperçu C&I puis les lignes de SA composition, APRÈS le résidentiel.
-  const res = CODE.indexOf("if (modeInstallation === 'residentiel') {\n      if (kwp <= 0) {")
+  const res = CODE.indexOf("if (modeInstallation === 'residentiel') {\n      if (attendTailleMoteur) {")
   const ci = CODE.indexOf('await ventesApi.etudeCiPreview(corps)')
   assert.ok(res > -1 && ci > res)
   assert.match(CODE.slice(ci, ci + 300), /lignesDepuisCompositionCi\(data\?\.composition, produits, tvaStandard\)/)
