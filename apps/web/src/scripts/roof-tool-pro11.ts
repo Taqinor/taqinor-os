@@ -1400,7 +1400,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // beginDraw/moveDraw/endDraw/tryBeginMove/doMove/endMove.
   const obstaclesUi = createObstaclesUi(ctx, {
     map,
-    recalc: () => recalc(),
+    recalc: () => recalc(), selectArea: (id) => selectArea(id), // lot 65 — un obstacle rejoint le pan qui contient son centre
     setStatus,
     // W92 — wrapper paresseux : `redrawTrace` (du module mapDraw) est assigné plus bas ;
     // référencé seulement à l'exécution d'un glissé-sommet, donc pas de TDZ.

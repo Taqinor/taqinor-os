@@ -77,3 +77,47 @@ export function pansDuToit(ctx: { areas?: readonly PanTrace[] | null; closed?: b
 export function obstaclesSurLeToit<T extends ObstaclePose>(obstacles: readonly T[], pans: PanTrace[]): T[] {
   return obstacles.filter((o) => !obstacleHorsDesPans(o, pans));
 }
+
+/** Lot 65 — l'état lu et écrit pour ranger un obstacle (sous-ensemble du `Ctx` de l'atelier). */
+type AtelierPans = {
+  activeAreaId: string; closed: boolean; vertices: readonly LngLat[];
+  areas: readonly { id: string; vertices: readonly LngLat[]; verrouille?: boolean }[];
+};
+/** Lot 65 — l'id du pan qui CONTIENT le centre de l'obstacle : le pan actif (contour vivant) d'abord, puis les autres
+ *  (un pan verrouillé n'en reçoit jamais : sa pose ne bouge pas). Hors de tout pan : `null`, l'obstacle reste au pan actif. */
+export function panQuiContient(o: ObstaclePose, ctx: AtelierPans): string | null {
+  const dans = (v: readonly LngLat[] | null | undefined) => (v?.length ?? 0) >= 3 && pointInPolygon([o.centerLng, o.centerLat], v as [number, number][]);
+  if (ctx.closed && dans(ctx.vertices)) return ctx.activeAreaId;
+  return ctx.areas.find((a) => a.id !== ctx.activeAreaId && !a.verrouille && dans(a.vertices))?.id ?? null;
+}
+
+/** Lot 65 — SEUL point où un geste (dessin, déplacement, copie, trame) donne son pan à un obstacle : chacun de `poses`
+ *  (neuf, ou déjà au pan actif sous le même id) va au pan qui contient son centre. Chaque pan touché est re-pavé
+ *  (`rafraichir`), le pan actif n'est re-pavé que s'il change ; l'atelier finit sur le pan de `selection`, sélectionné.
+ *  Sans `selectArea` (atelier sans pans), tout reste au pan actif, comme avant. Un document relu n'y passe jamais. */
+export function rangerDansLeurPan<T extends ObstaclePose & { id: string }>(
+  ctx: AtelierPans & { obstacles: T[]; selectedObsId: string | null }, poses: readonly T[], selection: string,
+  deps: { selectArea?: (id: string) => void; rafraichir: () => void; selectionner: (id: string) => void },
+): void {
+  const actif = ctx.activeAreaId;
+  const groupes = new Map<string, T[]>([[actif, []]]);
+  for (const o of poses) {
+    const pan = (deps.selectArea && panQuiContient(o, ctx)) || actif;
+    groupes.set(pan, [...(groupes.get(pan) ?? []), o]);
+  }
+  const panSelection = [...groupes].find(([, g]) => g.some((o) => o.id === selection))?.[0] ?? actif;
+  const ici = groupes.get(actif)!;
+  const avant = ctx.obstacles.length;
+  for (let i = ctx.obstacles.length - 1; i >= 0; i--) if (poses.some((o) => o.id === ctx.obstacles[i].id) && !ici.some((o) => o.id === ctx.obstacles[i].id)) ctx.obstacles.splice(i, 1);
+  for (const o of ici) { const i = ctx.obstacles.findIndex((x) => x.id === o.id); if (i >= 0) ctx.obstacles[i] = o; else ctx.obstacles.push(o); }
+  ctx.selectedObsId = panSelection === actif ? selection : null;
+  if (ici.length || ctx.obstacles.length !== avant) deps.rafraichir();
+  const autres = [...groupes.keys()].filter((p) => p !== actif).sort((a, b) => Number(a === panSelection) - Number(b === panSelection));
+  for (const pan of autres) {
+    deps.selectArea!(pan);
+    ctx.obstacles.push(...groupes.get(pan)!);
+    ctx.selectedObsId = pan === panSelection ? selection : null;
+    deps.rafraichir();
+  }
+  if (autres.length && panSelection === actif) { deps.selectArea!(actif); deps.selectionner(selection); }
+}
