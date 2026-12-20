@@ -226,18 +226,30 @@ def _meme_contenu(devis, version):
     return source is not None and _contenu_compose(source) == _contenu_compose(version)
 
 
-def _imposition_de_la_version(version, lead, company):
+def _option_gardee(devis, version):
+    """Lot 61 — un brouillon à UNE option (``'sans'`` / ``'avec'``, son scénario qui fait foi) quand ``version`` en
+    porte deux : il la GARDE (il ne gagne jamais une seconde option tout seul, seul un devis neuf en porte deux) ;
+    sinon ``None`` (le brouillon suit la version, comme avant)."""
+    from apps.ventes.domain.scenario import SCENARIO_AVEC_BATTERIE, SCENARIO_SANS_BATTERIE, scenario_effectif
+
+    if len(getattr(version, 'valeurs', None) or {}) < 2:
+        return None
+    scenario = scenario_effectif(devis, (devis.etude_params or {}).get('scenario'))
+    return {SCENARIO_SANS_BATTERIE: 'sans', SCENARIO_AVEC_BATTERIE: 'avec'}.get(scenario)
+
+
+def _imposition_de_la_version(version, lead, company, option=None):
     """Relecture E6 M5 — l'imposition avec laquelle ``version`` a été calculée (matériel
     désigné, pose ajustée : le marqueur rangé dans ses blocs), refaite par la MÊME
     préparation que le moteur (``composition_imposee.preparer_imposition``) ; ``None``
-    sans imposition. Une option unique rangée = le scénario imposé."""
+    sans imposition. Une option unique rangée (ou ``option``, celle gardée par le brouillon) = le scénario imposé."""
     from apps.ventes.domain.composition_imposee import CLE_MARQUEUR, preparer_imposition
 
     demande = ((version.blocs or {}).get(CLE_MARQUEUR) or {}).get('demande')
     if not demande:
         return None
     options = list(version.valeurs or {})
-    scenario = options[0] if len(options) == 1 else None
+    scenario = option or (options[0] if len(options) == 1 else None)
     return preparer_imposition(company=company, lead=lead, imposes=dict(demande), scenario=scenario)[0]
 
 
@@ -315,9 +327,10 @@ def _recomposer_residentiel(devis, version, user):
 
     lead, company = devis.lead, devis.company
     # Relecture E6 M5 — l'imposition de la version (matériel désigné) passe à la recomposition.
-    imposition = _imposition_de_la_version(version, lead, company)
+    option = _option_gardee(devis, version)  # lot 61 : un brouillon à une option la garde
+    imposition = _imposition_de_la_version(version, lead, company, option=option)
     decision = decider_taille_residentielle(
-        lead=lead, company=company, scenario=getattr(imposition, 'scenario', None), imposition=imposition,
+        lead=lead, company=company, scenario=option or getattr(imposition, 'scenario', None), imposition=imposition,
         plafond_toit=None, dimensionner=R.dimensionneur_de_la_conception(version))
     structure_produit_id, structure_type = verifier_composition_residentielle(
         decision, lead=lead, company=company, taux_tva=devis.taux_tva, imposition=imposition)

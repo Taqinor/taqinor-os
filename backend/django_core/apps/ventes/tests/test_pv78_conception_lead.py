@@ -864,7 +864,7 @@ class LaFicheSuitLaPoseTest(*_bases_de_la_fiche(), TestCase):
 def _fabriques_de_la_pose():
     from apps.ventes.tests import test_conception_lead as c
     return (c._emprunt(c.PoseReelleTests, '_servi', '_pose', '_calculer', 'KWH_KWC'),
-            c._emprunt(c.FigeageDevisAutoTests, *c._FABRIQUES))
+            c._emprunt(c.RelanceConceptionTests, '_relancer'), c._emprunt(c.FigeageDevisAutoTests, *c._FABRIQUES))
 
 
 class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
@@ -906,3 +906,56 @@ class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
         for cle in ('nb_panneaux', 'onduleur_produit', 'nombre_onduleurs'):  # l'autre option suit le compte posé
             with self.subTest(cle=cle):
                 self.assertEqual(posee.valeurs[retenue][cle]['valeur'], temoin.valeurs[retenue][cle]['valeur'])
+
+    def test_lot61_un_brouillon_a_une_option_garde_son_option(self):
+        """Lot 61 — un BROUILLON à une option né d'une pose, quand la conception du lead passe à deux options
+        (souhait vidé) : il suit la conception (réalignement prévu) mais garde son option et son scénario ;
+        il ne gagne jamais une seconde option tout seul (seul un devis NOUVEAU en porte deux). Mutant « le
+        brouillon prend l'option par défaut de la préparation » : rouge."""
+        self._brouillon_garde_son_option(pose=True)
+
+    def test_lot61_sans_imposition_le_brouillon_a_une_option_la_garde_aussi(self):
+        """Lot 61 — la même garantie sans pose ni matériel imposé (aucun marqueur d'imposition)."""
+        self._brouillon_garde_son_option(pose=False)
+
+    def _brouillon_garde_son_option(self, pose):
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.conception.brouillons import suivre_la_conception
+        from apps.ventes.domain import regles_calcul as RC
+        from apps.ventes.services import build_devis_auto
+        from apps.ventes.tests.test_conception_lead import _declencheur
+
+        company, lead = self._cas('res_facture_dirhams')
+        Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee='avec')
+        lead.refresh_from_db()
+        user = self._utilisateur(company)
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit') if pose else None
+        for patch in ((mock.patch.object(RC, 'REGLES_COURANTES', RC.REGLES_POSE_REELLE_2111),
+                       mock.patch.object(P, 'pose_du_calepinage', return_value=self._pose(12)),
+                       mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi())) if pose else ()):
+            patch.start()
+            self.addCleanup(patch.stop)
+        source = {'calepinage_id': calepinage.pk} if pose else {}
+        premiere = self._relancer(lead, company, _declencheur('pose_enregistree' if pose else 'remplissage'), **source)
+        self.assertEqual(set(premiere.conception.valeurs), {'avec'})
+        with self.captureOnCommitCallbacks(execute=True):
+            brouillon = build_devis_auto(lead=lead, user=user, company=company)
+
+        def etat(devis):  # (son scénario, les variantes de ses lignes : une seconde option en ajouterait)
+            devis.refresh_from_db()
+            return (devis.etude_params or {}).get('scenario'), set(devis.lignes.values_list('variante', flat=True))
+        avant = etat(brouillon)
+        Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee='')
+        lead.refresh_from_db()
+        version = self._relancer(lead, company, _declencheur('lead_entrees_modifiees'), forcer=True,
+                                 **source).conception
+        self.assertEqual(set(version.valeurs), {'sans', 'avec'})
+        suivre_la_conception(version)
+        self.assertEqual(etat(brouillon), avant)
+        option = version.valeurs['avec']  # le réalignement prévu suit SON option, jamais la « sans »
+        for produit, nombre in (('onduleur_produit', 'nombre_onduleurs'), ('module_produit', 'nb_panneaux')):
+            with self.subTest(produit=produit):
+                quantites = brouillon.lignes.filter(produit_id=option[produit]['valeur']).values_list('quantite')
+                self.assertEqual(sum(q for (q,) in quantites), option[nombre]['valeur'])
+        self.assertEqual(Devis.objects.get(pk=brouillon.pk).conception_source.get('version'), version.version)
