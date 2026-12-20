@@ -1,0 +1,63 @@
+{
+ "sha": "a7135ffff9482d1f5c2ef6c621f469796cdcbbe4",
+ "date": "2026-12-20",
+ "groupe": "ACAL",
+ "verdict": "PASS",
+ "couvre": [
+  "ACAL1000",
+  "ACAL1222",
+  "ACAL902",
+  "ACAL571",
+  "ACAL669"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "L63.DEVIS",
+   "taches": [
+    "ACAL1000",
+    "ACAL1222"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/autres-plans.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L63.REGLAGES",
+   "taches": [
+    "ACAL902",
+    "ACAL571",
+    "ACAL669"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/autres-plans.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}
