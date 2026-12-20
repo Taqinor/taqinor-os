@@ -526,6 +526,15 @@ describe('ACAL284 — dérogations posées et geste « Passer outre »', () => {
     useHasPermission.mockReturnValue(true)
   })
 
+  it('20/12 — écart de longueur entre pans différents : la plus longue chaîne, en modules, jamais « null » ni « m »', async () => {
+    const ecart = { longueur: null, longueur_dossier: 13, ecart: -3, par_pan: { A: 8, B: 10 } }
+    calepinageApi.calepinages.resultat.mockResolvedValue(resultatAvec({ ecarts: [ecart] }))
+    monter()
+    const ligne = await screen.findByTestId('acal284-ecarts-longueur')
+    expect(ligne).toHaveTextContent('Longueur de chaîne 10 modules — dossier 13 modules (écart -3 modules)')
+    expect(ligne.textContent).not.toMatch(/null| m\b/)
+  })
+
   it('ACAL874 — chaque alerte non bloquante porte un « ? » qui cite son motif servi ; sans alerte, aucun « ? » d’alerte', async () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
