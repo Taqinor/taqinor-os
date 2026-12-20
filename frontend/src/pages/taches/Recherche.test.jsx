@@ -1,12 +1,25 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 import { reinitialiserGestes } from '../../features/taches/lib/gestes'
+import Layout from '../../components/layout/Layout'
+import { I18nProvider, useI18n } from '../../i18n'
+import { markCoachmarksSeen } from '../../features/onboarding/onboardingHelpers'
 import Recherche from './Recherche'
 import Supprimees from './Supprimees'
+
+// La coquille réelle (Layout + RouteFocus) ; seuls ses voisins réseau sont neutralisés, comme dans Layout.test.jsx.
+vi.mock('../../components/layout/Sidebar', () => ({ default: () => <div className="sidebar" /> }))
+vi.mock('../../components/layout/Header', () => ({ default: () => <header className="header" /> }))
+vi.mock('../../components/layout/BottomTabBar', () => ({ default: () => null }))
+vi.mock('../../features/ia/CopilotPanel', () => ({ default: () => null }))
+vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigation: () => ({ state: 'idle' }) }))
+vi.mock('../../ui/OfflineState', () => ({ OfflineBanner: () => null }))
 
 const api = vi.hoisted(() => ({
   rechercher: vi.fn(), listerTaches: vi.fn(), listerToutesLesTaches: vi.fn(), listerTousLesProjets: vi.fn(), listerToutesLesEtiquettes: vi.fn(), listerVues: vi.fn(),
@@ -205,18 +218,43 @@ describe('TCH87 — Recherche', () => {
     await waitFor(() => expect(champ).toHaveFocus()) // pris APRÈS le focus que l'ERP pose sur le contenu à chaque navigation
   })
 
-  it('R2-129 — si l\'ERP déplace le focus sur la zone de contenu juste après l\'ouverture, le champ le reprend', async () => {
-    const contenu = document.createElement('main')
-    contenu.id = 'contenu'
-    contenu.tabIndex = -1
-    document.body.appendChild(contenu)
-    try {
-      monter('/taches/recherche')
-      const champ = await screen.findByRole('searchbox', { name: 'Chercher dans mes tâches' })
-      await waitFor(() => expect(champ).toHaveFocus())
-      contenu.focus()
-      expect(champ).toHaveFocus()
-    } finally { contenu.remove() }
+  it('Lot 59 — dans la vraie coquille, la saisie garde le focus après la navigation ET quand les traductions arrivent', async () => {
+    window.localStorage.clear()
+    markCoachmarksSeen() // guide d'accueil (fenêtre modale) déjà vu : sinon le focus ne part pas derrière lui
+    let surcharger
+    function Sonde() {
+      const naviguer = useNavigate()
+      surcharger = useI18n().setOverrides
+      return <button type="button" onClick={() => naviguer('/taches/recherche')}>Aller à la recherche</button>
+    }
+    const store = configureStore({ reducer: {
+      auth: (s = { isAuthenticated: true, user: { username: 'u' } }) => s,
+      parametres: (s = { profile: {} }) => s,
+      ia: (s = { copilotOpen: false }) => s,
+    } })
+    render(
+      <Provider store={store}>
+        <I18nProvider chargerSurcharges={false}>
+          <MemoryRouter initialEntries={['/crm']}>
+            <Layout>
+              <Routes>
+                <Route path="/taches/recherche" element={<Recherche aujourdhui={AUJOURD} />} />
+                <Route path="*" element={<Sonde />} />
+              </Routes>
+            </Layout>
+          </MemoryRouter>
+        </I18nProvider>
+      </Provider>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Aller à la recherche' }))
+    const champ = await screen.findByRole('searchbox', { name: 'Chercher dans mes tâches' })
+    await waitFor(() => expect(champ).toHaveFocus())
+    // Les traductions arrivent après coup (ServerLocaleSync) : nouvelle identité de `t`.
+    act(() => { surcharger({ fr: { 'sonde.lot59': 'chargé' } }) })
+    act(() => { surcharger({ fr: { 'sonde.lot59': 'rechargé' } }) })
+    expect(champ).toHaveFocus()
+    expect(document.getElementById('contenu')).not.toHaveFocus()
+    window.localStorage.clear()
   })
 
   it('R2-129 — une croix à nous efface la recherche et rend le curseur au champ ; absente quand le champ est vide', async () => {
