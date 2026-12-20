@@ -4,7 +4,7 @@
    main : l'échantillon vient du contrat partagé
    `apps/calepinage/contract_samples/calepinage_resultat.json` (PACT10). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -12,7 +12,10 @@ vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
+vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
+
 import calepinageApi from '../../../api/calepinageApi'
+import ventesApi from '../../../api/ventesApi'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
@@ -21,7 +24,7 @@ import TuileCouverture from './TuileCouverture'
 import TuilesResultat from './TuilesResultat'
 import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
-import { ProductionDuDevis } from '../atelier/coque/etapes/EtapeResultats'
+import { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
 import { productionPubliee } from '../atelier/coque/etapes/panneaux/sources'
 
 // Charge du contrat partagé (variante nommée), servie par le mock d'API,
@@ -206,5 +209,40 @@ describe('Production servie à 0 pour une pose qui a des panneaux (rejeu 24)', (
       production: { total: { p50_kwh: 0, kwc: 8.64, complete: true } }, pose: { total_modules: modules, kwc: 8.64 } })
     expect(productionPubliee(servi(12))).toBeNull()
     expect(productionPubliee(servi(0))?.p50).toBe(0)
+  })
+})
+
+/* R27-2 — un devis envoyé déjà révisé (`devis_envoye.version_plus_recente` servi) : l'étape Résultats nomme la version
+   existante au lieu de proposer une seconde révision ; sans version plus récente, « Réviser le devis » reste. */
+describe('Production de la conception — devis envoyé déjà révisé (R27-2), révision refusée (R27-3)', () => {
+  const bloc = (plusRecente) => {
+    const b = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    return { ...b, devis_envoye: { ...b.devis_envoye, version_plus_recente: plusRecente } }
+  }
+  const montrer = (b) => render(<MemoryRouter><ProductionDeLaConception bloc={b} /></MemoryRouter>)
+
+  it('version plus récente servie : elle est nommée, aucun bouton « Réviser le devis »', () => {
+    const v2 = exempleContrat('calepinage', 'calepinage_resultat', 'r27_2_version_plus_recente')
+    montrer(bloc(v2))
+    const phrase = document.querySelector('[data-zone="reviser-explique"]')
+    expect(phrase).toHaveTextContent(`Une version plus récente de ce devis existe déjà : ${v2.reference} (brouillon).`)
+    expect(within(phrase).getByRole('link', { name: v2.reference })).toHaveAttribute('href', `/ventes/devis/${v2.devis}`)
+    expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
+    expect(document.body).toHaveTextContent(`Devis ${bloc(null).devis_envoye.reference} envoyé le 10/11/2026`)
+  })
+
+  it('aucune version plus récente : « Réviser le devis » est proposé', () => {
+    montrer(bloc(null))
+    expect(screen.getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('Une version plus récente')
+  })
+
+  it('R27-3 — un refus de « Réviser le devis » reste DANS la page avec sa raison, jamais un bouton qui revient seul', async () => {
+    const detail = 'La nouvelle version n’a pas pu suivre la conception du lead (choisissez une batterie) : aucune version créée.'
+    ventesApi.reviserDevis.mockRejectedValue({ response: { status: 409, data: { detail, code: 'conception_non_appliquee' } } })
+    montrer(bloc(null))
+    fireEvent.click(screen.getByRole('button', { name: 'Réviser le devis' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+    expect(document.querySelector('[data-zone="reviser-refus"]')).toHaveTextContent('choisissez une batterie')
   })
 })

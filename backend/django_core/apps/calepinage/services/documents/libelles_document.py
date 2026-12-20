@@ -313,6 +313,9 @@ LIBELLES = {
               "n'est pas modifié. « Réviser le devis » en crée une nouvelle version.",
         'en': 'The sent quote was priced on a different design than this layout: it is '
               'not changed. "Revise the quote" creates a new version.'},
+    'prod_version_plus_recente': {
+        'fr': 'Le devis envoyé n\'est pas modifié. Une version plus récente de ce devis existe déjà : %s.',
+        'en': 'The sent quote is not changed. A newer version of this quote already exists: %s.'},
     'prod_devis_lie_autre_conception': {
         'fr': 'Écart au devis non calculé : le devis lié a été chiffré sur une autre '
               'conception que cette pose.',

@@ -479,6 +479,21 @@ def dernier_devis_recu_du_lead(company, lead_id):
             .order_by('-date_envoi', '-id').first())
 
 
+def version_plus_recente_du_devis(devis):
+    """R27-2 — ``{devis, reference, statut}`` de la version qui REMPLACE ``devis`` (tête de
+    la chaîne ``superseded_by`` — ``modifiabilite.successeur_actif``, jamais
+    ``version_parent``), ou ``None`` : l'étape Résultats ne propose pas une seconde
+    révision d'un devis déjà révisé, elle nomme la version existante. Lecture seule."""
+    from .domain.modifiabilite import successeur_actif
+    from .models import Devis
+
+    tete = successeur_actif(devis) if getattr(devis, 'superseded_by_id', None) else None
+    if not tete:
+        return None
+    statut = Devis.objects.filter(pk=tete['id']).values_list('statut', flat=True).first()
+    return {'devis': tete['id'], 'reference': tete['reference'] or '', 'statut': statut}
+
+
 def autre_famille_d_onduleur_par_nom(nom):
     """D-HYB-1 — la famille d'onduleur AUTRE qu'hybride que le classifieur du catalogue lit
     dans le NOM d'un produit : ``'micro_onduleur'`` (``solar_classification.est_micro_onduleur``),
