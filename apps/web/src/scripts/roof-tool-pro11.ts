@@ -209,7 +209,7 @@ import { createMapDraw } from './roofPro11/mapDraw';
 import { createEdgesUi } from './roofPro11/edgesUi'; // CALX94 câblage
 import { confirmerPenteDuPan, idsDeLaDecoupe, monterFormesToit } from './roofPro11/formesToit'; // ACAL410, ACAL1735
 import { creerBarreSelection } from './roofPro11/barreSelection'; // ACAL411
-import { creerAnnulerAtelier } from './roofPro11/annulerAtelier'; import { panDuClic } from './roofPro11/obstacleHorsToit'; // ACAL412 ; Rejeu 32
+import { creerAnnulerAtelier } from './roofPro11/annulerAtelier'; // ACAL412
 import { appliquerHypotheses, etatHypotheses, sourcePenteClic, type EtatHypotheses } from './roofPro11/hypotheses'; // ACAL417
 import { monterAidePente } from './roofPro11/penteAide'; // ACAL416
 import { type TableOmbrage } from './roofPro11/tableOmbrage'; // ACAL459
@@ -3039,7 +3039,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (calageFondUi.clicCarte(lngLat)) return; // CALX108 câblage
     if (coucheElectrique.clicCarte(lngLat)) return map.triggerRepaint(); // CALX222 — « Armer la pose » : le clic pose l'organe armé
     if (closed) { // sélection/désélection d'un obstacle existant ; Rejeu 32 — sinon un clic sur un AUTRE pan le choisit
-      const obs = obstacleAtPoint(e.point), pan = panDuClic(lngLat, ctx as never, obs != null);
+      const obs = obstacleAtPoint(e.point), pan = obstaclesUi.panDuClic(lngLat, obs != null);
       if (pan) selectArea(pan, true); else selectObstacle(obs); // Rejeu 32 — choisi d'un geste sur la carte : la caméra reste
       return;
     }
