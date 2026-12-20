@@ -198,6 +198,18 @@ Données fabriquées : (a) banc de 12 panneaux écrits par le banc (calepinages 
 | ACAL1516 | C1 même chose en WebKit | NON JOUÉ | NON JOUÉ | Seul Chromium a été joué dans ce conteneur.  |
 | ACAL1516 | Hors clause : étiquettes « Chaîne n » | info | info | « Chaîne 1 » et « Chaîne 2 » flottent au-dessus du toit ; « Chaîne 3 » n'apparaît pas dans la capture (ACAL1944, à vérifier).  |
 
+### LOT64 — Corrections de la branche lot64/panneaux-corrections (ACAL1296/1829, ACAL1408 C2, ACAL2030 C2/C3, banc)
+
+Données fabriquées : aperçu construit depuis lot64/panneaux-corrections ; banc complet à 710 W ; mesures en deux passes.
+
+| tâche | clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|---|
+| LOT64 | ACAL1296 / ACAL1829 — alerte d'ombre entière au-dessus du pli, 1440 × 900 | FAIL | FAIL | Bas de l'alerte : 960 px avant le lot, 887 px après (bas visible du panneau : 801 px). Le lot place l'alerte juste après « Sens de pose » (comme la v2), colle la ligne « Part non calculée » à sa carte, ne redit plus le module posé, met « Pose actuelle » et « Au mieux · portrait retenu » sur la ligne de titre et fusionne deux lignes « Part non calculée » identiques. Il manque encore 86 px : la v2 n'a ni « Pose actuelle », ni la source « Factures du lead » (qui fait passer la carte 1 sur deux lignes), ni la ligne de part omise, et son texte d'alerte est plus court (ACAL2051 a ajouté la perte du retrait). 1366 × 768 : bas 887 pour 669 ; 1180 × 820 : bas 908 pour 717. [lot64-panneau-droit-1440x900-p2.png](captures/lot64-panneau-droit-1440x900-p2.jpg) |
+| LOT64 | ACAL1408 C2 — panneau à accès ≤ 70 % distinct | NON CONCLUANT | NON CONCLUANT | Le plus bas accès obtenu est 76 % (mur de 6 m × 20 m) et 75 % avec 8 m × 40 m : la lumière diffuse fixe un plancher vers 75 %. Les panneaux ombrés sont jaune pâle à côté des orange : distincts, mais PLUS CLAIRS (luminance de la rampe : 0,6 → 190, 0,7 → 207, 1,0 → 166). Rampe inchangée (D-ACAL-192). Amendement proposé : « teinte nettement distincte ; plus sombre seulement sous ≈ 45 % ». [acal1408-bas-crop-p1.png](captures/acal1408-bas-crop-p1.jpg) |
+| LOT64 | ACAL2030 C2 — chaque champ de l'éditeur Expert porte un libellé | PASS | PASS | Balayage de toutes les étapes Expert : avant correction, une liste sans libellé (type de charge à venir, site public) ; après le commit 576f83160f, 0 champ sans libellé. Les trois identifiants rp9-objets-type, rp9-objets-prov et rp9-matrix-filter étaient déjà reliés à un libellé visible. Cette correction touche apps/web : le site public se redéploie à la fusion.  |
+| LOT64 | ACAL2030 C3 — aucun chevauchement réel | PASS | PASS | Test par elementFromPoint au centre de chaque contrôle (centres masqués par un parent qui défile écartés) : 0 contrôle recouvert, sur toutes les étapes Expert.  |
+| LOT64 | Banc — puissance du module posé | PASS | PASS | Le banc prend maintenant la puissance de la fiche servie (710 W) au lieu de 720 : barre 8,52 kWc = pastille 8,52 kWc (calepinages 529, 530). Aucune image de référence ne change (le banc n'en compare aucune).  |
+
 ## Amendements proposés (20/12/2026, à valider par l'orchestrateur)
 
 - **ACAL1504 C3** : remplacer l'exemple « plat 10 × 7 » par « plat 9,3 × 7 (10 panneaux à 0,80 m contre 12 à 0,50 m uniforme) ». Source : la géométrie (6 colonnes de 1,30 m tiennent sur 8,4 m comme sur 9 m), deux passes ci-dessus.
