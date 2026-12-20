@@ -168,6 +168,12 @@ class TestLienRapportToken(TestCase):
                 self.assertNotIn('lien_rapport_token', r.data)
             r = api.get(f'{BASE}/chantiers/{self.inst.id}/')
             self.assertEqual(r.status_code, 200, (user.role.nom, r.content))
+            if user is commercial:
+                # ACHT1427 — le Commercial lit l'ÉTAT seulement : aucune
+                # intervention imbriquée, donc aucun jeton.
+                self.assertEqual(r.data['vue'], 'etat')
+                self.assertNotIn('interventions', r.data)
+                continue
             imbriquees = [i for i in r.data['interventions']
                           if i['id'] == self.interv.id]
             self.assertEqual(len(imbriquees), 1)

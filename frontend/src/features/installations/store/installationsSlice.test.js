@@ -33,7 +33,7 @@ afterEach(() => vi.clearAllMocks())
 describe('installationsSlice (CHT28)', () => {
   it('état initial', () => {
     expect(reducer(undefined, { type: '@@INIT' })).toEqual({
-      items: [], loading: false, error: null,
+      items: [], loading: false, error: null, vue: null, vueLue: false,
     })
   })
 
@@ -57,6 +57,18 @@ describe('installationsSlice (CHT28)', () => {
     expect(state.error).toBeNull()
     expect(state.items).toHaveLength(2)
     expect(state.items[0]).toEqual({ id: 1, reference: 'CH-1' })
+    expect(state.vue).toBeNull()
+    expect(state.vueLue).toBe(true)
+  })
+
+  it('ACHT1427 — la `vue` servie en tête de liste est gardée, même liste vide', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [], vue: 'etat' } })
+    const store = makeStore()
+    await store.dispatch(fetchInstallations())
+    const state = store.getState().installations
+    expect(state.vue).toBe('etat')
+    expect(state.vueLue).toBe(true)
+    expect(state.items).toEqual([])
   })
 
   it('fetchInstallations : rejected -> error peuplé, loading retombe à false', async () => {

@@ -19,15 +19,18 @@ export default function CoqueChantiers({ config, badgeMateriel = null, children 
   // Emplacement de la recherche dans l'en-tête : l'écran y rend SA recherche (portail).
   const [emplacement, setEmplacement] = useState(null)
   const emplacementRecherche = plein ? emplacement : null
+  // ACHT1427 — l'écran signale la vue SERVIE « etat » : ni rail des autres vues
+  // ni en-tête de module (leurs routes répondraient 403 à ce lecteur).
+  const [vueEtat, signalerVueEtat] = useState(false)
   const coque = useMemo(
-    () => ({ config, badgeMateriel, plein, emplacementRecherche }),
-    [config, badgeMateriel, plein, emplacementRecherche],
+    () => ({ config, badgeMateriel, plein: plein && !vueEtat, emplacementRecherche, signalerVueEtat }),
+    [config, badgeMateriel, plein, vueEtat, emplacementRecherche],
   )
   return (
     <ContexteCoque.Provider value={coque}>
-      <div className="chantiers-v2 ch-coque" data-cadre={plein ? 'plein' : undefined}>
-        {plein && <EnteteModule chemin={pathname} poserEmplacement={setEmplacement} />}
-        <RailChantiers config={config} badgeMateriel={badgeMateriel} />
+      <div className="chantiers-v2 ch-coque" data-cadre={plein && !vueEtat ? 'plein' : undefined}>
+        {plein && !vueEtat && <EnteteModule chemin={pathname} poserEmplacement={setEmplacement} />}
+        {!vueEtat && <RailChantiers config={config} badgeMateriel={badgeMateriel} />}
         <div className="ch-coque__ecran">{children}</div>
       </div>
     </ContexteCoque.Provider>

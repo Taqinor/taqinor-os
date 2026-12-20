@@ -205,6 +205,29 @@ class InstallationsAgentActionsTest(TestCase):
         self.assertLessEqual({'installation_gerer', 'intervention_gerer',
                               'technicien_assign'}, codes)
 
+    def test_planifier_pose_non_proposee_au_technicien(self):
+        """ACHT1426 — le serveur refuse ``planifier-pose`` au Technicien :
+        l'assistant ne la lui propose plus (même garde partagée) ; le
+        Responsable la garde."""
+        from apps.agent.registry import for_user
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            CANONICAL_SYSTEM_ROLES, TECHNICIEN_PERMISSIONS)
+        from authentication.models import Company, CustomUser
+        co = Company.objects.create(nom='AG-T', slug='ag-t-1426')
+        tech = CustomUser.objects.create_user(
+            username='ag-tech', password='x', company=co,
+            role=Role.objects.create(company=co, nom='Technicien',
+                                     permissions=list(TECHNICIEN_PERMISSIONS)))
+        resp = CustomUser.objects.create_user(
+            username='ag-dir', password='x', company=co,
+            role=Role.objects.create(
+                company=co, nom='Directeur',
+                permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Directeur'])))
+        cle = 'installations.chantier.planifier'
+        self.assertNotIn(cle, [a.key for a in for_user(tech)])
+        self.assertIn(cle, [a.key for a in for_user(resp)])
+
     def test_company_never_in_inputs(self):
         for a in INSTALLATIONS_ACTIONS:
             self.assertNotIn(
