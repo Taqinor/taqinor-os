@@ -19,6 +19,7 @@ Run:
 """
 import json
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -159,6 +160,28 @@ class ResyncParite(TestCase):
             'expected_updated_at': jeton}, format='json')
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(int(devis.lignes.get(produit=self.panneau).quantite), 16)
+
+    def test_rejeu25_apercu_du_generateur_lit_la_pose_du_calepinage_du_devis(self):
+        # Rejeu 25 — le générateur d'un brouillon resynchronisé demande son aperçu AVEC le calepinage du devis :
+        # le moteur reçoit ce calepinage (la production de la pose simulée, le chiffre de la fiche du lead et
+        # de la page du client), jamais l'aperçu sans la pose. Un calepinage d'un autre lead : introuvable.
+        from apps.ventes.conception import moteur
+        from apps.ventes.conception.porte_calepinage import MESSAGE_SIMULATION_EN_COURS, SimulationEnCours
+        devis, autre = self._devis(), self._devis()
+        cal = Calepinage.objects.create(company=self.company, lead_id=devis.lead_id, devis=devis, titre='Rejeu 25')
+        etranger = Calepinage.objects.create(company=self.company, lead_id=autre.lead_id, devis=autre, titre='Autre')
+        url, corps = '/api/django/ventes/conception/apercu/', {'lead': devis.lead_id, 'calepinage': cal.pk}
+        with mock.patch.object(moteur, 'calculer_conception', wraps=moteur.calculer_conception) as espion:
+            r = self.api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(espion.call_args.kwargs.get('calepinage_id'), cal.pk)
+        self.assertEqual(self.api.post(url, dict(corps, calepinage=etranger.pk), format='json').status_code, 404)
+        # La pose pas encore simulée : la phrase du moteur, en clair, jamais une erreur serveur.
+        with mock.patch.object(moteur, 'calculer_conception',
+                               side_effect=SimulationEnCours(MESSAGE_SIMULATION_EN_COURS, field='calepinage')):
+            r = self.api.post(url, corps, format='json')
+        self.assertEqual((r.status_code, r.data['detail'], r.data['champ']),
+                         (409, MESSAGE_SIMULATION_EN_COURS, 'calepinage'))
 
     def test_parite_voie_module_voie_ventes_json_public(self):
         module = self._devis()
