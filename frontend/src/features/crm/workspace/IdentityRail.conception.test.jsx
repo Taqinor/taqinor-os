@@ -56,7 +56,7 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
         state={makeState({
           conception: {
             kwc: 5.5, image_url: null, calepinage: { id: 12, statut: 'brouillon' },
-            devis: { id: 4, reference: 'DV-4', statut: 'brouillon' },
+            devis: { id: 4, reference: 'DV-4', statut: 'brouillon', kwc: 5.5 },
           },
         })}
         onAction={vi.fn()}
@@ -75,6 +75,26 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
       />,
     )
     expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('8,52 kWc conçus')
+  })
+
+  it('lot 51 — « devisés » dit les kWc du devis (4 panneaux), jamais ceux de la conception (11 panneaux)', () => {
+    const pose = (devis) => render(
+      <IdentityRail
+        state={makeState({
+          conception: { kwc: 7.81, image_url: null, calepinage: { id: 12, statut: 'brouillon' }, devis },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    const devise = pose({ id: 4, reference: 'DV-4', statut: 'brouillon', kwc: 2.84 })
+    const chip = screen.getByTestId('lw-chip-conception')
+    expect(chip).toHaveTextContent('2,84 kWc devisés')
+    expect(chip).not.toHaveTextContent('7,81')
+    devise.unmount()
+    pose({ id: 4, reference: 'DV-4', statut: 'brouillon', kwc: null })
+    expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('7,81 kWc conçus')
+    expect(screen.getByTestId('lw-chip-conception')).not.toHaveTextContent('devisés')
   })
 
   it('ACAL2021 — jamais « vendus » quand le devis accepté porte une autre puissance que la conception', () => {

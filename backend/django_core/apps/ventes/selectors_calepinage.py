@@ -62,25 +62,23 @@ def conception_pour_lead(lead, company):
 def _devis_servi(devis):
     """``{id, reference, statut}`` du devis le plus récent, ou ``None``.
 
-    ACAL2021 (lot 25) — ACCEPTÉ, il porte en plus ``kwc`` : SA puissance
-    (``puissance_kwc_du_devis``, la règle unique du kWc d'un devis ; ``None``
-    illisible). La pastille ne dit « vendus » que si ce kWc est celui de la
-    conception qu'elle affiche ; un devis accepté sur une autre puissance ne
-    fait plus passer le kWc CONÇU pour le kWc vendu. Lu seulement pour un devis
-    accepté : aucune requête de plus sur les autres fiches.
+    Il porte TOUJOURS ``kwc`` : SA puissance (``puissance_kwc_du_devis``, la
+    règle unique du kWc d'un devis, lue sur ses lignes ; ``None`` illisible).
+    La pastille ne dit « vendus » que si ce kWc est celui de la conception
+    qu'elle affiche (ACAL2021) ; et « devisés » ne se dit qu'avec CE kWc, jamais
+    celui de la conception (lot 51 : 11 panneaux conçus, 4 au devis).
     """
     if devis is None:
         return None
     servi = {'id': devis.pk, 'reference': devis.reference,
              'statut': devis.statut}
-    if devis.statut == 'accepte':
-        from .domain.scenario import puissance_kwc_du_devis
-        try:
-            brut = puissance_kwc_du_devis(devis)
-            servi['kwc'] = float(brut) if brut not in (None, '') else None
-        except Exception as exc:  # noqa: BLE001 — une pastille ne casse jamais la fiche (D-ENF22-BLE001)
-            logger.warning('ACAL2021 : kWc du devis %s illisible : %s', devis.pk, exc)
-            servi['kwc'] = None
+    from .domain.scenario import puissance_kwc_du_devis
+    try:
+        brut = puissance_kwc_du_devis(devis)
+        servi['kwc'] = float(brut) if brut not in (None, '') else None
+    except Exception as exc:  # noqa: BLE001 — une pastille ne casse jamais la fiche (D-ENF22-BLE001)
+        logger.warning('ACAL2021 : kWc du devis %s illisible : %s', devis.pk, exc)
+        servi['kwc'] = None
     return servi
 
 

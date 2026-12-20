@@ -343,6 +343,42 @@ class Acal1239CheminReelTest(BaseApiCalepinage):
         relance.assert_called_once()  # la simulation est en file (relance du moteur, niveau 15)
         self.assertEqual(relance.call_args.kwargs['kwargs']['lead_id'], self.lead.pk)
 
+    def test_lot51_empreinte_inchangee_le_resultat_range_est_reutilise(self):
+        """Lot 51 (rejeu 20, clause c) — la pose simulée UNE fois (relance du moteur jouée), le job
+        « sans attendre la file » parti au premier refus puis la relance de l'écran ne la recalculent
+        pas : empreinte inchangée ⇒ le résultat rangé est réutilisé, rien de plus en file, et la
+        génération passe. Mutant : ``empreinte_deja_calculee`` toujours faux ⇒ recalcul et refus."""
+        from apps.calepinage import tasks as taches_cal
+        from apps.calepinage.services import simulation as sim
+        from apps.ventes import tasks as taches_ventes
+
+        from . import test_calx5_simulation as calx5
+        from .test_acal_completude_simulation import SOCLE_SAISI
+
+        self._poser_le_module_710()
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(pertes=SOCLE_SAISI)  # résultat complet
+        with mock.patch.object(taches_cal.relancer_moteur_calepinage, 'delay') as job:
+            refus, relance = self._generer()
+        self.assertEqual((refus.status_code, job.call_count), (409, 1), refus.data)
+        vrai, calculs = sim.simuler_calepinage, []
+
+        def compter(*args, **kwargs):  # True : la simulation a calculé ; False : résultat rangé réutilisé
+            rendu = vrai(*args, **kwargs)
+            calculs.append(not (rendu or {}).get('deja_calcule'))
+            return rendu
+        p = mock.patch.object(sim, 'simuler_calepinage', compter)
+        p.start()
+        self.addCleanup(p.stop)
+        self.assertGreater(self._jouer(relance), 0)  # la file du moteur a simulé la pose
+        with self._materiel(), mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue), \
+                mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'):
+            with self.captureOnCommitCallbacks(execute=True):
+                taches_cal.relancer_moteur_calepinage(**job.call_args.kwargs)  # puis le job sans file
+        with mock.patch.object(taches_cal.relancer_moteur_calepinage, 'delay') as rejob:
+            reponse, apres = self._generer()  # la relance de l'écran
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual((calculs.count(True), apres.call_count, rejob.call_count), (1, 0, 0), calculs)
+
     def _poser_le_module_710(self):
         from django.core.cache import cache
 

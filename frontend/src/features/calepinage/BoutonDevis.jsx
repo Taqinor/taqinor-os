@@ -596,7 +596,7 @@ function BoutonDevisCalepinageRendu({
   const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null
 
-  const executer = async (appel, { messageServeur } = {}) => {
+  const executer = async (appel, { messageServeur, attente = false } = {}) => {
     if (enCours) return
     setRefus(null)
     setConflit(null)
@@ -635,7 +635,10 @@ function BoutonDevisCalepinageRendu({
       }
       // D-ACAL-276 (ACAL1239) — la pose se simule d'abord : `generer` relance seul. R41-10 : l'attente est posée AVANT le
       // `finally` (le bouton ne redevient jamais cliquable entre deux essais) ; le texte du 409 n'est plus une 3ᵉ phrase.
-      if (statut === 409 && data?.code === 'simulation_en_cours') {
+      // Lot 51 (rejeu 20) — pendant cette attente, une relance sans réponse (statut 0) ou encore en vol (409 « en cours »,
+      // clé gardée) est la même attente : ni échec ni conflit, la relance suivante reprend la même demande.
+      const relanceEnVol = attente && (statut === 0 || (statut === 409 && data?.code === 'idempotency_en_cours'))
+      if (relanceEnVol || (statut === 409 && data?.code === 'simulation_en_cours')) {
         poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), true,
           { calepinageId, epoque: epoqueIssuesDevis(calepinageId) })
         return { simulationEnCours: true }
@@ -724,8 +727,8 @@ function BoutonDevisCalepinageRendu({
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
     dernierCorps.current = corps
     // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
-    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }),
-      { messageServeur: MESSAGE_DEVIS_ERREUR_SERVEUR })
+    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }, { attente: relance }),
+      { messageServeur: MESSAGE_DEVIS_ERREUR_SERVEUR, attente: relance })
     poserAttente(res?.simulationEnCours === true && attente.essais < RELANCES_SIMULATION_MAX)
     if (res?.simulationEnCours) {
       if (attente.essais >= RELANCES_SIMULATION_MAX) {
