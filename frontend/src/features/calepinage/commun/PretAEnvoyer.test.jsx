@@ -1156,3 +1156,16 @@ describe('Rejeu 29 (d) — la raison du calibre de l’onduleur, servie par l’
     expect(container.querySelector('[data-zone="apercu-onduleur-raison"]')).toBeNull()
   })
 })
+
+describe('Rejeu 31 (2) — « Le devis portera » ne double pas le mot du rôle', () => {
+  it('nom qui commence par le rôle : dit tel quel ; sinon le rôle le précède', async () => {
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { options: [
+      { option: 'a', libelle: 'Sans batterie', module: 'Module 710 Wc', onduleur: 'Onduleur réseau 6 kW' },
+      { option: 'b', libelle: 'Avec batterie', module: 'Jinko 710 Wc', onduleur: 'Huawei SUN2000-10KTL' },
+    ] } })
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    expect(await screen.findByText('Sans batterie : Module 710 Wc · Onduleur réseau 6 kW')).toBeTruthy()
+    expect(screen.getByText('Avec batterie : module Jinko 710 Wc · onduleur Huawei SUN2000-10KTL')).toBeTruthy()
+    expect(screen.queryByText(/onduleur onduleur|module module/i)).toBeNull()
+  })
+})

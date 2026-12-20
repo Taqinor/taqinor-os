@@ -7,6 +7,13 @@
 import { useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 
+/* Rejeu 31 (2) — le mot du rôle précède le nom servi, sauf si ce nom le porte déjà (« Onduleur réseau 6 kW ») :
+   jamais « onduleur Onduleur ». */
+const avecRole = (role, nom) => {
+  if (!nom) return null
+  return String(nom).toLowerCase().startsWith(`${role} `) ? nom : `${role} ${nom}`
+}
+
 /* Lane E9b — `surfaces` : les clés cochées que « Générer » enverra (`surfaces_chiffrees`), `null` quand tout part ;
    le serveur suit alors la MÊME sélection, et dit s'il ouvrirait un brouillon existant (`source`, `reference`). */
 export default function ApercuMaterielDevis({ calepinageId, signature = '', surfaces = null }) {
@@ -37,8 +44,7 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
           <li key={o.option ?? 'unique'}>
             <span>
               {(options.length > 1 ? `${o.libelle} : ` : '')
-                + [o.module ? `module ${o.module}` : null, o.onduleur ? `onduleur ${o.onduleur}` : null]
-                  .filter(Boolean).join(' · ')}
+                + [avecRole('module', o.module), avecRole('onduleur', o.onduleur)].filter(Boolean).join(' · ')}
             </span>
             {/* ACAL2052 — à côté de l'onduleur annoncé : pourquoi celui de l'original n'est pas repris, et l'onduleur
                 que prend le devis refusé à son tour (D-ACAL-228) dit en alerte, jamais annoncé comme bon. Phrase servie. */}
