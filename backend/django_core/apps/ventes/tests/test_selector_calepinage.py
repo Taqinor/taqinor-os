@@ -49,7 +49,7 @@ class SelectorCalepinageTest(TestCase):
         bloc = calepinage_du_devis(self.devis)
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
-        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart'})
+        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
 
@@ -167,7 +167,7 @@ class SerializerCalepinageTest(TestCase):
         bloc = self._serialiser()['calepinage']
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
-        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart'})
+        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
 
