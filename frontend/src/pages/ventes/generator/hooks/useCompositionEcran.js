@@ -106,7 +106,7 @@ export function useCompositionEcran(ctx) {
   // côté serveur, `taux_tva` de la requête, 20 % par défaut) : sans ce
   // ré-alignement une ligne panneau afficherait un TTC calculé à 20 % au lieu
   // de 10 % — un écart de PRIX réel, pas un simple arrondi.
-  const appliquerCompositionServeur = (data) => {
+  const appliquerCompositionServeur = (data, wattDemande) => {
     const generated = (data.lignes || []).map(li => {
       const produit = produits.find(p => String(p.id) === String(li.produit))
       // ADVS27 — produit sans taux : la TVA standard de la société, comme le serveur.
@@ -134,7 +134,8 @@ export function useCompositionEcran(ctx) {
     const manquants = generated
       .filter(r => !r.produit && parseFloat(r.quantite) > 0)
       .map(r => r.designation || 'ligne sans produit')
-    const askedW = parseFloat(panelW) || 710
+    // Lot 53 — la puissance DEMANDÉE au serveur (celle du moteur, quand elle est partie), sinon celle de l'écran.
+    const askedW = parseFloat(wattDemande ?? panelW) || 710
     const realW = data.panel_watt
     let mismatch = null
     if (realW && Math.abs(realW - askedW) > 1) {
@@ -331,7 +332,12 @@ export function useCompositionEcran(ctx) {
               // 'sans'/'avec') alors que l'écran n'affiche même pas l'option
               // sans batterie dans ce scénario : le kWc AVEC devient donc la
               // puissance UNIQUE de la requête.
-              body.kwc = kwpAvec
+              // Lot 53 — UN seul chiffre : le NOMBRE de panneaux du moteur, à SON watt quand il le
+              // dit ; jamais son kWc redivisé par le watt de l'écran (8,25 kWc ÷ 710 W = 12, pas 15).
+              const recoAvec = etudeHoraireDonnees?.dimensionnement?.recommandation_avec
+              delete body.kwc
+              body.nb_panneaux = buildDimensionnementAvec(kwpAvec).nb_panneaux
+              if (Number(recoAvec?.panel_watt) > 0) body.panel_watt = Number(recoAvec.panel_watt)
             } else {
               body.dimensionnement_avec = buildDimensionnementAvec(kwpAvec)
             }
@@ -339,7 +345,7 @@ export function useCompositionEcran(ctx) {
         }
         const { data } = await ventesApi.composerDevis(body)
         setCompositionErreur(null)
-        appliquerCompositionServeur(data)
+        appliquerCompositionServeur(data, body.panel_watt)
       } catch (err) {
         // QJR577 (D-QJR5-9) — PLUS de repli JavaScript : les lignes restent
         // celles de l'écran, l'erreur du serveur est rendue telle quelle (ou
