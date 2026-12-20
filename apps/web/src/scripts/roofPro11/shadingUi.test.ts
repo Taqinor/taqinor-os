@@ -803,12 +803,10 @@ describe('ACAL726 — executerAvecCarte', () => {
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
     let captures = 0;
     expect(await ui.avecCarteDAcces(async () => { captures += 1; return 'png'; })).toBeNull();
-    expect(captures).toBe(0);
-    expect(teintes).toEqual([]);
+    expect([captures, teintes]).toEqual([0, []]);
     (ctx as unknown as { layoutPlan: unknown }).layoutPlan = { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } };
     expect(await ui.avecCarteDAcces(async () => { captures += 1; return 'png'; })).toBe('png');
-    expect(captures).toBe(1);
-    expect(typeof teintes[0]).toBe('function'); // la carte est TEINTÉE pendant la capture
+    expect([captures, typeof teintes[0]]).toEqual([1, 'function']); // la carte est TEINTÉE pendant la capture
     expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
   });
 
@@ -857,8 +855,7 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(await ui.avecCarteDAcces(async () => 'png')).toBe('png');
     expect(typeof teintes[0]).toBe('function'); // allumée pendant la capture
     expect(teintes.at(-1)).toBeNull(); // éteinte ensuite
-    teintes.length = 0;
-    expect(await ui.avecCarteDAcces(async () => 'png2')).toBe('png2');
+    teintes.length = 0; expect(await ui.avecCarteDAcces(async () => 'png2')).toBe('png2');
     expect(typeof teintes[0]).toBe('function');
     expect(teintes.at(-1)).toBeNull();
   });
@@ -891,13 +888,16 @@ describe('ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la
       footprint: [[-1.5, -4.5], [1.5, -4.5], [1.5, -1.5], [-1.5, -1.5]],
     }], fallbackPerKwc(), [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }], null);
     expect(acces[0]).toBeLessThan(acces[1]);
-    const ombre = fn!(0);
-    const soleil = fn!(1);
+    const [ombre, soleil] = [fn!(0)!, fn!(1)!];
     expect([ombre.r, ombre.g, ombre.b]).not.toEqual([soleil.r, soleil.g, soleil.b]);
     expect(soleil).toEqual(couleurAccesActive(acces[1]));
-    expect(ombre.r).toBeCloseTo(couleurAccesActive(acces[0]).r, 0);
-    expect(ombre.g).toBeCloseTo(couleurAccesActive(acces[0]).g, 0);
-    expect(ombre.b).toBeCloseTo(couleurAccesActive(acces[0]).b, 0);
+    for (const k of ['r', 'g', 'b'] as const) expect(ombre[k]).toBeCloseTo(couleurAccesActive(acces[0])[k], 0);
+    // R26-4 — la pose est RECONSTRUITE (cellules dans l'autre ordre, puis un seul module) : la table suit les cellules ACTUELLES.
+    (ctx as unknown as { layoutPlan: unknown }).layoutPlan = { grid: { panels: [{ cx: 40, cy: 0 }, { cx: 0, cy: 0 }], kwc: 1 } };
+    expect(fn!(0), 'R26-4 — le module au soleil prend SA couleur, pas celle de la cellule d’avant (table figée)').toEqual(soleil);
+    expect(fn!(1), 'R26-4 — le module à l’ombre prend la sienne').toEqual(ombre);
+    (ctx as unknown as { layoutPlan: unknown }).layoutPlan = { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } };
+    expect(fn!(1), 'R26-4 — hors table : aucune teinte, jamais un accès 1 fabriqué').toBeNull();
   });
 });
 

@@ -81,7 +81,7 @@ export interface ShadingUiDeps {
   renderPoseTenue?: () => void;
   /** WJ21 — applique la teinte d'accès solaire aux panneaux 3D (scene3d), ou l'efface
    *  (colorFor null). Injecté en wrapper paresseux (scene3d est construit après). */
-  applyHeatmap: (colorFor: ((cellIndex: number) => { r: number; g: number; b: number }) | null) => void;
+  applyHeatmap: (colorFor: ((cellIndex: number) => { r: number; g: number; b: number } | null) | null) => void; // R26-4 — `null` : cellule hors table, aucune teinte
   /** CAL235 — RETIRE les modules proposés (geste EXPLICITE de l'utilisateur, annulable
    *  par Ctrl+Z comme le reste de l'atelier). Renvoie le nombre réellement retiré — 0 si
    *  le retrait n'est pas applicable, et alors RIEN ne change. Optionnel : absent, la
@@ -1175,18 +1175,23 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const plan = ctx.layoutPlan;
     return !!plan && plan.grid.panels.length > 0 && ctx.vertices.length >= 3;
   };
-  function buildHeatmapColorFn(): ((cellIndex: number) => { r: number; g: number; b: number }) | null {
-    const plan = ctx.layoutPlan;
-    if (!plan || !carteChiffrable()) return null;
+  /** R26-4 — les cellules que la scène REND : en placement libre la grille synthétique de `renderFreeScene` (index = rang
+   *  dans `freeState.panels`), sinon le pavage du plan COURANT. */
+  const cellulesRendues = (): readonly HeatmapPoint[] => (ctx.freeMode && ctx.freeState ? ctx.freeState.panels : ctx.layoutPlan?.grid.panels ?? []);
+  function buildHeatmapColorFn(): ((cellIndex: number) => { r: number; g: number; b: number } | null) | null {
     const enu = activeShadeEntries(); // CAL66/CAL67 — toutes les sources, pas seulement les ombres tracées
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
-    const panels = plan.grid.panels;
-    // CAL95 — accès solaire pré-calculé par cellule (0–1), en lecture annuelle ou d'un
-    // mois. Sans obstruction → tout à 1 (plein soleil uniforme), ce qui est honnête.
-    const access = heatmapAccessValues(ctx.centroidLat, enu, prod, panels, heatmapMonth);
+    // CAL95 — accès solaire par cellule (0–1), annuel ou d'un mois ; sans obstruction → tout à 1 (honnête). R26-4 — la table est
+    // REBÂTIE sur les cellules que la scène rend à chaque reconstruction (nombre changé, enregistrement, réouverture) : une
+    // table figée au plan de l'allumage teintait les nouveaux modules avec les valeurs d'autres cellules.
+    let cle: [readonly HeatmapPoint[], number, number] | null = null;
+    let access: number[] = [];
     return (cellIndex: number) => {
-      const a = cellIndex >= 0 && cellIndex < access.length ? access[cellIndex] : 1;
-      return couleurAccesActive(a);
+      const cells = ctx.vertices.length >= 3 ? cellulesRendues() : [];
+      const empreinte = cells.reduce((s, p, i) => s + p.cx * (i + 1) + p.cy * (i + 7), 0);
+      if (!cle || cle[0] !== cells || cle[1] !== cells.length || cle[2] !== empreinte) { cle = [cells, cells.length, empreinte]; access = heatmapAccessValues(ctx.centroidLat, enu, prod, cells, heatmapMonth); }
+      return cellIndex >= 0 && cellIndex < access.length // hors table : aucune valeur, aucune teinte (jamais un 1 fabriqué)
+        ? couleurAccesActive(access[cellIndex]) : null;
     };
   }
 
