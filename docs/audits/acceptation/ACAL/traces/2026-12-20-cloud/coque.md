@@ -120,3 +120,26 @@ Aucune (aucun défaut vu).
 
 ### Planches à juger
 Aucune (tâche sans maquette comparée).
+
+# ACAL1733 — « En savoir plus » déplie l'explication de la cible estimée — SHA 0dd23ff31
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| « En savoir plus » déplie réellement quelque chose | PASS : bouton « En savoir plus » aria-expanded=false, bande 52 px ; clic : « Réduire », true, 88 px, 2 alertes cachées deviennent visibles (h 44 et 16) | PASS : même constat (bande 52 px puis 88 px, alertes cachées visibles) | captures/coque/ACAL1733-bande-p1.png, -deplie-p1.png, -bande-p2.png, -deplie-p2.png |
+| absence de la bande « cible estimée » et de « (non vendue) » (facture 900 MAD, passe 1 ; 2500 industriel, passe 2) | PASS : « (non vendue) » absent, « Cible estimée » absent | PASS : idem | sorties p1733.js |
+| texte « Estimation d'après… : N panneaux » (« (non vendue) » remplacé par « estimation ») | REMPLACÉE par ACAL1805 (coché, amendé 15/12/2026 ; id D-ACAL non trouvé) | idem | test lu : BandeauConceptionRapide.test.jsx::ACAL1733 (expect 'Estimation d’après les factures du lead : 4 panneaux') |
+| cible estimée avec N panneaux servie par l'API | poste | poste | la cible servie reste `conception_en_cours` (pas de Celery) : aucun nombre de panneaux produit |
+
+## À jouer sur le poste
+- Cible estimée avec un nombre de panneaux : exige Celery (calcul de conception du lead) ; non jouée ici.
+
+## Amendements proposés
+- Aucun.
+
+## Correction
+- Aucune (pas de défaut vu).
+
+## Planches à juger
+- Aucune.
+
+Non vérifié : tests vitest non relancés (assertions lues seulement) ; carte MapTiler simulée (clé factice, 403).
