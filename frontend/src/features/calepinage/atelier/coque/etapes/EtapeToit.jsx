@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PARAM_CHAMP } from '../../ouvrirChamp'
+import { PARAM_ONGLET } from '../../onglets'
 import SaisiePente from '../../../SaisiePente'
-import { panParDefaut, sourceDePente, zonesDuDocument } from '../../../SaisiePente.helpers'
+import { destinationDuPanNomme, panParDefaut, sourceDePente, zonesDuDocument } from '../../../SaisiePente.helpers'
 import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
@@ -128,6 +129,25 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   const [modifier, setModifier] = useState(false)
   // Un enregistrement de l'atelier a pu changer les pans : la carte relit le document servi.
   useEffect(() => { if (enregistreLe) recharger() }, [enregistreLe, recharger])
+  // R26-9 — arrivée par « Tracer le toit » d'un refus d'angle (`?pan=<nom>&angle=`, `lienManque`) : le pan NOMMÉ s'ouvre.
+  // Surface de pose : son onglet de l'étape Toit, CETTE surface, son champ d'angle marqué ; pan de toit : le vrai « Voir ».
+  const [parametres, setParametres] = useSearchParams()
+  const nomme = parametres.get('pan')
+  useEffect(() => {
+    if (!nomme || doc.etat !== 'ok') return
+    const ou = destinationDuPanNomme(doc.document, nomme, parametres.get('angle'))
+    const suivants = new URLSearchParams(parametres)
+    suivants.delete('pan')
+    suivants.delete('angle')
+    if (ou?.onglet) {
+      suivants.set(PARAM_ONGLET, ou.onglet)
+      suivants.set('surface', ou.surface)
+      suivants.set(PARAM_CHAMP, ou.champ)
+    } else if (ou?.pan) {
+      ;[...document.querySelectorAll('#rp9-areas-list [data-area-select]')].find((b) => b.dataset.areaSelect === ou.pan)?.click()
+    }
+    setParametres(suivants, { replace: true, state: { etapeChoisie: true } })
+  }, [nomme, doc.etat, doc.document, parametres, setParametres])
 
   const zones = zonesDuDocument(doc.document)
   const idActif = String(builderApi?.panActifId?.() ?? '')

@@ -54,7 +54,7 @@ from .valeurs import nombre as _nombre
 __all__ = ['MODELE_FAIMAN', 'MODELE_NOCT', 'TEMPERATURE_STC_C',
            'HYPOTHESE_UV_ABSENT_DE_LA_FICHE',
            'HYPOTHESE_VENT_ABSENT_DE_LA_SERIE', 'GABARIT_VENT_PARTIEL',
-           'COLONNE_VENT', 'perte_thermique',
+           'COLONNE_VENT', 'perte_thermique', 'cumuls_point_par_point',
            'temperature_cellule']
 
 #: La colonne de vent de la série horaire (PVGIS ``WS10m``, CALX150/CALX164).
@@ -159,7 +159,7 @@ def _modele_de_la_fiche(specs):
     return None, {}
 
 
-def perte_thermique(specs_module, points):
+def perte_thermique(specs_module, points, *, cumuls=None):
     """La perte thermique MOYENNE (%) d'une série horaire, ou son silence.
 
     Args:
@@ -184,6 +184,10 @@ def perte_thermique(specs_module, points):
 
     Ne lève jamais : une fiche muette est une RÉPONSE (« non calculable »),
     pas une erreur.
+
+    Lot 61 — ``cumuls(points, gamma, modele, parametres)`` remplace la boucle
+    point par point (:func:`cumuls_point_par_point`) par un calcul qui rend
+    les MÊMES six cumuls au bit près (la reprise en colonnes).
     """
     specs = specs_module if isinstance(specs_module, dict) else {}
     gamma = _nombre(specs.get('temp_coeff_pmax_pct_c'))
@@ -208,6 +212,40 @@ def perte_thermique(specs_module, points):
             "Uc : la perte thermique ne peut pas être calculée. Le poste "
             "forfaitaire est conservé et annoncé comme hypothèse."))
 
+    (somme_ponderee, somme_irradiance, somme_temperature, heures,
+     heures_avec_vent, t_max) = (cumuls or cumuls_point_par_point)(
+        points, gamma, modele, parametres)
+
+    if heures == 0 or somme_irradiance <= 0:
+        return dict(vide, motif=(
+            "La série horaire fournie ne porte aucune heure ensoleillée "
+            "exploitable (irradiance et température) : la perte thermique "
+            "n'est pas calculée."))
+
+    hypotheses = _hypotheses_de_vent(modele, parametres.get('uv_w_m3sk'),
+                                     heures, heures_avec_vent)
+
+    return {
+        'calculable': True,
+        'pct': round(somme_ponderee / somme_irradiance, 3),
+        'source': 'fiche',
+        'modele': modele,
+        'parametres': dict(parametres, temp_coeff_pmax_pct_c=gamma),
+        'heures_retenues': heures,
+        'heures_avec_vent': heures_avec_vent,
+        'hypotheses': hypotheses,
+        'temperature_cellule_moyenne_c': round(somme_temperature / heures, 2),
+        'temperature_cellule_max_c': round(t_max, 2),
+        'motif': (
+            'Perte thermique calculée heure par heure sur la série '
+            f'({modele}), depuis la fiche produit'
+            + (' — ' + ' ; '.join(hypotheses) if hypotheses else '') + '.'),
+    }
+
+
+def cumuls_point_par_point(points, gamma, modele, parametres):
+    """``(Σ perte × G, Σ G, Σ T, heures, heures avec vent, T max)`` des heures
+    ensoleillées — la boucle de RÉFÉRENCE, point par point."""
     somme_ponderee = 0.0
     somme_irradiance = 0.0
     somme_temperature = 0.0
@@ -241,29 +279,5 @@ def perte_thermique(specs_module, points):
         somme_temperature += t_cellule
         heures += 1
         t_max = t_cellule if t_max is None else max(t_max, t_cellule)
-
-    if heures == 0 or somme_irradiance <= 0:
-        return dict(vide, motif=(
-            "La série horaire fournie ne porte aucune heure ensoleillée "
-            "exploitable (irradiance et température) : la perte thermique "
-            "n'est pas calculée."))
-
-    hypotheses = _hypotheses_de_vent(modele, parametres.get('uv_w_m3sk'),
-                                     heures, heures_avec_vent)
-
-    return {
-        'calculable': True,
-        'pct': round(somme_ponderee / somme_irradiance, 3),
-        'source': 'fiche',
-        'modele': modele,
-        'parametres': dict(parametres, temp_coeff_pmax_pct_c=gamma),
-        'heures_retenues': heures,
-        'heures_avec_vent': heures_avec_vent,
-        'hypotheses': hypotheses,
-        'temperature_cellule_moyenne_c': round(somme_temperature / heures, 2),
-        'temperature_cellule_max_c': round(t_max, 2),
-        'motif': (
-            'Perte thermique calculée heure par heure sur la série '
-            f'({modele}), depuis la fiche produit'
-            + (' — ' + ' ; '.join(hypotheses) if hypotheses else '') + '.'),
-    }
+    return (somme_ponderee, somme_irradiance, somme_temperature, heures,
+            heures_avec_vent, t_max)

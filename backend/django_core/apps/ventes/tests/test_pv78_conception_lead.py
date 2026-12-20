@@ -762,3 +762,200 @@ class LaFicheSuitLaPoseTest(*_bases_de_la_fiche(), TestCase):
         corps = self._fiche()
         self.assertFalse(corps['perimee'])
         self.assertEqual(self._servie(corps), attendu)
+
+    def _meteo_d_une_annee_selon_le_pan(self):
+        """Douze mois rejoués (2020-2021, la fenêtre du cas), le socle de pertes saisi et le module de la conception
+        (550 Wc) : la simulation est COMPLÈTE, la conception porte SA production (source « pose »). Un pan à 60° reçoit
+        20 % de moins : deux poses de même taille ont deux productions distinctes."""
+        import copy
+        import datetime
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.tests import test_calx5_simulation as calx5
+        from apps.calepinage.tests.test_acal_completude_simulation import SOCLE_SAISI
+
+        pleine, moment, points = calx5._reponse_meteo(), datetime.datetime(2020, 1, 1), []
+        while moment.year < 2022:
+            globale = max(0.0, 900.0 - abs(moment.hour - 13) * 130.0)
+            points.append({'annee': moment.year, 'mois': moment.month, 'jour': moment.day, 'heure': moment.hour,
+                           'gi_w_m2': globale, 'gb_i_w_m2': globale * 0.8, 'gd_i_w_m2': globale * 0.18,
+                           'gr_i_w_m2': globale * 0.02, 't2m_c': 18.0, 'ws10m': 2.5,
+                           'h_sun_deg': max(0.0, 60.0 - abs(moment.hour - 13) * 8.0)})
+            moment += datetime.timedelta(hours=1)
+        pleine['points'] = pleine['serie_horaire']['points'] = points
+        faible = copy.deepcopy(pleine)
+        for point in faible['points']:
+            for cle in ('gi_w_m2', 'gb_i_w_m2', 'gd_i_w_m2', 'gr_i_w_m2'):
+                point[cle] *= 0.8
+        faible['serie_horaire']['points'] = faible['points']
+
+        def serie(client, **demande):
+            client.demandes.append(demande)
+            return faible if abs((demande.get('inclinaison_deg') or 0) - 60) < 1 else pleine
+        creer = Calepinage.objects.create
+        for patch in (mock.patch.object(calx5._ClientRejoue, 'serie_irradiance', serie),
+                      mock.patch.dict(calx5.MODULE, pmax_wc=550.0), mock.patch.dict(calx5.LAYOUT, panelWatt=550),
+                      mock.patch.object(Calepinage.objects, 'create',
+                                        side_effect=lambda **champs: creer(**{'pertes': SOCLE_SAISI, **champs}))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_r26_8_pose_enregistree_pendant_la_simulation_la_fiche_suit_la_derniere(self):
+        """R26-8 — calepinage neuf : la relance de la pose A SIMULE A ; PENDANT sa chaîne, l'atelier enregistre
+        la pose B (même taille, autre pan) et sa relance part ; A finit — sa simulation est périmée (la pose a
+        changé sous elle) ; puis la relance de B simule B et finit. Avant : A rangeait quand même, sur la
+        production de la ville (sa simulation ne valait plus pour la pose), un SECOND chiffre de la même pose que
+        la fiche et l'atelier lisaient. Maintenant A ne range rien : la seule conception rangée est celle de B,
+        production de SA simulation. Mutant « porte_calepinage : la pose changée pendant la simulation non relue »
+        ⇒ après A, la fiche porte la production de la ville — rouge."""
+        from datetime import timedelta
+
+        from django.core.cache import cache
+        from django.utils import timezone
+        from freezegun import freeze_time
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.tests import test_calx5_simulation as calx5
+        from apps.ventes.models import ConceptionLead
+
+        self._meteo_d_une_annee_selon_le_pan()
+        attendu = self._preparer(8)  # la pose B jouée seule, puis le calepinage remis à neuf
+        ConceptionLead.objects.filter(lead=self.lead).delete()
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={}, roof_layout={}, layout_hash='')
+        cache.clear()
+        pose_b = self._layout
+
+        def pose_a(nombre):
+            layout = pose_b(nombre)
+            layout['zones'][0]['geometry'] = dict(layout['zones'][0]['geometry'], azimuthDeg=90.0, tiltDeg=60.0)
+            return layout
+        horloge = freeze_time(timezone.now())
+        pas = horloge.start()
+        self.addCleanup(horloge.stop)
+        t0 = timezone.now()
+        with mock.patch.object(self, '_layout', pose_a):
+            (relance_a,) = self._enregistrer(8)
+        chaine, depart = calx5.service.appliquer_chaine, {}
+
+        def chaine_pendant_laquelle_l_atelier_enregistre(*args, **kwargs):
+            if 'b' not in depart:
+                pas.move_to(t0 + timedelta(seconds=1))
+                (depart['b'],) = self._enregistrer(8)
+                pas.move_to(t0 + timedelta(seconds=2))
+            return chaine(*args, **kwargs)
+        with mock.patch.object(calx5.service, 'appliquer_chaine',
+                               side_effect=chaine_pendant_laquelle_l_atelier_enregistre):
+            self._jouer(relance_a)  # fin de A, périmée
+        self.assertIn('b', depart)
+        rangees = [v.valeurs[v.option_retenue]['production_annuelle']['valeur']
+                   for v in ConceptionLead.objects.filter(lead=self.lead)]
+        self.assertEqual(rangees, [])  # mutant : [production de la ville] — un second chiffre
+        pas.move_to(t0 + timedelta(seconds=3))
+        self._jouer(depart['b'])  # simulation de B, fin de B
+        self.assertEqual(self._courante(), attendu)
+        self.assertEqual(ConceptionLead.objects.get(lead=self.lead, courante=True).valeurs[
+            ConceptionLead.objects.get(lead=self.lead, courante=True).option_retenue]['production_annuelle']['source'],
+            'pose')
+        corps = self._fiche()
+        self.assertFalse(corps['perimee'])
+        self.assertEqual(self._servie(corps), attendu)
+
+
+def _fabriques_de_la_pose():
+    from apps.ventes.tests import test_conception_lead as c
+    return (c._emprunt(c.PoseReelleTests, '_servi', '_pose', '_calculer', 'KWH_KWC'),
+            c._emprunt(c.RelanceConceptionTests, '_relancer'), c._emprunt(c.FigeageDevisAutoTests, *c._FABRIQUES))
+
+
+class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
+    """D-ACAL-109 — la conception d'un lead dont la pose complète impose le compte de panneaux."""
+
+    def test_dacal109_une_pose_n_enleve_jamais_une_option(self):
+        """D-ACAL-109 (fondateur 25/11, « Keep both options ») — la pose impose le compte : un lead sans
+        choix de batterie garde ses DEUX options, chacune au compte de la pose, la retenue d'avant la pose ;
+        le choix explicite du lead reste seul. Mutant « la pose prend l'option de l'imposition » : rouge."""
+        from apps.crm.models import Lead
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as quinze
+
+        company, lead = self._cas('res_facture_dirhams')
+        for souhait, attendues in (('', {'sans', 'avec'}), ('avec', {'avec'}), ('sans', {'sans'})):
+            with self.subTest(souhait=souhait):
+                Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee=souhait)
+                lead.refresh_from_db()
+                temoin = self._calculer(company, lead, niveau=quinze, calepinage_id=None)[0]
+                resultat = self._calculer(company, lead, niveau=quinze, pose=self._pose(12))[0]
+                self.assertEqual(resultat.etat, 'complet', resultat.refus)
+                self.assertEqual(set(resultat.valeurs), attendues)
+                self.assertEqual(resultat.option_retenue, temoin.option_retenue)
+                self.assertEqual({resultat.valeurs[o]['nb_panneaux']['valeur'] for o in attendues}, {12})
+
+    def test_lot61_meme_onduleur_avant_et_apres_la_pose_au_meme_compte(self):
+        """Lot 61 (constat R26-2 : 5 kW hybride avant la pose, 10 ou 15 kW réseau après) — la pose au MÊME compte
+        de panneaux garde les deux options, la retenue d'avant et SON onduleur (modèle, nombre) : celui que l'en-tête
+        de l'atelier lit (``equipements.materiel_de_la_conception``). Mutant « la pose prend l'option de
+        l'imposition » : rouge."""
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as quinze
+
+        company, lead = self._cas('res_facture_dirhams')
+        temoin = self._calculer(company, lead, niveau=quinze, calepinage_id=None)[0]
+        retenue = temoin.option_retenue
+        self.assertEqual(set(temoin.valeurs), {'sans', 'avec'})
+        posee = self._calculer(company, lead, niveau=quinze,
+                               pose=self._pose(temoin.valeurs[retenue]['nb_panneaux']['valeur']))[0]
+        self.assertEqual((set(posee.valeurs), posee.option_retenue), (set(temoin.valeurs), retenue))
+        for cle in ('nb_panneaux', 'onduleur_produit', 'nombre_onduleurs'):  # l'autre option suit le compte posé
+            with self.subTest(cle=cle):
+                self.assertEqual(posee.valeurs[retenue][cle]['valeur'], temoin.valeurs[retenue][cle]['valeur'])
+
+    def test_lot61_un_brouillon_a_une_option_garde_son_option(self):
+        """Lot 61 — un BROUILLON à une option né d'une pose, quand la conception du lead passe à deux options
+        (souhait vidé) : il suit la conception (réalignement prévu) mais garde son option et son scénario ;
+        il ne gagne jamais une seconde option tout seul (seul un devis NOUVEAU en porte deux). Mutant « le
+        brouillon prend l'option par défaut de la préparation » : rouge."""
+        self._brouillon_garde_son_option(pose=True)
+
+    def test_lot61_sans_imposition_le_brouillon_a_une_option_la_garde_aussi(self):
+        """Lot 61 — la même garantie sans pose ni matériel imposé (aucun marqueur d'imposition)."""
+        self._brouillon_garde_son_option(pose=False)
+
+    def _brouillon_garde_son_option(self, pose):
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.conception.brouillons import suivre_la_conception
+        from apps.ventes.domain import regles_calcul as RC
+        from apps.ventes.services import build_devis_auto
+        from apps.ventes.tests.test_conception_lead import _declencheur
+
+        company, lead = self._cas('res_facture_dirhams')
+        Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee='avec')
+        lead.refresh_from_db()
+        user = self._utilisateur(company)
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit') if pose else None
+        for patch in ((mock.patch.object(RC, 'REGLES_COURANTES', RC.REGLES_POSE_REELLE_2111),
+                       mock.patch.object(P, 'pose_du_calepinage', return_value=self._pose(12)),
+                       mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi())) if pose else ()):
+            patch.start()
+            self.addCleanup(patch.stop)
+        source = {'calepinage_id': calepinage.pk} if pose else {}
+        premiere = self._relancer(lead, company, _declencheur('pose_enregistree' if pose else 'remplissage'), **source)
+        self.assertEqual(set(premiere.conception.valeurs), {'avec'})
+        with self.captureOnCommitCallbacks(execute=True):
+            brouillon = build_devis_auto(lead=lead, user=user, company=company)
+
+        def etat(devis):  # (son scénario, les variantes de ses lignes : une seconde option en ajouterait)
+            devis.refresh_from_db()
+            return (devis.etude_params or {}).get('scenario'), set(devis.lignes.values_list('variante', flat=True))
+        avant = etat(brouillon)
+        Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee='')
+        lead.refresh_from_db()
+        version = self._relancer(lead, company, _declencheur('lead_entrees_modifiees'), forcer=True,
+                                 **source).conception
+        self.assertEqual(set(version.valeurs), {'sans', 'avec'})
+        suivre_la_conception(version)
+        self.assertEqual(etat(brouillon), avant)
+        option = version.valeurs['avec']  # le réalignement prévu suit SON option, jamais la « sans »
+        for produit, nombre in (('onduleur_produit', 'nombre_onduleurs'), ('module_produit', 'nb_panneaux')):
+            with self.subTest(produit=produit):
+                quantites = brouillon.lignes.filter(produit_id=option[produit]['valeur']).values_list('quantite')
+                self.assertEqual(sum(q for (q,) in quantites), option[nombre]['valeur'])
+        self.assertEqual(Devis.objects.get(pk=brouillon.pk).conception_source.get('version'), version.version)

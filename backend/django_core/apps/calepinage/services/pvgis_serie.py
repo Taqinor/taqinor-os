@@ -111,6 +111,16 @@ TMY_PANNE_TTL_S = 5 * 60
 RETENTATIVES_529 = 3
 ATTENTE_529_S = 1.0
 
+#: R27-1 — une coupure PASSAGÈRE (connexion fermée ou réinitialisée, délai
+#: dépassé, statut 429/502/503/504) est retentée deux fois, ≈ 2 s puis 5 s plus
+#: tard, toujours par le limiteur. Un vrai refus (400 et autres 4xx) ne l'est
+#: jamais. Aucune reprise ne commence si elle déborderait l'échéance du client
+#: (``ECHEANCE_REPRISES_S`` après sa création, sous la limite douce de la tâche
+#: ``apps/calepinage/tasks.py::LIMITE_DOUCE_SIMULATION_S``).
+STATUTS_PASSAGERS = frozenset({429, 502, 503, 504})
+ATTENTES_COUPURE_S = (2.0, 5.0)
+ECHEANCE_REPRISES_S = 140
+
 #: Durée de vie du cache. Les moyennes long terme de PVGIS ne bougent pas d'un
 #: rendu à l'autre (même TTL que le Worker du site public).
 CACHE_TTL_S = 6 * 60 * 60
@@ -492,7 +502,9 @@ class ClientPvgis:
 
     def __init__(self, transport=None, *, racine=RACINE_API,
                  timeout_s=TIMEOUT_S, limiteur=None, cache=None,
-                 dormir=None, retentatives_529=RETENTATIVES_529):
+                 dormir=None, retentatives_529=RETENTATIVES_529,
+                 attentes_coupure=ATTENTES_COUPURE_S,
+                 echeance_s=ECHEANCE_REPRISES_S, horloge=None):
         self.transport = transport or _transport_urllib
         self.racine = racine.rstrip('/')
         self.timeout_s = timeout_s
@@ -500,6 +512,9 @@ class ClientPvgis:
         self.cache = cache if cache is not None else _CACHE_PARTAGE
         self._dormir = dormir or time.sleep
         self.retentatives_529 = retentatives_529
+        self.attentes_coupure = tuple(attentes_coupure)
+        self._horloge = horloge or time.monotonic
+        self.echeance = self._horloge() + float(echeance_s)
         #: Les URL réellement construites, dans l'ordre — c'est ce que lit le
         #: test de CAL238 pour vérifier que la perte partie est la perte
         #: publiée.
@@ -514,7 +529,20 @@ class ClientPvgis:
         client = copy.copy(self)
         client.timeout_s = min(float(self.timeout_s), float(timeout_s))
         client.retentatives_529 = 0
+        client.attentes_coupure = ()
         return client
+
+    def _reprendre_apres_coupure(self, coupures, timeout_s):
+        """R27-1 — attend avant la reprise n° ``coupures + 1`` et rend ``True`` ;
+        ``False`` quand les reprises sont épuisées ou déborderaient l'échéance."""
+        if coupures >= len(self.attentes_coupure):
+            return False
+        attente = self.attentes_coupure[coupures]
+        if self._horloge() + attente + float(timeout_s) > self.echeance:
+            logger.info('PVGIS : reprise abandonnée, l\'échéance serait dépassée')
+            return False
+        self._dormir(attente)
+        return True
 
     # ── construction de la requête ──────────────────────────────────────
     def construire_url(self, service, params):
@@ -523,7 +551,7 @@ class ClientPvgis:
                 + urllib.parse.urlencode(params, safe=''))
 
     # ── l'appel, avec cadence, retentative bornée et refus net ──────────
-    def _appeler(self, service, params, *, timeout_s=None):
+    def _appeler(self, service, params, *, timeout_s=None, reprendre=True):
         cle = cle_de_cache(service, params)
         en_cache = self.cache.lire(cle)
         if en_cache is not None:
@@ -532,17 +560,23 @@ class ClientPvgis:
 
         url = self.construire_url(service, params)
         dernier_motif = ''
-        for tentative in range(self.retentatives_529 + 1):
+        delai = timeout_s if timeout_s is not None else self.timeout_s
+        coupures = 0
+        tentative = 0
+        while tentative <= self.retentatives_529:
             self.limiteur.attendre_son_tour()
             self.urls_appelees.append(url)
             try:
-                statut, corps = self.transport(
-                    url, timeout_s if timeout_s is not None
-                    else self.timeout_s)
+                statut, corps = self.transport(url, delai)
             except (urllib.error.URLError, TimeoutError, OSError) as erreur:
                 # R95 n° 5 (D-ACAL-228) — le nom de l'exception reste au
                 # journal, jamais dans le motif affiché.
                 logger.info('PVGIS injoignable : %r', erreur)
+                statut, corps = None, ''
+            if statut is None or statut in STATUTS_PASSAGERS:
+                if reprendre and self._reprendre_apres_coupure(coupures, delai):
+                    coupures += 1
+                    continue
                 raise PvgisIndisponible(
                     'PVGIS est injoignable ou trop lent à répondre : '
                     'aucune production n\'est publiée — le module ne '
@@ -552,6 +586,7 @@ class ClientPvgis:
                 dernier_motif = 'PVGIS est surchargé'
                 if tentative < self.retentatives_529:
                     self._dormir(ATTENTE_529_S * (tentative + 1))
+                    tentative += 1
                     continue
                 break
             if statut != 200:
@@ -773,7 +808,8 @@ class ClientPvgis:
         try:
             charge, depuis_cache = self._appeler(
                 'tmy', params,
-                timeout_s=min(self.timeout_s, TIMEOUT_TMY_S))
+                timeout_s=min(self.timeout_s, TIMEOUT_TMY_S),
+                reprendre=False)  # R27-1 : facultative, déjà sous coupe-circuit
         except PvgisIndisponible:
             if reseau:
                 _marquer_panne_tmy()

@@ -17,7 +17,7 @@ import { reglagesPublies } from '../../../production/LigneValeursPubliees.helper
 import PiedResultats from '../../../production/PiedResultats'
 import { PiedEtape } from '../emplacements'
 import ResultatAvantSimulation from '../../../production/ResultatAvantSimulation'
-import { AlerteConceptionRefusee } from '../../../production/PanneauProduction'
+import { AlerteConceptionRefusee, LienHorsReglages } from '../../../production/PanneauProduction'
 import ResultatIncomplet from '../../../production/ResultatIncomplet'
 import TuilesResultat from '../../../production/TuilesResultat'
 import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille de l'atelier
@@ -530,14 +530,20 @@ function SimulationEnCours({ calepinageId, intervalleMs, onTermine }) {
 
 /** ACAL1987 — la dernière pose enregistrée était INCOMPLÈTE : la simulation n'est pas partie, et l'écran dit ce qui
     manque (phrases servies `simulation_automatique.manquants[].motif`, jamais réécrites). Omis sans liste servie. */
-function SimulationEnAttente({ manquants }) {
-  const motifs = (manquants ?? []).map((m) => m?.motif).filter((m) => typeof m === 'string' && m)
-  if (motifs.length === 0) return null
+function SimulationEnAttente({ calepinageId, manquants }) {
+  const lignes = (manquants ?? []).filter((m) => typeof m?.motif === 'string' && m.motif)
+  if (lignes.length === 0) return null
   return (
     <section className="cal-res-carte flex flex-col gap-1" data-zone="simulation-manque" role="status">
-      <p className="m-0">Il manque {motifs.length > 1 ? 'ceci' : 'une chose'} pour que la simulation parte seule :</p>
+      <p className="m-0">Il manque {lignes.length > 1 ? 'ceci' : 'une chose'} pour que la simulation parte seule :</p>
       <ul className="m-0">
-        {motifs.map((motif) => <li key={motif}>{motif}</li>)}
+        {/* Lot 61 (point 2) — le MÊME lien qu'en Expert (`LienHorsReglages`, même condition) : la cible servie `toit` mène à l'étape Toit. */}
+        {lignes.map((m) => (
+          <li key={m.motif}>
+            {m.motif}
+            {(!m.cible || m.cible.etape) && <LienHorsReglages calepinageId={calepinageId} champ={m.champ} cible={m.cible} motif={m.motif} />}
+          </li>
+        ))}
       </ul>
     </section>
   )
@@ -668,7 +674,7 @@ export default function EtapeResultats({
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
       {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} />}
-      {!simule && !enCours && <SimulationEnAttente manquants={auto?.manquants} />}
+      {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
         <ResultatAvantSimulation calepinageId={id} data={dataAvant} parcours={parcours}
           intervalleMs={intervalleMs} onTermine={refetch}

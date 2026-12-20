@@ -116,6 +116,21 @@ function servir({
 }
 
 beforeEach(() => servir())
+const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+// R26-1 — la conception du lead en file à l'ouverture (contrat `exemple_en_cours`) : l'étape rendue le dit. Minuteurs
+// simulés, rendus réels par `afterEach`. Rend la note « Calcul en cours ».
+async function rendreEnFile(props = {}, options = {}) {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  calepinageApi.calepinages.cibleFactures.mockResolvedValue(reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+  rendre(props, options)
+  return screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
+}
+// La conception calculée (6 × 715 W) servie à la relecture de 3 s.
+async function calculeeA3s() {
+  calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+    cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
+  await avancer(3000); vi.useRealTimers()
+}
 /** La puce de la carte une fois le résultat servi lu. */
 async function puceAvec(resultat) {
   servir({ resultat })
@@ -130,6 +145,7 @@ afterEach(() => {
   noeudCarte?.remove()
   vi.clearAllMocks()
   oublierLecturesServies()
+  vi.useRealTimers()
 })
 
 describe('formats', () => {
@@ -628,39 +644,59 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
   })
 
-  /* Relecture E5 B1 — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours`). L'étape le
-     dit (jamais « 0 panneau »), relit d'elle-même un nombre BORNÉ de fois, offre « Actualiser » ; après les relectures,
-     la phrase dit le geste (modifier la fiche du lead). */
-  it('B1 — conception en cours de calcul : dite, relue d’elle-même, « Actualiser » ; puis le geste', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      servir()
-      calepinageApi.calepinages.cibleFactures.mockResolvedValue(
-        reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
-      rendre()
-      const note = await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
-      expect(note).toHaveTextContent('Calcul en cours — cette page se met à jour toute seule.')
-      expect(note).not.toHaveTextContent(/secondes|minutes/) // aucun délai chiffré : la conception peut prendre des minutes
-      expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('calcul en cours')
-      expect(screen.getByTestId('cal-panneaux-option-facture')).not.toHaveTextContent('0 panneau')
-      expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
-      for (let i = 0; i < 5; i += 1) {
-        await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
-      }
-      await screen.findByText(/n’est toujours pas calculée/)
-      const appels = calepinageApi.calepinages.cibleFactures.mock.calls.length
-      expect(appels).toBe(6)  // une lecture + cinq relectures, jamais plus (mutant « sans borne » : rouge)
-      await act(async () => { await vi.advanceTimersByTimeAsync(9000) })
-      expect(calepinageApi.calepinages.cibleFactures.mock.calls.length).toBe(appels)
-      expect(screen.getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', '/crm/leads/42')
-      calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
-        cible_factures: { panneaux: 9, kwc: 5.22, module_wc: 580 }, refus: '', calcul_en_cours: false } })
-      fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
-      await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('9 panneaux'))
-      expect(screen.queryByText(/cette page se met à jour toute seule/)).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
+  // Relecture E5 B1, lot 61 (R26-1) — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours`,
+  // 38 à 98 s mesurés quand une simulation occupe la file). L'étape le dit (jamais « 0 panneau ») et relit d'elle-même TANT QUE
+  // le serveur le dit, à 3, 5 puis 10 s d'écart ; à 5 min seulement la phrase dit le geste, et la page relit encore
+  // (mutant « 5 relectures puis abandon à 15 s » : rouge).
+  it('B1 / R26-1 — conception en file : relue à 3, 5 puis 10 s ; à 5 min le geste est dit, les relectures continuent', async () => {
+    const lues = () => calepinageApi.calepinages.cibleFactures.mock.calls.length
+    const note = await rendreEnFile()
+    expect(note).not.toHaveTextContent(/secondes|minutes/) // aucun délai chiffré : la conception peut prendre des minutes
+    const carte = screen.getByTestId('cal-panneaux-option-facture'); expect(carte).toHaveTextContent('calcul en cours'); expect(carte).not.toHaveTextContent('0 panneau')
+    expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
+    const suite = []
+    for (const ms of [2500, 1000, 4000, 1000, 9000, 1000, 9000, 1000]) { await avancer(ms); suite.push(lues()) }
+    expect(suite).toEqual([1, 2, 2, 3, 3, 4, 4, 5]) // relues à 3, 8, 18 et 28 s : 3, 5, 10, 10 s d'écart
+    await avancer(268000) // 4 min 56 s
+    expect(screen.queryByText(/n’est toujours pas calculée/)).toBeNull()
+    await avancer(6000)
+    expect(screen.getByText(/n’est toujours pas calculée/)).toHaveTextContent('La conception du lead n’est toujours pas calculée.')
+    const appels = lues()
+    await avancer(20500)
+    expect(lues()).toBe(appels + 2) // la phrase n'arrête rien : la page relit encore toutes les 10 s
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', '/crm/leads/42')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 9, kwc: 5.22, module_wc: 580 }, refus: '', calcul_en_cours: false } })
+    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('9 panneaux'))
+    expect(screen.queryByText(/cette page se met à jour toute seule/)).toBeNull()
+  })
+
+  // Lot 61 (R26-1, cause 2) — `panneaux_selon_watt` est vide tant que la conception n'existe pas (`modules_stock.py::
+  // _tailles_selon_watt`) : la conception parue (sa `version` dans `cible-factures/`), la liste est relue ; module et besoin
+  // gardés, la carte active dit le compte ; pendant la relecture « calcul en cours » (mutant « lue une fois » : rouge).
+  it('R26-1 — conception parue vers 60 s : table des modules relue, carte active avec son compte, rien de perdu', async () => {
+    const { modulesDisponibles, cibleFactures } = calepinageApi.calepinages
+    monterConstructeur({ besoin: '7' })
+    const choix = document.getElementById('rp9-pan-module-select')
+    choix.add(new Option('Module monocristallin 710 Wc (exemple)', 'produit-4141')); choix.value = 'produit-4141'
+    const liste = exempleContrat('calepinage', 'calepinage_modules_disponibles', 'exemple_conception_hors_panneau_par_defaut')
+    modulesDisponibles.mockResolvedValue({ data: liste })
+    await rendreEnFile()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await avancer(55000)
+    expect(facture).toHaveTextContent('calcul en cours')
+    let servir710
+    modulesDisponibles.mockReturnValue(new Promise((ok) => { servir710 = ok }))
+    cibleFactures.mockResolvedValue(reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple')) // version 2
+    await avancer(5000) // relue à 58 s : la conception paraît, la liste repart
+    expect(modulesDisponibles).toHaveBeenCalledTimes(2)
+    expect(facture).toHaveTextContent('calcul en cours'); expect(facture).toBeDisabled() // jamais une carte muette
+    await act(async () => servir710({ data: { ...liste, panneaux_selon_watt: { 710: 10, 715: 10 },
+      kwc_selon_watt: { 710: 7.1, 715: 7.15 } } }))
+    await waitFor(() => expect(facture).toHaveTextContent('10 panneaux de 710 W'))
+    expect(facture).toBeEnabled(); expect(facture).not.toHaveTextContent('calcul en cours')
+    expect([choix.value, document.getElementById('rp9-need-input').value]).toEqual(['produit-4141', '7'])
   })
 
   /* ACAL2091 (D-ACAL-277) — pendant le calcul de la taille conseillée, « Le plus de panneaux » demande avant de remplir le
@@ -668,11 +704,7 @@ describe('étape Panneaux — panneau de droite', () => {
      taille calculée, le cadre ne s'ouvre plus (mutant « sans cadre » : rouge). */
   it('ACAL2091 — calcul de taille en cours : le cadre « Remplir tout le toit ? » et ses deux choix', async () => {
     monterConstructeur({ besoin: '12', lePlus: false })
-    servir()
-    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
-    rendre({}, { confirmation: true })
-    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
+    await rendreEnFile({}, { confirmation: true })
     const max = screen.getByTestId('cal-panneaux-option-max')
     fireEvent.click(max)
     const cadre = await screen.findByRole('alertdialog')
@@ -688,20 +720,14 @@ describe('étape Panneaux — panneau de droite', () => {
   })
 
   it('ACAL2091 — relecture de la taille en vol (calcul en cours) : le clic ouvre encore le cadre', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      monterConstructeur({ besoin: '12', lePlus: false })
-      servir()
-      calepinageApi.calepinages.cibleFactures.mockResolvedValueOnce(reponseContrat('calepinage', 'calepinage_cible_factures',
-        'exemple_en_cours')).mockReturnValue(new Promise(() => {})) // la relecture ne répond jamais
-      rendre({}, { confirmation: true })
-      await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
-      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
-      expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalledTimes(2)
-      fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
-      expect(await screen.findByRole('alertdialog')).toHaveTextContent('Remplir tout le toit ?')
-      expect(document.getElementById('rp9-need-input').value).toBe('12')
-    } finally { vi.useRealTimers() }
+    monterConstructeur({ besoin: '12', lePlus: false })
+    await rendreEnFile({}, { confirmation: true })
+    calepinageApi.calepinages.cibleFactures.mockReturnValue(new Promise(() => {})) // la relecture ne répond jamais
+    await avancer(3000)
+    expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Remplir tout le toit ?')
+    expect(document.getElementById('rp9-need-input').value).toBe('12')
   })
 
   it('ACAL2091 — taille calculée : « Le plus de panneaux » remplit le toit sans cadre', async () => {
@@ -718,15 +744,9 @@ describe('étape Panneaux — panneau de droite', () => {
      départ « le plus de panneaux » suit alors la facture ; un choix fait À LA MAIN n'est jamais remplacé. */
   it('ACAL1331 — document vierge, cible tardive ⇒ taille automatique appliquée', async () => {
     monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
-    servir(); vi.useFakeTimers({ shouldAdvanceTime: true }) // lot 42 : relecture seule, « Actualiser » après abandon
-    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
-    rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => true } })
-    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
+    await rendreEnFile({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => true } })
     expect(document.getElementById('rp9-need-input').value).toBe('400'); expect(screen.queryByTestId('cal-panneaux-actualiser-conception')).toBeNull()
-    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
-      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
-    await act(async () => { await vi.advanceTimersByTimeAsync(3000) }); vi.useRealTimers()
+    await calculeeA3s()
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
     await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('6'))
   })
@@ -737,14 +757,8 @@ describe('étape Panneaux — panneau de droite', () => {
   it('lot 18 — pose enregistrée = maximum, cible tardive ⇒ nombre de panneaux inchangé et aucun brouillon demandé', async () => {
     const { espion } = monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
     const surInput = espion('#rp9-need-input', 'input')
-    servir(); vi.useFakeTimers({ shouldAdvanceTime: true }) // lot 42 : relecture seule, « Actualiser » après abandon
-    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
-    rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => false } })
-    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
-    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
-      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
-    await act(async () => { await vi.advanceTimersByTimeAsync(3000) }); vi.useRealTimers()
+    await rendreEnFile({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => false } })
+    await calculeeA3s()
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
     expect(document.getElementById('rp9-need-input').value).toBe('400')
     expect(surInput).not.toHaveBeenCalled()
@@ -752,15 +766,9 @@ describe('étape Panneaux — panneau de droite', () => {
 
   it('ACAL1331 — un choix fait à la main avant l’arrivée de la cible n’est jamais remplacé', async () => {
     monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
-    servir(); vi.useFakeTimers({ shouldAdvanceTime: true }) // lot 42 : relecture seule, « Actualiser » après abandon
-    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
-    rendre()
-    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
+    await rendreEnFile()
     fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
-    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
-      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
-    await act(async () => { await vi.advanceTimersByTimeAsync(3000) }); vi.useRealTimers()
+    await calculeeA3s()
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
     expect(document.getElementById('rp9-need-input').value).toBe('400')
   })

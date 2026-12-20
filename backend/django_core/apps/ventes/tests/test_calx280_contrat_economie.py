@@ -39,6 +39,7 @@ CONTRAT = (Path(__file__).resolve().parents[1] / 'contract_samples'
 CLES_BLOC = {
     'horizon_ans', 'flux', 'van_mad', 'tri_pct', 'lcoe_mad_kwh',
     'retour_ans', 'retour_actualise_ans', 'hypotheses', 'omissions',
+    'facture_recalee',  # lot 61 (rejeu 26) : clé additive, null hors saut
 }
 CLES_FLUX = {'annee', 'economie_mad', 'flux_mad', 'cumul_mad',
              'flux_actualise_mad'}

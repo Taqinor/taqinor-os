@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '../../../ui'
 import useConceptionLead, { relireConceptionLead } from './useConceptionLead'
 import { formatKwc, formatMAD, formatNumber } from '../../../lib/format'
+import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle } from '../../calepinage/production/productionNulle'
 
 const OPTIONS = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
@@ -274,6 +275,16 @@ export default function CarteConception({ leadId, creeLe = null, delaiRelectureM
           {[TITRE_PRODUCTION_NULLE, ...causesProductionNulle(conception.production_nulle.raisons), GESTE_PRODUCTION_NULLE].join(' ')}
         </p>
       )}
+      {/* Lot 61 (rejeu 26) — une facture déclarée tombée dans un saut du barème est recalée : DIT, avec LA phrase
+          du générateur, sur le relevé servi par le moteur et la facture lue (entrees_utilisees). */}
+      {facturesRecaleesAffichables(conception.blocs?.etude_horaire?.detail_consommation, {
+        facture_hiver: conception.entrees_utilisees?.facture_hiver?.valeur,
+        facture_ete: conception.entrees_utilisees?.facture_ete?.valeur,
+      }).map((phrase) => (
+        <p key={phrase} className="m-0 mt-2 text-xs text-muted-foreground" data-testid="carte-conception-facture-recalee">
+          {phrase}
+        </p>
+      ))}
       {(conception.suppositions?.length > 0 || nonCalcules.length > 0) && (
         <div className="mt-2 border-t border-border pt-2">
           <div className="text-xs font-semibold text-foreground">Suppositions à vérifier</div>

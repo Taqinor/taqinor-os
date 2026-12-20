@@ -77,7 +77,9 @@ class CasDeReferenceTest(unittest.TestCase):
     def test_la_sortie_porte_exactement_les_cles_du_contrat(self):
         exemple = json.loads(CONTRAT.read_text(encoding='utf-8'))['exemple']
         bloc = reference()
-        self.assertEqual(set(bloc), set(exemple))
+        # « facture_recalee » est posée par la ROUTE (economie_pour_devis), jamais par le calcul du flux.
+        self.assertEqual(set(bloc) | {'facture_recalee'}, set(exemple))
+        self.assertNotIn('facture_recalee', bloc)
         self.assertEqual(set(bloc['flux'][0]), set(exemple['flux'][0]))
         for hypothese in bloc['hypotheses']:
             self.assertEqual(set(hypothese), set(exemple['hypotheses'][0]))

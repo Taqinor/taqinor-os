@@ -40,6 +40,24 @@ def deux_options_du_lead(lead):
     return deux_options_composables(choix not in ('avec', 'sans'), phase_et_isolement_du_lead(lead)[1])
 
 
+def option_de_la_pose(lead, demande=None):
+    """D-ACAL-109 (fondateur 25/11, « Keep both options ») — l'option d'une pose qui IMPOSE le compte de
+    panneaux : une pose n'enlève jamais une option. La demande explicite (« avec »/« sans » du vendeur ou de
+    l'onduleur désigné), sinon le choix explicite du lead, sinon « les_deux » quand le lead les aurait sans
+    pose (:func:`deux_options_du_lead`) ; ``None`` : un site isolé (la batterie s'impose). La MÊME règle pour
+    la conception et pour « Générer le devis »."""
+    from apps.ventes.domain.taille import phase_et_isolement_du_lead
+    from apps.ventes.utils.options import deux_options_composables
+
+    explicite = (demande or '').strip().lower()
+    if explicite in ('avec', 'sans'):
+        return explicite
+    choix = (getattr(lead, 'batterie_souhaitee', '') or '').strip()
+    if explicite != 'les_deux' and choix in ('avec', 'sans'):
+        return choix
+    return 'les_deux' if deux_options_composables(True, phase_et_isolement_du_lead(lead)[1]) else None
+
+
 def arrondi(arrondis, scenario, panneau, decision, nombre):
     """Note le passage du compte du moteur (``decision``) au compte ``nombre`` du module
     ``panneau`` (``Entree`` du catalogue) pour l'option ``scenario``."""
@@ -71,8 +89,9 @@ def garder_l_autre_option(resultat, calcul, porteur, toit, imposes, designes):
         if module:
             calcul(autre, *porteur, toit=toit, imposes=dict(imposes or {}, **module), completer=True,
                    scenario=autre_option)
-        else:
-            calcul(autre, *porteur, toit=toit, imposes=imposes)
+        else:  # D-ACAL-289 : sous une pose, l'onduleur désigné n'ajoute pas l'option que sa famille ne sert pas
+            pose = (imposes or {}).get('nb_panneaux')
+            calcul(autre, *porteur, toit=toit, imposes=imposes, scenario='sans' if pose else None)
     except SimulationEnCours:
         raise
     except AutoDevisError as exc:

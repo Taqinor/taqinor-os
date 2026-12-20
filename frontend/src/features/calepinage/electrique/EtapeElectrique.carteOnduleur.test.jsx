@@ -8,6 +8,7 @@ vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
 
 import { sousTitrePose } from '../atelier/coque/projet'
 import { CarteOnduleur } from './EtapeElectrique'
+import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import CarteBatterie from './CarteBatterie'
 import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -68,6 +69,42 @@ describe('CarteOnduleur sans modèle désigné', () => {
 /* ACAL2052 — copie vers un autre lead : l'onduleur de l'original n'est pas repris. La phrase SERVIE par entree-electrique/
    (`onduleur_non_repris`, recomposée à chaque GET : elle survit au rechargement) est dite dans la carte de l'onduleur ;
    l'onduleur que prend le devis refusé à son tour (D-ACAL-228) ⇒ alerte, jamais annoncé comme bon. */
+describe('Lot 61 — un couple sous réserve est « à vérifier », un couple refusé « ne convient pas »', () => {
+  const raison = 'le courant de fonctionnement des panneaux (17,6 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A)'
+  const servi = (verdict) => ({
+    pose: { total_modules: 8, kwc: 5.68 },
+    electrique: { onduleurs: [{ nombre: 1, taille_kw: 10 }], chainage: { modules: 8 },
+      verdicts: [{ code: 'voc_cold_under_vmax', libelle: 'Tension à froid', conforme: true, bloquant: true }, verdict] },
+  })
+  const carte = (resultat) => render(<CarteOnduleur id={1}
+    entree={{ materiel: { onduleur: { designation: 'Onduleur 10 kW', produit_id: 7 } }, candidats: { onduleurs: [] } }}
+    configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+
+  it('réserve servie (écrêtage) : l’étape et l’en-tête disent « à vérifier » et pourquoi, jamais « proposé » ni un code', () => {
+    const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: false, bloquant: false, raison })
+    carte(resultat)
+    const attendu = `à vérifier pour 8 panneaux : ${raison} : la production sera écrêtée`
+    expect(screen.getByText((_, el) => el?.textContent?.includes(attendu) && el.children.length === 0)).toBeTruthy()
+    expect(screen.queryByText(/proposé pour/)).toBeNull()
+    expect(sousTitrePose(resultat)).toBe(`8 panneaux · 5,68 kWc · 1 onduleur 10 kW à vérifier`)
+    expect(sousTitrePose(resultat)).not.toMatch(/courant_par_entree_mppt/)
+  })
+
+  it('refus servi : l’en-tête dit « ne convient pas », comme la carte', () => {
+    const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: false, bloquant: true, raison })
+    carte(resultat)
+    expect(screen.getByText(/ne convient pas pour 8 panneaux/)).toBeTruthy()
+    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW ne convient pas')
+  })
+
+  it('couple conforme : rien n’est ajouté (« proposé pour », en-tête inchangé)', () => {
+    const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: true, bloquant: false })
+    carte(resultat)
+    expect(screen.getByText(/proposé pour 8 panneaux/)).toBeTruthy()
+    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW')
+  })
+})
+
 describe('ACAL2052 — l’onduleur de l’original non repris, dit à côté de l’onduleur', () => {
   const rendreAvec = (notes) => render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] }, onduleur_non_repris: notes }}
     configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
@@ -92,6 +129,49 @@ describe('ACAL2052 — l’onduleur de l’original non repris, dit à côté de
     render(<CarteOnduleur id={1} perime configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}}
       entree={{ materiel: {}, candidats: { onduleurs: [] }, ...exempleContrat('calepinage', 'calepinage_entree_electrique') }} />)
     expect(screen.queryByTestId('cal-elec-onduleur-non-repris')).toBeNull()
+  })
+})
+
+/* R26-7 — un onduleur CHOISI À LA MAIN ne se dit jamais « proposé ». Le signal est celui que sert déjà entree-electrique/
+   (`materiel.onduleur.provenance === 'explicite'`, forme de l'exemple de contrat, assertée côté serveur) ; s'il ne convient pas,
+   la carte reprend MOT POUR MOT la phrase que « Prêt à envoyer ? » sert pour le ratio (jamais recalculée à l'écran). L'exemple
+   de contrat ne porte aucun ratio refusé : le contrôle réel `ratio_dc_ac` y est repris, passé à « à régler » avec une phrase au
+   format de `ratio_devis.detail_ratio` (test_elec_ratio_dc_ac.py). Cas automatique (`moteur`) : inchangé. */
+describe('R26-7 — l’onduleur choisi à la main n’est jamais « proposé »', () => {
+  const ENTREE = exempleContrat('calepinage', 'calepinage_entree_electrique')
+  const CONFIGS = exempleContrat('calepinage', 'calepinage_configurations_onduleur')
+  const RESULTAT_SERVI = exempleContrat('calepinage', 'calepinage_resultat')
+  const PHRASE_REFUSEE = 'Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 3,41 — au-delà de la capacité publiée de l’onduleur (fiche constructeur : 10 kWc au plus)'
+  const CONTROLE_RATIO = exempleContrat('calepinage', 'calepinage_pret_a_envoyer').controles.find((c) => c.code === 'ratio_dc_ac')
+  const avecProvenance = (provenance) => ({ ...ENTREE, materiel: { ...ENTREE.materiel, onduleur: { ...ENTREE.materiel.onduleur, provenance } } })
+  const rendre = (provenance, id) => {
+    render(<CarteOnduleur id={id} entree={avecProvenance(provenance)} configs={CONFIGS} resultat={RESULTAT_SERVI}
+      lectureSeule={false} onApplique={() => {}} />)
+    return screen.getByTestId('cal-elec-onduleur').querySelector('.cel-choix-ligne').textContent
+  }
+
+  it('choisi à la main et qui convient : « choisi à la main », jamais « proposé »', () => {
+    const ligne = rendre('explicite', 9101)
+    expect(ligne).toContain('choisi à la main')
+    expect(ligne).not.toMatch(/proposé/)
+  })
+
+  it('choisi à la main et refusé par le ratio : « choisi à la main » puis la phrase du bandeau, mot pour mot', () => {
+    publierLecturePret(9102, 'electrique', [{ ...CONTROLE_RATIO, etat: 'a_regler', valeur_texte: PHRASE_REFUSEE,
+      seuil_source: 'capacité publiée de l’onduleur', geste: 'Revoir le choix de l’onduleur' }])
+    const ligne = rendre('explicite', 9102)
+    expect(ligne).toContain('choisi à la main')
+    expect(ligne).toContain(`ne convient pas pour 12 panneaux : ${PHRASE_REFUSEE} — comparez avec un autre onduleur`)
+    expect(ligne).not.toMatch(/proposé/)
+  })
+
+  it('choisi par le moteur (cas automatique) : inchangé, « proposé pour N panneaux », même avec un ratio refusé au bandeau', () => {
+    publierLecturePret(9103, 'electrique', [{ ...CONTROLE_RATIO, etat: 'a_regler', valeur_texte: PHRASE_REFUSEE,
+      seuil_source: 'capacité publiée de l’onduleur' }])
+    const ligne = rendre('moteur', 9103)
+    expect(ligne).toContain('proposé pour 12 panneaux')
+    expect(ligne).not.toContain('choisi à la main')
+    expect(ligne).not.toContain(PHRASE_REFUSEE)
   })
 })
 

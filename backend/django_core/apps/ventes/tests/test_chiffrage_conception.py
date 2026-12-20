@@ -202,7 +202,7 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         _tcl._emprunt(_tcl.FigeageDevisAutoTests, *_tcl._FABRIQUES), TestCase):
     """ACAL1239 — en base : lead résidentiel avec factures, calepinage de 8 panneaux SANS devis ⇒
     l'économie année 1 de ``chiffrer_conception`` ; puis « Générer le devis »
-    (``calepinage.services.devis.generer_devis``) ⇒ ``eco_s_ann`` de ``build_quote_data`` : égales à
+    (``calepinage.services.devis.generer_devis``) ⇒ l’économie de la MÊME option (``eco_a_ann``) : égales à
     l'arrondi du PDF. Seul le productible SERVI de la pose est doublé, le même des deux côtés
     (``selectors_devis``) ; conception, devis et rendu sont réels."""
 
@@ -222,7 +222,7 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         company, lead = self._cas('res_facture_dirhams')
         _reglages_de_la_societe(company)
         user = self._utilisateur(company)
-        layout = {'scenario': 'reseau', 'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}}
+        layout = {'scenario': 'batterie', 'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}}
         calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit ACAL1239',
                                                roof_layout=layout, layout_hash=layout_hash(layout))
         servi = {'perime': False, 'motif': '', 'source': 'calepinage_enregistre', 'kwc_simule': None,
@@ -255,13 +255,13 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         atelier, devis, rendu, (relu_1, relu_2, pdf_relu) = self._atelier_puis_devis(relire=True)
         self.assertEqual(relu_1, relu_2)
         self.assertEqual(relu_1['economie_annee1_mad']['etat'], 'servi', relu_1)
-        self.assertIsNotNone(rendu.get('eco_s_ann'))
-        self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']), rendu['eco_s_ann'])
+        self.assertEqual(relu_1['economie_annee1_mad']['option'], 'avec_batterie', relu_1)  # D-ACAL-109
+        self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']), rendu['eco_a_ann'])
         self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']),
                          round(atelier['economie_annee1_mad']['valeur']))
         self.assertEqual(round(relu_1['production_annuelle_kwh']['valeur']),
                          round(atelier['production_annuelle_kwh']['valeur']))
-        self.assertEqual((pdf_relu['eco_s_ann'], pdf_relu['prod_kwh']), (rendu['eco_s_ann'], rendu['prod_kwh']))
+        self.assertEqual((pdf_relu['eco_a_ann'], pdf_relu['prod_kwh']), (rendu['eco_a_ann'], rendu['prod_kwh']))
 
     def test_acal1239_atelier_puis_devis_genere_meme_economie_annee_1(self):
         atelier, devis, rendu, _relus = self._atelier_puis_devis()
@@ -270,6 +270,6 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         self.assertEqual(devis.lignes.get(designation='Panneau Jinko 550W').quantite, 8)
         self.assertEqual(atelier['production_annuelle_kwh']['source'], 'calepinage_enregistre', atelier)
         self.assertEqual(economie['etat'], 'servi', atelier)
-        self.assertIsNotNone(quote.get('eco_s_ann'))
-        self.assertEqual(round(economie['valeur']), quote['eco_s_ann'])
+        self.assertEqual(economie['option'], 'avec_batterie', atelier)  # même option des deux côtés
+        self.assertEqual(round(economie['valeur']), quote['eco_a_ann'])
         self.assertEqual(round(atelier['production_annuelle_kwh']['valeur']), quote['prod_kwh'])

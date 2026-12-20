@@ -83,6 +83,43 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 }
 .cal-coque .cal-projet-sous-titre { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cal-coque .cal-barre-espace { flex: 1; }
+/* R26-6 — le menu « Plus » du bandeau (BarreProjet.jsx) : ce qui ne tient pas dans la largeur s'y range, entier et actif
+   (Guidé | Expert, puis l'entrée de visite). Bouton secondaire comme l'entrée de visite ; la liste tombe sous le bandeau,
+   à droite, comme les messages d'enregistrement. */
+.cal-coque .cal-barre-plus { position: relative; flex: none; }
+.cal-coque .cal-barre-plus-bouton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--cal-filet-fort);
+  border-radius: var(--cal-rayon-bouton);
+  color: var(--cal-texte-1);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+.cal-coque .cal-barre-plus-bouton::-webkit-details-marker { display: none; }
+.cal-coque .cal-barre-plus[open] > .cal-barre-plus-bouton { background: var(--cal-surface-2); }
+.cal-coque .cal-barre-plus-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+}
+/* Dans le menu, l'entrée de visite garde son libellé (au bandeau étroit elle n'est qu'un pictogramme). */
+.cal-coque .cal-barre-plus-menu .cal-barre-entree { width: auto; padding: 0 14px; justify-content: flex-start; }
+.cal-coque .cal-barre-plus-menu .cal-barre-entree-texte { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
 .cal-coque .cal-case-expert,
 .cal-coque .cal-case-expert input { width: 0; height: 0; margin: 0; padding: 0; border: 0; }
 

@@ -2,6 +2,7 @@ import { Fragment, useCallback, useContext, useEffect, useRef, useState } from '
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
+import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber, formatPercent } from '../../../../../lib/format'
@@ -11,7 +12,7 @@ import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
-import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, gestes, phraseTaillesDeLaBande, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -101,7 +102,12 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Toit (trois états ; le design-context de l'atelier,
   // `ecranProps.contexte`, prime — relu ici seulement sans lui, REP-995).
   const facture = useCibleFactures(calepinageId, servi, { attendre })
-  const catalogue = useResource((id) => calepinageApi.calepinages.modulesDisponibles(id), calepinageId, selectData).data
+  // Lot 61 (R26-1, cause 2) — la liste et sa table `panneaux_selon_watt` (vide sans conception) : relue quand la conception
+  // PARAÎT ou change (`conceptionLue`, la version servie) ; l'ancienne liste reste affichée pendant la relecture.
+  const lu = useResource((p) => calepinageApi.calepinages.modulesDisponibles(p.id)
+    .then((r) => ({ data: r?.data, conception: p.conception })), { id: calepinageId, conception: facture.conceptionLue }).data
+  const catalogue = lu?.data
+  const tableEnRelecture = facture.conceptionLue != null && lu?.conception !== facture.conceptionLue
   const entree = useResource((id) => calepinageApi.calepinages.entreeElectrique(id), calepinageId, selectData).data
   const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
     selectData)
@@ -140,6 +146,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     departExplication: catalogue?.module_de_depart?.explication ?? null,
     // Lane E9 — la taille de la conception comptée dans chaque puissance de la liste (`modules-disponibles/`).
     panneauxSelonWatt: catalogue?.panneaux_selon_watt ?? {},
+    tableEnRelecture, // R26-1 — la carte dit « calcul en cours », jamais muette
     kwcSelonWatt: catalogue?.kwc_selon_watt ?? {}, // T4-X8-011 — le kWc de ce compte dans ce module, servi
     servis: modulesServis(entree),
     publiee: productionPubliee(resultat),
@@ -431,8 +438,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} /></span>}
         {/* T4-X8-011 — la conception, dite en entier : une phrase qui se replie, jamais coupée au bord de la carte. */}
         {cible?.conception && <span className="cal-pan-option-phrase" data-zone="conception-du-lead">{cible.conception}</span>}
-        {/* Relecture E5 B1 — la conception se calcule : jamais « 0 panneau », la cible est dite en cours. */}
-        {!ligneFacture && servi.facture.calculEnCours && (
+        {/* Relecture E5 B1 — la conception se calcule (ou, R26-1, sa table de modules se relit) : jamais « 0 panneau ». */}
+        {!ligneFacture && (servi.facture.calculEnCours || servi.tableEnRelecture) && (
           <span className="cal-pan-option-ligne" data-zone="cible-en-calcul">calcul en cours</span>
         )}
       </button>
@@ -459,18 +466,18 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       )}
       {servi.facture.etat === 'ok' && !cible && servi.facture.calculEnCours && (
         <p className="cal-pan-note" data-zone="conception-en-calcul" role="status" aria-live="polite">
-          {servi.facture.calculAbandonne
+          {servi.facture.calculTropLong
             ? 'La conception du lead n’est toujours pas calculée. Modifiez un champ de la fiche du lead (facture, ville…) '
-              + 'pour relancer le calcul, puis cliquez sur « Actualiser ».'
+              + 'pour relancer le calcul ; cette page continue de se mettre à jour, « Actualiser » la relit tout de suite.'
             : 'Calcul en cours — cette page se met à jour toute seule.'}
           {' '}
-          {/* Lot 42 (maquette v2 : aucun « Actualiser ») — tant que la page relit seule, le bouton ferait doublon : il
-              n'apparaît qu'une fois la relecture automatique arrêtée, là où la phrase dit de cliquer dessus. */}
-          {servi.facture.calculAbandonne && (
+          {/* Lot 42 (maquette v2 : aucun « Actualiser ») — les premières minutes, la page relit seule : le bouton ferait
+              doublon. Lot 61 (R26-1) : il n'apparaît que passé 5 min, la relecture automatique continuant. */}
+          {servi.facture.calculTropLong && (
             <button type="button" className="cal-pan-lien" onClick={servi.facture.actualiser}
               data-testid="cal-panneaux-actualiser-conception">Actualiser</button>
           )}
-          {servi.facture.calculAbandonne && servi.leadId && (
+          {servi.facture.calculTropLong && servi.leadId && (
             <>{' '}<Link to={`/crm/leads/${servi.leadId}`} className="cal-pan-lien">Ouvrir la fiche du lead</Link></>
           )}
         </p>
@@ -697,7 +704,7 @@ function usePublierResume(valeurs) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -738,7 +745,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   usePublierResume(resumeTiroir)
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
-  const phrase = publiee ? null : figures.tailles
+  // R26-5 — le site compte plus que ce pan : TOTAL du site contre la conception, jamais ce pan seul (`phraseTaillesDeLaBande`).
+  const phrase = publiee ? null : phraseTaillesDeLaBande(figures, site, chiffrage, phraseTaillesDuChiffrage)
   // T4-X2-002 — la simulation enregistrée est périmée : DIT, avec le geste pour la refaire (jamais un silence).
   // Reprise lot 22 — la VRAIE cause, comme le bandeau de Production : un fichier météo court dit sa période (le serveur y joint déjà
   // le geste « Relancez la simulation »), sinon le toit ou un réglage, avec le geste pour la refaire.
@@ -953,7 +961,7 @@ export default function EtapePanneaux({
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
           motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
-          partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} />
+          partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} chiffrage={contexte?.chiffrage ?? null} />
       </SurCarte>
     </div>
   )

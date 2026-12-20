@@ -38,6 +38,7 @@ vi.mock('../../../api/ventesApi', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import ventesApi from '../../../api/ventesApi'
 import PanneauEconomie from './PanneauEconomie'
+import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
 
 const rendre = () => render(
   <MemoryRouter><PanneauEconomie calepinageId={1} /></MemoryRouter>,
@@ -106,6 +107,25 @@ describe('PanneauEconomie (CALX289)', () => {
 
     // LECTURE SEULE : aucun champ de saisie nulle part dans le panneau.
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+  })
+
+  it('lot 61 (rejeu 26) — facture déclarée tombée dans un saut du barème : LA phrase du générateur ; hors saut : rien', async () => {
+    // La réponse réelle du serveur (test_calx288_api_economie.FactureRecaleeTest) : 900 MAD déclarés, 831,61 retenus.
+    const recalee = { detail: { montants_dans_un_saut: [{ montant_declare_mad: 900, montant_retenu_mad: 831.61,
+      montant_au_dessus_du_saut_mad: 954.59, kwh_mensuel: 510 }] }, facture_hiver: 900, facture_ete: null }
+    const [phrase] = facturesRecaleesAffichables(recalee.detail, recalee)
+    expect(phrase).toMatch(/^Facture d'hiver déclarée 900 MAD : .*831,61 MAD/)
+    calepinageApi.calepinages.get.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_detail', 'exemple') })
+    const reponse = reponseContrat('ventes', 'ventes_economie', 'exemple')
+    expect(reponse.data.facture_recalee).toBeNull()
+    ventesApi.getEconomieDevis.mockResolvedValue({ data: { ...reponse.data, facture_recalee: recalee } })
+    const { unmount } = rendre()
+    expect(await screen.findByTestId('calx289-facture-recalee')).toHaveTextContent(phrase)
+    unmount()
+    ventesApi.getEconomieDevis.mockResolvedValue(reponse)
+    rendre()
+    await screen.findByTestId('calx289-bloc')
+    expect(screen.queryByTestId('calx289-facture-recalee')).toBeNull()
   })
 
   it('R3-07 — un nom de grandeur resté dans un motif ou une source passe par les libellés français', async () => {

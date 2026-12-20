@@ -391,8 +391,10 @@ def raison_onduleur_repris_inadapte(calepinage):
     compris, aucun critère de plus : produit actif de la société (``equipements._produit_actif``, la
     relecture de l'onduleur de la conception courante), puis AUCUN bloquant de
     ``chaines.evaluer_onduleurs`` sur ``electrique.conception_du_calepinage`` — le ``conforme`` / ``motif``
-    que sert le bloc ``electrique`` (``chaines.bloc_electrique``), motif repris tel quel. Le ratio DC/AC
-    reste une alerte, jamais un bloquant (comme pour une désignation). Le reste (prix, famille,
+    que sert le bloc ``electrique`` (``chaines.bloc_electrique``), motif repris tel quel. ACAL2052 (rejeu 26,
+    D-ACAL-217) — puis le panneau de la pose s'y raccorde (:func:`_raccordement_refuse`) et le ratio DC/AC
+    passe la règle du contrôle « Prêt à envoyer » (``configurations_onduleur._alerte_du_ratio`` : seuil bas
+    de la société compris) ; pour une désignation DU VENDEUR, le ratio reste une alerte. Le reste (prix, famille,
     raccordement, nombre) est jugé par ``ventes`` comme pour toute désignation
     (``creation_calepinage.decision_onduleur_designe``), repli et phrase compris. Lecture seule."""
     from .equipements import _produit_actif
@@ -408,18 +410,54 @@ def raison_onduleur_repris_inadapte(calepinage):
     if _produit_actif(getattr(calepinage, 'company', None), identifiant, 'onduleur') is None:
         return RAISON_REPRIS_HORS_CATALOGUE
     from .chaines import evaluer_onduleurs
-    from .electrique import conception_du_calepinage
+    from .configurations_onduleur import _alerte_du_ratio
+    from .electrique import _reglages_electrique_societe, conception_du_calepinage
 
     try:
-        evaluation = evaluer_onduleurs(conception_du_calepinage(calepinage)[0])
+        conception, materiel, donnees = conception_du_calepinage(calepinage)[:3]
+        reglages = _reglages_electrique_societe(calepinage)
+        evaluation = evaluer_onduleurs(conception, reglages=reglages)
+        if evaluation is None or not getattr(evaluation, 'nombre', None):
+            return RAISON_REPRIS_NON_EVALUE
+        bloquants = [str(b) for b in getattr(evaluation, 'bloquants', ()) or () if str(b).strip()]
+        if bloquants:
+            return RAISON_REPRIS_NON_CONFORME % ' ; '.join(bloquants)
+        # ACAL2052 (rejeu 26, D-ACAL-217) — « convient » = ce que le reste du produit exige de CET onduleur :
+        # le panneau s'y raccorde (verdicts bloquants de la pose, ceux qui bloquent la génération), et le
+        # ratio DC/AC passe LA règle du contrôle « Prêt à envoyer » (sous le seuil bas réglé par la société, il
+        # est « à régler » : 150 kW pour 5,68 kWc n'est pas repris en silence).
+        raccorde = _raccordement_refuse(conception, materiel, reglages)
+        if raccorde:
+            return raccorde
+        ratio = getattr(getattr(evaluation, 'ratio_dc_ac', None), 'valeur', None)
+        refus_ratio = _alerte_du_ratio(calepinage, conception, donnees, evaluation, ratio, reglages)
     # Critique lot 21-e : comme le jumeau ``_nombre_du_schema``, l'aperçu ne tombe jamais (températures, données).
     except Exception:  # noqa: BLE001 — conception illisible : non évalué, repli annoncé (D-ENF22-BLE001)
         logger.warning('onduleur repris : conception illisible, non évalué', exc_info=True)
         return RAISON_REPRIS_NON_EVALUE
-    if evaluation is None or not getattr(evaluation, 'nombre', None):
-        return RAISON_REPRIS_NON_EVALUE
-    bloquants = [str(b) for b in getattr(evaluation, 'bloquants', ()) or () if str(b).strip()]
-    return RAISON_REPRIS_NON_CONFORME % ' ; '.join(bloquants) if bloquants else None
+    return RAISON_REPRIS_NON_CONFORME % refus_ratio.rstrip('. ') if refus_ratio else None
+
+
+#: ACAL2052 — le panneau de la pose ne se raccorde pas à l'onduleur repris (les mots de la note de l'aperçu,
+#: ``devis_apercu.MESSAGE_DEVIS_PREND_REFUSE``).
+RAISON_REPRIS_NON_RACCORDE = 'il ne se raccorde pas au panneau « %s » : %s'
+
+
+def _raccordement_refuse(conception, materiel, reglages):
+    """ACAL2052 — la raison de :data:`RAISON_REPRIS_NON_RACCORDE` quand un verdict BLOQUANT de la pose de la copie
+    refuse le couple panneau / onduleur (``electrique._verdicts_electriques`` : Voc à froid, fenêtre MPPT vide, Isc
+    publié dépassé — ce qui bloque aussi la génération du devis), sinon ``None``. Jugé sur les chaînes de CETTE
+    pose, jamais sur une configuration supposée."""
+    from .electrique import _verdicts_electriques
+
+    refus = [str(v.get('detail') or v.get('libelle') or '').strip()
+             for v in _verdicts_electriques(conception, reglages=reglages) or ()
+             if v.get('bloquant') and v.get('conforme') is False and v.get('code') != 'ratio_dc_ac']
+    refus = [r for r in refus if r]
+    if not refus:
+        return None
+    nom = ((materiel or {}).get('designations') or {}).get('module') or 'produit inconnu'
+    return RAISON_REPRIS_NON_RACCORDE % (nom, ' ; '.join(r.rstrip('. ') for r in refus))
 
 
 def _batterie_designee(calepinage):
