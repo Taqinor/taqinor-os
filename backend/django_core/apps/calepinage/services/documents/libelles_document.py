@@ -316,6 +316,15 @@ LIBELLES = {
     'prod_version_plus_recente': {
         'fr': 'Le devis envoyé n\'est pas modifié. Une version plus récente de ce devis existe déjà : %s.',
         'en': 'The sent quote is not changed. A newer version of this quote already exists: %s.'},
+    # R28-3 (ACAL1956) — pourquoi la pose ne donne pas la production du devis envoyé, en mots
+    # simples ; LA source de la phrase servie (``devis_envoye.raison_ecart``) et du rapport.
+    'prod_raison_ecart_pose': {
+        'fr': 'Pourquoi les chiffres diffèrent : le devis envoyé compte %s panneaux, votre pose en compte %s.',
+        'en': 'Why the figures differ: the sent quote has %s panels, your layout has %s.'},
+    'prod_raison_ecart_conception': {
+        'fr': 'Pourquoi les chiffres diffèrent : le devis envoyé compte %s panneaux, la conception du '
+              'lead en compte %s.',
+        'en': "Why the figures differ: the sent quote has %s panels, the lead's design has %s."},
     'prod_devis_lie_autre_conception': {
         'fr': 'Écart au devis non calculé : le devis lié a été chiffré sur une autre '
               'conception que cette pose.',
