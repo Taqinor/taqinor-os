@@ -79,10 +79,14 @@ test('ACAL482 : liste, fiche et onglet releve à 390 px — sans défilement hor
   await page.getByRole('searchbox').fill(nomLead)
   await page.getByRole('option', { name: new RegExp(nomLead) }).first().click()
   await page.locator('#cal-nouveau-nom').fill(uniq('Tel ACAL482 Toiture'))
+  const modulesLus = page.waitForResponse((r) => /\/calepinages\/\d+\/modules-disponibles\//.test(r.url()))
   await page.getByRole('button', { name: 'Créer le calepinage' }).click()
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   expect(await sansDebordement(page), 'fiche : défilement horizontal (px)').toBeLessThanOrEqual(0)
+  // La fiche lit son catalogue de modules APRÈS le premier repos du réseau (run 50557589151 : seule lecture coupée) :
+  // on attend cette réponse, puis le repos, avant de quitter la fiche.
+  await modulesLus
   await page.waitForLoadState('networkidle')
 
   const url = new URL(page.url())
