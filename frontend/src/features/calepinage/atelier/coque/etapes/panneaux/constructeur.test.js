@@ -1,8 +1,13 @@
 /* ACAL2051 — la lecture de l'avis d'ombrage du constructeur : la perte DU RETRAIT, sa saison et son heure sont publiées par le
    script (`data-ombre-retrait`, `-saison`, `-heure`), lues telles quelles ; absentes, aucune clé (l'alerte garde son texte actuel). */
-import { describe, it, expect, afterEach, vi } from 'vitest'
-import { renderHook, act, fireEvent, cleanup } from '@testing-library/react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { lireConstructeur, usePoseVivante } from './constructeur'
+import { oublierLecturesServies, useCibleFactures } from './lectures'
+import calepinageApi from '../../../../../../api/calepinageApi'
+import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
+
+vi.mock('../../../../../../api/calepinageApi', () => ({ default: { calepinages: { cibleFactures: vi.fn() } } }))
 
 function poserAvis({ bouton = true, data = {} } = {}) {
   document.body.innerHTML = `<div id="rp9-solar-access">${bouton ? 'Proposition : retirer les 2 modules sous le seuil de votre société <button id="rp9-solar-access-apply">Retirer</button>' : ''}</div>`
@@ -129,5 +134,47 @@ describe('Lot 53 — usePoseVivante sur la garde du relevé', () => {
     fireEvent.pointerUp(document.body)
     await avancer(1600)
     expect(vue.result.current).toEqual({ panneaux: 13, kwc: '6,50 kWc' })
+  })
+})
+
+/* Lot 61 (R26-1) — voisin de l'étape Panneaux (aucun `lectures.test.js`) : la relecture du premier calcul de la conception,
+   par LA taille partagée `useCibleFactures` (`servi` = le design-context, aucune autre lecture). Onglet caché : la page ne
+   relit rien ; au retour, elle relit aussitôt. Lead sans facture (le serveur ne dit pas `calcul_en_cours`) : aucune relecture. */
+describe('Lot 61 (R26-1) — useCibleFactures : relectures du premier calcul de la conception', () => {
+  let onglet = 'visible'
+  const lues = () => calepinageApi.calepinages.cibleFactures.mock.calls.length
+  const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const montrer = (etat) => act(() => { onglet = etat; document.dispatchEvent(new Event('visibilitychange')) })
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    oublierLecturesServies()
+    calepinageApi.calepinages.cibleFactures.mockReset()
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => onglet })
+  })
+  afterEach(() => { cleanup(); vi.useRealTimers(); onglet = 'visible'; delete document.visibilityState })
+
+  it('onglet caché : aucune lecture pendant 1 min ; au retour : relue aussitôt, puis 3 s plus tard', async () => {
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+    const { result } = renderHook(() => useCibleFactures(7, { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900 } }))
+    await waitFor(() => expect(result.current.calculEnCours).toBe(true))
+    await montrer('hidden')
+    await avancer(60000)
+    expect(lues()).toBe(1)
+    await montrer('visible')
+    await avancer(500)
+    expect(lues()).toBe(2)
+    await avancer(3000)
+    expect(lues()).toBe(3)
+  })
+
+  it('lead sans facture : rien à calculer, aucune relecture en 10 min', async () => {
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_vide'))
+    const { result } = renderHook(() => useCibleFactures(7, { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: null } }))
+    await waitFor(() => expect(result.current.etat).toBe('ok'))
+    await avancer(600000)
+    expect(lues()).toBe(1)
+    expect(result.current.calculEnCours).toBe(false)
   })
 })

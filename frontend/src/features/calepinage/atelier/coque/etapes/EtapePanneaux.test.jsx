@@ -628,30 +628,33 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
   })
 
-  /* Relecture E5 B1 — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours`). L'étape le
-     dit (jamais « 0 panneau »), relit d'elle-même un nombre BORNÉ de fois, offre « Actualiser » ; après les relectures,
-     la phrase dit le geste (modifier la fiche du lead). */
-  it('B1 — conception en cours de calcul : dite, relue d’elle-même, « Actualiser » ; puis le geste', async () => {
+  /* Relecture E5 B1, lot 61 (R26-1) — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours`,
+     38 à 98 s mesurés quand une simulation occupe la file). L'étape le dit (jamais « 0 panneau ») et relit d'elle-même TANT QUE
+     le serveur le dit, à 3, 5 puis 10 s d'écart ; à 5 min seulement la phrase dit le geste, et la page relit encore
+     (mutant « 5 relectures puis abandon à 15 s » : rouge). */
+  it('B1 / R26-1 — conception en file : relue à 3, 5 puis 10 s ; à 5 min le geste est dit, les relectures continuent', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+    const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    const lues = () => calepinageApi.calepinages.cibleFactures.mock.calls.length
     try {
-      servir()
       calepinageApi.calepinages.cibleFactures.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
       rendre()
       const note = await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
-      expect(note).toHaveTextContent('Calcul en cours — cette page se met à jour toute seule.')
       expect(note).not.toHaveTextContent(/secondes|minutes/) // aucun délai chiffré : la conception peut prendre des minutes
       expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('calcul en cours')
       expect(screen.getByTestId('cal-panneaux-option-facture')).not.toHaveTextContent('0 panneau')
       expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
-      for (let i = 0; i < 5; i += 1) {
-        await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
-      }
-      await screen.findByText(/n’est toujours pas calculée/)
-      const appels = calepinageApi.calepinages.cibleFactures.mock.calls.length
-      expect(appels).toBe(6)  // une lecture + cinq relectures, jamais plus (mutant « sans borne » : rouge)
-      await act(async () => { await vi.advanceTimersByTimeAsync(9000) })
-      expect(calepinageApi.calepinages.cibleFactures.mock.calls.length).toBe(appels)
+      const suite = []
+      for (const ms of [2500, 1000, 4000, 1000, 9000, 1000, 9000, 1000]) { await avancer(ms); suite.push(lues()) }
+      expect(suite).toEqual([1, 2, 2, 3, 3, 4, 4, 5]) // relues à 3, 8, 18 et 28 s : 3, 5, 10, 10 s d'écart
+      await avancer(268000) // 4 min 56 s
+      expect(screen.queryByText(/n’est toujours pas calculée/)).toBeNull()
+      await avancer(6000)
+      expect(screen.getByText(/n’est toujours pas calculée/)).toHaveTextContent('La conception du lead n’est toujours pas calculée.')
+      const appels = lues()
+      await avancer(20500)
+      expect(lues()).toBe(appels + 2) // la phrase n'arrête rien : la page relit encore toutes les 10 s
       expect(screen.getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', '/crm/leads/42')
       calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
         cible_factures: { panneaux: 9, kwc: 5.22, module_wc: 580 }, refus: '', calcul_en_cours: false } })

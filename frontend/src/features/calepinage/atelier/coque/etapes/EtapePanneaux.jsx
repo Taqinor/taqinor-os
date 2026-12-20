@@ -459,18 +459,18 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       )}
       {servi.facture.etat === 'ok' && !cible && servi.facture.calculEnCours && (
         <p className="cal-pan-note" data-zone="conception-en-calcul" role="status" aria-live="polite">
-          {servi.facture.calculAbandonne
+          {servi.facture.calculTropLong
             ? 'La conception du lead n’est toujours pas calculée. Modifiez un champ de la fiche du lead (facture, ville…) '
-              + 'pour relancer le calcul, puis cliquez sur « Actualiser ».'
+              + 'pour relancer le calcul ; cette page continue de se mettre à jour, « Actualiser » la relit tout de suite.'
             : 'Calcul en cours — cette page se met à jour toute seule.'}
           {' '}
-          {/* Lot 42 (maquette v2 : aucun « Actualiser ») — tant que la page relit seule, le bouton ferait doublon : il
-              n'apparaît qu'une fois la relecture automatique arrêtée, là où la phrase dit de cliquer dessus. */}
-          {servi.facture.calculAbandonne && (
+          {/* Lot 42 (maquette v2 : aucun « Actualiser ») — les premières minutes, la page relit seule : le bouton ferait
+              doublon. Lot 61 (R26-1) : il n'apparaît que passé 5 min, la relecture automatique continuant. */}
+          {servi.facture.calculTropLong && (
             <button type="button" className="cal-pan-lien" onClick={servi.facture.actualiser}
               data-testid="cal-panneaux-actualiser-conception">Actualiser</button>
           )}
-          {servi.facture.calculAbandonne && servi.leadId && (
+          {servi.facture.calculTropLong && servi.leadId && (
             <>{' '}<Link to={`/crm/leads/${servi.leadId}`} className="cal-pan-lien">Ouvrir la fiche du lead</Link></>
           )}
         </p>

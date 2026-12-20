@@ -3,14 +3,16 @@
 // doublons poussaient la lecture de l'atelier au-delà des 20 s du client et la 3D ne démarrait plus — H2, 22/11) ;
 // une réponse reste servie quelques secondes (passer de Toit à Panneaux relit la même) ; un échec n'est jamais gardé.
 // Trois états honnêtes : « chargement » (rien n'est affirmé), « echec » (dit, avec « réessayer »), « ok ».
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../../../../api/calepinageApi'
+import { suiteDeRelectures } from '../../../../commun/lecturePretAEnvoyer'
 import { cibleFactures } from './sources'
 
 const DUREE_MS = 15000
-/** Relecture E5 B1 — relectures automatiques bornées pendant le premier calcul de la conception. */
-export const RELECTURES_CALCUL = 5
-export const INTERVALLE_CALCUL_MS = 3000
+/** Lot 61 (R26-1) — le premier calcul de la conception (30 à 60 s, parfois plus) : relu tant qu'il est en cours, à 3 s,
+    5 s puis toutes les 10 s ; au-delà de `CALCUL_LONG_MS` l'écran dit le geste, les relectures continuent. */
+export const DELAIS_CALCUL_MS = [3000, 5000, 10000]
+export const CALCUL_LONG_MS = 300000
 
 const LECTEURS = {
   contexte: (id) => calepinageApi.calepinages.designContext(id),
@@ -89,6 +91,43 @@ export function useCouvertureALaTaille(calepinageId, kwc) {
   return useLectureServie('couverture', calepinageId, { param, actif: param != null })
 }
 
+const suivreOnglet = (prevenir) => {
+  document.addEventListener('visibilitychange', prevenir)
+  return () => document.removeEventListener('visibilitychange', prevenir)
+}
+const ongletVisible = () => document.visibilityState !== 'hidden'
+
+/** Lot 61 (R26-1) — `relire()` (une promesse) relu tant que `enCalcul`, espacé selon `DELAIS_CALCUL_MS` (la suite
+    commune `suiteDeRelectures`, jamais un second mécanisme) ; onglet caché : suspendu, relu aussitôt au retour puis la
+    suite reprend à 3 s. Rend `vrai` passé `CALCUL_LONG_MS` d'un même calcul. Minuteries nettoyées au démontage. */
+function useRelireTantQueCalcul(enCalcul, relire) {
+  const visible = useSyncExternalStore(suivreOnglet, ongletVisible, () => true)
+  const [long, setLong] = useState(false)
+  const relireMaintenant = useEffectEvent(() => relire())
+  const encore = useEffectEvent(() => enCalcul)
+  const suspendue = useRef(false) // l'onglet a été caché pendant le calcul : au retour, relire aussitôt
+  useEffect(() => {
+    if (!enCalcul) return undefined
+    const minuteur = setTimeout(() => setLong(true), CALCUL_LONG_MS)
+    return () => { clearTimeout(minuteur); setLong(false) }
+  }, [enCalcul])
+  useEffect(() => {
+    suspendue.current = enCalcul && (suspendue.current || !visible)
+    if (!enCalcul || !visible) return undefined
+    const dernier = DELAIS_CALCUL_MS.length - 1
+    // Premier calcul vu : la lecture qui l'a dit vient d'avoir lieu, la suite commence par attendre 3 s.
+    const arreter = suiteDeRelectures({
+      relire: () => relireMaintenant(),
+      delai: (k) => DELAIS_CALCUL_MS[Math.min(k, dernier)],
+      continuer: () => encore(),
+      immediat: suspendue.current,
+    })
+    suspendue.current = false
+    return arreter
+  }, [enCalcul, visible])
+  return enCalcul && long
+}
+
 /**
  * LA taille tirée des factures, UN accesseur pour l'étape Toit (puce « Besoin d'après la facture ») et l'étape
  * Panneaux (« Couvrir la facture ») : `{ etat, cible, motif, refus, leadId, reessayer }`. `cible` n'a de sens qu'en
@@ -107,9 +146,9 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
     if (etatContexte === 'echec') relireContexte()
     if (etatTaille !== 'ok') relireTaille()
   }, [etatContexte, etatTaille, relireContexte, relireTaille])
-  // Relecture E5 B1 — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours` servi).
-  // La taille est relue d'elle-même au plus `RELECTURES_CALCUL` fois, toutes les `INTERVALLE_CALCUL_MS` ; ensuite
-  // `calculAbandonne` dit à l'écran de proposer le geste (modifier la fiche) — « Actualiser » relit à la demande.
+  // Relecture E5 B1, lot 61 (R26-1) — le lead n'a encore aucune conception : son premier calcul est en file
+  // (`calcul_en_cours` servi). La taille est relue d'elle-même TANT QUE le calcul est en cours (`useRelireTantQueCalcul`) ;
+  // passé 5 min `calculTropLong` fait dire le geste (modifier la fiche) — « Actualiser » relit à la demande.
   const calculEnCours = etat === 'ok' && taille.donnees?.calcul_en_cours === true
   // ACAL2091 (D-ACAL-277) — la taille conseillée n'est pas CONNUE : calcul en cours, ou lecture de la taille en vol alors
   // que la dernière réponse disait le calcul en cours (relecture), ou première lecture pas encore répondue pour un lead qui a
@@ -120,13 +159,13 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
     || (contexte.donnees?.cible?.source === 'lead' && Number(contexte.donnees?.cible?.panneaux) > 0))
   const tailleInconnue = calculEnCours || (contexte.etat !== 'echec' && taille.etat === 'chargement'
     && (taille.precedentes ? taille.precedentes.calcul_en_cours === true : aDeQuoi))
-  const [relectures, setRelectures] = useState(0)
-  useEffect(() => {
-    if (!calculEnCours || relectures >= RELECTURES_CALCUL) return undefined
-    const minuteur = setTimeout(() => { setRelectures((n) => n + 1); relireTaille() }, INTERVALLE_CALCUL_MS)
-    return () => clearTimeout(minuteur)
-  }, [calculEnCours, relectures, relireTaille])
-  const actualiser = useCallback(() => { setRelectures(0); relireTaille() }, [relireTaille])
+  // En cours de calcul, relecture en vol comprise (la dernière réponse le disait) : la suite ne s'arrête pas à chaque relecture.
+  const enCalcul = contexte.etat !== 'echec' && taille.etat !== 'echec'
+    && (taille.etat === 'ok' ? taille.donnees : taille.precedentes)?.calcul_en_cours === true
+  const calculTropLong = useRelireTantQueCalcul(enCalcul, () => {
+    relireTaille()
+    return lireServi('cible', calepinageId)
+  })
   // Lane E9 — la conception que l'atelier a OUVERTE (`cible.version` du design-context) contre celle qui fait la taille
   // relue (`cible_factures.version`) : différentes ⇒ la carte dit pourquoi ses chiffres ont changé (`raison` servie).
   const ouverte = contexte.donnees?.cible?.version
@@ -137,8 +176,8 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
     recalculee,
     calculEnCours,
     tailleInconnue,
-    calculAbandonne: calculEnCours && relectures >= RELECTURES_CALCUL,
-    actualiser,
+    calculTropLong,
+    actualiser: relireTaille,
     etat,
     cible: etat === 'ok' ? cibleFactures(taille.donnees) : null,
     // ACAL1613 — le pourcentage que le devis annonce (`couverture_devis`, servi à côté de la cible) ou `null`.
