@@ -177,3 +177,27 @@ describe('M4 — « Mettre à jour » avec des modifications non enregistrées',
     expect(p.confirm).not.toHaveBeenCalled()
   })
 })
+
+// R28-2 — la version révisée DIT pourquoi sa production diffère du devis révisé : la phrase est
+// servie telle quelle par le serveur (`ecart_inclinaison_revision`), jamais recomposée ici.
+describe('R28-2 — écart d’inclinaison d’une version révisée', () => {
+  const PHRASE = 'Production de cette version calculée à 20° (inclinaison supposée, règle en vigueur depuis le '
+    + '3 décembre 2026) ; le devis DEV-X garde son calcul d’origine à 30° (inclinaison supposée avant le '
+    + '3 décembre 2026) : à matériel égal, la production diffère pour cette raison.'
+  const rendreV2 = (ecart) => render(<MemoryRouter><BandeauxEdition
+    editDevis={{ id: 77, reference: 'DEV-Y', statut: 'brouillon', lead: null, lignes: [],
+      ecart_inclinaison_revision: ecart }}
+    conflitVerrou={null} setConflitVerrou={vi.fn()} forcerSansJetonRef={{ current: false }} handleSubmit={vi.fn()}
+    brouillonProposable={false} restored={null} handleRestoreDraft={vi.fn()} discard={vi.fn()} savedAt={null}
+    refsLoading={false} loadFailed={[]} saleWarnings={[]} clear={vi.fn()} setRechargeEdit={vi.fn()} /></MemoryRouter>)
+
+  it('phrase servie : affichée telle quelle', () => {
+    rendreV2(PHRASE)
+    expect(screen.getByTestId('devis-ecart-inclinaison-revision').textContent).toBe(PHRASE)
+  })
+
+  it('phrase vide : rien', () => {
+    rendreV2('')
+    expect(screen.queryByTestId('devis-ecart-inclinaison-revision')).toBeNull()
+  })
+})

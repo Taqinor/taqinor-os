@@ -266,3 +266,42 @@ def series_du_plan(devis, plan):
     except Exception:  # noqa: BLE001 — séries illisibles : l'étude reste, sans elles (D-ENF22-BLE001)
         logger.warning('séries PVGIS du plan illisibles', exc_info=True)
         return None
+
+
+#: R28-2 — l'inclinaison de chaque calcul, dite en clair (une seule source : l'écran la lit).
+LIBELLES_SOURCE = {
+    SOURCE_SUPPOSEE: 'inclinaison supposée, règle en vigueur depuis le 3 décembre 2026',
+    SOURCE_FICHE: 'inclinaison de la fiche',
+    SOURCE_REPLI_PVGIS: 'inclinaison supposée, PVGIS n’a pas répondu',
+    SOURCE_POSE_REELLE: 'inclinaison supposée, pose réelle du calepinage',
+}
+LIBELLE_AVANT_0312 = 'inclinaison supposée avant le 3 décembre 2026'
+PHRASE_ECART_REVISION = ('Production de cette version calculée à {apres}° ({libelle_apres}) ; le devis {ref} garde '
+                         'son calcul d’origine à {avant}° ({libelle_avant}) : à matériel égal, la production '
+                         'diffère pour cette raison.')
+
+
+def _libelle(devis, plan):
+    bloc = devis.etude_params.get('etude_horaire') or {}
+    if bloc.get('inclinaison_deg') is None:
+        return LIBELLE_AVANT_0312
+    return LIBELLES_SOURCE.get(plan['source'], LIBELLES_SOURCE[SOURCE_SUPPOSEE])
+
+
+def phrase_ecart_revision(devis):
+    """R28-2 — mesuré : une version révisée d'un devis calculé à un autre angle (30°
+    supposés avant le 03/12/2026, 20° depuis, ou l'inclinaison de la fiche) a une
+    autre production à matériel égal. La phrase le dit, depuis les deux angles
+    RANGÉS (:func:`plan_range`) ; ``''`` sans version précédente, sans bloc d'un
+    côté, à angle égal, ou hors du résidentiel (C&I, pompage : leur ``pente_deg``,
+    copiée par la révision). Aucun chiffre ne change."""
+    parent = devis.version_parent if getattr(devis, 'version_parent_id', None) else None
+    marches = {(getattr(d, 'mode_installation', None) or '').strip().lower() for d in (devis, parent) if d}
+    if parent is None or marches & set(MARCHES_HORS_CHAMP):
+        return ''
+    apres, avant = plan_range(devis), plan_range(parent)
+    if not apres or not avant or apres['angle_deg'] == avant['angle_deg']:
+        return ''
+    return PHRASE_ECART_REVISION.format(
+        apres=apres['angle_deg'], libelle_apres=_libelle(devis, apres), ref=parent.reference,
+        avant=avant['angle_deg'], libelle_avant=_libelle(parent, avant))

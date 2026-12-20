@@ -43,6 +43,14 @@ export default function BandeauxEdition({
           retouché) ou « Réviser le devis » (envoyé) ; puis l'écran se recharge. */}
       <BandeauConception devis={editDevis} avantMiseAJour={avantMiseAJour} avantRechargement={avantRechargement}
                          onMisAJour={() => { clear(); setRechargeEdit((n) => n + 1) }} />
+      {/* R28-2 — version révisée calculée à un autre angle que le devis révisé : la phrase servie
+          par le serveur (`ecart_inclinaison_revision`) dit pourquoi la production diffère. */}
+      {editDevis?.ecart_inclinaison_revision && (
+        <p data-testid="devis-ecart-inclinaison-revision" role="status"
+           className="rounded-lg border border-info/30 bg-info/10 px-3 py-2 text-sm">
+          {editDevis.ecart_inclinaison_revision}
+        </p>
+      )}
       {editDevis?.statut === 'envoye' && (
         <div
           data-testid="devis-envoye-banner"
