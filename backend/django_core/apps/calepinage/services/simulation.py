@@ -315,7 +315,7 @@ def _parts_vieillies(document, par_pan, maintenant=None):
                 ages[str(repere)] = moment.year - annee
     if not any(ages.values()):
         return None
-    return [{'p50_kwh': ligne.get('p50_kwh') or 0.0,
+    return [{'p50_kwh': ligne.get('p50_kwh'),  # rejeu 24 : inconnu ≠ 0
              'age_ans': ages.get(str(ligne.get('pan')), 0)}
             for ligne in par_pan or () if isinstance(ligne, dict)]
 
