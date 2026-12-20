@@ -58,7 +58,7 @@ export default function BuilderCarte({
                 aria-controls="rp9-suggestions" aria-haspopup="listbox"
                 placeholder="Adresse du client" className={inputClass} />
               <ul id="rp9-suggestions" role="listbox" aria-label="Suggestions d'adresses" hidden
-                className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto border border-border bg-background"></ul>
+                className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-auto border border-border bg-background"></ul>
             </div>
             <button type="submit" className="flex-none bg-brass-400 px-6 py-3 text-base font-bold text-azur-950">Localiser</button>
           </form>

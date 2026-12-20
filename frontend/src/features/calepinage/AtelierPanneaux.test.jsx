@@ -916,3 +916,21 @@ describe('Lot 50 — « Resynchroniser le devis » sur un devis à jour', () => 
     await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
   })
 })
+
+/* Lot 64 point 1 — la liste #rp9-suggestions s'ouvre JUSTE sous « Adresse », par-dessus la suite. Le script (mapDraw.ts)
+   ajoute au parent du champ, APRÈS la liste, la mention du pays, la source de l'image et les champs « Date de la photo » /
+   « Source de cette date » : ancrée au bas de ce parent (`top-full`), la liste tombait sous ces champs. Ancrage lu dans la
+   structure rendue : la liste suit le champ, aucun décalage vertical ne la rattache au bord du conteneur qui grandit. */
+describe('Lot 64 — liste des suggestions d’adresse ancrée sous le champ « Adresse »', () => {
+  it('la liste suit le champ et ne s’ancre pas au bas du conteneur agrandi par les champs de date', () => {
+    render(<BuilderCarte basculerPleinEcran3d={() => {}} chipClass="rp9-chip" inputClass="" mapWrapRef={{ current: null }} pleinEcran3d={false} />)
+    const champ = document.getElementById('rp9-address')
+    const liste = document.getElementById('rp9-suggestions')
+    // Ce que pose ensureImageCaptureFields (mapDraw.ts) dans le même parent.
+    champ.parentElement.insertAdjacentHTML('beforeend', '<label class="rp9-image-capture">Date de la photo (AAAA-MM-JJ)'
+      + '<input id="rp9-image-date"></label><label class="rp9-image-capture">Source de cette date<input id="rp9-image-date-source"></label>')
+    expect(liste.previousElementSibling).toBe(champ)
+    expect(liste.classList.contains('absolute')).toBe(true)
+    expect([...liste.classList].filter((c) => /^-?(top|bottom|inset)(-|$)/.test(c))).toEqual([])
+  })
+})
