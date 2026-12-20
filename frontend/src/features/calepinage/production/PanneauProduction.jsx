@@ -127,7 +127,7 @@ export function BandeauPerime({ motif, calepinageId = null }) {
 // ACAL774 — le lien d'un refus qui ne se corrige pas dans les réglages (`plans`, `site.pin`).
 // ACAL1639 — la cible SERVIE qui nomme une étape (Toit, Panneaux) ouvre CETTE étape (son écran, jamais la feuille
 // « Avancé » : `state.etapeChoisie`, comme le clic sur l'étape) ; cible nulle ou absente : la table par champ.
-function LienHorsReglages({ calepinageId, champ, cible = null }) {
+export function LienHorsReglages({ calepinageId, champ, cible = null }) {
   const ou = cibleDuManque(champ, cible)
   if (!ou) return null
   const vers = ou.etape ? lienManque(calepinageId, { onglet: premierOngletEtape(ou.etape) }) : lienManque(calepinageId, ou.cible)
