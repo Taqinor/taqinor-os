@@ -1061,6 +1061,8 @@ describe('suite pro-11 — R26-4 : après reconstruction, les modules ACTUELS po
         .forEach((v, i) => expect(v, `${etape} — module ${Math.floor(i / 3)}`).toBeCloseTo(attendu[i % 3], 4));
       const verre = (mesh.material as THREE.Material[]).find((m) => (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) as THREE.MeshPhysicalMaterial;
       expect([verre.color.getHex(), verre.map?.colorSpace], `${etape} — verre : base blanche, texture de travail sombre (non sRGB)`).toEqual([0xffffff, THREE.NoColorSpace]);
+      // Point 3 — la légende de l'atelier (`lireSoleil`) ne s'allume que si les modules PORTENT la teinte.
+      expect(document.getElementById('rp9-heatmap-toggle')!.dataset.teintePosee, `${etape} — teinte posée`).toBe(attendu === teinte ? 'oui' : 'non');
     };
     const n0 = modules().count;
     expect(n0, 'toit plat 10 × 8 m : 24 modules proposés').toBe(24);
@@ -1080,6 +1082,7 @@ describe('suite pro-11 — R26-4 : après reconstruction, les modules ACTUELS po
     document.body.append(el('button', 'rp9-shade-add'), el('div', 'rp9-solar-access'));
     (await loadTool())({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), hydrate: { devis: { id: 64, geometrie: { roof_layout: doc }, cibleVendue: false } } as never });
     document.getElementById('rp9-heatmap-toggle')!.click(); // l'entrée de l'étape allume la carte : aucun plan encore
+    expect(document.getElementById('rp9-heatmap-toggle')!.dataset, 'bascule allumée, aucun module teinté : légende éteinte').toMatchObject({ teintePosee: 'non' });
     fakeMaps[0].fire('load', {});
     await flush();
     lire(6, teinte, 'rouvert');

@@ -178,3 +178,19 @@ describe('Lot 61 (R26-1) — useCibleFactures : relectures du premier calcul de 
     expect(result.current.calculEnCours).toBe(false)
   })
 })
+
+/* R26-4 — la légende « Ensoleillement de chaque panneau » (carte.active) ne s'allume que si les modules PORTENT la teinte :
+   bascule pressée mais `data-teinte-posee="non"` (aucun module teinté, ex. carte allumée avant le plan) ⇒ éteinte. */
+describe('R26-4 — lireConstructeur().soleil.carte : la légende suit la teinte réellement posée', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const carte = (presse, teinte) => {
+    document.body.innerHTML = `<button id="rp9-heatmap-toggle" aria-pressed="${presse}"${teinte ? ` data-teinte-posee="${teinte}"` : ''}></button>`
+    return lireConstructeur().soleil.carte
+  }
+
+  it('pressée et teinte posée : allumée ; pressée sans teinte posée : éteinte ; non pressée : éteinte', () => {
+    expect(carte(true, 'oui')).toEqual({ active: true })
+    expect(carte(true, 'non')).toEqual({ active: false })
+    expect(carte(false, 'oui')).toEqual({ active: false })
+  })
+})

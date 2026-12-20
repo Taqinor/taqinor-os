@@ -1178,6 +1178,9 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** R26-4 — les cellules que la scène REND : en placement libre la grille synthétique de `renderFreeScene` (index = rang
    *  dans `freeState.panels`), sinon le pavage du plan COURANT. */
   const cellulesRendues = (): readonly HeatmapPoint[] => (ctx.freeMode && ctx.freeState ? ctx.freeState.panels : ctx.layoutPlan?.grid.panels ?? []);
+  /** R26-4 — `data-teinte-posee` de la bascule : `oui` dès que la teinte d'accès est ÉCRITE sur un module (la légende de
+   *  l'atelier, `constructeur.js::lireSoleil`, ne s'allume qu'alors), `non` à chaque bascule jusqu'à cette écriture. */
+  const publierTeintePosee = (posee: boolean) => { if (heatmapBtn && heatmapBtn.getAttribute('data-teinte-posee') !== (posee ? 'oui' : 'non')) heatmapBtn.setAttribute('data-teinte-posee', posee ? 'oui' : 'non'); };
   function buildHeatmapColorFn(): ((cellIndex: number) => { r: number; g: number; b: number } | null) | null {
     const enu = activeShadeEntries(); // CAL66/CAL67 — toutes les sources, pas seulement les ombres tracées
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
@@ -1190,8 +1193,9 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       const cells = ctx.vertices.length >= 3 ? cellulesRendues() : [];
       const empreinte = cells.reduce((s, p, i) => s + p.cx * (i + 1) + p.cy * (i + 7), 0);
       if (!cle || cle[0] !== cells || cle[1] !== cells.length || cle[2] !== empreinte) { cle = [cells, cells.length, empreinte]; access = heatmapAccessValues(ctx.centroidLat, enu, prod, cells, heatmapMonth); }
-      return cellIndex >= 0 && cellIndex < access.length // hors table : aucune valeur, aucune teinte (jamais un 1 fabriqué)
-        ? couleurAccesActive(access[cellIndex]) : null;
+      if (!(cellIndex >= 0 && cellIndex < access.length)) return null; // hors table : aucune valeur, aucune teinte (jamais un 1 fabriqué)
+      if (heatmapOn) publierTeintePosee(true);
+      return couleurAccesActive(access[cellIndex]);
     };
   }
 
@@ -1491,6 +1495,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   function setHeatmap(on: boolean) {
     heatmapOn = on;
     if (heatmapBtn) heatmapBtn.setAttribute('aria-pressed', String(on));
+    publierTeintePosee(false); // R26-4 — remis à « oui » par la seule écriture réelle d'une teinte
     syncHeatmapNote();
     applyHeatmap(on ? buildHeatmapColorFn() : null);
   }

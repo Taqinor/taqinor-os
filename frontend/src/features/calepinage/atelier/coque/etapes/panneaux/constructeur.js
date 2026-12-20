@@ -192,7 +192,8 @@ function lireSoleil() {
     date: $('rp9-sun-date')?.value ?? '',
     saison: saisons.find(presse)?.dataset.sunSeason ?? null,
     lecture: lecture ? { active: presse(lecture) } : null,
-    carte: carte ? { active: presse(carte) } : null,
+    // R26-4 — allumée seulement si les modules PORTENT la teinte (`data-teinte-posee`, posé par `shadingUi.ts`)
+    carte: carte ? { active: presse(carte) && carte.dataset.teintePosee !== 'non' } : null,
   }
 }
 
