@@ -201,3 +201,31 @@ test('ACAL1260 — heures du lead : seules les heures ACTUELLES sont remplies, a
   assert.deepEqual(heures(res.saisie), ['besoin.heures_actuelles_jour'])
   assert.equal(res.saisie['besoin.heures_actuelles_jour'], '8')
 })
+
+test('phases_supposees::test_tension_380_sans_phases_declarees_dit_la_supposition_et_le_champ', () => {
+  // Rejeu 20, lead 3976 : 380 V sur la plaque, aucune phase déclarée ⇒ « Triphasé »
+  // n'est pas une déclaration : la phrase le dit, avec le champ de la fiche.
+  const res = entreesPompageDuLead(lead([entree('pompe_actuelle_tension_v', 380)]))
+  assert.equal(res.saisie['plaque.phases'], 'tri')
+  const dit = res.provenances.filter((p) => p.colonne === 'pompe_actuelle_phases')
+  assert.equal(dit.length, 1)
+  assert.equal(dit[0].phrase,
+    'Raccordement supposé triphasé (pompe en 380 V) : indiquez les phases du compteur sur la fiche du lead.')
+  const mono = entreesPompageDuLead(lead([entree('pompe_actuelle_tension_v', 230)]))
+  assert.match(mono.provenances.find((p) => p.colonne === 'pompe_actuelle_phases').phrase,
+    /supposé monophasé \(pompe en 230 V\)/)
+})
+
+test('phases_supposees::test_phases_declarees_rien_de_dit', () => {
+  const dit = (res) => res.provenances.filter((p) => p.phrase)
+  // Phases relevées sur la plaque : déclarées.
+  assert.equal(dit(entreesPompageDuLead(lead([
+    entree('pompe_actuelle_tension_v', 380), entree('pompe_actuelle_phases', 3)]))).length, 0)
+  // Raccordement ou « Électricité au forage » déclarés sur la fiche : déclarées.
+  const avecFiche = (extra) => entreesPompageDuLead({
+    ...lead([entree('pompe_actuelle_tension_v', 380)]), ...extra })
+  assert.equal(dit(avecFiche({ raccordement: 'triphase' })).length, 0)
+  assert.equal(dit(avecFiche({ electricite_sur_place: 'triphase' })).length, 0)
+  // Tension ambiguë : rien n'est supposé, rien n'est dit.
+  assert.equal(dit(entreesPompageDuLead(lead([entree('pompe_actuelle_tension_v', 300)]))).length, 0)
+})

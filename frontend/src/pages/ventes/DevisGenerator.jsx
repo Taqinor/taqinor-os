@@ -1967,7 +1967,7 @@ export default function DevisGenerator({
               data-testid="provenance-lead-pompage" aria-label="Valeurs reprises de la fiche lead">
             {provenancesLead.map((p) => (
               <li key={p.colonne}>
-                {p.libelle} : {p.valeur} — {libelleProvenance(p.provenance)}
+                {p.phrase || `${p.libelle} : ${p.valeur} — ${libelleProvenance(p.provenance)}`}
               </li>
             ))}
           </ul>
