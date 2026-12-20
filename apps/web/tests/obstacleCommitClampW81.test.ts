@@ -203,6 +203,21 @@ describe('ACAL1032 — duplication et trame', () => {
     expect(carte.hidden).toBe(true);
   });
 
+  // ACAL1032 (lot 62, rejeu en direct) — « Dupliquer » puis « Annuler » : la copie sélectionnée disparaît,
+  // la carte se replie et plus rien n'est sélectionné (vu : carte restée ouverte, boutons qui refusent).
+  it('ACAL1032 — après Dupliquer puis Annuler, la carte se replie et rien ne reste sélectionné', () => {
+    const ctx = makeCtx();
+    const ui = createObstaclesUi(ctx, { map: makeMap(), recalc: () => {}, setStatus: () => {} });
+    ui.addObstacle(defaultObstacle('obs-1', [-7.5, 33.5]));
+    const avant = ctx.obstacles.map((o) => ({ ...o }));
+    el('rp9-obs-duplicate').click();
+    expect(el('rp9-obs-edit').hidden).toBe(false);
+    ctx.obstacles = avant; // ce que fait la restauration de l'historique (layoutEditor::applyWorkshopSnapshot)
+    ui.redrawObstacles(); // puis le redessin d'après Annuler (roof-tool-pro11 : creerAnnulerAtelier.apres)
+    expect(ctx.selectedObsId).toBeNull();
+    expect(el('rp9-obs-edit').hidden).toBe(true);
+  });
+
   it('ACAL1032 — champ fautif marqué ET focalisé (pas vide, colonnes 0, pas 0 puis -3)', () => {
     const { ctx, photos } = monte();
     el('rp9-obs-grid-cols').value = '3';
