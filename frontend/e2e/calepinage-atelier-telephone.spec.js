@@ -24,6 +24,21 @@ const sansDebordement = (page) =>
     return ecart
   })
 
+// Le runner n'a pas de clé MapTiler : sans elle l'atelier dit « Carte indisponible » (alerte en tête du bandeau) et la
+// carte n'existe pas. Les cas qui mesurent la CARTE la rendent disponible avec une clé factice ; le fournisseur refuse
+// les tuiles (fond neutre), comme `calepinage-mesures-ecran.spec.js::carteRefusee`. `modifier` ajuste la même réponse.
+async function carteFactice(page, modifier = (corps) => corps) {
+  await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal1807', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: modifier(corps) })
+  })
+  await page.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+}
+
 test('ACAL482 : le navigateur joué est bien WebKit', async ({ browserName }) => {
   expect(browserName, 'la surcharge d’appareil n’a pas lancé WebKit').toBe('webkit')
 })
@@ -155,6 +170,7 @@ async function calepinageDeTest(page, prefixe) {
 // carte au haut du tiroir) mesure au moins 45 % de la hauteur ; au centre de cette zone, aucune pièce flottante.
 test('ACAL1807 : carte visible ≥ 45 % de la hauteur à 390 × 664, tiroir réduit, aucune pièce au centre du toit', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 })
+  await carteFactice(page)
   const cal = await calepinageDeTest(page, 'Atelier tel ACAL1807')
   await page.goto(`/calepinage/${cal.id}`)
   const tiroir = page.getByTestId('cal-panneau-etape')
