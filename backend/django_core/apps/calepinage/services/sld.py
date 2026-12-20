@@ -566,6 +566,15 @@ def resultat_et_gabarit_decides(conception, donnees, norme, *,
 
     gabarit = dict(gabarit if gabarit is not None
                    else gabarit_de_schema(norme))
+    if (resultat is not None and isinstance(norme, dict)
+            and not norme.get('applicable', False)):
+        # ACAL1713 c2 — sans norme, le dessin ne montre aucune protection, mais
+        # la nomenclature les nomme avec repère et quantité : ce sont celles du
+        # NOYAU (le même ``concevoir`` de l'adaptateur unique), jamais un
+        # second calcul. Aucun calibre n'en sort (gabarit standard).
+        noyau = resultat_electrique_complet(conception)
+        gabarit['protections_sans_norme'] = tuple(
+            getattr(noyau, 'protections', ()) or ())
     # ACAL1551 — un organe société côté continu est DESSINÉ (bloc
     # ``organe_dc``) : seuls les autres restent « non dessinés ».
     dessines = {p.repere for p in organes_dc_hors_chaine(resultat)}
@@ -922,7 +931,10 @@ def rendu_du_schema(entree, resultat, *, edition=None, gabarit=None,
     svg = rendre_schema(entree, resultat, cartouche=cartouche or {},
                         positions=positions, standard=standard, blocs=blocs,
                         bandeau=(gabarit or {}).get('bandeau') or '',
-                        couleurs_chaines=couleurs_chaines)
+                        couleurs_chaines=couleurs_chaines,
+                        protections_sans_norme=(
+                            (gabarit or {}).get('protections_sans_norme')
+                            or ()))
     return {'svg': svg, 'blocs': _blocs_publies(places, edition),
             'liaisons': _liaisons(places), 'largeur': largeur,
             'hauteur': hauteur}
