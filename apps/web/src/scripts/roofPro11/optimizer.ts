@@ -1370,7 +1370,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const p = ctx.pitchedRec.planes[0];
     const yld = ctx.pitchedPvgisPerKwc != null ? Math.round(ctx.pitchedPvgisPerKwc) : Math.round(p.perPanelYield);
     const src = ctx.pitchedPvgisPerKwc != null ? 'PVGIS, pose « building »' : 'table committée (PVGIS indisponible)';
-    return `Inclinaison ${Math.round(p.pitchDeg)}° = pente · azimut ${Math.round(p.facingAzimuthDeg)}° = face (imposés, non balayés). Rendement ${src} : ~${yld} kWh/kWc/an. ${phrasePanneauxTiennent(tiennentSurPan(p.fitCount, p.northFacing), p.northFacing, motifPan, ' sur ce pan')}`;
+    return `Inclinaison ${Math.round(p.pitchDeg)}° = pente · azimut ${Math.round(p.facingAzimuthDeg)}° = face (imposés, non balayés). Rendement ${src} : ~${yld} kWh/kWc/an. ${phrasePanneauxTiennent(tiennentSurPan(ctx.closed ? plusEnPente() : p.fitCount, p.northFacing), p.northFacing, motifPan, ' sur ce pan')}`;
   }
 
   function renderPitched() {
@@ -1509,7 +1509,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     syncNeedControl(tiennentSurPan(w.grid.count, res.northFacing), 'pente', motifPan); // R58 — le même compte que la note du pan, ci-dessous
     if (pitchValueEl) pitchValueEl.textContent = tiltTxt;
     if (pitchedNoteEl) {
-      pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. ${phrasePanneauxTiennent(tiennentSurPan(w.fitCount, res.northFacing), res.northFacing, motifPan)}`;
+      pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. ${phrasePanneauxTiennent(tiennentSurPan(plusEnPente(), res.northFacing), res.northFacing, motifPan)}`;
     }
     highlightRow(null);
     if (optimumNoteEl) {

@@ -1169,6 +1169,15 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     expect(/possible : (\d+)/.exec(note)?.[1], note).toBe(String(annonce));
     expect(note).toContain('5 posés');
   }, 120000);
+  // (b) Mutant dit : `tiennentSurPan(plusEnPente(), …)` de la note du pan rendu à `w.fitCount` ⇒ rouge (la capacité au besoin courant).
+  it('(b) pan EN PENTE rouvert : « Panneaux qui tiennent » de la note du pan = l’annonce = ce que le clic pose', async () => {
+    const d = await docUnPan(10, 5, '5');
+    await ouvrirErp({ ...d, zones: [enPente(d.zones[0])] }, 71); await flush();
+    const annonce = annonceOuverte(), notePan = txt('rp9-pitched-note');
+    expect(/tiennent : (\d+)/.exec(notePan)?.[1], notePan).toBe(String(annonce));
+    besoin('400'); await flush();
+    expect(Number(txt('rp9-reco-panels').split(' ')[0])).toBe(annonce);
+  }, 120000);
   /* Lot 59 (d) — `plusEnPente` (≈ 30 ms par résolution sur un pan de 30 × 15 m) est mémorisé : une mise à jour du besoin ne
      relance pas la résolution au plafond ; un réglage qui change sa réponse (la pente) la relance, et l'annonce suit.
      Mutant dit : `memoParCle` rendu à un appel direct (`() => calcul()`) ⇒ rouge (une résolution au plafond par mise à jour). */
