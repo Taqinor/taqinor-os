@@ -1923,7 +1923,7 @@ export default function DevisGenerator({
           leadsListe={leadsListe} selectedLead={selectedLead}
           resolvedClientLabel={resolvedClientLabel} applyLead={applyLead} applyClient={applyClient}
           selectedClient={selectedClient} onSearchClient={onSearchClient}
-          ouvrirConception3D={ouvrirConception3D}
+          ouvrirConception3D={ouvrirConception3D} fHiver={fHiver}
         />
 
         {/* ── Le panneau du marché choisi (QJR101) ──────────────────────
