@@ -328,7 +328,9 @@ def _inserer_module(document, espace, module, blocs, attributs, *,
 def _calque_numeros(document, espace, modules):
     """ACAL1721 — un bloc ``MODULE_POSE`` par module dessiné : ``PAN``, ``N``
     (le numéro STABLE du document), ``CHAINE`` (vide si non affecté, jamais
-    devinée). Un module sans emprise sourcée porte un texte « N<n> <pan> »."""
+    devinée). Un module sans emprise sourcée porte un texte « N<n> <pan> »,
+    suivi de « C<chaîne> » quand l'affectation lui en donne une (L66R-G1-01 :
+    la carte promet la chaîne sur cette même affectation)."""
     document.layers.add(name=CALQUE_NUMEROS, color=COULEUR_CALQUE_NUMEROS)
     blocs = {}
     attributs = {'layer': CALQUE_NUMEROS}
@@ -337,8 +339,10 @@ def _calque_numeros(document, espace, modules):
                    'CHAINE': module.get('chaine')}
         if module.get('coins') is None:
             centre = module['centre']
+            chaine = valeurs['CHAINE']
             espace.add_text(
-                'N%s %s' % (valeurs['N'], valeurs['PAN']),
+                'N%s %s' % (valeurs['N'], valeurs['PAN'])
+                + ('' if chaine in (None, '') else ' C%s' % chaine),
                 height=HAUTEUR_REPERE_CHAINE_M,
                 dxfattribs=attributs).set_placement((centre[0], centre[1]))
             continue
