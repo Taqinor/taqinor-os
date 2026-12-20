@@ -1352,6 +1352,85 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         couples = self._avertissements_du_couple('sync')
         self.assertFalse([p for p in couples if 'configuration supposée' in p or '16 panneaux' in p], couples)
 
+    # D-ACAL-275 (lot 53) — un brouillon dont SEULE la production diffère de la conception (même pose,
+    # un panneau hors chaîne) est réécrit par la resynchronisation ; un devis envoyé ne l'est jamais.
+    P50_15, P50_14 = 15418.3, 14390.4
+    MENSUEL_275 = [0.06, 0.065, 0.08, 0.09, 0.1, 0.1, 0.105, 0.1, 0.09, 0.08, 0.06, 0.07]
+
+    def _ranger_275(self, *, hors):
+        p50 = self.P50_14 if hors else self.P50_15
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={
+            'pose': {'total_modules': 15, 'kwc': 8.25},
+            'production': {'total': {'kwc': round(8.25 * (15 - hors) / 15, 3), 'p50_kwh': p50, 'complete': True},
+                           'hors_chaine': {'modules': hors, 'p50_kwh': 1027.9 if hors else 0},
+                           'mensuel': [{'p50_kwh': round(p50 * m, 1)} for m in self.MENSUEL_275]}})
+        self.calepinage.refresh_from_db()
+
+    def _brouillon_pose_puis_hors_chaine(self):
+        """Brouillon généré sur 15 panneaux tous en chaîne, puis UN panneau débranché : la pose (et donc
+        l'empreinte du calepinage) ne change pas, seule la production comptée baisse."""
+        from apps.crm.models import Lead
+        from apps.ventes.models import Devis
+        from apps.ventes.tests.test_devis_auto import VILLE_ANCRE
+
+        def servi(calepinage, variante=None):
+            resultat = Calepinage.objects.get(pk=calepinage.pk).resultat
+            return dict(resultat, simule=True, simulation_perimee=False,
+                        calcule_le='2026-12-01T10:00:00+01:00', cascade={})
+        for patch in (mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=servi),
+                      mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau'))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        Lead.objects.filter(pk=self.lead.pk).update(facture_hiver=Decimal('2500'), ville=VILLE_ANCRE)
+        enregistrer_layout(self.calepinage, {
+            'version': 2, 'panelWatt': 550, 'scenario': 'reseau', 'zones': [{
+                'id': 'zA', 'label': 'zA',
+                'geometry': {'count': 15, 'kwc': 8.25, 'azimuthDeg': 180.0, 'tiltDeg': 25.0}}]}, user=self.user)
+        self._ranger_275(hors=0)
+        self.assertEqual(self.api.post(f'{self.base}sync-devis/', {}, format='json').status_code, 200)
+        self.calepinage.refresh_from_db()
+        devis = Devis.objects.get(pk=self.calepinage.devis_id)
+        annuel = devis.etude_params['etude_horaire']['annuel']
+        self.assertAlmostEqual(float(annuel['production_kwh']), self.P50_15, delta=1)
+        self._ranger_275(hors=1)
+        return devis
+
+    def test_d_acal_275_brouillon_seule_la_production_differe_resync_ecrit_et_a_jour(self):
+        from apps.ventes.domain.resynchronisation import (
+            MESSAGE_PRODUCTION_A_REPRENDRE, MESSAGE_PRODUCTION_REPRISE)
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors_calepinage import devis_a_jour
+        devis = self._brouillon_pose_puis_hors_chaine()
+        self.assertFalse(devis_a_jour(devis, self.calepinage))
+        apercu = self._apercu_resync().data
+        self.assertFalse(apercu['inchange'], apercu)
+        self.assertIn(MESSAGE_PRODUCTION_A_REPRENDRE, apercu['avertissements'])
+        reponse = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertFalse(reponse.data['inchange'], reponse.data)
+        self.assertIn(MESSAGE_PRODUCTION_REPRISE, reponse.data['avertissements'])
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertTrue(devis_a_jour(devis, self.calepinage))
+        etude = devis.etude_params['etude_horaire']
+        # La valeur servie au générateur (page 2) : la production de la conception, 14 panneaux en chaîne.
+        self.assertAlmostEqual(float(etude['annuel']['production_kwh']), self.P50_14, delta=1)
+        self.assertAlmostEqual(float(etude['base_production']['kwh_kwc_annuel']),
+                               self.P50_14 / 8.25, delta=0.5)
+        self.assertTrue(self._apercu_resync().data['inchange'])  # plus rien à reprendre
+
+    def test_d_acal_275_devis_envoye_jamais_reecrit_par_la_production(self):
+        from django.utils import timezone
+
+        from apps.ventes.domain.resynchronisation import MESSAGE_PRODUCTION_REPRISE
+        from apps.ventes.models import Devis
+        devis = self._brouillon_pose_puis_hors_chaine()
+        for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE):
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, date_envoi=timezone.now())
+            avant = Devis.objects.get(pk=devis.pk).etude_params
+            reponse = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+            self.assertNotIn(MESSAGE_PRODUCTION_REPRISE, (reponse.data or {}).get('avertissements') or [])
+            self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params, avant, statut)
+
 
 class KitDeControleSurLeMaterielDuDevisTest(BaseApiCalepinage):
     """Lot 50 (rejeu 15) — « Resynchroniser le devis » d'un devis 6 × 710 W (pose qui DÉSIGNE le 710 W, onduleur
