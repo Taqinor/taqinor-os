@@ -81,7 +81,7 @@ import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
-import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
@@ -1713,5 +1713,21 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(comparable()).toEqual(enregistre);
     (document.querySelector(`[data-area-select="${p2}"]`) as HTMLElement).click();
     expect(comparable()).toEqual(enregistre);
+  });
+});
+
+// Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le
+// choisissait pas — seul un obstacle se choisissait ; la zone active ne changeait qu'en y dessinant un obstacle.
+describe('Rejeu 32 — un clic sur un autre pan le choisit', () => {
+  const carre = (x0: number, y0: number): [number, number][] => [[x0, y0], [x0 + 1, y0], [x0 + 1, y0 + 1], [x0, y0 + 1]];
+  const atelier = { activeAreaId: 'z1', closed: true, vertices: carre(0, 0), areas: [{ id: 'z1', vertices: carre(0, 0) }, { id: 'z2', vertices: carre(0, 1) }, { id: 'z3', vertices: carre(2, 0), verrouille: true }] };
+  it('dans l’autre pan : son id ; dans le pan actif, hors de tout pan ou sur un obstacle : rien', () => {
+    expect(panDuClic([0.5, 1.5], atelier, false)).toBe('z2');
+    expect(panDuClic([0.5, 0.5], atelier, false)).toBeNull();
+    expect(panDuClic([5, 5], atelier, false)).toBeNull();
+    expect(panDuClic([0.5, 1.5], atelier, true)).toBeNull(); // le clic choisit l'obstacle, pas le pan
+  });
+  it('un pan verrouillé se choisit aussi (il se regarde ; ses gestes restent refusés)', () => {
+    expect(panDuClic([2.5, 0.5], atelier, false)).toBe('z3');
   });
 });

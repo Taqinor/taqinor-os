@@ -121,3 +121,11 @@ export function rangerDansLeurPan<T extends ObstaclePose & { id: string }>(
   }
   if (autres.length && panSelection === actif) { deps.selectArea!(actif); deps.selectionner(selection); }
 }
+
+/** Rejeu 32 — le pan NON actif sous un clic sur la carte (toit fermé), pour le choisir ; `null` sur le pan actif, hors de tout
+ *  pan, ou quand le clic tombe sur un obstacle (le clic choisit alors l'obstacle). Un pan verrouillé se choisit aussi : on le
+ *  regarde, ses gestes restent refusés. */
+export function panDuClic(pt: LngLat, ctx: AtelierPans, surObstacle: boolean): string | null {
+  if (surObstacle || (ctx.closed && (ctx.vertices?.length ?? 0) >= 3 && pointInPolygon(pt as [number, number], ctx.vertices as [number, number][]))) return null;
+  return ctx.areas.find((a) => a.id !== ctx.activeAreaId && a.vertices.length >= 3 && pointInPolygon(pt as [number, number], a.vertices as [number, number][]))?.id ?? null;
+}
