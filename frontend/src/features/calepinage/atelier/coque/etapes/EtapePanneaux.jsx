@@ -428,9 +428,21 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       ? 'La facture de ce lead est renseignée, mais le moteur n’en a tiré aucune taille pour l’instant. Choisissez le nombre de panneaux à poser.'
       : 'Aucune taille ne se tire des factures de ce lead.')
     : 'Ce calepinage n’a pas de lead : aucune taille n’est tirée d’une facture. Choisissez le nombre de panneaux à poser.')
+  // Lot 64 (ACAL1296 / ACAL1829) — les deux cartes omises pour la MÊME raison : une seule ligne, après les deux cartes.
+  const partCommune = Boolean(ligneFacture && ligneMax && partFacture?.motif && partFacture.motif === partMax?.motif
+    && partFacture.court === partMax?.court)
   return (
     <section className="cal-pan-section">
-      <h2 className="cal-pan-titre">Combien de panneaux ?</h2>
+      {/* Lot 64 (ACAL1296 / ACAL1829) — la pose actuelle se dit sur la ligne du titre : la maquette v2 n'a aucune ligne sous
+          les cartes, et l'alerte d'ombre tombait sous le pli à 1440 × 900. */}
+      <div className="cal-pan-titre-ligne">
+        <h2 className="cal-pan-titre">Combien de panneaux ?</h2>
+        {!factureChoisie && !max && figures.panneaux > 0 && (
+          <p className="cal-pan-note" data-zone="pose-actuelle">
+            {['Pose actuelle : ' + compte(figures.panneaux), figures.kwc].filter(Boolean).join(' · ')}
+          </p>
+        )}
+      </div>
       <button type="button" className="cal-pan-option-pose" aria-pressed={factureChoisie}
         disabled={lectureSeule || !cible?.panneaux || !besoin} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
         data-testid="cal-panneaux-option-facture">
@@ -446,7 +458,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
           <span className="cal-pan-option-ligne" data-zone="cible-en-calcul">calcul en cours</span>
         )}
       </button>
-      {ligneFacture && <PartOmise part={partFacture} cote="facture" />}
+      {ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
       {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence. */}
       {servi.facture.recalculee && (
         <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
@@ -499,12 +511,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
-      {ligneMax && <PartOmise part={partMax} cote="max" />}
-      {!factureChoisie && !max && figures.panneaux > 0 && (
-        <p className="cal-pan-note" data-zone="pose-actuelle">
-          {['Pose actuelle : ' + compte(figures.panneaux), figures.kwc].filter(Boolean).join(' · ')}
-        </p>
-      )}
+      {ligneMax && <PartOmise part={partMax} cote={partCommune ? 'commune' : 'max'} commune={partCommune} />}
     </section>
   )
 }
@@ -622,10 +629,12 @@ function AvisOmbresNonComptees({ manque }) {
 
 /** L'alerte bleu-gris : seulement quand l'avis d'ombrage du constructeur propose de retirer des modules. */
 /** F28-3 — la part omise d'une carte de taille : UNE phrase claire sous la carte (une carte est un bouton : la phrase vit à
-    côté, jamais dedans), jamais un tiret vide ni une raison repliée. Rien quand la part est lue. */
-function PartOmise({ part, cote }) {
+    côté, jamais dedans), jamais un tiret vide ni une raison repliée. Rien quand la part est lue. Même raison pour les deux
+    cartes (`commune`) : dite une seule fois. */
+function PartOmise({ part, cote, commune = false }) {
   if (!part?.motif) return null
-  return <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">{part.motif}</p>
+  const phrase = commune ? `Les deux cartes : ${part.motif.charAt(0).toLowerCase()}${part.motif.slice(1)}` : part.motif
+  return <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">{phrase}</p>
 }
 
 function AlerteOmbre({ ombre, g }) {
@@ -929,16 +938,19 @@ export default function EtapePanneaux({
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi}
         poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} />
       <section className="cal-pan-section">
-        <h2 className="cal-pan-titre">Sens de pose</h2>
+        {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
+        <div className="cal-pan-titre-ligne">
+          <h2 className="cal-pan-titre">Sens de pose</h2>
+          {etat.orientation === 'auto' && etat.sensRetenu && (
+            <p className="cal-pan-note" data-zone="sens-retenu" role="status">
+              {`Au mieux · ${libelleSens(etat.sensRetenu).toLowerCase()} retenu`}
+            </p>
+          )}
+        </div>
         <div data-testid="cal-panneaux-sens-pose">
           <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
             valeur={etat.orientation} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
         </div>
-        {etat.orientation === 'auto' && etat.sensRetenu && (
-          <p className="cal-pan-note" data-zone="sens-retenu" role="status">
-            {`Au mieux · ${libelleSens(etat.sensRetenu).toLowerCase()} retenu`}
-          </p>
-        )}
         {bascule && (
           <p className="cal-pan-note" data-zone="sens-bascule" role="status">
             {`Le sens de pose est passé de ${libelleSens(bascule.de)} à ${libelleSens(bascule.vers)} pour cette taille.`}
