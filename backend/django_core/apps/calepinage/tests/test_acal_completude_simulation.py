@@ -208,6 +208,9 @@ class CompletudeTest(SimpleTestCase):
         self.assertEqual(incomplet['socle_manquant'], ['lid'])
         self.assertEqual(incomplet['mention'],
                          'borne haute — 1 perte non renseignée')
+        # Lot 66 — le total des pertes dit qu'il est partiel, du même compte (vide sur un résultat complet).
+        self.assertEqual(incomplet['mention_pertes'], 'partiel — 1 perte non renseignée, non comptée dans ce total')
+        self.assertEqual(complet['mention_pertes'], '')
         sans_rien = completude_de_la_chaine(_chaine_de_pan([]))
         self.assertEqual(_compte(sans_rien['mention']),
                          len(sans_rien['socle_manquant']))

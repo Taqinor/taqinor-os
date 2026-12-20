@@ -134,6 +134,10 @@ def construire(cascade, non_renseignees):
             'lignes': lignes, 'non_localisables': ailleurs}
 
 
+#: Lot 66 — « Pertes totales 7,0 % » à côté de « 7 pertes non renseignées » : le total le dit lui-même.
+MENTION_PERTES_PARTIELLES = 'partiel — {n} {pertes} non renseignée{s}, non comptée{s} dans ce total'
+
+
 def textes_de_completude(socle):
     """``{mention, motif, avertissement}`` de ``completude_de_la_chaine``.
 
@@ -151,5 +155,8 @@ def textes_de_completude(socle):
              if socle else '')
     avertissement = (AVERTISSEMENT_BORNE_HAUTE.format(
         mention=f'« {mention} »', postes=', '.join(socle)) if socle else '')
+    # Lot 66 — le TOTAL des pertes, à côté de sa valeur : partiel, du même compte que la mention du P50.
+    mention_pertes = (MENTION_PERTES_PARTIELLES.format(
+        n=n, pertes='perte' if n == 1 else 'pertes', s='' if n == 1 else 's') if n else '')
     return {'mention': mention, 'motif': motif,
-            'avertissement': avertissement}
+            'avertissement': avertissement, 'mention_pertes': mention_pertes}

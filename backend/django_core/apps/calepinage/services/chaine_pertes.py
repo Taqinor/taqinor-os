@@ -1390,7 +1390,7 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
         # recalculent jamais.
         'complete': completude['complete'] and not partielle,
         'socle_manquant': completude['socle_manquant'],
-        'mention': completude['mention'],
+        **{c: completude[c] for c in ('mention', 'mention_pertes')},  # lot 66 : + le total des pertes partiel
         'performance_ratio_motif': masque,
         'p75_kwh_motif': _motif_quantile(masque, quantiles, 'p75_kwh'),
         'p90_kwh_motif': _motif_quantile(masque, quantiles, 'p90_kwh'),
