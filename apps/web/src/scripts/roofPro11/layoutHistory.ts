@@ -138,6 +138,8 @@ export interface WorkshopSnapshot {
   layoutOccupied?: LayoutSnapshot;
   /** État du placement libre — absent en mode lattice. */
   freeState?: FreeLayoutState;
+  /** Lot 64 (ACAL584) — la photo dit si la pose était libre : Ctrl+Z la remet en grille. */
+  freeMode?: boolean;
   /** ACAL515 — objets d'environnement, zones d'exclusion et mesures : un geste de site
    *  (rotation) les déplace, l'annuler doit les rendre. Absents = `ctx` qui ne les porte pas. */
   environment?: EnvironmentObject[];
@@ -170,6 +172,7 @@ export function photoAtelierDepuisCtx(ctx: Ctx): WorkshopSnapshot {
     facingAzimuthDeg: ctx.facingAzimuthDeg,
     layoutOccupied: ctx.layoutState ? [...ctx.layoutState.occupied].sort((a, b) => a - b) : undefined,
     freeState: ctx.freeState ? { panels: ctx.freeState.panels.map((p) => ({ ...p })) } : undefined,
+    freeMode: !!ctx.freeMode,
     environment: copieListe(ctx.environment),
     exclusionZones: copieListe(ctx.exclusionZones),
     measurements: copieListe(ctx.measurements),
@@ -214,6 +217,7 @@ export function copyWorkshopSnapshot(s: WorkshopSnapshot): WorkshopSnapshot {
     facingAzimuthDeg: s.facingAzimuthDeg,
     layoutOccupied: s.layoutOccupied ? [...s.layoutOccupied] : undefined,
     freeState: s.freeState ? { panels: s.freeState.panels.map((p) => ({ ...p })) } : undefined,
+    freeMode: s.freeMode,
     environment: copieListe(s.environment),
     exclusionZones: copieListe(s.exclusionZones),
     measurements: copieListe(s.measurements),
