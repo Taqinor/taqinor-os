@@ -181,6 +181,9 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(reservoir['bilan_reservoir']['motif'],
                          'production non calculée — ' + reservoir['motif_volumes'])
         self.assertIn('aucune variante du champ n’est retenue', reservoir['bilan_reservoir']['motif'])
+        # Relecture L66A (P3) — le bloc « Avec le réservoir » de la comparaison disait encore la phrase nue.
+        avec = reservoir['comparaison_reservoir']['avec_reservoir']
+        self.assertEqual(avec['motif_bilan'], reservoir['bilan_reservoir']['motif'])
 
     def test_corps_hors_schema_refuse_400(self):
         """api-fuzz : un choix texte qui n'est pas une chaîne (``0``) est un

@@ -260,6 +260,9 @@ def _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir, motif_
         heures_demande_h=_nombre(corps.get('heures_demande_h')), volume_reservoir_m3=reservoir)
     if bilan_reservoir.get('motif') == 'production non calculée' and motif_volumes:  # Lot 66 — la vraie cause
         bilan_reservoir['motif'] = 'production non calculée — ' + motif_volumes
+        avec = (comparaison or {}).get('avec_reservoir')  # relecture L66A : le bloc « Avec le réservoir » aussi
+        if isinstance(avec, dict) and avec.get('motif_bilan') == 'production non calculée':
+            avec['motif_bilan'] = bilan_reservoir['motif']
     return bilan_reservoir, comparaison
 
 
