@@ -12,7 +12,7 @@ import itertools
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, tag
+from django.test import SimpleTestCase, TestCase, tag
 
 from apps.crm.models import Client
 from apps.stock.models import Produit
@@ -215,3 +215,52 @@ class TestSavingsMethodRendersAndKeepsPageCounts(TestCase):
         self.assertLess(html.index('</table>', i_row),
                         html.index('class="p3-method"'))
         self.assertEqual(len(doc.pages), 3)
+
+
+class MethodeHoraireSourceMeteoTest(SimpleTestCase):
+    """L67-METEO — la phrase de méthode horaire nomme la source météo SERVIE : « (données PVGIS) »
+    sauf quand la production vient de la pose enregistrée simulée sur un fichier météo déposé
+    (``etude_horaire.base_production``), le MÊME mot en fr (builder) et en en / ar (catalogue).
+    Mutant : la phrase fixe « (données PVGIS) » ⇒ rouge."""
+
+    def _methode(self, base):
+        from apps.ventes import etude_horaire as EH
+        from apps.ventes.courbes_journalieres import OCCUPATION_PRESENCE
+        from apps.ventes.horaire import conso as HC
+        from apps.ventes.quote_engine.etude_restitution import restituer_etude
+        from apps.ventes.quote_engine.pricing import calculate_savings_roi
+        from apps.ventes.quote_engine.residential.trust import _methode_traduite
+        conso, _s, _d = HC.profil_depuis_factures(facture_hiver_mad=1500)
+        bloc = EH.calculer_etude_horaire(
+            kwc=6.0, conso_kwh_mensuelles=conso, ville='Casablanca',
+            occupation=OCCUPATION_PRESENCE, tranches=None, charges_fixes_mad=None)
+        roi = calculate_savings_roi(6.0, 60000.0, 60000.0, etude_horaire=bloc,
+                                    utility='onee', tarif_kwh_override=1.6)
+        self.assertEqual(roi['savings_model'], 'horaire')
+        etude = {'etude_horaire': {'base_production': base}} if base is not None else {}
+        sm = restituer_etude(
+            _client_city='Casablanca', _co_productible=None, _corrige=True, _utility='onee',
+            etude=etude, puissance_kwc=6.0, roi=roi, savings_model='horaire',
+            savings_model_avec=None, savings_model_sans=None, scenario='Sans batterie')[5]
+        return {langue: _methode_traduite({'langue_sortie': langue}, sm)[0] for langue in ('fr', 'en', 'ar')}
+
+    def test_pose_sur_fichier_meteo_depose_le_dit_dans_les_trois_langues(self):
+        lignes = self._methode({'source': 'calepinage_enregistre', 'meteo_source': 'fichier'})
+        self.assertIn('la production solaire de votre site (fichier météo déposé) confrontée', lignes['fr'])
+        self.assertIn('site (uploaded weather file) set against', lignes['en'])
+        self.assertIn('(ملف الطقس المرفوع)', lignes['ar'])
+        for ligne in lignes.values():
+            self.assertNotIn('PVGIS', ligne)
+
+    def test_pvgis_garde_la_phrase_d_hier(self):
+        hier = ("Économies intégrées heure par heure : la production solaire de votre site (données PVGIS) "
+                "confrontée à votre courbe de consommation, mois par mois, chaque mois valorisé au barème "
+                "réel du distributeur. Le point de départ est VOTRE facture — c'est la méthode la plus fine "
+                "de ce document.")
+        for base in (None, {'source': 'calepinage_enregistre', 'meteo_source': 'pvgis'},
+                     {'source': 'calepinage_enregistre'},
+                     {'source': 'plan_par_defaut', 'meteo_source': 'fichier'}):
+            lignes = self._methode(base)
+            self.assertEqual(lignes['fr'], hier, base)
+            self.assertIn('site (PVGIS data) set against', lignes['en'], base)
+            self.assertIn('(بيانات PVGIS)', lignes['ar'], base)

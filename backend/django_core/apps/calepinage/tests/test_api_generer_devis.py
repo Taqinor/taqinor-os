@@ -627,14 +627,16 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
             resultat = dict(self.calepinage.resultat or {}, **{CLE_ENTREE: entree})
             Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat=resultat)
 
-    def _generer(self):
+    def _generer(self, corps=None, statut=201):
         from apps.ventes import tasks as taches_ventes
 
         lancer = 'apps.calepinage.services.simulation_auto.lancer_simulation_automatique'
         with mock.patch(lancer, return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []}), \
                 mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'):
-            reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
-        self.assertEqual(reponse.status_code, 201, reponse.data)
+            reponse = self.api.post(url_generer(self.calepinage.pk), corps or {}, format='json')
+        self.assertEqual(reponse.status_code, statut, reponse.data)
+        if statut != 201:
+            return reponse, None
         return reponse, Devis.objects.get(pk=reponse.data['devis'])
 
     def _lignes(self, devis, *produits):
@@ -656,9 +658,13 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
 
     def test_l49_panneau_de_la_pose_aucun_remplacement_intermediaire_dit(self):
         """Mutant : rendre à ``composition_residentielle`` les avertissements du repli PVCOMPAT du panneau
-        automatique quand la pose désigne ses modules ⇒ « Panneau remplacé … mono 550W » revient, rouge."""
+        automatique quand la pose désigne ses modules ⇒ « Panneau remplacé … mono 550W » revient, rouge.
+        Rejeu 33 : le contrôle électrique juge l'onduleur que le devis prend (le Petit, 17,0 A d'Isc admis) ; il
+        refuse donc sans dérogation, et le devis se génère avec elle."""
         self._poser()
-        reponse, devis = self._generer()
+        refus, _ = self._generer(statut=409)
+        self.assertIn('(17,0 A)', refus.data['electrique']['bloquants'][0]['libelle'])
+        reponse, devis = self._generer({'derogation_electrique': {'motif': 'Couple vérifié sur site par le chef.'}})
         avertissements = list(reponse.data['avertissements'])
         panneaux = {li.produit_id: int(li.quantite) for li in devis.lignes.all()
                     if li.produit_id in (self.p710.pk, self.p550.pk) and int(li.quantite or 0)}

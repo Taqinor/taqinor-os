@@ -269,3 +269,26 @@ describe('Rejeu 31 — d’où vient l’onduleur de la carte, dit comme le devi
     expect(screen.getByText('Onduleur à désigner')).toBeTruthy()
   })
 })
+
+/* Rejeu 33 — UN onduleur par calepinage : celui que le devis prendra. Le serveur sert le même modèle à la carte
+   (entree-electrique/), au calcul (resultat/, lu par l'en-tête Guidé ET Expert : `sousTitrePose` de la coque) et à
+   « Le devis portera » (apercu-devis/) ; l'écran lit chacun tel quel, sans réécrire un nom ni une taille. */
+describe('Rejeu 33 — la carte, l’en-tête et « Le devis portera » nomment le même onduleur', () => {
+  const nom = 'Onduleur réseau 10 kW Triphasé'
+  const resultat = { pose: { total_modules: 8, kwc: 5.68 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 10, reference: nom }],
+    chainage: { modules: 8 }, verdicts: [{ code: 'voc_cold_under_vmax', libelle: 'Tension à froid', conforme: true, bloquant: true }] } }
+
+  it('mêmes nom et taille partout, jamais l’ancien monophasé', async () => {
+    const { default: ApercuMaterielDevis } = await import('../commun/ApercuMaterielDevis')
+    calepinageApi.calepinages.apercuDevis = vi.fn(() => Promise.resolve({ data: { source: 'composition', ecarts: [], refus: null,
+      options: [{ option: null, libelle: '', module: 'Module 580 Wc', onduleur: nom }] } }))
+    render(<CarteOnduleur id={1} entree={{ materiel: { onduleur: { designation: nom, produit_id: 7 } }, candidats: { onduleurs: [] } }}
+      configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    const carte = screen.getByTestId('cal-elec-onduleur')
+    expect(carte.textContent).toContain(nom)
+    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW')
+    expect(await screen.findByText(`Module 580 Wc · ${nom}`)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/5 ?kW Monophasé/)
+  })
+})

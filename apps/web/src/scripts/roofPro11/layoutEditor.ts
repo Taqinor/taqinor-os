@@ -96,7 +96,7 @@ import {
 } from '../../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
-import { resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
+import { ramenerAuxCentres, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
 import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, motDeLaCible, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
@@ -1742,10 +1742,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     st.occupied.clear();
     ctx.poseLibreFigee = null; // ACAL1528 — une pose réseau ne fige rien
     // CAL106 — re-snap en masse INDEXÉ (équivalence stricte testée).
-    const reposes = resnapEnMasse(
-      st.cells,
-      centers.map((c) => ({ cx: c.cx + dx, cy: c.cy + dy })),
-    );
+    const centres = centers.map((c) => ({ cx: c.cx + dx, cy: c.cy + dy }));
+    const reposes = resnapEnMasse(st.cells, centres);
+    ctx.layoutPlan = ramenerAuxCentres(ctx.layoutPlan, st.cells, centres, reposes); // Lot 67 (d7) — rejouée à ses positions
     for (const idx of reposes) st.occupied.add(idx);
     const placed = reposes.length;
     ctx.layoutSel = null;

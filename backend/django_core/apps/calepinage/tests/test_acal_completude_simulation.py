@@ -77,7 +77,8 @@ _SERIE_PAN = {'pas_minutes': 60, 'colonne_energie': 'p_w',
 
 def _chaine_de_pan(postes):
     """La cascade RÉELLE d'un pan dont seuls ``postes`` sont saisis."""
-    contexte = {'meteo': {'heure': {'base': None}},
+    # Lot 67 — la fiche porte son coefficient de chaleur : sans lui, la chaleur entre au socle.
+    contexte = {'meteo': {'heure': {'base': None}}, 'fiche_module': {'temp_coeff_pmax_pct_c': -0.35},
                 'postes_saisis': postes, 'hash_entree': 'acal49'}
     return appliquer_chaine(_SERIE_PAN, contexte, phase='pan')[1]
 

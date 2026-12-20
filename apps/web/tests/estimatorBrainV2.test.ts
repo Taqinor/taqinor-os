@@ -31,6 +31,7 @@ import {
   BIFACIAL_GAIN_TILTED,
 } from '../src/lib/estimatorBrainV2';
 import { type LngLat } from '../src/lib/roof';
+import { makeHitsObstruction } from '../src/lib/estimatorBrainGeom'; // Lot 67 (d8)
 
 const DEG = Math.PI / 180;
 // Rectangle de `wEW` m (est-ouest) × `hNS` m (nord-sud), TOURNÉ de `rotDeg`
@@ -294,6 +295,19 @@ describe('Stabilité de la recommandation', () => {
     const free = recommend(ring, LAT, 5000);
     const blocked = recommend(ring, LAT, 5000, [obs]);
     expect(blocked.recommended.count).toBeLessThanOrEqual(free.recommended.count);
+  });
+
+  // Lot 67 (d8) — un emplacement sort dès que son RECTANGLE coupe l'obstacle élargi de son dégagement (0,3 m), même quand
+  // ni ses coins ni son centre n'en approchent ; un module à 0,354 m de l'obstacle en diagonale (dans sa boîte) reste.
+  const rect = (cx: number, cy: number, w = 1.303, h = 2.384): [number, number][] => [[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2], [cx, cy]];
+  it.each([
+    ['tout entier dans le module, hors de son centre', rect(0.707, 0.706, 0.5, 0.5).slice(0, 4), [rect(0.627, 0.011)]],
+    ['à cheval sur deux modules voisins', rect(1.303 / 2, 0, 0.5, 0.5).slice(0, 4), [rect(0, 0), rect(1.303, 0)]],
+  ])('Lot 67 (d8) — obstacle %s : chaque module touché est écarté, pas un module voisin', (_cas, obstacle, modules) => {
+    const touche = makeHitsObstruction([obstacle], () => 0.3);
+    for (const m of modules) expect(touche(m)).toBe(true);
+    const [, , [ox, oy]] = obstacle;
+    expect(touche(rect(ox + 0.25 + 1.303 / 2, oy + 0.25 + 2.384 / 2))).toBe(false);
   });
 });
 

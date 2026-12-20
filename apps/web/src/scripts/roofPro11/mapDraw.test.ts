@@ -30,7 +30,7 @@ import { dateImageCapturee, motifSaisieImageCapture, semerImageCapture } from '.
 import { type Ctx } from './context'; // ACAL68
 import { UNDERLAY_PHOTO_LAYER_ID, UNDERLAY_PLAN_LAYER_ID } from './underlay';
 import { distanceEntreM } from './snap';
-import { emettreProvenanceEpingle, ZOOM_TOIT_VISIBLE } from './provenanceEpingle'; // T4-U4-013
+import { activerSuiviSite, emettreProvenanceEpingle, etatSite, ZOOM_TOIT_VISIBLE } from './provenanceEpingle'; // T4-U4-013 ; Rejeu 33
 import { geodesicAreaM2, layoutPanels, type LngLat } from '../../lib/roof';
 
 describe('CAL49 — pays du géocodage', () => {
@@ -647,7 +647,7 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
     const monterAvec = (toit: boolean) => {
       document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form>';
       const map = {
-        getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(),
+        getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), fitBounds: vi.fn(), ...methodesCarteInertes(),
         getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
       };
       const coins = [[-7.62, 33.58], [-7.619, 33.58], [-7.619, 33.581]];
@@ -673,6 +673,37 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
     const avecToit = (await choisir(true)).join(' | ');
     expect(avecToit).not.toContain('Cliquez les coins');
     expect(avecToit).toContain('toit');
+  });
+
+  // Rejeu 33 — un toit est déjà tracé, on tape des coordonnées puis « Localiser » : la liste demandait encore « … puis
+  // indiquez les coins de votre toit », la carte volait au point (zoom 19) et le toit sortait du champ, et « site localisé
+  // par l'adresse » allumait « Modifications non enregistrées » alors que rien du toit ni de l'épingle ne bougeait.
+  it('Rejeu 33 — toit déjà tracé : la liste ne redemande pas les coins, la vue garde le toit ET le point, le site reste localisé comme avant', async () => {
+    document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form>';
+    const map = {
+      getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), fitBounds: vi.fn(), ...methodesCarteInertes(),
+      getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
+    };
+    const coins = [[-7.62, 33.58], [-7.619, 33.58], [-7.619, 33.581]];
+    const ctx = {
+      opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: false },
+      vertices: coins, obstacles: [], areas: [{ id: 'a1', vertices: coins }], activeAreaId: 'a1', closed: true, centroid: [-7.62, 33.58],
+    } as unknown as Ctx;
+    activerSuiviSite(ctx, 'lead');
+    const setStatus = vi.fn();
+    const draw = createMapDraw(ctx, { map: map as never, setStatus, updateAreaReadout: vi.fn() });
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca' }] }) })));
+    try {
+      await draw.geocode('33.5731, -7.5898');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(setStatus.mock.calls.map((c) => String(c[0])).join(' | ')).not.toContain('coins');
+      document.querySelectorAll('#rp9-suggestions li')[0].dispatchEvent(new Event('mousedown', { cancelable: true }));
+    } finally { vi.unstubAllGlobals(); }
+    expect(map.flyTo).not.toHaveBeenCalled();
+    expect(map.fitBounds).toHaveBeenCalledTimes(1);
+    const [[o, s], [e, n]] = map.fitBounds.mock.calls[0][0] as [[number, number], [number, number]];
+    for (const [lng, lat] of [...coins, [-7.5898, 33.5731]]) expect(lng >= o && lng <= e && lat >= s && lat <= n).toBe(true);
+    expect(etatSite(ctx)).toBe('lead');
   });
 
   // ACAL1904 — la carte d'adresse ne montre « Date de la photo » et ses voisins que tant que `#rp9-address` a le

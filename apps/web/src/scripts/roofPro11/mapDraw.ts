@@ -54,7 +54,7 @@ import {
 import { DEG2M, DEG2RAD, VERTEX_GRAB_PX } from './constants';
 import { monterAtelierPose } from './poseSurfaces'; // CALX123
 import { suivreAlt } from './altTracker';
-import { activerSuiviSite, localiserSite, localiserSiTraceVisible } from './provenanceEpingle'; // T4-U4-013
+import { activerSuiviSite, localiserSite, localiserSiTraceVisible, etatSite } from './provenanceEpingle'; // T4-U4-013
 import { dateImageCapturee, lireImageCapture, noterSaisieRefusee, poserImageCapture } from './imageCapture'; // ACAL509
 
 /**
@@ -115,6 +115,8 @@ export const CAPTURE_STRINGS_FR: CaptureStrings = {
 // compréhensible. Les gardes anti-course W75 (jeton + AbortController) sont intacts.
 // ————————————————————————————————————————————————————————————————————————
 
+/** Rejeu 33 — la liste d'adresses, un toit étant déjà tracé : ses coins ne sont pas redemandés. */
+export const CHOISIR_SANS_COINS = 'Choisissez l’adresse dans la liste — votre toit dessiné ne bougera pas.';
 /** Pays de géocodage par DÉFAUT, historique du builder (contexte muet). */
 export const GEOCODE_DEFAULT_COUNTRY = 'ma';
 
@@ -1623,13 +1625,21 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   let activeIdx = -1; // index survolé au clavier (aria-activedescendant)
 
   /** Vole vers une adresse (sélection) — respecte reduced-motion. */
+  /** R72 D5 — un toit est déjà dessiné (contour en cours, fermé, ou un pan de la liste). */
+  const toitDessine = () => ctx.closed || ctx.vertices.length > 0 || (ctx.areas ?? []).some((a) => a.vertices.length >= 3);
   function flyToCenter(center: [number, number]) {
-    const target = { center, zoom: 19, pitch: 0 } as const;
-    if (opts.reducedMotion) map.jumpTo(target);
-    else map.flyTo({ ...target, essential: true });
+    // Rejeu 33 — avec un toit dessiné, la vue garde le toit ET le point choisi (jamais le seul point au zoom 19).
+    const points = toitDessine() ? [center, ...ctx.vertices, ...(ctx.areas ?? []).flatMap((a) => a.vertices)] : [];
+    if (points.length > 1) {
+      const [lngs, lats] = [points.map((p) => p[0]), points.map((p) => p[1])];
+      map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 80, maxZoom: 19, pitch: 0, duration: opts.reducedMotion ? 0 : 900 });
+    } else {
+      const target = { center, zoom: 19, pitch: 0 } as const;
+      if (opts.reducedMotion) map.jumpTo(target);
+      else map.flyTo({ ...target, essential: true });
+    }
     // R72 D5 — la consigne de tracé n'est vraie que sans toit : un toit déjà dessiné n'est pas redemandé.
-    const toitDessine = ctx.closed || ctx.vertices.length > 0 || (ctx.areas ?? []).some((a) => a.vertices.length >= 3);
-    setStatus(toitDessine ? 'Carte recentrée sur l’adresse — votre toit dessiné n’a pas bougé.' : consigneOuverture(t.clickCornersToClose));
+    setStatus(toitDessine() ? 'Carte recentrée sur l’adresse — votre toit dessiné n’a pas bougé.' : consigneOuverture(t.clickCornersToClose));
   }
 
   /** Ferme la liste de suggestions et réinitialise l'état combobox/aria. */
@@ -1650,7 +1660,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     if (!s) return;
     if (addressEl) addressEl.value = s.valeur ?? s.label;
     flyToCenter(s.center);
-    localiserSite(ctx, 'adresse'); // T4-U4-013 — adresse retenue (« Localiser », coordonnées collées)
+    if (!toitDessine() || !etatSite(ctx)) localiserSite(ctx, 'adresse'); // T4-U4-013 — adresse retenue ; Rejeu 33 — toit tracé ET site déjà localisé : rien ne change
     closeSuggestions();
     rendreLaMainALaCarte();
   }
@@ -1710,7 +1720,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     activeIdx = -1;
     if (autoSelect) { selectSuggestion(0); return; }
     renderSuggestions();
-    setStatus(t.chooseFromList);
+    setStatus(toitDessine() ? CHOISIR_SANS_COINS : t.chooseFromList); // Rejeu 33 — un toit tracé : on ne redemande pas ses coins
     const lieu = (lng: number, lat: number) => lieuDansLePays(lng, lat, opts.maptilerKey, opts.imagery?.pays, signal);
     const echange = proposerEchange(c, ...(await Promise.all([lieu(c.longitude, c.latitude), lieu(c.latitude, c.longitude)])));
     if (!echange || myToken !== geoToken || suggestions.length === 0) return;
@@ -1761,7 +1771,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
         return;
       }
       renderSuggestions();
-      setStatus(t.chooseFromList);
+      setStatus(toitDessine() ? CHOISIR_SANS_COINS : t.chooseFromList); // Rejeu 33 — un toit tracé : on ne redemande pas ses coins
     } catch (err) {
       if ((err as Error)?.name === 'AbortError' || myToken !== geoToken) return; // annulée / périmée
       closeSuggestions();

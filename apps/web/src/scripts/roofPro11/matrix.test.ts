@@ -24,9 +24,9 @@ const grilles = vi.hoisted(() => ({ contours: [] as string[], distances: 0, sans
 vi.mock('../../lib/roof', async (orig) => { const reel = await orig<typeof import('../../lib/roof')>(); return { ...reel,
   distToBoundary: (p: [number, number], r: [number, number][]) => { grilles.distances++; return reel.distToBoundary(p, r); },
   ringBBox: (r: Parameters<typeof reel.ringBBox>[0]) => { grilles.contours.push(JSON.stringify(r)); return reel.ringBBox(r); } }; });
-vi.mock('../../lib/estimatorBrainGeom', async (orig) => { const reel = await orig<typeof import('../../lib/estimatorBrainGeom')>(); const roof = await import('../../lib/roof');
+vi.mock('../../lib/estimatorBrainGeom', async (orig) => { const reel = await orig<typeof import('../../lib/estimatorBrainGeom')>();
   return { ...reel, makeCellTests: (...a: Parameters<typeof reel.makeCellTests>) => { const tests = reel.makeCellTests(...a); const clAt = reel.makeClearanceAt(a[2], a[3]);
-    return !grilles.sansPreTest ? tests : { ...tests, hitsObstruction: (probe: [number, number][]) => a[1].some((o, i) => probe.some((c) => roof.pointInPolygon(c, o) || roof.distToBoundary(c, o) <= clAt(i))) }; } }; });
+    return !grilles.sansPreTest ? tests : { ...tests, hitsObstruction: (probe: [number, number][]) => a[1].some((o, i) => reel.sondeTouche(probe, o, clAt(i))) }; } }; }); // lot 67 (d8) — l'étalon exact
 
 const LAT = 33.59;
 const FACTURE = 5000;
