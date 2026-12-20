@@ -81,7 +81,7 @@ import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
-import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
@@ -1441,6 +1441,31 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - 11) < 1e-6 && Math.abs(p.getY(i) - 10) < 1e-6) haut = Math.max(haut, p.getZ(i));
     expect(jupe.position.z + haut).toBeCloseTo(dessus(racine, 10.99, 9.99), 2);
   });
+  // Lot 66 — les ARÊTES colorées du pan actif (trait 3D posé à ras de la dalle, CALX94) gardaient l'ancien contour : l'ancien
+  // bord restait tracé en gris pendant le glissé, à côté de la dalle neuve.
+  it('dalle vivante — pan 22° : pendant le glissé d’un coin, les arêtes du pan suivent les nouveaux sommets, à ras de la dalle', () => {
+    const { ctx, racine } = monter({ ring: S, az: 180, tilt: 22 }, null, { productionAtelier: {} });
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    Object.assign(ctx, { closed: true, obstacleMode: false, environment: [], exclusionZones: [], selectedObsId: null });
+    const carte = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map: carte, recalc: vi.fn(), setStatus: () => {}, redrawTrace: () => {} });
+    const aretes = () => racine.children.filter((o) => o.type === 'Line') as THREE.Line[];
+    expect(aretes()).toHaveLength(4);
+    const leve = (() => { const q = aretes()[0].geometry.attributes.position as THREE.BufferAttribute; return q.getZ(0) - dessus(racine, q.getX(0), q.getY(0)); })();
+    const [lng, lat] = ctx.vertices[2];
+    ctx.moveVertex = { idx: 2, startLng: lng, startLat: lat, vLng: lng, vLat: lat, moved: false };
+    ui.doVertexMove(enLL(11, 10)); // le coin (8, 8) tiré en (11, 10), sans endVertexMove
+    const bouts = new Set<string>();
+    for (const l of aretes()) {
+      const q = l.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < q.count; i++) {
+        bouts.add(`${(q.getX(i) + 0).toFixed(3)},${(q.getY(i) + 0).toFixed(3)}`);
+        if (Math.abs(q.getX(i) - 11) < 1e-6) expect(q.getZ(i)).toBeCloseTo(dessus(racine, 10.99, 9.99) + leve, 2);
+      }
+    }
+    expect([...bouts].sort()).toEqual(['0.000,0.000', '0.000,8.000', '11.000,10.000', '8.000,0.000']);
+  });
   // ACAL2069 — en vue Plan, la dalle ne reçoit d'autre ombre que celle d'un vrai volume posé dessus : sur un toit à deux pans
   // (zone voisine DESSINÉE, chemin appendOtherZones, non couvert par scene3d.test.ts), seuls les obstacles projettent ; en 3D,
   // les porteurs invisibles des murs et des jupes des deux pans projettent aussi. Les dalles reçoivent toujours (ombre d'obstacle).
@@ -1643,6 +1668,31 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(compte(ctx, p2)).toBe(avant2);
   });
 
+  // Rejeu 32 (point 2) — le pan choisi par un GESTE sur la carte (obstacle glissé vers l'autre pan, clic sur l'autre pan)
+  // ne recadre plus la caméra : le fond de carte restait sous le doigt mais bougeait. « Voir » (la liste) recadre toujours.
+  it('glissé vers l’autre pan, puis clic sur un pan : la caméra ne bouge pas ; « Voir » la recadre', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    dessiner(map, CENTRES[1]);
+    const id = ctx.selectedObsId!;
+    const cadrages = () => map.jumpToCalls.length + map.easeToCalls.length + map.flyToCalls.length;
+    const avant = cadrages();
+    map.queryHits['rp9-obs'] = [{ properties: { id } }];
+    const [[l0, b0], [l1, b1]] = CENTRES;
+    map.fire('mousedown', { lngLat: { lng: l1, lat: b1 }, point: { x: 0, y: 0 }, originalEvent: {}, preventDefault() {} });
+    map.fire('mousemove', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } });
+    map.fire('mouseup', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } });
+    expect(ctx.activeAreaId).toBe(p1);
+    map.fire('click', { lngLat: { lng: l0, lat: b0 }, point: { x: 40, y: 0 } }); // le `click` qui suit le relâché (navigateur) : avalé
+    expect(cadrages()).toBe(avant);
+    map.queryHits['rp9-obs'] = [];
+    map.fire('click', { lngLat: { lng: l1, lat: b1 }, point: { x: 0, y: 0 } });
+    expect(ctx.activeAreaId).toBe(p2);
+    expect(cadrages()).toBe(avant);
+    (document.querySelector(`[data-area-select="${p1}"]`) as HTMLElement).click();
+    expect(ctx.activeAreaId).toBe(p1);
+    expect(cadrages()).toBeGreaterThan(avant);
+  });
+
   it('une trame à cheval sur deux pans : chaque copie rejoint le pan qui contient son centre', async () => {
     const { map, ctx, p1, p2 } = await deuxPans();
     const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
@@ -1688,5 +1738,21 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(comparable()).toEqual(enregistre);
     (document.querySelector(`[data-area-select="${p2}"]`) as HTMLElement).click();
     expect(comparable()).toEqual(enregistre);
+  });
+});
+
+// Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le
+// choisissait pas — seul un obstacle se choisissait ; la zone active ne changeait qu'en y dessinant un obstacle.
+describe('Rejeu 32 — un clic sur un autre pan le choisit', () => {
+  const carre = (x0: number, y0: number): [number, number][] => [[x0, y0], [x0 + 1, y0], [x0 + 1, y0 + 1], [x0, y0 + 1]];
+  const atelier = { activeAreaId: 'z1', closed: true, vertices: carre(0, 0), areas: [{ id: 'z1', vertices: carre(0, 0) }, { id: 'z2', vertices: carre(0, 1) }, { id: 'z3', vertices: carre(2, 0), verrouille: true }] };
+  it('dans l’autre pan : son id ; dans le pan actif, hors de tout pan ou sur un obstacle : rien', () => {
+    expect(panDuClic([0.5, 1.5], atelier, false)).toBe('z2');
+    expect(panDuClic([0.5, 0.5], atelier, false)).toBeNull();
+    expect(panDuClic([5, 5], atelier, false)).toBeNull();
+    expect(panDuClic([0.5, 1.5], atelier, true)).toBeNull(); // le clic choisit l'obstacle, pas le pan
+  });
+  it('un pan verrouillé se choisit aussi (il se regarde ; ses gestes restent refusés)', () => {
+    expect(panDuClic([2.5, 0.5], atelier, false)).toBe('z3');
   });
 });

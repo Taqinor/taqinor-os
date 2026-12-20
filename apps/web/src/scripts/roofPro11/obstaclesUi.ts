@@ -93,7 +93,7 @@ import { suivreAlt } from './altTracker';
 import { viderObstaclesAnnulable } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan } from './obstacleHorsToit'; // ACAL2143, lot 65
+import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -253,7 +253,7 @@ export interface ObstaclesUi {
   addObstacle: (o: Obstacle) => void;
   /** ACAL531 — pose un obstacle PROPOSÉ (contour géoréférencé) : provenance DEVINE, hauteur vide. */
   poserObstacleDepuisContour: (contour: unknown, type: unknown) => { ok: true; id: string } | { ok: false; motif: string };
-  obstacleAtPoint: (pt: maplibregl.Point) => string | null;
+  obstacleAtPoint: (pt: maplibregl.Point) => string | null; /** Rejeu 32 — le pan non actif sous un clic (toit fermé), sinon null. */ panDuClic: (pt: LngLat, surObstacle: boolean) => string | null;
   setObstacleMode: (on: boolean) => void;
   beginDraw: (lngLat: LngLat, point: maplibregl.Point) => void;
   moveDraw: (lngLat: LngLat) => void;
@@ -2012,7 +2012,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     deleteSelected,
     addObstacle,
     poserObstacleDepuisContour,
-    obstacleAtPoint,
+    obstacleAtPoint, panDuClic: (pt: LngLat, surObstacle: boolean) => panDuClic(pt, ctx as never, surObstacle), // Rejeu 32 — le pan non actif sous un clic
     setObstacleMode,
     beginDraw,
     moveDraw,

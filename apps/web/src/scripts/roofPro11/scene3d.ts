@@ -1989,7 +1989,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
             new THREE.LineBasicMaterial({ color: couleur, transparent: true, opacity: 0.95 }),
           );
           ligne.renderOrder = 4;
-          sceneRoot!.add(ligne);
+          sceneRoot!.add(ligne); dalleVivante.retenirArete(ligne); // lot 66 — l'arête suit aussi le glissé d'un coin
         });
       }
     }
