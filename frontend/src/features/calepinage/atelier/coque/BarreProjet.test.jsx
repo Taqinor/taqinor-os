@@ -330,6 +330,25 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(onDevis).toHaveBeenCalledTimes(1)
   })
 
+  // Lot 66 / relance (calepinage 2366) — le devis porte la pose enregistrée MAIS la simulation servie est périmée
+  // (`resultat/` › `simulation_perimee`) : jamais « Devis à jour », la phrase dit la simulation à relancer.
+  it('simulation périmée : « Simulation à relancer », jamais « Devis à jour », et la phrase entière dans title', async () => {
+    const { publierResultat } = await import('../simulationFraiche')
+    publierResultat('7', { simule: true, simulation_perimee: true })
+    try {
+      await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+      const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+      expect(bloc).not.toHaveTextContent('Devis à jour')
+      expect(bloc).toHaveTextContent('Simulation à relancer')
+      expect(within(bloc).getByRole('status').getAttribute('title')).toMatch(/simulation de la pose n’est plus à jour/)
+      expect(screen.getByTestId('cal-ouvrir-devis-haut')).toHaveAttribute('href', '/ventes/devis/3')
+      act(() => { publierResultat('7', { simule: true, simulation_perimee: false }) })
+      expect(screen.getByTestId('cal-devis-a-jour-haut')).toHaveTextContent('Devis à jour · DEV-2612-0003')
+    } finally {
+      publierResultat('7', { simule: true, simulation_perimee: false })
+    }
+  })
+
   // ACAL2099 (rejeu 8) — « Devis à jour · DEV-… » ne pousse plus le segmenté Guidé / Expert : le libellé se tronque (points de
   // suspension, classe `cal-etat-texte`), le texte entier reste dans `title` ; le bloc porte la classe que la coque borne.
   it('ACAL2099 — à jour : le libellé se tronque, le texte entier reste dans title', async () => {
