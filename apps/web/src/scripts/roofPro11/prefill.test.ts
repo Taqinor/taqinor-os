@@ -1002,3 +1002,21 @@ describe('lot 52 — un contour non refermé ne s’enregistre jamais comme un t
     expect(doc.outline).toHaveLength(4);
   });
 });
+
+// Lot 67 (e1-F1) — copie propre de « Exemple — champ au sol » (rejeu e1b2, corps POSTé /layout/ réduit à l'essentiel) :
+// « Générer le devis » écrivait la « Zone 1 » par défaut de l'outil (aucun sommet, aucun module) au-dessus du champ posé.
+describe('lot 67 — un document qui porte une pose n’écrit jamais la zone vide par défaut', () => {
+  const CHAMP = { kind: 'sol', id: 'champ-1', label: 'CHAMP-SOL', vertices: [[0, 0], [40, 0], [40, 25], [0, 25]], rowAzimuthDeg: 180, tiltDeg: 20, moduleWc: 710, engine: { modules: 24 } };
+  const zoneUne = (vertices: Array<[number, number]>) => panDeTest('area-1', { label: 'Zone 1', vertices, roofType: 'flat', neededPanels: 6, neededAuto: false });
+  it.each([
+    ['champ posé, Zone 1 sans sommet ni module', [CHAMP], [], 0],
+    ['témoin : calepinage neuf sans pose, Zone 1 vide', [], [], 1],
+    ['témoin : champ posé, Zone 1 en cours de tracé (1 sommet)', [CHAMP], [[-7.5898, 33.5731]], 1],
+  ] as Array<[string, unknown[], Array<[number, number]>, number]>)('%s', (_cas, surfaces, sommets, attendu) => {
+    const ctx = { ...makeCtx([zoneUne(sommets)]), closed: sommets.length === 0, surfacesPose: surfaces } as unknown as Ctx;
+    ctx.documentRelu = { version: 2, pin: { lat: 33.5731, lng: -7.5898 }, zones: [], poseSurfaces: surfaces, modePoseDeclare: 'sol' };
+    const doc = serializeLayout(ctx);
+    expect(doc.zones).toHaveLength(attendu);
+    expect(Object(doc).poseSurfaces ?? []).toHaveLength(surfaces.length);
+  });
+});
