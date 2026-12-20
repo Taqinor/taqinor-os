@@ -308,3 +308,20 @@ describe('Lot 50 — rejeu 19 : pente hors bornes jamais affichée « retenue »
     expect(screen.queryByTestId('cal-pente-refus')).toBeNull()
   })
 })
+
+describe('R26-9 — le pan NOMMÉ par un refus de simulation : où se règle son angle', () => {
+  it('surface de pose → son onglet, son id et le champ de l’angle ; pan de toit → son id ; nom inconnu → rien', async () => {
+    const { destinationDuPanNomme } = await import('./SaisiePente.helpers')
+    const doc = {
+      zones: [{ id: 'z1', label: 'Toit sud' }, { id: 'z2' }, { label: 'sans id' }],
+      poseSurfaces: [{ id: 'TERRAIN', kind: 'sol', label: 'Champ au sol 1' }, { id: 'OMB', kind: 'ombriere', label: 'Ombrière 1' }],
+    }
+    expect(destinationDuPanNomme(doc, 'Champ au sol 1', 'orientation')).toEqual({ onglet: 'terrain', surface: 'TERRAIN', champ: 'cal-terrain-rowAzimuthDeg' })
+    expect(destinationDuPanNomme(doc, 'Champ au sol 1', 'inclinaison')).toEqual({ onglet: 'terrain', surface: 'TERRAIN', champ: 'cal-terrain-tiltDeg' })
+    expect(destinationDuPanNomme(doc, 'Ombrière 1', 'orientation')).toEqual({ onglet: 'ombriere', surface: 'OMB', champ: 'cal-ombriere-flowAzimuthDeg' })
+    expect(destinationDuPanNomme(doc, 'Toit sud', 'orientation')).toEqual({ pan: 'z1' })
+    expect(destinationDuPanNomme(doc, 'z2', 'orientation')).toEqual({ pan: 'z2' })
+    expect(destinationDuPanNomme(doc, 'Inconnu', 'orientation')).toBeNull()
+    expect(destinationDuPanNomme(null, 'Champ au sol 1', 'orientation')).toBeNull()
+  })
+})

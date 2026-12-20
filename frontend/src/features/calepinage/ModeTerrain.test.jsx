@@ -672,3 +672,22 @@ describe('ModeTerrain — la virgule décimale française (R56 n° 2)', () => {
     expect(screen.getByTestId('cal-terrain-alleeM').value).toBe('')
   })
 })
+
+describe('R26-9 — arrivée par le lien d’un refus : la surface NOMMÉE est choisie, son orientation mise en évidence', () => {
+  it('`?surface=` choisit ce champ (pas le premier) ; `?champ=` donne le focus marqué à « Orientation des rangées »', async () => {
+    espions.layout.mockResolvedValue({ data: { roof_layout: { zones: [{ id: 'PAN-A' }], poseSurfaces: [
+      { id: 'TERRAIN', kind: 'sol', label: 'Champ au sol 1', tiltDeg: 20, rowAzimuthDeg: 180 },
+      { id: 'TERRAIN-2', kind: 'sol', label: 'Champ au sol 2', tiltDeg: 25 },
+    ] }, empreinte_document: 'E0' } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/7?onglet=terrain&surface=TERRAIN-2&champ=cal-terrain-rowAzimuthDeg']}>
+        <ModeTerrain calepinageId={7} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-tiltDeg').value).toBe('25'))
+    const orientation = screen.getByTestId('cal-terrain-rowAzimuthDeg')
+    expect(orientation.value).toBe('')
+    await waitFor(() => expect(document.activeElement).toBe(orientation))
+    expect(orientation).toHaveAttribute('data-champ-vise')
+  })
+})

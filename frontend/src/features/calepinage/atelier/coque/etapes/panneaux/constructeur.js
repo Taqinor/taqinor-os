@@ -68,6 +68,22 @@ function lirePoseVivante() {
    la carte : la barre suit le document, pas seulement après un rechargement. Sans constructeur : la carte, comme avant.
    Lot 53 — le tic ne relit que si la garde du relevé le permet (`gardeReleve.js`), et rien ne se relit pendant un glissé. */
 const PERIODE_DOCUMENT_MS = 1500
+/** « 17,75 kWc » (la puissance du site, formatée par `lirePoseDocument`) → 17.75 ; `null` sans nombre (« module à choisir »). */
+const kwcDuTexte = (texte) => {
+  const n = Number(String(texte ?? '').replace(/[^\d,.-]/g, '').replace(',', '.'))
+  return /\d/.test(texte ?? '') && Number.isFinite(n) ? n : null
+}
+
+/** R26-5 — la phrase des deux tailles de la bande Panneaux. La carte du constructeur ne compte que le pan actif : sa phrase
+    opposait CE pan à la conception du site (« votre pose en compte 4,97 kWc » pour un site de 17,75 kWc), un faux écart.
+    Le site compte plus que ce pan (`site`, lu sur le document) : la comparaison se fait TOTAL contre TOTAL, par le prédicat
+    unique (`affichageErp.phraseTaillesDuChiffrage`, passé par l'appelant : ce module est lu par la vue client, qui n'évalue
+    pas le moteur du toit tant qu'on ne le demande pas — ACAL1353), sinon aucune phrase. Le pan est le site : sa phrase. */
+export function phraseTaillesDeLaBande(figures, site, chiffrage, phraseDuChiffrage) {
+  const autrePan = site?.panneaux > 0 && site.panneaux !== (figures?.panneaux || 0)
+  if (!autrePan) return figures?.tailles ?? null
+  return (typeof phraseDuChiffrage === 'function' && phraseDuChiffrage(chiffrage, kwcDuTexte(site.kwc))) || null
+}
 function lirePoseDocument(builderApi) {
   let layout = null
   try { layout = builderApi.serializeLayout() ?? null } catch { layout = null }

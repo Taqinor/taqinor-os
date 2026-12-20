@@ -2,12 +2,13 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { couvertureServie, ombreServie, p50ADate, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { couvertureServie, ombreServie, p50ADate, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { createOptimizer } from './optimizer';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
+import { cePanEstLeSite, kwcDuSite } from './tailleConception';
 
 const fr = (n: number) => n.toLocaleString('fr-FR');
 const SIM_11_36 = { simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
@@ -141,6 +142,40 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
       opt.majChiffrage(null);
       expect(doc.querySelector('[data-economie-etat]')?.textContent).toBe('économie au prochain enregistrement');
       expect(doc.getElementById('rp9-reco-savings')?.textContent).toBe('économie au prochain enregistrement');
+    } finally { g.document = avant; }
+  });
+});
+
+// R26-5 — un site à deux parts : un pan de toiture (7 panneaux, 4,97 kWc) et un champ au sol (18 × 710 W), 25 panneaux, 17,75 kWc.
+// La comparaison à la conception se fait TOTAL contre TOTAL ; un pan ne se compare jamais à la conception du site.
+describe('R26-5 — site à plusieurs pans : jamais un pan opposé à la conception du site', () => {
+  const conception = (kwc: number) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: 25000, etat: 'servi' },
+    economie_annee1_mad: { valeur: null, etat: 'omis' } }) as never;
+  const SOL = [{ kind: 'sol', id: 'sol-1', engine: { modules: 18 }, moduleWc: 710 }];
+  it('le Total : total du site égal à la conception, aucune phrase ; différent, l’écart dit avec le TOTAL du site', () => {
+    expect(kwcDuSite(4.97, SOL)).toBeCloseTo(17.75, 6);
+    expect(phraseTaillesDuChiffrage(conception(17.75), kwcDuSite(4.97, SOL))).toBe('');
+    expect(phraseTaillesDuChiffrage(conception(20), kwcDuSite(4.97, SOL)))
+      .toBe('Production et économie calculées pour la conception du lead : 20,00 kWc — votre pose en compte 17,75 kWc.');
+    expect(kwcDuSite(4.97, [{ engine: { modules: 18 }, moduleWc: null }])).toBeNull(); // module du champ inconnu : aucune phrase, jamais un faux écart
+    expect([cePanEstLeSite(1, []), cePanEstLeSite(1, SOL), cePanEstLeSite(2, [])]).toEqual([true, false, false]);
+  });
+  it('la carte d’UN pan : jamais « votre pose en compte » quand le site compte un champ au sol ou un autre pan', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const carte = (over: Record<string, unknown>) => {
+      const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dd id="rp9-reco-cover"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: conception(17.75), rendementPvgis: null }, 7);
+      Object.assign(ctx, over);
+      createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never).liveResolveFlat();
+      return { kwc: doc.getElementById('rp9-reco-kwc')?.textContent ?? '', phrase: doc.getElementById('rp9-reco-tailles')?.textContent ?? null };
+    };
+    try {
+      const seul = carte({}); // le pan EST le site : sa pose (≠ 17,75 kWc) se compare, la phrase reste
+      expect(seul.kwc).not.toBe('17,75 kWc');
+      expect(seul.phrase).toContain('votre pose en compte');
+      expect(carte({ surfacesPose: SOL }).phrase).toBeNull();
+      expect(carte({ areas: [...(montagePlat(rectRing(10, 7), {}, 7).ctx.areas), { id: 'z2', label: 'Zone 2', vertices: [], obstacles: [] }] }).phrase).toBeNull();
     } finally { g.document = avant; }
   });
 });

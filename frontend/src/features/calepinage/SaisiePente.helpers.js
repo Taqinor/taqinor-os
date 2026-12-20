@@ -102,6 +102,27 @@ export function zonesDuDocument(document) {
     .filter((z) => z && z.id !== undefined && z.id !== null)
 }
 
+// R26-9 — où se règle l'angle d'une surface de pose : son onglet (étape Toit) et l'id de son champ.
+const ANGLE_DE_SURFACE = {
+  sol: { onglet: 'terrain', orientation: 'cal-terrain-rowAzimuthDeg', inclinaison: 'cal-terrain-tiltDeg' },
+  ombriere: { onglet: 'ombriere', orientation: 'cal-ombriere-flowAzimuthDeg', inclinaison: 'cal-ombriere-tiltDeg' },
+}
+
+/** R26-9 — le pan NOMMÉ par un refus de simulation (nom servi = `label`, sinon `id`, sinon « Pan n », comme
+    `core/calepinage/pans_poses.py`) : surface de pose → `{onglet, surface, champ}` ; pan de toit → `{pan}` ; sinon `null`. */
+export function destinationDuPanNomme(document, nom, angle) {
+  if (!nom) return null
+  const surfaces = Array.isArray(document?.poseSurfaces) ? document.poseSurfaces : []
+  const surface = surfaces.find((s, i) => s && String(s.label || s.id || `Surface ${i + 1}`) === nom)
+  const regle = surface ? ANGLE_DE_SURFACE[surface.kind ?? 'sol'] : null
+  if (surface) {
+    return regle && surface.id ? { onglet: regle.onglet, surface: String(surface.id), champ: regle[angle] ?? regle.orientation } : null
+  }
+  const zones = Array.isArray(document?.zones) ? document.zones : []
+  const zone = zones.find((z, i) => z && String(z.label || z.id || `Pan ${i + 1}`) === nom)
+  return zone && zone.id !== undefined && zone.id !== null ? { pan: String(zone.id) } : null
+}
+
 /** Le pan proposé par défaut : le pan ACTIF de l'atelier, sinon le premier. */
 export function panParDefaut(document) {
   const zones = zonesDuDocument(document)

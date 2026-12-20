@@ -287,6 +287,7 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
                 value={saisie[cle]}
                 onValeur={(v) => { if (!sansObjet(cle)) majChamp(cle, v) }}
                 disabled={sansObjet(cle)}
+                id={`cal-terrain-${cle}`}
                 data-testid={`cal-terrain-${cle}`}
                 aria-describedby={cle === 'penteTerrainDeg' ? 'cal-terrain-pente-mention' : aide ? `cal-terrain-${cle}-aide` : undefined}
                 className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1 text-foreground"
