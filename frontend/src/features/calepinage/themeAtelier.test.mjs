@@ -184,6 +184,11 @@ test('ACAL1941 : le texte et les boutons du téléphone lisent --cal-police-text
     .replace(/\/\*[\s\S]*?\*\//g, ''))
   const familles = regs.filter((r) => r.sel === '.cal-tel').map((r) => declarations(r.corps)['font-family']).filter(Boolean)
   assert.deepEqual(familles.map((v) => v.replace(/\s+/g, '')), ['var(--cal-police-texte)'])
+  // les boutons posent leur propre raccourci `font` : aucun ne doit relire la pile globale
+  for (const sel of ['.cal-tel-bouton', '.cal-tel-pied-or', '.cal-tel-provenance']) {
+    const raccourcis = regs.filter((r) => r.sel === sel).map((r) => declarations(r.corps).font).filter(Boolean)
+    assert.ok(raccourcis.length > 0 && raccourcis.every((v) => v.includes('var(--cal-police-texte)')), `${sel} : ${raccourcis}`)
+  }
 })
 
 /* Lot 40 — « 2 à régler » tient sur une ligne dans la tuile de 60 px (maquette v2 Documents.dc.html, sans pastille).
