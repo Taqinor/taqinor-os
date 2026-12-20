@@ -1,0 +1,224 @@
+{
+ "g1-cal10-maintenant.dxf": {
+  "entites": {
+   "COTES:LINE": 2,
+   "COTES:TEXT": 2,
+   "MODULES:LWPOLYLINE": 12,
+   "NUMEROS:INSERT": 12,
+   "OBSTACLES:LWPOLYLINE": 2,
+   "PROVENANCE:MTEXT": 1,
+   "TOITURE:LWPOLYLINE": 1
+  },
+  "calques": [
+   "0",
+   "COTES",
+   "Defpoints",
+   "MODULES",
+   "NUMEROS",
+   "OBSTACLES",
+   "PROVENANCE",
+   "TOITURE"
+  ],
+  "inserts": [
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "25",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "22",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "23",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "24",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "26",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "27",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "28",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "29",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "15",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "16",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "17",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "18",
+    "CHAINE": "1"
+   }
+  ],
+  "textes_numeros": [],
+  "blocs_noms": [
+   "MODULE_POSE"
+  ]
+ },
+ "g1-cal9-maintenant.dxf": {
+  "entites": {
+   "COTES:LINE": 2,
+   "COTES:TEXT": 2,
+   "MODULES:LWPOLYLINE": 12,
+   "NUMEROS:INSERT": 12,
+   "OBSTACLES:LWPOLYLINE": 2,
+   "PROVENANCE:MTEXT": 1,
+   "TOITURE:LWPOLYLINE": 1
+  },
+  "calques": [
+   "0",
+   "COTES",
+   "Defpoints",
+   "MODULES",
+   "NUMEROS",
+   "OBSTACLES",
+   "PROVENANCE",
+   "TOITURE"
+  ],
+  "inserts": [
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "25",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "22",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "23",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "24",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "26",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "27",
+    "CHAINE": "1"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "28",
+    "CHAINE": "2"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "29",
+    "CHAINE": "2"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "15",
+    "CHAINE": "2"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "16",
+    "CHAINE": "2"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "17",
+    "CHAINE": "2"
+   },
+   {
+    "bloc": "MODULE_POSE",
+    "calque": "NUMEROS",
+    "PAN": "Zone 1",
+    "N": "18",
+    "CHAINE": "2"
+   }
+  ],
+  "textes_numeros": [],
+  "blocs_noms": [
+   "MODULE_POSE"
+  ]
+ }
+}
