@@ -571,8 +571,8 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
   // (« Angles droits » et son pas, mapDraw.ts) ; dans le groupe Toit du panneau, la rangée « Effacer · + Ajouter une zone
   // (toit fermé) · tuiles de forme (formesToit.ts, 7 dont « 1 pan ») · Parcelle · Surface » et le bloc #rp9-config.
   const FORMES = [['flat', 'Plat'], ['shed', '1 pan'], ['gable', '2 pans'], ['hip', '4 pans'], ['l_gable', 'En L'], ['t_gable', 'En T'], ['libre', 'Tracé libre']]
-  const rendreCoque = ({ toitFerme = true, onglet = '', scene = null, atelier = false, ecranProps = undefined } = {}) => render(
-    <MemoryRouter initialEntries={[`/calepinage/1${onglet ? `?onglet=${onglet}` : ''}`]}>
+  const rendreCoque = ({ toitFerme = true, onglet = '', scene = null, atelier = false, ecranProps = undefined, expert = false } = {}) => render(
+    <MemoryRouter initialEntries={[`/calepinage/1${onglet ? `?onglet=${onglet}` : ''}${expert ? `${onglet ? '&' : '?'}mode=expert` : ''}`]}>
       <Routes><Route path="/calepinage/:id" element={(
         <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} ecranProps={ecranProps}
           // Le câblage d'AtelierCoque : l'inspecteur (ses onglets, dont Pente) vit dans la feuille « Avancé ».
@@ -816,10 +816,17 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
   // Lot 64 point 3 — après « Créer le toit », le bandeau « Aucune géométrie de toiture connue… » (servi au chargement)
   // restait : l'étape Toit DIT si un toit existe dans l'outil (l'état qu'elle lit déjà), le bandeau retire alors la phrase
   // que le serveur désigne (`avertissement_sans_geometrie`) — sans second calcul ni lecture de texte.
-  it.each([true, false])('Lot 64 — toit dans l’outil : %s ; le bandeau « Aucune géométrie… » ne reste pas quand un toit existe', async (toitFerme) => {
+  // Rejeu b — en Expert (`?mode=expert`), aucune étape Toit n'est montée : le signal vient de la coque, et « Créer le toit »
+  // (l'outil active alors « + Ajouter une zone », l'état que lit `lireOutils`) le fait passer à vrai sans enregistrer.
+  it.each([[true, false], [false, false], [false, true]])('Lot 64 — toit dans l’outil : %s, expert : %s ; le bandeau « Aucune géométrie… » ne reste pas quand un toit existe', async (toitFerme, expert) => {
     const signal = vi.fn()
-    rendreCoque({ toitFerme, ecranProps: { onToitDansOutil: signal } })
+    rendreCoque({ toitFerme, expert, ecranProps: { onToitDansOutil: signal } })
     await waitFor(() => expect(signal).toHaveBeenLastCalledWith(toitFerme), { timeout: 15_000 })
+    if (expert) {
+      document.getElementById('rp9-add-area').disabled = false // ce que fait l'outil à « Créer le toit » (10 × 6)
+      await waitFor(() => expect(signal).toHaveBeenLastCalledWith(true), { timeout: 15_000 })
+      return
+    }
     const [geometrie, cible] = CTX_VIDE.avertissements
     expect(CTX_VIDE.avertissement_sans_geometrie).toBe(geometrie)
     expect(avertissementsDuContexte(CTX_VIDE, { toitDansOutil: signal.mock.lastCall[0] })).toEqual(toitFerme ? [cible] : [geometrie, cible])

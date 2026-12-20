@@ -323,6 +323,23 @@ export function useEtatToit(intervalle = 500) {
   return [etat, relire]
 }
 
+/** Lot 64 (rejeu b) — dit à `signaler` si un toit existe dans l'outil (`lireOutils(…).ferme`, l'état que lit l'étape Toit),
+    relu toutes les `intervalle` ms, une fois par changement. Monté par la COQUE : en Expert aucune étape Toit n'est montée,
+    et « Créer le toit » doit retirer le bandeau « Aucune géométrie… » sans attendre l'enregistrement. */
+export function useToitDansOutil(signaler, intervalle = 500) {
+  useEffect(() => {
+    if (!signaler) return undefined
+    let dernier = null
+    const lire = () => {
+      const ferme = lireOutils(document).ferme
+      if (ferme !== dernier) { dernier = ferme; signaler(ferme) }
+    }
+    lire()
+    const minuterie = window.setInterval(() => { if (!document.hidden) lire() }, intervalle)
+    return () => window.clearInterval(minuterie)
+  }, [signaler, intervalle])
+}
+
 export const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /**
