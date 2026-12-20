@@ -24,6 +24,8 @@ from .. import energy_report
 from ..services import create_installation_from_devis, ensure_checklist_items
 from . import _openapi as oa
 from .assistant import ChantierAssistantMixin  # copilote vague 2 (CHTA)
+from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — lectures de la fiche
+from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -88,6 +90,32 @@ def raison_blocage_suppression_chantier(inst):
         "plutôt que de le supprimer.")
 
 
+#: CRITIQUE I3 — lectures d'UNE fiche ouvertes au technicien d'une intervention.
+#: Rejeu C7 — + les onglets que lit l'écran du technicien et qui ne portent ni
+#: prix ni donnée d'achat : check-list, historique (même journal que ``fil``),
+#: étapes (gates), recette, pack de remise (GET seul ; leurs POST restent
+#: bornés). ``approvisionnement`` reste FERMÉ : fournisseurs, bons de commande
+#: et demandes d'achat sont des données d'achat.
+_LECTURES_D_UNE_FICHE = ('retrieve', 'fil', 'suivi_client', 'argent',
+                         'checklist', 'historique', 'etapes', 'recette',
+                         'pack_remise')
+#: Rejeu C7 — seul geste ouvert au technicien affecté (intervention non
+#: annulée) : cocher la check-list de SON chantier, comme la synchro terrain.
+_GESTES_DU_TECHNICIEN_AFFECTE = ('cocher_checklist',)
+
+
+class _RequeteEcriture:
+    """La requête vue comme un PATCH : évalue les permissions d'écriture
+    pendant une lecture (``peut_modifier``)."""
+    method = 'PATCH'
+
+    def __init__(self, request):
+        self._requete = request
+
+    def __getattr__(self, nom):
+        return getattr(self._requete, nom)
+
+
 def _lecteur_sans_code_installations(user):
     """APFS105 — rôle fin non administrateur sans aucun code ``installations``
     (jumeau de ``ventes/views/ligne_devis.py::_lecteur_sans_code_ventes``)."""
@@ -121,7 +149,8 @@ def seed_types_intervention(company):
     p7=oa.qs('type_installation'),
     p8=oa.qi('technicien'),
 )
-class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
+                          CompanyScopedModelViewSet):
     """Chantiers + historique « chatter ». Tout est scopé à la société du
     user ; l'acteur et la société sont posés côté serveur, jamais lus du corps.
     """
@@ -141,6 +170,7 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
         # préchargements des écrans de dispatch. Les photos se chargent d'un
         # coup dans `paginate_queryset`.
         'interventions__company',
+        'interventions__equipe_ref',  # ACHT1300 — équipe de la carte
         *dispatch_prefetches('interventions__'),
         # Parc — l'état de garantie agrégé (parc_garantie_etat) lit les
         # équipements posés du système : on précharge pour éviter un N+1.
@@ -172,7 +202,15 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
             precharger_photos(
                 interv for chantier in page
                 for interv in chantier.interventions.all())
+            # ACHT1300 — équipe + résumé matériel de la page, requêtes constantes.
+            from ..carte_chantier import cartes_de_la_page
+            self._cartes_chantier = cartes_de_la_page(page)
         return page
+
+    def get_serializer_context(self):
+        contexte = super().get_serializer_context()
+        contexte['cartes_chantier'] = getattr(self, '_cartes_chantier', None)
+        return contexte
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -184,6 +222,9 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
         # technicien d'une intervention voit aussi son chantier ; listes,
         # calendrier et Gantt et l'écriture restent bornés (ACHT50/ACHT79).
         # Société bornée (Intervention de SA société), Exists sans doublon.
+        # CRITIQUE I3 — les lectures d'UNE fiche greffées (fil, suivi client,
+        # argent) suivent la même portée que la fiche : 200 sur la fiche, pas
+        # 404 sur son fil ; ``argent`` garde son 403 en clair (droit vente).
         from django.db.models import Exists, OuterRef, Q
         from rest_framework.permissions import SAFE_METHODS
         from core.scoping import visible_user_ids
@@ -196,13 +237,16 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
             from core.scoping import scope_queryset
             portee = scope_queryset(qs, user, ['devis__created_by'])
         elif (self.request.method in SAFE_METHODS
-                and getattr(self, 'action', None) == 'retrieve'
+                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE
                 and visible_user_ids(user) is not None):
             assignee = Intervention.objects.filter(
                 installation=OuterRef('pk'), technicien=user,
                 company_id=user.company_id)
             portee = qs.filter(
                 Q(pk__in=portee.values('pk')) | Q(Exists(assignee)))
+        elif getattr(self, 'action', None) in _GESTES_DU_TECHNICIEN_AFFECTE:
+            from ..selectors import scoper_chantiers_du_technicien
+            portee = scoper_chantiers_du_technicien(qs, user)
         qs = portee
         params = self.request.query_params
         statut = params.get('statut')
@@ -299,6 +343,10 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
             'etat_assistant', 'liste_assistant',  # copilote vague 2 (CHTA2/3) — lectures de l'assistant.
             # ACAL589 — plan de pose du calepinage retenu (lecture terrain, « Ma journée »).
             'plan_pose',
+            # ACHT1002 / 1310 / 1320 / 1330 / 1370 — lectures greffées par les
+            # mixins (argent, fil, materiel, planning_semaine, suivi_client,
+            # synthese, aujourdhui) : CETTE liste est leur seul octroi.
+            *ACTIONS_FICHE, *ACTIONS_SYNTHESE,
         ]:
             return [LectureDuModule()]
         elif self.action in WRITE_ACTIONS + [
@@ -330,6 +378,22 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
         elif self.action == 'destroy':
             return [IsAdminRole()]
         return [IsAdminRole()]
+
+    def peut_modifier_le_chantier(self, chantier):
+        """Rejeu N2 — ``peut_modifier`` du détail : les permissions du PATCH
+        (rôle + grille « Gérer ») ET la portée d'écriture (``scoper_chantiers``,
+        sans l'ouverture en lecture au technicien affecté) — l'écran ne
+        propose jamais une écriture que le serveur refusera."""
+        from ..selectors import scoper_chantiers
+        user = self.request.user
+        requete = _RequeteEcriture(self.request)
+        if not all(p.has_permission(requete, self) for p in (
+                IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')())):
+            return False
+        if _lecteur_sans_code_installations(user):
+            return False
+        return scoper_chantiers(Installation.objects.filter(
+            pk=chantier.pk, company_id=chantier.company_id), user).exists()
 
     def destroy(self, request, *args, **kwargs):
         """AUD304 — garde de statut sur la suppression d'un chantier.

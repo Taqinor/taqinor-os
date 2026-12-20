@@ -67,6 +67,10 @@ const BASE_PAGE_TITLES = [
 
   // Chantiers
   ['/chantiers/approvisionnement', 'Approvisionnement avancé'],
+  ['/chantiers/aujourdhui', "Aujourd'hui"],
+  ['/chantiers/materiel', 'Matériel'],
+  ['/chantiers/reception', 'Réception du chantier'],
+  ['/ma-journee/sur-le-toit', 'Sur le toit'],
   ['/chantiers', 'Chantiers'],
   ['/ma-journee', 'Ma journée'],
   ['/interventions', 'Interventions'],

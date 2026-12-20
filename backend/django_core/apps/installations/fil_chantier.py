@@ -1,0 +1,125 @@
+"""ACHT1003 — « Le fil du chantier » : une lecture datée, du plus récent au
+plus ancien, qui fusionne le journal d'activité, les photos, les BCF commandés
+et les paiements encaissés (contrat ``contract_samples/chantier_fil.json``).
+
+Lecture seule. Droits : un ``paiement`` n'existe que pour qui voit les ventes
+(omis, jamais masqué) ; aucun ``message_client`` ni ``visite`` n'est servi tant
+qu'aucune source vérifiée n'existe. Aucun prix d'achat, aucune position GPS.
+Nombre de requêtes constant quel que soit le nombre d'entrées."""
+from datetime import datetime, time
+from decimal import Decimal
+
+from django.utils import timezone
+
+from apps.achats.selectors import bcf_du_chantier
+from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
+
+from .prochaine_action import voit_montants_vente
+from .selectors import chantier_photos
+
+TAILLE_PAGE = 20
+
+
+def _nom(user):
+    return (user.first_name or user.username) if user else None
+
+
+def _moment(valeur):
+    """Date ou datetime → datetime avec fuseau (une date = minuit local)."""
+    if isinstance(valeur, str):
+        valeur = datetime.fromisoformat(valeur)
+    if not isinstance(valeur, datetime):
+        valeur = datetime.combine(valeur, time(0))
+    return valeur if timezone.is_aware(valeur) else timezone.make_aware(valeur)
+
+
+def _entree(id_, genre, moment, titre, detail=None, auteur=None, lien=None):
+    return {'id': id_, 'genre': genre, 'date_heure': _moment(moment),
+            'titre': titre, 'detail': detail or None, 'auteur': auteur, 'lien': lien}
+
+
+def _journal(installation):
+    for a in installation.activites.select_related('user').order_by('-created_at'):
+        if a.kind == 'note':
+            yield _entree(f'note-{a.id}', 'note', a.created_at, a.body or 'Note',
+                          auteur=_nom(a.user))
+        elif a.kind == 'creation':
+            yield _entree(f'creation-{a.id}', 'creation', a.created_at,
+                          'Chantier créé', a.body, _nom(a.user))
+        else:
+            titre = f"{a.field_label or a.field} : {a.old_value or '—'} → {a.new_value or '—'}"
+            yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre, auteur=_nom(a.user))
+
+
+def _photos(photos):
+    """Une entrée par jour et par auteur : « 9 photos ajoutées »."""
+    groupes = {}
+    for p in photos:  # le plus récent d'abord : la tête de groupe date l'entrée
+        cle = (timezone.localdate(p.created_at), p.uploaded_by_id)
+        groupes.setdefault(cle, []).append(p)
+    for lot in groupes.values():
+        n = len(lot)
+        yield _entree(f'photo-{lot[0].id}', 'photo', lot[0].created_at,
+                      f"{n} photo{'s' if n > 1 else ''} ajoutée{'s' if n > 1 else ''}",
+                      auteur=_nom(lot[0].uploaded_by))
+
+
+def _materiel(bons):
+    for b in bons:
+        if b['date_commande']:
+            n = b['nb_lignes']
+            yield _entree(f"mat-{b['id']}", 'materiel', b['date_commande'],
+                          f"Matériel commandé : {n} ligne{'s' if n > 1 else ''}",
+                          ' · '.join(x for x in (b['reference'], b['fournisseur_nom']) if x))
+
+
+def _paiements(installation):
+    factures = {f.id: f.reference for f in factures_de_la_vente(installation.devis, emises=True)}
+    for p in paiements_des_factures(factures):
+        montant = '{:.2f}'.format(Decimal(p['montant']))
+        ref = factures.get(p['facture_id'])
+        yield _entree(f"pay-{p['id']}", 'paiement', p['date_paiement'],
+                      f'Paiement reçu : {montant} DH',
+                      ' · '.join(x for x in (p['mode_libelle'], ref) if x), lien=ref)
+
+
+def _compteur_materiel(bons):
+    lignes = [ligne for b in bons for ligne in b['lignes']]
+    if not lignes:
+        return None
+    recu = sum(1 for ligne in lignes if ligne['quantite_recue'] >= ligne['quantite'])
+    return {'recu': recu, 'total': len(lignes)}
+
+
+def _nombre_documents(installation):
+    """Pièces jointes non-image du chantier (les images sont les photos)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+    return (Attachment.objects
+            .filter(company_id=installation.company_id, object_id=installation.id,
+                    content_type=ContentType.objects.get_for_model(installation))
+            .exclude(mime__startswith='image/').count())
+
+
+def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
+    photos = list(chantier_photos(installation.company, installation.id)
+                  .select_related('uploaded_by'))
+    bons = bcf_du_chantier(installation)
+    entrees = [*_journal(installation), *_photos(photos), *_materiel(bons)]
+    if installation.devis_id and voit_montants_vente(user):
+        entrees += _paiements(installation)
+    entrees.sort(key=lambda e: e['date_heure'], reverse=True)
+    page = max(1, int(page))
+    debut = (page - 1) * taille
+    servies = entrees[debut:debut + taille]
+    for e in servies:
+        e['date_heure'] = timezone.localtime(e['date_heure']).isoformat(timespec='seconds')
+    return {
+        'installation': installation.id,
+        'compteurs': {'materiel': _compteur_materiel(bons), 'photos': len(photos),
+                      'documents': _nombre_documents(installation)},
+        'entrees': servies,
+        'suite': max(0, len(entrees) - debut - len(servies)),
+        'page': page,
+    }

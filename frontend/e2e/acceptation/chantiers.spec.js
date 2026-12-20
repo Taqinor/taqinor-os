@@ -170,6 +170,8 @@ async function avecChantier(request, techId, corps, options = {}) {
 async function ouvrirChantier(page, id, onglet) {
   await page.goto(`/chantiers?id=${id}`)
   await expect(page.getByRole('dialog')).toBeVisible()
+  // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+  await page.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
   if (onglet) await page.getByRole('tab', { name: onglet }).click()
 }
 

@@ -1,0 +1,184 @@
+"""Nouveau fichier car : module neuf ``materiel_chantiers.py`` (ACHT1320).
+
+``GET chantiers/materiel/`` : clés du contrat, aucune clé de prix, manque
+compté depuis le besoin, bons ENVOYÉS seuls, nomenclature vide dite, fenêtre
+bornée (nombre de requêtes), cloisonnement société.
+
+Run :
+    python manage.py test apps.installations.tests_materiel_chantiers -v2
+"""
+import json
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from authentication.models import Company
+from apps.installations import materiel_chantiers
+from apps.installations.models import Installation
+from apps.roles.models import Role
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+from apps.stock.models import (
+    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
+)
+
+User = get_user_model()
+URL = '/api/django/installations/chantiers/materiel/'
+CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                      / 'chantiers_materiel.json').read_text(encoding='utf-8'))
+PRIX = ('prix', 'marge', 'montant', 'cout')
+
+
+def _cles(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield k
+            yield from _cles(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _cles(v)
+
+
+class MaterielChantiersTests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(nom='Materiel', slug='materiel-1320')
+        role = Role.objects.create(
+            company=self.company, nom='Administrateur',
+            permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Administrateur']))
+        self.admin = User.objects.create_user(
+            username='admin-1320', password='x', company=self.company, role=role)
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.admin)}')
+        self.four = Fournisseur.objects.create(company=self.company, nom='Atlas Elec')
+        self.coffret = Produit.objects.create(
+            company=self.company, nom='Coffret AC', sku='COF-1320',
+            prix_vente=Decimal('900'), prix_achat=Decimal('500'),
+            quantite_stock=0, fournisseur=self.four)
+        self.cable = Produit.objects.create(
+            company=self.company, nom='Câble 6', sku='CAB-1320',
+            prix_vente=Decimal('10'), prix_achat=Decimal('5'), quantite_stock=100)
+        self.demain = date.today() + timedelta(days=2)
+
+    def _chantier(self, ref, bom, pose=None, statut=Installation.Statut.SIGNE):
+        return Installation.objects.create(
+            company=self.company, reference=ref, statut=statut,
+            date_pose_prevue=pose, bom=bom)
+
+    def _bom(self, coffret=1, cable=10):
+        return [{'produit_id': self.coffret.id, 'designation': 'Coffret',
+                 'quantite': float(coffret)},
+                {'produit_id': self.cable.id, 'designation': 'Câble',
+                 'quantite': float(cable)}]
+
+    def _get(self):
+        r = self.api.get(URL)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        return r.data
+
+    def test_cles_du_contrat_aucun_prix_manque_compte_depuis_le_besoin(self):
+        self._chantier('CH-M-1', self._bom(), pose=self.demain)
+        data = self._get()
+        self.assertEqual(set(data), set(CONTRAT['exemple']))
+        self.assertEqual(set(data['chantiers'][0]), set(CONTRAT['exemple']['chantiers'][0]))
+        self.assertEqual(set(data['a_commander'][0]), set(CONTRAT['exemple']['a_commander'][0]))
+        for cle in _cles(data):
+            self.assertFalse(any(p in cle for p in PRIX), cle)
+        ch = data['chantiers'][0]
+        self.assertEqual((ch['etat'], ch['geste']), ('a_commander', 'commander_manques'))
+        self.assertEqual((ch['articles_ok'], ch['articles_total']), (1, 2))
+        self.assertEqual(ch['manque'], [{'designation': 'Coffret AC', 'quantite': 1, 'unite': 'unité'}])
+        self.assertEqual(data['manques_a_commander']['articles'], 1)
+        self.assertEqual(data['a_commander'][0]['fournisseur_nom'], 'Atlas Elec')
+        self.assertEqual(data['poses_7_jours']['avec_manque'], 1)
+
+    def test_seul_un_bon_envoye_met_en_attente_de_livraison(self):
+        c = self._chantier('CH-M-2', self._bom())
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-M-1', fournisseur=self.four,
+            statut=BonCommandeFournisseur.Statut.BROUILLON, chantier_origine=c,
+            date_livraison_prevue=date(2026, 12, 22))
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=self.coffret, quantite=1,
+            prix_achat_unitaire=Decimal('500'))
+        self.assertEqual(self._get()['chantiers'][0]['etat'], 'a_commander')
+        bon.statut = BonCommandeFournisseur.Statut.ENVOYE
+        bon.save()
+        data = self._get()
+        self.assertEqual(data['chantiers'][0]['etat'], 'en_route')
+        self.assertEqual(data['chantiers'][0]['livraison_prevue'], '2026-12-22')
+        self.assertEqual(data['en_attente_livraison']['nombre'], 1)
+
+    def test_nomenclature_vide_est_dite_pas_complete(self):
+        self._chantier('CH-M-3', [], pose=self.demain)
+        data = self._get()
+        self.assertEqual(data['chantiers'][0]['etat'], 'sans_nomenclature')
+        self.assertIsNone(data['chantiers'][0]['articles_total'])
+        self.assertEqual(data['complets']['nombre'], 0)
+        self.assertEqual(data['poses_7_jours']['prets'], 0)
+
+    def test_inconnus_sont_null(self):
+        self._chantier('CH-M-4', self._bom(coffret=0), statut=Installation.Statut.SIGNE)
+        ch = self._get()['chantiers'][0]
+        self.assertEqual((ch['etat'], ch['geste']), ('complet', 'fixer_date_pose'))
+        for k in ('date_pose', 'equipe', 'livraison_prevue', 'note'):
+            self.assertIsNone(ch[k], k)
+
+    def test_annule_et_autre_societe_exclus(self):
+        c = self._chantier('CH-M-5', self._bom())
+        c.annule = True
+        c.save()
+        autre = Company.objects.create(nom='Autre', slug='materiel-autre')
+        Installation.objects.create(company=autre, reference='CH-X', bom=[])
+        self.assertEqual(self._get()['chantiers'], [])
+
+    def test_fenetre_bornee_requetes(self):
+        for i in range(5):
+            self._chantier(f'CH-B-{i}', self._bom(), pose=self.demain)
+        with mock.patch.object(materiel_chantiers, 'PLAFOND_A_VENIR', 2):
+            with CaptureQueriesContext(connection) as borne:
+                data = self._get()
+        self.assertEqual(len(data['chantiers']), 2)
+        with CaptureQueriesContext(connection) as plein:
+            self.assertEqual(len(self._get()['chantiers']), 5)
+        par_chantier = (len(plein) - len(borne)) / 3
+        self.assertLessEqual(par_chantier, 25)
+        self.assertLess(len(borne), len(plein))
+
+    def test_plafond_dit_par_tronque_et_a_charger_hors_plafond(self):
+        """CRITIQUE I6 — quand un plafond coupe, ``tronque`` dit combien de
+        chantiers sont servis sur combien (les compteurs portent sur les servis) ;
+        sans coupure ``tronque`` = ``None``. Contrat : clé présente dans les
+        exemples."""
+        self.assertIn('tronque', CONTRAT['exemple'])
+        self.assertIsNone(CONTRAT['exemple_vide']['tronque'])
+        for i in range(3):
+            self._chantier(f'CH-T-{i}', self._bom(), pose=self.demain)
+        self.assertIsNone(self._get()['tronque'])
+        with mock.patch.object(materiel_chantiers, 'PLAFOND_A_VENIR', 2):
+            data = self._get()
+        self.assertEqual(len(data['chantiers']), 2)
+        self.assertEqual(data['tronque'], {'a_venir_servis': 2, 'a_venir_total': 3,
+                                           'en_pose_servis': 0, 'en_pose_total': 0})
+        self.assertEqual(set(data['tronque']), set(CONTRAT['exemple']['tronque']))
+
+    def test_bandeau_et_liste_meme_fenetre_j7_incluse(self):
+        """Rejeu C9 — une pose à J+7 est dans la liste ET dans le bandeau
+        « poses des 7 jours » (aujourd'hui inclus) ; J+8 n'y est pas."""
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+        j7 = self._chantier('CH-J7', self._bom(), pose=jour + timedelta(days=7))
+        self._chantier('CH-J8', self._bom(), pose=jour + timedelta(days=8))
+        self._chantier('CH-J0', self._bom(), pose=jour)
+        data = self._get()
+        self.assertIn(j7.pk, [c['installation_id'] for c in data['chantiers']])
+        self.assertEqual([j['date'] for j in data['poses_7_jours']['par_jour']],
+                         [jour.isoformat(), (jour + timedelta(days=7)).isoformat()])
+        self.assertEqual(data['poses_7_jours']['avec_manque'], 2)

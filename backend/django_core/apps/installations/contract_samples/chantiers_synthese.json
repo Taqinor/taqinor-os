@@ -1,0 +1,240 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/synthese/",
+  "forme_serveur": "partielle",
+  "forme_serveur_provisoire": "Route pas encore servie : `forme_serveur: complete` rougit la garde tant que la vue n'existe pas (vérifié : « forme non lisible statiquement »). Déclaré `partielle` ; la tâche serveur à venir le passe à `complete` (vue-fonction à dictionnaire lisible) avec son test.",
+  "pourquoi": "Écran « Aujourd'hui » (Main.dc.html : bandeau « Chantiers en cours 12 dont 11 à l'heure et 1 en retard », sept compteurs par étape, carte « Prêts à poser », carte « À encaisser », badge « Matériel 2 ») ET filtres de l'écran Chantiers (Chantiers.dc.html : Tous 12 / En retard 1 / Matériel manquant 1 / Prêts à poser 1, « 24 800 DH à encaisser » par colonne). Route pas encore servie : tâche serveur à venir (moitié neuve du lot 1, voir docs/audits/l5-chantiers/lot1/MOITIES-SERVEUR.md). Contrat écrit AVANT le code (PACT10) ; le front importe cet exemple, le test serveur affirmera la forme. Valeurs fictives (faits de maquettes/CORRECTIONS-1.md §2), aucune donnée réelle. Tâche : `GET chantiers/synthese/`, un `values('statut').annotate(Count)` sur `scoper_chantiers(company)` (statuts hérités rabattus par `canonical_statut`), jamais un comptage de la page chargée. `par_etape` = les sept statuts de `Installation.Statut` dans l'ordre de `STATUT_ORDER` (signe, materiel_commande, planifie, en_cours, installe, receptionne, cloture), libellés complets (« Matériel commandé », jamais « Commandé ») ; `en_cours` = chantiers ni Clôturé ni annulé (12 = 2+1+3+2+2+2). `retard` = {en_retard, jours} calculé par le SERVEUR seul, règle unique : fin prévue (`date_pose_fin_prevue`, à défaut `date_pose_prevue`) strictement avant le jour serveur, chantier ni Installé ni au-delà (Réceptionné, Clôturé) ni annulé ; `jours` = jour serveur moins fin prévue, `null` si pas en retard (jamais 0). Le client ne recalcule rien (les deux calculs actuels, `statuses.js::isPoseEnRetard` et `reports_chantier.py::chantiers_en_retard`, divergent : à remplacer par un seul `selectors.py::chantiers_en_retard`). `retards[].cause` = `null` : la cause humaine (« véhicule au garage ») n'est stockée nulle part pour un chantier (`IndisponibiliteRessource` n'a aucune route), le front écrit « à renseigner » ou rien, jamais une cause inventée ; `fin_prevue` = `null` sans date de pose. `a_encaisser.montant_ttc` = somme des `montant_ttc` des échéances atteintes non facturées lues dans `ventes.selectors.etat_vente` (texte décimal) ; `null` (jamais 0) pour qui n'a pas `ventes_voir` ou sans devis lié ; de même `par_etape[].a_encaisser_ttc` (`null` = rien à encaisser connu ou droit absent). `badge_materiel` = nombre de CHANTIERS avec au moins un article en manque (2 : Riad Fassi, Usine Atlas Plast) ; attention maquette : l'écran Chantiers affiche « Matériel manquant 1 » (Riad Fassi seul, les crochets de l'Usine sont une demande d'équipe, pas un manque de nomenclature) — deux comptes différents, deux clés (`filtres.materiel_manquant` ≠ `badge_materiel`). Droit : `installation_voir` (portée du viewset) ; bloc argent seulement avec `ventes_voir`, jamais au technicien. Aucun prix d'achat ni marge. PRECISION ACHT1310 : sans `ventes_voir` la cle `a_encaisser` est ABSENTE ; avec `ventes_voir` mais sans `prix_vente_voir`, la cle est presente avec `montant_ttc` null (exemple_sans_droit_ventes) et chaque `a_encaisser_ttc` null. `badge_materiel` et `filtres.materiel_manquant` valent la meme valeur (chantiers a poser dont une ligne de la nomenclature manque) : la distinction de l'exemple (2 contre 1, demande d'equipe) n'a pas de source serveur.",
+  "exemple": {
+    "date": "2026-12-18",
+    "en_cours": 12,
+    "a_l_heure": 11,
+    "en_retard": 1,
+    "par_etape": [
+      {
+        "cle": "signe",
+        "libelle": "Signé",
+        "nombre": 2,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "materiel_commande",
+        "libelle": "Matériel commandé",
+        "nombre": 1,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "planifie",
+        "libelle": "Planifié",
+        "nombre": 3,
+        "a_encaisser_ttc": "24800.00"
+      },
+      {
+        "cle": "en_cours",
+        "libelle": "En cours",
+        "nombre": 2,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "installe",
+        "libelle": "Installé",
+        "nombre": 2,
+        "a_encaisser_ttc": "36800.00"
+      },
+      {
+        "cle": "receptionne",
+        "libelle": "Réceptionné",
+        "nombre": 2,
+        "a_encaisser_ttc": "24800.00"
+      },
+      {
+        "cle": "cloture",
+        "libelle": "Clôturé",
+        "nombre": 23,
+        "a_encaisser_ttc": null
+      }
+    ],
+    "filtres": {
+      "tous": 12,
+      "en_retard": 1,
+      "materiel_manquant": 1,
+      "prets_a_poser": 1
+    },
+    "badge_materiel": 2,
+    "retards": [
+      {
+        "installation_id": 104,
+        "reference": "CHT-202612-0104",
+        "client": "Hôtel Al Kasbah",
+        "ville": "Marrakech",
+        "jours_retard": 2,
+        "fin_prevue": "2026-12-16",
+        "cause": null
+      }
+    ],
+    "prets_a_poser": {
+      "nombre": 1,
+      "chantiers": [
+        {
+          "installation_id": 102,
+          "reference": "CHT-202612-0102",
+          "client": "Villa Idrissi",
+          "ville": "Mohammedia",
+          "resume": "Matériel complet, acompte reçu, date à fixer"
+        }
+      ]
+    },
+    "a_encaisser": {
+      "montant_ttc": "86400.00",
+      "nb_etapes": 3
+    }
+  },
+  "exemple_sans_droit_ventes": {
+    "date": "2026-12-18",
+    "en_cours": 12,
+    "a_l_heure": 11,
+    "en_retard": 1,
+    "par_etape": [
+      {
+        "cle": "signe",
+        "libelle": "Signé",
+        "nombre": 2,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "materiel_commande",
+        "libelle": "Matériel commandé",
+        "nombre": 1,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "planifie",
+        "libelle": "Planifié",
+        "nombre": 3,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "en_cours",
+        "libelle": "En cours",
+        "nombre": 2,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "installe",
+        "libelle": "Installé",
+        "nombre": 2,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "receptionne",
+        "libelle": "Réceptionné",
+        "nombre": 2,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "cloture",
+        "libelle": "Clôturé",
+        "nombre": 23,
+        "a_encaisser_ttc": null
+      }
+    ],
+    "filtres": {
+      "tous": 12,
+      "en_retard": 1,
+      "materiel_manquant": 1,
+      "prets_a_poser": 1
+    },
+    "badge_materiel": 2,
+    "retards": [
+      {
+        "installation_id": 104,
+        "reference": "CHT-202612-0104",
+        "client": "Hôtel Al Kasbah",
+        "ville": "Marrakech",
+        "jours_retard": 2,
+        "fin_prevue": "2026-12-16",
+        "cause": null
+      }
+    ],
+    "prets_a_poser": {
+      "nombre": 1,
+      "chantiers": [
+        {
+          "installation_id": 102,
+          "reference": "CHT-202612-0102",
+          "client": "Villa Idrissi",
+          "ville": "Mohammedia",
+          "resume": "Matériel complet, acompte reçu, date à fixer"
+        }
+      ]
+    },
+    "a_encaisser": {
+      "montant_ttc": null,
+      "nb_etapes": 3
+    }
+  },
+  "exemple_vide": {
+    "date": "2026-12-18",
+    "en_cours": 0,
+    "a_l_heure": 0,
+    "en_retard": 0,
+    "par_etape": [
+      {
+        "cle": "signe",
+        "libelle": "Signé",
+        "nombre": 0,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "materiel_commande",
+        "libelle": "Matériel commandé",
+        "nombre": 0,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "planifie",
+        "libelle": "Planifié",
+        "nombre": 0,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "en_cours",
+        "libelle": "En cours",
+        "nombre": 0,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "installe",
+        "libelle": "Installé",
+        "nombre": 0,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "receptionne",
+        "libelle": "Réceptionné",
+        "nombre": 0,
+        "a_encaisser_ttc": null
+      },
+      {
+        "cle": "cloture",
+        "libelle": "Clôturé",
+        "nombre": 0,
+        "a_encaisser_ttc": null
+      }
+    ],
+    "filtres": {
+      "tous": 0,
+      "en_retard": 0,
+      "materiel_manquant": 0,
+      "prets_a_poser": 0
+    },
+    "badge_materiel": 0,
+    "retards": [],
+    "prets_a_poser": {
+      "nombre": 0,
+      "chantiers": []
+    },
+    "a_encaisser": {
+      "montant_ttc": null,
+      "nb_etapes": 0
+    }
+  }
+}

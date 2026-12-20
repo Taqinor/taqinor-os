@@ -54,6 +54,8 @@ const ToitureDesign = lazy(() => import('../pages/ventes/ToitureDesign'))
 const RoofViewerPage = lazy(() => import('../pages/ventes/RoofViewerPage'))
 // ACAL866 (a) — `/ventes/devis/:id` : la fiche d'UN devis (D-ACAL-247) — écran de détail (lot 24).
 const FicheDevisParId = lazy(() => import('../features/ventes/FicheDevisParId'))
+// ACHT1380 — vue tablette « Réception avec le client » (ouverte depuis l'onglet Jalons).
+const ReceptionChantier = lazy(() => import('../features/installations/reception/ReceptionChantier'))
 const AgentChat = lazy(() => import('../pages/ia/AgentChat'))
 const OcrUpload = lazy(() => import('../pages/ia/OcrUpload'))
 // XPLT10 — kiosque TV public des dashboards partagés (sans layout ERP).
@@ -694,6 +696,9 @@ const router = createBrowserRouter([
 
   // Chantiers / Installations — migré vers
   // frontend/src/features/installations/module.config.jsx (ARC54).
+  // ACHT1380 — `/chantiers/reception?id=` : écran contextuel plein écran (tablette),
+  // ouvert par un lien de l'onglet Jalons ; jamais une entrée de menu.
+  { path: '/chantiers/reception', loader: moduleLoader('installations', authLoader), errorElement: <RouteErrorBoundary />, element: <WithAtelier><ReceptionChantier /></WithAtelier> },
 
   // GED — gestion documentaire (navigateur arborescent)
   { path: '/ged', loader: authLoader, element: <WithLayout><DocumentsPage /></WithLayout> },

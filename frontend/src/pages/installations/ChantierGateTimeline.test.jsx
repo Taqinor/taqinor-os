@@ -152,3 +152,22 @@ describe('ChantierGateTimeline — AGR604 hors réseau (contrat parcours_etapes_
     expect(autorisations).not.toHaveTextContent('Sans objet')
   })
 })
+
+// rejeu C1 — le jalon « Pose prévue » dit la date de pose servie (intervention
+// de pose planifiée, date_de_pose.py), pas la date saisie qui a dérivé.
+describe('rejeu C1 — jalon Pose prévue', () => {
+  it('affiche la date de l’intervention de pose, pas la saisie', async () => {
+    render(
+      <ChantierGateTimeline
+        installationId={1}
+        installation={{
+          id: 1, date_pose_prevue: '2026-12-26',
+          equipe_pose: { date_debut: '2026-12-19' },
+        }}
+      />,
+    )
+    const jalons = await screen.findByTestId('ch6-jalons')
+    expect(jalons).toHaveTextContent('19/12/2026')
+    expect(jalons).not.toHaveTextContent('26/12/2026')
+  })
+})

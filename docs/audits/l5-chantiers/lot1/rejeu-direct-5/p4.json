@@ -1,0 +1,90 @@
+{
+  "etapes": [],
+  "avant": {
+    "i1": "a_preparer",
+    "i3": "terminee"
+  },
+  "mj": "Bonjour Youssef\n\nSamedi 19 décembre\n\nTout est envoyé\nProchaine intervention\nTazi Omar\n\nCasablanca · Pose\n\nCheck-list du chantier\n2 / 8\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n0 prise\nCheck-list\n6 points restants\nNuméros de série\n0 saisi\nEnsuite\nAucune intervention prévue demain\nIl me manque du matériel\nFin de journée\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+  "continuer_n": 1,
+  "url_continuer": "/ma-journee/sur-le-toit/1",
+  "toit": "3 sur 5 aujourd'hui\n\nArrivée sur le chantier\nPosition enregistrée une fois, à l'arrivée\n05:53\nSécurité\nEPI portés (casque, gants, chaussures, harnais si hauteur), Consignation électrique effectuée (VAT), Zone de travail balisée et sécurisée, Échelle / échafaudage stable et vérifié\n4 sur 4\n3\nPose et photos\nEn cours\n\nPhotos demandées\n0 sur 6\n\nToiture avant pose\nsuivante\nTableau électrique (avant)\nToiture après pose\nOnduleur installé et raccordé\nTableau électrique (après)\nVue d'ensemble de l'installation\n\nCheck-list\nles deux suivants\n2 / 8\n\nPanneaux posés\nOnduleur raccordé\nNuméros de série\n0 / à renseigner\n0 aujourd'hui\nScanner\nTout le détail de l’intervention\n4\nFin de journée\nChantier nettoyé, photo, note pour demain\nà venir\n5\nSignature du client\nLe dernier jour seulement\nà venir",
+  "cb": [
+    {
+      "n": "Panneaux posés",
+      "c": "false"
+    },
+    {
+      "n": "Onduleur raccordé",
+      "c": "false"
+    }
+  ],
+  "cb_req": [
+    "POST /api/django/installations/chantiers/1/cocher-checklist/"
+  ],
+  "cb_coche": "Panneaux posés",
+  "cb_apres": [
+    {
+      "n": "Onduleur raccordé",
+      "c": "false"
+    },
+    {
+      "n": "Mise en service",
+      "c": "false"
+    }
+  ],
+  "url_retour": "/ma-journee",
+  "fin_n": 1,
+  "url_fin": "/ma-journee/fin-de-journee/1",
+  "fin_txt": "Aujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n0\nphotos\n0 h 01\nsur site\nCheck-list du chantier : 3 sur 8\nNuméros de série relevés aujourd'hui : 0\n0 numéros relevés · total à renseigner\nUn mot pour demain\nDicter\n\nRetour au dépôt noté à 05:53. L’intervention n’est pas passée à « Terminée » : elle est encore « À préparer ».\n\nOuvrir la liste de préparation\nTout est envoyé.",
+  "term_labels": [
+    "Terminer l’intervention"
+  ],
+  "term_req": [
+    "PATCH /api/django/installations/interventions/1/"
+  ],
+  "apres_term": "Aujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n0\nphotos\n0 h 01\nsur site\nCheck-list du chantier : 3 sur 8\nNuméros de série relevés aujourd'hui : 0\n0 numéros relevés · total à renseigner\nUn mot pour demain\nDicter\n\nRetour au dépôt noté à 05:53. L’intervention n’est pas passée à « Terminée » : Confirmez « Tout est chargé » dans la liste de préparation avant de quitter « À préparer ».\n\nOuvrir la liste de préparation\nTout est envoyé.",
+  "apres": {
+    "i1": "a_preparer",
+    "i3": "terminee"
+  },
+  "t1_labels": [
+    "Terminer l’intervention"
+  ],
+  "t1_req": [
+    "PATCH /api/django/installations/interventions/1/"
+  ],
+  "refus_txt": "Aujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n0\nphotos\n0 h 01\nsur site\nCheck-list du chantier : 3 sur 8\nNuméros de série relevés aujourd'hui : 0\n0 numéros relevés · total à renseigner\nUn mot pour demain\nDicter\n\nRetour au dépôt noté à 05:53. L’intervention n’est pas passée à « Terminée » : Confirmez « Tout est chargé » dans la liste de préparation avant de quitter « À préparer ».\n\nOuvrir la liste de préparation\nTout est envoyé.",
+  "final": {
+    "i1": "a_preparer",
+    "i3": "terminee"
+  },
+  "manque": "Il me manque du matériel\n\nVotre responsable reçoit la demande. Le chantier et l’intervention sont déjà renseignés.\n\nChantier\nTazi Omar · CHT-202612-0001\nIntervention\nPose du samedi 19 décembre\nChoisir dans le matériel du chantier\n— Choisir —\nOnduleur réseau 10kW\nOnduleur hybride 5kW\nPanneau mono 550W\nBatterie 5 kWh\nStructures acier\nSocles\nAccessoires\nTableau De Protection AC/DC\nInstallation\nTransport\nDésignation\nQuantité\nNote\nAnnuler\nEnvoyer la demande",
+  "manque_money": null,
+  "annuler_n": 1,
+  "manque_req": [],
+  "money_all": null,
+  "req": [
+    "POST /api/django/adminops/tracker-usage/",
+    "POST /api/django/crm/appareils-equipe/ce-navigateur/",
+    "POST /api/django/installations/chantiers/1/cocher-checklist/",
+    "POST /api/django/adminops/tracker-usage/",
+    "PATCH /api/django/installations/interventions/1/",
+    "PATCH /api/django/installations/interventions/1/",
+    "POST /api/django/adminops/tracker-usage/"
+  ],
+  "log": {
+    "console": [
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[error] Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration",
+      "[error] Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "[warning] No `HydrateFallback` element provided to render during initial hydration"
+    ],
+    "reseau": [
+      "PATCH /api/django/installations/interventions/1/ 409",
+      "PATCH /api/django/installations/interventions/1/ 409"
+    ],
+    "pageerror": []
+  }
+}

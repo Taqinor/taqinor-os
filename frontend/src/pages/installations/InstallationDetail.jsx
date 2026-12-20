@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -100,6 +100,31 @@ import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 // téléchargement (donc aperçu et fichier téléchargé concordent à l'octet près).
 const PdfCanvas = lazy(() => import('../../features/ventes/PdfCanvas'))
 
+// Fiche v2 : « Tout le détail » (titre, onglets) ET la barre de commandes dans
+// une même section — la barre collante reste dans cette zone. La section est
+// REPLIÉE par défaut (la fiche s'arrête comme la maquette) : son titre (ancre
+// #ch-tout-le-detail) et un bouton restent visibles ; la pastille « Tout le
+// détail », une pastille d'onglet ou ce bouton la déplient. Repliée, son
+// contenu reste MONTÉ (masqué) : saisie en cours et garde « modifications non
+// enregistrées » intactes, rien n'est retiré. Hors fiche v2, rendu inchangé.
+const ZoneDetail = ({ actif, ouvert, onBasculer, pied, children }) => (actif ? (
+  <section className="ch-fiche__detail" aria-labelledby="ch-tout-le-detail">
+    <div className="ch-fiche__detail-tete">
+      <h2 id="ch-tout-le-detail" className="ch-fiche__detail-titre" tabIndex={-1}>Tout le détail</h2>
+      <button type="button" className="ch-fiche__detail-bascule" aria-expanded={ouvert}
+        aria-controls="ch-tout-le-detail-corps" onClick={onBasculer}>
+        {ouvert ? 'Replier le détail' : 'Ouvrir tout le détail'}
+      </button>
+    </div>
+    <div id="ch-tout-le-detail-corps" hidden={!ouvert}>
+      <div className="flex flex-col gap-4">
+        {children}
+        {pied}
+      </div>
+    </div>
+  </section>
+) : children)
+
 function timeAgo(iso) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
   if (mins < 1) return "à l'instant"
@@ -184,11 +209,20 @@ function ChantierAlerts({ alerts, onClearError }) {
 
 const ALL_NONE = '__none__'
 
+// Rejeu N2 — le 404 de DRF (« No Installation matches the given query. ») n'atteint
+// jamais l'écran : il devient une phrase française.
+const MATERIEL_INDISPONIBLE = 'Matériel indisponible pour le moment.'
+const HORS_PORTEE = "Vous ne pouvez pas modifier ce chantier : il n'est pas dans votre portée."
+const sansAnglaisBrut = (message, repli) =>
+  (/^No .* matches the given query\.?$/.test(String(message || '')) ? repli : message)
+
 // N5 — libellé du statut d'un équipement du parc (liste : features/sav/equipement.js).
 const equipStatutLabel = (v) =>
   EQUIP_STATUTS.find((s) => s.value === v)?.label ?? '—'
 
-export default function InstallationDetail({ installation, onClose, onSaved }) {
+// ACHT1200 — `fiche` (facultatif) : rendu de la fiche v2 au-dessus de « Tout le détail ».
+// ACHT1205 — `onglet`/`onOngletChange` (facultatifs) : onglet actif contrôlé par l'appelant.
+export default function InstallationDetail({ installation, onClose, onSaved, onEnregistre, fiche, onglet, onOngletChange }) {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant) : la fiche
   // installation est un panneau/hub ouvert par actif, donc dynamique (client)
   // plutôt qu'une route dédiée — repli sur « Installation » si le client
@@ -203,10 +237,49 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
   // État local éditable + version courante (rafraîchie après interventions).
   // AERR91 — re-rendu avec un AUTRE chantier : l'état local le suit (réinitialisé au rendu).
   const [current, setCurrent, autreChantier] = useEtatSuivi(id, installation)
+  // Rejeu 4 R3 — `installation` est parfois la carte du planning (champs partiels,
+  // dont une date de pose qui n'est pas la règle serveur) : tant que le détail
+  // n'est pas relu, la fiche affiche un état de chargement.
+  const [detailCharge, setDetailCharge] = useEtatSuivi(id, false)
   // NTMOB16 — dialog de signature client (bon de livraison).
   const [signatureOpen, setSignatureOpen] = useState(false)
   // APX25 — onglet actif de la fiche (Aperçu par défaut).
-  const [tab, setTab] = useState('apercu')
+  const [ongletLocal, setOngletLocal] = useState('apercu')
+  // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
+  const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
+  const tab = onglet ?? ongletLocal
+  const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
+  // N1 — pastille / geste → « Tout le détail » : une fois le corps RENDU
+  // déplié sur l'onglet demandé, on y défile et on y pose le focus (l'onglet
+  // actif, ou l'encart du plan de pose pour « plan »).
+  const [demandeDetail, setDemandeDetail] = useState(null)
+  const demandeTraitee = useRef(0)
+  useEffect(() => {
+    if (!demandeDetail || demandeDetail.n === demandeTraitee.current || !detailOuvert) return
+    const { cible } = demandeDetail
+    if (cible && tab !== (cible === 'plan' ? 'apercu' : cible)) return
+    const corps = document.getElementById('ch-tout-le-detail-corps')
+    if (!corps || corps.hidden) return
+    // Le panneau d'un onglet qu'on vient d'activer peut n'être monté qu'à
+    // l'image suivante : l'encart du plan est attendu quelques images.
+    let essais = 0
+    let image = null
+    const agir = () => {
+      const plan = cible === 'plan' ? document.getElementById('ch-detail-plan-pose') : null
+      if (cible === 'plan' && !plan && essais < 10) {
+        essais += 1
+        image = requestAnimationFrame(agir)
+        return
+      }
+      demandeTraitee.current = demandeDetail.n
+      const titre = document.getElementById('ch-tout-le-detail')
+      ;(plan || titre)?.scrollIntoView?.({ block: 'start' })
+      const focus = plan || (cible ? corps.querySelector('[role="tab"][aria-selected="true"]') : titre)
+      focus?.focus?.({ preventScroll: true })
+    }
+    agir()
+    return () => { if (image != null) cancelAnimationFrame(image) }
+  }, [demandeDetail, detailOuvert, tab])
   const F = (k, d = '') => (autreChantier ? installation : current)?.[k] ?? d
   const initialFields = {
     statut: F('statut', 'a_planifier'),
@@ -248,6 +321,8 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  // C4 — « Mettre à jour » réussi : « Enregistré. » tant que rien n'est retouché.
+  const [enregistre, setEnregistre] = useState(false)
   // CHT22 — un seul niveau de qualité pour changer le statut : le chemin
   // Select legacy affiche désormais les MÊMES raisons formatées (ch6-blocked-
   // reasons) que le stepper CH6, au lieu d'un message d'erreur brut. Même
@@ -292,7 +367,11 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
   const [editIntervBusy, setEditIntervBusy] = useState(false)
   const [users, setUsers] = useState([])
   const peutListerUsers = useCanListAssignableUsers()
-  const [peutLireVentes, peutGerer, peutInterv, peutEquip, peutSav, estDirecteur] = [useCanLireVentes(), useHasPermission('installation_gerer'), useHasPermission('intervention_gerer'), useHasPermission('equipement_gerer'), useHasPermission('sav_gerer'), useEstDirecteur()] // ADVS23 — jamais un lien vers un refus ; ADRG21 — gestes selon la grille ; passe-outre du Directeur (03/12/2026)
+  const [peutLireVentes, grilleGerer, peutInterv, peutEquip, peutSav, estDirecteur] = [useCanLireVentes(), useHasPermission('installation_gerer'), useHasPermission('intervention_gerer'), useHasPermission('equipement_gerer'), useHasPermission('sav_gerer'), useEstDirecteur()] // ADVS23 — jamais un lien vers un refus ; ADRG21 — gestes selon la grille ; passe-outre du Directeur (03/12/2026)
+  // Rejeu N2 — la grille ne suffit pas : le serveur sert `peut_modifier` (même règle que
+  // la vue d'écriture, portée comprise). Faux → aucun geste d'écriture proposé (un
+  // technicien affecté lit la fiche mais son PATCH répondrait 404).
+  const peutGerer = grilleGerer && current?.peut_modifier !== false
   const { confirm: confirmerMes } = useConfirmDialog()
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
@@ -388,11 +467,16 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
   const [appro, setAppro] = useState(null)
   const [approLoading, setApproLoading] = useState(true)
   const [approError, setApproError] = useState(null)
+  // Rejeu N2 — route fermée (404 : chantier hors de la portée d'écriture) : l'onglet
+  // n'offre plus « Matériel & BC », et jamais le texte anglais brut de DRF.
+  const [approFerme, setApproFerme] = useState(false)
   const chargerAppro = () => {
     Promise.resolve().then(() => installationsApi.getApprovisionnement(id))
-      .then((r) => { setAppro(r.data); setApproError(null) })
-      .catch((err) => setApproError(
-        err?.response?.data?.detail || 'Matériel indisponible pour le moment.'))
+      .then((r) => { setAppro(r.data); setApproError(null); setApproFerme(false) })
+      .catch((err) => {
+        if (err?.response?.status === 404) { setApproFerme(true); setApproError(null); return }
+        setApproError(sansAnglaisBrut(errorMessageFrom(err, MATERIEL_INDISPONIBLE), MATERIEL_INDISPONIBLE))
+      })
       .finally(() => setApproLoading(false))
   }
   const rechargerAppro = () => { setApproLoading(true); chargerAppro() }
@@ -422,12 +506,18 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
 
   useEffect(() => {
     // APRF37 — la LIGNE de liste porte `null` pour regime_suggere/calepinage/dossier : le détail est relu à l'ouverture.
-    Promise.resolve().then(() => installationsApi.getInstallation(id)).then((r) => { if (r?.data) setCurrent(r.data) }).catch(() => {})
+    Promise.resolve().then(() => installationsApi.getInstallation(id))
+      .then((r) => {
+        if (r?.data) setCurrent(r.data)
+        // Rejeu 4 R7 — `peut_modifier: false` (servi) = route d'approvisionnement fermée (404) : on ne l'appelle pas.
+        if (r?.data?.peut_modifier === false) { setApproFerme(true); setApproLoading(false) } else chargerAppro()
+      })
+      .catch(() => { chargerAppro() })
+      .finally(() => setDetailCharge(true))
     loadHistorique()
     loadEquipements()
     loadTickets()
     loadContrats()
-    chargerAppro()
     if (produits.length === 0) dispatch(fetchProduits())
     if (peutInterv) lireToutesLesPages((p) => installationsApi.getTypesIntervention(p)) // ADRG117 — sinon 403
       .then((rows) => setTypesInterv(rows.filter((t) => !t.archived))).catch(() => {})
@@ -517,6 +607,7 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
     e?.preventDefault?.()
     setSaving(true)
     setSaveError(null)
+    setEnregistre(false)
     setStatutBlockedReasons(null)
     try {
       const nullable = (v) => (v === '' || v === undefined) ? null : v
@@ -530,11 +621,21 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
       if (motifDerogation.trim()) data.motif_derogation_8221 = motifDerogation.trim()
       if (motifAcompte.trim()) data.motif_override_acompte = motifAcompte.trim()
       if (motifReouverture.trim()) data.motif_reouverture = motifReouverture.trim()
-      await dispatch(updateInstallation({ id, data })).unwrap()
+      const maj = await dispatch(updateInstallation({ id, data })).unwrap()
       setMotifDerogation('')
       setMotifAcompte('')
       setMotifReouverture('')
-      onSaved?.()
+      // C4 — l'appelant qui garde la fiche ouverte (`onEnregistre`) : la fiche
+      // suit ce que le serveur a accepté, dit « Enregistré. » et reste là.
+      // Sans lui (parc installé), comportement historique : `onSaved` ferme.
+      if (onEnregistre) {
+        setCurrent((c) => ({ ...c, ...(maj && typeof maj === 'object' ? maj : data) }))
+        setEnregistre(true)
+        onEnregistre()
+        refreshInstallation()
+      } else {
+        onSaved?.()
+      }
     } catch (err) {
       // CHT22 — une transition de statut refusée par les gates CH2 renvoie
       // `{statut: [raisons...]}` (`views/installation.py:perform_update` →
@@ -548,7 +649,7 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
         // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé.
         // Le thunk rejette avec `err.response.data ?? err.message` ; on reconstruit
         // la forme attendue par `errorMessageFrom` (qui lit `error.response.data`).
-        setSaveError(errorMessageFrom({ response: { data: err } }, 'Enregistrement impossible.'))
+        setSaveError(sansAnglaisBrut(errorMessageFrom({ response: { data: err } }, 'Enregistrement impossible.'), HORS_PORTEE))
       }
     } finally {
       setSaving(false)
@@ -973,11 +1074,74 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
       body: actionSuivante,
     },
   ].filter(Boolean)
+  const fermer = () => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())
+  // N1 — le défilement attend que le détail soit RENDU déplié (effet plus haut) :
+  // appelé tout de suite, il butait sur un corps encore masqué (60 px).
+  const allerAuDetail = (cible = null) => {
+    setDetailOuvert(true)
+    setDemandeDetail((d) => ({ cible, n: (d?.n ?? 0) + 1 }))
+  }
+  // « plan » : l'encart du plan de pose (CalepinageRetenuCard) vit dans l'Aperçu.
+  const ouvrirOnglet = (cle) => {
+    if (cle) setTab(cle === 'plan' ? 'apercu' : cle)
+    allerAuDetail(cle)
+  }
+  const ouvrirAnnulation = () => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }
+  // Fiche v2 : gestes rares du « … » du bandeau. « Annuler ce chantier… » ouvre
+  // la MÊME confirmation que le bouton « Annuler le chantier » (resté seul de son
+  // nom, en bas de « Tout le détail ») ; le second mène à toutes les commandes.
+  const gestesRares = [
+    peutGerer && !current.annule && { cle: 'annuler', libelle: 'Annuler ce chantier…', onClick: ouvrirAnnulation },
+    { cle: 'commandes', libelle: 'Toutes les commandes du chantier', onClick: () => allerAuDetail() },
+  ].filter(Boolean)
+  // Barre de commandes : collante en bas du dialogue ; dans la fiche v2 elle
+  // vit dans la zone « Tout le détail » et n'en sort pas (elle ne couvre plus
+  // la fiche, et apparaît dès qu'on arrive dans le détail).
+  // T1-2 — fiche v2 : UN seul bouton or à l'écran (celui de la prochaine
+  // action). « Mettre à jour » n'est or que s'il y a des modifications non
+  // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
+  // même confirmation). Hors fiche v2, rendu inchangé.
+  const actions = (
+    <FormActions>
+      <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
+      {peutGerer && !current.annule && (
+        <Button variant={fiche ? 'outline' : 'destructive'}
+          className={fiche ? 'sm:mr-auto ch-fiche__annuler' : 'sm:mr-auto'} onClick={ouvrirAnnulation}>
+          Annuler le chantier
+        </Button>
+      )}
+      {peutGerer && !current.annule && canonicalStatus(current.statut) === 'installe'
+        && canMoveStatus(current.statut, 'receptionne') && (
+        <Button variant="success" loading={receptBusy} onClick={marquerReceptionne}>
+          Marquer réceptionné
+        </Button>
+      )}
+      <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
+      {enregistre && !dirty && !saving && (
+        <span className="self-center text-sm text-muted-foreground" role="status">Enregistré.</span>
+      )}
+      {peutGerer && <Button loading={saving} onClick={handleSave}
+        {...(fiche ? {
+          variant: dirty ? 'default' : 'outline',
+          className: 'ch-fiche__enregistrer',
+          'data-modifie': dirty ? 'oui' : undefined,
+        } : {})}>
+        {saving ? 'Enregistrement…' : 'Mettre à jour'}
+      </Button>}
+    </FormActions>
+  )
+  const bannieres = (garde) => (
+    <ChantierAlerts alerts={alerts.filter(garde)} onClearError={() => setActionError(null)} />
+  )
 
   return (
-    <Sheet open onOpenChange={(o) => { if (!o) confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.()) }}>
-      <SheetContent side="right" className="w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none">
-        <SheetHeader>
+    <Sheet open onOpenChange={(o) => { if (!o) fermer() }}>
+      {/* Fiche v2 : le focus d'ouverture va au dialogue lui-même (Radix saute les
+          liens et prendrait « Ce que voit le client », un geste secondaire). */}
+      <SheetContent side="right" showClose={!fiche}
+        onOpenAutoFocus={fiche ? (e) => { e.preventDefault(); e.currentTarget?.focus?.({ preventScroll: true }) } : undefined}
+        className={fiche ? 'chantiers-v2 ch-fiche-dialogue' : 'w-[min(64rem,calc(100%-1.5rem))] sm:max-w-none'}>
+        <SheetHeader className={fiche ? 'sr-only' : undefined}>
           <SheetTitle className="flex items-center gap-2">
             Chantier — {current.reference ?? ''}
             {current.annule && <StatusPill tone="danger" label="Annulé" />}
@@ -989,7 +1153,14 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          <ChantierAlerts alerts={alerts} onClearError={() => setActionError(null)} />
+          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, gestesRares })
+            : bannieres(Boolean)}
+          {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
+              calculée ici n'y est rendue que si le serveur ne sert PAS de
+              prochaine action (sinon deux réponses à la même question). */}
+          <ZoneDetail actif={Boolean(fiche)} ouvert={detailOuvert} pied={actions}
+            onBasculer={() => setDetailOuvert((o) => !o)}>
+          {fiche && !current.prochaine_action && bannieres((a) => a.key === 'next-action')}
 
 
           {/* APX25 — onglets : la fiche ne déroule plus 15 sections d'un bloc.
@@ -1015,7 +1186,7 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
               </TabsTrigger>
               <TabsTrigger value="materiel" className="min-h-11 shrink-0">
                 <Package className="size-4" aria-hidden="true" />
-                Matériel & BC
+                {approFerme ? 'Matériel' : 'Matériel & BC'}
               </TabsTrigger>
               <TabsTrigger value="photos" className="min-h-11 shrink-0">
                 <Camera className="size-4" aria-hidden="true" />
@@ -1088,7 +1259,16 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
             </Section>
             {/* ── CAL213 — l'encart disparaît de lui-même (rend `null`) quand
                 le devis du chantier n'a pas de calepinage retenu (CAL209). ── */}
-            <CalepinageRetenuCard calepinage={current.calepinage} />
+            {/* Fiche v2 : ancre de la pastille « Plan de pose » (défilement + focus). */}
+            {fiche ? (
+              <div id="ch-detail-plan-pose" tabIndex={-1} className="ch-fiche__plan-pose">
+                {current.calepinage ? <CalepinageRetenuCard calepinage={current.calepinage} /> : (
+                  <p className="text-sm text-muted-foreground">
+                    Plan de pose : aucun pour ce chantier, son devis n’a pas de calepinage retenu.
+                  </p>
+                )}
+              </div>
+            ) : <CalepinageRetenuCard calepinage={current.calepinage} />}
             {/* ── AVIS16 — visite technique du chantier : feu vert, date, complétude,
                 photos + mesures de la visite validée (rien sans `visites_voir`). ── */}
             <VisiteChantierBloc installationId={current.id} leadId={current.lead} />
@@ -1170,7 +1350,17 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
                 <FormField label="Ville" htmlFor="ch-ville">
                   <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
-                <FormField label="Pose prévue le" htmlFor="ch-pp">
+                {/* rejeu C1 — la date dite partout est celle de l'intervention de
+                    pose planifiée (date_de_pose.py) : on le dit quand elle diffère.
+                    Rejeu 3, R5 : la phrase nomme les DEUX dates (jour/mois). */}
+                <FormField label="Pose prévue le" htmlFor="ch-pp"
+                           hint={current.equipe_pose?.date_debut
+                             && current.equipe_pose.date_debut !== current.date_pose_prevue
+                             ? `${current.date_pose_prevue
+                               ? `Date saisie ici : ${formatDate(current.date_pose_prevue).slice(0, 5)}`
+                               : 'Aucune date saisie ici'} · l'intervention de pose est planifiée le ${
+                               formatDate(current.equipe_pose.date_debut).slice(0, 5)}, c'est elle qui fait foi`
+                             : undefined}>
                   <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
                          onChange={(e) => set('date_pose_prevue', e.target.value)} />
                 </FormField>
@@ -1479,14 +1669,14 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
 
             <TabsContent value="materiel" className="flex flex-col gap-4">
             {/* ── Approvisionnement : besoin, commandes, réceptions (revue 26/10/2026) ── */}
-            <ChantierApprovisionnement
+            {!approFerme && <ChantierApprovisionnement
               chantierId={current.id}
               data={appro}
               loading={approLoading}
               error={approError}
               onReload={rechargerAppro}
               onChantierChange={refreshInstallation}
-            />
+            />}
             {/* ── Équipements (parc) ── */}
             <Section icon={Package} title="Équipements">
               {/* N8 — réconciliation nomenclature gelée vs séries capturées. */}
@@ -1927,27 +2117,10 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
               <ContratsChantier installation={current} peutGerer={peutGerer} ouvrirApercu={openPreview} rechargerApercu={reloadPreview} />
             </TabsContent>
           </Tabs>
+          </ZoneDetail>
         </div>
 
-        <FormActions>
-          <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
-          {peutGerer && !current.annule && (
-            <Button variant="destructive" className="sm:mr-auto"
-                    onClick={() => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }}>
-              Annuler le chantier
-            </Button>
-          )}
-          {peutGerer && !current.annule && canonicalStatus(current.statut) === 'installe'
-            && canMoveStatus(current.statut, 'receptionne') && (
-            <Button variant="success" loading={receptBusy} onClick={marquerReceptionne}>
-              Marquer réceptionné
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
-          {peutGerer && <Button loading={saving} onClick={handleSave}>
-            {saving ? 'Enregistrement…' : 'Mettre à jour'}
-          </Button>}
-        </FormActions>
+        {!fiche && actions}
       </SheetContent>
 
       {/* Confirmation d'annulation — remplace window.prompt, même appel API. */}

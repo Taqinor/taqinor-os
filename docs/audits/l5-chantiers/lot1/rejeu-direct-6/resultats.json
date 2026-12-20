@@ -1,0 +1,25 @@
+{
+ "sha": "d86a56fb1b1eb066675074696689e08d25066b6a",
+ "date": "2026-12-19",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P2",
+   "verdict": "PASS",
+   "trace": "n1.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "raison": "Technicien 390x844 sur liste, fiches 1/2/3 (7 onglets + Ce que voit le client), Ma journée, sur-le-toit 1/2, fin-de-journée 1/2, matériel, planification, aujourd'hui, réception ?id=2/?id=3 : 0 5xx, 0 403 argent/ (aucune requête argent/), 0 404 approvisionnement/, 0 pageerror (n1.json, r7.json, s6.json). Oracles 2 et 3 : seuls restent 12 x 404 records/attachments/*/download/ (onglet Photos fiches 2/3, pièces factices d'un ancien rejeu) et leurs 12 erreurs console, classés à part comme demandé. 0 montant DH/MAD à l'écran ni dans le JSON ; onglet Contrats sans bouton ni montant. Contre-épreuve demo_admin : bloc argent fiche 1 et réception ?id=2 lisibles, onglet Contrats fonctionnel (c6.json). Oracle 4 NA : gestes en lecture seule, dialog non écouté. Oracle 10 : 14 violations identiques au rejeu 5, aucune sur chantiers. Constat hors oracle N6-1 (S3, déjà présent) : bouton Ajouter réserve hors écran à 390."
+  }
+ ]
+}

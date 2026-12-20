@@ -1,0 +1,239 @@
+/* ACHT1341 — téléphone « Ma journée » (maquette TelJournee.dc.html, 390 × 844).
+   Jetons --ch-* seulement (déclarés dans 60-jetons-v2.css) ; teintes dérivées
+   par color-mix. Cibles ≥ 48 px, action principale 56 px, texte ≥ 13 px. */
+.chantiers-v2.ch-journee {
+  background: var(--ch-fond);
+  color: var(--ch-texte-1);
+  font-size: 15px;
+  /* La page n'est jamais bornée en hauteur (le défilement est celui de la
+     coque) : sans cela, la zone or collante se colle à ce bloc et sort de
+     l'écran. scrollTop reste lu à 0, comme avant (tirer pour actualiser). */
+  overflow: visible;
+}
+.chantiers-v2 .ch-journee__entete .ch-journee__date::first-letter { text-transform: uppercase; }
+.chantiers-v2 .ch-journee__entete {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 48px;
+}
+.chantiers-v2 .ch-journee__bonjour {
+  font-family: var(--ch-police-titre); font-size: 22px; font-weight: 600;
+  line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chantiers-v2 .ch-journee__date { font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__envoi {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  min-height: 48px; padding: 0 14px; border-radius: 24px;
+  background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
+  border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
+  color: var(--ch-texte-1); font-size: 14px; font-weight: 700;
+}
+.chantiers-v2 .ch-journee__envoi[data-echec] {
+  border-color: var(--ch-refus); border-width: 2px;
+}
+.chantiers-v2 .ch-journee__envoi[data-echec] svg { color: var(--ch-refus); }
+
+/* Chantier en cours — carte navy (lueur or de la maquette). */
+.chantiers-v2 .ch-journee__hero {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 18px 18px 16px; border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--ch-or) 22%, transparent), transparent 60%),
+    var(--ch-navy);
+  color: var(--ch-navy-texte);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
+}
+.chantiers-v2 .ch-journee__hero-haut { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chantiers-v2 .ch-journee__pastille {
+  padding: 2px 10px; border-radius: 11px; font-size: 13px; font-weight: 700;
+  background: color-mix(in srgb, var(--ch-or) 20%, transparent);
+  color: color-mix(in srgb, var(--ch-or) 70%, var(--ch-navy-texte));
+}
+.chantiers-v2 .ch-journee__depuis {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: auto;
+  font-size: 13px; font-weight: 600;
+  color: color-mix(in srgb, var(--ch-ok) 45%, var(--ch-navy-texte));
+}
+.chantiers-v2 .ch-journee__nom {
+  font-family: var(--ch-police-titre); font-size: 26px; font-weight: 700; line-height: 1.15;
+}
+.chantiers-v2 .ch-journee__nom button { min-height: 48px; text-align: left; }
+.chantiers-v2 .ch-journee__lieu { font-size: 15px; color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-journee__ck {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin: 8px 0 6px; font-size: 14px; color: var(--ch-navy-detail);
+}
+.chantiers-v2 .ch-journee__ck-val { font-size: 16px; font-weight: 700; color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-journee__barre {
+  height: 8px; border-radius: 4px; overflow: hidden;
+  background: color-mix(in srgb, var(--ch-navy-texte) 16%, transparent);
+}
+.chantiers-v2 .ch-journee__barre span { display: block; height: 100%; background: var(--ch-or); }
+.chantiers-v2 .ch-journee__liens { display: flex; gap: 10px; margin-top: 12px; }
+.chantiers-v2 .ch-journee__liens a {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; border-radius: var(--ch-rayon-tuile);
+  border: 1px solid color-mix(in srgb, var(--ch-navy-texte) 24%, transparent);
+  background: color-mix(in srgb, var(--ch-navy-texte) 14%, transparent);
+  color: var(--ch-navy-texte); font-size: 15px; font-weight: 600;
+}
+
+/* À faire / Ensuite — listes blanches à lignes. */
+.chantiers-v2 .ch-journee__bloc { display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-journee__h2 {
+  font-family: var(--ch-police-titre); font-size: 18px; font-weight: 600; color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-journee__liste {
+  display: flex; flex-direction: column; border-radius: 18px;
+  background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
+}
+.chantiers-v2 .ch-journee__ligne {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 60px; padding: 6px 12px; text-align: left; color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-journee__ligne > svg { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__tuile {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 40px; height: 40px; border-radius: 12px; background: var(--ch-fond); color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-journee__libelle { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.chantiers-v2 .ch-journee__valeur {
+  font-family: var(--ch-police-titre); font-size: 17px; font-weight: 700; white-space: nowrap;
+}
+.chantiers-v2 .ch-journee__valeur[data-vide],
+.chantiers-v2 .ch-journee__charge[data-vide] {
+  font-family: inherit; font-size: 14px; font-weight: 500; font-style: italic; color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-journee__petit { display: block; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__charge { display: block; font-size: 15px; font-weight: 600; }
+
+/* « Il me manque du matériel » — bouton secondaire, jamais or. */
+.chantiers-v2 .ch-journee__manque {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface-2); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
+}
+/* fix-tel S2 — refus dit en clair (hors ligne, sans chantier), jamais un code. */
+.chantiers-v2 .ch-journee__info {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 14px;
+}
+/* fin-tel — feuille « Il me manque du matériel » : désignation, quantité,
+   note ; aucun champ de prix. Chantier et intervention déjà renseignés. */
+.chantiers-v2 .ch-manque { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+.chantiers-v2 .ch-manque__contexte {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 14px;
+  border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); font-size: 14px;
+}
+.chantiers-v2 .ch-manque__contexte div { display: flex; gap: 8px; }
+.chantiers-v2 .ch-manque__contexte dt { color: var(--ch-texte-2); min-width: 88px; }
+.chantiers-v2 .ch-manque__contexte dd { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__champ { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__champ :is(input, select, textarea) {
+  min-height: 48px; padding: 8px 12px; border-radius: 12px;
+  background: var(--ch-surface); border: 1px solid var(--ch-filet-fort);
+  color: var(--ch-texte-1); font-size: 16px; font-weight: 400;
+}
+.chantiers-v2 .ch-manque__champ :is(input, textarea)::placeholder { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-manque__refus {
+  padding: 10px 14px; border-radius: var(--ch-rayon-tuile); font-size: 14px; font-weight: 600;
+  color: var(--ch-texte-1); background: var(--ch-surface); border: 2px solid var(--ch-refus);
+}
+.chantiers-v2 .ch-manque__actions { display: flex; gap: 10px; }
+.chantiers-v2 .ch-manque__actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 56px; border-radius: var(--ch-rayon-tuile); font-size: 16px; font-weight: 700;
+}
+.chantiers-v2 .ch-manque__annuler { flex: 1; background: var(--ch-surface-2); border: 1px solid var(--ch-filet); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-manque__envoyer { flex: 2; background: var(--ch-navy); color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-manque__envoyer:disabled { opacity: 0.6; }
+.chantiers-v2 .ch-journee__jour { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+/* fix-tel S1 — l'ancienne « seconde page » (carte, liste, aide, météo, photo
+   rapide, mes positions) rangée derrière UN accès, cible ≥ 48 px. */
+.chantiers-v2 .ch-journee__h2-plus { font-size: inherit; font-weight: inherit; }
+.chantiers-v2 .ch-journee__plus {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 52px; padding: 0 14px; border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 15px; font-weight: 600; text-align: left;
+}
+.chantiers-v2 .ch-journee__plus > span { flex: 1; }
+.chantiers-v2 .ch-journee__plus[aria-expanded="true"] .ch-journee__plus-chevron { transform: rotate(180deg); }
+.chantiers-v2 .ch-journee__jour-contenu { display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-journee__jour-contenu :is(button, a):not(.ch-journee__carte *) { min-height: 48px; }
+.chantiers-v2 .ch-journee__jour-contenu summary { display: flex; align-items: center; min-height: 48px; font-size: 15px; }
+.chantiers-v2 .ch-journee__cible { min-height: 48px; }
+/* La carte (Leaflet) garde ses calques dans son propre empilement : la zone or
+   collante reste au-dessus sans z-index. */
+.chantiers-v2 .ch-journee__carte { isolation: isolate; }
+
+/* L'unique bouton or, collé au bas de l'écran (zone du pouce). */
+.chantiers-v2 .ch-journee__zone-or {
+  position: sticky; bottom: 0; margin: 0 -4px; padding: 8px 4px 4px;
+  background: linear-gradient(to top, var(--ch-fond) 70%, transparent);
+}
+/* La réserve basse de .layout-content (MB1) laisse ~78 px sous le pied collant :
+   on la masque pour que la liste ne défile pas visible SOUS le bouton or. */
+.chantiers-v2 .ch-journee__zone-or::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%;
+  height: calc(64px + max(0.9rem, env(safe-area-inset-bottom))); background: var(--ch-fond);
+}
+.chantiers-v2 .ch-journee__or {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 56px; border-radius: var(--ch-rayon-entete);
+  background: var(--ch-or); color: var(--ch-action-texte);
+  box-shadow: var(--ch-action-ombre); font-size: 17px; font-weight: 700;
+}
+/* fin-tel — cadre téléphone de « Ma journée » (< 768 px) : écran plein comme
+   « Sur le toit » et « Fin de journée ». La barre du haut et la barre
+   d'onglets de l'ERP sont masquées (la coquille reste montée : verrou,
+   préchargement de la tournée, bandeaux hors ligne) ; l'écran porte la barre
+   de la maquette (« Ma journée / Mes chantiers / Plus », BarreJournee). Le
+   bouton or et cette barre forment le pied collant, DANS le flux : la réserve
+   basse de la coquille n'a plus lieu d'être, la liste s'arrête au-dessus. */
+@media (max-width: 767px) {
+  .layout:has(.ch-journee) .header,
+  .layout:has(.ch-journee) .bottom-tabbar { display: none; }
+  .layout-content:has(.ch-journee) {
+    padding: env(safe-area-inset-top) 0 0;
+  }
+  .layout:has(.ch-journee) main:focus { outline: none; }
+  .chantiers-v2.ch-journee { padding-bottom: 0; }
+  .chantiers-v2 .ch-journee__zone-or {
+    margin: 0 -12px; padding: 8px 12px 0;
+    display: flex; flex-direction: column; gap: 8px;
+    background: var(--ch-fond);
+  }
+  .chantiers-v2 .ch-journee__zone-or::after { display: none; }
+}
+.chantiers-v2 .ch-barre {
+  display: flex; margin: 0 -12px;
+  padding: 0 8px env(safe-area-inset-bottom);
+  background: var(--ch-surface); border-top: 1px solid var(--ch-filet);
+}
+.chantiers-v2 .ch-barre__onglet {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 60px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2);
+  border-top: 3px solid transparent;
+}
+.chantiers-v2 .ch-barre__onglet.is-actif { color: var(--ch-texte-1); font-weight: 700; border-top-color: var(--ch-or); }
+.chantiers-v2 .ch-barre__plus { display: flex; flex-direction: column; padding: 0 16px 16px; }
+.chantiers-v2 .ch-barre__plus a {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 4px;
+  font-size: 16px; font-weight: 600; color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-barre__plus li + li { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-barre__picto { display: inline-flex; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__visite {
+  min-height: 48px; padding: 0 4px; font-size: 14px; font-weight: 600;
+  color: var(--ch-texte-1); text-decoration: underline; text-underline-offset: 3px;
+}
+/* fin-tel — « Plein soleil » et « Actualiser » du pli : cibles de 48 px de large aussi. */
+.chantiers-v2 .ch-journee__cible { min-width: 48px; min-height: 48px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-journee__ligne:is(button):hover,
+  .chantiers-v2 .ch-journee__manque:hover,
+  .chantiers-v2 .ch-journee__plus:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
+}

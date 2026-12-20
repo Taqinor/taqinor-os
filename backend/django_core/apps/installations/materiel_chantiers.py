@@ -1,0 +1,258 @@
+"""ACHT1320 — « Matériel » de tous les chantiers (contrat
+``contract_samples/chantiers_materiel.json``).
+
+Lecture seule. Réutilise ``selectors.approvisionnement_chantier`` (jamais
+recopié) sur une fenêtre BORNÉE : chantiers non annulés ni clôturés, en
+« à venir » (signé → planifié) plafonnés à ``PLAFOND_A_VENIR``, en pose
+plafonnés à ``PLAFOND_EN_POSE``. AUCUN prix, ni d'achat ni de vente :
+seules les clés nommées ci-dessous sortent des lignes d'approvisionnement.
+« Matériel commandé » = bons de commande ENVOYÉS (``en_commande_envoye``).
+
+Date de pose d'un chantier = ``date_de_pose`` (règle unique, rejeu C1) ;
+bandeau « poses des 7 prochains jours » = ``dans_les_7_jours`` (aujourd'hui
+et J+7 compris, rejeu C9), la même fenêtre que « Aujourd'hui ».
+
+Le technicien (ni ``stock_modifier`` ni ``achats_commander``) ne lit que
+``{date, a_charger}`` (ACHT1320 : « le technicien ⇒ ``a_charger`` seulement »)."""
+from collections import OrderedDict
+from datetime import date, timedelta
+
+from django.utils import timezone
+
+from .models import Installation, Intervention, PreparationMaterielLigne
+from .prochaine_action import _jour
+from .carte_chantier import initiale_equipe
+from .date_de_pose import dans_les_7_jours, dates_de_pose
+from .selectors import (
+    approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
+)
+
+PLAFOND_A_VENIR = 60
+PLAFOND_EN_POSE = 20
+S = Installation.Statut
+STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
+STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
+BCF_ENVOYE = 'envoye'
+#: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
+#: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
+CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
+
+
+def voit_l_approvisionnement(user):
+    from .synthese_chantiers import a_le_droit
+    return any(a_le_droit(user, code) for code in CODES_VUE_APPRO)
+
+
+def _client(inst):
+    c = inst.client
+    if c is None:
+        return None
+    return ' '.join(p for p in (c.prenom, c.nom) if p) or None
+
+
+def _ville(inst):
+    # ``crm.Client`` n'a PAS de ville (``AttributeError`` → 500 dès qu'un
+    # chantier sans ``site_ville`` avait un client) : la ville du chantier est
+    # celle du site, comme l'en-tête de la fiche (``entete_chantier``).
+    return (inst.site_ville or '').strip() or None
+
+
+def _unites():
+    """Unité de stock par produit, lue une fois par produit (``stock.selectors``)."""
+    from apps.stock.selectors import get_produit_scoped
+    cache = {}
+
+    def unite(company, produit_id):
+        if produit_id not in cache:
+            p = get_produit_scoped(company, produit_id)
+            cache[produit_id] = (p.unite_stock if p and p.unite_stock else 'u')
+        return cache[produit_id]
+    return unite
+
+
+def _livraison(bons):
+    dates = [b['date_livraison_prevue'] for b in bons
+             if b['statut'] == BCF_ENVOYE and b['date_livraison_prevue']]
+    return min(dates) if dates else None
+
+
+def _evaluer(inst, appro, equipe, unite, date_pose):
+    """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit."""
+    lignes = appro['lignes']
+    total = len(lignes)
+    base = {
+        'installation_id': inst.pk, 'reference': inst.reference,
+        'client': _client(inst), 'ville': _ville(inst),
+        'date_pose': date_pose.isoformat() if date_pose else None,
+        'equipe': equipe, 'note': None, 'livraison_prevue': None,
+    }
+    if not total:
+        return dict(base, articles_ok=None, articles_total=None, manque=[],
+                    etat='sans_nomenclature', geste=None,
+                    ligne_etat='Nomenclature vide : à renseigner'), []
+    manques, attente, ok = [], [], 0
+    for li in lignes:
+        if li['manque'] > 0:
+            manques.append(li)
+            continue
+        brut = li['requis'] - li['deja_sorti'] - li['disponible']
+        if brut > 0:  # couvert par un bon ENVOYÉ, pas encore reçu
+            attente.append(li)
+        else:
+            ok += 1
+    nommes = [{'designation': li['designation'], 'quantite': li['manque'],
+              'unite': unite(inst.company, li['produit_id'])} for li in manques]
+    if manques:
+        etat, ligne, geste, livraison = 'a_commander', 'À commander', 'commander_manques', None
+    elif attente:
+        livraison = _livraison(appro['bons_commande'])
+        noms = ' et '.join(li['designation'] for li in attente[:2])
+        quand = (f"attendus le {_jour(date.fromisoformat(livraison))}"
+                 if livraison else 'attendus, date de livraison non communiquée')
+        etat, ligne, geste = 'en_route', f'{noms} {quand}', 'donner_nouvelles'
+    else:
+        etat, livraison = 'complet', None
+        if not date_pose:
+            ligne, geste = "Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'
+        else:
+            ligne = f'Complet, rangé pour {equipe}' if equipe else 'Complet, prêt à poser'
+            geste = 'imprimer_chargement'
+    return dict(base, articles_ok=ok, articles_total=total, manque=nommes,
+                etat=etat, ligne_etat=ligne, livraison_prevue=livraison,
+                geste=geste), manques
+
+
+def _a_charger(company, jour, qs_ids):
+    from collections import defaultdict
+    preps = (PreparationMaterielLigne.objects
+             .filter(preparation__intervention__company=company,
+                     preparation__intervention__date_prevue=jour,
+                     preparation__intervention__installation_id__in=qs_ids)
+             .select_related('preparation__intervention__equipe_ref',
+                             'preparation__intervention__installation__client', 'produit')
+             .order_by('preparation__intervention_id', 'ordre', 'id'))
+    groupes = OrderedDict()
+    for lp in preps:
+        interv = lp.preparation.intervention
+        eq = interv.equipe_ref
+        cle = (eq.pk if eq else None, interv.installation_id)
+        if cle not in groupes:
+            inst = interv.installation
+            nom_c = _client(inst)
+            ville = _ville(inst)
+            groupes[cle] = {
+                'equipe_id': eq.pk if eq else None, 'equipe': eq.nom if eq else None,
+                'initiale': initiale_equipe(eq.nom if eq else None),
+                'chantier': ' — '.join(p for p in (nom_c, ville) if p) or inst.reference,
+                'lignes': defaultdict(lambda: [0, 'u'])}
+        agg = groupes[cle]['lignes'][lp.designation]
+        agg[0] += lp.quantite_requise
+        agg[1] = (lp.produit.unite_stock if lp.produit_id and lp.produit.unite_stock else 'u')
+    equipes = []
+    for g in groupes.values():
+        g['lignes'] = [{'designation': d, 'quantite': q, 'unite': u}
+                       for d, (q, u) in g['lignes'].items()]
+        equipes.append(g)
+    return {'jour': jour.isoformat(), 'equipes': equipes}
+
+
+def _en_pose(inst, interv, today, equipe):
+    series = pct = None
+    if interv is not None:
+        s = serials_attendus_intervention(interv)
+        if s['nb_attendus']:
+            series = {'releves': s['nb_releves'], 'attendues': s['nb_attendus']}
+            pct = int(round(100 * s['nb_releves'] / s['nb_attendus']))
+    debut, fin = inst.date_pose_prevue, inst.date_pose_fin_prevue
+    jour = total = None
+    if debut and fin and fin >= debut:
+        jour = min(max((today - debut).days + 1, 1), (fin - debut).days + 1)
+        total = (fin - debut).days + 1
+    return {'installation_id': inst.pk, 'reference': inst.reference,
+            'client': _client(inst), 'ville': _ville(inst), 'equipe': equipe,
+            'jour': jour, 'jours_total': total, 'series': series,
+            'pourcentage': pct, 'demande': None}
+
+
+def _borne(qs, plafond):
+    """CRITIQUE I6 — ``(lignes plafonnées, total)`` : le plafond s'applique en
+    base AVANT tout calcul par chantier ; le total n'est compté (une requête)
+    que si le plafond coupe vraiment."""
+    lignes = list(qs.order_by('date_pose_prevue', 'pk')[:plafond + 1])
+    if len(lignes) <= plafond:
+        return lignes, len(lignes)
+    return lignes[:plafond], qs.count()
+
+
+def materiel_tous_chantiers(chantiers_qs, user, today=None):
+    """``chantiers_qs`` = chantiers visibles de l'appelant (société + portée)."""
+    today = today or timezone.localdate()
+    company = user.company
+    base = (scoper_chantiers(chantiers_qs.filter(company=company, annule=False), user)
+            .select_related('client', 'company'))
+    demain = today + timedelta(days=1)
+    if not voit_l_approvisionnement(user):
+        return {'date': today.isoformat(),
+                'a_charger': _a_charger(company, demain, base.values('pk'))}
+    a_venir, total_a_venir = _borne(base.filter(statut__in=STATUTS_A_VENIR), PLAFOND_A_VENIR)
+    en_pose, total_en_pose = _borne(base.filter(statut__in=STATUTS_EN_POSE), PLAFOND_EN_POSE)
+    tronque = None
+    if total_a_venir > len(a_venir) or total_en_pose > len(en_pose):
+        tronque = {'a_venir_servis': len(a_venir), 'a_venir_total': total_a_venir,
+                   'en_pose_servis': len(en_pose), 'en_pose_total': total_en_pose}
+    ids = [i.pk for i in a_venir + en_pose]
+    equipes, interventions = {}, {}
+    for it in (Intervention.objects.filter(company=company, installation_id__in=ids)
+               .select_related('equipe_ref').order_by('date_prevue', 'pk')):
+        interventions.setdefault(it.installation_id, it)
+        if it.equipe_ref_id and it.installation_id not in equipes:
+            equipes[it.installation_id] = it.equipe_ref.nom
+    unite = _unites()
+    dates = dates_de_pose(a_venir, today)
+
+    # À venir : jamais NULL en tête (les dates fixées d'abord, dans l'ordre).
+    a_venir.sort(key=lambda i: (dates[i.pk] is None, dates[i.pk] or today, i.pk))
+    lignes_ch, manques_par, regroupe = [], [], OrderedDict()
+    par_jour = OrderedDict()
+    for inst in a_venir:
+        appro = approvisionnement_chantier(inst)
+        ligne, manques = _evaluer(inst, appro, equipes.get(inst.pk), unite, dates[inst.pk])
+        lignes_ch.append(ligne)
+        if manques:
+            manques_par.append({'installation_id': inst.pk, 'client': ligne['client'],
+                                'articles': len(manques)})
+        for li in manques:
+            r = regroupe.setdefault(li['produit_id'], {
+                'produit_id': li['produit_id'], 'designation': li['designation'],
+                'quantite': 0, 'unite': unite(company, li['produit_id']),
+                'fournisseur_nom': li['fournisseur_nom'] or None,
+                'stock_total': li['stock_total'], 'chantiers': []})
+            r['quantite'] += li['manque']
+            r['chantiers'].append({'installation_id': inst.pk, 'client': ligne['client']})
+        d = dates[inst.pk]
+        if dans_les_7_jours(d, today):
+            par_jour[d] = par_jour.get(d, True) and ligne['etat'] == 'complet'
+    attente = [{'installation_id': c['installation_id'], 'client': c['client'],
+                'livraison_prevue': c['livraison_prevue']}
+               for c in lignes_ch if c['etat'] == 'en_route']
+    jours = [{'date': d.isoformat(), 'etat': 'pret' if p else 'manque'}
+             for d, p in sorted(par_jour.items())]
+    complets = [{'installation_id': c['installation_id'], 'client': c['client']}
+                for c in lignes_ch if c['etat'] == 'complet']
+    return {
+        'date': today.isoformat(),
+        'poses_7_jours': {'jours': len(jours),
+                          'prets': sum(1 for j in jours if j['etat'] == 'pret'),
+                          'avec_manque': sum(1 for j in jours if j['etat'] == 'manque'),
+                          'par_jour': jours},
+        'complets': {'nombre': len(complets), 'chantiers': complets},
+        'en_attente_livraison': {'nombre': len(attente), 'chantiers': attente},
+        'manques_a_commander': {'articles': sum(m['articles'] for m in manques_par),
+                                'chantiers': len(manques_par), 'par_chantier': manques_par},
+        'chantiers': lignes_ch,
+        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), today, equipes.get(i.pk))
+                              for i in en_pose],
+        'a_commander': list(regroupe.values()),
+        'tronque': tronque,
+        'a_charger': _a_charger(company, demain, base.values('pk')),
+    }

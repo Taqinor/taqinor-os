@@ -1,0 +1,300 @@
+{
+ "sha": "4d4969a9bac8e12d3b42b1dc7bb90b590d669676",
+ "date": "2026-12-19",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "raison": "Par étape OK à 1440 ; fiche v2 (Signé étape 1 sur 7, pose samedi 19 décembre) ; note : POST noter/ 201, toujours là après rechargement ; « Ce que voit le client » sans prix ni nom (« Bonjour ») ; pastille Matériel → onglet Matériel & BC ; Tout le détail → notes → Mettre à jour : PATCH 200 « Enregistré. », relu après rechargement. Restent N6 (« 19 déc. · demo_admin ») et C1 (champ 26/12), non bloquants. Oracle 4 : aucun écouteur de dialogue natif posé (NA).",
+   "captures": [
+    "P1_01_par_etape.png",
+    "P1_02_fiche.png",
+    "P1_02b_fiche_full.png",
+    "P1_03_note_ecrite.png",
+    "P1_04_apres_reload.png",
+    "P1_05_ce_que_voit_le_client.png",
+    "P1_06_pastille_materiel.png",
+    "P1_07_tout_le_detail.png",
+    "P1_08_apres_maj.png",
+    "P1_09_notes_relues.png",
+    "C1_04_champ_date.png"
+   ],
+   "console": [],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "P2",
+   "verdict": "FAIL",
+   "raison": "demo_resp : « L'argent » sans coût ni marge (écran, 7 onglets, API argent sans clé cout) : OK. /chantiers/materiel en technicien : seulement « À charger demain matin » : OK. demo_tech : N1 non tenu — prix de vente servis par documents/actes/<id>/ et /pdf/ (200, 110 400 DH) et affichés à l'écran via Contrats → Aperçu (PDF) ; Émettre/Modifier avec montants sur le chantier 2 (R1, R2, bloquants). Fiche technicien : argent/ 403 et approvisionnement/ 404 en console (R7).",
+   "captures": [
+    "P2_r01_fiche.png",
+    "N1b_c1_apercu_pdf.png",
+    "N1b_c2_apercu_pdf.png",
+    "N1b_c2_modifier.png",
+    "N1_c1_04_onglet_6.png",
+    "N1_c2_04_onglet_6.png",
+    "N1_c1_04_onglet_2.png"
+   ],
+   "console": [
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   ],
+   "reseau": [
+    "GET /api/django/installations/chantiers/1/argent/ 403",
+    "GET /api/django/installations/chantiers/1/approvisionnement/ 404",
+    "GET /api/django/installations/chantiers/2/argent/ 403",
+    "GET /api/django/records/attachments/1/download/ 404",
+    "GET /api/django/records/attachments/4/download/ 404",
+    "GET /api/django/records/attachments/5/download/ 404",
+    "GET /api/django/records/attachments/2/download/ 404",
+    "GET /api/django/records/attachments/3/download/ 404",
+    "GET /api/django/records/attachments/6/download/ 404",
+    "GET /api/django/installations/chantiers/2/argent/ 403"
+   ],
+   "oracles": {
+    "1": "PASS",
+    "2": "FAIL",
+    "3": "FAIL",
+    "4": "NA",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "P3",
+   "verdict": "FAIL",
+   "raison": "0 erreur console/réseau sur les trois écrans ; dates d'accord (pose samedi 19 partout, Kanban et Jalons inclus) ; semaine suivante (21 déc.) puis retour OK. Mais les trois ne sont pas d'accord sur la pose du jour : équipe « Youssef » (Aujourd'hui) / « équipe à choisir » (Matériel) / ligne « Sans équipe » (Planning) ; prêt à poser « 0 » (Aujourd'hui) / « 1 prêt, 10/10 » (Matériel) / « 3 sur 4 » (fiche) — R4 (N6), R6. Fiche ouverte du planning : 26 décembre / À renseigner pendant ~1 s (R3, N9). Non bloquant.",
+   "captures": [
+    "P3_01_aujourdhui.png",
+    "P3_02_materiel.png",
+    "P3_03_planification.png",
+    "P3_04_semaine_suivante.png",
+    "P3_N9_900.png",
+    "P3_N9_1800.png",
+    "N8_01_kanban.png",
+    "C1_03_calendrier.png"
+   ],
+   "console": [],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "P4",
+   "verdict": "PASS",
+   "raison": "390x844 tactile. /ma-journee → « Continuer le chantier » → /ma-journee/sur-le-toit/3 ; case « EPI portés » cochée (POST cocher-safety/), toujours cochée après rechargement. Retour → Fin de journée (intervention 3) → « Terminer la journée » : POST retour/ + PATCH → « Statut : Terminée. » + « Journée terminée, envoyée. », API : terminee. Cas refusé (intervention 1) : double tap → 1 seul PATCH → 409, refus dit (« Confirmez « Tout est chargé »… »), aucun succès, API : a_preparer. « Il me manque du matériel » : feuille sans prix, Annuler → aucune requête. Seule erreur console : le 409 attendu du cas refusé.",
+   "captures": [
+    "P4_01_ma_journee.png",
+    "P4_02_sur_le_toit.png",
+    "P4_03_case_cochee.png",
+    "P4_04_apres_reload.png",
+    "P4_05_retour.png",
+    "P4_06_fin_de_journee.png",
+    "P4_07_apres_terminer.png",
+    "P4_08_fin_i1.png",
+    "P4_09_refus_i1.png",
+    "P4_10_manque.png",
+    "P4_11_manque_annule.png"
+   ],
+   "console": [
+    "[error] Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ],
+   "reseau": [
+    "PATCH /api/django/installations/interventions/1/ 409"
+   ],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "raison": "Sans session 390x844, /intervention/<jeton réel> : « Bonjour / Votre pose est prévue samedi 19 décembre / étape 1 sur 7 / Devis signé — Vous êtes ici » ; texte identique, ligne à ligne, à l'aperçu « Ce que voit le client » relevé au même moment ; aucun prix (texte et JSON public). Jeton faux → « Ce lien n'est plus valide » neutre (404 voulu).",
+   "captures": [
+    "P5_00_apercu_client.png",
+    "P5_01_public.png",
+    "P5_01b_public_full.png",
+    "P5_02_jeton_faux.png"
+   ],
+   "console": [
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "reseau": [
+    "GET /api/django/public/installations/intervention/faux-jeton-0000000000000000000000000000/ 404"
+   ],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "raison": "1180x820. reception?id=1 (Signé) : bandeau rouge « La réception n'est pas encore possible : le chantier est à l'étape « Signé »… », « Faire signer la réception » et « Signer ici » éteints, plus de « Faire signer quand même ». reception?id=2 (Installé) : réserve ajoutée (POST reserves/ 201, « 1 réserve ouverte sur 2 »), relue après rechargement, « Lever » → confirmation « Lever cette réserve ? » → POST lever/ 200 → « Levée », « 0 réserve ouverte sur 2 » après rechargement. Rien émis ni signé.",
+   "captures": [
+    "P6_01_reception_signe.png",
+    "P6_02_reception_installe.png",
+    "P6_04_reserve_ajoutee.png",
+    "P6_05_confirmation_levee.png",
+    "P6_06_levee.png",
+    "P6_07_apres_reload.png"
+   ],
+   "console": [],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "raison": "Kanban : CHT-202612-0001 glissé de Signé vers Planifié → bandeau rouge « Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois… », aucune requête d'écriture ; le sélecteur de statut de la carte ne propose que les étapes voisines. PATCH direct {statut: installe} → 409 « Passage de Signé à Installé refusé : un pas à la fois. ». Statut relu par l'API : signe (avant/après).",
+   "captures": [
+    "P7_01_kanban.png",
+    "P7_02_glisse.png",
+    "P7_03_lache.png"
+   ],
+   "console": [],
+   "reseau": [],
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ],
+ "contre_verification": [
+  {
+   "id": "N1",
+   "verdict": "partiel",
+   "preuve": "Liste Contrats corrigée (prix_ttc/regle_ttc/reste_ttc null, plus de Prix/Réglé/Reste : N1_c1_04_onglet_6.png) ; mais GET documents/actes/1..10/ et /pdf/ → 200 avec 110 400 DH / 80 400 DH (act_tech_*.json, *.pdf.txt) et le technicien lit « PRIX CONVENU 110 400,00 DH » dans Contrats → Aperçu (PDF) (N1b_c1_apercu_pdf.png) ; Modifier/Émettre + montants des échéances sur le ch. 2 (N1b_c2_modifier.png). Bloquant (R1, R2)."
+  },
+  {
+   "id": "N2",
+   "verdict": "ok",
+   "preuve": "demo_tech ch. 1 : onglet « Matériel » sans bandeau anglais, pied réduit à « Fermer » (N1_c1_04_onglet_2.png). Résidu invisible : GET approvisionnement/ 404 en console (R7)."
+  },
+  {
+   "id": "N3",
+   "verdict": "ok",
+   "preuve": "Page publique et aperçu identiques : « Votre pose est prévue samedi 19 décembre », étape 1 sur 7 Devis signé, comme la fiche (P5_01_public.png, P5_00_apercu_client.png, p5.json)."
+  },
+  {
+   "id": "N4",
+   "verdict": "ok",
+   "preuve": "Double tap sur « Terminer l'intervention » (intervention 1) → 1 seul PATCH → 409, refus dit, statut a_preparer (p4.json t1_req, P4_09_refus_i1.png)."
+  },
+  {
+   "id": "N5",
+   "verdict": "ok",
+   "preuve": "Aujourd'hui : seul « Karim Alaoui — Marrakech · Pose / Sur site depuis 06:02 » (exact), Omar Tazi n'est plus sur site (P3_01_aujourdhui.png)."
+  },
+  {
+   "id": "N6",
+   "verdict": "non-fait",
+   "preuve": "Fiche « 3 sur 4 » et « 19 déc. · demo_admin » ; Aujourd'hui « Prêts à poser 0 » ; Matériel « 1 jours de pose, 1 prêt », « Complet, prêt à poser 10/10 », « équipe à choisir » (P1_02b_fiche_full.png, P3_01, P3_02 ; R4)."
+  },
+  {
+   "id": "N7",
+   "verdict": "ok",
+   "preuve": "reception?id=1 (Signé) : refus en rouge, « Faire signer la réception » éteint, « Faire signer quand même » absent (P6_01_reception_signe.png, p67.json boutons)."
+  },
+  {
+   "id": "N8",
+   "verdict": "ok",
+   "preuve": "Kanban : date 19/12/2026, référence sur une ligne (175×16) (N8_01_kanban.png, p3.json kanban_refs)."
+  },
+  {
+   "id": "N9",
+   "verdict": "non-fait",
+   "preuve": "Depuis le planning, à 916 ms la fiche dit « pose le samedi 26 décembre », « À renseigner » ×2, « Rien dans le fil » ; juste à 1 803 ms (P3_N9_900.png, P3_N9_1800.png ; R3)."
+  },
+  {
+   "id": "C1",
+   "verdict": "partiel",
+   "preuve": "Fiche, Jalons, Interventions, Kanban, Planning, client : 19/12. Mais Tout le détail → « Pose prévue le » = 12/26/2026 sous l'aide « planifiée le 19/12/2026 : c'est la date dite partout » (C1_04_champ_date.png ; R5)."
+  },
+  {
+   "id": "C12",
+   "verdict": "ok",
+   "preuve": "« Ce que voit le client » et page publique : « Bonjour » sans identifiant (P1_05, P5_01_public.png)."
+  },
+  {
+   "id": "Annuler le chantier visible au technicien",
+   "verdict": "partiel",
+   "preuve": "Ch. 1 : pied vide pour demo_tech (N1_c1_04_onglet_2.png). Ch. 2 (dont il est responsable) : « Mettre à jour », « Marquer réceptionné », « Annuler le chantier » visibles (N1_c2_04_onglet_6.png) ; PATCH notes inchangées → 200 (patch_tech_c2.json)."
+  },
+  {
+   "id": "Réception avant Installé",
+   "verdict": "ok",
+   "preuve": "Refus dit et aucun chemin de signature sur un chantier Signé (P6_01_reception_signe.png) ; P7 : Signé→Installé → 409."
+  }
+ ]
+}

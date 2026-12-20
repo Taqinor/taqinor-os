@@ -557,6 +557,8 @@ etape('PF12.2-AERR160-recette', ['AERR160'], async ({ page, suivi, testInfo }) =
   const fermer = () => recette.locator('button:not([aria-label])').filter({ hasText: /^\s*Fermer\s*$/ }).click()
   const ouvrir = async () => {
     await p.goto(`/chantiers?id=${ids.inst}`)
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await p.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     await p.getByRole('tab', { name: /Jalons/ }).click({ timeout: 60_000 })
     await expect(p.getByTestId('ch6-recette')).toBeVisible({ timeout: 30_000 })
     await p.getByRole('button', { name: /fiche de recette/ }).first().click()

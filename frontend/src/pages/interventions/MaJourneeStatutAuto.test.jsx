@@ -34,6 +34,7 @@ vi.mock('../../ui/Toaster', () => ({
 
 import installationsApi from '../../api/installationsApi'
 import MaJourneePage, { statutDerive, statutsProposables } from './MaJourneePage'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 const todayISO = () => {
   const d = new Date()
@@ -41,7 +42,7 @@ const todayISO = () => {
 }
 
 beforeEach(() => {
-  installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+  installationsApi.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
   installationsApi.updateIntervention.mockResolvedValue({ data: {} })
 })
 

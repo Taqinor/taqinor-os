@@ -23,7 +23,13 @@ client est la plainte n° 1 des clients d'installateurs solaires.
   par chantier ; messages au client prêts à partir par WhatsApp à chaque changement ; trois photos choisies par le chef
   d'équipe et relues par le bureau ; l'argent sur la fiche (coût pour le Directeur seul, rien pour le technicien).
 - Pris par défaut, À CONFIRMER par Reda : alerte « client sans nouvelle » à 7 jours ; suivi GPS continu éteint par
-  défaut (une seule prise à l'arrivée) ; « Nouveau chantier » sans devis réservé au Directeur.
+  défaut (une seule prise à l'arrivée).
+- Lot 1 (19/12/2026) : dix écrans construits sur `dev-l5-chantiers-lot1`, pas encore sur `main` ; neuf PROCHE, « Ma
+  journée » ÉLOIGNÉ ; reprise du lot 2 par `ETAT.md` et `PROMPT-SESSION-SUIVANTE.md`.
+- Choix pris par l'ORCHESTRATEUR en l'absence de Reda, À CONFIRMER, réversibles (ce ne sont pas ses décisions) :
+  `docs/audits/decisions.yml` D-CHL5-6 à 14 (retard = fin prévue sinon pose prévue passée ; fiche = dialogue
+  plein cadre ; « Par étape » ; « Nouveau chantier » NON affiché, ce qui remplace le défaut du tour 0 ; initiale
+  d'équipe = première lettre du nom sans « Équipe »…). D-CHL5-1 à 5 et 15 à 17 : questions ouvertes, tâches GATED.
 - Les 48 comportements figés listés dans `docs/audits/l5-chantiers/inventaire/I3-parcours-et-decisions.md` §2 tiennent
   toujours ; la maquette ne les lève pas.
 - Leçon de méthode : Capterra, G2 et Reddit sont fermés aux outils de recherche ; le flux public des avis de l'App

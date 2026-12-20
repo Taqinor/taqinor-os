@@ -27,7 +27,7 @@ import unittest
 from pathlib import Path
 
 import fitz
-from django.test import tag
+from django.test import TestCase, tag
 
 from apps.documents.contrats.rendu import html_de, pdf_de
 
@@ -642,3 +642,308 @@ class ProfilLecturePureTests(unittest.TestCase):
 
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()
+
+
+# Rejeu N1 — portée de l'onglet Contrats par rôle (technicien / Directeur).
+class PorteeContratsParRoleTests(TestCase):
+    def test_technicien_affecte_ni_montant_ni_geste_le_directeur_tout(self):
+        # Imports locaux : test_contrats_api est un fichier mur (aucune
+        # croissance permise) ; ce test de portée par rôle vit donc ici.
+        from django.contrib.auth import get_user_model
+
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import ACTE, DOSSIER, api
+        from apps.documents.tests.test_contrats_dossier import Vente
+        from apps.roles.models import Role
+        User = get_user_model()
+        self.v = Vente(self)
+        """Rejeu N1 — le technicien affecté (vrai rôle du registre) lit
+        l'onglet Contrats de son chantier : aucun montant de vente servi
+        (prix, réglé, reste, avertissements chiffrés) et aucun geste
+        d'écriture — il n'écrit pas ce chantier (hors portée d'écriture de
+        la fiche) ; la route d'émission le refuse. Le Directeur voit tout."""
+        from apps.installations.models import Intervention
+        from apps.roles.permissions_registre import (
+            DIRECTEUR_PERMISSIONS, TECHNICIEN_PERMISSIONS)
+        self.v.payer('10000')
+
+        def compte(nom, permissions):
+            role = Role.objects.create(company=self.v.company, nom=nom,
+                                       permissions=list(permissions))
+            return User.objects.create_user(
+                username=f'ctr-{nom}-{self.v.company.pk}', password='x',
+                company=self.v.company, role=role)
+        technicien = compte('Technicien', TECHNICIEN_PERMISSIONS)
+        directeur = compte('Directeur', DIRECTEUR_PERMISSIONS)
+        Intervention.objects.create(
+            company=self.v.company, installation=self.v.chantier,
+            type_intervention='pose', created_by=self.v.user,
+            technicien=technicien)
+        montants = ('prix_ttc', 'regle_ttc', 'reste_ttc')
+        gestes = ('peut_modifier', 'peut_emettre', 'peut_signer',
+                  'peut_rouvrir', 'peut_envoyer')
+        r = api(technicien).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200)
+        for cle in montants:
+            self.assertIsNone(r.data[cle], cle)
+        self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
+        self.assertFalse(any(a['avertissements'] for a in r.data['actes']))
+        self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
+        brouillon = next(a for a in r.data['actes']
+                         if a['statut'] == T.BROUILLON)
+        self.assertEqual(api(technicien).post(
+            ACTE.format(brouillon['id']) + 'emettre/').status_code, 403)
+        r = api(directeur).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(all(r.data[cle] for cle in montants))
+        self.assertTrue(any(a['peut_modifier'] for a in r.data['actes']))
+
+
+# Rejeu 3, R1/R2 — D-ACAL-165 sur le RENDU des actes : rôle × sortie.
+class MontantsDesActesParRoleTests(TestCase):
+    """Aucun rendu d'acte à montants (contenu JSON, éditeur, PDF, lien remis
+    au client, échéances) à qui ne voit pas les prix de vente : 403 en
+    clair ; le Directeur et le responsable gardent tout ; les droits
+    d'écriture du registre ne bougent pas ; la page publique du client est
+    inchangée ; une autre société reste à 404."""
+
+    FAUX_PDF = b'%PDF-1.4 acte temoin'
+    MESSAGE = ("Ce document porte des montants : il n'est pas visible avec "
+               "votre profil.")
+
+    def setUp(self):
+        # Imports locaux : test_contrats_api est un fichier mur.
+        from django.contrib.auth import get_user_model
+
+        from apps.documents.tests.test_contrats_dossier import Vente
+        from apps.installations.models import Installation, Intervention
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            DIRECTEUR_PERMISSIONS, RESPONSABLE_PERMISSIONS,
+            TECHNICIEN_PERMISSIONS)
+        self.v = Vente(self)
+        self.v.payer('10000')
+
+        def compte(nom, permissions):
+            role = Role.objects.create(company=self.v.company, nom=nom,
+                                       permissions=list(permissions))
+            return get_user_model().objects.create_user(
+                username=f'mnt-{nom}-{self.v.company.pk}', password='x',
+                company=self.v.company, role=role)
+        self.directeur = compte('Directeur', DIRECTEUR_PERMISSIONS)
+        self.responsable = compte('Responsable', RESPONSABLE_PERMISSIONS)
+        self.affecte = compte('Technicien', TECHNICIEN_PERMISSIONS)
+        self.tech_resp = compte('Technicien2', TECHNICIEN_PERMISSIONS)
+        Intervention.objects.create(
+            company=self.v.company, installation=self.v.chantier,
+            type_intervention='pose', created_by=self.v.user,
+            technicien=self.affecte)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(
+            technicien_responsable=self.tech_resp, created_by=self.responsable)
+
+    def _api(self, user):
+        from apps.documents.tests.test_contrats_api import api
+        return api(user)
+
+    def _actes(self):
+        from apps.documents.models import ActeContractuel
+        return list(ActeContractuel.objects.filter(chantier=self.v.chantier))
+
+    def _sorties(self, user, acte):
+        from unittest import mock
+
+        from apps.documents.contrats import services as S
+        from apps.documents.tests.test_contrats_api import ACTE
+        a = self._api(user)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF), \
+                mock.patch.object(S, '_deposer_langue'):
+            return {'acte': a.get(ACTE.format(acte.pk)),
+                    'acte_ar': a.get(ACTE.format(acte.pk), {'langue': 'ar'}),
+                    'pdf': a.get(ACTE.format(acte.pk) + 'pdf/'),
+                    'pdf_ar': a.get(ACTE.format(acte.pk) + 'pdf/',
+                                    {'langue': 'ar'})}
+
+    def test_avec_le_droit_des_prix_tout_est_servi(self):
+        from apps.documents.tests.test_contrats_api import DOSSIER
+        for user in (self.directeur, self.responsable):
+            r = self._api(user).get(DOSSIER.format(self.v.chantier.pk))
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.data['prix_ttc'])
+            self.assertTrue(all(a['lisible'] for a in r.data['actes']))
+            for acte in self._actes():
+                with self.subTest(user=user.username, acte=acte.type):
+                    s = self._sorties(user, acte)
+                    self.assertEqual(s['acte'].status_code, 200)
+                    contenu = s['acte'].data['contenu']
+                    self.assertTrue(contenu['prix']['total_ttc'])
+                    self.assertTrue(contenu['echeancier'][0]['montant_ttc'])
+                    self.assertEqual(s['acte_ar'].status_code, 200)
+                    self.assertEqual(s['pdf'].status_code, 200)
+                    self.assertEqual(s['pdf'].content, self.FAUX_PDF)
+                    self.assertEqual(s['pdf_ar'].status_code, 200)
+
+    def test_sans_le_droit_aucun_rendu_d_acte_a_montants(self):
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import DOSSIER
+        self.assertEqual(T.TYPES_A_MONTANTS, frozenset(T.TYPES))
+        for user in (self.affecte, self.tech_resp):
+            r = self._api(user).get(DOSSIER.format(self.v.chantier.pk))
+            self.assertEqual(r.status_code, 200)
+            self.assertIsNone(r.data['prix_ttc'])
+            self.assertFalse(any(a['lisible'] for a in r.data['actes']))
+            self.assertFalse(any(a['document_ged_id']
+                                 for a in r.data['actes']))
+            self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
+            for acte in self._actes():
+                for sortie, rep in self._sorties(user, acte).items():
+                    with self.subTest(user=user.username, acte=acte.type,
+                                      sortie=sortie):
+                        self.assertEqual(rep.status_code, 403)
+                        self.assertEqual(rep.data['detail'], self.MESSAGE)
+                        self.assertNotIn(b'%PDF', rep.content)
+
+    def test_aucun_geste_sur_un_acte_illisible_403_meme_phrase(self):
+        """Rejeu direct 4 R2 — le technicien responsable garde son droit
+        d'écriture du registre (ACHT1426, non touché), mais aucun geste
+        n'est annoncé (tous les ``peut_*`` à false) ni accepté (403, phrase
+        de la lecture) sur un acte à montants qu'il ne lit pas : PATCH,
+        émettre, régénérer, rouvrir, signer, marquer signé, remettre au
+        client ; rien n'est écrit. Le Directeur garde tout."""
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import (
+            ACTE, DOSSIER, figer)
+        gestes = ('peut_modifier', 'peut_emettre', 'peut_signer',
+                  'peut_rouvrir', 'peut_envoyer')
+        r = self._api(self.tech_resp).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
+        r = self._api(self.directeur).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertTrue(any(a['peut_modifier'] for a in r.data['actes']))
+        contrat = next(a for a in self._actes() if a.type == T.CONTRAT)
+        livraison = figer(next(a for a in self._actes()
+                               if a.type == T.LIVRAISON), T.EMIS)
+        version = livraison.version
+        a = self._api(self.tech_resp)
+        reponses = {
+            'patch': a.patch(ACTE.format(contrat.pk), {'surcharges': {
+                'conditions_particulieres': 'Accès nord.'}}, format='json'),
+            'emettre': a.post(ACTE.format(contrat.pk) + 'emettre/'),
+            'regenerer': a.post(ACTE.format(livraison.pk) + 'regenerer/'),
+            'rouvrir': a.post(ACTE.format(livraison.pk) + 'rouvrir/'),
+            'signer': a.post(ACTE.format(livraison.pk) + 'signer/', {},
+                             format='json'),
+            'marquer_signe': a.post(ACTE.format(livraison.pk)
+                                    + 'marquer-signe/', {'signataire_nom':
+                                                         'Omar Tazi'},
+                                    format='json'),
+            'whatsapp': a.post(ACTE.format(livraison.pk) + 'whatsapp/'),
+        }
+        for geste, rep in reponses.items():
+            with self.subTest(geste=geste):
+                self.assertEqual(rep.status_code, 403, rep.data)
+                self.assertEqual(rep.data['detail'], self.MESSAGE)
+        contrat.refresh_from_db()
+        livraison.refresh_from_db()
+        self.assertEqual(contrat.statut, T.BROUILLON)
+        self.assertFalse(contrat.surcharges)
+        self.assertEqual((livraison.statut, livraison.version),
+                         (T.EMIS, version))
+        self.assertFalse(livraison.signataire_nom)
+        r = self._api(self.directeur).patch(
+            ACTE.format(contrat.pk),
+            {'surcharges': {'conditions_particulieres': 'Accès nord.'}},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        r = self._api(self.directeur).post(ACTE.format(livraison.pk)
+                                           + 'whatsapp/')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_pdf_fige_en_ged_jamais_servi_sans_le_droit_des_prix(self):
+        """Rejeu direct 4, chemin non essayé (a) — le PDF figé d'un acte émis,
+        rangé en GED, n'est servi par la GED (liste, détail, version,
+        aperçu) qu'à qui voit les prix de vente ; le technicien ne l'obtient
+        pas, même quand l'auteur du dépôt est dans sa portée (pair de même
+        superviseur, portée « équipe » du rôle Technicien)."""
+        from apps.documents.builders import GED_CABINET_CHANTIERS
+        from apps.documents.contrats import services as S
+        from apps.documents.contrats import types as T
+        from apps.ged import services as ged_services
+        from apps.ged.models import DocumentVersion
+        from apps.documents.tests.test_contrats_api import figer
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        type(self.affecte).objects.filter(
+            pk__in=(self.affecte.pk, self.responsable.pk)).update(
+                supervisor=self.directeur)
+        self.affecte.refresh_from_db()
+        document, _ = ged_services.deposit_document(
+            company=self.v.company, nom=f'Contrat {contrat.reference}',
+            source_type=S.source_ged(contrat), source_id=contrat.pk,
+            file_key='attachments/acte-temoin.pdf', mime='application/pdf',
+            filename='acte.pdf', cabinet_nom=GED_CABINET_CHANTIERS,
+            folder_nom=self.v.chantier.reference, created_by=self.responsable,
+            versionner_si_modifie=True)
+        version = DocumentVersion.objects.filter(document=document).first()
+        # Témoin : un document SANS montant du même auteur reste visible.
+        temoin = type(document).objects.create(
+            company=self.v.company, folder=document.folder, nom='Plan toiture',
+            created_by=self.responsable)
+        base = '/api/django/ged/'
+        tech, directeur = self._api(self.affecte), self._api(self.directeur)
+
+        def ids(rep):
+            data = rep.data.get('results', rep.data) if isinstance(
+                rep.data, dict) else rep.data
+            return {d['id'] for d in data}
+        r = directeur.get(f'{base}documents/')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(document.pk, ids(r))
+        r = tech.get(f'{base}documents/')
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn(document.pk, ids(r))
+        self.assertIn(temoin.pk, ids(r))
+        for url in (f'{base}documents/{document.pk}/',
+                    f'{base}versions/{version.pk}/',
+                    f'{base}versions/{version.pk}/apercu/'):
+            with self.subTest(url=url):
+                self.assertEqual(tech.get(url).status_code, 404)
+        r = tech.get(f'{base}versions/', {'document': document.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(ids(r), set())
+
+    def test_page_publique_et_autre_societe_inchangees(self):
+        from unittest import mock
+
+        from rest_framework.test import APIClient
+
+        from apps.documents.contrats import liens as L
+        from apps.documents.contrats import services as S
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_api import (
+            ACTE, DOSSIER, figer, jeton_de)
+        from apps.documents.tests.test_contrats_dossier import Vente
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        # Le lien public ne naît QUE chez un profil qui lit les montants.
+        for user in (self.affecte, self.tech_resp):
+            with self.subTest(lien_refuse=user.username):
+                refus = self._api(user).post(ACTE.format(contrat.pk)
+                                             + 'whatsapp/')
+                self.assertEqual(refus.status_code, 403)
+                self.assertNotIn('url', refus.data)
+        r = self._api(self.directeur).post(ACTE.format(contrat.pk)
+                                           + 'whatsapp/')
+        self.assertEqual(r.status_code, 200, r.data)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF), \
+                mock.patch.object(S, '_deposer_langue'):
+            p = APIClient().get(L.CHEMIN_PUBLIC.format(
+                jeton=jeton_de(r.data['url'])))
+        self.assertEqual(p.status_code, 200)
+        self.assertEqual(p.content, self.FAUX_PDF)
+        autre = Vente(self)
+        a = self._api(self.directeur)
+        acte = autre.acte(T.CONTRAT)
+        for url in (DOSSIER.format(autre.chantier.pk), ACTE.format(acte.pk),
+                    ACTE.format(acte.pk) + 'pdf/'):
+            with self.subTest(url=url):
+                self.assertEqual(a.get(url).status_code, 404)

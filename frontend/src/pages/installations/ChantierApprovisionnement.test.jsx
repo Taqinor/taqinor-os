@@ -16,7 +16,7 @@ vi.mock('../../api/installationsApi', () => ({
   default: { commanderBesoin: (...a) => mocks.commanderBesoin(...a) },
 }))
 
-import ChantierApprovisionnement from './ChantierApprovisionnement'
+import ChantierApprovisionnement, { ResumeApprovisionnement } from './ChantierApprovisionnement'
 
 const EXEMPLE = CONTRAT.exemple
 const VIDE = CONTRAT.exemple_vide
@@ -35,8 +35,21 @@ describe('ChantierApprovisionnement — contrat chantier_approvisionnement.json'
     expect(screen.getByText('1 manque')).toBeTruthy()
     expect(screen.getByText('1 article en commande')).toBeTruthy()
     expect(screen.getByText('0 article reçu')).toBeTruthy()
-    expect(screen.getByText('Pas encore prêt à poser')).toBeTruthy()
+    expect(screen.getByText('Matériel incomplet')).toBeTruthy()
     expect(screen.getByText('Date de pose non fixée')).toBeTruthy()
+  })
+
+  // C6 (rejeu direct) — la pastille de l'onglet Matériel ne parle QUE du
+  // matériel : jamais « Prêt à poser » (le verdict à quatre points, acompte
+  // compris, vit sur la fiche : « Prêt à poser ? 3 sur 4 »).
+  it.each([
+    [{ nb_lignes: 4, nb_manques: 0, nb_en_commande: 0, nb_recues: 4, pret_a_poser: true, raisons: [] }, 'Matériel complet'],
+    [{ nb_lignes: 4, nb_manques: 0, nb_en_commande: 0, nb_recues: 4, pret_a_poser: false, raisons: ['Date de pose non fixée'] }, 'Matériel complet'],
+    [{ nb_lignes: 0, nb_manques: 0, nb_en_commande: 0, nb_recues: 0, pret_a_poser: false, raisons: ['Nomenclature vide'] }, 'Matériel incomplet'],
+  ])('C6 — pastille matériel seule (%#)', (resume, libelle) => {
+    render(<ResumeApprovisionnement resume={resume} />)
+    expect(screen.getByText(libelle)).toBeTruthy()
+    expect(screen.queryByText(/^(Pas encore )?prêt à poser$/i)).toBeNull()
   })
 
   it('trie les lignes par manque décroissant, montre « N en route », cache « Déjà sorti » quand tout est à 0', () => {

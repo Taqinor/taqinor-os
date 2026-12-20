@@ -54,19 +54,20 @@ async function apiDe(testInfo, c) {
 }
 /** Onglet navigateur neuf connecté sous `c`, visites guidées fermées, observé par les oracles. La page demo_admin
  *  de l'étape est refermée : la capture de l'étape montre l'écran du rôle joué. */
-async function ecranDe(page, suivi, testInfo, c) {
+async function ecranDe(page, suivi, testInfo, c, stockage = {}) {
   if (!page.isClosed()) await page.close()
   const ctx = await page.context().browser().newContext({
     baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] }, serviceWorkers: 'block',
     viewport: { width: 1600, height: 1000 },
   })
   OUVERTS.push(() => ctx.close())
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((extra) => {
     try {
       localStorage.setItem('taqinor-pwa-install-dismissed', '1')
       localStorage.setItem('taqinor:welcome:seen:v1', '1')
+      for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v)
     } catch { /* mode privé */ }
-  })
+  }, stockage)
   await connexionApi(ctx.request, { username: c.username, password: MDP_ESSAI })
   const visites = await ctx.request.get(`${API}/onboarding/tours/`, T)
   if (visites.ok()) {
@@ -303,13 +304,17 @@ i = Installation.objects.create(company_id=${SOC}, reference='CHT-ADRG21-${m}', 
 iv = Intervention.objects.create(company_id=${SOC}, installation=i, type_intervention='pose', technicien_id=${te.id}, created_by_id=${te.id}, date_prevue=timezone.localdate())
 sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
   try {
-    const pc = await ecranDe(page, suivi, testInfo, co)
+    // L5 coque-cadre — « Par étape » est le défaut en plein cadre : la LISTE (porteuse d'« Exporter Excel ») est choisie.
+    const LISTE = { 'taqinor.chantiers.view': 'liste' }
+    const pc = await ecranDe(page, suivi, testInfo, co, LISTE)
     await pc.goto(`/chantiers?id=${ids.chantier}`)
     for (const passeRe of ['', 'relu après rechargement : ']) {
       if (passeRe) await pc.reload()
       const fiche = pc.getByRole('dialog')
       await expect(fiche.getByText(`Chantier — ${ids.ref}`).first(), `${passeRe}Commercial : fiche chantier ouverte`).toBeVisible(V)
       await expect(fiche.getByRole('button', { name: 'Fermer', exact: true }).first(), `${passeRe}Commercial : fiche rendue`).toBeVisible()
+      // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+      await fiche.getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
       for (const geste of ['Mettre à jour', 'Annuler le chantier', 'Marquer réceptionné']) {
         await expect(fiche.getByRole('button', { name: geste }), `${passeRe}Commercial : pas de « ${geste} »`).toHaveCount(0)
       }
@@ -328,6 +333,8 @@ sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
     }
     const pt = await ecranDe(page, suivi, testInfo, te)
     await pt.goto(`/chantiers?id=${ids.chantier}`)
+    // Fiche v2 (L5) : « Tout le détail » (onglets, champs, barre de commandes) est replié à l'ouverture.
+    await pt.getByRole('dialog').getByRole('button', { name: 'Ouvrir tout le détail' }).click({ timeout: 60_000 })
     // Témoin (installation_gerer, chantier « installé ») : les trois gestes de la fiche sont offerts.
     for (const geste of ['Mettre à jour', 'Annuler le chantier', 'Marquer réceptionné']) {
       await expect(pt.getByRole('dialog').getByRole('button', { name: geste }).first(), `Technicien : « ${geste} » présent`).toBeVisible(V)
@@ -335,13 +342,18 @@ sortie(dict(chantier=i.pk, ref=i.reference, iv=iv.pk))`)
     await pt.goto('/planification')
     for (const passeRe of ['', 'relu après rechargement : ']) {
       if (passeRe) await pt.reload()
+      // Planning L5 : la vue par défaut est « Planning » ; le calendrier techniciens (cartes iv-*, lecture seule) est sous « Autres vues ».
+      await pt.getByText('Autres vues', { exact: true }).click({ timeout: 60_000 })
+      await pt.getByRole('list', { name: 'Vues de la planification' }).getByRole('button', { name: 'Calendrier techniciens' }).click()
       const carte = pt.getByTestId(`iv-${ids.iv}`)
       await expect(carte, `${passeRe}Technicien : intervention au planning`).toBeVisible(V)
       await expect(carte.getByRole('button', { name: /Déplacer l'intervention/ }), `${passeRe}Technicien : carte non glissable`).toHaveCount(0)
       await expect(pt.getByText(/Lecture seule : déplacer une intervention demande le droit/), `${passeRe}Technicien : lecture seule annoncée`).toBeVisible()
     }
-    const pr = await ecranDe(page, suivi, testInfo, tr)
+    const pr = await ecranDe(page, suivi, testInfo, tr, LISTE)
     await pr.goto('/planification')
+    await pr.getByText('Autres vues', { exact: true }).click({ timeout: 60_000 })
+    await pr.getByRole('list', { name: 'Vues de la planification' }).getByRole('button', { name: 'Calendrier techniciens' }).click()
     await expect(pr.getByTestId(`iv-${ids.iv}`).getByRole('button', { name: /Déplacer l'intervention/ }), 'Technicien responsable : carte glissable').toBeVisible(V)
     await liste(pr)
     await expect(pr.getByRole('button', { name: /Exporter Excel/ }), 'Technicien responsable (installation_export) : « Exporter Excel » présent').toBeVisible(V)

@@ -1,0 +1,134 @@
+"""ACHT1340 / ACHT1360 — compléments de « Ma journée » (téléphone).
+
+Greffés sur ``GET interventions/ma-tournee/`` (contrat
+``contract_samples/ma_tournee_journee.json``) : par arrêt ``photos_demandees``,
+``checklist``, ``series`` et ``bilan_du_jour`` ; au niveau de la réponse
+``demain``. Lecture pure, bornée à la société, NOMBRE DE REQUÊTES CONSTANT
+(une requête par source pour tous les arrêts, jamais une par arrêt).
+
+Règles : aucune clé de prix (le technicien n'en reçoit aucune) ; un compteur
+sans source est ``None`` (jamais 0) ; aucune position GPS lue ni servie, la
+durée sur site vient des heures d'arrivée / retour DÉCLARÉES.
+"""
+from collections import defaultdict
+from datetime import date, timedelta
+
+from django.db.models import Count, Q
+
+
+def _paire(faits, total):
+    return {'faits': faits, 'total': total} if total else None
+
+
+def _checklists(company, installation_ids):
+    """``{installation_id: {faits, total}}`` — une requête agrégée."""
+    from .models import ChantierChecklistItem
+    lignes = (ChantierChecklistItem.objects
+              .filter(company=company, installation_id__in=installation_ids)
+              .values('installation_id')
+              .annotate(total=Count('id'), faits=Count('id', filter=Q(fait=True))))
+    return {x["installation_id"]: _paire(x["faits"], x["total"]) for x in lignes}
+
+
+def _photos(company, interventions):
+    """``({iv: nb de photos}, {iv: {créneaux couverts}})`` — une requête."""
+    from django.contrib.contenttypes.models import ContentType
+    from apps.records.models import Attachment
+    from .field_services import _slot_of_attachment
+    from .models import Intervention
+    ct = ContentType.objects.get_for_model(Intervention)
+    nb, creneaux = defaultdict(int), defaultdict(set)
+    for att in (Attachment.objects
+                .filter(company=company, content_type=ct,
+                        object_id__in=[i.pk for i in interventions])
+                .only('object_id', 'filename')):
+        nb[att.object_id] += 1
+        creneaux[att.object_id].add(_slot_of_attachment(att))
+    return nb, creneaux
+
+
+def _series(company, interventions):
+    """``({iv: séries du jour}, {installation: séries distinctes})`` — une
+    requête. Numéros vides ignorés ; doublons (casse ignorée) comptés une fois."""
+    from .models import ComponentSerial
+    jour, distincts = defaultdict(int), defaultdict(set)
+    ids = {i.pk for i in interventions}
+    chantiers = {i.installation_id for i in interventions}
+    for iv_id, inst_id, numero in (
+            ComponentSerial.objects
+            .filter(company=company, intervention__installation_id__in=chantiers)
+            .exclude(numero_serie='')
+            .values_list('intervention_id', 'intervention__installation_id',
+                         'numero_serie')):
+        numero = (numero or '').strip().upper()
+        if not numero:
+            continue
+        distincts[inst_id].add(numero)
+        if iv_id in ids:
+            jour[iv_id] += 1
+    return jour, distincts
+
+
+def _duree_sur_site(iv):
+    """Minutes arrivée -> retour déclarés (check-in, retour dépôt) ; ``None``
+    sans les deux heures. Jamais déduite d'une position GPS."""
+    from .field_capture import crew_time
+    return crew_time(iv)['duree_sur_site_min']
+
+
+def calculer_arrets(company, interventions):
+    """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour}}``."""
+    from .field_services import active_shotlist
+    if not interventions:
+        return {}
+    obligatoires = [s.cle for s in active_shotlist(company) if s.obligatoire]
+    checklists = _checklists(company, {i.installation_id for i in interventions})
+    nb_photos, creneaux = _photos(company, interventions)
+    series_jour, series_cumul = _series(company, interventions)
+    out = {}
+    for iv in interventions:
+        couverts = sum(1 for c in obligatoires if c in creneaux[iv.pk])
+        checklist = checklists.get(iv.installation_id)
+        cumul = len(series_cumul[iv.installation_id])
+        out[iv.pk] = {
+            'photos_demandees': _paire(couverts, len(obligatoires)),
+            'checklist': checklist,
+            'series': {'jour': series_jour[iv.pk], 'faits': cumul,
+                       'total': None},
+            'bilan_du_jour': {
+                'panneaux_poses': None,
+                'photos': nb_photos[iv.pk],
+                'checklist': checklist,
+                'series_jour': series_jour[iv.pk],
+                'series_total': cumul,
+                'duree_sur_site_min': _duree_sur_site(iv),
+            },
+        }
+    return out
+
+
+def demain(company, technicien, jour):
+    """Première intervention du lendemain du technicien : chantier et lignes de
+    la préparation pas encore chargées. ``None`` sans intervention ; ``a_charger``
+    ``None`` sans préparation (jamais une liste vide qui dirait « rien »)."""
+    from .models import Intervention
+    lendemain = date.fromisoformat(str(jour)) + timedelta(days=1)
+    iv = (Intervention.objects.actives()
+          .filter(company=company, technicien=technicien, date_prevue=lendemain)
+          .select_related('installation', 'installation__client')
+          .prefetch_related('preparation__materiel')
+          .order_by('id').first())
+    if iv is None:
+        return None
+    prep = getattr(iv, 'preparation', None)
+    client = getattr(iv.installation, 'client', None)
+    return {
+        'date': str(lendemain),
+        'installation': iv.installation_id,
+        'installation_reference': iv.installation.reference,
+        'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
+                       if client else None),
+        'a_charger': None if prep is None else [
+            {'designation': m.designation, 'quantite': m.quantite_requise}
+            for m in prep.materiel.all() if not m.charge],
+    }

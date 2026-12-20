@@ -1,0 +1,225 @@
+{
+ "sha": "9b1afa99d2bc8f9e990ac1a2018a449cb8d81a72",
+ "date": "2026-12-19",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "raison": "Directeur 1440x900 : tableau, fiche v2, note du fil (persistante), « Ce que voit le client », pastille Matériel, notes via « Tout le détail » : tout fonctionne. Défauts d'affichage relevés : C1 (dates de pose contradictoires, 19 contre 26 déc.), C2, C3, C4, C5, C6.",
+   "captures": [
+    "P1_01_par_etape.png",
+    "P1_02_fiche.png",
+    "P1_03_note_ecrite.png",
+    "P1_04_apres_reload.png",
+    "P1_05_fiche_rouverte.png",
+    "P1_06_ce_que_voit_le_client.png",
+    "P1_07_pastille_materiel.png",
+    "P1_08_tout_le_detail.png",
+    "P1_09_notes_saisies.png",
+    "P1_10_apres_maj.png",
+    "P1_11_notes_relues.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": []
+  },
+  {
+   "id": "P2",
+   "verdict": "PASS",
+   "raison": "Partiel. demo_resp : « L'argent » sans coût ; l'API argent répond 200 sans le champ cout. demo_tech : l'API argent répond 403 avec un message clair ; fiche et 7 onglets sans aucun DH. demo_com (vrai rôle Commercial, compte créé) : aucun chantier visible (404), parcours non jouable. À vérifier : le technicien voit « 0 chantier » sur /chantiers.",
+   "captures": [
+    "P2_demo_com_01_chantiers.png",
+    "P2_demo_resp_01_chantiers.png",
+    "P2_demo_resp_02_fiche.png",
+    "P2_demo_resp_02b_fiche_full.png",
+    "P2_demo_resp_03_tout_le_detail.png",
+    "P2_demo_tech_01_chantiers.png"
+   ],
+   "console": [
+    "demo_resp: [warning] No `HydrateFallback` element provided to render during initial hydration",
+    "demo_com: [warning] No `HydrateFallback` element provided to render during initial hydration",
+    "demo_tech: [warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "reseau": [
+    "GET /api/django/installations/chantiers/1/historique/ 404",
+    "GET /api/django/installations/chantiers/1/argent/ 403",
+    "GET /api/django/installations/chantiers/1/approvisionnement/ 404",
+    "GET /api/django/installations/chantiers/1/etapes/ 404",
+    "GET /api/django/installations/chantiers/1/checklist/ 404",
+    "GET /api/django/installations/chantiers/1/recette/ 404",
+    "GET /api/django/installations/chantiers/1/pack-remise/ 404"
+   ]
+  },
+  {
+   "id": "P3",
+   "verdict": "FAIL",
+   "raison": "C9 : « Aujourd'hui » affiche 0 équipe et « Rien de prévu sur les 7 prochains jours », alors qu'une pose est prévue le 19 et que le check-in a été fait ; « Matériel » dit « Aucune pose prévue » mais liste la pose du sam. 26. Navigation de semaine OK. « Préparer la commande » et « Planifier la pose » ne sont pas jouables faute de données.",
+   "captures": [
+    "P3_01_aujourdhui.png",
+    "P3_01b_aujourdhui_full.png",
+    "P3_02_materiel.png",
+    "P3_02b_materiel_full.png",
+    "P3_04_planification.png",
+    "P3_04b_planification_full.png",
+    "P3_06_semaine_suivante.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": []
+  },
+  {
+   "id": "P4",
+   "verdict": "FAIL",
+   "raison": "C7 grave : en technicien, la check-list répond 404 (« 0 / 8 », aucune case) et historique, approvisionnement, etapes, recette et pack-remise répondent aussi 404. C8 : « Terminer la journée » affiche un succès alors que le PATCH statut répond 409. Fonctionnent : le check-in, les consignes de sécurité et la signature, la feuille « Il me manque du matériel » sans prix, le double toucher qui n'envoie qu'un seul POST, /chantiers/materiel. C10 et C11 sont faibles.",
+   "captures": [
+    "P4_01_ma_journee.png",
+    "P4_02_continuer.png",
+    "P4_02b_continuer_full.png",
+    "P4_03_apres_checkin.png",
+    "P4_04_securite_cochee.png",
+    "P4_05_apres_signature.png",
+    "P4_06_pose_et_photos.png",
+    "P4_06b_pose_full.png",
+    "P4_09_retour.png",
+    "P4_10_manque_materiel.png",
+    "P4_11_manque_annule.png",
+    "P4_12_fiche_tech.png",
+    "P4_12b_fiche_tech_full.png",
+    "P4_13_materiel_tech.png",
+    "P4_13b_materiel_tech_full.png",
+    "P4_14_fin_de_journee.png",
+    "P4_15_fin_apres_double_tap.png",
+    "P4_16_toit_recharge.png",
+    "P4_17_quatrieme_cochee_lentement.png",
+    "P4_18_apres_signature.png",
+    "P4_19_pose_photos_checklist.png",
+    "P4_20_fiche_tech.png",
+    "P4_20b_fiche_tech_full.png",
+    "P4_20c_deux_dialogues.png",
+    "P4_21_fiche_tech.png",
+    "P4_21b_fiche_tech_full.png",
+    "P4_22_tout_le_detail_tech.png",
+    "P4_23_dernier_onglet_tech.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "reseau": [
+    "GET /api/django/installations/chantiers/1/checklist/ 404",
+    "GET /api/django/installations/chantiers/1/checklist/ 404",
+    "GET /api/django/installations/chantiers/1/checklist/ 404",
+    "GET /api/django/installations/chantiers/1/historique/ 404",
+    "GET /api/django/installations/chantiers/1/argent/ 403",
+    "GET /api/django/installations/chantiers/1/approvisionnement/ 404",
+    "PATCH /api/django/installations/interventions/1/ 409",
+    "GET /api/django/installations/chantiers/1/checklist/ 404",
+    "GET /api/django/installations/chantiers/1/checklist/ 404",
+    "GET /api/django/installations/chantiers/1/historique/ 404",
+    "GET /api/django/installations/chantiers/1/argent/ 403",
+    "GET /api/django/installations/chantiers/1/approvisionnement/ 404",
+    "GET /api/django/installations/chantiers/1/historique/ 404",
+    "GET /api/django/installations/chantiers/1/argent/ 403",
+    "GET /api/django/installations/chantiers/1/approvisionnement/ 404",
+    "GET /api/django/installations/chantiers/1/etapes/ 404",
+    "GET /api/django/installations/chantiers/1/checklist/ 404",
+    "GET /api/django/installations/chantiers/1/recette/ 404",
+    "GET /api/django/installations/chantiers/1/pack-remise/ 404"
+   ]
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "raison": "Page publique sans aucun prix ; un jeton faux affiche « Ce lien n'est plus valide ». Défauts : C12 (« Bonjour Tazi ») et la suite de C1 (« pose prévue le 26 » et « Devis signé » après le check-in du 19).",
+   "captures": [
+    "P5_01_suivi_public.png",
+    "P5_01b_suivi_public_full.png",
+    "P5_02_jeton_faux.png"
+   ],
+   "console": [
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "reseau": [
+    "GET /api/django/public/installations/intervention/faux-jeton-de-rejeu-0000000000000000000000/ 404"
+   ]
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "raison": "Réserve ajoutée (201) et affichée « Ouverte » ; « Lever » passe par une confirmation, puis la réserve est « Levée » et le reste après rechargement. Aucun acte émis. À vérifier : la réception est accessible à l'étape Signé.",
+   "captures": [
+    "P6_01_reception.png",
+    "P6_01b_reception_full.png",
+    "P6_02_reserve_ajoutee.png",
+    "P6_03_confirmation_lever.png",
+    "P6_04_reserve_levee.png",
+    "P6_05_apres_reload.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": []
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "raison": "Saut Signé -> Planifié : refusé par le navigateur avec un bandeau clair (« un chantier ne peut avancer ou reculer que d'une étape à la fois »), et refusé par le serveur sur un PATCH direct (409 « Passage de Signé à Planifié refusé : un pas à la fois. »). L'API relit statut=signe. Un seul pas est accepté (200), puis remis à Signé.",
+   "captures": [
+    "P7_01_tableau.png",
+    "P7_02_saut_planifie.png",
+    "P7_03_un_pas_materiel_commande.png",
+    "P7_04_apres_reload.png",
+    "P7_05_retour_signe.png",
+    "P7_05a_tableau_avant_retour.png"
+   ],
+   "console": [
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration",
+    "[warning] No `HydrateFallback` element provided to render during initial hydration"
+   ],
+   "reseau": [
+    "curl PATCH chantiers/1/ {\"statut\":\"planifie\"} -> 409 state_conflict (r_skip.json)"
+   ]
+  }
+ ]
+}
