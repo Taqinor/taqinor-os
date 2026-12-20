@@ -806,13 +806,44 @@ describe('ACAL405 — Démarrage rapide', () => {
     }
   })
 
+  // L62A-G3-03 — « Tout saisir à la main » et « Saisir » mènent à `#calx69-section-simulation`, une section plus haute que
+  // l'écran : centrée, elle s'ouvrait 3 200 px sous son titre. Plus haute que la fenêtre ⇒ alignée sur son début.
+  it('L62A-G3-03 — l’ancre d’une section plus haute que l’écran amène à son DÉBUT, un champ court reste centré', async () => {
+    const defile = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    const mesure = Element.prototype.getBoundingClientRect
+    Element.prototype.scrollIntoView = defile
+    Element.prototype.getBoundingClientRect = function rect() {
+      const haut = this.id === 'calx69-section-simulation' ? 6400 : 40
+      return { top: 0, left: 0, right: 600, bottom: haut, width: 600, height: haut, x: 0, y: 0 }
+    }
+    window.location.hash = '#calx69-section-simulation'
+    try {
+      mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+      servirReglages({})
+      rendre()
+      await screen.findByTestId(`acal405-etat-${CLE}`)
+      await waitFor(() => expect(defile).toHaveBeenCalled())
+      expect(defile.mock.contexts[0].id).toBe('calx69-section-simulation')
+      expect(defile).toHaveBeenLastCalledWith({ block: 'start' })
+    } finally {
+      Element.prototype.scrollIntoView = avant
+      Element.prototype.getBoundingClientRect = mesure
+      window.location.hash = ''
+    }
+    const { amenerDansLaVue } = await import('../atelier/ouvrirChamp')
+    const champ = { getBoundingClientRect: () => ({ height: 40 }), scrollIntoView: vi.fn() }
+    amenerDansLaVue(champ)
+    expect(champ.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  })
+
   it('l’état affiché est celui que le serveur sert, ligne par ligne', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     servirReglages({})
     rendre()
     expect(await screen.findByTestId(`acal405-etat-${CLE}`)).toHaveTextContent('Vide')
     expect(screen.getByTestId(`acal405-valeur-${CLE}`)).toHaveTextContent(PROFIL.valeurs[0].url)
-    expect(screen.getByTestId('acal405-sans-source')).toHaveTextContent(PROFIL.sans_source[0].motif)
+    expect(screen.getByTestId('acal405-sans-source')).toHaveTextContent(PROFIL.sans_source[0].motif.replace('(D-CALX 7, ', '('))
     for (const [etat, libelle] of [['posee_par_profil', 'Posée par le profil (retirable)'],
       ['deja_saisie', 'Déjà renseigné par vous']]) {
       cleanup()
@@ -898,6 +929,29 @@ describe('ACAL405 — Démarrage rapide', () => {
       for (const s of PROFIL.sans_source) {
         expect(screen.getByTestId('acal405-sans-source').textContent).not.toContain(s.cle)
       }
+    })
+
+    // L62A-G3-04 — les motifs servis (profil_depart.json:247, :287 et la mention « D-CALX 7 ») portaient une clé du registre et
+    // des numéros de tâche ou de décision internes. L'écran les retire, sans rien ajouter ; le reste du motif est gardé.
+    it('L62A-G3-04 — la liste « sans valeur publiée » ne montre ni clé technique ni numéro de tâche', async () => {
+      const motifs = {
+        indisponibilite_fenetres: 'PVsyst « Unavailability loss » (lue le 20/11/2026) ne publie aucune fenêtre par défaut : propre à chaque installation. Le forfait de 2 % (`indisponibilite_forfait_pct`) tient la place tant qu\'aucune fenêtre datée n\'est saisie.',
+        fenetre_annees: 'Décision fondateur 21/09/2026 (mesurée par CALX389), pas une page publiée : réglage société.',
+        mode_meteo: 'Aucune valeur vérifiable lue sur une page citée au 20/11/2026 : laissée sans valeur (D-CALX 7, jamais tapée de mémoire).',
+        modele_iam: 'Choix de modèle propre à la société (Erbs ou DISC) : aucun modèle n\'est choisi à sa place, laissé sans valeur (D-CALX 7, ACAL456).',
+        sigma_modele_pct: 'Valeur de départ (D-ACAL-82) : repère PVsyst (Soiling loss).',
+      }
+      const sansSource = Object.entries(motifs).map(([cle, motif]) => ({ cle, section: 'simulation', motif }))
+      mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL_RICHE, sans_source: sansSource } })
+      servirReglages({})
+      rendre()
+      const liste = (await screen.findByTestId('acal405-sans-source')).textContent
+      expect(liste).not.toMatch(/`|indisponibilite_forfait_pct|\b(?:ACAL|CALX)\d+|D-(?:ACAL|CALX)/)
+      expect(liste).toContain('Le forfait de 2 % tient la place tant qu\'aucune fenêtre datée n\'est saisie.')
+      expect(liste).toContain('Décision fondateur 21/09/2026, pas une page publiée : réglage société.')
+      expect(liste).toContain('laissée sans valeur (jamais tapée de mémoire).')
+      expect(liste).toContain('Choix de modèle propre à la société (Erbs ou DISC) : aucun modèle n\'est choisi à sa place, laissé sans valeur.')
+      expect(liste).toContain('Valeur de départ : repère PVsyst (Soiling loss).')
     })
 
     it('la table LID du profil se lit « 1,5 · 1 · 1 · 1,5 % » avec ses cellules, jamais « Plusieurs valeurs »', async () => {
@@ -1044,6 +1098,12 @@ describe('ACAL405 — Démarrage rapide', () => {
       fireEvent.click(a)
       expect(a).not.toBeChecked()
       expect(screen.getByTestId('acal405-appliquer')).toHaveTextContent('Remplir les 4 réglages cochés')
+      // L62A-G3-02 — la case active décochée se lit au moins comme la case éteinte d'un réglage saisi : bord plein
+      // `--muted-foreground` (5,8:1 sur `--card` au thème clair, 1,3:1 avant) contre 62 % de ce jeton pour la case éteinte.
+      const dessin = (c) => c.parentElement.querySelector('span[aria-hidden="true"]')
+      expect(dessin(a).className).toMatch(/(^| )border-muted-foreground( |$)/)
+      expect(dessin(a).className).not.toMatch(/(^| )border-border( |$)/)
+      expect(dessin(b).className).toContain('var(--muted-foreground)_62%')
     })
 
     it('« Remplir » n’envoie que les clés cochées (`cles`) ; tout décoché : bouton éteint', async () => {

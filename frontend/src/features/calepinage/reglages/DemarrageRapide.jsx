@@ -5,7 +5,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Button, Card } from '../../../ui'
 import { BoutonOr } from '../atelier/coque/primitives'
 import {
-  dateFr, libelleReglage, nomSansSource, precisionValeur, sourceCourte, valeurLisible,
+  dateFr, libelleReglage, motifLisible, nomSansSource, precisionValeur, sourceCourte, valeurLisible,
 } from './profilDepart'
 
 /* ============================================================================
@@ -114,7 +114,7 @@ function CaseRemplir({ etat, nom, coche, actif, onBascule }) {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
         </span>
       ) : (
-        <span className={`h-[22px] w-[22px] rounded-md border-[1.5px] bg-card peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${actif ? 'border-border' : BORD_CASE_EN_PLACE}`} aria-hidden="true" />
+        <span className={`h-[22px] w-[22px] rounded-md border-[1.5px] bg-card peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${actif ? 'border-muted-foreground' : BORD_CASE_EN_PLACE}`} aria-hidden="true" />
       )}
     </label>
   )
@@ -385,7 +385,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
             {sansSource.length} réglages sans valeur publiée (à saisir par vous)
           </summary>
           <ul className="mt-1 space-y-1">
-            {sansSource.map((s) => <li key={`${s.section}-${s.cle}`}>{nomSansSource(s.cle)} — {s.motif}</li>)}
+            {sansSource.map((s) => <li key={`${s.section}-${s.cle}`}>{nomSansSource(s.cle)} — {motifLisible(s.motif)}</li>)}
           </ul>
         </details>
           )}

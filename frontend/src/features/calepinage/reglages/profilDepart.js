@@ -171,3 +171,18 @@ export const nomSansSource = (cle) => LIBELLES_SANS_SOURCE[cle] || libelleReglag
 /** Vrai pour un réglage que le démarrage rapide laisse SANS valeur faute de source publiée : « Remplir » ne le
     remplira pas. L'écran des résultats incomplets s'aligne dessus pour ne compter que ce que « Remplir » remplit. */
 export const estSansSource = (cle) => Object.prototype.hasOwnProperty.call(LIBELLES_SANS_SOURCE, cle)
+
+/* L62A-G3-04 — un motif servi peut citer, entre parenthèses, une clé du registre (`indisponibilite_forfait_pct`) ou un
+   numéro de tâche ou de décision interne (CALX389, ACAL456, D-CALX 7, D-ACAL-82). À l'affichage seulement : chaque
+   morceau de parenthèse qui en porte un est retiré, la parenthèse vide aussi ; rien n'est ajouté ni reformulé. */
+const REPERE_INTERNE = /`[^`]*`|\b(?:ACAL|CALX)\d+\b|\bD-(?:ACAL|CALX)[- ]?\d+\b/
+
+/** Le motif d'un réglage sans valeur publiée, sans clé technique ni numéro interne. */
+export function motifLisible(motif) {
+  if (typeof motif !== 'string') return ''
+  return motif.replace(/\s*\(([^()]*)\)/g, (tout, dedans) => {
+    if (!REPERE_INTERNE.test(dedans)) return tout
+    const garde = dedans.split(',').map((m) => m.trim()).filter((m) => m && !REPERE_INTERNE.test(m))
+    return garde.length ? `${tout.match(/^\s*/)[0]}(${garde.join(', ')})` : ''
+  })
+}

@@ -5,7 +5,7 @@
   "seuil_source": "vitals.js INP[1] (CI = seuil mauvais)",
   "marge_pct": 100,
   "run": "https://github.com/Taqinor/taqinor-os/actions/runs/50555612181",
-  "note": "Mesure sur runner GitHub (4 coeurs, image ci-e2e, charge 1.4 a 1.7), 3 passes SEPAREES du cas ACAL440 : medianes de passe 216 / 248 / 192 ms (pires interactions 296/200/216, 248/216/280, 288/144/192) ; limite = mediane 216 + 25 pct, arrondie au ms superieur. 2 000 modules et plus : la page ne repond plus (innerText > 60 s) sur ce runner, aucune mesure possible : taille non tracee. Marge portee de 25 a 100 pct par l'orchestrateur le 20/12 : dans le run 50560562083 la meme serie a donne une mediane de 312 ms (312, 144, 344), au-dessus de 270 ; le runner partage varie de 144 a 344 ms, une marge de 25 pct echouerait par bruit. 432 ms reste sous le plafond CI de 500 ms.",
+  "note": "Mesure sur runner GitHub (4 coeurs, image ci-e2e, charge 1.4 a 1.7), 3 passes SEPAREES du cas ACAL440 : medianes de passe 216 / 248 / 192 ms (pires interactions 296/200/216, 248/216/280, 288/144/192) ; limite = mediane 216 + 25 pct, arrondie au ms superieur. 2 000 modules et plus : pas de mesure sur ce runner, taille non tracee ici ; voir mesures_locales_sans_gpu. Marge portee de 25 a 100 pct par l'orchestrateur le 20/12 : dans le run 50560562083 la meme serie a donne une mediane de 312 ms (312, 144, 344), au-dessus de 270 ; le runner partage varie de 144 a 344 ms, une marge de 25 pct echouerait par bruit. 432 ms reste sous le plafond CI de 500 ms.",
   "mesures": [
     {
       "modules": 500,
@@ -18,5 +18,67 @@
       "limite_ms": 432
     }
   ],
-  "limite_modules": 500
+  "limite_modules": 500,
+  "mesures_locales_sans_gpu": {
+    "date": "2026-12-20",
+    "commit": "9d3b5c23d9",
+    "machine": "4 cœurs, 15 Go, Chromium headless (chrome-headless-shell 1243), pas de GPU (rendu WebGL logiciel)",
+    "reserve": "Sans carte graphique (rendu WebGL logiciel), poste local et non runner CI : indication seulement. Ces tailles ne sont PAS des limites appliquees : la spec ne compare que `mesures`, et l'ecran ne lit que `limite_modules`.",
+    "methode": "mesurerGlisse de calepinage-perf.spec.js, 3 passes par taille, deux series independantes (nouveau navigateur, nouveaux calepinages) ; inp_ms = la plus haute des deux medianes de serie.",
+    "charge_avant": [
+      "1.41 sur 4 cœurs",
+      "2.24 sur 4 cœurs"
+    ],
+    "mesures": [
+      {
+        "modules": 2000,
+        "passes_ms": [
+          264,
+          312,
+          352,
+          384,
+          464,
+          400
+        ],
+        "medianes_series_ms": [
+          312,
+          400
+        ],
+        "inp_ms": 400
+      },
+      {
+        "modules": 5000,
+        "passes_ms": [
+          408,
+          496,
+          544,
+          448,
+          384,
+          376
+        ],
+        "medianes_series_ms": [
+          496,
+          384
+        ],
+        "inp_ms": 496
+      },
+      {
+        "modules": 10000,
+        "passes_ms": [
+          584,
+          664,
+          584,
+          760,
+          792,
+          736
+        ],
+        "medianes_series_ms": [
+          584,
+          760
+        ],
+        "inp_ms": 760
+      }
+    ],
+    "lecture": "Les trois tailles repondent sur ce poste ; sous le seuil de 500 ms : 2 000 (400 ms) et 5 000 (496 ms) ; au-dessus : 10 000 (760 ms)."
+  }
 }

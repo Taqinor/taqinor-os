@@ -589,6 +589,32 @@ describe('CalepinageList — maquette Liste', () => {
     expect(screen.getByTestId('cal-responsable-311')).toHaveTextContent('Responsable : Hamza Bennani')
   })
 
+  // L62A-G3-01 — « 7 points à régler » renvoyait les initiales seules sur une ligne, à gauche, et la carte grandissait
+  // (355 px contre 316). jsdom ne mesure pas : on lit le style calculé de la feuille de la liste.
+  it('L62A-G3-01 — pied sur une ligne : la date cède, signal et initiales restent à droite ; rangées de même hauteur', async () => {
+    const { readFileSync } = await import('node:fs')
+    const longue = { ...AVEC_IMAGE, id: 321, points_a_regler: 7, responsable_nom: 'Hamza Bennani' }
+    mocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [longue] } })
+    rendre()
+    const carte = await screen.findByTestId('cal-vignette-321')
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/57-liste.css`, 'utf8')
+    document.head.appendChild(feuille)
+    try {
+      const pied = carte.querySelector('.cliste-pied')
+      expect(getComputedStyle(pied).flexWrap).toBe('nowrap')
+      const [date] = pied.children
+      expect(getComputedStyle(date).minWidth).toBe('0px')
+      expect(getComputedStyle(date).textOverflow).toBe('ellipsis')
+      expect(getComputedStyle(date).whiteSpace).toBe('nowrap')
+      expect(getComputedStyle(within(pied).getByTestId('cal-signal-321')).flexShrink).toBe('0')
+      expect(pied.lastElementChild).toBe(screen.getByTestId('cal-responsable-321'))
+      expect(getComputedStyle(carte.closest('.grid')).gridAutoRows).toBe('1fr')
+    } finally {
+      feuille.remove()
+    }
+  })
+
   it('ACAL1310 — le verdict rangé : « N points à régler », « À relire » si le document a changé, rien sinon ; l’état sur l’aperçu', async () => {
     // Les trois cas du contrat : rangé (1 point), jamais lu (null), périmé (null + « à relire »).
     const range = { ...AVEC_IMAGE, id: 341 }
