@@ -557,7 +557,7 @@ def _traits_de_cote(trace):
 
 def _cotes_dessinees(distances, zones, vers_feuille, numeros=(), rives=()):
     """Les cotes de rive (lettre + valeur) et les cotes d'emprise des zones. ``numeros`` : les boîtes des numéros de
-    module, que ni la valeur d'une cote est/ouest ni sa lettre ne recouvrent ; ``rives`` : les rives du pan (feuille)."""
+    module, que ni la valeur d'une cote est/ouest ni sa lettre ne recouvrent ; ``rives`` : les rives du pan."""
     morceaux, des_zones = [], []
     for zone in zones:
         xs = [p[0] for p in zone['points']]
