@@ -250,3 +250,28 @@ Aucune.
 ## Planches à juger
 - `captures/coque/ACAL1543-planche-p1.png` (79 KB) : gauche = maquette `docs/audits/l5-calepinage/maquettes-v2/Electrique.dc.html` rendue à 1440 × 900 ; droite = écran réel calepinage 1, étape Électrique après le retour. Point à juger : une seule ligne « Régler » appuyée, les autres discrètes, carte lisible.
 - `captures/coque/ACAL1543-planche-p2.png` : (rangée à part, supprimée du dossier pour tenir le budget, rejouable avec `js/p1543.js 3 2`).
+
+# ACAL1606 — Comparer à PVGIS à pertes comparables — SHA 0dd23ff31
+
+Rejoué sur 0dd23ff3141ff976e8466c8986e63b61fb24aed5. Météo : fixture dépôt `seriescalc_casablanca_annee_2020_sud_15.json` (PVGIS-SARAH3, 2020, 8784 h, 12 mois, sans composantes directe/diffuse). PVGIS lui-même est bloqué par le proxy : la réponse « PVcalc » des passes est INJECTÉE (client enregistreur + réponse construite avec la perte envoyée) ; aucun chiffre PVGIS réel. Passe 1 : calepinage 1 (5,68 kWc, 22°) ; passe 2 : calepinage 3 (4,26 kWc, 18°).
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 la perte envoyée à PVcalc exclut les étapes modélisées par PVGIS | PASS : cascade `total_pct` 23,3 %, perte envoyée (`loss`) 12,1 %, étape retirée : thermique 12,715 % | PASS : 18,6 % cascade, 7,5 % envoyée, thermique 11,932 % retirée | `js/p1606.py` (via `simulation.reponse_pvcalculation` + client enregistreur) |
+| C2 `pertes_totales` publie perte système + étapes exclues nommées | PASS : `chaine_pct` 12,1, `pvgis_pct` 12,1, `cascade_pct` 23,3, `etapes_exclues` = [thermique] | PASS : 7,5 / 7,5 / 18,6, [thermique] | idem |
+| C3 « à pertes système égales » seulement si rien d'omis | PASS : `egales` = false car réflexion (iam) et faible éclairement omises (pas de composantes directe/diffuse, fiche sans courbe) ; la tuile dit « sans la réflexion sur le verre ni la perte par faible éclairement, que PVGIS compte », écart + 4,2 % « dans ±5 % » | `egales` false (même cause) ; tuile non recapturée (calepinage 3 à recalculer après mes désignations) | `captures/coque/ACAL1606-tuile-p1.png` (bloc validation injecté en base locale) |
+| C4 `poste_principal` nomme l'étape quand l'écart dépasse la tolérance, à pertes égales | POSTE : impossible ici (IAM et faible éclairement exigent des composantes directe/diffuse et une courbe de fiche absentes de la pile ; avec `egales` faux, `poste_principal` reste null — vu : null, écart 4,17 %, tolérance 5) | idem (écart 20,92 %, null) | test : `tests/test_calx195_validation.py::EgaliteSurLaChaineCompleteTest::test_acal1606_le_poste_principal_est_nomme_par_l_appelant_et_le_bloc_se_range_tel_quel` (lu : écart < -5, verdict hors tolérance, `egales` vrai, exclues iam/niveau_irradiance/thermique, poste non nul, JSON identique, sans tolérance : None) ; passé |
+| C5 test rouge « la perte envoyée exclut IAM et thermique » | PASS (lu) : `PerteSystemeTest::test_la_perte_envoyee_exclut_iam_et_thermique` : `loss` ≈ 6,8 (delta 0,05) sur une cascade à 20,3 % ; mutant `total_pct` renvoyé ⇒ 20,3 ≠ 6,8 donc échec | | 10 tests (PerteSystemeTest + EgaliteSurLaChaineCompleteTest) : OK |
+| C6 persistance : bloc rangé porte perte envoyée et étapes exclues | PASS (lu) : même test, `json.loads(json.dumps(bloc)) == bloc` | | idem |
+
+## À jouer sur le poste
+- Le scénario du plan (calepinage 1898, IAM 3,4 % calculé, tuile « + 17,3 % » disparue) et la valeur réelle de PVcalc : exigent PVGIS réel (proxy 403) et une météo à composantes directe/diffuse. À rejouer avec le service PVGIS accessible.
+
+## Amendements proposés
+Aucun.
+
+## Correction
+Aucune.
+
+## Planches à juger
+Aucune (pas de maquette en jeu).
