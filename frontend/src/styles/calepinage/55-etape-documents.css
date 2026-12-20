@@ -143,6 +143,10 @@
 /* « Générer le devis » (BoutonDevis, reçu tel quel) : le bouton doré v2 (`.cal-bouton-or.cal-bouton-or-grand`, posé par
    `actionEtape`, 52 px rayon 14) — aucune règle ici ne le redessine ; sa flèche est le pictogramme passé par `fleche`. */
 .cdoc-devis { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; }
+/* Rejeu 31 (4) — « Le devis portera » : pleine largeur de la carte, sous les contrôles, au-dessus du pied du bouton ;
+   aucun aperçu servi ⇒ aucune place prise. */
+.cdoc-apercu-devis { flex: none; min-width: 0; }
+.cdoc-apercu-devis:empty { display: none; }
 /* Plusieurs surfaces chiffrables : les cases se rangent sur deux colonnes, pas une pile qui mange la liste des contrôles. */
 .cdoc-devis fieldset { display: flex; flex-wrap: wrap; column-gap: 18px; margin: 0; padding: 0; border: 0; }
 .cdoc-devis legend { width: 100%; padding: 0; }
