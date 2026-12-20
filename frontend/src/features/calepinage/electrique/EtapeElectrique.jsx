@@ -176,6 +176,11 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
         <p key={n.option ?? 'unique'} role={n.refuse ? 'alert' : 'status'} data-testid="cal-elec-onduleur-non-repris"
           className={n.refuse ? 'cel-refus' : 'cel-devis-retenu'}>{(n.option != null ? `${n.libelle} : ` : '') + n.note}</p>
       ))}
+      {/* Rejeu 29 (d) — pourquoi ce calibre (triphasé plus gros que la pose) : la phrase servie par entree-electrique/,
+          la même que l'aperçu du devis dit à côté du sien (une seule source serveur). */}
+      {!perime && entree?.onduleur_raison && (
+        <p role="status" data-testid="cal-elec-onduleur-raison" className="cel-devis-retenu">{entree.onduleur_raison}</p>
+      )}
       {autres > 0 && (
         <button type="button" className="cel-lien" aria-expanded={comparer} onClick={() => setComparer((o) => !o)}>
           {`Comparer avec ${autres} autre${autres > 1 ? 's' : ''} onduleur${autres > 1 ? 's' : ''}`}

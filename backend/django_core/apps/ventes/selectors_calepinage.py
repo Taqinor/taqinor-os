@@ -1763,3 +1763,49 @@ def option_du_devis_pour_la_pose(company, lead_id, layout):
 
         lead = get_company_lead(company, lead_id, avec_corbeille=True)
     return scenario_du_layout(layout, lead=lead)
+
+
+#: Rejeu 29 (d) — LA raison d'un onduleur triphasé plus gros que la pose, servie à l'étape Électrique et à
+#: l'aperçu du devis (une seule phrase, une seule source) : L-TRI, jamais un monophasé chez un client triphasé.
+MESSAGE_TRIPHASE_SANS_PLUS_PETIT = ('Client triphasé : aucun onduleur triphasé de moins de %s kW n’est au catalogue '
+                                    'avec un prix, d’où %s kW pour %s kWc de panneaux (un onduleur monophasé ne se '
+                                    'raccorde pas à un compteur triphasé).')
+
+
+def _nombre_fr(valeur):
+    return ('%g' % round(float(valeur), 2)).replace('.', ',')
+
+
+def raison_calibre_onduleur(company, lead_id, onduleur_id, kwc, nom=None):
+    """Rejeu 29 (d) — :data:`MESSAGE_TRIPHASE_SANS_PLUS_PETIT` quand l'onduleur ``onduleur_id`` (``nom`` : sa
+    désignation déjà lue, aucune requête tant qu'elle ne dit pas un triphasé plus puissant que la pose) est un
+    triphasé (``compatibilites.est_triphase_produit``, le juge de la composition) plus puissant que la pose
+    (``kwc``, lu sur ses fiches), que le client est triphasé (la phase de
+    la composition : ``taille.phase_et_isolement_pour_composer``) et qu'AUCUN onduleur triphasé tarifé de sa
+    famille n'est plus petit ; sinon ``None`` (jamais une raison supposée). Lecture seule."""
+    from apps.crm.selectors import get_company_lead
+    from apps.stock.selectors import get_produit_scoped, produits_qs
+    from apps.ventes.compatibilites import PHASE_TRI, est_triphase_produit
+    from apps.ventes.domain.catalogue import _has_price, _parse_kw, classer_produit
+    from apps.ventes.domain.taille import phase_et_isolement_pour_composer
+
+    def calibre(texte):
+        kw = _parse_kw(texte or '')
+        return kw if kw and isinstance(kwc, (int, float)) and 0 < kwc < kw else None
+
+    if onduleur_id in (None, '') or not lead_id or (nom is not None and calibre(nom) is None):
+        return None
+    try:
+        onduleur = get_produit_scoped(company, int(onduleur_id))
+    except (TypeError, ValueError):
+        return None
+    nom = getattr(onduleur, 'nom', None) or ''
+    kw = calibre(nom) if onduleur is not None and est_triphase_produit(onduleur) else None
+    lead = get_company_lead(company, lead_id, avec_corbeille=True) if kw else None
+    if lead is None or phase_et_isolement_pour_composer(lead)[0] != PHASE_TRI:
+        return None
+    famille = classer_produit(nom)
+    if any(classer_produit(p.nom) == famille and est_triphase_produit(p) and (_parse_kw(p.nom) or kw) < kw
+           and _has_price(p) for p in produits_qs(company).exclude(pk=int(onduleur_id))):
+        return None
+    return MESSAGE_TRIPHASE_SANS_PLUS_PETIT % (_nombre_fr(kw), _nombre_fr(kw), _nombre_fr(kwc))
