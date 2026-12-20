@@ -303,3 +303,31 @@ Aucune.
 
 ## Planches à juger
 - `captures/coque/ACAL1611-planche-p1.png` : gauche = `maquettes-v2/Resultats.dc.html` (1440 × 900) ; droite = onglet Économie réel (calepinage 1, 1440 × 900). Note : la maquette dessine l'étape Résultats guidée, l'onglet Expert › Économie n'y figure peut-être pas ; au juge de dire si la comparaison s'applique.
+
+# ACAL1612 — Retirer la dégradation inventée de la colonne de l'atelier et nommer l'écart avec le P50 — SHA 0dd23ff31
+
+Rejoué sur 0dd23ff3141ff976e8466c8986e63b61fb24aed5. Données inventées : calepinage 1 (P50 9 572 kWh, 5,68 kWc) et calepinage 4 (P50 11 965 kWh, 7,10 kWc) ; météo : fixture `seriescalc_casablanca_annee_2020_sud_15.json` (2020, complète).
+
+| clause | passe 1 | passe 2 | preuve |
+|---|---|---|---|
+| C1 fiche sans dégradation : le serveur la dit | PASS : `resultat.production.duree_de_vie.motif_omission` = « La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas proj… », `horizon_annees` null, P50 9 572 | PASS : même motif servi, P50 11 965 | `js/r2.js` |
+| C2 la colonne droite Expert (atelier) n'écrit plus « Dans la durée (dégradation ~0,5 %/an) » | POSTE : en Expert › Toit de la pile la colonne de l'atelier ne montre que des « — » (`rp9-reco-band` vide, `rp9-areas-total-*` = « — ») : aucune zone ne peut être tracée sans la carte (clé MapTiler absente du serveur) ; texte « Dans la durée » : 0 occurrence à l'écran, « dégradation » : 0. Preuve par test lu | idem (calepinage 4) | `captures/coque/ACAL1612-atelier-p1.png` ; test : `apps/web/src/scripts/roofPro11/zones.test.ts::ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation::fiche sans dégradation (ERP)` (lu : `not.toMatch(/%\/an/)`, « Année 1 ~5 000 kWh/an », pas « Année 25 », « Dans la durée : non estimée dans l'atelier ») |
+| C3 la durée lue est celle de la fiche servie ou se tait en disant pourquoi | POSTE (test) : `…::durée servie : fiche SANS dégradation (motif servi) → la raison ; fiche AVEC dégradation → les deux nombres, jamais un taux` (lu : « Production sur la durée : la fiche du module ne porte pas sa dégradation. », « dans 30 ans » avec horizon, autre motif ⇒ « la simulation ne l'a pas projetée », périmée ⇒ « non estimée dans l'atelier ») | | idem |
+| C4 le Total nomme « estimation de l'atelier » + « simulation : 5 131 kWh/an (écart − 15 %) » | POSTE (test) : `affichageErp.ts::texteSimulation` = « · simulation : N kWh/an (écart ± X %) » avec (estimation − P50) / P50 ; le plan chiffre 4 362 vs 5 131 = − 15 % ; assertion du Total lue dans le test « T4-X2-006 … même chiffre que le Total » ; à l'écran de la pile seul le libellé « ÉCONOMIES (ESTIMATION DE L'ATELIER, PLAFONNÉE À LA FACTURE) » et la ligne « — Simulation : P50 9 572 kWh/an, chaîne de pertes du 20/12/2026 » sont visibles | | |
+| C5 test rouge + mutant « remettre 0,5 » | PASS : `npx vitest run src/scripts/roofPro11/zones.test.ts -t ACAL1612` = 8 passés sur la tête ; mutant (retour ERP réécrit en « Dans la durée (dégradation ~0,5 %/an) ») = 2 échecs (fiche sans dégradation, durée servie) puis revert (`git status` propre) | | `node_modules` de `apps/web` lié temporairement à celui d'une autre pile pour lancer le test, lien retiré |
+| C6 site public inchangé | PASS (lu) : `site public : le texte d'avant (taux du barème, inchangé)` : `bande(false)` contient « dégradation ~0,5 %/an » | | idem |
+
+## À jouer sur le poste
+- Colonne droite de l'atelier avec une zone tracée sur la carte (C2 à C4 à l'écran) : exige la clé MapTiler et une zone dessinée ; le serveur de la pile n'a pas la clé (« Carte indisponible (MapTiler) »). À rejouer sur le poste, calepinage simulé et zone tracée, fiche sans dégradation.
+
+## Observation hors clause
+- `texteSimulation` calcule l'écart (estimation − P50) / P50 à l'écran, tandis que le plan 1611 interdit de recalculer un écart affiché (valeur servie) : deux conventions de signe/sources dans l'application (ici l'estimation de l'atelier, là le devis). Je ne tranche pas.
+
+## Amendements proposés
+Aucun.
+
+## Correction
+Aucune.
+
+## Planches à juger
+Aucune (aucun écran de l'atelier jouable dans la pile).
