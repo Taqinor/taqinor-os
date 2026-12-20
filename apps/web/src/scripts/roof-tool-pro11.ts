@@ -3039,8 +3039,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (calageFondUi.clicCarte(lngLat)) return; // CALX108 câblage
     if (coucheElectrique.clicCarte(lngLat)) return map.triggerRepaint(); // CALX222 — « Armer la pose » : le clic pose l'organe armé
     if (closed) { // sélection/désélection d'un obstacle existant ; Rejeu 32 — sinon un clic sur un AUTRE pan le choisit
-      const obs = obstacleAtPoint(e.point), pan = obstaclesUi.panDuClic(lngLat, obs != null);
-      if (pan) selectArea(pan, true); else selectObstacle(obs); // Rejeu 32 — choisi d'un geste sur la carte : la caméra reste
+      // Rejeu 32 — un pan choisi d'un geste sur la carte : la caméra reste
+      const obs = obstacleAtPoint(e.point), pan = obstaclesUi.panDuClic(lngLat, obs != null); if (pan) selectArea(pan, true); else selectObstacle(obs);
       return;
     }
     // W77 — un nouveau clic pendant le délai anti-dblclick : s'il est LOIN du sommet en
