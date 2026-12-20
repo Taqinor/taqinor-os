@@ -347,6 +347,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     ? (Number.isFinite(Number(conceptionDevis.kwc)) && conceptionDevis.kwc !== null
       ? Number(conceptionDevis.kwc) : null)
     : undefined
+  const kwcDevise = conceptionDevis && conceptionDevis.statut !== 'accepte'
+    && conceptionDevis.kwc != null && conceptionDevis.kwc !== ''
+    && Number.isFinite(Number(conceptionDevis.kwc)) ? Number(conceptionDevis.kwc) : null
   const memePuissance = kwcVendu === undefined
     || (kwcVendu !== null && Math.round(kwcVendu * 100) === Math.round(conceptionKwc * 100))
   const conceptionLibelle = !conceptionDevis
@@ -355,7 +358,10 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       ? (memePuissance ? 'vendus'
         : (kwcVendu === null ? 'conçus'
           : `conçus · devis accepté ${formatNumber(kwcVendu, { decimals: 2 })} kWc`))
-      : 'devisés')
+      : (kwcDevise !== null ? 'devisés' : 'conçus'))
+  // Lot 51 — « devisés » dit les kWc des LIGNES du devis (`devis.kwc` servi), jamais ceux de la conception ;
+  // devis illisible : la pastille retombe sur « conçus » (la puissance conçue, dite comme telle).
+  const kwcAffiche = conceptionLibelle === 'devisés' ? kwcDevise : conceptionKwc
 
   // ── PUB53 — lien retour vers l'annonce Meta d'origine (pur frontend : le
   // serializer crm expose déjà `meta_ad_id` en '__all__', aucun sélecteur
@@ -747,7 +753,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
                 }}
               />
             )}
-            🛰️ {formatNumber(conceptionKwc, { decimals: 2 })} kWc {conceptionLibelle}
+            🛰️ {formatNumber(kwcAffiche, { decimals: 2 })} kWc {conceptionLibelle}
           </Badge>
         )}
         {/* PUB53 — traçabilité retour : ce lead vient d'une ad Meta →
