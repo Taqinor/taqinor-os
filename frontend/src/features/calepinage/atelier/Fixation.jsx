@@ -91,8 +91,8 @@ async function motifDuTelechargement(erreur) {
 function LigneNomenclature({ ligne }) {
   const omise = ligne.quantite === null || ligne.quantite === undefined
   return (
-    <tr className="block border-b border-border py-2 last:border-0" data-testid={`calx360-ligne-${ligne.role}`}>
-      <td className="block py-0.5" data-testid={`calx360-quantite-${ligne.role}`}>
+    <tr role="row" className="block border-b border-border py-2 last:border-0" data-testid={`calx360-ligne-${ligne.role}`}>
+      <td role="cell" className="block py-0.5" data-testid={`calx360-quantite-${ligne.role}`}>
         {omise ? (
           <span className="text-destructive" data-testid={`calx360-manquant-${ligne.role}`}>
             {ligne.manquant}
@@ -101,11 +101,11 @@ function LigneNomenclature({ ligne }) {
           `${formatNumber(ligne.quantite, { maxDecimals: 2 })} ${ligne.unite || ''}`.trim()
         )}
       </td>
-      <th scope="row" className="block py-0.5 text-left font-normal">{ligne.composant}</th>
-      <td className="block py-0.5 text-xs text-muted-foreground before:content-[attr(data-etiquette)]" data-etiquette="Rôle : " data-testid={`calx360-role-${ligne.role}`}>
+      <th scope="row" role="rowheader" className="block py-0.5 text-left font-normal">{ligne.composant}</th>
+      <td role="cell" className="block py-0.5 text-xs text-muted-foreground before:content-[attr(data-etiquette)]" data-etiquette="Rôle : " data-testid={`calx360-role-${ligne.role}`}>
         {libelleRole(ligne.role)}
       </td>
-      <td className="block py-0.5 text-xs text-muted-foreground before:content-[attr(data-etiquette)]" data-etiquette="Règle appliquée : " data-testid={`calx360-regle-${ligne.role}`}>
+      <td role="cell" className="block py-0.5 text-xs text-muted-foreground before:content-[attr(data-etiquette)]" data-etiquette="Règle appliquée : " data-testid={`calx360-regle-${ligne.role}`}>
         {ligne.regle || '—'}
       </td>
     </tr>
@@ -314,16 +314,16 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           <div className="mt-2 max-w-full">
           {/* ACAL2164 — le panneau fait ~290 px : chaque ligne s'empile (quantité, composant, rôle, règle), rien ne défile ni ne se coupe ;
               l'en-tête reste lu par les lecteurs d'écran. */}
-          <table className="block w-full min-w-0 text-left text-sm" data-testid="calx360-tableau">
-            <thead className="sr-only">
-              <tr className="text-xs uppercase text-muted-foreground">
-                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
-                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Composant</th>
-                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Rôle</th>
-                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Règle appliquée</th>
+          <table role="table" className="block w-full min-w-0 text-left text-sm" data-testid="calx360-tableau">
+            <thead role="rowgroup" className="sr-only">
+              <tr role="row" className="text-xs uppercase text-muted-foreground">
+                <th scope="col" role="columnheader" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
+                <th scope="col" role="columnheader" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Composant</th>
+                <th scope="col" role="columnheader" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Rôle</th>
+                <th scope="col" role="columnheader" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Règle appliquée</th>
               </tr>
             </thead>
-            <tbody className="block">
+            <tbody role="rowgroup" className="block">
               {lignes.map((ligne, index) => (
                 <LigneNomenclature key={`${ligne.role}-${index}`} ligne={ligne} />
               ))}
@@ -339,7 +339,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           <Button
             type="button"
             variant="outline"
-            className="h-11 w-full whitespace-nowrap px-3 text-sm font-semibold tracking-[-0.02em]"
+            className="h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center text-sm font-semibold leading-snug"
             disabled={telechargementEnCours}
             onClick={telecharger}
             data-testid="calx360-telecharger"

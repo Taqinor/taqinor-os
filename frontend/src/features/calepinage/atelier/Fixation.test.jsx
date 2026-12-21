@@ -347,17 +347,18 @@ describe('Fixation (CALX360) — téléchargement du classeur', () => {
   })
 })
 
-describe('Fixation (ACAL2164) — le bouton du classeur tient sur une ligne', () => {
-  it('le libellé entier reste, sans retour à la ligne ni taille réduite', async () => {
+describe('Fixation (ACAL2164) — le bouton du classeur se lit en deux lignes propres', () => {
+  it('libellé entier, retour à la ligne permis, texte centré, hauteur qui suit, taille 14 px gardée', async () => {
     servir('exemple')
     servirSorties('exemple')
     rendre()
     const bouton = await screen.findByTestId('calx360-telecharger')
     expect(bouton.textContent).toBe('Télécharger le classeur (nomenclature incluse)')
-    expect(bouton.className).toContain('whitespace-nowrap')
-    expect(bouton.className).not.toContain('whitespace-normal')
-    expect(bouton.className).toContain('h-11')
-    expect(bouton.className).not.toMatch(/text-(xs|\[1[0-3]px\])/)
+    expect(bouton.className).toContain('whitespace-normal')
+    expect(bouton.className).not.toContain('whitespace-nowrap')
+    expect(bouton.className).toContain('text-center')
+    expect(bouton.className).toContain('h-auto')
+    expect(bouton.className).not.toMatch(/break-all|anywhere|truncate|tracking-\[|text-(xs|\[1[0-3]px\])/)
   })
 })
 
@@ -368,6 +369,10 @@ describe('Fixation (ACAL2164) — la règle appliquée se lit dans le panneau é
     rendre()
     const tableau = await screen.findByTestId('calx360-tableau')
     expect(tableau.className).toContain('block')
+    expect(tableau.getAttribute('role')).toBe('table')
+    expect(tableau.querySelector('tbody tr').getAttribute('role')).toBe('row')
+    expect(tableau.querySelector('tbody th').getAttribute('role')).toBe('rowheader')
+    expect(tableau.querySelector('tbody td').getAttribute('role')).toBe('cell')
     expect(tableau.className).not.toMatch(/min-w-\[|table-fixed/)
     tableau.querySelectorAll('td, th[scope="row"]').forEach((c) => {
       expect(c.className).toContain('block')
