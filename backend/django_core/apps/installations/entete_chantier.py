@@ -23,8 +23,9 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 - ``equipe_pose`` : l'intervention de pose retenue par ``date_de_pose``
   (préchargée).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
-  avec ``client_pii_voir`` ; ``suivi_par`` toujours ``None`` (aucun sélecteur
-  du CRM ne sert le commercial du lead). Aucun montant, aucun GPS.
+  avec ``client_pii_voir`` ; ``suivi_par`` = le commercial du lead lié
+  (``crm.selectors.commercial_du_lead``, ``Lead.owner``), ``None`` sans lead ou
+  sans commercial. Aucun montant, aucun GPS.
 """
 from django.utils import timezone
 from django.apps import apps as django_apps
@@ -224,7 +225,9 @@ def client_site(inst, user):
                                      _texte(inst.horaires_acces)])) or None
     pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
     tel = _texte(inst.contact_site_telephone) or _texte(getattr(inst.client, 'telephone', None))
-    return {'nom': _nom_client(inst), 'suivi_par': None, 'adresse': adresse,
+    from apps.crm.selectors import commercial_du_lead
+    suivi_par = commercial_du_lead(inst.company, inst.lead_id)
+    return {'nom': _nom_client(inst), 'suivi_par': suivi_par, 'adresse': adresse,
             'acces': acces, 'telephone': tel if pii else None,
             'itineraire_possible': bool(adresse or (
                 inst.gps_lat is not None and inst.gps_lng is not None))}

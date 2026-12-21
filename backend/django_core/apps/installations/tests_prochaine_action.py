@@ -327,7 +327,14 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(site['adresse'], '14, rue des Orangers, Casablanca')
         self.assertEqual(site['acces'], 'Portail vert')
         self.assertTrue(site['itineraire_possible'])
-        self.assertIsNone(site['suivi_par'])  # aucun sélecteur ne sert le commercial
+        self.assertIsNone(site['suivi_par'])  # ACHT1410 : le lead n'a pas de commercial
+        # ACHT1410 — le commercial du lead lié est servi (nom complet).
+        commercial = User.objects.create_user(
+            username=f'acht1410-{next(_seq)}', password='x',
+            company=self.company, first_name='Salma', last_name='Idrissi')
+        Installation.objects.filter(pk=self.inst.pk).update(lead_id=self.devis.lead_id)
+        Lead.objects.filter(pk=self.devis.lead_id).update(owner=commercial)
+        self.assertEqual(self._detail()['client_site']['suivi_par'], 'Salma Idrissi')
         role = Role.objects.create(company=self.company, nom='Sans PII',
                                    permissions=['installation_voir'])
         sans = User.objects.create_user(
