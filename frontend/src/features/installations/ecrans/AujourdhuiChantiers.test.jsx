@@ -140,6 +140,31 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(document.title).toBe('Chantiers — Aujourd\'hui')
   })
 
+  it('lot 2 · la carte de l\'équipe sur site affiche check-list, photos et séries servis ; « à renseigner » seulement pour un null', () => {
+    const d = exemple()
+    d.sur_le_terrain = [
+      { ...d.sur_le_terrain[0], checklist: { faits: 6, total: 11 }, photos: 14, series: { releves: 96, attendues: 216 } },
+      { ...d.sur_le_terrain[0], installation_id: 999, checklist: { faits: 3, total: 5 }, photos: 0, series: null },
+    ]
+    const { container } = rendre(d)
+    const lignes = [...container.querySelectorAll('.ch-auj__faits')].map((l) => [...l.children].slice(0, 3).map((s) => s.textContent))
+    expect(lignes[0]).toEqual(['Check-list 6 / 11', 'Photos 14', 'Numéros de série 96 / 216'])
+    expect(lignes[1]).toEqual(['Check-list 3 / 5', 'Photos 0', 'Numéros de série à renseigner'])
+    expect(screen.getAllByRole('img', { name: 'Check-list du jour : 6 points sur 11' })).toHaveLength(1)
+  })
+
+  it('lot 2 · ligne de manque servie sans bouton (sans achats_commander) : la ligne est là, aucun bouton « Commander les manques »', () => {
+    const d = exemple()
+    const manque = d.a_regler.find((l) => l.genre === 'manque')
+    manque.bouton = null
+    manque.geste = null
+    rendre(d)
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    expect(within(regler).getByText(manque.titre)).toBeTruthy()
+    expect(within(regler).queryByRole('button', { name: 'Commander les manques' })).toBeNull()
+    expect(within(regler).queryByRole('link', { name: 'Commander les manques' })).toBeNull()
+  })
+
   it('« Replanifier et prévenir » ouvre le geste du planning, pas un simple lien ; « Commander les manques » ouvre « Préparer la commande »', async () => {
     installationsApi.getChantiersMateriel.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel'))
     rendre(exemple())
