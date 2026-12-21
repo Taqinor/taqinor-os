@@ -1011,3 +1011,24 @@ test('ACAL400 — un PUT brouillon refusé (400, pan de plus de 10 hectares) est
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(dits, [phrase, null])
 })
+
+test('ACAL400 — deux miroirs successifs partageant le même `signaler` : le premier envoi réussi du second lève le refus du premier', async () => {
+  const dits = []
+  const phrase = 'Le pan « Zone 3 » n’est pas enregistré : son tracé dépasse 10 hectares.'
+  const cle = construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'abc' })
+  const corps = JSON.stringify({ layout: { zones: [] }, horodatage: '2026-12-21T10:00:00.000Z' })
+  const refuse = creerStockageMiroir({
+    base: stockageFactice(), calepinageId: 41, signaler: (m) => dits.push(m),
+    envoyer: () => Promise.reject({ response: { status: 400, data: { champ: phrase } } }),
+  })
+  refuse.setItem(cle, corps)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(dits, [phrase])
+  const neuf = creerStockageMiroir({
+    base: stockageFactice(), calepinageId: 41, signaler: (m) => dits.push(m),
+    envoyer: () => Promise.resolve(),
+  })
+  neuf.setItem(cle, corps)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(dits, [phrase, null])
+})

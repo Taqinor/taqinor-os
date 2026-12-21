@@ -171,10 +171,18 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer, sign
      locale est intacte, mais la copie serveur n'avance plus. Dit EN CLAIR par `signaler(phrase)` (la phrase du serveur,
      qui nomme le pan) ; `signaler(null)` dès qu'un envoi repasse. Une panne réseau ou un 5xx n'est pas un refus : rien. */
   let refusDit = ''
+  let reussiVu = false
   const dire = (phrase) => {
     if (phrase === refusDit) return
     refusDit = phrase
     if (typeof signaler === 'function') signaler(phrase || null)
+  }
+  /* Le PREMIER envoi réussi d'un miroir lève le refus sans condition : un miroir neuf (autre dossier, empreinte changée)
+     ne sait pas qu'un miroir précédent a dit un refus, que l'écran garde affiché. */
+  const reussi = () => {
+    if (!reussiVu && !refusDit && typeof signaler === 'function') signaler(null)
+    reussiVu = true
+    dire('')
   }
   const sinonRefus = (err) => {
     if (err?.response?.status !== 400) return
@@ -196,7 +204,7 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer, sign
       const genEffacement = effacements.get(cle) ?? 0
       silencieux(() => (effacements.get(cle) ?? 0) === genEffacement
         ? Promise.resolve(envoyer(calepinageId, { layout, horodatage, base_empreinte: baseServeur(hashBase) }))
-          .then((res) => { dire(''); return res }) : null, sinonRefus)
+          .then((res) => { reussi(); return res }) : null, sinonRefus)
     },
     removeItem(cle) {
       local.removeItem(cle)

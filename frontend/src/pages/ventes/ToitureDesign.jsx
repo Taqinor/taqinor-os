@@ -504,7 +504,7 @@ function AtelierToiture({
   // Lot 2 critique #27 — `lectureSeuleImposee` : l'utilisateur n'a que le
   // droit de VOIR (403 sur la porte de résolution) ; aucun brouillon non plus.
   // T4-U4-026 — un catalogue illisible se dit dès l'ouverture (avec « Réessayer »), pas seulement au clic sur Enregistrer.
-  const erreurBarre = genError ?? refusBrouillon ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null)
+  const erreurBarre = genError ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null) ?? refusBrouillon
   // Passe-outre du directeur (vague 2) — le serveur dit lui-même si CE compte
   // franchit le gel de la conception du devis lié (`devis_lie.conception_franchissable` :
   // Directeur, devis en vigueur accepté/refusé/expiré, ni agricole ni multi-villa) ;
@@ -545,6 +545,7 @@ function AtelierToiture({
     gestionnaireBrouillonRef.current = gestionnaire
     gestionnaire.demarrer()
     return () => {
+      setRefusBrouillon(null) // un refus dit par ce miroir ne survit pas à lui (autre dossier, empreinte changée)
       gestionnaire.arreter()
       if (gestionnaireBrouillonRef.current === gestionnaire) gestionnaireBrouillonRef.current = null
     }
