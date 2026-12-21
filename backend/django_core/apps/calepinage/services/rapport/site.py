@@ -69,12 +69,13 @@ MENTION_HORIZON_ABSENT = (
 #: ``SOURCE_GPS_LEAD``), lisibles — RECOPIÉES ici pour ne pas importer
 #: ``selectors`` (qui lit le CRM) dans un rédacteur qui ne LIT que le
 #: résultat et le contexte géographique déjà résolu.
-_LIBELLE_SOURCE_REPERE = {
+LIBELLE_SOURCE_REPERE = {
     'lead_roof_point': 'épingle posée par le client',
     'lead_gps': 'coordonnées GPS du lead',
     'roof_point': 'épingle posée par le client',
     'gps': 'coordonnées GPS',
 }
+_LIBELLE_SOURCE_REPERE = LIBELLE_SOURCE_REPERE
 
 
 def _ligne(libelle_, valeur):
@@ -90,7 +91,8 @@ def _texte_ou_tiret(valeur):
 def _source_repere(code):
     if not code:
         return escape(_source_lisible(''))
-    return escape(_LIBELLE_SOURCE_REPERE.get(code, str(code)))
+    # Un code sans libellé ne sort jamais brut (garde : tests/test_calx298_section_site.py).
+    return escape(_LIBELLE_SOURCE_REPERE.get(code) or _source_lisible(''))
 
 
 def _coordonnees(pin):
