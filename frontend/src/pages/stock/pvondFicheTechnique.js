@@ -227,6 +227,9 @@ const CHAMPS_PAR_TYPE = {
     'noct_c', 'bifacialite_pct',
     'tolerance_pmax_min_pct', 'tolerance_pmax_max_pct',
     'cellules_serie', 'temp_coeff_isc_pct_c', // ACAL663 — champs lus par les modèles électriques
+    // ASTK265 — vieillissement et garantie de production publiés (vide = non publié).
+    'degradation_annuelle_pct', 'degradation_annee1_pct',
+    'garantie_pct_a_10_ans', 'garantie_pct_a_25_ans',
   ],
   // BATHOMO (fondateur 26/08/2026) — ``bat_max_modules_par_banc`` : le
   // plafond fondateur-éditable du nombre de modules IDENTIQUES qu'un même
@@ -249,6 +252,9 @@ const CHAMPS_PAR_TYPE = {
     'opt_ac_unites_max_par_branche',
     'opt_v_out_nominal_v', 'opt_v_out_min', 'opt_v_out_max',
     'opt_i_out_max_a', 'opt_pmax_out_w', 'opt_modules_max_par_chaine',
+    // ASTK265 — l'ENTRÉE de l'optimiseur et son rendement (vide = non publié).
+    'opt_pmax_in_w', 'opt_v_in_min', 'opt_v_in_max',
+    'opt_rendement_pct', 'opt_modules_par_optimiseur',
   ],
   // AGR101/AGR105 — fiche « pompe » : valeurs PUBLIÉES par la fiche du modèle
   // exact ; vide = « non publié », jamais 0.
@@ -294,7 +300,12 @@ const CHAMPS_LISTE_PAR_TYPE = {
 /** ACAL663 — les champs électriques que `FicheChampsElectriques` saisit, par
  * type backend : numériques, oui/non/non publié (`CHOIX_TRI`), liste de SKU. */
 export const CHAMPS_ELECTRIQUES_FICHE = {
-  module: { numeriques: ['cellules_serie', 'temp_coeff_isc_pct_c'], tri: [], liste: [] },
+  module: {
+    numeriques: ['cellules_serie', 'temp_coeff_isc_pct_c',
+      'degradation_annuelle_pct', 'degradation_annee1_pct', // ASTK265
+      'garantie_pct_a_10_ans', 'garantie_pct_a_25_ans'],
+    tri: [], liste: [],
+  },
   onduleur: {
     numeriques: ['ond_pnom_reduite_debut_c', 'ond_pnom_pente_pct_c',
       'ond_bat_nb_entrees', 'ond_max_parallele', 'ond_bat_i_max_a'], // HT24 — hybride haute tension
@@ -591,6 +602,16 @@ export const LIBELLES_FICHE = {
   opt_i_out_max_a: 'Optimiseur — courant de sortie maxi (A)',
   opt_pmax_out_w: 'Optimiseur — puissance de sortie maxi (W)',
   opt_modules_max_par_chaine: 'Modules équipés maxi par chaîne',
+  // ASTK265 — vieillissement, garantie de production, entrée de l'optimiseur
+  degradation_annuelle_pct: 'Dégradation annuelle, dès la 2e année (%/an)',
+  degradation_annee1_pct: 'Dégradation de la première année (%)',
+  garantie_pct_a_10_ans: 'Garantie de production à 10 ans (% de la puissance nominale)',
+  garantie_pct_a_25_ans: 'Garantie de production à 25 ans (% de la puissance nominale)',
+  opt_pmax_in_w: "Optimiseur — puissance d'entrée maxi (W)",
+  opt_v_in_min: "Optimiseur — tension d'entrée mini (V)",
+  opt_v_in_max: "Optimiseur — tension d'entrée maxi (V)",
+  opt_rendement_pct: 'Optimiseur — rendement (%)',
+  opt_modules_par_optimiseur: 'Modules gérés par optimiseur',
   // AGR105 — pompe (valeurs constructeur, vide = non publié)
   pompe_i_nominal_a: 'Courant nominal (A)',
   pompe_diametre_ext_mm: 'Diamètre extérieur (mm)',
