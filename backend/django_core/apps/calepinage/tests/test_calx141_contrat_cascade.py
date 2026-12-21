@@ -886,7 +886,7 @@ class PlagesTest(unittest.TestCase):
                          'https://exemple.invalid/thermique')
 
     def test_acal1625_une_bande_servie_porte_url_et_citation(self):
-        # Le FICHIER réel porte au moins une bande citée mot pour mot (LID,
+        # Le FICHIER réel porte au moins une bande citée d'après sa page, traduite (LID,
         # PVsyst) ; servie, elle dit son url et sa phrase. Mutant : une bande
         # sans citation n'est pas lue (aucune pastille, motif d'absence).
         from apps.calepinage.services.plages_usuelles import charger, evaluer
