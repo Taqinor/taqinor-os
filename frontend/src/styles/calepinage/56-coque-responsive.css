@@ -365,6 +365,13 @@
   .cal-coque .cal-rail-avance svg { width: 24px; height: 24px; }
   .cal-coque .cal-rail-libelle,
   .cal-coque .cal-rail-a-regler { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Lot 69 (venue de 50-coque-atelier.css) — un titre de calepinage long ne déborde jamais : sous 1 280 px deux lignes au plus, la
+     seconde coupée par « … » ; le titre entier reste lu au survol (`title` posé par BarreProjet.jsx). Aucune règle de ce bloc ne
+     touche ce titre : l'ordre de la cascade est celui qu'avait la feuille 50. */
+  .cal-coque .cal-projet > .cal-projet-titre {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
+  }
 }
 
 @media (max-width: 639px) {
