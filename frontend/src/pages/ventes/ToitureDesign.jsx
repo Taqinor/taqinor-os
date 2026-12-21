@@ -37,6 +37,7 @@ import crmApi from '../../api/crmApi'
 // `apps/calepinage`), c'est-à-dire sans devis exigé. Voir le bloc de
 // commentaire de `bootCalepinage` plus bas.
 import calepinageApi from '../../api/calepinageApi'
+import { cleDuCorps, oublierCle } from '../../features/calepinage/cleIdempotence'
 // Lot 2 critique #27 — lecture du calepinage d'un devis (fiche devis) quand la
 // porte de résolution est refusée (403, droit de VOIR seulement).
 import ventesApi from '../../api/ventesApi'
@@ -1856,11 +1857,16 @@ function ConceptionDuDevis() {
   useEffect(() => {
     if (!devisId) return undefined
     let annule = false
-    Promise.resolve(calepinageApi.calepinages.depuisModele({ devis_id: Number(devisId) }))
+    const corps = { devis_id: Number(devisId) }
+    Promise.resolve(calepinageApi.calepinages.depuisModele(corps, { idempotencyKey: cleDuCorps(cleConception, corps) }))
       .then((res) => {
         if (annule) return
         const calepinageId = res?.data?.id ?? null
         // Lot 2 critique #22 (ACAL92) — le calepinage résolu est lié à une
+/* Lot 70 — clé d'idempotence de la résolution « depuis-modele » d'un devis : au niveau du MODULE (et non du composant) pour survivre
+   au démontage / remontage d'un écran dont la réponse s'est perdue ; une clé neuve dès que le devis change ou qu'une réponse arrive. */
+const cleConception = { current: null }
+
         // AUTRE version (ce devis a été révisé, la conception suit la V2) :
         // jamais l'atelier éditable sous l'URL de la version remplacée.
         const lie = res?.data?.devis
@@ -1873,6 +1879,7 @@ function ConceptionDuDevis() {
               if (annule) return
               if (ctx?.data?.variante) {
                 setResolution({ calepinageId, erreur: null, varianteDuDevis: true })
+        oublierCle(cleConception)
                 return
               }
               toastInfo(noticeDevisRevise(lie.reference))
@@ -1900,6 +1907,7 @@ function ConceptionDuDevis() {
             const lu = res?.data?.calepinage?.id ?? null
             setResolution(lu
               ? { calepinageId: lu, erreur: null, lectureSeule: true }
+        if (err?.response) oublierCle(cleConception)
               : { calepinageId: null, erreur: AUCUNE_CONCEPTION_LECTURE })
           })
           .catch((errLecture) => {

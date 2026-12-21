@@ -157,7 +157,8 @@ describe('CALX109 câblage — le catalogue de modules atteint le constructeur',
     rendreDevis(9, '/devis/:id/toiture')
 
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
-    expect(calepinageApi.calepinages.depuisModele).toHaveBeenCalledWith({ devis_id: 9 })
+    expect(calepinageApi.calepinages.depuisModele)
+      .toHaveBeenCalledWith({ devis_id: 9 }, { idempotencyKey: expect.any(String) })
     expect(calepinageApi.calepinages.modulesDisponibles)
       .toHaveBeenCalledWith(String(CTX.calepinage.id), { suppressErrorToast: true })
     expect(initRoofToolPro8.mock.calls[0][0].modulesDisponibles).toEqual(MODULES)
