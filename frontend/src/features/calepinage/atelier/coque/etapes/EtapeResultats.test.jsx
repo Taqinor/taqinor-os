@@ -838,6 +838,9 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     const haut = bloc.querySelector('.cal-resinc-haut')
     expect(haut.children).toHaveLength(2)
     expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Production pas encore calculée')
+    // ACAL447 — jamais simulé : l'état « à simuler », jamais « périmée » ni « à refaire ».
+    expect(bloc).toHaveAttribute('data-etat', 'jamais')
+    expect(document.body.textContent).not.toMatch(/périmée|Calcul à refaire|depuis le calcul/i)
     expect(within(haut.children[0]).getByRole('button', { name: 'Lancer la simulation' })).toBeInTheDocument()
     expect(haut.children[1]).toHaveTextContent('Pour un résultat complet')
     const ordre = [haut, screen.getByTestId('acal700-sur')]
