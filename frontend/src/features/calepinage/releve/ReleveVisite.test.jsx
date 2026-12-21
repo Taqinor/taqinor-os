@@ -1341,20 +1341,28 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
     expect(allerA).toHaveBeenCalledTimes(1)
   })
 
-  it('6g — « Terminer » confirme à l’arrivée : les chiffres sont ceux de la réponse du serveur', async () => {
+  /* 6g — la pente et l'orientation tapées partent sur le pan, pas dans le relevé : la confirmation ne dit donc aucun compte de
+     mesures (il contredirait la note « N mesures gardées » du téléphone) ; seules les photos rattachées par le serveur. */
+  it.each([
+    ['1 photo rattachée', [{ id: 1 }], 'Relevé terminé et enregistré, avec 1 photo.'],
+    ['2 photos rattachées', [{ id: 1 }, { id: 2 }], 'Relevé terminé et enregistré, avec 2 photos.'],
+    ['aucune photo', [], 'Relevé terminé et enregistré.'],
+  ])('6g — « Terminer » confirme à l’arrivée sans compte de mesures (%s)', async (_cas, photos, phrase) => {
     const succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
     api.corrigerReleve.mockResolvedValueOnce({ data: { releve: {
       ...RELEVE_COURANT,
       chaines: [{ nom: 'A', cotes: [{ nom: 'x', valeur: 12.7 }, { nom: 'y', valeur: 8.2 }, { nom: 'z', valeur: null }] }],
       azimut: null,
-      photos: [{ id: 1 }],
+      photos,
     } } })
     rendre()
     await screen.findByTestId('releve-projet')
     await waitFor(() => expect(api.releve).toHaveBeenCalled())
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(allerA).toHaveBeenCalledWith('/calepinage/1'))
-    expect(succes).toHaveBeenCalledWith('Relevé terminé : 2 mesures et 1 photo enregistrées.')
+    expect(succes).toHaveBeenCalledTimes(1)
+    expect(succes).toHaveBeenCalledWith(phrase)
+    expect(succes.mock.calls[0][0]).not.toMatch(/mesure/)
     succes.mockRestore()
   })
 

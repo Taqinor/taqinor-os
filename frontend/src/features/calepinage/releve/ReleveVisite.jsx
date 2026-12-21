@@ -115,16 +115,13 @@ function PastilleEnvoi() {
   )
 }
 
-/** 6g — « Relevé terminé : N mesures et M photos enregistrées. » lu de la réponse du serveur ; sans les listes dans la
-    réponse, la phrase ne dit aucun chiffre. */
+/** 6g — la confirmation de « Terminer », SANS compte de mesures : la note du téléphone (`compterMesures`) compte aussi la
+    pente et l'orientation tapées, qui partent sur le PAN et jamais dans le relevé ; un compte lu dans la réponse du relevé
+    dirait donc moins que la note (« 2 mesures gardées » puis « 1 mesure enregistrée »). Seules les photos que le serveur
+    a rattachées au relevé (`releve.photos`) sont dites, et seulement s'il y en a. */
 function phraseRelevePris(releve) {
-  if (!Array.isArray(releve?.chaines) || !Array.isArray(releve?.photos)) return 'Relevé terminé et enregistré.'
-  const mesures = releve.chaines.reduce((n, c) => n + (Array.isArray(c?.cotes)
-    ? c.cotes.filter((k) => k && k.valeur !== null && k.valeur !== undefined && k.valeur !== '').length : 0), 0)
-    + (releve.azimut !== null && releve.azimut !== undefined ? 1 : 0)
-  const photos = releve.photos.length
-  const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
-  return `Relevé terminé : ${accord(mesures, 'mesure')} et ${accord(photos, 'photo')} enregistrée${mesures > 1 || photos > 1 ? 's' : ''}.`
+  const photos = Array.isArray(releve?.photos) ? releve.photos.length : 0
+  return photos > 0 ? `Relevé terminé et enregistré, avec ${photos} photo${photos > 1 ? 's' : ''}.` : 'Relevé terminé et enregistré.'
 }
 
 export default function ReleveVisite() {
@@ -432,7 +429,7 @@ export default function ReleveVisite() {
          reste en vue : on ne quitte pas l'écran sur elle. */
       if (!sansPanPourAzimut && !nonEnvoyees && !phrasePhoto) {
         /* 6g — le message posé plus haut meurt avec cet écran : la confirmation part en toast (il survit à la navigation) et
-           dit ce que le SERVEUR a gardé (cotes valorisées, photos), jamais un compte fait à la main. */
+           dit que le relevé est enregistré, avec les photos que le SERVEUR a rattachées ; aucun compte de mesures (lot 69). */
         toast.success(phraseRelevePris(res?.data?.releve))
         navigate(retour)
       }
