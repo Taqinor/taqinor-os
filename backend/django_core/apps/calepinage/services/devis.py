@@ -580,8 +580,10 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
     # champ, AVANT la garde électrique (une dérogation électrique ne le lève pas) ; seul le Directeur
     # passe outre (``core.passe_outre``), et c'est écrit au journal une fois le devis rendu.
     couple = _refuser_couple_incompatible(calepinage, user, passe_outre_couple)
+    # Rejeu du 21/12 (ACAL2145) — le couple passé outre couvre aussi les bloquants électriques qui LE disent
+    # (tension, courant des chaînes) : c'est le même fait ; tout autre bloquant reste refusé et nommé.
     garde = _garde_electrique(calepinage, derogation_electrique, user,
-                              geste='généré')
+                              geste='généré', couple_passe_outre=couple)
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
                                  creer_autre_devis)
     _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
@@ -1231,6 +1233,18 @@ REFUS_COUPLE_INCOMPATIBLE = (
     'ou un autre panneau dans la pose.')
 GESTE_COUPLE_PASSE_OUTRE = ('devis généré avec le panneau « %(panneau)s » et l’onduleur « %(onduleur)s », '
                             'incompatibles : %(raison)s')
+#: Rejeu du 21/12 (ACAL2145) — les contrôles de chaîne qui JUGENT le couple panneau / onduleur (``core.electrique.
+#: chaines`` : tension par grand froid, plage MPPT, courant d'entrée, fenêtre de tension vide). Quand le Directeur passe
+#: outre le couple, ces bloquants sont le même fait : ils ne refusent plus le devis une seconde fois.
+CODES_BLOQUANTS_DU_COUPLE = frozenset({
+    'CH_VOC_FROID_AU_DESSUS_V_MAX', 'CH_VMP_FROID_AU_DESSUS_MPPT', 'CH_VMP_CHAUD_SOUS_MPPT',
+    'CH_VMP_CHAUD_SOUS_DEMARRAGE', 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'CH_FENETRE_VIDE'})
+#: Le motif de la dérogation électrique que ce passe-outre consigne (fil des dérogations et chatter).
+MOTIF_COUPLE_PASSE_OUTRE = ('Passe-outre du directeur : le panneau « %(panneau)s » et l’onduleur « %(onduleur)s » '
+                            'sont posés malgré leur incompatibilité (%(raison)s)')
+#: Ce que dit le refus quand le couple est passé outre mais qu'un AUTRE contrôle électrique bloque.
+REFUS_APRES_PASSE_OUTRE = ('Le passe-outre du couple panneau / onduleur est accordé, mais un autre contrôle '
+                           'électrique bloque : le devis n’est pas %s. Réglez le point ci-dessous.')
 
 
 def _couple_incompatible(calepinage):
@@ -1267,14 +1281,17 @@ def _couple_incompatible(calepinage):
     pose = cablage_de_la_pose(company, calepinage.pk)
     if not (pose or {}).get('nb_panneaux'):
         return None
-    if refus_du_couple_sur_la_pose(company, calepinage.pk, module, designe['produit_id']) == []:
+    refus_pose = refus_du_couple_sur_la_pose(company, calepinage.pk, module, designe['produit_id'])
+    if refus_pose == []:
         return None
 
     def nom(identifiant):
         produit = get_produit_scoped(company, identifiant)
         return getattr(produit, 'nom', None) or 'désigné'
 
-    raisons = [str(r).rstrip(' .') for r in (verdict.get('raisons') or ()) if r]
+    # Rejeu du 21/12 (ACAL2145) — la pose juge le couple : ses chiffres (ceux de l'étape Électrique), jamais ceux
+    # de la configuration supposée par le balayage de ventes.
+    raisons = [str(r).rstrip(' .') for r in (refus_pose or verdict.get('raisons') or ()) if r]
     return {'panneau': nom(module), 'onduleur': nom(designe['produit_id']),
             'raison': ' ; '.join(raisons) or 'aucune configuration de chaînes ne passe'}
 
@@ -1298,8 +1315,13 @@ def _refuser_couple_incompatible(calepinage, user, accorde=None):
         {'detail': detail, 'code': CODE_COUPLE_INCOMPATIBLE, 'champ': CHAMP_COUPLE_INCOMPATIBLE}, user=user))
 
 
-def _garde_electrique(calepinage, derogation, user, *, geste):
+def _garde_electrique(calepinage, derogation, user, *, geste, couple_passe_outre=None):
     """ACAL170 — ``garde_publication`` traduite en refus du pont devis.
+
+    Rejeu du 21/12 (ACAL2145) — ``couple_passe_outre`` : le couple que le Directeur vient de passer outre. Sans
+    dérogation saisie, ses bloquants de chaîne (:data:`CODES_BLOQUANTS_DU_COUPLE`) sont couverts par ce passe-outre
+    (une dérogation consignée, motif :data:`MOTIF_COUPLE_PASSE_OUTRE`) ; il ne reste au refus que les autres
+    bloquants, nommés.
 
     Bloquant sans dérogation ⇒ 422 ``{detail, electrique{verdict,
     bloquants, derogation_possible}}`` (contrat
@@ -1316,12 +1338,19 @@ def _garde_electrique(calepinage, derogation, user, *, geste):
         return garde_publication(calepinage, derogation=derogation,
                                  user=user)
     except PublicationBloquee as refus:
+        restants = list(refus.bloquants)
         detail = ("Le verdict électrique est bloquant : le devis n'est pas "
                   f"{geste}.")
+        if couple_passe_outre is not None and derogation is None:
+            restants = [b for b in restants if b.get('code') not in CODES_BLOQUANTS_DU_COUPLE]
+            if not restants:
+                return garde_publication(calepinage, user=user, derogation={
+                    'motif': MOTIF_COUPLE_PASSE_OUTRE % couple_passe_outre})
+            detail = REFUS_APRES_PASSE_OUTRE % geste
         raise DevisRefuse(detail, champ='electrique', statut=422, donnees={
             'detail': detail,
             'electrique': {'verdict': 'bloquant',
-                           'bloquants': [en_mots(b) for b in refus.bloquants],  # lot 42 : sans sigle
+                           'bloquants': [en_mots(b) for b in restants],  # lot 42 : sans sigle
                            'derogation_possible': True},
         }) from None
     except EntreeInvalide as refus:
