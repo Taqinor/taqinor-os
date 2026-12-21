@@ -982,6 +982,43 @@ describe('Lot 50 — « Resynchroniser le devis » sur un devis à jour', () => 
   })
 })
 
+/* ACAL2146 — « Resynchroniser le devis » : l'aperçu revient en 200, la carte « Créer la version 2 » ne s'ouvrait pas.
+   L'enregistrement préalable relit le contexte et le portail de l'étape Documents se remonte pendant la requête : la
+   réponse tombait sur l'écran démonté et l'écran remonté restait au repos. Même entrelacement que ACAL1946.
+   (Hébergé ici : BoutonDevis.test.jsx au plafond.) */
+describe('ACAL2146 — l’aperçu de resynchronisation survit au remontage de l’écran', () => {
+  it('écran remonté pendant la requête : la carte de l’aperçu s’ouvre à la réponse', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const envoye = { ...DETAIL, id: 2146, devis: { ...DETAIL.devis, statut: 'envoye', signe: false } }
+    const attente = {}
+    calepinageApi.calepinages.apercuResync.mockImplementationOnce(() => new Promise((ok) => { attente.ok = ok }))
+    const ecran = <MemoryRouter><BoutonDevis calepinageId={envoye.id} detail={envoye} /></MemoryRouter>
+    const premier = render(ecran)
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
+    premier.unmount() // le portail de l'étape Documents se remonte pendant la requête
+    render(ecran)
+    await act(async () => { attente.ok({ data: exempleContrat('calepinage', 'calepinage_apercu_resync') }) })
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+  })
+
+  it('scène ENREGISTRÉE autrement pendant que l’écran était démonté : la carte retenue ne se réaffiche pas périmée', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const envoye = { ...DETAIL, id: 2147, layout_hash: 'scene-1', devis: { ...DETAIL.devis, statut: 'envoye', signe: false } }
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_apercu_resync') })
+    const premier = render(<MemoryRouter><BoutonDevis calepinageId={envoye.id} detail={envoye} /></MemoryRouter>)
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+    premier.unmount() // on quitte l'étape Documents ; la scène est retouchée puis enregistrée ailleurs
+    const retouche = { ...envoye, layout_hash: 'scene-2' }
+    render(<MemoryRouter><BoutonDevis calepinageId={retouche.id} detail={retouche} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-devis-resync-ferme')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-devis-resync-apercu')).not.toBeInTheDocument()
+  })
+})
+
 /* Lot 64 point 1 — la liste #rp9-suggestions s'ouvre JUSTE sous « Adresse », par-dessus la suite. Le script (mapDraw.ts)
    ajoute au parent du champ, APRÈS la liste, la mention du pays, la source de l'image et les champs « Date de la photo » /
    « Source de cette date » : ancrée au bas de ce parent (`top-full`), la liste tombait sous ces champs. Ancrage lu dans la
