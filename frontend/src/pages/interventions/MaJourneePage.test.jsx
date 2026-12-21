@@ -5,6 +5,15 @@ import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage from './MaJourneePage'
+import useEstTelephone from '../../hooks/useEstTelephone'
+
+// ACHT1342 — jsdom n'a pas matchMedia : bureau par défaut, téléphone à la demande.
+vi.mock('../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
+// ACHT1342 — l'arrêt du contrat se place sur la carte (site_lat) : la carte
+// Leaflet (thème, tuiles) est remplacée par un témoin qui compte ses repères.
+vi.mock('../../components/MapView', () => ({
+  default: ({ markers }) => <div data-testid="carte-tournee">{markers.length} repère(s)</div>,
+}))
 
 // jsdom n'implémente pas ResizeObserver (mesuré par certains primitifs UI) —
 // polyfill local pour que l'écran se monte proprement.
@@ -92,7 +101,8 @@ describe('MaJourneePage (VX42)', () => {
 
     await waitFor(() => expect(screen.getByText('Client Un')).toBeInTheDocument())
 
-    expect(screen.getByRole('link', { name: /Appeler le contact sur site/ })).toHaveAttribute(
+    // ACHT1342 — libellé de la maquette (« Appeler le client »), même numéro.
+    expect(screen.getByRole('link', { name: /Appeler le client/ })).toHaveAttribute(
       'href', 'tel:+212612345678')
     expect(screen.getByRole('link', { name: /Ouvrir l'itinéraire/ }))
       .toHaveAttribute('href', expect.stringContaining('33.5731,-7.5898'))
@@ -443,16 +453,25 @@ describe('MaJourneePage (ACHT1341)', () => {
     const stop = data.stops[0]
 
     const afaire = await screen.findByRole('region', { name: 'À faire sur ce chantier' })
-    expect(within(afaire).getByText(`${stop.bilan_du_jour.photos} prises`)).toBeInTheDocument()
-    expect(within(afaire).getByText(`${stop.series.faits} saisis`)).toBeInTheDocument()
-    expect(within(afaire).getByText('Tout est fait')).toBeInTheDocument()
+    // ACHT1342 — le nombre en gras, l'unité à côté (maquette) ; les séries
+    // portent leur total quand le serveur le sert (« 148 sur 216 »).
+    const valeurs = [...afaire.querySelectorAll('.ch-journee__valeur')].map((v) => v.textContent)
+    expect(valeurs).toContain(`${stop.bilan_du_jour.photos}prises`)
+    expect(valeurs).toContain(`${stop.series.faits}sur ${stop.series.total}`)
+    expect(valeurs).toContain('Tout est fait')
     const maintenant = screen.getByRole('region', { name: 'Maintenant' })
-    expect(within(maintenant).getByText(`${stop.checklist.faits} / ${stop.checklist.total}`)).toBeInTheDocument()
+    // ACHT1342 — la carte lit la check-list DU JOUR servie (`checklist_jour`).
+    const ckJour = stop.bilan_du_jour.checklist_jour
+    expect(within(maintenant).getByText('Check-list du jour')).toBeInTheDocument()
+    expect(maintenant.querySelector('.ch-journee__ck-val'))
+      .toHaveTextContent(`${ckJour.faits} / ${ckJour.total}`)
     const ensuite = screen.getByRole('region', { name: 'Ensuite' })
     expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
+    // ACHT1342 — « 60 panneaux 550 Wc, 4 rails de fixation » (pluriel français).
     const [a, b] = data.demain.a_charger
+    expect([a.designation, b.designation]).toEqual(['Panneau 550 Wc', 'Rail de fixation'])
     expect(within(ensuite).getByText(
-      `${a.quantite} ${a.designation}, ${b.quantite} ${b.designation}`)).toBeInTheDocument()
+      `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation`)).toBeInTheDocument()
 
     const or = container.querySelectorAll('.ch-journee__or')
     expect(or).toHaveLength(1)
@@ -613,4 +632,29 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(within(screen.getByRole('region', { name: 'Ensuite' }))
       .getByText('Aucune intervention prévue demain')).toBeInTheDocument()
   })
+
+  it('ACHT1342 — sur téléphone, « Fin de journée » passe dans « Plus » ; la carte prend le site', async () => {
+    useEstTelephone.mockReturnValue(true)
+    try {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+      const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }
+      const { container } = render(
+        <Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+          <MemoryRouter initialEntries={['/ma-journee']}><MaJourneePage /></MemoryRouter>
+        </Provider>)
+      await screen.findByRole('region', { name: 'Maintenant' })
+      expect(screen.queryByRole('button', { name: /Fin de journée/ })).not.toBeInTheDocument()
+      // L'arrêt sans gps_lat porte site_lat : la carte du jour le place.
+      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+      expect(await screen.findByTestId('carte-tournee')).toHaveTextContent('1 repère')
+      expect(container.querySelector('[data-testid="tournee-sans-gps"]')).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
+      expect(await screen.findByRole('link', { name: /Fin de journée/ }))
+        .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[0].id}`)
+    } finally {
+      useEstTelephone.mockReturnValue(false)
+    }
+  })
 })
+
