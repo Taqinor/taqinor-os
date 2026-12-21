@@ -40,7 +40,7 @@ const TEXTE_CONFIRMATION_RESTAURATION = 'Remplace le dessin et vide le rendu 3D 
 
 /* ACAL23 — le motif d'un refus est celui du SERVEUR : 409 du verrou
    `{roof_layout: [msg]}` (devis lié accepté, refusé, expiré ou remplacé ; un
-   devis envoyé se corrige sur place), 409/400 `{detail}` ou un champ nommé. Jamais
+   devis envoyé : sa mise à jour crée une version 2), 409/400 `{detail}` ou un champ nommé. Jamais
    reformulé ; repli générique seulement quand le serveur n'a rien dit. */
 // ACAL279 — LE décodeur commun (`commun/refusServeur.js`).
 const messageRefusServeur = messageRefus

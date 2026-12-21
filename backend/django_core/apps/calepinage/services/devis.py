@@ -1599,7 +1599,7 @@ def resynchroniser_devis(calepinage, *, user=None,
         DevisRefuse: aucun devis lié (400, le message NOMME le geste
             « Générer le devis »), ou refus 409 du serveur ventes propagé.
 
-    Lot 69 (D-ACAL-73, fondateur 21/12/2026) — un devis ENVOYÉ lié directement (:func:`cree_une_version`)
+    Lot 69 (D-ACAL-73, fondateur 21/12/2026) — un devis ENVOYÉ lié ou porté par une variante (:func:`cree_une_version`)
     n'est plus corrigé sur place : la V+1 est créée par la révision de ventes, le calepinage y est
     re-lié et la mise à jour s'y applique ; la réponse porte ``version_creee``. La V1 garde lignes,
     totaux, statut, PDF et lien public. Une seconde mise à jour trouve la V+1 brouillon : sur place.
@@ -1626,12 +1626,16 @@ def resynchroniser_devis(calepinage, *, user=None,
         from django.db import transaction
 
         with transaction.atomic():
-            v2 = _version_suivante(calepinage, devis, user)
+            v2 = _version_suivante(calepinage, variante, devis, user)
             resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
             if resultat.get('inchange'):
                 transaction.set_rollback(True)
         if resultat.get('inchange'):
-            calepinage.devis_id = devis.pk  # rien n'a été écrit : le lien en mémoire revient à la V1
+            # Rien n'a été écrit : le lien en mémoire revient à la V1.
+            if variante is not None:
+                variante.devis_id = devis.pk
+            else:
+                calepinage.devis_id = devis.pk
         else:
             resultat['version_creee'] = _version_creee(devis, v2, user)
     else:
@@ -1644,14 +1648,15 @@ def resynchroniser_devis(calepinage, *, user=None,
 def cree_une_version(calepinage, variante, devis):
     """Lot 69 (D-ACAL-73) — vrai quand « Mettre à jour le devis » crée une version suivante au lieu
     d'écrire sur ``devis`` : un devis ENVOYÉ, actif, NON signé électroniquement, lié DIRECTEMENT à ce
-    calepinage (la re-liaison de la révision, ``liens.relier_au_devis_revise``, ne suit que ce lien).
-    Un brouillon se met à jour sur place ; accepté / refusé / expiré gardent le refus de ventes (409
-    ``revision_possible``) ; un devis porté par une variante garde la correction sur place. Lecture."""
+    calepinage ou porté par une de ses VARIANTES (lot 69, suite : la variante suit la V+1 comme le
+    calepinage, :func:`_relier_variante_a_la_version`). Un brouillon se met à jour sur place ; accepté /
+    refusé / expiré gardent le refus de ventes (409 ``revision_possible``). Lecture."""
     from apps.ventes.selectors_calepinage import devis_est_signe
 
-    return (variante is None and getattr(devis, 'statut', None) == 'envoye'
-            and getattr(devis, 'is_active', True) and calepinage.devis_id == devis.pk
-            and not devis_est_signe(devis))
+    porte = (variante.devis_id == devis.pk if variante is not None
+             else calepinage.devis_id == devis.pk)
+    return (porte and getattr(devis, 'statut', None) == 'envoye'
+            and getattr(devis, 'is_active', True) and not devis_est_signe(devis))
 
 
 def _refuser_envoye_signe(devis):
@@ -1665,10 +1670,11 @@ def _refuser_envoye_signe(devis):
         raise DevisRefuse(message, champ='devis', statut=409, donnees={'detail': message, 'code': 'signe'})
 
 
-def _version_suivante(calepinage, devis, user):
+def _version_suivante(calepinage, variante, devis, user):
     """La V+1 de ``devis`` (révision de ventes) et le calepinage re-lié à elle (version figée
-    « Version envoyée — <réf.> » comprise). Refus de la révision ⇒ 409 nommé ; re-liaison impossible
-    ⇒ 409 (l'appelant défait tout). À appeler DANS une transaction."""
+    « Version envoyée — <réf.> » comprise) — ou, devis porté par ``variante``, cette variante re-liée
+    à elle (le calepinage garde son propre devis). Refus de la révision ⇒ 409 nommé ; re-liaison
+    impossible ⇒ 409 (l'appelant défait tout). À appeler DANS une transaction."""
     from apps.ventes.services import RevisionError, reviser_pour_la_conception
 
     from .liens import relier_au_devis_revise
@@ -1680,12 +1686,27 @@ def _version_suivante(calepinage, devis, user):
         if refus.successeur:
             donnees['successeur'] = refus.successeur
         raise DevisRefuse(refus.message, champ='devis', statut=409, donnees=donnees) from None
-    if relier_au_devis_revise(devis, v2, user=user) is None:
+    relie = (_relier_variante_a_la_version(variante, devis, v2) if variante is not None
+             else relier_au_devis_revise(devis, v2, user=user) is not None)
+    if not relie:
         message = (f"La nouvelle version du devis {devis.reference} n'a pas pu être reliée à ce "
                    "calepinage : rien n'a été écrit.")
         raise DevisRefuse(message, champ='devis', statut=409, donnees={'detail': message})
-    calepinage.devis_id = v2.pk  # l'instance de la vue suit le lien écrit (jamais une sauvegarde périmée)
+    if variante is None:
+        calepinage.devis_id = v2.pk  # l'instance de la vue suit le lien écrit (jamais une sauvegarde périmée)
     return v2
+
+
+def _relier_variante_a_la_version(variante, v1, v2):
+    """Lot 69 (suite) — la variante qui portait la V1 envoyée porte désormais la V+1 (une variante,
+    un devis). Écrite seulement si elle porte encore la V1 ; vrai quand le lien est écrit."""
+    from ..models import CalepinageVariante
+
+    ecrit = CalepinageVariante.objects.filter(
+        pk=variante.pk, company_id=variante.company_id, devis_id=v1.pk).update(devis_id=v2.pk)
+    if ecrit:
+        variante.devis_id = v2.pk
+    return bool(ecrit)
 
 
 def _version_creee(v1, v2, user):

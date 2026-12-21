@@ -193,11 +193,11 @@ describe('AtelierPanneaux (CAL37)', () => {
           contexte={{ ...CTX, calepinage: { ...CTX.calepinage, devis_lie: { ...lie, statut: 'envoye' } } }} />
       </MemoryRouter>,
     )
-    // ACAL1320 (D-ACAL-73) — la phrase de l'envoyé dit ce que le geste FAIT : aperçu d'abord, puis correction
-    // sur place du devis reçu par le client ; jamais « ne sera pas modifié ».
+    // Lot 69 (D-ACAL-73) — la phrase de l'envoyé dit ce que le geste FAIT : aperçu d'abord, puis une
+    // version 2 ; le devis reçu par le client ne change pas.
     expect(screen.getByTestId('cal-devis-perime')).toHaveTextContent(
-      'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, puis corrige sur place le devis déjà '
-      + 'reçu par le client (sa page et son PDF montreront la version corrigée)')
+      'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, puis crée une version 2 ; '
+      + 'le devis déjà reçu par le client ne change pas')
     expect(screen.getByTestId('cal-devis-perime')).not.toHaveTextContent('ne sera pas modifié')
     rerender(
       <MemoryRouter>

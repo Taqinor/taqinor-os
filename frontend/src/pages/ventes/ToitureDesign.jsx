@@ -1088,7 +1088,7 @@ function AtelierToiture({
   }, [renvoiReseau])
 
   // PV21 / ACAL93 — « Réviser (v2) » : le devis est figé (accepté, refusé ou expiré ; un
-  // envoyé se corrige sur place), on en crée une NOUVELLE version (brouillon) et on rouvre la conception dessus.
+  // envoyé : la mise à jour crée aussi une version 2), on en crée une NOUVELLE version (brouillon) et on rouvre la conception dessus.
   // UNE seule fonction de révision dans tout le produit : `reviserEtOuvrir`
   // (avertit d'un chantier en cours, dit l'échec du serveur) — jamais masquée
   // ni refusée (D-QJR5-2). Ici, la V2 s'ouvre sur sa CONCEPTION.
