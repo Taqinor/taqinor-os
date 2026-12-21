@@ -110,6 +110,21 @@ describe('Simulation périmée relancée, job en échec sur un refus de la conce
     expect(within(alerte).getByTestId('acal774-lien').getAttribute('href')).toContain('onglet=materiel-electrique')
     expect(screen.queryByTestId('calx48-refus')).toBeNull()
   })
+
+  it('lot 70 (calepinage 798) — un prix C&I à renseigner (champ « composition ») est dit UNE fois, en alerte', async () => {
+    const motif = "Le moteur n'a pas pu recalculer cette conception : Prix à renseigner avant un devis automatique C&I : "
+      + 'Pose des modules. À régler par un administrateur dans Paramètres › Devis › Prestations C&I.'
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 4, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce({
+      data: { job_id: 4, statut: 'failed', progress_pct: 100, resultat: null, message_erreur: motif,
+        elements: [{ statut: 'failed', champ: 'composition', motif }] },
+    })
+    render(<MemoryRouter><BoutonCalculer calepinageId={43} variante="carte" intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByTestId('cal-conception-refusee')).toHaveTextContent(motif)
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+    expect(screen.getAllByText(/Prix à renseigner/)).toHaveLength(1)
+  })
 })
 
 /* R42-1 (préparation) — le serveur servira l'état persistant du refus : `conception_refusee` (`null` ou `{champ, motif}`)

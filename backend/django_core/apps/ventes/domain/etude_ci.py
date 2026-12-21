@@ -1690,7 +1690,7 @@ MESSAGES_ARRET = {
 }
 MESSAGE_PRIX_A_RENSEIGNER = (
     "Prix à renseigner avant un devis automatique C&I : %s. À régler par "
-    "l'administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.")
+    "un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.")
 #: CORC6 (27/10/2026, constat CCAT) — une prestation chiffrée (forfait réglé)
 #: SANS article au catalogue comptait dans l'étude et disparaissait du devis.
 MESSAGE_PRESTATION_SANS_ARTICLE = (
