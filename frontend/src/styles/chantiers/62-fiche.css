@@ -94,7 +94,13 @@
 .chantiers-v2 .ch-fil__noter::after { content: ''; position: absolute; inset: -5px 0; }
 .chantiers-v2 .ch-fil__puce:focus-visible,
 .chantiers-v2 .ch-fil__noter:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+/* ACHT1401 — « à facturer » : lien bleu de la maquette ; zone de note : un
+   fichier tenu au-dessus la cerne (geste de dépôt). */
+.chantiers-v2 .ch-argent__facturer { color: var(--ch-lien); font-weight: 600; text-decoration: none; }
+.chantiers-v2 .ch-argent__facturer:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.chantiers-v2 .ch-fil__note[data-survol='oui'] { outline: 2px dashed var(--ch-texte-2); outline-offset: -2px; }
 @media (hover: hover) {
+  .chantiers-v2 .ch-argent__facturer:hover { color: var(--ch-texte-1); text-decoration: underline; }
   .chantiers-v2 .ch-fil__puce[aria-pressed='false']:hover,
   .chantiers-v2 .ch-fil__puce:not([aria-pressed]):hover { background: var(--ch-surface-2); }
 }

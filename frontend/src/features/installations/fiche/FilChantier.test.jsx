@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import FilChantier from './FilChantier'
@@ -91,6 +91,31 @@ describe('ACHT1201 — FilChantier', () => {
     await userEvent.click(photos)
     expect(onPastille).toHaveBeenCalledWith('photos')
     expect(titres()).toHaveLength(fil.entrees.length)
+  })
+
+  it('ACHT1401 — vignettes à droite de l’entrée (44 px), hors du bloc de texte', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const li = screen.getByText(photo.titre).closest('li')
+    const zone = li.querySelector('.ch-fil__vignettes')
+    expect(zone.parentElement).toBe(li)
+    expect(zone.querySelector('img')).toHaveStyle({ width: '44px', height: '44px' })
+  })
+
+  it('ACHT1401 — avec un geste de dépôt, l’aide dit « glisser » et un fichier déposé est envoyé', async () => {
+    const onDeposer = vi.fn().mockResolvedValue(undefined)
+    const { container } = render(<FilChantier fil={fil} onNoter={vi.fn()} onDeposer={onDeposer} />)
+    const champ = screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })
+    expect(champ).toHaveAttribute('placeholder', 'Écrire une note, ou glisser une photo ou un document ici')
+    const fichier = new File(['x'], 'toit.jpg', { type: 'image/jpeg' })
+    fireEvent.drop(container.querySelector('form'), { dataTransfer: { files: [fichier] } })
+    expect(onDeposer).toHaveBeenCalledWith([fichier])
+    expect(await screen.findByText('Fichier ajouté au chantier.')).toBeInTheDocument()
+  })
+
+  it('sans geste de dépôt, l’aide ne promet pas de glisser', () => {
+    render(<FilChantier fil={fil} onNoter={vi.fn()} />)
+    expect(screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })).toHaveAttribute('placeholder', 'Écrire une note…')
   })
 
   it('« Noter » passe le texte saisi au geste de note puis vide la zone', async () => {

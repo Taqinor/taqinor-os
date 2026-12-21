@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* WR10 — PlanificationPage : câble les surfaces de scheduling/logistique
@@ -185,7 +185,38 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     renderPage('responsable', droits)
     expect(await screen.findByText('Semaine du 21 décembre')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Régler le conflit/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Planifier/ })).toBeNull()
+    expect(document.querySelector('.pl-placer__item[draggable="true"]')).toBeNull()
+    expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
+  })
+
+  it('ACHT1404 · « À placer » : poignée de glisser au lieu du bouton « Planifier », aide au glisser', async () => {
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Glissez une carte sur un jour libre de la grille.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Planifier' })).toBeNull()
+    const carte = screen.getByText('Villa Idrissi — Mohammedia').closest('.pl-placer__item')
+    expect(carte).toHaveAttribute('draggable', 'true')
+    expect(screen.getByText('Boulangerie Nour — Salé').closest('.pl-placer__item')).not.toHaveAttribute('draggable')
+    await userEvent.click(screen.getByRole('button', { name: 'Planifier Villa Idrissi' }))
+    expect(await screen.findByText('Planifier la pose · Villa Idrissi')).toBeInTheDocument()
+    expect(screen.getByLabelText('Date de pose')).toHaveValue('')
+  })
+
+  it('ACHT1404 · déposer une carte « À placer » sur un jour ouvre le dialogue à cette date', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Glissez une carte sur un jour libre de la grille.')
+    const cases = document.querySelectorAll('.pl-case')
+    fireEvent.dragOver(cases[2], { dataTransfer: { getData: () => '' } })
+    expect(cases[2]).toHaveAttribute('data-survol', 'oui')
+    fireEvent.drop(cases[2], { dataTransfer: { getData: () => '102' } })
+    expect(await screen.findByText('Planifier la pose · Villa Idrissi')).toBeInTheDocument()
+    expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-23')
+    expect(api.planifierPose).not.toHaveBeenCalled()
+  })
+
+  it('ACHT1404 · une carte non prête dit quand elle se place, depuis `manques`', async () => {
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Se place dès que le matériel est en règle.')).toBeInTheDocument()
   })
 
   it('régler le conflit passe par planifier-pose et dit le refus en clair', async () => {

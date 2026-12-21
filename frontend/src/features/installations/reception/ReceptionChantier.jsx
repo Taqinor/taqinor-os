@@ -148,7 +148,7 @@ export default function ReceptionChantier() {
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
   const explication = tropTot ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
-    : action === 'signer' ? "La signature du client s'ouvre ici ; une fois signé, l'acte est figé." : null
+    : action === 'signer' ? "Après la signature : le procès-verbal est figé et rangé dans l'onglet Contrats du chantier." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
@@ -168,9 +168,12 @@ export default function ReceptionChantier() {
   return (
     <main className="chantiers-v2 ch-reception">
       <h1 className="ch-reception__cache">Réception avec le client</h1>
+      {/* ACHT1405 (T1-7) — devant le client, le bandeau ne lit pas la référence
+          interne (maquette : panneaux · kWc · date · équipe). Date et équipe ne
+          sont pas servies dans `entete` : omises (clés manquantes). */}
       <div className="ch-reception__bandeau">
         <BandeauChantier entete={{ ...entete, client: `Réception — ${entete.client || inst.reference || 'chantier'}` }}
-          reference={inst.reference} retard={inst.retard ?? null} annule={annule} retourVers={`/chantiers?id=${id}`} />
+          retard={inst.retard ?? null} annule={annule} retourVers={`/chantiers?id=${id}`} />
       </div>
       <div className="ch-reception__gauche">
         <nav className="ch-reception__etapes" aria-label="Étapes de la réception">
@@ -321,7 +324,7 @@ export default function ReceptionChantier() {
             <p className="ch-reception__note" data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
               {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</p>
           )}
-          <a className="ch-reception__lien" href={`/chantiers?id=${id}`}>Tout le détail du chantier</a>
+          {/* ACHT1405 (T1-10) — plus de « Tout le détail du chantier » : le retour du bandeau mène à la fiche. */}
         </section>
       </aside>
       {/* fin-ecrans T2-2 — lue devant le client : une phrase simple, le même
