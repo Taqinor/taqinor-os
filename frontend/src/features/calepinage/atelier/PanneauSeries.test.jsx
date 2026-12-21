@@ -276,6 +276,13 @@ describe('CALX62 — déposer une série météo de la société', () => {
     ['horodatage;gi_w_m2\r\n2021-01-15T13:00:00+01:00;780.0\r\n'],
     'meteo-2021.csv', { type: 'text/csv' })
 
+  it('ACAL764 — le titre du bloc dit la portée réelle : le fichier est rattaché à CE calepinage', () => {
+    rendre()
+    const carte = screen.getByTestId('cal-series-depot')
+    expect(carte).toHaveTextContent('Série météo de ce calepinage')
+    expect(carte).not.toHaveTextContent('de la société')
+  })
+
   it('ACAL971 — le sélecteur de fichier est un bouton français, sans « Choose File »', () => {
     rendre()
     expect(screen.getByText('Choisir un fichier')).toHaveAttribute('for', 'cal-series-depot-fichier')
