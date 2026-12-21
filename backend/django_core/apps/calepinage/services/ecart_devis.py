@@ -80,10 +80,14 @@ def _ecart_devis_et_motif(calepinage, p50, complete=True):
         return None, MOTIFS_ECART_DEVIS['production_recalculee_au_rendu']
     if production is None or production <= 0:
         return None, MOTIFS_ECART_DEVIS['sans_production']
-    if complete is False:  # lot 67 : la borne haute n'est jamais comparée comme « le plus réaliste »
+    recu = getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU  # ACAL2092 : envoyé ou accepté
+    if complete is False and getattr(devis, 'statut', None) != 'brouillon':
+        # Lot 67 : la borne haute n'est jamais comparée comme « le plus réaliste ». ACAL2147 (D-ACAL-310) :
+        # seul un devis sorti du brouillon (base RANGÉE, rendu figé) garde encore sa production ; un
+        # brouillon reprend celle du rapport d'étude (``ventes/horaire/productible_pose.base_depuis_servi``)
+        # et son écart est servi : il s'annule quand le brouillon est rendu à nouveau.
         return None, MOTIFS_ECART_DEVIS['simulation_incomplete']
     production, p50 = float(production), float(p50)
-    recu = getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU  # ACAL2092 : envoyé ou accepté
     ecart_pct = round((p50 - production) / production * 100.0, 1) + 0.0  # + 0.0 : jamais « -0,0 »
     return {
         'devis': devis.pk,

@@ -2,7 +2,7 @@
 production changerait, à montrer AVANT toute construction. Une ligne CSV par devis touché :
 
     devis,reference,statut,date_envoi,cas,option,valeur_actuelle_kwh,valeur_future_kwh,
-    ecart_kwh,ecart_pct,effet_economies,motif,kwc_actuel,kwc_juste,ecart_prix_ttc
+    ecart_kwh,ecart_pct,effet_economies,motif,kwc_actuel,kwc_juste,ecart_prix_ttc,change_au_rendu
 
 (A) « Deux productions vues par le client (pertes de la société incomplètes) : on garde celle du
 rapport d'étude partout, le devis la reprend. »
@@ -48,6 +48,14 @@ la sortie. Un devis en erreur est listé avec son motif, la commande continue.
 ``effet_economies`` reste vide : aucune fonction ne recalcule les économies pour une autre production
 sans refaire l'étude horaire du devis (un rendu).
 
+ACAL2147 (D-ACAL-310 construite le 21/12/2026, double contrôle) — ``change_au_rendu`` dit, pour chaque
+ligne du cas A, si le devis imprimera la production du rapport à son prochain rendu : « oui » pour un
+brouillon que le résolveur sert désormais (``ventes.selectors_calepinage.production_annoncee_du_devis``,
+le même ``diagnostic_base_de_production`` que le PDF), « non : … » avec la raison sinon (devis sorti du
+brouillon : base rangée, rendu figé ; signé ; garde du kWc ou des lignes). En fin de sortie (sur la
+sortie d'erreur, le CSV reste propre) : le total des lignes par cas, le nombre de devis qui changent au
+rendu et le plus grand écart en %.
+
     python manage.py lister_devis_deux_productions --company-id <id> > devis_touches.csv
 """
 from __future__ import annotations
@@ -65,7 +73,7 @@ logger = logging.getLogger(__name__)
 
 COLONNES = ('devis', 'reference', 'statut', 'date_envoi', 'cas', 'option', 'valeur_actuelle_kwh',
             'valeur_future_kwh', 'ecart_kwh', 'ecart_pct', 'effet_economies', 'motif',
-            'kwc_actuel', 'kwc_juste', 'ecart_prix_ttc')
+            'kwc_actuel', 'kwc_juste', 'ecart_prix_ttc', 'change_au_rendu')
 _ECRITURES = ('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'COPY')
 MOTIF_ECRITURE_REFUSEE = 'écriture en base refusée pendant la lecture (%s)'
 MOTIF_B_NON_SIMULE = ("simulation de la pose à refaire avec l'onduleur que lit le calepinage, non lancée "
@@ -114,6 +122,50 @@ def _ligne(entete, cas, actuelle, future, motif=''):
                 ecart_kwh=_cellule(ecart_kwh), ecart_pct=_cellule(ecart_pct), effet_economies='', motif=motif)
 
 
+def change_au_rendu(statut, annonce):
+    """ACAL2147 — « oui » quand le prochain rendu du devis imprime la production du rapport d'étude
+    (brouillon servi par le résolveur), sinon « non : » et la raison. ``annonce`` : le rendu de
+    ``ventes.selectors_calepinage.production_annoncee_du_devis`` (``None`` : devis introuvable). Pure."""
+    if not isinstance(annonce, dict):
+        return 'non : devis introuvable dans la société'
+    if annonce.get('signe'):
+        return 'non : devis signé, rendu figé'
+    if statut != 'brouillon':
+        return 'non : devis %s, production rangée gardée (rendu figé)' % (statut or 'sans statut')
+    if annonce.get('servie'):
+        return 'oui'
+    return 'non : %s' % (annonce.get('motif') or 'production du rapport non servie')
+
+
+def _pct(valeur):
+    try:
+        return float(valeur)
+    except (TypeError, ValueError):
+        return None
+
+
+def resume(lignes):
+    """ACAL2147 — les lignes de fin de sortie : total par cas, devis qui changent au rendu, plus grand
+    écart en % (en valeur absolue). Pure : lit les lignes déjà écrites."""
+    par_cas = {}
+    for ligne in lignes:
+        par_cas[ligne.get('cas') or '?'] = par_cas.get(ligne.get('cas') or '?', 0) + 1
+    changent = sorted({str(li.get('devis')) for li in lignes if li.get('change_au_rendu') == 'oui'})
+    ecarts = [(abs(_pct(li.get('ecart_pct'))), li) for li in lignes if _pct(li.get('ecart_pct')) is not None]
+    detail = ', '.join('%s : %d' % (cas, n) for cas, n in sorted(par_cas.items())) or 'aucune'
+    sortie = ['total : %d ligne(s) (%s)' % (len(lignes), detail),
+              'devis dont la production change au prochain rendu : %d%s' % (
+                  len(changent), (' (%s)' % ', '.join(changent)) if changent else '')]
+    if ecarts:
+        _abs, li = max(ecarts, key=lambda paire: paire[0])
+        sortie.append('plus grand écart : %s %% (devis %s, %s, cas %s, %s -> %s kWh)' % (
+            li['ecart_pct'], li.get('devis'), li.get('reference') or 'sans référence', li.get('cas'),
+            li.get('valeur_actuelle_kwh'), li.get('valeur_future_kwh')))
+    else:
+        sortie.append('plus grand écart : aucun écart chiffré')
+    return sortie
+
+
 def _onduleur_lu_par_le_calepinage(calepinage):
     from apps.calepinage.services.devis_retenu import lecture_de_liste
     from apps.calepinage.services.electrique import entree_stockee, resoudre_materiel
@@ -154,7 +206,8 @@ def lignes_du_devis(devis_id, calepinage):
     from apps.calepinage.services.rapport.production import _meme_chiffre
     from apps.ventes.coherence.registre import TOLERANCES
     from apps.ventes.selectors import devis_et_onduleur_du_moteur
-    from apps.ventes.selectors_calepinage import conception_retenue_du_devis_id, devis_lu_par_pk
+    from apps.ventes.selectors_calepinage import (
+        conception_retenue_du_devis_id, devis_lu_par_pk, production_annoncee_du_devis)
 
     company = calepinage.company
     devis = devis_et_onduleur_du_moteur(devis_id, company)
@@ -172,7 +225,9 @@ def lignes_du_devis(devis_id, calepinage):
     if servi.get('complete') is False and p50 is not None and not _meme_chiffre(actuelle, p50):
         motif = ((servi.get('motif') or '') if actuelle is not None
                  else 'le devis ne porte aucune production lisible')
-        lignes.append(_ligne(entete, 'A', actuelle, p50, motif))
+        ligne_a = _ligne(entete, 'A', actuelle, p50, motif)
+        ligne_a['change_au_rendu'] = change_au_rendu(devis['statut'], production_annoncee_du_devis(devis_id, company))
+        lignes.append(ligne_a)
     if retenue.get('deux_options') or retenue.get('option') == 'avec':
         du_moteur, du_calepinage = devis['onduleur_du_moteur'], _onduleur_lu_par_le_calepinage(calepinage)
         if str(du_moteur or '') != str(du_calepinage or ''):
@@ -203,7 +258,7 @@ class Command(BaseCommand):
 
         sortie = csv.DictWriter(self.stdout, fieldnames=COLONNES, lineterminator='\n')
         sortie.writeheader()
-        garde, vus = _GardeLectureSeule(), set()
+        garde, vus, ecrites = _GardeLectureSeule(), set(), []
         qs = (Calepinage.objects.filter(company_id=options['company_id'])
               .select_related('company').order_by('pk'))
         with connection.execute_wrapper(garde):
@@ -226,3 +281,6 @@ class Command(BaseCommand):
                                   for li in lignes] or [_ligne({'devis': devis_id}, 'erreur', None, None, refus)]
                     for ligne in lignes:
                         sortie.writerow(ligne)
+                        ecrites.append(ligne)
+        for texte in resume(ecrites):  # ACAL2147 — le double contrôle, hors du CSV
+            self.stderr.write(texte)
