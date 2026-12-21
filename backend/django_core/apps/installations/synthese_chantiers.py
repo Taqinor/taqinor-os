@@ -12,7 +12,7 @@ chantiers, puis les lectures groupées du matériel
 Le retard est CELUI de ``retard_chantier.retard_du_chantier`` (règle unique) ;
 rien n'est recalculé autrement. Ce que le serveur ne sait pas est servi
 ``null`` ou liste vide (indisponibilité d'équipe, météo, « client sans
-nouvelle », nombres de la check-list). Aucun prix d'achat, aucune marge.
+nouvelle »). Aucun prix d'achat, aucune marge.
 
 Rejeu C9 — « Aujourd'hui » : la fenêtre est ``date_de_pose.dans_les_7_jours``
 (aujourd'hui et J+7 compris, la même que le bandeau du Matériel) ; une
@@ -34,7 +34,7 @@ from .date_de_pose import FENETRE_JOURS
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
-from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, statuts_avant_pose
+from .selectors_lot import statuts_avant_pose
 
 _JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 _MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
@@ -224,8 +224,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     detail = _equipes_sorties(interventions, du_jour, company, user)
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
     a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour)
-    terrain, sur_le_terrain_ids = _sur_le_terrain(du_jour, jours_de_pose_par_chantier(
-        company, {i.installation_id for i in du_jour if i.type_intervention == 'pose'}))
+    terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour)
     jours = _sept_jours(interventions, sur_le_terrain_ids)
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
@@ -301,19 +300,26 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     return a_regler
 
 
-def _sur_le_terrain(du_jour, jours_pose):
-    """Lignes « sur le terrain » du jour et ids des interventions concernées ;
-    « jour N sur M » par la règle unique ``selectors_lot.jour_sur_total`` (C4)."""
+def _sur_le_terrain(company, du_jour):
+    """Lignes « sur le terrain » du jour et ids des interventions concernées.
+
+    Lot 2, cohérence 5 — « jour N sur M » (règle C4 ``jour_sur_total``),
+    check-list, photos et séries = ceux de « Ma journée » pour la même
+    intervention : ``journee_terrain.calculer_arrets``, un appel en lot
+    (nombre de requêtes constant, jamais une requête par carte)."""
+    from .journee_terrain import calculer_arrets
+    retenues = [(i, _statut_terrain(i) or _pas_parti(i)) for i in du_jour]
+    retenues = [(i, s) for i, s in retenues if s is not None]
+    arrets = calculer_arrets(company, [i for i, _s in retenues])
     terrain, sur_le_terrain_ids = [], set()
-    for i in du_jour:
-        statut = _statut_terrain(i) or _pas_parti(i)
-        if statut is None:
-            continue
+    for i, statut in retenues:
         if statut != 'rentre':  # une rentrée reste aussi listée dans « jours »
             sur_le_terrain_ids.add(i.pk)
         e = i.equipe_ref
         nom = e.nom if e else _nom_technicien(i.technicien)
-        jour_pose = jour_sur_total(i, jours_pose) or {}
+        arret = arrets[i.pk]
+        jour_pose = arret['jour_chantier'] or {}
+        series = arret['series']
         terrain.append({
             'equipe': nom, 'initiale': initiale_equipe(nom),
             'nb_poseurs': len(e.membres.all()) if e else None,
@@ -324,7 +330,9 @@ def _sur_le_terrain(du_jour, jours_pose):
             'depuis': (timezone.localtime(i.arrivee_site_le).strftime('%H:%M')
                        if i.arrivee_site_le and statut == 'sur_site' else None),
             'arrivee_prevue': None, 'client_prevenu_a': None, 'a_faire': None,
-            'checklist': None, 'photos': None, 'series': None})
+            'checklist': arret['checklist'], 'photos': arret['bilan_du_jour']['photos'],
+            'series': ({'releves': series['faits'], 'attendues': series['total']}
+                       if series['total'] else None)})
     return terrain, sur_le_terrain_ids
 
 

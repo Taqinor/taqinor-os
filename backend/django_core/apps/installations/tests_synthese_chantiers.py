@@ -332,6 +332,42 @@ class SyntheseChantiersTests(TestCase):
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
+    def test_carte_terrain_memes_chiffres_que_ma_journee(self):
+        """Lot 2, cohérence 5 — la carte « sur le terrain » servait
+        ``checklist``/``photos``/``series`` à ``null`` quand « Ma journée »
+        les donne pour la même intervention : une seule fonction
+        (``journee_terrain.calculer_arrets``), en lot, requêtes constantes."""
+        from apps.installations.journee_terrain import calculer_arrets
+        from apps.installations.models import ChantierChecklistItem, Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Usine')
+
+        def pose_du_jour():
+            inst = self._chantier(statut=Installation.Statut.EN_COURS,
+                                  date_pose_prevue=self.jour)
+            for n, fait in enumerate((True, False, False)):
+                ChantierChecklistItem.objects.create(
+                    company=self.company, installation=inst, cle=f'c{n}',
+                    libelle=f'Point {n}', ordre=n, fait=fait)
+            return Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=self.jour, equipe_ref=equipe, statut='sur_site')
+        iv = pose_du_jour()
+        self._get('aujourdhui')  # caches (type de contenu) chauds avant la mesure
+        with CaptureQueriesContext(connection) as un:
+            terrain = self._get('aujourdhui')['sur_le_terrain'][0]
+        arret = calculer_arrets(self.company, [Intervention.objects.select_related(
+            'installation').get(pk=iv.pk)])[iv.pk]
+        self.assertEqual(terrain['checklist'], {'faits': 1, 'total': 3})
+        self.assertEqual(terrain['checklist'], arret['checklist'])
+        self.assertEqual(terrain['photos'], arret['bilan_du_jour']['photos'])
+        self.assertEqual(terrain['photos'], 0)
+        self.assertIsNone(terrain['series'])  # aucune série attendue : non mesuré
+        for _ in range(4):
+            pose_du_jour()
+        with CaptureQueriesContext(connection) as cinq:
+            self.assertEqual(len(self._get('aujourdhui')['sur_le_terrain']), 5)
+        self.assertEqual(len(cinq), len(un))
+
     def test_prets_a_poser_jamais_un_chantier_deja_en_cours(self):
         """Lot 2, cohérence 2 — Usine et Al Kasbah, déjà sur le toit, étaient
         comptés « prêts à poser » : seuls les chantiers pas encore commencés
