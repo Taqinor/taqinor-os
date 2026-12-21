@@ -27,7 +27,7 @@ from core.calepinage.geometrie import point_dans_polygone
 from .chaines import COULEUR_NON_AFFECTE
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
-    TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
+    TRAIT_COTE, TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
     _cote_verticale, _fleche_nord_svg, _n, _polygone, _transformation,
     _verifier_absence_d_argent, pied_du_calepinage, texte_de_longueur,
 )
@@ -445,7 +445,9 @@ def _libre(boite, boites=(), segments=(), polygones=()):
     rectangle = [(boite[0], boite[1]), (boite[2], boite[1]), (boite[2], boite[3]), (boite[0], boite[3])]
     return not (any(_boites_se_recoupent(boite, n) for n in boites)
                 or any(_segment_dans_la_boite(a, b, boite) for a, b in segments)
-                or any(_polygones_se_recoupent(rectangle, p) for p in polygones))
+                or any(_polygones_se_recoupent(rectangle, p) for p in polygones
+                       if _boites_se_recoupent(boite, (min(q[0] for q in p), min(q[1] for q in p),
+                                                       max(q[0] for q in p), max(q[1] for q in p)))))
 
 
 #: L68 — au plus 30 mm de côté : une valeur déplacée reste lisible comme celle de SA cote.
@@ -487,14 +489,14 @@ def _cote_hors_des_numeros(trace, lx, ly, milieu, demi, numeros, segments=(), po
         for lettre_x in (premiere, cx - (milieu - vx) - demi - 1.0 - largeur_lettre):
             lettre_x = min(max(lettre_x, 1.0), FORMAT_A4_MM[0] - 4.0)
             lettre = _boite_de_texte(lettre_x, ly + y - vy, 3.2, 1)
-            cadre = lettre[1] >= 0.0 and lettre[3] <= FORMAT_A4_MM[1]
-            if cadre and _libre(lettre, numeros, traits):
+            cadre = lettre[1] >= 0.0 and lettre[3] <= FORMAT_A4_MM[1] and lettre[2] <= COLONNE_X_MM - 1.0
+            if cadre and _libre(lettre, numeros, segments, polygones):
                 if (cx, y) != (vx, vy):
                     trace = trace.replace(
                         '<text x="%s" y="%s"' % (texte.group(1), texte.group(2)),
                         '<text x="%s" y="%s"' % (texte.group(1) if cx == vx else _n(cx), _n(y)), 1)
                 return trace, lettre_x, ly + y - vy
-    return trace, lx, ly
+    return _valeur_hors_du_cadre(trace, lx, ly, nombre, False, numeros, segments, polygones, traits)
 
 
 #: Lot 11 — pour une cote nord / sud (texte tourné) : décalages latéraux essayés, dans cet ordre.
@@ -509,20 +511,102 @@ def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros, segments=(), polygo
         r'<text x="([^"]*)" y="([^"]*)"([^>]*)transform="rotate\(-90 ([^ ]*) ([^)]*)\)">([^<]*)</text>',
         trace)
     if texte is None:
-        return trace, lx
+        return trace, lx, ly
     vx, vy = float(texte.group(1)), float(texte.group(2))
     demi_long = 0.6 * 3.2 * len(texte.group(6)) / 2.0
     for dx in _DECALAGES_LATERAUX:
         valeur = (vx + dx - 3.2, vy - demi_long, vx + dx, vy + demi_long)
         lettre = _boite_de_texte(min(max(lx + dx, 1.0), FORMAT_A4_MM[0] - 4.0), ly, 3.2, 1)
-        if valeur[0] >= 1.0 and _libre(valeur, numeros, segments, polygones) and _libre(lettre, numeros, traits):
+        if valeur[0] >= 1.0 and valeur[2] <= COLONNE_X_MM - 1.0 and lettre[2] <= COLONNE_X_MM - 1.0 \
+                and _libre(valeur, numeros, segments, polygones) and _libre(lettre, numeros, segments, polygones):
             if dx:
                 trace = trace.replace('<text x="%s" y="%s"' % (texte.group(1), texte.group(2)),
                                       '<text x="%s" y="%s"' % (_n(vx + dx), texte.group(2)), 1)
                 trace = trace.replace('rotate(-90 %s %s)' % (texte.group(4), texte.group(5)),
                                       'rotate(-90 %s %s)' % (_n(float(texte.group(4)) + dx), texte.group(5)), 1)
-            return trace, lettre[0]
-    return trace, lx
+            return trace, lettre[0], ly
+    return _valeur_hors_du_cadre(trace, lx, ly, len(texte.group(6)), True, numeros, segments, polygones, traits)
+
+
+#: Lot 69 — la valeur d'une cote sans place libre dans le dessin sort du cadre (ACAL1935, décision n°5) : elle se pose
+#: dans la marge libre de la feuille autour du dessin (jamais dans la colonne de légende, ni sous le titre ou le pied),
+#: reliée à sa cote par un trait de rappel.
+_PAS_BANDE_MM = 7.0
+_HAUT_LIBRE_MM, _BAS_LIBRE_MM = 17.0, 186.0
+
+
+def _poses_hors_du_cadre(nombre, tournee, etendue):
+    """Les poses ``(valeur, lettre)`` (boîtes) possibles hors de l'``etendue`` du dessin ``(x0, y0, x1, y1)``."""
+    longueur, lettre_l = 0.6 * 3.2 * nombre, 0.6 * 3.2
+    largeur, hauteur = (3.2, longueur) if tournee else (longueur, 3.2)
+    x0, y0, x1, y1 = etendue
+    bord = COLONNE_X_MM - 1.0
+    valeurs = []
+    for decalage in (1.0, 5.2):
+        for sens in ('droite', 'gauche'):
+            x = x1 + decalage if sens == 'droite' else x0 - decalage - largeur
+            y = y0
+            while y + hauteur <= y1 + _PAS_BANDE_MM:
+                valeurs.append((x, y, x + largeur, y + hauteur))
+                y += _PAS_BANDE_MM
+        for sens in ('haut', 'bas'):
+            y = y0 - decalage - hauteur if sens == 'haut' else y1 + decalage
+            x = 1.0
+            while x + largeur <= bord:
+                valeurs.append((x, y, x + largeur, y + hauteur))
+                x += 10.0
+    poses = []
+    for v in valeurs:
+        if v[0] < 1.0 or v[2] > bord or v[1] < _HAUT_LIBRE_MM or v[3] > _BAS_LIBRE_MM:
+            continue
+        for lx, ly in ((v[2] + 1.0, v[3] - 3.2), (v[0] - 1.0 - lettre_l, v[3] - 3.2),
+                       (v[0], v[3] + 1.0), (v[0], v[1] - 1.0 - 3.2)):
+            if 1.0 <= lx and lx + lettre_l <= bord and _HAUT_LIBRE_MM <= ly and ly + 3.2 <= _BAS_LIBRE_MM:
+                poses.append((v, (lx, ly, lx + lettre_l, ly + 3.2)))
+    return poses
+
+
+def _valeur_hors_du_cadre(trace, lx, ly, nombre, tournee, numeros, segments, polygones, traits):
+    """Lot 69 — sans place libre dans le dessin, la valeur (et sa lettre) sortent du cadre, dans la bande libre la plus
+    proche, reliées à leur cote par un trait de rappel ; ``(trace, lettre_x, lettre_y)``. Aucune bande libre : la pose
+    d'origine est gardée."""
+    ligne = re.search(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"', trace)
+    if ligne is None:
+        return trace, lx, ly
+    x1, y1, x2, y2 = (float(v) for v in ligne.groups())
+    ancre = ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+    meilleure = None
+    sommets = [p for seg in segments for p in seg] + [p for forme in polygones for p in forme]
+    etendue = (min(p[0] for p in sommets), min(p[1] for p in sommets),
+               max(p[0] for p in sommets), max(p[1] for p in sommets))
+    candidates = []
+    for valeur, lettre in _poses_hors_du_cadre(nombre, tournee, etendue):
+        bout = (min(max(ancre[0], valeur[0]), valeur[2]), min(max(ancre[1], valeur[1]), valeur[3]))
+        candidates.append((math.hypot(bout[0] - ancre[0], bout[1] - ancre[1]), valeur, lettre, bout))
+    for distance, valeur, lettre, bout in sorted(candidates, key=lambda c: c[0]):
+        if meilleure is not None and meilleure[0][0] == 0:
+            break  # un trait de rappel qui ne croise aucun module : la plus proche des poses propres
+        if not (_libre(valeur, numeros, segments, polygones) and _libre(lettre, numeros, segments, polygones)):
+            continue
+        if any(_segment_dans_la_boite(ancre, bout, b) for b in list(numeros) + [lettre]):
+            continue
+        coupes = sum(1 for p in polygones
+                     if any(_segments_se_croisent(ancre, bout, p[i], p[(i + 1) % len(p)]) for i in range(len(p))))
+        if meilleure is None or (coupes, distance) < meilleure[0]:
+            meilleure = ((coupes, distance), valeur, lettre, bout)
+    if meilleure is None:
+        return trace, lx, ly
+    _note, valeur, lettre, bout = meilleure
+    x, y = (valeur[2], (valeur[1] + valeur[3]) / 2.0) if tournee else ((valeur[0] + valeur[2]) / 2.0, valeur[3])
+
+    def reposer(m):
+        corps = re.sub(r'rotate\(-90 [^ ]* [^)]*\)', 'rotate(-90 %s %s)' % (_n(x), _n(y)), m.group(3))
+        return '<text x="%s" y="%s"%s>' % (_n(x), _n(y), corps)
+
+    trace = re.sub(r'<text x="([^"]*)" y="([^"]*)"([^>]*)>', reposer, trace, 1)
+    trace += ('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" stroke-dasharray="0.8 0.8" />'
+              % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), NOIR, _n(TRAIT_COTE)))
+    return trace, lettre[0], lettre[3]
 
 
 def _valeur_courte_dans_le_contour(trace, cote, a, b, demi):
@@ -637,8 +721,9 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
             trace, lx, ly = _cote_hors_des_numeros(trace, lx, ly, milieu, demi, obstacles, fixes + autres, modules,
                                                    autres)
         else:
-            trace, lx = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles, fixes + autres, modules, autres)
+            trace, lx, ly = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles, fixes + autres, modules, autres)
         posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
+        traits[cote] = _traits_de_cote(trace)  # Lot 69 — y compris le trait de rappel d'une valeur sortie du cadre
         morceaux.append('<g data-cote="%s">%s<text x="%s" y="%s" '
                         'font-size="3.2" font-weight="bold" fill="%s">%s'
                         '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote))
