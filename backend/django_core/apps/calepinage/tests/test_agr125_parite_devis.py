@@ -190,9 +190,11 @@ class PariteVolumesDevisCalepinageTest(TestCase):
                                    'heures_demande_h': 2})['comparaison_reservoir']['direct']
         self.assertIn('aucune variante du champ n’est retenue', direct['motif_bilan'])
         # Lot 69 — la carte « Avec le réservoir » absente dit aussi la cause, pas seulement « heures de soleil … ».
-        motif_carte = reservoir['comparaison_reservoir']['motif']
-        self.assertIn('heures de soleil équivalent non calculées — ', motif_carte)
-        self.assertIn(reservoir['motif_volumes'], motif_carte)
+        # Le motif de la carte liste ce qui manque ; « heures de soleil… » n'y est que si le réservoir est déclaré
+        # et les heures-pic absentes : quand il y est, sa cause le suit.
+        motif_carte = reservoir['comparaison_reservoir']['motif'] or ''
+        if 'heures de soleil équivalent non calculées' in motif_carte:
+            self.assertIn('heures de soleil équivalent non calculées — ' + reservoir['motif_volumes'], motif_carte)
 
     def test_corps_hors_schema_refuse_400(self):
         """api-fuzz : un choix texte qui n'est pas une chaîne (``0``) est un

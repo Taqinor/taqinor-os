@@ -5,6 +5,7 @@
   "exemple": {
     "simulation": {
       "hash_entree": "abababababababababababababababababababababababababababababababab",
+      "parties": {"pose": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "materiel": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "pertes": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"},
       "version_simulation": "sim-1",
       "reglages_utilises": {
         "mode_meteo": {
@@ -1288,6 +1289,7 @@
   "exemple_vide": {
     "simulation": {
       "hash_entree": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "parties": {},
       "version_moteur": null,
       "calcule_le": null,
       "duree_s": null,
@@ -1537,6 +1539,7 @@
   "exemple_borne_haute": {
     "simulation": {
       "hash_entree": "abababababababababababababababababababababababababababababababab",
+      "parties": {"pose": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "materiel": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "pertes": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"},
       "version_simulation": "sim-1",
       "reglages_utilises": {
         "mode_meteo": {
@@ -2780,6 +2783,7 @@
   "exemple_profil_publie": {
     "simulation": {
       "hash_entree": "abababababababababababababababababababababababababababababababab",
+      "parties": {"pose": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "materiel": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "pertes": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"},
       "version_simulation": "sim-1",
       "reglages_utilises": {
         "mode_meteo": {
