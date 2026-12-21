@@ -717,3 +717,70 @@ class ProfilDepartApplicationTest(TestCase):
         self.assertEqual(self.api_dir.post(URL_PROFIL).status_code, 200)
         self.assertEqual(self.api_dir.delete(URL_PROFIL).status_code, 200)
         self.assertEqual(self._simulation(self.autre), avant)
+
+
+#: Sigles et noms propres admis en capitales dans un texte servi (jamais un mot d'insistance).
+SIGLES_ADMIS = frozenset((
+    'PVGIS', 'PVSYST', 'MPPT', 'JSON', 'HTTP', 'HTML', 'NASA', 'STC', 'NOCT', 'TSRF', 'UTE', 'IEC', 'NREL', 'PVEL',
+    'PVPS', 'ISBN', 'SAND', 'PERC', 'TOPCON', 'ACAL', 'CALX', 'DISC', 'ERBS', 'TMY', 'IANA', 'TGBT', 'ASHRAE', 'JPEG',
+    'IEEE', 'EPSG',
+    # identifiants de code cités tels quels dans une note ou une source
+    'REFERENCE', 'DEPASSEMENTS'))
+
+#: Mots anglais courants : aucun ne doit rester dans une citation servie (hors titre de page ou de document).
+MOTS_ANGLAIS = (
+    'the', 'of', 'from', 'default', 'value', 'values', 'typically', 'ranges', 'recommended', 'considers',
+    'measurements', 'real', 'with', 'than', 'should', 'between', 'and', 'for', 'is', 'are', 'by', 'first', 'year')
+
+
+def _textes_servis(noeud, chemin=''):
+    """Les chaînes d'un fichier de données servi, avec leur chemin, hors adresses et clés techniques."""
+    if isinstance(noeud, dict):
+        for cle, valeur in noeud.items():
+            if cle in ('url', 'cle', 'etape', 'recherche'):
+                continue
+            yield from _textes_servis(valeur, chemin + '/' + str(cle))
+    elif isinstance(noeud, list):
+        for rang, valeur in enumerate(noeud):
+            yield from _textes_servis(valeur, chemin + '[%d]' % rang)
+    elif isinstance(noeud, str):
+        yield chemin, noeud
+
+
+class TextesServisDesReglagesTest(SimpleTestCase):
+    """ACAL2152 / ACAL2153 — ni mot d'insistance en capitales, ni phrase anglaise dans les textes servis."""
+
+    FICHIERS = ('profil_depart', 'plages_usuelles', 'incertitudes_publiees', 'explications')
+
+    def _donnees(self, nom):
+        chemin = pathlib.Path(__file__).resolve().parents[1] / 'data' / (nom + '.json')
+        return json.loads(chemin.read_text(encoding='utf-8'))
+
+    def test_aucun_mot_d_insistance_en_capitales(self):
+        import re
+        mot = re.compile(r'(?<![\w/_.-])[A-ZÉÈÀÙÂÊÎÔÛÇ]{4,}(?![\w/_.-])')
+        trouves = []
+        for nom in self.FICHIERS:
+            for chemin, texte in _textes_servis(self._donnees(nom)):
+                sans_adresse = re.sub(r'https?://\S+', '', texte)
+                trouves += [f'{nom}{chemin} : {m}' for m in mot.findall(sans_adresse) if m not in SIGLES_ADMIS]
+        self.assertEqual(trouves, [])
+
+    def test_aucune_citation_servie_ne_garde_un_mot_anglais_courant(self):
+        import re
+        interdit = re.compile(r'\b(%s)\b' % '|'.join(MOTS_ANGLAIS), re.IGNORECASE)
+        trouves = []
+        profil = self._donnees('profil_depart')
+        phrases = [(ligne['cle'], ligne['reference']) for ligne in profil['valeurs']]
+        for ligne in profil['valeurs']:
+            if isinstance(ligne.get('valeur'), dict):
+                phrases += [(ligne['cle'] + '.' + k, v['reference']) for k, v in ligne['valeur'].items()
+                            if isinstance(v, dict) and v.get('reference')]
+        phrases += [(ligne['cle'], ligne['motif']) for ligne in profil['sans_source']]
+        phrases += [('bande ' + b['etape'], b['citation']) for b in self._donnees('plages_usuelles')['bandes']]
+        for cle, texte in phrases:
+            # Le nom d'une page ou d'un document (avant « : », ou entre guillemets) reste tel quel.
+            phrase = re.sub(r'«[^»]*»', '', texte.split(' : ', 1)[-1] if ' : ' in texte[:140] else texte)
+            phrase = re.sub(r'https?://\S+', '', phrase)
+            trouves += [f'{cle} : {m.group(0)}' for m in interdit.finditer(phrase)]
+        self.assertEqual(trouves, [])

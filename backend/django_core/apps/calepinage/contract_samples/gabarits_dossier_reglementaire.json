@@ -185,7 +185,7 @@
       ]
     },
     "refus_limite_sans_source": {
-      "limites[0].source": "La limite « plafond_injection_kw » doit porter sa SOURCE (texte, notice ou contrat qui la fixe) : aucune limite n'est reproduite de mémoire."
+      "limites[0].source": "La limite « plafond_injection_kw » doit porter sa source (texte, notice ou contrat qui la fixe) : aucune limite n'est reproduite de mémoire."
     },
     "refus_verifie_le_futur": {
       "verifie_le": "La date de vérification ne peut pas être dans le futur."

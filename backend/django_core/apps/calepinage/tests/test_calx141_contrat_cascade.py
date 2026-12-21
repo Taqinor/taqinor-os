@@ -897,7 +897,7 @@ class PlagesTest(unittest.TestCase):
             self.assertTrue(bande['url'].startswith('https://'), bande['etape'])
             self.assertTrue(bande['citation'].strip(), bande['etape'])
         lid = next(b for b in bandes if b['etape'] == 'lid')
-        self.assertIn('typically ranges from 1% to 3%', lid['citation'])
+        self.assertIn('typiquement entre 1 % et 3 %', lid['citation'])
         # La valeur jugée est tirée de la bande elle-même (milieu, puis moitié du
         # minimum) : aucune perte chiffrée en dur (garde CAL238).
         milieu = (lid['min'] + lid['max']) / 2
@@ -997,6 +997,31 @@ class PlagesTest(unittest.TestCase):
         self.assertEqual(evaluer(cascade, autre)['sans_bande'],
                          [{'etape': 'optimiseur', 'motif': 'Autre.'}])
         self.assertEqual(evaluer(cascade, {})['sans_bande'], [])
+
+
+class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
+    """ACAL2152 — les références et motifs fixes des étapes sont sans mot d'insistance en capitales."""
+
+    SIGLES = frozenset(('PVGIS', 'PVSYST', 'MPPT', 'HTTP', 'HTML', 'NASA', 'STC', 'NOCT', 'TSRF', 'IEC', 'NREL',
+                        'ASHRAE', 'IANA', 'NOAA', 'ACAL', 'CALX', 'TGBT', 'DISC', 'ERBS', 'PERC'))
+
+    def test_aucune_reference_ni_motif_d_etape_n_est_en_capitales(self):
+        import importlib
+        import pkgutil
+        import re
+
+        from apps.calepinage.services import etapes
+
+        mot = re.compile(r'(?<![\w/_.-])[A-ZÉÈÀÙÂÊÎÔÛÇ]{4,}(?![\w/_.-])')
+        trouves = []
+        for info in pkgutil.iter_modules(etapes.__path__):
+            module = importlib.import_module(f'{etapes.__name__}.{info.name}')
+            for nom, valeur in vars(module).items():
+                if isinstance(valeur, str) and nom.startswith(('REFERENCE', 'MOTIF', 'MENTION', 'CONVENTION')):
+                    sans_adresse = re.sub(r'https?://\S+', '', valeur)
+                    trouves += [f'{info.name}.{nom} : {m}' for m in mot.findall(sans_adresse)
+                                if m not in self.SIGLES]
+        self.assertEqual(trouves, [])
 
 
 if __name__ == '__main__':

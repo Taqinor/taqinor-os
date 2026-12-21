@@ -252,7 +252,7 @@ def bilan_autoconsommation(charge_horaire, production_horaire, *,
         'plafond': bloc_plafond if bloc_plafond['applique'] else None,
         'definition': (
             "Taux d'autoconsommation = énergie autoconsommée ÷ production. "
-            'Couverture = énergie autoconsommée ÷ CONSOMMATION (règle '
+            'Couverture = énergie autoconsommée ÷ consommation (règle '
             'COUV-AUTO) — jamais production ÷ consommation : un champ qui '
             'produit deux fois la consommation ne couvre pas 200 % des '
             'besoins.'),
