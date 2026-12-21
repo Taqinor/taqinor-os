@@ -186,13 +186,12 @@ function messageDevisNonModifie(motif, devis = null) {
 
 /* ACAL1320 (D-ACAL-73 = corriger_dire) — « Resynchroniser le devis » DIT d'abord ce qu'il changera
    (`apercu-resync`, contrat `calepinage_apercu_resync.json` : la resynchronisation réelle jouée puis
-   annulée par le serveur), puis demande de confirmer ; rien n'est écrit avant la confirmation. Un devis
-   ENVOYÉ est corrigé sur place (règle QJR5) : la carte le dit avant d'agir. */
+   annulée par le serveur), puis demande de confirmer ; rien n'est écrit avant la confirmation.
+   Lot 69 (fondateur 21/12/2026) — sur un devis ENVOYÉ, la mise à jour crée la version 2 et le devis envoyé ne
+   change pas : la carte le dit avant d'agir, la réponse (`version_creee`) nomme la version 2 et la relie. */
+export const MESSAGE_ENVOYE_VERSION_2 = 'Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis '
+  + 'envoyé ne change pas.'
 export const MESSAGE_RIEN_A_CHANGER = 'Rien à changer : le devis porte déjà cette conception. Rien n’a été écrit.'
-export const MESSAGE_ENVOYE_CORRIGE = 'Ce devis a déjà été envoyé au client : il sera corrigé sur place. Sa page et '
-  + 'son PDF montreront la version corrigée, et la correction sera notée sur le devis.'
-export const MESSAGE_ENVOYE_INVISIBLE = 'Ce devis a déjà été envoyé au client : ce qu’il voit ne change pas ; le devis '
-  + 'suit la conception.'
 export const MESSAGE_BROUILLON_MIS_A_JOUR = 'Le devis brouillon sera mis à jour.'
 /* Passe-outre du directeur (vague 2) — l'aperçu d'un devis accepté, refusé ou expiré n'est servi qu'au Directeur
    qui a passé outre : la carte dit ce que la confirmation fera de ce devis. */
@@ -301,7 +300,7 @@ export function libelleDevisOccupe(phase, { attente = false, resynchro = false }
 }
 
 function phraseStatutApercu(apercu) {
-  if (apercu?.statut === 'envoye') return apercu.corrige_apres_envoi ? MESSAGE_ENVOYE_CORRIGE : MESSAGE_ENVOYE_INVISIBLE
+  if (apercu?.statut === 'envoye') return MESSAGE_ENVOYE_VERSION_2
   if (LIBELLES_FIGES[apercu?.statut]) return `Ce devis est ${LIBELLES_FIGES[apercu.statut]} : ${MESSAGE_FIGE_MODIFIE}`
   return MESSAGE_BROUILLON_MIS_A_JOUR
 }
@@ -355,7 +354,7 @@ function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={onConfirmer} disabled={enCours} data-testid="cal-devis-resync-confirmer"
           className="inline-flex min-h-[44px] items-center border border-brass-400 px-4 py-2 text-sm font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
-          {apercu?.statut === 'envoye' ? 'Corriger le devis envoyé' : 'Confirmer et resynchroniser'}
+          {apercu?.statut === 'envoye' ? 'Créer la version 2' : 'Confirmer et resynchroniser'}
         </button>
         <button type="button" onClick={onAnnuler} disabled={enCours} data-testid="cal-devis-resync-annuler"
           className="inline-flex min-h-[44px] items-center border border-border px-4 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60">
@@ -896,9 +895,13 @@ function BoutonDevisCalepinageRendu({
       setRetour({ messages, manquantes, etatTitre, lignes: null, inchange: true, devisId: null, suite: null })
       return
     }
+    // Lot 69 — une version 2 créée (devis envoyé) se dit toujours, avec sa référence et son lien.
+    const version = data.version_creee && typeof data.version_creee === 'object' ? data.version_creee : null
+    const phraseVersion = typeof version?.message === 'string' && version.message.trim() ? [version.message] : []
     // Quelque chose à lire : le rechargement attend « J'ai lu ».
-    if (messages.length > 0 || manquantes.length > 0 || lignes) {
-      setRetour({ messages, manquantes, etatTitre, lignes, inchange: false, devisId: null, suite: 'recharger' })
+    if (version || messages.length > 0 || manquantes.length > 0 || lignes) {
+      setRetour({ messages: [...phraseVersion, ...messages], manquantes, etatTitre, lignes, inchange: false,
+        devisId: null, suite: 'recharger', version })
       return
     }
     await relireEtRecharger()
@@ -1267,6 +1270,12 @@ function BoutonDevisCalepinageRendu({
             <Link to={`/ventes/devis/${retour.rattache}`}
               className="mt-2 inline-flex min-h-[44px] items-center text-sm text-foreground underline">
               Voir le devis
+            </Link>
+          )}
+          {retour.version?.id != null && (
+            <Link to={`/ventes/devis/${retour.version.id}`} data-testid="cal-devis-version-creee"
+              className="mt-2 inline-flex min-h-[44px] items-center text-sm text-foreground underline">
+              {`Ouvrir la version ${retour.version.version}${retour.version.reference ? ` (${retour.version.reference})` : ''}`}
             </Link>
           )}
           {retour.suite === 'recharger' && (
