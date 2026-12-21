@@ -50,6 +50,9 @@ SOURCE_SUPPOSEE = 'supposee'
 SOURCE_REPLI_PVGIS = 'supposee_pvgis_indisponible'
 #: La production vient de la pose réelle du calepinage : la fiche ne s'applique pas.
 SOURCE_POSE_REELLE = 'supposee_pose_reelle'
+#: ACAL2159 — l'inclinaison SAISIE des surfaces de pose (champ au sol, ombrière…)
+#: qui portent tous les modules : rien de supposé.
+SOURCE_CALEPINAGE = 'calepinage'
 #: Toitures où les panneaux sont posés sur CHÂSSIS : la pente tapée n'est pas
 #: celle des panneaux (même règle que ``calepinage/services/plan_par_defaut.
 #: _pose_supposee`` : « Terrasse béton » ⇒ châssis ; toute autre toiture, ou
@@ -202,6 +205,47 @@ def _plan_pose(devis):
     return None
 
 
+def _lieu(devis):
+    try:
+        toit = _toiture(devis) or {}
+    except Exception:  # noqa: BLE001 — fiche illisible : PVGIS sans lieu (D-ENF22-BLE001)
+        logger.warning('lieu de la fiche illisible', exc_info=True)
+        toit = {}
+    return toit.get('ville'), toit.get('gps_lat'), toit.get('gps_lng')
+
+
+def plan_des_surfaces_de_pose(devis, angle_suppose):
+    """ACAL2159 — le plan d'un devis dont TOUS les modules sont sur des surfaces de
+    pose (champ au sol, ombrière…, ``poseSurfaces`` lues par
+    ``geometrie.pans_du_document``), ou ``None`` (un toit porte des modules : chemin
+    d'aujourd'hui). L'inclinaison SAISIE (``tiltDeg``, la même sur chaque surface)
+    sert telle quelle, source ``SOURCE_CALEPINAGE`` ; non saisie (ou différente
+    d'une surface à l'autre) : la supposée, dite — la fiche parle du toit, pas du
+    champ. Sans table ni réponse PVGIS à l'angle saisi : la supposée, dite."""
+    from apps.parametres.pvgis_profils import TABLES_PAR_ANGLE
+
+    from .geometrie import pans_du_document, pans_vendus
+    layout = getattr(devis, 'roof_layout', None)
+    if not isinstance(layout, dict) or not layout.get('poseSurfaces'):
+        return None
+    try:
+        pans = [p for p in pans_vendus(pans_du_document(layout)) if (p.get('modules') or 0) > 0]
+    except Exception:  # noqa: BLE001 — document illisible : chemin d'aujourd'hui (D-ENF22-BLE001)
+        logger.warning('surfaces de pose illisibles', exc_info=True)
+        return None
+    if not pans or any(p.get('kind') == 'toit' for p in pans):
+        return None
+    angles = {inclinaison_declaree(p.get('inclinaison_deg'), None) for p in pans}
+    if len(angles) != 1 or None in angles:
+        return _plan(angle_suppose, SOURCE_SUPPOSEE)
+    saisie = angles.pop()
+    if saisie not in TABLES_PAR_ANGLE:
+        lieu = _lieu(devis)
+        if not _pvgis_repond(saisie, *lieu) and _pvgis_repond(angle_suppose, *lieu):
+            return _plan(angle_suppose, SOURCE_REPLI_PVGIS, inclinaison_fiche_deg=saisie)
+    return _plan(saisie, SOURCE_CALEPINAGE)
+
+
 def plan_du_devis(devis):
     """Le plan d'un calcul FRAIS d'un devis résidentiel (docstring du module) ;
     ``None`` (aperçu sans devis) ou marché hors champ : la supposée."""
@@ -217,6 +261,9 @@ def plan_du_devis(devis):
         return plan_range(devis) or _plan(angle, SOURCE_SUPPOSEE)
     if _base_sert(devis):  # constat 4 : la pose réelle sert, la fiche ne s'applique pas
         return _plan(angle, SOURCE_POSE_REELLE)
+    surfaces = plan_des_surfaces_de_pose(devis, angle)
+    if surfaces is not None:
+        return surfaces
     try:
         toit = _toiture(devis)
     except Exception:  # noqa: BLE001 — fiche illisible : la supposée (D-ENF22-BLE001)
@@ -274,6 +321,7 @@ LIBELLES_SOURCE = {
     SOURCE_FICHE: 'inclinaison de la fiche',
     SOURCE_REPLI_PVGIS: 'inclinaison supposée, PVGIS n’a pas répondu',
     SOURCE_POSE_REELLE: 'inclinaison supposée, pose réelle du calepinage',
+    SOURCE_CALEPINAGE: 'inclinaison saisie au calepinage',
 }
 LIBELLE_AVANT_0312 = 'inclinaison supposée avant le 3 décembre 2026'
 PHRASE_ECART_REVISION = ('Production de cette version calculée à {apres}° ({libelle_apres}) ; le devis {ref} garde '
