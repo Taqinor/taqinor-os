@@ -226,6 +226,10 @@ SCHEMA = {
                                   '(niveau 15, sans bloc horaire), rangée à l’envoi ; relue par '
                                   '`horaire/productible_pose._base_rangee`. Hors empreinte (dérivée) ; '
                                   'retirée au gel d’une copie/V2 qui n’en a pas.'),
+    'batterie_servie_envoi': _cle((dict,), ENVOI, DERIVEE,
+                                  'ACAL2148 (D-ACAL-311) — le bilan batterie du calepinage imprimé par le '
+                                  'brouillon, rangé à l’envoi ; relu par `horaire/batterie_servie._bilan_range`. '
+                                  'Hors empreinte (dérivée).'),
     'etude_horaire_sans': _cle((dict,), MOTEUR_HORAIRE, DERIVEE,
                                'I7 — le bloc horaire de l’option SANS, posé '
                                'SEULEMENT quand les deux options portent des '

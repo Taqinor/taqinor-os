@@ -234,7 +234,8 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
     expect(CODE).toContain('data-batt-tick={n}');
     expect(CODE).toContain("remplit ? undefined : 'opacity-40'");
     // Bloc servi SANS cran pour ce n ⇒ non remplissable, jamais « supposé bon ».
-    expect(CODE).toContain('?.seRemplitTousLesJours ?? false)');
+    // R4 (lot 69) — cran absent ⇒ grisé ; cran au remplissage inconnu (`null`) ⇒ pas grisé.
+    expect(CODE).toContain('(cranTick ? cranTick.seRemplitTousLesJours !== false : false)');
     expect(CODE).not.toContain('?.seRemplitTousLesJours ?? true)');
   });
 
@@ -247,7 +248,8 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
     expect(CODE).toContain('const BATTERY_SIM_MAX_UNITS = resolveBatterySimMaxUnits(');
     expect(CODE).toContain('offeredUnits, storageRealMax, batteryCoverage?.nbPacksMax ?? null');
     // Et l'avertissement couvre aussi le cas « aucun cran pour ce n ».
-    expect(CODE).toContain('(cfg.couverture ? (!cran || !cran.remplit) : false)');
+    // R4 (lot 69) — un cran au remplissage inconnu (`null`) n'avertit pas ; seul `false` servi.
+    expect(CODE).toContain('(cfg.couverture ? (!cran || cran.remplit === false) : false)');
   });
 
   it('les puces d’occupation et les onglets rendent la main au simulateur', () => {
@@ -263,8 +265,8 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
   it('le taux affiché près du graphe est celui du JOUR, pas de l’année', () => {
     // Un taux annuel à côté de trois kWh journaliers ferait voisiner deux
     // grandeurs différentes sans le dire.
-    expect(CODE).toContain('const pct = bandes ? bandes.couverturePct : null;');
-    expect(CODE).toContain('const batteryCoveragePctInitial = coverageBandsInitial?.couverturePct ?? null;');
+    expect(CODE).toContain(': bandes ? fmtPct(bandes.couverturePct)');
+    expect(CODE).toContain('const batteryCoveragePctInitial = batteryReadingInitial?.couverturePct ?? null;');
     // Le sous-libellé reste celui d'une journée dans les DEUX cas : plus de
     // variante « de l'année » à côté de chiffres journaliers.
     expect(CODE).not.toContain('de votre consommation de l’année couverte');
@@ -282,11 +284,11 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
 
   it('le script client RELIT la couverture servie (aucun second moteur)', () => {
     expect(CODE).toContain('function servedBandsAt(');
-    expect(CODE).toContain('const bandes = servedBandsAt(n);');
-    // Le taux affiché est celui du moteur dès qu'il est servi.
-    expect(CODE).toContain("fmtPct(pct ?? res.selfSufficiencyPct)");
+    expect(CODE).toContain('const bandes = annee ? null : servedBandsAt(n);');
+    // D-ACAL-311 — à la taille du devis, l'année du calepinage quand l'étude la lit.
+    expect(CODE).toContain('function servedYearAt(');
     // …et le dessin suit EXACTEMENT la même source que les trois kWh.
-    expect(CODE).toContain('lastHourly = bandes ?? res.hourly;');
+    expect(CODE).toContain('lastHourly = bandes ?? (simule ? simule.hourly : null);');
   });
 
   it('la saison affichée choisit le jour type dessiné', () => {
@@ -295,12 +297,13 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
     expect(CODE).toContain('__propSetBatteryVariant?.(layers.variant, layers.occupancy, layers.season)');
   });
 
-  it('SANS le bloc servi, la page garde son comportement d’avant', () => {
-    // Le simulateur client reste appelé, et sert de repli à chaque endroit.
-    expect(CODE).toContain('res.selfSufficiencyPct');
-    expect(CODE).toContain('res.directKwh');
-    expect(CODE).toContain('batteryInitial.selfSufficiencyPct');
-    expect(CODE).toContain('batteryInitial?.directKwh');
+  it('SANS donnée servie, aucun bloc et aucun repli silencieux sur le simulateur (D-ACAL-311)', () => {
+    // Pas de couverture servie ⇒ pas de bloc ; cran non servi ⇒ « — », jamais le simulateur.
+    expect(CODE).toContain('&& batteryCoverage !== null;');
+    expect(CODE).toContain(': simule ? fmtPct(simule.selfSufficiencyPct) : dash');
+    expect(CODE).not.toContain('batteryInitial.selfSufficiencyPct');
+    expect(CODE).not.toContain('batteryInitial?.directKwh');
+    expect(CODE).not.toContain('lastHourly = bandes ?? res.hourly;');
   });
 
   it('explorer reste une EXPLORATION : aucun prix recalculé au curseur', () => {

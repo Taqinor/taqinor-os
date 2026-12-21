@@ -1172,7 +1172,32 @@ SIGNE_GARDE_LA_VILLE = ('Ce devis est signé : il garde la production standard '
 
 def controle_un_seul_chiffre(calepinage):
     """ACAL1171 — ``un_seul_chiffre`` : le devis lié imprimera-t-il la
-    production de cette pose ? Jamais bloquant, ne lève pas."""
+    production de cette pose ? Jamais bloquant, ne lève pas.
+
+    Lot 69 (D-ACAL-311) — un seul calcul de batterie : production servie mais
+    brouillon qui n'a pas pu lire la batterie du calepinage → « à régler » (non
+    bloquant) avec la cause servie par ventes. Une production à régler passe
+    d'abord : la batterie se relit à la simulation suivante."""
+    controle = _un_seul_chiffre_production(calepinage)
+    if not isinstance(controle, dict) or controle['etat'] != 'ok':
+        return controle
+    from apps.ventes.selectors_calepinage import refus_batterie_du_devis
+
+    refus = refus_batterie_du_devis(
+        getattr(calepinage.devis, 'pk', None),
+        getattr(calepinage, 'company', None))
+    if not refus:
+        return controle
+    return _controle(
+        'un_seul_chiffre', controle['libelle'], 'a_regler',
+        'Le devis imprimera la production de cette pose, mais pas la '
+        'batterie du calepinage',
+        cause=refus.get('cause') or '',
+        geste='Régler ce qui est indiqué puis relancer la simulation',
+        cible=CIBLE_PRODUCTION)
+
+
+def _un_seul_chiffre_production(calepinage):
     from apps.ventes.selectors_calepinage import production_annoncee_du_devis
 
     if _pompage(calepinage):

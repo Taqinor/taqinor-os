@@ -4815,10 +4815,60 @@ export interface BatteryCoverageStep {
   directAnnuelKwh: number;
   batterieAnnuelKwh: number;
   reseauAnnuelKwh: number;
-  /** `false` ⇒ ce toit ne remplirait pas cette banque tous les jours. */
-  seRemplitTousLesJours: boolean;
-  /** Indexé par mois (« 1 »/« 4 »/« 7 »/« 11 »). */
+  /** `false` ⇒ ce toit ne remplirait pas cette banque tous les jours ; `null` ⇒ cran
+   *  du calepinage dont le bilan au mois ne sait pas le dire (R4, lot 69). */
+  seRemplitTousLesJours: boolean | null;
+  /** Indexé par mois (« 1 »/« 4 »/« 7 »/« 11 »). Vide pour un cran du calepinage. */
   joursTypes: Record<string, BatteryCoverageHours>;
+  /**
+   * D-ACAL-311 — `calepinage` : à la taille du devis, l'étude rangée lit le bilan
+   * batterie du calepinage (simulation heure par heure de l'année). Le cran porte
+   * alors SES chiffres annuels, sans jour type du moteur du devis.
+   */
+  source: 'jour_type' | 'calepinage';
+  /** % du solaire livré gardé chez soi (cran du calepinage seulement). */
+  autoconsommationPct: number | null;
+  /** Journée moyenne de l'année (annuel ÷ 365), cran du calepinage seulement. */
+  jourMoyen: { direct: number; battery: number; grid: number } | null;
+}
+
+/** Ce que la ligne de chiffres du curseur affiche pour un cran — tout servi. */
+export interface BatteryServedReading {
+  source: 'jour_type' | 'calepinage';
+  /** Bandes horaires du jour type affiché ; `null` pour un cran du calepinage. */
+  bands: BatteryCoverageHours | null;
+  /** Taux du jour dessiné (jour type) ou de l'année (calepinage). */
+  couverturePct: number;
+  autoconsommationPct: number | null;
+  directKwh: number;
+  batteryKwh: number;
+  gridKwh: number;
+}
+
+/**
+ * La lecture SERVIE d'un cran pour un mois de jour type, ou `null` : sans
+ * donnée servie, la page ne montre pas le bloc — jamais le simulateur en repli.
+ */
+export function batteryReadingAt(
+  info: BatteryCoverageInfo | null, n: number, mois: string,
+): BatteryServedReading | null {
+  const step = info?.pas.find((p) => p.nbPacks === n) ?? null;
+  if (!step) return null;
+  if (step.source === 'calepinage') {
+    if (!step.jourMoyen) return null;
+    return {
+      source: 'calepinage', bands: null, couverturePct: step.couverturePct,
+      autoconsommationPct: step.autoconsommationPct,
+      directKwh: step.jourMoyen.direct, batteryKwh: step.jourMoyen.battery, gridKwh: step.jourMoyen.grid,
+    };
+  }
+  const bands = step.joursTypes[mois] ?? null;
+  if (!bands) return null;
+  const somme = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  return {
+    source: 'jour_type', bands, couverturePct: bands.couverturePct, autoconsommationPct: null,
+    directKwh: somme(bands.direct), batteryKwh: somme(bands.battery), gridKwh: somme(bands.grid),
+  };
 }
 
 /** Le repère « autonomie complète » : jour + nuit, et son honnêteté. */
@@ -4894,14 +4944,32 @@ export function batteryCoverageInfo(
       const heures = coverageHours(src[mois]);
       if (heures) joursTypes[mois] = heures;
     }
+    const source = r.source === 'calepinage' ? 'calepinage' : 'jour_type';
+    let jourMoyen: BatteryCoverageStep['jourMoyen'] = null;
+    if (source === 'calepinage') {
+      const j = (r.jour_moyen_kwh ?? null) as Record<string, unknown> | null;
+      const direct = finiteOrNull(j?.direct);
+      const battery = finiteOrNull(j?.batterie);
+      const grid = finiteOrNull(j?.reseau);
+      // Cran du calepinage illisible ⇒ écarté (la page omet), jamais complété ici.
+      if (direct === null || battery === null || grid === null) continue;
+      jourMoyen = { direct, battery, grid };
+    }
     pas.push({
+      source,
+      autoconsommationPct: source === 'calepinage' ? finiteOrNull(r.autoconsommation_pct) : null,
+      jourMoyen,
       nbPacks: Math.trunc(nbPacks),
       capaciteKwh,
       couverturePct,
       directAnnuelKwh: finiteOrNull(r.direct_annuel_kwh) ?? 0,
       batterieAnnuelKwh: finiteOrNull(r.batterie_annuel_kwh) ?? 0,
       reseauAnnuelKwh: finiteOrNull(r.reseau_annuel_kwh) ?? 0,
-      seRemplitTousLesJours: r.se_remplit_tous_les_jours !== false,
+      // R4 (lot 69) — le cran du calepinage sert `null` quand son bilan au mois
+      // ne sait pas dire : « inconnu », jamais lu comme « se remplit ».
+      seRemplitTousLesJours: source === 'calepinage'
+        ? (typeof r.se_remplit_tous_les_jours === 'boolean' ? r.se_remplit_tous_les_jours : null)
+        : r.se_remplit_tous_les_jours !== false,
       joursTypes,
     });
   }

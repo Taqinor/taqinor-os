@@ -76,29 +76,35 @@ def rafraichir_etude_horaire(devis, *, kwc=None, batterie_kwh_utile=None,
     un bloc qui décrit une option disparue n'est jamais laissé en place.
     """
     from apps.ventes.conception.etudes_lignes import blocs_horaires_des_lignes
-    from apps.ventes.domain.etude_schema import MOTEUR_HORAIRE, ecrire
     try:
         # ADEV160 — la moitié CALCUL (entrées lues une fois, deux blocs
         # estampillés) est ``conception/etudes_lignes``, sur les lignes du devis.
         bloc, bloc_sans = blocs_horaires_des_lignes(
             devis, kwc=kwc, batterie_kwh_utile=batterie_kwh_utile, kwc_sans=kwc_sans)
-        existant = getattr(devis, 'etude_params', None) or {}
-        if (bloc is None and bloc_sans is None
-                and 'etude_horaire' not in existant
-                and CLE_ETUDE_HORAIRE_SANS not in existant):
-            return None
-        # QJR62 — ÉCRIVAIN UNIQUE : la fusion (et le retrait d'une clé posée à
-        # ``None``, règle Z2) vit dans ``domain.etude_schema``, plus ici. Les
-        # deux blocs partent dans la MÊME écriture : jamais un état où l'un
-        # décrit la nouvelle composition et l'autre l'ancienne.
-        ecrire(devis, proprietaire=MOTEUR_HORAIRE, etude_horaire=bloc,
-               **{CLE_ETUDE_HORAIRE_SANS: bloc_sans})
-        suivre_ligne_inclinaison(devis, bloc)
-        return bloc
+        return _ranger_blocs_horaires(devis, bloc, bloc_sans)
     except Exception:  # noqa: BLE001 — jamais bloquant pour un devis (D-ENF22-BLE001)
         logger.warning('etude_horaire non rafraîchie sur %s',
                        getattr(devis, 'reference', '?'), exc_info=True)
         return None
+
+
+def _ranger_blocs_horaires(devis, bloc, bloc_sans):
+    """La moitié ÉCRITURE de :func:`rafraichir_etude_horaire` : range les deux blocs
+    déjà calculés (rien si aucun bloc n'est calculable ni rangé). Rend le bloc."""
+    from apps.ventes.domain.etude_schema import MOTEUR_HORAIRE, ecrire
+    existant = getattr(devis, 'etude_params', None) or {}
+    if (bloc is None and bloc_sans is None
+            and 'etude_horaire' not in existant
+            and CLE_ETUDE_HORAIRE_SANS not in existant):
+        return None
+    # QJR62 — ÉCRIVAIN UNIQUE : la fusion (et le retrait d'une clé posée à
+    # ``None``, règle Z2) vit dans ``domain.etude_schema``, plus ici. Les
+    # deux blocs partent dans la MÊME écriture : jamais un état où l'un
+    # décrit la nouvelle composition et l'autre l'ancienne.
+    ecrire(devis, proprietaire=MOTEUR_HORAIRE, etude_horaire=bloc,
+           **{CLE_ETUDE_HORAIRE_SANS: bloc_sans})
+    suivre_ligne_inclinaison(devis, bloc)
+    return bloc
 
 
 def suivre_ligne_inclinaison(devis, bloc):
@@ -177,6 +183,12 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
         from apps.ventes.domain.entrees import empreinte_entrees_du_devis
         empreinte = empreinte_entrees_du_devis(devis)
         if not empreinte or bloc.get('_empreinte_entrees') != empreinte:
+            return False
+        # ACAL2148 (reprise lot 69, point 4) — la batterie du calepinage fait partie des
+        # entrées : un brouillon dont le bilan lu (ou refusé) n'est plus celui du
+        # calepinage est périmé, jamais imprimé tel quel.
+        from apps.ventes.horaire.batterie_servie import batterie_servie_a_jour
+        if not batterie_servie_a_jour(devis, bloc):
             return False
         return True
     except Exception:  # noqa: BLE001 — au moindre doute, on recalcule (D-ENF22-BLE001)
@@ -419,6 +431,92 @@ def rafraichir_etude_horaire_devis(devis, *, force=False):
         return None
 
 
+def _devis_lu(devis_id, company_id):
+    """Le devis ``devis_id`` de la société ``company_id``, lu SANS verrou (ou ``None``)."""
+    from apps.ventes.models import Devis
+    return Devis.objects.filter(company_id=company_id, pk=devis_id).first()
+
+
+def _devis_verrouille(devis_id, company_id):
+    """Le devis ``devis_id`` de la société ``company_id``, verrouillé pour l'écriture (ou ``None``)."""
+    from apps.ventes.models import Devis
+    return (Devis.objects.select_for_update()
+            .filter(company_id=company_id, pk=devis_id).first())
+
+
+def _empreinte_etude_rangee(devis):
+    """L'empreinte des deux blocs horaires RANGÉS sur ce devis (tels que lus)."""
+    import hashlib
+    import json
+    etude_params = getattr(devis, 'etude_params', None) or {}
+    contenu = {cle: etude_params.get(cle) for cle in ('etude_horaire', CLE_ETUDE_HORAIRE_SANS)}
+    return hashlib.sha256(json.dumps(contenu, sort_keys=True, default=str).encode('utf-8')).hexdigest()
+
+
+def _blocs_a_ranger(devis):
+    """Les blocs ``(bloc, bloc_sans)`` à ranger sur ce brouillon, ou ``None`` s'il n'y a
+    rien à écrire (marché non résidentiel, étude déjà à jour). Le calcul peut appeler
+    PVGIS : il ne se fait JAMAIS sous le verrou du devis."""
+    from apps.ventes.conception.etudes_lignes import blocs_horaires_des_lignes
+    mode = (getattr(devis, 'mode_installation', None) or '').strip().lower()
+    if mode != 'residentiel':
+        return None
+    kwc, kwc_sans = puissances_etude_horaire(devis)
+    if _blocs_horaires_deja_a_jour(devis, kwc, kwc_sans):
+        return None
+    return blocs_horaires_des_lignes(devis, kwc=kwc, kwc_sans=kwc_sans)
+
+
+def _rafraichir_un_brouillon(devis_id, company_id):
+    """Calcule hors verrou, puis écrit sous verrou SI le devis est toujours un brouillon
+    et si son étude rangée n'a pas bougé depuis la lecture. Rend ``True`` si le brouillon
+    est à jour (écrit ou déjà frais), ``False`` s'il est hors d'atteinte ou abandonné."""
+    from django.db import transaction
+    devis = _devis_lu(devis_id, company_id)
+    if devis is None or getattr(devis, 'statut', None) != 'brouillon':
+        return False
+    empreinte = _empreinte_etude_rangee(devis)
+    blocs = _blocs_a_ranger(devis)
+    if blocs is None:
+        return True
+    with transaction.atomic():
+        verrouille = _devis_verrouille(devis_id, company_id)
+        if (verrouille is None or getattr(verrouille, 'statut', None) != 'brouillon'
+                or _empreinte_etude_rangee(verrouille) != empreinte):
+            logger.info('batterie du brouillon %s : devis changé pendant le calcul, rien écrit', devis_id)
+            return False
+        _ranger_blocs_horaires(verrouille, *blocs)
+    return True
+
+
+def rafraichir_batterie_des_brouillons(devis_ids, company_id):
+    """D-ACAL-311 (lot 69, C2) — une simulation du calepinage vient d'être rangée :
+    chaque BROUILLON lié recalcule son étude horaire si le bilan batterie qu'elle
+    porte n'est plus celui du calepinage. Un PDF de brouillon (``cle_pdf_a_jour``)
+    reconstruit ses données depuis cette étude : il ne peut donc plus imprimer
+    l'ancien bilan.
+
+    Un devis envoyé, accepté, refusé (tout statut autre que ``brouillon``) n'est
+    JAMAIS touché : son étude est celle du document parti chez le client. Le
+    filtre société est toujours posé ; le critère de fraîcheur est celui de
+    ``rafraichir_etude_horaire_devis`` (aucun recalcul si le bloc est à jour).
+
+    Le recalcul (qui peut appeler PVGIS) se fait HORS verrou ; le verrou du devis
+    n'est pris que pour écrire, après avoir revérifié que le devis est toujours un
+    brouillon et que son étude rangée n'a pas changé depuis la lecture. Sinon, rien
+    n'est écrit : une édition du vendeur n'attend jamais un appel réseau.
+    Ne lève jamais. Renvoie les identifiants des brouillons rendus à jour.
+    """
+    vus = []
+    for devis_id in devis_ids or ():
+        try:
+            if _rafraichir_un_brouillon(devis_id, company_id):
+                vus.append(devis_id)
+        except Exception:  # noqa: BLE001 — une simulation rangée ne casse jamais (D-ENF22-BLE001)
+            logger.warning('batterie du brouillon %s non rafraîchie', devis_id, exc_info=True)
+    return vus
+
+
 def rafraichir_dimensionnement_devis(devis, *, force=False):
     """T5 (24/08/2026) — pose ``etude_params['dimensionnement']`` sur un devis
     RÉSIDENTIEL, même point d'entrée-esprit que
@@ -638,6 +736,8 @@ CLES_DERIVEES_NON_COPIEES = (
     # envoyé : une V+1, un clone/variante ou une gamme sœur est un brouillon
     # qui relit la pose servie, jamais la base figée de sa source.
     'base_production_envoi',
+    # ACAL2148 (D-ACAL-311) — même règle pour le bilan batterie figé à l'envoi.
+    'batterie_servie_envoi',
     # Fondateur 04/12/2026 (D1) — l'écrêtage simulé appartient au devis qui
     # l'a calculé : une copie le recalcule sur sa propre conception.
     'onduleur_ecretage',

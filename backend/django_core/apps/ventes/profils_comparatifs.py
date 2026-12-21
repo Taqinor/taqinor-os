@@ -234,6 +234,7 @@ def _calculer_profils_comparatifs(devis):
     """Cœur de :func:`calculer_profils_comparatifs`."""
     from apps.ventes.etude_horaire import etude_horaire_pour_devis
     from apps.ventes.horaire.batterie_lignes import capacite_batterie_du_devis
+    from apps.ventes.horaire.batterie_servie import devis_lit_le_calepinage, taux_au_compteur
 
     mode = (getattr(devis, 'mode_installation', None) or '').strip().lower()
     if mode != 'residentiel':
@@ -251,6 +252,7 @@ def _calculer_profils_comparatifs(devis):
 
     profil_reel, source_reelle = occupation_du_devis(
         devis, {'mode_installation': mode})
+    au_compteur = devis_lit_le_calepinage(devis)
 
     profils = []
     for occupation in OCCUPATIONS_COMPAREES:
@@ -271,6 +273,10 @@ def _calculer_profils_comparatifs(devis):
                 devis, kwc=kwc, occupation=occupation)
             dimensionnement = _dimensionnement_variante(devis, occupation)
 
+        if au_compteur and isinstance(bloc, dict) and isinstance(bloc.get('annuel'), dict):
+            # R1 (lot 69, D-ACAL-311) : le profil réel lit le calepinage (production livrée) ;
+            # les autres profils prennent la MÊME définition du taux « avec ».
+            bloc = dict(bloc, annuel=taux_au_compteur(bloc['annuel'], bloc.get('rendement_batterie')))
         mesures = _mesures_du_bloc(bloc)
         if mesures is None:
             continue
