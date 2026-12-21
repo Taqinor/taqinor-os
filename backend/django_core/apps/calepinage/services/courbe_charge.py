@@ -317,7 +317,7 @@ def _base_layout(points, declaration, avertissements):
 def _repeter_courbe24(points, courbe24, saisons, origine, quelle_saison,
                       avertissements):
     """24 valeurs horaires répétées jour après jour, modulées été / hiver."""
-    from .consommation import MOIS_ETE
+    from .consommation import MOIS_ETE, facteur_fr
 
     saisons = saisons if isinstance(saisons, dict) else {}
     par_mois = saisons.get('mois')
@@ -338,10 +338,10 @@ def _repeter_courbe24(points, courbe24, saisons, origine, quelle_saison,
         return [float(courbe24[_heure(point)]) for point in points]
     avertissements.append(
         'Courbe de base : les 24 valeurs horaires {origine}, modulées par '
-        'la saisonnalité {quelle} : été ×{ete} (juin–septembre), hiver '
-        '×{hiver}.'.format(origine=origine, quelle=quelle_saison,
-                           ete=ete if ete is not None else 1,
-                           hiver=hiver if hiver is not None else 1))
+        'la saisonnalité {quelle} : été × {ete} (juin–septembre), hiver '
+        '× {hiver}.'.format(origine=origine, quelle=quelle_saison,
+                            ete=facteur_fr(ete if ete is not None else 1),
+                            hiver=facteur_fr(hiver if hiver is not None else 1)))
     courbe = []
     for point in points:
         mois = _mois(point)

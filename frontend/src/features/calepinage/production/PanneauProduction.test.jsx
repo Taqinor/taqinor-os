@@ -448,6 +448,56 @@ describe('PanneauProduction — bouton de calcul (CALX48, ACAL125)', () => {
     expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1)
   })
 
+  describe('calcul de fond qui n’avance plus (faux minuteurs)', () => {
+    const lancerSuivi = async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue(vide())
+      calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })
+      render(<MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>)
+      await screen.findByTestId('cal236-panneau')
+      fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+      await act(async () => { await vi.advanceTimersByTimeAsync(10) })
+    }
+    const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('l’avancement bouge : « Calcul de fond … 5 % » puis 6 %, jamais « n’avance plus », bouton en cours', async () => {
+      let pct = 5
+      calepinageApi.moteur.resultat.mockImplementation(() => Promise.resolve({
+        data: { ...accuse, statut: 'running', progress_pct: pct++ } }))
+      await lancerSuivi()
+      expect(screen.getByTestId('calx48-avancement')).toHaveTextContent(/5 %|6 %/)
+      await avancer(5 * 60 * 1000)
+      expect(screen.queryByTestId('cal-calcul-stagne')).toBeNull()
+      expect(screen.getByTestId('calx48-lancer-bouton')).toHaveTextContent('Simulation en cours…')
+    })
+
+    it('5 % depuis 3 minutes : « Le calcul n’avance plus depuis 3 minutes » + « Relancer », plus présenté comme en cours', async () => {
+      calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse, statut: 'running', progress_pct: 5 } })
+      await lancerSuivi()
+      expect(screen.getByTestId('calx48-avancement')).toHaveTextContent('5 %')
+      await avancer(2 * 60 * 1000)
+      expect(screen.queryByTestId('cal-calcul-stagne')).toBeNull()
+      await avancer(70 * 1000)
+      expect(screen.getByTestId('cal-calcul-stagne')).toHaveTextContent('Le calcul n’avance plus depuis 3 minutes.')
+      expect(screen.queryByTestId('calx48-avancement')).toBeNull()
+      expect(screen.getByTestId('calx48-lancer-bouton')).not.toHaveTextContent('Simulation en cours…')
+      fireEvent.click(screen.getByTestId('cal-calcul-stagne-relancer'))
+      await avancer(10)
+      expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(2)
+      expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(1, { forcer: true })
+    })
+
+    it('un calcul rendu en échec par le serveur : le motif servi, jamais « n’avance plus »', async () => {
+      calepinageApi.moteur.resultat.mockResolvedValue({
+        data: { ...refusServi, elements: [{ statut: 'failed', champ: '', motif: 'Le moteur a été interrompu : relancez.' }] } })
+      await lancerSuivi()
+      await avancer(10)
+      expect(await screen.findByTestId('calx48-refus')).toHaveTextContent('Le moteur a été interrompu : relancez.')
+      expect(screen.queryByTestId('cal-calcul-stagne')).toBeNull()
+    })
+  })
+
   it('failed nommé : le motif du serveur et le lien vers les réglages', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue(vide())
     calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })

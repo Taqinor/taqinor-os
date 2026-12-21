@@ -122,6 +122,27 @@ class TableNomenclatureEtendueTest(unittest.TestCase):
         for ligne in lignes:
             self.assertNotEqual(ligne[1], 0)
 
+    def test_cable_de_longueur_inconnue_a_mesurer_jamais_zero_metre(self):
+        # Lot 69 D4 : « 0,0 m » est une longueur inventée ; on dit qu'elle reste à mesurer.
+        resultat = dict(RESULTAT_BASE, nomenclature=[{
+            'categorie': 'Câblage DC', 'designation': 'Câble solaire DC 6 mm²',
+            'quantite': 0.0, 'unite': 'm', 'spec': '', 'produit_id': None,
+            'reference': None}])
+        _entetes, lignes = table_nomenclature(resultat)
+        self.assertEqual(lignes[-1][1], 'à mesurer à la visite')
+        self.assertIn('à mesurer à la visite',
+                      html_de_section(contexte(resultat)))
+        self.assertNotIn('0,0', html_de_section(contexte(resultat)))
+
+    def test_puissance_du_module_sans_decimale_inutile(self):
+        # Lot 69 D3 : « 710 Wc », jamais « 710.0 Wc ».
+        resultat = dict(RESULTAT_BASE, pose={
+            'total_modules': 12, 'puissance_module_wc': 710.0})
+        _entetes, lignes = table_nomenclature(resultat)
+        self.assertEqual(lignes[0][0], 'Module photovoltaïque 710 Wc')
+        resultat['pose']['puissance_module_wc'] = 712.5
+        self.assertEqual(table_nomenclature(resultat)[1][0][0], 'Module photovoltaïque 712,5 Wc')
+
     def test_verifier_absence_de_prix_passe_sur_la_table_etendue(self):
         resultat = dict(RESULTAT_BASE, nomenclature=[
             {'categorie': 'Câblage DC',

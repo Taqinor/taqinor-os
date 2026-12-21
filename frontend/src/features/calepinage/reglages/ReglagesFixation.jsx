@@ -222,13 +222,13 @@ function Formulaire({ initial, onFini }) {
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3" data-testid="acal559-composants">
+      <fieldset className="cal-fx-composants flex flex-col gap-3" data-testid="acal559-composants">
         <legend className="text-sm font-medium">Composants et règle de quantité</legend>
         {composants.map((c, i) => {
           const ch = (cle) => `composants[${i}].${cle}`
           const p = (cle) => poserComposant(i, cle)
           return (
-            <div key={i} className="grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-3" data-testid={`acal559-composant-${i}`}>
+            <div key={i} className="cal-fx-composant grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-3" data-testid={`acal559-composant-${i}`}>
               <Saisie id={id(`c${i}-role`)} libelle="Rôle" chemin={ch('role')} erreurs={erreurs} valeur={c.role} onSaisie={p('role')} liste={ROLES} />
               <Saisie id={id(`c${i}-libelle`)} libelle="Libellé" chemin={ch('libelle')} erreurs={erreurs} valeur={c.libelle} onSaisie={p('libelle')} />
               <Saisie id={id(`c${i}-unite`)} libelle="Unité (u, m, kg…)" chemin={ch('unite')} erreurs={erreurs} valeur={c.unite} onSaisie={p('unite')} />
@@ -240,7 +240,7 @@ function Formulaire({ initial, onFini }) {
                 valeur={c.facteur} onSaisie={p('facteur')} type="number" step="any" inputMode="decimal" />
               <Saisie id={id(`c${i}-libelle-facteur`)} libelle="… qui représente" chemin={`${ch('regle')}.libelle_facteur`} erreurs={erreurs}
                 valeur={c.libelle_facteur} onSaisie={p('libelle_facteur')} placeholder="rails par rangée" />
-              <span />
+              <span className="cal-fx-vide" />
               <Saisie id={id(`c${i}-diviseur`)} libelle="Divisé par" chemin={`${ch('regle')}.diviseur`} erreurs={erreurs}
                 valeur={c.diviseur} onSaisie={p('diviseur')} type="number" step="any" inputMode="decimal" />
               <Saisie id={id(`c${i}-libelle-diviseur`)} libelle="… qui représente" chemin={`${ch('regle')}.libelle_diviseur`} erreurs={erreurs}

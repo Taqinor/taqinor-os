@@ -56,7 +56,7 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
         <p data-testid="acal710-motif" className="text-muted-foreground">
           {phraseDuMotifDuree(duree?.motif_omission, duree?.horizon_annees) || 'Aucune projection sur la durée n\'a été servie.'}
           {cibleMotif && id && (
-            <>{' '}<Link to={lienManque(id, cibleMotif.cible)} className="text-primary-text underline">{cibleMotif.libelle}</Link></>
+            <>{' '}<Link to={lienManque(id, cibleMotif.cible)} className="text-primary-text underline cal-cible-tactile">{cibleMotif.libelle}</Link></>
           )}
         </p>
       ) : (
