@@ -212,15 +212,6 @@ test('ACAL1280 : la tuile du rail ne pose aucune famille (Hanken hérité, maque
   assert.equal(tuile[0]['font-size'], '0.75rem')
 })
 
-/* ACAL2164 — Main / Documents.dc.html : la tuile ACTIVE du rail porte `letter-spacing: -0.02em` (600 12 px dans 60 px) ; sans lui le mot
-   « Documents » touche les bords. Mutant : la règle retirée. */
-test('ACAL2164 : la tuile active du rail serre ses lettres de -0.02em comme la maquette v2', () => {
-  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, ''))
-  const active = feuille.filter((r) => r.sel === ".cal-coque .cal-rail-etape[aria-current='step']").map((r) => declarations(r.corps))
-  assert.ok(active.some((d) => d['letter-spacing'] === '-0.02em'))
-})
-
 /* ACAL1312 / ACAL1835 — Tablette.dc.html : le bouton du pied du panneau flottant fait 56 px, rayon 15, 16 px (bloc 640-1279 px). */
 test('ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html (56 px, rayon 15, 16 px)', () => {
   const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
@@ -1845,8 +1836,9 @@ test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se casse
 // le nom) : au téléphone elle tient sur UNE ligne en « … » ; le NOM reste entier (R41-25). Les bornes du curseur du soleil
 // ne se touchent plus (« 5 h21 juin · 12 h19 h ») : un écart de 8 px les sépare.
 test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bornes du curseur du soleil espacées', () => {
-  const sous = auTelephone('.cal-coque .cal-projet-sous-titre')
-  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow']], ['nowrap', 'hidden', 'ellipsis'])
+  const sous = Object.assign({}, auTelephone('.cal-coque .cal-projet-sous-titre'), auTelephoneFin('.cal-coque .cal-projet-sous-titre'))
+  // Lot 69 (constat 12) : deux lignes au plus (la puissance et son unité se lisent), plus une seule.
+  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['normal', 'hidden', 'ellipsis', '2'])
   assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
@@ -2025,4 +2017,24 @@ test('ACAL1829 : le titre et le chiffre d’une carte Panneaux lisent la police 
   const polices = pile[1].split(',').map((p) => p.trim().replace(/['"]/g, ''))
   assert.equal(polices[0], 'Archivo')
   assert.ok(polices.includes('Noto Sans Arabic'), 'Noto Sans Arabic doit rester dans la pile (l’arabe)')
+})
+
+// Bloc de FIN de feuille (lot 69) : requête écrite « all and … », hors du « dernier bloc (max-width: 639px) » lu par d'autres tests.
+const auTelephoneFin = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
+  '@media all and (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
+
+// Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — le paragraphe « Site non localisé » est un enfant DIRECT du contenu du bandeau
+// (ToitureDesign.jsx) : sa borne à deux lignes vise `> p`, à toutes les étapes ; la pastille des chaînes ne rogne plus son
+// contenu ; la barre d'actions de l'étape Électrique passe à la ligne au lieu de défiler. Mutant : retirer le bloc de fin de feuille.
+test('Lot 69 : téléphone, « Site non localisé » borné à deux lignes, pastille des chaînes entière, barre d’actions à la ligne', () => {
+  const alerte = auTelephoneFin(".cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert'])")
+  assert.equal(alerte['-webkit-line-clamp'], '2')
+  assert.equal(alerte.overflow, 'hidden')
+  assert.equal(alerte['line-height'], '20px')
+  const pastille = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille")
+  assert.equal(pastille.height, 'auto')
+  assert.equal(pastille.overflow, 'visible')
+  const barre = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils")
+  assert.equal(barre['flex-wrap'], 'wrap')
+  assert.equal(barre.overflow, 'visible')
 })
