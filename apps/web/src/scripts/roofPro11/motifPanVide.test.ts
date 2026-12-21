@@ -11,7 +11,7 @@ import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
 import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
-import { autreSensDe, causeDuPanVide, noteSansBesoin, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
+import { autreSensDe, causeDuPanVide, estTraceTropGrand, noteSansBesoin, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
 
 const MODULE = cotesDePavage(undefined);
 const LAT = 33.57;
@@ -287,5 +287,24 @@ describe('lot 64 point 5 — serializeLayout porte motifsPansVides seulement si 
       if (ecrit) expect(motifs?.[ctx.activeAreaId as string]?.mesures).toMatchObject({ retraitM: 0.8, largeurUtileM: 0 });
       else expect(motifs).toBeUndefined();
     } finally { g.document = avant; semerMotifsDepuisDocument({}); }
+  });
+});
+
+describe('ACAL2167 — un tracé de plus de 10 hectares est refusé, jamais chiffré ni rangé', () => {
+  const mesures = { largeurPanM: 4, retraitM: 0.5, coteCourtM: 1.1, coteLongM: 1.7, aireM2: 210_216_724_233.4,
+    surfacePosableM2: 210_216_724_233.4, candidats: 0, seuil: null, ecartes: 0 };
+
+  it('la phrase dit « tracé trop grand » et le geste, sans aucun chiffre de surface', () => {
+    const m = causeDuPanVide(mesures);
+    expect(m.message).toBe('Tracé trop grand : plus de 10 hectares — zoomez sur le toit et retracez-le');
+    expect(m.message).not.toContain('surface posable');
+    expect(m.message).not.toMatch(/\d{4}/);
+    expect(estTraceTropGrand(m)).toBe(true);
+  });
+
+  it('un pan de taille de toit garde sa cause chiffrée', () => {
+    const m = causeDuPanVide({ ...mesures, aireM2: 6, surfacePosableM2: 4 });
+    expect(estTraceTropGrand(m)).toBe(false);
+    expect(m.message).toContain('surface posable (4,0 m²)');
   });
 });
