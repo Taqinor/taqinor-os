@@ -897,7 +897,6 @@ def _dessin_des_modules(pan, vers_feuille, module_m=None):
     if 'module_m' not in pan:
         pan = dict(pan, module_m=module_m)
     morceaux = []
-    existant = pan.get('existant') is True
     for rang, centre in enumerate(pan['modules']):
         coins = coins_du_module(pan, centre)
         if coins is None:
@@ -907,13 +906,12 @@ def _dessin_des_modules(pan, vers_feuille, module_m=None):
             x, y = vers_feuille(centre)
             morceaux.append(
                 '<circle cx="%s" cy="%s" r="0.7" fill="%s" />'
-                % (_n(x), _n(y), GRIS_MODULE if existant else VERT_MODULE))
+                % (_n(x), _n(y), GRIS_MODULE if pan.get('existant') is True else VERT_MODULE))
         else:
             # ACAL1726 — un pan teinté par chaîne (plan de pose avec câblage) ; sinon le dessin d'avant.
             morceaux.append(_polygone(
                 coins, vers_feuille, trait=TRAIT_MODULE, **teinte_du_module(
-                    pan, rang, (GRIS_MODULE, GRIS_MODULE_FOND, '1 0.6') if existant
-                    else (VERT_MODULE, VERT_MODULE_FOND, ''), existant)))
+                    pan, rang, (GRIS_MODULE, GRIS_MODULE_FOND, '1 0.6'), (VERT_MODULE, VERT_MODULE_FOND, ''))))
     return morceaux
 
 

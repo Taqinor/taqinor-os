@@ -83,10 +83,13 @@ def teinter_geometrie(calepinage, contenu, affectation):
         })
 
 
-def teinte_du_module(pan, rang, defaut, existant=False):
+def teinte_du_module(pan, rang, teinte_existant, teinte_neuve):
     """Les arguments de ``_polygone`` (``contour``, ``remplissage``, ``tirets``)
     du module ``rang`` du pan : sa teinte de chaîne si le pan est teinté (jamais
-    pour un module existant), sinon ``defaut`` — le dessin d'avant."""
+    pour un module existant), sinon le dessin d'avant (``teinte_existant`` pour un
+    pan existant, ``teinte_neuve`` sinon)."""
+    existant = pan.get('existant') is True
+    defaut = teinte_existant if existant else teinte_neuve
     teintes = pan.get('chaines_modules')
     if existant or not teintes or rang >= len(teintes):
         contour, fond, tirets = defaut
