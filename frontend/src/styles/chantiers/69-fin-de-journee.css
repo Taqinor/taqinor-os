@@ -4,7 +4,9 @@
    --ch-texte-1 / --ch-texte-2 (≥ 7:1). Aucun z-index. */
 .chantiers-v2.ch-fin {
   display: flex; flex-direction: column; gap: 8px; min-height: 100dvh;
-  max-width: 42rem; margin: 0 auto; padding: 10px 12px 0;
+  /* fid-tel-2 — toute la largeur (390 px) : dans un parent flex, « margin: auto »
+     rétrécissait le cadre à son contenu (354 px). */
+  width: 100%; box-sizing: border-box; max-width: 42rem; margin: 0 auto; padding: 10px 12px 0;
   background: var(--ch-fond); color: var(--ch-texte-1); font-size: 15px;
 }
 .chantiers-v2 .ch-fin__entete {
