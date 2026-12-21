@@ -30,6 +30,14 @@ NATURE_AGRONOMIQUE = "agronomique_plein"
 NATURE_DEBIT_SOUHAITE = "debit_souhaite"
 
 
+def _fr(nombre, chiffres=None):
+    """Lot 69 — un nombre imprimé dans une phrase servie, à la française :
+    virgule décimale, jamais un point. ``chiffres`` fixe les décimales ;
+    ``None`` garde l'écriture de ``str`` (``round(x, 2)`` → « 7,7 »)."""
+    texte = ("%.*f" % (chiffres, nombre)) if chiffres is not None else str(nombre)
+    return texte.replace(".", ",")
+
+
 def _alerte(code, champ, message):
     return {"code": code, "champ": champ, "message": message}
 
@@ -271,15 +279,15 @@ def conception(*, besoin, profils_horaires=None, agricole_pump_hours=None,
         if plafond[0] == "forage":
             alertes.append(_alerte(
                 "plafond_forage", "debit_exploitation_m3h",
-                "Le besoin exige %.1f m³/h mais le forage n'en donne que "
-                "%.1f m³/h : débit plafonné, le besoin du mois critique ne "
-                "sera pas couvert." % (debit_conception, plafond[1])))
+                "Le besoin exige %s m³/h mais le forage n'en donne que "
+                "%s m³/h : débit plafonné, le besoin du mois critique ne "
+                "sera pas couvert." % (_fr(debit_conception, 1), _fr(plafond[1], 1))))
         else:
             alertes.append(_alerte(
                 "plafond_abh", "debit_autorise_m3h",
-                "Le besoin exige %.1f m³/h au-delà du débit autorisé ABH "
-                "(%.1f m³/h) : débit plafonné."
-                % (debit_conception, plafond[1])))
+                "Le besoin exige %s m³/h au-delà du débit autorisé ABH "
+                "(%s m³/h) : débit plafonné."
+                % (_fr(debit_conception, 1), _fr(plafond[1], 1))))
 
     # Volume annuel simulé vs volume autorisé ABH.
     livre = None
@@ -322,10 +330,10 @@ def conception(*, besoin, profils_horaires=None, agricole_pump_hours=None,
         if p_hydraulique_kw > p_actuelle:
             alertes.append(_alerte(
                 "debit_actuel_incoherent", "debit_actuel_m3h",
-                "Débit actuel déclaré %.1f m³/h à %.0f m : %.1f kW "
-                "hydrauliques, impossible pour une pompe de %.1f kW — "
-                "vérifier le débit." % (q_actuel, h, p_hydraulique_kw,
-                                        p_actuelle)))
+                "Débit actuel déclaré %s m³/h à %.0f m : %s kW "
+                "hydrauliques, impossible pour une pompe de %s kW — "
+                "vérifier le débit." % (_fr(q_actuel, 1), h, _fr(p_hydraulique_kw, 1),
+                                        _fr(p_actuelle, 1))))
 
     # Couverture mois par mois (production ÷ besoin, NON plafonnée).
     couverture = None
@@ -488,7 +496,7 @@ def controle_pompes_par_variateur(*, pompes=None, variateur=None, mode=None):
         reserve_kw=round(kw_variateur - demande, 2),  # kW restants sur la plaque du variateur
         motif=None if conforme else (
             "%s kW de pompes au-dessus des %s kW du variateur"
-            % (round(demande, 2), round(kw_variateur, 2))))
+            % (_fr(round(demande, 2)), _fr(round(kw_variateur, 2)))))
     return sortie
 
 
