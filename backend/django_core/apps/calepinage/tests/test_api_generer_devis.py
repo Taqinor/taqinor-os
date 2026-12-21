@@ -20,7 +20,6 @@ Run :
 """
 import copy
 import threading
-import unittest
 from decimal import Decimal
 from unittest import mock
 
@@ -967,10 +966,12 @@ class GenererCalepinageOccupeTest(BaseApiCalepinage):
         self.assertIsNone(Calepinage.objects.get(pk=self.calepinage.pk).devis_id)
 
 
-@unittest.skipUnless(connection.vendor == 'postgresql', 'verrou de ligne PostgreSQL')
 class GenererVerrouReelTest(TransactionTestCase):
     """Deux connexions RÉELLES : une simulation tient la ligne du calepinage ; « Générer le devis » rend le 409
-    au bout de l'attente bornée (ramenée ici à 300 ms), sans rien écrire — jamais le 500 du délai de 30 s."""
+    au bout de l'attente bornée (ramenée ici à 300 ms), sans rien écrire — jamais le 500 du délai de 30 s.
+
+    Jamais sauté : la base des tests est toujours PostgreSQL (``erp_agentique/settings/base.py``, aucun autre
+    moteur) — ENF23 n'admet de saut que pour un service absent de l'environnement."""
 
     def setUp(self):
         from django.contrib.auth import get_user_model
