@@ -97,12 +97,13 @@ def _deja_sorties_en_lot(chantiers, quantites):
     consommation terrain F11 validée + ventes soldées (marqueurs nets), une
     requête chacune quel que soit le nombre de chantiers (la sortie N14 de
     l'état « Installé » ne concerne pas ces chantiers : « posé » n'est pas
-    calculé). Chantier né d'un devis : ``sorties_de_la_vente`` (une lecture
-    par chantier, jamais par ligne), plancher le solde-vente. Arrondi HALF_UP
-    à l'entier comme la nomenclature."""
+    calculé). Chantier né d'un devis : ``sorties_de_la_vente`` lue EN LOT
+    (``sorties_des_ventes``, requêtes constantes par société, jamais par
+    chantier), plancher le solde-vente. Arrondi HALF_UP à l'entier comme la
+    nomenclature."""
     from decimal import ROUND_HALF_UP, Decimal
     from django.db.models import Sum
-    from apps.ventes.selectors import sorties_de_la_vente
+    from apps.ventes.selectors_sorties_vente import sorties_des_ventes
     from .models import ConsommationLigne, InstallationActivity
     from .services import _MARQUEUR_SOLDE_VENTE
     cibles = [c for c in chantiers if quantites.get(c.pk)]
@@ -128,10 +129,14 @@ def _deja_sorties_en_lot(chantiers, quantites):
         ).values_list('consommation__intervention__installation_id',
                       'produit_id').annotate(t=Sum('quantite_utilisee')):
             f11[(iid, pid)] = Decimal(str(total or 0))
+    ventes = {}
+    for societe in {c.company_id for c in cibles if c.devis_id}:
+        ventes.update(sorties_des_ventes(
+            [c.devis_id for c in cibles
+             if c.devis_id and c.company_id == societe], societe))
     out = {}
     for c in cibles:
-        sorties = (sorties_de_la_vente(c.devis_id, c.company)
-                   if c.devis_id else None)
+        sorties = ventes.get(c.devis_id, {}) if c.devis_id else None
         par_produit = {}
         for pid in quantites[c.pk]:
             marque = solde.get((c.pk, pid), Decimal('0'))

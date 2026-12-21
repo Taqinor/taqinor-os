@@ -197,7 +197,7 @@ class JourneeTerrainTests(TestCase):
                 defaults={'type_equipement': type_eq})
             p = Produit.objects.create(
                 company=self.company, nom=nom, sku=f'S-{next(_seq)}',
-                categorie=cat)
+                categorie=cat, prix_vente=100)  # prix_vente : NOT NULL en base
             bom.append({'produit_id': p.pk, 'designation': nom,
                         'quantite': qte})
         inst.bom = bom

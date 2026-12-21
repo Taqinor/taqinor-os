@@ -87,3 +87,17 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
         detail = manquants['dossier_82_21']['valeur'] or ''
         raisons.append(f'Loi 82-21 : {detail}'.rstrip())
     return pret['ok'], raisons
+
+
+def references_chantiers_par_devis(devis_ids, company):
+    """ACHT1424 — ``{devis_id: référence du chantier}`` : ``selectors.
+    installation_for_devis(devis, company=company)`` EN LOT, une requête. Le
+    chantier retenu pour un devis est le premier dans l'ordre du modèle, comme
+    ``.first()``."""
+    from .models import Installation
+    out = {}
+    for devis_id, reference in Installation.objects.filter(
+            devis_id__in=list(devis_ids), company=company,
+    ).values_list('devis_id', 'reference'):
+        out.setdefault(devis_id, reference)
+    return out

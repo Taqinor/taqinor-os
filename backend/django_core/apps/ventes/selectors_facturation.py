@@ -498,22 +498,18 @@ def acomptes_payes_par_devis(devis_list):
     bool}`` pour une liste de ``Devis`` (déjà chargés, de leur société).
 
     Même règle (chaîne de versions, factures d'acompte de la chaîne hors
-    annulées, encaissées et sans reste dû), lue sur le lot de
-    ``ventes_prechargees`` : un nombre de requêtes CONSTANT quel que soit le
-    nombre de devis (jamais une requête par devis)."""
+    annulées, encaissées et sans reste dû), lue sur les factures DIRECTES du
+    lot (``factures_directes_par_devis``, jamais les BC/consolidées : leur
+    requête dépendait du contenu de la liste) : un nombre de requêtes
+    CONSTANT quel que soit le nombre de devis (jamais une requête par devis)."""
     from .models import Facture
-    from .vente_facturation import ventes_prechargees
-    devis_list = [d for d in devis_list if getattr(d, 'pk', None) is not None]
-    out = {}
-    with ventes_prechargees(devis_list):
-        for d in devis_list:
-            lot = getattr(d, '_lot_vente', None) or {}
-            out[d.pk] = any(
-                f.type_facture == Facture.TypeFacture.ACOMPTE
-                and f.statut != Facture.Statut.ANNULEE
-                and f.montant_paye > 0 and not f.montant_du
-                for f in lot.get('directes') or ())
-    return out
+    from .vente_facturation import factures_directes_par_devis
+    return {pk: any(
+        f.type_facture == Facture.TypeFacture.ACOMPTE
+        and f.statut != Facture.Statut.ANNULEE
+        and f.montant_paye > 0 and not f.montant_du
+        for f in factures)
+        for pk, factures in factures_directes_par_devis(devis_list).items()}
 
 
 def etat_recouvrement_client(company, client_id):
