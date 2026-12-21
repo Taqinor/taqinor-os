@@ -1605,9 +1605,13 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       expect(e.t('rp9-reco-kwc')).toBe('5,50 kWc'); // pendant le dessin : panneaux et kWc posés, seuls
 
       expect(p.t('rp9-reco-savings')).toMatch(/^[^≈]+ – [^≈]+ MAD\/an$/);
-      const avecPart = erp(servi({ couverture_pct: { valeur: 43, etat: 'servi' } }));
-      expect(avecPart.t('rp9-reco-cover')).toBe('43 %'); // la part SERVIE de la conception (ACAL2023 : la même que la vue client)
-      avecPart.fin();
+      // Lot 69 (D-ACAL-310) — la part de la conception seulement quand la règle d'ordre de la page hôte la dit (`conception_dite`) ;
+      // `resultat/` sans réponse (aucune clé `simulation`) : « — », jamais un chiffre d'une autre grandeur.
+      const avecPart = erp(servi({ couverture_pct: { valeur: 43, etat: 'servi' }, simulation: { a_jour: false, conception_dite: true } }));
+      const nonDite = erp(servi({ couverture_pct: { valeur: 43, etat: 'servi' } }));
+      expect(avecPart.t('rp9-reco-cover')).toBe('43 %');
+      expect(nonDite.t('rp9-reco-cover')).toBe('—');
+      avecPart.fin(); nonDite.fin();
     } finally { e.fin(); s.fin(); autreKwc.fin(); p.fin(); }
   });
 
@@ -1621,16 +1625,31 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     } finally { e.fin(); p.fin(); }
   });
   it('T4-X5-005 — après un enregistrement, la production et la part production ÷ consommation changent ENSEMBLE (la part n’est jamais celle d’une estimation d’avant)', () => {
-    const e = erp(servi({ production_annuelle_kwh: { valeur: 8619, etat: 'servi' }, couverture_pct: { valeur: 123, etat: 'servi' } }));
+    const e = erp(servi({ production_annuelle_kwh: { valeur: 8619, etat: 'servi' }, couverture_pct: { valeur: 123, etat: 'servi' }, simulation: { a_jour: false, conception_dite: true } }));
     try {
       expect(e.t('rp9-reco-prod')).toBe(`${fmt(8619)} kWh/an`);
       expect(e.t('rp9-reco-cover')).toBe('123 %');
-      e.opt.majChiffrage(servi({ production_annuelle_kwh: { valeur: 9105, etat: 'servi' }, couverture_pct: { valeur: 130, etat: 'servi' } }) as never);
+      e.opt.majChiffrage(servi({ production_annuelle_kwh: { valeur: 9105, etat: 'servi' }, couverture_pct: { valeur: 130, etat: 'servi' }, simulation: { a_jour: false, conception_dite: true } }) as never);
       expect(e.t('rp9-reco-prod')).toBe(`${fmt(9105)} kWh/an`);
       expect(e.t('rp9-reco-cover')).toBe('130 %'); // 9 105 ÷ 7 028 : le quotient du bloc servi, pas les 123 % de l'estimation d'avant
-      e.opt.majChiffrage(servi({ production_annuelle_kwh: { valeur: 9105, etat: 'servi' }, couverture_pct: { valeur: null, etat: 'omis' } }) as never);
+      e.opt.majChiffrage(servi({ production_annuelle_kwh: { valeur: 9105, etat: 'servi' }, couverture_pct: { valeur: null, etat: 'omis' }, simulation: { a_jour: false, conception_dite: true } }) as never);
       expect(e.t('rp9-reco-cover')).toBe('—'); // production sans part servie : aucun pourcentage gardé d'avant
     } finally { e.fin(); }
+  });
+
+  // Lot 69 (D-ACAL-310, rejeu du 21/12) — la case disait 100 % (couverture AVEC batterie de la conception) quand les Résultats et la
+  // vue client disaient 53 % (`taux_couverture` de la simulation à jour) : une seule valeur, celle de la simulation.
+  it('lot 69 — conception 100 % avec batterie + simulation à jour 53 % ⇒ la case dit 53 % ; périmée, autre pose ou sans réponse : « — »', () => {
+    const AVEC = { couverture_pct: { valeur: 100, etat: 'servi' }, economie_annee1_mad: { valeur: 7420, etat: 'servi', option: 'avec_batterie' } };
+    const sim = (over: Record<string, unknown>) => ({ simulation: { a_jour: true, p50_kwh: 11000, kwc: 5.5, taux_couverture: 0.53, consommation_kwh: 5856, ...over } });
+    const aJour = erp(servi({ ...AVEC, ...sim({}) }));
+    const autrePose = erp(servi({ ...AVEC, ...sim({ kwc: 7.2 }) }));
+    const perimee = erp(servi({ ...AVEC, simulation: { a_jour: false } })); // `resultat/` a répondu, rien n'est dit : ni 53, ni 100
+    const sansReponse = erp(servi(AVEC));
+    try {
+      expect(aJour.t('rp9-reco-cover')).toBe('53 %');
+      for (const x of [autrePose, perimee, sansReponse]) expect(x.t('rp9-reco-cover')).toBe('—');
+    } finally { for (const x of [aJour, autrePose, perimee, sansReponse]) x.fin(); }
   });
 
   // T4-X2-006 (rejeu X9) — « Est-Ouest dos à dos — 24 panneaux · 17,04 kWc · 21 735 kWh/an » : la carte de la variante
@@ -1671,24 +1690,34 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     expect(suiteCouverture(6547, 123, false)).toBe(' ≈ 123 % de la facture');
     expect(suiteCouverture(0, 0, true)).toBe('. Facture inconnue — saisissez-la pour voir la couverture');
     // La part, elle, reste dans sa case : servie à même taille, « — » sinon.
-    const memeTailleServie = erp(servi({ couverture_pct: { valeur: 43, etat: 'servi' } }));
-    const autreTaille = erp(servi({ kwc: { valeur: 4.4, etat: 'servi' } }));
+    const memeTailleServie = erp(servi({ couverture_pct: { valeur: 43, etat: 'servi' }, simulation: { a_jour: false, conception_dite: true } }));
+    const autreTaille = erp(servi({ kwc: { valeur: 4.4, etat: 'servi' }, couverture_pct: { valeur: 43, etat: 'servi' }, simulation: { a_jour: false, conception_dite: true } }));
     try {
       expect(memeTailleServie.t('rp9-reco-cover')).toBe('43 %');
       expect(autreTaille.t('rp9-reco-cover')).toBe('—');
     } finally { memeTailleServie.fin(); autreTaille.fin(); }
   });
 
-  it('« Pose très au-dessus de la consommation » : au-dessus de 2 × la consommation (deux nombres), pas en dessous, jamais sur le site public', () => {
+  // Lot 69 (D-ACAL-310) — la phrase dit la production AFFICHÉE (servie, sinon le P50 de la simulation à jour) et la consommation
+  // SERVIE par la simulation (`consommation_kwh`) ; jamais l'estimation ni la cible du navigateur (« 25 748 pour 6 655 » du rejeu).
+  it('« Pose très au-dessus de la consommation » : production affichée et consommation servies, au-dessus de 2 × (deux nombres) ; sans elles ni sur le site public : rien', () => {
     const prod = prodEstimee();
-    const dessus = erp(null, {}, prod / 2.1);
-    const dessous = erp(null, {}, prod / 1.9);
+    const sim = (conso: number, over: Record<string, unknown> = {}) => ({ simulation: { a_jour: true, p50_kwh: 11000, kwc: 5.5, consommation_kwh: conso, ...over } });
+    const dessus = erp(servi(sim(12345 / 2.1)));
+    const dessous = erp(servi(sim(12345 / 1.9)));
+    const parLeP50 = erp(servi({ production_annuelle_kwh: { valeur: null, etat: 'non_servi' }, ...sim(4000) })); // la case dit « 11 000 kWh/an · simulation »
+    const cibleNavigateur = erp(servi(), {}, prod / 2.1); // aucune consommation servie : la cible locale ne fait pas la phrase
+    const autrePose = erp(servi(sim(12345 / 2.1, { kwc: 7.2 })));
     const publique = monter({}, {}, prod / 2.1);
     try {
-      expect(dessus.t('rp9-reco-why')).toContain(`Pose très au-dessus de la consommation : ${fmt(prod)} kWh/an produits pour ${fmt(Math.round(prod / 2.1))} kWh/an consommés.`);
+      expect(dessus.t('rp9-reco-why')).toContain(`Pose très au-dessus de la consommation : ${fmt(12345)} kWh/an produits pour ${fmt(Math.round(12345 / 2.1))} kWh/an consommés.`);
       expect(dessous.t('rp9-reco-why')).not.toContain('Pose très au-dessus');
+      expect(parLeP50.t('rp9-reco-prod')).toContain(`${fmt(11000)} kWh/an`);
+      expect(parLeP50.t('rp9-reco-why')).toContain(`${fmt(11000)} kWh/an produits pour ${fmt(4000)} kWh/an consommés.`);
+      expect(cibleNavigateur.t('rp9-reco-why')).not.toContain('Pose très au-dessus');
+      expect(autrePose.t('rp9-reco-why')).not.toContain('Pose très au-dessus');
       expect(publique.t('rp9-reco-why')).not.toContain('Pose très au-dessus');
-    } finally { dessus.fin(); dessous.fin(); publique.fin(); }
+    } finally { for (const x of [dessus, dessous, parLeP50, cibleNavigateur, autrePose, publique]) x.fin(); }
     expect(phraseSurplus(200, 100)).toBe(''); // strictement au-dessus de deux fois
     expect(phraseSurplus(201, 100)).toContain('201 kWh/an produits pour 100 kWh/an consommés');
     expect(phraseSurplus(500, 0)).toBe('');
@@ -1843,17 +1872,22 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     } finally { p.fin(); }
   });
 
-  it('R3-04 : la phrase « aucune pose ne couvre » se masque quand la tuile affichée couvre le besoin (ERP seulement)', () => {
+  // Lot 69 (D-ACAL-310) — le ratio lu est la production AFFICHÉE ÷ la consommation SERVIE ; sans consommation servie, rien ne se masque
+  // sur l'estimation du navigateur.
+  it('R3-04 : la phrase « aucune pose ne couvre » se masque quand la production affichée couvre la consommation servie (ERP seulement)', () => {
     const prod = prodEstimee();
-    const couvre = erp(null, {}, prod / 2); // tuile à 200 %
-    const manque = erp(null, {}, prod * 2); // tuile à 50 %
+    const sim = (conso: number) => servi({ simulation: { a_jour: true, p50_kwh: 11000, kwc: 5.5, consommation_kwh: conso } });
+    const couvre = erp(sim(12345 / 2)); // 12 345 affichés pour 6 172 : 200 %
+    const manque = erp(sim(12345 * 2)); // 50 %
+    const estimation = erp(null, {}, prod / 2); // l'estimation à 200 % de la cible locale : ni servie, ni lue
     const publique = monter({}, {}, prod / 2);
     try {
       const masquee = (x: { doc: Document }) => x.doc.querySelector<HTMLElement>('[data-couverture-max]')!.hidden;
       expect(masquee(couvre)).toBe(true);
       expect(masquee(manque)).toBe(false);
+      expect(masquee(estimation)).toBe(false);
       expect(masquee(publique)).toBe(false);
-    } finally { couvre.fin(); manque.fin(); publique.fin(); }
+    } finally { for (const x of [couvre, manque, estimation, publique]) x.fin(); }
   });
 });
 

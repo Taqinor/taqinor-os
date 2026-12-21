@@ -642,6 +642,23 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(chiffrageAvecSimulation(sansLead, 27197, null, 2.5, null).simulation).not.toHaveProperty('ombres_proches_pct')
   })
 
+  /* Lot 69 (D-ACAL-310) — la part « De la consommation » et la consommation de l'étape Résultats sont RELAYÉES à l'outil avec
+     la simulation fraîche, lues sur l'exemple de contrat de `GET resultat/` ; une simulation périmée n'en relaie aucune. */
+  it('lot 69 — la part (taux_couverture) et la consommation (consommation.total_kwh) servies accompagnent la simulation fraîche', async () => {
+    const { chiffrageAvecSimulation, partFraiche, consommationFraiche, p50Frais, kwcFrais } = await import('./simulationFraiche')
+    const frais = exempleContrat('calepinage', 'calepinage_resultat')
+    const perime = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+    expect(partFraiche(frais)).toBe(frais.autoconsommation.taux_couverture)
+    expect(consommationFraiche(frais)).toBe(frais.consommation.total_kwh)
+    expect(partFraiche(perime)).toBeNull()
+    expect(consommationFraiche(perime)).toBeNull()
+    const bloc = chiffrageAvecSimulation(null, p50Frais(frais), null, kwcFrais(frais), null, { couverture: partFraiche(frais), consommation: consommationFraiche(frais) })
+    expect(bloc.simulation).toEqual({ p50_kwh: frais.production.total.p50_kwh, a_jour: true, kwc: frais.pose.kwc,
+      taux_couverture: frais.autoconsommation.taux_couverture, consommation_kwh: frais.consommation.total_kwh })
+    // Une consommation nulle ou absente n'est pas relayée (jamais un 0 diviseur).
+    expect(consommationFraiche({ ...frais, consommation: { total_kwh: 0 } })).toBeNull()
+  })
+
   /* Lot 25 — le P50 n'est lisible qu'à la puissance simulée : le hook relaie `production.total.kwc` (la « Puissance installée »
      des Résultats) et `chiffrageAvecSimulation` le pose dans `simulation.kwc`, que `affichageErp.ts::p50ADate` compare. */
   it('Lot 25 — la puissance simulée (production.total.kwc) est relayée avec le P50 : hook et bloc chiffrage', async () => {
