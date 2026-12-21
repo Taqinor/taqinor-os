@@ -25,12 +25,17 @@ from __future__ import annotations
 import copy
 import math
 
+from core.calepinage.geo import aire_contour_m2
 from core.calepinage.types import INCLINAISON_MAX_DEG
 
 from .valeurs import nombre
 
-__all__ = ['enregistrer_layout_borne', 'enregistrer_section_bornee', 'pente_hors_bornes',
-           'saisie_hors_bornes']
+__all__ = ['SURFACE_PAN_MAX_M2', 'enregistrer_layout_borne', 'enregistrer_section_bornee',
+           'pente_hors_bornes', 'saisie_hors_bornes']
+
+#: ACAL2167 — au-delà de dix hectares, un tracé de pan n'est plus un toit : c'est la borne de
+#: l'écran (``apps/web/src/lib/surfaceToitMax.ts``, ``SURFACE_TOIT_MAX_M2``), gardée ici aussi.
+SURFACE_PAN_MAX_M2 = 100_000
 
 
 def _ecrit(valeur):
@@ -91,6 +96,42 @@ def pente_hors_bornes(nouveau, ancien=None, *, refus=None):
             if refus is not None:
                 raise refus(message, champ=chemin)
             return chemin, message
+    return None
+
+
+def _sommets(zone):
+    """Les sommets ``[[lng, lat], …]`` d'un pan (paires ou ``{lat, lng}``) ; illisible ⇒ ``[]``."""
+    sommets = zone.get('vertices')
+    sortie = []
+    for point in sommets if isinstance(sommets, list) else []:
+        if isinstance(point, dict):
+            point = [point.get('lng'), point.get('lat')]
+        if isinstance(point, (list, tuple)) and len(point) >= 2:
+            sortie.append([point[0], point[1]])
+    return sortie
+
+
+def _pan_trop_grand(nouveau, ancien=None, *, refus=None):
+    """ACAL2167 — ``(chemin, message)`` du premier pan au tracé NOUVEAU de plus de 10 hectares.
+
+    Un tracé refusé à l'écran n'est jamais rangé : le serveur le refuse aussi, en nommant le pan.
+    Même règle que les autres bornes : un tracé déjà stocké tel quel ne bloque pas un autre geste.
+    """
+    anciens = {str(z.get('id')): z.get('vertices') for z in _zones(ancien)} if ancien is not None else None
+    for index, zone in enumerate(_zones(nouveau)):
+        if anciens is not None and anciens.get(str(zone.get('id'))) == zone.get('vertices'):
+            continue
+        aire = aire_contour_m2(_sommets(zone))
+        if aire is None or round(aire) <= SURFACE_PAN_MAX_M2:
+            continue
+        pan = zone.get('label') or zone.get('id')
+        chemin = f'zones.{index}.vertices'
+        message = (f'Le pan « {pan} » n’est pas enregistré : son tracé dépasse '
+                   f'{SURFACE_PAN_MAX_M2 // 10_000} hectares, ses points ne sont pas des positions sur la carte. '
+                   'Zoomez sur le toit, effacez ce pan et retracez-le.')
+        if refus is not None:
+            raise refus(message, champ=chemin)
+        return chemin, message
     return None
 
 
@@ -215,7 +256,7 @@ def _borne_de(sorte, mots):
 def saisie_hors_bornes(nouveau, ancien=None, *, refus=None):
     """La pente (:func:`pente_hors_bornes`), puis chaque champ borné par le schéma v2 :
     ``(chemin, message)`` de la première valeur NOUVELLE hors bornes, sinon ``None``."""
-    trouve = pente_hors_bornes(nouveau, ancien, refus=refus)
+    trouve = pente_hors_bornes(nouveau, ancien, refus=refus) or _pan_trop_grand(nouveau, ancien, refus=refus)
     if trouve:
         return trouve
     anciennes = ({cle: brute for cle, _, brute, _, _ in _valeurs_bornees(ancien)}

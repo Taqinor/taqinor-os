@@ -337,6 +337,27 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
         self._pente_refusee(reponse, 'zones.0.pitchDeg', 'entre 0 et 90°', '200° n’est pas possible')
 
+    def test_pan_de_plus_de_10_hectares_refuse_a_l_enregistrement_en_nommant_le_pan(self):
+        """ACAL2167 — un tracé refusé à l'écran n'est jamais rangé. Mutant : retirer ``_pan_trop_grand`` de
+        ``saisie_hors_bornes`` ⇒ 200, rouge."""
+        document = copy.deepcopy(D0)
+        document['zones'][0]['vertices'] = [[-7.0, 33.0], [-6.0, 33.0], [-6.0, 34.0], [-7.0, 34.0]]
+        reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('zones.0.vertices', reponse.data)
+        for morceau in ('« Pan sud »', '10 hectares', 'retracez'):
+            self.assertIn(morceau, reponse.data['zones.0.vertices'])
+
+    def test_pan_de_taille_de_toit_et_pan_deja_stocke_ne_sont_pas_refuses(self):
+        from apps.calepinage.services.bornes_saisie import _pan_trop_grand
+
+        petit = [[-7.5898, 33.5731], [-7.5896, 33.5731], [-7.5896, 33.5733], [-7.5898, 33.5733]]
+        grand = [[-7.0, 33.0], [-6.0, 33.0], [-6.0, 34.0], [-7.0, 34.0]]
+        self.assertIsNone(_pan_trop_grand({'zones': [{'id': 'z1', 'vertices': petit}]}))
+        self.assertIsNotNone(_pan_trop_grand({'zones': [{'id': 'z1', 'vertices': grand}]}))
+        stocke = {'zones': [{'id': 'z1', 'vertices': grand}]}
+        self.assertIsNone(_pan_trop_grand(copy.deepcopy(stocke), stocke))
+
     def test_pente_200_refusee_en_clair_par_section(self):
         """Mutant : retirer l'appel de ``bornes_saisie`` dans ``layout_section`` ⇒ 200, rouge."""
         base = self._lire()['empreinte_document']
