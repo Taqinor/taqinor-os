@@ -332,6 +332,23 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       .toHaveTextContent('Conception manquante ou invalide')
   })
 
+  it('ACAL2167 (b) — le 400 d’un pan refusé nomme son champ : la phrase du SERVEUR s’affiche, pas le texte générique', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    const phrase = 'Le pan « Zone 1 » n’est pas enregistré : son tracé dépasse 10 hectares, ses points ne sont pas des positions sur la carte. Zoomez sur le toit, effacez ce pan et retracez-le.'
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockRejectedValue({
+      response: { status: 400, data: { 'zones.0.vertices': phrase } },
+    })
+
+    rendreCalepinage(CTX.calepinage.id)
+    await userEvent.click(await screen.findByRole('button',
+      { name: /Enregistrer le calepinage/ }))
+
+    const bandeau = await screen.findByTestId('cal-erreur-enregistrement')
+    expect(bandeau).toHaveTextContent('son tracé dépasse 10 hectares')
+    expect(bandeau).not.toHaveTextContent('données du tracé invalides')
+  })
+
   /* ACAL1905 — un enregistrement dont la réponse n'est pas revenue (délai dépassé) : le serveur a pu l'écrire. L'écran
      RELIT l'empreinte (`GET layout/`) : changée ⇒ « Enregistré » (aucun message de coupure, le jeton suivant est la
      nouvelle empreinte) ; inchangée ⇒ le message de coupure d'avant (rien n'est écrit : réessayez). */

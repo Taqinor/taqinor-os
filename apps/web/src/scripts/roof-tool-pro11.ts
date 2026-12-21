@@ -62,8 +62,7 @@ import {
   WINTER_SOLSTICE_DAY,
   uniformSetbacks,
   readSetbackInput,
-  lateralTotalM,
-  extremityTotalM,
+  describeSetbacks,
   type PerimeterSetbacks,
 } from '../lib/roofPro2';
 import {
@@ -238,7 +237,7 @@ import {
 } from './roofPro11/optimizer';
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
-import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
+import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, poseVivanteIntacte, empreintePoseVivante, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
 import { modeDuBesoinApresChargement } from './roofPro11/besoinDuPanVu';
 import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
@@ -1121,6 +1120,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       return layoutPlan;
     },
     set layoutPlan(v) {
+      if (v !== layoutPlan) ctx.poseRejouee = null; // Lot 69 (reprise) — un plan ré-écrit peut porter d'autres panneaux (re-pavage)
       layoutPlan = v;
     },
     get layoutOptimalCount() {
@@ -1146,6 +1146,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       return freeState;
     },
     set freeState(v) {
+      if (v !== freeState) ctx.poseRejouee = null; // Lot 69 (reprise) — d'autres panneaux libres
       freeState = v;
     },
     get freeMargins() {
@@ -1384,6 +1385,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // PV25 — le nudge d'azimut passe par le recalc COMPLET de l'entrée, qui capture puis
     // re-snappe la disposition personnalisée (wrapper paresseux : recalc est déclaré plus bas).
     recalcWithReenter: () => recalc(),
+    empreintePoseVivante: () => empreintePoseVivante(geometrieZoneActive(ctx)), // Lot 69 (reprise) — prise à la fin du rejeu
   });
   // `renderLayoutPanel` est appelé depuis l'entrée (injecté dans la fenêtre de production) ;
   // W79 — `occupiedCenters`/`reenterCustomLayout` permettent à recalc() de re-entrer la
@@ -2245,21 +2247,27 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // ── V6 — MATRICE de comparaison (toit plat) : voir aussi roofPro11/matrix.ts ──
 
   /** Recalcul/rendu selon le type de toit actif (plat = pipeline pro-5 inchangé). */
-  function recalc() {
+  function recalc(gestePose = true) {
+    // Lot 69 (reprise, Q5) — `gestePose` faux : recalcul qui n'est pas un geste de pose (facture, section du Rail) ; la
+    // pose en cours est rejouée telle quelle, et si elle est restée EXACTEMENT celle rejouée, « Voir » le sait encore.
+    const rejoueeAvant = ctx.poseRejouee ?? null;
     // W79 — si l'éditeur de disposition est ouvert, on CAPTURE les centres ENU des panneaux
     // posés à la main AVANT le recalc : recompute()/pitchedRecompute() re-pavent le toit
     // (nouvelle lattice via renderScene → layoutState nullé), ce qui sinon ferait retomber
     // silencieusement la pose personnalisée sur l'optimum et périmerait les readouts.
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
-    const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin; // ACAL2032 — le placement libre aussi, même panneau fermé
+    ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : un recalcul peut re-paver le pan ; « Voir » capturera la pose
+    const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin, planAvant = layoutPlan; // ACAL2032 — le placement libre aussi, même panneau fermé
     if (roofType === 'pitched') pitchedRecompute();
     else recompute();
     // W79 — après le re-pavage, on RE-ENTRE la disposition personnalisée : re-snap de chaque
     // centre capturé vers la cellule valide la plus proche de la NOUVELLE lattice (les
     // panneaux survivent, re-snappés), puis re-rendu panneaux/grille/note (readouts à jour).
-    if (prevCenters) reenterCustomLayout(prevCenters, origineAvant);
+    if (prevCenters) reenterCustomLayout(prevCenters, origineAvant, gestePose ? null : planAvant); // Lot 69 (R1)
+    if (!gestePose && rejoueeAvant != null && empreintePoseVivante(geometrieZoneActive(ctx)) === rejoueeAvant) ctx.poseRejouee = rejoueeAvant;
   }
   function renderActive() {
+    ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : le rendu actif re-résout la pose
     if (roofType === 'pitched') liveResolvePitched();
     else renderSelection();
   }
@@ -2282,6 +2290,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
    *  pleine). Avec une épingle, on la tient et on re-résout le reste. */
   function applyOptimum() {
     if (!closed || vertices.length < 3) return;
+    ctx.poseRejouee = null; // Lot 69 (reprise) — l'optimum re-pave le pan
     if (roofType === 'pitched') {
       pitchedRecompute();
       if (optimumNoteEl) optimumNoteEl.textContent = 'Optimum (pente) : pose affleurante dimensionnée au besoin sur ce pan (inclinaison/azimut imposés).';
@@ -2359,7 +2368,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // besoin énergétique — donc une édition d'obstacle ne réécrit jamais ce nombre.
     if (neededAuto) {
       const n = neededPanelsForTarget(rec.targetAnnualKwh, ctx.centroidLat);
+      const besoinAvant = neededPanels;
       neededPanels = n > 0 ? clampNeeded(n) : besoinAutoRelu(ctx.documentRelu, activeAreaId, bill);
+      if (neededPanels !== besoinAvant) ctx.poseRejouee = null; // Lot 69 — un besoin qui change reste un changement de la pose du pan : « Voir » le réécrit alors
     }
     // FIX 2 (V6) — la MATRICE complète remplace les ~6 lignes : balayage estimé
     // instantané affiché, puis affiné PVGIS au GPS exact ci-dessous.
@@ -2401,6 +2412,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // span quelconque géré), puis note la raison.
   function applyMatrixOptimum() {
     if (!matrixResult) { applyOptimum(); return; }
+    ctx.poseRejouee = null; // Lot 69 (reprise) — l'optimum de la matrice re-pave le pan
     renderMatrixRow(matrixResult.winner);
     if (optimumNoteEl) optimumNoteEl.textContent = 'Optimum (PVGIS) : le vrai maximum de la matrice au GPS exact, plafonné au besoin.';
   }
@@ -2762,7 +2774,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (!target) return;
     const actif = activeArea();
     const geoVive = actif && closed && vertices.length >= 3 ? geometrieZoneActive(ctx, activeSolarAccessMeta() ?? undefined) : null;
-    if (!(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
+    // Lot 69 (reprise) — le document n'est gardé tel quel que si la pose vivante est encore EXACTEMENT celle rejouée (`poseVivanteIntacte`).
+    if (!(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive, poseVivanteIntacte(ctx, geoVive)))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
       capturerGeometrieActive(); // ACAL28
       snapshotActiveAreaGeometry();
       snapshotActiveAreaResult();
@@ -3122,7 +3135,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (billTimer != null) clearTimeout(billTimer);
     billTimer = setTimeout(() => {
       billTimer = null;
-      recalc();
+      recalc(false); // Lot 69 (reprise, Q5) — la facture n'est pas un geste de pose
     }, 320);
   });
   updateBillKwh();
@@ -3551,9 +3564,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // exactement ce que le pavage applique réellement (`lateralTotalM`/`extremityTotalM`).
         note.textContent =
           (warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
-          `Retraits appliqués : latéral ${setbacks.lateralM} m (total rive+acrotère ${lateralTotalM(setbacks)} m) · ` +
-            `extrémité ${setbacks.extremityM} m · acrotère ${setbacks.parapetM} m · joint ${setbacks.jointM} m ` +
-            `(total extrémité+joint ${extremityTotalM(setbacks)} m).`;
+          describeSetbacks(setbacks);
       }
       // On ne réécrit PAS le champ (la frappe de l'utilisateur reste la sienne) ; seul le
       // calepinage suit. Rien à recalculer si la valeur retenue n'a pas bougé.
@@ -4321,7 +4332,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       if (cle === 'underlay') return void semerFondDepuisDocument({ underlay: valeur });
       appliquerHydratation(hydratationDeSection(cle, valeur));
       if (cle === 'zones') [syncPitchChips, syncFacingChips, syncFacingSlider].forEach((f) => f()); // ACAL366
-      recalc();
+      recalc(false); // Lot 69 (reprise, Q5) — une section appliquée n'est pas un geste de pose
     },
     // ACAL286 — la table d'affectation SERVIE (électrique.affectation[], couleurs de chaîne /
     // MPPT) teinte les modules du pan actif ; table vide ou non servie ⇒ teinte éteinte.
