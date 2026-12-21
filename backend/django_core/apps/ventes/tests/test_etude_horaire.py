@@ -2374,3 +2374,64 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         self.assertIsNone(P._balayage_stockage_publique(dimensionnement, devis))
         self.assertIsNone(P._echelle_paliers_batterie_publique(devis, {'avec_ok': True}, True))
         self.assertIsNone(P._couverture_batterie_publique(devis, {'avec_ok': True}, True, None))
+
+    def test_cablage_reel_de_blocs_au_plan(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception.etudes_lignes import _blocs_au_plan
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, capacite = self._cas('hiver_court')
+        brouillon = SimpleNamespace(pk=13, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch('apps.ventes.domain.entrees.entrees_depuis_devis', return_value=None), \
+                mock.patch('apps.ventes.domain.inclinaison_residentielle.series_du_plan', return_value=None), \
+                mock.patch('apps.ventes.etude_horaire.etude_horaire_pour_devis', return_value=bloc), \
+                mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            principal, sans = _blocs_au_plan(brouillon, {'angle_deg': 30, 'source': 'fiche'}, kwc=6.0,
+                                             batterie_kwh_utile=capacite, kwc_sans=None)
+        self.assertIsNone(sans)
+        self.assertAlmostEqual(principal['annuel']['autoconsomme_avec_kwh'], servi['energie']['autoconsomme_kwh'],
+                               delta=1.0)
+        self.assertEqual(principal[BS.CLE_BLOC]['empreinte'], BS.empreinte_servi(servi))
+        self.assertEqual(principal['inclinaison_deg'], 30)
+
+    def test_rangement_a_l_envoi_frais_ou_recalcule(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain import envoi
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, _ = self._cas('ete_sature')
+        with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            aligne = BS.batterie_unique(SimpleNamespace(pk=14, statut='brouillon', mode_installation='residentiel',
+                                                        company=None, etude_params={}), bloc)
+
+        def envoyer(servi_au_moment):
+            devis = SimpleNamespace(pk=14, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={'etude_horaire': aligne}, save=lambda **k: None)
+            ecrire, rafraichir = mock.Mock(), mock.Mock()
+            noms = ('refresh_marge_snapshot', 'figer_clauses_devis', 'figer_baremes_forfaits', 'figer_reglages_rendu')
+            fige = dict.fromkeys(noms, mock.DEFAULT)
+            with mock.patch('apps.ventes.domain.tarification.exiger_approbation_remise'), \
+                    mock.patch('apps.ventes.electrical_service.synchroniser_batterie_avant_gel'), \
+                    mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi', return_value=None), \
+                    mock.patch('apps.ventes.domain.etude_schema.ecrire', ecrire), \
+                    mock.patch('apps.ventes.domain.etudes.rafraichir_etude_horaire_devis', rafraichir), \
+                    mock.patch('apps.ventes.conceptions_options.figer_conceptions_des_options'), \
+                    mock.patch.multiple(envoi, **fige), mock.patch(self.PATCH_SERVI, return_value=servi_au_moment):
+                envoi.geler_document_engage(devis, None)
+            ranges = [c.kwargs[BS.CLE_BATTERIE_ENVOI] for c in ecrire.call_args_list
+                      if BS.CLE_BATTERIE_ENVOI in c.kwargs]
+            return ranges, rafraichir
+        ranges, rafraichir = envoyer(servi)
+        rafraichir.assert_not_called()
+        self.assertEqual(ranges[0]['par_mois'], aligne[BS.CLE_BLOC]['par_mois'])
+        self.assertEqual(ranges[0]['empreinte'], BS.empreinte_servi(servi))
+        # Calepinage modifié depuis : l'étude est recalculée et le bilan périmé n'est pas rangé.
+        ranges, rafraichir = envoyer(dict(servi, energie_stockee_kwh=servi['energie_stockee_kwh'] + 3))
+        rafraichir.assert_called_once()
+        self.assertEqual(rafraichir.call_args.kwargs, {'force': True})
+        self.assertEqual(ranges, [])
