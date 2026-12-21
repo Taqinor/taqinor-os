@@ -76,6 +76,8 @@ SOURCE_SURCHARGE = "surcharge"
 SOURCE_DEFAUT = "defaut"
 SOURCE_ENTREE_DEFAUT = {"temperatures": SOURCE_DEFAUT,
                         "longueurs": SOURCE_DEFAUT, "regime": SOURCE_DEFAUT}
+#: ACAL2159 — ``source_entree["groupes"]`` d'une étude calculée sur les surfaces de pose.
+GROUPES_SURFACES = "surfaces"
 
 #: Clés d'override acceptées — toute autre clé est IGNORÉE (jamais une erreur :
 #: un écran qui envoie un champ de trop ne doit pas casser une étude).
@@ -559,6 +561,11 @@ def groupes_du_devis(devis, variante=None):
     Sur un devis NON varianté — tous ceux d'hier — les deux vues portent les
     mêmes lignes : le compte est identique, quelle que soit la variante.
     """
+    return _groupes_et_surfaces(devis, variante)[0]
+
+
+def _groupes_et_surfaces(devis, variante):
+    """``(groupes, sur_surfaces)`` — ``sur_surfaces`` : ACAL2159, groupes lus des surfaces de pose."""
     from apps.ventes.services import VARIANTE_AVEC
     from core.electrique.types import GroupePan
 
@@ -579,22 +586,26 @@ def groupes_du_devis(devis, variante=None):
                 inclinaison_deg=_flottant(pan.get("inclinaison_deg"), 0.0),
             ))
     if groupes:
-        return tuple(groupes)
+        return tuple(groupes), False
 
     from apps.ventes.services import cible_depuis_lignes
     cible = cible_depuis_lignes(
         devis, variante or VARIANTE_AVEC) or {}
     panneaux = _entier(cible.get("panneaux"), 0)
     if panneaux <= 0:
-        return ()
-    # ACAL2159 — champ au sol d'un brouillon : la surface, son azimut et son inclinaison saisis.
+        return (), False
+    # ACAL2159 — champ au sol : la surface, son azimut et son inclinaison saisis, pour un brouillon
+    # ou une étude RANGÉE sur eux (marque de ``source_entree``) ; un envoyé d'avant reste « Toiture ».
     from apps.ventes.domain.geometrie import surfaces_de_pose_orientees
-    surfaces = surfaces_de_pose_orientees(layout) if _brouillon_jamais_envoye(devis) else []
+    rangee = getattr(devis, "electrical_design", None)
+    rangee = rangee.get("source_entree") if isinstance(rangee, dict) else None
+    sur_surfaces = _brouillon_jamais_envoye(devis) or (isinstance(rangee, dict)
+                                                       and rangee.get("groupes") == GROUPES_SURFACES)
+    surfaces = surfaces_de_pose_orientees(layout) if sur_surfaces else []
     if surfaces and sum(s["modules"] for s in surfaces) == panneaux:
         return tuple(GroupePan(label=s["libelle"], nb_modules=s["modules"], azimut_deg=s["azimut_deg"],
-                               inclinaison_deg=s["inclinaison_deg"]) for s in surfaces)
-    return (GroupePan(label="Toiture", nb_modules=panneaux,
-                      azimut_deg=0.0, inclinaison_deg=0.0),)
+                               inclinaison_deg=s["inclinaison_deg"]) for s in surfaces), True
+    return (GroupePan(label="Toiture", nb_modules=panneaux, azimut_deg=0.0, inclinaison_deg=0.0),), False
 
 
 def _batterie_du_devis(devis):
@@ -806,7 +817,7 @@ def construire_entree_et_source(devis, overrides=None, *,
     variante = _option_choisie(devis)[1]
     module = spec_module_du_devis(devis)
     onduleur, phases_fiche = spec_onduleur_du_devis(devis)
-    groupes = groupes_du_devis(devis, variante)
+    groupes, sur_surfaces = _groupes_et_surfaces(devis, variante)
 
     phases = _entier(reglages.get("phases"), phases_fiche)
     phases = 3 if phases == 3 else 1
@@ -888,6 +899,8 @@ def construire_entree_et_source(devis, overrides=None, *,
         dc_m = site.get("dc_m") or DC_M_PAR_DEFAUT
     source = {"temperatures": source_temperatures,
               "longueurs": source_longueurs, "regime": source_regime}
+    if sur_surfaces:  # ACAL2159 — la marque rangée avec l'étude (absente : empreintes d'avant inchangées)
+        source["groupes"] = GROUPES_SURFACES
     return dataclasses.replace(entree, dc_m=dc_m), source, bool(site)
 
 
