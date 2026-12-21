@@ -1521,7 +1521,7 @@ class CompatibiliteTest(SimpleTestCase):
                          'compté sur la ligne « Courant des panneaux face à '
                          'l’entrée de l’onduleur »')
         self.assertNotIn('supposée', controle['cause'])
-        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+        voc = self._ligne('voc_cold_under_vmax', False,
                           raison='la tension des panneaux par grand froid '
                                  'dépasse ce que l’onduleur admet',
                           temperature_c=4.2)
@@ -1538,6 +1538,25 @@ class CompatibiliteTest(SimpleTestCase):
         self.assertIn('à 4,2 °C', controle['cause'])
         self.assertIn('sur les lignes « Tension des chaînes par grand froid »',
                       controle['cause'])
+
+    def test_lot70_refus_bloquants_de_ligne_seuls_incompatible_comme_le_devis(self):
+        """Lot 70 (R5, B1) — tension par grand froid et courant d'entrée BLOQUANTS, portés par leurs lignes, et
+        AUCUN autre refus : la carte dit « Incompatible » (à régler), cite les chiffres de la pose et renvoie aux
+        lignes — le même prédicat que la garde du devis (``refus_du_couple_sur_la_pose`` : tout refus bloquant),
+        jamais « Voir … » en information. Mutant « seuls les refus propres font Incompatible » ⇒ rouge."""
+        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+                          raison='la tension à vide des chaînes, 51,3 V, dépasse les 40,0 V admis',
+                          temperature_c=-5.0)
+        courant = self._ligne('courant_par_entree_mppt', False, bloquant=True,
+                              raison='le courant des panneaux, 111,5 A, dépasse les 22,0 A d’une entrée')
+        controle, _ = self._controle(
+            self._servi('reserve', ['configuration supposée']),
+            verdicts=self._pose_saine(voc_cold_under_vmax=voc, courant_par_entree_mppt=courant))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'], 'Incompatible')
+        for chiffre in ('51,3 V', '40,0 V', '111,5 A', '22,0 A'):
+            self.assertIn(chiffre, controle['cause'])
+        self.assertNotIn('configuration supposée', controle['cause'])
 
     def test_pose_reelle_conforme_mais_le_devis_refusera_le_couple(self):
         """Critique lot22 (F2) — la carte ne dit JAMAIS « Compatible » quand la
