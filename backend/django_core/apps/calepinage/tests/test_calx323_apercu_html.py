@@ -165,14 +165,16 @@ class ApercuDocumentEnBaseTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 403)
 
     def test_apercu_et_pdf_partagent_le_meme_appel_de_mise_en_page(self):
-        """Le test qui ESPIONNE la fonction : PDF et aperçu appellent la
-        MÊME ``html_du_rapport`` — aucun second gabarit qui pourrait
-        diverger."""
+        """Le test qui ESPIONNE la fonction : le PDF (``rendre_rapport``) et
+        l'aperçu (``html_du_rapport``, son enveloppe) passent par la MÊME
+        ``_html_et_pages_du_rapport`` — aucun second gabarit qui pourrait
+        diverger. ACAL1307 : le PDF y lit aussi le total de pages."""
         self.assertIs(mise_en_page('rapport_etude'), html_du_rapport)
         html_simule = '<html><body>x</body></html>'
         with (
-            mock.patch('apps.calepinage.services.rapport.html_du_rapport',
-                       return_value=html_simule) as espion,
+            mock.patch(
+                'apps.calepinage.services.rapport._html_et_pages_du_rapport',
+                return_value=(html_simule, None)) as espion,
             mock.patch('core.pdf.render_pdf', return_value=b'%PDF-simule'),
         ):
             reponse_pdf = self.api.get(
