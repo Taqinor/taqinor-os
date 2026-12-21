@@ -65,6 +65,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // CALX68 — brouillon LOCAL de l'atelier (mode calepinage) : minuterie/repli +
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { construireCle, creerGestionnaireBrouillon, effacerBrouillon, estPanneReseau, memoriserReprise } from '../../features/calepinage/brouillon'
+import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
@@ -954,8 +955,12 @@ function AtelierToiture({
         // Le 400 de CAL18 NOMME son champ (`roof_layout`) : on affiche le
         // message du serveur tel quel plutôt qu'un « non enregistré » générique.
         const champ = data && typeof data === 'object' ? data.roof_layout : null
+        // ACAL2167 (b) — le 400 d'un pan refusé nomme le CHAMP FAUTIF (`{'zones.0.vertices': 'Le pan « … » n’est pas
+        // enregistré : …'}`), pas `roof_layout` : le premier message servi s'affiche en clair (D-ACAL-228), jamais le
+        // texte générique « données du tracé invalides ».
+        const motifServi = code === 400 ? messageRefus(err) : ''
         setGenError(typeof champ === 'string' && champ.trim()
-          ? champ : (estDelaiDepasse(err) ? MESSAGE_ENREGISTREMENT_EXPIRE : httpMessage(code ?? 0, data)))
+          ? champ : motifServi || (estDelaiDepasse(err) ? MESSAGE_ENREGISTREMENT_EXPIRE : httpMessage(code ?? 0, data)))
         return false
       }
 

@@ -19,7 +19,7 @@ import { $ } from './dom';
 import { ecrireSurfaceDuToit } from '../roofToolShared'; // lot 22 — la surface refusée n'est jamais écrite au formulaire
 import { type Ctx } from './context';
 import { champsFormeObstacle, type AreaRecord, type CardData, type LeadPayload, type TiltMode, type OrientMode, type AzimuthMode, type MarginMode } from './types';
-import { type LngLat, geodesicAreaM2 } from '../../lib/roof';
+import { type LngLat, geodesicAreaM2, surfaceToitRefusee } from '../../lib/roof';
 import { type Obstacle } from '../../lib/obstacles';
 import { BILL_RANGES } from '../../lib/billRange';
 import { PANEL2_WATT } from '../../lib/estimatorBrainV2';
@@ -1128,9 +1128,13 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     const fusion = fusionnerAretesSaisies(ctx.areas[i]?.edges, z.edges); // lot 21 (b) — les retraits de la séance, tels quels
     if (fusion) z.edges = fusion;
   });
+  // ACAL2167 (b) — un tracé REFUSÉ (plus de 10 hectares, `surfaceToitRefusee` : la borne unique `SURFACE_TOIT_MAX_M2`, même
+  // décision que l'écran et que `bornes_saisie.py::_pan_trop_grand`) n'entre pas dans le document enregistré ; son motif reste
+  // montré à l'écran (panStats, statut du pan). Jugé sur l'aire projetée des sommets, comme le serveur.
+  const refuse = zones.map((z) => z.vertices.length >= 3 && surfaceToitRefusee(geodesicAreaM2(z.vertices)));
   const activeVerts = ctx.vertices.length >= 1 ? ctx.vertices : ctx.areas.find((a) => a.id === ctx.activeAreaId)?.vertices ?? [];
   const outline: Array<[number, number]> =
-    activeVerts.length >= 3 && !traceOuvert ? activeVerts.map(([lng, lat]) => [lat, lng] as [number, number]) : [];
+    activeVerts.length >= 3 && !traceOuvert && !refuse[ctx.areas.findIndex((a) => a.id === ctx.activeAreaId)] ? activeVerts.map(([lng, lat]) => [lat, lng] as [number, number]) : [];
   // PV13 — RÉSULTAT GLOBAL, cohérent avec ce qui vient d'être exporté : panneaux et kWc
   // sont la SOMME des `zone.geometry` émises ci-dessus (si le JSON dit 42 panneaux, le
   // résultat dit 42) ; la production est la somme des résultats de zone DÉJÀ calculés à
@@ -1139,8 +1143,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // l'appelant fournit le chiffre affiché, sinon `null`.
   let panelsTotal = 0;
   let kwcTotal = 0;
-  for (const z of zones) {
-    if (!z.geometry) continue;
+  for (const [i, z] of zones.entries()) {
+    if (refuse[i] || !z.geometry) continue;
     panelsTotal += z.geometry.count;
     kwcTotal += z.geometry.kwc;
   }
@@ -1150,7 +1154,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // SA production (`zones[i].result`) et le total en est la somme.
   ctx.areas.forEach((a, i) => {
     const kwh = a.result ? a.result.annualKwh : a.annualKwhEnregistre;
-    if (typeof kwh !== 'number' || !Number.isFinite(kwh)) return;
+    if (refuse[i] || typeof kwh !== 'number' || !Number.isFinite(kwh)) return;
     annualKwhTotal += kwh;
     zones[i].result = { annualKwh: kwh };
   });
@@ -1162,8 +1166,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     pin: epingleDuSite(centroidOf(activeVerts), ctx.documentRelu, centroidOf(ctx.areas.find((a) => a.vertices.length >= 3)?.vertices ?? [])),
     outline,
     billKwh: Number.isFinite(billKwh as number) ? billKwh : null,
-    zones: sansZoneVideSurUnePose(zones, ctx.surfacesPose), // Lot 67 — la « Zone 1 » vide par défaut jamais écrite sur une pose
-    activeAreaId: ctx.activeAreaId,
+    zones: sansZoneVideSurUnePose(zones.filter((_, i) => !refuse[i]), ctx.surfacesPose), // Lot 67 — la « Zone 1 » vide par défaut jamais écrite sur une pose
+    activeAreaId: refuse[ctx.areas.findIndex((a) => a.id === ctx.activeAreaId)] ? zones.find((_, i) => !refuse[i])?.id ?? ctx.activeAreaId : ctx.activeAreaId,
     // — ajouts v2 (aucun champ v1 déplacé ni modifié) —
     result: { panels: panelsTotal, kwc: kwcTotal, annualKwh: annualKwhTotal, savings },
     // ACAL31 — sans valeur fournie par l'appelant, l'atelier réémet celle du document RELU

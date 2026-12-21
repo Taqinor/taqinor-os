@@ -1020,3 +1020,26 @@ describe('lot 67 — un document qui porte une pose n’écrit jamais la zone vi
     expect(Object(doc).poseSurfaces ?? []).toHaveLength(surfaces.length);
   });
 });
+
+describe('ACAL2167 (b) — un tracé refusé (plus de 10 hectares) n’entre pas dans le document enregistré', () => {
+  // Des MÈTRES lus comme des degrés : environ 12 000 km de côté, bien au-delà de 10 hectares.
+  const grand: [number, number][] = [[-7, 33], [-6.998, 33], [-6.998, 33.002], [-7, 33.002]];
+  const enorme: [number, number][] = [[0, 0], [1000, 0], [1000, 1000], [0, 1000]];
+
+  it('le pan démesuré est écarté, le pan de taille de toit reste', () => {
+    const doc = serializeLayout(makeCtx([panDeTest('ok'), panDeTest('fou', { vertices: enorme })]));
+    expect(doc.zones.map((z) => z.id)).toEqual(['ok']);
+  });
+
+  it('un pan de taille de toit n’est jamais écarté', () => {
+    const doc = serializeLayout(makeCtx([panDeTest('a', { vertices: grand }), panDeTest('b')]));
+    expect(doc.zones.map((z) => z.id)).toEqual(['a', 'b']);
+  });
+
+  it('le pan refusé ne compte ni dans les panneaux ni dans la production du document', () => {
+    const seul = serializeLayout(makeCtx([panDeTest('ok', { annualKwhEnregistre: 1000 })]));
+    const avec = serializeLayout(makeCtx([panDeTest('ok', { annualKwhEnregistre: 1000 }), panDeTest('fou', { vertices: enorme, annualKwhEnregistre: 99999 })]));
+    expect(avec.result.annualKwh).toBe(seul.result.annualKwh);
+    expect(avec.result.panels).toBe(seul.result.panels);
+  });
+});
