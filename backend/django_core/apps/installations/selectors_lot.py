@@ -97,6 +97,21 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     return pret['ok'] and not bloquantes, raisons
 
 
+#: Points de « prêt à poser » hors date : ce qui manque encore pour poser une
+#: fois la date fixée (contrat ``chantiers_planning_semaine.json``, ``manques``).
+POINTS_AVANT_DATE = ('acompte', 'materiel', 'dossier_82_21')
+
+
+def manques_avant_pose(preparation):
+    """Lot 2, cohérence 1 — clés des points NON en règle parmi
+    ``POINTS_AVANT_DATE``, lues dans la préparation de la fiche
+    (``prochaine_action.preparations_chantiers``, LA définition). Une seule
+    lecture pour « À placer » du planning (« Attend l'acompte ») et la ligne
+    d'état du Matériel : liste vide = prêt dès qu'une date est fixée."""
+    points = {p['cle']: p['ok'] for p in preparation['pret_a_poser']['points']}
+    return [c for c in POINTS_AVANT_DATE if not points.get(c)]
+
+
 def jours_de_pose_par_chantier(company, installation_ids):
     """ACHT1342 / critique C4 — ``{installation_id: (jours, duree)}`` en UNE
     requête : ``jours`` = dates de pose prévues du chantier, triées et

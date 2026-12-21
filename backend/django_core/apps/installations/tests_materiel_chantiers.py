@@ -143,9 +143,38 @@ class MaterielChantiersTests(TestCase):
     def test_inconnus_sont_null(self):
         self._chantier('CH-M-4', self._bom(coffret=0), statut=Installation.Statut.SIGNE)
         ch = self._get()['chantiers'][0]
-        self.assertEqual((ch['etat'], ch['geste']), ('complet', 'fixer_date_pose'))
+        # Lot 2, cohérence 1 : sans devis, aucun acompte → pas « prêt à poser ».
+        self.assertEqual((ch['etat'], ch['geste']), ('complet', None))
+        self.assertEqual(ch['ligne_etat'], "Complet, attend l'acompte")
         for k in ('date_pose', 'equipe', 'livraison_prevue', 'note'):
             self.assertIsNone(ch[k], k)
+
+    def test_complet_lit_les_manques_du_planning(self):
+        """Lot 2, cohérence 1 — El Amrani / Boulangerie : le Matériel disait
+        « prêt à poser dès qu'une date est fixée » quand « À placer » disait
+        « Attend l'acompte ». Les deux lisent ``manques_avant_pose``."""
+        from apps.installations.selectors_lot import manques_avant_pose
+        inst = self._chantier('CH-M-C1', [])
+        appro = {'lignes': [{'manque': 0, 'requis': 1, 'deja_sorti': 0, 'disponible': 1,
+                             'designation': 'Câble', 'produit_id': self.cable.id}],
+                 'bons_commande': [], 'resume': {'pret_a_poser': False}}
+
+        def prep(acompte, dossier=True):
+            return {'pret_a_poser': {'points': [
+                {'cle': 'acompte', 'ok': acompte}, {'cle': 'materiel', 'ok': True},
+                {'cle': 'dossier_82_21', 'ok': dossier}, {'cle': 'date_equipe', 'ok': False}]}}
+        unite = lambda *a: 'u'  # noqa: E731
+        sans = materiel_chantiers._evaluer(inst, appro, None, unite, None, prep(False))[0]
+        self.assertEqual(manques_avant_pose(prep(False)), ['acompte'])
+        self.assertEqual((sans['ligne_etat'], sans['geste']), ("Complet, attend l'acompte", None))
+        dossier = materiel_chantiers._evaluer(inst, appro, None, unite, self.demain,
+                                              prep(True, False))[0]
+        self.assertIn('82-21', dossier['ligne_etat'])
+        self.assertIsNone(dossier['geste'])
+        pret = materiel_chantiers._evaluer(inst, appro, None, unite, None, prep(True))[0]
+        self.assertEqual(manques_avant_pose(prep(True)), [])
+        self.assertEqual((pret['ligne_etat'], pret['geste']),
+                         ("Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'))
 
     def test_annule_et_autre_societe_exclus(self):
         c = self._chantier('CH-M-5', self._bom())

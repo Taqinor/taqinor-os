@@ -14,11 +14,10 @@ from .models import Equipe, Installation, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe
 from .permissions import peut_modifier_la_fiche
-from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
-_MANQUES = ('acompte', 'materiel', 'dossier_82_21')
 
 
 def _client(inst):
@@ -59,9 +58,7 @@ def _a_placer(installations, user, peut=True):
     preparations = preparations_chantiers(lignes, user)
     res = []
     for inst in lignes:
-        points = {p['cle']: p['ok'] for p in
-                  preparations[inst.pk]['pret_a_poser']['points']}
-        manques = [c for c in _MANQUES if not points[c]]
+        manques = manques_avant_pose(preparations[inst.pk])
         res.append({'installation_id': inst.id, 'reference': inst.reference,
                     'client': _client(inst), 'ville': inst.site_ville,
                     'puissance_kwc': _kwc(inst), 'prete': not manques,

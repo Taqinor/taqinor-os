@@ -26,6 +26,7 @@ from .date_de_pose import dans_les_7_jours, dates_de_pose
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )
+from .selectors_lot import manques_avant_pose
 
 PLAFOND_A_VENIR = 60
 PLAFOND_EN_POSE = 20
@@ -33,6 +34,9 @@ S = Installation.Statut
 STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
 STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
 BCF_ENVOYE = 'envoye'
+#: Point avant date manquant → fin de la ligne d'état d'un chantier complet.
+_ATTENTES = {'acompte': "attend l'acompte",
+             'dossier_82_21': 'attend le dossier réseau (loi 82-21)'}
 #: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
 #: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
 CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
@@ -76,8 +80,11 @@ def _livraison(bons):
     return min(dates) if dates else None
 
 
-def _evaluer(inst, appro, equipe, unite, date_pose):
-    """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit."""
+def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None):
+    """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit.
+    Matériel complet : « prêt à poser » n'est dit que si les autres points
+    avant date (acompte, dossier 82-21) sont en règle, lus par
+    ``selectors_lot.manques_avant_pose`` comme « À placer » du planning."""
     lignes = appro['lignes']
     total = len(lignes)
     base = {
@@ -112,7 +119,11 @@ def _evaluer(inst, appro, equipe, unite, date_pose):
         etat, ligne, geste = 'en_route', f'{noms} {quand}', 'donner_nouvelles'
     else:
         etat, livraison = 'complet', None
-        if not date_pose:
+        attend = [c for c in manques_avant_pose(preparation) if c in _ATTENTES] if preparation else []
+        if attend:
+            # Lot 2, cohérence 1 : même lecture que « À placer » du planning.
+            ligne, geste = f'Complet, {_ATTENTES[attend[0]]}', None
+        elif not date_pose:
             ligne, geste = "Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'
         else:
             # ACHT1425 : « prêt à poser » n'est dit que si la fiche le dit.
@@ -220,7 +231,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
     for inst in a_venir:
         appro = approvisionnement_chantier(inst, preparations[inst.pk])
-        ligne, manques = _evaluer(inst, appro, equipes.get(inst.pk), unite, dates[inst.pk])
+        ligne, manques = _evaluer(inst, appro, equipes.get(inst.pk), unite, dates[inst.pk],
+                                  preparations[inst.pk])
         lignes_ch.append(ligne)
         if manques:
             manques_par.append({'installation_id': inst.pk, 'client': ligne['client'],
