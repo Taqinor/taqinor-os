@@ -663,7 +663,10 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       calepinageApi.calepinages.designContext.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_design_context'))
       rendreCalepinage(CTX.calepinage.id)
-      expect(await screen.findByTestId('cal-brouillon-bandeau')).toBeTruthy()
+      const bandeau = await screen.findByTestId('cal-brouillon-bandeau')
+      // Lot 69 — jamais « autre poste » sans preuve : titre avec le jour ET l'heure.
+      expect(bandeau.textContent).toMatch(/Brouillon non enregistré du \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}/)
+      expect(bandeau.textContent).not.toMatch(/autre poste/i)
       // Lot 20 — téléphone (390 px) : titre + actions, le détail est replié derrière un bouton (déplié à partir de `sm`).
       const detail = screen.getByTestId('cal-brouillon-detail')
       expect(detail.className).toMatch(/(^| )hidden( |$)/)

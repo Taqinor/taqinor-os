@@ -33,6 +33,10 @@ function detailsErreur(donnee) {
    à 20 s de `api/axios.js` tuait le rapport d'étude PDF avant. */
 export const DELAI_TELECHARGEMENT_MS = 120000
 export const MINUTES_DE_DELAI = DELAI_TELECHARGEMENT_MS / 60000
+/* Lot 69 — passé ce délai de préparation, la carte dit que cela dure plus longtemps que prévu et propose de relancer
+   (même idée que `cal-calcul-stagne` de la Production, dont les 3 minutes dépassent ici les 2 minutes du délai de
+   téléchargement : la carte aurait déjà reçu son refus). Aucune durée n'est promise. */
+export const DELAI_PREPARATION_LONGUE_MS = 90000
 export const OPTIONS_TELECHARGEMENT = { timeout: DELAI_TELECHARGEMENT_MS, suppressErrorToast: true }
 
 /** Le corps JSON d'une erreur axios dont la réponse est un BLOB
