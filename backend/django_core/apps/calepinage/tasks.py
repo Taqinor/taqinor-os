@@ -385,6 +385,17 @@ def _publier_echec(job, calepinage, champ, motif):
     job.marquer_echec(motif or '')
 
 
+def _publier_echec_du_calcul(job, calepinage, champ, motif):
+    """Lot 69 — l'échec d'une simulation ou d'une relance du moteur, publié comme tout échec ET rangé
+    (``simulation_auto.noter_dernier_echec``) : ``GET resultat/`` en redit la cause après un
+    rechargement de page, tant que l'entrée du calcul n'a pas changé. Le balayage et le recalcul de
+    la pose gardent ``_publier_echec`` seul."""
+    from .services import simulation_auto
+
+    simulation_auto.noter_dernier_echec(calepinage, champ, motif)
+    _publier_echec(job, calepinage, champ, motif)
+
+
 @shared_task(name='calepinage.simuler',
              soft_time_limit=LIMITE_DOUCE_SIMULATION_S,
              time_limit=LIMITE_DURE_SIMULATION_S)
@@ -431,7 +442,7 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
     motif_livraison = _livraison_de_trop(job)
     if motif_livraison:
-        _publier_echec(job, calepinage, '', motif_livraison)
+        _publier_echec_du_calcul(job, calepinage, '', motif_livraison)
         return {'statut': 'failed', 'motif': motif_livraison}
     job.marquer_progression(5)
     try:
@@ -444,14 +455,13 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # ACAL126 — l'échec est STRUCTURÉ comme un succès : la charge du
         # cache porte ``elements[0] = {statut, champ, motif}`` que
         # ``GET moteur/resultat/<job>/`` sert, et l'écran pointe le champ.
-        _publier_echec(job, calepinage, refus.champ or 'simulation',
-                       refus.motif)
+        _publier_echec_du_calcul(job, calepinage, refus.champ or 'simulation', refus.motif)
         return {'statut': 'failed', 'champ': refus.champ}
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.simuler : calepinage #%s en échec',
                          calepinage_id)
         champ, motif = _echec_inattendu(erreur)  # T4-V1-012
-        _publier_echec(job, calepinage, champ, motif)
+        _publier_echec_du_calcul(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
 
     resume = {
@@ -470,6 +480,8 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge,
                      timeout=DUREE_CACHE_S)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
+    from .services.simulation_auto import oublier_dernier_echec
+    oublier_dernier_echec(job.company_id, calepinage.pk)  # lot 69 : un calcul réussi efface la cause d'avant
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
@@ -700,7 +712,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'motif': 'calepinage introuvable'}
     motif_livraison = _livraison_de_trop(job)
     if motif_livraison:
-        _publier_echec(job, calepinage, '', motif_livraison)
+        _publier_echec_du_calcul(job, calepinage, '', motif_livraison)
         return {'statut': 'failed', 'motif': motif_livraison}
     job.marquer_progression(5)
     entete_avant = _entete_de_simulation(calepinage, CLE_SIMULATION)
@@ -725,12 +737,12 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'champ': '', 'motif': porte.message_en_cours}
     except (SimulationRefusee, MeteoIndecise) as refus_nomme:  # jumeau de simuler_calepinage
         champ = refus_nomme.champ or 'simulation'
-        _publier_echec(job, calepinage, champ, refus_nomme.motif)
+        _publier_echec_du_calcul(job, calepinage, champ, refus_nomme.motif)
         return {'statut': 'failed', 'champ': champ, 'motif': refus_nomme.motif}
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.relancer_moteur : calepinage #%s en échec', calepinage_id)
         champ, motif = _echec_inattendu(erreur)
-        _publier_echec(job, calepinage, champ, motif)
+        _publier_echec_du_calcul(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
     try:
         # Lot 69 — le verdict lit encore la pose et le matériel (lecture lourde, limite douce possible) :
@@ -739,21 +751,21 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         if refus:
             # Lot 22 — la phrase du refus, jamais son ``code`` technique à l'écran.
             motif = MOTIF_RELANCE_REFUSEE % (refus.get('message') or MOTIF_REFUS_SANS_PHRASE)
-            _publier_echec(job, calepinage, refus.get('champ') or 'conception', motif)
+            _publier_echec_du_calcul(job, calepinage, refus.get('champ') or 'conception', motif)
             return {'statut': 'failed', 'motif': motif}
         calepinage.refresh_from_db(fields=['resultat'])
         entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
         echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=materiel_moteur)
         if echec_de_la_pose is not None:
             champ, motif = echec_de_la_pose
-            _publier_echec(job, calepinage, champ, motif)
+            _publier_echec_du_calcul(job, calepinage, champ, motif)
             return {'statut': 'failed', 'champ': champ, 'motif': motif}
         _publier_succes(job, calepinage, nature, entete_avant, entete,
                         conception_refusee=_refus_du_moteur(relance, sans_lead=not calepinage.lead_id))
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.relancer_moteur : verdict du calepinage #%s en échec', calepinage_id)
         champ, motif = _echec_inattendu(erreur)
-        _publier_echec(job, calepinage, champ, motif)
+        _publier_echec_du_calcul(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
@@ -821,6 +833,8 @@ def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_re
               'resultat': resume}
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge, timeout=DUREE_CACHE_S)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
+    from .services.simulation_auto import oublier_dernier_echec
+    oublier_dernier_echec(job.company_id, calepinage.pk)  # lot 69 : un calcul réussi efface la cause d'avant
     return recalcule
 
 
