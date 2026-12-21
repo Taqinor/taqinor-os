@@ -466,6 +466,8 @@ export default function ReleveVisite() {
       {/* ACAL1836 — le toit relevé, derrière la feuille : son plan servi (le même que « Montrer au client »), ses cotes. */}
       <div className="cal-tel-carte-toit" data-testid="releve-carte-toit">
         {plan && <PlanDessus plan={plan} />}
+        {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
+        {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
         {longueur && <span className="cal-tel-cote cal-tel-cote-longueur" data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}
         {largeur && <span className="cal-tel-cote cal-tel-cote-largeur" data-testid="releve-cote-largeur">{largeur}<small>m</small></span>}
       </div>
