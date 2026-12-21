@@ -1590,3 +1590,18 @@
     content: attr(data-etiquette); flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--cal-texte-2);
   }
 }
+
+/* Réglages › Systèmes de fixation (retour d'écran à 390 px) — « Composants et règle de quantité » : les champs Rôle, Libellé, Unité,
+   Grandeur de base mesuraient 538 px dans un écran de 390 (le fieldset ne cède pas sous sa largeur minimale) : coupés à droite. Sous 640 px
+   chaque composant devient une carte empilée : un champ par ligne, pleine largeur, zone tactile de 44 px. Au-dessus de 640 px rien ne change. */
+@media (max-width: 639px) {
+  .cal-fx-composants { min-width: 0; }
+  .cal-fx-composants .cal-fx-composant.grid {
+    display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding: 12px 0 0;
+  }
+  .cal-fx-composants .cal-fx-composant > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .cal-fx-composants .cal-fx-composant .cal-fx-vide { display: none; }
+  .cal-fx-composants .cal-fx-composant label { width: 100%; }
+  .cal-fx-composants .cal-fx-composant :is(input, select) { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; }
+  .cal-fx-composants .cal-fx-composant button { width: 100%; min-height: 44px; }
+}
