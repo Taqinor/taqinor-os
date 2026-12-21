@@ -225,6 +225,71 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
     expect(rejeu[1].get('photo').size).toBe(premier[1].get('photo').size)
   })
 
+  describe('un seul vidage de la file à la fois', () => {
+    const PRISE = { data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } }
+    const garderUnePhoto = async () => {
+      await deposerOuMettreEnFile(9, fichierPNG(), { genre: 'drone', prise_le: '2026-09-20' }) // hors ligne : en file
+      expect(await compterEnAttente(9)).toBe(1)
+      enLigne.mockReturnValue(true)
+    }
+    const envoiSuspendu = () => {
+      const suspendu = {}
+      ajouterPhoto.mockImplementationOnce(() => new Promise((resoudre) => { suspendu.liberer = resoudre }))
+      return suspendu
+    }
+
+    it('deux vidages lancés ensemble dans la page ⇒ un seul envoi, la même réponse pour les deux', async () => {
+      await garderUnePhoto()
+      const suspendu = envoiSuspendu()
+      const premier = rejouerFile(9)
+      const second = rejouerFile(9)
+      await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
+      suspendu.liberer(PRISE)
+      const [a, b] = await Promise.all([premier, second])
+      expect(a).toEqual({ envoyees: 1, refusees: [], restantes: 0 })
+      expect(b).toBe(a)
+      expect(ajouterPhoto).toHaveBeenCalledTimes(1)
+    })
+
+    it('sous le verrou du navigateur (autre onglet, autre écran) : le second vidage attend et ne renvoie rien', async () => {
+      const demandes = []
+      const chaines = new Map()
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (nom, travail) => {
+        demandes.push(nom)
+        const tour = (chaines.get(nom) ?? Promise.resolve()).then(() => travail())
+        chaines.set(nom, tour.catch(() => {}))
+        return tour
+      } } })
+      try {
+        await garderUnePhoto()
+        const suspendu = envoiSuspendu()
+        const dUnOnglet = rejouerFile(9)
+        const dUnAutre = rejouerFile(null) // toutes les photos gardées : une autre entrée, le même verrou
+        await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
+        suspendu.liberer(PRISE)
+        expect(await dUnOnglet).toEqual({ envoyees: 1, refusees: [], restantes: 0 })
+        expect(await dUnAutre).toEqual({ envoyees: 0, refusees: [], restantes: 0 })
+        expect(ajouterPhoto).toHaveBeenCalledTimes(1)
+        expect(demandes.filter((nom) => nom === 'taqinor-envoi-photos-calepinage')).toHaveLength(2)
+      } finally {
+        delete navigator.locks
+      }
+    })
+
+    it('l’écran monté puis le retour du réseau pendant l’envoi ⇒ la photo part une seule fois', async () => {
+      await garderUnePhoto()
+      const suspendu = envoiSuspendu()
+      rendre() // le montage vide la file
+      await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('online'))
+      suspendu.liberer(PRISE)
+      await waitFor(() => expect(screen.getByTestId('acal892-file-attente')).toHaveTextContent('Photo envoyée.'))
+      expect(await compterEnAttente(9)).toBe(0)
+      expect(ajouterPhoto).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('deux dépôts distincts ⇒ deux clés distinctes (une clé ne sert qu’à UNE photo)', async () => {
     enLigne.mockReturnValue(true)
     ajouterPhoto.mockResolvedValue({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })

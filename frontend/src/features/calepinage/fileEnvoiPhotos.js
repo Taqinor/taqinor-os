@@ -129,10 +129,34 @@ const reponsePassagere = (reponse) => {
   return statut === 401 || statut === 408 || statut === 429 || statut >= 500
 }
 
+/* UN seul vidage de la file des photos à la fois. Dans la page : deux appels simultanés (écran monté + retour du réseau,
+   deux écrans ouverts) partagent le MÊME vidage et sa réponse. Entre onglets et après un rechargement : le vidage entier
+   tourne sous le verrou `navigator.locks` ; l'onglet suivant attend, relit la file et ne renvoie que ce qui y reste.
+   Sans `navigator.locks` (navigateur ancien), une chaîne de promesses sérialise les vidages de la page. */
+export const VERROU_VIDAGE_PHOTOS = 'taqinor-envoi-photos-calepinage'
+const vidagesEnCours = new Map()
+let chaineVidages = Promise.resolve()
+const sousVerrouDeVidage = (travail) => {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (locks && typeof locks.request === 'function') return locks.request(VERROU_VIDAGE_PHOTOS, travail)
+  const tour = chaineVidages.then(travail)
+  chaineVidages = tour.catch(() => {})
+  return tour
+}
+
 /** Rejoue DANS L'ORDRE : `{ envoyees, refusees: [{message, champs, genre}], restantes }` ; sans réseau ou sur une réponse
     PASSAGÈRE (ACAL1974 : un 502 pendant un deploy rangeait la photo parmi les « refusées »), on s'arrête et la file
-    reste intacte ; seul un vrai refus du serveur retire la photo et la dit. */
-export async function rejouerFile(calepinageId) {
+    reste intacte ; seul un vrai refus du serveur retire la photo et la dit. Un seul vidage à la fois (voir plus haut). */
+export function rejouerFile(calepinageId) {
+  const i = identiteCourante()
+  const cle = `${i.id ?? ''}|${i.nom ?? ''}:${calepinageId ?? '*'}`
+  if (vidagesEnCours.has(cle)) return vidagesEnCours.get(cle)
+  const vidage = sousVerrouDeVidage(() => viderLaFile(calepinageId)).finally(() => { vidagesEnCours.delete(cle) })
+  vidagesEnCours.set(cle, vidage)
+  return vidage
+}
+
+async function viderLaFile(calepinageId) {
   let envoyees = 0
   const refusees = []
   for (const op of photosDuCompte(await file().load(), calepinageId)) {
