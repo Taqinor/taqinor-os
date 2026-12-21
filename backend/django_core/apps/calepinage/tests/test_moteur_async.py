@@ -492,6 +492,30 @@ class DernierEchecServiSansBaseTest(SimpleTestCase):
         tasks._publier_succes(job, self.calepinage, tasks.NATURE_SIMULATION, {}, {'hash_entree': 'd' * 64})
         self.assertIsNone(self._etat()['dernier_echec'])
 
+    def test_l_echec_est_publie_avant_d_etre_range(self):
+        # Après la limite douce il reste 10 s : si le rangement (qui reconstruit tout le contexte)
+        # passait avant et dépassait, le job resterait « en cours ». Publié d'abord, rangé ensuite.
+        from apps.calepinage import tasks
+        from apps.calepinage.services import simulation_auto
+
+        ordre = mock.Mock()
+        with mock.patch.object(tasks, '_publier_echec', ordre.publie), \
+                mock.patch.object(simulation_auto, 'noter_dernier_echec', ordre.range):
+            tasks._publier_echec_du_calcul(mock.Mock(pk=11), self.calepinage, 'simulation', 'Refus.')
+        self.assertEqual([appel[0] for appel in ordre.mock_calls], ['publie', 'range'])
+
+    def test_un_rangement_qui_leve_ne_change_pas_l_etat_publie(self):
+        from apps.calepinage import tasks
+
+        job = mock.Mock(pk=11, company_id=3)
+        with mock.patch('apps.calepinage.services.simulation.construire_contexte',
+                        side_effect=TimeoutError('trop long')), \
+                mock.patch('apps.calepinage.services.simulation_auto.logger'), \
+                mock.patch.object(tasks, '_publier_echec') as publie:
+            tasks._publier_echec_du_calcul(job, self.calepinage, 'simulation', 'Refus.')
+        publie.assert_called_once_with(job, self.calepinage, 'simulation', 'Refus.')
+        self.assertEqual(self.cache, {})
+
     def test_empreinte_illisible_rien_n_est_range(self):
         from apps.calepinage.services import simulation_auto
 
