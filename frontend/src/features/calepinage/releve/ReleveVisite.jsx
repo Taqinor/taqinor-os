@@ -18,6 +18,7 @@ import {
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
+import { MENTION_ELEMENT_ANCIEN } from '../fileEnvoiPhotos'
 import useReleveEnFile from './useReleveEnFile'
 import AnciennesEnFile from './AnciennesEnFile'
 import useBrouillonReleve, { compterMesures } from './useBrouillonReleve'
@@ -159,9 +160,9 @@ export default function ReleveVisite() {
   const reponse = useRef(null)
   /* ACAL1810 — le relevé terminé hors ligne attend dans la file des photos ; au retour du réseau il part SEUL. */
   const fileReleve = useReleveEnFile(id, {
-    onEnvoye: (envoye) => {
+    onEnvoye: (envoye, { ancien = false } = {}) => {
       if (envoye?.id) setReleve((r) => ({ ...r, id: envoye.id }))
-      setMessage((m) => ({ texte: `Relevé envoyé.${m?.envoiPan ? ` ${m.envoiPan}` : ''}`, ton: 'ok' }))
+      setMessage((m) => ({ texte: `Relevé envoyé.${m?.envoiPan ? ` ${m.envoiPan}` : ''}${ancien ? ` Relevé ${MENTION_ELEMENT_ANCIEN}.` : ''}`, ton: 'ok' }))
       setEnvois((e) => ({ ...e, releve: true }))
       // T4-U4-021 — le serveur a pris les mesures : le brouillon les rend, l'écran relit CE QUE LE SERVEUR TIENT.
       brouillonRef.current.oublier([LONGUEUR, LARGEUR, 'boussole', 'notes'])
@@ -497,7 +498,7 @@ export default function ReleveVisite() {
         </button>
 
         <div className="cal-tel-corps">
-          <TuilesPhotos photos={photos.photos} genresEnFile={photos.genresEnFile} genresEnvoyes={photos.genresEnvoyes}
+          <TuilesPhotos photos={photos.photos} genresEnFile={photos.genresEnFile} genresEnvoyes={photos.genresEnvoyes} genresAnciens={photos.genresAnciens}
             genresRefuses={photos.genresRefuses} apercus={photos.apercus} enCours={photos.enCours}
             message={photos.message} onDeposer={deposer} />
 

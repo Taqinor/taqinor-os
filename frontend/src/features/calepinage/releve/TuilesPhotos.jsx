@@ -1,5 +1,6 @@
 import { urlFichierCalepinage, crossOriginFichierCalepinage } from '../../../lib/calage/fichierCalepinage'
 import { CATEGORIES_PHOTO } from './releveTelephone'
+import { MENTION_ELEMENT_ANCIEN } from '../fileEnvoiPhotos'
 
 /* Maquette Telephone v2 — « Photos » + « N sur M » + M traits dorés (un par genre) + tuiles de 64 px (pointillées avec
    l'appareil photo quand la catégorie n'a pas encore de photo). Les catégories sont les
@@ -24,13 +25,14 @@ function Appareil() {
   )
 }
 
-export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [], genresRefuses = [], apercus = {}, enCours, message, onDeposer }) {
+export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [], genresRefuses = [], genresAnciens = [], apercus = {}, enCours, message, onDeposer }) {
   const tuiles = CATEGORIES_PHOTO.map((c) => ({
     ...c,
     photo: photos.find((p) => p.genre === c.genre) ?? null,
     enFile: genresEnFile.includes(c.genre),
     envoyee: genresEnvoyes.includes(c.genre),
     refusee: genresRefuses.includes(c.genre),
+    ancienne: genresAnciens.includes(c.genre),
   }))
   const faites = tuiles.filter((t) => t.photo || t.enFile || t.envoyee).length
   const total = tuiles.length
@@ -49,6 +51,7 @@ export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [],
           <div key={t.genre} className="cal-tel-tuile-photo" data-testid={`releve-photo-${t.genre}`}>
             <img src={urlFichierCalepinage(t.photo.url)} crossOrigin={crossOriginFichierCalepinage()} alt="" />
             <span className="cal-tel-tuile-etiquette">{t.libelle}</span>
+            {t.ancienne && <small data-testid={`releve-photo-${t.genre}-ancienne`}>{MENTION_ELEMENT_ANCIEN}</small>}
           </div>
         ) : t.enFile && apercus[t.genre] ? (
           /* ACAL1836 — la photo gardée hors ligne montre SA vignette (l'image locale) et la marque « à envoyer ». */
@@ -67,6 +70,7 @@ export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [],
             <span className="cal-tel-tuile-attente-etat" data-testid={`releve-photo-${t.genre}-etat`}>
               {t.enFile ? 'en attente d’envoi' : 'envoyée'}
             </span>
+            {t.ancienne && <small data-testid={`releve-photo-${t.genre}-ancienne`}>{MENTION_ELEMENT_ANCIEN}</small>}
           </div>
         ) : (
           <label key={t.genre} className="cal-tel-tuile-vide" data-testid={`releve-photo-${t.genre}`}>
